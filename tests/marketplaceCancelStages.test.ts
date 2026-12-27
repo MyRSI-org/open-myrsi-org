@@ -226,7 +226,7 @@ describe('cancelled once delivered: each stage taken back on the canceller\'s bo
         const { claim } = await markReceivablePaid(ORG_A, A_HOLDER_1, String(r1.id));
         const out = await mkt.cancelMarketplaceContract(cid, A_HOLDER_2, ORG_A, REASON);
         expect(out.stages).toEqual([
-            { stageId: s1.id, state: 'waiting_desk', words: 'Waiting on the treasury desk' }, { stageId: s2.id, state: 'unwound' },
+            { stageId: s1.id, state: 'waiting_desk', words: 'Awaiting the treasury' }, { stageId: s2.id, state: 'unwound' },
         ]);
         expect(rowOf(r1.id).status).toBe('receivable');
         expect(stages(cid)[0].unwound_at ?? null).toBeNull();

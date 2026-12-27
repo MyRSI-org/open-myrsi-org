@@ -17,10 +17,10 @@ import { refusalWords } from '../structureModel';
  * sits or by office. The page draws it from a landed read only.
  */
 const LAYOUT_LINES: Readonly<Record<ChamberLayout, string>> = Object.freeze({
-    benches: 'Two benches face across the floor. In a vote, for and against take a side each.',
-    hemicycle: 'Rows in a half circle, facing the chair.',
-    horseshoe: 'Rows on three sides, open to the chair.',
-    round: 'One table, every seat level. Suits a small board.',
+    benches: 'Two facing benches, for and against.',
+    hemicycle: 'Half circle facing the chair.',
+    horseshoe: 'Three sides, open to the chair.',
+    round: 'One table, for small boards.',
 });
 
 export interface ChamberRow { id: number; name: string; seats: ChamberSeat[] }
@@ -35,7 +35,7 @@ function chambersOfStructure(structure: GovStructure): ChamberRow[] {
             seats: b.offices.filter((o) => o.powers === undefined || o.powers.vote).flatMap((o) => Array.from({ length: Math.max(o.maxHolders, o.holders.length) }, (_, i) => ({
                 key: `${o.id}:${i}`,
                 office: o.name || 'Office',
-                holder: o.holders[i]?.person?.name ?? (o.holders[i] ? 'A member' : null),
+                holder: o.holders[i]?.person?.name ?? (o.holders[i] ? 'Member' : null),
             }))),
         }));
 }
@@ -89,7 +89,7 @@ export default function ChambersSection({ structure, layouts, onSaved }: Chamber
     };
 
     if (chambers.length === 0) {
-        return <Panel padding="md" data-testid="gov-chambers-none"><p className="text-[13px] text-mute">No office votes on bills yet. A chamber is drawn once a branch holds one.</p></Panel>;
+        return <Panel padding="md" data-testid="gov-chambers-none"><p className="text-[13px] text-mute">No voting offices</p></Panel>;
     }
     const allSeats = chambers.flatMap((c) => c.seats);
     // Offices numbered once over every chamber, so a seat and its key row wear the same hue.
@@ -99,7 +99,7 @@ export default function ChambersSection({ structure, layouts, onSaved }: Chamber
         <div className="flex flex-col gap-6" data-testid="gov-chambers">
             <section aria-labelledby="gov-chambers-drawn" className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" id="gov-chambers-drawn">How each chamber is drawn</MonoLabel>
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" id="gov-chambers-drawn">Chamber layouts</MonoLabel>
                     <p className="text-[12.5px] text-mute">{chambers.map((c) => `${c.name} · ${c.seats.length === 1 ? '1 seat' : `${c.seats.length} seats`}`).join('  ·  ')}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,7 +148,7 @@ export default function ChambersSection({ structure, layouts, onSaved }: Chamber
                 <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" id="gov-chambers-preview">As drawn</MonoLabel>
-                    <Segmented size="sm" label="Colour seats by" options={[{ value: 'holder', label: 'Who sits' }, { value: 'office', label: 'Office' }]} value={colouring} onChange={(v) => setColouring(v as 'holder' | 'office')} />
+                    <Segmented size="sm" label="Colour seats by" options={[{ value: 'holder', label: 'Holder' }, { value: 'office', label: 'Office' }]} value={colouring} onChange={(v) => setColouring(v as 'holder' | 'office')} />
                 </div>
                 <div className="flex min-w-0 flex-wrap items-end justify-center gap-6">
                     {chambers.map((c) => (
@@ -178,7 +178,7 @@ export default function ChambersSection({ structure, layouts, onSaved }: Chamber
                     label="Save layouts"
                     onSave={() => { void save(); }}
                     onDiscard={() => { setDraft({}); setFailed(null); setSaved(false); }}
-                    failedTitle="The layouts were not saved"
+                    failedTitle="Layouts not saved"
                     failed={failed}
                 />
             </div>

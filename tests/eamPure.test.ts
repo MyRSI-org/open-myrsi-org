@@ -123,7 +123,7 @@ describe('the vocabularies', () => {
 
 // ── 3. the templates ─────────────────────────────────────────────────────────────────────────────
 
-describe('the six templates ("Fill it in for me")', () => {
+describe('the six templates', () => {
     it('one per key, in the key order, each writing its own chip\'s words into the field', () => {
         expect(EAM_TEMPLATES.map((t) => t.key)).toEqual([...EAM_TEMPLATE_KEYS]);
         expect(new Set(EAM_TEMPLATES.map((t) => t.chip)).size).toBe(6);

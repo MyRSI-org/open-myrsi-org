@@ -37,7 +37,7 @@ interface PositionPayload extends OrgScoped {
 }
 interface PositionTargetPayload extends PositionPayload { positionId: unknown; baseRequirements?: unknown }
 interface PreviewPayload extends OrgScoped { positionId: unknown; proposed?: { unitId?: unknown; minRankId?: unknown; requirements?: unknown } | null }
-interface ReorderPayload extends OrgScoped { ids: unknown; parentId?: unknown }
+interface ReorderPayload extends OrgScoped { ids: unknown; baseIds?: unknown; parentId?: unknown }
 /** `user`: the gate's resolved member (the dispatcher's), read as Intelligence reads them for the advisories. */
 interface PurgePayload extends OrgScoped { userId: number; user?: User | null; target: unknown; olderThanDays: unknown; phrase?: unknown }
 interface AnswerPayload extends OrgScoped { user: User; key: unknown }
@@ -81,9 +81,18 @@ function positionFields(p: PositionPayload) {
         advertise: wellFormed(() => parseAdvertise(p.advertise)),
     };
 }
+/** The order a move was made from: absent (an older page), or a list as an order is, else 400 in words. */
+function baseOrder(v: unknown, noun: typeof db.RANKS_NOUN): number[] | undefined {
+    if (v === undefined) return undefined;
+    try {
+        return normalizeOrder(v, noun, db.STRUCTURE_REORDER_MAX);
+    } catch {
+        throw new BadRequest(`The order of ${noun.many} this move was made from is not one. Reload and try again.`);
+    }
+}
 function purgeFields(p: PurgePayload): { target: unknown; olderThanDays: unknown } {
-    if (!isPurgeTargetId(p.target)) throw new BadRequest('Choose what to delete.');
-    if (!isPurgeWindow(p.olderThanDays)) throw new BadRequest('Choose how old: 30, 90, 180, 365 or 730 days.');
+    if (!isPurgeTargetId(p.target)) throw new BadRequest('Select what to delete.');
+    if (!isPurgeWindow(p.olderThanDays)) throw new BadRequest('Select an age: 30, 90, 180, 365 or 730 days.');
     return { target: p.target, olderThanDays: p.olderThanDays };
 }
 
@@ -111,11 +120,11 @@ export const consoleActions = {
         });
     },
 
-    // --- Order (drag and keyboard both call these) ---
-    'admin:reorder_ranks': ({ organizationId, ids }: ReorderPayload) =>
-        db.reorderRanks(organizationId, wellFormed(() => normalizeOrder(ids, db.RANKS_NOUN, db.STRUCTURE_REORDER_MAX))),
-    'admin:reorder_units': ({ organizationId, ids, parentId }: ReorderPayload) =>
-        db.reorderUnits(organizationId, wellFormed(() => normalizeOrder(ids, db.UNITS_NOUN, db.STRUCTURE_REORDER_MAX)), bindingId(parentId, db.UNIT_NOT_IN_ORG)),
+    // --- Order (drag and keyboard both call these; 409 STALE_LIST on a changed set or order) ---
+    'admin:reorder_ranks': ({ organizationId, ids, baseIds }: ReorderPayload) =>
+        db.reorderRanks(organizationId, wellFormed(() => normalizeOrder(ids, db.RANKS_NOUN, db.STRUCTURE_REORDER_MAX)), baseOrder(baseIds, db.RANKS_NOUN)),
+    'admin:reorder_units': ({ organizationId, ids, baseIds, parentId }: ReorderPayload) =>
+        db.reorderUnits(organizationId, wellFormed(() => normalizeOrder(ids, db.UNITS_NOUN, db.STRUCTURE_REORDER_MAX)), bindingId(parentId, db.UNIT_NOT_IN_ORG), baseOrder(baseIds, db.UNITS_NOUN)),
 
     // --- Deleting old records ---
     'admin:data_purge_preview': (p: PurgePayload) => {

@@ -28,7 +28,7 @@ import { splitRuns, type CourseStaff, type WorkspaceRecord } from './workspaceMo
  * the requirement chips, the award select, the teacher picker); a choice saves as it is chosen and the line closes. A line
  * is openable only while Build is editable (the phase gate: none in review) and only for whoever the server lets do it
  * (hidden, never greyed): how it runs and who can get on it are a Learning Manager's (academy:manage); the award also needs
- * admin:award:certification; requirements and teachers are the course's staff's. How it runs changes until the first person
+ * admin:award:certification; requirements and teachers are the course's staff's. Format changes until the first person
  * enrols, then the lock says why; a change is asked in place under the choice cards, saying who can get on it stays (the
  * change never writes access) or the server's words for a change it always refuses. Then the closing line: Archive (a
  * manager's; "Finish or cancel its runs first." while a run is scheduled or under way) or Restore, and Delete on a draft or
@@ -92,9 +92,9 @@ export function SetupCard({ record, staff, editable, canManage, canSetAward, loc
     const teachers = teaching.shown('teachers', s.instructors);
     const runs = delivery.shown('delivery', record.delivery);
     return (
-        <AcademyCard title="Setup" icon="fa-sliders" data-testid="setup-card">
+        <AcademyCard title="Settings" icon="fa-sliders" data-testid="setup-card">
             <ul className="divide-y divide-line-2">
-                <SetupLine {...line('delivery')} label="How it runs" value={DELIVERY_CHOICE_WORDS[runs].title}
+                <SetupLine {...line('delivery')} label="Format" value={DELIVERY_CHOICE_WORDS[runs].title}
                     refusal={open === 'delivery' ? undefined : delivery.refusals.get('delivery')}
                     extra={canManage && lock === 'locked'
                         ? (
@@ -107,30 +107,30 @@ export function SetupCard({ record, staff, editable, canManage, canSetAward, loc
                     <DeliveryPanel record={record} staff={staff} busy={delivery.busy('delivery')} refusal={delivery.refusals.get('delivery')} onDone={() => onOpen(null)}
                         change={(d) => delivery.run('delivery', d, 'academy:set_course_delivery', { courseId: record.id, delivery: d })} />
                 </SetupLine>
-                <SetupLine {...line('access')} label="Who can get on it" value={ACCESS_CHOICE_WORDS[access.shown('access', accessChoice(record.access))].title}
+                <SetupLine {...line('access')} label="Enrolment" value={ACCESS_CHOICE_WORDS[access.shown('access', accessChoice(record.access))].title}
                     refusal={access.refusals.get('access')}>
                     <AccessPanel current={access.shown('access', accessChoice(record.access))}
                         choose={(a) => { void access.run('access', a, 'academy:set_course_access', { courseId: record.id, access: a }); onOpen(null); }} />
                 </SetupLine>
-                <SetupLine {...line('requirements')} label="What it asks for" value={asks.length === 0 ? 'Nothing' : asks.join(' · ')}
+                <SetupLine {...line('requirements')} label="Requirements" value={asks.length === 0 ? 'None' : asks.join(' · ')}
                     refusal={asking.refusals.get('requirements')}>
                     <RequirementsPanel record={record} staff={staff} lists={lists} shown={set}
                         send={(next) => { void asking.run('requirements', next, 'academy:set_course_requirements', { courseId: record.id, unitId: next.unitId, minRankId: next.minRankId, requirements: next.items }); }} />
                 </SetupLine>
-                <SetupLine {...line('award')} label="What it awards"
+                <SetupLine {...line('award')} label="Certificate"
                     value={awardId !== s.certificationId
                         ? awardId === null ? 'No certificate' : (lists.certifications.find((c) => c.id === awardId)?.name ?? 'A certificate')
                         : award.state === 'unavailable'
                             ? 'Unavailable'
                             : award.data
-                                ? `${award.data.certificate.name} · ${n(award.data.holders)} ${award.data.holders === 1 ? 'member holds' : 'members hold'} it${award.data.positions.length > 0 ? ` · asked for by ${award.data.positions.map((p) => p.name).join(', ')}` : ''}`
+                                ? `${award.data.certificate.name} · ${n(award.data.holders)} ${award.data.holders === 1 ? 'member holds' : 'members hold'} it${award.data.positions.length > 0 ? ` · required for ${award.data.positions.map((p) => p.name).join(', ')}` : ''}`
                                 : 'No certificate'}
                     refusal={awarding.refusals.get('award')}
-                    extra={award.state === 'unavailable' && awardId === s.certificationId ? <AcademyUnavailable what="what it awards" onRetry={reload} className="pt-0" data-testid="award-unavailable" /> : null}>
+                    extra={award.state === 'unavailable' && awardId === s.certificationId ? <AcademyUnavailable what="certificate" onRetry={reload} className="pt-0" data-testid="award-unavailable" /> : null}>
                     <AwardPanel record={record} current={awardId}
                         choose={(id) => { void awarding.run('award', id, 'academy:set_course_certification', { courseId: record.id, certificationId: id }); onOpen(null); }} />
                 </SetupLine>
-                <SetupLine {...line('teachers')} label="Who teaches it" value={teachers.length === 0 ? 'Nobody yet' : `${n(teachers.length)} ${teachers.length === 1 ? 'teacher' : 'teachers'}`}
+                <SetupLine {...line('teachers')} label="Teachers" value={teachers.length === 0 ? 'None' : `${n(teachers.length)} ${teachers.length === 1 ? 'teacher' : 'teachers'}`}
                     refusal={teaching.refusals.get('teachers')}>
                     <TeachersPanel teachers={teachers} canTeach={teachableSet(staff.teachable)}
                         add={(picked) => teaching.run('teachers', [...teachers, ...picked], 'academy:add_course_instructors', { courseId: record.id, targetUserIds: picked.map((p) => p.id) })}
@@ -186,7 +186,7 @@ function SetupLine({ k, label, value, openable, open, onToggle, onClose, extra, 
     );
 }
 
-// ── How it runs ───────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Format ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The three choices; a different one is asked in place: what stays, or the server's words for a change it always refuses. */
 function DeliveryPanel({ record, staff, busy, refusal, change, onDone }: {
@@ -200,7 +200,7 @@ function DeliveryPanel({ record, staff, busy, refusal, change, onDone }: {
             <div data-testid="delivery-cards">
                 <ChoiceCard
                     name="course-delivery"
-                    legend="How it runs"
+                    legend="Format"
                     hideLegend
                     options={ACADEMY_DELIVERIES.map((d) => ({ value: d, title: DELIVERY_CHOICE_WORDS[d].title, sentence: DELIVERY_CHOICE_WORDS[d].sentence, icon: DELIVERY_CHOICE_WORDS[d].icon }))}
                     value={asked ?? record.delivery}
@@ -209,20 +209,20 @@ function DeliveryPanel({ record, staff, busy, refusal, change, onDone }: {
                 />
             </div>
             {asked && problem && (
-                <div role="group" aria-label="Change how it runs" className="flex flex-col gap-2 rounded-lg border border-warn/40 bg-well px-3 py-2.5" data-testid="delivery-ask"
+                <div role="group" aria-label="Change format" className="flex flex-col gap-2 rounded-lg border border-warn/40 bg-well px-3 py-2.5" data-testid="delivery-ask"
                     onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAsked(null); } }}>
                     <p className="text-[12.5px] text-mute" data-testid="delivery-access-stays">{accessStaysWords(record.access)}</p>
                     <p role="alert" className="text-[12.5px] text-risk" data-testid="delivery-problem">{problem}</p>
-                    <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={() => setAsked(null)}>Keep it as it is</ActionButton>
+                    <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={() => setAsked(null)}>Cancel</ActionButton>
                 </div>
             )}
             {asked && !problem && (
                 <div data-testid="delivery-ask">
                     <InlineAsk
-                        question="Change how it runs?"
+                        question="Change format?"
                         consequence={<span data-testid="delivery-access-stays">{accessStaysWords(record.access)}</span>}
-                        confirmLabel="Change it"
-                        keepLabel="Keep it as it is"
+                        confirmLabel="Change"
+                        keepLabel="Cancel"
                         tone="warn"
                         busy={busy}
                         refusal={refusal}
@@ -235,7 +235,7 @@ function DeliveryPanel({ record, staff, busy, refusal, change, onDone }: {
     );
 }
 
-// ── Who can get on it ─────────────────────────────────────────────────────────────────────────────────────────────
+// ── Enrolment ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The two answers; a tap saves it and closes the line (the line paints it at once). */
 function AccessPanel({ current, choose }: { current: 'open' | 'gated'; choose: (a: 'open' | 'gated') => void }) {
@@ -243,7 +243,7 @@ function AccessPanel({ current, choose }: { current: 'open' | 'gated'; choose: (
         <div data-testid="access-cards">
             <ChoiceCard
                 name="course-access"
-                legend="Who can get on it"
+                legend="Enrolment"
                 hideLegend
                 options={(['open', 'gated'] as const).map((a) => ({ value: a, title: ACCESS_CHOICE_WORDS[a].title, sentence: ACCESS_CHOICE_WORDS[a].sentence }))}
                 value={current}
@@ -254,7 +254,7 @@ function AccessPanel({ current, choose }: { current: 'open' | 'gated'; choose: (
     );
 }
 
-// ── What it asks for ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── Requirements ──────────────────────────────────────────────────────────────────────────────────────────────
 
 interface AskSet { unitId: number | null; minRankId: number | null; items: PositionRequirement[] }
 type AddKind = 'certification' | 'specialisation' | 'tenure_days';
@@ -303,7 +303,7 @@ function RequirementsPanel({ record, staff, lists, shown, send }: { record: Work
                 </Field>
             </div>
             {shown.items.length > 0 && (
-                <ul className="flex flex-wrap gap-2" aria-label="It asks for">
+                <ul className="flex flex-wrap gap-2" aria-label="Requirements">
                     {shown.items.map((r) => (
                         <li key={requirementKey(r)} className="flex items-center gap-1 rounded-full border border-line bg-well py-1 pl-3 pr-1 text-[12.5px] text-ink" data-testid="requirement">
                             {requirementLabel(r, lists)}
@@ -344,7 +344,7 @@ function RequirementsPanel({ record, staff, lists, shown, send }: { record: Work
                                         if (!id) return;
                                         send({ ...shown, items: withRequirement(shown.items, kind === 'certification' ? { kind: 'certification', certificationId: id } : { kind: 'specialisation', specialisationId: id }) });
                                     }}>
-                                    <option value="">Choose one</option>
+                                    <option value="">Select</option>
                                     {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </Select>
                             </Field>
@@ -355,7 +355,7 @@ function RequirementsPanel({ record, staff, lists, shown, send }: { record: Work
     );
 }
 
-// ── What it awards ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Certificate ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The certificate select; a pick saves it and closes the line (the line paints it at once). */
 function AwardPanel({ record, current, choose }: { record: WorkspaceRecord; current: number | null; choose: (id: number | null) => void }) {
@@ -377,18 +377,18 @@ function AwardPanel({ record, current, choose }: { record: WorkspaceRecord; curr
     );
 }
 
-// ── Who teaches it ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Teachers ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Add N sends at most this many in one go: the server's own batch cap (lib/db/academy.ts addCourseInstructors). */
 const TEACHERS_MAX = 100;
 
 /**
- * Who teaches it, each with Remove, and the members off the Client role (by its id) to tick, found by name, the ticks kept
- * across searches: in place. Add N sends them in ONE academy:add_course_instructors. A pick or a Remove shows at once, the
- * ticks it sent dropped and the focus on the search; a second waits for the one out; a refusal puts the list back, its words
- * under the line, and the ticks it sent back too, beside any made while it was out. Only members who hold academy:instruct
- * are offered (`canTeach`). Remove asks in place first, with whether to take them off this course's runs too (`alsoRuns`, the
- * course's runs they teach as their own instructor).
+ * Teachers, each with Remove, and the members off the Client role (by its id) to tick, found by name, the ticks kept across
+ * searches: in place. Add N sends them in ONE academy:add_course_instructors. A pick or a Remove shows at once, the ticks it
+ * sent dropped and the focus on the search; a second waits for the one out; a refusal puts the list back, its words under the
+ * line, and the ticks it sent back too, beside any made while it was out. Only members who hold academy:instruct are offered
+ * (`canTeach`). Remove asks in place first, with whether to take them off this course's runs too (`alsoRuns`, the course's
+ * runs they teach as their own instructor).
  */
 function TeachersPanel({ teachers, canTeach, add, remove }: {
     teachers: AcademyPerson[]; canTeach: ReadonlySet<number> | null; add: (picked: AcademyPerson[]) => Promise<PendingActResult>;
@@ -407,7 +407,7 @@ function TeachersPanel({ teachers, canTeach, add, remove }: {
     return (
         <div className="flex flex-col gap-3" data-testid="teacher-picker">
             {teachers.length > 0 && (
-                <ul className="flex flex-col divide-y divide-line-2 rounded-[9px] border border-line" aria-label="Who teaches it">
+                <ul className="flex flex-col divide-y divide-line-2 rounded-[9px] border border-line" aria-label="Teachers">
                     {teachers.map((p) => (
                         <li key={p.id} className="flex flex-col gap-2 px-3 py-1.5" data-testid="teacher">
                             <div className="flex items-center gap-3">
@@ -419,12 +419,12 @@ function TeachersPanel({ teachers, canTeach, add, remove }: {
                                 )}
                             </div>
                             {asking === p.id && (
-                                <InlineAsk question={`Remove ${p.name}?`} confirmLabel="Remove" keepLabel="Keep them" tone="warn"
+                                <InlineAsk question={`Remove ${p.name}?`} confirmLabel="Remove" keepLabel="Cancel" tone="warn"
                                     consequence={(
                                         <label className="flex items-center gap-2">
                                             <input type="checkbox" checked={alsoRuns} onChange={(e) => setAlsoRuns(e.target.checked)} data-testid="teacher-remove-runs"
                                                 className="h-4 w-4 flex-none accent-accent max-md:h-5 max-md:w-5" />
-                                            {"Take them off this course's runs too"}
+                                            {"Also remove from this course's runs"}
                                         </label>
                                     )}
                                     onConfirm={() => { setAsking(null); remove(p, alsoRuns); }} onKeep={() => setAsking(null)} />
@@ -447,7 +447,7 @@ function TeachersPanel({ teachers, canTeach, add, remove }: {
 
 /**
  * Under the setup, one line: Archive this course (a manager's, asked in place under the warning tape; while a run is scheduled or under way, "Finish or cancel its runs
- * first." in place of its button) or Restore it, and Delete this course on a draft or an archived course (its staff's), asked in place, then back to Courses. Archive and
+ * first." in place of its button) or Restore, and Delete this course on a draft or an archived course (its staff's), asked in place, then back to Courses. Archive and
  * Restore spin until the read after them lands (the line then changes with the course), their refusals in the server's words in place, no toast. Delete is not through the
  * workspace's acts: its read after the write would ask for a course that is gone; its refusal is said in the ask, in the server's words.
  */
@@ -477,7 +477,7 @@ export function ClosingLine({ record, staff, canManage, reload }: { record: Work
             setAsking(null);
             openAcademy('courses');
         } catch (err) {
-            setRefusal(academyErrWords(err) ?? "That didn't go through. Try again.");
+            setRefusal(academyErrWords(err) ?? "Not saved. Try again.");
         } finally {
             setDeleting(false);
         }
@@ -496,10 +496,10 @@ export function ClosingLine({ record, staff, canManage, reload }: { record: Work
                 )}
                 {offer === 'restore' && (
                     <span className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-mute">
-                        {staff.restoresTo === 'published' ? 'Archived. It comes back published.' : 'Archived. It comes back as a draft.'}
+                        {staff.restoresTo === 'published' ? 'Archived. Restores as published.' : 'Archived. Restores as a draft.'}
                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" data-testid="restore" loading={acts.busy('restore')}
                             onClick={() => { if (!acts.busy('restore')) void acts.run('restore', true, 'academy:set_course_archived', { courseId: record.id, archived: false }); }}>
-                            Restore it
+                            Restore
                         </ActionButton>
                         {acts.refusals.get('restore') && <span role="alert" className="text-risk" data-testid="restore-refusal">{acts.refusals.get('restore')}</span>}
                     </span>
@@ -508,14 +508,14 @@ export function ClosingLine({ record, staff, canManage, reload }: { record: Work
                     <button type="button" className={cx(CLOSING, 'text-risk')} data-testid="delete-course" onClick={() => ask('delete')}>Delete this course</button>
                 )}
             </div>
-            {/* The ask stays drawn, Archive it spinning, until the read after the archive lands. */}
+            {/* The ask stays drawn, Archive spinning, until the read after the archive lands. */}
             {(asking === 'archive' || archiving) && offer === 'archive' && (
                 <div className="overflow-hidden rounded-lg" data-testid="archive-ask">
                     <div aria-hidden="true" className="sf-tape sf-tape-warn h-1.5" data-testid="archive-tape" />
                     <InlineAsk
                         question="Archive this course?"
-                        consequence="It leaves the catalogue and takes no new runs. Pending asks to join close, and a review it waits on stops."
-                        confirmLabel="Archive it"
+                        consequence="Removed from the catalogue, with no new runs. Pending join requests are closed and any open review is cancelled."
+                        confirmLabel="Archive"
                         tone="warn"
                         className="rounded-t-none"
                         busy={archiving}
@@ -537,9 +537,9 @@ export function ClosingLine({ record, staff, canManage, reload }: { record: Work
                     <InlineAsk
                         question="Delete this course?"
                         consequence={archived
-                            ? 'The course, its outline, what it proves, its runs and who was on them go for good. This cannot be undone.'
-                            : 'The course, its outline and what it proves go for good. This cannot be undone.'}
-                        confirmLabel="Delete it"
+                            ? 'Permanently deletes the course with its outline, competencies, runs and enrolment records.'
+                            : 'Permanently deletes the course with its outline and competencies.'}
+                        confirmLabel="Delete"
                         busy={deleting}
                         refusal={refusal}
                         onKeep={() => ask(null)}

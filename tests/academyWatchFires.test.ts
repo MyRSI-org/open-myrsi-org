@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // =============================================================================
 // Watches and their firing
 // =============================================================================
-// A watch is a member's own, on a published course ("Tell me when it opens") or one of its runs ("Remind me"). It
+// A watch is a member's own, on a published course ("Tell me when it opens") or one of its runs ("Set reminder"). It
 // fires when an intake opens: a run created open (the implicit run a published course moved to self-paced included),
 // or a run's enrolment switched on. Never on a course published (a watch needs a published course, and the implicit
 // run publishing makes is not an intake anyone asked about). The watches are claimed (deleted) as they fire, so each is
@@ -49,7 +49,7 @@ describe('an intake opening fires the watches, once', () => {
         await watchCourse(ORG, U.student2, C1);
         const run = await academy.createSession(ORG, C1, U.instructor, false, { title: 'Run two' });
         expect(intake().map((r) => [r.user_id, r.source_id])).toEqual([[U.student, run.id], [U.student2, run.id]]);
-        expect(intake()[0]).toMatchObject({ kind: 'fyi', category: 'about_me', title: 'Enrolment is open', body: 'Field Medicine is taking enrolments.' });
+        expect(intake()[0]).toMatchObject({ kind: 'fyi', category: 'about_me', title: 'Enrolment open', body: 'Field Medicine is open for enrolment.' });
         expect(watchers()).toEqual([]);
         // Another run created open finds no watch left: nobody is told twice.
         await academy.createSession(ORG, C1, U.instructor, false, { title: 'Run three' });

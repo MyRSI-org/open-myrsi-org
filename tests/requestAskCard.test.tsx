@@ -13,7 +13,7 @@ import type { HydratedServiceRequest, PersistentNotification } from '../types';
 //     source is THIS request — and for nothing else: a resolved ask, another request's ask, an
 //     fyi, or another type on the same source draws no card;
 //   - Join calls `joinRequest(requestId)` once, re-reads the inbox, and the card is gone at
-//     once; "Not this time" does the same through `declineAsk`;
+//     once; "Decline" does the same through `declineAsk`;
 //   - both controls are busy while an answer is in flight and a second click sends nothing;
 //   - a refusal is the risk toast with the server's words, the inbox is NOT re-read, and the
 //     card stays so the answer can be tried again;
@@ -169,10 +169,10 @@ describe('the ask card — when it is drawn', () => {
         const c = card();
         expect(c).not.toBeNull();
         expect(rail().firstElementChild).toBe(c);
-        expect(within(c as HTMLElement).getByText('ASKED TO CREW')).toBeInTheDocument();
-        expect(within(c as HTMLElement).getByText('A dispatcher asked you to join this crew.')).toBeInTheDocument();
+        expect(within(c as HTMLElement).getByText('CREW REQUEST')).toBeInTheDocument();
+        expect(c).toHaveAccessibleName('Crew request');
         expect(within(c as HTMLElement).getByRole('button', { name: 'Join' })).toBeInTheDocument();
-        expect(within(c as HTMLElement).getByRole('button', { name: 'Not this time' })).toBeInTheDocument();
+        expect(within(c as HTMLElement).getByRole('button', { name: 'Decline' })).toBeInTheDocument();
         // The status card still follows it — nothing else in the rail moved.
         expect(rail().children[1]).toHaveAttribute('aria-label', 'Status');
     });
@@ -227,10 +227,10 @@ describe('the ask card — answering', () => {
         expect(rail().firstElementChild).toHaveAttribute('aria-label', 'Status');
     });
 
-    it('Not this time calls declineAsk once with the request id, re-reads the inbox, and the card goes', async () => {
+    it('Decline calls declineAsk once with the request id, re-reads the inbox, and the card goes', async () => {
         h.notifications = [ask()];
         renderDetail();
-        fireEvent.click(screen.getByRole('button', { name: 'Not this time' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
         await waitFor(() => expect(card()).toBeNull());
         expect(h.declineAsk).toHaveBeenCalledTimes(1);
         expect(h.declineAsk).toHaveBeenCalledWith('SR-ABC123');
@@ -244,7 +244,7 @@ describe('the ask card — answering', () => {
         h.joinRequest.mockReturnValueOnce(new Promise<void>(resolve => { settle = resolve; }));
         renderDetail();
         const join = screen.getByRole('button', { name: 'Join' });
-        const decline = screen.getByRole('button', { name: 'Not this time' });
+        const decline = screen.getByRole('button', { name: 'Decline' });
         fireEvent.click(join);
         await waitFor(() => expect(join).toHaveAttribute('aria-busy', 'true'));
         expect(decline).toHaveAttribute('aria-busy', 'true');
@@ -263,19 +263,19 @@ describe('the ask card — answering', () => {
         renderDetail();
         fireEvent.click(screen.getByRole('button', { name: 'Join' }));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast).toHaveBeenCalledWith('You did not join the crew', null, '', { variant: 'error', description: 'You were not asked to crew this request.' });
+        expect(h.addToast).toHaveBeenCalledWith('Crew not joined', null, '', { variant: 'error', description: 'You were not asked to crew this request.' });
         expect(h.refreshNotifications).not.toHaveBeenCalled();
         expect(card()).not.toBeNull();
         await waitFor(() => expect(screen.getByRole('button', { name: 'Join' })).toBeEnabled());
-        expect(screen.getByRole('button', { name: 'Not this time' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
     });
 
     it('a declined refusal is its own toast', async () => {
         h.notifications = [ask()];
         h.declineAsk.mockRejectedValueOnce(new Error('This request is closed.'));
         renderDetail();
-        fireEvent.click(screen.getByRole('button', { name: 'Not this time' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The ask was not declined', null, '', { variant: 'error', description: 'This request is closed.' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Request not declined', null, '', { variant: 'error', description: 'This request is closed.' }));
         expect(card()).not.toBeNull();
     });
 

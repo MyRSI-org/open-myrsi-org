@@ -39,16 +39,16 @@ export function HudJob({ operation, abilities, timeZone, nowMs }: { operation: H
         <section aria-labelledby="your-job" className="@container shrink-0 rounded-[15px] border border-accent-line bg-linear-160 from-accent-soft/60 to-panel to-60% px-5 py-5 @min-[40rem]:px-6" data-testid="hud-job" data-op-home="hud" data-seated={seat ? '' : undefined}>
             <div className="grid gap-5 @min-[44rem]:grid-cols-[minmax(0,1fr)_240px]">
                 <div className="min-w-0">
-                    <MonoLabel as="h2" id="your-job" size="sm" weight="bold" tone="accent" className="tracking-[0.2em]">Your job right now</MonoLabel>
+                    <MonoLabel as="h2" id="your-job" size="sm" weight="bold" tone="accent" className="tracking-[0.2em]">Current task</MonoLabel>
                     <p className="mt-3 text-[21px] @min-[30rem]:text-[26px] font-bold leading-[1.15] tracking-[-0.01em] text-ink text-balance break-words" data-testid="hud-job-text" data-source={job.source}>
-                        {job.source === 'none' ? 'Command hasn’t written a job yet.'
+                        {job.source === 'none' ? 'No task assigned'
                             : job.source === 'mission' ? <WikiText text={job.text} segments={operation.textLinks?.description} unavailable={operation.textLinksUnavailable} />
                                 : job.text}
                     </p>
                     {/* The rules of engagement are the strip's, for everyone (direction B). */}
                 </div>
                 {lastOrder && (
-                    <aside className="min-w-0 @min-[44rem]:border-l @min-[44rem]:border-line @min-[44rem]:pl-5" aria-label="The latest order" data-testid="hud-last-order">
+                    <aside className="min-w-0 @min-[44rem]:border-l @min-[44rem]:border-line @min-[44rem]:pl-5" aria-label="Latest order" data-testid="hud-last-order">
                         <MonoLabel as="h3" size="xs" tone="accent" className="tracking-[0.14em]">Order from {lastOrder.author ? <LineAuthor author={lastOrder.author} /> : 'command'}</MonoLabel>
                         <p className="mt-2 text-[13.5px] leading-relaxed text-ink break-words">&ldquo;{lastOrder.logEntry}&rdquo;</p>
                         <MonoLabel as="p" size="xs" tone="faint" className="mt-2 tracking-[0.1em]">
@@ -59,15 +59,15 @@ export function HudJob({ operation, abilities, timeZone, nowMs }: { operation: H
             </div>
             <div className="mt-5 grid grid-cols-2 gap-2.5 @min-[36rem]:grid-cols-3" data-testid="hud-tiles">
                 {/* Seats the detail could not read are said, never "No seat". Taking one is the You bar's. */}
-                <Fact frame="quiet" className="font-semibold" label="Your seat" data-testid="tile-seat">
-                    {seat ? seat.seatWords : operation.seatsUnavailable ? <span className="text-mute">Couldn’t read</span> : 'No seat'}
+                <Fact frame="quiet" className="font-semibold" label="Seat" data-testid="tile-seat">
+                    {seat ? seat.seatWords : operation.seatsUnavailable ? <span className="text-mute">Couldn’t load</span> : 'No seat'}
                 </Fact>
-                <Fact frame="quiet" className="font-semibold" label="Net" data-testid="tile-net">{net ?? 'None planned'}</Fact>
+                <Fact frame="quiet" className="font-semibold" label="Net" data-testid="tile-net">{net ?? 'None'}</Fact>
                 <Fact frame="quiet" className="font-semibold" label="Phase" data-testid="tile-phase">{phase ? `${phase.index} of ${phase.total}` : 'Not started'}</Fact>
                 <Fact frame="quiet" className="font-semibold" label="Commander" data-testid="tile-commander">
                     {operation.owner ? <MemberChip userId={operation.ownerId} person={{ id: operation.ownerId, name: operation.owner.name, avatarUrl: operation.owner.avatarUrl }} density="inline" /> : 'Unknown'}
                 </Fact>
-                <Fact frame="quiet" className="font-semibold" label="Element" data-testid="tile-element">{seat ? seat.element.label : operation.seatsUnavailable ? <span className="text-mute">Couldn’t read</span> : 'None'}</Fact>
+                <Fact frame="quiet" className="font-semibold" label="Element" data-testid="tile-element">{seat ? seat.element.label : operation.seatsUnavailable ? <span className="text-mute">Couldn’t load</span> : 'None'}</Fact>
                 {shift && shiftState && (
                     <Fact frame={shiftState === 'live' ? 'ok' : 'warn'} className="font-semibold" label="Shift ends" data-testid="tile-shift">
                         {shiftState === 'lapsed' ? (seat ? 'Lapsed · seat held' : 'Lapsed') : Number.isFinite(shiftEnd) ? `${clock24(shiftEnd, timeZone)}${shiftState === 'lapsing' ? ' · soon' : ''}` : 'Unknown'}
@@ -90,7 +90,7 @@ export function HudCrew({ operation, abilities, formation: withFormation = true,
         <div className={cx('flex min-w-0 flex-col gap-5 rounded-[13px] border border-line bg-panel px-4 py-4', className)} data-testid="hud-crew-card">
             {crew && (
                 <section aria-labelledby="your-crew" className="min-w-0" data-testid="hud-crew">
-                    <MonoLabel as="h3" id="your-crew" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Your crew · {crew.element.label}</MonoLabel>
+                    <MonoLabel as="h3" id="your-crew" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Crew · {crew.element.label}</MonoLabel>
                     <ul className="mt-3 flex flex-col gap-2">
                         {crew.seats.map((c) => (
                             <li key={c.key} className={cx('flex items-center gap-3 rounded-[10px] px-3 py-2.5 min-w-0', c.holder ? 'border border-line bg-ground' : 'border border-dashed border-line-strong')} data-ready={c.holder?.ready ? '' : undefined}>
@@ -116,7 +116,7 @@ export function HudCrew({ operation, abilities, formation: withFormation = true,
 
             {formation.length > 0 && (
                 <section aria-labelledby="formation" data-op-home="formation" className={cx('min-w-0', crew && 'border-t border-line-2 pt-4')} data-testid="hud-formation">
-                    <MonoLabel as="h3" id="formation" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Formation at a glance</MonoLabel>
+                    <MonoLabel as="h3" id="formation" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Formation</MonoLabel>
                     <ul className="mt-3 grid grid-cols-2 gap-2">
                         {formation.map((f) => (
                             <li key={f.element.id} className={cx('min-w-0 rounded-[10px] border px-3 py-2.5', f.liveStatus && isLiveStatusWord(f.liveStatus) ? LIVE_STATUS_CARD[f.liveStatus] : 'border-line bg-ground')}>

@@ -73,7 +73,7 @@ export default function YourCasesSection({ openCase, timeZone, enterIndex }: {
             </ul>
             {status === 'error' && (
                 <p className="mt-2.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="your-cases-older-failed">
-                    <span>{"Couldn't read the next page."}</span>
+                    <span>{"Couldn't load next page"}</span>
                     <ActionButton variant="link" size="sm" onClick={pages.retry}>{TRY_AGAIN}</ActionButton>
                 </p>
             )}

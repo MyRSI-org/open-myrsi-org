@@ -1,6 +1,7 @@
 import type { FleetBookingView, FleetHull } from '../../../../types';
 import type { WeekBlockState } from '../../../shared/ui';
 import { CAPABILITY_GROUPS, CAPABILITY_WORDS, type CapabilityGroup } from '../../../../lib/fleet/capability';
+import { VISIBILITY_NAMES } from '../../../../lib/fleet/claim';
 import type { FleetListQuery } from '../../../../lib/addressable';
 import { conditionWord, hullTitle, isOpenRequest, isoDay, opName } from '../fleetModel';
 
@@ -140,7 +141,7 @@ export function weekBlocks(hulls: readonly FleetHull[], bookings: readonly Fleet
 export function rowSub(h: FleetHull): string {
     const model = h.ship?.name ?? 'Model not in the catalogue';
     if (h.orgOwned) return `${model} · org-owned`;
-    const rung = h.claimLevel === 'loanable' ? 'loan out' : h.claimLevel;
+    const rung = VISIBILITY_NAMES[h.claimLevel].toLowerCase();
     return `${model} · ${rung}`;
 }
 
@@ -185,20 +186,20 @@ export function mayEnd(b: FleetBookingView, meId: number | null, has: (perm: str
 
 /**
  * The state row over the grid, in the Hulls list's order (every hull first, as Hulls' "Any"). The page opens on the
- * hulls with something in the shown week (a booking, a request, an owner's reservation or a loan); "Every hull" draws
+ * hulls with something in the shown week (a booking, a request, an owner's reservation or a loan); "All hulls" draws
  * the rest too, so a free day can be booked on any of them. The row rides the address as `has=` (the default unwritten).
  */
 export const BOOKING_STATE_KEYS = ['all', 'week', 'requested', 'held', 'reserved', 'out'] as const;
 export type BookingStateKey = typeof BOOKING_STATE_KEYS[number];
 export const BOOKING_STATE_WORDS: Readonly<Record<BookingStateKey, string>> = Object.freeze({
-    all: 'Every hull', week: 'Busy this week', requested: 'Requested', held: 'Booked', reserved: 'Owner reserved', out: 'On loan',
+    all: 'All hulls', week: 'This week', requested: 'Requested', held: 'Booked', reserved: 'Owner reserved', out: 'On loan',
 });
 export const DEFAULT_BOOKING_STATE: BookingStateKey = 'week';
 
 export interface BookingFilters {
     q: string;
     cap: CapabilityGroup | null;
-    /** A berth id, or 'none' for Somewhere else. */
+    /** A berth id, or 'none' for Unassigned. */
     berth: string | null;
     state: BookingStateKey;
 }
@@ -270,7 +271,7 @@ export function bookingCounts(hulls: readonly FleetHull[], f: BookingFilters, st
         capAny: forCap.length,
         berth: berths ? [
             ...[...berths.entries()].filter(([id]) => berthN(String(id)) > 0 || f.berth === String(id)).map(([id, label]) => ({ value: String(id), label, count: berthN(String(id)) })),
-            ...(berthN('none') > 0 || f.berth === 'none' ? [{ value: 'none', label: 'Somewhere else', count: berthN('none') }] : []),
+            ...(berthN('none') > 0 || f.berth === 'none' ? [{ value: 'none', label: 'Unassigned', count: berthN('none') }] : []),
         ] : null,
         berthAny: forBerth.length,
     };

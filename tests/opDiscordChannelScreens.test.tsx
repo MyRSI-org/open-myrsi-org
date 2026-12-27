@@ -83,7 +83,7 @@ describe('the Comms tab: the channel line, and Retry', () => {
     it('a channel: its line with Open', async () => {
         answer({ channel: channel({ offerRemove: false }) });
         await mount(<OpChannelLine operation={op({ status: 'Active' } as never)} />);
-        expect(screen.getByTestId('op-channel-line')).toHaveTextContent('The operation\'s Discord channel');
+        expect(screen.getByTestId('op-channel-line')).toHaveTextContent('Discord channel');
         expect(screen.getByTestId('op-channel-open')).toBeTruthy();
     });
 
@@ -114,7 +114,7 @@ describe('the Comms tab: the channel line, and Retry', () => {
     it('a failed read says so with Try again, never "none"', async () => {
         h.rpc.mockImplementation(async () => { throw new Error('down'); });
         await mount(<OpChannelLine operation={op({ status: 'Active' } as never)} />);
-        expect(screen.getByTestId('op-channel-unread')).toHaveTextContent('MyRSI couldn\'t read the Discord channel just now.');
+        expect(screen.getByTestId('op-channel-unread')).toHaveTextContent("Couldn't load the Discord channel");
     });
 });
 
@@ -162,7 +162,7 @@ describe('card headers in the accent', () => {
     it('the Run tab\'s card and the debrief\'s offer are headed in the accent', async () => {
         answer({ channel: channel() });
         await mount(<OpChannelPeople operation={op({ status: 'Active' } as never)} />);
-        expect(screen.getByRole('heading', { name: 'On the Discord channel' }).className).toMatch(/\btext-accent\b/);
+        expect(screen.getByRole('heading', { name: 'Discord channel' }).className).toMatch(/\btext-accent\b/);
         cleanup();
         await mount(<OpChannelRemoveOffer operation={op()} />);
         expect(screen.getByRole('heading', { name: 'Discord channel' }).className).toMatch(/\btext-accent\b/);
@@ -173,7 +173,7 @@ describe('the pure half', () => {
     it('the offer\'s words count what goes', () => {
         expect(model.removeOfferWords(1)).toBe('Remove the Discord channel? 1 person is in it.');
         expect(model.removeOfferWords(3)).toBe('Remove the Discord channel? 3 people are in it.');
-        expect(model.removeOfferWords(0)).toBe('Remove the Discord channel? Nobody is in it.');
+        expect(model.removeOfferWords(0)).toBe("Remove the Discord channel? It's empty.");
     });
 
     it('an answer that is not the contract is a failed read, never "none"; a foreign join link is dropped', () => {

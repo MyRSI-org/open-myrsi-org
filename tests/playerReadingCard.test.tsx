@@ -110,7 +110,7 @@ describe('the Required reading card', () => {
         expect(within(live).getByRole('heading', { name: 'Required reading' })).toBeInTheDocument();
         expect(within(live).getByText('Search and Rescue standing procedure')).toBeInTheDocument();
         expect(live.querySelector('[data-wiki-reading-meta]')?.textContent).toBe('Doctrine·Current·4 min·Flagged out of date');
-        expect(within(live).getByText(/^Not copied\./)).toBeInTheDocument();
+        expect(within(live).getByText(/update with the page/)).toBeInTheDocument();
         const open = within(live).getByRole('link', { name: /^Open/ });
         expect(open.getAttribute('href')).toBe(`?view=wiki&page=${SOP}`);
         fireEvent.click(open);
@@ -129,7 +129,7 @@ describe('the Required reading card', () => {
         expect(within(withheld[0]).getByText('Wiki page · not available to you')).toBeInTheDocument();
         expect(within(withheld[0]).queryByRole('link', { name: /^Open/ })).toBeNull();
         // It shows no live facts, so it says nothing of them.
-        for (const c of withheld) expect(within(c).queryByText(/^Not copied\./)).toBeNull();
+        for (const c of withheld) expect(within(c).queryByText(/update with the page/)).toBeNull();
         for (const c of withheld) expect(c.outerHTML).not.toMatch(/nidHidden|5a000000/);
         expect(pane.innerHTML).not.toMatch(/nidHidden/);
     });
@@ -149,6 +149,6 @@ describe('the Required reading card', () => {
         h.enrolment = enrolment({ type: 'doc', content: [BODY.content[1]] });
         const pane = await mount();
         await waitFor(() => expect(cards(pane)).toHaveLength(1));
-        expect(within(pane).queryByText('This lesson has no text yet.')).toBeNull();
+        expect(within(pane).queryByText('No lesson text')).toBeNull();
     });
 });

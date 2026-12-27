@@ -141,7 +141,7 @@ describe('isOpaqueServerError treats a relayed HTTP status as opaque', () => {
     it('does NOT match an ordinary Error — the arm is narrow on purpose', () => {
         // A blanket default-deny would silently turn BanCheckUnavailable's deliberate
         // user-facing copy into an opaque 500.
-        expect(isOpaqueServerError(new Error('Your appeal is still being reviewed.'))).toBe(false);
+        expect(isOpaqueServerError(new Error('Appeal is still being reviewed.'))).toBe(false);
     });
 
     it('ignores a non-numeric status', () => {

@@ -47,13 +47,13 @@ export default function OpRadioPanel({ operation, layout = 'card', className }: 
     };
     // The dock says why a join failed; it is shown here only after this panel asked and the net is not in.
     const refused = asked !== null && !mine && error ? error : null;
-    const state = mine ? (mine.joining ? 'Joining…' : hot ? 'Talking on it' : 'Listening') : 'Not on it';
+    const state = mine ? (mine.joining ? 'Joining…' : hot ? 'Talking' : 'Listening') : 'Not connected';
     const stateTone = hot ? 'text-ok' : mine ? 'text-accent' : 'text-faint';
     const buttons = (
         <>
             {!hot && (
                 <ActionButton size="sm" variant={mine ? 'ghost' : 'primary'} icon={<i className="fa-solid fa-microphone" />} onClick={() => { void ask('talk'); }}>
-                    Talk on it
+                    Talk
                 </ActionButton>
             )}
             {!mine && (
@@ -78,7 +78,7 @@ export default function OpRadioPanel({ operation, layout = 'card', className }: 
                 <span role="status" aria-live="polite" className="sr-only" data-testid="op-radio-state">{net.name}: {state}</span>
                 {unconfigured ? <span className="text-[11.5px] text-dim">No voice</span> : (
                     <>
-                        {!hot && <ActionButton size="sm" variant={mine ? 'ghost' : 'primary'} aria-label="Talk on it" icon={<i className="fa-solid fa-microphone" />} onClick={() => { void ask('talk'); }} />}
+                        {!hot && <ActionButton size="sm" variant={mine ? 'ghost' : 'primary'} aria-label="Talk" icon={<i className="fa-solid fa-microphone" />} onClick={() => { void ask('talk'); }} />}
                         {!mine && <ActionButton size="sm" variant="ghost" aria-label="Listen" icon={<i className="fa-solid fa-headphones" />} onClick={() => { void ask('listen'); }} />}
                         {mine && <ActionButton size="sm" variant="ghost" aria-label="Leave" icon={<i className="fa-solid fa-right-from-bracket" />} onClick={() => { setAsked(null); stopListening(room); }} />}
                     </>
@@ -107,7 +107,7 @@ export default function OpRadioPanel({ operation, layout = 'card', className }: 
                     </span>
                 </span>
                 {unconfigured
-                    ? <span className="text-[11.5px] text-dim">Voice isn&apos;t set up for this org.</span>
+                    ? <span className="text-[11.5px] text-dim">Voice not set up</span>
                     : <span className="flex flex-wrap items-center gap-2">{buttons}</span>}
                 {refused && <p role="alert" className="basis-full text-[12px] text-risk">{refused}</p>}
             </section>
@@ -131,11 +131,11 @@ export default function OpRadioPanel({ operation, layout = 'card', className }: 
                 </span>
             </div>
             {unconfigured ? (
-                <p className="mt-2.5 text-[12px] text-dim">Voice isn&apos;t set up for this org.</p>
+                <p className="mt-2.5 text-[12px] text-dim">Voice not set up</p>
             ) : (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     {buttons}
-                    {hot && <span className="text-[11.5px] text-dim">Your push-to-talk speaks here.</span>}
+                    {hot && <span className="text-[11.5px] text-dim">Push-to-talk active</span>}
                 </div>
             )}
             {refused && <p role="alert" className="mt-2 text-[12px] text-risk">{refused}</p>}

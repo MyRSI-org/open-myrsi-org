@@ -6,7 +6,7 @@ import { CLIENT_EXTRA_VIEWS, NON_PLACE_LABELS, clientItemForView, consoleAddress
 import { linkTargetView, parseAddress } from '../lib/addressable';
 import { isNotificationLink } from '../lib/notificationSpine';
 import { RADIO_LINK } from '../lib/commsVoice';
-import { APP_VERSION, RELEASE_KEY } from '../lib/version';
+import { APP_VERSION } from '../lib/version';
 import { isRetiredPermission } from '../lib/retiredPermissions';
 import { permissionCatalogue } from './fixtures/permissionCatalogue';
 import { misplacedSidebarPaths } from './helpers/sidebarPaths';
@@ -128,14 +128,14 @@ describe('the permissions', () => {
 
 describe('the stamp', () => {
     it('each answer names the release line and the day it was checked, never a line newer than this build', () => {
-        const [major, minor] = RELEASE_KEY.split('.').map(Number);
+        const [major, minor] = APP_VERSION.split('.').map(Number);
         const patch = Number(APP_VERSION.split(/[.-]/)[2]);
         const today = new Date().toISOString().slice(0, 10);
         for (const a of HELP_ANSWERS) {
             // The release line (16.0), or the build the words were re-checked on (16.0.5, a release line of lib/changelog).
             expect(a.checked.line, a.id).toMatch(/^\d{1,3}\.\d{1,3}(?:\.\d{1,3})?$/);
             const [m, n, p] = a.checked.line.split('.').map(Number);
-            expect(m < major || (m === major && n <= minor), `${a.id}: ${a.checked.line} after ${RELEASE_KEY}`).toBe(true);
+            expect(m < major || (m === major && n <= minor), `${a.id}: ${a.checked.line} after ${APP_VERSION}`).toBe(true);
             if (p !== undefined && m === major && n === minor) expect(p <= patch, `${a.id}: ${a.checked.line} after ${APP_VERSION}`).toBe(true);
             expect(a.checked.on, a.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
             expect(Number.isNaN(new Date(`${a.checked.on}T00:00:00Z`).getTime()), a.id).toBe(false);

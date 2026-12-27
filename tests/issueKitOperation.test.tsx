@@ -164,7 +164,7 @@ describe('what the dialog offers', () => {
         dialog();
         await settle();
         expect(screen.queryByTestId('issue-kit-op')).toBeNull();
-        expect(screen.queryByText(/For an operation/)).toBeNull();
+        expect(screen.queryByText(/Operation/)).toBeNull();
         expect(asked).toEqual([]);
         cleanup();
 
@@ -172,7 +172,7 @@ describe('what the dialog offers', () => {
         h.features = { quartermaster: { enabled: true }, operations: { enabled: false } };
         dialog();
         await settle();
-        expect(screen.queryByText(/For an operation/)).toBeNull();
+        expect(screen.queryByText(/Operation/)).toBeNull();
         expect(asked).toEqual([]);
         cleanup();
 
@@ -180,7 +180,7 @@ describe('what the dialog offers', () => {
         h.viewer = () => ({ ...world.users[ID.qm], roleId: CLIENT_ROLE });
         dialog();
         await settle();
-        expect(screen.queryByText(/For an operation/)).toBeNull();
+        expect(screen.queryByText(/Operation/)).toBeNull();
         expect(asked).toEqual([]);
     });
 });
@@ -191,7 +191,7 @@ describe('A read that fails', () => {
         failing();
         const submitted = vi.fn();
         dialog(submitted);
-        expect((await screen.findByTestId('issue-kit-op-unavailable')).textContent).toContain('Couldn\'t read the operations');
+        expect((await screen.findByTestId('issue-kit-op-unavailable')).textContent).toContain('Couldn\'t load operations');
         expect(screen.queryByTestId('issue-kit-op')).toBeNull();
         const issue = screen.getByRole('button', { name: 'Issue' }) as HTMLButtonElement;
         expect(issue.disabled).toBe(false);

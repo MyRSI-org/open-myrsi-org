@@ -18,9 +18,9 @@ import { PEOPLE_OPS_UPDATE_EVENT } from '../lib/peopleOpsRealtime';
 // holds its checks as a compact checklist and every act under "What you can do" (the move on filled), the steps ahead are
 // dim rows saying what happens there, Close under "Other ways it ends"; every act and gate as before, hidden from who may
 // not use it. (B) A step that folds opens on its name as well as its count, in both layouts. A stage move is drawn at once
-// from the server's answer, before the case's own re-read lands; a refused one changes nothing. The case's interviews are
-// read once, though the list is drawn before the read lands. Before a conversation, the invitation is the one act that
-// books the interview.
+// from the server's answer, before case's own re-read lands; a refused one changes nothing. The case's interviews are read
+// once, though the list is drawn before the read lands. Before a conversation, the invitation is the one act that books the
+// interview.
 // =============================================================================
 
 const MIN = 60_000;
@@ -102,7 +102,7 @@ describe('a vetting case reads top to bottom as its procedure', () => {
         show(once(land(raw())), R);
         await waitFor(() => expect(within(step(2)).getByTestId('case-vetting-checks')).toBeInTheDocument());
         expect(screen.getByTestId('case-procedure')).toHaveAttribute('data-layout', 'checklist');
-        expect(screen.getByRole('heading', { level: 2, name: 'The steps' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: 'Stages' })).toBeInTheDocument();
         expect(states()).toEqual(['done', 'done', 'now', 'next']);
         // The done rows: their name, Done, the first its opening day, each its entries behind a fold.
         expect(screen.getByTestId('case-step-tag-0')).toHaveTextContent('Done');
@@ -115,7 +115,7 @@ describe('a vetting case reads top to bottom as its procedure', () => {
         await waitFor(() => expect(screen.getByTestId('case-vetting-done')).toHaveTextContent('3 of 4 done'));
         expect(within(step(2)).getByText('One Observation in March, closed.')).toBeInTheDocument();
         expect(within(step(2)).getByTestId('case-step-log-2')).toHaveTextContent('Panel is me and Mara.');
-        expect(within(step(2)).getByRole('heading', { name: 'What you can do' })).toBeInTheDocument();
+        expect(within(step(2)).getByRole('heading', { name: 'Actions' })).toBeInTheDocument();
         expect(actsIn(screen.getByTestId('case-step-acts-2'))).toEqual(['stage_next', 'stage_back']);
         // One act filled, the move on. Grant waits for Sign-off: nowhere on the file before it.
         expect(document.querySelector('[data-decision="stage_next"]')).toHaveAttribute('data-tone', 'primary');
@@ -123,12 +123,12 @@ describe('a vetting case reads top to bottom as its procedure', () => {
         expect(document.querySelector('[data-decision="vetting_refuse"]')).toHaveAttribute('data-tone', 'risk');
         // The step ahead: a dim row, Last, saying what happens there, no act on it.
         expect(screen.getByTestId('case-step-tag-3')).toHaveTextContent('Last');
-        expect(screen.getByTestId('case-step-ahead-3')).toHaveTextContent('Grant the clearance or refuse it.');
+        expect(screen.getByTestId('case-step-ahead-3')).toHaveTextContent('Grant or refuse clearance.');
         expect(actsIn(step(3))).toEqual([]);
         // Refuse and Close, under Other ways it ends.
         expect(actsIn(screen.getByTestId('case-ends'))).toEqual(['vetting_refuse', 'close']);
         // Whose move, and the level asked (the checks' own read, named from the org's levels), in the dossier.
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your move: finish the checks');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn: complete the checks');
         expect(screen.getByTestId('case-asked-level')).toHaveTextContent('Secret');
         // The checks and every step are classified content.
         expect(screen.getByTestId('case-vetting-checks')).toHaveAttribute('data-capture', 'classified');
@@ -141,7 +141,7 @@ describe('a vetting case reads top to bottom as its procedure', () => {
         expect(actsIn(screen.getByTestId('case-step-acts-3'))).toEqual(['vetting_grant', 'stage_back']);
         expect(document.querySelector('[data-decision="vetting_grant"]')).toHaveAttribute('data-tone', 'primary');
         expect(actsIn(screen.getByTestId('case-ends'))).toEqual(['vetting_refuse', 'close']);
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your move: grant or refuse');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn: grant or refuse');
     });
 
     it('hidden, never greyed: no checks and no act for one who is not a caseworker; read-only checks and no act for one who may not write', async () => {
@@ -300,7 +300,7 @@ describe('a stage move is drawn at once from the server\'s answer (the steps lag
         expect(screen.queryByText('Moved on to Sign-off.')).toBeNull();
     });
 
-    it('an application: the card is at the stage the server answered at once, before the case and the card are read again', async () => {
+    it('an application: the card is at the stage the server answered at once, before case and the card are read again', async () => {
         const STAGES = [
             { id: 's0', name: 'Review', stageType: 'review' }, { id: 's1', name: 'Screening', stageType: 'screening' },
             { id: 's2', name: 'Interview', stageType: 'conversation' }, { id: 's3', name: 'Decision', stageType: 'decision' },
@@ -324,7 +324,7 @@ describe('a stage move is drawn at once from the server\'s answer (the steps lag
         fireEvent.click(document.querySelector('[data-decision="application_next"]') as HTMLElement);
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:move_stage', { caseId: CASE_ID, toStageId: 's2', baseStageId: 's1' }));
         await waitFor(() => expect(states()).toEqual(['done', 'done', 'now', 'last']));
-        // Nothing read the card again yet: the case's own read has not landed.
+        // Nothing read the card again yet: case's own read has not landed.
         expect(readPipeline).toHaveBeenCalledTimes(1);
         // The next act sends the stage the server answered.
         expect(acts()).toContain('application_next');
@@ -333,7 +333,7 @@ describe('a stage move is drawn at once from the server\'s answer (the steps lag
 
 // ── The case's interviews read once ─────────────────────────────────────────────
 
-describe('the case\'s interviews are read once for one screen', () => {
+describe('case\'s interviews are read once for one screen', () => {
     it('the list drawn before the read lands waits on that read rather than reading again', async () => {
         const STAGES = [
             { id: 's0', name: 'Review', stageType: 'review' }, { id: 's1', name: 'Interview', stageType: 'conversation' }, { id: 's2', name: 'Decision', stageType: 'decision' },
@@ -342,7 +342,7 @@ describe('the case\'s interviews are read once for one screen', () => {
         const interviews = deferred<PeopleInterviewRow[]>();
         const loadInterviews = vi.fn(() => interviews.promise);
         const kit: InterviewKit = {
-            loadSheet: vi.fn(async () => { throw new Error('no sheet'); }), protocolOf: () => null, nameOf: () => 'A member',
+            loadSheet: vi.fn(async () => { throw new Error('no sheet'); }), protocolOf: () => null, nameOf: () => 'Member',
             loadInterviewers: vi.fn(async () => []), confirm: vi.fn(async () => true), onReschedule: vi.fn(), timeZone: 'UTC',
         };
         const support: ApplicationSupport = { readPipeline: vi.fn(async () => ({ stages: STAGES, row })), loadInterviews, interviewKit: kit, positionsOf: () => [], memberCount: 5, memberLimit: 50, cooldownDays: 30 };
@@ -384,9 +384,9 @@ describe('the checklist\'s model', () => {
     });
 
     it('a vetting step ahead says what happens there; the Now line names the move; other kinds say neither', () => {
-        expect(stepAhead('vetting', 'sign_off')).toBe('Grant the clearance or refuse it.');
+        expect(stepAhead('vetting', 'sign_off')).toBe('Grant or refuse clearance.');
         expect(stepAhead('conduct', 'finding')).toBeNull();
-        expect(stepVerb('vetting', 'panel')).toBe('finish the checks');
+        expect(stepVerb('vetting', 'panel')).toBe('complete the checks');
         expect(stepVerb('conduct', 'reported')).toBeNull();
         expect(stepVerb('vetting', null)).toBeNull();
     });

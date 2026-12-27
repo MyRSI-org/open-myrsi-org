@@ -75,7 +75,7 @@ function op(over: Partial<HydratedOperation> = {}): HydratedOperation {
         id: 'op-1', name: 'OP THRESHER', ownerId: 1, organizationId: 'org-host', status: OperationStatus.Concluded,
         tracksUec: true, totalUec: 1000, totalCosts: 0, payoutMode: 'equal', settleReadyAt: iso(CLOSED), settledAt: null,
         activeStartTime: iso(CLOSED - 118 * MIN), activeEndTime: iso(CLOSED), debriefLocksAt: iso(CLOSED + 14 * DAY),
-        aarSummary: 'The operation ran for 1h 58m. 3 members took a seat.',
+        aarSummary: 'The operation ran for 1h 58m. 3 members seated.',
         viewer: { staff: true, deputy: false, onRoster: true },
         participants: [participant(1, 'Rhea Voss'), participant(2, 'Kael Drexler'), participant(7, 'Mira Sovik'), participant(6, 'Odis Vane', { attendanceStatus: 'Registered' })],
         log: [
@@ -144,7 +144,7 @@ describe('facts the server could not read never read zero', () => {
         expect(screen.queryByTestId('debrief-facts')).toBeNull();
         expect(screen.getByTestId('debrief-headline')).not.toHaveTextContent(/took a seat|ran /i);
         expect(within(screen.getByTestId('debrief-who-flew')).queryByText(/from seat claims/i)).toBeNull();
-        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/\b0 took a seat\b|Never seated\s*0/);
+        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/\b0 seated\b|Never seated\s*0/);
     });
 
     it('before the detail lands, the facts read "Reading the debrief", not zeros', () => {
@@ -159,7 +159,7 @@ describe('facts the server could not read never read zero', () => {
         expect(tiles).toHaveTextContent('1:58');
         expect(tiles).toHaveTextContent('3');
         expect(tiles).toHaveTextContent('2/3');
-        expect(screen.getByTestId('debrief-headline')).toHaveTextContent('Closed 12m ago · ran 1h 58m · 3 took a seat');
+        expect(screen.getByTestId('debrief-headline')).toHaveTextContent('Closed 12m ago · ran 1h 58m · 3 seated');
     });
 });
 
@@ -169,12 +169,12 @@ describe('Debrief entries the server could not read are said so, never drawn as 
 
     it('both questions, the actions and the contributions each say they could not load them — no chips, no list, nothing to add', () => {
         render(<DebriefPhase operation={unread()} />);
-        for (const id of PANELS) expect(within(screen.getByTestId(id)).getByText(/^Couldn't read /), id).toBeInTheDocument();
+        for (const id of PANELS) expect(within(screen.getByTestId(id)).getByText(/^Couldn't load /), id).toBeInTheDocument();
         expect(screen.queryAllByTestId('debrief-chip')).toEqual([]);
-        expect(screen.queryByText('Nothing in the log to suggest.')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Write your own' })).toBeNull();
+        expect(screen.queryByText('No suggestions')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add entry' })).toBeNull();
         expect(screen.queryByRole('button', { name: /Add an action/ })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an observation' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add observation' })).toBeNull();
     });
 
     it('Try again asks the shell to read the detail again', () => {
@@ -186,7 +186,7 @@ describe('Debrief entries the server could not read are said so, never drawn as 
     it('a member is told too: an unread question is never just missing', () => {
         asMember(7);
         render(<DebriefPhase operation={unread({ viewer: memberView })} />);
-        for (const id of PANELS) expect(within(screen.getByTestId(id)).getByText(/^Couldn't read /), id).toBeInTheDocument();
+        for (const id of PANELS) expect(within(screen.getByTestId(id)).getByText(/^Couldn't load /), id).toBeInTheDocument();
     });
 });
 
@@ -210,7 +210,7 @@ describe('the lock', () => {
     it('an open debrief says when it locks, in the headline and the rail', () => {
         render(<DebriefPhase operation={op()} />);
         expect(screen.getByTestId('debrief-headline')).toHaveTextContent(`locks D(${iso(CLOSED + 14 * DAY).slice(0, 10)}) (14 days)`);
-        expect(screen.getByTestId('debrief-lock-note')).toHaveTextContent(/Locks D\(.*\)\. After that nothing here can be edited/);
+        expect(screen.getByTestId('debrief-lock-note')).toHaveTextContent(/Locks D\(.*\)\. Open actions can still be completed after that/);
         expect(screen.queryByTestId('debrief-locked')).toBeNull();
     });
 
@@ -219,7 +219,7 @@ describe('the lock', () => {
         const lockedAt = CLOSED - 60 * MIN;
         render(<DebriefPhase operation={op({ viewer: memberView, debriefLocksAt: iso(lockedAt), debrief: { ...op().debrief!, locked: true, locksAt: iso(lockedAt) } })} />);
         expect(screen.getByTestId('debrief-locked')).toHaveTextContent(`Debrief locked D(${iso(lockedAt).slice(0, 10)}). It can't be edited.`);
-        expect(screen.queryByRole('button', { name: 'Add an observation' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add observation' })).toBeNull();
         expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
         expect(screen.getByRole('button', { name: 'Mark done: Name the medical escort' })).toBeInTheDocument();
     });
@@ -227,12 +227,12 @@ describe('the lock', () => {
     it('locked, the staff lose every debrief write too (edit, picks, actions, marks, observations)', () => {
         const lockedAt = CLOSED - 60 * MIN;
         render(<DebriefPhase operation={op({ debriefLocksAt: iso(lockedAt), debrief: { ...op().debrief!, locked: true, locksAt: iso(lockedAt) } })} />);
-        expect(screen.queryByRole('button', { name: 'Edit what happened' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an action and assign it' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Write your own' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit summary' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add entry' })).toBeNull();
         expect(screen.queryAllByRole('button', { pressed: false })).toHaveLength(0);
         expect(screen.queryByRole('button', { name: /^Attendance for/ })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an observation' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add observation' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
     });
 });
@@ -241,17 +241,17 @@ describe('contributions by role', () => {
     it('a member adds an observation, removes their own and nobody else\'s, and sees no staff control', async () => {
         asMember(7);
         render(<DebriefPhase operation={op({ viewer: memberView })} />);
-        expect(screen.queryByRole('button', { name: 'Edit what happened' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Write your own' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an action and assign it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit summary' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add entry' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
         expect(screen.queryAllByRole('button', { pressed: false })).toHaveLength(0);
         expect(screen.queryByRole('button', { name: /^Attendance for/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Withdraw/ })).toBeNull();
-        expect(screen.getByRole('button', { name: 'Remove the observation: Radar clutter made spacing useless' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Remove the observation: My net dropped on quantum' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Remove observation: Radar clutter made spacing useless' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Remove observation: My net dropped on quantum' })).toBeNull();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Add an observation' }));
-        fireEvent.change(screen.getByLabelText('Your observation'), { target: { value: 'Comms were clean' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add observation' }));
+        fireEvent.change(screen.getByLabelText('Observation'), { target: { value: 'Comms were clean' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add' })); });
         expect(h.ops.addContribution).toHaveBeenCalledWith('op-1', { category: 'observation', content: 'Comms were clean' });
         expect(refreshes).toEqual(['op-1']);
@@ -284,8 +284,8 @@ describe('contributions by role', () => {
         h.ops.addContribution.mockRejectedValueOnce(new Error('A contribution is 1-1000 characters. (ref: 7f3a)'));
         render(<DebriefPhase operation={op()} />);
         const keep = within(screen.getByTestId('debrief-picks-sustain'));
-        fireEvent.click(keep.getByRole('button', { name: 'Write your own' }));
-        fireEvent.change(keep.getByLabelText('Something to keep doing'), { target: { value: 'Escort discipline' } });
+        fireEvent.click(keep.getByRole('button', { name: 'Add entry' }));
+        fireEvent.change(keep.getByLabelText('What went well'), { target: { value: 'Escort discipline' } });
         await act(async () => { fireEvent.click(keep.getByRole('button', { name: 'Add' })); });
         expect(h.ops.addContribution).toHaveBeenCalledWith('op-1', { category: 'sustain', content: 'Escort discipline' });
         expect(keep.getByRole('alert')).toHaveTextContent('A contribution is 1-1000 characters.');
@@ -298,12 +298,12 @@ describe('a debrief action: added, done, withdrawn', () => {
     const eligibleAre = (seat: number[], saturated = false) => h.rpcAction.mockImplementation(async (...args: unknown[]) =>
         (args[0] === 'operation:get_eligible_members' ? { seat, saturated } : null));
     const openForm = () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Add an action and assign it' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
         return within(screen.getByTestId('debrief-action-form'));
     };
     const openPicker = async (form: ReturnType<typeof openForm>) => {
-        fireEvent.click(form.getByLabelText('Who it lands on'));
-        return screen.findByRole('dialog', { name: 'Who it lands on' });
+        fireEvent.click(form.getByLabelText('Assignee'));
+        return screen.findByRole('dialog', { name: 'Assignee' });
     };
     const offered = (dialog: HTMLElement) => Array.from(dialog.querySelectorAll('button[aria-pressed]')).map((b) => b.querySelector('[data-chip-name]')?.textContent);
 
@@ -316,11 +316,11 @@ describe('a debrief action: added, done, withdrawn', () => {
         expect(h.rpcAction).not.toHaveBeenCalledWith('operation:get_eligible_members', expect.anything());
         const picker = await openPicker(form);
         expect(h.rpcAction).toHaveBeenCalledWith('operation:get_eligible_members', { operationId: 'op-1' });
-        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'pell' } });
+        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'pell' } });
         await waitFor(() => expect(offered(picker)).toEqual(['Pell Amaro']));
         fireEvent.click(within(picker).getByRole('button', { name: /^Pell Amaro/ }));
-        expect(screen.queryByRole('dialog', { name: 'Who it lands on' })).toBeNull();
-        expect(form.getByLabelText('Who it lands on')).toHaveAccessibleName('Who it lands on: Pell Amaro');
+        expect(screen.queryByRole('dialog', { name: 'Assignee' })).toBeNull();
+        expect(form.getByLabelText('Assignee')).toHaveAccessibleName('Assignee: Pell Amaro');
         await act(async () => { fireEvent.click(form.getByRole('button', { name: 'Assign' })); });
         expect(h.ops.addAction).toHaveBeenCalledWith('op-1', { text: 'Run a comms check', assigneeId: 9 });
         expect(refreshes).toEqual(['op-1']);
@@ -339,9 +339,9 @@ describe('a debrief action: added, done, withdrawn', () => {
             await waitFor(() => expect(offered(picker)).toHaveLength(12));
             expect(offered(picker)).toEqual(['Kael Drexler', 'Mira Sovik', 'Odis Vane', 'Crew 100', 'Crew 101', 'Crew 102', 'Crew 103', 'Crew 104', 'Crew 105', 'Crew 106', 'Crew 107', 'Crew 108']);
             expect(within(picker).getByRole('button', { name: /^Kael Drexler/ })).toHaveTextContent('On this operation');
-            fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'rhea' } });
+            fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'rhea' } });
             expect(offered(picker)).toEqual([]);
-            expect(within(picker).getByText('Nobody matches.')).toBeInTheDocument();
+            expect(within(picker).getByText('No results')).toBeInTheDocument();
         } finally {
             roster.splice(5);
         }
@@ -357,7 +357,7 @@ describe('a debrief action: added, done, withdrawn', () => {
         });
         render(<DebriefPhase operation={op()} />);
         const picker = await openPicker(openForm());
-        expect(await within(picker).findByText("Couldn't check who can take it.")).toBeInTheDocument();
+        expect(await within(picker).findByText("Couldn't load eligible members")).toBeInTheDocument();
         expect(offered(picker)).toEqual([]);
         await act(async () => { fireEvent.click(within(picker).getByRole('button', { name: 'Try again' })); });
         await waitFor(() => expect(offered(picker)).toEqual(['Pell Amaro']));
@@ -367,7 +367,7 @@ describe('a debrief action: added, done, withdrawn', () => {
         eligibleAre([9], true);
         render(<DebriefPhase operation={op()} />);
         const cut = await openPicker(openForm());
-        expect(await within(cut).findByText('Not everyone could be checked, so someone may be missing.')).toBeInTheDocument();
+        expect(await within(cut).findByText('List may be incomplete.')).toBeInTheDocument();
     });
 
     it('an assignee who cannot open the operation is refused in the server\'s words, under the picker', async () => {
@@ -380,7 +380,7 @@ describe('a debrief action: added, done, withdrawn', () => {
         fireEvent.click(await within(picker).findByRole('button', { name: /^Pell Amaro/ }));
         await act(async () => { fireEvent.click(form.getByRole('button', { name: 'Assign' })); });
         expect(form.getByRole('alert')).toHaveTextContent("They can't open this operation, so they wouldn't see it.");
-        expect(form.getByLabelText('Who it lands on')).toHaveAttribute('aria-invalid', 'true');
+        expect(form.getByLabelText('Assignee')).toHaveAttribute('aria-invalid', 'true');
         expect(refreshes).toEqual([]);
     });
 
@@ -407,7 +407,7 @@ describe('a debrief action: added, done, withdrawn', () => {
     it('the staff withdraw an open one, after asking', async () => {
         render(<DebriefPhase operation={op()} />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Withdraw: Name the medical escort' })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw this action?', message: "It comes off the debrief and off Kael Drexler's list." }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw this action?', message: "Removed from the debrief and Kael Drexler's list." }));
         expect(h.ops.deleteContribution).toHaveBeenCalledWith('op-1', 31);
         h.ops.deleteContribution.mockClear();
         h.confirm.mockImplementationOnce(async () => false);
@@ -420,11 +420,11 @@ describe('who flew, and the commander\'s marks', () => {
     it('lists the seat log\'s rows and the never-seated; the staff mark the unmarked', async () => {
         render(<DebriefPhase operation={op()} />);
         const panel = within(screen.getByTestId('debrief-who-flew'));
-        expect(panel.getByText('4 · 3 took a seat')).toBeInTheDocument();
+        expect(panel.getByText('4 · 3 seated')).toBeInTheDocument();
         expect(screen.getByTestId('who-flew-2')).toHaveTextContent('Escort Lead · 1:58');
         expect(screen.getByTestId('who-flew-6')).toHaveTextContent(/No seat · 0:38(?! on)/);
         // Excused is one step away on a member who never sat (the one-tap marks are opDebriefUnseated's).
-        fireEvent.click(panel.getByRole('button', { name: 'More marks for Odis Vane' }));
+        fireEvent.click(panel.getByRole('button', { name: 'More options for Odis Vane' }));
         await act(async () => { fireEvent.click(screen.getByRole('menuitemradio', { name: 'Excused' })); });
         expect(h.ops.updateOperationParticipant).toHaveBeenCalledWith('op-1', 6, { attendanceStatus: 'Excused' });
         expect(panel.getByRole('button', { name: 'Attendance for Kael Drexler: Attended' })).toBeInTheDocument();
@@ -434,9 +434,9 @@ describe('who flew, and the commander\'s marks', () => {
 describe('what happened (staff edit, before the lock)', () => {
     it('saves the paragraph through save_debrief as it is typed: a pause sends it, with no Save button', async () => {
         render(<DebriefPhase operation={op()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-        fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'Escorted the hull in.' } });
+        fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'Escorted the hull in.' } });
         await waitFor(() => expect(h.ops.saveDebrief).toHaveBeenCalledWith('op-1', 'Escorted the hull in.'), { timeout: timeBudget(2000) });
         await waitFor(() => expect(refreshes).toEqual(['op-1']));
         await waitFor(() => expect(screen.getByTestId('order-text-editor')).toHaveTextContent('Saved'));
@@ -445,11 +445,11 @@ describe('what happened (staff edit, before the lock)', () => {
     it('Done closes it once saved and shows the paragraph as saved until the read brings it; a refusal keeps it open in the server\'s words', async () => {
         h.ops.saveDebrief.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'OP_LOCKED', body: { message: 'The debrief is locked.' } }));
         render(<DebriefPhase operation={op()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
-        fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'Escorted the hull in.' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
+        fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'Escorted the hull in.' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
         await waitFor(() => expect(screen.getByTestId('order-text-editor')).toHaveTextContent('The debrief is locked.'));
-        fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'Escorted the hull home.' } });
+        fireEvent.change(screen.getByLabelText('Summary'), { target: { value: 'Escorted the hull home.' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
         await waitFor(() => expect(screen.queryByTestId('order-text-editor')).toBeNull());
         expect(h.ops.saveDebrief).toHaveBeenLastCalledWith('op-1', 'Escorted the hull home.');
@@ -466,17 +466,17 @@ describe('Draft with AI never stores over the written debrief unseen', () => {
     it('the draft comes in held: no pause or leaving the box stores it, and Undo the draft puts the written words back with no write', async () => {
         drafted();
         render(<DebriefPhase operation={op({ aarSummary: 'Our own words: the escort held.' })} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
-        const box = screen.getByLabelText('What happened');
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
+        const box = screen.getByLabelText('Summary');
         expect(box).toHaveValue('Our own words: the escort held.');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Draft with AI/ })); });
         await waitFor(() => expect(box).toHaveValue('Machine words about the run.'));
         fireEvent.blur(box);
         await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
         expect(h.ops.saveDebrief).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Undo the draft' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
         expect(box).toHaveValue('Our own words: the escort held.');
-        expect(screen.queryByRole('button', { name: 'Undo the draft' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
         await waitFor(() => expect(screen.queryByTestId('order-text-editor')).toBeNull());
         expect(h.ops.saveDebrief).not.toHaveBeenCalled();
@@ -485,9 +485,9 @@ describe('Draft with AI never stores over the written debrief unseen', () => {
     it('a draft left in the box when the editor goes (the tab left) is never stored', async () => {
         drafted();
         const view = render(<DebriefPhase operation={op({ aarSummary: 'Our own words: the escort held.' })} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Draft with AI/ })); });
-        await waitFor(() => expect(screen.getByLabelText('What happened')).toHaveValue('Machine words about the run.'));
+        await waitFor(() => expect(screen.getByLabelText('Summary')).toHaveValue('Machine words about the run.'));
         view.unmount();
         await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
         expect(h.ops.saveDebrief).not.toHaveBeenCalled();
@@ -496,9 +496,9 @@ describe('Draft with AI never stores over the written debrief unseen', () => {
     it('Done stores the draft, as chosen', async () => {
         drafted();
         render(<DebriefPhase operation={op({ aarSummary: 'Our own words: the escort held.' })} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Draft with AI/ })); });
-        await waitFor(() => expect(screen.getByLabelText('What happened')).toHaveValue('Machine words about the run.'));
+        await waitFor(() => expect(screen.getByLabelText('Summary')).toHaveValue('Machine words about the run.'));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Done' })); });
         await waitFor(() => expect(screen.queryByTestId('order-text-editor')).toBeNull());
         expect(h.ops.saveDebrief).toHaveBeenCalledTimes(1);
@@ -514,8 +514,8 @@ describe('Draft with AI while a typed save waits behind one in flight', () => {
         const first = new Promise<void>((res) => { land = res; });
         h.ops.saveDebrief = vi.fn().mockImplementationOnce(() => first).mockImplementation(async () => undefined);
         const { unmount } = render(<DebriefPhase operation={op({ aarSummary: 'Our own words.' })} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
-        const box = screen.getByLabelText('What happened');
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
+        const box = screen.getByLabelText('Summary');
         fireEvent.change(box, { target: { value: 'Our own words: the escort held.' } });
         await act(async () => { await new Promise((r) => setTimeout(r, timeBudget(900))); });
         expect(h.ops.saveDebrief).toHaveBeenCalledTimes(1);
@@ -534,9 +534,9 @@ describe('Draft with AI while a typed save waits behind one in flight', () => {
 describe('readOnly (the shell\'s dimmed preview) and an operation that has not closed', () => {
     it('readOnly draws no write anywhere, staff or not', () => {
         render(<DebriefPhase operation={op()} readOnly />);
-        expect(screen.queryByRole('button', { name: 'Edit what happened' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an action and assign it' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add an observation' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit summary' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add action' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add observation' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Mark done|^Withdraw|^Remove|^Attendance for/ })).toBeNull();
         expect(screen.queryAllByRole('button', { pressed: false })).toHaveLength(0);
         fireEvent.click(screen.getByTestId('open-ledger'));
@@ -550,7 +550,7 @@ describe('readOnly (the shell\'s dimmed preview) and an operation that has not c
         fireEvent.click(screen.getByTestId('open-ledger'));
         expect(screen.getByTestId('debrief-phase')).toHaveAttribute('data-view', 'ledger');
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('OP THRESHER · ledger');
-        fireEvent.click(screen.getByRole('button', { name: 'Back to the debrief' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Back to debrief' }));
         expect(screen.getByTestId('debrief-phase')).toHaveAttribute('data-view', 'debrief');
     });
 
@@ -580,13 +580,13 @@ describe('the payout side opens from the debrief', () => {
 // -----------------------------------------------------------------------------------------------
 describe('review: seats the log cannot vouch for are never claimed', () => {
     // What the server sends for an operation with no seat event (lib/db/opDebrief.ts over an empty log).
-    const emptyLogFacts = { ranMinutes: 118, tookASeat: 0, neverSeated: 4, late: 0, phasesDone: 2, phasesTotal: 3, paragraph: 'The operation ran for 1h 58m. Nobody took a seat. 4 members on the roster never took a seat. 2 of 3 phases were completed.' };
+    const emptyLogFacts = { ranMinutes: 118, tookASeat: 0, neverSeated: 4, late: 0, phasesDone: 2, phasesTotal: 3, paragraph: 'The operation ran for 1h 58m. Nobody seated. 4 members on the roster never seated. 2 of 3 phases were completed.' };
 
     it('closed before v16 with nothing written: the paragraph says how long it ran and the phases — never "Nobody took a seat"', () => {
         render(<DebriefPhase operation={op({ aarSummary: undefined, debriefLocksAt: null, activeEndTime: iso(NOW - 2 * DAY), debrief: { locksAt: null, locked: false, logged: false, vouched: false, facts: emptyLogFacts, whoFlew: [], neverSeated: [] } })} />);
         const what = screen.getByTestId('debrief-what-happened');
         expect(what).toHaveTextContent('The operation ran for 1h 58m. 2 of 3 phases were completed.');
-        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody took a seat|never took a seat/i);
+        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody seated|never seated/i);
         expect(screen.getAllByText(DEBRIEF_COPY.seatsNotLogged).length).toBeGreaterThanOrEqual(1);
     });
 
@@ -596,7 +596,7 @@ describe('review: seats the log cannot vouch for are never claimed', () => {
             aarSummary: emptyLogFacts.paragraph, shipSlots: heldSlots,
             debrief: { locksAt: iso(CLOSED + 14 * DAY), locked: false, logged: false, vouched: false, facts: emptyLogFacts, whoFlew: [], neverSeated: [1, 2, 6, 7].map((userId) => ({ userId, rosterMinutes: 118 })) },
         })} />);
-        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody took a seat|never took a seat/i);
+        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody seated|never seated/i);
         expect(within(screen.getByTestId('debrief-who-flew')).getByText(DEBRIEF_COPY.seatsNotLogged)).toBeInTheDocument();
         expect(screen.getByTestId('debrief-headline')).not.toHaveTextContent(/took a seat/);
     });
@@ -608,7 +608,7 @@ describe('review: seats the log cannot vouch for are never claimed', () => {
             aarSummary: undefined, shipSlots: [],
             debrief: { locksAt: iso(CLOSED + 14 * DAY), locked: false, logged: false, vouched: false, facts: unvouched, whoFlew: [], neverSeated: [1, 2, 6, 7].map((userId) => ({ userId, rosterMinutes: 118 })) },
         })} />);
-        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody took a seat|never took a seat/i);
+        expect(screen.getByTestId('debrief-phase')).not.toHaveTextContent(/Nobody seated|never seated/i);
         expect(within(screen.getByTestId('debrief-who-flew')).getByText(DEBRIEF_COPY.seatsNotLogged)).toBeInTheDocument();
         expect(screen.getByTestId('debrief-headline')).not.toHaveTextContent(/took a seat/);
         expect(within(screen.getByTestId('debrief-facts')).getAllByText('·').length).toBe(2);
@@ -660,12 +660,12 @@ describe('review: the picked chips lead, and a tap moves its chip at once', () =
 describe('review: the contributions read in 9g\'s words', () => {
     it('"Any participant can add an observation until the debrief locks. Two have."', () => {
         render(<DebriefPhase operation={op()} />);
-        expect(screen.getByTestId('contributions-lead')).toHaveTextContent(/^Any participant can add an observation until the debrief locks\. Two have\.$/);
+        expect(screen.getByTestId('contributions-lead')).toHaveTextContent(/^Open to all participants until the debrief locks\. 2 so far\.$/);
     });
 
     it('none read: the count is not said', () => {
         render(<DebriefPhase operation={op({ aarEntries: [] })} />);
-        expect(screen.getByTestId('contributions-lead')).toHaveTextContent(/^Any participant can add an observation until the debrief locks\.$/);
+        expect(screen.getByTestId('contributions-lead')).toHaveTextContent(/^Open to all participants until the debrief locks\.$/);
     });
 });
 
@@ -680,9 +680,9 @@ describe('who flew: a glance in the rail, the whole list in the wide column (202
         render(<DebriefPhase operation={nine()} />);
         expect(screen.getByTestId('debrief-who-flew')).toHaveAttribute('data-mode', 'glance');
         expect(ids()).toEqual(['who-flew-6', 'who-flew-1', 'who-flew-2', 'who-flew-7', 'who-flew-9', 'who-flew-14']);
-        expect(panel().getByText('9 · 8 took a seat')).toBeInTheDocument();
+        expect(panel().getByText('9 · 8 seated')).toBeInTheDocument();
         expect(panel().queryByRole('search')).toBeNull();
-        expect(panel().queryByRole('navigation', { name: 'Who flew pages' })).toBeNull();
+        expect(panel().queryByRole('navigation', { name: 'Attendance pages' })).toBeNull();
         expect(panel().getByRole('button', { name: 'All 9 →' })).toBeInTheDocument();
     });
 
@@ -692,15 +692,15 @@ describe('who flew: a glance in the rail, the whole list in the wide column (202
         const whole = screen.getByTestId('debrief-who-flew');
         expect(whole).toHaveAttribute('data-mode', 'all');
         // The wide column, not the rail: the rail holds the contributions alone now.
-        expect(within(screen.getByRole('complementary', { name: 'Who flew and contributions' })).queryByTestId('debrief-who-flew')).toBeNull();
+        expect(within(screen.getByRole('complementary', { name: 'Attendance and contributions' })).queryByTestId('debrief-who-flew')).toBeNull();
         expect(document.activeElement).toBe(whole);
         expect(ids()).toEqual(['who-flew-6', 'who-flew-1', 'who-flew-2', 'who-flew-7', 'who-flew-9', 'who-flew-11', 'who-flew-12', 'who-flew-13', 'who-flew-14']);
-        expect(panel().getByRole('navigation', { name: 'Who flew pages' })).toHaveTextContent('9 members');
+        expect(panel().getByRole('navigation', { name: 'Attendance pages' })).toHaveTextContent('9 members');
         fireEvent.click(panel().getByRole('button', { name: 'Joined late 1' }));
         expect(ids()).toEqual(['who-flew-14']);
         fireEvent.click(panel().getByRole('button', { name: 'No seat 1' }));
         expect(ids()).toEqual(['who-flew-6']);
-        fireEvent.click(panel().getByRole('button', { name: /^Everyone/ }));
+        fireEvent.click(panel().getByRole('button', { name: /^All/ }));
         expect(ids()).toHaveLength(9);
         fireEvent.click(panel().getByRole('button', { name: 'Show fewer' }));
         expect(screen.getByTestId('debrief-who-flew')).toHaveAttribute('data-mode', 'glance');
@@ -715,7 +715,7 @@ describe('who flew: a glance in the rail, the whole list in the wide column (202
             debrief: { ...op().debrief!, whoFlew: [...many, late], neverSeated: [{ userId: 6, rosterMinutes: 38 }] },
         })} />);
         fireEvent.click(panel().getByRole('button', { name: /^All \d+ →$/ }));
-        fireEvent.change(panel().getByRole('searchbox', { name: 'Find who flew' }), { target: { value: 'crew 2' } });
+        fireEvent.change(panel().getByRole('searchbox', { name: 'Search attendance' }), { target: { value: 'crew 2' } });
         expect(panel().getByRole('button', { name: 'No seat 0' })).toBeInTheDocument();
         expect(panel().getByRole('button', { name: 'Joined late 0' })).toBeInTheDocument();
     });
@@ -730,7 +730,7 @@ describe('the layout: the rail reaches the page header', () => {
         const phase = screen.getByTestId('debrief-phase');
         const columns = screen.getByTestId('debrief-columns');
         const main = screen.getByTestId('debrief-main');
-        const rail = screen.getByRole('complementary', { name: 'Who flew and contributions' });
+        const rail = screen.getByRole('complementary', { name: 'Attendance and contributions' });
         // The two columns are all the phase draws: the rail starts level with the main column, straight under the tabs.
         expect(Array.from(phase.children)).toEqual([columns]);
         expect(Array.from(columns.children)).toEqual([main, rail]);

@@ -6,10 +6,9 @@ import { encodeWeek, projectProfile, type MemberProfileRow } from '../lib/member
 import SelfProfilePrompts from '../components/views/personnel/profile/SelfProfilePrompts';
 
 // =============================================================================
-// The new member's three prompts. "Add a callsign" · "Add a line about you" · "Mark your usual
-// days": one tap takes the member to that field, a prompt goes once its field is SAVED (a draft
-// answers nothing), the row goes with the last one, and only the member themselves ever sees
-// them.
+// The new member's three prompts. "Add callsign" · "Add about" · "Set usual days": one tap takes
+// the member to that field, a prompt goes once its field is SAVED (a draft answers nothing), the
+// row goes with the last one, and only the member themselves ever sees them.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -39,7 +38,7 @@ const EMPTY_ROW: MemberProfileRow = {
 const ownOf = (row: Partial<MemberProfileRow> = {}): OwnMemberProfile =>
     projectProfile({ ...EMPTY_ROW, ...row }, { self: true, timezone: 'UTC', now: NOW });
 
-const PROMPTS = ['Add a callsign', 'Add a line about you', 'Mark your usual days'];
+const PROMPTS = ['Add callsign', 'Add about', 'Set usual days'];
 const promptNames = () => {
     const row = screen.queryByTestId('profile-prompts');
     return row ? within(row).getAllByRole('button').map((b) => b.textContent) : [];
@@ -59,17 +58,17 @@ describe('which prompts show', () => {
 
     it('each goes once its field is stored — whether or not it is shown', () => {
         render(<SelfProfilePrompts own={ownOf({ callsign: 'Magpie' })} onPick={vi.fn()} />);
-        expect(promptNames()).toStrictEqual(['Add a line about you', 'Mark your usual days']);
+        expect(promptNames()).toStrictEqual(['Add about', 'Set usual days']);
     });
 
     it('a hidden intro still answers its prompt; a week note alone answers the days', () => {
         render(<SelfProfilePrompts own={ownOf({ intro: 'Salvage.', intro_shown: false, week_note: 'Evenings' })} onPick={vi.fn()} />);
-        expect(promptNames()).toStrictEqual(['Add a callsign']);
+        expect(promptNames()).toStrictEqual(['Add callsign']);
     });
 
     it('marked days answer the week prompt', () => {
         render(<SelfProfilePrompts own={ownOf({ week_days: encodeWeek([0, 0, 0, 0, 1, 1, 0]) })} onPick={vi.fn()} />);
-        expect(promptNames()).toStrictEqual(['Add a callsign', 'Add a line about you']);
+        expect(promptNames()).toStrictEqual(['Add callsign', 'Add about']);
     });
 
     it('with all three answered the row is gone', () => {
@@ -88,22 +87,22 @@ describe('which prompts show', () => {
 describe('on the Profile tab', () => {
     it('one tap puts the member in the field: the callsign, the intro, Monday', () => {
         render(<ProfileTab userId={7} isSelf profile={ownOf()} onSaved={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Add a callsign' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add callsign' }));
         expect(document.activeElement).toBe(screen.getByLabelText('Callsign'));
-        fireEvent.click(screen.getByRole('button', { name: 'Add a line about you' }));
-        expect(document.activeElement).toBe(screen.getByLabelText('About you'));
-        fireEvent.click(screen.getByRole('button', { name: 'Mark your usual days' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add about' }));
+        expect(document.activeElement).toBe(screen.getByLabelText('About'));
+        fireEvent.click(screen.getByRole('button', { name: 'Set usual days' }));
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Monday: not marked' }));
     });
 
     it('a draft answers nothing; the save (leaving the field) does', async () => {
         render(<ProfileTab userId={7} isSelf profile={ownOf()} onSaved={vi.fn()} />);
         fireEvent.change(screen.getByLabelText('Callsign'), { target: { value: 'Magpie' } });
-        expect(promptNames()).toContain('Add a callsign');
+        expect(promptNames()).toContain('Add callsign');
         await act(async () => {
             fireEvent.blur(screen.getByLabelText('Callsign'));
         });
-        expect(promptNames()).toStrictEqual(['Add a line about you', 'Mark your usual days']);
+        expect(promptNames()).toStrictEqual(['Add about', 'Set usual days']);
     });
 
     it('never on somebody else\'s profile', () => {
@@ -112,9 +111,9 @@ describe('on the Profile tab', () => {
         PROMPTS.forEach((p) => expect(screen.queryByText(p)).toBeNull());
     });
 
-    it('never in the "See it as others do" preview', () => {
+    it('never in the "Preview" preview', () => {
         render(<ProfileTab userId={7} isSelf profile={ownOf()} onSaved={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'See it as others do' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
         expect(screen.queryByTestId('profile-prompts')).toBeNull();
     });
 });

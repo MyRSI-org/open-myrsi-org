@@ -53,19 +53,19 @@ describe('the page', () => {
 
     it('says whether a key is saved, and never shows a key field', () => {
         mount();
-        expect(screen.getByTestId('ai-key-saved')).toHaveTextContent('Your own key is saved.');
+        expect(screen.getByTestId('ai-key-saved')).toHaveTextContent('API key saved');
         expect(screen.queryByLabelText(/key/i)).toBeNull();
         expect(document.querySelector('input[type="password"]')).toBeNull();
         cleanup();
         h.home = homeWith('not_set_up');
         mount();
-        expect(screen.getByTestId('ai-key-missing')).toHaveTextContent('No AI key yet.');
+        expect(screen.getByTestId('ai-key-missing')).toHaveTextContent('No API key');
     });
 
     it('a failed read says it could not check, with Try again, never "No AI key"', () => {
         h.home = { status: 'error' };
         mount();
-        expect(screen.getByTestId('ai-key-unread')).toHaveTextContent('Couldn’t check the key.');
+        expect(screen.getByTestId('ai-key-unread')).toHaveTextContent('Couldn’t check the API key.');
         expect(screen.queryByTestId('ai-key-missing')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(h.retry).toHaveBeenCalled();

@@ -24,14 +24,14 @@ const USED: Readonly<Record<JoinedList, ReadonlyArray<readonly [page: string, ..
 
 const PAGE = 500;
 const QUANTITY_MAX = 1_000_000;
-const HALF_WAY = 'Not everything could be moved, so both entries are still there. Join them again to finish.';
+const HALF_WAY = 'Merge incomplete. Both entries still exist. Merge them again to finish.';
 
 /** Every row a filter finds, a page at a time: an answer cut short would leave a row behind. */
 async function every<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
     const out: T[] = [];
     for (;;) {
         const { data, error } = await page(out.length, out.length + PAGE - 1);
-        handleSupabaseError({ error, message: 'The entries could not be read. Nothing was joined.' });
+        handleSupabaseError({ error, message: "Couldn't read the entries. Nothing was merged." });
         const rows = (data ?? []) as T[];
         out.push(...rows);
         if (rows.length < PAGE) return out;
@@ -97,8 +97,8 @@ export async function moveNames(list: JoinedList, keepId: number, goneId: number
 export async function pagesUsing(list: JoinedList, id: number): Promise<string[]> {
     const counts = await Promise.all(USED[list].map(async ([page, table, column]) => {
         const { count, error } = await supabase.from(table).select(column, { count: 'exact', head: true }).eq(column, id);
-        handleSupabaseError({ error, message: 'Whether it is in use could not be read. Nothing was deleted.' });
-        if (typeof count !== 'number') throw new Error('Whether it is in use could not be read. Nothing was deleted.');
+        handleSupabaseError({ error, message: "Couldn't check whether it is in use. Nothing was deleted." });
+        if (typeof count !== 'number') throw new Error("Couldn't check whether it is in use. Nothing was deleted.");
         return count > 0 ? page : null;
     }));
     return [...new Set(counts.filter((p): p is string => p !== null))];

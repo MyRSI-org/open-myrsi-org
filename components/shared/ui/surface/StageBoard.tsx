@@ -202,7 +202,7 @@ export default function StageBoard({ label, stages, cards, onMove, onOpen, outco
                                 <span aria-hidden="true" className={cx('block h-[2px] rounded-full', RULE[stage.tone ?? 'neutral'])} />
                             </header>
                             {inStage.length === 0 ? (
-                                <p className="rounded-[8px] border border-dashed border-line px-3 py-3 text-center text-[12px] text-faint">None here</p>
+                                <p className="rounded-[8px] border border-dashed border-line px-3 py-3 text-center text-[12px] text-faint">None</p>
                             ) : (
                                 <ul className="flex min-w-0 flex-col gap-2.5">
                                     {inStage.map((card) => {
@@ -282,7 +282,7 @@ export default function StageBoard({ label, stages, cards, onMove, onOpen, outco
             </div>
             {outcomes && outcomes.length > 0 && (
                 <footer className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-2 px-4 py-3" data-stage-outcomes="">
-                    <MonoLabel size="xs" tone="faint">Outcomes, not columns</MonoLabel>
+                    <MonoLabel size="xs" tone="faint">Outcomes</MonoLabel>
                     {outcomes.map((o) => {
                         const chip = <Chip tone={o.tone ?? 'neutral'} size="sm" className="tabular-nums">{`${o.label} ${o.count.toLocaleString('en-GB')}`}</Chip>;
                         // Hovered, the chip steps back by the hush held at .8 on dark; on light, where .8 takes its word

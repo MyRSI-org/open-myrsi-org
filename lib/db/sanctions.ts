@@ -117,7 +117,7 @@ async function readRow(organizationId: string, sanctionId: string): Promise<Sanc
         .eq('organization_id', organizationId)
         .eq('id', sanctionId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the sanction. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the sanction. Try again." });
     return (data as SanctionRow | null) ?? null;
 }
 
@@ -130,7 +130,7 @@ async function readItemRow(organizationId: string, source: SanctionSource, key: 
         .eq(sourceColumn(source), source.id)
         .eq('item_key', key)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the sanction. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the sanction. Try again." });
     return (data as SanctionRow | null) ?? null;
 }
 
@@ -241,7 +241,7 @@ async function assertSeatOf(organizationId: string, holderId: number, targetUser
         .eq('id', holderId)
         .eq('user_id', targetUserId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the seat. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the seat. Try again." });
     if (!data) {
         throw new SecurityDenial('That seat is not in this organization.', {
             auditEvent: 'authz.cross_org.denied', fields: { organizationId, holderId, targetUserId },
@@ -391,7 +391,7 @@ async function carryOut(organizationId: string, actor: SanctionActor, source: Sa
             // The rank it moves the member from is kept on the row (a replacing appeal owes it back as a rank_restore).
             const { data: before, error: beforeError } = await supabase.from('users').select('rank_id')
                 .eq('organization_id', organizationId).eq('id', row.target_user_id).maybeSingle();
-            handleSupabaseError({ error: beforeError, message: "Couldn't read the member's rank. Try again." });
+            handleSupabaseError({ error: beforeError, message: "Couldn't load the member's rank. Try again." });
             const fromRankId = (before as { rank_id: number | null } | null)?.rank_id;
             // The one rank writer (its record line, the Discord sync). Loaded on use: users.ts reaches this file through
             // hrCases.ts (releaseCasesOf), and a static import would close that cycle at load time.
@@ -460,7 +460,7 @@ async function conductFor(organizationId: string, actor: SanctionActor, source: 
         .eq(column, source.id)
         .order('id', { ascending: true })
         .limit(1);
-    handleSupabaseError({ error: readError, message: "Couldn't read the conduct record. Try again." });
+    handleSupabaseError({ error: readError, message: "Couldn't load the conduct record. Try again." });
     const existing = ((found ?? []) as Array<{ id: number }>)[0];
     if (existing) return existing.id;
     const type = typeof row.params?.type === 'string' ? row.params.type : 'Observation';
@@ -489,7 +489,7 @@ async function suspensionFor(organizationId: string, source: SanctionSource, row
         .eq('source_id', source.id)
         .order('created_at', { ascending: true })
         .limit(1);
-    handleSupabaseError({ error, message: "Couldn't read the suspension. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the suspension. Try again." });
     const existing = ((data ?? []) as Array<{ id: string }>)[0];
     if (existing) return existing.id;
     return (await suspendPrivilege(organizationId, { memberId: row.target_user_id, privilege, endsAt, source })).suspensionId;
@@ -721,7 +721,7 @@ export async function answerMatchingSanctions(organizationId: string, by: number
             .in('state', ['due', 'owed']);
         if (match.holderId !== undefined) q = q.eq('holder_id', match.holderId);
         const { data, error } = await q.order('created_at', { ascending: true }).limit(50);
-        handleSupabaseError({ error, message: "Couldn't read the open sanctions." });
+        handleSupabaseError({ error, message: "Couldn't load the open sanctions." });
         let answered = 0;
         for (const r of (data ?? []) as Array<{ id: string; params: Record<string, unknown> | null }>) {
             if ((match.kind === 'rank_demotion' || match.kind === 'rank_restore') && !rankAnswers({ kind: match.kind, params: r.params }, match.toRankId)) continue;
@@ -749,7 +749,7 @@ async function seatHolderOf(organizationId: string, holderId: unknown): Promise<
         .eq('organization_id', organizationId)
         .eq('id', holderId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the seat. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the seat. Try again." });
     const userId = (data as { user_id: number | null } | null)?.user_id;
     if (!isId(userId)) throw new SecurityDenial('That seat is not in this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, holderId } });
     return userId;
@@ -824,7 +824,7 @@ export async function readOwedOrgRemovals(organizationId: string): Promise<OwedR
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(OWED_REMOVALS_CAP);
-    handleSupabaseError({ error, message: "Couldn't read the recommended removals. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the recommended removals. Try again." });
     return ((data ?? []) as Array<{ id: string; target_user_id: number; source: SanctionSource['kind']; hr_case_id: string | null; judgment_id: string | null; created_at: string }>)
         .map((r) => ({
             sanctionId: r.id, targetUserId: r.target_user_id, source: r.source,
@@ -835,7 +835,7 @@ export async function readOwedOrgRemovals(organizationId: string): Promise<OwedR
 // ── Suspensions (contract item 9) ────────────────────────────────────────────────
 
 /** The member is told a privilege of theirs is suspended: fyi, about them, bell only, nobody else signalled. */
-export const SUSPENDED_WORDS = Object.freeze({ title: 'A privilege of yours is suspended', body: 'Your record shows until when.' });
+export const SUSPENDED_WORDS = Object.freeze({ title: 'Privilege suspended', body: 'See your record.' });
 export async function tellSuspended(organizationId: string, memberId: number, suspensionId: string): Promise<void> {
     try {
         await notify({
@@ -1032,12 +1032,12 @@ export const vacateSeatBySanction: VacateSeatBySanction = async (org, holderId, 
         .eq('organization_id', org)
         .eq('id', holderId)
         .limit(1), at);
-    handleSupabaseError({ error, message: "Couldn't read the seat. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the seat. Try again." });
     const live = ((liveRows ?? []) as Array<{ id: number; position_id: number | null; position: ApexPositionFields | ApexPositionFields[] | null }>)[0];
     if (!live) {
         const { data: held, error: heldError } = await supabase.from('government_position_holders')
             .select('id').eq('organization_id', org).eq('id', holderId).maybeSingle();
-        handleSupabaseError({ error: heldError, message: "Couldn't read the seat. Try again." });
+        handleSupabaseError({ error: heldError, message: "Couldn't load the seat. Try again." });
         if (!held) throw new SecurityDenial('That seat is not in this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId: org, holderId } });
         return 'vacated';
     }

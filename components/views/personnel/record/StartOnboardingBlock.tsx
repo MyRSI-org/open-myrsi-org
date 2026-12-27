@@ -4,7 +4,7 @@ import { answerDataOf, peopleOpsAct, wordsOf } from '../../peopleOps/peopleOpsCl
 import ManageBlock, { ManageButton } from './ManageBlock';
 
 /** What a press does, said before it (the org's probation length is People Ops' setting, not read here). */
-export const START_ONBOARDING_LINE = 'Their probation starts today and runs for your probation length.';
+export const START_ONBOARDING_LINE = 'Probation starts today.';
 
 /**
  * The record's Start onboarding, for a member already here with no open track (promoted from Client, raised by Discord sync,
@@ -24,7 +24,7 @@ export default function StartOnboardingBlock({ memberId, memberName, enterIndex,
     const [refusal, setRefusal] = useState<string | null>(null);
 
     const start = async () => {
-        const ok = await confirm({ title: `Start onboarding for ${memberName}?`, message: START_ONBOARDING_LINE, confirmText: 'Start onboarding' });
+        const ok = await confirm({ title: `Start onboarding: ${memberName}?`, message: START_ONBOARDING_LINE, confirmText: 'Start onboarding' });
         if (!ok) return;
         setBusy(true);
         setRefusal(null);
@@ -35,11 +35,11 @@ export default function StartOnboardingBlock({ memberId, memberName, enterIndex,
                 await peopleOpsAct('hr:start_onboarding', { trackId });
                 addToast('Onboarding started.', null, '', { variant: 'success' });
             } catch (err) {
-                addToast('Onboarding opened, not started', null, '', { variant: 'error', description: wordsOf(err, 'Start it from People Ops, Onboarding.') });
+                addToast('Onboarding opened, not started', null, '', { variant: 'error', description: wordsOf(err, 'Start it in People Ops › Onboarding.') });
             }
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, 'Onboarding was not started. Try again.'));
+            setRefusal(wordsOf(err, 'Onboarding not started. Try again.'));
         } finally {
             setBusy(false);
         }

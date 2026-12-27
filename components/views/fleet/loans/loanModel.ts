@@ -43,12 +43,11 @@ export function usePersonName(id: number | null | undefined): string | null {
 
 export type BackAs = 'as_left' | 'needs_work' | 'did_not';
 
-/** 1j's sentence for each choice, said once beneath it. */
-export function returnSentence(choice: BackAs, borrower: string | null): string {
-    const after = 'Nobody is charged, and the record just says what happened.';
-    if (choice === 'needs_work') return `Needs work raises a repair against the hull and names ${borrower ?? 'the borrower'} on it. ${after}`;
-    if (choice === 'did_not') return `Did not starts an insurance claim and takes the hull out of every count until it is settled. ${after}`;
-    return `It goes back as it left. ${after}`;
+/** What a choice does beyond the return itself; null where it does nothing more. */
+export function returnSentence(choice: BackAs, borrower: string | null): string | null {
+    if (choice === 'needs_work') return `Raises a repair and names ${borrower ?? 'the borrower'} on it.`;
+    if (choice === 'did_not') return 'Marks the ship destroyed and opens an insurance claim.';
+    return null;
 }
 
 /** Overdue first (the longest overdue leading), then due soonest; a carried loan with no due date last. */
@@ -66,6 +65,6 @@ export function loanOrder(rows: readonly FleetLoanListRow[]): FleetLoanListRow[]
 export function loansMeta(view: FleetLoansView | null): string | null {
     if (!view || view.open.status !== 'ok') return null;
     const { out, overdue } = view.open.counts;
-    if (out === 0) return 'Nothing out';
+    if (out === 0) return 'No loans';
     return overdue > 0 ? `${out} out · ${overdue} overdue` : `${out} out`;
 }

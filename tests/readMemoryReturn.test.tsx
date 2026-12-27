@@ -619,7 +619,7 @@ describe('the tab is told the session is over, by anything but an answered 401',
     const drawn = () => [text().includes('ALBATROSS'), refreshing()];
     const WALL = { banId: 1, reason: 'x', expiresAt: null, bannedAt: '2026-11-20T18:00:00Z', decidedBy: null, appealStatus: null, canAppeal: false, appealedAt: null, appealDecidedAt: null, declineReason: null };
     /** The org's door (its sign-in button, not the words, which a changelog line on Help also carries, in a button since 12-08), or the wall, is drawn where the app was. */
-    const shut = () => [...document.querySelectorAll('button')].some((b) => !b.closest('[data-release]') && /Continue with Discord/.test(b.textContent ?? '')) || /has locked you out/.test(text());
+    const shut = () => [...document.querySelectorAll('button')].some((b) => !b.closest('[data-release]') && /Continue with Discord/.test(b.textContent ?? '')) || /You are banned/.test(text());
     const inside = () => !!main() && !shut();
     const ENDS = ['revoked', 'signed_out', 'expired', 'access', 'forbidden', 'unauthorised'] as const;
 
@@ -795,7 +795,7 @@ describe('nothing runs off a remembered answer', () => {
         expect(shelfHead()?.querySelectorAll('button')).toHaveLength(0);
         expect(shelfHead()?.getAttribute('aria-busy')).toBe('true');
         await release();
-        await until(() => !refreshing() && /On the shelf\D*12/.test(shelfHead()?.textContent ?? ''), 'the figures');
+        await until(() => !refreshing() && /In stock\D*12/.test(shelfHead()?.textContent ?? ''), 'the figures');
         // The shelf's own read is fresh throughout: its level against a remembered line is a figure of neither answer.
         expect(shelfHead()?.textContent).toMatch(/Below level\D*1/);
         expect(shelfHead()?.getAttribute('aria-busy')).toBeNull();
@@ -918,10 +918,10 @@ describe('nothing runs off a remembered answer', () => {
         expect(facet).toBeDefined();
         facet?.click();
         await sleep(20);
-        const every = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((b) => (b.textContent ?? '').includes('Every place'));
+        const every = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((b) => (b.textContent ?? '').includes('All places'));
         expect(every).toBeDefined();
         every?.click();
-        await until(() => text().includes('Every place'), 'every place picked');
+        await until(() => text().includes('All places'), 'every place picked');
         heard('user_update', { userId: 2 });
         await until(() => !text().includes('MedPen'), 'the forgetting');
         await sleep(60);
@@ -1013,8 +1013,8 @@ describe('nothing runs off a remembered answer', () => {
         expect(foot()).toBe('');
         expect(main()?.querySelector('[data-action="ask-capability"]')).toBeNull();
         await release();
-        await until(() => !refreshing() && foot().includes('Hulls on record: 12'), 'the answer');
-        expect(foot()).toMatch(/2 kept private, never listed.*5 retired not counted/);
+        await until(() => !refreshing() && foot().includes('12 registered'), 'the answer');
+        expect(foot()).toMatch(/2 private.*5 retired excluded/);
         expect(main()?.querySelector('[data-action="ask-capability"]')).not.toBeNull();
     });
 
@@ -1023,7 +1023,7 @@ describe('nothing runs off a remembered answer', () => {
         await visited(hulls);
         await back(hulls);
         const said = main()?.querySelector('[data-testid="hulls-foot"]');
-        expect(said?.textContent).toBe('The list shows its first 1 hulls.');
+        expect(said?.textContent).toBe('Showing the first 1 hulls.');
         expect(said?.getAttribute('aria-busy')).toBe('true');
     });
 
@@ -1053,9 +1053,9 @@ describe('nothing runs off a remembered answer', () => {
         bodies.fleet_register = () => register([hull(1, 'ALBATROSS')]);
         await back({ go: () => ui().openFleet('hulls', null, { ready: 'next' }) }, ['fleet_register']);
         await until(() => (main()?.querySelector('[data-testid="hulls-list"]')?.textContent ?? '').includes('ALBATROSS') && !refreshing(), 'the window');
-        expect(text()).not.toMatch(/Hulls on record|41 retired|kept private|8 hulls/);
+        expect(text()).not.toMatch(/\d registered|41 retired|\d private|8 hulls/);
         await release();
-        await until(() => text().includes('Hulls on record: 1'), 'the register');
+        await until(() => text().includes('1 registered'), 'the register');
     });
 
     it('Hulls, the chain of command: loading until the register is read, for a viewer without fleet:manage', async () => {
@@ -1073,7 +1073,7 @@ describe('nothing runs off a remembered answer', () => {
         main()?.querySelector<HTMLButtonElement>('[data-testid="hulls-command-tree"]')?.click();
         await until(() => !!main()?.querySelector('[data-testid="hulls-command-list"]'), 'the tree');
         await sleep(80);
-        expect(tree()?.querySelector('[aria-label="Loading the chain of command"]')).not.toBeNull();
+        expect(tree()?.querySelector('[aria-label="Loading chain of command"]')).not.toBeNull();
         expect(text()).not.toMatch(/HERON|clear now|First wing/);
         await release();
         await until(() => text().includes('0 clear now'), 'the register');
@@ -1090,18 +1090,18 @@ describe('nothing runs off a remembered answer', () => {
         await back(craft);
         expect(text()).toContain(craft.shows);
         expect(headline()).toBeNull();
-        expect(text()).not.toMatch(/on offer|match/);
-        expect(main()?.querySelector('[aria-label="On offer"]')?.getAttribute('aria-busy')).toBe('true');
+        expect(text()).not.toMatch(/available|match/);
+        expect(main()?.querySelector('[aria-label="Available"]')?.getAttribute('aria-busy')).toBe('true');
         const input = main()?.querySelector<HTMLInputElement>('input[type="search"]') as HTMLInputElement;
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(input, 'zzz');
         input.dispatchEvent(new Event('input', { bubbles: true }));
         await until(() => !text().includes(craft.shows), 'the search');
         expect(input.isConnected).toBe(true);
-        expect(text()).not.toMatch(/Nothing matches|on offer|match/);
+        expect(text()).not.toMatch(/No results|on offer|match/);
         bodies['blueprint:list_craftable'] = () => ({ data: [] });
         await release();
-        await until(() => text().includes('Nothing matches.') && headline() === '0', 'the answer');
-        expect(main()?.querySelector('[aria-label="On offer"]')?.getAttribute('aria-busy')).toBeNull();
+        await until(() => text().includes('No results') && headline() === '0', 'the answer');
+        expect(main()?.querySelector('[aria-label="Available"]')?.getAttribute('aria-busy')).toBeNull();
     });
 
     it.each([['Hulls', 0], ['Craftable', 3]] as const)('%s: a search being typed when the page empties (a member changed): the focus comes back to it', async (_what, index) => {
@@ -1125,12 +1125,12 @@ describe('nothing runs off a remembered answer', () => {
         expect(document.activeElement).toBe(search());
     });
 
-    it('Hulls: a filter that leaves none of the remembered hulls is loading, never "No hull matches."', async () => {
+    it('Hulls: a filter that leaves none of the remembered hulls is loading, never "No results"', async () => {
         await visited(hulls);
         await back({ go: () => ui().openFleet('hulls', null, { q: 'osprey' }) });
-        expect(text()).not.toContain('No hull matches.');
+        expect(text()).not.toContain('No results');
         await release();
-        await until(() => text().includes('No hull matches.') && !refreshing(), 'the answer');
+        await until(() => text().includes('No results') && !refreshing(), 'the answer');
     });
 
     it('the Armoury: an item the remembered shelf does not hold stays in the address until the read answers', async () => {

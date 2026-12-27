@@ -76,7 +76,7 @@ class FakeEamActions {
         // The contract: a uuid request id; a message the server's own rule admits; the optional keys in shape.
         if (typeof payload.requestId !== 'string' || !EAM_ID_RE.test(payload.requestId)) throw refusal(400, 'Bad request id');
         const body = normaliseEamBody(payload.body);
-        if (!body.ok || body.body !== payload.body) throw refusal(400, 'Write the message first.');
+        if (!body.ok || body.body !== payload.body) throw refusal(400, 'Enter a message.');
         if (payload.templateKey !== undefined && !isEamTemplateKey(payload.templateKey)) throw refusal(400, 'Bad template');
         if (payload.pingTarget !== undefined && !isEamDiscordPing(payload.pingTarget)) throw refusal(400, 'Bad ping');
         const replay = this.byRequest.get(payload.requestId);
@@ -124,7 +124,7 @@ vi.mock('../contexts/NotificationContext', () => ({ useNotification: () => ({ ad
 // The panel the composer becomes has its own tests (tests/eamDeliveryPanel.test.tsx).
 vi.mock('../components/views/broadcasts/EamDeliveryPanel', () => ({
     default: ({ eamId, headingRef, personLink }: { eamId: string; headingRef?: React.Ref<HTMLHeadingElement>; personLink?: string }) => (
-        <section data-testid="delivery-panel" data-eam={eamId} data-person-link={personLink ?? 'record'}><h2 ref={headingRef} tabIndex={-1}>Who didn&apos;t get it</h2></section>
+        <section data-testid="delivery-panel" data-eam={eamId} data-person-link={personLink ?? 'record'}><h2 ref={headingRef} tabIndex={-1}>Not acknowledged</h2></section>
     ),
 }));
 
@@ -148,7 +148,7 @@ const open = async (props: Partial<React.ComponentProps<typeof EamComposer>> = {
 };
 const field = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
-const reach = () => screen.getByRole('group', { name: /This will reach/ });
+const reach = () => screen.getByRole('group', { name: /Recipients/ });
 const tiles = () => Array.from(reach().querySelectorAll('dt')).map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
 const sendButton = () => screen.getByRole('button', { name: /^(Send to [\d,]+|Send)$/ });
 const chip = (name: string) => screen.getByRole('button', { name });
@@ -185,7 +185,7 @@ describe('closing with words typed asks first', () => {
         h.confirm.mockResolvedValueOnce(false);
         await cancel();
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
         expect(onClose).not.toHaveBeenCalled();
         expect(field()).toHaveValue('Hostiles at the station');
         await cancel();
@@ -232,12 +232,12 @@ describe('the message', () => {
         expect(field().value).toHaveLength(140);
         type('a'.repeat(141));
         expect(field().value).toBe('a'.repeat(140));
-        expect(screen.getByRole('alert')).toHaveTextContent('Keep it to 140 characters.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Use 140 characters at most.');
         // 139 letters and one astral character: 141 UTF-16 units, 140 characters — admitted.
         type(`${'b'.repeat(139)}🚀`);
         expect(field().value).toBe(`${'b'.repeat(139)}🚀`);
         expect(screen.getByTestId('eam-counter')).toHaveTextContent('140 / 140');
-        expect(screen.queryByText('Keep it to 140 characters.')).toBeNull();
+        expect(screen.queryByText('Use 140 characters at most.')).toBeNull();
     });
 
     it('a paste past 140 is refused whole, never cut: what was there stays', async () => {
@@ -245,7 +245,7 @@ describe('the message', () => {
         type('Break off and RTB. ');
         type(`Break off and RTB. ${'x'.repeat(200)}`);
         expect(field().value).toBe('Break off and RTB. ');
-        expect(screen.getByRole('alert')).toHaveTextContent('Keep it to 140 characters.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Use 140 characters at most.');
     });
 
     it('the counter turns warn at 130', async () => {
@@ -268,7 +268,7 @@ describe('the message', () => {
     it('a hidden character is said, and the send waits for it to go', async () => {
         await open();
         type('Abort\u0007 now.');
-        expect(screen.getByRole('alert')).toHaveTextContent('It has a hidden character. Type it again.');
+        expect(screen.getByRole('alert')).toHaveTextContent('The message has a hidden character. Retype it.');
         expect(sendButton()).toBeDisabled();
     });
 
@@ -282,7 +282,7 @@ describe('the message', () => {
 describe('the templates', () => {
     it('the five chips, no Stand down while nothing is live; each writes editable words and marks itself', async () => {
         await open();
-        const group = screen.getByRole('group', { name: 'Fill it in for me' });
+        const group = screen.getByRole('group', { name: 'Templates' });
         expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
             'Break off and RTB', 'Abort the operation', 'Regroup on me', 'Medical, all hands', 'Hostile contact',
         ]);
@@ -310,7 +310,7 @@ describe('the templates', () => {
         type('y'.repeat(130));
         fireEvent.click(chip('Medical, all hands'));
         expect(field().value).toBe('y'.repeat(130));
-        expect(screen.getByRole('alert')).toHaveTextContent('Keep it to 140 characters.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Use 140 characters at most.');
     });
 
     it('the template key rides while the words still start with it, and goes once they are edited away', async () => {
@@ -333,9 +333,9 @@ describe('the templates', () => {
 describe('the reach, stated before sending', () => {
     it('the figure, who it counts (never "on duty"), the three tiles, the honest not-reached line, the floor', async () => {
         await open();
-        expect(reach()).toHaveTextContent('This will reach41 people· Every member who gets emergency messages');
+        expect(reach()).toHaveTextContent('Recipients41 people· All members with emergency messages');
         expect(tiles()).toEqual(['Push device 29', 'On a LiveKit net 14', 'Discord · #eam-alerts ·']);
-        expect(reach()).toHaveTextContent("12 have no push device and aren't on a net. They'll see it when they open the app or Discord.");
+        expect(reach()).toHaveTextContent("12 have no push device and aren't on a net. Visible when they open the app or Discord.");
         expect(reach()).toHaveTextContent("Can't be muted.");
         expect(document.body.textContent).not.toMatch(/on duty|cannot be reached at all|named after sending|no confirm step/i);
         expect(sendButton()).toHaveTextContent('Send to 41');
@@ -350,15 +350,15 @@ describe('the reach, stated before sending', () => {
     it('one not reached reads in the singular', async () => {
         server.reach = reachOf({ noPushNoNet: 1 });
         await open();
-        expect(reach()).toHaveTextContent("1 has no push device and isn't on a net. They'll see it when they open the app or Discord.");
+        expect(reach()).toHaveTextContent("1 has no push device and isn't on a net. Visible when they open the app or Discord.");
     });
 
     it('nets unreadable: the tile reads "—", the line says so, and the not-reached line claims only the push half', async () => {
         server.reach = reachOf({ nets: { state: 'unavailable', checkedAt: iso(NOW) } });
         await open();
         expect(tiles()).toContain('On a LiveKit net ·');
-        expect(reach()).toHaveTextContent("Can't read who's on a net right now.");
-        expect(reach()).toHaveTextContent("12 have no push device. They'll see it when they open the app or Discord.");
+        expect(reach()).toHaveTextContent("Couldn't load who is on a net.");
+        expect(reach()).toHaveTextContent("12 have no push device. Visible when they open the app or Discord.");
         expect(reach()).not.toHaveTextContent("aren't on a net");
     });
 
@@ -366,7 +366,7 @@ describe('the reach, stated before sending', () => {
         server.reach = reachOf({ nets: { state: 'live', people: 9, complete: false, asOf: iso(NOW) } });
         await open();
         expect(tiles()).toContain('On a LiveKit net ·');
-        expect(reach()).toHaveTextContent("Can't read who's on a net right now.");
+        expect(reach()).toHaveTextContent("Couldn't load who is on a net.");
     });
 
     it('the transport gaps are said, and a transport that is not there has no tile', async () => {
@@ -382,7 +382,7 @@ describe('the reach, stated before sending', () => {
         for (const discord of [{ state: 'not_set' }, { state: 'no_bot' }] as const) {
             server.reach = reachOf({ discord });
             await open();
-            expect(reach()).toHaveTextContent("12 have no push device and aren't on a net. They'll see it when they open the app.");
+            expect(reach()).toHaveTextContent("12 have no push device and aren't on a net. Visible when they open the app.");
             expect(reach()).not.toHaveTextContent('open the app or Discord');
             expect(reach()).toHaveTextContent("Discord isn't set up for emergency messages.");
             cleanup();
@@ -405,14 +405,14 @@ describe('the reach, stated before sending', () => {
         server.reach = reachOf({ recipients: 10_000, overCap: 1_250 });
         await open();
         expect(reach()).toHaveTextContent('10,000 people');
-        expect(reach()).toHaveTextContent("1,250 more are over the 10,000-person limit and won't get it.");
+        expect(reach()).toHaveTextContent("1,250 more are over the 10,000-person limit and won't receive it.");
     });
 
     it('a failed count never blocks the send: the warning, Count again, and a working Send', async () => {
         server.reach = refusal(503, 'Unavailable');
         await open();
-        expect(screen.getByText("Couldn't count who this reaches.")).toBeInTheDocument();
-        expect(screen.getByText('It still goes to everyone who gets emergency messages.')).toBeInTheDocument();
+        expect(screen.getByText("Couldn't count recipients.")).toBeInTheDocument();
+        expect(screen.getByText('It will still go to every member who gets emergency messages.')).toBeInTheDocument();
         type('Medical, all hands. Bay 3.');
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
         await flush();
@@ -428,7 +428,7 @@ describe('the reach, stated before sending', () => {
         await flush();
         expect(server.reads()).toBe(2);
         expect(reach()).toHaveTextContent('41 people');
-        expect(screen.queryByText("Couldn't count who this reaches.")).toBeNull();
+        expect(screen.queryByText("Couldn't count recipients.")).toBeNull();
     });
 
     it('"Count again" goes as the count is asked for: focus moves to the count, and stays there when it lands', async () => {
@@ -449,7 +449,7 @@ describe('the reach, stated before sending', () => {
         await open();
         // The wait is the kit's skeleton, drawn after its delay.
         await advance(SKELETON_DELAY_MS);
-        expect(screen.getByRole('status', { name: 'Counting who this reaches' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Counting recipients' })).toBeInTheDocument();
         type('Hostile contact at the gate.');
         expect(screen.getByRole('button', { name: 'Send' })).not.toBeDisabled();
     });
@@ -457,7 +457,7 @@ describe('the reach, stated before sending', () => {
     it('an answer that is not a reach is a failure, never a zero', async () => {
         server.reach = { recipients: 'lots' } as unknown as EamReach;
         await open();
-        expect(screen.getByText("Couldn't count who this reaches.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't count recipients.")).toBeInTheDocument();
         expect(screen.queryByText(/Nobody|0 people/)).toBeNull();
     });
 
@@ -476,7 +476,7 @@ describe('the reach, stated before sending', () => {
         await advance(1_000);
         expect(server.reads()).toBe(2);
         expect(reach()).toHaveTextContent('41 people');
-        expect(screen.queryByText("Couldn't count who this reaches.")).toBeNull();
+        expect(screen.queryByText("Couldn't count recipients.")).toBeNull();
     });
 });
 
@@ -516,7 +516,7 @@ describe('sending', () => {
         expect(screen.queryByTestId('delivery-panel')).toBeNull();
         const group = NAV_GROUPS.find((g) => g.items.some((i) => i.view === 'broadcasts'));
         expect(group).toBeDefined();
-        expect(within(screen.getByRole('dialog', { name: 'Sent to 41 people' })).getByText(`Find it in ${group?.label} › Broadcasts.`)).toBeInTheDocument();
+        expect(within(screen.getByRole('dialog', { name: 'Sent to 41 people' })).getByText(`View it in ${group?.label} › Broadcasts.`)).toBeInTheDocument();
     });
 
     it('once sent, the count is off the screen and is not read again', async () => {
@@ -598,12 +598,12 @@ describe('sending', () => {
     });
 
     it('a refusal is the server\'s own words, and the message stays for the sender', async () => {
-        server.failures = [refusal(503, "Couldn't work out who gets it. Nothing was sent.", 'EAM_AUDIENCE_UNREADABLE')];
+        server.failures = [refusal(503, "Couldn't load the recipients. Nothing was sent.", 'EAM_AUDIENCE_UNREADABLE')];
         await open();
         type('Abort the operation.');
         fireEvent.click(sendButton());
         await flush();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't work out who gets it. Nothing was sent.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the recipients. Nothing was sent.");
         expect(screen.getByRole('alert')).not.toHaveTextContent('ref:');
         cleanup();
         server.failures = [refusal(403, 'You can\'t send emergency messages.')];
@@ -762,7 +762,7 @@ describe('the stand-down: chosen, never read from the words', () => {
     it('a reach whose stand-down list is not a list is unreadable, never a guess', async () => {
         server.reach = { ...reachOf(), standDown: 'nope' } as unknown as EamReach;
         await open();
-        expect(screen.getByText("Couldn't count who this reaches.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't count recipients.")).toBeInTheDocument();
     });
 
     it('pressed: the words, the line, and broadcast:eam_stand_down on that message — never broadcast:eam', async () => {
@@ -832,7 +832,7 @@ describe('the stand-down: chosen, never read from the words', () => {
     it('a message that stopped being live is never swapped for another: nothing to send, and it says so', async () => {
         h.live = [liveEam(2, { sentAt: iso(sentAt) })];
         await open({ template: 'stand_down', eamId: uuid(1) });
-        expect(screen.getByText('That message is no longer live.')).toBeInTheDocument();
+        expect(screen.getByText('Message no longer live.')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
     });
 
@@ -842,11 +842,11 @@ describe('the stand-down: chosen, never read from the words', () => {
         const pick = screen.getByLabelText('Message to stand down') as HTMLSelectElement;
         expect(pick.value).toBe('');
         expect(Array.from(pick.options).map((o) => [o.textContent, o.disabled])).toEqual([
-            ['Pick a live message', true],
+            ['Select a live message', true],
             [`${hhmm(sentAt)} · Message 2.`, false],
         ]);
         fireEvent.change(pick, { target: { value: uuid(2) } });
-        expect(screen.queryByText('That message is no longer live.')).toBeNull();
+        expect(screen.queryByText('Message no longer live.')).toBeNull();
         expect(reach()).toHaveTextContent(`Stands down the ${hhmm(sentAt)} message for the same 41 people.`);
         fireEvent.click(sendButton());
         await flush();
@@ -858,7 +858,7 @@ describe('the stand-down: chosen, never read from the words', () => {
         await open({ template: 'stand_down', eamId: uuid(1) });
         fireEvent.click(chip('Stand down'));
         fireEvent.click(chip('Stand down'));
-        expect(screen.queryByText('That message is no longer live.')).toBeNull();
+        expect(screen.queryByText('Message no longer live.')).toBeNull();
         expect(reach()).toHaveTextContent(`Stands down the ${hhmm(sentAt)} message for the same 41 people.`);
         // One live message and it is the target: no picker to answer.
         expect(screen.queryByLabelText('Message to stand down')).toBeNull();
@@ -891,7 +891,7 @@ describe("from a live operation, the count holds its allied guests", () => {
         await open({ operationId: OPID });
         type('Hostiles at the station');
         expect(sendButton()).toHaveAccessibleName('Send to 41');
-        expect(screen.getByTestId('eam-reach-notes')).toHaveTextContent("Couldn't count the allied guests on this operation.");
+        expect(screen.getByTestId('eam-reach-notes')).toHaveTextContent("Couldn't count allied guests on this operation.");
     });
 
     it('no operation, no guests: the reach is asked bare and no guest line is drawn', async () => {

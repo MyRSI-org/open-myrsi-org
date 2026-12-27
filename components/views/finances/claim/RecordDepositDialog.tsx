@@ -87,9 +87,9 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
     const useOwn = own || !slug;
     const ownProblem = useOwn ? ownReferenceProblem(ownRef) : null;
     const confirmers = data?.confirmers.state === 'ok' ? data.confirmers.data : null;
-    const amountProblem = !amount || amount <= 0 ? 'Enter the amount you sent, in whole aUEC.' : null;
+    const amountProblem = !amount || amount <= 0 ? 'Enter an amount in whole aUEC.' : null;
     const whoProblem = behalfProblem(behalf);
-    const noteProblem = note.trim().length > NOTE_MAX ? `Keep it to ${NOTE_MAX} characters.` : null;
+    const noteProblem = note.trim().length > NOTE_MAX ? `${NOTE_MAX} characters max.` : null;
 
     const submit = async () => {
         setTried(true);
@@ -107,14 +107,14 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
                 category: purpose ?? undefined,
                 counterpartyUserId: behalfIdOf(behalf),
             });
-            addToast('Recorded', null, '', { variant: 'success', description: `An officer will match it against ${target.gameHandle ?? target.name}.` });
+            addToast('Recorded', null, '', { variant: 'success', description: `Awaiting confirmation against ${target.gameHandle ?? target.name}.` });
             onDone();
         } catch (err) {
             const code = (err as { code?: string })?.code;
-            const message = err instanceof Error ? err.message.replace(/\s*\(ref: [^)]*\)$/, '') : 'The deposit was not recorded.';
+            const message = err instanceof Error ? err.message.replace(/\s*\(ref: [^)]*\)$/, '') : 'Deposit not recorded.';
             if (code === 'DEPOSIT_PENDING') setRefusal({ tone: 'warn', title: 'Already submitted', body: message, reference: true });
-            else if (code === 'REFERENCE_USED') setRefusal({ tone: 'warn', title: 'That reference was used before', body: message, reference: true });
-            else setRefusal({ tone: 'risk', title: 'Not recorded', body: message, reference: false });
+            else if (code === 'REFERENCE_USED') setRefusal({ tone: 'warn', title: 'Reference already used', body: message, reference: true });
+            else setRefusal({ tone: 'risk', title: 'Deposit not recorded', body: message, reference: false });
         } finally {
             setBusy(false);
         }
@@ -123,10 +123,10 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
     const footer = (
         <div className="flex w-full flex-wrap items-center gap-3">
             {confirmers !== null && confirmers > 0 && (
-                <p className="mr-auto text-[12px] text-mute">{confirmers === 1 ? 'One person can confirm this.' : `${confirmers} people can confirm this.`}</p>
+                <p className="mr-auto text-[12px] text-mute">{confirmers === 1 ? '1 member can confirm this.' : `${confirmers} members can confirm this.`}</p>
             )}
             <ActionButton variant="ghost" size="sm" onClick={onClose} className="ml-auto">Cancel</ActionButton>
-            {targets && targets.length > 0 && <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Record it</ActionButton>}
+            {targets && targets.length > 0 && <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Record deposit</ActionButton>}
         </div>
     );
 
@@ -135,21 +135,21 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
             open
             onClose={onClose}
             size="wide"
-            title="Record a deposit"
+            title="Record deposit"
             dirty={amountText.length > 0 || note.length > 0 || ownRef.length > 0 || accountId !== null || own || purpose !== null || behalf.other}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={footer}
             data-testid="record-deposit"
         >
-            {my.read.status === 'loading' && <BlockSkeleton rows={5} label="Loading the accounts" />}
-            {my.read.status === 'error' && <Unavailable what="the accounts" onRetry={my.retry} />}
+            {my.read.status === 'loading' && <BlockSkeleton rows={5} label="Loading accounts" />}
+            {my.read.status === 'error' && <Unavailable what="accounts" onRetry={my.retry} />}
             {data && (!targets ? (
                 data.depositTargets === null
                     ? <p className="text-[13px] text-ink-2">You can't record deposits.</p>
-                    : <Unavailable what="the accounts" onRetry={my.retry} />
+                    : <Unavailable what="accounts" onRetry={my.retry} />
             ) : targets.length === 0 || !target ? (
-                <p className="text-[13px] text-ink-2">There is no open account to record a deposit into.</p>
+                <p className="text-[13px] text-ink-2">No open account to deposit into.</p>
             ) : (
                 <div className="flex flex-col gap-6">
                     {/* A refusal takes the banner's place: one box at the top, and a reference refusal sits with step 2. */}
@@ -170,7 +170,7 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
                         </Banner></div>
                     )}
 
-                    <Step n={1} title="How much did you send?">
+                    <Step n={1} title="Amount sent">
                         <label className={cx('flex items-baseline gap-3 rounded-[10px] border bg-well px-4 py-3 transition-[border-color] duration-150 focus-within:border-accent-line', tried && amountProblem ? 'border-risk/45' : 'border-line')}>
                             <span className="sr-only">Amount in aUEC</span>
                             <input
@@ -196,23 +196,23 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
 
                     <Step
                         n={2}
-                        title={useOwn ? 'Send it to this account, with your reference' : 'Send it to this account, with this reference'}
+                        title={useOwn ? 'Send to this account with your reference' : 'Send to this account with this reference'}
                         chip={!useOwn ? <span className="rounded-full border border-info/45 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-info">Generated</span> : undefined}
                     >
                         <div className="overflow-hidden rounded-[10px] border border-accent-line divide-y divide-accent-line">
                             {target.gameHandle
                                 ? <CopyValue label="To" value={target.gameHandle} />
-                                : <div className="flex min-h-[52px] items-center gap-4 bg-well px-4 py-2.5"><span className="w-[84px] flex-none font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint">To</span><span className="text-[13px] text-ink-2">{`${target.name}. No alt is named yet: ask a treasurer which alt to send to.`}</span></div>}
+                                : <div className="flex min-h-[52px] items-center gap-4 bg-well px-4 py-2.5"><span className="w-[84px] flex-none font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint">To</span><span className="text-[13px] text-ink-2">{`${target.name}. No alt set. Ask a treasurer which alt to send to.`}</span></div>}
                             {!useOwn && (generated
                                 ? <CopyValue label="Reference" value={generated} tone="accent" data-testid="deposit-reference" />
-                                : <div className="flex min-h-[52px] items-center gap-4 bg-accent-soft px-4 py-2.5"><span className="w-[84px] flex-none font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint">Reference</span><span className="text-[13px] text-mute">Enter the amount to see it.</span></div>)}
+                                : <div className="flex min-h-[52px] items-center gap-4 bg-accent-soft px-4 py-2.5"><span className="w-[84px] flex-none font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint">Reference</span><span className="text-[13px] text-mute">Enter an amount to generate it.</span></div>)}
                         </div>
                         {useOwn ? (
-                            <Field label="Your reference" className="mt-3" hint="The note you put on the transfer in game." error={tried && ownProblem ? ownProblem : undefined}>
+                            <Field label="Your reference" className="mt-3" hint="The note on your in-game transfer." error={tried && ownProblem ? ownProblem : undefined}>
                                 <TextInput value={ownRef} maxLength={OWN_REFERENCE_MAX + 20} onChange={(e) => { setOwnRef(e.target.value); setRefusal(null); }} className="font-mono" data-testid="deposit-own-reference" />
                             </Field>
                         ) : (
-                            <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">Paste it into the transfer note in game.</p>
+                            <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">Paste it into the in-game transfer note.</p>
                         )}
                         {refusal?.reference && (
                             <div ref={refusalRef} role="alert" data-testid="deposit-refusal" className="animate-rise mt-3 rounded-[10px] border border-warn/40 bg-warn/[0.07] px-4 py-3.5">
@@ -230,15 +230,15 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
                         )}
                         {slug && !refusal?.reference && (
                             <ActionButton variant="link" size="sm" onClick={() => { setOwn((o) => !o); setRefusal(null); }} className="mt-1.5 max-md:min-h-11">
-                                {own ? 'Use the generated reference' : 'I used my own reference'}
+                                {own ? 'Use the generated reference' : 'Use my own reference'}
                             </ActionButton>
                         )}
                     </Step>
 
-                    <Step n={3} title="What is it for?">
+                    <Step n={3} title="Category">
                         <ChoiceCard
                             name="deposit-purpose"
-                            legend="What is it for?"
+                            legend="Category"
                             hideLegend
                             variant="chip"
                             value={purpose}
@@ -246,14 +246,14 @@ export default function RecordDepositDialog({ onClose, onDone }: { onClose: () =
                             options={LEDGER_CATEGORIES_IN.map((c) => ({ value: c, title: titleCase(LEDGER_CATEGORY_WORDS[c]) }))}
                         />
                         {purpose === 'op_earnings' && (
-                            <p className="mt-2.5 text-[12px] leading-[1.5] text-mute" data-testid="op-earnings-note">Only for a run outside MyRSI.</p>
+                            <p className="mt-2.5 text-[12px] leading-[1.5] text-mute" data-testid="op-earnings-note">For runs outside MyRSI.</p>
                         )}
-                        <Field label="A note" className="mt-3" error={noteProblem ?? undefined} hint={`${note.trim().length} / ${NOTE_MAX}`}>
+                        <Field label="Note" className="mt-3" error={noteProblem ?? undefined} hint={`${note.trim().length} / ${NOTE_MAX}`}>
                             <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="Salvage run, Tuesday" />
                         </Field>
                     </Step>
 
-                    <Step n={4} title="Which account, and on whose behalf" optional>
+                    <Step n={4} title="Account and member" optional>
                         <div className="flex flex-col gap-3">
                             <Field label="Account">
                                 <Select value={String(target.id)} onChange={(e) => { setAccountId(Number(e.target.value)); setRefusal(null); }}>

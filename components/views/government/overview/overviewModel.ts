@@ -105,7 +105,7 @@ function vacancyRows(list: GovList<GovVacancy>, offices: ReturnType<typeof offic
         let verb: AttentionVerb | null = null;
         if (office) {
             const elected = office.fillMethod === 'Elected';
-            if (elected && can.call) verb = { kind: 'call', label: 'Call a by-election', electionKind: 'by-election', officeId: office.id };
+            if (elected && can.call) verb = { kind: 'call', label: 'Call by-election', electionKind: 'by-election', officeId: office.id };
             else if (canHandSeat(can, office)) verb = { kind: 'appoint', label: 'Appoint', officeId: office.id };
         }
         return {
@@ -113,7 +113,7 @@ function vacancyRows(list: GovList<GovVacancy>, offices: ReturnType<typeof offic
             icon: 'fa-chair',
             title,
             sub: join(v.branchName, since ? `since ${fmt(since)}` : null),
-            state: { words: counted === null ? 'Vacant' : counted === 'Today' ? 'Empty since today' : `${counted} empty`, tone },
+            state: { words: counted === null ? 'Vacant' : counted === 'Today' ? 'Vacant since today' : `Vacant ${counted}`, tone },
             target: officeTarget(v.office.id),
             verb,
             rank: tone === 'risk' ? 0 : 2,
@@ -128,12 +128,12 @@ function termRows(list: GovList<GovTermEnding>, offices: ReturnType<typeof offic
         const office = offices?.get(t.office.id) ?? null;
         const left = Math.max(0, Math.ceil((Date.parse(t.termEndsAt) - nowMs) / DAY_MS));
         const verb: AttentionVerb | null = office && office.fillMethod === 'Elected' && can.call
-            ? { kind: 'call', label: 'Schedule the next election', electionKind: 'election', officeId: office.id }
+            ? { kind: 'call', label: 'Schedule election', electionKind: 'election', officeId: office.id }
             : null;
         return {
             key: `term-${t.holderId}`,
             icon: 'fa-clock',
-            title: `${t.office.name}: the term ends soon`,
+            title: `${t.office.name}: term ending`,
             sub: join(t.person?.name ?? 'A former member', `ends ${fmt(t.termEndsAt)}`),
             state: { words: left === 0 ? 'Ends today' : left === 1 ? '1 day left' : `${left} days left`, tone: 'warn' },
             target: officeTarget(t.office.id),
@@ -153,9 +153,9 @@ function electionRows(data: { awaitingCertification: GovList<GovElectionAttentio
             icon: 'fa-triangle-exclamation',
             title: `${e.title}: stopped`,
             sub: join(e.office?.name, words.reason),
-            state: { words: 'Needs an officer', tone: 'risk' },
+            state: { words: 'Officer action required', tone: 'risk' },
             target: electionTarget(e.id),
-            verb: can.officer ? { kind: 'open', label: 'Open the election', target: electionTarget(e.id) } : null,
+            verb: can.officer ? { kind: 'open', label: 'View election', target: electionTarget(e.id) } : null,
             rank: 1,
             age: e.id,
         });
@@ -179,12 +179,12 @@ function electionRows(data: { awaitingCertification: GovList<GovElectionAttentio
 }
 
 /**
- * "3 of 7 seats have voted", the server's exact figure (the division's own rule); "Who has voted is unavailable" when it
+ * "3 of 7 seats have voted", the server's exact figure (the division's own rule); "Voter count unavailable" when it
  * could not be read (null, never a 0); nothing from a server that sends none (undefined).
  */
 export function seatsVotedWords(b: Pick<GovStalledBill, 'seatsVoted'>): string | null {
     if (b.seatsVoted === undefined) return null;
-    if (b.seatsVoted === null) return 'Who has voted is unavailable';
+    if (b.seatsVoted === null) return 'Voter count unavailable';
     const { voted, seats } = b.seatsVoted;
     return `${voted.toLocaleString('en-GB')} of ${seats.toLocaleString('en-GB')} ${seats === 1 ? 'seat has' : 'seats have'} voted`;
 }
@@ -198,10 +198,10 @@ function stalledRows(list: GovList<GovStalledBill>, can: OverviewCan, nowMs: num
             key: `bill-${b.id}`,
             icon: 'fa-scroll',
             title: `${b.title}: stalled in voting`,
-            sub: voted ? `${voted} · open ${days}` : `The vote has been open ${days}`,
+            sub: voted ? `${voted} · open ${days}` : `Open ${days}`,
             state: { words: 'Stalled', tone: 'mute' },
             target: billTarget(b.id, 'Voting'),
-            verb: can.manage ? { kind: 'open', label: 'Open the bill', target: billTarget(b.id, 'Voting') } : null,
+            verb: can.manage ? { kind: 'open', label: 'View bill', target: billTarget(b.id, 'Voting') } : null,
             rank: 5,
             age: Date.parse(b.votingStart),
         };
@@ -223,10 +223,10 @@ function courtRows(owed: readonly GovJusticeOwed[], desk: readonly GovJusticeDes
             key: `court-${d.kind}-${d.caseId}`,
             icon: 'fa-gavel',
             title: justiceOwedWords(d.kind, d.ref),
-            sub: 'You sit on its bench',
+            sub: 'You are on the bench',
             state: { words: d.kind === 'sign' ? 'Sign or dissent' : 'Judgment due', tone: 'warn' },
             target,
-            verb: { kind: 'open', label: 'Open the case', target },
+            verb: { kind: 'open', label: 'View case', target },
             rank: 1,
             age: d.dueAt && Number.isFinite(Date.parse(d.dueAt)) ? Date.parse(d.dueAt) : LAST,
         });
@@ -242,7 +242,7 @@ function courtRows(owed: readonly GovJusticeOwed[], desk: readonly GovJusticeDes
             sub: `owed since ${fmt(r.since)}`,
             state: { words: 'Owed', tone: 'warn' },
             target,
-            verb: target ? { kind: 'open', label: 'Open the judgment', target } : null,
+            verb: target ? { kind: 'open', label: 'View judgment', target } : null,
             held: true,
             rank: 2,
             age: Number.isFinite(Date.parse(r.since)) ? Date.parse(r.since) : LAST,

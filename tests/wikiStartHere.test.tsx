@@ -60,7 +60,7 @@ describe('the first 14 days', () => {
     it('day 3: one line naming the path, its steps and minutes; Start here opens it', async () => {
         render(<StartHereLine now={NOW} />);
         const line = await screen.findByTestId('home-start-here');
-        expect(line).toHaveTextContent('New here? Start with Your first week: 2 steps, 6 minutes.');
+        expect(line).toHaveTextContent('Your first week · 2 steps · 6 min');
         fireEvent.click(screen.getByRole('button', { name: 'Start here' }));
         expect(openWiki).toHaveBeenCalledWith('home', { page: START });
     });

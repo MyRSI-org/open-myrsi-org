@@ -115,7 +115,7 @@ function showTwoTalks(entries: unknown[]) {
                 status: 'Completed', templateId: 3, interviewerId: 8, panelIds: [8], mayWrite: true, mayView: true,
             }] as never),
             interviewKit: {
-                loadSheet: vi.fn(async () => SHEET as never), protocolOf: () => ({ name: 'Joining chat', questions: 1 }), nameOf: () => 'A member',
+                loadSheet: vi.fn(async () => SHEET as never), protocolOf: () => ({ name: 'Joining chat', questions: 1 }), nameOf: () => 'Member',
                 loadInterviewers: vi.fn(async () => []), confirm: vi.fn(async () => true), onReschedule: vi.fn(), timeZone: 'UTC',
             },
         },
@@ -126,7 +126,7 @@ function showTwoTalks(entries: unknown[]) {
 describe('A done conversation opens to the interview result only where it was held', () => {
     it('two conversation stages and nothing that says which held it: neither opens to the result, neither says it was held', async () => {
         showTwoTalks([]);
-        // The result is read (the sheet), yet no done conversation claims it.
+        // Result is read (the sheet), yet no done conversation claims it.
         await waitFor(() => expect(screen.getByTestId('case-step-summary-2')).toBeInTheDocument());
         await new Promise((r) => setTimeout(r, 0));
         expect(screen.getByTestId('case-step-summary-2')).not.toHaveTextContent('Interview held');

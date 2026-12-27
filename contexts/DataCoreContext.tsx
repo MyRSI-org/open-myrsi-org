@@ -20,6 +20,7 @@
 
 import React, { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import apiService, { type RpcOptions } from '../services/apiService';
+import { tabIsHeld } from '../lib/heldTab';
 // Realtime broadcast handlers below log their (own-org) payloads for debugging.
 // Those payloads must never reach an end user's production DevTools console, so
 // they are routed through the DEV-only logger (compiled out in prod builds).
@@ -901,6 +902,8 @@ export const DataCoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             // Never a restart on a dead session: it would knock at the door, and be audited, every minute for ever.
             // What the tab remembers goes at the word: the check is a read that may be a while out.
             onSessionEnd: (why) => {
+                // The import's own card says what comes next; a tab let go asks again.
+                if (tabIsHeld()) { window.setTimeout(() => { if (liveRef.current === client) client.start(); }, LIVE_SESSION_RECHECK_MS); return; }
                 apiService.tellStandingLost?.();
                 rtLog(`[Live] the stream stopped for the session (${why})`);
                 const check = sessionCheckRef.current;
@@ -1123,7 +1126,7 @@ export const DataCoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 callFetcher('announcements');
             });
             live.on('external_tools_update', () => {
-                rtLog('[Realtime] External Tools Update Broadcast Received');
+                rtLog('[Realtime] External links Update Broadcast Received');
                 callFetcher('external_tools');
             });
             live.on('academy_catalogue_update', () => {

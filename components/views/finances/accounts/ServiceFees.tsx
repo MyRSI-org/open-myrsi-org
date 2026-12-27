@@ -30,7 +30,7 @@ export default function ServiceFees({ books, accounts, onSaved }: {
         <RulePanel id="service-fees" icon="fa-file-invoice-dollar" title="Service fees" enter={2}>{body}</RulePanel>
     );
     if (read.status === 'loading') return panel(<SkeletonBar className="h-10 w-full max-w-[360px]" />);
-    if (read.status === 'error' || !block || block.state !== 'ok') return panel(<Unavailable what="the service fee account" onRetry={books.retry} />);
+    if (read.status === 'error' || !block || block.state !== 'ok') return panel(<Unavailable what="service fee account" onRetry={books.retry} />);
 
     const chosen = block.data;
     const active = accounts.filter((a) => a.isActive);
@@ -57,7 +57,7 @@ export default function ServiceFees({ books, accounts, onSaved }: {
             <Field label={SERVICE_FEE_WORDS.label} hint={chosen === null ? SERVICE_FEE_WORDS.hintNone : archived ? SERVICE_FEE_WORDS.hintArchived : SERVICE_FEE_WORDS.hintChosen}>
                 <Select value={chosen === null ? '' : String(chosen)} disabled={saving} onChange={(e) => { void choose(e.target.value); }} data-testid="service-fee-account">
                     <option value="">{SERVICE_FEE_WORDS.none}</option>
-                    {archived && <option value={String(chosen)} disabled>{held ? `${held.name} (archived)` : 'An archived account'}</option>}
+                    {archived && <option value={String(chosen)} disabled>{held ? `${held.name} (archived)` : 'Archived account'}</option>}
                     {active.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}
                 </Select>
             </Field>

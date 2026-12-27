@@ -49,8 +49,8 @@ export const WIKI_READING_ACTIVE_ENROLMENTS = ['enrolled', 'in_progress'] as con
 /** The fyi (1q): generic, the page's address carries the rest; no title, course or name. */
 export const WIKI_READING_FLAGGED_TYPE = 'wiki_reading_flagged';
 export const WIKI_READING_FLAGGED_WORDS = {
-    title: 'A required page was flagged',
-    body: 'A wiki page one of your courses requires was flagged out of date.',
+    title: 'Required reading flagged',
+    body: 'A wiki page required by one of your courses was flagged out of date.',
 } as const;
 
 const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;

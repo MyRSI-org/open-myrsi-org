@@ -204,7 +204,7 @@ describe('the record is the strict read: loading, gone, unavailable', () => {
     it('any other failure says it could not be read and offers to try again, never "gone"', async () => {
         h.answer = async () => { throw Object.assign(new Error('boom'), { status: 500 }); };
         await page(null);
-        expect(await screen.findByTestId('election-unavailable')).toHaveTextContent("This election couldn't be read.");
+        expect(await screen.findByTestId('election-unavailable')).toHaveTextContent("Couldn't load election");
         expect(onGone).not.toHaveBeenCalled();
         h.answer = null;
         h.record = rec();
@@ -236,10 +236,10 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         const booth = screen.getByTestId('booth');
         expect(within(booth).getByTestId('booth-secrecy')).toHaveTextContent(SECRECY);
         expect(booth).not.toHaveTextContent(/cannot be traced|anonymous/);
-        expect(within(booth).getByTestId('booth-rule')).toHaveTextContent('One seat. Pick one. You can change your mind until polls close.');
+        expect(within(booth).getByTestId('booth-rule')).toHaveTextContent('1 seat. Select one. You can change your vote until polls close.');
         expect(within(booth).getByTestId('booth-left')).toHaveTextContent('2 days left');
         expect(within(booth).getByText('"Same again, with receipts."')).toBeInTheDocument();
-        expect(within(booth).getByText('No statement given')).toBeInTheDocument();
+        expect(within(booth).getByText('No statement')).toBeInTheDocument();
     });
 
     it('casts the one choice, clears the ballot, reads the inbox again and the record again', async () => {
@@ -253,11 +253,11 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:cast_election_vote', payload: { electionId: 1, selections: [{ candidateId: 11 }] } }]));
         expect(inbox).toHaveBeenCalledTimes(1);
         window.removeEventListener(INBOX_REFRESH_EVENT, inbox);
-        expect(await screen.findByTestId('booth-done')).toHaveTextContent('Your vote is in');
+        expect(await screen.findByTestId('booth-done')).toHaveTextContent('Vote cast');
         expect(screen.queryByTestId('booth')).toBeNull();
     });
 
-    it('a cast whose re-read fails stands as cast: never a blank ballot again after "Your vote is in", and the page says it could not refresh', async () => {
+    it('a cast whose re-read fails stands as cast: never a blank ballot again after "Vote cast", and the page says it could not refresh', async () => {
         h.perms = [PARTICIPATE];
         await page(rec({ votingEnd: inFuture(DAY) }));
         fireEvent.click(screen.getByRole('radio', { name: /Cdr Vale/ }));
@@ -266,12 +266,12 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         await waitFor(() => expect(h.rpc).toHaveLength(1));
         await waitFor(() => expect(h.reads).toHaveLength(2));
         // The booth's own card is the answer, no toast.
-        expect(await screen.findByTestId('booth-done')).toHaveTextContent('Your vote is in');
+        expect(await screen.findByTestId('booth-done')).toHaveTextContent('Vote cast');
         expect(h.toasts).toEqual([]);
         expect(screen.queryByTestId('booth')).toBeNull();
         expect(screen.queryByRole('radio')).toBeNull();
         const stale = await screen.findByTestId('election-stale');
-        expect(stale).toHaveTextContent("Couldn't refresh this election.");
+        expect(stale).toHaveTextContent("Couldn't refresh. This may be out of date.");
         // Try again: the read lands, and the record (not the page's memory of the cast) says what stands.
         h.answer = null;
         h.record = rec({ votingEnd: inFuture(DAY) }, { me: { hasVoted: true, sealed: false, mayProject: false } });
@@ -281,17 +281,17 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         expect(screen.getByTestId('booth-change')).toBeInTheDocument();
     });
 
-    it('after voting: Change opens a BLANK ballot (never the past choice); Keep my vote closes it; nothing of a ballot is kept', async () => {
+    it('after voting: Change opens a BLANK ballot (never the past choice); Cancel closes it; nothing of a ballot is kept', async () => {
         h.perms = [PARTICIPATE];
         const end = inFuture(DAY);
         await page(rec({ votingEnd: end }, { me: { hasVoted: true, sealed: false, mayProject: false } }));
-        expect(screen.getByTestId('booth-done-line')).toHaveTextContent(`Change it any time before ${zoned(end)}. After that it's sealed.`);
+        expect(screen.getByTestId('booth-done-line')).toHaveTextContent(`You can change it until ${zoned(end)}.`);
         fireEvent.click(screen.getByTestId('booth-change'));
         expect(screen.getByTestId('booth-blank')).toBeInTheDocument();
         for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
         // Pick one, keep the old vote instead, open Change again: blank again.
         fireEvent.click(screen.getByRole('radio', { name: /CPO Okonkwo/ }));
-        fireEvent.click(button('Keep my vote'));
+        fireEvent.click(button('Cancel'));
         expect(screen.queryByTestId('booth')).toBeNull();
         fireEvent.click(screen.getByTestId('booth-change'));
         for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
@@ -307,7 +307,7 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         h.perms = [PARTICIPATE];
         await page(rec({ votingEnd: inFuture(DAY) }, { me: { hasVoted: true, sealed: true, mayProject: false } }));
         expect(screen.queryByTestId('booth-change')).toBeNull();
-        expect(screen.getByTestId('booth-done-line')).toHaveTextContent("Your ballot is sealed because you read the running count, so it can't be changed.");
+        expect(screen.getByTestId('booth-done-line')).toHaveTextContent("Your ballot was sealed when you viewed the running count. It can't be changed.");
     });
 
     it('closed polls: no booth, no Change, in words, before the clock records it', async () => {
@@ -318,7 +318,7 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
         a.unmount();
         await page(rec({ votingEnd: inFuture(-60_000) }, { me: { hasVoted: true, sealed: false, mayProject: false } }));
         expect(screen.queryByTestId('booth-change')).toBeNull();
-        expect(screen.getByTestId('booth-closed')).toHaveTextContent('Your vote is in. Voting has closed, so it can no longer be changed.');
+        expect(screen.getByTestId('booth-closed')).toHaveTextContent('Vote cast. Voting has closed.');
     });
 
     it('absent for a member without gov:participate, and outside Voting', async () => {
@@ -348,7 +348,7 @@ describe('the booth (1g): the honest secrecy line, a blank ballot every time, ab
     it('a ranked ballot ranks through the kit, may leave a candidate out, and sends the order', async () => {
         h.perms = [PARTICIPATE];
         await page(rec({ electionType: ElectionType.Preferential, votingEnd: inFuture(DAY) }));
-        expect(screen.getByTestId('booth-rule')).toHaveTextContent('Rank as many as you like, first choice on top.');
+        expect(screen.getByTestId('booth-rule')).toHaveTextContent('Rank any number, first choice at the top.');
         fireEvent.click(button('Rank CPO Okonkwo'));
         fireEvent.click(button('Rank Cdr Vale'));
         fireEvent.click(button('Move Cdr Vale up'));
@@ -391,31 +391,31 @@ describe('turnout and the quorum line (every gov:view holder); no percentage whe
     it('an electorate it could not count (saturated or failed) gives NO percentage and says so', async () => {
         await page(rec({ minVoterTurnoutPct: 35 }, { turnout: { state: 'ok', data: { voters: 40, electorate: null, electorateSource: null, percent: null, quorumPct: 35, reached: null } } }));
         expect(screen.queryByTestId('turnout-percent')).toBeNull();
-        expect(screen.getByTestId('turnout-unknown')).toHaveTextContent('40 have voted. The electorate couldn\'t be counted, so there is no percentage.');
+        expect(screen.getByTestId('turnout-unknown')).toHaveTextContent('40 voted. Couldn\'t load the eligible voter count.');
         expect(screen.getByTestId('election-turnout')).not.toHaveTextContent(/\d+(\.\d)?%\s*Turnout/);
-        expect(screen.getByTestId('turnout-quorum')).toHaveTextContent('Quorum 35% · not known yet');
+        expect(screen.getByTestId('turnout-quorum')).toHaveTextContent('Quorum 35% · pending');
     });
 
     it('a turnout read that failed says "Couldn\'t check", never 0', async () => {
         await page(rec({}, { turnout: { state: 'unavailable' } }));
-        expect(screen.getByTestId('turnout-unavailable')).toHaveTextContent("Couldn't check the turnout.");
+        expect(screen.getByTestId('turnout-unavailable')).toHaveTextContent("Couldn't load turnout");
         expect(screen.getByTestId('election-turnout')).not.toHaveTextContent(/\b0%/);
     });
 
     it('a KNOWN electorate of nobody is said as it is, never as one that could not be counted', async () => {
         await page(rec({}, { turnout: { state: 'ok', data: { voters: 0, electorate: 0, electorateSource: 'live', percent: null, quorumPct: null, reached: null } } }));
-        expect(screen.getByTestId('turnout-unknown')).toHaveTextContent('Nobody has voted. Nobody can vote now, so there is no percentage.');
+        expect(screen.getByTestId('turnout-unknown')).toHaveTextContent('No votes cast. No eligible voters.');
         expect(screen.getByTestId('election-turnout')).not.toHaveTextContent(/couldn't be counted/);
     });
 
-    it('a live electorate is said as who can vote now', async () => {
+    it('a live electorate is said as eligible', async () => {
         await page(rec({}, { turnout: { state: 'ok', data: { voters: 3, electorate: 12, electorateSource: 'live', percent: 25, quorumPct: null, reached: null } } }));
-        expect(screen.getByTestId('turnout-line')).toHaveTextContent('3 of 12 who can vote now');
+        expect(screen.getByTestId('turnout-line')).toHaveTextContent('3 of 12 eligible');
     });
 });
 
 // -----------------------------------------------------------------------------
-describe('"If it closed now": only when the server says mayProject, only after the reveal that seals the ballot', () => {
+describe('"Running count": only when the server says mayProject, only after the reveal that seals the ballot', () => {
     const projection: GovElectionProjection = {
         electionId: 1, asOf: inFuture(0), voters: 2, electorate: 4, decision: 'Counted', outcome: 'elected', reason: null,
         results: [{ candidateId: 11, votes: 2, percent: 66.7 }, { candidateId: 12, votes: 1, percent: 33.3 }], winners: [11], runoffSeeds: [], sealed: true,
@@ -431,15 +431,15 @@ describe('"If it closed now": only when the server says mayProject, only after t
     it('with mayProject: nothing is read until the reveal, which says it seals the ballot; then the sentence and the bars', async () => {
         h.perms = [OFFICER, PARTICIPATE];
         await page(rec({ votingEnd: inFuture(DAY), minVoteThresholdPct: 50 }, { me: { hasVoted: true, sealed: false, mayProject: true } }));
-        expect(screen.getByTestId('projection-warning')).toHaveTextContent("Reading the running count seals your own ballot. You won't be able to change your vote after.");
+        expect(screen.getByTestId('projection-warning')).toHaveTextContent("Viewing it also seals your own ballot. You can't change your vote afterwards.");
         // The reveal says the reader gives up deciding the election (COUNT_SEEN), in its words and on its button.
-        expect(screen.getByTestId('projection-decide-warning')).toHaveTextContent("Reading the running count means you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator will have to.");
-        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^Seal my ballot, read it and stop deciding$/);
+        expect(screen.getByTestId('projection-decide-warning')).toHaveTextContent("Once you view the running count, you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator must.");
+        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^Seal my ballot and view$/);
         expect(h.reads.some((s) => s.startsWith('gov_election_projection'))).toBe(false);
         expect(screen.queryAllByTestId('candidate-count')).toHaveLength(0);
         h.answer = async (subset) => (subset.startsWith('gov_election_projection') ? projection : rec({ votingEnd: inFuture(DAY), minVoteThresholdPct: 50 }, { me: { hasVoted: true, sealed: true, mayProject: true } }));
         fireEvent.click(screen.getByTestId('projection-reveal'));
-        expect(await screen.findByTestId('projection-sentence')).toHaveTextContent('Cdr Vale wins on the first count with 66.7%, above the 50% threshold, so no runoff is needed.');
+        expect(await screen.findByTestId('projection-sentence')).toHaveTextContent('Cdr Vale wins on the first count with 66.7%, above the 50% threshold.');
         expect(h.reads).toContain('gov_election_projection&id=1');
         expect(screen.getAllByTestId('candidate-count')).toHaveLength(2);
         // The record is read again: the ballot is sealed, Change is gone.
@@ -456,7 +456,7 @@ describe('"If it closed now": only when the server says mayProject, only after t
             return rec({ votingEnd: inFuture(DAY) }, { me: { hasVoted: true, sealed: true, mayProject: true } });
         };
         fireEvent.click(screen.getByTestId('projection-reveal'));
-        expect(await screen.findByTestId('projection-refused')).toHaveTextContent("Couldn't read the running count. Try again.");
+        expect(await screen.findByTestId('projection-refused')).toHaveTextContent("Couldn't load the running count. Try again.");
         await waitFor(() => expect(h.reads.filter((s) => s.startsWith('gov_election&'))).toHaveLength(2));
         await waitFor(() => expect(screen.queryByTestId('booth-change')).toBeNull());
         expect(screen.getByTestId('booth-done-line')).toHaveTextContent('sealed');
@@ -474,18 +474,18 @@ describe('"If it closed now": only when the server says mayProject, only after t
     it('a ballot already sealed: no warning about sealing it, and the reveal just reads it', async () => {
         h.perms = [OFFICER, PARTICIPATE];
         await page(rec({ votingEnd: inFuture(DAY) }, { me: { hasVoted: true, sealed: true, mayProject: true } }));
-        expect(screen.getByTestId('booth-done-line')).toHaveTextContent("Your ballot is sealed because you read the running count, so it can't be changed.");
+        expect(screen.getByTestId('booth-done-line')).toHaveTextContent("Your ballot was sealed when you viewed the running count. It can't be changed.");
         expect(screen.getByTestId('projection')).not.toHaveTextContent(/seals your own ballot/);
-        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^Read it and stop deciding this election$/);
+        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^View running count$/);
         expect(screen.getByTestId('projection-decide-warning')).toHaveTextContent(/no longer close, reschedule, cancel, void or certify this election/);
     });
 
     it('an officer who has not voted is not warned about a ballot they do not have', async () => {
         h.perms = [OFFICER];
         await page(rec({ votingEnd: inFuture(DAY) }, { me: { hasVoted: false, sealed: false, mayProject: true } }));
-        expect(screen.getByTestId('projection-warning')).toHaveTextContent("Voters and candidates don't see it until the polls close.");
-        expect(screen.getByTestId('projection-decide-warning')).toHaveTextContent("Reading the running count means you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator will have to.");
-        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^Read it and stop deciding this election$/);
+        expect(screen.getByTestId('projection-warning')).toHaveTextContent("Hidden from voters and candidates until polls close.");
+        expect(screen.getByTestId('projection-decide-warning')).toHaveTextContent("Once you view the running count, you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator must.");
+        expect(screen.getByTestId('projection-reveal')).toHaveTextContent(/^View running count$/);
     });
 
     it('a 429 and a 404 are said in words', async () => {
@@ -496,7 +496,7 @@ describe('"If it closed now": only when the server says mayProject, only after t
         expect(await screen.findByTestId('projection-refused')).toHaveTextContent(GOV_PROJECTION_RATE_LIMITED);
         h.answer = async () => { throw Object.assign(new Error('gone'), { status: 404 }); };
         fireEvent.click(screen.getByTestId('projection-reveal'));
-        await waitFor(() => expect(screen.getByTestId('projection-refused')).toHaveTextContent("The running count isn't open to you now."));
+        await waitFor(() => expect(screen.getByTestId('projection-refused')).toHaveTextContent("Running count unavailable."));
     });
 });
 
@@ -507,7 +507,7 @@ describe('certification: only on a count, only by an officer who is not standing
         await page(counted());
         expect(screen.getByTestId('election-certification')).toHaveTextContent('I certify this count as accurate and the election as properly conducted.');
         fireEvent.click(screen.getByTestId('certify'));
-        expect(within(dialog()).getByText('Seats Cdr Vale. The result is final.')).toBeInTheDocument();
+        expect(within(dialog()).getByText("Seats Cdr Vale. This can't be undone.")).toBeInTheDocument();
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Certify' }));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:certify_results', payload: { electionId: 1 } }]));
         // The record re-reads and shows the certification: no toast.
@@ -533,13 +533,13 @@ describe('certification: only on a count, only by an officer who is not standing
         const a = await page(counted());
         expect(screen.queryByTestId('certify')).toBeNull();
         expect(screen.queryByTestId('void')).toBeNull();
-        expect(screen.getByTestId('certify-conflict')).toHaveTextContent("You're standing in this election, so another electoral officer must certify, void or cancel it.");
+        expect(screen.getByTestId('certify-conflict')).toHaveTextContent("You're a candidate. Another electoral officer must certify, void or cancel this election.");
         a.unmount();
         // Closing the polls before their scheduled close is a government administrator's, so this officer holds it too.
         h.perms = [OFFICER, 'gov:admin'];
         await page(rec({ votingEnd: inFuture(DAY) }));
         noButton('Cancel election');
-        expect(screen.getByTestId('officer-conflict')).toHaveTextContent("You're standing in this election");
+        expect(screen.getByTestId('officer-conflict')).toHaveTextContent("You're a candidate.");
         // Advancing and the schedule stay theirs.
         expect(button('Close polls')).toBeInTheDocument();
         expect(screen.getByLabelText('Voting closes')).toBeInTheDocument();
@@ -550,7 +550,7 @@ describe('certification: only on a count, only by an officer who is not standing
         await page(rec({ status: 'Counted', countOutcome: 'elected' }, { candidates: { state: 'unavailable' }, certifyBlocker: { state: 'unavailable' } }));
         expect(screen.queryByTestId('certify')).toBeNull();
         expect(screen.queryByTestId('void')).toBeNull();
-        expect(screen.getByTestId('certify-conflict')).toHaveTextContent("Couldn't check whether you stand in this election");
+        expect(screen.getByTestId('certify-conflict')).toHaveTextContent("Couldn't load the candidates.");
     });
 
     it('a member without the officer permission sees no controls, and that it waits on an officer', async () => {
@@ -571,7 +571,7 @@ describe('certification: only on a count, only by an officer who is not standing
             const blocker = screen.getByTestId('certify-blocker');
             expect(blocker, code).toHaveTextContent(CERTIFY_BLOCKER_WORDS[code]);
             expect(screen.queryByTestId('certify')).toBeNull();
-            // The banner already names Void: the one way out sits under it, and no "If it's disputed" says it again.
+            // The banner already names Void: the one way out sits under it, and no "Disputed result" says it again.
             expect(within(blocker).getByTestId('void')).toBeInTheDocument();
             expect(screen.getByTestId('election-certification')).not.toHaveTextContent(/disputed/i);
             a.unmount();
@@ -599,14 +599,14 @@ describe('certification: only on a count, only by an officer who is not standing
     it('a legacy result is stamped (seats nobody); a certified one wears the framed signed line and no button', async () => {
         h.perms = [OFFICER];
         const a = await page(rec({ status: 'Concluded', countOutcome: null }, { candidates: { state: 'ok', data: [{ ...VALE, isWinner: true, votes: 3, percent: 100 }] } }));
-        fireEvent.click(button('Certify the result'));
-        expect(within(dialog()).getByText('Seats nobody. They were seated when it closed.')).toBeInTheDocument();
+        fireEvent.click(button('Certify result'));
+        expect(within(dialog()).getByText('The winners were already seated when it closed.')).toBeInTheDocument();
         a.unmount();
         await page(rec({ status: 'Concluded', countOutcome: 'elected', countedAt: inFuture(-DAY), certifiedAt: inFuture(-HOUR), certifiedBy: person(5, 'Officer Ada') }));
         const signed = screen.getByTestId('election-certified');
         expect(signed.querySelector('[data-signed-line]')).toHaveTextContent(/^Certified by Officer Ada$/);
         expect(within(signed).getByTestId('signed-at')).toHaveTextContent(zoned(inFuture(-HOUR)).slice(0, 10));
-        noButton('Certify the result');
+        noButton('Certify result');
         expect(screen.queryByTestId('void')).toBeNull();
     });
 });
@@ -615,10 +615,10 @@ describe('certification: only on a count, only by an officer who is not standing
 describe('the count (1h): the tests in order; void, tie, runoff', () => {
     it('Counted: each test with its numbers, then the first count as plain bars (no count-up)', async () => {
         await page(counted({ minVoterTurnoutPct: 35, minVoteThresholdPct: 50 }, [{ ...VALE, votes: 30, percent: 71.4, isWinner: true }, { ...OKONKWO, votes: 12, percent: 28.6, isWinner: false }]));
-        expect(screen.getByTestId('count-test-stood')).toHaveTextContent('2 stood · 2 required');
+        expect(screen.getByTestId('count-test-stood')).toHaveTextContent('2 of 2 required');
         expect(screen.getByTestId('count-test-stood')).toHaveAttribute('data-verdict', 'passed');
-        expect(screen.getByTestId('count-test-threshold')).toHaveTextContent('Top was 71.4% · 50% needed');
-        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('So the count elects the winner');
+        expect(screen.getByTestId('count-test-threshold')).toHaveTextContent('Highest 71.4% · 50% required');
+        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('Winner');
         expect(screen.getByTestId('count-sentence')).toHaveTextContent('Cdr Vale won the count with 71.4%.');
         const bars = screen.getAllByTestId('count-bar');
         expect(bars).toHaveLength(2);
@@ -626,7 +626,7 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         expect(within(bars[0]).getByTestId('count-figure')).toHaveTextContent(/^30 · 71\.4%$/);
         expect(within(bars[1]).getByTestId('count-figure')).toHaveTextContent(/^12 · 28\.6%$/);
         expect(bars[0]).toHaveTextContent('"Same again, with receipts."');
-        expect(within(bars[0]).getByTestId('count-winner')).toHaveTextContent('Won the count');
+        expect(within(bars[0]).getByTestId('count-winner')).toHaveTextContent('Winner');
         expect(screen.getByTestId('first-count')).toHaveTextContent('First count · 156 ballots');
         expect(document.querySelector('[data-testid="first-count"] .sf-level-fill')).toBeNull();
     });
@@ -639,11 +639,11 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         }, { candidates: { state: 'ok', data: [{ ...VALE, votes: 4, percent: 42 }, { ...OKONKWO, votes: 3, percent: 33 }, cand(13, 9, 'A. Kraus', { votes: 2, percent: 25 })] } }));
         expect(screen.getByTestId('count-test-threshold')).toHaveAttribute('data-verdict', 'not_met');
         const fired = screen.getByTestId('count-test-fired');
-        expect(fired).toHaveTextContent('So the rule fires: runoff between the top 2');
+        expect(fired).toHaveTextContent('Runoff: top 2');
         expect(fired).toHaveTextContent('Cdr Vale vs CPO Okonkwo');
         expect(fired).toHaveTextContent('Called');
-        expect(screen.getByTestId('election-runoff')).toHaveTextContent('Set when its candidacy opens, or open it by hand, on its page.');
-        fireEvent.click(button('Open the runoff'));
+        expect(screen.getByTestId('election-runoff')).toHaveTextContent('Not scheduled. Set its dates or open candidacy on its page.');
+        fireEvent.click(button('View runoff'));
         expect(onOpenElection).toHaveBeenCalledWith(2);
     });
 
@@ -654,15 +654,15 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         const card = screen.getByTestId('election-runoff');
         expect(within(card).getByTestId('election-runoff-status')).toHaveTextContent(/^Draft$/);
         expect(card.querySelector('[data-status]')).toBeNull();
-        expect(screen.getByTestId('count-sentence')).toHaveTextContent('Nobody won outright, so it went to a runoff between Cdr Vale and CPO Okonkwo.');
+        expect(screen.getByTestId('count-sentence')).toHaveTextContent('No outright winner. Runoff: Cdr Vale and CPO Okonkwo.');
     });
 
     it('a tie voids the result, in the count\'s own words', async () => {
         await page(rec({ status: 'Void', countOutcome: 'tie', conclusionReason: '2 candidates tied for the last seat.' }, { candidates: { state: 'ok', data: [{ ...VALE, votes: 3, percent: 50 }, { ...OKONKWO, votes: 3, percent: 50 }] } }));
         const fired = screen.getByTestId('count-test-fired');
-        expect(fired).toHaveTextContent('A tie for the last seat, so the result is void');
+        expect(fired).toHaveTextContent('Tie for the last seat');
         expect(fired).toHaveTextContent('2 candidates tied for the last seat.');
-        expect(screen.getByTestId('election-void')).toHaveTextContent('Void: nobody is seated');
+        expect(screen.getByTestId('election-void')).toHaveTextContent('Void');
         expect(document.querySelectorAll('[data-winner]')).toHaveLength(0);
     });
 
@@ -672,7 +672,7 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         }));
         expect(screen.getByTestId('count-test-quorum')).toHaveAttribute('data-verdict', 'not_met');
         expect(screen.getByTestId('count-test-quorum')).toHaveTextContent('20% · 35% required');
-        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('Below quorum, so the result is void');
+        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('Below quorum');
     });
 
     it('an officer\'s void is a signed act with the reason, not a rule', async () => {
@@ -701,7 +701,7 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
 
     it('a Counted winner has won the count; a certified one is elected; a candidate gone reads as a former member', async () => {
         const a = await page(counted());
-        expect(screen.getAllByText('Won the count').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Winner').length).toBeGreaterThan(0);
         a.unmount();
         await page(rec({ status: 'Concluded', countOutcome: 'elected', countedAt: inFuture(-DAY), certifiedAt: inFuture(-HOUR), certifiedBy: null }, {
             candidates: { state: 'ok', data: [{ ...VALE, isWinner: true, votes: 3, percent: 75 }, { id: 12, person: null, statement: null, declaredAt: inFuture(-DAY), votes: 1, percent: 25 }] },
@@ -726,7 +726,7 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         expect(screen.getByTestId('count-test-stood')).toHaveAttribute('data-verdict', 'not_met');
         expect(screen.queryByTestId('count-test-quorum')).toBeNull();
         expect(screen.queryByTestId('count-test-threshold')).toBeNull();
-        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('No clear winner, so the result is void');
+        expect(screen.getByTestId('count-test-fired')).toHaveTextContent('No clear winner');
         a.unmount();
         // Below quorum: the threshold was never tested.
         const b = await page(rec({ status: 'Void', countOutcome: 'no_quorum', minVoterTurnoutPct: 35, minVoteThresholdPct: 50 }, {
@@ -736,12 +736,12 @@ describe('the count (1h): the tests in order; void, tie, runoff', () => {
         expect(screen.queryByTestId('count-test-threshold')).toBeNull();
         b.unmount();
         // "No clear winner" with the threshold cleared: the count could not separate them before the threshold.
-        await page(rec({ status: 'Void', countOutcome: 'inconclusive', minVoteThresholdPct: 50, conclusionReason: 'The count could not separate the candidates.' }, {
+        await page(rec({ status: 'Void', countOutcome: 'inconclusive', minVoteThresholdPct: 50, conclusionReason: 'No clear winner.' }, {
             candidates: { state: 'ok', data: [{ ...VALE, votes: 3, percent: 60 }, { ...OKONKWO, votes: 2, percent: 40 }] },
         }));
         expect(screen.getByTestId('count-test-stood')).toHaveAttribute('data-verdict', 'passed');
         expect(screen.queryByTestId('count-test-threshold')).toBeNull();
-        expect(screen.getByTestId('count-sentence')).toHaveTextContent('The result is void. Nobody is seated.');
+        expect(screen.getByTestId('count-sentence')).toHaveTextContent('Result void. No one is seated.');
     });
 });
 
@@ -787,7 +787,7 @@ describe('void and cancel take a written reason', () => {
         await page(counted());
         fireEvent.click(screen.getByTestId('void'));
         submitDialog();
-        expect(await within(dialog()).findByText('Give a reason.')).toBeInTheDocument();
+        expect(await within(dialog()).findByText('Enter a reason.')).toBeInTheDocument();
         fireEvent.change(within(dialog()).getByRole('textbox', { name: /Reason/ }), { target: { value: '  The winner stood down.  ' } });
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Void result' }));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:void_election', payload: { electionId: 1, reason: 'The winner stood down.' } }]));
@@ -839,7 +839,7 @@ describe('void and cancel take a written reason', () => {
         fireEvent.click(screen.getByTestId('certify'));
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Certify' }));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:certify_results', payload: { electionId: 1 } }]));
-        expect(await screen.findByTestId('election-stale')).toHaveTextContent("Couldn't refresh this election. What you see may be out of date.");
+        expect(await screen.findByTestId('election-stale')).toHaveTextContent("Couldn't refresh. This may be out of date.");
         expect(screen.getByTestId('election-console')).toBeInTheDocument();
     });
 });
@@ -850,7 +850,7 @@ describe('the flag line and a stopped count', () => {
         h.perms = [OFFICER];
         const flagged = rec({ status: 'Candidacy', flagReason: 'too_few_candidates', flaggedAt: inFuture(-HOUR) });
         const a = await page(flagged);
-        expect(screen.getByTestId('election-flag')).toHaveTextContent('Fewer candidates stood than this election needs. Give nominations more time or cancel it.');
+        expect(screen.getByTestId('election-flag')).toHaveTextContent('Not enough candidates. Extend nominations or cancel the election.');
         a.unmount();
         h.perms = [PARTICIPATE];
         await page(flagged);
@@ -862,7 +862,7 @@ describe('the flag line and a stopped count', () => {
         const a = await page(rec({ status: 'Counting', flagReason: 'missed' }));
         fireEvent.click(button('Count again'));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:advance_election', payload: { electionId: 1 } }]));
-        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Count again?', message: 'The ballots are counted again from the start.' }));
+        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Count again?', message: 'All ballots are recounted.' }));
         expect(button('Cancel election')).toBeInTheDocument();
         a.unmount();
         const b = await page(rec({ status: 'Counting', flagReason: 'electorate_unknown', minVoterTurnoutPct: 40 }));
@@ -904,7 +904,7 @@ describe('the record: who moved a step and how early', () => {
         expect(schedule).not.toHaveTextContent('Nominations close');
         a.unmount();
         await page(rec({ status: 'Draft' }));
-        expect(screen.getByTestId('election-schedule')).toHaveTextContent('No times are set. Each step waits for an electoral officer.');
+        expect(screen.getByTestId('election-schedule')).toHaveTextContent('No dates set. An electoral officer starts each step.');
     });
 
     it('a legacy election with nothing recorded shows no record', async () => {
@@ -934,7 +934,7 @@ describe('the manual step and the schedule in place', () => {
         await page(rec({ votingEnd: inFuture(2 * DAY + 60_000) }));
         fireEvent.click(button('Close polls'));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:advance_election', payload: { electionId: 1 } }]));
-        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Close the polls now?', message: '2 days early. Your name goes on the record.' }));
+        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Close polls?', message: '2 days early. You are recorded as the officer who did it.' }));
         await waitFor(() => expect(h.reads).toHaveLength(2));
         expect(h.toasts).toEqual([]);
     });
@@ -944,7 +944,7 @@ describe('the manual step and the schedule in place', () => {
         await page(rec({ status: 'Candidacy', candidacyEnd: inFuture(-HOUR) }));
         fireEvent.click(button('Close nominations'));
         await waitFor(() => expect(h.rpc).toHaveLength(1));
-        expect(h.confirms[0].message).toBe('Voting opens now. Your name goes on the record.');
+        expect(h.confirms[0].message).toBe('Voting opens now. You are recorded as the officer who did it.');
     });
 
     it('the schedule edits in place: only the windows still ahead are fields; a past time is said in place and never sent; a whole time sends that window alone on leaving the box', async () => {
@@ -960,7 +960,7 @@ describe('the manual step and the schedule in place', () => {
         const close = within(schedule).getByLabelText('Voting closes');
         fireEvent.change(close, { target: { value: localIn(-2 * HOUR).local } });
         fireEvent.blur(close);
-        expect(await within(schedule).findByText('Pick a future time.')).toBeInTheDocument();
+        expect(await within(schedule).findByText('Enter a future time.')).toBeInTheDocument();
         expect(h.rpc).toEqual([]);
         const later = localIn(3 * DAY);
         fireEvent.change(close, { target: { value: later.local } });
@@ -1026,7 +1026,7 @@ describe('the manual step and the schedule in place', () => {
     it('a runoff with no schedule: only a candidacy-opens time clears it', async () => {
         h.perms = [OFFICER];
         await page(rec({ status: 'Draft', parentElectionId: 9, parent: { id: 9, title: 'Speaker election' }, flagReason: 'runoff_unscheduled' }));
-        expect(screen.getByTestId('election-flag')).toHaveTextContent('This runoff has no schedule. Set when candidacy opens, or open it by hand.');
+        expect(screen.getByTestId('election-flag')).toHaveTextContent('This runoff has no schedule. Set a candidacy date or open candidacy.');
         expect(screen.getByTestId('election-head')).toHaveTextContent('Runoff for Speaker election');
         expect(screen.getByLabelText('Candidacy opens')).toHaveAccessibleDescription('Set a new time to clear the flag.');
         expect(screen.getAllByText('Set a new time to clear the flag.')).toHaveLength(1);
@@ -1086,7 +1086,7 @@ describe('the manual step and the schedule in place', () => {
         noButton('Close nominations');
         fireEvent.click(button('Open voting'));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:advance_election', payload: { electionId: 1 } }]));
-        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Open voting now?', message: '2 days early. Your name goes on the record.' }));
+        expect(h.confirms[0]).toEqual(expect.objectContaining({ title: 'Open voting?', message: '2 days early. You are recorded as the officer who did it.' }));
         await waitFor(() => expect(h.reads).toHaveLength(2));
         expect(h.toasts).toEqual([]);
     });
@@ -1114,7 +1114,7 @@ describe('standing: declare and withdraw for gov:participate during Candidacy', 
         expect(screen.getByTestId('election-passage')).toHaveTextContent(`Closes ${zoned(closes)} · 2 standing`);
         expect(screen.getByTestId('declare').className).toContain('from-brand-2');
         fireEvent.click(screen.getByTestId('declare'));
-        fireEvent.change(within(dialog()).getByRole('textbox', { name: /Your statement/ }), { target: { value: '  Receipts for everything.  ' } });
+        fireEvent.change(within(dialog()).getByRole('textbox', { name: /Statement/ }), { target: { value: '  Receipts for everything.  ' } });
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Stand' }));
         await waitFor(() => expect(h.rpc).toEqual([{ action: 'gov:declare_candidacy', payload: { electionId: 1, statement: 'Receipts for everything.' } }]));
     });
@@ -1129,12 +1129,12 @@ describe('standing: declare and withdraw for gov:participate during Candidacy', 
         expect(h.confirms).toEqual([]);
         expect(screen.queryByRole('dialog')).toBeNull();
         fireEvent.click(screen.getByTestId('declare'));
-        fireEvent.change(within(dialog()).getByRole('textbox', { name: /Your statement/ }), { target: { value: 'Receipts.' } });
+        fireEvent.change(within(dialog()).getByRole('textbox', { name: /Statement/ }), { target: { value: 'Receipts.' } });
         await cancel();
-        expect(h.confirms).toEqual([expect.objectContaining({ title: 'Discard your changes?' })]);
+        expect(h.confirms).toEqual([expect.objectContaining({ title: 'Discard changes?' })]);
         expect(screen.queryByRole('dialog')).toBeNull();
         fireEvent.click(screen.getByTestId('declare'));
-        expect(within(dialog()).getByRole('textbox', { name: /Your statement/ })).toHaveValue('');
+        expect(within(dialog()).getByRole('textbox', { name: /Statement/ })).toHaveValue('');
     });
 
     it('an electoral officer may stand too, but quietly: the rail\'s Close nominations is the one filled button', async () => {
@@ -1186,7 +1186,7 @@ describe('your candidacy paints, then settles', () => {
         expect(screen.queryByTestId('withdraw')).toBeNull();
         expect(screen.queryByTestId('declare')).toBeNull();
         expect(screen.getAllByTestId('candidate')).toHaveLength(2);
-        expect(screen.getByText('On the ballot · 2')).toBeInTheDocument();
+        expect(screen.getByText('Candidates · 2')).toBeInTheDocument();
         await act(async () => { gate.yes(structuredClone(rec({ status: 'Candidacy' }, { candidates: { state: 'ok', data: [VALE] } }))); });
         await waitFor(() => expect(screen.getAllByTestId('candidate')).toHaveLength(1));
         expect(screen.queryByTestId('candidacy-withdrawn')).toBeNull();
@@ -1216,11 +1216,11 @@ describe('your candidacy paints, then settles', () => {
         await act(async () => { fireEvent.click(screen.getByTestId('withdraw')); });
         expect(screen.getByTestId('withdraw')).toBeInTheDocument();
         expect(screen.queryByTestId('candidacy-withdrawn')).toBeNull();
-        expect(h.toasts).toContain('Nothing changed');
+        expect(h.toasts).toContain('No changes made');
         h.failing.clear();
     });
 
-    it('Stand: the dialog closes at the answer and Stand in it is not offered again while the read is out', async () => {
+    it('Stand: the dialog closes at the answer and Stand is not offered again while the read is out', async () => {
         await page(rec({ status: 'Candidacy' }));
         fireEvent.click(screen.getByTestId('declare'));
         h.answer = () => new Promise(() => undefined);

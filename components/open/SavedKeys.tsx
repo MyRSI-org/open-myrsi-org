@@ -14,9 +14,9 @@ export default function SavedKeys() {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 function wordsFor(r: Result): string {
-    if (r.done) return `${r.rewritten === 0 ? 'Nothing was left to protect again.' : `${plural(r.rewritten, 'key is', 'keys are')} now protected by the new key.`} You can empty SECRETS_ENCRYPTION_KEY_PREVIOUS and restart the server.`;
-    const left = r.failed > 0 ? `${plural(r.failed, 'saved key', 'saved keys')} could not be changed and ${r.failed === 1 ? 'was' : 'were'} left as before.` : 'Not every saved key could be read.';
-    return `${left} Keep the old key and try again. If it happens again, enter that key again on its own page.`;
+    if (r.done) return `${r.rewritten === 0 ? 'All keys already use the new one.' : `${plural(r.rewritten, 'key', 'keys')} re-encrypted.`} Empty SECRETS_ENCRYPTION_KEY_PREVIOUS and restart the server.`;
+    const left = r.failed > 0 ? `${plural(r.failed, 'saved key', 'saved keys')} couldn't be re-encrypted and ${r.failed === 1 ? 'is' : 'are'} unchanged.` : "Some saved keys couldn't be read.";
+    return `${left} Keep the previous key and try again. If it fails again, re-enter the key on its own page.`;
 }
 
 function Card() {
@@ -40,23 +40,23 @@ function Card() {
             const r = await callRef.current('admin:rewrite_saved_keys', {}) as Result;
             setSaid({ ok: r.done, words: wordsFor(r) });
         } catch (e) {
-            setSaid({ ok: false, words: refusalWords(e, 'The saved keys could not be changed. Keep the old key and try again.') });
+            setSaid({ ok: false, words: refusalWords(e, 'Keys not re-encrypted. Keep the previous key and try again.') });
         } finally {
             setBusy(false);
         }
     };
     return (
-        <section aria-label="Keys" className="flex flex-col gap-3" data-testid="saved-keys">
-            <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Keys</MonoLabel>
+        <section aria-label="Saved keys" className="flex flex-col gap-3" data-testid="saved-keys">
+            <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Saved keys</MonoLabel>
             <Panel padding="md"><div className="flex flex-col gap-3 text-[12.5px] leading-[1.5] text-mute">
-                <p>Discord, voice and AI keys are changed on their pages under Connections, the UEX key above. A key in the server&apos;s settings wins over a saved one.</p>
+                <p>Discord, voice and AI keys are under Connections, the UEX key is above. Keys in the server&apos;s settings override saved ones.</p>
                 {state.oldKeySet
-                    ? <p className="text-ink-2">The old encryption key is still set. Protect the saved keys with the new one, then remove the old one.</p>
-                    : <p>To change SECRETS_ENCRYPTION_KEY: move its value to SECRETS_ENCRYPTION_KEY_PREVIOUS, set a new one, restart the server and come back here.</p>}
+                    ? <p className="text-ink-2">The previous encryption key is still set. Re-encrypt the saved keys with the new one, then remove it.</p>
+                    : <p>To change SECRETS_ENCRYPTION_KEY, move its value to SECRETS_ENCRYPTION_KEY_PREVIOUS, set a new one and restart. Then re-encrypt the saved keys here.</p>}
                 {said !== null && <p role={said.ok ? 'status' : 'alert'} className={said.ok ? 'text-ok' : 'text-risk'}>{said.words}</p>}
                 {state.oldKeySet && (
                     <div>
-                        <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy} onClick={() => { void run(); }}>Use the new key</ActionButton>
+                        <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy} onClick={() => { void run(); }}>Re-encrypt keys</ActionButton>
                     </div>
                 )}
             </div></Panel>

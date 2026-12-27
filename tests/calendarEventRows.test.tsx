@@ -29,7 +29,7 @@ vi.mock('../contexts/AuthContext', () => ({
 }));
 vi.mock('../contexts/GovernmentContext', () => ({ useGovernment: () => ({ governmentsFeatureConfig: { enabled: false } }) }));
 vi.mock('../contexts/DataContext', () => ({
-    useData: () => ({ refreshOperations: vi.fn().mockResolvedValue(undefined), isFetching: {}, rpcAction: vi.fn(), orgMeta: { features: {} } }),
+    useData: () => ({ refreshOperations: vi.fn().mockResolvedValue(undefined), isFetching: {}, rpcAction: vi.fn(), orgMeta: { features: { alliances: { enabled: false } } } }),
 }));
 vi.mock('../contexts/OperationsContext', () => ({
     useOperations: () => ({
@@ -209,7 +209,7 @@ describe('The calendar never draws a quiet month for a failed read', () => {
         render(<OperationsCentre />);
         toScale('Month');
         const line = await screen.findByTestId('calendar-events-failed');
-        expect(line).toHaveTextContent("Events couldn't be loaded.");
+        expect(line).toHaveTextContent("Couldn't load events");
         fail = false;
         fireEvent.click(within(line).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByTestId('calendar-event')).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('The calendar never draws a quiet month for a failed read', () => {
             fail = false;
             fireEvent.click(within(line).getByRole('button', { name: 'Try again' }));
             await waitFor(() => expect(screen.queryByTestId('calendar-events-failed')).toBeNull());
-            expect(await screen.findAllByText(`Nothing on this ${scale.toLowerCase()}.`)).not.toHaveLength(0);
+            expect(await screen.findAllByText('No events')).not.toHaveLength(0);
         });
     }
 
@@ -255,11 +255,11 @@ describe('The calendar never draws a quiet month for a failed read', () => {
         render(<OperationsCentre />);
         toScale('Day');
         expect(await screen.findByTestId('calendar-events-capped')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing on this day.')).toBeNull();
+        expect(screen.queryByText('No events')).toBeNull();
         toScale('Week');
-        expect(screen.queryByText('Nothing on this week.')).toBeNull();
+        expect(screen.queryByText('No events')).toBeNull();
         toScale('Month');
-        expect(screen.queryByText('Nothing on this month.')).toBeNull();
+        expect(screen.queryByText('No events')).toBeNull();
     });
 
     it('event_update re-reads the month', async () => {

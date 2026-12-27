@@ -206,8 +206,8 @@ export const ActionRequiredContext = createContext<UseActionRequiredResult | nul
 
 /**
  * The home strip's owed votes, handed up: `gov_citizen`'s needs me, the elections a member can vote in and has not, read
- * whole and strictly on the server. The bell's "Cast your vote" fallback reads it in place of the whole government bundle,
- * which the strip no longer asks for. A list, or null when that line could not be read (it then vouches for nothing, and the
+ * whole and strictly on the server. The bell's "Cast vote" fallback reads it in place of the whole government bundle, which
+ * the strip no longer asks for. A list, or null when that line could not be read (it then vouches for nothing, and the
  * bundle, where one is held, stays the fallback's answer).
  */
 export type HandOwedVotes = (votes: readonly GovOwedVote[] | null) => void;
@@ -302,7 +302,7 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
     // are long (24–48h) and the underlying rows are refetched on tab refocus, so
     // a mount-time reference is behaviour-equivalent for this notification feed.
     const [now] = useState(() => Date.now());
-    // A vote's close is compared with a minute ticker, not the mount: "Cast your vote" goes at the close, before the Government
+    // A vote's close is compared with a minute ticker, not the mount: "Cast vote" goes at the close, before the Government
     // clock's next pass records it.
     const tickMs = useNow().getTime();
 
@@ -311,7 +311,7 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
     // "Contract awaiting your response" item counted the same offer a second time and is gone: the badge counts the owed rows.
     const governmentEnabled = governmentsFeatureConfig?.enabled === true;
     const canSeeGovernment = hasPermission('gov:view');
-    // The "Cast your vote" fallback below shows the government bundle, so it holds a watch on it for a member who may vote
+    // The "Cast vote" fallback below shows the government bundle, so it holds a watch on it for a member who may vote
     // (a signal re-reads it once a screen has loaded it, as before).
     useWatchSubset('government', governmentEnabled && canSeeGovernment && hasPermission('gov:participate'));
     const uid = currentUser?.id ?? null;
@@ -456,7 +456,7 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
     const peopleNeedsState: NeedsState = !peopleOpsReader || peopleOpsShown ? 'read' : peopleOpsHeld ? 'failed' : 'reading';
 
     // An election's open vote is owed work on the spine (an action row per voter, source `government`, subject
-    // `election:<id>`). The computed "Cast your vote" stays only as the FALLBACK where no open vote row has the same
+    // `election:<id>`). The computed "Cast vote" stays only as the FALLBACK where no open vote row has the same
     // subject: an election opened before the deploy, or an audience past the spine's cap. Only a VOTE row stands in
     // for it (an officer's open flag or certify row on the same election is other work).
     const openGovernmentSubjects = useMemo(() => new Set(notifications
@@ -476,8 +476,8 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
             out.push({
                 type: 'hr',
                 id: 'people-ops',
-                title: `${count.toLocaleString('en-GB')}${floor ? '+' : ''} waiting on you in People Ops`,
-                subtitle: overdue > 0 ? `${overdue.toLocaleString('en-GB')} overdue` : 'Cases and interviews that need you',
+                title: `${count.toLocaleString('en-GB')}${floor ? '+' : ''} pending in People Ops`,
+                subtitle: overdue > 0 ? `${overdue.toLocaleString('en-GB')} overdue` : 'Cases and interviews',
                 priority: overdue > 0 ? 1 : 2,
                 category: 'action',
                 spineCategory: 'work',
@@ -538,7 +538,7 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
                 out.push({
                     type: 'government',
                     id: `election-${e.id}`,
-                    title: 'Cast your vote',
+                    title: 'Cast vote',
                     subtitle: e.title || 'Open election',
                     priority: 2,
                     category: 'action',
@@ -688,7 +688,7 @@ export function useActionRequiredFeed(): { feed: UseActionRequiredResult; people
             title: head.title,
             // The diffusion line — every action row says how many hold the permission.
             detail: open && recipients !== null && recipients > 1
-                ? `${recipients} people can do this · nobody has yet`
+                ? `Assigned to ${recipients} people`
                 : head.body || undefined,
             at: head.createdAt,
             unread,

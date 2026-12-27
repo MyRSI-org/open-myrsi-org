@@ -61,7 +61,7 @@ const SURFACES: ReadonlyArray<readonly [string, (viewer: Viewer, id: string) => 
         expect(frame).toEqual({ state: 'withheld', words: FRAME_WORDS.reach });
         return false;
     }],
-    ["the lanes' hasFrame (Send the picture too)", async (viewer, id) => {
+    ["the lanes' hasFrame (Include screenshot)", async (viewer, id) => {
         const r = (await readTriageLanes(ORG, { lane: 'app', after: null }, viewer)).supportTriage.app?.rows.find((x) => x.id === id);
         expect(r).toBeDefined();
         return r?.hasFrame === true;
@@ -123,7 +123,7 @@ beforeEach(() => {
 });
 
 describe('the classes the fix rests on', () => {
-    it("the operations board is reporter-only; an operation's page, a unit's, a wiki page and a hull's record follow the recorded relation; Intelligence is uniform", () => {
+    it("operations board is reporter-only; an operation's page, a unit's, a wiki page and a hull's record follow the recorded relation; Intelligence is uniform", () => {
         expect(SCREEN_REACH['operation-detail']).toEqual({ relation: 'operation' });
         expect(SCREEN_REACH.operations).toBe('reporterOnly');
         expect(SCREEN_REACH['unit-detail']).toEqual({ relation: 'unit' });

@@ -36,10 +36,10 @@ export const CATEGORY_ICON: Record<QmCatalogCategory, string> = {
 
 /**
  * The armoury row's date line. `lastCountedAt` (036's view) is the line's newest movement of ANY reason but an era's (an issue, a
- * return, a Move part, a sale), never a count, so it says the movement: "Last movement 3 Dec", or "No movement".
+ * return, a Move part, a sale), never a count, so it says the movement: "Last movement 3 Dec", or "No movements".
  */
 export const lastMovementWords = (lastCountedAt: string | null, date: (iso: string) => string): string =>
-    (lastCountedAt ? `Last movement ${date(lastCountedAt)}` : 'No movement');
+    (lastCountedAt ? `Last movement ${date(lastCountedAt)}` : 'No movements');
 
 /** The key a level is kept against at a place (019: catalogue item, else the line's own name). */
 export const itemKey = (catalogId: number | null, customName: string | null): string =>
@@ -206,19 +206,19 @@ export function groupShelf(items: readonly ShelfItem[]): ShelfGroup[] {
 
 /** The words beside the comb: "7 here · 6 out"; a consumable never shows an out count ("3 of 25", "40 here"). */
 export function combWords(it: Pick<ShelfItem, 'here' | 'out' | 'consumable' | 'level' | 'levelState'>): string {
-    if (it.consumable) return it.level !== null && it.levelState !== 'unknown' ? `${grouped(it.here)} of ${grouped(it.level)}` : `${grouped(it.here)} here`;
-    return it.out > 0 ? `${grouped(it.here)} here · ${grouped(it.out)} out` : `${grouped(it.here)} here`;
+    if (it.consumable) return it.level !== null && it.levelState !== 'unknown' ? `${grouped(it.here)} of ${grouped(it.level)}` : `${grouped(it.here)} in stock`;
+    return it.out > 0 ? `${grouped(it.here)} in stock · ${grouped(it.out)} out` : `${grouped(it.here)} in stock`;
 }
 
 // ── The request queue (1g) ───────────────────────────────────────────────────────────────────────────────────────
 
 export const waitedDays = (i: Pick<QmIssuance, 'requestedAt' | 'createdAt'>, now: number): number | null => daysSince(i.requestedAt ?? i.createdAt, now);
 
-/** "Waiting 2 days" · "Asked today". */
+/** "Pending 2 days" · "Requested today". */
 export function waitWords(days: number | null): string {
-    if (days === null) return 'Waiting';
-    if (days <= 0) return 'Asked today';
-    return `Waiting ${grouped(days)} ${days === 1 ? 'day' : 'days'}`;
+    if (days === null) return 'Pending';
+    if (days <= 0) return 'Requested today';
+    return `Pending ${grouped(days)} ${days === 1 ? 'day' : 'days'}`;
 }
 
 export interface Availability {
@@ -233,15 +233,15 @@ export interface Availability {
 /** What the shelf can give a waiting ask (1g AVAILABLE): on the line now, and whether giving it drops the item below its level. */
 export function availability(row: Pick<QmQueueRow, 'onShelf' | 'heldForBuyer' | 'heldAtPlace' | 'level'> & { issuance: Pick<QmIssuance, 'quantity'> }): Availability {
     const want = row.issuance.quantity;
-    if (row.onShelf === null) return { words: 'Shelf not read', sub: null, tone: 'mute', subTone: 'dim', canIssue: true };
-    if (row.onShelf <= 0) return { words: 'None on the shelf', sub: null, tone: 'risk', subTone: 'dim', canIssue: false };
-    if (row.onShelf < want) return { words: `${grouped(row.onShelf)} on the shelf`, sub: `${grouped(want)} asked`, tone: 'risk', subTone: 'risk', canIssue: false };
-    const words = row.onShelf === 1 ? '1 on the shelf, the only one' : `${grouped(row.onShelf)} on the shelf`;
+    if (row.onShelf === null) return { words: 'Stock unavailable', sub: null, tone: 'mute', subTone: 'dim', canIssue: true };
+    if (row.onShelf <= 0) return { words: 'Out of stock', sub: null, tone: 'risk', subTone: 'dim', canIssue: false };
+    if (row.onShelf < want) return { words: `${grouped(row.onShelf)} in stock`, sub: `${grouped(want)} requested`, tone: 'risk', subTone: 'risk', canIssue: false };
+    const words = row.onShelf === 1 ? '1 in stock, the last one' : `${grouped(row.onShelf)} in stock`;
     const sold = row.heldForBuyer ?? 0;
     if (row.onShelf - sold < want) return { words, sub: `${grouped(sold)} held for a buyer`, tone: 'risk', subTone: 'risk', canIssue: false };
     if (row.heldAtPlace !== null && row.level !== null) {
         if (row.heldAtPlace < row.level) return { words, sub: 'Below level', tone: 'ink', subTone: 'warn', canIssue: true };
-        if (row.heldAtPlace - want < row.level) return { words, sub: 'Below level after this', tone: 'ink', subTone: 'warn', canIssue: true };
+        if (row.heldAtPlace - want < row.level) return { words, sub: 'Below level after issue', tone: 'ink', subTone: 'warn', canIssue: true };
     }
     return { words, sub: null, tone: 'ink', subTone: 'dim', canIssue: true };
 }
@@ -250,7 +250,7 @@ export type RecordTone = 'ok' | 'warn' | 'risk' | 'neutral';
 
 /** The hue a member's record is drawn in beside an ask: risk when kit is overdue or written off, warn when late or damaged. */
 export function recordTone(c: QmRecordCounts): RecordTone {
-    // The ring is back on time of back (1g): it reads ok unless kit was written off; what is overdue now is the line beside it.
+    // The ring is returned on time of back (1g): it reads ok unless kit was written off; what is overdue now is the line beside it.
     if (recordBack(c) === 0) return 'neutral';
     return c.writtenOff > 0 ? 'risk' : 'ok';
 }
@@ -258,7 +258,7 @@ export function recordTone(c: QmRecordCounts): RecordTone {
 /** THEIR RECORD (1g): "29/31 on time" over the fact that matters most now ("1 overdue now", "1 written off"). */
 export function recordBrief(c: QmRecordCounts): { lead: string; note: string | null; noteTone: 'risk' | 'warn' | 'dim' } {
     const back = recordBack(c);
-    const lead = back === 0 ? (c.holding > 0 ? 'Nothing back yet' : 'First draw') : `${grouped(c.onTime)}/${grouped(back)} on time`;
+    const lead = back === 0 ? (c.holding > 0 ? 'No returns' : 'First issue') : `${grouped(c.onTime)}/${grouped(back)} on time`;
     if (c.overdue > 0) return { lead, note: `${grouped(c.overdue)} overdue now`, noteTone: 'risk' };
     if (c.writtenOff > 0) return { lead, note: `${grouped(c.writtenOff)} written off`, noteTone: 'risk' };
     if (c.late > 0) return { lead, note: `${grouped(c.late)} late`, noteTone: 'warn' };
@@ -268,14 +268,14 @@ export function recordBrief(c: QmRecordCounts): { lead: string; note: string | n
 }
 
 /** ASK WHY: a decline that asks the member to say what the kit is for and ask again. Editable. */
-export const ASK_WHY_REASON = 'Tell us what it is for and ask again.';
+export const ASK_WHY_REASON = 'State the purpose and request again.';
 
 /** A decline's reason: 1 to 300 characters (the server checks again). */
 export const DECLINE_REASON_MAX = 300;
 export function declineProblem(reason: string): string | null {
     const r = reason.trim();
-    if (!r) return 'Say why.';
-    if (r.length > DECLINE_REASON_MAX) return `Keep it under ${DECLINE_REASON_MAX} characters.`;
+    if (!r) return 'Enter a reason.';
+    if (r.length > DECLINE_REASON_MAX) return `${DECLINE_REASON_MAX} characters max.`;
     return null;
 }
 
@@ -299,10 +299,10 @@ export function canChase(i: Pick<QmIssuance, 'lastChasedAt'>, now: number): bool
     return Number.isNaN(at) || now - at >= CHASE_INTERVAL_MS;
 }
 
-/** "Chased once" · "Chased 3 times" · null when never. */
+/** "1 reminder sent" · "Chased 3 times" · null when never. */
 export function chasedWords(count: number): string | null {
     if (!count || count <= 0) return null;
-    return count === 1 ? 'Chased once' : `Chased ${grouped(count)} times`;
+    return count === 1 ? '1 reminder sent' : `${grouped(count)} reminders sent`;
 }
 
 /** On issue: overdue first (longest over first), then the soonest due, open-ended last. */
@@ -348,7 +348,7 @@ const OUTCOME_DETAIL: Partial<Record<NonNullable<QmIssuance['outcome']>, string>
 
 /** One history line: "Drew 1× medium armour", what came of it, and the note (a decline's reason, a return note). */
 export function historyLine(i: QmIssuance): { what: string; word: OutcomeWord | null; detail: string | null; note: string | null } {
-    const what = i.status === 'declined' ? `Asked for ${quantityItem(i.quantity, issuanceItem(i))}` : `Drew ${quantityItem(i.quantity, issuanceItem(i))}`;
+    const what = i.status === 'declined' ? `Requested ${quantityItem(i.quantity, issuanceItem(i))}` : `Issued ${quantityItem(i.quantity, issuanceItem(i))}`;
     const word = outcomeWord(i);
     const detail = i.outcome ? OUTCOME_DETAIL[i.outcome] ?? null : null;
     const note = i.status === 'declined' ? (word === 'Withdrawn' ? null : i.declineReason) : i.notes;
@@ -378,7 +378,7 @@ export function holdingOrder(a: QmIssuance, b: QmIssuance, now: number): number 
 /** The band's line under the sentence: "Member since 3 Feb 2954 · holds 4 items now, 1 of them 9 days overdue". */
 export function holdingWords(holding: readonly QmIssuance[], now: number): { base: string; over: string | null } {
     const units = holding.reduce((n, i) => n + i.quantity, 0);
-    if (units === 0) return { base: 'Holds nothing now', over: null };
+    if (units === 0) return { base: 'No kit held', over: null };
     const over = holding.filter((i) => isOverdue(i, now));
     const base = `Holds ${grouped(units)} ${units === 1 ? 'item' : 'items'} now`;
     if (over.length === 0) return { base, over: null };
@@ -406,7 +406,7 @@ export const daysOut = (i: Pick<QmIssuance, 'issuedAt'>, now: number): number | 
 
 /** Who reads a Q-Record: one string on the page's band, the record section and the hub. */
 export function whoSees(name: string | null): string {
-    return `${name ?? 'You'} and the quartermasters see this`;
+    return `${name ?? 'You'} and quartermasters can see this`;
 }
 
 /**
@@ -492,7 +492,7 @@ export function unitsLedBy(units: readonly OrganizationalUnit[], memberId: numbe
 
 /** "4 members", "1 member", "no members"; a count the read could not give says so, never a number. */
 export function unitAskMembers(members: number | null): string {
-    if (members === null) return 'members not counted';
+    if (members === null) return 'member count unavailable';
     if (members === 0) return 'no members';
     return members === 1 ? '1 member' : `${grouped(members)} members`;
 }
@@ -534,8 +534,8 @@ export function unitAskAvailability(ask: Pick<QmUnitAskRow, 'members' | 'issuabl
         // A line below nothing has none free, never a minus.
         return { words: `Short: ${short.map((l) => `${grouped(Math.max(0, l.free ?? 0))} of ${grouped(l.needed ?? 0)} ${l.name}`).join(', ')}`, tone: 'risk', canIssue: false };
     }
-    if (ask.members === 0) return { words: 'Nobody in the unit', tone: 'mute', canIssue: false };
-    if (ask.issuable === 0) return { words: 'All under a kit suspension', tone: 'mute', canIssue: false };
+    if (ask.members === 0) return { words: 'No members in the unit', tone: 'mute', canIssue: false };
+    if (ask.issuable === 0) return { words: 'All members under kit suspension', tone: 'mute', canIssue: false };
     if (ask.lines.length === 0) return { words: null, tone: 'mute', canIssue: false };
     if (ask.enough === true && ask.members !== null && ask.issuable !== null) {
         if (ask.issuable < ask.members) return { words: `Enough for the ${grouped(ask.issuable)} not suspended`, tone: 'ink', canIssue: true };
@@ -546,7 +546,7 @@ export function unitAskAvailability(ask: Pick<QmUnitAskRow, 'members' | 'issuabl
 
 /** The word on the asker's own row: every one is in lib/statusVocabulary.ts. */
 export const UNIT_ASK_WORD: Record<QmUnitAskStatus, string> = {
-    requested: 'With QM', issued: 'Issued', declined: 'Declined', withdrawn: 'Withdrawn', wiped: 'Wiped',
+    requested: 'Pending', issued: 'Issued', declined: 'Declined', withdrawn: 'Withdrawn', wiped: 'Wiped',
 };
 
 /** A unit's asks still with the quartermasters, from a member's own read; null when that part could not be read. */
@@ -559,15 +559,15 @@ export function openUnitAsks(mine: Pick<QmMine, 'unitAsks'>): number | null {
 export function askQuantityProblem(raw: string, forUnit: boolean): string | null {
     const t = raw.trim();
     const n = /^\d{1,6}$/.test(t) ? Number(t) : NaN;
-    if (!Number.isFinite(n) || n < 1) return 'A whole number, 1 or more.';
-    if (forUnit && n > UNIT_ASK_QUANTITY_MAX) return `At most ${grouped(UNIT_ASK_QUANTITY_MAX)} each.`;
+    if (!Number.isFinite(n) || n < 1) return 'Enter a whole number, 1 or more.';
+    if (forUnit && n > UNIT_ASK_QUANTITY_MAX) return `${grouped(UNIT_ASK_QUANTITY_MAX)} each max.`;
     return null;
 }
 
 /** What a unit's ask is for: the reason is required and the quartermaster reads it on the block. */
 export function unitReasonProblem(reason: string): string | null {
     const r = reason.trim();
-    if (!r) return 'Say what it is for.';
-    if (r.length > UNIT_ASK_REASON_MAX) return `Keep it to ${UNIT_ASK_REASON_MAX} characters.`;
+    if (!r) return 'Enter a purpose.';
+    if (r.length > UNIT_ASK_REASON_MAX) return `${UNIT_ASK_REASON_MAX} characters max.`;
     return null;
 }

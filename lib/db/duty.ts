@@ -459,7 +459,7 @@ export async function startShift(input: StartShiftInput): Promise<DutyShiftRow> 
     const { mode } = await readDutySettings(organizationId);
     if (mode === 'off') {
         // An org with duty off never claims to be answering. Hidden in the UI; refused here.
-        throw new SecurityDenial('This org does not run shifts.', {
+        throw new SecurityDenial('Shifts are off in this org.', {
             auditEvent: 'authz.duty_mode_off.denied',
             fields: { organizationId, userId },
         });
@@ -542,7 +542,7 @@ export async function topUpShift({ organizationId, userId }: { organizationId: s
     if (!organizationId) throw new Error('topUpShift: organizationId is required');
     const { mode } = await readDutySettings(organizationId);
     if (mode === 'off') {
-        throw new SecurityDenial('This org does not run shifts.', {
+        throw new SecurityDenial('Shifts are off in this org.', {
             auditEvent: 'authz.duty_mode_off.denied',
             fields: { organizationId, userId },
         });
@@ -550,7 +550,7 @@ export async function topUpShift({ organizationId, userId }: { organizationId: s
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
     const open = await openShiftFor(organizationId, userId);
-    if (!open || !isLive(clockOf(open), now)) throw new Error('No live shift to top up');
+    if (!open || !isLive(clockOf(open), now)) throw new Error('No active shift to top up.');
 
     const { data, error } = await supabase
         .from('duty_shifts')
@@ -562,7 +562,7 @@ export async function topUpShift({ organizationId, userId }: { organizationId: s
         .select(DUTY_SHIFT_SELECT)
         .maybeSingle();
     handleSupabaseError({ error, message: 'Failed to top up duty shift' });
-    if (!data) throw new Error('No live shift to top up');
+    if (!data) throw new Error('No active shift to top up.');
     await followTopUp(organizationId, open.id);
 
     await mirrorDutyFlag(organizationId, userId, true);
@@ -622,7 +622,7 @@ export async function clearShift(
     // or a string '5' slips past the self check and the in-org assert alike.
     const targetUserId = parseUserId(rawTarget);
     if (targetUserId === null) throw new Error('targetUserId must be a positive integer');
-    if (targetUserId === clearedBy) throw new Error('Use end shift to go off duty yourself.');
+    if (targetUserId === clearedBy) throw new Error('Use Go off to end your own shift.');
     await assertUserInOrg(organizationId, targetUserId);
 
     const now = Date.now();
@@ -660,7 +660,7 @@ export async function clearShift(
         source: 'duty',
         sourceId: row.id,
         type: 'duty_cleared',
-        title: 'Your duty was cleared',
+        title: 'Shift ended',
         body: 'An officer ended your shift.',
         link: 'member-record',
         metadata: { clearedBy },
@@ -764,7 +764,7 @@ export async function bringOnShift(
         source: 'duty',
         sourceId: row.id,
         type: 'duty_brought_on',
-        title: 'You are on duty',
+        title: 'On duty',
         body: 'A dispatcher brought you on duty.',
         link: 'roster',
     }).catch((err) => log.warn('bring-on notice failed', { organizationId, targetUserId, err }));

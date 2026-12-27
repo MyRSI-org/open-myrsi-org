@@ -73,7 +73,7 @@ afterEach(cleanup);
 describe('who you are', () => {
     it('shows the name, the handle and the one word "Client"', () => {
         render(<ClientAccountView />);
-        const who = screen.getByRole('region', { name: 'Who you are' });
+        const who = screen.getByRole('region', { name: 'Profile' });
         expect(within(who).getByRole('heading', { level: 2, name: 'Tala Renn' })).toBeInTheDocument();
         // The page's one h1 is its header, My account (the top bar names no view).
         expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['My account']);
@@ -94,7 +94,7 @@ describe('the reputation card and what the account costs', () => {
     it('reads the client\'s own rows for its history and calls the number reputation', () => {
         h.rows = [row('SR-A', ServiceRequestStatus.Success), row('SR-B', ServiceRequestStatus.Cancelled), row('SR-X', ServiceRequestStatus.Success, 9)];
         render(<ClientAccountView />);
-        const card = screen.getByRole('region', { name: 'Your reputation here' });
+        const card = screen.getByRole('region', { name: 'Your reputation' });
         expect(within(card).getByTestId('reputation-readout')).toHaveTextContent('58 / 100 · NEUTRAL');
         expect(within(card).getByRole('meter', { name: 'Reputation' })).toHaveAttribute('aria-valuenow', '58');
         expect(card).toHaveTextContent(`2 requests, 1 completed, 1 stood down. ${REPUTATION_EXPLAINER}`);
@@ -138,7 +138,7 @@ describe('membership', () => {
         h.myApplication = { ...APPLICATION };
         render(<ClientAccountView />);
         const card = screen.getByRole('region', { name: 'Membership' });
-        await waitFor(() => expect(within(card).getByTestId('applicant-holder')).toHaveTextContent('Rhea Voss is reading it.'));
+        await waitFor(() => expect(within(card).getByTestId('applicant-holder')).toHaveTextContent('Rhea Voss is reviewing it.'));
         expect(within(card).getByTestId('applicant-queue')).toHaveTextContent('4th in the queue');
         expect(within(card).queryByRole('button', { name: 'Apply to join' })).toBeNull();
     });
@@ -147,22 +147,22 @@ describe('membership', () => {
         render(<ClientAccountView />);
         await waitFor(() => expect(h.rpcAction).toHaveBeenCalledTimes(1));
         fireEvent.click(await screen.findByRole('button', { name: 'Apply to join' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Apply for this' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Apply' }));
         fireEvent.change(screen.getByTestId('apply-statement'), { target: { value: 'I fly medevac.' } });
         h.myApplication = { ...APPLICATION, stage: 'Applied', status: 'Applied', holder: null, queuePlace: 2 };
         fireEvent.click(screen.getByTestId('apply-submit'));
         await waitFor(() => expect(h.act).toHaveBeenCalledWith('hr:apply', { vacancyId: 'v1', statement: 'I fly medevac.' }));
-        await waitFor(() => expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Nobody has picked it up yet.'));
+        await waitFor(() => expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Unassigned'));
         expect(h.rpcAction).toHaveBeenCalledTimes(2);
     });
 
     // An applicant with an open application must never be told to apply while the read is out or failed.
-    it('while the read is out: "Reading your application", never Apply to join', async () => {
+    it('while the read is out: "Loading your application", never Apply to join', async () => {
         h.rpcAction.mockImplementationOnce(() => new Promise(() => undefined));
         render(<ClientAccountView />);
         const card = screen.getByRole('region', { name: 'Membership' });
         await waitFor(() => expect(h.rpcAction).toHaveBeenCalledWith('hr:my_application', {}));
-        const reading = await within(card).findByRole('status', { name: 'Reading your application' });
+        const reading = await within(card).findByRole('status', { name: 'Loading your application' });
         expect(reading).toHaveAttribute('data-testid', 'application-reading');
         expect(within(card).queryByRole('button', { name: 'Apply to join' })).toBeNull();
         expect(card).not.toHaveTextContent('Apply to join');
@@ -172,7 +172,7 @@ describe('membership', () => {
         h.rpcAction.mockRejectedValueOnce(new Error('403'));
         render(<ClientAccountView />);
         const card = screen.getByRole('region', { name: 'Membership' });
-        expect(await within(card).findByText("Couldn't read your application.")).toBeInTheDocument();
+        expect(await within(card).findByText("Couldn't load your application")).toBeInTheDocument();
         expect(within(card).queryByRole('button', { name: 'Apply to join' })).toBeNull();
         fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
         expect(await within(card).findByRole('button', { name: 'Apply to join' })).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe('settings', () => {
     it('"Settings" opens the profile page, where handle verification, notifications and the time format live', () => {
         render(<ClientAccountView />);
         const card = screen.getByRole('region', { name: 'Settings' });
-        expect(card).toHaveTextContent('Handle verification, notifications and your time format.');
+        expect(card).toHaveTextContent('Handle verification, notifications and time format.');
         fireEvent.click(within(card).getByRole('button', { name: 'Settings' }));
         expect(h.setActiveView).toHaveBeenCalledWith('profile');
     });

@@ -305,7 +305,7 @@ describe('the wire: eam_live', () => {
         expect((await get({ target: 'state', subset: 'eam_live', id: 'not-a-uuid' })).statusCode).toBe(400);
         const missing = await get({ target: 'state', subset: 'eam_live', id: 'e0000000-0000-4000-8000-0000000000ff' });
         expect(missing.statusCode).toBe(404);
-        expect(missing.body.message).toBe('That message is no longer available.');
+        expect(missing.body.message).toBe('Message no longer available.');
         h.user = { ...NOBODY };
         const notYours = await get({ target: 'state', subset: 'eam_live', id });
         expect(notYours.statusCode).toBe(404);

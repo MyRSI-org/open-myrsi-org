@@ -152,9 +152,9 @@ describe('the scanner bites', () => {
 
 // lib/db/eam.ts imports lib/secrets.ts and lib/discord.ts, which import lib/db.ts (the barrel), which
 // re-exports lib/db/system.ts. A STATIC edge from system.ts to eam.ts closes that cycle while system.ts
-// loads, and a test that mocks system.ts over importOriginal (tests/publicDoor.test.ts) then waits on
-// its own mock for ever: a hung run, not a red test. So the system broadcast imports it when it runs,
-// as system.ts already does ./public.js, and this says so in a test that fails instead of hanging.
+// loads, and a test that mocks system.ts over importOriginal then waits on its own mock for ever: a
+// hung run, not a red test. So the system broadcast imports it when it runs, as system.ts already does
+// ./public.js, and this says so in a test that fails instead of hanging.
 describe('lib/db/system.ts reaches lib/db/eam.ts only when the system broadcast runs', () => {
     const STATIC_EAM_EDGE = /^[ \t]*(?:import|export)\s+(?!type\b)(?:[^;]*?\bfrom\s+)?(['"])\.\/eam\.js\1/m;
 

@@ -119,7 +119,7 @@ const DeleteAccountModal: React.FC<DeleteAccountModalProps> = ({ isOpen, onClose
             tone="danger"
             size="confirm"
             persistent
-            title="Delete your account"
+            title="Delete account"
             onSubmit={() => { void submit(); }}
             footer={(
                 <>

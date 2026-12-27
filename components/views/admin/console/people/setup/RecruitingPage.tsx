@@ -30,7 +30,7 @@ import { ROW_CLASS, usePeopleSetup, useReorder } from './setupHooks';
 export default function RecruitingPage({ page }: ConsolePageRenderProps) {
     const setup = usePeopleSetup();
     return (
-        <ConsolePage page={page} width="narrow" explainer="How someone becomes a member: the stages, who may sponsor them, and when a declined applicant may apply again.">
+        <ConsolePage page={page} width="narrow">
             <SetupBody setup={setup}>{(data) => <Recruiting data={data} reload={setup.retry} />}</SetupBody>
         </ConsolePage>
     );
@@ -85,7 +85,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
             await reload();
             setStagesFailed(STALE_PIPELINE_WORDS);
         } else {
-            setStagesFailed(setupWords(err, 'The stages did not save. Try again.'));
+            setStagesFailed(setupWords(err, 'Stages not saved. Try again.'));
         }
     };
     const saveStages = async () => {
@@ -109,7 +109,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
         const words = PRESET_WORDS[k];
         const ok = await confirm({
             title: `Use ${words.title}?`,
-            message: `Its ${PIPELINE_PRESETS[k].length} stages replace yours. The first and last keep their place and take its names. A stage with open applications on it stays until they move.`,
+            message: `Its ${PIPELINE_PRESETS[k].length} stages replace yours. Stages with open applications stay until they move.`,
             confirmText: `Use ${words.title}`,
         });
         if (!ok) return;
@@ -159,7 +159,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                 await reload();
                 setFailed(STALE_SETTINGS_WORDS);
             } else {
-                setFailed(setupWords(err, 'Nothing changed. Try again in a moment.'));
+                setFailed(setupWords(err, 'Not saved. Try again.'));
             }
         } finally {
             setSaving(false);
@@ -170,7 +170,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
         <div className="flex flex-col gap-5" data-testid="console-recruiting">
             <ChoiceCard<PipelinePreset>
                 name="recruiting-preset"
-                legend="Start from a preset"
+                legend="Presets"
                 options={(Object.keys(PIPELINE_PRESETS) as PipelinePreset[]).map((k) => ({
                     value: k, title: PRESET_WORDS[k].title, sentence: PRESET_WORDS[k].size, badge: `${PIPELINE_PRESETS[k].length} stages`,
                 }))}
@@ -179,8 +179,8 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                 columns={3}
             />
 
-            <SetupSection title="Your stages" meta={`${stages.length} stages${preset ? ` · ${PRESET_WORDS[preset].title}` : ''}`} testId="recruiting-stages">
-                <ol className="flex flex-col gap-2" aria-label="Your stages">
+            <SetupSection title="Stages" meta={`${stages.length} stages${preset ? ` · ${PRESET_WORDS[preset].title}` : ''}`} testId="recruiting-stages">
+                <ol className="flex flex-col gap-2" aria-label="Stages">
                     {stages.map((st, i) => {
                         const locked = isLockedAt(i, stages.length);
                         const props = rowProps(st, !locked);
@@ -201,13 +201,13 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                                             {STAGE_TYPE_WORDS[st.stageType]}
                                         </MonoLabel>
                                     ) : (
-                                        <Select aria-label={`What ${label} does`} value={st.stageType} onChange={(e) => editStage(st.key, { stageType: e.target.value as StageType })}>
+                                        <Select aria-label={`${label} type`} value={st.stageType} onChange={(e) => editStage(st.key, { stageType: e.target.value as StageType })}>
                                             {MIDDLE_TYPES.map((t) => <option key={t} value={t}>{STAGE_TYPE_WORDS[t]}</option>)}
                                         </Select>
                                     )}
                                 </span>
                                 <span className="flex w-[8.5rem] items-center gap-2">
-                                    <TextInput aria-label={`${label}: typically, in days`} inputMode="numeric" placeholder="Days" maxLength={3} value={st.dueText} onChange={(e) => editStage(st.key, { dueText: e.target.value })} className="tabular-nums" />
+                                    <TextInput aria-label={`${label}: typical days`} inputMode="numeric" placeholder="Days" maxLength={3} value={st.dueText} onChange={(e) => editStage(st.key, { dueText: e.target.value })} className="tabular-nums" />
                                     <span className="text-[12px] text-faint">days</span>
                                 </span>
                                 {!locked && (
@@ -229,13 +229,13 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                 </ol>
                 <div className="flex flex-wrap items-center gap-3">
                     {stages.length < PIPELINE_STAGES.max ? (
-                        <ActionButton variant="ghost" size="sm" onClick={addStage} icon={<i className="fa-solid fa-plus text-[10px]" />} className="max-md:min-h-11">Add a stage</ActionButton>
+                        <ActionButton variant="ghost" size="sm" onClick={addStage} icon={<i className="fa-solid fa-plus text-[10px]" />} className="max-md:min-h-11">Add stage</ActionButton>
                     ) : (
-                        <span className="text-[12.5px] text-mute">{`A pipeline has at most ${PIPELINE_STAGES.max} stages.`}</span>
+                        <span className="text-[12.5px] text-mute">{`Max ${PIPELINE_STAGES.max} stages.`}</span>
                     )}
                     <ReorderHint what="a stage" />
                 </div>
-                <p className="text-[12.5px] leading-[1.55] text-ink-2">The first stage is always a review and the last always a decision. Those two stay; everything between them is yours.</p>
+                <p className="text-[12.5px] leading-[1.55] text-ink-2">The first stage is always a review and the last a decision.</p>
                 <SaveRow
                     count={stagesChanged ? 1 : 0}
                     saving={stagesSaving}
@@ -244,7 +244,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                     label="Save stages"
                     onSave={() => { void saveStages(); }}
                     onDiscard={() => { setStagesDraft(null); setStagesFailed(null); }}
-                    failedTitle="The stages did not save."
+                    failedTitle="Stages not saved."
                     failed={stagesFailed}
                 />
             </SetupSection>
@@ -263,9 +263,9 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                     <p className="text-[12.5px] leading-[1.55] text-ink-2" data-testid="sponsorship-sentence">{SPONSORSHIP_WORDS[sponsorship].sentence}</p>
                 </div>
                 <Field
-                    label="After a decline"
+                    label="Reapply cooldown"
                     error={cooldown === undefined ? `A whole number of days from ${COOLDOWN_BOUNDS.min} to ${COOLDOWN_BOUNDS.max}.` : undefined}
-                    hint={cooldown === undefined ? undefined : 'Days before they may apply again. Zero means whenever. The applicant is told the date, and the reason whoever declined it wrote.'}
+                    hint={cooldown === undefined ? undefined : 'Days before reapplying. 0 for none. The applicant is told the date and the reason.'}
                 >
                     <TextInput inputMode="numeric" maxLength={3} value={cooldownShown} onChange={(e) => { setCooldownText(e.target.value); setSaved(false); }} className="max-w-[120px] tabular-nums" />
                 </Field>
@@ -286,7 +286,7 @@ function Recruiting({ data, reload }: { data: PeopleSetup; reload: () => Promise
                     label="Save applying"
                     onSave={() => { void save(); }}
                     onDiscard={discard}
-                    failedTitle="Applying did not save."
+                    failedTitle="Not saved."
                     failed={failed}
                 />
             </SetupSection>

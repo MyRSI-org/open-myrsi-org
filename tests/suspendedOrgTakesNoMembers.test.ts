@@ -78,7 +78,7 @@ describe('auth:finalize_setup writes no member row in a suspended org', () => {
 
     it('a status that cannot be read refuses, and creates nobody', async () => {
         h.enforcementThrows = true;
-        await expect(finalize()).rejects.toThrow(/Unable to verify this organisation's status/);
+        await expect(finalize()).rejects.toThrow(/Couldn't check this org's status/);
         expect(h.calls).not.toContain('createUser');
     });
 

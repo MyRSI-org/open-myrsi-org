@@ -104,11 +104,11 @@ describe('Quartermaster pickers', () => {
         armoury();
         fireEvent.click(await screen.findByRole('button', { name: /^Place / }));
         const menu = screen.getByRole('menu', { name: 'Place' });
-        expect(within(menu).getAllByRole('menuitemradio').map((b) => b.querySelector('span')?.textContent)).toEqual(['Every place', 'Bay 2', 'Main Hangar']);
+        expect(within(menu).getAllByRole('menuitemradio').map((b) => b.querySelector('span')?.textContent)).toEqual(['All places', 'Bay 2', 'Main Hangar']);
         expect(h.rpcAction).toHaveBeenCalledWith('qm:list_inventory', expect.objectContaining({ locationId: null }));
     });
 
-    it('the armoury opens at a place when asked (Places › Open in the armoury)', async () => {
+    it('the armoury opens at a place when asked (Places › View in Armoury)', async () => {
         h.qm = { ...h.qm, places: PLACES };
         h.qmPlace = 2;
         armoury();
@@ -133,7 +133,7 @@ describe('Warehouse pickers', () => {
         // Place is a round facet on the kit FilterBar.
         fireEvent.click(screen.getByRole('button', { name: /^Place / }));
         const filter = screen.getByRole('menu', { name: 'Place' });
-        expect(within(filter).getAllByRole('menuitemradio').map((b) => b.querySelector('span')?.textContent)).toEqual(['Every place', 'Bay 2', 'Main Hangar']);
+        expect(within(filter).getAllByRole('menuitemradio').map((b) => b.querySelector('span')?.textContent)).toEqual(['All places', 'Bay 2', 'Main Hangar']);
         expect(screen.getAllByTestId(/^stock-row-/)).toHaveLength(2);
         fireEvent.click(within(filter).getByRole('menuitemradio', { name: /Bay 2/ }));
         await waitFor(() => expect(screen.getAllByTestId(/^stock-row-/)).toHaveLength(1));
@@ -150,7 +150,7 @@ describe('Warehouse pickers', () => {
 
     it('New Stock says so when there is no active place, and shows loading while the list loads', () => {
         const { unmount } = render(<WhStockCreateDialog isOpen locations={[loc(9, 'Old Depot', '2026-09-10T00:00:00Z')]} onClose={noop} onSubmitted={noop} />);
-        expect(screen.getByText('No places yet. Add one in Logistics › Places.')).toBeInTheDocument();
+        expect(screen.getByText('No places. Add one in Logistics › Places.')).toBeInTheDocument();
         unmount();
         render(<WhStockCreateDialog isOpen locations={[]} locationsLoading onClose={noop} onSubmitted={noop} />);
         expect(screen.getByRole('option', { name: 'Loading…' })).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe('place helpers', () => {
 
 // A kit level edits in the armoury's opened row on Enter or leaving it, never a dialog with Save.
 describe('a kit level in its row', () => {
-    it('Set a level opens in the row; Enter sends the parsed level through the page\'s write; a bad one is said and never sent', async () => {
+    it('Set level opens in the row; Enter sends the parsed level through the page\'s write; a bad one is said and never sent', async () => {
         h.qm = { ...h.qm, places: PLACES };
         h.qmPlace = 2;
         h.rpcAction.mockImplementation(async (action: string) => (action === 'qm:list_inventory' ? [{
@@ -220,14 +220,14 @@ describe('a kit level in its row', () => {
         const actions = { issue: noop, returnOne: noop, returnMany: noop, writeOff: noop, decline: noop, adjust: noop, remove: noop, editLine: noop, movePart: noop, ask: noop, setLevel, createStock: noop, addPlace: noop };
         render(<ArmouryPage can={can} actions={actions} rev={0} waiting={null} mine={{ state: { status: 'loading' as const }, reload: noop }} header={() => null} tabs={() => null} />);
         fireEvent.click(await screen.findByRole('button', { name: 'More for Medpen' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Set a level' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Set level' }));
         const editor = screen.getByRole('group', { name: 'Level of Medpen' });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(within(editor).queryByRole('button', { name: 'Save' })).toBeNull();
         const input = within(editor).getByTestId('kit-level-input');
         fireEvent.change(input, { target: { value: '0' } });
         fireEvent.keyDown(input, { key: 'Enter' });
-        expect(within(editor).getByText('A whole number from 1 to 1,000,000.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter 1 to 1,000,000.')).toBeInTheDocument();
         expect(setLevel).not.toHaveBeenCalled();
         fireEvent.change(input, { target: { value: '4' } });
         await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });

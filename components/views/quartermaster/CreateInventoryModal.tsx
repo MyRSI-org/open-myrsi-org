@@ -89,14 +89,14 @@ export default function CreateInventoryModal({
                     'Merged into existing stock',
                     <i className="fa-solid fa-code-merge" />,
                     'bg-ok/10 text-ok border-ok/50',
-                    { description: `${itemName} is already stocked here. Now ${res.quantityOnHand} on hand.` },
+                    { description: `${itemName} is already in stock here. ${res.quantityOnHand} on hand.` },
                 );
             } else {
                 addToast('Stock added', <i className="fa-solid fa-check" />, 'bg-ok/10 text-ok border-ok/50');
             }
             onSubmitted();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not add the stock. Try again.'));
+            setRefusal(refusalWords(err, 'Stock not added. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -144,8 +144,7 @@ export default function CreateInventoryModal({
                             value={selectedItem}
                             onChange={setSelectedItem}
                             initialScope="both"
-                            placeholder="Search the org's and the game's catalogue"
-                            helpText="Your org's items first, then the game's."
+                            placeholder="Search org and game catalogues"
                         />
                     </Field>
                 ) : (
@@ -183,7 +182,7 @@ export default function CreateInventoryModal({
                 {placesFailed ? (
                     <Field label="Place" control={false}>
                         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-risk/30 bg-risk/5 px-3 py-2">
-                            <p className="text-[13px] text-ink">Places didn't load.</p>
+                            <p className="text-[13px] text-ink">Couldn't load places</p>
                             {onRetryPlaces && (
                                 <ActionButton size="sm" variant="ghost" onClick={() => { void retryPlaces(); }} loading={retrying} disabled={retrying}>
                                     Try again

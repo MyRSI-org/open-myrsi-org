@@ -33,8 +33,8 @@ export default function LearningPage() {
     if (read.status === 'loading') {
         return (
             <div className="flex flex-col gap-4" data-testid="academy-learning" aria-busy="true">
-                <AcademyCard title="Pick up where you stopped" icon="fa-play"><AcademySkeleton rows={3} label="Loading where you stopped" /></AcademyCard>
-                <AcademyCard title="On your calendar" icon="fa-calendar-day"><AcademySkeleton rows={2} label="Loading your dates" /></AcademyCard>
+                <AcademyCard title="Continue learning" icon="fa-play"><AcademySkeleton rows={3} label="Loading current course" /></AcademyCard>
+                <AcademyCard title="Schedule" icon="fa-calendar-day"><AcademySkeleton rows={2} label="Loading schedule" /></AcademyCard>
             </div>
         );
     }
@@ -47,7 +47,7 @@ export default function LearningPage() {
     }
     return (
         <>
-            {againFailed && <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="learning-again-failed">{"Couldn't read your learning again. What you see may be out of date."}</p>}
+            {againFailed && <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="learning-again-failed">{"Couldn't refresh. This may be out of date."}</p>}
             <LearningBody learning={read.learning} reload={reload} />
         </>
     );
@@ -76,7 +76,7 @@ function LearningBody({ learning, reload }: { learning: AcademyLearning; reload:
     );
 }
 
-// ── Pick up where you stopped ─────────────────────────────────────────────────────────────────────────────────────
+// ── Continue learning ─────────────────────────────────────────────────────────────────────────────────────
 
 function ResumeBand({ band, reload, onResume, onOutline, onBrowse }: {
     band: AcademyLearning['resume'];
@@ -86,15 +86,15 @@ function ResumeBand({ band, reload, onResume, onOutline, onBrowse }: {
     onBrowse: () => void;
 }) {
     if (band.state === 'unavailable') {
-        return <AcademyCard title="Pick up where you stopped" icon="fa-play"><AcademyUnavailable what="where you stopped" onRetry={reload} data-testid="resume-unavailable" /></AcademyCard>;
+        return <AcademyCard title="Continue learning" icon="fa-play"><AcademyUnavailable what="current course" onRetry={reload} data-testid="resume-unavailable" /></AcademyCard>;
     }
     const r = band.data;
     if (r === null) {
         return (
-            <AcademyCard title="Pick up where you stopped" icon="fa-play" data-testid="resume-none">
+            <AcademyCard title="Continue learning" icon="fa-play" data-testid="resume-none">
                 <div className="flex flex-wrap items-center gap-3 px-4 py-4">
-                    <p className="min-w-0 flex-1 text-[13.5px] text-ink-2">{"You're not on a course."}</p>
-                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-book-open-reader" aria-hidden="true" />} onClick={onBrowse}>Browse the catalogue</ActionButton>
+                    <p className="min-w-0 flex-1 text-[13.5px] text-ink-2">{"No active courses"}</p>
+                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-book-open-reader" aria-hidden="true" />} onClick={onBrowse}>Browse catalogue</ActionButton>
                 </div>
             </AcademyCard>
         );
@@ -110,7 +110,7 @@ function ResumeCard({ r, onResume, onOutline }: { r: AcademyResume; onResume: ()
             className="flex flex-col gap-4 rounded-[12px] border border-accent-line bg-linear-to-r from-accent-soft via-panel to-panel px-4 py-4 md:flex-row md:items-center md:gap-5 md:px-5"
         >
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                <p id="academy-resume-head" className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">Pick up where you stopped</p>
+                <p id="academy-resume-head" className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">Continue learning</p>
                 <h2 className="text-[19px] font-bold leading-tight text-ink wrap-break-word">
                     {r.courseTitle}
                     {r.lesson && <span className="font-normal text-ink-2" data-testid="resume-lesson">{` · ${r.lesson.title}`}</span>}
@@ -118,7 +118,7 @@ function ResumeCard({ r, onResume, onOutline }: { r: AcademyResume; onResume: ()
                 <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-mute">
                     {r.lesson
                         ? <span><i className="fa-solid fa-clock mr-1.5 text-[10px] text-faint" aria-hidden="true" />{lessonLengthWords(r.lesson.minutes)}</span>
-                        : <span data-testid="resume-all-ticked"><i className="fa-solid fa-check mr-1.5 text-[10px] text-ok" aria-hidden="true" />Every lesson is ticked</span>}
+                        : <span data-testid="resume-all-ticked"><i className="fa-solid fa-check mr-1.5 text-[10px] text-ok" aria-hidden="true" />All lessons complete</span>}
                     {r.instructors.people.length > 0 && (
                         <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="resume-instructors">
                             <i className="fa-solid fa-chalkboard-user text-[10px] text-faint" aria-hidden="true" />
@@ -129,17 +129,16 @@ function ResumeCard({ r, onResume, onOutline }: { r: AcademyResume; onResume: ()
                     )}
                 </p>
                 <TwoTrackBar read={{ done: r.lessonsDone, total: r.lessonsTotal }} judged={r.judged} className="mt-1 max-w-[560px]" />
-                {r.judged.total > 0 && <p className="text-[11.5px] text-faint">Your instructor assesses the competencies.</p>}
             </div>
             <div className="flex flex-wrap gap-2 md:w-[180px] md:flex-none md:flex-col">
-                <ActionButton variant="primary" size="md" className="max-md:min-h-11 max-md:flex-1" onClick={onResume}>{r.lesson ? 'Resume lesson' : 'Open your enrolment'}</ActionButton>
+                <ActionButton variant="primary" size="md" className="max-md:min-h-11 max-md:flex-1" onClick={onResume}>{r.lesson ? 'Resume lesson' : 'View enrolment'}</ActionButton>
                 <ActionButton variant="ghost" size="md" className="max-md:min-h-11 max-md:flex-1" onClick={onOutline}>Course outline</ActionButton>
             </div>
         </section>
     );
 }
 
-// ── On your calendar ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── Schedule ──────────────────────────────────────────────────────────────────────────────────────────────
 
 function useAct(reload: () => void) {
     const { rpcAction } = useData();
@@ -153,7 +152,7 @@ function useAct(reload: () => void) {
             addToast(done, null, '', { variant: 'success' });
             reload();
         } catch (err) {
-            addToast(errWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+            addToast(errWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
         } finally {
             setBusy(null);
         }
@@ -172,8 +171,8 @@ function CalendarBand({ band, reload, onOpenCourse, onOpenEnrolment }: {
     const { busy, run } = useAct(reload);
     if (band.state === 'unavailable') {
         return (
-            <AcademyCard title="On your calendar" icon="fa-calendar-day" className="lg:flex-1" data-testid="calendar-band">
-                <AcademyUnavailable what="your dates" onRetry={reload} data-testid="calendar-unavailable" />
+            <AcademyCard title="Schedule" icon="fa-calendar-day" className="lg:flex-1" data-testid="calendar-band">
+                <AcademyUnavailable what="your schedule" onRetry={reload} data-testid="calendar-unavailable" />
             </AcademyCard>
         );
     }
@@ -185,11 +184,11 @@ function CalendarBand({ band, reload, onOpenCourse, onOpenEnrolment }: {
         const d = fmt.date(iso);
         return d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : d;
     };
-    const answer = (r: AcademyDateRun, a: AcademyRsvp) => run(`${r.sessionId}:${a}`, 'academy:confirm_attendance', { sessionId: r.sessionId, answer: a }, a === 'yes' ? "You'll be there." : "They know you can't make it.");
-    const stopWatch = (w: AcademyWatchLine) => run(`w:${w.courseId}:${w.sessionId ?? ''}`, 'academy:unwatch', { courseId: w.courseId, sessionId: w.sessionId }, "You won't be reminded.");
+    const answer = (r: AcademyDateRun, a: AcademyRsvp) => run(`${r.sessionId}:${a}`, 'academy:confirm_attendance', { sessionId: r.sessionId, answer: a }, a === 'yes' ? "RSVP: Attending." : "RSVP: Not attending.");
+    const stopWatch = (w: AcademyWatchLine) => run(`w:${w.courseId}:${w.sessionId ?? ''}`, 'academy:unwatch', { courseId: w.courseId, sessionId: w.sessionId }, "Reminder removed.");
     return (
-        <AcademyCard title="On your calendar" icon="fa-calendar-day" className="lg:flex-1" data-testid="calendar-band">
-            {runs.length === 0 && watches.length === 0 && <p className="px-4 py-4 text-[12.5px] text-mute" data-testid="calendar-empty">Nothing on your calendar.</p>}
+        <AcademyCard title="Schedule" icon="fa-calendar-day" className="lg:flex-1" data-testid="calendar-band">
+            {runs.length === 0 && watches.length === 0 && <p className="px-4 py-4 text-[12.5px] text-mute" data-testid="calendar-empty">Nothing scheduled.</p>}
             <ul className="flex flex-col">
                 {runs.map((r) => {
                     const open = r.status === 'scheduled';
@@ -205,11 +204,11 @@ function CalendarBand({ band, reload, onOpenCourse, onOpenEnrolment }: {
                                     {`${r.courseTitle} · ${r.runTitle}`}
                                 </button>
                                 <span className="text-[11.5px] text-mute">
-                                    {[r.location, open ? answerWords(r.answer) : 'Running now'].filter(Boolean).join(' · ')}
+                                    {[r.location, open ? answerWords(r.answer) : 'In progress'].filter(Boolean).join(' · ')}
                                 </span>
                             </span>
                             {open && (
-                                <span className="ml-auto flex flex-none flex-wrap gap-2" role="group" aria-label={`Your answer for ${r.runTitle}`}>
+                                <span className="ml-auto flex flex-none flex-wrap gap-2" role="group" aria-label={`RSVP for ${r.runTitle}`}>
                                     {(['yes', 'no'] as const).map((a) => (
                                         <ActionButton
                                             key={a}
@@ -236,10 +235,10 @@ function CalendarBand({ band, reload, onOpenCourse, onOpenEnrolment }: {
                             <button type="button" onClick={() => onOpenCourse(w.courseId)} className="min-w-0 text-left text-[13px] font-semibold leading-snug text-ink hover:text-accent wrap-break-word">
                                 {w.runTitle ? `${w.courseTitle} · ${w.runTitle}` : w.courseTitle}
                             </button>
-                            <span className="text-[11.5px] text-mute">{w.runTitle ? 'Reminder set for when it opens' : 'Reminder set for its next intake'}</span>
+                            <span className="text-[11.5px] text-mute">{w.runTitle ? 'Reminder: when enrolment opens' : 'Reminder: next intake'}</span>
                         </span>
                         <ActionButton variant="ghost" size="sm" className="ml-auto max-md:min-h-11 flex-none" loading={busy === `w:${w.courseId}:${w.sessionId ?? ''}`} onClick={() => void stopWatch(w)}>
-                            {"Don't remind me"}
+                            {"Remove reminder"}
                         </ActionButton>
                     </li>
                 ))}
@@ -248,7 +247,7 @@ function CalendarBand({ band, reload, onOpenCourse, onOpenEnrolment }: {
     );
 }
 
-// ── Your asks ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Join requests ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const ASK_GLYPH: Record<string, { icon: string; tone: string }> = {
     pending: { icon: 'fa-hourglass-half', tone: 'text-warn' },
@@ -259,12 +258,12 @@ const ASK_GLYPH: Record<string, { icon: string; tone: string }> = {
 function AsksBand({ band, reload }: { band: AcademyLearning['asks']; reload: () => void }) {
     const now = useNow(60_000).getTime();
     if (band.state === 'unavailable') {
-        return <AcademyCard title="Your asks" icon="fa-hand"><AcademyUnavailable what="your asks" onRetry={reload} data-testid="asks-unavailable" /></AcademyCard>;
+        return <AcademyCard title="Join requests" icon="fa-hand"><AcademyUnavailable what="join requests" onRetry={reload} data-testid="asks-unavailable" /></AcademyCard>;
     }
     const { rows, meta } = band.data;
     return (
-        <AcademyCard title="Your asks" icon="fa-hand" data-testid="asks-band" aside={meta.saturated ? `Newest ${meta.cap.toLocaleString('en-GB')}` : null}>
-            {rows.length === 0 && <p className="px-4 py-4 text-[12.5px] text-mute">{"You haven't asked to join anything."}</p>}
+        <AcademyCard title="Join requests" icon="fa-hand" data-testid="asks-band" aside={meta.saturated ? `Newest ${meta.cap.toLocaleString('en-GB')}` : null}>
+            {rows.length === 0 && <p className="px-4 py-4 text-[12.5px] text-mute">{"No join requests"}</p>}
             <ul className="flex flex-col">
                 {rows.map((a) => <AskRow key={a.id} a={a} now={now} reload={reload} />)}
             </ul>
@@ -273,10 +272,10 @@ function AsksBand({ band, reload }: { band: AcademyLearning['asks']; reload: () 
 }
 
 /**
- * One ask. A pending one has Withdraw ask: asked once in place, then academy:withdraw_enrollment_request on its own id (the
- * server takes back only the asker's own pending ask, and settles the instructors' owed decision), the band read again; a
- * refusal is said in the row in the server's words, never a toast. Once it went, the row says Withdrawn at once and holds the
- * focus, whether or not the read after it lands.
+ * One ask. A pending one has Withdraw request: asked once in place, then academy:withdraw_enrollment_request on its own id (the
+ * server takes back only the asker's own pending ask, and settles the instructors' owed decision), the band read again; a refusal
+ * is said in the row in the server's words, never a toast. Once it went, the row says Withdrawn at once and holds the focus,
+ * whether or not the read after it lands.
  */
 function AskRow({ a, now, reload }: { a: AcademyAskLine; now: number; reload: () => void }) {
     const { rpcAction } = useData();
@@ -287,7 +286,7 @@ function AskRow({ a, now, reload }: { a: AcademyAskLine; now: number; reload: ()
     const rowRef = useRef<HTMLLIElement>(null);
     const status = withdrawn ? 'withdrawn' : a.status;
     const glyph = ASK_GLYPH[status] ?? { icon: 'fa-circle-minus', tone: 'text-faint' };
-    const title = [a.courseTitle, a.runTitle].filter(Boolean).join(' · ') || 'A course no longer listed';
+    const title = [a.courseTitle, a.runTitle].filter(Boolean).join(' · ') || 'Unlisted course';
     const withdraw = async () => {
         if (busy) return;
         setBusy(true);
@@ -299,7 +298,7 @@ function AskRow({ a, now, reload }: { a: AcademyAskLine; now: number; reload: ()
             rowRef.current?.focus();
             reload();
         } catch (err) {
-            setRefusal(errWords(err) ?? "That didn't go through. Try again.");
+            setRefusal(errWords(err) ?? "Not saved. Try again.");
         } finally {
             setBusy(false);
         }
@@ -318,15 +317,15 @@ function AskRow({ a, now, reload }: { a: AcademyAskLine; now: number; reload: ()
             </span>
             {status === 'pending' && !asking && (
                 <ActionButton variant="ghost" size="sm" className="flex-none max-md:min-h-11" data-testid="ask-withdraw" onClick={() => { setRefusal(null); setAsking(true); }}>
-                    Withdraw ask
+                    Withdraw request
                 </ActionButton>
             )}
             {status === 'pending' && asking && (
                 <InlineAsk
-                    question="Withdraw this ask?"
-                    consequence="Its instructors will no longer decide on it. You can ask again later."
-                    confirmLabel="Withdraw it"
-                    keepLabel="Keep it"
+                    question="Withdraw this request?"
+                    consequence="You can request again later."
+                    confirmLabel="Withdraw"
+                    keepLabel="Cancel"
                     tone="warn"
                     className="basis-full"
                     busy={busy}
@@ -339,19 +338,19 @@ function AskRow({ a, now, reload }: { a: AcademyAskLine; now: number; reload: ()
     );
 }
 
-// ── What you hold ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Certificates ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 function HeldBand({ band, reload, onRecord }: { band: AcademyLearning['held']; reload: () => void; onRecord: () => void }) {
     const fmt = useFormatDate();
     const now = useNow(60_000).getTime();
     if (band.state === 'unavailable') {
-        return <AcademyCard title="What you hold" icon="fa-certificate"><AcademyUnavailable what="what you hold" onRetry={reload} data-testid="held-unavailable" /></AcademyCard>;
+        return <AcademyCard title="Certificates" icon="fa-certificate"><AcademyUnavailable what="certificates" onRetry={reload} data-testid="held-unavailable" /></AcademyCard>;
     }
     const held = band.data;
     return (
-        <AcademyCard title="What you hold" icon="fa-certificate" aside={held.length.toLocaleString('en-GB')} data-testid="held-band">
+        <AcademyCard title="Certificates" icon="fa-certificate" aside={held.length.toLocaleString('en-GB')} data-testid="held-band">
             <div className="flex flex-col gap-2.5 px-4 py-3">
-                {held.length === 0 && <p className="text-[12.5px] text-mute">No certificates yet.</p>}
+                {held.length === 0 && <p className="text-[12.5px] text-mute">No certificates</p>}
                 {held.map((h) => {
                     const w = heldWords(h, fmt.prefs.timezone ?? undefined, now);
                     return (
@@ -362,7 +361,7 @@ function HeldBand({ band, reload, onRecord }: { band: AcademyLearning['held']; r
                         </p>
                     );
                 })}
-                <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={onRecord}>Your training record</ActionButton>
+                <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={onRecord}>Training record</ActionButton>
             </div>
         </AcademyCard>
     );
@@ -371,11 +370,11 @@ function HeldBand({ band, reload, onRecord }: { band: AcademyLearning['held']; r
 // ── Finished ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 function FinishedRule({ band, reload }: { band: AcademyLearning['counts']; reload: () => void }) {
-    if (band.state === 'unavailable') return <AcademyUnavailable what="what you finished" onRetry={reload} className="px-0" data-testid="counts-unavailable" />;
+    if (band.state === 'unavailable') return <AcademyUnavailable what="completed courses" onRetry={reload} className="px-0" data-testid="counts-unavailable" />;
     const { finished, withdrawn } = band.data;
     return (
         <div className="flex items-center gap-3" data-testid="finished-rule">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-mute">{`Finished · ${finished.toLocaleString('en-GB')}`}</span>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-mute">{`Completed · ${finished.toLocaleString('en-GB')}`}</span>
             <span className="h-px flex-1 bg-line-2" aria-hidden="true" />
             {withdrawn > 0 && <span className="text-[11.5px] text-faint">{`${withdrawn.toLocaleString('en-GB')} withdrawn`}</span>}
         </div>

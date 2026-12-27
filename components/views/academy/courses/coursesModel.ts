@@ -25,19 +25,19 @@ export const STAGE_WORDS: Readonly<Record<CourseStage, string>> = Object.freeze(
 
 /** How a course is taken, in the three ChoiceCards' words (1m): New course, and How it runs on Build. */
 export const DELIVERY_CHOICE_WORDS: Readonly<Record<AcademyDelivery, { title: string; sentence: string; icon: string }>> = Object.freeze({
-    cohort: { title: 'Together, on a date', sentence: 'An instructor runs intakes, with seats and attendance.', icon: 'fa-people-group' },
-    self_paced: { title: 'Alone, any time', sentence: 'No dates. Members join from the catalogue and work through it.', icon: 'fa-person-walking' },
-    assessment: { title: 'Just an assessment', sentence: 'No lessons. Somebody who already knows the job is watched once.', icon: 'fa-clipboard-check' },
+    cohort: { title: 'Cohort', sentence: 'Dated runs with an instructor, seats and attendance.', icon: 'fa-people-group' },
+    self_paced: { title: 'Self-paced', sentence: 'Members enrol from the catalogue and work through it any time.', icon: 'fa-person-walking' },
+    assessment: { title: 'Assessment only', sentence: 'No lessons. Competencies are assessed directly.', icon: 'fa-clipboard-check' },
 });
 
 export const ACCESS_CHOICES = ['open', 'gated'] as const;
 export type AccessChoice = typeof ACCESS_CHOICES[number];
-export const ACCESS_FACET_WORDS: Readonly<Record<AccessChoice, string>> = Object.freeze({ open: 'Anyone can take a seat', gated: 'We pick who goes on it' });
+export const ACCESS_FACET_WORDS: Readonly<Record<AccessChoice, string>> = Object.freeze({ open: 'Open enrolment', gated: 'By approval' });
 
 export type StageChoice = 'all' | CourseStage;
 export const isStageChoice = (v: unknown): v is StageChoice => v === 'all' || (ACADEMY_STAGES as readonly unknown[]).includes(v);
 export const isCourseSort = (v: unknown): v is AcademyCourseSort => (ACADEMY_COURSE_SORTS as readonly unknown[]).includes(v);
-export const SORT_WORDS: Readonly<Record<AcademyCourseSort, string>> = Object.freeze({ title: 'A to Z', stage: 'By stage', updated: 'Newest change' });
+export const SORT_WORDS: Readonly<Record<AcademyCourseSort, string>> = Object.freeze({ title: 'Name A to Z', stage: 'Stage', updated: 'Last updated' });
 
 export interface CoursesFilter { q: string; stage: StageChoice; access: AccessChoice | null; sort: AcademyCourseSort }
 export const NO_COURSES_FILTER: CoursesFilter = Object.freeze({ q: '', stage: 'all', access: null, sort: 'title' });
@@ -99,10 +99,10 @@ export function phaseOfStage(stage: CourseStage): AcademyCoursePhase {
 /** What a row says comes next, by its stage alone (the list reads no outline); a manager is the decider in review. */
 export function nextStepWords(row: Pick<AcademyCourseRow, 'stage' | 'delivery'>, canManage: boolean): string {
     switch (row.stage) {
-        case 'draft': return 'Finish it and submit it';
-        case 'review': return canManage ? 'Read it and decide' : 'With a Learning Manager';
-        case 'published': return row.delivery === 'self_paced' ? 'In the catalogue' : 'Schedule a run';
-        case 'running': return row.delivery === 'self_paced' ? 'People in flight' : 'A run is on';
-        case 'archived': return 'Out of the catalogue';
+        case 'draft': return 'Submit for review';
+        case 'review': return canManage ? 'Review' : 'Awaiting review';
+        case 'published': return row.delivery === 'self_paced' ? 'Published' : 'Schedule run';
+        case 'running': return row.delivery === 'self_paced' ? 'Learners enrolled' : 'Run in progress';
+        case 'archived': return 'Archived';
     }
 }

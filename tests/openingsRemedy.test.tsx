@@ -62,12 +62,12 @@ const shortLine = async (label: string) => {
 beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Openings: a certificate gap\'s course remedy', () => {
-    it('names the course that awards it and its next intake, and Book the course opens the course page', async () => {
+    it('names the course that awards it and its next intake, and Book course opens the course page', async () => {
         renderPage(wire({ state: 'ok', data: { 11: REMEDY } }));
         const medic = await shortLine('Field Medic I');
-        expect(within(medic).getByTestId('opening-remedy')).toHaveTextContent(`Medic I · next intake ${intakeDayWords(STARTS)} · Book the course`);
+        expect(within(medic).getByTestId('opening-remedy')).toHaveTextContent(`Medic I · next intake ${intakeDayWords(STARTS)} · Book course`);
         expect(intakeDayWords(STARTS)).toBe('Sat 17 Oct');
-        const book = within(medic).getByRole('link', { name: 'Book the course: Medic I' });
+        const book = within(medic).getByRole('link', { name: 'Book course: Medic I' });
         expect(book).toHaveAttribute('href', academyCourseLink(COURSE));
         fireEvent.click(book);
         expect(onOpenCourse).toHaveBeenCalledWith(COURSE);
@@ -76,17 +76,17 @@ describe('Openings: a certificate gap\'s course remedy', () => {
     it('a certificate no published course awards says so, with no link; a stale holding still needs review', async () => {
         renderPage(wire({ state: 'ok', data: { 11: REMEDY } }));
         const pilot = await shortLine('Rescue Pilot');
-        expect(pilot).toHaveTextContent('No course awards it yet.');
+        expect(pilot).toHaveTextContent('No course awards it.');
         expect(within(pilot).queryByRole('link')).toBeNull();
         const basics = await shortLine('Flight Basics');
-        expect(basics).toHaveTextContent(`${NEEDS_REVIEW_WORDS}: an awarder can confirm you still hold it.`);
+        expect(basics).toHaveTextContent(`${NEEDS_REVIEW_WORDS}: ask an awarder to renew it.`);
         expect(within(basics).queryByRole('link')).toBeNull();
     });
 
     it('an intake not yet dated, or none open, is said; the course is still booked from its page', async () => {
         renderPage(wire({ state: 'ok', data: { 11: { ...REMEDY, nextIntake: null } } }));
         const medic = await shortLine('Field Medic I');
-        expect(medic).toHaveTextContent('Medic I · no intake open yet · Book the course');
+        expect(medic).toHaveTextContent('Medic I · no open intake · Book course');
     });
 
     it('a remedies band that could not be read says so on each certificate gap, never "no course"', async () => {
@@ -102,7 +102,7 @@ describe('Openings: a certificate gap\'s course remedy', () => {
 
     it('no band sent (the Academy off, or no academy:view) keeps the v15 words and offers no course', async () => {
         renderPage(wire());
-        expect(await shortLine('Field Medic I')).toHaveTextContent('Earned through the Academy.');
+        expect(await shortLine('Field Medic I')).toHaveTextContent('Awarded in the Academy.');
         expect(screen.queryByTestId('opening-book-course')).toBeNull();
     });
 });

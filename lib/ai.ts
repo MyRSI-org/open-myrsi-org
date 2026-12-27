@@ -98,7 +98,7 @@ function failureOf(error: unknown, model: string): AiCallFailure {
 export async function generateOrgText(organizationId: string, prompt: string): Promise<{ text: string; model: string }> {
     if (!organizationId) throw new Error('generateOrgText: organizationId is required');
     const { data, error } = await supabase.from('settings').select('key, value').eq('organization_id', organizationId).eq('key', 'aiConfig').limit(1);
-    if (error || !Array.isArray(data)) throw new AiCallFailure('config', 'The AI settings could not be read. Try again.', error ?? undefined);
+    if (error || !Array.isArray(data)) throw new AiCallFailure('config', "Couldn't load the AI settings. Try again.", error ?? undefined);
     const aiConfig = ((data[0] as { value?: unknown } | undefined)?.value ?? null) as { enabled?: unknown; model?: unknown } | null;
     if (!aiConfig || !aiConfig.enabled) throw new AiCallFailure('off', `AI is turned off for this organisation. An admin turns it on in ${AI_PAGE}.`);
     const apiKey = await getOrgSecret(organizationId, 'GEMINI_API_KEY');

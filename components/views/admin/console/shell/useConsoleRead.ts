@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import apiService from '../../../../../services/apiService';
+import { readOrder } from '../../../../../lib/readRetry';
 
 /**
  * One console read (`/api/query?target=state&subset=…`) and what the page may say about it (a read that
@@ -16,7 +17,8 @@ import apiService from '../../../../../services/apiService';
  */
 export type ConsoleReadState<T> =
     | { status: 'loading' }
-    | { status: 'ok'; data: T; refreshing: boolean }
+    /** `begun`: a mark (lib/readRetry.ts `readOrder`) taken as the read began, so a page can tell what it may already hold. */
+    | { status: 'ok'; data: T; refreshing: boolean; begun: number }
     | { status: 'error' };
 
 export interface ConsoleRead<T> {
@@ -61,6 +63,7 @@ export function useConsoleRead<T>(query: string | null, land: (raw: unknown) => 
             await Promise.resolve();
             if (cancelled) return;
             setStore((prev) => (prev.query === query && prev.read.status === 'ok' ? { query, read: { ...prev.read, refreshing: true } } : prev));
+            const begun = readOrder();
             let body: T | null;
             try {
                 body = landRef.current(await apiService.getStateSubset(query));
@@ -68,7 +71,7 @@ export function useConsoleRead<T>(query: string | null, land: (raw: unknown) => 
                 body = null;
             }
             if (cancelled || seq !== seqRef.current) return;
-            setStore({ query, read: body === null ? { status: 'error' } : { status: 'ok', data: body, refreshing: false } });
+            setStore({ query, read: body === null ? { status: 'error' } : { status: 'ok', data: body, refreshing: false, begun } });
             settle();
         })();
         // A superseded read settles nobody: the read that replaced it does, when it lands.

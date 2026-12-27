@@ -501,7 +501,7 @@ export function decideCount(input: CountInput): CountDecision {
         return done('Void', 'no_votes', 'No valid votes were cast.');
     }
     if (!tally.isConclusive || tally.winners.length === 0) {
-        return done('Void', 'inconclusive', 'The count could not separate the candidates.');
+        return done('Void', 'inconclusive', 'No clear winner.');
     }
     if (input.thresholdPct !== null && !tally.winners.some((w) => w.percentage >= (input.thresholdPct ?? 0))) {
         return input.allowRunoff
@@ -786,8 +786,8 @@ async function tellOne(ctx: ClockCtx, electionId: number, kind: TellKind, flagRe
                 source: 'government',
                 sourceId: sourceIdOf(electionId),
                 type: 'election_flag',
-                title: 'An election needs an electoral officer',
-                body: 'Open it to see what stopped it.',
+                title: 'Election requires an electoral officer',
+                body: 'See the election for the reason.',
                 link: electionLink(electionId),
                 push: false,
                 excludeUserIds: exclude,
@@ -800,8 +800,8 @@ async function tellOne(ctx: ClockCtx, electionId: number, kind: TellKind, flagRe
                 source: 'government',
                 sourceId: sourceIdOf(electionId),
                 type: 'election_certify',
-                title: 'A count is ready to certify',
-                body: 'Certify it, or void it with a reason.',
+                title: 'Count ready to certify',
+                body: 'Certify or void the result.',
                 link: electionLink(electionId),
                 excludeUserIds: exclude,
             });

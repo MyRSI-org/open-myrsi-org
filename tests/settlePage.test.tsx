@@ -126,7 +126,7 @@ describe('Settle is a page under the operation, never a dialog', () => {
     it('asks for the account before it offers Settle (hidden, never greyed), then Settle writes the previewed batch', async () => {
         wire();
         const props = page();
-        await waitFor(() => expect(screen.getByTestId('settle-choose')).toHaveTextContent('Choose the account to pay from.'));
+        await waitFor(() => expect(screen.getByTestId('settle-choose')).toHaveTextContent('Select an account.'));
         expect(screen.queryByRole('button', { name: /^Settle ·/ })).toBeNull();
         fireEvent.click(screen.getByRole('radio', { name: /Ops float/ }));
         await waitFor(() => expect(screen.getByRole('button', { name: 'Settle · write 2 entries' })).toBeEnabled());
@@ -146,8 +146,8 @@ describe('Settle is a page under the operation, never a dialog', () => {
         page();
         fireEvent.click(await screen.findByRole('radio', { name: /General/ }));
         const said = await screen.findByTestId('settle-below-zero');
-        expect(said).toHaveTextContent(/^Settling takes this account below zero/);
-        expect(said).toHaveTextContent(/The operation's costs are booked as already paid\. The payouts wait until the account holds enough to cover them\.$/);
+        expect(said).toHaveTextContent(/^Takes this account below zero/);
+        expect(said).toHaveTextContent(/The operation's costs are booked as paid\. Payouts are held until the account can cover them\.$/);
         expect(screen.getByRole('button', { name: 'Settle · write 2 entries' })).toBeEnabled();
         fireEvent.click(screen.getByRole('radio', { name: /Ops float/ }));
         await waitFor(() => expect(screen.getByTestId('settle-account')).toHaveTextContent(/^Ops float holds/));
@@ -158,9 +158,9 @@ describe('Settle is a page under the operation, never a dialog', () => {
         ['raised from below zero with no costs: nothing said', { costTotal: 0, heldBefore: -1_500, heldAfter: -500 }, null],
         ['raised from below zero with costs under its earnings: nothing said', { costTotal: 200, heldBefore: -1_500, heldAfter: -700 }, null],
         ['lowered from below zero: further below zero, the costs and no payouts', { costTotal: 1_400, payoutTotal: 0, heldBefore: -100, heldAfter: -500 },
-            /^Settling takes this account further below zero\s*The operation's costs are booked as already paid\.$/],
+            /^Takes this account further below zero\s*The operation's costs are booked as paid\.$/],
         ['lowered with no costs named: the payouts alone', { costTotal: 0, payoutTotal: 1_000, heldBefore: 0, heldAfter: -400 },
-            /^Settling takes this account below zero\s*The payouts wait until the account holds enough to cover them\.$/],
+            /^Takes this account below zero\s*Payouts are held until the account can cover them\.$/],
     ])('The below-zero notice, %s', async (_name, over, words) => {
         const { heldBefore, heldAfter, ...plan } = over as { heldBefore: number; heldAfter: number; costTotal: number; payoutTotal?: number };
         h.rpc.mockImplementation(async (a: string, p?: unknown) => {

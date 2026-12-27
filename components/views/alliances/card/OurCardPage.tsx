@@ -33,7 +33,7 @@ function CardForm({ card, onSaved }: { card: LinkCard; onSaved: () => void }) {
         setBusy(true);
         try {
             await rpcAction('alliance:save_card', { card: draft });
-            addToast('Card saved', null, '', { variant: 'success' });
+            addToast('Card saved.', null, '', { variant: 'success' });
             onSaved();
         } catch (e) {
             addToast('Not saved', null, '', { variant: 'error', description: refusalWords(e, 'Try again in a moment.') });
@@ -55,7 +55,7 @@ function CardForm({ card, onSaved }: { card: LinkCard; onSaved: () => void }) {
                     <ActionButton variant="primary" type="submit" className="self-start max-md:min-h-11" loading={busy} disabled={busy || !changed}>Save</ActionButton>
                 </form>
             </AllianceCard>
-            <AllianceCard title="As they see it" icon="fa-eye">
+            <AllianceCard title="Preview" icon="fa-eye">
                 {draft.directoryVisible ? (
                     <div className="flex items-start gap-3 px-4 py-4">
                         <OrgLogo name={draft.orgName || 'Our org'} src={draft.iconUrl ?? null} className="size-11 rounded-[10px]" initialsClassName="text-[12px]" />
@@ -65,7 +65,7 @@ function CardForm({ card, onSaved }: { card: LinkCard; onSaved: () => void }) {
                             {draft.blurb && <p className="mt-2 whitespace-pre-line break-words text-[13px] leading-[1.5] text-ink-2">{draft.blurb}</p>}
                         </div>
                     </div>
-                ) : <p className="px-4 py-3.5 text-[13px] text-mute">Partners see the name they gave us.</p>}
+                ) : <p className="px-4 py-3.5 text-[13px] text-mute">Hidden. Partners see only the name they gave your org.</p>}
             </AllianceCard>
         </div>
     );

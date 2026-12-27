@@ -52,15 +52,15 @@ interface Line {
 }
 
 /**
- * The filing's door, split the way canvas 3b splits it: "filed it from the" + PUBLIC PAGE. A
+ * The filing's door, split the way canvas 3b splits it: "filed from" + PUBLIC PAGE. A
  * member logging a walk-in is the fourth door; the member is already the name on the line, so
  * the word says who it was for.
  */
 const DOOR_LINE: Record<RequestDoor, Pick<Line, 'verb' | 'word'>> = {
-    public_page: { verb: 'filed it from the', word: 'public page' },
-    directory: { verb: 'filed it from the', word: 'directory' },
-    client_home: { verb: 'filed it from', word: 'client home' },
-    logged_by_member: { verb: 'logged it', word: 'for the client' },
+    public_page: { verb: 'filed from', word: 'public page' },
+    directory: { verb: 'filed from', word: 'directory' },
+    client_home: { verb: 'filed from', word: 'client home' },
+    logged_by_member: { verb: 'logged', word: 'for the client' },
 };
 
 /** The registry's tone for a word, less the accent (owed work, never a movement). */
@@ -70,37 +70,37 @@ const registryTone = (word: string): ReadingTone => {
 };
 
 /**
- * The canvas's verbs, derived from the stop the entry reached: "moved it to EN ROUTE",
- * "accepted it" (the crew of that moment is not recorded, so no "for a crew of two"), "triaged
- * it CRITICAL", "closed it COMPLETED" / STOOD DOWN — the two closes,. A row that did not move
- * (the same status as the one before it) is something said: "noted".
+ * The canvas's verbs, derived from the stop the entry reached: "moved to EN ROUTE",
+ * "accepted" (the crew of that moment is not recorded, so no "for a crew of two"),
+ * "triaged CRITICAL", "closed COMPLETED" / STOOD DOWN — the two closes,. A row that did
+ * not move (the same status as the one before it) is something said: "noted".
  */
 function lineFor(entry: MissionLogEntry, opts: { isFiling: boolean; isMovement: boolean; door: RequestDoor | null; urgency: UrgencyLevel | null }): Line {
     if (opts.isFiling) {
-        const d = opts.door ? DOOR_LINE[opts.door] : { verb: 'filed it', word: null };
+        const d = opts.door ? DOOR_LINE[opts.door] : { verb: 'filed', word: null };
         return { ...d, tone: 'neutral' };
     }
     if (!opts.isMovement && entry.note) return { verb: 'noted', word: null, tone: 'neutral' };
     switch (entry.status) {
         case S.Triaged:
             return opts.urgency
-                ? { verb: 'triaged it', word: opts.urgency, tone: urgencyTone(opts.urgency) }
-                : { verb: 'triaged it', word: null, tone: registryTone('Triaged') };
+                ? { verb: 'triaged', word: opts.urgency, tone: urgencyTone(opts.urgency) }
+                : { verb: 'triaged', word: null, tone: registryTone('Triaged') };
         case S.Accepted:
-            return { verb: 'accepted it', word: null, tone: registryTone('Accepted') };
+            return { verb: 'accepted', word: null, tone: registryTone('Accepted') };
         case S.InProgress: {
             const word = requestWord({ status: entry.status });
-            return { verb: 'moved it to', word, tone: registryTone(word) };
+            return { verb: 'moved to', word, tone: registryTone(word) };
         }
         case S.Submitted: {
             // A movement back to FILED cannot happen on the ladder; a same-status row with no
             // note is a re-file the server let through — name the stop rather than invent a verb.
             const word = requestWord({ status: entry.status });
-            return { verb: 'moved it to', word, tone: registryTone(word) };
+            return { verb: 'moved to', word, tone: registryTone(word) };
         }
         default: {
             const word = requestWord({ status: entry.status });
-            return { verb: 'closed it', word, tone: registryTone(word) };
+            return { verb: 'closed', word, tone: registryTone(word) };
         }
     }
 }
@@ -125,7 +125,7 @@ const initials = (name: string): string => {
  * WORD · when", and the note under it as a quote. The words are the registry's (`requestWord`)
  * and the hues the registry's tones, never a local table.
  */
-export default function MissionLogTimeline({ entries, emptyMessage = 'No log entries found.', queuedReason = null, door = null, clientHandle = null, urgency = null, now }: Props) {
+export default function MissionLogTimeline({ entries, emptyMessage = 'No entries', queuedReason = null, door = null, clientHandle = null, urgency = null, now }: Props) {
     const fmt = useFormatDate();
     if (!entries || entries.length === 0) {
         return <p className="py-6 text-center text-[12.5px] text-faint">{emptyMessage}</p>;
@@ -136,7 +136,7 @@ export default function MissionLogTimeline({ entries, emptyMessage = 'No log ent
         const before = entries[idx + 1];
         return !before || before.status !== entries[idx].status;
     };
-    // The row's urgency belongs to the newest entry that reads "triaged it" — a movement to
+    // The row's urgency belongs to the newest entry that reads "triaged" — a movement to
     // TRIAGED or a re-triage — never a note filed at that status (those read "noted").
     const urgencyIdx = urgency
         ? entries.findIndex((e, i) => e.status === S.Triaged && (movementAt(i) || !e.note))
@@ -153,11 +153,11 @@ export default function MissionLogTimeline({ entries, emptyMessage = 'No log ent
                 const queued = isFiling && !!queuedReason;
                 const who = entry.updatedBy?.name
                     || (isFiling
-                        ? (door === 'logged_by_member' ? 'A member' : clientHandle ? `@${clientHandle}` : 'The client')
+                        ? (door === 'logged_by_member' ? 'Member' : clientHandle ? `@${clientHandle}` : 'Client')
                         : 'System');
                 const timestamp = formatDateFull(entry.updatedAt, fmt.prefs);
                 // A person's name carries the picture's name mark (lib/capture/marks.ts): the member who wrote the entry, or
-                // the client's handle on the filing. "A member", "The client" and "System" are words, not names.
+                // the client's handle on the filing. "Member", "Client" and "System" are words, not names.
                 const whoMark = entry.updatedBy
                     ? nameMark(entry.updatedBy.id)
                     : isFiling && door !== 'logged_by_member' && clientHandle ? nameMark() : {};
@@ -199,7 +199,7 @@ export default function MissionLogTimeline({ entries, emptyMessage = 'No log ent
                                     // A small mark on what the client's thread also shows — so a member can see
                                     // at a glance which entries left the org.
                                     <MonoLabel size="xs" tone="accent" className="rounded-sm border border-accent-line bg-accent-soft px-1.5 py-0.5" data-testid="to-the-client">
-                                        TO THE CLIENT
+                                        CLIENT VISIBLE
                                     </MonoLabel>
                                 )}
                                 {entry.sending

@@ -22,10 +22,10 @@ export function useHail(): Hail {
             (r: unknown) => {
                 const reached = (answerDataOf(r) as { reached?: unknown } | undefined)?.reached;
                 if (reached !== 1) {
-                    addToast('MyRSI answered and the answer could not be read.', null, '', { variant: 'warning', description: 'Check with them before you try again.' });
+                    addToast("Couldn't confirm the notification.", null, '', { variant: 'warning', description: 'They may already have been notified.' });
                     return;
                 }
-                addToast(`${name} knows you want them on ${row.net.name}`, null, '', { variant: 'success', description: 'Nobody else was told.' });
+                addToast(`${name} notified about ${row.net.name}`, null, '', { variant: 'success' });
             },
             (e: unknown) => addToast(refusalOf(e).message, null, '', { variant: 'error' }),
         );

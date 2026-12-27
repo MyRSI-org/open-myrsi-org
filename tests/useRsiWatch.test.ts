@@ -242,7 +242,7 @@ describe('useRsiWatch — serialisation and the commit', () => {
     it('a failed onFound shows its message and RESUMES watching; the next found tries again', async () => {
         const check = vi.fn<() => Promise<RsiCheckResult>>().mockResolvedValue(found);
         const onFound = vi.fn<() => Promise<void>>()
-            .mockRejectedValueOnce(new Error('Verification failed. Ensure the code is saved in your RSI bio and try again.'))
+            .mockRejectedValueOnce(new Error('Verification failed. Save the code in your RSI bio and try again.'))
             .mockResolvedValue();
         const { result } = renderHook(() => useRsiWatch({ check, onFound, enabled: true }));
         await kick();

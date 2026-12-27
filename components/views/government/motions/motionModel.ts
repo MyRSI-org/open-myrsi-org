@@ -52,13 +52,13 @@ export function motionPassage(record: GovMotionRecord): { steps: StepRailStep[];
 export function turnoutWords(record: GovMotionRecord): string | null {
     if (record.voted?.state !== 'ok') return null;
     const { count, of } = record.voted.data;
-    return of !== null ? `${count} of ${of} have voted` : `${count} ${count === 1 ? 'has' : 'have'} voted`;
+    return of !== null ? `${count} of ${of} voted` : `${count} voted`;
 }
 
 /** Who may vote, in words: "Assembly seats only", or every member who takes part. */
 export function eligibleWords(record: GovMotionRecord): string {
     const offices = record.motion.restrictedOffices;
-    if (offices.length === 0) return 'Every member who takes part';
+    if (offices.length === 0) return 'All participating members';
     if (offices.length === 1) return `${offices[0].name} only`;
     return `${offices.slice(0, -1).map((o) => o.name).join(', ')} and ${offices[offices.length - 1].name} only`;
 }

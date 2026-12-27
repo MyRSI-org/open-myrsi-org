@@ -179,16 +179,16 @@ export interface NewRunForm { title: string; startsAt: string; endsAt: string; l
 /** What stops New run or Edit run from sending (`toIso` reads a typed time on the reader's clock), in words, by field; none when it may send. */
 export function newRunProblems(f: NewRunForm, toIso: (value: string) => string | null): Partial<Record<keyof NewRunForm, string>> {
     const out: Partial<Record<keyof NewRunForm, string>> = {};
-    if (f.title.trim() === '') out.title = 'Give the run a name.';
+    if (f.title.trim() === '') out.title = 'Enter a name.';
     const starts = toIso(f.startsAt);
     const ends = toIso(f.endsAt);
-    if (f.startsAt.trim() !== '' && starts === null) out.startsAt = 'That is not a time.';
-    if (f.endsAt.trim() !== '' && ends === null) out.endsAt = 'That is not a time.';
-    else if (ends !== null && starts === null) out.endsAt = 'Give it a start first.';
-    else if (ends !== null && starts !== null && Date.parse(ends) <= Date.parse(starts)) out.endsAt = 'It ends after it starts.';
+    if (f.startsAt.trim() !== '' && starts === null) out.startsAt = 'Invalid time.';
+    if (f.endsAt.trim() !== '' && ends === null) out.endsAt = 'Invalid time.';
+    else if (ends !== null && starts === null) out.endsAt = 'Enter a start time first.';
+    else if (ends !== null && starts !== null && Date.parse(ends) <= Date.parse(starts)) out.endsAt = 'The end must be after the start.';
     const seats = f.capacity.trim();
     if (seats !== '' && !(/^[0-9]+$/.test(seats) && Number(seats) >= 1 && Number(seats) <= RUN_SEATS_MAX)) {
-        out.capacity = `From 1 to ${RUN_SEATS_MAX.toLocaleString('en-GB')}, or leave it empty for no limit.`;
+        out.capacity = `1 to ${RUN_SEATS_MAX.toLocaleString('en-GB')}. Leave blank for no limit.`;
     }
     return out;
 }
@@ -196,5 +196,5 @@ export function newRunProblems(f: NewRunForm, toIso: (value: string) => string |
 /** "6 of 12 seats" or "6 on it" for a run with no seat limit. */
 export function seatsTakenWords(run: Pick<AcademyRunRow, 'taken' | 'capacity'>): string {
     const taken = run.taken.toLocaleString('en-GB');
-    return run.capacity === null ? `${taken} on it` : `${taken} of ${run.capacity.toLocaleString('en-GB')} seats`;
+    return run.capacity === null ? `${taken} enrolled` : `${taken} of ${run.capacity.toLocaleString('en-GB')} seats`;
 }

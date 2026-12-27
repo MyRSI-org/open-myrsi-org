@@ -64,7 +64,7 @@ const idOf = (v: unknown): number | null => {
 const OWNER_ONLY = "Only the ship's owner can change that.";
 const RETIRED = 'That ship is retired.';
 const MEMBER_NOT_FOUND = 'Member not found.';
-const BERTH_UNKNOWN = 'Pick a berth from the list.';
+const BERTH_UNKNOWN = 'Select a berth from the list.';
 
 function emit(organizationId: string, userShipId: number): void {
     void broadcastToOrg(organizationId, 'fleet_update', { userShipId });
@@ -92,7 +92,7 @@ export async function assertBorrowerInOrg(organizationId: string, actorId: numbe
     if (id !== null) {
         const { data, error } = await supabase.from('users').select('id, role_id, deleted_at, departed_at')
             .eq('id', id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the borrower. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the borrower. Try again." });
         row = (data as BorrowerRow | null) ?? null;
     }
     if (!row) throw new SecurityDenial(MEMBER_NOT_FOUND, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId: actorId, targetUserId: id } });
@@ -125,7 +125,7 @@ async function assertBorrower(organizationId: string, actor: LoanActor, raw: unk
 async function borrowerReachable(organizationId: string, borrowerId: number): Promise<boolean> {
     const { data, error } = await supabase.from('users').select('id, role_id, deleted_at, departed_at')
         .eq('id', borrowerId).eq('organization_id', organizationId).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the borrower. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the borrower. Try again." });
     const u = (data as BorrowerRow | null) ?? null;
     if (!u || u.deleted_at !== null || u.departed_at !== null) return false;
     return u.role_id !== await requireClientRoleId(organizationId);
@@ -270,7 +270,7 @@ export async function assertLoanInOrg(organizationId: string, actor: { id: numbe
     let loan: LoanRow | null = null;
     if (id !== null) {
         const { data, error } = await supabase.from('fleet_loans').select(LOAN_COLS).eq('id', id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the loan. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the loan. Try again." });
         loan = (data as unknown as LoanRow | null) ?? null;
     }
     if (!loan) throw new SecurityDenial('Ship not found.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId: actor.id } });
@@ -347,7 +347,7 @@ export async function returnLoan(input: ReturnLoanInput): Promise<{ outcome: Ret
 async function raiseReturnRepair(organizationId: string, p: { loan: LoanRow; row: HullRow; actorId: number; report: string | null }): Promise<boolean> {
     try {
         await writeRepair(organizationId, {
-            row: p.row, raisedBy: p.actorId, report: repairReportOf(p.report) ?? 'Came back needing work.', loanId: p.loan.id,
+            row: p.row, raisedBy: p.actorId, report: repairReportOf(p.report) ?? 'Returned needing work.', loanId: p.loan.id,
             namesUserId: p.loan.borrower_user_id, operationId: null,
         });
         return true;
@@ -362,7 +362,7 @@ async function berthInOrg(organizationId: string, actorId: number, raw: unknown)
     let berth: { id: number; name: string } | null = null;
     if (id !== null) {
         const { data, error } = await supabase.from('fleet_berths').select('id, name').eq('id', id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the berth. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the berth. Try again." });
         berth = (data as { id: number; name: string } | null) ?? null;
     }
     if (!berth) throw new SecurityDenial(BERTH_UNKNOWN, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId: actorId, berthId: id } });
@@ -371,7 +371,7 @@ async function berthInOrg(organizationId: string, actorId: number, raw: unknown)
 
 async function moveBerthAfterReturn(organizationId: string, row: HullRow, berth: { id: number; name: string }, actorId: number): Promise<void> {
     const { error } = await supabase.from('user_ships').update({ berth_id: berth.id }).eq('id', row.id).eq('organization_id', organizationId);
-    handleSupabaseError({ error, message: 'It is back, but its berth could not be set. Set it on the ship.' });
+    handleSupabaseError({ error, message: "Returned, but the berth wasn't set. Set it on the ship's record." });
     let fromName: string | null = null;
     if (row.berth_id) {
         const { data } = await supabase.from('fleet_berths').select('name').eq('id', row.berth_id).eq('organization_id', organizationId).maybeSingle();
@@ -410,17 +410,17 @@ async function assertNoRideAfter(organizationId: string, loanId: string, dueAt: 
     const { data: holds, error } = await supabase.from('fleet_bookings').select('id')
         .eq('organization_id', organizationId).eq('holder_kind', 'loan').eq('holder_id', loanId).eq('state', 'held')
         .order('id', { ascending: true }).limit(10);
-    handleSupabaseError({ error, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the loan. Try again." });
     const holdIds = ((holds ?? []) as Array<{ id: string }>).map((r) => r.id);
     if (holdIds.length === 0) return;
     const { data: slots, error: slotErr } = await supabase.from('operation_ship_slots').select('operation_id')
         .in('fleet_booking_id', holdIds).order('id', { ascending: true }).limit(1000);
-    handleSupabaseError({ error: slotErr, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error: slotErr, message: "Couldn't load the loan. Try again." });
     const opIds = [...new Set(((slots ?? []) as Array<{ operation_id: string }>).map((r) => String(r.operation_id).toLowerCase()))];
     if (opIds.length === 0) return;
     const { data: ops, error: opErr } = await supabase.from('operations').select('id, status, scheduled_end')
         .eq('organization_id', organizationId).in('id', opIds).order('id', { ascending: true }).limit(opIds.length);
-    handleSupabaseError({ error: opErr, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error: opErr, message: "Couldn't load the loan. Try again." });
     const due = Date.parse(dueAt);
     const rides = ((ops ?? []) as Array<{ status: string | null; scheduled_end: string | null }>)
         .some((o) => o.status !== 'Concluded' && o.scheduled_end !== null && Date.parse(o.scheduled_end) > due);
@@ -444,7 +444,7 @@ export async function nudgeLoan(input: { organizationId: string; actor: LoanActo
         .eq('id', loan.id).eq('organization_id', organizationId).is('returned_at', null);
     q = loan.nudged_at === null ? q.is('nudged_at', null) : q.eq('nudged_at', loan.nudged_at);
     const { data, error } = await q.select('id');
-    handleSupabaseError({ error, message: "Couldn't send the nudge. Try again." });
+    handleSupabaseError({ error, message: "Reminder not sent. Try again." });
     if (!Array.isArray(data) || data.length === 0) throw fleetRefusal(organizationId, 'NUDGED_TODAY', fields);
     if (loan.borrower_user_id !== actor.id) {
         const borrowerId = loan.borrower_user_id;
@@ -491,7 +491,7 @@ export async function endLoanBeforeRemoval(organizationId: string, userShipId: n
     const { error } = await supabase.rpc('fleet_end_loan', { p_org: organizationId, p_loan: loan.id, p_outcome: 'retired', p_actor: actor?.id ?? null } as never);
     if (error) {
         log.warn('loan not ended before the hull left', { organizationId, code: error.code ?? null });
-        throw new Error("The ship's loan could not be ended, so nothing changed. Try again.");
+        throw new Error("Couldn't end the ship's loan. Nothing changed. Try again.");
     }
     await resolveLoanDue(organizationId, loan.id, { by: 'system', reason: 'withdrawn' });
     await clearLoanElements(organizationId, loan.id, 'removed');
@@ -538,7 +538,7 @@ export async function loanHoldToBring(input: {
     const { data, error } = await supabase.from('fleet_loans').select(LOAN_COLS)
         .eq('organization_id', organizationId).eq('user_ship_id', id).eq('source', 'issued').eq('borrower_user_id', actor.id)
         .is('returned_at', null).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the loan. Try again." });
     const loan = (data as unknown as LoanRow | null) ?? null;
     if (!loan) return null;
     const fields = { userId: actor.id, userShipId: id };
@@ -557,13 +557,13 @@ export async function loanHoldToBring(input: {
     if (op.status === 'Concluded') throw new Error('That operation has concluded.');
     const startMs = Date.parse(input.startsAt);
     const endMs = Date.parse(input.endsAt);
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('Pick a start and an end time.');
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('Select a start and end time.');
     if (endMs <= (input.nowMs ?? Date.now())) throw new Error('That window has already ended.');
 
     // The loan's hold, and the operation inside it.
     const { data: holdRow, error: holdErr } = await supabase.from('fleet_bookings').select('id, starts_at, ends_at')
         .eq('organization_id', organizationId).eq('holder_kind', 'loan').eq('holder_id', loan.id).eq('state', 'held').maybeSingle();
-    handleSupabaseError({ error: holdErr, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error: holdErr, message: "Couldn't load the loan. Try again." });
     const hold = (holdRow as { id: string; starts_at: string; ends_at: string } | null) ?? null;
     if (!hold || startMs < Date.parse(hold.starts_at) || endMs > Date.parse(hold.ends_at)) throw fleetRefusal(organizationId, 'OUTSIDE_LOAN', fields);
 
@@ -571,12 +571,12 @@ export async function loanHoldToBring(input: {
     // concluded one has flown, so its old window no longer holds the hull).
     const { data: others, error: othersErr } = await supabase.from('operation_ship_slots').select('id, operation_id')
         .eq('fleet_booking_id', hold.id).neq('id', input.slotId).order('id', { ascending: true }).limit(ELEMENTS_MAX);
-    handleSupabaseError({ error: othersErr, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error: othersErr, message: "Couldn't load the loan. Try again." });
     const opIds = [...new Set(((others ?? []) as Array<{ operation_id: string }>).map((o) => String(o.operation_id).toLowerCase()))];
     if (opIds.length > 0) {
         const { data: ops, error: opsErr } = await supabase.from('operations').select('id, status, scheduled_start, scheduled_end')
             .eq('organization_id', organizationId).in('id', opIds).order('id', { ascending: true }).limit(ELEMENTS_MAX);
-        handleSupabaseError({ error: opsErr, message: "Couldn't read the loan. Try again." });
+        handleSupabaseError({ error: opsErr, message: "Couldn't load the loan. Try again." });
         const windows = new Map(((ops ?? []) as Array<{ id: string; status: string | null; scheduled_start: string | null; scheduled_end: string | null }>)
             .map((o) => [String(o.id).toLowerCase(), o] as const));
         const overlaps = opIds.some((oid) => {
@@ -597,7 +597,7 @@ export async function isBorrowerOfHold(organizationId: string, actorId: number, 
     const { data, error } = await supabase.from('fleet_loans').select('id')
         .eq('organization_id', organizationId).eq('id', holdHolderId).eq('source', 'issued').eq('borrower_user_id', actorId)
         .is('returned_at', null).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the loan. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the loan. Try again." });
     return !!data;
 }
 

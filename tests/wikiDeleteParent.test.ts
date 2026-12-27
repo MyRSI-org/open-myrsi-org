@@ -36,7 +36,7 @@ describe('a page with pages under it', () => {
         h.world.tables.wiki_pages.push({ ...h.world.tables.wiki_pages.find((p) => p.id === P.child)!, id: '5a000000-0000-4000-8000-0000000000c3', parent_page_id: P.open, title: 'Hidden child title', classification_level: 3 });
         const refused = deleteWikiPage(P.open, org, viewer(org));
         await expect(refused).rejects.toThrow(WIKI_DELETE_HAS_CHILDREN_WORDS);
-        await refused.catch((e: Error) => expect(e.message).toBe('Move the pages under this one first.'));
+        await refused.catch((e: Error) => expect(e.message).toBe('Move its subpages first.'));
         expect(exists(P.open)).toBe(true);
     });
 });

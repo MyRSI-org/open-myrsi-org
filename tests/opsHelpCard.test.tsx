@@ -46,15 +46,15 @@ describe("Help's Operations card", () => {
         for (const lane of Object.values(LANE_WORDS)) expect(t, lane).toContain(lane);
         for (const tab of TAB_ORDER) expect(t, tab).toContain(TAB_WORDS[tab]);
         for (const move of ['Publish', 'Go live', 'Close', 'Reopen']) expect(t, move).toContain(move);
-        for (const words of ["I'm in", 'Maybe', "Can't", 'You owe an answer', 'Pass', 'Administer', 'Save as a template', 'Start from a template',
-            'Tell Discord', 'Who can see it', 'Add to calendar', 'Make this repeat', `under Operations in ${placeOf('modules')}`]) {
+        for (const words of ["I'm in", 'Maybe', "Can't", 'RSVP pending', 'Administer', 'Save as template', 'Template',
+            'Discord', 'Visibility', 'Add to calendar', 'Repeat', `under Operations in ${placeOf('modules')}`]) {
             expect(t, words).toContain(words);
         }
     });
 
     it('says nothing of v15\'s screens, anywhere in the manual', () => {
         const t = card('operations');
-        for (const gone of ['Live Command', 'My Status', 'AAR', 'Administer tab', 'ORBAT', 'Special Operation', 'RSVP', 'upvote', '4-digit PIN']) {
+        for (const gone of ['Live Command', 'My Status', 'AAR', 'Administer tab', 'ORBAT', 'Special Operation', 'upvote', '4-digit PIN']) {
             expect(t, gone).not.toContain(gone);
         }
         const whole = flat(document.body);

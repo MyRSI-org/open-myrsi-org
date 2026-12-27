@@ -544,7 +544,7 @@ export async function assertDeskSanction(
     if (!isSanctionId(sanctionId)) throw deskRefusal(SANCTION_WORDS.notFound, 'SANCTION_NOT_FOUND', 404, fields);
     const { data, error } = await supabase.from('sanction_actions').select(DESK_COLS)
         .eq('organization_id', organizationId).eq('id', sanctionId).maybeSingle();
-    if (error) throw new Error("Couldn't read the sanction. Try again.", { cause: error });
+    if (error) throw new Error("Couldn't load the sanction. Try again.", { cause: error });
     const row = data as DeskRow | null;
     if (!row) throw deskRefusal(SANCTION_WORDS.notFound, 'SANCTION_NOT_FOUND', 404, fields);
     if (row.kind !== kind) throw deskRefusal(SANCTION_WORDS.wrongKind, 'SANCTION_KIND', 409, fields);

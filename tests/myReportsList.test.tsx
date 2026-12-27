@@ -51,14 +51,14 @@ describe('My reports', () => {
         render(<MyReports isClient={false} />);
         await waitFor(() => expect(rowOf('r-1')).toBeTruthy());
         expect(within(rowOf('r-1')).getByText("With your org's admins")).toBeInTheDocument();
-        expect(within(rowOf('r-1')).getByText('Nobody has opened it yet')).toBeInTheDocument();
+        expect(within(rowOf('r-1')).getByText('Not opened')).toBeInTheDocument();
         expect(within(rowOf('r-2')).getByText("With your org's admins")).toBeInTheDocument();
-        expect(within(rowOf('r-2')).queryByText('Nobody has opened it yet')).toBeNull();
+        expect(within(rowOf('r-2')).queryByText('Not opened')).toBeNull();
         expect(h.getMyReports).toHaveBeenCalledWith(null);
     });
 
     // 16.0.7 platform-5: the reporter can read the whole of what they wrote.
-    describe('Read it all', () => {
+    describe('Show all', () => {
         let width: { scroll: number; client: number };
         beforeEach(() => {
             width = { scroll: 100, client: 100 };
@@ -79,11 +79,11 @@ describe('My reports', () => {
             const long = `The calendar shows last week twice ${'and again '.repeat(40)}`.trim();
             h.getMyReports.mockResolvedValue(page([row({ id: 'r-1', words: long })]));
             render(<MyReports isClient={false} />);
-            const open = await screen.findByRole('button', { name: 'Read it all' });
+            const open = await screen.findByRole('button', { name: 'Expand' });
             expect(open).toHaveAttribute('aria-expanded', 'false');
             expect(words('r-1')).toHaveClass('truncate');
             fireEvent.click(open);
-            const fold = screen.getByRole('button', { name: 'Show less' });
+            const fold = screen.getByRole('button', { name: 'Collapse' });
             expect(fold).toHaveAttribute('aria-expanded', 'true');
             expect(words('r-1')).toHaveTextContent(long);
             expect(words('r-1')).toHaveClass('whitespace-pre-wrap', 'wrap-break-word');
@@ -96,8 +96,8 @@ describe('My reports', () => {
             h.getMyReports.mockResolvedValue(page([row({ id: 'r-1', words: 'It broke\nTwice' }), row({ id: 'r-2', words: 'It broke' })]));
             render(<MyReports isClient={false} />);
             await waitFor(() => expect(rowOf('r-2')).toBeTruthy());
-            expect(within(rowOf('r-1')).getByRole('button', { name: 'Read it all' })).toBeInTheDocument();
-            expect(within(rowOf('r-2')).queryByRole('button', { name: 'Read it all' })).toBeNull();
+            expect(within(rowOf('r-1')).getByRole('button', { name: 'Expand' })).toBeInTheDocument();
+            expect(within(rowOf('r-2')).queryByRole('button', { name: 'Expand' })).toBeNull();
         });
     });
 
@@ -119,9 +119,9 @@ describe('My reports', () => {
         h.getMyReports.mockRejectedValueOnce(Object.assign(new Error('Failed'), { status: 500 }));
         h.getMyReports.mockResolvedValueOnce(page([row({ id: 'r-9', untouched: true })]));
         render(<MyReports isClient={false} />);
-        expect(await screen.findByText("Couldn't read your reports.")).toBeInTheDocument();
-        expect(screen.queryByText("You haven't reported anything yet.")).toBeNull();
-        expect(screen.queryByRole('list', { name: "Things I've reported" })).toBeNull();
+        expect(await screen.findByText("Couldn't load reports")).toBeInTheDocument();
+        expect(screen.queryByText("No reports")).toBeNull();
+        expect(screen.queryByRole('list', { name: "My reports" })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(rowOf('r-9')).toBeTruthy());
         expect(h.getMyReports).toHaveBeenCalledTimes(2);
@@ -130,14 +130,14 @@ describe('My reports', () => {
     it("a page holding a row the browser cannot read is a failed read, never a shorter list", async () => {
         h.getMyReports.mockResolvedValue({ ...page([row({ id: 'r-1' })]), supportMine: [row({ id: 'r-1' }), { id: 'r-2', kind: 'billing', words: 'x' }] });
         render(<MyReports isClient={false} />);
-        expect(await screen.findByText("Couldn't read your reports.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load reports")).toBeInTheDocument();
         expect(rowOf('r-1')).toBeNull();
     });
 
     it('an empty read says so in words', async () => {
         h.getMyReports.mockResolvedValue(page([]));
         render(<MyReports isClient={false} />);
-        expect(await screen.findByText("You haven't reported anything yet.")).toBeInTheDocument();
+        expect(await screen.findByText("No reports")).toBeInTheDocument();
     });
 
     it("pages by the server's cursor: Older reads the page after it", async () => {
@@ -154,7 +154,7 @@ describe('My reports', () => {
         h.currentUser = { id: 7, name: 'Tala Renn', rsiHandle: 'tala', avatarUrl: '', role: 'Client', roleId: 9, reputation: 58, permissions: [] };
         h.getMyReports.mockResolvedValue(page([row({ id: 'c-1', screen: 'requests', untouched: true, words: 'My request page is blank' })]));
         render(<ClientAccountView />);
-        const card = await screen.findByRole('region', { name: "Things I've reported" });
+        const card = await screen.findByRole('region', { name: "My reports" });
         await waitFor(() => expect(rowOf('c-1')).toBeTruthy());
         expect(within(card).getByText('My request page is blank')).toBeInTheDocument();
         expect(within(rowOf('c-1')).getByText(/My requests/)).toBeInTheDocument();

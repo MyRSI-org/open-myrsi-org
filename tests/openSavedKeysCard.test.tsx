@@ -15,7 +15,7 @@ describe('the card for the keys', () => {
     it('says where the keys are changed, and offers nothing to press while no old key is set', async () => {
         answers({ mayChange: true, oldKeySet: false });
         render(<SavedKeys />);
-        expect(await screen.findByText(/changed on their pages under Connections/)).toBeInTheDocument();
+        expect(await screen.findByText(/AI keys are under Connections/)).toBeInTheDocument();
         expect(screen.getByText(/SECRETS_ENCRYPTION_KEY_PREVIOUS/)).toBeInTheDocument();
         expect(screen.queryByRole('button')).toBeNull();
     });
@@ -23,16 +23,16 @@ describe('the card for the keys', () => {
     it('with the old key set, protects the saved keys again and says that the old key may go', async () => {
         answers({ mayChange: true, oldKeySet: true }, { rewritten: 3, current: 0, failed: 0, done: true });
         render(<SavedKeys />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Use the new key' }));
-        expect(await screen.findByRole('status')).toHaveTextContent('3 keys are now protected by the new key. You can empty SECRETS_ENCRYPTION_KEY_PREVIOUS');
+        fireEvent.click(await screen.findByRole('button', { name: 'Re-encrypt keys' }));
+        expect(await screen.findByRole('status')).toHaveTextContent('3 keys re-encrypted. Empty SECRETS_ENCRYPTION_KEY_PREVIOUS');
         expect(h.rpc).toHaveBeenCalledWith('admin:rewrite_saved_keys', {});
     });
 
     it('says to keep the old key when one was left', async () => {
         answers({ mayChange: true, oldKeySet: true }, { rewritten: 2, current: 0, failed: 1, done: false });
         render(<SavedKeys />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Use the new key' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent('1 saved key could not be changed and was left as before. Keep the old key');
+        fireEvent.click(await screen.findByRole('button', { name: 'Re-encrypt keys' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent("1 saved key couldn't be re-encrypted and is unchanged. Keep the previous key");
     });
 
     it('shows nothing to anyone else', async () => {

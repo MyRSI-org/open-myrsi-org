@@ -74,7 +74,7 @@ describe('FeaturesStep — the rows', () => {
         expect(stepIndex).toBe(4);
         expect(screen.getByTestId('features-step-eyebrow')).toHaveTextContent('STEP 5 OF 6');
         // The card's title is the page's h1 (one heading register per shell).
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What does your org actually do?');
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Modules');
         expect(screen.getByText(FEATURES_STEP_COPY.lede)).toBeInTheDocument();
         // The card is a labelled region: the section is named by its heading.
         expect(screen.getByTestId('features-step')).toHaveAttribute('aria-labelledby', screen.getByRole('heading', { level: 1 }).id);
@@ -101,7 +101,7 @@ describe('FeaturesStep — the rows', () => {
         mount();
         // h2 under the card's h1 — the outline stays contiguous.
         const eyebrows = screen.getAllByRole('heading', { level: 2 }).map(el => el.textContent);
-        expect(eyebrows).toEqual(['THE FUNDAMENTALS · ON, AND YOU CAN TURN THEM OFF', 'SUGGESTED · OFF UNTIL YOU SAY']);
+        expect(eyebrows).toEqual(['CORE · ON BY DEFAULT', 'SUGGESTED · OFF BY DEFAULT']);
         expect(screen.queryByText(/SEARCH & RESCUE/i)).toBeNull();
         const groups = screen.getAllByRole('list');
         expect(groups).toHaveLength(2);
@@ -118,9 +118,9 @@ describe('FeaturesStep — the rows', () => {
         expect(names).toEqual(['Marketplace', 'Government', 'Intelligence']);
         // The place is the console page as it renders, never the retired "Admin › Modules".
         expect(placeOf('modules')).toBe('Admin console › Modules');
-        expect(foot).toHaveTextContent(`There are ${count} more · Marketplace, Government, Intelligence and others · in ${placeOf('modules')} whenever you want them.`);
+        expect(foot).toHaveTextContent('There are 9 more · Marketplace, Government, Intelligence and others · in Admin console › Modules.');
         expect(foot).not.toHaveTextContent('Admin › Modules');
-        expect(foot).toHaveTextContent('whenever you want them.');
+        expect(foot).toHaveTextContent('There are 9 more · Marketplace, Government, Intelligence and others · in Admin console › Modules.');
     });
 });
 

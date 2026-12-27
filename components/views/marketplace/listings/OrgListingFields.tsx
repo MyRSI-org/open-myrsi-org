@@ -52,10 +52,10 @@ export function StockPicker({ source, value, onPick }: { source: 'stock' | 'armo
     const where = source === 'stock' ? 'the warehouse' : 'the armoury';
     return (
         <fieldset className="flex min-w-0 flex-col gap-2" data-testid="org-stock-picker" data-source={source}>
-            <legend className="mb-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">Pick the stock</legend>
-            {lines.state === 'loading' && <div className="rounded-[11px] border border-line"><MarketSkeleton rows={3} label={`Reading ${where}`} /></div>}
+            <legend className="mb-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">Stock</legend>
+            {lines.state === 'loading' && <div className="rounded-[11px] border border-line"><MarketSkeleton rows={3} label={`Loading ${where}`} /></div>}
             {lines.state === 'unavailable' && <div className="rounded-[11px] border border-line"><MarketUnavailable what={where} onRetry={retry} data-testid="org-stock-unavailable" /></div>}
-            {lines.state === 'ok' && lines.rows.length === 0 && <p className="text-[12.5px] text-mute" data-testid="org-stock-empty">{source === 'stock' ? 'The warehouse holds no stock.' : 'The armoury holds nothing.'}</p>}
+            {lines.state === 'ok' && lines.rows.length === 0 && <p className="text-[12.5px] text-mute" data-testid="org-stock-empty">{source === 'stock' ? 'No warehouse stock' : 'No armoury stock'}</p>}
             {lines.state === 'ok' && lines.rows.length > 0 && (
                 <ul className="flex flex-col divide-y divide-line-2 overflow-hidden rounded-[11px] border border-line">
                     {lines.rows.map((l) => {
@@ -92,7 +92,7 @@ export function StockPicker({ source, value, onPick }: { source: 'stock' | 'armo
                             <li key={l.id} data-testid="org-stock-line" data-blocked="no">
                                 <label className={cx('flex cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3.5 py-2.5 max-md:min-h-11', picked && 'bg-accent-soft')}>
                                     <span className="flex min-w-0 items-center gap-3">
-                                        <input type="radio" name={`org-stock-${source}`} className="accent-[var(--color-accent)]" checked={picked} onChange={() => onPick(l)} aria-label={`${l.name}${l.place ? `, ${l.place}` : ''}, ${count(l.free)} free`} />
+                                        <input type="radio" name={`org-stock-${source}`} className="accent-[var(--color-accent)]" checked={picked} onChange={() => onPick(l)} aria-label={`${l.name}${l.place ? `, ${l.place}` : ''}, ${count(l.free)} available`} />
                                         {name}
                                     </span>
                                     {figures}
@@ -103,7 +103,7 @@ export function StockPicker({ source, value, onPick }: { source: 'stock' | 'armo
                 </ul>
             )}
             {/* Each store's own order: the warehouse's list_stock by its last change, the armoury's list_inventory newest first. */}
-            {lines.state === 'ok' && lines.cut && <p className="text-[11.5px] text-dim" data-testid="org-stock-cut">{`The first ${count(PICK_LINES_MAX)} lines, ${source === 'stock' ? 'most recently changed' : 'newest'} first.`}</p>}
+            {lines.state === 'ok' && lines.cut && <p className="text-[11.5px] text-dim" data-testid="org-stock-cut">{`Showing the ${source === 'stock' ? 'latest' : 'newest'} ${count(PICK_LINES_MAX)} lines`}</p>}
         </fieldset>
     );
 }
@@ -123,26 +123,26 @@ export function BuildFields({ blueprintId, onBlueprint, leadTimeDays, onLead, ca
     const [prints, retry] = useRead<Blueprint>(() => fetchRegistry(rpcAction).then((r) => ({ rows: r.rows.filter((b) => b.offersCrafting), cut: r.capped })), 'registry');
     return (
         <div className="flex flex-col gap-3" data-testid="org-build-fields">
-            {prints.state === 'loading' && <MarketSkeleton rows={2} label="Reading the blueprints" className="px-0" />}
+            {prints.state === 'loading' && <MarketSkeleton rows={2} label="Loading blueprints" className="px-0" />}
             {prints.state === 'unavailable' && <MarketUnavailable what="the blueprints" onRetry={retry} className="px-0" />}
             {prints.state === 'ok' && (prints.rows.length === 0
-                ? <p className="text-[12.5px] text-mute" data-testid="org-build-empty">Nobody offers a blueprint for crafting yet.</p>
+                ? <p className="text-[12.5px] text-mute" data-testid="org-build-empty">No blueprints available for crafting</p>
                 : (
-                    <Field label="What we build" required>
+                    <Field label="Blueprint" required>
                         <Select value={blueprintId === null ? '' : String(blueprintId)} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onBlueprint(prints.rows.find((b) => String(b.id) === e.target.value) ?? null)} data-testid="org-build-blueprint">
-                            <option value="">Choose one</option>
+                            <option value="">Select</option>
                             {prints.rows.map((b) => <option key={b.id} value={b.id}>{b.itemName}</option>)}
                         </Select>
                     </Field>
                 ))}
             <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Lead time, days" required hint={`${LEAD_TIME_DAYS_MIN} to ${LEAD_TIME_DAYS_MAX}`}>
+                <Field label="Lead time (days)" required hint={`${LEAD_TIME_DAYS_MIN} to ${LEAD_TIME_DAYS_MAX}`}>
                     <TextInput type="number" inputMode="numeric" min={LEAD_TIME_DAYS_MIN} max={LEAD_TIME_DAYS_MAX} className="font-mono tabular-nums" value={leadTimeDays} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onLead(e.target.value)} data-testid="org-build-lead" />
                 </Field>
-                <Field label="Open builds at a time" required hint={`${BUILD_CAPACITY_MIN} to ${BUILD_CAPACITY_MAX}`}>
+                <Field label="Concurrent builds" required hint={`${BUILD_CAPACITY_MIN} to ${BUILD_CAPACITY_MAX}`}>
                     <TextInput type="number" inputMode="numeric" min={BUILD_CAPACITY_MIN} max={BUILD_CAPACITY_MAX} className="font-mono tabular-nums" value={capacity} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onCapacity(e.target.value)} data-testid="org-build-capacity" />
                 </Field>
-                <Field label="The buyer supplies" aside={`${note.length} of ${BUYER_SUPPLIES_NOTE_MAX}`}>
+                <Field label="Buyer supplies" aside={`${note.length} of ${BUYER_SUPPLIES_NOTE_MAX}`}>
                     <TextInput value={note} maxLength={BUYER_SUPPLIES_NOTE_MAX} placeholder="Nothing" onChange={(e: React.ChangeEvent<HTMLInputElement>) => onNote(e.target.value)} data-capture="classified" />
                 </Field>
             </div>
@@ -164,9 +164,9 @@ export function AccountField({ mayReadAccounts, defaultId, value, onChange, way 
         return { rows: (raw as TreasuryAccount[]).filter((a) => a.isActive), cut: false };
     }, mayReadAccounts ? 'accounts' : 'none');
     if (!mayReadAccounts || (accounts.state === 'ok' && accounts.rows.length === 0)) {
-        return <p className="text-[12.5px] text-mute" data-testid="org-account-default"><span className="text-dim">{`${label} `}</span>{"the org's default account"}</p>;
+        return <p className="text-[12.5px] text-mute" data-testid="org-account-default"><span className="text-dim">{`${label} `}</span>{'Default account'}</p>;
     }
-    if (accounts.state === 'loading') return <MarketSkeleton rows={1} label="Reading the accounts" className="px-0" />;
+    if (accounts.state === 'loading') return <MarketSkeleton rows={1} label="Loading accounts" className="px-0" />;
     if (accounts.state === 'unavailable') return <MarketUnavailable what="the accounts" onRetry={retry} className="px-0" />;
     // A default that is no longer active is no default: the field asks for an account rather than seem to show the first one.
     const defaultLive = defaultId !== null && accounts.rows.some((a) => a.id === defaultId);
@@ -174,7 +174,7 @@ export function AccountField({ mayReadAccounts, defaultId, value, onChange, way 
     return (
         <Field label={label}>
             <Select value={shown === null ? '' : String(shown)} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { const id = Number(e.target.value); onChange(!id || id === defaultId ? null : id); }} data-testid="org-account">
-                {shown === null && <option value="">Choose an account</option>}
+                {shown === null && <option value="">Select an account</option>}
                 {accounts.rows.map((a) => <option key={a.id} value={a.id}>{a.id === defaultId ? `${a.name} (the default)` : a.name}</option>)}
             </Select>
         </Field>
@@ -188,7 +188,7 @@ export function PlaceField({ place, onPlace }: { place: PlatformLocation | null;
     if (place) {
         return (
             <div className="flex flex-col gap-1.5" data-testid="org-place">
-                <span className={PLACE_LABEL}>The place</span>
+                <span className={PLACE_LABEL}>Location</span>
                 <span className="flex items-center gap-3">
                     <span className="inline-flex min-w-0 items-center gap-2 text-[13px] text-ink"><i aria-hidden="true" className="fa-solid fa-location-dot text-[11px] text-accent" /><span className="truncate">{place.name}</span></span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => onPlace(null)}>Change</ActionButton>
@@ -198,8 +198,8 @@ export function PlaceField({ place, onPlace }: { place: PlatformLocation | null;
     }
     return (
         <div className="flex flex-col gap-1.5">
-            <span aria-hidden="true" className={PLACE_LABEL}>The place</span>
-            <CatalogueSearch label="The place" onPick={(loc) => onPlace(loc)} />
+            <span aria-hidden="true" className={PLACE_LABEL}>Location</span>
+            <CatalogueSearch label="Location" onPick={(loc) => onPlace(loc)} />
         </div>
     );
 }

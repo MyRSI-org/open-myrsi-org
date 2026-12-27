@@ -6,8 +6,8 @@ import { SECRECY_LINE } from '../components/views/government/elections/electionR
 // =============================================================================
 // The honest secrecy line, word for word, where a secret vote is offered
 // =============================================================================
-// The booth's line is pinned in tests/electionRecord.test.tsx (mounted). The motion's "secret ballot" choice said
-// "votes are anonymous"; it now says the same honest line, and only once a secret ballot is chosen (the raise dialog,
+// The booth's line is pinned in tests/electionRecord.test.tsx (mounted). Motion's "secret ballot" choice said "votes
+// are anonymous"; it now says the same honest line, and only once a secret ballot is chosen (the raise dialog,
 // motions/MotionEditor.tsx, which the Motions header's verb and the chooser open).
 
 vi.mock('../contexts/AuthContext', () => {

@@ -1,10 +1,10 @@
-// A unit lead's transfer row on Needs you opens its case beside Endorse transfer and Decline. Since ("if the case file
-// requires my action I shouldn't be recused. Or I should be given a limited view") the case answers every lead of an open
-// stage (the lead view, lib/db/peopleOpsReads/transferAnswer.ts readTransferLeadView; or their full read), so
-// people_needs_you marks EVERY row it sent the transfer's facts for (`opensCase`): the facts are read only for the stage's
-// live lead, and that lead is exactly who the lead view answers. No read of its own, so nothing to fail. Home's read (marks
-// off) marks nothing. A stage row the viewer does not answer (no facts) and every other owed row carry no mark. Driven over
-// the row store (the real query chain), as tests/transferStageAnswer.test.ts.
+// A unit lead's transfer row on Action required opens its case beside Endorse transfer and Decline. Since ("if the case file
+// requires my action I shouldn't be recused. Or I should be given a limited view") the case answers every lead of an open stage
+// (the lead view, lib/db/peopleOpsReads/transferAnswer.ts readTransferLeadView; or their full read), so people_needs_you marks
+// EVERY row it sent the transfer's facts for (`opensCase`): the facts are read only for the stage's live lead, and that lead is
+// exactly who the lead view answers. No read of its own, so nothing to fail. Home's read (marks off) marks nothing. A stage row
+// the viewer does not answer (no facts) and every other owed row carry no mark. Driven over the row store (the real query
+// chain), as tests/transferStageAnswer.test.ts.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 

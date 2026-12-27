@@ -37,12 +37,12 @@ describe('a withdrawn bill on the passage rail', () => {
 });
 
 describe('the Bills list knows Withdrawn', () => {
-    it('the stage row is a partition of the list’s statuses: Withdrawn in exactly one pill, Did not pass', () => {
+    it('the stage row is a partition of the list’s statuses: Withdrawn in exactly one pill, Not passed', () => {
         expect(BILL_LIST_STATUSES).toContain('Withdrawn');
         const pills = BILL_QUICK.filter((o) => o.statuses !== null);
         const all = pills.flatMap((o) => [...(o.statuses ?? [])]);
         expect([...all].sort()).toEqual([...BILL_LIST_STATUSES].sort());
         expect(new Set(all).size).toBe(all.length);
-        expect(pills.find((o) => o.statuses?.includes('Withdrawn'))?.label).toBe('Did not pass');
+        expect(pills.find((o) => o.statuses?.includes('Withdrawn'))?.label).toBe('Not passed');
     });
 });

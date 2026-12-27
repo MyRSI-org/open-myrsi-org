@@ -121,7 +121,7 @@ export function holderWords(row: MyRequestRow): string {
     if (row.outcome === 'on_hold') return 'On hold';
     if (row.kind === 'transfer' && row.ladderStage === 'losing_unit') return 'With your unit lead';
     if (row.kind === 'transfer' && row.ladderStage === 'gaining_unit') return "With the gaining unit's lead";
-    return 'Waiting to be picked up';
+    return 'Unassigned';
 }
 
 /**

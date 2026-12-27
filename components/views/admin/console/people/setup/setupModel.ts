@@ -84,30 +84,30 @@ export const STAGE_TYPE_WORDS: Readonly<Record<StageType, string>> = Object.free
     review: 'Review', screening: 'Screening', conversation: 'Conversation', decision: 'Decision', trial: 'Trial',
 });
 export const STAGE_TYPE_SENTENCE: Readonly<Record<StageType, string>> = Object.freeze({
-    review: 'The application is read.',
-    screening: 'Checks run. The applicant sees that they ran, never what they found.',
-    conversation: 'Someone talks to the applicant.',
-    decision: 'Yes or no, and why if no.',
-    trial: 'They fly with you for a while first.',
+    review: 'Application review.',
+    screening: 'Background checks. Results are hidden from the applicant.',
+    conversation: 'Interview.',
+    decision: 'Accept or decline with a reason.',
+    trial: 'Trial period.',
 });
 /** The three presets, as 6a's cards say them. */
 export const PRESET_WORDS: Readonly<Record<PipelinePreset, { title: string; size: string }>> = Object.freeze({
-    minimal: { title: 'Apply and accept', size: 'Sized for an org of nine people.' },
-    standard: { title: 'Standard', size: 'Sized for an org of twenty to sixty.' },
-    full: { title: 'Full kit', size: 'Sized for an org of a hundred or more.' },
+    minimal: { title: 'Apply and accept', size: 'For small orgs (about 9).' },
+    standard: { title: 'Standard', size: 'For orgs of 20 to 60.' },
+    full: { title: 'Full kit', size: 'For orgs of 100 or more.' },
 });
 /** Sponsorship's four modes. */
 export const SPONSORSHIP_WORDS: Readonly<Record<SponsorshipMode, { title: string; sentence: string }>> = Object.freeze({
-    not_required: { title: 'Not required', sentence: 'Anyone can apply cold. Nothing is asked about who they know.' },
-    referral: { title: 'Referral', sentence: 'The applicant may name a member who pointed them here. That member is told and asked for nothing.' },
-    recommended: { title: 'Recommended', sentence: 'The field is prominent, and an application without one says so on the recruiter’s row. It still goes through.' },
-    required: { title: 'Required', sentence: 'No sponsor, no application. The named member accepts first, and your Openings page says you recruit this way.' },
+    not_required: { title: 'Not required', sentence: 'No sponsor field.' },
+    referral: { title: 'Referral', sentence: 'Optional sponsor field. The sponsor is notified.' },
+    recommended: { title: 'Recommended', sentence: 'Applications without a sponsor are flagged to recruiters.' },
+    required: { title: 'Required', sentence: 'The sponsor must accept before the application is sent. Stated on your Openings page.' },
 });
 /** The openings model. */
 export const OPENINGS_WORDS: Readonly<Record<OpeningsModel, { title: string; sentence: string }>> = Object.freeze({
-    named: { title: 'Named vacancies only', sentence: 'Every application names a vacancy.' },
-    named_and_general: { title: 'Vacancies and a general path', sentence: 'Apply for a vacancy, or to join without one.' },
-    general: { title: 'General only', sentence: 'Applicants join the org; nobody sees a vacancy field.' },
+    named: { title: 'Named vacancies only', sentence: 'Applications must name a vacancy.' },
+    named_and_general: { title: 'Vacancies and general', sentence: 'Apply for a vacancy or to join.' },
+    general: { title: 'General only', sentence: 'No vacancy field.' },
 });
 export const CASE_KIND_WORDS: Readonly<Record<CaseKind, string>> = Object.freeze({
     application: 'Applications', transfer: 'Transfers', vetting: 'Vetting', conduct: 'Conduct', ban_appeal: 'Ban appeals',
@@ -116,17 +116,17 @@ export const TIER_WORDS: Readonly<Record<CaseTier, string>> = Object.freeze({ ro
 
 /** hr_set_pipeline's refusals before the database, in its words (lib/db/hrRecruitment.ts RECRUITMENT_WORDS.pipeline). */
 export const PIPELINE_PROBLEM_WORDS: Readonly<Record<PipelineProblem, string>> = Object.freeze({
-    stage_count: `A pipeline has ${PIPELINE_STAGES.min} to ${PIPELINE_STAGES.max} stages.`,
-    name: `Give each stage a name of up to ${STAGE_NAME_MAX} characters.`,
-    name_taken: 'Two stages share a name. Give each its own.',
-    stage_type: 'The first stage is a review and the last a decision; the ones between screen, talk or trial.',
-    due_days: `A stage takes ${STAGE_DUE_DAYS.min} to ${STAGE_DUE_DAYS.max} days, or leave it empty.`,
+    stage_count: `${PIPELINE_STAGES.min} to ${PIPELINE_STAGES.max} stages required.`,
+    name: `Stage names are 1 to ${STAGE_NAME_MAX} characters.`,
+    name_taken: 'Stage names must be unique.',
+    stage_type: 'The first stage must be a review and the last a decision, with screens, interviews or trials between.',
+    due_days: `Stage length is ${STAGE_DUE_DAYS.min} to ${STAGE_DUE_DAYS.max} days, or empty.`,
     stage_id: 'A stage is listed twice.',
 });
 
-export const STALE_SETTINGS_WORDS = 'These settings changed while you were editing them, so they were read again. Make your change again.';
-export const STALE_PIPELINE_WORDS = 'The stages changed while you were editing them, so they were read again. Make your change again.';
-export const STALE_PROTOCOL_WORDS = 'This protocol changed while you were editing it, so it was read again. Make your change again.';
+export const STALE_SETTINGS_WORDS = 'These settings were changed by someone else and have been reloaded. Reapply your change.';
+export const STALE_PIPELINE_WORDS = 'The stages were changed by someone else and have been reloaded. Reapply your change.';
+export const STALE_PROTOCOL_WORDS = 'This protocol was changed by someone else and has been reloaded. Reapply your change.';
 
 /** A whole number of days within its bounds, from a field's text; undefined when it is not one. */
 export function daysOf(text: string, bounds: { min: number; max: number }): number | undefined {

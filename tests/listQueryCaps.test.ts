@@ -528,7 +528,6 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
     // into assertEnrollableStudents and gained an explicit .limit(MAX_ASSIGN) — debt
     // paid off rather than relocated.)
     'lib/db/academy.ts::fetchUserRefs::users',
-    'lib/db/alliances.ts::provisionAllianceCredentials::org_directory_profiles',
     'lib/db/assertIds.ts::deny::<dynamic>',                                          // the generic in-org assert helper
     'lib/db/fleet.ts::repairShipCatalogDuplicates::platform_ships',
     'lib/db/fleet.ts::repairShipCatalogDuplicates::user_ships',
@@ -543,8 +542,6 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
     'lib/db/quartermaster.ts::mergePlatformItems::quartermaster_catalog',
     'lib/db/quartermaster.ts::returnIssuanceBulk::quartermaster_issuances',
     'lib/db/system.ts::bulkUpsertAchievements::<dynamic>',
-    'lib/db/system.ts::getPublicFeedData::intel_bulletin_limiting_markers',
-    'lib/db/system.ts::getPublicFeedData::intel_report_limiting_markers',
     'lib/db/system.ts::getPublicSettings::settings',
     'lib/db/system.ts::previewAchievementImport::<dynamic>',
     'lib/db/users.ts::updateUserSpecializations::specialization_tags',
@@ -605,12 +602,12 @@ const KNOWN_UNCAPPED: ReadonlySet<string> = new Set([
 // keyset-paged (orgCountsOfOwners), a failed page thrown in words rather than read as 0. Down by one: the joint signal's
 // per-signal ally read is gone; the funnel (decideOperationSignal) reads the links embedded in the operation's own row. Down by
 // one: the operation templates list reads at most OPERATION_TEMPLATES_CAP, its meta saying when it reached them.
-const MAX_UNCAPPED_TOTAL = 56;
+const MAX_UNCAPPED_TOTAL = 53;
 const MAX_UNCAPPED_BY_SHAPE: Record<Shape, number> = {
     'UNFILTERED': 9,
     'ORG-SCOPED': 6,
     'PARENT-EQ': 11,
-    'IN-BOUNDED': 30,
+    'IN-BOUNDED': 27,
 };
 
 // ---------------------------------------------------------------------------

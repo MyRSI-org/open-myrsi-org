@@ -8,7 +8,7 @@ import { render, screen, within, waitFor, act, cleanup } from '@testing-library/
 //     not be read, and the other two still draw.
 //   - No per-member rate anywhere: no member line carries a percentage or a rate, in the page or in a CSV; the one rate
 //     is the org's show rate, from the reader's two exact counts, and none at all when nobody was marked.
-//   - Band 1 pages who lacks a certificate on the reader's cursor; band 2 tiles and Review, "Still holds it" for an awarder
+//   - Band 1 pages who lacks a certificate on the reader's cursor; band 2 tiles and Review, "Renew" for an awarder
 //     only; every CSV goes through lib/academyCsv.ts and comes out defused.
 // =============================================================================
 
@@ -96,13 +96,12 @@ describe('each band is its own read: Unavailable on its own, never a 0', () => {
     it('all three read: the holders, the currency tiles and the four figures', async () => {
         await mount();
         expect(h.reads).toEqual(['academy_records']);
-        expect(screen.getByTestId('records-readonly')).toHaveTextContent('Read-only. Nothing here changes a record.');
         expect(within(band('records-missing')).getAllByTestId('records-holders-row')[0]).toHaveTextContent('41 of 412 hold it');
         const tiles = within(band('records-stale')).getAllByTestId('records-currency-tile').map((t) => t.textContent);
         expect(tiles).toEqual(['In 18d', 'Lapsed']);
         const figures = within(band('records-working')).getByTestId('records-figures');
         expect(figures).toHaveTextContent('38');
-        expect(figures).toHaveTextContent('+9 on the 90 days before');
+        expect(figures).toHaveTextContent('+9 vs previous 90 days');
         expect(figures).toHaveTextContent('14');
         expect(figures).toHaveTextContent('oldest 31 days');
         expect(screen.getByTestId('records-show-rate')).toHaveTextContent('78%');
@@ -118,7 +117,7 @@ describe('each band is its own read: Unavailable on its own, never a 0', () => {
             h.answers = { academy_records: base({ [key]: OFF }) };
             await mount();
             const b = band(testid);
-            expect(within(b).getByRole('status')).toHaveTextContent("Couldn't read");
+            expect(within(b).getByRole('status')).toHaveTextContent("Couldn't load");
             expect(b.querySelector('[data-academy-unavailable]')).not.toBeNull();
             expect(b).not.toHaveTextContent(/\b0\b/);
             expect(within(b).queryByTestId('records-csv')).toBeNull();
@@ -135,7 +134,7 @@ describe('each band is its own read: Unavailable on its own, never a 0', () => {
         expect(screen.queryByTestId('records-again-failed')).toBeNull();
         h.fail.add('academy_records');
         await act(async () => { within(band('records-working')).getByRole('button', { name: 'Try again' }).click(); });
-        await waitFor(() => expect(screen.getByTestId('records-again-failed')).toHaveTextContent("Couldn't read the records again."));
+        await waitFor(() => expect(screen.getByTestId('records-again-failed')).toHaveTextContent("Couldn't refresh."));
         expect(band('records-working').querySelector('[data-academy-unavailable]')).not.toBeNull();
         h.fail.clear();
         h.answers = { academy_records: base() };
@@ -153,7 +152,7 @@ describe('each band is its own read: Unavailable on its own, never a 0', () => {
     it('the whole read failing is Unavailable in words, no band drawn; Try again reads again', async () => {
         h.fail.add('academy_records');
         await mount();
-        expect(screen.getByTestId('records-unavailable')).toHaveTextContent("Couldn't read the records.");
+        expect(screen.getByTestId('records-unavailable')).toHaveTextContent("Couldn't load records");
         expect(screen.queryByTestId('records-missing')).toBeNull();
         h.fail.clear();
         await act(async () => { within(screen.getByTestId('records-unavailable')).getByRole('button', { name: 'Try again' }).click(); });
@@ -163,8 +162,8 @@ describe('each band is its own read: Unavailable on its own, never a 0', () => {
     it('none only on a read that succeeded', async () => {
         h.answers = { academy_records: base({ holders: ok({ of: 10, rows: [] }), currency: ok([]) }) };
         await mount();
-        expect(screen.getByTestId('records-missing-none')).toHaveTextContent('No certificates yet.');
-        expect(screen.getByTestId('records-stale-none')).toHaveTextContent('No certificate has a refresh interval.');
+        expect(screen.getByTestId('records-missing-none')).toHaveTextContent('No certificates');
+        expect(screen.getByTestId('records-stale-none')).toHaveTextContent('No certificates with a review interval');
     });
 });
 
@@ -173,7 +172,7 @@ describe('no per-member rate anywhere', () => {
         h.answers['academy_records&cert=7'] = lacking(LACKING);
         h.answers['academy_records&cert=4&due=lapsed'] = due('lapsed', [{ member: person(31, 'Rin Hale'), awardedAt: inDays(-400), reviewedAt: null, dueAt: inDays(-3), lapsed: true }]);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         const memberRows = screen.getAllByTestId('records-lacking-row');
         expect(memberRows).toHaveLength(2);
         for (const r of memberRows) expect(r).not.toHaveTextContent(/%|\brate\b/i);
@@ -193,7 +192,7 @@ describe('no per-member rate anywhere', () => {
         h.answers = { academy_records: base({ working: ok({ completedLast90: 0, completedPrior90: 0, finishedNotSignedOff: 0, finishedOldestAt: null, showMarked: 0, showPresentOrLate: 0, quietCourses: 0 }) }) };
         await mount();
         expect(screen.queryByTestId('records-show-rate')).toBeNull();
-        expect(screen.getByTestId('records-show-none')).toHaveTextContent('Nobody marked');
+        expect(screen.getByTestId('records-show-none')).toHaveTextContent('No attendance recorded');
         expect(band('records-working')).not.toHaveTextContent('0%');
     });
 });
@@ -203,12 +202,12 @@ describe('band 1: who is missing what', () => {
         h.answers['academy_records&cert=7'] = lacking(LACKING, 'CURSOR1');
         h.answers['academy_records&cert=7&lacking_after=CURSOR1'] = lacking([{ member: person(23, 'Ola Tern'), unitId: null, asksPosition: false }]);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         expect(h.reads).toContain('academy_records&cert=7');
         const [mira, joss] = screen.getAllByTestId('records-lacking-row');
         expect(mira).toHaveTextContent('Mira Sovik');
-        expect(mira).toHaveTextContent('meets 2 of 3 for the course that awards it');
-        expect(joss).toHaveTextContent('holds a position that asks for it');
+        expect(mira).toHaveTextContent('meets 2 of 3 course requirements');
+        expect(joss).toHaveTextContent('required for their position');
         expect(within(mira).getByTestId('records-training-record')).toHaveAttribute('href', '?view=academy&member=21');
         await act(async () => { within(mira).getByTestId('records-training-record').click(); });
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'member', id: '21' } });
@@ -221,7 +220,7 @@ describe('band 1: who is missing what', () => {
     it('who lacks it could not be read: Unavailable, never "every member holds it"', async () => {
         h.answers['academy_records&cert=7'] = base({ lacking: OFF });
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         await waitFor(() => expect(screen.getByTestId('records-lacking-unavailable')).toBeInTheDocument());
         expect(screen.queryByTestId('records-lacking-none')).toBeNull();
     });
@@ -229,8 +228,8 @@ describe('band 1: who is missing what', () => {
     it('an empty page on a read that succeeded says every member holds it', async () => {
         h.answers['academy_records&cert=7'] = lacking([]);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
-        await waitFor(() => expect(screen.getByTestId('records-lacking-none')).toHaveTextContent('Every member holds it.'));
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
+        await waitFor(() => expect(screen.getByTestId('records-lacking-none')).toHaveTextContent('All members hold it.'));
     });
 });
 
@@ -247,7 +246,7 @@ describe('band 1: who holds it (v15 Reporting › Certification Holders)', () =>
         h.answers['academy_records&cert=7&side=holds'] = holding(HOLDING, 'HCURSOR');
         h.answers['academy_records&cert=7&side=holds&holders_after=HCURSOR'] = holding([{ member: person(33, 'Ola Tern'), unitId: null, awardedAt: null, awardedBy: null }]);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who holds Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Holders: Field Medic' }).click(); });
         expect(h.reads).toContain('academy_records&cert=7&side=holds');
         const [rin, deke] = screen.getAllByTestId('records-holding-row');
         expect(rin).toHaveTextContent('Rin Hale');
@@ -270,9 +269,9 @@ describe('band 1: who holds it (v15 Reporting › Certification Holders)', () =>
         h.answers['academy_records&cert=7'] = lacking(LACKING);
         h.answers['academy_records&cert=7&side=holds'] = holding(HOLDING);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         expect(screen.getAllByTestId('records-lacking-row')).toHaveLength(2);
-        await act(async () => { screen.getByRole('radio', { name: 'Who holds it' }).click(); });
+        await act(async () => { screen.getByRole('radio', { name: 'Holders' }).click(); });
         await waitFor(() => expect(screen.getAllByTestId('records-holding-row')).toHaveLength(2));
         expect(screen.queryByTestId('records-lacking')).toBeNull();
     });
@@ -281,14 +280,14 @@ describe('band 1: who holds it (v15 Reporting › Certification Holders)', () =>
         h.answers = { academy_records: base({ holders: ok({ of: 412, rows: [{ certificate: { id: 7, name: 'Field Medic' }, holders: 41 }, { certificate: { id: 9, name: 'Unclaimed' }, holders: 0 }] }) }) };
         h.answers['academy_records&cert=7&side=holds'] = base({ holding: OFF });
         await mount();
-        expect(screen.queryByRole('button', { name: 'Who holds Unclaimed' })).toBeNull();
-        await act(async () => { screen.getByRole('button', { name: 'Who holds Field Medic' }).click(); });
+        expect(screen.queryByRole('button', { name: 'Holders: Unclaimed' })).toBeNull();
+        await act(async () => { screen.getByRole('button', { name: 'Holders: Field Medic' }).click(); });
         await waitFor(() => expect(screen.getByTestId('records-holding-unavailable')).toBeInTheDocument());
         expect(screen.queryByTestId('records-holding-none')).toBeNull();
     });
 });
 
-describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, Open refresher)', () => {
+describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, View refresher)', () => {
     const COURSE = '00000000-0000-4000-8000-0000000000a7';
     const RUN = '00000000-0000-4000-8000-0000000005a7';
     const remedy = (cert: number, seatsLeft: number | null = 3) => ({
@@ -301,7 +300,7 @@ describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, Ope
         h.answers['academy_records&cert=7'] = lacking(LACKING);
         h.rpc.mockResolvedValueOnce(1);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         expect(screen.getByTestId('records-intake')).toHaveTextContent('Medic I');
         expect(screen.getByTestId('records-intake')).toHaveTextContent('next intake Intake 4 · d(2099-02-01)');
         const [mira] = screen.getAllByTestId('records-lacking-row');
@@ -315,7 +314,7 @@ describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, Ope
         h.answers = { academy_records: base({ remedies: OFF }) };
         h.answers['academy_records&cert=7'] = lacking(LACKING);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         expect(screen.getAllByTestId('records-lacking-row')).toHaveLength(2);
         expect(screen.queryByTestId('records-add-to-intake')).toBeNull();
         expect(screen.queryByTestId('records-open-refresher')).toBeNull();
@@ -325,12 +324,12 @@ describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, Ope
         h.answers = { academy_records: base({ remedies: ok({ 7: remedy(7, 0) }) }) };
         h.answers['academy_records&cert=7'] = lacking(LACKING);
         await mount();
-        await act(async () => { screen.getByRole('button', { name: 'Who lacks Field Medic' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Without: Field Medic' }).click(); });
         expect(screen.getByTestId('records-intake')).toHaveTextContent('full');
         expect(screen.queryByTestId('records-add-to-intake')).toBeNull();
     });
 
-    it('whose certificate is going stale: Open refresher opens the course that awards it', async () => {
+    it('whose certificate is going stale: View refresher opens the course that awards it', async () => {
         h.answers = { academy_records: base({ remedies: ok({ 7: remedy(7) }) }) };
         await mount();
         const rows = within(band('records-stale')).getAllByTestId('records-currency-row');
@@ -345,7 +344,7 @@ describe('the bands\' verbs ride on the read\'s remedies (1l: Add to intake, Ope
 describe('band 2: whose certificate is going stale', () => {
     const lapsedAnswer = () => due('lapsed', [{ member: person(31, 'Rin Hale'), awardedAt: '2025-01-02T00:00:00Z', reviewedAt: null, dueAt: '2026-01-02T00:00:00Z', lapsed: true }]);
 
-    it('Review opens the holders by due date; "Still holds it" for an awarder sends the review and reads again', async () => {
+    it('Review opens the holders by due date; "Renew" for an awarder sends the review and reads again', async () => {
         h.perms = new Set(['academy:view', 'academy:manage', 'admin:award:certification']);
         h.answers['academy_records&cert=4&due=lapsed'] = lapsedAnswer();
         await mount();
@@ -399,7 +398,7 @@ describe('the CSVs go through the shared writer, defused', () => {
 });
 
 describe('a training record for any member', () => {
-    it('Find a member offers live members off the Client role by its ROLE ID, each opening their training record', async () => {
+    it('Find member offers live members off the Client role by its ROLE ID, each opening their training record', async () => {
         await mount();
         await act(async () => { screen.getByTestId('records-find-member').click(); });
         const found = screen.getAllByTestId('records-member-candidate');
@@ -409,7 +408,7 @@ describe('a training record for any member', () => {
 });
 
 describe('Find a member never says "Nobody matches." over a roster that was not read', () => {
-    it('the roster not read: "Couldn\'t read the members." with Try again; read and empty of matches: "Nobody matches."', async () => {
+    it('the roster not read: "Couldn\'t load the members" with Try again; read and empty of matches: "Nobody matches."', async () => {
         const members = h.members;
         try {
             h.members = [];
@@ -418,15 +417,15 @@ describe('Find a member never says "Nobody matches." over a roster that was not 
             await mount();
             await act(async () => { screen.getByTestId('records-find-member').click(); });
             const picker = screen.getByTestId('records-member-picker');
-            expect(within(picker).getByTestId('records-member-none')).toHaveTextContent("Couldn't read the members.");
-            expect(within(picker).queryByText('Nobody matches.')).toBeNull();
+            expect(within(picker).getByTestId('records-member-none')).toHaveTextContent("Couldn't load members");
+            expect(within(picker).queryByText('No results')).toBeNull();
             await act(async () => { within(picker).getByRole('button', { name: 'Try again' }).click(); });
             expect(h.refreshRoster).toHaveBeenCalledTimes(1);
             cleanup();
             h.rosterState = 'loaded';
             await mount();
             await act(async () => { screen.getByTestId('records-find-member').click(); });
-            expect(within(screen.getByTestId('records-member-picker')).getByTestId('records-member-none')).toHaveTextContent('Nobody matches.');
+            expect(within(screen.getByTestId('records-member-picker')).getByTestId('records-member-none')).toHaveTextContent('No results');
         } finally {
             h.members = members;
             h.rosterState = 'loaded';

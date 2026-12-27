@@ -72,10 +72,10 @@ describe('a catalogue item a bill of materials names', () => {
 
 describe('a new kit item: its name and category, checked before the write', () => {
     it.each([
-        [{ name: '   ', category: 'weapon' }, [400, 'ITEM_NAME', 'Name the item.']],
-        [{ name: 'x'.repeat(101), category: 'weapon' }, [400, 'ITEM_NAME', "An item's name is 100 characters at most."]],
-        [{ name: 'Rifle', category: 'vehicle' }, [400, 'ITEM_CATEGORY', 'Choose a category.']],
-        [{ name: 12, category: 'weapon' }, [400, 'ITEM_NAME', 'Name the item.']],
+        [{ name: '   ', category: 'weapon' }, [400, 'ITEM_NAME', 'Enter a name.']],
+        [{ name: 'x'.repeat(101), category: 'weapon' }, [400, 'ITEM_NAME', "The name can be 100 characters at most."]],
+        [{ name: 'Rifle', category: 'vehicle' }, [400, 'ITEM_CATEGORY', 'Select a category.']],
+        [{ name: 12, category: 'weapon' }, [400, 'ITEM_NAME', 'Enter a name.']],
     ])('%j is refused in words and nothing is written', async (input, words) => {
         const e = await refusal(quartermasterActions['qm:create_catalog_item']({ organizationId: ORG, ...input } as never));
         expect(said(e)).toEqual(words);
@@ -95,7 +95,7 @@ describe("a kit line's notes", () => {
     });
 
     it.each([
-        ['n'.repeat(401), 'Notes are 400 characters at most.'],
+        ['n'.repeat(401), 'The notes can be 400 characters at most.'],
         [12, 'Notes are text.'],
         [{ text: 'x' }, 'Notes are text.'],
     ])('%j is refused 400 in words on Edit line and on Add stock, nothing written', async (notes, words) => {
@@ -121,9 +121,9 @@ describe('a kit request id is a whole number, landed once', () => {
     });
 
     it.each([['12'], ['12.0'], [12.5], [0], [null], [Number.MAX_SAFE_INTEGER + 1]])('%p is refused 400 at withdraw, decline and chase; nothing moves', async (issuanceId) => {
-        const words = [400, 'ISSUANCE_ID', 'Choose a kit request.'];
+        const words = [400, 'ISSUANCE_ID', 'Select a kit request.'];
         expect(said(await refusal(quartermasterActions['qm:withdraw_issuance']({ organizationId: ORG, userId: QM, issuanceId } as never)))).toEqual(words);
-        expect(said(await refusal(quartermasterActions['qm:decline_issuance']({ organizationId: ORG, userId: QM, issuanceId, reason: 'No stock.' } as never)))).toEqual(words);
+        expect(said(await refusal(quartermasterActions['qm:decline_issuance']({ organizationId: ORG, userId: QM, issuanceId, reason: 'No stock' } as never)))).toEqual(words);
         expect(h.db.writes()).toEqual([]);
         expect(h.db.tables.quartermaster_issuances[0].status).toBe('requested');
     });

@@ -58,7 +58,6 @@ const BlurbEditor: React.FC<{ value: string; onChange: (next: string) => void }>
             <MinimalRichEditor
                 content={initialContent}
                 editable
-                placeholder="What you do, for whom, and where. This is the About card on the page."
                 onChange={report}
             />
         </div>

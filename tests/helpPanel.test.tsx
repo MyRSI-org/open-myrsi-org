@@ -349,7 +349,7 @@ describe('house rules', () => {
         h.getStateSubset.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ rules: [{ id: 'r9', title: 'Back again', blurb: '', answers: [] }] });
         opened();
         render(<App />);
-        const failed = await waitFor(() => screen.getByText("Couldn't load the house rules."));
+        const failed = await waitFor(() => screen.getByText("Couldn't load the house rules"));
         fireEvent.click(within(failed.parentElement as HTMLElement).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(screen.getByText('Back again')).toBeInTheDocument());
     });

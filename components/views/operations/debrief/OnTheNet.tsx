@@ -20,11 +20,11 @@ export default function OnTheNet({ operation, concluded }: { operation: Hydrated
     // The record is copied when the operation concludes: a running one has none yet, which is not "nothing was logged".
     if (!concluded || lines === undefined) return null;
     return (
-        <DebriefPanel icon="fa-tower-broadcast" title="On the net" data-testid="debrief-on-the-net">
+        <DebriefPanel icon="fa-tower-broadcast" title="Comms log" data-testid="debrief-on-the-net">
             {lines === null ? (
-                <QuietLine icon="fa-circle-exclamation">Couldn&apos;t read what happened on its nets.</QuietLine>
+                <QuietLine icon="fa-circle-exclamation">Couldn&apos;t load the comms log</QuietLine>
             ) : lines.length === 0 ? (
-                <QuietLine>Nothing was logged on its nets.</QuietLine>
+                <QuietLine>No entries</QuietLine>
             ) : (
                 <RecordLines lines={lines} cut={operation.debrief?.onTheNetCut === true} />
             )}
@@ -39,11 +39,11 @@ function RecordLines({ lines, cut }: { lines: NonNullable<NonNullable<HydratedOp
         <div className="-mx-[21px] -mb-[19px] overflow-hidden border-t border-line-2">
             <LogLines lines={paged.rows} fmt={fmt} />
             {paged.pages > 1 && (
-                <Pager docked page={paged.page} pages={paged.pages} total={paged.total} noun="lines" nounOne="line" order="oldest first" onPage={paged.setPage} label="On the net pages" />
+                <Pager docked page={paged.page} pages={paged.pages} total={paged.total} noun="lines" nounOne="line" order="Oldest first" onPage={paged.setPage} label="Comms log pages" />
             )}
             {cut && (
                 <p className="border-t border-line-2 px-4 py-2.5 text-[12px] text-mute md:px-5" data-testid="debrief-on-the-net-cut">
-                    The record runs longer: these are its first {ON_THE_NET_MAX.toLocaleString('en-GB')} lines.
+                    Incomplete. Showing the first {ON_THE_NET_MAX.toLocaleString('en-GB')} lines.
                 </p>
             )}
         </div>

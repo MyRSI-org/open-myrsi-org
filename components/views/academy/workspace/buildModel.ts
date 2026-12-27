@@ -7,9 +7,9 @@ import type { CourseStaff, WorkspaceRecord } from './workspaceModel';
 
 /**
  * Build's editors, the pure half: the order a drag or an arrow asks for (always the WHOLE order, so a failure part-way
- * cannot leave two rows claiming one place), which lessons prepare for each competency ("nothing teaches this yet" where
- * none does), whether how the course runs is still changeable (until the first person enrols or asks), the two access
- * sentences, and the bounds the forms check before they send. No React.
+ * cannot leave two rows claiming one place), which lessons prepare for each competency ("No lesson covers this" where none
+ * does), whether how the course runs is still changeable (until the first person enrols or asks), the two access sentences,
+ * and the bounds the forms check before they send. No React.
  */
 
 /** The order with the row at `from` moved to `to`; null when nothing moves or either place is not in the list. */
@@ -73,7 +73,7 @@ export function coverage(record: Pick<WorkspaceRecord, 'outline' | 'competencies
 
 /** 1i's line under a competency. */
 export function coverageWords(n: number): string {
-    if (n === 0) return 'nothing teaches this yet';
+    if (n === 0) return 'No lesson covers this';
     return `${n.toLocaleString('en-GB')} ${n === 1 ? 'lesson covers' : 'lessons cover'} this`;
 }
 
@@ -92,13 +92,13 @@ export const DELIVERY_LOCKED_WORDS = ACADEMY_WORDS.DELIVERY_LOCKED.words;
 
 /** 1m's two answers to who can get on it, never the data's `open` and `gated`. */
 export const ACCESS_CHOICE_WORDS: Readonly<Record<'open' | 'gated', { title: string; sentence: string }>> = Object.freeze({
-    open: { title: 'Anyone can take a seat', sentence: 'Members enrol themselves while an intake has room and enrolment is open.' },
-    gated: { title: 'We pick who goes on it', sentence: 'Staff add members. A member can still ask to join, and a decline carries a reason.' },
+    open: { title: 'Open enrolment', sentence: 'Members enrol themselves while seats are available.' },
+    gated: { title: 'By approval', sentence: 'Staff add members or approve join requests.' },
 });
 export const accessChoice = (access: string): 'open' | 'gated' => (access === 'open' ? 'open' : 'gated');
 
 /** The delivery change dialog's line: the change never writes access. */
-export const accessStaysWords = (access: string): string => `Who can get on it stays: ${accessWords(access)}.`;
+export const accessStaysWords = (access: string): string => `Enrolment stays: ${accessWords(access)}.`;
 
 /**
  * What refuses a delivery change before it is sent, in the server's words; null when it may be sent. `academy_set_delivery`
@@ -126,7 +126,7 @@ export function minutesValue(raw: string): number | null | 'bad' {
     const n = Number(s);
     return n >= 1 && n <= LESSON_MINUTES_MAX ? n : 'bad';
 }
-export const MINUTES_PROBLEM = `A whole number of minutes from 1 to ${LESSON_MINUTES_MAX.toLocaleString('en-GB')}, or leave it empty.`;
+export const MINUTES_PROBLEM = `Enter 1 to ${LESSON_MINUTES_MAX.toLocaleString('en-GB')} minutes, or leave blank.`;
 
 /** The service-time field as sent: 'bad' when it is not a whole number of days in the server's range. */
 export function tenureValue(raw: string): number | 'bad' {
@@ -135,7 +135,7 @@ export function tenureValue(raw: string): number | 'bad' {
     const n = Number(s);
     return n >= TENURE_DAYS_MIN && n <= TENURE_DAYS_MAX ? n : 'bad';
 }
-export const TENURE_PROBLEM = `A whole number of days from ${TENURE_DAYS_MIN} to ${TENURE_DAYS_MAX.toLocaleString('en-GB')}.`;
+export const TENURE_PROBLEM = `Enter ${TENURE_DAYS_MIN} to ${TENURE_DAYS_MAX.toLocaleString('en-GB')} days.`;
 
 /** A requirement's identity: one certificate, one specialisation, one service time asked once each. */
 export const requirementKey = (r: PositionRequirement): string =>
@@ -212,11 +212,11 @@ export function detailsPatch(courseId: string, field: 'title' | 'description' | 
     if (field === 'imageUrl' && v !== '' && !isSafeImageUrl(v)) return UNSIGNED_UPLOAD.test(v) ? COVER_RETRY : COVER_PROBLEM;
     return { courseId, [field]: v === '' ? null : v };
 }
-export const NAME_PROBLEM = 'Give the course a name.';
-export const COVER_PROBLEM = 'Use an https address of a PNG, JPEG, WebP, GIF or AVIF image.';
+export const NAME_PROBLEM = 'Enter a name.';
+export const COVER_PROBLEM = 'Enter an https link to a PNG, JPEG, WebP, GIF or AVIF image.';
 /** An upload whose preview could not be signed comes back as its bare key (`org/{org}/academy/{name}`), not an address. */
 const UNSIGNED_UPLOAD = /^org\/[^/]+\/academy\/[^/]+$/;
-export const COVER_RETRY = 'The picture was uploaded but could not be shown. Upload it again.';
+export const COVER_RETRY = "The image couldn't be shown. Upload it again.";
 
 /** Build's setup lines, in the order the card draws them. */
 export type SetupKey = 'delivery' | 'access' | 'requirements' | 'award' | 'teachers';
@@ -249,7 +249,7 @@ export function firstUnlinkedLesson(outline: ReadonlyArray<{ id: number; lessons
 /** The outline's three kinds of row and the name each must have. */
 export type OutlineKind = 'module' | 'lesson' | 'competency';
 export const OUTLINE_NAME_PROBLEM: Readonly<Record<OutlineKind, string>> = Object.freeze({
-    module: 'Give the module a name.', lesson: 'Give the lesson a name.', competency: 'Give the competency a name.',
+    module: 'Enter a module name.', lesson: 'Enter a lesson name.', competency: 'Enter a competency name.',
 });
 /** What each kind of row edits in place, as its update action takes it. */
 export interface OutlineFields {

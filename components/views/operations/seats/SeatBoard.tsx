@@ -184,7 +184,7 @@ export default function SeatBoard({ operation, mode, holderAction }: SeatBoardPr
         const out = await take(false);
         if (out.ok) return;
         if (!certAskedRef.current.delete(cell.slot.id)) { sayRefused(where, out.words); return; }
-        const ok = await confirm({ title: 'This seat needs a certificate', message: out.words, confirmText: 'Take the seat', variant: 'warning' });
+        const ok = await confirm({ title: 'Certificate required', message: out.words, confirmText: 'Claim seat', variant: 'warning' });
         if (!ok) return;
         const again = await take(true);
         if (!again.ok) sayRefused(where, again.words);
@@ -194,11 +194,11 @@ export default function SeatBoard({ operation, mode, holderAction }: SeatBoardPr
         if (me == null || !mine) return;
         const live = operation.status === OperationStatus.Active;
         const ok = await confirm({
-            title: 'Leave this seat?',
+            title: 'Release seat?',
             message: live
-                ? 'You stay on the operation; your seat time stops.'
-                : 'You stay on the operation without a seat.',
-            confirmText: 'Leave the seat',
+                ? 'Your seat time stops. You stay on the roster.'
+                : 'You stay on the roster.',
+            confirmText: 'Release seat',
             variant: 'warning',
         });
         if (!ok) return;
@@ -251,7 +251,7 @@ export default function SeatBoard({ operation, mode, holderAction }: SeatBoardPr
                 <div className="flex flex-col gap-3">
                     <h3 className="text-[14px] font-semibold text-accent">Ships &amp; seats</h3>
                     <Banner tone="risk" variant="boxed" data-testid="seats-unavailable" icon={<i className="fa-solid fa-triangle-exclamation" />}
-                        title={<>Couldn&apos;t read the seats.</>}
+                        title={<>Couldn&apos;t load seats</>}
                         action={<ActionButton variant="link" size="sm" onClick={refreshDetail}>Try again</ActionButton>} />
                 </div>
             </div>
@@ -259,7 +259,7 @@ export default function SeatBoard({ operation, mode, holderAction }: SeatBoardPr
     }
 
     const live = mode === 'live';
-    const shortLabel = model.total > 0 ? `${model.claimed} of ${model.total} claimed` : 'No seats yet';
+    const shortLabel = model.total > 0 ? `${model.claimed} of ${model.total} claimed` : 'No seats';
     // The server sends an ally's officer their own org's requests only; the host's command sees all. The viewer's own
     // request is never theirs to answer (an ally's officer asks like a member): it is the panel's Withdraw.
     const commandAsks = commands ? model.asks.filter((a) => !a.mine && (actor.allyOfficer || mayActFor(actor, a))) : [];
@@ -288,7 +288,7 @@ export default function SeatBoard({ operation, mode, holderAction }: SeatBoardPr
                     </p>
                     {model.elements.length === 0 ? (
                         <div className="rounded-[13px] border border-dashed border-line-strong px-5 py-8 text-center text-[13px] text-dim">
-                            {canBuild ? 'No seats yet. Add an element to give members seats to claim.' : 'No seats on this operation. You can join without one.'}
+                            {canBuild ? 'No seats. Add an element to create some.' : 'No seats. You can join without one.'}
                         </div>
                     ) : model.elements.map((card) => (
                         <ElementCardView
@@ -362,10 +362,10 @@ function SeatAsks({ asks, mine, anchor = true, refusal, onAnswer, onWithdraw }: 
 }) {
     if (mine) {
         return (
-            <section id={anchor ? 'seat-asks' : undefined} data-op-home={anchor ? 'seat-asks' : undefined} aria-label="Your seat request" data-testid="seat-my-ask"
+            <section id={anchor ? 'seat-asks' : undefined} data-op-home={anchor ? 'seat-asks' : undefined} aria-label="Seat request" data-testid="seat-my-ask"
                 className="scroll-mt-28 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[11px] border border-accent-line bg-accent-soft/40 px-4 py-3 motion-safe:animate-rise">
                 <i className="fa-solid fa-hourglass-half text-[12px] text-accent" aria-hidden="true" />
-                <p className="min-w-0 flex-1 text-[12.5px] text-ink">You asked for <span className="font-semibold">{mine.where}</span>. Waiting for an answer.</p>
+                <p className="min-w-0 flex-1 text-[12.5px] text-ink"><span className="font-semibold">{mine.where}</span> · pending</p>
                 <ActionButton variant="ghost" size="sm" onClick={onWithdraw}>Withdraw</ActionButton>
                 <RowRefusal words={refusal} className="basis-full" />
             </section>
@@ -409,14 +409,14 @@ function FillPanel({ model, rows, concluded, sorties }: { model: ReturnType<type
             {/* Once the operation has concluded there is nothing left to fill: the hole is not asked for. */}
             {!concluded && (
             <section className="rounded-[13px] border border-accent-line bg-accent-soft/50 px-[17px] py-4" data-testid="seat-hole">
-                <MonoLabel as="h4" size="sm" tone="accent" weight="bold" className="tracking-[0.18em]">The hole that matters</MonoLabel>
+                <MonoLabel as="h4" size="sm" tone="accent" weight="bold" className="tracking-[0.18em]">Priority seat</MonoLabel>
                 <p className="mt-3 text-[13px] leading-relaxed text-ink">
-                    {hole ? `${hole}.` : model.total > 0 ? 'Every seat is taken.' : 'No seats yet.'}
+                    {hole ? `${hole}.` : model.total > 0 ? 'All seats filled' : 'No seats'}
                 </p>
                 {model.inNoSeat.length > 0 && (
                     <>
                         <div className="h-px bg-accent-line my-3.5" aria-hidden="true" />
-                        <MonoLabel as="div" size="xs" tone="faint" weight="bold">In, no seat yet: {model.inNoSeat.length}</MonoLabel>
+                        <MonoLabel as="div" size="xs" tone="faint" weight="bold">No seat: {model.inNoSeat.length}</MonoLabel>
                         <ul className="mt-2.5 flex flex-col gap-2">
                             {rows.slice(0, FILL_SHOWN).map((p) => {
                                 const count = sorties?.get(p.userId);
@@ -442,7 +442,7 @@ function FillPanel({ model, rows, concluded, sorties }: { model: ReturnType<type
             )}
             {model.elements.length > 0 && (
                 <section className="rounded-[13px] border border-line bg-panel px-[17px] py-4">
-                    <MonoLabel as="h4" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Fill by element</MonoLabel>
+                    <MonoLabel as="h4" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Elements</MonoLabel>
                     <ul className="mt-3.5 flex flex-col gap-3">
                         {model.elements.map((e) => {
                             const pct = e.total > 0 ? Math.round((e.claimed / e.total) * 100) : 0;
@@ -533,7 +533,7 @@ function ElementCardView(props: ElementCardViewProps) {
             // Nothing is claimable once the operation has concluded: the chip says what was held.
             : props.concluded
                 ? <Chip size="sm">{card.claimed}/{card.total} held</Chip>
-                : <Chip tone="accent" size="sm">Claimable now</Chip>;
+                : <Chip tone="accent" size="sm">Open</Chip>;
 
     return (
         <article
@@ -555,12 +555,12 @@ function ElementCardView(props: ElementCardViewProps) {
                     <div className="mt-2 font-mono text-[9.5px] uppercase leading-snug text-dim">
                         {[
                             hull?.held && hull.name.toLowerCase() !== element.label.toLowerCase() ? `Hull: ${hull.name}` : null,
-                            hull?.held ? `Owner: ${ownerOf(props.roster, hull.ownerId)?.name ?? 'a member'}` : null,
-                            hull === undefined && !card.isGroup ? 'No hull yet' : null,
+                            hull?.held ? `Owner: ${ownerOf(props.roster, hull.ownerId)?.name ?? 'member'}` : null,
+                            hull === undefined && !card.isGroup ? 'No hull' : null,
                             `${card.total} seat${card.total === 1 ? '' : 's'}`,
                         ].filter(Boolean).join(' · ')}
                         {hullGone && <span className="text-warn"> · {hullGone}</span>}
-                        {hullUnknown && <span className="text-warn" data-testid="hull-unknown"> · Couldn&apos;t read the hull</span>}
+                        {hullUnknown && <span className="text-warn" data-testid="hull-unknown"> · Couldn&apos;t load the hull</span>}
                     </div>
                 </div>
                 {status}
@@ -595,14 +595,14 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
     const eyebrow = card.isGroup ? `${cell.label} · ${cell.holders.length}/${cell.capacity}` : cell.label;
     const base = 'flex flex-col gap-3 px-3.5 py-[15px] min-h-[96px] border-r border-b border-line-2 text-left transition-colors duration-200';
     const askTag = cell.askFirst && (
-        <span className="shrink-0 text-accent" title="Ask first" data-testid="seat-ask-first">
-            <i className="fa-solid fa-lock text-[10px]" aria-hidden="true" /><span className="sr-only">Ask first</span>
+        <span className="shrink-0 text-accent" title="Approval required" data-testid="seat-ask-first">
+            <i className="fa-solid fa-lock text-[10px]" aria-hidden="true" /><span className="sr-only">Approval required</span>
         </span>
     );
 
     // What the seat asks for. A chip, never a lock: it warns and ranks, and the claim is still theirs to make.
     const certChip = cell.certificate && (
-        <Chip tone="warn" size="sm" className="self-start max-w-full min-w-0" title={`Needs ${cell.certificate.name}`} data-testid="seat-certificate"><span className="truncate">Needs {cell.certificate.name}</span></Chip>
+        <Chip tone="warn" size="sm" className="self-start max-w-full min-w-0" title={`Requires ${cell.certificate.name}`} data-testid="seat-certificate"><span className="truncate">Requires {cell.certificate.name}</span></Chip>
     );
 
     // The viewer's own named seat: one button, and it leaves the seat (until the close: then it is the record).
@@ -611,7 +611,7 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
             <button
                 type="button"
                 onClick={onLeave}
-                aria-label={`Your seat: ${where}. Leave this seat`}
+                aria-label={`Your seat: ${where}. Release seat`}
                 data-testid="seat-mine"
                 className={cx(base, 'bg-accent-soft hover:bg-accent-soft/80 motion-safe:animate-rise', FOCUS)}
             >
@@ -620,7 +620,7 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
                 <span className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
                     <i className="fa-solid fa-chair text-[11px] text-accent" aria-hidden="true" /> You
                 </span>
-                <span className={cx(MONO_LINE, 'text-accent')}>Leave this seat</span>
+                <span className={cx(MONO_LINE, 'text-accent')}>Release seat</span>
             </button>
         );
     }
@@ -634,8 +634,8 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
     const claimable = takeable && !asks;
     const askable = takeable && asks && !cell.myAsk && !model.myAsk;
     const verb = asks
-        ? (viewerHasSeat ? 'Ask to move here' : 'Ask for this seat')
-        : viewerHasSeat ? 'Move here' : live ? 'Take this seat' : 'Claim';
+        ? (viewerHasSeat ? 'Request move' : 'Request seat')
+        : viewerHasSeat ? 'Move here' : live ? 'Claim seat' : 'Claim';
     const onTake = asks ? onAsk : onClaim;
     // Command answers requests in the panel above; the seat says how many wait on it.
     const waiting = commands ? cell.asks.filter((a) => !a.mine).length : 0;
@@ -653,7 +653,7 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
                 <span className={cx(MONO_LINE, asks ? 'text-accent' : 'text-ok')}>{eyebrow}</span>
                 {certChip}
                 <span className={cx('flex items-center gap-2 text-[12.5px] font-semibold', asks ? 'text-accent' : 'text-ok')}>
-                    <i className={cx('fa-solid text-[11px]', asks ? 'fa-lock' : 'fa-chair')} aria-hidden="true" /> {asks ? 'Ask first' : 'Open'}
+                    <i className={cx('fa-solid text-[11px]', asks ? 'fa-lock' : 'fa-chair')} aria-hidden="true" /> {asks ? 'Approval required' : 'Open'}
                 </span>
                 <span className={cx(MONO_LINE, asks ? 'text-accent' : 'text-ok')}>{verb}</span>
             </button>
@@ -679,7 +679,7 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
                                 <button
                                     type="button"
                                     onClick={() => onUnseat(h.userId, h.name)}
-                                    aria-label={`Unseat ${h.name}`}
+                                    aria-label={`Release ${h.name}'s seat`}
                                     data-testid="seat-unseat"
                                     className={cx('ml-auto shrink-0 size-6 rounded-md text-dim hover:text-risk hover:bg-ghost', FOCUS)}
                                 >
@@ -704,13 +704,13 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
             <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {cell.mine && !concluded && (
                     <button type="button" onClick={onLeave} className={cx(MONO_LINE, 'text-accent hover:text-accent-hover rounded-sm', FOCUS)} data-testid="seat-mine">
-                        Yours · leave this seat
+                        Yours · release
                     </button>
                 )}
                 {cell.myAsk && (
                     <button type="button" onClick={onWithdrawAsk} className={cx(MONO_LINE, 'text-accent hover:text-accent-hover rounded-sm', FOCUS)} data-testid="seat-asked"
-                        aria-label={`You asked for ${where}. Withdraw the request`}>
-                        Asked · withdraw
+                        aria-label={`Withdraw request for ${where}`}>
+                        Requested · withdraw
                     </button>
                 )}
                 {(claimable || askable) && (
@@ -725,16 +725,16 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
                         key={h.userId}
                         type="button"
                         onClick={() => onUnseat(h.userId, h.name)}
-                        aria-label={`Unseat ${h.name}`}
+                        aria-label={`Release ${h.name}'s seat`}
                         data-testid="seat-unseat"
                         className={cx(MONO_LINE, 'text-dim hover:text-risk rounded-sm', FOCUS)}
                     >
-                        Unseat
+                        Release seat
                     </button>
                 ))}
                 {commands && open && (
-                    <button type="button" onClick={() => onSeatSomeone(cell)} aria-haspopup="dialog" aria-label={`Seat someone: ${where}`} className={cx(MONO_LINE, 'text-accent hover:text-accent-hover rounded-sm', FOCUS)}>
-                        Seat someone
+                    <button type="button" onClick={() => onSeatSomeone(cell)} aria-haspopup="dialog" aria-label={`Assign seat: ${where}`} className={cx(MONO_LINE, 'text-accent hover:text-accent-hover rounded-sm', FOCUS)}>
+                        Assign seat
                     </button>
                 )}
                 {canRemove && !card.isGroup && cell.holders.length === 0 && cell.asks.length === 0 && (
@@ -743,8 +743,8 @@ function SeatCellView({ cell, card, model, actor, viewerHasSeat, live, concluded
                 {canBuild && (
                     <span className="-my-1.5 -mr-1 ml-auto flex items-center">
                         {certificates && <SeatCertificateControl cell={cell} where={where} options={certificates} onPick={onCertificate} />}
-                        <button type="button" onClick={() => onAskFirst(cell)} aria-pressed={cell.askFirst} aria-label={`Ask first: ${where}`} data-testid="seat-ask-toggle"
-                            title={cell.askFirst ? 'Asks first' : 'Ask first'}
+                        <button type="button" onClick={() => onAskFirst(cell)} aria-pressed={cell.askFirst} aria-label={`Approval required: ${where}`} data-testid="seat-ask-toggle"
+                            title="Approval required"
                             className={cx('grid size-6 place-items-center rounded-md hover:bg-ghost', cell.askFirst ? 'text-accent hover:text-accent-hover' : 'text-faint hover:text-ink', FOCUS)}>
                             <i className={cx('fa-solid text-[10px]', cell.askFirst ? 'fa-lock' : 'fa-lock-open')} aria-hidden="true" />
                         </button>
@@ -762,12 +762,12 @@ function SeatCertificateControl({ cell, where, options, onPick }: { cell: SeatCe
         <Popover
             open={open}
             onOpenChange={setOpen}
-            label={`Needs a certificate: ${where}`}
+            label={`Certificate required: ${where}`}
             role="dialog"
             placement="bottom-end"
             className="w-64"
             trigger={(t) => (
-                <button {...t} type="button" aria-label={`Needs a certificate: ${where}`} title="Needs a certificate" data-testid="seat-certificate-control"
+                <button {...t} type="button" aria-label={`Certificate required: ${where}`} title="Certificate required" data-testid="seat-certificate-control"
                     className={cx('grid size-6 place-items-center rounded-md hover:bg-ghost', cell.certificate ? 'text-warn' : 'text-faint hover:text-ink', FOCUS)}>
                     <i className="fa-solid fa-certificate text-[10px]" aria-hidden="true" />
                 </button>
@@ -788,19 +788,19 @@ function BringHull({ ships, onOpen, onPick, busy, label }: { ships: HangarHulls;
         <Popover
             open={open}
             onOpenChange={(o) => { setOpen(o); if (o) onOpen(); }}
-            label={`Bring a hull to ${label}`}
+            label={`Add hull to ${label}`}
             role="menu"
             placement="bottom-end"
             className="w-64"
             trigger={(t) => (
-                <ActionButton {...t} variant="ghost" size="sm" loading={busy} icon={<i className="fa-solid fa-rocket" />}>Bring a hull</ActionButton>
+                <ActionButton {...t} variant="ghost" size="sm" loading={busy} icon={<i className="fa-solid fa-rocket" />}>Add hull</ActionButton>
             )}
         >
             <ul className="flex flex-col">
                 {/* The menu holds its bars' height (py-2 round three 28px rows) from its first frame: it never opens as an empty box that grows. */}
                 {(ships.status === 'idle' || ships.status === 'loading') && <li className="min-h-31"><SkeletonRows rows={3} bar="h-7" label="Loading your hangar" delay={SKELETON_DELAY_MS} className="px-2 py-2" /></li>}
-                {ships.status === 'unavailable' && <li className="px-2 py-2 text-[12px] text-dim" role="status">Couldn&apos;t read your hangar.</li>}
-                {ships.status === 'ok' && ships.rows.length === 0 && !ships.lentUnread && <li className="px-2 py-2 text-[12px] text-dim">You have no hull to bring.</li>}
+                {ships.status === 'unavailable' && <li className="px-2 py-2 text-[12px] text-dim" role="status">Couldn&apos;t load your hangar</li>}
+                {ships.status === 'ok' && ships.rows.length === 0 && !ships.lentUnread && <li className="px-2 py-2 text-[12px] text-dim">No hulls available</li>}
                 {ships.status === 'ok' && ships.rows.map((s) => (
                     <li key={s.id}>
                         <button
@@ -809,7 +809,7 @@ function BringHull({ ships, onOpen, onPick, busy, label }: { ships: HangarHulls;
                             onClick={() => { setOpen(false); onPick(s.id); }}
                             className={cx('w-full rounded-md px-2 py-1.5 text-left text-[12.5px] text-ink-2 hover:bg-panel-2', FOCUS)}
                         >
-                            Bring {s.name || s.ship?.name || 'this hull'}
+                            Add {s.name || s.ship?.name || 'this hull'}
                             {s.name && s.ship?.name && <span className="ml-1.5 font-mono text-[10px] uppercase text-faint">{s.ship.name}</span>}
                             {s.condition !== 'flyable' && <span className="ml-1.5 font-mono text-[10px] uppercase text-warn">{s.condition === 'needs_work' ? 'Needs work' : s.condition === 'in_repair' ? 'In repair' : 'Destroyed'}</span>}
                             {/* A hull lent to the viewer, brought on its loan (only inside it, the server's rule). */}
@@ -818,7 +818,7 @@ function BringHull({ ships, onOpen, onPick, busy, label }: { ships: HangarHulls;
                     </li>
                 ))}
                 {/* A borrower's loans unread are said so, never drawn as "no hull". */}
-                {ships.status === 'ok' && ships.lentUnread && <li className="px-2 py-2 text-[12px] text-dim" role="status" data-lent-unread="">Couldn&apos;t read the hulls lent to you.</li>}
+                {ships.status === 'ok' && ships.lentUnread && <li className="px-2 py-2 text-[12px] text-dim" role="status" data-lent-unread="">Couldn&apos;t load hulls lent to you</li>}
             </ul>
         </Popover>
     );
@@ -834,7 +834,7 @@ function AddElement({ operationId, count, rpc, onDone }: { operationId: string; 
     if (count >= OPERATION_TEXT_LIMITS.elements) return null;
     const add = async () => {
         const name = label.trim();
-        if (!name) { setError('Name the element.'); return; }
+        if (!name) { setError('Enter a name.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -852,7 +852,7 @@ function AddElement({ operationId, count, rpc, onDone }: { operationId: string; 
         <Popover
             open={open}
             onOpenChange={setOpen}
-            label="Add an element"
+            label="Add element"
             role="dialog"
             placement="bottom-end"
             className="w-64"
@@ -901,7 +901,7 @@ function ElementTools({ card, operationId, rpc, onBuilt, onRefused, canBuild, ca
                 <Popover
                     open={open}
                     onOpenChange={setOpen}
-                    label={`Add a seat to ${card.element.label}`}
+                    label={`Add seat to ${card.element.label}`}
                     role="dialog"
                     placement="bottom-end"
                     className="w-64"
@@ -917,12 +917,12 @@ function ElementTools({ card, operationId, rpc, onBuilt, onRefused, canBuild, ca
             )}
             {canBuild && group && group.capacity < 500 && (
                 <ActionButton variant="ghost" size="sm" onClick={() => onPlaces(group.capacity + 1)}
-                    aria-label={`Add a place to ${card.element.label}`} icon={<i className="fa-solid fa-plus" />}>
-                    Place
+                    aria-label={`Increase seats on ${card.element.label}`} icon={<i className="fa-solid fa-plus" />}>
+                    Seat
                 </ActionButton>
             )}
             {canBuild && group && group.open > 0 && group.capacity > 1 && (
-                <ActionButton variant="ghost" size="sm" onClick={() => onPlaces(group.capacity - 1)} aria-label={`Take a place off ${card.element.label}`}
+                <ActionButton variant="ghost" size="sm" onClick={() => onPlaces(group.capacity - 1)} aria-label={`Reduce seats on ${card.element.label}`}
                     icon={<i className="fa-solid fa-minus" />} />
             )}
             {canRemove && card.claimed === 0 && card.seats.every((c) => c.asks.length === 0) && (
@@ -939,8 +939,8 @@ function RemoveSlot({ label, slotId, operationId, rpc, onDone, onRefused, elemen
     const [busy, setBusy] = useState(false);
     const remove = async () => {
         const ok = await confirm({
-            title: element ? `Remove ${label}?` : `Remove the seat ${label}?`,
-            message: element ? 'The element and its seats go from the plan.' : 'The seat goes from the plan.',
+            title: element ? `Remove ${label}?` : `Remove seat ${label}?`,
+            message: element ? 'Removes the element and its seats.' : 'Removes the seat.',
             confirmText: 'Remove',
             variant: 'danger',
         });
@@ -960,7 +960,7 @@ function RemoveSlot({ label, slotId, operationId, rpc, onDone, onRefused, elemen
             Remove
         </ActionButton>
     ) : (
-        <button type="button" onClick={() => { void remove(); }} aria-label={`Remove the seat ${label}`} className={cx(MONO_LINE, 'text-dim hover:text-risk rounded-sm', FOCUS)}>
+        <button type="button" onClick={() => { void remove(); }} aria-label={`Remove seat ${label}`} className={cx(MONO_LINE, 'text-dim hover:text-risk rounded-sm', FOCUS)}>
             {busy ? 'Removing…' : 'Remove'}
         </button>
     );

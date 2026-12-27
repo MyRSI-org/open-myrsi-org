@@ -81,14 +81,14 @@ describe('a filing on the wire', () => {
 
     it("sent from My reports' own button: it says sent, never that it failed, and the new row is in the list", async () => {
         render(<ReportSheetProvider><MyReports isClient={false} /></ReportSheetProvider>);
-        expect(await screen.findByText("You haven't reported anything yet.")).toBeInTheDocument();
+        expect(await screen.findByText("No reports")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }));
         const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
         fireEvent.change(within(sheet).getByRole('textbox', { name: /What went wrong\?/ }), { target: { value: 'The board froze' } });
         fireEvent.click(within(sheet).getByRole('button', { name: 'Send it' }));
-        const list = await screen.findByRole('list', { name: "Things I've reported" });
+        const list = await screen.findByRole('list', { name: "My reports" });
         expect(within(list).getByText('The board froze')).toBeInTheDocument();
-        expect(within(list).getByText('Nobody has opened it yet')).toBeInTheDocument();
+        expect(within(list).getByText('Not opened')).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(screen.queryByText("Couldn't send it. Try again.")).toBeNull();
         expect(h.addToast).toHaveBeenCalledWith("Sent to your org's admins", null, '', { variant: 'success' });

@@ -72,7 +72,7 @@ describe('one verdict: a not yet needs a note', () => {
         expect(verdictOf('e1')).toMatchObject({ verdict: 'not_yet_competent', note: NOTE, assessed_by: U.instructor });
         const told = rowsOf('academy_not_yet', 'e1');
         expect(told.map((r) => r.user_id)).toEqual([U.student]);
-        expect(told[0]).toMatchObject({ kind: 'fyi', category: 'about_me', body: 'A verdict on Splint a limb is in. Open your course to read it.' });
+        expect(told[0]).toMatchObject({ kind: 'fyi', category: 'about_me', body: 'New verdict on Splint a limb.' });
         expect(JSON.stringify(world.notifies)).not.toContain('Splint too loose');
     });
 

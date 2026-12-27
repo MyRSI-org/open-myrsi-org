@@ -1,5 +1,5 @@
 /**
- * `npm run typecheck` checks the whole program, tests included, at 6144. Vitest types `expect(x)` as `Assertion<void,
+ * `npm run typecheck` checks the whole program, tests included, at 7168. Vitest types `expect(x)` as `Assertion<void,
  * typeof x>`, so every distinct type of x built the whole assertion surface again (Chai's chain, Jest's and jest-dom's
  * matchers): 114,000 calls, about 1.5M symbols and 0.6 GB of the full program. Only the snapshot matchers' property
  * argument reads that type, and no test passes one, so tests/setup.ts adds a first overload that types every `expect(x)`

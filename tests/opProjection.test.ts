@@ -145,7 +145,7 @@ describe('the publish checklist', () => {
     it('names its gaps in order, and the payout model never blocks', () => {
         expect(checklistGaps(operationChecklist(ready))).toEqual([]);
         expect(checklistGaps(operationChecklist({ seatCount: 0, commsPlanCount: 0, description: '  ' }))).toEqual(['start', 'mission', 'seat', 'comms']);
-        expect(notReadyWords('publish', ['mission', 'comms'])).toBe('Not ready to publish: no mission line, no comms net.');
+        expect(notReadyWords('publish', ['mission', 'comms'])).toBe('Not ready to publish: no mission, no comms net.');
     });
     it('going live needs no start time; an unreadable start is no start', () => {
         expect(checklistGaps(operationChecklist({ ...ready, scheduledStart: null }, 'goLive'))).toEqual([]);
@@ -194,13 +194,13 @@ describe('the debrief facts and the pre-write', () => {
         ]);
         const f = debriefFacts({ goLiveAt: '2026-10-10T18:00:00.000Z', closedAt: '2026-10-10T19:58:00.000Z', closed: [], rosterUserIds: [1, 2, 3], seatTime, phases: { done: 2, total: 3 } });
         expect(f).toMatchObject({ ranMinutes: 118, tookASeat: 2, neverSeated: 1, late: 1, phasesDone: 2, phasesTotal: 3 });
-        expect(f.paragraph).toBe('The operation ran for 1h 58m. 2 members took a seat, 1 of them more than ten minutes after it went live. 1 member on the roster never took a seat. 2 of 3 phases were completed.');
+        expect(f.paragraph).toBe('The operation ran for 1h 58m. 2 members took a seat, 1 of them more than ten minutes after it went live. 1 member on the roster had no seat. 2 of 3 phases were completed.');
         expect(f.paragraph).not.toMatch(/\d{1,2}:\d{2}/);
     });
 
     it('an unknown run length is said, never zero; nobody seated is said', () => {
         const f = debriefFacts({ goLiveAt: null, closedAt: '2026-10-10T19:58:00.000Z', closed: [], rosterUserIds: [], seatTime: new Map(), phases: { done: 0, total: 0 } });
-        expect(f.paragraph).toBe('The operation ran; how long was not recorded. Nobody took a seat.');
+        expect(f.paragraph).toBe('Run time not recorded. No seats were claimed.');
         expect([0, 42, 60, 118].map(durationWords)).toEqual(['0m', '42m', '1h', '1h 58m']);
     });
 });

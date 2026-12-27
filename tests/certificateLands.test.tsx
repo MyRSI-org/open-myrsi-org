@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, act, cleanup } from '@testing-library/react';
 
 // Signature touch 07: a certificate lands. On the member's own training record a certificate newly awarded to them opens on
-// the kit AwardSeal's moment once (never again on a reload), with Announce it only where the reader sent the line's
+// the kit AwardSeal's moment once (never again on a reload), with Announce only where the reader sent the line's
 // announcedAt; with Reduce motion the seal stands still and the ticks are not drawn. The member's own file lands it too (its
 // Awards tab, from the training record read it already makes), and either screen marks it.
 
@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe('a certificate lands on the member\'s own record', () => {
-    it('the newly awarded certificate opens on the AwardSeal moment: its name, who issued it, the ticks, and Announce it', async () => {
+    it('the newly awarded certificate opens on the AwardSeal moment: its name, who issued it, the ticks, and Announce', async () => {
         await mount();
         const m = moment()!;
         expect(m).not.toBeNull();
@@ -75,7 +75,7 @@ describe('a certificate lands on the member\'s own record', () => {
         expect(m).toHaveAttribute('data-print-hide');
     });
 
-    it("The landing line's Announce it is the moment's, never a second one on the line; another line keeps its own", async () => {
+    it("The landing line's Announce is the moment's, never a second one on the line; another line keeps its own", async () => {
         await mount();
         const lines = screen.getAllByTestId('training-record-certificate');
         const field = lines.find((l) => /Field dispatcher/.test(l.textContent ?? ''))!;
@@ -101,7 +101,7 @@ describe('a certificate lands on the member\'s own record', () => {
         expect(m).toHaveTextContent('Field dispatcher');
     });
 
-    it('no announce act sent for the line: no Announce it, never greyed', async () => {
+    it('no announce act sent for the line: no Announce, never greyed', async () => {
         h.answer = record([cert(9, 'Field dispatcher')]);
         await mount();
         expect(moment()).not.toBeNull();
@@ -133,14 +133,14 @@ describe("a certificate lands on the member's own file", () => {
         return r;
     };
 
-    it('the Awards tab lands it from the training record read, with Announce it and Open your training record', async () => {
+    it('the Awards tab lands it from the training record read, with Announce and View your training record', async () => {
         const open = vi.fn();
         await mountFile(open);
         const m = moment()!;
         expect(m).not.toBeNull();
         expect(m).toHaveTextContent('Field dispatcher');
         expect(within(m).getByTestId('training-record-announce')).toBeInTheDocument();
-        act(() => within(m).getByRole('button', { name: 'Open your training record' }).click());
+        act(() => within(m).getByRole('button', { name: 'View your training record' }).click());
         expect(open).toHaveBeenCalledTimes(1);
     });
 
@@ -152,7 +152,7 @@ describe("a certificate lands on the member's own file", () => {
         expect(moment()).toBeNull();
     });
 
-    it("The training record opened under the moment lands no second one, and Announce it is the moment's alone", async () => {
+    it("The training record opened under the moment lands no second one, and Announce is the moment's alone", async () => {
         await mountFile(() => undefined);
         act(() => screen.getByTestId('awards-training-record-link').click());
         expect(screen.getByTestId('training-record')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("a certificate lands on the member's own file", () => {
         expect(announces.filter((n) => /Medic/.test(String(n)))).toHaveLength(1);
     });
 
-    it("no opener passed: no Open your training record; another member's file never lands", async () => {
+    it("no opener passed: no View your training record; another member's file never lands", async () => {
         await mountFile();
         expect(within(moment()!).queryByTestId('certificate-lands-open')).toBeNull();
         cleanup();

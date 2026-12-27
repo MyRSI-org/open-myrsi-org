@@ -48,7 +48,7 @@ describe('who may', () => {
     });
     it('without the Admin role every one of them is refused and nothing is written', async () => {
         for (const act of [closedState, (u: number) => closeSite(u, 'Back soon.'), openSite, signEveryoneOut, driftedAccounts, (u: number) => repairBalance(u, 1, 5, 6), serverHealth]) {
-            await expect(act(OTHER)).rejects.toMatchObject({ httpStatus: 403, message: 'Only someone with the Admin role can do this.' });
+            await expect(act(OTHER)).rejects.toMatchObject({ httpStatus: 403, message: 'Admin role required.' });
         }
         expect([w.wrote, w.signedOut, w.ended]).toEqual([[], null, []]);
     });
@@ -67,7 +67,7 @@ describe('closing the site', () => {
     });
     it('writes nothing over settings it could not read, and refuses a message that is too long', async () => {
         w.origin = 'stale';
-        await expect(closeSite(ADMIN, 'Back soon.')).rejects.toThrow('could not be read');
+        await expect(closeSite(ADMIN, 'Back soon.')).rejects.toThrow("Couldn't read the settings");
         w.origin = 'fresh';
         await expect(closeSite(ADMIN, 'x'.repeat(5_000))).rejects.toThrow();
         expect(w.wrote).toEqual([]);
@@ -98,11 +98,11 @@ describe('the health of the server', () => {
         w.tests = { discord: { ok: false, off: true, words: 'The bot is not set up.' }, livekit: { ok: false, words: 'LiveKit did not answer.' }, starcomms: new Error('secret-shard.example') };
         expect(await line('discord')).toMatchObject({ state: 'off' });
         expect(await line('livekit')).toMatchObject({ state: 'bad' });
-        expect(await line('starcomms')).toEqual({ id: 'starcomms', state: 'unknown', words: 'This could not be checked.' });
+        expect(await line('starcomms')).toEqual({ id: 'starcomms', state: 'unknown', words: 'Check failed.' });
         expect(await line('version')).toMatchObject({ state: 'ok', words: expect.stringContaining('Database 16.0.10.') });
         w.dbDown = true;
         const down = await serverHealth(ADMIN);
-        expect(down.lines.find((l) => l.id === 'database')).toEqual({ id: 'database', state: 'bad', words: 'The database is not answering.' });
+        expect(down.lines.find((l) => l.id === 'database')).toEqual({ id: 'database', state: 'bad', words: 'Not responding.' });
         expect(JSON.stringify(down)).not.toMatch(/10\.0\.0\.4|secret-shard/);
     });
     it('a session key somebody could guess is red, and says how to make a better one, never the key', async () => {
@@ -117,15 +117,15 @@ describe('the health of the server', () => {
     it('a database that strangers can reach is red, with the lines that shut it; one that could not be asked is not called shut', async () => {
         expect(await line('visitors')).toBeUndefined();
         w.open = true;
-        expect(await line('visitors')).toMatchObject({ state: 'bad', words: expect.stringContaining(`press Run: ${SHUT_LINES}`) });
+        expect(await line('visitors')).toMatchObject({ state: 'bad', words: expect.stringContaining(`under SQL Editor: ${SHUT_LINES}`) });
         w.open = null;
-        expect(await line('visitors')).toEqual({ id: 'visitors', state: 'unknown', words: 'This could not be checked.' });
+        expect(await line('visitors')).toEqual({ id: 'visitors', state: 'unknown', words: 'Check failed.' });
     });
     it('unprotected cookies and a secret key that was sent to browsers have a line only while there is something to do', async () => {
         expect([await line('cookies'), await line('browserKey')]).toEqual([undefined, undefined]);
         vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('APP_URL', 'http://ops.example.org'); vi.stubEnv('SUPABASE_ANON_KEY', FAKE_SECRET);
         expect(await line('cookies')).toMatchObject({ state: 'bad', words: expect.stringContaining('https') });
-        expect(await line('browserKey')).toMatchObject({ state: 'bad', words: expect.stringMatching(/every visitor[^]*make a new secret key[^]*turn off the legacy keys/i) });
+        expect(await line('browserKey')).toMatchObject({ state: 'bad', words: expect.stringMatching(/every visitor[^]*create a new secret key[^]*turn off the legacy keys/i) });
         expect(JSON.stringify(await serverHealth(ADMIN))).not.toContain(FAKE_SECRET);
     });
 });

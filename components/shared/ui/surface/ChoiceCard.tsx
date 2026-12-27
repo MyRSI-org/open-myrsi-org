@@ -21,7 +21,7 @@ export interface ChoiceOption<K extends string = string> {
     badge?: ReactNode;
     /** Font Awesome fragment before the title. */
     icon?: string;
-    /** A dashed outline for the choice that is "none of these" ("Somewhere else"). Chips only. */
+    /** A dashed outline for the choice that is "none of these" ("Unassigned"). Chips only. */
     dashed?: boolean;
     /**
      * A drawing above the title, the card's main picture (decorative; the words say it all). House cards only. Such a card

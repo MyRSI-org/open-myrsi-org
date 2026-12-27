@@ -93,7 +93,7 @@ export function useDiscordRoleSync({ onSynced }: DiscordRoleSyncOptions = {}): D
             if (e instanceof Error && e.message.includes('MEMBER_CAP_EXCEEDED')) {
                 setNote('cap');
             } else {
-                addToast('Roles not pulled', null, '', { variant: 'error', description: serverSentence(e, 'Try again.') });
+                addToast('Roles not synced', null, '', { variant: 'error', description: serverSentence(e, 'Try again.') });
             }
         } finally {
             setSyncing(false);

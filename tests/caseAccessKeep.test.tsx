@@ -12,9 +12,9 @@ import { landPeopleCase, type CaseRead } from '../components/views/peopleOps/cas
 import { PEOPLE_OPS_UPDATE_EVENT } from '../lib/peopleOpsRealtime';
 
 // =============================================================================
-// Who can open a case is a section that lives with the case file across every re-read (it was a dialog mounted on each
-// open). Raising to Sealed keeps, by default, everyone on the list as it NOW reads, and anyone still being added: the
-// section holds what was unticked, never a set seeded from the first read (hr_raise_sensitivity removes everyone not kept).
+// Who can open a case is a section that lives with case file across every re-read (it was a dialog mounted on each open).
+// Raising to Sealed keeps, by default, everyone on the list as it NOW reads, and anyone still being added: the section
+// holds what was unticked, never a set seeded from the first read (hr_raise_sensitivity removes everyone not kept).
 // =============================================================================
 
 const MIN = 60_000;
@@ -59,7 +59,7 @@ it('someone put on the list since the file was first read is kept when it is sea
     const act = vi.fn(async () => ({}));
     mount([full([acc(10)]), full([acc(10), acc(30)])], act);
     await screen.findByTestId('case-access');
-    // A colleague adds member 30; the relay reads the case again.
+    // A colleague adds member 30; the relay reads case again.
     await rtlAct(async () => { window.dispatchEvent(new CustomEvent(PEOPLE_OPS_UPDATE_EVENT, { detail: { kind: 'case', id: CASE_ID } })); });
     await waitFor(() => expect(within(screen.getByTestId('case-access')).getByRole('heading', { name: 'Who can open this case · 2' })).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('case-manage-access'));
@@ -76,7 +76,7 @@ it('someone still being added is on the Kept list and kept; someone unticked is 
     fireEvent.click(screen.getByTestId('case-manage-access'));
     // Member 31 added: painted as Adding while the write is out.
     pickMember('case-access-add-member', 31);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Why they need it' }), { target: { value: 'Second caseworker.' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Second caseworker.' } });
     fireEvent.click(screen.getByTestId('case-access-add-submit'));
     await waitFor(() => expect(within(screen.getByTestId('case-access-rows')).getByText('Adding')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('radio', { name: 'Sealed' }));
@@ -88,13 +88,13 @@ it('someone still being added is on the Kept list and kept; someone unticked is 
     await waitFor(() => expect(act).toHaveBeenCalledWith('hr:raise_sensitivity', expect.objectContaining({ tier: 'sealed', keepUserIds: [10, 31] })));
 });
 
-it('the tier drawn follows the read when a colleague raises the case', async () => {
+it('the tier drawn follows the read when a colleague raises case', async () => {
     const act = vi.fn(async () => ({}));
     mount([full([acc(10)], 'routine'), full([acc(10)])], act);
     await screen.findByTestId('case-access');
     fireEvent.click(screen.getByTestId('case-manage-access'));
     expect(screen.getByRole('radio', { name: 'Routine' })).toBeChecked();
-    // A colleague raises it to Restricted; the relay reads the case again.
+    // A colleague raises it to Restricted; the relay reads case again.
     await rtlAct(async () => { window.dispatchEvent(new CustomEvent(PEOPLE_OPS_UPDATE_EVENT, { detail: { kind: 'case', id: CASE_ID } })); });
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Restricted' })).toBeChecked());
     expect(screen.queryByRole('radio', { name: 'Routine' })).toBeNull();

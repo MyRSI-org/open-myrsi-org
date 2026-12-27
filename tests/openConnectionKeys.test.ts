@@ -71,7 +71,7 @@ describe('who may', () => {
     it('that permission is not enough: without the Admin role nothing is told, saved, removed or tried', async () => {
         expect(await connectionKeys(OTHER)).toEqual({ mayChange: false });
         for (const act of [() => saveConnectionKeys(OTHER, 'uex', { apiKey: 'k' }), () => clearConnectionKeys(OTHER, 'uex'), () => testConnection(OTHER, 'uex')]) {
-            await expect(act()).rejects.toMatchObject({ httpStatus: 403, message: 'Only someone with the Admin role can do this.' });
+            await expect(act()).rejects.toMatchObject({ httpStatus: 403, message: 'Admin role required.' });
         }
         expect([w.wrote, w.rows]).toEqual([[], {}]);
     });
@@ -101,8 +101,8 @@ describe('saving', () => {
         w.tokenAnswer = { status: 401, body: { error: 'invalid_client' } };
         await expect(saveConnectionKeys(ADMIN, 'discord', pair)).rejects.toThrow('does not accept');
         w.tokenAnswer = { status: 502, body: null };
-        await expect(saveConnectionKeys(ADMIN, 'discord', pair)).rejects.toThrow('did not answer');
-        await expect(saveConnectionKeys(ADMIN, 'discord', { clientId: '123456789012345678' })).rejects.toThrow('together');
+        await expect(saveConnectionKeys(ADMIN, 'discord', pair)).rejects.toThrow('No answer from Discord');
+        await expect(saveConnectionKeys(ADMIN, 'discord', { clientId: '123456789012345678' })).rejects.toThrow('of the same Discord app');
         w.bot = { ok: false, status: 401 };
         await expect(saveConnectionKeys(ADMIN, 'discord', { botToken: 'typed-token' })).rejects.toThrow('does not accept this bot token');
         expect(w.wrote).toEqual([]);
@@ -114,13 +114,13 @@ describe('saving', () => {
     });
     it('a new voice address needs its keys again, and an address inside the network is refused', async () => {
         w.rows = { radioConfig: { url: 'wss://voice.example.org', apiKey: encryptSecret('a'), apiSecret: encryptSecret('b') } };
-        await expect(saveConnectionKeys(ADMIN, 'livekit', { url: 'wss://other.example.org' })).rejects.toThrow('again with a new address');
+        await expect(saveConnectionKeys(ADMIN, 'livekit', { url: 'wss://other.example.org' })).rejects.toThrow('requires the key and secret again');
         // One that no longer opens, after the encryption key was changed, would still go to the new address.
         vi.stubEnv('SECRETS_ENCRYPTION_KEY', 'another-encryption-key-for-this-test-1111');
-        await expect(saveConnectionKeys(ADMIN, 'livekit', { url: 'wss://other.example.org' })).rejects.toThrow('again with a new address');
+        await expect(saveConnectionKeys(ADMIN, 'livekit', { url: 'wss://other.example.org' })).rejects.toThrow('requires the key and secret again');
         vi.stubEnv('SECRETS_ENCRYPTION_KEY', 'an-encryption-key-for-this-test-only-0000');
-        for (const url of ['wss://127.0.0.1', 'https://localhost']) await expect(saveConnectionKeys(ADMIN, 'livekit', { url, apiKey: 'a', apiSecret: 'b' })).rejects.toThrow('public one');
-        await expect(saveConnectionKeys(ADMIN, 'starcomms', { baseUrl: 'https://169.254.169.254', apiKey: 'a' })).rejects.toThrow('public one');
+        for (const url of ['wss://127.0.0.1', 'https://localhost']) await expect(saveConnectionKeys(ADMIN, 'livekit', { url, apiKey: 'a', apiSecret: 'b' })).rejects.toThrow('Enter a public');
+        await expect(saveConnectionKeys(ADMIN, 'starcomms', { baseUrl: 'https://169.254.169.254', apiKey: 'a' })).rejects.toThrow('Enter a public');
         expect(w.wrote).toEqual([]);
         expect((await saveConnectionKeys(ADMIN, 'livekit', { url: 'wss://other.example.org', apiKey: 'a', apiSecret: 'b' })).test.ok).toBe(false);
     });
@@ -174,7 +174,7 @@ describe('the voice server a page may reach', () => {
 describe('removing', () => {
     it('the bot goes once it is off, and the pair everyone signs in with stays', async () => {
         w.botOn = true;
-        await expect(clearConnectionKeys(ADMIN, 'discord')).rejects.toThrow('Turn the bot off first');
+        await expect(clearConnectionKeys(ADMIN, 'discord')).rejects.toThrow('Turn the bot off before');
         w.botOn = false;
         await clearConnectionKeys(ADMIN, 'discord');
         expect(w.wrote).toEqual([['discordConfig', { botToken: '', guildId: '' }]]);

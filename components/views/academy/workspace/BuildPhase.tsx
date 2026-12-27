@@ -64,7 +64,7 @@ function fixPlace(root: HTMLElement, key: PublishCheck['key'], record: Workspace
     switch (key) {
         case 'lessons': {
             const id = firstEmptyModule(record.outline);
-            if (id !== null) return q(`[data-module="${id}"] [aria-label^="Add a lesson"]`) ?? q(`[data-module="${id}"] [data-testid="module-fold"]`);
+            if (id !== null) return q(`[data-module="${id}"] [aria-label^="Add lesson"]`) ?? q(`[data-module="${id}"] [data-testid="module-fold"]`);
             return q('[data-testid="add-module"]') ?? q('[data-testid="outline-card"]');
         }
         case 'competency': return q('[data-testid="add-competency"]') ?? q('[data-testid="proves-card"]');
@@ -108,11 +108,11 @@ function checkFacts(k: PublishCheck, record: WorkspaceRecord, staff: CourseStaff
 /** A refusal's clause (lower case, made to sit in a sentence) as a line of its own: its first letter a capital. */
 const lineOf = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** The five checks, said once on the screen ("x of 5 checks pass"); a failing one links to where it is fixed. */
+/** The five checks, said once on the screen ("x of 5 checks passed"); a failing one links to where it is fixed. */
 function ChecksCard({ record, staff, onFix }: { record: WorkspaceRecord; staff: CourseStaff; onFix: (key: PublishCheck['key']) => void }) {
     const { pass, of } = checksPassing(staff.build.checks);
     return (
-        <AcademyCard title={pass === of ? 'Ready to publish' : 'Before it can be published'} icon="fa-list-check" aside={`${pass} of ${of} checks pass`} data-testid="checks-card">
+        <AcademyCard title={pass === of ? 'Ready to publish' : 'Publish checklist'} icon="fa-list-check" aside={`${pass} of ${of} checks passed`} data-testid="checks-card">
             <ul className="divide-y divide-line-2">
                 {staff.build.checks.map((k) => {
                     const facts = checkFacts(k, record, staff);
@@ -133,7 +133,7 @@ function ChecksCard({ record, staff, onFix }: { record: WorkspaceRecord; staff: 
                                 {k.state === 'fail' && <span className="text-[12px] text-risk" data-testid="publish-check-fails">{lineOf(publishCheckFailWords(k))}</span>}
                                 {k.state === 'not_needed' && <span className="text-[12px] text-mute">{NOT_NEEDED_WORDS}</span>}
                             </span>
-                            <span className="sr-only">{k.state === 'pass' ? 'Passes' : k.state === 'fail' ? 'Fails' : 'Not needed'}</span>
+                            <span className="sr-only">{k.state === 'pass' ? 'Passed' : k.state === 'fail' ? 'Failed' : 'Not required'}</span>
                             {facts && k.state !== 'not_needed' && <span className="shrink-0 font-mono text-[11px] tabular-nums text-faint">{facts}</span>}
                         </li>
                     );

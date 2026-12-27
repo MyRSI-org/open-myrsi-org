@@ -76,29 +76,29 @@ describe('Bills and the Statute book', () => {
         expect(await screen.findByText('Draft bill')).toBeInTheDocument();
         expect(h.asked.at(-1)).toMatch(/^gov_bills&limit=\d+$/);
         expect(screen.queryByText('Passed act')).toBeNull();
-        // "Your drafts" is a proposer's pill: a member with no proposing seat drafts nothing new, so it is not offered.
-        expect(quickLabels('Filter by stage')).toEqual(['All', 'On the floor', 'Voting', 'Did not pass']);
+        // "Drafts" is a proposer's pill: a member with no proposing seat drafts nothing new, so it is not offered.
+        expect(quickLabels('Filter by stage')).toEqual(['All', 'Open', 'Voting', 'Not passed']);
         a.unmount();
         h.positions = [{ id: 1, name: 'Assembly seat', canProposeLegislation: true }];
         h.holders = [{ id: 1, userId: 5, positionId: 1, endedAt: null, termEndsAt: null }];
         const b = render(<LegislationTab scope="bills" embedded onViewLegislation={() => {}} />);
         await screen.findByText('Draft bill');
-        expect(quickLabels('Filter by stage')).toEqual(['All', 'Your drafts', 'On the floor', 'Voting', 'Did not pass']);
+        expect(quickLabels('Filter by stage')).toEqual(['All', 'Drafts', 'Open', 'Voting', 'Not passed']);
         b.unmount();
         render(<LegislationTab scope="statute" embedded onViewLegislation={() => {}} />);
         expect(await screen.findByText('Passed act')).toBeInTheDocument();
         expect(h.asked.at(-1)).toMatch(/^gov_statutes&limit=\d+$/);
         expect(screen.queryByText('Draft bill')).toBeNull();
-        expect(quickLabels('Filter by standing')).toEqual(['All', 'In force', 'Repealed']);
+        expect(quickLabels('Filter by status')).toEqual(['All', 'In force', 'Repealed']);
     });
 
-    it('a repealed act is struck through on the statute book (on the title itself), with its reason or "No reason was recorded."', async () => {
+    it('a repealed act is struck through on the statute book (on the title itself), with its reason or "No reason recorded"', async () => {
         render(<LegislationTab scope="statute" embedded onViewLegislation={() => {}} />);
         const title = await screen.findByText('Repealed act');
         // The strike sits on the title's own button: an inline-block never takes its heading's decoration.
         expect(title.className).toMatch(/line-through/);
         expect(title.tagName).toBe('BUTTON');
-        expect(screen.getByTestId('statute-repeal-reason')).toHaveTextContent('No reason was recorded.');
+        expect(screen.getByTestId('statute-repeal-reason')).toHaveTextContent('No reason recorded');
         expect(screen.getByText('Passed act').className).not.toMatch(/line-through/);
         // The book's own standing: a passed act reads In force, one dot chip, as its quick row says.
         const passed = screen.getAllByTestId('statute-row').find((r) => r.getAttribute('data-status') === 'Passed') as HTMLElement;
@@ -113,18 +113,18 @@ describe('Bills and the Statute book', () => {
         render(<LegislationTab scope="statute" embedded onViewLegislation={() => {}} />);
         const rows = await screen.findAllByTestId('statute-repealed');
         expect(rows[0]).toHaveTextContent('by Salvage Act 2.');
-        expect(rows[0]).not.toHaveTextContent('No reason was recorded.');
+        expect(rows[0]).not.toHaveTextContent('No reason recorded');
         expect(within(rows[1]).getByTestId('statute-repeal-reason')).toHaveTextContent('“Obsolete.”');
     });
 
     it('a list that read nothing says so; one that could not be read says that instead, with Try again', async () => {
         h.subsets['gov_bills&'] = { govBills: [], govBillsMeta: meta(0), govBillsNext: null };
         const a = render(<LegislationTab scope="bills" embedded onViewLegislation={() => {}} />);
-        expect(await screen.findByTestId('legislation-empty')).toHaveTextContent('No bills yet.');
+        expect(await screen.findByTestId('legislation-empty')).toHaveTextContent('No bills');
         a.unmount();
         h.subsets['gov_bills&'] = Object.assign(new Error('down'), { status: 500 });
         render(<LegislationTab scope="bills" embedded onViewLegislation={() => {}} />);
-        expect(await screen.findByTestId('legislation-unavailable')).toHaveTextContent("Couldn't read the bills.");
+        expect(await screen.findByTestId('legislation-unavailable')).toHaveTextContent("Couldn't load bills");
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
         expect(screen.queryByTestId('legislation-empty')).toBeNull();
     });
@@ -152,10 +152,10 @@ describe('the quick-row counts', () => {
         render(<LegislationTab scope="bills" embedded onViewLegislation={() => {}} />);
         await screen.findByText('Voting bill');
         expect(countOf('Filter by stage', 'All')).toBe('12');
-        expect(countOf('Filter by stage', 'Your drafts')).toBe('1');
-        expect(countOf('Filter by stage', 'On the floor')).toBe('5');
+        expect(countOf('Filter by stage', 'Drafts')).toBe('1');
+        expect(countOf('Filter by stage', 'Open')).toBe('5');
         expect(countOf('Filter by stage', 'Voting')).toBe('4');
-        expect(countOf('Filter by stage', 'Did not pass')).toBe('');
+        expect(countOf('Filter by stage', 'Not passed')).toBe('');
     });
 
     it('Elections: the stage row counted the same way; a first page with no counts draws none', async () => {

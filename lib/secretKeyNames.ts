@@ -22,7 +22,7 @@
  * (`publicAnonKey`). lib/support/envelope.ts carries every name here (tests/supportEnvelope.test.ts).
  */
 export const SECRET_KEY_NAME_RE =
-    /secret|passw(or)?d|api[_-]?key|webhook|credential|private[_-]?key|access[_-]?token|client[_-]?secret|bot[_-]?token|signing[_-]?key|encryption[_-]?key|vapid[_-]?private|supabase[_-]?url|anon[_-]?key|publishable|service[_-]?role/i;
+    /secret|passw(or)?d|api[_-]?key|webhook|credential|private[_-]?key|access[_-]?token|client[_-]?secret|bot[_-]?token|signing[_-]?key|seal[_-]?key|encryption[_-]?key|vapid[_-]?private|supabase[_-]?url|anon[_-]?key|publishable|service[_-]?role/i;
 
 /**
  * A Supabase API key by its own shape, whatever it is stored under: the publishable or the secret prefix, then at least 20 key

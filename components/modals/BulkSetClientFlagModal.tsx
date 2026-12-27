@@ -65,7 +65,7 @@ const BulkSetClientFlagModal: React.FC<Props> = ({ flag, selectedUsers, onClose 
 
     return (
         <BulkActionShell
-            title={`Set the ${label} flag`}
+            title={`Set ${label} flag`}
             subtitle={`Apply to ${selectedUsers.length} ${selectedUsers.length === 1 ? 'client' : 'clients'} (non-Client users will be skipped).`}
             selectedUsers={selectedUsers}
             onClose={onClose}

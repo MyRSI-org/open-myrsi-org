@@ -141,7 +141,7 @@ describe('CoverGrid — the week, three cell states (2e)', () => {
         const { container } = render(<CoverGrid days={DAYS} zone="UTC" caption="Cover" lines={makeLines(spy)} />);
         const gaps = Array.from(container.querySelectorAll('[data-cover-cell="gap"]'));
         expect(gaps).toHaveLength(4);
-        for (const g of gaps) expect(g).toHaveTextContent(/Nobody yet/);
+        for (const g of gaps) expect(g).toHaveTextContent(/Open/);
         expect((gaps[0].firstElementChild as HTMLElement).className).toMatch(/border-dashed/);
         expect((gaps[0].firstElementChild as HTMLElement).className).toMatch(/border-risk/);
         fireEvent.click(screen.getByRole('button', { name: 'Take Wednesday, Medical 19:00 to 23:00' }));
@@ -180,7 +180,7 @@ describe('CoverGrid — the week, three cell states (2e)', () => {
     it('the legend names the three states; the gap count is the grid’s own', () => {
         render(<CoverGrid days={DAYS} zone="UTC" caption="Cover" lines={makeLines(spies())} />);
         const grid = document.querySelector('[data-cover-grid]') as HTMLElement;
-        expect(grid).toHaveTextContent(/Covered.*Nobody yet.*Not run/);
+        expect(grid).toHaveTextContent(/Covered.*Open.*Not run/);
         expect(coverGapCount(makeLines(spies()))).toBe(4);
         expect(grid).not.toHaveTextContent(/%/);
     });
@@ -188,7 +188,7 @@ describe('CoverGrid — the week, three cell states (2e)', () => {
     it('a cover that could not be read says Unavailable in words and draws no cell, never "no gaps"', () => {
         const { container } = render(<CoverGrid days={DAYS} zone="UTC" caption="Cover" lines={makeLines(spies())} unavailable />);
         expect(screen.getByRole('status')).toHaveTextContent('Unavailable');
-        expect(screen.getByRole('status')).toHaveTextContent('The cover couldn’t be read.');
+        expect(screen.getByRole('status')).toHaveTextContent('Couldn’t load cover.');
         expect(container.querySelector('[data-cover-cell]')).toBeNull();
         expect(screen.queryByRole('button')).toBeNull();
         expect(container).not.toHaveTextContent(/gap|Nobody yet|No watches/i);
@@ -230,7 +230,7 @@ describe('CoverGrid reads its own box, not the viewport', () => {
         expect(boxes.every((b) => b !== null)).toBe(true);
         const gaps = Array.from(container.querySelectorAll('[data-cover-cell="gap"]'));
         expect(gaps).toHaveLength(4);
-        for (const cell of gaps) expect(within(cell as HTMLElement).getByText('Nobody yet')).toHaveClass('whitespace-nowrap');
+        for (const cell of gaps) expect(within(cell as HTMLElement).getByText('Open')).toHaveClass('whitespace-nowrap');
     });
 });
 

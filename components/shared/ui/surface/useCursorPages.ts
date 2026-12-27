@@ -39,7 +39,7 @@ export interface CursorPages<R> {
     unsure: boolean;
     status: 'loading' | 'ready' | 'error';
     /**
-     * `refresh(true)`'s re-read of a later page failed (status `error`): the rows on screen are as last read, the caller
+     * `refresh(true)`'s re-read of the page on screen failed (status `error`): the rows on screen are as last read, the caller
      * says it could not read the page again, and `retry()` reads it again. Optional: only this hook sets it.
      */
     rereadFailed?: boolean;
@@ -55,25 +55,29 @@ export interface CursorPages<R> {
     /**
      * On page 1: re-read it in place (no skeleton). On a later page, or while an Older pressed on page 1 is out: nothing.
      * `here`: the page on screen is re-read in place whichever it is, from the cursor that led to it; the pages read after
-     * it are dropped (their cursors came from its old rows).
+     * it are dropped (their cursors came from its old rows). One that fails leaves the rows (`rereadFailed`); without
+     * `here`, a page 1 that could not be read again is Unavailable.
      */
     refresh: (here?: boolean) => void;
 }
 
-interface Held<R, C> {
+interface Held<P> {
     key: unknown;
-    pages: CursorPage<R, C>[];
+    pages: P[];
     index: number;
     status: 'loading' | 'ready' | 'error';
     remembered: boolean;
     error: unknown;
-    /** What failed: page 1, the older page after the held one, or a later page read again in place. */
+    /** What failed: page 1, the older page after the held one, or the page on screen read again in place. */
     failed: 'first' | 'older' | 'here' | null;
 }
 
-export function useCursorPages<R, C>(load: (cursor: C | null) => Promise<CursorPage<R, C>>, resetKey?: unknown, ask: RememberAsk | null = null): CursorPages<R> {
-    const { recalled, began, kept, failed: unkept } = useMemoryOf<CursorPage<R, C>>(ask);
-    const [held, setHeld] = useState<Held<R, C>>(() => (recalled
+export function useCursorPages<R, C, X = unknown>(load: (cursor: C | null) => Promise<CursorPage<R, C> & X>, resetKey?: unknown, ask: RememberAsk | null = null): CursorPages<R> & {
+    /** The page on screen as `load` gave it, with whatever else it said of that page; null until page 1 has answered. */
+    current: (CursorPage<R, C> & X) | null;
+} {
+    const { recalled, began, kept, failed: unkept } = useMemoryOf<CursorPage<R, C> & X>(ask);
+    const [held, setHeld] = useState<Held<CursorPage<R, C> & X>>(() => (recalled
         ? { key: resetKey, pages: [recalled.data], index: 0, status: 'ready', remembered: true, error: null, failed: null }
         : { key: resetKey, pages: [], index: 0, status: 'loading', remembered: false, error: null, failed: null }));
     const [nonce, setNonce] = useState(0);
@@ -191,7 +195,12 @@ export function useCursorPages<R, C>(load: (cursor: C | null) => Promise<CursorP
             (e: unknown) => {
                 unkept(ticket, e);
                 if (gen.current !== mine) return;
-                setHeld((s) => (s.index === 0 ? { ...s, pages: [], status: 'error', remembered: false, error: e, failed: 'first' } : s));
+                setHeld((s) => {
+                    if (s.index !== 0) return s;
+                    // The reader's own act leaves the rows, on page 1 as on any other; an answer only remembered goes, as it was never read.
+                    if (here === true && s.pages.length > 0 && !s.remembered) return { ...s, status: 'error', error: e, failed: 'here' };
+                    return { ...s, pages: [], status: 'error', remembered: false, error: e, failed: 'first' };
+                });
             },
         );
     }, [held.index, held.status, held.pages, began, kept, unkept]);
@@ -203,6 +212,7 @@ export function useCursorPages<R, C>(load: (cursor: C | null) => Promise<CursorP
     }, [held.failed, fetchOlder, reload, refresh]);
 
     return {
+        current: current ?? null,
         rows: current?.rows ?? [],
         readRows,
         readPages: held.pages.length,

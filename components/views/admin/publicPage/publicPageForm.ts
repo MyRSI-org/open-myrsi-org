@@ -172,8 +172,8 @@ export function mergeServerConfig(draft: PublicPageDraft, server: PublicPageDraf
 
 /** The first thing wrong with a card's payload, in words, or null. Mirrors the server's allowlist so a refused save is rare. */
 export function validateDraft(payload: Partial<PublicPageDraft>): string | null {
-    if (payload.purpose !== undefined && !isPurpose(payload.purpose)) return 'Pick one of the four purposes.';
-    if (payload.featuredTestimonialIds !== undefined && payload.featuredTestimonialIds.length > MAX_TESTIMONIALS) return `At most ${MAX_TESTIMONIALS} featured testimonials are allowed.`;
+    if (payload.purpose !== undefined && !isPurpose(payload.purpose)) return 'Select a purpose.';
+    if (payload.featuredTestimonialIds !== undefined && payload.featuredTestimonialIds.length > MAX_TESTIMONIALS) return `Max ${MAX_TESTIMONIALS} testimonials.`;
     return null;
 }
 
@@ -198,10 +198,10 @@ export function moveItem<T>(list: T[], idx: number, dir: -1 | 1): T[] {
  * The page switch's consequence, in words (the kit's words-only form): strangers are uncountable, so the one sentence names
  * the audience and what it gains (or, flipping off, loses), in the switch's own description and in the confirm.
  */
-export const PUBLISH_AUDIENCE = { audience: 'Anyone with the address', gains: 'this page, exactly as previewed' } as const;
+export const PUBLISH_AUDIENCE = { audience: 'Anyone with the address', gains: 'this page' } as const;
 
 /** The Listed switch's: the card strangers find on the open web, page on or off. */
 export const LISTED_AUDIENCE = { audience: 'Anyone on the web', gains: 'your card on the open web' } as const;
 
 /** The referral switch's: one line on the form of a client who arrives while nobody is on duty. No colour, no directory. */
-export const REFERRAL_AUDIENCE = { audience: 'A client who arrives while nobody is on duty', gains: 'the line Find an org answering now' } as const;
+export const REFERRAL_AUDIENCE = { audience: 'Clients, when no one is on duty', gains: 'a “Find an org answering now” link' } as const;

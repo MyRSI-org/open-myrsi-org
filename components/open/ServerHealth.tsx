@@ -9,8 +9,8 @@ const NAMES: Readonly<Record<string, string>> = {
     database: 'Database', jobs: 'Scheduled jobs', errors: 'Errors', encryption: 'Saved keys', session: 'Session key', cookies: 'Sign-in cookies', browserKey: 'Old Supabase key', visitors: 'Open database', discord: 'Discord', livekit: 'LiveKit', starcomms: 'Star Comms', version: 'Version',
 };
 const MARK: Readonly<Record<Line['state'], { icon: string; tone: string; word: string }>> = {
-    ok: { icon: 'fa-circle-check', tone: 'text-ok', word: 'Good' }, bad: { icon: 'fa-circle-exclamation', tone: 'text-risk', word: 'Needs a look' },
-    off: { icon: 'fa-circle-minus', tone: 'text-mute', word: 'Off' }, unknown: { icon: 'fa-circle-question', tone: 'text-warn', word: 'Not known' },
+    ok: { icon: 'fa-circle-check', tone: 'text-ok', word: 'Good' }, bad: { icon: 'fa-circle-exclamation', tone: 'text-risk', word: 'Action required' },
+    off: { icon: 'fa-circle-minus', tone: 'text-mute', word: 'Off' }, unknown: { icon: 'fa-circle-question', tone: 'text-warn', word: 'Unknown' },
 };
 
 /** This server's own health, for the Admin role. */
@@ -35,7 +35,7 @@ function Board() {
         <section aria-label="This server" className="flex flex-col gap-3" data-testid="server-health">
             <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">This server</MonoLabel>
             <Panel padding="md"><div className="flex flex-col gap-3">
-                {health === null ? <p className="text-[12.5px] text-mute">{state === 'unread' ? 'It could not be checked.' : 'Checking'}</p> : (
+                {health === null ? <p className="text-[12.5px] text-mute">{state === 'unread' ? 'Check failed.' : 'Checking'}</p> : (
                     <ul className="flex flex-col">
                         {health.lines.map((l) => (
                             <li key={l.id} className="flex items-start gap-3 border-b border-line-2 py-2 last:border-b-0" data-testid={`server-health-${l.id}`} data-state={l.state}>
@@ -48,7 +48,7 @@ function Board() {
                         ))}
                     </ul>
                 )}
-                {health !== null && state === 'unread' && <p role="alert" className="text-[12.5px] text-risk">It could not be checked again.</p>}
+                {health !== null && state === 'unread' && <p role="alert" className="text-[12.5px] text-risk">Check failed. Showing the last result.</p>}
                 <div><ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={state === 'asking'} onClick={() => { setState('asking'); void ask(); }}>Check again</ActionButton></div>
             </div></Panel>
         </section>

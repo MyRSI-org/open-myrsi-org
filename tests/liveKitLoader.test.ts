@@ -25,7 +25,7 @@ afterEach(() => {
 const loaderOf = async (load: () => Promise<never>) => (await import('../lib/audio/livekit')).liveKitLoader(load);
 
 describe('the loader', () => {
-    it('asks for the module once however many wait on it, and keeps it', async () => {
+    it('requests for the module once however many wait on it, and keeps it', async () => {
         const load = vi.fn(async () => MODULE);
         const kit = await loaderOf(load);
         expect(kit.held()).toBeNull();

@@ -10,22 +10,22 @@ import { placeOf } from '../../../../lib/adminConsole/pages';
 
 /** The canvas's words, verbatim where a canvas says them — the console's place through `placeOf`. */
 export const FEATURES_STEP_COPY = {
-    title: 'What does your org actually do?',
-    lede: 'Switch on what you want in your sidebar. You can change any of it in Admin later.',
+    title: 'Modules',
+    lede: 'Select the modules your org uses. They can be changed later in Admin.',
     /** The two group eyebrows. The second drops the canvas's "FOR A SEARCH & RESCUE ORG" — Jim's-Rescue-specific (flagged). */
-    fundamentals: 'THE FUNDAMENTALS · ON, AND YOU CAN TURN THEM OFF',
-    recommended: 'SUGGESTED · OFF UNTIL YOU SAY',
+    fundamentals: 'CORE · ON BY DEFAULT',
+    recommended: 'SUGGESTED · OFF BY DEFAULT',
     back: 'Back',
     finish: 'Finish setup',
     /**
      * The foot's second sentence, verbatim but for the place: the console page as it renders (lib/adminConsole/pages.ts
      * `placeOf` — "Admin Console › Modules"), so the step names a page that exists.
      */
-    footTail: `in ${placeOf('modules')} whenever you want them.`,
+    footTail: `in ${placeOf('modules')}.`,
     /** Builder copy (no canvas): the two failure banners, each naming the write that did not land. */
-    modulesFailed: 'Your modules didn’t save, so setup isn’t finished yet.',
-    completeFailed: 'Your modules saved, but setup couldn’t be marked finished.',
-    retry: 'Nothing else changed. Try again.',
+    modulesFailed: 'Modules not saved. Setup is not finished.',
+    completeFailed: 'Modules saved, but setup is not finished.',
+    retry: 'Try again.',
 } as const;
 
 export const FUNDAMENTAL_ROWS: readonly ModuleSpec[] = MODULES.filter(m => m.kind === 'fundamental');

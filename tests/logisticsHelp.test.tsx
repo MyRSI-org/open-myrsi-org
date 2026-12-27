@@ -4,10 +4,10 @@ import { render, cleanup } from '@testing-library/react';
 import { americanSpellings } from './fixtures/britishSpelling';
 
 // =============================================================================
-// The How it works card's Quartermaster, Warehouse and Blueprints parts as v16 draws them. Quartermaster names its four pages
-// and its acts by their words on screen (Ask, Ask for kit, Issue, Decline, Ask why, Issue kit, Record return), no v15 tab or
-// serial number; Warehouse names Withdrawals and Ledger; Blueprints has a part of its own, drawn while the module is on, so
-// an org with only Blueprints on still reads the card. Never a Client's (by the Client role id).
+// The How it works card's Quartermaster, Warehouse and Blueprints parts as v16 draws them. Quartermaster names its four pages and
+// its acts by their words on screen (Ask, Ask for kit, Issue, Decline, Ask for a reason, Issue kit, Record return), no v15 tab or
+// serial number; Warehouse names Withdrawals and Ledger; Blueprints has a part of its own, drawn while the module is on, so an org
+// with only Blueprints on still reads the card. Never a Client's (by the Client role id).
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -39,7 +39,7 @@ describe('How it works: Quartermaster, Warehouse and Blueprints as v16 draws the
     it("Quartermaster names its four pages and its acts by the screen's words, and no v15 tab or serial number", () => {
         render(<HowItWorksNotes />);
         const t = part('quartermaster') ?? '';
-        for (const words of ['Armoury', 'Requests', 'Catalogue', 'My record', 'Ask', 'Ask for kit', 'Issue', 'Decline', 'Ask why', 'Issue kit', 'Record return', 'written off', 'due-back date']) {
+        for (const words of ['Armoury', 'Requests', 'Catalogue', 'My record', 'Ask', 'Request kit', 'Issue', 'Decline', 'Ask for reason', 'Issue kit', 'Record return', 'written off', 'due-back date']) {
             expect(t, words).toContain(words);
         }
         expect(t).not.toMatch(/serial #|Five tabs|Issuances|Settings|Armory|Fulfil/);
@@ -61,7 +61,7 @@ describe('How it works: Quartermaster, Warehouse and Blueprints as v16 draws the
         const note = document.querySelector('[data-help-note="logistics"]');
         expect(note?.querySelector('h3')?.textContent).toBe('Blueprints');
         const b = part('blueprints') ?? '';
-        for (const words of ['Craftable', 'Request a craft', 'Requests', 'Registry', 'Register a blueprint']) expect(b, words).toContain(words);
+        for (const words of ['Craftable', 'Request craft', 'Requests', 'Registry', 'Register blueprint']) expect(b, words).toContain(words);
         expect(part('quartermaster')).toBeNull();
         expect(part('warehouse')).toBeNull();
         cleanup();

@@ -160,7 +160,7 @@ export default function RankedBallot({ choices, onReorder, label, readOnly = fal
                                 <span className="block text-[14px] font-semibold text-ink">{c.name}</span>
                                 {c.statement
                                     ? <span className="mt-0.5 block font-serif text-[15px] leading-[1.45] text-ink-2">{`"${c.statement}"`}</span>
-                                    : <span className="mt-0.5 block text-[12.5px] text-faint">No statement given</span>}
+                                    : <span className="mt-0.5 block text-[12.5px] text-faint">No statement</span>}
                             </span>
                             {!readOnly && (
                                 <span className="flex flex-none flex-col gap-1">

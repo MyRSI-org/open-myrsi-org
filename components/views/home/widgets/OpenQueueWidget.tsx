@@ -23,7 +23,7 @@ const HOME_ORIGIN: RequestOrigin = { label: 'Home' };
  * counts, so the strip's number and these rows agree. The rail is the urgency; the icon is the org's glyph for the service in its stored
  * colour; the chips are OVERDUE when the pickup clock ran past its target; ALERT, the queue's and the detail's hue for the same fact. None
  * open says "clear" only over a read of the requests that answered this session (their window's meta landed) and whose window is whole:
- * before it, the skeleton labelled "Reading the queue" (the widget asks once where nothing brought them); a read that landed nothing, the
+ * before it, the skeleton labelled "Loading requests" (the widget asks once where nothing brought them); a read that landed nothing, the
  * unavailable line with Try again; a window the server cut, what it holds and no "clear". An ask that a newer read overtook is told nothing,
  * and that newer read's failure goes to its own caller, so the wait is bounded: no window landed within OPEN_QUEUE_READ_BOUND_MS of the ask
  * is the unavailable line with Try again too (a window landing later still draws).
@@ -99,11 +99,11 @@ export default function OpenQueueWidget({ now }: HomeWidgetBodyProps) {
     if (total === 0) {
         if (!requestsMeta) {
             return asked === 'done'
-                ? <WidgetUnread words="The queue couldn't be read." onRetry={retry} />
-                : <SkeletonRows rows={3} bar="h-9" label="Reading the queue" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+                ? <WidgetUnread words="Couldn't load requests" onRetry={retry} />
+                : <SkeletonRows rows={3} bar="h-9" label="Loading requests" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
         }
-        if (requestsMeta.saturated) return <WidgetEmpty>{`None open in the latest ${requestsMeta.returned.toLocaleString('en-GB')} requests.`}</WidgetEmpty>;
-        return <WidgetEmpty>The queue is clear.</WidgetEmpty>;
+        if (requestsMeta.saturated) return <WidgetEmpty>{`No open requests in the latest ${requestsMeta.returned.toLocaleString('en-GB')}`}</WidgetEmpty>;
+        return <WidgetEmpty>No open requests</WidgetEmpty>;
     }
 
     return (

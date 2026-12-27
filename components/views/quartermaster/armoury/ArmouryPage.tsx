@@ -60,7 +60,7 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
     const asks = asker && mine.state.status === 'ok' && mine.state.data.issuances.state === 'ok'
         ? mine.state.data.issuances.data.filter((i) => i.status === 'requested').length + (openUnitAsks(mine.state.data) ?? 0) : null;
 
-    // Every place, once: the pills' counts, the first-run rule, and the rows themselves while the org's lines fit one read.
+    // All places, once: the pills' counts, the first-run rule, and the rows themselves while the org's lines fit one read.
     const all = useRead(() => fetchInventory(rpcAction, null), can.view, `all:${rev}`, { query: 'qm_inventory' });
     // The armoury as it was when last read (going back to it): drawn as Refreshing, with no act on a row, and neither the
     // address nor the stored place is corrected by it.
@@ -121,7 +121,7 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
     const own = useRead(async () => ({ placeId, ...(await fetchInventory(rpcAction, placeId)) }), placeId !== null && allCut, `p:${placeId}:${rev}`);
     // The levels are read for the place on screen, and for it still while a remembered list that was forgotten (a kit event) is
     // read again: the list landing on the same place reads them no second time; the event's own relay reads them again.
-    // The place held stands only while the pick is still that place: Every place lets it go.
+    // The place held stands only while the pick is still that place: All places lets it go.
     const [shelfAt, setShelfAt] = useState<number | null>(placeId);
     if (placeId !== null && placeId !== shelfAt) setShelfAt(placeId);
     if (picked === 'all' && shelfAt !== null) setShelfAt(null);
@@ -162,7 +162,7 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
     };
 
     const firstRun = allRows !== null && isQmFirstRun({ placesStatus, activeCount: live.length, archivedCount: placesArchivedCount, totalItems: allRows.length });
-    const placeName = picked === 'all' ? 'Every place' : place?.name ?? allItems.find((i) => i.placeId === placeId)?.placeName ?? null;
+    const placeName = picked === 'all' ? 'All places' : place?.name ?? allItems.find((i) => i.placeId === placeId)?.placeName ?? null;
     const lines = items.length;
     // The head's figures wait for the read: none of a remembered shelf's is said outside the list that is marked.
     const counted = rows !== null && !refreshing;
@@ -184,28 +184,28 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
     };
     const namedName = namedKey !== null ? allItems.find((i) => i.key === namedKey)?.name ?? null : null;
 
-    // The bar: the search, then Place (the shelf you read, its kit counted; Every place is the unset choice), Condition
+    // The bar: the search, then Place (the shelf you read, its kit counted; All places is the unset choice), Condition
     // and Category, each a round facet that names its value; Clear all once anything is narrowed.
     const placeOptions = [...live].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name))
         .map((p) => ({ value: p.id, label: p.name, count: allCut ? null : counts.get(p.id) ?? 0 }));
     const facets: BarFacet[] = [
         ...(namedKey !== null && namedName !== null ? [{
-            key: 'item', name: 'Item', icon: 'fa-cube', anyLabel: 'Every item', value: namedKey,
+            key: 'item', name: 'Item', icon: 'fa-cube', anyLabel: 'All items', value: namedKey,
             options: [{ value: namedKey, label: namedName }],
             onChange: (v: string | number | null) => { if (v === null) withViewTransition(() => openQuartermaster(QM_PAGE_VIEW.armoury, { place: qmPlace, item: null })); },
         }] : []),
         ...((live.length > 0 || counts.size > 0) ? [{
-            key: 'place', name: 'Place', icon: 'fa-location-dot', anyLabel: 'Every place', anyCount: allCut ? null : allItems.length,
+            key: 'place', name: 'Place', icon: 'fa-location-dot', anyLabel: 'All places', anyCount: allCut ? null : allItems.length,
             value: typeof picked === 'number' ? picked : null, defaultValue: placeDefault, options: placeOptions,
             onChange: (v: string | number | null) => (v !== null && v === placeDefault ? toOpening() : pick(v === null ? 'all' : Number(v))),
         }] : []),
         {
-            key: 'condition', name: 'Condition', anyLabel: 'Any condition', value: condition,
+            key: 'condition', name: 'Condition', anyLabel: 'All conditions', value: condition,
             options: CONDITIONS.map((c) => ({ value: c, label: c[0].toUpperCase() + c.slice(1) })),
             onChange: (v: string | number | null) => withViewTransition(() => setCondition(v === null ? null : v as CombCondition)),
         },
         {
-            key: 'category', name: 'Category', anyLabel: 'Every category', value: category,
+            key: 'category', name: 'Category', anyLabel: 'All categories', value: category,
             options: CATEGORY_ORDER.map((c) => ({ value: c, label: CATEGORY_LABEL[c] })),
             onChange: (v: string | number | null) => withViewTransition(() => setCategory(v === null ? null : v as QmCatalogCategory)),
         },
@@ -220,14 +220,14 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
                 ] : undefined,
             })}
             <LogisticsBody tabs={tabs(QM_PAGE_VIEW.armoury)}>
-                {all.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading the armoury" /></div>}
-                {all.state.status === 'unavailable' && <PageUnavailable what="the armoury" onRetry={all.reload} />}
+                {all.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading armoury" /></div>}
+                {all.state.status === 'unavailable' && <PageUnavailable what="armoury" onRetry={all.reload} />}
                 {firstRun && <FirstRun can={can} onPlace={actions.addPlace} onStock={actions.createStock} />}
                 {allRows && !firstRun && (
                     <>
                         <FilterBar
-                            label="Filter the armoury"
-                            search={{ value: q, onChange: setQ, placeholder: 'Search name, type, maker', label: 'Search the armoury' }}
+                            label="Filter armoury"
+                            search={{ value: q, onChange: setQ, placeholder: 'Search name, type, maker', label: 'Search armoury' }}
                             facets={facets}
                             count={rows ? { shown: shown.length, total: items.length, noun: 'items', nounOne: 'item', order: 'by category' } : undefined}
                             onClearAll={clear}
@@ -246,26 +246,26 @@ export default function ArmouryPage({ can, actions, rev, mine, header, tabs }: Q
                             onBelow={() => withViewTransition(() => setBelowOnly((v) => !v))}
                             asker={asker ? { free: counted ? free : null, freeOnly, onFree: () => withViewTransition(() => setFreeOnly((v) => !v)), asks, onAsks: () => openQuartermaster(QM_PAGE_VIEW.record) } : null}
                         />
-                        {(rowsState.status === 'loading' || (refreshing && (rows === null || groups.length === 0))) && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading the shelf" /></div>}
-                        {rowsState.status === 'unavailable' && <PageUnavailable what="this shelf" onRetry={own.reload} />}
+                        {(rowsState.status === 'loading' || (refreshing && (rows === null || groups.length === 0))) && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading stock" /></div>}
+                        {rowsState.status === 'unavailable' && <PageUnavailable what="stock" onRetry={own.reload} />}
                         {rows && !(refreshing && groups.length === 0) && (
                             <>
                                 {levelsFailed && (
                                     <p role="status" className="inline-flex flex-wrap items-center gap-2 text-[12px] text-mute">
-                                        <StatusChip word="Unavailable" size="sm" /> Levels didn&apos;t load.
+                                        <StatusChip word="Unavailable" size="sm" /> Couldn&apos;t load levels
                                         <ActionButton variant="link" size="sm" onClick={shelf.reload}>Try again</ActionButton>
                                     </p>
                                 )}
                                 {items.length === 0 ? (
                                     <section className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5 flex flex-wrap items-center gap-3">
-                                        <p className="min-w-0 flex-1 text-[13px] text-mute">Nothing on this shelf yet.</p>
+                                        <p className="min-w-0 flex-1 text-[13px] text-mute">No stock</p>
                                         {picked !== 'all' && !allCut && allItems.length > 0 && (
                                             <ActionButton variant="link" size="sm" onClick={() => pick('all')}>{`${grouped(allItems.length)} ${allItems.length === 1 ? 'line' : 'lines'} at other places`}</ActionButton>
                                         )}
                                     </section>
                                 ) : groups.length === 0 ? (
                                     <section className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5 flex flex-wrap items-center gap-3">
-                                        <p className="min-w-0 flex-1 text-[13px] text-mute">Nothing matches.</p>
+                                        <p className="min-w-0 flex-1 text-[13px] text-mute">No results</p>
                                         <ActionButton variant="link" size="sm" onClick={clear}>Clear</ActionButton>
                                     </section>
                                 ) : (
@@ -328,7 +328,7 @@ function ShelfHead({ name, path, every, waiting, lines, here, out, below, belowO
         >
             <MonoLabel size="xs" tone={tone === 'warn' ? 'warn' : 'accent'}>{label}</MonoLabel>
             <span className={cx('text-[26px] font-bold leading-none tabular-nums', tone === 'warn' ? 'text-warn' : 'text-accent')}>{grouped(value)}</span>
-            <span className="font-mono text-[11px] text-dim group-hover:text-ink">{on ? 'Show all' : 'Show them'}</span>
+            <span className="font-mono text-[11px] text-dim group-hover:text-ink">{on ? 'Show all' : 'View'}</span>
         </button>
     );
     return (
@@ -342,7 +342,7 @@ function ShelfHead({ name, path, every, waiting, lines, here, out, below, belowO
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                             {asker.asks !== null && asker.asks > 0 && (
                                 <ActionButton variant="link" size="sm" onClick={asker.onAsks} data-testid="armoury-my-asks">
-                                    {`Your ${asker.asks === 1 ? 'ask' : `${grouped(asker.asks)} asks`} waiting`}
+                                    {`${grouped(asker.asks)} pending ${asker.asks === 1 ? 'request' : 'requests'}`}
                                 </ActionButton>
                             )}
                             {below !== null && below > 0 && (
@@ -360,14 +360,14 @@ function ShelfHead({ name, path, every, waiting, lines, here, out, below, belowO
                         key={`${name}:${lines}`}
                         items={[
                             { key: 'lines', label: 'Lines', value: lines },
-                            { key: 'here', label: 'On the shelf', value: here },
+                            { key: 'here', label: 'In stock', value: here },
                             { key: 'out', label: 'Out', value: out, tone: out > 0 ? 'ink' : 'mute' },
                         ]}
                     />
                 )}
             </div>
             {asker
-                ? asker.free !== null && asker.free > 0 && figure('accent', 'Free to ask for', asker.free, asker.freeOnly, asker.onFree, 'armoury-free')
+                ? asker.free !== null && asker.free > 0 && figure('accent', 'Available', asker.free, asker.freeOnly, asker.onFree, 'armoury-free')
                 : below !== null && below > 0 && figure('warn', 'Below level', below, belowOnly, onBelow, 'armoury-below')}
         </section>
     );
@@ -396,7 +396,7 @@ function Group({ group: g, index, open, every, largest, can, actions }: {
                 <span className="ml-auto">
                     {g.below > 0
                         ? <Chip tone="warn" size="sm" boxed className="tabular-nums">{grouped(g.below)} below level</Chip>
-                        : <MonoLabel size="xs" tone="faint" className="hidden @min-[30rem]:inline tabular-nums">{grouped(g.here)} on the shelf</MonoLabel>}
+                        : <MonoLabel size="xs" tone="faint" className="hidden @min-[30rem]:inline tabular-nums">{grouped(g.here)} in stock</MonoLabel>}
                 </span>
             </summary>
             <ul className="divide-y divide-line-2 @container">
@@ -464,7 +464,7 @@ function ShelfRow({ item: it, index, every, largest, can, actions }: {
                     <ActionButton variant="primary" size="sm" onClick={() => actions.adjust(it.lines[0])} aria-label={`Restock ${it.name}`} className={TOOL_BUTTON}>Restock</ActionButton>
                 )}
                 {!can.manage && can.request && line && (
-                    <ActionButton variant="ghost" size="sm" onClick={() => actions.ask(line, it.name)} aria-label={`Ask for ${it.name}`} className={TOOL_BUTTON}>Ask</ActionButton>
+                    <ActionButton variant="ghost" size="sm" onClick={() => actions.ask(line, it.name)} aria-label={`Request ${it.name}`} className={TOOL_BUTTON}>Request</ActionButton>
                 )}
                 {can.manage && <RowMenu item={it} every={every} actions={actions} onLevel={() => withViewTransition(() => setLevelOpen(true))} />}
             </div>
@@ -472,13 +472,13 @@ function ShelfRow({ item: it, index, every, largest, can, actions }: {
                 <div className="col-span-full">
                     <RowNumberEditor
                         name={`Level of ${it.name}`}
-                        label="Keep at least"
+                        label="Minimum level"
                         record={it.id}
                         value={it.level}
                         format={grouped}
                         parse={kitLevelInput}
-                        invalidWords="A whole number from 1 to 1,000,000."
-                        hint={`${grouped(it.here)} here now.`}
+                        invalidWords="Enter 1 to 1,000,000."
+                        hint={`${grouped(it.here)} in stock.`}
                         placeholder="No level"
                         send={(minLevel) => actions.setLevel(it, minLevel)}
                         onSaved={() => undefined}
@@ -521,7 +521,7 @@ function RowMenu({ item: it, every, actions, onLevel }: { item: ShelfItem; every
             ))}
             {!every && it.placeId !== null && (
                 <button type="button" role="menuitem" className={ITEM} onClick={go(onLevel)}>
-                    <i aria-hidden="true" className="fa-solid fa-gauge w-3.5 text-[11px] text-dim" />{it.level !== null ? 'Change the level' : 'Set a level'}
+                    <i aria-hidden="true" className="fa-solid fa-gauge w-3.5 text-[11px] text-dim" />{it.level !== null ? 'Edit level' : 'Set level'}
                 </button>
             )}
             {it.lines.map((l) => (
@@ -546,12 +546,12 @@ function RowMenu({ item: it, every, actions, onLevel }: { item: ShelfItem; every
 
 function FirstRun({ can, onPlace, onStock }: { can: QmPageProps['can']; onPlace: () => void; onStock: () => void }) {
     return (
-        <section aria-label="Nothing in the armoury yet" className="lg-panel rounded-[13px] border border-line bg-panel px-6 py-8 flex flex-wrap items-center gap-x-6 gap-y-4 bg-linear-150 from-accent-soft to-transparent to-60%">
+        <section aria-label="No armoury stock" className="lg-panel rounded-[13px] border border-line bg-panel px-6 py-8 flex flex-wrap items-center gap-x-6 gap-y-4 bg-linear-150 from-accent-soft to-transparent to-60%">
             <i aria-hidden="true" className="fa-solid fa-boxes-stacked text-[28px] text-accent" />
             <div className="min-w-0 flex-1">
-                <p className="text-[17px] font-semibold text-ink">Nothing in the armoury yet.</p>
+                <p className="text-[17px] font-semibold text-ink">No armoury stock</p>
             </div>
-            {can.managePlaces && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-map-location-dot" />} onClick={onPlace}>Add your first place</ActionButton>}
+            {can.managePlaces && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-map-location-dot" />} onClick={onPlace}>Add place</ActionButton>}
             {!can.managePlaces && can.manage && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-plus" />} onClick={onStock}>Add stock</ActionButton>}
         </section>
     );
@@ -566,7 +566,7 @@ function useArmouryExport(): { run: () => void; busy: boolean } {
         setBusy(true);
         try {
             const res = await rpcAction('qm:export_csv', {}) as { csv?: string; filename?: string } | null;
-            if (!res || typeof res.csv !== 'string') throw new Error('The export came back empty.');
+            if (!res || typeof res.csv !== 'string') throw new Error('No items to export.');
             const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -577,7 +577,7 @@ function useArmouryExport(): { run: () => void; busy: boolean } {
             a.remove();
             URL.revokeObjectURL(url);
         } catch (err) {
-            addToast("The export didn't run", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Export failed", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(false);
         }

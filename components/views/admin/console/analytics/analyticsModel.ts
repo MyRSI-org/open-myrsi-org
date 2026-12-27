@@ -101,12 +101,12 @@ export function successTile(r: Extract<AdminAnalytics['requests'], { state: 'ok'
 }
 
 export function operationsTile(o: Extract<NonNullable<AdminAnalytics['operations']>, { state: 'ok' }>['data']): Tile {
-    const soon = o.startingSoon === 0 ? 'None starting in the next 24 hours' : `${grouped(o.startingSoon)} starting in the next 24 hours`;
+    const soon = o.startingSoon === 0 ? 'None in the next 24 hours' : `${grouped(o.startingSoon)} in the next 24 hours`;
     return {
         key: 'operations',
         label: 'Active operations',
         value: grouped(o.active),
-        sub: o.scope === 'org' ? soon : `${soon}, of those you can see`,
+        sub: o.scope === 'org' ? soon : `${soon} (visible to you)`,
     };
 }
 
@@ -130,7 +130,7 @@ export const applicationsTile = (a: { open: number }): Tile => ({
     key: 'applications',
     label: 'Pending applications',
     value: grouped(a.open),
-    sub: 'Across the whole org',
+    sub: 'Whole org',
     wholeOrg: true,
 });
 
@@ -143,11 +143,11 @@ export function notRequestedLine(types: readonly string[], scope: 'org' | 'yours
     if (types.length === 0) return null;
     if (scope === 'yours') {
         return types.length === 1
-            ? 'One service type appears in none of the requests you can see.'
-            : `${grouped(types.length)} service types appear in none of the requests you can see.`;
+            ? '1 service type with no requests visible to you'
+            : `${grouped(types.length)} service types with no requests visible to you`;
     }
-    if (types.length === 1) return 'One service type has never been requested in this range.';
-    return `${grouped(types.length)} service types have never been requested in this range.`;
+    if (types.length === 1) return '1 service type with no requests in this range';
+    return `${grouped(types.length)} service types with no requests in this range`;
 }
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;

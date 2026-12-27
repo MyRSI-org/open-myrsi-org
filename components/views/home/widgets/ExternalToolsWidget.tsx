@@ -13,15 +13,14 @@ import { TOOL_LINKS_UNREAD_WORDS, capToolGroups, groupToolLinks, memberToolLinks
 import type { HomeWidgetBodyProps } from '../widgetRegistry';
 
 /**
- * WE ALSO USE: the outside tools this org uses, on the screen members start from. UEX and the org's links this member's audience
- * reaches, by category and in the org's order, the first six here and the rest behind "All N links". The links ride the boot
- * bundle and `external_tools_update`, so the frame says LIVE, unless the server could not tell who may read them: then it says
- * so, keeps what it holds, offers no way to add one and no count. A tile says EVERYONE or OFFICERS ONLY, as the canvas draws;
- * Console › Links says which permission. A member hides it like any widget; the org's External Tools switch takes it off the
- * page.
+ * EXTERNAL LINKS: the outside tools this org uses, on the screen members start from. UEX and the org's links this member's
+ * audience reaches, by category and in the org's order, the first six here and the rest behind "View all". The links ride the
+ * boot bundle and `external_tools_update`, so the frame says LIVE, unless the server could not tell who may read them: then it
+ * says so, keeps what it holds, offers no way to add one and no count. A tile says EVERYONE or OFFICERS ONLY, as the canvas
+ * draws; Console › Links says which permission. A member hides it like any widget; the org's External links switch takes it off
+ * the page.
  */
 const TILE_CAP = 6;
-/** One dismissible line where the sidebar's row went, kept on this device. */
 
 const TILE = 'flex min-w-0 items-center gap-[10px] rounded-[9px] border border-line-strong bg-well px-3 py-[11px] max-md:min-h-11';
 
@@ -77,7 +76,7 @@ export function ExternalToolsSourceWord(_props: { source: string }) {
     return <MonoLabel size="xs" tone="faint" className="whitespace-nowrap" data-testid="widget-source">· UNAVAILABLE</MonoLabel>;
 }
 
-/** The frame's header affordance: the long list (the view keeps its own gate), named by how many links it holds. No count on a could-not-tell. */
+/** The frame's header affordance: the long list (the view keeps its own gate), drawn past one link. Nothing on a could-not-tell. */
 export function ExternalToolsAllLink() {
     const { externalTools = [], externalToolsUnread } = useConfig();
     const { currentUser } = useAuth();
@@ -86,8 +85,9 @@ export function ExternalToolsAllLink() {
     const count = useMemo(() => memberToolLinks(externalTools, currentUser?.permissions).length, [externalTools, currentUser?.permissions]);
     if (externalToolsUnread || count < 2 || !canOpenView('external-tools', gate)) return null;
     return (
-        <ActionButton variant="link" size="sm" onClick={() => setActiveView('external-tools')} className="font-mono uppercase tracking-[0.14em]">
-            {`All ${count} links →`}
+        <ActionButton variant="link" size="sm" aria-label="View all: External links" onClick={() => setActiveView('external-tools')} className="inline-flex items-center gap-1">
+            View all
+            <i aria-hidden="true" className="fa-solid fa-chevron-right ml-1 text-[10px]" />
         </ActionButton>
     );
 }

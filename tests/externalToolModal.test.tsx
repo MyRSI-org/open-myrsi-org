@@ -29,7 +29,7 @@ const CATALOGUE: ToolAudienceOption[] = [
 const link = (audience: string[], audienceWords = 'x'): ExternalTool => ({ id: 3, title: 'Erkul', description: 'Loadouts', url: 'https://www.erkul.games', icon: 'fa-solid fa-ship', audience, audienceWords });
 const everyone = () => screen.getByRole('radio', { name: 'Everyone' });
 const onePermission = () => screen.getByRole('radio', { name: 'One permission' });
-const picker = () => screen.queryByRole('combobox', { name: 'The permission' }) as HTMLSelectElement | null;
+const picker = () => screen.queryByRole('combobox', { name: 'Permission' }) as HTMLSelectElement | null;
 const open = (tool?: ExternalTool) => render(<ExternalToolModal isOpen onClose={vi.fn()} tool={tool} />);
 const saveNew = () => {
     fireEvent.change(screen.getByPlaceholderText('e.g., Coriolis Ship Builder'), { target: { value: 'Erkul' } });
@@ -82,7 +82,7 @@ describe('a save the writer refuses', () => {
         h.add.mockRejectedValueOnce(new Error(''));
         open();
         saveNew();
-        expect(await screen.findByRole('alert')).toHaveTextContent('This link was not saved. Try again.');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Link not saved. Try again.');
     });
 });
 
@@ -128,7 +128,7 @@ describe('the audience', () => {
     it('a catalogue that cannot be read says so, and the link keeps its value', async () => {
         h.list.mockReset().mockRejectedValue(new Error('nope'));
         open(link(['request:dispatch'], 'Dispatch Units'));
-        expect(await screen.findByRole('alert')).toHaveTextContent('The permissions could not be read.');
+        expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load permissions. Reopen to select another.");
         expect(picker()?.value).toBe('request:dispatch');
         expect(screen.getByRole('option', { name: 'Dispatch Units' })).toBeInTheDocument();
     });

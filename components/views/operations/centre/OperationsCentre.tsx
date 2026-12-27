@@ -90,7 +90,7 @@ export interface OperationsCentreProps {
 export default function OperationsCentre({ codeFor = null }: OperationsCentreProps) {
     const { currentUser, hasPermission } = useAuth();
     const fmt = useFormatDate();
-    const { refreshOperations, rpcAction } = useData();
+    const { refreshOperations, rpcAction, orgMeta } = useData();
     const { operations, operationsUnavailable, operationsLoaded, operationsWindow, operationTemplates, operationTemplatesRead, operationTemplatesMeta, updateOperationStatus, updateOperationDetails, readOperationNow } = useOperations();
     const { setActiveView, viewOperationDetails, openOperations, viewEvent } = useNavActions();
     // What a link chip in a briefing may open.
@@ -236,7 +236,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
         }
         const row: unknown = await apiService.getOperation(operationId).catch(() => null);
         if (row && typeof row === 'object' && (row as { id?: unknown }).id === operationId) viewOperationDetails(row as HydratedOperation, 'debrief');
-        else setRefusal({ op: null, words: 'That operation could not be opened.' });
+        else setRefusal({ op: null, words: "Couldn't open that operation." });
     }, [operations, viewOperationDetails]);
     // An answer shows on its row at once and stands until ITS row's read after the write, whatever another row's read lands first;
     // a refusal takes it back in the server's words.
@@ -274,11 +274,11 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
     }, [confirm, updateOperationStatus]);
     const moveTo = useCallback(async (op: HydratedOperation, startIso: string, ask: boolean): Promise<string | null> => {
         const next = movedWindow(op, startIso);
-        if (!next) return 'Give a date and a 24-hour time, like 20:00.';
+        if (!next) return 'Enter a date and a 24-hour time, e.g. 20:00.';
         if (ask) {
             const p = zonedParts(Date.parse(next.scheduledStart), timeZone);
             const at = `${dayWords({ year: p.year, month: p.month, day: p.day })} ${minuteClock(p.hour * 60 + p.minute)}`;
-            const ok = await confirm({ title: `Move ${headOpName(op.name)}?`, message: `It moves to ${at}. Everyone sees the new time.`, confirmText: 'Move it', variant: 'warning' });
+            const ok = await confirm({ title: `Move ${headOpName(op.name)}?`, message: `New time: ${at}.`, confirmText: 'Move', variant: 'warning' });
             if (!ok) return '';
         }
         setRefusal(null);
@@ -407,7 +407,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                     <FilterBar
                         label="Filter operations"
                         className="flex-1"
-                        search={{ value: search, onChange: setSearch, placeholder: 'Ops, commanders, briefing', label: 'Search operations' }}
+                        search={{ value: search, onChange: setSearch, placeholder: 'Name, commander or briefing', label: 'Search operations' }}
                         // Counted only over a list that was read: a failed re-read keeps the old list on screen behind
                         // "Couldn't read operations.", and its lanes are not counted as if they were current. The List
                         // always offers the row: it carries Past, the way to every operation that has closed.
@@ -471,7 +471,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                         )}
                         {failed ? (
                             <Banner tone="risk" variant="boxed" data-testid="centre-failed" icon={<i className="fa-solid fa-triangle-exclamation" />}
-                                title={<>Couldn&apos;t read operations.</>}
+                                title={<>Couldn&apos;t load operations</>}
                                 action={<ActionButton variant="link" size="sm" loading={retrying} onClick={() => { void retry(); }}>Try again</ActionButton>} />
                         ) : !settled || (!anything && fetching) ? (
                             <CentreSkeleton />
@@ -480,13 +480,13 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                                 {monthEvents.read.status === 'error' && (
                                     <p role="status" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-dim" data-testid="calendar-events-failed">
                                         <i className="fa-solid fa-triangle-exclamation text-[11px] text-warn" aria-hidden="true" />
-                                        <span>Events couldn&apos;t be loaded.</span>
+                                        <span>Couldn&apos;t load events</span>
                                         <ActionButton variant="link" size="sm" onClick={monthEvents.retry}>Try again</ActionButton>
                                     </p>
                                 )}
                                 {monthEvents.read.status === 'ready' && monthEvents.read.capped && (
                                     <p role="status" className="mb-3 text-[12.5px] text-dim" data-testid="calendar-events-capped">
-                                        More events this month than the calendar shows. The Events tab lists them all.
+                                        Not all events are shown. See the Events tab.
                                     </p>
                                 )}
                                 <CalendarCtlProvider value={ctl}>
@@ -499,10 +499,10 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                                 {pastShown.length === 0 ? (
                                     <p className="text-[13px] text-dim" data-testid="centre-past-none">
                                         {past.end === 'end'
-                                            ? (term ? <>No past operation matches &ldquo;{search.trim()}&rdquo;.</> : 'No past operations.')
+                                            ? (term ? <>No results for &ldquo;{search.trim()}&rdquo;</> : 'No past operations')
                                             : past.end === 'unsure' ? null
-                                                : term ? <>Nothing read so far matches &ldquo;{search.trim()}&rdquo;.</>
-                                                    : 'No closed operations read yet.'}
+                                                : term ? <>No results so far for &ldquo;{search.trim()}&rdquo;</>
+                                                    : 'No past operations loaded'}
                                     </p>
                                 ) : (
                                     <WikiReaderEnvContext value={textEnv}><OpsList rows={paged.rows} clock={clock} overlaps={overlaps} onOpen={open} onCta={onCta} given={answers.pending} /></WikiReaderEnvContext>
@@ -510,13 +510,13 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                                 {past.failed && (
                                     <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-dim" data-testid="centre-past-failed">
                                         <i className="fa-solid fa-triangle-exclamation text-[11px] text-warn" aria-hidden="true" />
-                                        <span>Couldn&apos;t read older operations.</span>
+                                        <span>Couldn&apos;t load older operations</span>
                                         <ActionButton variant="link" size="sm" loading={past.busy} onClick={readOlder}>Try again</ActionButton>
                                     </p>
                                 )}
                                 {past.end === 'end' && paged.page === paged.pages && pastShown.length > 0 && (
                                     <p role="status" className="text-[12.5px] text-dim" data-testid="centre-past-end">
-                                        {term ? <>That is every past operation matching &ldquo;{search.trim()}&rdquo;.</> : 'That is every past operation.'}
+                                        {term ? <>End of results for &ldquo;{search.trim()}&rdquo;</> : 'End of list'}
                                     </p>
                                 )}
                                 <Pager
@@ -541,7 +541,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                             <div className="rounded-[13px] border border-dashed border-line-strong py-4" data-testid="centre-empty">
                                 <EmptyNote
                                     drawing="radar"
-                                    words="No operations yet."
+                                    words="No operations"
                                     action={canCreate ? (
                                         <ActionButton size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setActiveView('operation-new')}>New operation</ActionButton>
                                     ) : undefined}
@@ -552,7 +552,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                                 <h2 id="centre-lanes" className="sr-only">Operations</h2>
                                 {listItems.length === 0 && narrowed ? (
                                     <p className="text-[13px] text-dim" data-testid="centre-no-match">
-                                        {term ? <>Nothing matches &ldquo;{search.trim()}&rdquo;.</> : 'Nothing in this lane now.'}
+                                        {term ? <>No results for &ldquo;{search.trim()}&rdquo;</> : 'None in this lane'}
                                     </p>
                                 ) : (
                                     <WikiReaderEnvContext value={textEnv}><OpsList rows={paged.rows} clock={clock} overlaps={overlaps} onOpen={open} onCta={onCta} given={answers.pending} /></WikiReaderEnvContext>
@@ -579,7 +579,7 @@ export default function OperationsCentre({ codeFor = null }: OperationsCentrePro
                                 {pinNext && <NextUpCard op={pinNext} clock={clock} onOpen={(op) => viewOperationDetails(op)} onClaim={(op) => viewOperationDetails(op, 'admin')} />}
                                 {segments.length === 0 && !pinLive && narrowed && (
                                     <p className="text-[13px] text-dim" data-testid="centre-no-match">
-                                        {term ? <>Nothing matches &ldquo;{search.trim()}&rdquo;.</> : 'Nothing in this lane now.'}
+                                        {term ? <>No results for &ldquo;{search.trim()}&rdquo;</> : 'None in this lane'}
                                     </p>
                                 )}
                                 {segments.map((s) => (
@@ -689,7 +689,7 @@ function LaneSection({ lane, ops, all, continued, ends, clock, zone, overlaps, c
         <section aria-labelledby={headingId} className="flex flex-col gap-2" data-testid={`lane-${lane}`}>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-0.5">
                 <MonoLabel as="h2" id={headingId} size="md" weight="bold" tone={LANE_TONE[lane]} className="tracking-[0.18em]">{LANE_WORDS[lane]}</MonoLabel>
-                <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">{continued ? `continued · ${meta}` : meta}</MonoLabel>
+                <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">{continued ? `cont. · ${meta}` : meta}</MonoLabel>
                 <span className="flex-1 h-px bg-line-2" aria-hidden="true" />
             </div>
             {lane === 'planning' ? (

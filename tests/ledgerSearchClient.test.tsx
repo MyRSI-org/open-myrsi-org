@@ -93,7 +93,7 @@ const open = async () => {
 describe('the search field', () => {
     it('leads the Ledger\'s filter bar, before every facet', async () => {
         await open();
-        const bar = screen.getByRole('search', { name: 'Filter the ledger' });
+        const bar = screen.getByRole('search', { name: 'Filter ledger' });
         const controls = bar.querySelectorAll('input, button');
         expect(controls[0]).toBe(field());
         expect(within(bar).getByRole('button', { name: 'Account Any' })).toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('the answer in words', () => {
             const empty = await screen.findByTestId('ledger-empty');
             expect(screen.getByTestId('ledger-search-empty')).toHaveTextContent(/^No entries match “zzz”\.$/);
             expect(empty.textContent).not.toMatch(/—|you can see/);
-            fireEvent.click(within(empty).getByRole('button', { name: 'Clear the search' }));
+            fireEvent.click(within(empty).getByRole('button', { name: 'Clear search' }));
             expect(h.setSearch).toHaveBeenLastCalledWith(null);
             await waitFor(() => expect(ledgerReads().at(-1)).toBe('finance_ledger&limit=25'));
             cleanup();
@@ -165,11 +165,11 @@ describe('the answer in words', () => {
         h.search = 'zzz';
         answer = () => pageOf([], { q: 'zzz', partial: true, everything: false });
         await open();
-        expect(await screen.findByTestId('ledger-search-empty')).toHaveTextContent('No entries match “zzz”. Some entries could not be searched.');
+        expect(await screen.findByTestId('ledger-search-empty')).toHaveTextContent('No entries match “zzz”. Some entries couldn\'t be searched.');
         cleanup();
         answer = () => pageOf([entry(5, 'zzz one')], { q: 'zzz', partial: true, everything: false });
         await open();
-        expect(screen.getAllByText('Some entries could not be searched.')).toHaveLength(1);
+        expect(screen.getAllByText('Some entries couldn\'t be searched.')).toHaveLength(1);
         expect(screen.getByTestId('ledger-search-partial')).toBeInTheDocument();
         // The footer counts what was found, never "N entries" as if it were the whole answer.
         expect(screen.getByRole('navigation', { name: 'Ledger pages' })).toHaveTextContent('1 found');
@@ -179,13 +179,13 @@ describe('the answer in words', () => {
         h.search = 'zz';
         answer = () => pageOf([entry(5, 'zz one')], { q: 'zz', partial: true, everything: false, gaps: ['names'] });
         await open();
-        expect(await screen.findByTestId('ledger-search-partial')).toHaveTextContent('Some entries could not be searched. Try a longer search.');
+        expect(await screen.findByTestId('ledger-search-partial')).toHaveTextContent('Some entries couldn\'t be searched. Use a longer search term.');
         expect(within(screen.getByTestId('ledger-search-partial')).queryByRole('button', { name: 'Try again' })).toBeNull();
         cleanup();
         answer = () => pageOf([entry(5, 'zz one')], { q: 'zz', partial: true, everything: false, gaps: ['reads'] });
         await open();
         const band = await screen.findByTestId('ledger-search-partial');
-        expect(band).toHaveTextContent('Some entries could not be searched just now.');
+        expect(band).toHaveTextContent('Some entries couldn\'t be searched.');
         const before = ledgerReads().length;
         fireEvent.click(within(band).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(ledgerReads().length).toBeGreaterThan(before));
@@ -211,12 +211,12 @@ describe('the answer in words', () => {
     it('with an account and Booked set, says the search is what turned the balance column off', async () => {
         h.search = 'XYZ';
         await open();
-        const bar = screen.getByRole('search', { name: 'Filter the ledger' });
+        const bar = screen.getByRole('search', { name: 'Filter ledger' });
         fireEvent.click(within(bar).getByRole('button', { name: 'Account Any' }));
         fireEvent.click(await screen.findByRole('menuitemradio', { name: /General/ }));
         fireEvent.click(within(bar).getByRole('button', { name: /^Status/ }));
         fireEvent.click(await screen.findByRole('menuitemradio', { name: /Booked/ }));
-        expect(await screen.findByTestId('ledger-balance-search-hint')).toHaveTextContent('Clear the search to see the balance after each entry.');
+        expect(await screen.findByTestId('ledger-balance-search-hint')).toHaveTextContent('Balances are hidden during a search.');
     });
 });
 
@@ -227,10 +227,10 @@ describe('"Export this view" takes the search', () => {
         URL.createObjectURL = vi.fn(() => 'blob:x');
         URL.revokeObjectURL = vi.fn();
         await open();
-        await screen.findByRole('button', { name: /Export this view/ });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Export this view/ })); });
+        await screen.findByRole('button', { name: /Export view/ });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Export view/ })); });
         expect(h.rpc).toHaveBeenCalledWith('finance:export_csv', expect.objectContaining({ search: 'XYZ' }));
-        expect(h.toast).toHaveBeenCalledWith('Exported', null, '', expect.objectContaining({ description: 'Some entries could not be searched.' }));
+        expect(h.toast).toHaveBeenCalledWith('Exported', null, '', expect.objectContaining({ description: 'Some entries couldn\'t be searched.' }));
     });
 });
 

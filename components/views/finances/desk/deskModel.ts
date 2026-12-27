@@ -187,7 +187,7 @@ export function waitingWords(iso: string, now: number): string {
     const t = Date.parse(iso);
     if (!Number.isFinite(t)) return '';
     const hours = Math.max(0, Math.floor((now - t) / 3_600_000));
-    if (hours < 1) return 'Under an hour';
+    if (hours < 1) return 'Under 1 h';
     if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
     const days = Math.floor(hours / 24);
     return `${days} ${days === 1 ? 'day' : 'days'}`;

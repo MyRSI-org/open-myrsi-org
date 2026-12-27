@@ -31,20 +31,20 @@ async function open(answers: Record<string, unknown>, url = 'http://localhost/')
 const tick = async () => { for (let i = 0; i < 12; i += 1) await new Promise((r) => { setImmediate(r); }); };
 
 describe('for a visitor', () => {
-    it('says what is wrong with an unreadable database, and to whom', async () => { const { words } = await open({ '/setup/state': { ...all, state: 'unreadable', kind: null } }); expect(words()).toMatch(/cannot reach its database/); expect(words()).toMatch(/SUPABASE_URL/); });
+    it('says what is wrong with an unreadable database, and to whom', async () => { const { words } = await open({ '/setup/state': { ...all, state: 'unreadable', kind: null } }); expect(words()).toMatch(/Database unreachable/); expect(words()).toMatch(/SUPABASE_URL/); });
     it('offers the one step in Supabase with its text to copy', async () => {
         const { doc, words, press, answers } = await open({ '/setup/state': { ...all, door: false }, '/setup/setup.sql': 'select 1;', '/setup/look': { ...all, door: false } });
-        expect(words()).toMatch(/One step in Supabase/); expect(doc.querySelector('textarea')!.value).toBe('select 1;'); expect([...doc.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Copy', 'I have run it']);
-        await press('I have run it'); expect(words()).toMatch(/does not have it yet/);
-        answers['/setup/look'] = all; await press('I have run it'); expect(words()).toMatch(/ready to upgrade/);
+        expect(words()).toMatch(/Database access/); expect(doc.querySelector('textarea')!.value).toBe('select 1;'); expect([...doc.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Copy', 'Continue']);
+        await press('Continue'); expect(words()).toMatch(/Not found in the database yet/);
+        answers['/setup/look'] = all; await press('Continue'); expect(words()).toMatch(/ready to upgrade/);
     });
     it('a new install with keys that are too easy to guess: which ones and how to make better, and nothing to press', async () => {
         const { doc, words } = await open({ '/setup/state': { ...all, state: 'empty', kind: 'install', weakKeys: ['JWT_SECRET'] } });
-        expect(words()).toMatch(/Change one setting first/); expect(words()).toMatch(/JWT_SECRET/); expect(words()).toMatch(/openssl rand -hex 32/); expect(words()).toMatch(/Restart/);
+        expect(words()).toMatch(/Weak key/); expect(words()).toMatch(/JWT_SECRET/); expect(words()).toMatch(/openssl rand -hex 32/); expect(words()).toMatch(/Restart/);
         expect(doc.querySelectorAll('button, input')).toHaveLength(0);
-        expect((await open({ '/setup/state': { ...all, state: 'empty', kind: 'install', weakKeys: ['JWT_SECRET', 'SECRETS_ENCRYPTION_KEY'] } })).words()).toMatch(/Change two settings first/);
+        expect((await open({ '/setup/state': { ...all, state: 'empty', kind: 'install', weakKeys: ['JWT_SECRET', 'SECRETS_ENCRYPTION_KEY'] } })).words()).toMatch(/Weak keys/);
     });
-    it('while it runs: one line, and no step or name', async () => { const { words } = await open({ '/setup/state': { ...all, working: true } }); expect(words()).toMatch(/The setup is running/); });
+    it('while it runs: one line, and no step or name', async () => { const { words } = await open({ '/setup/state': { ...all, working: true } }); expect(words()).toMatch(/Setup running/); });
     it('a refused sign-in says to ask an admin, and the address is clean again', async () => {
         const { words, asked } = await open({ '/setup/state': all, '/setup/signed-in': new Error("Ask your org's admin.") }, 'http://localhost/?code=abc&state=xyz');
         expect(asked[0]).toEqual({ path: '/setup/signed-in', body: { code: 'abc', state: 'xyz' } }); expect(words()).toMatch(/Ask your org's admin/); expect(dom!.window.location.search).toBe('');
@@ -68,8 +68,8 @@ describe('for the admin', () => {
         (await open({ '/setup/state': { ...at, checked: true } })).words(); expect(dom!.window.document.querySelector('button')!.textContent).toBe('Upgrade to v16');
     });
     it('names each part and the one that is tried again', async () => {
-        const { words } = await open({ '/setup/state': { ...me, state: 'finishing', working: true, stuck: 'This part did not finish: X.', steps: [{ words: 'W', state: 'done' }, { words: 'X', state: 'failed' }] } });
-        expect(words()).toMatch(/This part did not finish: X\. It is tried again by itself/); expect(words()).toMatch(/WDone/); expect(words()).toMatch(/XTrying again/);
+        const { words } = await open({ '/setup/state': { ...me, state: 'finishing', working: true, stuck: 'Step failed: X.', steps: [{ words: 'W', state: 'done' }, { words: 'X', state: 'failed' }] } });
+        expect(words()).toMatch(/Step failed: X\. Retrying automatically/); expect(words()).toMatch(/WDone/); expect(words()).toMatch(/XRetrying/);
     });
     it('shows what the upgrade had to change before going in', async () => { const { words } = await open({ '/setup/state': { state: 'ready', notes: ['6 texts were shortened.'] } }); expect(words()).toMatch(/v16 is ready/); expect(words()).toMatch(/6 texts were shortened/); });
 });
@@ -79,7 +79,7 @@ it('a new install starts with the code from the console, and keeps it for the fi
     const { doc } = await open({ '/setup/state': s, '/setup/code': { ...me, ...s, me: { by: 'console', name: null } }, '/setup/licence': 'L' });
     doc.querySelector<HTMLInputElement>('input[name=code]')!.value = 'setup-0a1b2c3d4e5f6071';
     doc.querySelector('form')!.dispatchEvent(new dom!.window.Event('submit', { cancelable: true })); await tick();
-    expect(dom!.window.sessionStorage.getItem('myrsi_setup_code')).toBe('SETUP-0A1B2C3D4E5F6071'); expect(doc.querySelector('h1')!.textContent).toBe('The licence');
+    expect(dom!.window.sessionStorage.getItem('myrsi_setup_code')).toBe('SETUP-0A1B2C3D4E5F6071'); expect(doc.querySelector('h1')!.textContent).toBe('Licence');
 });
 it('draws every word of the licence, without the marks of its file', async () => {
     const file = readFileSync('LICENCE.md', 'utf8').replaceAll('\r\n', '\n');
@@ -134,10 +134,10 @@ it('gives the keyboard back after a redraw, and puts it on the title of a new st
 it('leaves what went wrong with a step behind on the next one', async () => {
     const before = { ...all, door: false };
     const { words, press, answers } = await open({ '/setup/state': before, '/setup/setup.sql': 'S', '/setup/look': before });
-    await press('I have run it'); expect(words()).toMatch(/does not have it yet/);
+    await press('Continue'); expect(words()).toMatch(/Not found in the database yet/);
     answers['/setup/state'] = all;
     const soon = Date.now() + 12_000; while (!/ready to upgrade/.test(words()) && Date.now() < soon) await new Promise((r) => { setTimeout(r, 200); });
-    expect(words()).toMatch(/ready to upgrade/); expect(words()).not.toMatch(/does not have it yet/);
+    expect(words()).toMatch(/ready to upgrade/); expect(words()).not.toMatch(/Not found in the database yet/);
 }, 15_000);
 it('names no step it has not seen, and keeps to the short way once the licence is asked for afterwards', async () => {
     const after = { ...all, state: 'finishing', working: true };

@@ -191,7 +191,7 @@ describe('The look and the write of a line take turns per identity', () => {
     it('a turn that could not be had refuses in words, 409 LINE_BUSY, and nothing is written', async () => {
         h.state.leaseBusy = true;
         await expect(createInventoryItem(ORG, ACTOR, { customName: 'Novel Item', initialQuantity: 4 })).rejects.toMatchObject({
-            clientCode: 'LINE_BUSY', httpStatus: 409, message: 'That line is being changed just now. Try again.',
+            clientCode: 'LINE_BUSY', httpStatus: 409, message: 'Another change is saving. Try again.',
         });
         expect(h.state.touched.quartermaster_inventory ?? 0).toBe(0);
         expect(h.state.touched.quartermaster_inventory_movements ?? 0).toBe(0);
@@ -200,7 +200,7 @@ describe('The look and the write of a line take turns per identity', () => {
     it('a turn that could not be asked for says so, 503 LINE_UNCHECKED, never busy, and nothing is written', async () => {
         h.state.leaseUnavailable = true;
         await expect(createInventoryItem(ORG, ACTOR, { customName: 'Novel Item', initialQuantity: 4 })).rejects.toMatchObject({
-            clientCode: 'LINE_UNCHECKED', httpStatus: 503, message: 'That stock could not be saved just now. Try again.',
+            clientCode: 'LINE_UNCHECKED', httpStatus: 503, message: 'Stock not saved. Try again.',
         });
         expect(h.state.touched.quartermaster_inventory ?? 0).toBe(0);
         expect(h.state.touched.quartermaster_inventory_movements ?? 0).toBe(0);
@@ -246,7 +246,7 @@ describe('removeInventoryItem — guards + atomic dispatch', () => {
             h.state.rows.quartermaster_inventory = lines;
             h.state.rows.v_qm_inventory_with_qty = [{ id: 10, organization_id: ORG, quantity_on_hand: -3, quantity_on_issue: 0, quantity_held: 0 }];
             await expect(removeInventoryItem(ORG, ACTOR, 10)).rejects.toMatchObject({
-                clientCode: 'BELOW_ZERO', httpStatus: 409, message: 'This line is below zero. Count it first.',
+                clientCode: 'BELOW_ZERO', httpStatus: 409, message: 'This line is below zero. Correct the count first.',
             });
         }
         expect(h.state.rpcCalls).toEqual([]);

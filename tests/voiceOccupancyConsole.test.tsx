@@ -14,7 +14,7 @@ import { expectPageScrolls } from './helpers/pageScroll';
 //     while it is open (radio:status has no new caller; the page polls nothing), for a viewer whose board is on
 //     Dispatch.
 //   - the kit module header: the glyph, the title, its two acts, and no chip or sentence over it;
-//   - Drop everyone ("Reboot Net" renamed and demoted, 19d): for a comms manager only (radio:manage its alias), hidden otherwise. Its confirm names how
+//   - Disconnect all ("Reboot Net" renamed and demoted, 19d): for a comms manager only (radio:manage its alias), hidden otherwise. Its confirm names how
 //     many are connected ONLY from a LIVE reading taken as it opens — the board's own read, asked only by a viewer it admits (Dispatch, or a comms
 //     manager off the Client role) — and otherwise says what it does with no number (never a guessed or stale count). Confirmed, it is radio:reboot;
 //     cancelled, nothing is sent.
@@ -46,7 +46,7 @@ const RadioControlView = (await import('../components/views/tools/RadioControlVi
 
 const settle = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }); };
 const actions = () => h.rpcAction.mock.calls.map((c) => c[0]);
-const drop = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Drop everyone/ })); }); await settle(); };
+const drop = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Disconnect all/ })); }); await settle(); };
 const confirmMessage = () => (h.confirm.mock.calls.at(-1)?.[0] as { message: string } | undefined)?.message;
 
 beforeEach(() => {
@@ -88,12 +88,12 @@ describe('the page is the nets, and nothing live', () => {
     });
 });
 
-describe('Drop everyone', () => {
+describe('Disconnect all', () => {
     it('is busy from the press until the question is answered and the drop is done: one press, one ask', async () => {
         let answer: (v: boolean) => void = () => undefined;
         h.confirm.mockImplementationOnce(() => new Promise<boolean>((r) => { answer = r; }));
         render(<RadioControlView />);
-        const button = () => screen.getByRole('button', { name: /Drop everyone/ });
+        const button = () => screen.getByRole('button', { name: /Disconnect all/ });
         expect(button()).not.toHaveAttribute('aria-busy');
         await drop();
         expect(button()).toHaveAttribute('aria-busy', 'true');
@@ -111,12 +111,12 @@ describe('Drop everyone', () => {
         await drop();
         expect(actions()).toEqual(['comms:board', 'radio:reboot']);
         expect(h.confirm).toHaveBeenCalledWith({
-            title: 'Drop everyone and clear all nets?',
-            message: "Everyone on the org's LiveKit nets is disconnected (3 now). Use it for stuck sessions.",
-            confirmText: 'Drop everyone',
+            title: 'Disconnect everyone?',
+            message: "Everyone on the org's LiveKit nets is disconnected (3 now).",
+            confirmText: 'Disconnect all',
             variant: 'danger',
         });
-        expect(h.addToast).toHaveBeenCalledWith('Everyone was dropped', null, '', { variant: 'success', description: '2 nets were cleared.' });
+        expect(h.addToast).toHaveBeenCalledWith('Everyone disconnected', null, '', { variant: 'success', description: '2 nets were cleared.' });
     });
 
     it.each([
@@ -127,7 +127,7 @@ describe('Drop everyone', () => {
         h.board = answer();
         render(<RadioControlView />);
         await drop();
-        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected. Use it for stuck sessions.");
+        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected.");
         expect(confirmMessage()).not.toMatch(/\d/);
     });
 
@@ -138,9 +138,9 @@ describe('Drop everyone', () => {
         });
         render(<RadioControlView />);
         await drop();
-        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected. Use it for stuck sessions.");
+        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected.");
         expect(actions()).toEqual(['comms:board', 'radio:reboot']);
-        expect(h.addToast).toHaveBeenCalledWith('Everyone was dropped', null, '', { variant: 'success', description: '1 net was cleared.' });
+        expect(h.addToast).toHaveBeenCalledWith('Everyone disconnected', null, '', { variant: 'success', description: '1 net was cleared.' });
     });
 
     it('a comms manager without Dispatch, off the Client role: the board is theirs here, so the number is its live reading', async () => {
@@ -150,7 +150,7 @@ describe('Drop everyone', () => {
         expect(screen.getByTestId('manager-board-stub')).toBeInTheDocument();
         await drop();
         expect(actions()).toEqual(['comms:board', 'radio:reboot']);
-        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected (3 now). Use it for stuck sessions.");
+        expect(confirmMessage()).toBe("Everyone on the org's LiveKit nets is disconnected (3 now).");
     });
 
     it('one the board\'s door refuses (no Dispatch, the Client role not carried): never asked (no refusal for a number), and no number', async () => {
@@ -177,17 +177,17 @@ describe('Drop everyone', () => {
         });
         render(<RadioControlView />);
         await drop();
-        expect(h.addToast).toHaveBeenCalledWith('Nobody was dropped', null, '', { variant: 'error', description: 'Too fast' });
+        expect(h.addToast).toHaveBeenCalledWith('No one disconnected', null, '', { variant: 'error', description: 'Too fast' });
     });
 
     it('radio:manage alone (comms:manage\'s alias) still has it; without either it is not on the page', async () => {
         h.perms = new Set(['radio:manage']);
         render(<RadioControlView />);
-        expect(screen.getByRole('button', { name: /Drop everyone/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Disconnect all/ })).toBeInTheDocument();
         cleanup();
         h.perms = new Set(['request:dispatch']);
         render(<RadioControlView />);
-        expect(screen.queryByRole('button', { name: /Drop everyone/ })).toBeNull();
-        expect(document.body.textContent).not.toMatch(/Drop everyone|Reboot/);
+        expect(screen.queryByRole('button', { name: /Disconnect all/ })).toBeNull();
+        expect(document.body.textContent).not.toMatch(/Disconnect all|Reboot/);
     });
 });

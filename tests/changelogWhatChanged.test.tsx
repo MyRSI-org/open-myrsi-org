@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { RELEASE_KEY } from '../lib/version';
 import type { ReleaseBriefing as Briefing, ReleaseNotice } from '../types';
 
 const FMT = vi.hoisted(() => ({ fmt: Object.assign((iso?: string | null) => String(iso ?? ''), { prefs: { timezone: 'UTC', dateFormat: 'iso_24h' } }) }));
@@ -120,7 +121,7 @@ describe('where it lives', () => {
         h.refresh.mockRejectedValueOnce(new Error('offline'));
         render(<ChangeLogView />);
         await flush();
-        expect(within(block() as HTMLElement).getByRole('status')).toHaveTextContent("Couldn't load what changed for you.");
+        expect(within(block() as HTMLElement).getByRole('status')).toHaveTextContent("Couldn't load what changed for you");
         expect(forYouRow()?.textContent).toBe('For you');
     });
 
@@ -192,7 +193,7 @@ describe('the landings', () => {
         await flush();
         act(() => { vi.advanceTimersByTime(5000); });
         expect(block()).toBeNull();
-        h.briefing = { version: '16.0', seen: false, notices: SEVEN };
+        h.briefing = { version: RELEASE_KEY, seen: false, notices: SEVEN };
         late.resolve();
         await flush();
         expect(rows()).toHaveLength(7);
@@ -209,7 +210,7 @@ describe('the landings', () => {
         render(<ChangeLogView />);
         await flush();
         fireEvent.wheel(window);
-        h.briefing = { version: '16.0', seen: false, notices: SEVEN };
+        h.briefing = { version: RELEASE_KEY, seen: false, notices: SEVEN };
         slow.resolve();
         await flush();
         expect(rows()).toHaveLength(7);

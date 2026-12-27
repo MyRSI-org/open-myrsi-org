@@ -96,11 +96,11 @@ export type AcademyNoticeType = keyof typeof ACADEMY_NOTICES;
 /** The words of every type. Only the course title (and, for staff, a count) varies; never a name, note or reason. */
 export const ACADEMY_NOTICE_WORDS = {
     academy_enrolled: { title: 'Enrolled in a course', body: (course: string) => `You're enrolled in ${course}.` },
-    academy_request: { title: 'Someone asked to join a course', body: (course: string) => `A member has asked for a place on ${course}.` },
-    academy_request_approved: { title: 'You have a place', body: (course: string) => `You have been given a place on ${course}.` },
-    academy_request_denied: { title: 'Request declined', body: (course: string) => `Your request for a place on ${course} was declined.` },
-    academy_request_closed: { title: 'Request closed', body: (course: string) => `Your request for a place on ${course} was closed before a decision.` },
-    academy_recommended: { title: 'Ready for certification', body: (course: string) => `A student has been recommended for certification in ${course}.` },
+    academy_request: { title: 'New join request', body: (course: string) => `A member has requested to join ${course}.` },
+    academy_request_approved: { title: 'Join request approved', body: (course: string) => `You're enrolled in ${course}.` },
+    academy_request_denied: { title: 'Join request declined', body: (course: string) => `Your request to join ${course} was declined.` },
+    academy_request_closed: { title: 'Join request closed', body: (course: string) => `Your request to join ${course} was closed without a decision.` },
+    academy_recommended: { title: 'Ready for certification', body: (course: string) => `A learner has been recommended for certification in ${course}.` },
     academy_completed: {
         title: 'Course completed',
         body: (course: string, certificate: string | null) => certificate
@@ -109,7 +109,7 @@ export const ACADEMY_NOTICE_WORDS = {
     },
     academy_course_approved: {
         title: 'Course approved',
-        body: (course: string, hasNote: boolean) => `${course} has been approved and published.${hasNote ? ' Your reviewer left a note.' : ''}`,
+        body: (course: string, hasNote: boolean) => `${course} has been approved and published.${hasNote ? ' The reviewer left a note.' : ''}`,
     },
     academy_course_rejected: { title: 'Course returned for revision', body: (course: string) => `${course} was returned to draft with reviewer feedback.` },
     academy_run_soon: {
@@ -117,15 +117,15 @@ export const ACADEMY_NOTICE_WORDS = {
         learner: (course: string) => `${course} starts within two hours.`,
         instructor: (course: string, confirmed: number, roster: number) => `${course} starts within two hours. ${confirmed} of ${roster} confirmed.`,
     },
-    academy_award_owed: { title: 'A certificate to award', body: (course: string) => `A completion in ${course} is waiting for its certificate.` },
-    academy_course_review: { title: 'A course to review', body: (course: string) => `${course} is waiting for review.` },
-    academy_intake_open: { title: 'Enrolment is open', body: (course: string) => `${course} is taking enrolments.` },
-    academy_run_nudge: { title: 'Will you be there?', body: (course: string) => `Say whether you'll be at ${course}.` },
+    academy_award_owed: { title: 'Certificate to award', body: (course: string) => `A completion in ${course} needs its certificate awarded.` },
+    academy_course_review: { title: 'Course to review', body: (course: string) => `${course} is awaiting review.` },
+    academy_intake_open: { title: 'Enrolment open', body: (course: string) => `${course} is open for enrolment.` },
+    academy_run_nudge: { title: 'RSVP requested', body: (course: string) => `Confirm your attendance for ${course}.` },
     academy_run_cancelled: { title: 'Run cancelled', body: (course: string) => `Your run of ${course} was cancelled.` },
     // The competency's title, never the note: the learner reads what it was based on in the app.
-    academy_not_yet: { title: 'A verdict is in', body: (competency: string) => `A verdict on ${competency} is in. Open your course to read it.` },
+    academy_not_yet: { title: 'New verdict', body: (competency: string) => `New verdict on ${competency}.` },
     // Completed without the award: who can issue it is on the screen, never a name here.
-    academy_completed_unawarded: { title: 'Course completed', body: (course: string) => `You've completed ${course}. Its certificate is still to be issued.` },
+    academy_completed_unawarded: { title: 'Course completed', body: (course: string) => `You've completed ${course}. Your certificate is pending.` },
 } as const;
 
 /** Why an ask closed undecided, an owed row ended by the system, or the member left: `system:closed`. */

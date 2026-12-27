@@ -163,7 +163,7 @@ function QuartermasterPages({ page }: { page: QmPage }) {
     const remove = useCallback(async (line: QmInventoryItem, name: string) => {
         const ok = await confirm({
             title: `Remove ${name}?`,
-            message: `${line.quantityOnHand} on hand. An identical line at the same place and condition takes them; otherwise the line is archived. Its history stays.`,
+            message: `${line.quantityOnHand} on hand. Merged into an identical line at the same place and condition if there is one. Otherwise the line is archived.`,
             confirmText: 'Remove',
             variant: 'danger',
         });
@@ -172,7 +172,7 @@ function QuartermasterPages({ page }: { page: QmPage }) {
             const res = await rpcAction('qm:remove_inventory', { inventoryId: line.id }) as { merged?: boolean; movedQuantity?: number } | null;
             addToast(res?.merged ? 'Merged and removed' : 'Line removed', null, '', {
                 variant: 'success',
-                description: res?.merged ? `${res.movedQuantity ?? 0} moved into the other line.` : name,
+                description: res?.merged ? `${res.movedQuantity ?? 0} moved to the matching line.` : name,
             });
             wrote();
         } catch (err) {

@@ -113,7 +113,7 @@ export default function MeView() {
                 actions={<SelfActions canRequest={requests} />}
                 source={source}
                 historyOpeners={historyOpeners}
-                headerNote="Members see this page too."
+                headerNote="Visible to members."
                 tab={tab}
                 onTab={(k) => setMeTab(k as MeTab)}
                 tabs={tabs}

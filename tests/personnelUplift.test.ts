@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+
+// The 16.0 notices: written as that release wrote them.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import {
     leaderboardRemovedStep, recordsAndProfilesStep, leaderboardWasOn,
     PERSONNEL_MODULE, LEADERBOARD_NOTICE_KEY, RECORDS_NOTICE_KEY, LEADERBOARD_AUDIENCE,

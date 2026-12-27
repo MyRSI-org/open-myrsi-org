@@ -7,7 +7,7 @@ import type { FakeDutyDb, spineModel } from './fixtures/dutyDb';
 // fake and a spine model over its notifications table.
 //   - owed: a drop, a release (away or leaving) of a slot starting within 7 days (oweWatchGaps), and the tick's no-show
 //     (tellWatchGap), each under the slot's `gap_told_at` claim, the release reached through its callers too, each ONE
-//     notify() per slot (a row per keeper), to the keeper permission (request:dispatch) as a literal, generic ("A watch
+//     notify() per slot (a row per keeper), to the keeper permission (request:dispatch) as a literal, generic ("Watch
 //     needs cover", no holder named), linked to the cover; never for a slot 8 days off, never twice for one holding,
 //     never for a slot published empty, never below Watches.
 //   - resolved, quietly (no notice of its own): a claim of the open slot, the no-show take, the holder going on duty
@@ -89,7 +89,7 @@ describe('who is owed, and how', () => {
         expect(h.spine.notified).toHaveLength(1);
         expect(n).toMatchObject({
             organizationId: ORG, to: { permission: 'request:dispatch' }, kind: 'action', category: 'ops_duty',
-            source: 'duty_watch', sourceId: id, type: 'duty_watch_gap', title: 'A watch needs cover',
+            source: 'duty_watch', sourceId: id, type: 'duty_watch_gap', title: 'Watch needs cover',
         });
         expect(isNotificationLink(n.link)).toBe(true);
         const words = `${n.title} ${n.body ?? ''}`;

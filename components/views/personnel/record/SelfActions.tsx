@@ -31,10 +31,10 @@ import { useViewGate } from './useViewGate';
  *
  * It replaced the self rail, a 300px column of two short cards beside a long record ("massive areas of blank space").
  */
-export const PULL_ROLES_LABEL = 'Pull my roles from Discord';
+export const PULL_ROLES_LABEL = 'Sync Discord roles';
 const ROLE_SYNC_NOTE = {
-    cap: 'The org is at its member limit, so your role didn’t change.',
-    not_in_server: 'You’re not in the org’s Discord server.',
+    cap: 'Role unchanged: the org is at its member limit.',
+    not_in_server: 'Not in the org’s Discord server.',
 } as const;
 
 const ITEM = 'w-full flex items-center gap-2.5 rounded-md px-2.5 min-h-9 max-md:min-h-11 text-left text-[12.5px] text-ink-2 hover:bg-ghost hover:text-ink outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line';
@@ -110,20 +110,20 @@ export default function SelfActions({ canRequest = false }: SelfActionsProps) {
                 <ActionButton variant="ghost" size="sm" className={BUTTON} icon={<i className="fa-solid fa-pen" />} onClick={() => openMe('profile')}>Edit profile</ActionButton>
                 {transfersFailed && (
                     <span role="status" className="inline-flex flex-wrap items-center gap-x-2 text-[12.5px] text-mute" data-testid="self-transfers-unread">
-                        {"Couldn't read your transfers."}
+                        {"Couldn't load transfers"}
                         <ActionButton ref={tryAgainRef} variant="link" size="sm" className={BUTTON} loading={asking} onClick={readTransfersAgain}>Try again</ActionButton>
                     </span>
                 )}
                 <Popover
                     role="menu"
-                    label="More for your record"
+                    label="More actions"
                     placement="bottom-end"
                     open={more}
                     onOpenChange={setMore}
                     className="w-64"
                     trigger={(p) => <ActionButton {...p} data-self-more="" variant="ghost" size="sm" className={BUTTON} icon={<i className="fa-solid fa-ellipsis text-[11px]" aria-hidden="true" />}>More</ActionButton>}
                 >
-                    {hrOpen && canRequest && transfersKnown && <button type="button" role="menuitem" className={ITEM} onClick={pick(() => openMeRequest('transfer'))}><i aria-hidden="true" className="fa-solid fa-right-left w-3.5 text-[11px] text-dim" />Request a transfer</button>}
+                    {hrOpen && canRequest && transfersKnown && <button type="button" role="menuitem" className={ITEM} onClick={pick(() => openMeRequest('transfer'))}><i aria-hidden="true" className="fa-solid fa-right-left w-3.5 text-[11px] text-dim" />Request transfer</button>}
                     {hrOpen && canRequest && <button type="button" role="menuitem" className={ITEM} onClick={pick(() => openMeRequest('clearance'))}><i aria-hidden="true" className="fa-solid fa-user-shield w-3.5 text-[11px] text-dim" />Request clearance</button>}
                     {ownMoney && <button type="button" role="menuitem" className={ITEM} onClick={pick(() => openFinances('money'))}><i aria-hidden="true" className="fa-solid fa-wallet w-3.5 text-[11px] text-dim" />My money</button>}
                     {ownKit && <button type="button" role="menuitem" className={ITEM} onClick={pick(() => setActiveView('quartermaster-record'))}><i aria-hidden="true" className="fa-solid fa-id-card-clip w-3.5 text-[11px] text-dim" />My kit</button>}
@@ -141,7 +141,7 @@ export default function SelfActions({ canRequest = false }: SelfActionsProps) {
                     )}
                     {roles.cooldown > 0 && (
                         <p className="px-2.5 pb-1 text-[12px] text-faint">
-                            You can pull again in <span className="font-mono tabular-nums">{cooldownWords(roles.cooldown)}</span>.
+                            Next sync in <span className="font-mono tabular-nums">{cooldownWords(roles.cooldown)}</span>.
                         </p>
                     )}
                 </Popover>

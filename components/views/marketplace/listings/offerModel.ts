@@ -97,15 +97,15 @@ export function stageInputs(stages: readonly StageDraft[], totalUec: number | nu
 /** Why this offer cannot be sent yet, in the server's words where the server has them; null when it can. */
 export function offerProblem(l: ListingView, d: OfferDraft, barterOn: boolean): string | null {
     if (l.kind === 'item') {
-        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1) return 'Offer for at least one.';
+        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1) return 'Quantity must be at least 1.';
         const max = offerMax(l);
         if (max !== null && d.quantity > max) return `Only ${max.toLocaleString('en-GB')} available.`;
     }
     if (takesFigure(l, barterOn)) {
         if (d.offeredUec === null) {
             if (noGuide(l) && !d.asking) return MARKETPLACE_WORDS.NAME_YOUR_FIGURE.words;
-        } else if (!Number.isSafeInteger(d.offeredUec) || d.offeredUec < 0) return noGuide(l) ? 'Offer a whole number of aUEC.' : 'Offer a whole number of aUEC, or none.';
-        else if (d.offeredUec > STAGE_AMOUNT_MAX_UEC) return `Offer at most ${STAGE_AMOUNT_MAX_UEC.toLocaleString('en-GB')} aUEC.`;
+        } else if (!Number.isSafeInteger(d.offeredUec) || d.offeredUec < 0) return noGuide(l) ? 'Offer must be a whole number of aUEC.' : 'Offer must be a whole number of aUEC, or empty.';
+        else if (d.offeredUec > STAGE_AMOUNT_MAX_UEC) return `Maximum offer: ${STAGE_AMOUNT_MAX_UEC.toLocaleString('en-GB')} aUEC.`;
     }
     if (d.message.trim().length > MESSAGE_BODY_MAX) return MARKETPLACE_WORDS.MESSAGE_TOO_LONG.words;
     if (d.split) {

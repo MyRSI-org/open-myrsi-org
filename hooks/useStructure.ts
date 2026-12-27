@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ConsoleBlock, StructureReads, StructureSubset, User } from '../types';
 import { subsetQuery, useConsoleRead, type ConsoleRead } from '../components/views/admin/console/shell/useConsoleRead';
+import { keepBlocks, structureSaves } from '../components/views/admin/console/structure/structureSaves';
+import type { QueueState } from '../components/views/admin/console/structure/saveQueue';
 import { useMembers } from '../contexts/MembersContext';
 
 /**
@@ -8,8 +10,9 @@ import { useMembers } from '../contexts/MembersContext';
  * tree); `classification` is present only for a viewer who opens Classification & vetting, `listedInHr` only
  * while `hrListings` is `shown`.
  *
- *   const { read, retry } = useStructure(refreshKey); const { read } = useStructureReads('unit', 12); //
- *   what reads one object, or null → nothing read
+ *   const { read, retry } = useStructure(refreshKey); const { chart, saves } = useStructureChart(); // a page
+ *   that writes: its own saves drawn over the read const { read } = useStructureReads('unit', 12); // what
+ *   reads one object, or null → nothing read
  *
  * `refreshKey`: `useStructureRefreshKey()` (the units, the ranks and the roster's digest) so a change made elsewhere
  * re-reads the chart without a new realtime path. The body lands only in its shape.
@@ -57,8 +60,54 @@ export function useStructureRefreshKey(extra: unknown = null): unknown {
     return useMemo(() => [units, ranks, roster, extra], [units, ranks, roster, extra]);
 }
 
-export function useStructure(refreshKey?: unknown): ConsoleRead<StructureSubset> {
-    return useConsoleRead('structure', landStructure, refreshKey);
+export function useStructure(refreshKey?: unknown, on = true): ConsoleRead<StructureSubset> {
+    return useConsoleRead(on ? 'structure' : null, landStructure, refreshKey);
+}
+
+export interface StructureChart extends ConsoleRead<StructureSubset> {
+    /** What to draw: the last read with every act of this tab that it cannot know yet over it; null until one is read. */
+    chart: StructureSubset | null;
+    /** The same without this tab's deletes: a row being deleted is still in it, so what is open on it stays open. */
+    undeleted: StructureSubset | null;
+    /** The last re-read, or a part of it, failed: what is drawn is what was last read (the page says so). */
+    stale: boolean;
+    /** The last read as the server answered it. */
+    server: StructureSubset | null;
+    saves: QueueState<StructureSubset>;
+    /** The key the chart is read on, for the `reads` panel beside it. */
+    readsKey: unknown;
+}
+
+/**
+ * The chart for a page that writes to it (components/views/admin/console/structure/structureSaves.ts). While a run of saves
+ * is going the page reads nothing (each landing would ask again); one re-read follows the run.
+ */
+export function useStructureChart(on = true): StructureChart {
+    const slices = useStructureRefreshKey();
+    const saves = useSyncExternalStore(structureSaves.subscribe, structureSaves.get);
+    const [kept, setKept] = useState(() => ({ slices, epoch: saves.epoch }));
+    if (kept.epoch !== saves.epoch || (!saves.held && kept.slices !== slices)) setKept({ slices, epoch: saves.epoch });
+    const { read, retry } = useStructure(kept, on);
+    // A re-read that failed, whole or in part, never takes the page (and what is being typed on it) away.
+    const [last, setLast] = useState<{ raw: StructureSubset; server: StructureSubset; begun: number; whole: boolean } | null>(null);
+    if (read.status === 'ok' && last?.raw !== read.data) {
+        const { chart: held, whole } = keepBlocks(last?.server ?? null, read.data);
+        // Part of it is older: the acts answered since that part was read are still drawn over it.
+        setLast({ raw: read.data, server: held, begun: whole ? read.begun : last?.begun ?? 0, whole });
+    }
+    const server = last?.server ?? null;
+    const begun = last?.begun ?? 0;
+    const landed = read.status === 'ok' ? read.data : null;
+    const landedAt = read.status === 'ok' ? read.begun : 0;
+    // As it is drawn, not after: a press the moment it shows is worked out on it.
+    useLayoutEffect(() => { if (landed) structureSaves.land(landed, landedAt); }, [landed, landedAt]);
+    useEffect(() => { if (read.status === 'error') structureSaves.missed(); }, [read]);
+    const chart = useMemo(() => (server ? structureSaves.over(saves, server, begun) : null), [saves, server, begun]);
+    const undeleted = useMemo(() => {
+        const entries = saves.entries.filter((e) => e.save.act !== 'delete');
+        return server && entries.length < saves.entries.length ? structureSaves.over({ ...saves, entries }, server, begun) : chart;
+    }, [saves, server, begun, chart]);
+    return { read, retry, chart, undeleted, server, stale: last !== null && (read.status === 'error' || !last.whole), saves, readsKey: kept };
 }
 
 export type StructureReadsKind = StructureReads['kind'];

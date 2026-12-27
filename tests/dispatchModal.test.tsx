@@ -126,8 +126,8 @@ describe('DispatchModal — the kit dialog, and who it offers', () => {
         renderModal();
         expect(dialog().open).toBe(true);
         expect(screen.getByText('Service request')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 2, name: 'Dispatch a crew' })).toBeInTheDocument();
-        expect(screen.getByText('Confirm replaces the crew with your selection. A crew on a filed request accepts it.')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: 'Dispatch crew' })).toBeInTheDocument();
+        expect(screen.getByText('Replaces the current crew. A filed request is accepted for them.')).toBeInTheDocument();
         expect(screen.getByTestId('dispatch-ref')).toHaveTextContent('REF-A1B2C3 · Medical');
 
         const names = optionNames();
@@ -148,7 +148,7 @@ describe('DispatchModal — the kit dialog, and who it offers', () => {
         return waitFor(() => {
             expect(screen.queryAllByRole('option')).toEqual([]);
             expect(offDutyExpander()).toBeNull();
-            expect(screen.getByText('Try clearing filters.')).toBeInTheDocument();
+            expect(screen.getByText('Clear filters.')).toBeInTheDocument();
         });
     });
 
@@ -246,7 +246,7 @@ describe('DispatchModal — one write on Dispatch', () => {
         h.confirm.mockReset();
         h.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
         await act(async () => { fireEvent(dialog(), new Event('cancel', { cancelable: true })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
         expect(onClose).not.toHaveBeenCalled();
         expect(dialog()).toBeInTheDocument();
         await act(async () => { fireEvent(dialog(), new Event('cancel', { cancelable: true })); });
@@ -262,7 +262,7 @@ describe('MemberPicker offDutyMode', () => {
         h.shifts = [];
         render(<MemberPicker assignedIds={new Set()} onToggle={async () => {}} offDutyMode="hidden" />);
         expect(screen.queryAllByRole('option')).toEqual([]);
-        expect(screen.getByText('No members are currently on duty.')).toBeInTheDocument();
+        expect(screen.getByText('No members on duty')).toBeInTheDocument();
         expect(offDutyExpander()).toBeNull();
         expect(screen.queryByText(/off-duty members from the/i)).toBeNull();
     });

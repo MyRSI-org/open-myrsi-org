@@ -47,27 +47,27 @@ const CAN_FOLLOW: ReadonlySet<string> = new Set(['quartermaster.place_pins']);
 
 /** What each step that writes the organisation's records does, in words. One without words here still runs, and is called what the last line says. */
 const WORDS: Readonly<Record<string, string>> = {
-    'tools.v16': 'Who can open each external link',
-    'roles.client_set': 'What clients can reach',
-    'help.v16': 'Who answers reports from members',
-    'people_ops.v16': 'Who holds each case in People Ops',
-    'personnel.deleted_handles': 'The names of deleted accounts',
-    'government.v16': 'What each government office can do',
-    'government.vacate_departed': 'Offices held by members who left',
-    'fleet.condition_carry': 'The condition of each ship',
-    'operations.ship_names': 'The ships named in operations',
-    'quartermaster.place_pins': 'Your places on the map',
-    'academy.v16': 'Academy courses waiting for review',
-    'marketplace.v16': 'Marketplace listings of members who left',
-    'console.branding_one_home': "Your organisation's name and look",
+    'tools.v16': 'External link access',
+    'roles.client_set': 'Client permissions',
+    'help.v16': 'Help report access',
+    'people_ops.v16': 'People Ops case access',
+    'personnel.deleted_handles': 'Names of deleted accounts',
+    'government.v16': 'Government office powers',
+    'government.vacate_departed': 'Offices of departed members',
+    'fleet.condition_carry': 'Ship conditions',
+    'operations.ship_names': 'Ship names in operations',
+    'quartermaster.place_pins': 'Storage place locations',
+    'academy.v16': 'Academy courses awaiting review',
+    'marketplace.v16': 'Marketplace listings of departed members',
+    'console.branding_one_home': 'Org name and branding',
 };
-const NOTICES = 'Notes for your members about what is new';
+const NOTICES = 'Release notices for members';
 const ADMIN_RIGHTS: FirstStep = {
-    id: 'open.admin_rights', words: 'What your admins can do', must: true, run: (from) => giveAdminNewRights(THE_ORG_ID, from),
+    id: 'open.admin_rights', words: 'Admin permissions', must: true, run: (from) => giveAdminNewRights(THE_ORG_ID, from),
 };
 
 /** First of all: until it is done, somebody who voted in 15.x could vote again. */
-const MOTION_VOTERS: FirstStep = { id: 'open.motion_voters', words: 'Who has voted in secret motions that are still open', must: true, run: listOpenMotionVoters };
+const MOTION_VOTERS: FirstStep = { id: 'open.motion_voters', words: 'Voter lists of open secret motions', must: true, run: listOpenMotionVoters };
 /** This edition's own steps, run whatever version the database came from. */
 const OWN: readonly FirstStep[] = [MOTION_VOTERS, ADMIN_RIGHTS];
 

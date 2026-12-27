@@ -46,9 +46,9 @@ export default function PermissionPicker({ open, title, consequence, options, ch
                     <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-dim" aria-hidden="true" />
                     <TextInput type="search" aria-label="Filter permissions" placeholder="Filter permissions" value={filter} onChange={(e) => setFilter(e.target.value)} className="pl-8 py-2 max-md:min-h-11" />
                 </div>
-                {limited && <p className="text-[12.5px] text-mute" data-testid="picker-limited">Only permissions your own set has are listed.</p>}
-                {full && <p role="status" className="text-[12.5px] text-warn" data-testid="picker-full">{`That's the most there can be (${max}). Take one away to add another.`}</p>}
-                {groups.length === 0 && <p className="text-[13px] text-mute">No permission matches.</p>}
+                {limited && <p className="text-[12.5px] text-mute" data-testid="picker-limited">Lists permissions in your own set only.</p>}
+                {full && <p role="status" className="text-[12.5px] text-warn" data-testid="picker-full">{`Limit reached (${max}).`}</p>}
+                {groups.length === 0 && <p className="text-[13px] text-mute">No results</p>}
                 {groups.map((g) => (
                     <section key={g.key} aria-labelledby={`${id}-${g.key}`}>
                         <div className="flex items-center gap-3">

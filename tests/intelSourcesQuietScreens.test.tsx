@@ -99,7 +99,7 @@ describe('Sources: agreement on one scale', () => {
         expect(off.textContent).toContain('Not enough overlap (6 shared, 10 needed)');
         expect(off.textContent).toContain('Loud feed');
         expect(off.textContent).not.toContain('95%');
-        expect(off.textContent).toContain('Not measured yet');
+        expect(off.textContent).toContain('Not measured');
         expect(screen.getByTestId('intel-sources-count').textContent).toBe(`5 sources · measured ${formatUserDate(MEASURED)}`);
     });
 
@@ -111,18 +111,18 @@ describe('Sources: agreement on one scale', () => {
         const band = drifts[0];
         expect(within(band).getByRole('heading').textContent).toBe('Lighthouse feed dropped to Review');
         expect(within(band).getByTestId('intel-source-drift-reason').textContent).toContain('on 5 of 12 shared subjects in 90 days');
-        expect(within(band).getByTestId('intel-source-drift-when').textContent).toBe(`Lowered a tier · ${formatUserDate(MEASURED)}`);
+        expect(within(band).getByTestId('intel-source-drift-when').textContent).toBe(`Tier lowered · ${formatUserDate(MEASURED)}`);
         await act(async () => { fireEvent.click(within(band).getByRole('button', { name: 'Restore Accepted' })); });
         expect(h.act).toHaveBeenCalledWith('intel:set_source_tier', { tier: 'accepted', partnerOrganizationId: 'p2' });
         await settle();
-        await act(async () => { fireEvent.click(within(screen.getByTestId('intel-source-drift')).getByRole('button', { name: 'Block it' })); });
+        await act(async () => { fireEvent.click(within(screen.getByTestId('intel-source-drift')).getByRole('button', { name: 'Block' })); });
         expect(h.act).toHaveBeenLastCalledWith('intel:set_source_tier', { tier: 'blocked', partnerOrganizationId: 'p2' });
     });
 
     it("once a band's act lands the band leaves on the re-read and focus goes to the page's heading, never the body", async () => {
         const sources = (h.reads.intel_sources as { intelSources: IntelSourceRow[] }).intelSources;
         const drifted = sources.find((r) => r.id === '2') as IntelSourceRow;
-        const heading = () => screen.getByRole('heading', { name: 'Who we take intel from' });
+        const heading = () => screen.getByRole('heading', { name: 'Sources' });
         // Restore: the server clears the drift (a hand-set tier), so the re-read has no band.
         render(<SourcesPage />);
         await settle();
@@ -139,7 +139,7 @@ describe('Sources: agreement on one scale', () => {
         h.reads.intel_sources = { intelSources: sources };
         render(<SourcesPage />);
         await settle();
-        const block = within(screen.getByTestId('intel-source-drift')).getByRole('button', { name: 'Block it' });
+        const block = within(screen.getByTestId('intel-source-drift')).getByRole('button', { name: 'Block' });
         block.focus();
         h.reads.intel_sources = { intelSources: sources.map((r) => (r === drifted ? { ...r, tier: 'blocked' } : r)) };
         await act(async () => { fireEvent.click(block); });
@@ -165,7 +165,7 @@ describe('Sources: agreement on one scale', () => {
         render(<SourcesPage />);
         await settle();
         const phone = screen.getAllByTestId('intel-source-phone').map((p) => p.textContent);
-        expect(phone).toEqual(['84% over 31 shared', '49.9% over 12 shared', 'Not enough overlap (6 shared, 10 needed)', 'Not enough overlap (7 shared, 10 needed)', 'Not measured yet']);
+        expect(phone).toEqual(['84% over 31 shared', '49.9% over 12 shared', 'Not enough overlap (6 shared, 10 needed)', 'Not enough overlap (7 shared, 10 needed)', 'Not measured']);
         const acts = screen.getAllByTestId('intel-source-phone-act');
         expect(acts).toHaveLength(5);
         for (const a of acts) expect(within(a).getByRole('button', { name: 'Block' })).toBeTruthy();
@@ -201,7 +201,7 @@ describe('Bulletins: in force as running time', () => {
         const widths = rows.map((r) => parseFloat((r.querySelector('[data-scale-fill]') as HTMLElement).style.width));
         expect(widths[0]).toBeLessThan(widths[1]);
         expect(screen.getByTestId('intel-bulletins-open').textContent).toContain('Standing picket');
-        expect(screen.getByTestId('intel-bulletins-open').textContent).toContain('No window set');
+        expect(screen.getByTestId('intel-bulletins-open').textContent).toContain('No expiry');
         expect(screen.getByTestId('intel-bulletins-next').textContent).toContain('Vanta Reach interdiction');
         expect(screen.getAllByTestId('intel-bulletin').map((c) => c.getAttribute('data-bulletin'))).toEqual(['soon', 'late', 'open']);
         expect(screen.getAllByTestId('intel-bulletin-left').map((l) => l.textContent)).toEqual(['45m', '2h']);
@@ -245,9 +245,9 @@ describe('Bulletins: in force as running time', () => {
         await settle();
         expect(screen.getByTestId('intel-bulletins-in-force-count').textContent).toBe('100+ bulletins live');
         expect(screen.queryByTestId('intel-bulletins-next')).toBeNull();
-        expect(screen.getByTestId('intel-bulletins-scale').getAttribute('aria-label')).toBe('Of the 100 newest live bulletins, the soonest to go dark first');
+        expect(screen.getByTestId('intel-bulletins-scale').getAttribute('aria-label')).toBe('Newest 100 live bulletins, by expiry');
         expect(screen.getByText('Live bulletins').parentElement?.textContent).toContain('100+ bulletins live');
-        expect(screen.getByText('Showing the 100 newest live bulletins.')).toBeTruthy();
+        expect(screen.getByText('Newest 100 only')).toBeTruthy();
         cleanup();
         // The same rows read whole: the count is exact and the soonest is named.
         h.reads['intel_bulletins&state=live'] = { intelBulletins: rows, intelBulletinsNext: null };
@@ -255,7 +255,7 @@ describe('Bulletins: in force as running time', () => {
         await settle();
         expect(screen.getByTestId('intel-bulletins-in-force-count').textContent).toBe('100 bulletins live');
         expect(screen.getByTestId('intel-bulletins-next').textContent).toContain('Bulletin 0');
-        expect(screen.queryByText('Showing the 100 newest live bulletins.')).toBeNull();
+        expect(screen.queryByText('Newest 100 only')).toBeNull();
     });
 
     it("acts only where the rules allow: an ally's copy is seen, never renewed or ended; Renew stops after two unsighted renewals; Delete is intel:manage's", async () => {
@@ -270,9 +270,9 @@ describe('Bulletins: in force as running time', () => {
         const acts = (id: string) => within(document.querySelector(`[data-testid="intel-bulletin"][data-bulletin="${id}"]`) as HTMLElement)
             .getByTestId('intel-bulletin-acts').querySelectorAll('button');
         const words = (id: string) => [...acts(id)].map((b) => b.textContent);
-        expect(words('own')).toEqual(['Seen it', 'Renew', 'End now']);
-        expect(words('ally')).toEqual(['Seen it']);
-        expect(words('tired')).toEqual(['Seen it', 'End now']);
+        expect(words('own')).toEqual(['Confirm sighting', 'Renew', 'End']);
+        expect(words('ally')).toEqual(['Confirm sighting']);
+        expect(words('tired')).toEqual(['Confirm sighting', 'End']);
         // Who it is shared with only as the read says it: allies, never a name.
         expect(screen.getByTestId('intel-bulletin-shared').textContent).toBe('Shared with allies');
         cleanup();
@@ -280,9 +280,9 @@ describe('Bulletins: in force as running time', () => {
         h.perms = new Set(['intel:view', 'intel:create', 'intel:verify', 'intel:manage']);
         render(<BulletinsPage />);
         await settle();
-        expect(words('own')).toEqual(['Seen it', 'Renew', 'End now', 'Delete']);
-        expect(words('tired')).toEqual(['Seen it', 'Renew', 'End now', 'Delete']);
-        await act(async () => { fireEvent.click([...acts('own')].find((b) => b.textContent === 'End now') as HTMLElement); });
+        expect(words('own')).toEqual(['Confirm sighting', 'Renew', 'End', 'Delete']);
+        expect(words('tired')).toEqual(['Confirm sighting', 'Renew', 'End', 'Delete']);
+        await act(async () => { fireEvent.click([...acts('own')].find((b) => b.textContent === 'End') as HTMLElement); });
         expect(h.act).toHaveBeenCalledWith('intel:end_bulletin', { bulletinId: 'own' });
     });
 });
@@ -324,10 +324,10 @@ describe('Bulletins and advisories: tabs, never stacked', () => {
         const clock = (id: string) => within(cards.find((c) => c.getAttribute('data-advisory') === id) as HTMLElement).getByTestId('intel-advisory-review-left').textContent;
         expect(clock('soon')).toBe('5 days left');
         expect(clock('far')).toBe('23 days left');
-        expect(clock('late')).toBe('2 days past due');
+        expect(clock('late')).toBe('2 days overdue');
         expect(screen.getAllByTestId('intel-advisory-marking').map((m) => m.textContent)).toEqual(['INTERNAL', 'INTERNAL', 'INTERNAL']);
         // The acts as today: Keep only within seven days of the review, never on one further out.
-        const keep = (id: string) => within(cards.find((c) => c.getAttribute('data-advisory') === id) as HTMLElement).queryByRole('button', { name: 'Keep' });
+        const keep = (id: string) => within(cards.find((c) => c.getAttribute('data-advisory') === id) as HTMLElement).queryByRole('button', { name: 'Renew' });
         expect(keep('soon')).not.toBeNull();
         expect(keep('late')).not.toBeNull();
         expect(keep('far')).toBeNull();
@@ -366,10 +366,10 @@ describe('Bulletins and advisories: tabs, never stacked', () => {
         const card = (id: string) => within(screen.getAllByTestId('intel-advisory').find((c) => c.getAttribute('data-advisory') === id) as HTMLElement);
         expect(card('p').queryByTestId('intel-advisory-review-left')).toBeNull();
         expect(card('p').queryByText(/past due/i)).toBeNull();
-        expect(card('p').queryByRole('button', { name: 'Keep' })).toBeNull();
+        expect(card('p').queryByRole('button', { name: 'Renew' })).toBeNull();
         expect(card('p').getByText(/From Polaris feed/)).toBeTruthy();
         // Our own, as late, still runs its clock.
-        expect(card('late').getByTestId('intel-advisory-review-left').textContent).toBe('12 days past due');
+        expect(card('late').getByTestId('intel-advisory-review-left').textContent).toBe('12 days overdue');
     });
 
     it('the review clock runs on an open page: due two hours after it opened, three hours on it reads past due', async () => {
@@ -387,14 +387,14 @@ describe('Bulletins and advisories: tabs, never stacked', () => {
         await act(async () => { fireEvent.click(screen.getByTestId('intel-bulletins-tab-advisories')); });
         await settle();
         const card = () => within(screen.getByTestId('intel-advisory'));
-        expect(card().getByTestId('intel-advisory-review-left').textContent).toBe('Under a day left');
-        expect(card().queryAllByText('Past due')).toHaveLength(0);
+        expect(card().getByTestId('intel-advisory-review-left').textContent).toBe('Due today');
+        expect(card().queryAllByText('Overdue')).toHaveLength(0);
         // No re-render asked for: the minute clock alone turns it.
         await act(async () => { vi.advanceTimersByTime(3 * 3_600_000); });
-        expect(card().getByTestId('intel-advisory-review-left').textContent).toBe('Past due');
+        expect(card().getByTestId('intel-advisory-review-left').textContent).toBe('Overdue');
         // The Past due chip as well as the clock's own words.
-        expect(card().getAllByText('Past due')).toHaveLength(2);
-        expect(card().queryByRole('button', { name: 'Keep' })).not.toBeNull();
+        expect(card().getAllByText('Overdue')).toHaveLength(2);
+        expect(card().queryByRole('button', { name: 'Renew' })).not.toBeNull();
     });
 
     it('a reader without intel:view gets no tabs and no advisories at all', async () => {

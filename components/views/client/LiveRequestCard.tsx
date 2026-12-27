@@ -35,9 +35,9 @@ const LiveRequestCard: React.FC<LiveRequestCardProps> = ({ request, orgName, vie
     const since = onTheWaySince(request);
 
     return (
-        <Panel as="section" padding="none" aria-label="Your open request" data-testid="open-request" className="shadow-lift">
+        <Panel as="section" padding="none" aria-label="Open request" data-testid="open-request" className="shadow-lift">
             <div className="flex flex-wrap items-center gap-3 border-b border-line-2 bg-panel-2 px-5 py-3 md:px-6">
-                <MonoLabel size="sm" tone="mute" weight="semibold">Your open request</MonoLabel>
+                <MonoLabel size="sm" tone="mute" weight="semibold">Open request</MonoLabel>
                 <StatusChip word={requestWord(request)} size="sm" />
                 <span className="ml-auto font-mono text-[12px] text-dim" data-testid="open-request-ref">REF-{shortRef(request.id)}</span>
             </div>
@@ -76,7 +76,7 @@ const LiveRequestCard: React.FC<LiveRequestCardProps> = ({ request, orgName, vie
                             <figure className="rounded-lg border border-line-2 bg-panel-2 px-4 py-3" data-testid="last-words">
                                 <blockquote className="font-serif text-[17px] leading-[1.5] text-ink whitespace-pre-wrap text-pretty">{words.note}</blockquote>
                                 <figcaption className="mt-1.5 text-note text-mute">
-                                    {words.who} said to you · <time dateTime={words.at}>{timeAgo(words.at, nowMs)}</time>
+                                    {words.who} message · <time dateTime={words.at}>{timeAgo(words.at, nowMs)}</time>
                                 </figcaption>
                             </figure>
                         )}
@@ -85,7 +85,7 @@ const LiveRequestCard: React.FC<LiveRequestCardProps> = ({ request, orgName, vie
 
                 <div className="flex flex-col gap-2">
                     <ActionButton onClick={onOpen} className="w-full" trailing={<i className="fa-solid fa-arrow-right text-[11px]" aria-hidden="true" />}>
-                        Open the request
+                        Open request
                     </ActionButton>
                 </div>
             </div>

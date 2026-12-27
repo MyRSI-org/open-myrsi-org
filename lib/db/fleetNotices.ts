@@ -50,8 +50,8 @@ export function notifyBookingRequest(organizationId: string, p: { bookingId: str
         source: FLEET_BOOKING_SOURCE,
         sourceId: p.bookingId,
         type: BOOKING_REQUEST_TYPE,
-        title: `A fleet officer asked to book ${p.hullLabel}`,
-        body: 'Open it to say yes or no. Nothing is booked until you answer.',
+        title: `Booking request for ${p.hullLabel}`,
+        body: 'Approve or decline the request.',
         link: hullLink(p.userShipId),
         metadata: { userShipId: p.userShipId },
     }));
@@ -70,9 +70,9 @@ export async function resolveBookingRequest(organizationId: string, bookingId: s
 export type RequestOutcome = 'approved' | 'declined' | 'lapsed' | 'withdrawn';
 
 const OUTCOME_TITLE: Readonly<Record<Exclude<RequestOutcome, 'withdrawn'>, string>> = {
-    approved: 'Your booking request was approved',
-    declined: 'Your booking request was declined',
-    lapsed: 'Your booking request lapsed unanswered',
+    approved: 'Booking request approved',
+    declined: 'Booking request declined',
+    lapsed: 'Booking request expired',
 };
 
 /** 2 — the officer who asked, told how it ended. */
@@ -87,7 +87,7 @@ export function notifyRequestOutcome(organizationId: string, p: { bookingId: str
         sourceId: p.bookingId,
         type: 'fleet_booking_outcome',
         title: OUTCOME_TITLE[p.outcome],
-        body: 'Open the bookings to see the week.',
+        body: 'View it in Bookings.',
         link: bookingsLink,
         push: false,
     }));
@@ -104,8 +104,8 @@ export function notifyAskClaim(organizationId: string, p: { ownerIds: number[]; 
         source: FLEET_ASK_SOURCE,
         sourceId: p.subjectKey,
         type: 'fleet_ask_claim',
-        title: p.hullLabel ? `Fleet staff asked if you would pledge ${p.hullLabel}` : 'Fleet staff asked if you would pledge a ship',
-        body: p.hullLabel ? `Open ${p.hullLabel} to choose. Saying no tells nobody.` : 'Open your hangar to choose. Saying no tells nobody.',
+        title: p.hullLabel ? `Pledge request for ${p.hullLabel}` : 'Pledge request',
+        body: 'Declining is private.',
         link: p.userShipId ? hullLink(p.userShipId) : hangarLink,
         push: false,
     }));
@@ -115,18 +115,18 @@ export type HullChange = 'condition' | 'berth' | 'group' | 'booking_cancelled' |
     | 'repair_raised' | 'repaired';
 
 const CHANGE_TITLE: Readonly<Record<HullChange, (hull: string) => string>> = {
-    condition: (h) => `Fleet staff changed the condition of ${h}`,
-    berth: (h) => `Fleet staff moved ${h} to another berth`,
-    group: (h) => `Fleet staff placed ${h} in a fleet group`,
-    booking_cancelled: (h) => `A booking of ${h} was cancelled`,
+    condition: (h) => `${h}: condition changed`,
+    berth: (h) => `${h}: berth changed`,
+    group: (h) => `${h}: added to a fleet group`,
+    booking_cancelled: (h) => `${h}: booking cancelled`,
     // Staff lend a member's Loan out hull on that standing consent, record its return, or name who has a carried one.
-    lent: (h) => `Fleet staff lent ${h}`,
-    returned: (h) => `Fleet staff recorded ${h} back`,
-    borrower_recorded: (h) => `Fleet staff recorded who has ${h}`,
-    claim_settled: (h) => `Fleet staff settled the claim on ${h}`,
+    lent: (h) => `${h}: lent out`,
+    returned: (h) => `${h}: returned from loan`,
+    borrower_recorded: (h) => `${h}: borrower recorded`,
+    claim_settled: (h) => `${h}: claim settled`,
     // Someone else (fleet staff, or its borrower) reported damage on the hull, or closed its repair.
-    repair_raised: (h) => `Damage was reported on ${h}`,
-    repaired: (h) => `${h} was repaired`,
+    repair_raised: (h) => `${h}: damage reported`,
+    repaired: (h) => `${h}: repaired`,
 };
 
 /** 4 — someone else changed your hull. */
@@ -140,7 +140,7 @@ export function notifyHullChanged(organizationId: string, p: { ownerId: number; 
         sourceId: String(p.userShipId),
         type: 'fleet_hull_changed',
         title: CHANGE_TITLE[p.change](p.hullLabel),
-        body: 'Open it to see the change and who made it.',
+        body: 'Changed by fleet staff. View it for details.',
         link: hullLink(p.userShipId),
         push: false,
     }));
@@ -157,7 +157,7 @@ export function notifyCoverLapse(organizationId: string, p: { to: { users: numbe
         sourceId: `${p.userShipId}:${p.coverUntil}`,
         type: 'fleet_cover',
         title: p.stage === 'soon' ? `Cover on ${p.hullLabel} lapses on ${p.coverUntil}` : `Cover on ${p.hullLabel} lapses today`,
-        body: p.stage === 'soon' ? 'You will be told once more, on the day. Update it on the hull if you renewed.' : 'Update it on the hull if you renewed.',
+        body: p.stage === 'soon' ? 'If you have renewed, update the cover date on the hull.' : 'If you have renewed, update the cover date on the hull.',
         link: hullLink(p.userShipId),
         push: false,
     }));
@@ -174,8 +174,8 @@ export function notifyHullGone(organizationId: string, p: { bookerIds: number[] 
         category: 'ops_duty',
         source: FLEET_HULL_SOURCE,
         type: 'fleet_hull_gone',
-        title: 'A ship you booked or asked for left the register',
-        body: 'Its bookings and requests ended. Open the bookings to find another.',
+        title: 'A ship you booked is no longer available',
+        body: 'Its bookings and requests were cancelled.',
         link: bookingsLink,
         push: false,
     }));
@@ -192,21 +192,21 @@ export const LOAN_DUE_TYPE = 'fleet_loan_due';
 export type LoanNotice = 'out' | 'nudge' | 'extended' | 'ended' | 'overdue';
 
 const LOAN_NOTICE: Readonly<Record<LoanNotice, { type: string; push: boolean; title: (h: string) => string; body: string }>> = {
-    out: { type: 'fleet_loan_out', push: true, title: (h) => `${h} was lent to you`, body: 'Open it to see when it is due back.' },
+    out: { type: 'fleet_loan_out', push: true, title: (h) => `${h} was lent to you`, body: 'View it for the due date.' },
     // The loan clock (sweeps/fleet.ts half 4): once, when the due date passes with the hull not back.
-    overdue: { type: 'fleet_loan_overdue', push: true, title: (h) => `${h} is due back`, body: 'Its due date has passed. Bring it back, or ask for more time.' },
-    nudge: { type: 'fleet_loan_nudge', push: true, title: (h) => `A reminder: ${h} is due back`, body: 'Open it to see when it is due.' },
-    extended: { type: 'fleet_loan_extended', push: false, title: (h) => `Your loan of ${h} was extended`, body: 'Open it to see the new date.' },
-    ended: { type: 'fleet_loan_ended', push: false, title: (h) => `${h} was retired, so your loan of it ended`, body: 'Nothing for you to do.' },
+    overdue: { type: 'fleet_loan_overdue', push: true, title: (h) => `${h} is due back`, body: 'The due date has passed. Return it or request an extension.' },
+    nudge: { type: 'fleet_loan_nudge', push: true, title: (h) => `Reminder: ${h} is due back`, body: 'View it for the due date.' },
+    extended: { type: 'fleet_loan_extended', push: false, title: (h) => `Loan of ${h} extended`, body: 'View it for the new due date.' },
+    ended: { type: 'fleet_loan_ended', push: false, title: (h) => `Loan of ${h} ended: ship retired`, body: 'No action is needed.' },
 };
 
 /** A borrower who may not open the hull (`hullLabel` null: its owner gone, or it is hidden from them) is told without its name or link. */
 const LOAN_NOTICE_UNNAMED: Readonly<Record<LoanNotice, { title: string; body: string }>> = {
-    out: { title: 'A ship was lent to you', body: 'Ask fleet staff for the details.' },
-    overdue: { title: 'A ship you borrowed is due back', body: 'Its due date has passed. Bring it back, or ask fleet staff for more time.' },
-    nudge: { title: 'A reminder: a ship you borrowed is due back', body: 'Bring it back, or ask fleet staff for more time.' },
-    extended: { title: 'Your loan of a ship was extended', body: 'Ask fleet staff for the new date.' },
-    ended: { title: 'A ship you borrowed was retired, so your loan of it ended', body: 'Nothing for you to do.' },
+    out: { title: 'A ship was lent to you', body: 'Ask fleet staff for details.' },
+    overdue: { title: 'A ship you borrowed is due back', body: 'The due date has passed. Return it, or ask fleet staff for an extension.' },
+    nudge: { title: 'Reminder: a ship you borrowed is due back', body: 'Return it, or ask fleet staff for an extension.' },
+    extended: { title: 'Ship loan extended', body: 'Ask fleet staff for the new due date.' },
+    ended: { title: 'Ship loan ended: ship retired', body: 'No action is needed.' },
 };
 
 /** The borrower, told (never the actor: the caller leaves them out). */
@@ -264,8 +264,8 @@ export async function oweLoanDue(organizationId: string, p: { loanId: string; us
         source: FLEET_LOAN_SOURCE,
         sourceId: p.loanId,
         type: LOAN_DUE_TYPE,
-        title: p.hullLabel ? `${p.hullLabel} is not back from its loan` : 'A ship on loan is not back',
-        body: 'Its due date has passed. Record its return, or extend the loan.',
+        title: p.hullLabel ? `${p.hullLabel} is overdue from loan` : 'A ship on loan is overdue',
+        body: 'Record the return or extend the loan.',
         link: hullLink(p.userShipId),
         metadata: { userShipId: p.userShipId },
     }));
@@ -344,8 +344,8 @@ export function notifyLoanOverdueStaff(organizationId: string, p: { loanId: stri
         source: FLEET_LOAN_SOURCE,
         sourceId: p.loanId,
         type: 'fleet_loan_overdue_staff',
-        title: 'A ship on loan is three days overdue',
-        body: 'Open it to see the loan.',
+        title: 'A ship on loan is 3 days overdue',
+        body: 'View the loan.',
         link: hullLink(p.userShipId),
         push: false,
         ...(p.excludeUserIds.length > 0 ? { excludeUserIds: p.excludeUserIds } : {}),
@@ -362,8 +362,8 @@ export function notifyClaimSettled(organizationId: string, p: { userShipId: numb
         source: FLEET_HULL_SOURCE,
         sourceId: String(p.userShipId),
         type: 'fleet_claim_settled',
-        title: `The claim on ${p.hullLabel} settled`,
-        body: 'It is back as flyable.',
+        title: `${p.hullLabel}: claim settled`,
+        body: 'The ship is flyable.',
         link: hullLink(p.userShipId),
         push: false,
     }));
@@ -383,8 +383,8 @@ export function notifyBorrowerGone(organizationId: string, p: { to: { users: [nu
         category: 'about_me',
         source: FLEET_LOAN_SOURCE,
         type: 'fleet_loan_borrower_gone',
-        title: one ? `The member who has ${one.hullLabel} left the org` : `The member who borrowed ${p.hulls.length} ships left the org`,
-        body: 'The loan stays open. Record the return when it is back.',
+        title: one ? `The borrower of ${one.hullLabel} left the org` : `The borrower of ${p.hulls.length} ships left the org`,
+        body: 'The loan is still open. Record the return when the ship is back.',
         link: one ? hullLink(one.userShipId) : hangarLink,
         push: false,
     }));
@@ -419,7 +419,7 @@ export async function oweRepair(organizationId: string, p: { repairId: string; u
         sourceId: p.repairId,
         type: REPAIR_OWED_TYPE,
         title: p.hullLabel ? `${p.hullLabel} needs a repair` : 'A ship needs a repair',
-        body: 'Nobody has the job yet. Open it to take it or give it to someone.',
+        body: 'The repair is unassigned.',
         link: hullLink(p.userShipId),
         push: false,
         metadata: { userShipId: p.userShipId },
@@ -454,8 +454,8 @@ export function notifyRepairAssigned(organizationId: string, p: { assigneeId: nu
         source: FLEET_REPAIR_SOURCE,
         sourceId: p.repairId,
         type: 'fleet_repair_assigned',
-        title: p.hullLabel ? `The repair of ${p.hullLabel} is yours` : 'A repair job is yours',
-        body: 'Open it to see what is wrong.',
+        title: p.hullLabel ? `Repair of ${p.hullLabel} assigned to you` : 'Repair job assigned to you',
+        body: 'View it for the damage report.',
         link: hullLink(p.userShipId),
         push: false,
     }));
@@ -486,8 +486,8 @@ export function notifyBorrowerOrgGone(organizationId: string, p: { to: { users: 
         category: 'about_me',
         source: FLEET_LOAN_SOURCE,
         type: 'fleet_loan_partner_gone',
-        title: one ? `The allied org that has ${one.hullLabel} left` : `The allied org that borrowed ${p.hulls.length} ships left`,
-        body: 'The loan stays open. Record the return when it is back.',
+        title: one ? `The allied org borrowing ${one.hullLabel} has left` : `The allied org borrowing ${p.hulls.length} ships has left`,
+        body: 'The loan is still open. Record the return when the ship is back.',
         link: one ? hullLink(one.userShipId) : hangarLink,
         push: false,
     }));
@@ -518,8 +518,8 @@ export function notifyDiagramUnachievable(organizationId: string, p: { diagramId
         source: FLEET_DIAGRAM_SOURCE,
         sourceId: p.diagramId,
         type: DIAGRAM_UNACHIEVABLE_TYPE,
-        title: "A diagram for an upcoming operation can't be flown as drawn",
-        body: 'Open it to see which ships stop it.',
+        title: "A diagram for an upcoming operation has unavailable ships",
+        body: 'View the diagram for details.',
         link: `?view=fleet&page=diagrams&diagram=${p.diagramId}`,
         push: false,
     }));

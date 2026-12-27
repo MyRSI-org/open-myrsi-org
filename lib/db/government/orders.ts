@@ -66,14 +66,14 @@ export interface OrderWriteResult {
 
 /** The words an order's scope and a revoke refuse with (409 or 400), never a 500. */
 export const ORDER_WORDS = Object.freeze({
-    scopeRequired: 'Choose who the order applies to: everyone, or named units.',
-    scopeBoth: 'An order applies to everyone or to named units, not both.',
-    scopeTooMany: 'Name at most 50 units.',
+    scopeRequired: 'Select who the order applies to: everyone or selected units.',
+    scopeBoth: 'An order applies to everyone or to selected units, not both.',
+    scopeTooMany: 'Select up to 50 units.',
     scopeUnderAll: 'An order to everyone already reaches every unit.',
-    scopeUnderTooMany: 'With the units under them, that is more than 50 units. Name fewer.',
-    publishNoScope: 'Name the units this order applies to before you issue it.',
-    revokeReason: 'Give a reason for revoking it.',
-    revokeReasonTooLong: `Keep the reason to ${GOV_REASON_MAX} characters.`,
+    scopeUnderTooMany: 'Over 50 units including subunits. Select fewer.',
+    publishNoScope: 'Select the units this order applies to before issuing it.',
+    revokeReason: 'Enter a reason for revoking the order.',
+    revokeReasonTooLong: `The reason can be ${GOV_REASON_MAX} characters at most.`,
     revokeDraft: 'A draft is not in force. Delete it instead.',
     revokeExpired: 'This order has already expired.',
     revokeRevoked: 'This order has already been revoked.',

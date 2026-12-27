@@ -25,7 +25,7 @@ export interface RatingDialProps {
 
 export default function RatingDial({ mean, count, size = 64, detail, className = '' }: RatingDialProps) {
     const state = ratingDialState(mean, count);
-    const words = state.kind === 'rated' ? ratedContractsWords(state.count) : state.kind === 'none' ? 'No ratings yet' : 'Not counted';
+    const words = state.kind === 'rated' ? ratedContractsWords(state.count) : state.kind === 'none' ? 'No ratings' : 'Unavailable';
     return (
         <div data-rating={state.kind} className={cx('flex min-w-0 items-center', size === 28 ? 'gap-2' : 'gap-3', className)}>
             {state.kind === 'rated' && (

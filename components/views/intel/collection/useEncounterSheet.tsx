@@ -53,8 +53,8 @@ export function useSeenNow(): { may: boolean; pending: ReadonlySet<string>; file
 
     const undo = useCallback((reportId: string) => {
         intelAct('intel:withdraw_report', { reportId })
-            .then(() => addToast('Encounter taken back', null, '', { variant: 'success', description: 'It stays on the file as withdrawn.' }))
-            .catch((err: unknown) => addToast('It was not taken back', null, '', { variant: 'error', description: wordsOf(err, 'Try again from the subject\'s file.') }));
+            .then(() => addToast('Encounter withdrawn', null, '', { variant: 'success', description: 'Kept on the file as withdrawn.' }))
+            .catch((err: unknown) => addToast('Not withdrawn', null, '', { variant: 'error', description: wordsOf(err, 'Try again from the subject\'s file.') }));
     }, [addToast]);
 
     const file = useCallback((c: SeenNowContext) => {
@@ -75,11 +75,11 @@ export function useSeenNow(): { may: boolean; pending: ReadonlySet<string>; file
                 const where = place && 'text' in place ? ` at ${place.text}` : place && 'name' in place ? ` at ${place.name}` : '';
                 addToast('Encounter logged', <i className="fa-solid fa-eye" />, '', {
                     variant: 'success',
-                    description: `${handle}, seen now${where}. It waits for an officer to accept it.`,
+                    description: `${handle}, seen now${where}. Pending officer review.`,
                     ...(id ? { action: { label: 'Undo', onClick: () => undo(id) } } : {}),
                 });
             })
-            .catch((err: unknown) => addToast('It was not logged', null, '', { variant: 'error', description: wordsOf(err, 'Try again.') }))
+            .catch((err: unknown) => addToast('Not logged', null, '', { variant: 'error', description: wordsOf(err, 'Try again.') }))
             .finally(() => {
                 inFlightRef.current.delete(key);
                 setPending(new Set(inFlightRef.current));

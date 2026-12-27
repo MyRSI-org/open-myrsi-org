@@ -32,7 +32,7 @@ const STOCK = 42;
 const OTHER_STOCK = 43;
 const FOREIGN_STOCK = 44;
 const MEMBER_LISTING = 'ab000000-0000-4000-8000-0000000000a1';
-const LINK_NEEDS_ORG = { clientCode: 'LINK_NEEDS_ORG', httpStatus: 409, message: 'Org stock is sold by the org. Choose the org as the seller.' };
+const LINK_NEEDS_ORG = { clientCode: 'LINK_NEEDS_ORG', httpStatus: 409, message: 'Org stock can only be sold by the org. Set the seller to the org.' };
 const holder = (permissions: string[] = ['marketplace:sell_as_org', 'warehouse:manage']) => ({ organizationId: ORG_A, userId: A_HOLDER_1, permissions });
 const memberListing = () => h.db.tables.marketplace_listings.find((l) => l.id === MEMBER_LISTING)!;
 const orgListing = () => h.db.tables.marketplace_listings.find((l) => l.id === L_ORG)!;

@@ -176,7 +176,7 @@ describe('the address bar', () => {
         setUrl(`/?view=operation-detail&operation=${OP1}&tab=live`);
         render(<Authed />);
         await waitFor(() => expect(text('view')).toBe('operations'));
-        expect(addToast).toHaveBeenCalledWith('That operation could not be opened', expect.anything(), '', expect.objectContaining({ description: 'It may no longer exist, or it is outside what you can see.' }));
+        expect(addToast).toHaveBeenCalledWith("Couldn't open operation", expect.anything(), '', expect.objectContaining({ description: "Not found, or you don't have access." }));
         await waitFor(() => expect(here()).toBe('/?view=operations'));
     });
 
@@ -184,7 +184,7 @@ describe('the address bar', () => {
         gate.perms = new Set();
         setUrl(`/?view=operation-detail&operation=${OP1}`);
         render(<Authed />);
-        await waitFor(() => expect(addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.anything()));
+        await waitFor(() => expect(addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.anything()));
         expect(getOperation).not.toHaveBeenCalled();
     });
 
@@ -262,7 +262,7 @@ describe('the bell', () => {
         render(<Authed />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'bell' })); });
         await waitFor(() => expect(text('view')).toBe('operations'));
-        expect(addToast).toHaveBeenCalledWith("That can't be opened from here. It may be outside what you can see.", null, '', expect.anything());
+        expect(addToast).toHaveBeenCalledWith("Couldn't open this link. You may not have access.", null, '', expect.anything());
         expect(getServiceRequest).not.toHaveBeenCalled();
     });
 });

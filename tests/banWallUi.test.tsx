@@ -48,13 +48,13 @@ describe('16b: the four facts, and how far it reaches', () => {
     it('a permanent ban says permanent: what happened, the reason, who decided, when, how long, the reach; no countdown', () => {
         wall();
         expect(screen.getByTestId('ban-wall-kind')).toHaveTextContent(`Org ban · ${ORG}`);
-        expect(screen.getByRole('heading', { name: `${ORG} has locked you out.` })).toBeInTheDocument();
-        expect(screen.getByTestId('ban-wall-reach')).toHaveTextContent('This is one organisation’s decision.');
+        expect(screen.getByRole('heading', { name: `You are banned from ${ORG}.` })).toBeInTheDocument();
+        expect(screen.getByTestId('ban-wall-reach')).toHaveTextContent('This ban applies to this org only. Other orgs are not affected or notified.');
         const facts = screen.getByTestId('ban-wall-facts');
         expect(within(facts).getByText(NOTICE.reason)).toBeInTheDocument();
         expect(facts).toHaveTextContent('Decided byRenna Ostwald');
         expect(facts).toHaveTextContent('Date11 Sep 2026, 21:14');
-        expect(facts).toHaveTextContent('DurationPermanent. This ban has no end date.');
+        expect(facts).toHaveTextContent('DurationPermanent');
         expect(screen.queryByTestId('ban-wall-clock')).toBeNull();
         expect(screen.queryByTestId('ban-wall-check')).toBeNull();
         expect(routes()).toEqual(['appeal', 'delete', 'signout']);
@@ -69,9 +69,9 @@ describe('16b: the four facts, and how far it reaches', () => {
 describe('The countdown never declares itself spent', () => {
     it('a timed ban counts down in words, and once its end date passes says so and offers to check again, never that it ended', async () => {
         wall({ expiresAt: '2026-09-16T13:30:30.000Z' });
-        expect(screen.getByRole('heading', { name: `${ORG} has locked you out until 16 Sep.` })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: `You are banned from ${ORG} until 16 Sep.` })).toBeInTheDocument();
         const clock = screen.getByTestId('ban-wall-clock');
-        expect(clock).toHaveTextContent('1 hour, 30 minutes left on this org’s clock. When it runs out, check again to find out whether it has ended.');
+        expect(clock).toHaveTextContent('1 hour, 30 minutes left. After that, check again.');
         expect(clock.textContent).not.toMatch(/\d{2}:\d{2}:\d{2}|\dd /);
         expect(screen.queryByTestId('ban-wall-check')).toBeNull();
         act(() => { vi.advanceTimersByTime(2 * 3_600_000); });
@@ -89,7 +89,7 @@ describe('The countdown never declares itself spent', () => {
         expect(countdownWords(13 * 86_400_000 + 4 * 3_600_000 + 22 * 60_000)).toBe('13 days, 4 hours');
         expect(countdownWords(3_600_000)).toBe('1 hour');
         expect(countdownWords(22 * 60_000 + 5_000)).toBe('22 minutes');
-        expect(countdownWords(30_000)).toBe('Less than a minute');
+        expect(countdownWords(30_000)).toBe('Under 1 minute');
     });
 });
 
@@ -97,8 +97,8 @@ describe('"Pending review" is derived from the appeal\'s real state', () => {
     it('an open appeal is said from appealStatus, with its day count; no appeal says none of it', () => {
         wall({ appealStatus: 'pending', canAppeal: false, appealedAt: '2026-09-12T08:00:00.000Z' });
         expect(screen.getByTestId('ban-wall-kind')).toHaveTextContent('Org ban · appeal open');
-        expect(screen.getByRole('heading', { name: `${ORG} has locked you out. Your appeal is open.` })).toBeInTheDocument();
-        expect(screen.getByTestId('ban-wall-facts')).toHaveTextContent('Your appealSubmitted 12 Sep · waiting for a decision · day 5');
+        expect(screen.getByRole('heading', { name: `You are banned from ${ORG}. Appeal open.` })).toBeInTheDocument();
+        expect(screen.getByTestId('ban-wall-facts')).toHaveTextContent('AppealSubmitted 12 Sep · awaiting decision · day 5');
         expect(routes()).toEqual(['delete', 'signout']);
         expect(body()).toHaveTextContent('Appeal submitted 12 Sep');
         cleanup();
@@ -132,7 +132,7 @@ describe('An open appeal does not soften the ban', () => {
         expect(withAppeal.clock[0]).toBe(without.clock[0]);
         wall({ ...timed, appealStatus: 'pending', canAppeal: false, appealedAt: '2026-09-12T08:00:00.000Z' });
         expect(screen.getByTestId('ban-wall-clock')).toHaveTextContent(WALL_APPEAL_STANDS);
-        expect(screen.getByText(/Still yours to do\. It does not withdraw your appeal or lift the ban\./)).toBeInTheDocument();
+        expect(screen.getByText(/Doesn’t withdraw your appeal or lift the ban\./)).toBeInTheDocument();
     });
 });
 

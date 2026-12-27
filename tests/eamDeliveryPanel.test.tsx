@@ -4,11 +4,11 @@ import { render, screen, within, act, fireEvent, cleanup } from '@testing-librar
 import { FakeEamServer, person, thread, uuid } from './fixtures/eamFakeServer';
 
 // =============================================================================
-// "Who didn't get it", the real panel over the real api service, against a fake of the server's
+// "Delivery", the real panel over the real api service, against a fake of the server's
 // `eam_delivery` read (tests/fixtures/eamFakeServer.ts). What this pins.
 //   - four EXACT counts from the server (never a page's), the not-reached rows first;
 //   - Past a page, "Show more" reads the next keyset page with the cursor as written.
-//   - "On a net?" only when the server says the viewer may read it; "Call them on voice." with it;
+//   - "On a net" only when the server says the viewer may read it; "Call them on voice." with it;
 //   - re-read every 10 s ONLY while the message is live AND the tab is visible, never once it ended;
 //   - "As of" (the kit Freshness); a failed read, an unreadable answer and a failed later read are
 //     each said; everyone acknowledged is its own line;
@@ -47,7 +47,7 @@ const setVisible = async (state: DocumentVisibilityState) => {
 };
 
 /** The names in the table, in order. */
-const names = () => within(screen.getByRole('table', { name: 'Still out there' })).queryAllByRole('row')
+const names = () => within(screen.getByRole('table', { name: 'Not acknowledged' })).queryAllByRole('row')
     .slice(1)
     .map((r) => r.querySelector('[data-chip]')?.textContent ?? '');
 const tile = (label: string) => screen.getByText(label, { selector: 'div' }).parentElement as HTMLElement;
@@ -84,22 +84,22 @@ describe('the counts and the rows', () => {
 
     it('four tiles carry the server\'s exact counts, with their sub-lines', async () => {
         await show();
-        expect(tile('Acknowledged')).toHaveTextContent('Acknowledged3Tapped it themselves');
-        expect(tile('Seen, not acknowledged')).toHaveTextContent('Seen, not acknowledged2App open and focused');
-        expect(tile('Delivered only')).toHaveTextContent('Delivered only1No sign they saw it');
-        expect(tile('Not reached')).toHaveTextContent('Not reached2Named below');
+        expect(tile('Acknowledged')).toHaveTextContent('Acknowledged3');
+        expect(tile('Seen')).toHaveTextContent('Seen2App open, not acknowledged');
+        expect(tile('Delivered only')).toHaveTextContent('Delivered only1Not seen');
+        expect(tile('Not reached')).toHaveTextContent('Not reached2Listed below');
         // The not-reached figure wears the alert token (the EAM's status word), nothing else does.
         expect(tile('Not reached').querySelector('.text-alert')).toHaveTextContent('2');
         expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^EAM .+ · Break off and RTB\.$/);
         // The panel's eyebrow is its header's: the org's accent (the card-header rule).
-        expect(screen.getByText("Who didn't get it").className).toMatch(/\btext-accent\b/);
+        expect(screen.getByText("Delivery").className).toMatch(/\btext-accent\b/);
     });
 
     it('A wing message wears "Wing: {unit}" in the kit tag, and says it was not posted to Discord', async () => {
         server.threads = [thread(1, { headline: 'Regroup.', discord: 'not_set', reach: { kind: 'wing', unitName: 'Alpha' } }, [person(5, 'not_reached')])];
         await show();
         expect(screen.getByTestId('eam-delivery-wing')).toHaveTextContent('Wing: Alpha');
-        expect(screen.getByTestId('eam-transport-lines')).toHaveTextContent('Not posted to Discord: this went to one wing.');
+        expect(screen.getByTestId('eam-transport-lines')).toHaveTextContent('Not posted to Discord: wing messages stay in the app.');
         expect(screen.getByTestId('eam-transport-lines')).not.toHaveTextContent("Discord isn't set up.");
     });
 
@@ -117,7 +117,7 @@ describe('the counts and the rows', () => {
     it('not reached first; the rest wait behind "Show all" with the \'s tail, and it opens without a read', async () => {
         await show();
         expect(names()).toEqual(['Member 3', 'Member 5']);
-        expect(screen.getByText('All 2 not reached are named. 3 more: 1 delivered only, 2 seen.')).toBeInTheDocument();
+        expect(screen.getByText('2 not reached, listed. 3 more: 1 delivered only, 2 seen.')).toBeInTheDocument();
         const reads = server.deliveryReads();
         fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
         await flush();
@@ -133,7 +133,7 @@ describe('the counts and the rows', () => {
         fireEvent.click(showAll);
         await flush();
         expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Still out there' }));
+        expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Not acknowledged' }));
     });
 
     it('people open their records here, and are named without a link where the panel sits inside a dialog', async () => {
@@ -156,9 +156,9 @@ describe('the counts and the rows', () => {
         expect(rows[0]).toHaveTextContent('Not reached');
         expect(rows[0]).toHaveTextContent('No push device.');
         expect(rows[2]).toHaveTextContent('Delivered only');
-        expect(rows[2]).toHaveTextContent('Push accepted. No sign they saw it.');
+        expect(rows[2]).toHaveTextContent('Push accepted, not seen.');
         expect(rows[3]).toHaveTextContent('Seen');
-        expect(rows[3]).toHaveTextContent('Saw it in an open tab. Not acknowledged.');
+        expect(rows[3]).toHaveTextContent('Seen in an open tab.');
     });
 
     it('no time on any row: no <time>, no clock reading, in the whole table', async () => {
@@ -174,7 +174,7 @@ describe('the counts and the rows', () => {
     it('one not reached reads in the singular', async () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached'), person(9, 'delivered')])];
         await show();
-        expect(screen.getByText('The 1 not reached is named. 1 more: 1 delivered only.')).toBeInTheDocument();
+        expect(screen.getByText('1 not reached, listed. 1 more: 1 delivered only.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Show all 2' })).toBeInTheDocument();
     });
 
@@ -214,7 +214,7 @@ describe('keyset paging', () => {
         // Every not-reached row is on screen now: the seen one waits behind "Show all".
         expect(names()).toHaveLength(250);
         expect(names()[249]).toBe('Member 250');
-        expect(screen.getByText('All 250 not reached are named. 1 more: 1 seen.')).toBeInTheDocument();
+        expect(screen.getByText('250 not reached, listed. 1 more: 1 seen.')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Show all 251' }));
         await flush();
         expect(names()).toHaveLength(251);
@@ -239,7 +239,7 @@ describe('keyset paging', () => {
         server.threads.push(thread(2, { headline: 'Someone else.' }, [person(901, 'not_reached')]));
         server.deliveryFailures = ['other'];
         await show();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
         expect(screen.queryByText('Member 901')).toBeNull();
     });
 
@@ -308,7 +308,7 @@ describe('keyset paging', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
         await flush();
         expect(names()).toHaveLength(100);
-        expect(screen.getByText("Couldn't load who got it.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load delivery")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await flush();
         expect(new URL(server.calls[server.calls.length - 1], 'http://x').searchParams.get('after')).toBe('0:100');
@@ -316,7 +316,7 @@ describe('keyset paging', () => {
     });
 });
 
-describe('"On a net?" is the server\'s to grant', () => {
+describe('"On a net" is the server\'s to grant', () => {
     const live = () => thread(1, { live: true }, [person(5, 'not_reached', { net: { state: 'on', label: 'Rescue 1' } }), person(6, 'not_reached')]);
 
     it('readable: the column, "Yes · {net}", and "Call them on voice."', async () => {
@@ -324,7 +324,7 @@ describe('"On a net?" is the server\'s to grant', () => {
         server.netsReadable = true;
         await show();
         const table = screen.getByRole('table');
-        expect(within(table).getByRole('columnheader', { name: 'On a net?' })).toBeInTheDocument();
+        expect(within(table).getByRole('columnheader', { name: 'On a net' })).toBeInTheDocument();
         const rows = within(table).getAllByRole('row').slice(1);
         expect(rows[0]).toHaveTextContent('Yes · Rescue 1');
         expect(rows[0]).toHaveTextContent('No push device. Call them on voice.');
@@ -337,8 +337,8 @@ describe('"On a net?" is the server\'s to grant', () => {
         server.netsReadable = false;
         await show();
         const table = screen.getByRole('table');
-        expect(within(table).queryByRole('columnheader', { name: 'On a net?' })).toBeNull();
-        expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Still out there', 'State', 'Why']);
+        expect(within(table).queryByRole('columnheader', { name: 'On a net' })).toBeNull();
+        expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Not acknowledged', 'State', 'Detail']);
         expect(table).not.toHaveTextContent('Call them on voice.');
     });
 });
@@ -365,7 +365,7 @@ describe('the poll: every 10 s while live and on screen, never after', () => {
         expect(names()).toEqual(['Member 5']);
         (server.find(ID)?.recipients[0] as { ackedRev: number | null }).ackedRev = 1;
         await advance(DELIVERY_POLL_MS);
-        expect(screen.getByTestId('eam-all-acknowledged')).toHaveTextContent('Everyone has acknowledged.');
+        expect(screen.getByTestId('eam-all-acknowledged')).toHaveTextContent('Acknowledged by everyone.');
         expect(tile('Acknowledged')).toHaveTextContent('Acknowledged2');
     });
 
@@ -414,9 +414,9 @@ describe('the poll: every 10 s while live and on screen, never after', () => {
         await advance(DELIVERY_POLL_MS);
         expect(names()).toEqual(['Member 5']);
         // Said politely beside the list (it is not the panel failing): the rows on screen stay.
-        expect(screen.getByText("Couldn't load who got it.").closest('[role="status"]')).not.toBeNull();
+        expect(screen.getByText("Couldn't load delivery").closest('[role="status"]')).not.toBeNull();
         await advance(DELIVERY_POLL_MS);
-        expect(screen.queryByText("Couldn't load who got it.")).toBeNull();
+        expect(screen.queryByText("Couldn't load delivery")).toBeNull();
     });
 });
 
@@ -424,16 +424,16 @@ describe('the other states', () => {
     it('loading is a skeleton, busy, with no figure', async () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached')])];
         render(<EamDeliveryPanel eamId={ID} />);
-        expect(screen.getByLabelText('Loading who got it')).toHaveAttribute('aria-busy', 'true');
+        expect(screen.getByLabelText('Loading delivery')).toHaveAttribute('aria-busy', 'true');
         expect(screen.queryByText('Not reached')).toBeNull();
         await flush();
-        expect(screen.queryByLabelText('Loading who got it')).toBeNull();
+        expect(screen.queryByLabelText('Loading delivery')).toBeNull();
     });
 
     it('everyone acknowledged: one line, no table', async () => {
         server.threads = [thread(1, {}, [person(5, 'acknowledged'), person(6, 'acknowledged')])];
         await show();
-        expect(screen.getByTestId('eam-all-acknowledged')).toHaveTextContent('Everyone has acknowledged.');
+        expect(screen.getByTestId('eam-all-acknowledged')).toHaveTextContent('Acknowledged by everyone.');
         expect(screen.queryByRole('table')).toBeNull();
     });
 
@@ -441,8 +441,8 @@ describe('the other states', () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached')])];
         server.deliveryFailures = [500];
         await show();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
-        expect(screen.queryByText('Everyone has acknowledged.')).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
+        expect(screen.queryByText('Acknowledged by everyone.')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await flush();
         expect(names()).toEqual(['Member 5']);
@@ -452,7 +452,7 @@ describe('the other states', () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached')])];
         server.deliveryFailures = ['bad-row'];
         await show();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
         expect(screen.queryByText('Not a row')).toBeNull();
         expect(screen.queryByText('Member 5')).toBeNull();
     });
@@ -461,15 +461,15 @@ describe('the other states', () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached')])];
         server.deliveryFailures = ['unreadable'];
         await show();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
-        expect(screen.queryByText('Everyone has acknowledged.')).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
+        expect(screen.queryByText('Acknowledged by everyone.')).toBeNull();
         expect(screen.queryByRole('table')).toBeNull();
     });
 
     it("a message that is not there (pruned, foreign) says the server's one 404 in words, with nothing to try again", async () => {
         await show(uuid(99));
-        expect(screen.getByRole('alert')).toHaveTextContent('That message is no longer available.');
-        expect(screen.queryByText("Couldn't load who got it.")).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent('Message no longer available.');
+        expect(screen.queryByText("Couldn't load delivery")).toBeNull();
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
         expect(screen.queryByRole('table')).toBeNull();
         expect(server.calls.some((c) => c.includes(`id=${uuid(99)}`))).toBe(true);
@@ -480,8 +480,8 @@ describe('the other states', () => {
         for (const status of [500, 403]) {
             server.deliveryFailures = [status];
             await show();
-            expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
-            expect(screen.queryByText('That message is no longer available.')).toBeNull();
+            expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
+            expect(screen.queryByText('Message no longer available.')).toBeNull();
             expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
             cleanup();
         }
@@ -490,14 +490,14 @@ describe('the other states', () => {
     it('an id that is not a message id is never sent unshaped', async () => {
         render(<EamDeliveryPanel eamId="../../etc" />);
         await flush();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load who got it.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load delivery");
         expect(server.calls.some((c) => c.includes('etc'))).toBe(false);
     });
 
     it('the footnote says who can read this and for how long', async () => {
         server.threads = [thread(1, {}, [person(5, 'not_reached')])];
         await show();
-        expect(screen.getByText('Kept 90 days with this message. Only people who can send emergency messages can read it.')).toBeInTheDocument();
+        expect(screen.getByText('Kept for 90 days. Visible to members who can send emergency messages.')).toBeInTheDocument();
     });
 });
 

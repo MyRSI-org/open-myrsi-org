@@ -26,7 +26,7 @@ export default function PagePublicMark() {
                 className="max-md:min-h-11"
                 trailing={<i className="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true" />}
             >
-                Open the page
+                View page
             </ActionButton>
         </span>
     );

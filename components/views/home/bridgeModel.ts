@@ -77,7 +77,7 @@ const OTHERS_KEY = '\u0000others';
 
 /**
  * Live shifts at `now` with a name to draw, who can go now first, then by name; grouped by declared capability (largest
- * first, then by name, "Others" last), or one unlabelled group when no shift carries one.
+ * first, then by name, "Other" last), or one unlabelled group when no shift carries one.
  */
 export function crewGroups(shifts: readonly DutyShiftWire[], users: readonly User[], now: number): CrewGroup[] {
     const byId = new Map(users.map((u) => [u.id, u] as const));
@@ -97,7 +97,7 @@ export function crewGroups(shifts: readonly DutyShiftWire[], users: readonly Use
     for (const unit of units) {
         const cap = capabilityOf(unit);
         const key = cap === null ? OTHERS_KEY : cap.toLowerCase();
-        const group = groups.get(key) ?? { key, label: cap ?? 'Others', units: [] };
+        const group = groups.get(key) ?? { key, label: cap ?? 'Other', units: [] };
         group.units.push(unit);
         groups.set(key, group);
     }
@@ -265,7 +265,7 @@ export function watchPillWords(watch: DutyMyWatch | null | undefined, now: numbe
 
 /**
  * The held watch has ended. The board sends the running OR the next held slot, never both, so once the one it sent has ended
- * the next is not known until the board is read again: could not tell, never "No shift set".
+ * the next is not known until the board is read again: could not tell, never "Off duty".
  */
 export function watchHeldEnded(watch: DutyMyWatch | null | undefined, now: number): boolean {
     if (!watch) return false;

@@ -35,11 +35,11 @@ export const ROLE_REQUEST_MAX = 60;
 
 /** The refusals and confirmations the intent path says, in one place for the server and the client. */
 export const INTENT_WORDS = Object.freeze({
-    unknown: "Pick I'm in, Maybe or Can't.",
-    roleTooLong: `Keep the role to ${ROLE_REQUEST_MAX} characters.`,
-    full: 'This operation has no room left.',
+    unknown: "Select I'm in, Maybe or Can't.",
+    roleTooLong: `Role can have up to ${ROLE_REQUEST_MAX} characters.`,
+    full: 'This operation is full.',
     /** Live, a rostered member says "Can't make it" by standing down from their seat; the roster keeps them. */
-    liveStandDown: "You're on this operation's record now. Stand down from your seat instead.",
+    liveStandDown: 'The operation has started. Release your seat instead.',
 });
 
 /** A member's answer: the roster row first (it is "in"), else the stored answer, else none. */

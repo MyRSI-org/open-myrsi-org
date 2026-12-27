@@ -62,17 +62,17 @@ export default function ContractsPage() {
                 </span>
             ),
         },
-        { key: 'with', header: 'With', width: 'minmax(0,0.9fr)', hideBelow: 'md', inRegion: false, render: (r) => <TraderMark face={r.counterparty} ownOrgName={ownOrgName} link="none" className="max-w-full" /> },
-        { key: 'rail', header: 'Where it stands', width: 'minmax(0,1.5fr)', phone: true, inRegion: false, render: (r) => <ContractRail rail={r.rail} compact className="w-full" /> },
+        { key: 'with', header: 'Trader', width: 'minmax(0,0.9fr)', hideBelow: 'md', inRegion: false, render: (r) => <TraderMark face={r.counterparty} ownOrgName={ownOrgName} link="none" className="max-w-full" /> },
+        { key: 'rail', header: 'Status', width: 'minmax(0,1.5fr)', phone: true, inRegion: false, render: (r) => <ContractRail rail={r.rail} compact className="w-full" /> },
         { key: 'total', header: 'Total', width: '112px', numeric: true, hideBelow: 'lg', inRegion: false, render: (r) => <span className={r.totalUec === null ? 'text-[11.5px] text-dim' : 'text-ink-2'}>{r.totalUec !== null ? uec(r.totalUec) : 'No aUEC'}</span> },
     ];
 
     return (
         <div className="flex flex-col gap-4" data-testid="marketplace-contracts" data-contract-scope={scope}>
             <FilterBar
-                label="Filter the contracts"
+                label="Filter contracts"
                 quick={{
-                    label: 'Where they stand',
+                    label: 'Status',
                     options: bandOptions(counts),
                     value: band,
                     defaultValue: 'all',
@@ -81,8 +81,8 @@ export default function ContractsPage() {
                 }}
                 view={orgAllowed ? (
                     <Segmented
-                        label="Whose contracts"
-                        options={[{ value: 'mine', label: 'Mine' }, { value: 'org', label: "The org's" }]}
+                        label="Party"
+                        options={[{ value: 'mine', label: 'Mine' }, { value: 'org', label: 'Org' }]}
                         value={scope}
                         onChange={(v) => setScopeChoice(v === 'org' ? 'org' : 'mine')}
                         data-testid="contracts-scope"
@@ -93,15 +93,15 @@ export default function ContractsPage() {
             />
 
             {pages.status === 'error' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><MarketUnavailable what="the contracts" onRetry={pages.retry} data-testid="contracts-unavailable" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><MarketUnavailable what="contracts" onRetry={pages.retry} data-testid="contracts-unavailable" /></div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={4} label="Loading the contracts" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={4} label="Loading contracts" /></div>
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="contracts-empty">
                     <i className="fa-solid fa-file-signature text-[16px] text-faint" aria-hidden="true" />
-                    {band === 'all' ? (scope === 'org' ? 'The org has no contracts yet.' : 'You have no contracts yet.') : `Nothing under ${BAND_WORDS[band]}.`}
+                    {band === 'all' ? (scope === 'org' ? 'No org contracts' : 'No contracts') : `No contracts under ${BAND_WORDS[band]}`}
                 </p>
             )}
 

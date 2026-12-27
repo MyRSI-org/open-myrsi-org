@@ -28,25 +28,25 @@ describe('ElementsEditor: Needs a certificate', () => {
     it('is drawn on each seat and on an element that is a seat of its own, while there are certificates to pick', () => {
         render(<ElementsEditor elements={elements} onChange={() => undefined} certificates={OPTIONS} />);
         expect(screen.getAllByTestId('seat-certificate-field')).toHaveLength(3);
-        expect(screen.getByRole('combobox', { name: 'Needs a certificate: Seat b' })).toHaveValue('71');
-        expect(screen.getByRole('combobox', { name: 'Needs a certificate: Seat a' })).toHaveValue('');
-        expect(screen.getByRole('combobox', { name: 'Needs a certificate: Solo' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Certificate required: Seat b' })).toHaveValue('71');
+        expect(screen.getByRole('combobox', { name: 'Certificate required: Seat a' })).toHaveValue('');
+        expect(screen.getByRole('combobox', { name: 'Certificate required: Solo' })).toBeInTheDocument();
     });
 
     it('is hidden, never greyed, with the Academy off (no options): nothing at all is drawn', () => {
         const { container } = render(<ElementsEditor elements={elements} onChange={() => undefined} certificates={null} />);
         expect(screen.queryByTestId('seat-certificate-field')).toBeNull();
-        expect(container).not.toHaveTextContent('Needs a certificate');
+        expect(container).not.toHaveTextContent('Certificate required');
     });
 
     it('a pick and a clear each change only that seat', () => {
         const onChange = vi.fn();
         render(<ElementsEditor elements={elements} onChange={onChange} certificates={OPTIONS} />);
-        fireEvent.change(screen.getByRole('combobox', { name: 'Needs a certificate: Seat a' }), { target: { value: '72' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Certificate required: Seat a' }), { target: { value: '72' } });
         expect(onChange.mock.calls[0][0][0].seats.map((s: { requiredCertificationId?: number }) => s.requiredCertificationId)).toEqual([72, 71]);
-        fireEvent.change(screen.getByRole('combobox', { name: 'Needs a certificate: Seat b' }), { target: { value: '' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Certificate required: Seat b' }), { target: { value: '' } });
         expect(onChange.mock.calls[1][0][0].seats.map((s: { requiredCertificationId?: number }) => s.requiredCertificationId)).toEqual([undefined, undefined]);
-        fireEvent.change(screen.getByRole('combobox', { name: 'Needs a certificate: Solo' }), { target: { value: '71' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Certificate required: Solo' }), { target: { value: '71' } });
         expect(onChange.mock.calls[2][0][1].requiredCertificationId).toBe(71);
     });
 });
@@ -92,8 +92,8 @@ describe('the template payload', () => {
     });
 
     it('refuses a value that is no id, never repairs it', () => {
-        expect(() => validateTemplatePayload({ phases: [], elements: [{ label: 'E', seats: [{ label: 'S', requiredCertificationId: '71' }] }] })).toThrow('Pick a certificate');
-        expect(() => seatCertificateIdsOf([{ label: 'E', requiredCertificationId: 1.5 }])).toThrow('Pick a certificate');
+        expect(() => validateTemplatePayload({ phases: [], elements: [{ label: 'E', seats: [{ label: 'S', requiredCertificationId: '71' }] }] })).toThrow('Select a certificate');
+        expect(() => seatCertificateIdsOf([{ label: 'E', requiredCertificationId: 1.5 }])).toThrow('Select a certificate');
     });
 
     it('seatCertificateIdsOf finds every id in a tree, once; a file loses them all', () => {

@@ -294,7 +294,7 @@ describe('the claim code is consumed atomically', () => {
         // Consume the row inside the winner's own read→delete window.
         h.beforeSettingsDelete = () => { h.rows.settings = []; };
 
-        await expect(claim(USER_A, CODE)).rejects.toThrow(/already been used/i);
+        await expect(claim(USER_A, CODE)).rejects.toThrow(/has been used/i);
         expect(h.promotions).toEqual([]);
         expect(h.audits).toContain('auth.claim_code.race');
     });

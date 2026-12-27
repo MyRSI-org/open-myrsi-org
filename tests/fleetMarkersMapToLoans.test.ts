@@ -59,7 +59,7 @@ describe('Lent out is no switch: LEND_FROM_RECORD in words', () => {
     it('any lentOut, on or off, the same as now or not, at any rung, is refused in words and nothing is written', async () => {
         const before = h.db.writes('user_ships').length;
         for (const [actor, id, on] of [[A.owner, HULL.albatross, true], [A.owner, HULL.albatross, false], [A.owner, HULL.ghost, true], [A.officer, HULL.apollo, true]] as const) {
-            expect(await refusalOf(mark(actor, id, on))).toEqual({ kind: 'renderable', code: 'LEND_FROM_RECORD', status: 409, words: "Lend it from the hull's record, and record its return there." });
+            expect(await refusalOf(mark(actor, id, on))).toEqual({ kind: 'renderable', code: 'LEND_FROM_RECORD', status: 409, words: "Use the hull's record to lend or return a ship." });
         }
         expect(openLoans(h.db)).toHaveLength(0);
         expect(rpcCalls(h.db)).toBe(0);
@@ -100,7 +100,7 @@ describe('name the borrower of a carried loan', () => {
         const [hold] = loanHolds(h.db);
         expect(hold).toMatchObject({ state: 'held', holder_id: carried.id });
         expect(Date.parse(String(hold.starts_at))).toBeLessThanOrEqual(Date.now());
-        expect(h.notified).toEqual([expect.objectContaining({ to: { users: [M.owner] }, type: 'fleet_hull_changed', title: 'Fleet staff recorded who has MERCY' })]);
+        expect(h.notified).toEqual([expect.objectContaining({ to: { users: [M.owner] }, type: 'fleet_hull_changed', title: 'MERCY: borrower recorded' })]);
         // Once recorded, it is not recorded again.
         expect((await refusalOf(loans.nameBorrower({ organizationId: ORG, actor: A.owner, loanId: carried.id, borrowerId: M.peer, dueAt: due(5) }))).code).toBe('BORROWER_RECORDED');
     });
@@ -109,7 +109,7 @@ describe('name the borrower of a carried loan', () => {
         await bookings.createFleetBooking({ organizationId: ORG, userShipId: HULL.albatross, holderKind: 'owner_reserved', startsAt: W.isoIn(2 * DAY), endsAt: W.isoIn(3 * DAY), actor: A.owner });
         const carried = { id: await W.carry(h.db, M.owner, HULL.albatross) };
         expect(await refusalOf(loans.nameBorrower({ organizationId: ORG, actor: A.owner, loanId: carried.id, borrowerId: M.peer, dueAt: due(5) })))
-            .toMatchObject({ code: 'LOAN_CLASH', words: 'It is booked then.' });
+            .toMatchObject({ code: 'LOAN_CLASH', words: 'The ship is booked for that time.' });
         expect(openLoans(h.db)[0]).toMatchObject({ borrower_user_id: null, due_at: null });
         expect(loanHolds(h.db)).toHaveLength(0);
     });

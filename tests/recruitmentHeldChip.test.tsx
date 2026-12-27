@@ -39,7 +39,7 @@ function page() {
 
 beforeEach(() => { cleanup(); load.mockClear(); });
 
-describe("the board's ON HOLD outcome opens the held applicants", () => {
+describe("board's ON HOLD outcome opens the held applicants", () => {
     it('the chip is a control: it opens the List, read with the held filter, showing the held applicant only', async () => {
         const { container } = page();
         const chip = await waitFor(() => {
@@ -57,7 +57,7 @@ describe("the board's ON HOLD outcome opens the held applicants", () => {
         expect(screen.getByRole('button', { name: 'State On hold' })).toBeInTheDocument();
     });
 
-    it("the FilterBar's State facet sets and clears the held filter (the board draws no held card, so On hold opens the List)", async () => {
+    it("the FilterBar's State facet sets and clears the held filter (board draws no held card, so On hold opens the List)", async () => {
         page();
         await waitFor(() => expect(load).toHaveBeenCalled());
         fireEvent.click(screen.getByRole('button', { name: 'State Any' }));

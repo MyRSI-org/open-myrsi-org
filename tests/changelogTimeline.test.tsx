@@ -64,8 +64,8 @@ describe('the nodes', () => {
     it('every release a link in order, named by its own words; the era row before the history', () => {
         render(<ChangeLogView />);
         expect(rail()).toHaveAttribute('aria-label', 'Releases');
-        // From 16.0.10 the oldest six 16.0 patches sit in the patch fold's one row (lib/changelog/pageShape.ts), closed until pressed.
-        const folded = ['16.0.6', '16.0.5', '16.0.4', '16.0.3', '16.0.2', '16.0.1'];
+        // The oldest seven 16.0 patches sit in the patch fold's one row (lib/changelog/pageShape.ts), closed until pressed.
+        const folded = ['16.0.7', '16.0.6', '16.0.5', '16.0.4', '16.0.3', '16.0.2', '16.0.1'];
         expect(versionsOnRail()).toEqual(RELEASES.map((r) => r.version).filter((v) => !folded.includes(v)));
         expect(rail().querySelectorAll('[data-timeline-fold]')).toHaveLength(1);
         const top = RELEASES[0];
@@ -102,10 +102,10 @@ describe('the nodes', () => {
 });
 
 describe('the branch', () => {
-    const kindRows = () => [...(nodeIn('16.0.0').parentElement as HTMLElement).querySelectorAll('[data-timeline-kind]')];
-    const keptIn = (type: string) => document.querySelectorAll(`[data-release="16.0.0"] > ul[data-change-type="${type}"] > li`).length;
+    const kindRows = () => [...(nodeIn('16.1.0').parentElement as HTMLElement).querySelectorAll('[data-timeline-kind]')];
+    const keptIn = (type: string) => document.querySelectorAll(`[data-release="16.1.0"] > ul[data-change-type="${type}"] > li`).length;
 
-    it('16.0.0 alone branches, into its kinds in Keep a Changelog order; they follow the filter', () => {
+    it('16.1.0 alone branches, into its kinds in Keep a Changelog order; they follow the filter', () => {
         render(<ChangeLogView />);
         expect(rail().querySelectorAll('ol[data-timeline-branch]')).toHaveLength(1);
         const rows = kindRows();
@@ -115,7 +115,7 @@ describe('the branch', () => {
             expect(b).toHaveTextContent(`${CHANGE_TYPE_WORDS[type]}${keptIn(type)}`);
         }
 
-        fireEvent.change(document.querySelector('input[type="search"]') as HTMLInputElement, { target: { value: 'wiki' } });
+        fireEvent.change(document.querySelector('input[type="search"]') as HTMLInputElement, { target: { value: 'alliance' } });
         const narrowed = kindRows();
         expect(narrowed.length).toBeGreaterThan(0);
         for (const b of narrowed) {
@@ -123,9 +123,9 @@ describe('the branch', () => {
             expect(keptIn(type)).toBeGreaterThan(0);
             expect(b).toHaveTextContent(`${CHANGE_TYPE_WORDS[type]}${keptIn(type)}`);
         }
-        const kept = document.querySelectorAll('[data-release="16.0.0"] > ul[data-change-type] > li').length;
-        expect(nodeIn('16.0.0')).toHaveTextContent(`${kept} of ${RELEASES.find((r) => r.version === '16.0.0')?.lines.length}`);
-        expect(rail().querySelector('[data-timeline-narrowing]')).toHaveTextContent('Showing “wiki”');
+        const kept = document.querySelectorAll('[data-release="16.1.0"] > ul[data-change-type] > li').length;
+        expect(nodeIn('16.1.0')).toHaveTextContent(`${kept} of ${RELEASES.find((r) => r.version === '16.1.0')?.lines.length}`);
+        expect(rail().querySelector('[data-timeline-narrowing]')).toHaveTextContent('Showing “alliance”');
         // A release the filter keeps nothing of dims and stays a link to its stub.
         const dim = rail().querySelector('a[data-dim]') as HTMLAnchorElement;
         expect(dim).not.toBeNull();
@@ -139,7 +139,7 @@ describe('the branch', () => {
     it('a kind row brings its kind\'s heading to the top and focuses it', () => {
         render(<ChangeLogView />);
         fireEvent.click(kindRows()[1]);
-        const heading = document.getElementById('v16.0.0-changed-heading') as HTMLElement;
+        const heading = document.getElementById('v16.1.0-changed-heading') as HTMLElement;
         expect(document.activeElement).toBe(heading);
         expect(scrolled.mock.contexts.at(-1)).toBe(heading);
         expect(heading).toHaveAttribute('data-change-group', 'changed');
@@ -216,14 +216,14 @@ describe('where the reader is', () => {
         expect(document.querySelector(`[data-release-card="${RELEASES[0].version}"]`)).not.toHaveAttribute('data-in-view');
 
         // A kind of the branching release: the most specific row is the one marked.
-        cross('-v16.0.9', 'v16.0.0', 'v16.0.0-changed');
+        cross('-v16.0.9', 'v16.1.0', 'v16.1.0-changed');
         const changed = rail().querySelector('[data-timeline-kind="changed"]') as HTMLElement;
         expect(changed).toHaveAttribute('aria-current', 'location');
-        expect(nodeIn('16.0.0')).not.toHaveAttribute('aria-current');
+        expect(nodeIn('16.1.0')).not.toHaveAttribute('aria-current');
         expect(rail().querySelectorAll('[aria-current]')).toHaveLength(1);
 
         // The history lights its one panel.
-        cross('-v16.0.0', '-v16.0.0-changed', 'v15.0.0');
+        cross('-v16.1.0', '-v16.1.0-changed', 'v15.0.0');
         expect(nodeIn('15.0.0')).toHaveAttribute('aria-current', 'location');
         expect(document.querySelector('[data-release-card="previous"]')).toHaveAttribute('data-in-view');
     });

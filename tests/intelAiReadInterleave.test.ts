@@ -308,7 +308,7 @@ describe('What an intel:manage reader is shown', () => {
         };
         const err = await generateAiRead(ORG, GENERATOR(), { subjectId: S }).then(() => null, (e: unknown) => e);
         expect((err as Error | null)?.message).toBe(AI_READ_WORDS.moved);
-        expect(AI_READ_WORDS.moved).toContain('it was not kept');
+        expect(AI_READ_WORDS.moved).toContain("it wasn't saved");
         h.failDelete = false;
         const manage = await readSubjectFile(ORG, reader(0, [], ['intel:view', 'intel:manage']), S, NOW);
         expect(manage?.aiRead ?? null).toBeNull();

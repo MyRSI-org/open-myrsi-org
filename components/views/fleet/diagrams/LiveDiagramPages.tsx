@@ -55,8 +55,8 @@ export function CommandDiagramPage({ shell }: { shell: FleetShellApi }) {
     const read = useFleetRead(fleetQuery('fleet_command_diagram'), landGroups);
     const view = read.state.status === 'ok' ? read.state.data : null;
     let body: React.ReactNode;
-    if (read.state.status === 'loading') body = <BlockSkeleton rows={5} label="Loading the chain of command" />;
-    else if (!view || view.groups.status !== 'ok') body = <Unavailable what="the chain of command" onRetry={read.reload} />;
+    if (read.state.status === 'loading') body = <BlockSkeleton rows={5} label="Loading chain of command" />;
+    else if (!view || view.groups.status !== 'ok') body = <Unavailable what="chain of command" onRetry={read.reload} />;
     else {
         const places: ReadingPlace[] = chainOrder(view.groups.rows).map((g) => ({
             key: `g:${g.id}`, parentKey: g.parentId === null ? null : `g:${g.parentId}`, kind: 'group', name: g.name, type: g.type, commanderId: g.commanderId,
@@ -67,16 +67,16 @@ export function CommandDiagramPage({ shell }: { shell: FleetShellApi }) {
         const unplaced = view.unplaced.status === 'ok' ? view.unplaced.count : 0;
         body = (
             <>
-                <GlanceSummary counts={tree.counts} label="In the chain of command" />
+                <GlanceSummary counts={tree.counts} label="Chain of command" />
                 <GlanceTree tree={tree} label="Chain of command" rootName={brandingConfig?.name?.trim() || 'Chain of command'} rootLine="Chain of command · Live"
                     onOpenHull={(id) => shell.open(null, id)} memoryKey={`${shell.meId ?? 0}|command`} data-testid="diagram-command" />
                 {unplaced > 0 && (
                     <section className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-dashed border-line-strong px-3 py-2.5" aria-label={outsideWords(unplaced, 'hull')} data-reading-outside="">
                         <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" className="m-0 tracking-[0.14em]">{outsideWords(unplaced, 'hull')}</MonoLabel>
-                        {shell.has('fleet:manage') && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => shell.open('setup', null, { tab: 'groups' })} data-testid="reading-place-them">Place them</ActionButton>}
+                        {shell.has('fleet:manage') && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => shell.open('setup', null, { tab: 'groups' })} data-testid="reading-place-them">Place hulls</ActionButton>}
                     </section>
                 )}
-                {view.unplaced.status !== 'ok' && <Unavailable what="the hulls in no group" onRetry={read.reload} />}
+                {view.unplaced.status !== 'ok' && <Unavailable what="hulls in no group" onRetry={read.reload} />}
             </>
         );
     }
@@ -87,9 +87,9 @@ export function BerthMapPage({ siteId, shell }: { siteId: number; shell: FleetSh
     const read = useFleetRead(fleetQuery('fleet_berth_diagram', { site: siteId }), landBerthMap);
     const view = read.state.status === 'ok' ? read.state.data : null;
     let body: React.ReactNode;
-    if (read.state.status === 'loading') body = <BlockSkeleton rows={4} label="Loading the berth map" />;
+    if (read.state.status === 'loading') body = <BlockSkeleton rows={4} label="Loading berth map" />;
     else if (read.state.status === 'missing') body = <p className="py-10 text-[15px] font-semibold text-ink" data-testid="diagram-missing">Berth map not found.</p>;
-    else if (!view || view.berths.status !== 'ok') body = <Unavailable what="the berths" onRetry={read.reload} />;
+    else if (!view || view.berths.status !== 'ok') body = <Unavailable what="berths" onRetry={read.reload} />;
     else {
         const places: ReadingPlace[] = view.berths.rows.map((b) => ({
             key: `b:${b.id}`, parentKey: null, kind: 'berth', name: b.name, type: null, commanderId: null, site: null, hollow: null,

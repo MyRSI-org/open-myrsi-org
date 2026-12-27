@@ -1,4 +1,4 @@
--- MyRSI, open edition 16.0.10-open: the database of a NEW install.
+-- MyRSI, open edition 16.1.0-open: the database of a NEW install.
 --
 -- Already running MyRSI 15.x? Do not run this file. Run v16-upgrade.sql.
 --
@@ -33,7 +33,7 @@ SET LOCAL check_function_bodies = off;
 SET LOCAL myrsi.tables = 'academy_course_instructors academy_course_requirements academy_course_reviews academy_course_watches academy_courses academy_enrollment_requests
 academy_enrollments academy_lesson_notes academy_lesson_outcomes academy_lesson_progress academy_lessons academy_modules academy_outcome_results
 academy_outcomes academy_session_instructors academy_sessions access_asks alliance_member_lines alliance_partner_clients alliance_peer_directory_cache
-alliance_peers alliance_records_deleted alliance_share_ledger alliance_shared_certifications alliance_sharing alliance_term_pages
+alliance_peer_notes alliance_peers alliance_records_deleted alliance_share_ledger alliance_shared_certifications alliance_sharing alliance_term_pages
 alliance_term_stockrooms alliance_terms announcements api_keys blueprint_materials blueprint_requests blueprints bot_interaction_claims certifications
 clearance_history commendations comms_discord_links comms_discord_voice comms_log comms_log_sessions comms_moves comms_net_access comms_net_calls
 comms_nets comms_voice_leases conduct_records content_reports cron_locks diplomatic_conversation_claims diplomatic_events diplomatic_health_ratings
@@ -51,52 +51,54 @@ intel_report_limiting_markers intel_report_questions intel_reports intel_source_
 intel_task_takers intel_watch locations logistics_supply_asks logistics_supply_offers marketplace_categories marketplace_contract_acts
 marketplace_contract_considerations marketplace_contract_messages marketplace_contract_milestones marketplace_contracts
 marketplace_listing_considerations marketplace_listings marketplace_ratings marketplace_reports member_absences member_profiles member_record_events
-member_suspensions mirrored_operation_participation mirrored_operations notification_digest_subscriptions notification_preferences
-notification_push_holds notifications office_grant_policy operation_aar_entries operation_alerts operation_allied_orgs operation_allied_participants
-operation_award_nominations operation_board_elements operation_command_nodes operation_comms_record operation_federated_orgs operation_grants
-operation_guest_certifications operation_intents operation_limiting_markers operation_locations operation_log_entries operation_logistics
-operation_participants operation_phases operation_reminders operation_schedule_entries operation_seat_events operation_series operation_ship_slots
-operation_slot_assignments operation_tasks operation_templates operations org_alliances org_audit_log org_directory_profiles org_eras
-org_event_answers org_events org_released_subscriptions org_secrets org_setup_answers org_transfer_requests organization_ban_appeals organization_bans
-organizations permissions personnel_positions platform_admin_notes platform_announcements platform_audit_log platform_banned_discord_ids
-platform_banned_subdomains platform_locations platform_metrics_snapshot platform_news_posts platform_onlycitizens_feed platform_roadmap_items
-platform_settings platform_ships platform_users position_requirements pricing_tiers processed_stripe_events push_subscriptions qm_unit_ask_lines
-qm_unit_asks quartermaster_catalog quartermaster_inventory quartermaster_inventory_movements quartermaster_issuances quartermaster_levels
-quartermaster_locations quartermaster_platform_categories radio_channels rank_mappings ranks release_notices reputation_history request_responders
-role_permissions roles sanction_actions security_clearances security_events security_limiting_markers service_requests service_types settings
-specialization_tags status_history support_report_events support_reports support_threads support_voices sweep_actions synced_discord_roles
-treasury_accounts treasury_ledger_entries treasury_statements trusted_intel_feeds unit_posts units user_certifications user_commendations
-user_hr_position_history user_limiting_markers user_presence user_ships user_specializations users warehouse_catalog warehouse_movements
-warehouse_platform_categories warehouse_platform_commodities warehouse_requests warehouse_stock warrant_limiting_markers warrant_notes warrants
-wiki_page_contributors wiki_page_drafts wiki_page_edit_claims wiki_page_limiting_markers wiki_page_links wiki_page_marks wiki_page_sections wiki_pages
-wiki_path_progress';
+member_suspensions mirrored_operation_participation mirrored_operations myrsi_ally_marks myrsi_ally_messages myrsi_ally_state
+notification_digest_subscriptions notification_preferences notification_push_holds notifications office_grant_policy operation_aar_entries
+operation_alerts operation_allied_orgs operation_allied_participants operation_award_nominations operation_board_elements operation_command_nodes
+operation_comms_record operation_federated_orgs operation_grants operation_guest_certifications operation_intents operation_limiting_markers
+operation_locations operation_log_entries operation_logistics operation_participants operation_phases operation_reminders operation_schedule_entries
+operation_seat_events operation_series operation_ship_slots operation_slot_assignments operation_tasks operation_templates operations org_alliances
+org_audit_log org_directory_profiles org_eras org_event_answers org_events org_released_subscriptions org_secrets org_setup_answers
+org_transfer_requests organization_ban_appeals organization_bans organizations permissions personnel_positions platform_admin_notes
+platform_announcements platform_audit_log platform_banned_discord_ids platform_banned_subdomains platform_locations platform_metrics_snapshot
+platform_news_posts platform_onlycitizens_feed platform_roadmap_items platform_settings platform_ships platform_users position_requirements
+pricing_tiers processed_stripe_events push_subscriptions qm_unit_ask_lines qm_unit_asks quartermaster_catalog quartermaster_inventory
+quartermaster_inventory_movements quartermaster_issuances quartermaster_levels quartermaster_locations quartermaster_platform_categories
+radio_channels rank_mappings ranks release_notices reputation_history request_responders role_permissions roles sanction_actions security_clearances
+security_events security_limiting_markers service_requests service_types settings specialization_tags status_history support_report_events
+support_reports support_threads support_voices sweep_actions synced_discord_roles treasury_accounts treasury_ledger_entries treasury_statements
+trusted_intel_feeds unit_posts units user_certifications user_commendations user_hr_position_history user_limiting_markers user_presence user_ships
+user_specializations users warehouse_catalog warehouse_movements warehouse_platform_categories warehouse_platform_commodities warehouse_requests
+warehouse_stock warrant_limiting_markers warrant_notes warrants wiki_page_contributors wiki_page_drafts wiki_page_edit_claims
+wiki_page_limiting_markers wiki_page_links wiki_page_marks wiki_page_sections wiki_pages wiki_path_progress';
 SET LOCAL myrsi.functions = 'alliance_party_guard alliance_peer_feed alliance_record_deleted blueprint_materials_guard duty_after_leave duty_element_stood_down duty_open_solo
 duty_responder_element_in_org duty_shift_closed duty_shift_opened eam_eligible finance_ledger_account_open finance_ledger_after_status
 finance_ledger_before_insert gov_ballot_requires_open_poll gov_branch_seat_rules gov_case_respondent gov_case_statement_locked gov_holder_seat_rules
 gov_position_seat_rules gov_secret_ballot_shuffle gov_secret_ballot_time hr_case_append_only hr_case_log_locked hr_case_sensitivity_raise_only
-marketplace_party_guard marketplace_shelf_rows marketplace_side_gone operation_seat_capacity_guard operation_slot_left_live
-operations_settlement_guard org_audit_log_append_only place_live_for_stock qm_catalog_org_fixed rsi_handle_proven rsi_handle_return stock_line_ceiling
-support_report_events_append_only support_thread_org_count support_thread_voice_counts treasury_statement_correction_final treasury_statement_guard
-wiki_page_marks_counts wiki_page_readable wiki_page_text wiki_pages_before_delete wiki_text_lines _fleet_set_updated_at _hr_set_updated_at
-_operation_templates_set_updated_at _treasury_set_updated_at academy_cert_currency academy_cert_due_page academy_claim_seat academy_claim_seat_keep
-academy_records_working academy_set_delivery add_cost_to_operation add_uec_to_operation admin_adjust_reputation blueprint_ask_materials
-blueprint_set_materials bulk_add_intel_tags cron_minute_due cron_minute_hold diplomatic_inbox_heads drop_safety_copy duty_leave_crew duty_move_to_crew
-duty_take_watch duty_task_element eam_reach_counts eam_send eam_stand_down finance_approve_entry finance_archive_account
-finance_clear_archived_balance finance_commitments finance_drift_check finance_file_statement finance_ledger_search finance_overview_stats
-finance_recompute_balance finance_reconcile_balances finance_reject_entry finance_reverse_entry finance_rollup finance_settle_operation
-finance_statement_heads finance_transfer fleet_end_loan fleet_extend_loan fleet_lend fleet_status_of get_org_secret gov_case_list_page gov_cast_ballot
-gov_certify_election gov_clock_due gov_enter_judgment gov_judgment_list_page gov_justice_pause gov_justice_pause_if_off gov_justice_resume
-gov_lapse_case gov_open_case gov_restructure hr_raise_sensitivity hr_record_finding hr_set_pipeline intel_advisory_reclassify intel_index_page
-intel_report_reclassify list_motion_voters logistics_era_counts logistics_short logistics_start_era logistics_undo_era logistics_work
-marketplace_accept_line marketplace_deliver_stage marketplace_drop_orphans marketplace_receive_stage marketplace_reverse_stage
-marketplace_shelf_counts marketplace_shelf_page marketplace_trader_record open_to_visitors operation_leave_seat operation_ran_at
-operation_seat_snapshot operation_set_payout_shares operation_take_seat org_promote_client_capped places_archive platform_org_signal_facts
-platform_resolve_notice platform_roster_over public_stats_for_org qm_adjust_inventory qm_catalog_platform_readonly_trg qm_fulfil_issuance
-qm_issue_bulk qm_issue_direct qm_issue_unit_ask qm_merge_and_archive qm_overview_stats qm_record_counts qm_return_bulk qm_return_issuance
-qm_transfer_inventory qm_write_off_issuance release_cron_lock settings_member_value settings_replace_if_unchanged structure_reorder support_cast_voice
-support_decide_thread support_withdraw_voice trusted_intel_feed_key_replace_if_unchanged try_acquire_cron_lock user_presence_create_for_new_user
-warehouse_adjust_stock warehouse_ask_withdrawal warehouse_fulfil_request warehouse_marketplace_deliver warehouse_marketplace_reverse
-warehouse_overview_stats warehouse_transfer_stock wiki_search wiki_wanted wiki_write_page wiki_write_text_source wiki_writers';
+marketplace_party_guard marketplace_shelf_rows marketplace_side_gone myrsi_ally_finish myrsi_ally_hold_all myrsi_ally_own myrsi_ally_put
+myrsi_ally_stamp operation_seat_capacity_guard operation_slot_left_live operations_settlement_guard org_audit_log_append_only place_live_for_stock
+qm_catalog_org_fixed rsi_handle_proven rsi_handle_return stock_line_ceiling support_report_events_append_only support_thread_org_count
+support_thread_voice_counts treasury_statement_correction_final treasury_statement_guard wiki_page_marks_counts wiki_page_readable wiki_page_text
+wiki_pages_before_delete wiki_text_lines _fleet_set_updated_at _hr_set_updated_at _operation_templates_set_updated_at _treasury_set_updated_at
+academy_cert_currency academy_cert_due_page academy_claim_seat academy_claim_seat_keep academy_records_working academy_set_delivery
+add_cost_to_operation add_uec_to_operation admin_adjust_reputation blueprint_ask_materials blueprint_set_materials bulk_add_intel_tags cron_minute_due
+cron_minute_hold diplomatic_inbox_heads drop_safety_copy duty_leave_crew duty_move_to_crew duty_take_watch duty_task_element eam_reach_counts eam_send
+eam_stand_down finance_approve_entry finance_archive_account finance_clear_archived_balance finance_commitments finance_drift_check
+finance_file_statement finance_ledger_search finance_overview_stats finance_recompute_balance finance_reconcile_balances finance_reject_entry
+finance_reverse_entry finance_rollup finance_settle_operation finance_statement_heads finance_transfer fleet_end_loan fleet_extend_loan fleet_lend
+fleet_status_of get_org_secret gov_case_list_page gov_cast_ballot gov_certify_election gov_clock_due gov_enter_judgment gov_judgment_list_page
+gov_justice_pause gov_justice_pause_if_off gov_justice_resume gov_lapse_case gov_open_case gov_restructure hr_raise_sensitivity hr_record_finding
+hr_set_pipeline intel_advisory_reclassify intel_index_page intel_report_reclassify list_motion_voters logistics_era_counts logistics_short
+logistics_start_era logistics_undo_era logistics_work marketplace_accept_line marketplace_deliver_stage marketplace_drop_orphans
+marketplace_receive_stage marketplace_reverse_stage marketplace_shelf_counts marketplace_shelf_page marketplace_trader_record myrsi_ally_answer
+myrsi_ally_ask myrsi_ally_asked myrsi_ally_close myrsi_ally_end myrsi_ally_hold myrsi_ally_leave myrsi_ally_mark myrsi_ally_new_key myrsi_ally_now
+myrsi_ally_resume myrsi_ally_share open_to_visitors operation_leave_seat operation_ran_at operation_seat_snapshot operation_set_payout_shares
+operation_take_seat org_promote_client_capped places_archive platform_org_signal_facts platform_resolve_notice platform_roster_over
+public_stats_for_org qm_adjust_inventory qm_catalog_platform_readonly_trg qm_fulfil_issuance qm_issue_bulk qm_issue_direct qm_issue_unit_ask
+qm_merge_and_archive qm_overview_stats qm_record_counts qm_return_bulk qm_return_issuance qm_transfer_inventory qm_write_off_issuance
+release_cron_lock settings_member_value settings_replace_if_unchanged structure_reorder support_cast_voice support_decide_thread
+support_withdraw_voice trusted_intel_feed_key_replace_if_unchanged try_acquire_cron_lock user_presence_create_for_new_user warehouse_adjust_stock
+warehouse_ask_withdrawal warehouse_fulfil_request warehouse_marketplace_deliver warehouse_marketplace_reverse warehouse_overview_stats
+warehouse_transfer_stock wiki_search wiki_wanted wiki_write_page wiki_write_text_source wiki_writers';
 
 -- A database emptied with reset_db.sql still holds what MyRSI keeps outside "public"
 DO $$
@@ -145,6 +147,36 @@ CREATE TYPE urgency_level AS ENUM ('Low','Medium','High','Critical');
 CREATE TYPE warrant_action AS ENUM ('Caution','High Caution','Extreme Caution');
 CREATE TYPE warrant_status AS ENUM ('Active','Claimed','Cancelled','Standing');
 
+SELECT set_config('myrsi.org_tables', regexp_replace('academy_course_requirements academy_course_reviews academy_course_watches academy_courses academy_enrollment_requests academy_enrollments
+academy_lesson_notes academy_lesson_outcomes academy_sessions access_asks alliance_member_lines alliance_partner_clients alliance_peer_directory_cache
+alliance_peer_notes alliance_peers alliance_records_deleted alliance_share_ledger alliance_shared_certifications alliance_sharing alliance_term_pages
+alliance_term_stockrooms alliance_terms announcements api_keys blueprint_materials blueprint_requests blueprints bot_interaction_claims certifications
+clearance_history commendations comms_discord_links comms_discord_voice comms_log comms_log_sessions comms_moves comms_net_access comms_net_calls
+comms_nets comms_voice_leases conduct_records diplomatic_conversation_claims diplomatic_events diplomatic_health_ratings diplomatic_messages
+diplomatic_notes diplomatic_reads dossier_summaries duty_element_members duty_elements duty_shifts duty_watches eam_messages eam_recipients
+external_tools fleet_berths fleet_bookings fleet_diagram_editors fleet_diagram_elements fleet_diagram_nodes fleet_diagrams fleet_groups
+fleet_hull_events fleet_loans fleet_repairs government_branches government_case_bench government_case_draws government_case_statements
+government_cases government_clock government_configs government_election_candidates government_election_count_seen government_election_voter_registry
+government_election_votes government_elections government_judgment_signatures government_judgments government_legislation
+government_legislation_comments government_legislation_votes government_motion_voter_registry government_motion_votes government_motions
+government_order_scopes government_orders government_position_holders government_positions help_answer_marks hr_applications hr_case_access
+hr_case_glass hr_case_overrides hr_interview_templates hr_job_postings hr_onboarding_checklist_items hr_onboarding_ticks hr_onboarding_tracks
+hr_pipeline_stages hr_settings hr_transfer_requests intel_ai_reads intel_bulletins intel_clock intel_collection_tasks intel_eyes_requests
+intel_report_questions intel_reports intel_source_tiers intel_standing_changes intel_standings intel_subjects intel_task_takers intel_watch locations
+logistics_supply_asks logistics_supply_offers marketplace_contract_acts marketplace_contract_messages marketplace_listings member_absences
+member_profiles member_record_events member_suspensions mirrored_operation_participation mirrored_operations myrsi_ally_marks myrsi_ally_messages
+myrsi_ally_state notification_digest_subscriptions notification_preferences notification_push_holds notifications office_grant_policy
+operation_allied_orgs operation_allied_participants operation_award_nominations operation_comms_record operation_federated_orgs operation_grants
+operation_guest_certifications operation_intents operation_seat_events operation_series operation_templates operations org_audit_log
+org_directory_profiles org_eras org_event_answers org_events org_released_subscriptions org_secrets org_setup_answers org_transfer_requests
+organization_ban_appeals organization_bans personnel_positions position_requirements qm_unit_ask_lines qm_unit_asks quartermaster_catalog
+quartermaster_inventory quartermaster_inventory_movements quartermaster_issuances quartermaster_levels quartermaster_locations radio_channels
+rank_mappings ranks release_notices reputation_history roles sanction_actions security_clearances security_limiting_markers service_requests
+service_types settings specialization_tags support_report_events support_reports support_voices sweep_actions synced_discord_roles treasury_accounts
+treasury_ledger_entries treasury_statements trusted_intel_feeds units user_hr_position_history user_presence user_ships users warehouse_catalog
+warehouse_movements warehouse_requests warehouse_stock warrant_limiting_markers warrants wiki_page_contributors wiki_page_drafts wiki_page_edit_claims
+wiki_page_links wiki_page_marks wiki_page_sections wiki_pages wiki_path_progress', '\s+', ' ', 'g'), true);
+
 -- Tables. Every one has row level security on; nothing but the MyRSI server reads or writes them.
 CREATE TABLE academy_course_instructors (
 id bigint GENERATED ALWAYS AS IDENTITY,
@@ -155,7 +187,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_course_instructors ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_course_requirements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 course_id uuid NOT NULL,
 kind text NOT NULL,
 certification_id int,
@@ -165,7 +197,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_course_requirements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_course_reviews (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 course_id uuid NOT NULL,
 decision text NOT NULL,
 note text,
@@ -174,7 +206,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_course_reviews ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_course_watches (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 course_id uuid NOT NULL,
 session_id uuid,
 user_id int NOT NULL,
@@ -182,7 +214,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_course_watches ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_courses (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 title text NOT NULL,
 description text,
 icon text,
@@ -202,7 +234,7 @@ min_rank_id int);
 ALTER TABLE academy_courses ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_enrollment_requests (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 session_id uuid NOT NULL,
 student_id int NOT NULL,
 status text DEFAULT 'pending' NOT NULL,
@@ -214,7 +246,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_enrollment_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_enrollments (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 session_id uuid NOT NULL,
 student_id int NOT NULL,
 source text DEFAULT 'assigned' NOT NULL,
@@ -236,7 +268,7 @@ awarded_by int);
 ALTER TABLE academy_enrollments ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_lesson_notes (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 lesson_id bigint NOT NULL,
 body text NOT NULL,
@@ -244,7 +276,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_lesson_notes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_lesson_outcomes (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 lesson_id bigint NOT NULL,
 outcome_id bigint NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
@@ -301,7 +333,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE academy_session_instructors ENABLE ROW LEVEL SECURITY;
 CREATE TABLE academy_sessions (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 course_id uuid NOT NULL,
 title text NOT NULL,
 status text DEFAULT 'scheduled' NOT NULL,
@@ -319,7 +351,7 @@ nudged_at timestamptz);
 ALTER TABLE academy_sessions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE access_asks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 member_id int NOT NULL,
 ask_key text NOT NULL,
 reason text NOT NULL,
@@ -330,7 +362,7 @@ created_at timestamptz DEFAULT now() NOT NULL,
 closed_at timestamptz);
 ALTER TABLE access_asks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_member_lines (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 partner_org_id uuid NOT NULL,
 alliance_id uuid,
 line text NOT NULL,
@@ -338,7 +370,7 @@ set_by int,
 set_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_member_lines ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_partner_clients (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 partner_org_id uuid NOT NULL,
 marked_by int,
@@ -346,14 +378,22 @@ marked_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_partner_clients ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_peer_directory_cache (
 peer_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 roster jsonb,
 fleet jsonb,
 synced_at timestamptz);
 ALTER TABLE alliance_peer_directory_cache ENABLE ROW LEVEL SECURITY;
+CREATE TABLE alliance_peer_notes (
+id bigint GENERATED BY DEFAULT AS IDENTITY,
+organization_id uuid NOT NULL,
+peer_id uuid NOT NULL,
+user_id int,
+body text NOT NULL,
+created_at timestamptz DEFAULT now() NOT NULL);
+ALTER TABLE alliance_peer_notes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_peers (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL,
 label text NOT NULL,
@@ -385,16 +425,34 @@ sync_next_attempt_at timestamptz,
 sync_alert text,
 intel_synced_at timestamptz,
 intel_markers_missing text[] DEFAULT '{}'::text[] NOT NULL,
-ops_synced_at timestamptz);
+ops_synced_at timestamptz,
+via text DEFAULT 'direct' NOT NULL,
+asked_by_us bool,
+ask_message text,
+share_version int DEFAULT 0 NOT NULL,
+share_hash text,
+heard_version int DEFAULT 0 NOT NULL,
+their_share jsonb,
+their_version int DEFAULT 0 NOT NULL,
+their_hash text,
+their_list jsonb,
+their_list_open bool DEFAULT false NOT NULL,
+list_hash text,
+list_made_at timestamptz,
+held_why text,
+held_at timestamptz,
+ended_why text,
+took_back bool DEFAULT false NOT NULL,
+links jsonb DEFAULT '{}'::jsonb NOT NULL);
 ALTER TABLE alliance_peers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_records_deleted (
 partner_id uuid NOT NULL,
 record text NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL);
+organization_id uuid NOT NULL);
 ALTER TABLE alliance_records_deleted ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_share_ledger (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 partner_org_id uuid NOT NULL,
 alliance_id uuid,
 api_key_id uuid,
@@ -406,13 +464,13 @@ reason text,
 at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_share_ledger ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_shared_certifications (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 certification_id int NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_shared_certifications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_sharing (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 alliance_id uuid,
 partner_org_id uuid NOT NULL,
 send_advisories bool DEFAULT true NOT NULL,
@@ -430,20 +488,20 @@ created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_sharing ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_term_pages (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 term_id uuid NOT NULL,
 page_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_term_pages ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_term_stockrooms (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 term_id uuid NOT NULL,
 location_id bigint NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE alliance_term_stockrooms ENABLE ROW LEVEL SECURITY;
 CREATE TABLE alliance_terms (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 alliance_id uuid NOT NULL,
 partner_org_id uuid NOT NULL,
 kind text NOT NULL,
@@ -459,7 +517,7 @@ dropped_at timestamptz);
 ALTER TABLE alliance_terms ENABLE ROW LEVEL SECURITY;
 CREATE TABLE announcements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 publish_date timestamptz DEFAULT now() NOT NULL,
 title text NOT NULL,
 body text NOT NULL,
@@ -470,7 +528,7 @@ expiry_date timestamptz);
 ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE api_keys (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 label text NOT NULL,
 key_hash text NOT NULL,
@@ -486,7 +544,7 @@ key_prefix text);
 ALTER TABLE api_keys ENABLE ROW LEVEL SECURITY;
 CREATE TABLE blueprint_materials (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 blueprint_id bigint NOT NULL,
 qm_catalog_id bigint,
 platform_commodity_id bigint,
@@ -495,7 +553,7 @@ sort_order int DEFAULT 0 NOT NULL);
 ALTER TABLE blueprint_materials ENABLE ROW LEVEL SECURITY;
 CREATE TABLE blueprint_requests (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 requester_id int NOT NULL,
 crafter_id int,
 blueprint_id bigint,
@@ -518,7 +576,7 @@ marketplace_stage_id bigint);
 ALTER TABLE blueprint_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE blueprints (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 owner_id int NOT NULL,
 qm_catalog_id bigint,
 item_name text NOT NULL,
@@ -531,12 +589,12 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE blueprints ENABLE ROW LEVEL SECURITY;
 CREATE TABLE bot_interaction_claims (
 interaction_id text NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 claimed_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE bot_interaction_claims ENABLE ROW LEVEL SECURITY;
 CREATE TABLE certifications (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 description text,
 icon text,
@@ -546,7 +604,7 @@ refresh_set_at timestamptz);
 ALTER TABLE certifications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE clearance_history (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int,
 admin_id int,
 old_level_id int,
@@ -556,7 +614,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE clearance_history ENABLE ROW LEVEL SECURITY;
 CREATE TABLE commendations (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 description text,
 icon text,
@@ -566,7 +624,7 @@ ribbon text DEFAULT 'accent' NOT NULL,
 catalogued bool DEFAULT true NOT NULL);
 ALTER TABLE commendations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_discord_links (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 enabled bool DEFAULT false NOT NULL,
 application_id text NOT NULL,
 public_key text NOT NULL,
@@ -582,7 +640,7 @@ updated_at timestamptz DEFAULT now() NOT NULL,
 updated_by int);
 ALTER TABLE comms_discord_links ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_discord_voice (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 discord_user_id text NOT NULL,
 channel_id text NOT NULL,
 net_id uuid NOT NULL,
@@ -590,7 +648,7 @@ user_id int);
 ALTER TABLE comms_discord_voice ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_log (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 at timestamptz DEFAULT now() NOT NULL,
 kind text NOT NULL,
 net_key text NOT NULL,
@@ -608,7 +666,7 @@ from_net_name text);
 ALTER TABLE comms_log ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_log_sessions (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 net_key text NOT NULL,
 opened_at timestamptz DEFAULT now() NOT NULL,
 closed_at timestamptz,
@@ -622,7 +680,7 @@ mirror_posts text[]);
 ALTER TABLE comms_log_sessions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_moves (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 batch_id uuid NOT NULL,
 actor_id int,
 target_user_id int NOT NULL,
@@ -638,7 +696,7 @@ answered_at timestamptz);
 ALTER TABLE comms_moves ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_net_access (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 net_id uuid NOT NULL,
 mode text NOT NULL,
 preset text NOT NULL,
@@ -650,7 +708,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE comms_net_access ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_net_calls (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 room text NOT NULL,
 net_name text NOT NULL,
 sender_id int,
@@ -661,7 +719,7 @@ expires_at timestamptz NOT NULL);
 ALTER TABLE comms_net_calls ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_nets (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 scope text NOT NULL,
 carrier text NOT NULL,
 channel_slug text,
@@ -686,14 +744,14 @@ discord_note_message_id text);
 ALTER TABLE comms_nets ENABLE ROW LEVEL SECURITY;
 CREATE TABLE comms_voice_leases (
 user_id int NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 room text NOT NULL,
 listen text NOT NULL,
 expires_at timestamptz NOT NULL);
 ALTER TABLE comms_voice_leases ENABLE ROW LEVEL SECURITY;
 CREATE TABLE conduct_records (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 type conduct_record_type NOT NULL,
 reason text NOT NULL,
@@ -727,14 +785,14 @@ worker_id text DEFAULT '' NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE cron_locks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_conversation_claims (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 conversation_id uuid NOT NULL,
 claimed_by int NOT NULL,
 claimed_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE diplomatic_conversation_claims ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_events (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 target_org_id uuid NOT NULL,
 event_type text NOT NULL,
 actor_user_id int,
@@ -743,7 +801,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE diplomatic_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_health_ratings (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 target_org_id uuid NOT NULL,
 rating text,
 set_by_user_id int NOT NULL,
@@ -756,7 +814,7 @@ ALTER TABLE diplomatic_health_ratings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_messages (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
 conversation_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 partner_org_id uuid NOT NULL,
 sender_org_id uuid NOT NULL,
 sender_user_id int NOT NULL,
@@ -767,7 +825,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE diplomatic_messages ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_notes (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 target_org_id uuid NOT NULL,
 author_user_id int NOT NULL,
 content text NOT NULL,
@@ -775,20 +833,20 @@ created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE diplomatic_notes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE diplomatic_reads (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 conversation_id uuid NOT NULL,
 user_id int NOT NULL,
 read_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE diplomatic_reads ENABLE ROW LEVEL SECURITY;
 CREATE TABLE dossier_summaries (
 target_id text NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 summary text NOT NULL,
 generated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE dossier_summaries ENABLE ROW LEVEL SECURITY;
 CREATE TABLE duty_element_members (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 element_id uuid NOT NULL,
 shift_id uuid NOT NULL,
 seat text NOT NULL,
@@ -798,7 +856,7 @@ left_at timestamptz);
 ALTER TABLE duty_element_members ENABLE ROW LEVEL SECURITY;
 CREATE TABLE duty_elements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 kind text NOT NULL,
 callsign text,
 capability text,
@@ -811,7 +869,7 @@ stood_down_by int);
 ALTER TABLE duty_elements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE duty_shifts (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 capability text,
 channel text,
@@ -826,7 +884,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE duty_shifts ENABLE ROW LEVEL SECURITY;
 CREATE TABLE duty_watches (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 capability text,
 starts_at timestamptz NOT NULL,
 ends_at timestamptz NOT NULL,
@@ -839,7 +897,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE duty_watches ENABLE ROW LEVEL SECURITY;
 CREATE TABLE eam_messages (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 head_id uuid,
 kind text NOT NULL,
 rev int NOT NULL,
@@ -866,7 +924,7 @@ fan_out_claimed_at timestamptz);
 ALTER TABLE eam_messages ENABLE ROW LEVEL SECURITY;
 CREATE TABLE eam_recipients (
 eam_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 push text DEFAULT 'pending' NOT NULL,
 app text DEFAULT 'none' NOT NULL,
@@ -881,7 +939,7 @@ END) STORED);
 ALTER TABLE eam_recipients ENABLE ROW LEVEL SECURITY;
 CREATE TABLE external_tools (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 title text NOT NULL,
 description text NOT NULL,
@@ -893,7 +951,7 @@ sort_order int DEFAULT 0 NOT NULL);
 ALTER TABLE external_tools ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_berths (
 id int GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 platform_location_id bigint,
 name text NOT NULL,
 max_size text NOT NULL,
@@ -906,7 +964,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE fleet_berths ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_bookings (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_ship_id int,
 holder_kind text NOT NULL,
 holder_id text NOT NULL,
@@ -923,14 +981,14 @@ approved_at timestamptz,
 approved_by int);
 ALTER TABLE fleet_bookings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_diagram_editors (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 diagram_id uuid NOT NULL,
 user_id int NOT NULL,
 seen_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE fleet_diagram_editors ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_diagram_elements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 diagram_id uuid NOT NULL,
 name text NOT NULL,
 purpose text DEFAULT '' NOT NULL,
@@ -943,7 +1001,7 @@ fleet_group_id int);
 ALTER TABLE fleet_diagram_elements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_diagram_nodes (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 diagram_id uuid NOT NULL,
 element_id uuid,
 user_ship_id int,
@@ -955,7 +1013,7 @@ sort_order int DEFAULT 0 NOT NULL);
 ALTER TABLE fleet_diagram_nodes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_diagrams (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 kind text NOT NULL,
 is_template bool DEFAULT false NOT NULL,
@@ -978,7 +1036,7 @@ sort_order int DEFAULT 0 NOT NULL);
 ALTER TABLE fleet_group_ships ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_groups (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type text DEFAULT 'Custom' NOT NULL,
 parent_id int,
@@ -991,7 +1049,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE fleet_groups ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_hull_events (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_ship_id int NOT NULL,
 kind text NOT NULL,
 from_label text,
@@ -1002,7 +1060,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE fleet_hull_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_loans (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_ship_id int NOT NULL,
 source text NOT NULL,
 borrower_user_id int,
@@ -1027,7 +1085,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE fleet_loans ENABLE ROW LEVEL SECURITY;
 CREATE TABLE fleet_repairs (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_ship_id int NOT NULL,
 loan_id uuid,
 operation_id uuid,
@@ -1052,7 +1110,7 @@ version int DEFAULT 0 NOT NULL);
 ALTER TABLE fleet_repairs ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_branches (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 branch_type text DEFAULT 'Custom' NOT NULL,
 description text,
@@ -1063,7 +1121,7 @@ archived_at timestamptz);
 ALTER TABLE government_branches ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_case_bench (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 member_id int NOT NULL,
 position_id bigint NOT NULL,
@@ -1075,7 +1133,7 @@ left_reason text);
 ALTER TABLE government_case_bench ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_case_draws (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 draw_no smallint NOT NULL,
 reason text NOT NULL,
@@ -1086,7 +1144,7 @@ drawn_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_case_draws ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_case_statements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 author_id int NOT NULL,
 role text NOT NULL,
@@ -1097,7 +1155,7 @@ edited_at timestamptz);
 ALTER TABLE government_case_statements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_cases (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 ref_year smallint NOT NULL,
 ref_seq int NOT NULL,
 kind text NOT NULL,
@@ -1136,7 +1194,7 @@ end_note text,
 respondent_id int);
 ALTER TABLE government_cases ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_clock (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 first_watched_at timestamptz NOT NULL,
 watching_since timestamptz,
 last_tick_at timestamptz NOT NULL,
@@ -1144,7 +1202,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_clock ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_configs (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 government_type text DEFAULT 'custom' NOT NULL,
 name text DEFAULT 'Government' NOT NULL,
 description text,
@@ -1157,7 +1215,7 @@ justice_hears_removal bool DEFAULT false NOT NULL);
 ALTER TABLE government_configs ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_election_candidates (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 election_id bigint NOT NULL,
 user_id int NOT NULL,
 platform_statement text,
@@ -1168,14 +1226,14 @@ vote_count int,
 vote_percentage numeric(5,2));
 ALTER TABLE government_election_candidates ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_election_count_seen (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 election_id bigint NOT NULL,
 user_id int NOT NULL,
 seen_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_election_count_seen ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_election_voter_registry (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 election_id bigint NOT NULL,
 user_id int NOT NULL,
 voted_at timestamptz DEFAULT now() NOT NULL,
@@ -1183,7 +1241,7 @@ sealed_at timestamptz);
 ALTER TABLE government_election_voter_registry ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_election_votes (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 election_id bigint NOT NULL,
 voter_hash text NOT NULL,
 candidate_id bigint NOT NULL,
@@ -1192,7 +1250,7 @@ cast_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_election_votes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_elections (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 position_id bigint NOT NULL,
 title text NOT NULL,
 description text,
@@ -1239,7 +1297,7 @@ certify_told_at timestamptz);
 ALTER TABLE government_elections ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_judgment_signatures (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 judgment_id uuid NOT NULL,
 member_id int NOT NULL,
 version int NOT NULL,
@@ -1250,7 +1308,7 @@ signed_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_judgment_signatures ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_judgments (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 state text DEFAULT 'draft' NOT NULL,
 version int DEFAULT 1 NOT NULL,
@@ -1267,7 +1325,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_judgments ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_legislation (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 title text NOT NULL,
 body jsonb DEFAULT '""'::jsonb NOT NULL,
 summary text,
@@ -1295,7 +1353,7 @@ repeal_reason text);
 ALTER TABLE government_legislation ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_legislation_comments (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 legislation_id bigint NOT NULL,
 user_id int NOT NULL,
 content text NOT NULL,
@@ -1303,7 +1361,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_legislation_comments ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_legislation_votes (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 legislation_id bigint NOT NULL,
 user_id int NOT NULL,
 position_id bigint NOT NULL,
@@ -1312,14 +1370,14 @@ cast_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_legislation_votes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_motion_voter_registry (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 motion_id bigint NOT NULL,
 user_id int NOT NULL,
 voted_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_motion_voter_registry ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_motion_votes (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 motion_id bigint NOT NULL,
 user_id int,
 voter_hash text,
@@ -1328,7 +1386,7 @@ cast_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_motion_votes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_motions (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 title text NOT NULL,
 description text,
 status text DEFAULT 'Open' NOT NULL,
@@ -1350,7 +1408,7 @@ flag_told_at timestamptz);
 ALTER TABLE government_motions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_order_scopes (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 order_id uuid NOT NULL,
 unit_id int,
 unit_label text NOT NULL,
@@ -1358,7 +1416,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE government_order_scopes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_orders (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 issuer_position_id bigint NOT NULL,
 issuer_user_id int NOT NULL,
 number text,
@@ -1382,7 +1440,7 @@ related_bill_id bigint);
 ALTER TABLE government_orders ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_position_holders (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 position_id bigint NOT NULL,
 user_id int NOT NULL,
 appointed_by_id int,
@@ -1396,7 +1454,7 @@ term_warned_at timestamptz);
 ALTER TABLE government_position_holders ENABLE ROW LEVEL SECURITY;
 CREATE TABLE government_positions (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 branch_id bigint,
 name text NOT NULL,
 description text,
@@ -1417,7 +1475,7 @@ archived_by_id int,
 can_judge bool DEFAULT false NOT NULL);
 ALTER TABLE government_positions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE help_answer_marks (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 answer_id text NOT NULL,
 build text NOT NULL,
@@ -1442,7 +1500,7 @@ edited_at timestamptz);
 ALTER TABLE hr_application_logs ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_applications (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 applicant_name text NOT NULL,
 applicant_discord_id text NOT NULL,
 rsi_handle text NOT NULL,
@@ -1484,7 +1542,7 @@ ban_id bigint);
 ALTER TABLE hr_applications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_case_access (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 user_id int NOT NULL,
 can_write bool DEFAULT false NOT NULL,
@@ -1497,7 +1555,7 @@ removed_reason text);
 ALTER TABLE hr_case_access ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_case_glass (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 actor_id int,
 reason text NOT NULL,
@@ -1505,7 +1563,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_case_glass ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_case_overrides (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 case_id uuid NOT NULL,
 user_id int,
 reason text NOT NULL,
@@ -1534,7 +1592,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_interview_responses ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_interview_templates (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 description text,
 updated_at timestamptz DEFAULT now() NOT NULL);
@@ -1562,7 +1620,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_job_applications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_job_postings (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 title text NOT NULL,
 department text NOT NULL,
 description text NOT NULL,
@@ -1580,7 +1638,7 @@ reader_label text);
 ALTER TABLE hr_job_postings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_onboarding_checklist_items (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 label text NOT NULL,
 position int DEFAULT 1 NOT NULL,
 archived_at timestamptz,
@@ -1588,7 +1646,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_onboarding_checklist_items ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_onboarding_ticks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 track_id uuid NOT NULL,
 item_id uuid NOT NULL,
 ticked_by int,
@@ -1596,7 +1654,7 @@ ticked_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_onboarding_ticks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_onboarding_tracks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 case_id uuid,
 accepted_at timestamptz DEFAULT now() NOT NULL,
@@ -1619,7 +1677,7 @@ sponsor_word_at timestamptz);
 ALTER TABLE hr_onboarding_tracks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_pipeline_stages (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 stage_type text NOT NULL,
 position int NOT NULL,
@@ -1628,7 +1686,7 @@ created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_pipeline_stages ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_settings (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 sponsorship_mode text DEFAULT 'not_required' NOT NULL,
 decline_cooldown_days int DEFAULT 0 NOT NULL,
 openings_model text DEFAULT 'named' NOT NULL,
@@ -1646,7 +1704,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE hr_settings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE hr_transfer_requests (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int,
 current_unit_id int,
 target_unit_id int,
@@ -1669,7 +1727,7 @@ gaining_by_hr bool DEFAULT false NOT NULL);
 ALTER TABLE hr_transfer_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_ai_reads (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 subject_id uuid NOT NULL,
 generated_by int,
 used_max_level int DEFAULT 0 NOT NULL,
@@ -1684,7 +1742,7 @@ marker_id int NOT NULL);
 ALTER TABLE intel_bulletin_limiting_markers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_bulletins (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 title text NOT NULL,
 body text NOT NULL,
 threat_level text DEFAULT 'Medium' NOT NULL,
@@ -1710,13 +1768,13 @@ indefinite_flagged_at timestamptz,
 source_feed_id uuid);
 ALTER TABLE intel_bulletins ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_clock (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 decay_floor timestamptz NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE intel_clock ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_collection_tasks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 question text NOT NULL,
 detail text,
 subject_id uuid,
@@ -1733,7 +1791,7 @@ closed_reason text);
 ALTER TABLE intel_collection_tasks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_eyes_requests (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 subject_id uuid NOT NULL,
 asked_by int,
 note text NOT NULL,
@@ -1750,7 +1808,7 @@ marker_id int NOT NULL);
 ALTER TABLE intel_report_limiting_markers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_report_questions (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 report_id uuid NOT NULL,
 asked_by int,
 question text NOT NULL,
@@ -1761,7 +1819,7 @@ answered_at timestamptz);
 ALTER TABLE intel_report_questions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_reports (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 target_id text NOT NULL,
 subject_type intel_subject_type NOT NULL,
@@ -1801,7 +1859,7 @@ arrived_at timestamptz);
 ALTER TABLE intel_reports ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_source_tiers (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 partner_organization_id uuid,
 feed_id uuid,
 tier text DEFAULT 'accepted' NOT NULL,
@@ -1815,7 +1873,7 @@ agreement_at timestamptz);
 ALTER TABLE intel_source_tiers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_standing_changes (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 subject_id uuid NOT NULL,
 from_word text,
 to_word text NOT NULL,
@@ -1827,7 +1885,7 @@ by int);
 ALTER TABLE intel_standing_changes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_standings (
 subject_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 score numeric(6,2) NOT NULL,
 decay_words text[] NOT NULL,
 decay_at timestamptz[] NOT NULL,
@@ -1844,7 +1902,7 @@ computed_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE intel_standings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_subjects (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 kind text NOT NULL,
 handle text NOT NULL,
 handle_key text GENERATED ALWAYS AS (lower(btrim(handle))) STORED NOT NULL,
@@ -1861,26 +1919,26 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE intel_subjects ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_task_takers (
 task_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 taken_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE intel_task_takers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE intel_watch (
 subject_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE intel_watch ENABLE ROW LEVEL SECURITY;
 CREATE TABLE locations (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type location_type NOT NULL,
 parent_id int);
 ALTER TABLE locations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE logistics_supply_asks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 store text NOT NULL,
 qm_catalog_id bigint,
 location_id bigint,
@@ -1896,7 +1954,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE logistics_supply_asks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE logistics_supply_offers (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 ask_id uuid NOT NULL,
 member_id int,
 quantity int NOT NULL,
@@ -1920,7 +1978,7 @@ ALTER TABLE marketplace_categories ENABLE ROW LEVEL SECURITY;
 CREATE TABLE marketplace_contract_acts (
 id bigint GENERATED ALWAYS AS IDENTITY,
 contract_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 actor_id int,
 side text NOT NULL,
 as_org bool DEFAULT false NOT NULL,
@@ -1943,7 +2001,7 @@ ALTER TABLE marketplace_contract_considerations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE marketplace_contract_messages (
 id bigint GENERATED ALWAYS AS IDENTITY,
 contract_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 author_id int,
 body text NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
@@ -2011,7 +2069,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE marketplace_listing_considerations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE marketplace_listings (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 seller_id int,
 kind text NOT NULL,
 listing_type text NOT NULL,
@@ -2077,7 +2135,7 @@ escalated_at timestamptz);
 ALTER TABLE marketplace_reports ENABLE ROW LEVEL SECURITY;
 CREATE TABLE member_absences (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 starts_on date NOT NULL,
 ends_on date NOT NULL,
@@ -2090,7 +2148,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE member_absences ENABLE ROW LEVEL SECURITY;
 CREATE TABLE member_profiles (
 user_id int NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 callsign text,
 intro text,
 intro_shown bool DEFAULT false NOT NULL,
@@ -2107,7 +2165,7 @@ craft_shown bool DEFAULT false NOT NULL);
 ALTER TABLE member_profiles ENABLE ROW LEVEL SECURITY;
 CREATE TABLE member_record_events (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 kind text NOT NULL,
 seat text,
@@ -2122,7 +2180,7 @@ reason text);
 ALTER TABLE member_record_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE member_suspensions (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 privilege text NOT NULL,
 starts_at timestamptz DEFAULT now() NOT NULL,
@@ -2138,7 +2196,7 @@ ALTER TABLE member_suspensions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE mirrored_operation_participation (
 mirror_op_id uuid NOT NULL,
 user_id int NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 rsvp_status text DEFAULT 'Pending' NOT NULL,
 ship_text text,
 is_ready bool DEFAULT false NOT NULL,
@@ -2146,7 +2204,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE mirrored_operation_participation ENABLE ROW LEVEL SECURITY;
 CREATE TABLE mirrored_operations (
 id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 host_peer_id uuid NOT NULL,
 snapshot jsonb,
 version int DEFAULT 0 NOT NULL,
@@ -2155,10 +2213,47 @@ accepted bool DEFAULT false NOT NULL,
 invited_at timestamptz DEFAULT now() NOT NULL,
 accepted_at timestamptz,
 last_polled_at timestamptz,
-revoked_at timestamptz);
+revoked_at timestamptz,
+wanted_version int DEFAULT 0 NOT NULL);
 ALTER TABLE mirrored_operations ENABLE ROW LEVEL SECURITY;
+CREATE TABLE myrsi_ally_marks (
+n bigint GENERATED BY DEFAULT AS IDENTITY,
+organization_id uuid NOT NULL,
+peer_id uuid NOT NULL,
+kind text NOT NULL,
+ref text DEFAULT '' NOT NULL,
+payload jsonb,
+made_at timestamptz DEFAULT now() NOT NULL);
+ALTER TABLE myrsi_ally_marks ENABLE ROW LEVEL SECURITY;
+CREATE TABLE myrsi_ally_messages (
+peer_id uuid NOT NULL,
+id uuid DEFAULT gen_random_uuid() NOT NULL,
+organization_id uuid NOT NULL,
+ours bool NOT NULL,
+by_name text NOT NULL,
+user_id int,
+body text NOT NULL,
+said_at timestamptz DEFAULT now() NOT NULL,
+sent_at timestamptz,
+refused text,
+read_at timestamptz);
+ALTER TABLE myrsi_ally_messages ENABLE ROW LEVEL SECURITY;
+CREATE TABLE myrsi_ally_state (
+id bool DEFAULT true NOT NULL,
+organization_id uuid NOT NULL,
+table_number bigint NOT NULL,
+restored bool DEFAULT false NOT NULL,
+ticket text,
+hold_seen bigint DEFAULT 0 NOT NULL,
+switched_on bool DEFAULT false NOT NULL,
+takes_requests bool DEFAULT true NOT NULL,
+paused text,
+last_ok_at timestamptz,
+next_at timestamptz,
+failures int DEFAULT 0 NOT NULL);
+ALTER TABLE myrsi_ally_state ENABLE ROW LEVEL SECURITY;
 CREATE TABLE notification_digest_subscriptions (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 state text NOT NULL,
 stopped_reason text,
@@ -2178,7 +2273,7 @@ created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE notification_digest_subscriptions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE notification_preferences (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 push_work bool,
 push_about_me bool,
@@ -2198,14 +2293,14 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE notification_preferences ENABLE ROW LEVEL SECURITY;
 CREATE TABLE notification_push_holds (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 notification_id bigint NOT NULL,
 held_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE notification_push_holds ENABLE ROW LEVEL SECURITY;
 CREATE TABLE notifications (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 type text NOT NULL,
 title text NOT NULL,
@@ -2223,7 +2318,7 @@ resolved_by text,
 voice text);
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE office_grant_policy (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 grants_enabled bool DEFAULT false NOT NULL,
 released text[] DEFAULT '{}'::text[] NOT NULL,
 updated_by_id int,
@@ -2260,7 +2355,7 @@ CREATE TABLE operation_allied_participants (
 operation_id uuid NOT NULL,
 peer_id uuid NOT NULL,
 remote_user_handle text NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 display_name text,
 avatar_url text,
 role text,
@@ -2271,7 +2366,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE operation_allied_participants ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_award_nominations (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 member_id int,
 nominated_by int,
@@ -2316,7 +2411,7 @@ live_status text);
 ALTER TABLE operation_command_nodes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_comms_record (
 source_line_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 at timestamptz NOT NULL,
 kind text NOT NULL,
@@ -2329,7 +2424,7 @@ from_net_name text);
 ALTER TABLE operation_comms_record ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_federated_orgs (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 peer_id uuid NOT NULL,
 accepted bool DEFAULT false NOT NULL,
@@ -2338,7 +2433,7 @@ accepted_at timestamptz);
 ALTER TABLE operation_federated_orgs ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_grants (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 user_id int NOT NULL,
 scope text NOT NULL,
@@ -2346,7 +2441,7 @@ granted_by int,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE operation_grants ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_guest_certifications (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 ally_org_id uuid NOT NULL,
 certification_id int NOT NULL,
@@ -2354,7 +2449,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE operation_guest_certifications ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_intents (
 operation_id uuid NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 intent text NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
@@ -2442,7 +2537,7 @@ status text);
 ALTER TABLE operation_schedule_entries ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_seat_events (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 operation_id uuid NOT NULL,
 slot_id bigint,
 user_id int,
@@ -2452,7 +2547,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE operation_seat_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_series (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 every_weeks int NOT NULL,
 weekday smallint NOT NULL,
 local_time time without time zone NOT NULL,
@@ -2514,7 +2609,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE operation_tasks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operation_templates (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 description text,
 created_by int,
@@ -2526,7 +2621,7 @@ limiting_marker_ids bigint[] DEFAULT '{}'::bigint[] NOT NULL);
 ALTER TABLE operation_templates ENABLE ROW LEVEL SECURITY;
 CREATE TABLE operations (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type operation_type NOT NULL,
 description text,
@@ -2607,7 +2702,7 @@ ally_asked_by_user_id int);
 ALTER TABLE org_alliances ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_audit_log (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 actor_kind text NOT NULL,
 actor_user_id int,
 action text NOT NULL,
@@ -2617,7 +2712,7 @@ detail text,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE org_audit_log ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_directory_profiles (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 display_name text NOT NULL,
 description text,
 logo_url text,
@@ -2634,7 +2729,7 @@ accepts_diplomatic_messages bool DEFAULT false NOT NULL);
 ALTER TABLE org_directory_profiles ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_eras (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 number int NOT NULL,
 name text NOT NULL,
 started_at timestamptz DEFAULT now() NOT NULL,
@@ -2643,7 +2738,7 @@ reversed_at timestamptz,
 reversed_by_id int);
 ALTER TABLE org_eras ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_event_answers (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 event_id uuid NOT NULL,
 user_id int NOT NULL,
 answer text NOT NULL,
@@ -2651,7 +2746,7 @@ answered_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE org_event_answers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_events (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 kind text DEFAULT 'event' NOT NULL,
 title text NOT NULL,
 starts_at timestamptz NOT NULL,
@@ -2669,20 +2764,20 @@ offer_state text,
 era_id bigint);
 ALTER TABLE org_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_released_subscriptions (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 stripe_subscription_id text NOT NULL,
 owner_id uuid NOT NULL,
 released_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE org_released_subscriptions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_secrets (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 vault_secret_id uuid NOT NULL,
 created_at timestamptz DEFAULT now());
 ALTER TABLE org_secrets ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_setup_answers (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 release text NOT NULL,
 decision_key text NOT NULL,
 answered_by int,
@@ -2690,7 +2785,7 @@ answered_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE org_setup_answers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE org_transfer_requests (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 from_user_id uuid NOT NULL,
 to_user_id uuid NOT NULL,
 to_email_snapshot text NOT NULL,
@@ -2707,7 +2802,7 @@ failure_reason text);
 ALTER TABLE org_transfer_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE organization_ban_appeals (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 ban_id bigint NOT NULL,
 statement text NOT NULL,
 status text DEFAULT 'pending' NOT NULL,
@@ -2719,7 +2814,7 @@ case_id uuid);
 ALTER TABLE organization_ban_appeals ENABLE ROW LEVEL SECURITY;
 CREATE TABLE organization_bans (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 discord_id text,
 user_id int,
 reason text NOT NULL,
@@ -2769,7 +2864,7 @@ category text NOT NULL);
 ALTER TABLE permissions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE personnel_positions (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 description text,
 icon text,
@@ -2966,7 +3061,7 @@ suspended_at timestamptz);
 ALTER TABLE platform_users ENABLE ROW LEVEL SECURITY;
 CREATE TABLE position_requirements (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 position_id int NOT NULL,
 kind text NOT NULL,
 certification_id int,
@@ -3008,7 +3103,7 @@ subscription jsonb);
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE qm_unit_ask_lines (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 ask_id uuid NOT NULL,
 inventory_id bigint NOT NULL,
 quantity_each int NOT NULL,
@@ -3016,7 +3111,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE qm_unit_ask_lines ENABLE ROW LEVEL SECURITY;
 CREATE TABLE qm_unit_asks (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 unit_id int NOT NULL,
 requested_by_user_id int,
 reason text NOT NULL,
@@ -3061,7 +3156,7 @@ last_synced_at timestamptz);
 ALTER TABLE quartermaster_catalog ENABLE ROW LEVEL SECURITY;
 CREATE TABLE quartermaster_inventory (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 catalog_id bigint,
 custom_name text,
 location_id bigint,
@@ -3074,7 +3169,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE quartermaster_inventory ENABLE ROW LEVEL SECURITY;
 CREATE TABLE quartermaster_inventory_movements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 inventory_id bigint NOT NULL,
 delta int NOT NULL,
 reason text NOT NULL,
@@ -3088,7 +3183,7 @@ related_stage_id bigint);
 ALTER TABLE quartermaster_inventory_movements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE quartermaster_issuances (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 inventory_id bigint NOT NULL,
 issued_to_user_id int NOT NULL,
 quantity int NOT NULL,
@@ -3117,7 +3212,7 @@ unit_ask_id uuid);
 ALTER TABLE quartermaster_issuances ENABLE ROW LEVEL SECURITY;
 CREATE TABLE quartermaster_levels (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 location_id bigint NOT NULL,
 catalog_id bigint,
 custom_name text,
@@ -3127,7 +3222,7 @@ set_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE quartermaster_levels ENABLE ROW LEVEL SECURITY;
 CREATE TABLE quartermaster_locations (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type text DEFAULT 'custom' NOT NULL,
 parent_id bigint,
@@ -3153,14 +3248,14 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE quartermaster_platform_categories ENABLE ROW LEVEL SECURITY;
 CREATE TABLE radio_channels (
 id text NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type text DEFAULT 'public',
 color text DEFAULT 'text-slate-400',
 sort_order int DEFAULT 0);
 ALTER TABLE radio_channels ENABLE ROW LEVEL SECURITY;
 CREATE TABLE rank_mappings (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 discord_role_id text NOT NULL,
 rank_id int,
 role_id int,
@@ -3168,7 +3263,7 @@ written_by int);
 ALTER TABLE rank_mappings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE ranks (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 icon_url text,
 sort_order int DEFAULT 0,
@@ -3176,7 +3271,7 @@ abbreviation text);
 ALTER TABLE ranks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE release_notices (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 version text NOT NULL,
 module text NOT NULL,
 key text NOT NULL,
@@ -3192,7 +3287,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE release_notices ENABLE ROW LEVEL SECURITY;
 CREATE TABLE reputation_history (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int,
 admin_user_id int NOT NULL,
 change_date timestamptz DEFAULT now() NOT NULL,
@@ -3213,14 +3308,14 @@ permission_id int NOT NULL);
 ALTER TABLE role_permissions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE roles (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 description text,
 is_system bool DEFAULT false);
 ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
 CREATE TABLE sanction_actions (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 target_user_id int NOT NULL,
 source text NOT NULL,
 hr_case_id uuid,
@@ -3248,7 +3343,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE sanction_actions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE security_clearances (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 level int NOT NULL,
 name text NOT NULL,
 description text);
@@ -3267,7 +3362,7 @@ details jsonb);
 ALTER TABLE security_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE security_limiting_markers (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 code text NOT NULL,
 description text,
@@ -3275,7 +3370,7 @@ sync_restricted bool DEFAULT false);
 ALTER TABLE security_limiting_markers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE service_requests (
 id varchar NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL,
 client_id int,
@@ -3309,7 +3404,7 @@ partner_stamped_at timestamptz);
 ALTER TABLE service_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE service_types (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 icon text,
 color text,
@@ -3319,13 +3414,13 @@ created_at timestamptz DEFAULT now(),
 discord_channel_id text);
 ALTER TABLE service_types ENABLE ROW LEVEL SECURITY;
 CREATE TABLE settings (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 key varchar NOT NULL,
 value jsonb);
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 CREATE TABLE specialization_tags (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 description text,
 icon text,
@@ -3342,7 +3437,7 @@ client_visible bool DEFAULT false NOT NULL);
 ALTER TABLE status_history ENABLE ROW LEVEL SECURITY;
 CREATE TABLE support_report_events (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 report_id uuid NOT NULL,
 at timestamptz DEFAULT now() NOT NULL,
 actor text NOT NULL,
@@ -3352,7 +3447,7 @@ words text);
 ALTER TABLE support_report_events ENABLE ROW LEVEL SECURITY;
 CREATE TABLE support_reports (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 kind text NOT NULL,
 reporter_id int,
 portal_user_id uuid,
@@ -3408,7 +3503,7 @@ created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE support_threads ENABLE ROW LEVEL SECURITY;
 CREATE TABLE support_voices (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 thread_id uuid NOT NULL,
 month date NOT NULL,
@@ -3416,7 +3511,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE support_voices ENABLE ROW LEVEL SECURITY;
 CREATE TABLE sweep_actions (
 id bigint GENERATED BY DEFAULT AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 job text NOT NULL,
 subject text,
 record_id text,
@@ -3425,14 +3520,14 @@ count int DEFAULT 1 NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE sweep_actions ENABLE ROW LEVEL SECURITY;
 CREATE TABLE synced_discord_roles (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 id text NOT NULL,
 name text NOT NULL,
 color text NOT NULL);
 ALTER TABLE synced_discord_roles ENABLE ROW LEVEL SECURITY;
 CREATE TABLE treasury_accounts (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 type text DEFAULT 'general' NOT NULL,
 description text,
@@ -3449,7 +3544,7 @@ first_run bool);
 ALTER TABLE treasury_accounts ENABLE ROW LEVEL SECURITY;
 CREATE TABLE treasury_ledger_entries (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 account_id bigint NOT NULL,
 entry_type text NOT NULL,
 amount bigint NOT NULL,
@@ -3476,7 +3571,7 @@ rejection_reason text);
 ALTER TABLE treasury_ledger_entries ENABLE ROW LEVEL SECURITY;
 CREATE TABLE treasury_statements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 request_id uuid NOT NULL,
 game_handle text NOT NULL,
 accounts jsonb NOT NULL,
@@ -3495,7 +3590,7 @@ close_note text);
 ALTER TABLE treasury_statements ENABLE ROW LEVEL SECURITY;
 CREATE TABLE trusted_intel_feeds (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 label text NOT NULL,
 url text NOT NULL,
 api_key text NOT NULL,
@@ -3520,7 +3615,7 @@ pinned bool DEFAULT false);
 ALTER TABLE unit_posts ENABLE ROW LEVEL SECURITY;
 CREATE TABLE units (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name varchar NOT NULL,
 parent_unit_id int,
 sort_order int DEFAULT 0,
@@ -3554,7 +3649,7 @@ reputation_value int DEFAULT 0 NOT NULL);
 ALTER TABLE user_commendations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE user_hr_position_history (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 position_id bigint,
 started_at timestamptz DEFAULT now() NOT NULL,
@@ -3577,7 +3672,7 @@ avatar_refreshed_at timestamptz);
 ALTER TABLE user_presence ENABLE ROW LEVEL SECURITY;
 CREATE TABLE user_ships (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 ship_id int NOT NULL,
 custom_name text,
@@ -3607,7 +3702,7 @@ specialization_id int NOT NULL);
 ALTER TABLE user_specializations ENABLE ROW LEVEL SECURITY;
 CREATE TABLE users (
 id serial,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 auth_user_id uuid,
 created_at timestamptz DEFAULT now() NOT NULL,
 discord_id text NOT NULL,
@@ -3652,7 +3747,7 @@ rsi_verified bool DEFAULT true NOT NULL);
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warehouse_catalog (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 name text NOT NULL,
 category text NOT NULL,
 quality_label text,
@@ -3667,7 +3762,7 @@ price_set_at timestamptz);
 ALTER TABLE warehouse_catalog ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warehouse_movements (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 stock_id bigint NOT NULL,
 delta int NOT NULL,
 reason text NOT NULL,
@@ -3731,7 +3826,7 @@ updated_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE warehouse_platform_commodities ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warehouse_requests (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 stock_id bigint NOT NULL,
 requested_by_user_id int,
 requested_quantity int NOT NULL,
@@ -3753,7 +3848,7 @@ blueprint_request_id bigint);
 ALTER TABLE warehouse_requests ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warehouse_stock (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 catalog_id bigint NOT NULL,
 location_id bigint NOT NULL,
 notes text,
@@ -3766,7 +3861,7 @@ ALTER TABLE warehouse_stock ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warrant_limiting_markers (
 warrant_id uuid NOT NULL,
 marker_id int NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL);
+organization_id uuid NOT NULL);
 ALTER TABLE warrant_limiting_markers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warrant_notes (
 id bigint GENERATED ALWAYS AS IDENTITY,
@@ -3777,7 +3872,7 @@ created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE warrant_notes ENABLE ROW LEVEL SECURITY;
 CREATE TABLE warrants (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL,
 updated_at timestamptz DEFAULT now() NOT NULL,
 target_rsi_handle text NOT NULL,
@@ -3803,7 +3898,7 @@ subject_id uuid,
 source_label text);
 ALTER TABLE warrants ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_contributors (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 page_id uuid NOT NULL,
 user_id int NOT NULL,
 first_at timestamptz DEFAULT now() NOT NULL,
@@ -3812,7 +3907,7 @@ seeded bool DEFAULT false NOT NULL);
 ALTER TABLE wiki_page_contributors ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_drafts (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 page_id uuid,
 parent_page_id uuid,
@@ -3825,7 +3920,7 @@ seen_level int,
 seen_caveats int[]);
 ALTER TABLE wiki_page_drafts ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_edit_claims (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 page_id uuid NOT NULL,
 user_id int NOT NULL,
 heartbeat_at timestamptz DEFAULT now() NOT NULL);
@@ -3836,7 +3931,7 @@ marker_id int NOT NULL);
 ALTER TABLE wiki_page_limiting_markers ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_links (
 id bigint GENERATED ALWAYS AS IDENTITY,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 from_kind text NOT NULL,
 from_page_id uuid,
 from_id text NOT NULL,
@@ -3849,7 +3944,7 @@ required bool DEFAULT false NOT NULL,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE wiki_page_links ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_marks (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 page_id uuid NOT NULL,
 user_id int NOT NULL,
 kind text NOT NULL,
@@ -3858,7 +3953,7 @@ note text,
 created_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE wiki_page_marks ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_page_sections (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 page_id uuid NOT NULL,
 ord smallint NOT NULL,
 heading_id text,
@@ -3868,7 +3963,7 @@ search_tsv tsvector GENERATED ALWAYS AS ((setweight(to_tsvector('english'::regco
 ALTER TABLE wiki_page_sections ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_pages (
 id uuid DEFAULT gen_random_uuid() NOT NULL,
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 parent_page_id uuid,
 title text NOT NULL,
 slug text NOT NULL,
@@ -3899,8288 +3994,8567 @@ help_screen text,
 help_answers text[] DEFAULT '{}'::text[] NOT NULL);
 ALTER TABLE wiki_pages ENABLE ROW LEVEL SECURITY;
 CREATE TABLE wiki_path_progress (
-organization_id uuid DEFAULT '00000000-0000-4000-8000-000000000001'::uuid NOT NULL,
+organization_id uuid NOT NULL,
 user_id int NOT NULL,
 path_page_id uuid NOT NULL,
 step_page_id uuid NOT NULL,
 completed_at timestamptz DEFAULT now() NOT NULL);
 ALTER TABLE wiki_path_progress ENABLE ROW LEVEL SECURITY;
+-- One server, one organisation: a row belongs to it without being told
+DO $$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY string_to_array(current_setting('myrsi.org_tables'), ' ') LOOP
+  CONTINUE WHEN t IN ('operation_allied_orgs','quartermaster_catalog','user_presence');
+  EXECUTE format('ALTER TABLE public.%I ALTER organization_id SET DEFAULT ''00000000-0000-4000-8000-000000000001''::uuid', t);
+ END LOOP;
+END $$;
 
 -- Functions
 
 CREATE FUNCTION private.alliance_party_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_a uuid;
- v_b uuid;
- v_live boolean;
+v_a uuid;
+v_b uuid;
+v_live boolean;
 BEGIN
- IF TG_TABLE_NAME = 'operation_guest_certifications' THEN
-  IF NOT EXISTS (SELECT 1 FROM public.org_alliances a
-      WHERE a.org_a_id = least(NEW.organization_id, NEW.ally_org_id)
-       AND a.org_b_id = greatest(NEW.organization_id, NEW.ally_org_id)
-       AND a.status::text = 'Active' AND a.type::text = 'Alliance') THEN
-   RAISE EXCEPTION USING ERRCODE = '23514',
-    MESSAGE = 'ALLIANCE_PARTY: operation_guest_certifications names an ally the org is not in an Active Alliance with.';
-  END IF;
-  RETURN NEW;
- END IF;
- IF NEW.alliance_id IS NULL THEN
-  IF TG_OP = 'INSERT' AND TG_TABLE_NAME = 'alliance_sharing' THEN
-   RAISE EXCEPTION USING ERRCODE = '23514',
-    MESSAGE = 'ALLIANCE_PARTY: alliance_sharing is only ever made inside its alliance.';
-  END IF;
-  RETURN NEW;
- END IF;
- SELECT a.org_a_id, a.org_b_id, a.status::text IN ('Pending', 'Active')
-  INTO v_a, v_b, v_live
-  FROM public.org_alliances a
-  WHERE a.id = NEW.alliance_id;
- IF TG_TABLE_NAME = 'api_keys' THEN
-  IF NOT FOUND OR (NEW.organization_id IS DISTINCT FROM v_a AND NEW.organization_id IS DISTINCT FROM v_b) THEN
-   RAISE EXCEPTION USING ERRCODE = '23514',
-    MESSAGE = 'ALLIANCE_PARTY: api_keys names an alliance its org is not a party to.';
-  END IF;
-  RETURN NEW;
- END IF;
- IF NOT FOUND
-  OR NOT ((NEW.organization_id = v_a AND NEW.partner_org_id = v_b) OR (NEW.organization_id = v_b AND NEW.partner_org_id = v_a)) THEN
-  RAISE EXCEPTION USING ERRCODE = '23514',
-   MESSAGE = 'ALLIANCE_PARTY: ' || TG_TABLE_NAME || ' names an org that is not a party to its alliance.';
- END IF;
- IF TG_OP = 'INSERT' AND NOT v_live AND TG_TABLE_NAME <> 'alliance_share_ledger' THEN
-  RAISE EXCEPTION USING ERRCODE = '23514',
-   MESSAGE = 'ALLIANCE_NOT_LIVE: ' || TG_TABLE_NAME || ' cannot be added to an alliance that is not pending or active.';
- END IF;
- RETURN NEW;
+IF TG_TABLE_NAME='operation_guest_certifications' THEN
+IF NOT EXISTS(SELECT 1 FROM public.org_alliances a
+WHERE a.org_a_id=least(NEW.organization_id,NEW.ally_org_id)
+AND a.org_b_id=greatest(NEW.organization_id,NEW.ally_org_id)
+AND a.status::text='Active' AND a.type::text='Alliance')THEN
+RAISE EXCEPTION USING ERRCODE='23514',
+MESSAGE='ALLIANCE_PARTY: operation_guest_certifications names an ally the org is not in an Active Alliance with.';
+END IF;
+RETURN NEW;
+END IF;
+IF NEW.alliance_id IS NULL THEN
+IF TG_OP='INSERT' AND TG_TABLE_NAME='alliance_sharing' THEN
+RAISE EXCEPTION USING ERRCODE='23514',
+MESSAGE='ALLIANCE_PARTY: alliance_sharing is only ever made inside its alliance.';
+END IF;
+RETURN NEW;
+END IF;
+SELECT a.org_a_id,a.org_b_id,a.status::text IN('Pending','Active')
+INTO v_a,v_b,v_live
+FROM public.org_alliances a
+WHERE a.id=NEW.alliance_id;
+IF TG_TABLE_NAME='api_keys' THEN
+IF NOT FOUND OR(NEW.organization_id IS DISTINCT FROM v_a AND NEW.organization_id IS DISTINCT FROM v_b)THEN
+RAISE EXCEPTION USING ERRCODE='23514',
+MESSAGE='ALLIANCE_PARTY: api_keys names an alliance its org is not a party to.';
+END IF;
+RETURN NEW;
+END IF;
+IF NOT FOUND
+OR NOT((NEW.organization_id=v_a AND NEW.partner_org_id=v_b)OR(NEW.organization_id=v_b AND NEW.partner_org_id=v_a))THEN
+RAISE EXCEPTION USING ERRCODE='23514',
+MESSAGE='ALLIANCE_PARTY: '||TG_TABLE_NAME||' names an org that is not a party to its alliance.';
+END IF;
+IF TG_OP='INSERT' AND NOT v_live AND TG_TABLE_NAME<>'alliance_share_ledger' THEN
+RAISE EXCEPTION USING ERRCODE='23514',
+MESSAGE='ALLIANCE_NOT_LIVE: '||TG_TABLE_NAME||' cannot be added to an alliance that is not pending or active.';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.alliance_peer_feed() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF TG_OP = 'DELETE' THEN
-  IF OLD.pairing_state IN ('legacy', 'manual') THEN
-   RETURN NULL;
-  END IF;
-  DELETE FROM public.trusted_intel_feeds f WHERE f.id = OLD.id AND f.api_key = ''
-   AND NOT EXISTS (SELECT 1 FROM public.intel_reports r WHERE r.source_feed_id = f.id)
-   AND NOT EXISTS (SELECT 1 FROM public.warrants w WHERE w.source_feed_id = f.id)
-   AND NOT EXISTS (SELECT 1 FROM public.intel_bulletins b WHERE b.source_feed_id = f.id)
-   AND NOT EXISTS (SELECT 1 FROM public.alliance_records_deleted d WHERE d.partner_id = f.id)
-   AND NOT EXISTS (SELECT 1 FROM public.intel_source_tiers t WHERE t.feed_id = f.id AND t.tier = 'blocked');
-  RETURN NULL;
- END IF;
- INSERT INTO public.trusted_intel_feeds (id, organization_id, label, url, api_key, created_at, inbound_max_clearance)
- VALUES (NEW.id, NEW.organization_id, NEW.label, NEW.base_url, '', NEW.created_at, NEW.inbound_max_clearance)
- ON CONFLICT (id) DO UPDATE SET label = EXCLUDED.label, url = EXCLUDED.url, inbound_max_clearance = EXCLUDED.inbound_max_clearance;
- RETURN NULL;
+IF TG_OP='DELETE' THEN
+IF OLD.pairing_state IN('legacy','manual')THEN
+RETURN NULL;
+END IF;
+DELETE FROM public.trusted_intel_feeds f WHERE f.id=OLD.id AND f.api_key=''
+AND NOT EXISTS(SELECT 1 FROM public.intel_reports r WHERE r.source_feed_id=f.id)
+AND NOT EXISTS(SELECT 1 FROM public.warrants w WHERE w.source_feed_id=f.id)
+AND NOT EXISTS(SELECT 1 FROM public.intel_bulletins b WHERE b.source_feed_id=f.id)
+AND NOT EXISTS(SELECT 1 FROM public.alliance_records_deleted d WHERE d.partner_id=f.id)
+AND NOT EXISTS(SELECT 1 FROM public.intel_source_tiers t WHERE t.feed_id=f.id AND t.tier='blocked');
+RETURN NULL;
+END IF;
+IF NEW.via='myrsi' AND NEW.status<>'Active' AND NOT EXISTS(SELECT 1 FROM public.trusted_intel_feeds f WHERE f.id=NEW.id)THEN
+RETURN NULL;
+END IF;
+INSERT INTO public.trusted_intel_feeds(id,organization_id,label,url,api_key,created_at,inbound_max_clearance)
+VALUES(NEW.id,NEW.organization_id,NEW.label,NEW.base_url,'',NEW.created_at,NEW.inbound_max_clearance)
+ON CONFLICT(id)DO UPDATE SET label=EXCLUDED.label,url=EXCLUDED.url,inbound_max_clearance=EXCLUDED.inbound_max_clearance;
+RETURN NULL;
 END;
 $$;
 
 CREATE FUNCTION private.alliance_record_deleted() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- INSERT INTO public.alliance_records_deleted (partner_id, record, organization_id)
- SELECT f.id, TG_ARGV[0] || ':' || lower(o.r ->> TG_ARGV[1]), f.organization_id
- FROM (SELECT to_jsonb(g) AS r FROM gone g WHERE g.source_feed_id IS NOT NULL) o JOIN public.trusted_intel_feeds f ON f.id = (o.r ->> 'source_feed_id')::uuid AND f.api_key = ''
- WHERE o.r ->> TG_ARGV[1] IS NOT NULL AND coalesce(o.r ->> 'classification_level', '') <> '2147483647'
- ON CONFLICT DO NOTHING;
- RETURN NULL;
+INSERT INTO public.alliance_records_deleted(partner_id,record,organization_id)
+SELECT f.id,TG_ARGV[0]||':'||lower(o.r ->> TG_ARGV[1]),f.organization_id
+FROM(SELECT to_jsonb(g)AS r FROM gone g WHERE g.source_feed_id IS NOT NULL)o JOIN public.trusted_intel_feeds f ON f.id=(o.r ->> 'source_feed_id')::uuid AND f.api_key=''
+WHERE o.r ->> TG_ARGV[1] IS NOT NULL AND coalesce(o.r ->> 'classification_level','')<>'2147483647'
+ON CONFLICT DO NOTHING;
+RETURN NULL;
 END;
 $$;
 
 CREATE FUNCTION private.blueprint_materials_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF NEW.qm_catalog_id IS NOT NULL AND EXISTS (
-  SELECT 1 FROM public.quartermaster_catalog q
-   WHERE q.id = NEW.qm_catalog_id AND q.organization_id IS NOT NULL AND q.organization_id IS DISTINCT FROM NEW.organization_id) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_CATALOG';
- END IF;
- RETURN NEW;
+IF NEW.qm_catalog_id IS NOT NULL AND EXISTS(
+SELECT 1 FROM public.quartermaster_catalog q
+WHERE q.id=NEW.qm_catalog_id AND q.organization_id IS NOT NULL AND q.organization_id IS DISTINCT FROM NEW.organization_id)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_CATALOG';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.duty_after_leave(p_org uuid, p_element uuid, p_user int, p_at timestamptz) RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_next uuid;
+v_next uuid;
 BEGIN
- PERFORM 1 FROM public.duty_elements e
-  WHERE e.id = p_element AND e.organization_id = p_org AND e.stood_down_at IS NULL
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN;
- END IF;
- UPDATE public.fleet_bookings b
-  SET state = 'released', ended_at = now(), ended_reason = 'released'
-  WHERE b.organization_id = p_org AND b.holder_kind = 'element' AND b.holder_id = p_element::text
-  AND b.state = 'held' AND b.ends_at > now()
-  AND EXISTS (SELECT 1 FROM public.user_ships us
-     WHERE us.id = b.user_ship_id AND us.user_id = p_user AND NOT us.org_owned);
- SELECT m.id INTO v_next
-  FROM public.duty_element_members m
-  JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-  WHERE m.element_id = p_element AND m.organization_id = p_org AND m.left_at IS NULL AND s.ended_at IS NULL
-  ORDER BY m.joined_at, m.id
-  LIMIT 1;
- IF v_next IS NULL THEN
-  UPDATE public.duty_elements e
-   SET stood_down_at = greatest(p_at, e.formed_at), stood_down_reason = 'empty'
-   WHERE e.id = p_element;
-  RETURN;
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.duty_element_members m
-      JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-     WHERE m.element_id = p_element AND m.left_at IS NULL AND m.is_lead AND s.ended_at IS NULL) THEN
-  UPDATE public.duty_element_members m
-   SET is_lead = false
-   WHERE m.element_id = p_element AND m.left_at IS NULL AND m.is_lead;
-  UPDATE public.duty_element_members m
-   SET is_lead = true
-   WHERE m.id = v_next;
- END IF;
+PERFORM 1 FROM public.duty_elements e
+WHERE e.id=p_element AND e.organization_id=p_org AND e.stood_down_at IS NULL
+FOR UPDATE;
+IF NOT FOUND THEN
+RETURN;
+END IF;
+UPDATE public.fleet_bookings b
+SET state='released',ended_at=now(),ended_reason='released'
+WHERE b.organization_id=p_org AND b.holder_kind='element' AND b.holder_id=p_element::text
+AND b.state='held' AND b.ends_at > now()
+AND EXISTS(SELECT 1 FROM public.user_ships us
+WHERE us.id=b.user_ship_id AND us.user_id=p_user AND NOT us.org_owned);
+SELECT m.id INTO v_next
+FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=p_element AND m.organization_id=p_org AND m.left_at IS NULL AND s.ended_at IS NULL
+ORDER BY m.joined_at,m.id
+LIMIT 1;
+IF v_next IS NULL THEN
+UPDATE public.duty_elements e
+SET stood_down_at=greatest(p_at,e.formed_at),stood_down_reason='empty'
+WHERE e.id=p_element;
+RETURN;
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=p_element AND m.left_at IS NULL AND m.is_lead AND s.ended_at IS NULL)THEN
+UPDATE public.duty_element_members m
+SET is_lead=false
+WHERE m.element_id=p_element AND m.left_at IS NULL AND m.is_lead;
+UPDATE public.duty_element_members m
+SET is_lead=true
+WHERE m.id=v_next;
+END IF;
 END
 $$;
 
 CREATE FUNCTION private.duty_element_stood_down() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_shifts uuid[];
- v_shift uuid;
+v_shifts uuid[];
+v_shift uuid;
 BEGIN
- WITH closed AS (
-  UPDATE public.duty_element_members m
-   SET left_at = greatest(NEW.stood_down_at, m.joined_at)
-   WHERE m.element_id = NEW.id AND m.organization_id = NEW.organization_id AND m.left_at IS NULL
-  RETURNING m.shift_id
- )
- SELECT array_agg(c.shift_id) INTO v_shifts FROM closed c;
- FOREACH v_shift IN ARRAY coalesce(v_shifts, '{}'::uuid[]) LOOP
-  PERFORM private.duty_open_solo(NEW.organization_id, v_shift, NEW.stood_down_at);
- END LOOP;
- UPDATE public.fleet_bookings b
-  SET state = 'released', ended_at = now(), ended_reason = 'stood_down'
-  WHERE b.organization_id = NEW.organization_id AND b.holder_kind = 'element' AND b.holder_id = NEW.id::text
-  AND b.state = 'held' AND b.ends_at > now();
- RETURN NULL;
+WITH closed AS(
+UPDATE public.duty_element_members m
+SET left_at=greatest(NEW.stood_down_at,m.joined_at)
+WHERE m.element_id=NEW.id AND m.organization_id=NEW.organization_id AND m.left_at IS NULL
+RETURNING m.shift_id
+)
+SELECT array_agg(c.shift_id)INTO v_shifts FROM closed c;
+FOREACH v_shift IN ARRAY coalesce(v_shifts,'{}'::uuid[])LOOP
+PERFORM private.duty_open_solo(NEW.organization_id,v_shift,NEW.stood_down_at);
+END LOOP;
+UPDATE public.fleet_bookings b
+SET state='released',ended_at=now(),ended_reason='stood_down'
+WHERE b.organization_id=NEW.organization_id AND b.holder_kind='element' AND b.holder_id=NEW.id::text
+AND b.state='held' AND b.ends_at > now();
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.duty_open_solo(p_org uuid, p_shift uuid, p_at timestamptz) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_user integer;
- v_element uuid;
+v_user integer;
+v_element uuid;
 BEGIN
- SELECT s.user_id INTO v_user
-  FROM public.duty_shifts s
-  WHERE s.id = p_shift AND s.organization_id = p_org AND s.ended_at IS NULL;
- IF NOT FOUND THEN
-  RETURN NULL;
- END IF;
- SELECT m.element_id INTO v_element
-  FROM public.duty_element_members m
-  WHERE m.shift_id = p_shift AND m.organization_id = p_org AND m.left_at IS NULL;
- IF v_element IS NOT NULL THEN
-  RETURN v_element;
- END IF;
- INSERT INTO public.duty_elements (organization_id, kind, formed_by, formed_at)
- VALUES (p_org, 'solo', v_user, p_at)
- RETURNING id INTO v_element;
- INSERT INTO public.duty_element_members (organization_id, element_id, shift_id, seat, is_lead, joined_at)
- VALUES (p_org, v_element, p_shift, 'pilot', true, p_at);
- RETURN v_element;
+SELECT s.user_id INTO v_user
+FROM public.duty_shifts s
+WHERE s.id=p_shift AND s.organization_id=p_org AND s.ended_at IS NULL;
+IF NOT FOUND THEN
+RETURN NULL;
+END IF;
+SELECT m.element_id INTO v_element
+FROM public.duty_element_members m
+WHERE m.shift_id=p_shift AND m.organization_id=p_org AND m.left_at IS NULL;
+IF v_element IS NOT NULL THEN
+RETURN v_element;
+END IF;
+INSERT INTO public.duty_elements(organization_id,kind,formed_by,formed_at)
+VALUES(p_org,'solo',v_user,p_at)
+RETURNING id INTO v_element;
+INSERT INTO public.duty_element_members(organization_id,element_id,shift_id,seat,is_lead,joined_at)
+VALUES(p_org,v_element,p_shift,'pilot',true,p_at);
+RETURN v_element;
 END
 $$;
 
 CREATE FUNCTION private.duty_responder_element_in_org() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM public.service_requests r
-      JOIN public.duty_elements e ON e.organization_id = r.organization_id
-     WHERE r.id = NEW.request_id AND e.id = NEW.element_id) THEN
-  RAISE EXCEPTION USING ERRCODE = '23503',
-   MESSAGE = 'duty_responder_element_in_org: the element is not in the request''s org';
- END IF;
- RETURN NEW;
+IF NOT EXISTS(SELECT 1 FROM public.service_requests r
+JOIN public.duty_elements e ON e.organization_id=r.organization_id
+WHERE r.id=NEW.request_id AND e.id=NEW.element_id)THEN
+RAISE EXCEPTION USING ERRCODE='23503',
+MESSAGE='duty_responder_element_in_org: the element is not in the request''s org';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.duty_shift_closed() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_element uuid;
- v_held uuid;
+v_element uuid;
+v_held uuid;
 BEGIN
- LOOP
-  SELECT m.element_id INTO v_element
-   FROM public.duty_element_members m
-   WHERE m.shift_id = NEW.id AND m.organization_id = NEW.organization_id AND m.left_at IS NULL;
-  IF v_element IS NULL THEN
-   RETURN NULL;
-  END IF;
-  PERFORM 1 FROM public.duty_elements e WHERE e.id = v_element AND e.organization_id = NEW.organization_id FOR UPDATE;
-  SELECT m.element_id INTO v_held
-   FROM public.duty_element_members m
-   WHERE m.shift_id = NEW.id AND m.organization_id = NEW.organization_id AND m.left_at IS NULL;
-  EXIT WHEN v_held IS NOT DISTINCT FROM v_element;
- END LOOP;
- UPDATE public.duty_element_members m
-  SET left_at = greatest(NEW.ended_at, m.joined_at)
-  WHERE m.shift_id = NEW.id AND m.organization_id = NEW.organization_id AND m.left_at IS NULL;
- PERFORM private.duty_after_leave(NEW.organization_id, v_element, NEW.user_id, NEW.ended_at);
- RETURN NULL;
+LOOP
+SELECT m.element_id INTO v_element
+FROM public.duty_element_members m
+WHERE m.shift_id=NEW.id AND m.organization_id=NEW.organization_id AND m.left_at IS NULL;
+IF v_element IS NULL THEN
+RETURN NULL;
+END IF;
+PERFORM 1 FROM public.duty_elements e WHERE e.id=v_element AND e.organization_id=NEW.organization_id FOR UPDATE;
+SELECT m.element_id INTO v_held
+FROM public.duty_element_members m
+WHERE m.shift_id=NEW.id AND m.organization_id=NEW.organization_id AND m.left_at IS NULL;
+EXIT WHEN v_held IS NOT DISTINCT FROM v_element;
+END LOOP;
+UPDATE public.duty_element_members m
+SET left_at=greatest(NEW.ended_at,m.joined_at)
+WHERE m.shift_id=NEW.id AND m.organization_id=NEW.organization_id AND m.left_at IS NULL;
+PERFORM private.duty_after_leave(NEW.organization_id,v_element,NEW.user_id,NEW.ended_at);
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.duty_shift_opened() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- PERFORM private.duty_open_solo(NEW.organization_id, NEW.id, NEW.started_at);
- RETURN NULL;
+PERFORM private.duty_open_solo(NEW.organization_id,NEW.id,NEW.started_at);
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.eam_eligible(p_org uuid, p_sender int, p_role_ids int[], p_wing_root int) RETURNS TABLE(member_id int) LANGUAGE sql STABLE SET search_path = '' AS $$
- WITH RECURSIVE wing(id) AS (
-  SELECT w.id FROM public.units w WHERE w.organization_id = p_org AND w.id = p_wing_root
-  UNION
-  SELECT c.id FROM public.units c JOIN wing ON c.parent_unit_id = wing.id WHERE c.organization_id = p_org
- )
- SELECT u.id FROM public.users u
-  WHERE u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id = ANY (p_role_ids) AND u.id <> p_sender
-  AND (p_wing_root IS NULL OR u.unit_id IN (SELECT wing.id FROM wing))
-  AND NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = u.role_id AND r.organization_id = p_org AND lower(btrim(r.name)) = 'client'
-      AND (r.is_system OR NOT EXISTS (SELECT 1 FROM public.roles s WHERE s.organization_id = p_org AND s.is_system)))
-  AND NOT EXISTS (SELECT 1 FROM public.organization_bans b WHERE b.organization_id = p_org AND b.user_id = u.id
-      AND b.lifted_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > now()))
+WITH RECURSIVE wing(id)AS(
+SELECT w.id FROM public.units w WHERE w.organization_id=p_org AND w.id=p_wing_root
+UNION
+SELECT c.id FROM public.units c JOIN wing ON c.parent_unit_id=wing.id WHERE c.organization_id=p_org
+)
+SELECT u.id FROM public.users u
+WHERE u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id=ANY(p_role_ids)AND u.id<>p_sender
+AND(p_wing_root IS NULL OR u.unit_id IN(SELECT wing.id FROM wing))
+AND NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=u.role_id AND r.organization_id=p_org AND lower(btrim(r.name))='client'
+AND(r.is_system OR NOT EXISTS(SELECT 1 FROM public.roles s WHERE s.organization_id=p_org AND s.is_system)))
+AND NOT EXISTS(SELECT 1 FROM public.organization_bans b WHERE b.organization_id=p_org AND b.user_id=u.id
+AND b.lifted_at IS NULL AND(b.expires_at IS NULL OR b.expires_at > now()))
 $$;
 
 CREATE FUNCTION private.finance_ledger_account_open() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_active boolean;
+v_active boolean;
 BEGIN
- SELECT a.is_active INTO v_active
-  FROM public.treasury_accounts a
-  WHERE a.id = NEW.account_id AND a.organization_id = NEW.organization_id
-  FOR SHARE;
- IF FOUND AND v_active IS FALSE THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'account_archived';
- END IF;
- RETURN NEW;
+SELECT a.is_active INTO v_active
+FROM public.treasury_accounts a
+WHERE a.id=NEW.account_id AND a.organization_id=NEW.organization_id
+FOR SHARE;
+IF FOUND AND v_active IS FALSE THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='account_archived';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.finance_ledger_after_status() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF NEW.entry_type = 'adjustment' AND NEW.related_entry_id IS NOT NULL THEN
-  IF NEW.status = 'reversed' AND EXISTS (
-   SELECT 1 FROM public.treasury_ledger_entries o
-    WHERE o.id = NEW.related_entry_id
-    AND ((o.entry_type = 'payout' AND o.source = 'operation')
-     OR (o.entry_type = 'deposit' AND o.related_entry_id IS NOT NULL))
-  ) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ledger_reversal_final';
-  END IF;
- ELSIF NEW.entry_type = 'payout' AND NEW.source = 'operation'
-  AND NEW.operation_uuid IS NOT NULL AND NEW.counterparty_user_id IS NOT NULL THEN
-  IF OLD.status = 'pending' AND NEW.status = 'confirmed' THEN
-   UPDATE public.operation_participants p
-    SET payout_paid_at = NEW.approved_at,
-     payout_paid_by = NEW.approved_by_user_id
-    WHERE p.operation_id = NEW.operation_uuid
-    AND p.user_id = NEW.counterparty_user_id
-    AND EXISTS (
-     SELECT 1 FROM public.operations o
-     WHERE o.id = NEW.operation_uuid AND o.organization_id = NEW.organization_id
-    );
-  ELSIF OLD.status = 'confirmed' AND NEW.status = 'reversed' THEN
-   UPDATE public.operation_participants p
-    SET payout_paid_at = NULL,
-     payout_paid_by = NULL
-    WHERE p.operation_id = NEW.operation_uuid
-    AND p.user_id = NEW.counterparty_user_id
-    AND EXISTS (
-     SELECT 1 FROM public.operations o
-     WHERE o.id = NEW.operation_uuid AND o.organization_id = NEW.organization_id
-    );
-  END IF;
- ELSIF NEW.entry_type = 'deposit' AND NEW.related_entry_id IS NOT NULL THEN
-  IF OLD.status = 'pending' AND NEW.status = 'confirmed' THEN
-   UPDATE public.treasury_ledger_entries r
-    SET status = 'collected',
-     updated_at = now()
-    WHERE r.id = NEW.related_entry_id
-    AND r.organization_id = NEW.organization_id
-    AND r.status = 'receivable';
-   IF NOT FOUND THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'receivable_not_waiting';
-   END IF;
-  ELSIF OLD.status = 'confirmed' AND NEW.status = 'reversed' THEN
-   UPDATE public.treasury_ledger_entries r
-    SET status = 'receivable',
-     updated_at = now()
-    WHERE r.id = NEW.related_entry_id
-    AND r.organization_id = NEW.organization_id
-    AND r.status = 'collected';
-  END IF;
- END IF;
- RETURN NULL;
+IF NEW.entry_type='adjustment' AND NEW.related_entry_id IS NOT NULL THEN
+IF NEW.status='reversed' AND EXISTS(
+SELECT 1 FROM public.treasury_ledger_entries o
+WHERE o.id=NEW.related_entry_id
+AND((o.entry_type='payout' AND o.source='operation')
+OR(o.entry_type='deposit' AND o.related_entry_id IS NOT NULL))
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ledger_reversal_final';
+END IF;
+ELSIF NEW.entry_type='payout' AND NEW.source='operation'
+AND NEW.operation_uuid IS NOT NULL AND NEW.counterparty_user_id IS NOT NULL THEN
+IF OLD.status='pending' AND NEW.status='confirmed' THEN
+UPDATE public.operation_participants p
+SET payout_paid_at=NEW.approved_at,
+payout_paid_by=NEW.approved_by_user_id
+WHERE p.operation_id=NEW.operation_uuid
+AND p.user_id=NEW.counterparty_user_id
+AND EXISTS(
+SELECT 1 FROM public.operations o
+WHERE o.id=NEW.operation_uuid AND o.organization_id=NEW.organization_id
+);
+ELSIF OLD.status='confirmed' AND NEW.status='reversed' THEN
+UPDATE public.operation_participants p
+SET payout_paid_at=NULL,
+payout_paid_by=NULL
+WHERE p.operation_id=NEW.operation_uuid
+AND p.user_id=NEW.counterparty_user_id
+AND EXISTS(
+SELECT 1 FROM public.operations o
+WHERE o.id=NEW.operation_uuid AND o.organization_id=NEW.organization_id
+);
+END IF;
+ELSIF NEW.entry_type='deposit' AND NEW.related_entry_id IS NOT NULL THEN
+IF OLD.status='pending' AND NEW.status='confirmed' THEN
+UPDATE public.treasury_ledger_entries r
+SET status='collected',
+updated_at=now()
+WHERE r.id=NEW.related_entry_id
+AND r.organization_id=NEW.organization_id
+AND r.status='receivable';
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='receivable_not_waiting';
+END IF;
+ELSIF OLD.status='confirmed' AND NEW.status='reversed' THEN
+UPDATE public.treasury_ledger_entries r
+SET status='receivable',
+updated_at=now()
+WHERE r.id=NEW.related_entry_id
+AND r.organization_id=NEW.organization_id
+AND r.status='collected';
+END IF;
+END IF;
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.finance_ledger_before_insert() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_orig record;
+v_orig record;
 BEGIN
- NEW.category := COALESCE(NEW.category, 'correction');
- SELECT o.operation_uuid, o.source, o.source_id
-  INTO v_orig
-  FROM public.treasury_ledger_entries o
-  WHERE o.id = NEW.related_entry_id
-  AND o.organization_id = NEW.organization_id;
- IF FOUND THEN
-  IF NEW.operation_uuid IS NULL THEN
-   NEW.operation_uuid := v_orig.operation_uuid;
-  END IF;
-  IF NEW.source IS NULL AND NEW.source_id IS NULL THEN
-   NEW.source := v_orig.source;
-   NEW.source_id := v_orig.source_id;
-  END IF;
- END IF;
- RETURN NEW;
+NEW.category:=COALESCE(NEW.category,'correction');
+SELECT o.operation_uuid,o.source,o.source_id
+INTO v_orig
+FROM public.treasury_ledger_entries o
+WHERE o.id=NEW.related_entry_id
+AND o.organization_id=NEW.organization_id;
+IF FOUND THEN
+IF NEW.operation_uuid IS NULL THEN
+NEW.operation_uuid:=v_orig.operation_uuid;
+END IF;
+IF NEW.source IS NULL AND NEW.source_id IS NULL THEN
+NEW.source:=v_orig.source;
+NEW.source_id:=v_orig.source_id;
+END IF;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_ballot_requires_open_poll() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- PERFORM 1
-  FROM public.government_elections e
-  WHERE e.id = NEW.election_id
-  AND e.organization_id = NEW.organization_id
-  AND e.status = 'Voting'
-  AND (e.voting_end IS NULL OR e.voting_end > now())
-  FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'polls_closed';
- END IF;
- RETURN NEW;
+PERFORM 1
+FROM public.government_elections e
+WHERE e.id=NEW.election_id
+AND e.organization_id=NEW.organization_id
+AND e.status='Voting'
+AND(e.voting_end IS NULL OR e.voting_end > now())
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='polls_closed';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_branch_seat_rules() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
+v_now timestamptz:=now();
 BEGIN
- IF TG_OP = 'INSERT' THEN
-  PERFORM pg_advisory_xact_lock_shared(hashtextextended('govrestructure:' || NEW.organization_id::text, 0));
-  RETURN NEW;
- END IF;
- IF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL AND EXISTS (
-  SELECT 1 FROM public.government_positions p
-   WHERE p.organization_id = NEW.organization_id AND p.branch_id = NEW.id AND p.archived_at IS NULL
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'branch_in_use';
- END IF;
- IF NEW.branch_type = 'Legislative' AND OLD.branch_type IS DISTINCT FROM 'Legislative' AND EXISTS (
-  SELECT 1
-   FROM public.government_position_holders h
-   JOIN public.government_positions p ON p.id = h.position_id AND p.organization_id = h.organization_id
-   WHERE h.organization_id = NEW.organization_id AND p.branch_id = NEW.id
-   AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-   GROUP BY h.user_id
-  HAVING count(DISTINCT h.position_id) > 1
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'one_seat_per_chamber';
- END IF;
- RETURN NEW;
+IF TG_OP='INSERT' THEN
+PERFORM pg_advisory_xact_lock_shared(hashtextextended('govrestructure:'||NEW.organization_id::text,0));
+RETURN NEW;
+END IF;
+IF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL AND EXISTS(
+SELECT 1 FROM public.government_positions p
+WHERE p.organization_id=NEW.organization_id AND p.branch_id=NEW.id AND p.archived_at IS NULL
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='branch_in_use';
+END IF;
+IF NEW.branch_type='Legislative' AND OLD.branch_type IS DISTINCT FROM 'Legislative' AND EXISTS(
+SELECT 1
+FROM public.government_position_holders h
+JOIN public.government_positions p ON p.id=h.position_id AND p.organization_id=h.organization_id
+WHERE h.organization_id=NEW.organization_id AND p.branch_id=NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+GROUP BY h.user_id
+HAVING count(DISTINCT h.position_id)> 1
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='one_seat_per_chamber';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_case_respondent() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- NEW.respondent_id := NULL;
- IF NEW.basis <> 'appeal' THEN
-  IF NEW.order_id IS NOT NULL THEN
-   SELECT u.id INTO NEW.respondent_id
-    FROM public.government_orders o
-    JOIN public.users u ON u.organization_id = o.organization_id AND u.id = o.issuer_user_id
-    WHERE o.organization_id = NEW.organization_id AND o.id = NEW.order_id;
-  ELSIF NEW.election_id IS NOT NULL THEN
-   SELECT u.id INTO NEW.respondent_id
-    FROM public.government_elections e
-    JOIN public.users u ON u.organization_id = e.organization_id AND u.id = e.created_by_id
-    WHERE e.organization_id = NEW.organization_id AND e.id = NEW.election_id;
-  END IF;
- END IF;
- RETURN NEW;
+NEW.respondent_id:=NULL;
+IF NEW.basis<>'appeal' THEN
+IF NEW.order_id IS NOT NULL THEN
+SELECT u.id INTO NEW.respondent_id
+FROM public.government_orders o
+JOIN public.users u ON u.organization_id=o.organization_id AND u.id=o.issuer_user_id
+WHERE o.organization_id=NEW.organization_id AND o.id=NEW.order_id;
+ELSIF NEW.election_id IS NOT NULL THEN
+SELECT u.id INTO NEW.respondent_id
+FROM public.government_elections e
+JOIN public.users u ON u.organization_id=e.organization_id AND u.id=e.created_by_id
+WHERE e.organization_id=NEW.organization_id AND e.id=NEW.election_id;
+END IF;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_case_statement_locked() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
- END IF;
- IF TG_OP = 'DELETE' THEN
-  IF NOT EXISTS (SELECT 1 FROM public.government_cases c WHERE c.id = OLD.case_id) THEN
-   RETURN OLD;
-  END IF;
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_permanent';
- END IF;
- IF (pg_catalog.to_jsonb(NEW) - 'body' - 'edited_at') IS DISTINCT FROM (pg_catalog.to_jsonb(OLD) - 'body' - 'edited_at') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_locked';
- END IF;
- IF NEW.body IS NOT DISTINCT FROM OLD.body THEN
-  IF NEW.edited_at IS DISTINCT FROM OLD.edited_at THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_locked';
-  END IF;
-  RETURN NEW;
- END IF;
- IF OLD.created_at < now() - interval '15 minutes' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'edit_window';
- END IF;
- NEW.edited_at := greatest(now(), OLD.created_at);
- RETURN NEW;
+IF pg_trigger_depth()> 1 THEN
+RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END IF;
+IF TG_OP='DELETE' THEN
+IF NOT EXISTS(SELECT 1 FROM public.government_cases c WHERE c.id=OLD.case_id)THEN
+RETURN OLD;
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_permanent';
+END IF;
+IF(pg_catalog.to_jsonb(NEW)- 'body' - 'edited_at')IS DISTINCT FROM(pg_catalog.to_jsonb(OLD)- 'body' - 'edited_at')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_locked';
+END IF;
+IF NEW.body IS NOT DISTINCT FROM OLD.body THEN
+IF NEW.edited_at IS DISTINCT FROM OLD.edited_at THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_locked';
+END IF;
+RETURN NEW;
+END IF;
+IF OLD.created_at < now()- interval '15 minutes' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='edit_window';
+END IF;
+NEW.edited_at:=greatest(now(),OLD.created_at);
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_holder_seat_rules() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_office record;
- v_branch_type text;
- v_branch_archived timestamptz;
- v_others integer;
+v_now timestamptz:=now();
+v_office record;
+v_branch_type text;
+v_branch_archived timestamptz;
+v_others integer;
 BEGIN
- IF NEW.ended_at IS NOT NULL OR (NEW.term_ends_at IS NOT NULL AND NEW.term_ends_at <= v_now) THEN
-  RETURN NEW;
- END IF;
- SELECT p.id, p.max_holders, p.archived_at, p.branch_id
-  INTO v_office
-  FROM public.government_positions p
-  WHERE p.id = NEW.position_id AND p.organization_id = NEW.organization_id
-  FOR NO KEY UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'office_not_found';
- END IF;
- IF v_office.branch_id IS NOT NULL THEN
-  SELECT b.branch_type, b.archived_at
-   INTO v_branch_type, v_branch_archived
-   FROM public.government_branches b
-   WHERE b.id = v_office.branch_id AND b.organization_id = NEW.organization_id
-   FOR SHARE;
- END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('govseat:' || NEW.organization_id::text || ':' || NEW.user_id::text, 0));
- IF v_office.archived_at IS NOT NULL OR v_branch_archived IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'office_archived';
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.government_position_holders h
-   WHERE h.organization_id = NEW.organization_id AND h.position_id = NEW.position_id
-   AND h.user_id = NEW.user_id AND h.id <> NEW.id
-   AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'already_holds';
- END IF;
- SELECT count(*) INTO v_others
-  FROM public.government_position_holders h
-  WHERE h.organization_id = NEW.organization_id AND h.position_id = NEW.position_id
-  AND h.id <> NEW.id
-  AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now);
- IF v_others + 1 > v_office.max_holders THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'office_full';
- END IF;
- IF v_branch_type = 'Legislative' AND EXISTS (
-  SELECT 1 FROM public.government_position_holders h
-   JOIN public.government_positions p ON p.id = h.position_id AND p.organization_id = h.organization_id
-   WHERE h.organization_id = NEW.organization_id AND h.user_id = NEW.user_id AND h.id <> NEW.id
-   AND h.position_id <> NEW.position_id AND p.branch_id = v_office.branch_id
-   AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'one_seat_per_chamber';
- END IF;
- RETURN NEW;
+IF NEW.ended_at IS NOT NULL OR(NEW.term_ends_at IS NOT NULL AND NEW.term_ends_at<=v_now)THEN
+RETURN NEW;
+END IF;
+SELECT p.id,p.max_holders,p.archived_at,p.branch_id
+INTO v_office
+FROM public.government_positions p
+WHERE p.id=NEW.position_id AND p.organization_id=NEW.organization_id
+FOR NO KEY UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='office_not_found';
+END IF;
+IF v_office.branch_id IS NOT NULL THEN
+SELECT b.branch_type,b.archived_at
+INTO v_branch_type,v_branch_archived
+FROM public.government_branches b
+WHERE b.id=v_office.branch_id AND b.organization_id=NEW.organization_id
+FOR SHARE;
+END IF;
+PERFORM pg_advisory_xact_lock(hashtextextended('govseat:'||NEW.organization_id::text||':'||NEW.user_id::text,0));
+IF v_office.archived_at IS NOT NULL OR v_branch_archived IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='office_archived';
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.government_position_holders h
+WHERE h.organization_id=NEW.organization_id AND h.position_id=NEW.position_id
+AND h.user_id=NEW.user_id AND h.id<>NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='already_holds';
+END IF;
+SELECT count(*)INTO v_others
+FROM public.government_position_holders h
+WHERE h.organization_id=NEW.organization_id AND h.position_id=NEW.position_id
+AND h.id<>NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now);
+IF v_others + 1 > v_office.max_holders THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='office_full';
+END IF;
+IF v_branch_type='Legislative' AND EXISTS(
+SELECT 1 FROM public.government_position_holders h
+JOIN public.government_positions p ON p.id=h.position_id AND p.organization_id=h.organization_id
+WHERE h.organization_id=NEW.organization_id AND h.user_id=NEW.user_id AND h.id<>NEW.id
+AND h.position_id<>NEW.position_id AND p.branch_id=v_office.branch_id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='one_seat_per_chamber';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_position_seat_rules() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_live integer;
- v_type text;
- v_archived timestamptz;
- v_member integer;
+v_now timestamptz:=now();
+v_live integer;
+v_type text;
+v_archived timestamptz;
+v_member integer;
 BEGIN
- IF TG_OP = 'INSERT' THEN
-  PERFORM pg_advisory_xact_lock_shared(hashtextextended('govrestructure:' || NEW.organization_id::text, 0));
-  IF NEW.branch_id IS NOT NULL THEN
-   SELECT b.archived_at INTO v_archived
-    FROM public.government_branches b
-    WHERE b.id = NEW.branch_id AND b.organization_id = NEW.organization_id
-    FOR SHARE;
-   IF NOT FOUND THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'branch_not_found';
-   END IF;
-   IF v_archived IS NOT NULL THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'branch_archived';
-   END IF;
-  END IF;
-  RETURN NEW;
- END IF;
- SELECT count(*) INTO v_live
-  FROM public.government_position_holders h
-  WHERE h.organization_id = NEW.organization_id AND h.position_id = NEW.id
-  AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now);
- IF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL AND v_live > 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'office_in_use';
- END IF;
- IF NEW.max_holders < OLD.max_holders AND NEW.max_holders < v_live THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'office_over_size';
- END IF;
- IF NEW.branch_id IS NOT NULL AND (NEW.branch_id IS DISTINCT FROM OLD.branch_id
-          OR (OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL)) THEN
-  SELECT b.branch_type, b.archived_at INTO v_type, v_archived
-   FROM public.government_branches b
-   WHERE b.id = NEW.branch_id AND b.organization_id = NEW.organization_id
-   FOR SHARE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'branch_not_found';
-  END IF;
-  IF v_archived IS NOT NULL THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'branch_archived';
-  END IF;
- END IF;
- IF NEW.branch_id IS DISTINCT FROM OLD.branch_id AND NEW.branch_id IS NOT NULL AND v_live > 0 THEN
-  IF v_type = 'Legislative' THEN
-   FOR v_member IN
-    SELECT DISTINCT h.user_id
-     FROM public.government_position_holders h
-     WHERE h.organization_id = NEW.organization_id AND h.position_id = NEW.id
-     AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-     ORDER BY h.user_id
-   LOOP
-    PERFORM pg_advisory_xact_lock(hashtextextended('govseat:' || NEW.organization_id::text || ':' || v_member::text, 0));
-   END LOOP;
-   IF EXISTS (
-    SELECT 1
-     FROM public.government_position_holders h
-     JOIN public.government_position_holders o
-     ON o.organization_id = h.organization_id AND o.user_id = h.user_id AND o.position_id <> h.position_id
-     JOIN public.government_positions p ON p.id = o.position_id AND p.organization_id = o.organization_id
-     WHERE h.organization_id = NEW.organization_id AND h.position_id = NEW.id
-     AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-     AND o.ended_at IS NULL AND (o.term_ends_at IS NULL OR o.term_ends_at > v_now)
-     AND p.branch_id = NEW.branch_id
-   ) THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'one_seat_per_chamber';
-   END IF;
-  END IF;
- END IF;
- RETURN NEW;
+IF TG_OP='INSERT' THEN
+PERFORM pg_advisory_xact_lock_shared(hashtextextended('govrestructure:'||NEW.organization_id::text,0));
+IF NEW.branch_id IS NOT NULL THEN
+SELECT b.archived_at INTO v_archived
+FROM public.government_branches b
+WHERE b.id=NEW.branch_id AND b.organization_id=NEW.organization_id
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='branch_not_found';
+END IF;
+IF v_archived IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='branch_archived';
+END IF;
+END IF;
+RETURN NEW;
+END IF;
+SELECT count(*)INTO v_live
+FROM public.government_position_holders h
+WHERE h.organization_id=NEW.organization_id AND h.position_id=NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now);
+IF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL AND v_live > 0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='office_in_use';
+END IF;
+IF NEW.max_holders < OLD.max_holders AND NEW.max_holders < v_live THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='office_over_size';
+END IF;
+IF NEW.branch_id IS NOT NULL AND(NEW.branch_id IS DISTINCT FROM OLD.branch_id
+OR(OLD.archived_at IS NOT NULL AND NEW.archived_at IS NULL))THEN
+SELECT b.branch_type,b.archived_at INTO v_type,v_archived
+FROM public.government_branches b
+WHERE b.id=NEW.branch_id AND b.organization_id=NEW.organization_id
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='branch_not_found';
+END IF;
+IF v_archived IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='branch_archived';
+END IF;
+END IF;
+IF NEW.branch_id IS DISTINCT FROM OLD.branch_id AND NEW.branch_id IS NOT NULL AND v_live > 0 THEN
+IF v_type='Legislative' THEN
+FOR v_member IN
+SELECT DISTINCT h.user_id
+FROM public.government_position_holders h
+WHERE h.organization_id=NEW.organization_id AND h.position_id=NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+ORDER BY h.user_id
+LOOP
+PERFORM pg_advisory_xact_lock(hashtextextended('govseat:'||NEW.organization_id::text||':'||v_member::text,0));
+END LOOP;
+IF EXISTS(
+SELECT 1
+FROM public.government_position_holders h
+JOIN public.government_position_holders o
+ON o.organization_id=h.organization_id AND o.user_id=h.user_id AND o.position_id<>h.position_id
+JOIN public.government_positions p ON p.id=o.position_id AND p.organization_id=o.organization_id
+WHERE h.organization_id=NEW.organization_id AND h.position_id=NEW.id
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+AND o.ended_at IS NULL AND(o.term_ends_at IS NULL OR o.term_ends_at > v_now)
+AND p.branch_id=NEW.branch_id
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='one_seat_per_chamber';
+END IF;
+END IF;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.gov_secret_ballot_shuffle() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- r record;
+r record;
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN NULL;
- END IF;
- IF TG_TABLE_NAME = 'government_election_votes' THEN
-  FOR r IN SELECT DISTINCT n.election_id AS vote_id FROM new_ballots n ORDER BY 1 LOOP
-   PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:e:' || r.vote_id::text, 0));
-   WITH gone AS (
-    DELETE FROM public.government_election_votes v WHERE v.election_id = r.vote_id RETURNING v.*
-   )
-   INSERT INTO public.government_election_votes SELECT g.* FROM gone g ORDER BY random();
-  END LOOP;
- ELSE
-  FOR r IN SELECT DISTINCT n.motion_id AS vote_id FROM new_ballots n WHERE n.voter_hash IS NOT NULL ORDER BY 1 LOOP
-   PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:m:' || r.vote_id::text, 0));
-   WITH gone AS (
-    DELETE FROM public.government_motion_votes v WHERE v.motion_id = r.vote_id AND v.voter_hash IS NOT NULL RETURNING v.*
-   )
-   INSERT INTO public.government_motion_votes OVERRIDING SYSTEM VALUE SELECT g.* FROM gone g ORDER BY random();
-  END LOOP;
- END IF;
- RETURN NULL;
+IF pg_trigger_depth()> 1 THEN
+RETURN NULL;
+END IF;
+IF TG_TABLE_NAME='government_election_votes' THEN
+FOR r IN SELECT DISTINCT n.election_id AS vote_id FROM new_ballots n ORDER BY 1 LOOP
+PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:e:'||r.vote_id::text,0));
+WITH gone AS(
+DELETE FROM public.government_election_votes v WHERE v.election_id=r.vote_id RETURNING v.*
+)
+INSERT INTO public.government_election_votes SELECT g.* FROM gone g ORDER BY random();
+END LOOP;
+ELSE
+FOR r IN SELECT DISTINCT n.motion_id AS vote_id FROM new_ballots n WHERE n.voter_hash IS NOT NULL ORDER BY 1 LOOP
+PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:m:'||r.vote_id::text,0));
+WITH gone AS(
+DELETE FROM public.government_motion_votes v WHERE v.motion_id=r.vote_id AND v.voter_hash IS NOT NULL RETURNING v.*
+)
+INSERT INTO public.government_motion_votes OVERRIDING SYSTEM VALUE SELECT g.* FROM gone g ORDER BY random();
+END LOOP;
+END IF;
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.gov_secret_ballot_time() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_at timestamptz;
- v_id bigint;
+v_at timestamptz;
+v_id bigint;
 BEGIN
- IF TG_TABLE_NAME = 'government_motion_votes' THEN
-  IF NEW.voter_hash IS NULL THEN
-   RETURN NEW;
-  END IF;
- END IF;
- IF TG_TABLE_NAME IN ('government_election_votes', 'government_election_voter_registry') THEN
-  SELECT e.created_at INTO v_at FROM public.government_elections e WHERE e.id = NEW.election_id;
- ELSE
-  SELECT m.created_at INTO v_at FROM public.government_motions m WHERE m.id = NEW.motion_id;
- END IF;
- v_at := coalesce(v_at, '2000-01-01T00:00:00Z'::timestamptz);
- IF TG_TABLE_NAME IN ('government_election_votes', 'government_motion_votes') THEN
-  NEW.cast_at := v_at;
- ELSE
-  NEW.voted_at := v_at;
- END IF;
- IF TG_TABLE_NAME = 'government_motion_votes' THEN
-  IF NEW.id >= 0 THEN
-   LOOP
-    v_id := -1 - floor(random() * 4503599627370496)::bigint;
-    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.government_motion_votes v WHERE v.id = v_id);
-   END LOOP;
-   NEW.id := v_id;
-  END IF;
- END IF;
- RETURN NEW;
+IF TG_TABLE_NAME='government_motion_votes' THEN
+IF NEW.voter_hash IS NULL THEN
+RETURN NEW;
+END IF;
+END IF;
+IF TG_TABLE_NAME IN('government_election_votes','government_election_voter_registry')THEN
+SELECT e.created_at INTO v_at FROM public.government_elections e WHERE e.id=NEW.election_id;
+ELSE
+SELECT m.created_at INTO v_at FROM public.government_motions m WHERE m.id=NEW.motion_id;
+END IF;
+v_at:=coalesce(v_at,'2000-01-01T00:00:00Z'::timestamptz);
+IF TG_TABLE_NAME IN('government_election_votes','government_motion_votes')THEN
+NEW.cast_at:=v_at;
+ELSE
+NEW.voted_at:=v_at;
+END IF;
+IF TG_TABLE_NAME='government_motion_votes' THEN
+IF NEW.id>=0 THEN
+LOOP
+v_id:=-1 - floor(random()* 4503599627370496)::bigint;
+EXIT WHEN NOT EXISTS(SELECT 1 FROM public.government_motion_votes v WHERE v.id=v_id);
+END LOOP;
+NEW.id:=v_id;
+END IF;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.hr_case_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
- END IF;
- IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM public.hr_applications a WHERE a.id = OLD.case_id) THEN
-  RETURN OLD;
- END IF;
- RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'append_only';
+IF pg_trigger_depth()> 1 THEN
+RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END IF;
+IF TG_OP='DELETE' AND NOT EXISTS(SELECT 1 FROM public.hr_applications a WHERE a.id=OLD.case_id)THEN
+RETURN OLD;
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='append_only';
 END
 $$;
 
 CREATE FUNCTION private.hr_case_log_locked() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
- END IF;
- IF TG_OP = 'DELETE' THEN
-  IF NOT EXISTS (SELECT 1 FROM public.hr_applications a WHERE a.id = OLD.application_id) THEN
-   RETURN OLD;
-  END IF;
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'entry_permanent';
- END IF;
- IF NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.application_id IS DISTINCT FROM OLD.application_id
-  OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.user_id IS DISTINCT FROM OLD.user_id THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'entry_locked';
- END IF;
- IF OLD.created_at < now() - interval '15 minutes' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'entry_locked';
- END IF;
- RETURN NEW;
+IF pg_trigger_depth()> 1 THEN
+RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END IF;
+IF TG_OP='DELETE' THEN
+IF NOT EXISTS(SELECT 1 FROM public.hr_applications a WHERE a.id=OLD.application_id)THEN
+RETURN OLD;
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='entry_permanent';
+END IF;
+IF NEW.created_at IS DISTINCT FROM OLD.created_at OR NEW.application_id IS DISTINCT FROM OLD.application_id
+OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='entry_locked';
+END IF;
+IF OLD.created_at < now()- interval '15 minutes' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='entry_locked';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.hr_case_sensitivity_raise_only() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF array_position(ARRAY['routine', 'restricted', 'sealed'], NEW.sensitivity)
-  < array_position(ARRAY['routine', 'restricted', 'sealed'], OLD.sensitivity) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'sensitivity_lowered';
- END IF;
- RETURN NEW;
+IF array_position(ARRAY['routine','restricted','sealed'],NEW.sensitivity)
+< array_position(ARRAY['routine','restricted','sealed'],OLD.sensitivity)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='sensitivity_lowered';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.marketplace_party_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_seller uuid;
- v_buyer uuid;
- v_org uuid;
- v_other uuid;
- v_contract uuid;
- v_stage bigint;
- v_of uuid;
+v_seller uuid;
+v_buyer uuid;
+v_org uuid;
+v_other uuid;
+v_contract uuid;
+v_stage bigint;
+v_of uuid;
 BEGIN
- IF TG_TABLE_NAME = 'marketplace_contracts' THEN
-  IF TG_OP = 'UPDATE' AND ((NEW.seller_org_id IS NOT NULL AND NEW.seller_org_id IS DISTINCT FROM OLD.seller_org_id)
-        OR (NEW.buyer_org_id IS NOT NULL AND NEW.buyer_org_id IS DISTINCT FROM OLD.buyer_org_id)
-        OR (NEW.listing_org_id IS NOT NULL AND OLD.listing_org_id IS NOT NULL
-         AND NEW.listing_org_id IS DISTINCT FROM OLD.listing_org_id)) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'SIDE_MOVED';
-  END IF;
-  IF NEW.proposed_by_id IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.proposed_by_id IS DISTINCT FROM OLD.proposed_by_id) THEN
-   SELECT u.organization_id INTO v_org FROM public.users u WHERE u.id = NEW.proposed_by_id;
-   IF v_org IS NULL OR (v_org IS DISTINCT FROM NEW.seller_org_id AND v_org IS DISTINCT FROM NEW.buyer_org_id) THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_A_PARTY';
-   END IF;
-  END IF;
-  RETURN NEW;
- END IF;
- IF TG_TABLE_NAME = 'marketplace_ratings' THEN
-  IF TG_OP = 'UPDATE' AND NEW.contract_id = OLD.contract_id AND NEW.rater_role = OLD.rater_role
-   AND (NEW.rater_id IS NULL OR NEW.rater_id IS NOT DISTINCT FROM OLD.rater_id)
-   AND (NEW.ratee_id IS NULL OR NEW.ratee_id IS NOT DISTINCT FROM OLD.ratee_id)
-   AND (NEW.ratee_org_id IS NULL OR NEW.ratee_org_id IS NOT DISTINCT FROM OLD.ratee_org_id) THEN
-   RETURN NEW;
-  END IF;
-  SELECT c.seller_org_id, c.buyer_org_id INTO v_seller, v_buyer
-   FROM public.marketplace_contracts c WHERE c.id = NEW.contract_id;
-  IF NOT FOUND THEN
-   RETURN NEW;
-  END IF;
-  IF NEW.rater_role = 'seller' THEN
-   v_org := v_seller;
-   v_other := v_buyer;
-  ELSE
-   v_org := v_buyer;
-   v_other := v_seller;
-  END IF;
-  IF NEW.rater_id IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = NEW.rater_id AND u.organization_id = v_org) THEN
-   IF NEW.rater_role = 'seller' THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_SELLER';
-   END IF;
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_BUYER';
-  END IF;
-  IF (NEW.ratee_id IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = NEW.ratee_id AND u.organization_id = v_other))
-   OR (NEW.ratee_org_id IS NOT NULL AND NEW.ratee_org_id IS DISTINCT FROM v_other) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_A_PARTY';
-  END IF;
-  RETURN NEW;
- END IF;
- IF TG_TABLE_NAME = 'marketplace_reports' THEN
-  IF NEW.listing_id IS NULL AND NEW.listing_org_id IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM public.marketplace_contracts c
-       WHERE c.id = NEW.contract_id AND c.listing_org_id = NEW.listing_org_id) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_LISTING_ORG';
-  END IF;
-  RETURN NEW;
- END IF;
- IF TG_TABLE_NAME = 'marketplace_contract_messages' THEN
-  IF TG_OP = 'UPDATE' AND NEW.contract_id = OLD.contract_id AND NEW.organization_id = OLD.organization_id THEN
-   RETURN NEW;
-  END IF;
-  v_contract := NEW.contract_id;
-  v_org := NEW.organization_id;
- ELSIF TG_TABLE_NAME = 'marketplace_contract_acts' THEN
-  IF TG_OP = 'UPDATE' AND NEW.contract_id = OLD.contract_id AND NEW.organization_id = OLD.organization_id
-   AND NEW.side = OLD.side AND (NEW.stage_id IS NULL OR NEW.stage_id IS NOT DISTINCT FROM OLD.stage_id) THEN
-   RETURN NEW;
-  END IF;
-  v_contract := NEW.contract_id;
-  v_org := NEW.organization_id;
-  v_stage := NEW.stage_id;
- ELSIF TG_TABLE_NAME IN ('warehouse_movements', 'quartermaster_inventory_movements') THEN
-  IF (NEW.related_contract_id IS NULL AND NEW.related_stage_id IS NULL)
-   OR (TG_OP = 'UPDATE' AND NEW.organization_id IS NOT DISTINCT FROM OLD.organization_id
-    AND (NEW.related_contract_id IS NULL OR NEW.related_contract_id IS NOT DISTINCT FROM OLD.related_contract_id)
-    AND (NEW.related_stage_id IS NULL OR NEW.related_stage_id IS NOT DISTINCT FROM OLD.related_stage_id)) THEN
-   RETURN NEW;
-  END IF;
-  v_contract := NEW.related_contract_id;
-  v_org := NEW.organization_id;
-  v_stage := NEW.related_stage_id;
- ELSIF TG_TABLE_NAME = 'blueprint_requests' THEN
-  IF (NEW.marketplace_contract_id IS NULL AND NEW.marketplace_stage_id IS NULL)
-   OR (TG_OP = 'UPDATE' AND NEW.organization_id IS NOT DISTINCT FROM OLD.organization_id
-    AND (NEW.marketplace_contract_id IS NULL OR NEW.marketplace_contract_id IS NOT DISTINCT FROM OLD.marketplace_contract_id)
-    AND (NEW.marketplace_stage_id IS NULL OR NEW.marketplace_stage_id IS NOT DISTINCT FROM OLD.marketplace_stage_id)) THEN
-   RETURN NEW;
-  END IF;
-  v_contract := NEW.marketplace_contract_id;
-  v_org := NEW.organization_id;
-  v_stage := NEW.marketplace_stage_id;
- ELSE
-  RETURN NEW;
- END IF;
- IF v_stage IS NOT NULL THEN
-  SELECT m.contract_id INTO v_of FROM public.marketplace_contract_milestones m WHERE m.id = v_stage;
-  IF FOUND THEN
-   IF v_contract IS NULL THEN
-    v_contract := v_of;
-   ELSIF v_of IS DISTINCT FROM v_contract THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_FOUND';
-   END IF;
-  END IF;
- END IF;
- SELECT c.seller_org_id, c.buyer_org_id INTO v_seller, v_buyer
-  FROM public.marketplace_contracts c WHERE c.id = v_contract;
- IF NOT FOUND THEN
-  RETURN NEW;
- END IF;
- IF v_org IS DISTINCT FROM v_seller AND v_org IS DISTINCT FROM v_buyer THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_A_PARTY';
- END IF;
- IF TG_TABLE_NAME = 'marketplace_contract_acts' THEN
-  IF NEW.side = 'seller' AND v_org IS DISTINCT FROM v_seller THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_SELLER';
-  END IF;
-  IF NEW.side = 'buyer' AND v_org IS DISTINCT FROM v_buyer THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_BUYER';
-  END IF;
- END IF;
- RETURN NEW;
+IF TG_TABLE_NAME='marketplace_contracts' THEN
+IF TG_OP='UPDATE' AND((NEW.seller_org_id IS NOT NULL AND NEW.seller_org_id IS DISTINCT FROM OLD.seller_org_id)
+OR(NEW.buyer_org_id IS NOT NULL AND NEW.buyer_org_id IS DISTINCT FROM OLD.buyer_org_id)
+OR(NEW.listing_org_id IS NOT NULL AND OLD.listing_org_id IS NOT NULL
+AND NEW.listing_org_id IS DISTINCT FROM OLD.listing_org_id))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='SIDE_MOVED';
+END IF;
+IF NEW.proposed_by_id IS NOT NULL AND(TG_OP='INSERT' OR NEW.proposed_by_id IS DISTINCT FROM OLD.proposed_by_id)THEN
+SELECT u.organization_id INTO v_org FROM public.users u WHERE u.id=NEW.proposed_by_id;
+IF v_org IS NULL OR(v_org IS DISTINCT FROM NEW.seller_org_id AND v_org IS DISTINCT FROM NEW.buyer_org_id)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_A_PARTY';
+END IF;
+END IF;
+RETURN NEW;
+END IF;
+IF TG_TABLE_NAME='marketplace_ratings' THEN
+IF TG_OP='UPDATE' AND NEW.contract_id=OLD.contract_id AND NEW.rater_role=OLD.rater_role
+AND(NEW.rater_id IS NULL OR NEW.rater_id IS NOT DISTINCT FROM OLD.rater_id)
+AND(NEW.ratee_id IS NULL OR NEW.ratee_id IS NOT DISTINCT FROM OLD.ratee_id)
+AND(NEW.ratee_org_id IS NULL OR NEW.ratee_org_id IS NOT DISTINCT FROM OLD.ratee_org_id)THEN
+RETURN NEW;
+END IF;
+SELECT c.seller_org_id,c.buyer_org_id INTO v_seller,v_buyer
+FROM public.marketplace_contracts c WHERE c.id=NEW.contract_id;
+IF NOT FOUND THEN
+RETURN NEW;
+END IF;
+IF NEW.rater_role='seller' THEN
+v_org:=v_seller;
+v_other:=v_buyer;
+ELSE
+v_org:=v_buyer;
+v_other:=v_seller;
+END IF;
+IF NEW.rater_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=NEW.rater_id AND u.organization_id=v_org)THEN
+IF NEW.rater_role='seller' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_SELLER';
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_BUYER';
+END IF;
+IF(NEW.ratee_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=NEW.ratee_id AND u.organization_id=v_other))
+OR(NEW.ratee_org_id IS NOT NULL AND NEW.ratee_org_id IS DISTINCT FROM v_other)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_A_PARTY';
+END IF;
+RETURN NEW;
+END IF;
+IF TG_TABLE_NAME='marketplace_reports' THEN
+IF NEW.listing_id IS NULL AND NEW.listing_org_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.marketplace_contracts c
+WHERE c.id=NEW.contract_id AND c.listing_org_id=NEW.listing_org_id)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_LISTING_ORG';
+END IF;
+RETURN NEW;
+END IF;
+IF TG_TABLE_NAME='marketplace_contract_messages' THEN
+IF TG_OP='UPDATE' AND NEW.contract_id=OLD.contract_id AND NEW.organization_id=OLD.organization_id THEN
+RETURN NEW;
+END IF;
+v_contract:=NEW.contract_id;
+v_org:=NEW.organization_id;
+ELSIF TG_TABLE_NAME='marketplace_contract_acts' THEN
+IF TG_OP='UPDATE' AND NEW.contract_id=OLD.contract_id AND NEW.organization_id=OLD.organization_id
+AND NEW.side=OLD.side AND(NEW.stage_id IS NULL OR NEW.stage_id IS NOT DISTINCT FROM OLD.stage_id)THEN
+RETURN NEW;
+END IF;
+v_contract:=NEW.contract_id;
+v_org:=NEW.organization_id;
+v_stage:=NEW.stage_id;
+ELSIF TG_TABLE_NAME IN('warehouse_movements','quartermaster_inventory_movements')THEN
+IF(NEW.related_contract_id IS NULL AND NEW.related_stage_id IS NULL)
+OR(TG_OP='UPDATE' AND NEW.organization_id IS NOT DISTINCT FROM OLD.organization_id
+AND(NEW.related_contract_id IS NULL OR NEW.related_contract_id IS NOT DISTINCT FROM OLD.related_contract_id)
+AND(NEW.related_stage_id IS NULL OR NEW.related_stage_id IS NOT DISTINCT FROM OLD.related_stage_id))THEN
+RETURN NEW;
+END IF;
+v_contract:=NEW.related_contract_id;
+v_org:=NEW.organization_id;
+v_stage:=NEW.related_stage_id;
+ELSIF TG_TABLE_NAME='blueprint_requests' THEN
+IF(NEW.marketplace_contract_id IS NULL AND NEW.marketplace_stage_id IS NULL)
+OR(TG_OP='UPDATE' AND NEW.organization_id IS NOT DISTINCT FROM OLD.organization_id
+AND(NEW.marketplace_contract_id IS NULL OR NEW.marketplace_contract_id IS NOT DISTINCT FROM OLD.marketplace_contract_id)
+AND(NEW.marketplace_stage_id IS NULL OR NEW.marketplace_stage_id IS NOT DISTINCT FROM OLD.marketplace_stage_id))THEN
+RETURN NEW;
+END IF;
+v_contract:=NEW.marketplace_contract_id;
+v_org:=NEW.organization_id;
+v_stage:=NEW.marketplace_stage_id;
+ELSE
+RETURN NEW;
+END IF;
+IF v_stage IS NOT NULL THEN
+SELECT m.contract_id INTO v_of FROM public.marketplace_contract_milestones m WHERE m.id=v_stage;
+IF FOUND THEN
+IF v_contract IS NULL THEN
+v_contract:=v_of;
+ELSIF v_of IS DISTINCT FROM v_contract THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_FOUND';
+END IF;
+END IF;
+END IF;
+SELECT c.seller_org_id,c.buyer_org_id INTO v_seller,v_buyer
+FROM public.marketplace_contracts c WHERE c.id=v_contract;
+IF NOT FOUND THEN
+RETURN NEW;
+END IF;
+IF v_org IS DISTINCT FROM v_seller AND v_org IS DISTINCT FROM v_buyer THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_A_PARTY';
+END IF;
+IF TG_TABLE_NAME='marketplace_contract_acts' THEN
+IF NEW.side='seller' AND v_org IS DISTINCT FROM v_seller THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_SELLER';
+END IF;
+IF NEW.side='buyer' AND v_org IS DISTINCT FROM v_buyer THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_BUYER';
+END IF;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.marketplace_shelf_rows(p_org uuid, p_partners uuid[], p_platform bool, p_caps jsonb, p_filters jsonb) RETURNS TABLE(listing_id uuid, scope text, created_at timestamptz) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_filters jsonb := coalesce(p_filters, '{}'::jsonb);
- v_key text;
- v_kind text;
- v_type text;
- v_category bigint;
- v_place bigint;
- v_scope text;
- v_backed text;
- v_by_org boolean;
- v_q text;
- v_barter boolean;
- v_sort text;
- v_tree bigint[];
+v_filters jsonb:=coalesce(p_filters,'{}'::jsonb);
+v_key text;
+v_kind text;
+v_type text;
+v_category bigint;
+v_place bigint;
+v_scope text;
+v_backed text;
+v_by_org boolean;
+v_q text;
+v_barter boolean;
+v_sort text;
+v_tree bigint[];
 BEGIN
- IF p_org IS NULL OR p_platform IS NULL OR p_caps IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'marketplace_shelf: an argument is missing';
- END IF;
- IF jsonb_typeof(p_caps) <> 'object' OR jsonb_typeof(v_filters) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_shelf: the caps and the filters are objects';
- END IF;
- FOR v_key IN SELECT jsonb_object_keys(v_filters) LOOP
-  IF v_key NOT IN ('kind', 'type', 'category', 'place', 'scope', 'backed', 'by_org', 'q', 'barter', 'sort') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_shelf: unknown filter ' || v_key;
-  END IF;
- END LOOP;
- v_kind := v_filters ->> 'kind';
- v_type := v_filters ->> 'type';
- v_category := (v_filters ->> 'category')::bigint;
- v_place := (v_filters ->> 'place')::bigint;
- v_scope := v_filters ->> 'scope';
- v_backed := v_filters ->> 'backed';
- v_by_org := (v_filters ->> 'by_org')::boolean;
- v_q := nullif(btrim(v_filters ->> 'q'), '');
- v_barter := (v_filters ->> 'barter')::boolean;
- v_sort := v_filters ->> 'sort';
- IF (v_kind IS NOT NULL AND v_kind NOT IN ('item', 'service'))
-  OR (v_type IS NOT NULL AND v_type NOT IN ('sell', 'buy', 'offer', 'request'))
-  OR (v_scope IS NOT NULL AND v_scope NOT IN ('own', 'allied', 'platform'))
-  OR (v_backed IS NOT NULL AND v_backed NOT IN ('stock', 'armoury', 'build'))
-  OR (v_q IS NOT NULL AND char_length(v_q) > 100)
-  OR (v_sort IS NOT NULL AND v_sort NOT IN ('newest', 'ending')) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_shelf: a filter is out of range';
- END IF;
- v_q := replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_');
- IF v_category IS NOT NULL THEN
-  WITH RECURSIVE tree(id) AS (
-   SELECT c.id FROM public.marketplace_categories c WHERE c.id = v_category
-   UNION
-   SELECT k.id FROM public.marketplace_categories k JOIN tree ON k.parent_id = tree.id
-  )
-  SELECT array_agg(t.id) INTO v_tree FROM tree t;
- END IF;
- RETURN QUERY
- WITH reach AS (
-  SELECT l.id, l.created_at, l.organization_id, l.by_org,
-    CASE WHEN l.organization_id = p_org THEN 'own'
-     WHEN l.organization_id = ANY (coalesce(p_partners, ARRAY[]::uuid[])) AND l.visibility IN ('allied', 'platform') THEN 'allied'
-     WHEN p_platform AND l.visibility = 'platform' THEN 'platform'
-    END AS scope
-   FROM public.marketplace_listings l
-   WHERE l.status = 'active'
-   AND l.review_hidden_at IS NULL
-   AND l.moderation_closed_at IS NULL
-   AND (l.expires_at IS NULL OR l.expires_at > now())
-   AND (v_kind IS NULL OR l.kind = v_kind)
-   AND (v_type IS NULL OR l.listing_type = v_type)
-   AND (v_category IS NULL OR l.category_id = ANY (v_tree))
-   AND (v_place IS NULL OR l.platform_location_id = v_place)
-   AND (v_by_org IS NULL OR l.by_org = v_by_org)
-   AND (v_backed IS NULL
-    OR (v_backed = 'stock' AND l.warehouse_stock_id IS NOT NULL)
-    OR (v_backed = 'armoury' AND l.qm_inventory_id IS NOT NULL)
-    OR (v_backed = 'build' AND l.blueprint_id IS NOT NULL))
-   AND (v_barter IS NULL OR v_barter = EXISTS (SELECT 1 FROM public.marketplace_listing_considerations b WHERE b.listing_id = l.id))
-   AND (v_q IS NULL OR l.title ILIKE '%' || v_q || '%' OR l.description ILIKE '%' || v_q || '%'
-    OR EXISTS (SELECT 1 FROM unnest(l.tags) AS g(tag) WHERE g.tag ILIKE '%' || v_q || '%')
-    OR EXISTS (SELECT 1 FROM public.warehouse_stock s
-        JOIN public.warehouse_catalog w ON w.id = s.catalog_id AND w.organization_id = s.organization_id
-        JOIN public.warehouse_platform_commodities p ON p.id = w.platform_commodity_id
-       WHERE s.id = l.warehouse_stock_id AND s.organization_id = l.organization_id
-        AND p.name ILIKE '%' || v_q || '%'))
- )
- SELECT r.id, r.scope, r.created_at
-  FROM reach r
-  JOIN public.organizations o ON o.id = r.organization_id
-  WHERE r.scope IS NOT NULL
-  AND (v_scope IS NULL OR r.scope = v_scope)
-  AND (r.scope = 'own' OR (
-    coalesce(o.features -> 'marketplace' -> 'enabled' = 'true'::jsonb, false)
-   AND (r.scope <> 'platform' OR coalesce(o.features -> 'marketplace' -> 'cross_org_visible' = 'true'::jsonb, false))
-   AND (NOT r.by_org OR (coalesce(o.features -> 'marketplace' -> 'org_selling' = 'true'::jsonb, false)
-         AND coalesce(o.features -> 'finances' -> 'enabled' = 'true'::jsonb, false)))
-   AND o.suspended_at IS NULL
-   AND (p_caps -> coalesce(o.pricing_tier, 'free')) IS NOT NULL
-   AND (jsonb_typeof(p_caps -> coalesce(o.pricing_tier, 'free')) = 'null'
-     OR (o.member_count IS NOT NULL
-      AND (o.member_count <= (p_caps ->> coalesce(o.pricing_tier, 'free'))::integer
-       OR (o.over_cap_grace_until IS NOT NULL AND o.over_cap_grace_until > now()))))));
+IF p_org IS NULL OR p_platform IS NULL OR p_caps IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='marketplace_shelf: an argument is missing';
+END IF;
+IF jsonb_typeof(p_caps)<>'object' OR jsonb_typeof(v_filters)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_shelf: the caps and the filters are objects';
+END IF;
+FOR v_key IN SELECT jsonb_object_keys(v_filters)LOOP
+IF v_key NOT IN('kind','type','category','place','scope','backed','by_org','q','barter','sort')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_shelf: unknown filter '||v_key;
+END IF;
+END LOOP;
+v_kind:=v_filters ->> 'kind';
+v_type:=v_filters ->> 'type';
+v_category:=(v_filters ->> 'category')::bigint;
+v_place:=(v_filters ->> 'place')::bigint;
+v_scope:=v_filters ->> 'scope';
+v_backed:=v_filters ->> 'backed';
+v_by_org:=(v_filters ->> 'by_org')::boolean;
+v_q:=nullif(btrim(v_filters ->> 'q'),'');
+v_barter:=(v_filters ->> 'barter')::boolean;
+v_sort:=v_filters ->> 'sort';
+IF(v_kind IS NOT NULL AND v_kind NOT IN('item','service'))
+OR(v_type IS NOT NULL AND v_type NOT IN('sell','buy','offer','request'))
+OR(v_scope IS NOT NULL AND v_scope NOT IN('own','allied','platform'))
+OR(v_backed IS NOT NULL AND v_backed NOT IN('stock','armoury','build'))
+OR(v_q IS NOT NULL AND char_length(v_q)> 100)
+OR(v_sort IS NOT NULL AND v_sort NOT IN('newest','ending'))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_shelf: a filter is out of range';
+END IF;
+v_q:=replace(replace(replace(v_q,'\','\\'),'%','\%'),'_','\_');
+IF v_category IS NOT NULL THEN
+WITH RECURSIVE tree(id)AS(
+SELECT c.id FROM public.marketplace_categories c WHERE c.id=v_category
+UNION
+SELECT k.id FROM public.marketplace_categories k JOIN tree ON k.parent_id=tree.id
+)
+SELECT array_agg(t.id)INTO v_tree FROM tree t;
+END IF;
+RETURN QUERY
+WITH reach AS(
+SELECT l.id,l.created_at,l.organization_id,l.by_org,
+CASE WHEN l.organization_id=p_org THEN 'own'
+WHEN l.organization_id=ANY(coalesce(p_partners,ARRAY[]::uuid[]))AND l.visibility IN('allied','platform')THEN 'allied'
+WHEN p_platform AND l.visibility='platform' THEN 'platform'
+END AS scope
+FROM public.marketplace_listings l
+WHERE l.status='active'
+AND l.review_hidden_at IS NULL
+AND l.moderation_closed_at IS NULL
+AND(l.expires_at IS NULL OR l.expires_at > now())
+AND(v_kind IS NULL OR l.kind=v_kind)
+AND(v_type IS NULL OR l.listing_type=v_type)
+AND(v_category IS NULL OR l.category_id=ANY(v_tree))
+AND(v_place IS NULL OR l.platform_location_id=v_place)
+AND(v_by_org IS NULL OR l.by_org=v_by_org)
+AND(v_backed IS NULL
+OR(v_backed='stock' AND l.warehouse_stock_id IS NOT NULL)
+OR(v_backed='armoury' AND l.qm_inventory_id IS NOT NULL)
+OR(v_backed='build' AND l.blueprint_id IS NOT NULL))
+AND(v_barter IS NULL OR v_barter=EXISTS(SELECT 1 FROM public.marketplace_listing_considerations b WHERE b.listing_id=l.id))
+AND(v_q IS NULL OR l.title ILIKE '%'||v_q||'%' OR l.description ILIKE '%'||v_q||'%'
+OR EXISTS(SELECT 1 FROM unnest(l.tags)AS g(tag)WHERE g.tag ILIKE '%'||v_q||'%')
+OR EXISTS(SELECT 1 FROM public.warehouse_stock s
+JOIN public.warehouse_catalog w ON w.id=s.catalog_id AND w.organization_id=s.organization_id
+JOIN public.warehouse_platform_commodities p ON p.id=w.platform_commodity_id
+WHERE s.id=l.warehouse_stock_id AND s.organization_id=l.organization_id
+AND p.name ILIKE '%'||v_q||'%'))
+)
+SELECT r.id,r.scope,r.created_at
+FROM reach r
+JOIN public.organizations o ON o.id=r.organization_id
+WHERE r.scope IS NOT NULL
+AND(v_scope IS NULL OR r.scope=v_scope)
+AND(r.scope='own' OR(
+coalesce(o.features -> 'marketplace' -> 'enabled'='true'::jsonb,false)
+AND(r.scope<>'platform' OR coalesce(o.features -> 'marketplace' -> 'cross_org_visible'='true'::jsonb,false))
+AND(NOT r.by_org OR(coalesce(o.features -> 'marketplace' -> 'org_selling'='true'::jsonb,false)
+AND coalesce(o.features -> 'finances' -> 'enabled'='true'::jsonb,false)))
+AND o.suspended_at IS NULL
+AND(p_caps -> coalesce(o.pricing_tier,'free'))IS NOT NULL
+AND(jsonb_typeof(p_caps -> coalesce(o.pricing_tier,'free'))='null'
+OR(o.member_count IS NOT NULL
+AND(o.member_count<=(p_caps ->> coalesce(o.pricing_tier,'free'))::integer
+OR(o.over_cap_grace_until IS NOT NULL AND o.over_cap_grace_until > now()))))));
 END
 $$;
 
 CREATE FUNCTION private.marketplace_side_gone() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF TG_TABLE_NAME = 'marketplace_contracts' THEN
-  IF NEW.seller_org_id IS NULL AND OLD.seller_org_id IS NOT NULL THEN
-   NEW.seller_id := NULL;
-   NEW.seller_account_id := NULL;
-   IF NEW.listing_org_id = OLD.seller_org_id THEN
-    NEW.listing_org_id := NULL;
-   END IF;
-  END IF;
-  IF NEW.buyer_org_id IS NULL AND OLD.buyer_org_id IS NOT NULL THEN
-   NEW.buyer_id := NULL;
-   NEW.buyer_account_id := NULL;
-   IF NEW.listing_org_id = OLD.buyer_org_id THEN
-    NEW.listing_org_id := NULL;
-   END IF;
-  END IF;
-  IF NEW.listing_org_id IS NULL AND OLD.listing_org_id IS NOT NULL THEN
-   NEW.listing_id := NULL;
-   NEW.qm_inventory_id := NULL;
-   NEW.blueprint_id := NULL;
-  END IF;
- ELSIF TG_TABLE_NAME = 'marketplace_reports' THEN
-  IF NEW.reporter_org_id IS NULL AND OLD.reporter_org_id IS NOT NULL THEN
-   NEW.reporter_id := NULL;
-  END IF;
- END IF;
- RETURN NEW;
+IF TG_TABLE_NAME='marketplace_contracts' THEN
+IF NEW.seller_org_id IS NULL AND OLD.seller_org_id IS NOT NULL THEN
+NEW.seller_id:=NULL;
+NEW.seller_account_id:=NULL;
+IF NEW.listing_org_id=OLD.seller_org_id THEN
+NEW.listing_org_id:=NULL;
+END IF;
+END IF;
+IF NEW.buyer_org_id IS NULL AND OLD.buyer_org_id IS NOT NULL THEN
+NEW.buyer_id:=NULL;
+NEW.buyer_account_id:=NULL;
+IF NEW.listing_org_id=OLD.buyer_org_id THEN
+NEW.listing_org_id:=NULL;
+END IF;
+END IF;
+IF NEW.listing_org_id IS NULL AND OLD.listing_org_id IS NOT NULL THEN
+NEW.listing_id:=NULL;
+NEW.qm_inventory_id:=NULL;
+NEW.blueprint_id:=NULL;
+END IF;
+ELSIF TG_TABLE_NAME='marketplace_reports' THEN
+IF NEW.reporter_org_id IS NULL AND OLD.reporter_org_id IS NOT NULL THEN
+NEW.reporter_id:=NULL;
+END IF;
+END IF;
+RETURN NEW;
 END
+$$;
+
+CREATE FUNCTION private.myrsi_ally_finish(p_peer uuid, p_why text) RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+UPDATE public.alliance_peers SET status='Dissolved',ended_why=p_why,revoked_at=now(),updated_at=now(),held_why=NULL,held_at=NULL,channels='{}'::jsonb,sync_alert=NULL
+WHERE id=p_peer AND via='myrsi' AND status<>'Dissolved';
+IF FOUND THEN
+DELETE FROM public.myrsi_ally_marks WHERE peer_id=p_peer;
+DELETE FROM public.mirrored_operations WHERE host_peer_id=p_peer;
+DELETE FROM public.operation_allied_participants WHERE peer_id=p_peer;
+DELETE FROM public.operation_federated_orgs WHERE peer_id=p_peer;
+END IF;
+END;
+$$;
+
+CREATE FUNCTION private.myrsi_ally_hold_all(p_why text) RETURNS void LANGUAGE sql SET search_path = '' AS $$
+UPDATE public.alliance_peers SET held_why=p_why,held_at=now(),updated_at=now()
+WHERE via='myrsi' AND held_why IS NULL AND(status='Active' OR status='Pending' AND asked_by_us);
+$$;
+
+CREATE FUNCTION private.myrsi_ally_own() RETURNS myrsi_ally_state LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+v_number constant bigint:='public.myrsi_ally_state'::regclass::oid::bigint;
+v public.myrsi_ally_state;
+BEGIN
+INSERT INTO public.myrsi_ally_state(table_number)VALUES(v_number)ON CONFLICT DO NOTHING;
+SELECT * INTO v FROM public.myrsi_ally_state FOR UPDATE;
+IF v.table_number<>v_number THEN
+PERFORM private.myrsi_ally_hold_all('restored');
+UPDATE public.myrsi_ally_state SET table_number=v_number,restored=true,next_at=NULL RETURNING * INTO v;
+END IF;
+RETURN v;
+END;
+$$;
+
+CREATE FUNCTION private.myrsi_ally_put(p_peer uuid, p_kind text, p_ref text, p_payload jsonb) RETURNS void LANGUAGE sql SET search_path = '' AS $$
+INSERT INTO public.myrsi_ally_marks(peer_id,kind,ref,payload)VALUES(p_peer,p_kind,coalesce(p_ref,''),p_payload)
+ON CONFLICT(peer_id,kind,ref)DO UPDATE SET n=nextval(pg_get_serial_sequence('public.myrsi_ally_marks','n')),payload=EXCLUDED.payload,made_at=now();
+$$;
+
+CREATE FUNCTION private.myrsi_ally_stamp(p_peer uuid) RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+v_shares boolean;
+BEGIN
+UPDATE public.alliance_peers p SET share_version=greatest(p.share_version,p.heard_version)+ 1,updated_at=now(),
+share_hash=encode(sha256(convert_to(concat_ws(E'\n','myrsi-share-v1','reports:'||s.reports,'advisories:'||s.advisories,'bulletins:'||s.bulletins,'places:'||s.places,
+'operations:'||s.operations,'trade:0','upTo:'||p.outbound_max_clearance,'words:'),'UTF8')),'hex')
+FROM(SELECT q.id,coalesce((q.channels ->> 'reports')::boolean,false)::int AS reports,coalesce((q.channels ->> 'warrants')::boolean,false)::int AS advisories,
+coalesce((q.channels ->> 'bulletins')::boolean,false)::int AS bulletins,coalesce((q.channels ->> 'places')::boolean,false)::int AS places,
+coalesce((q.channels ->> 'operations')::boolean,false)::int AS operations FROM public.alliance_peers q)s
+WHERE p.id=p_peer AND s.id=p.id
+RETURNING s.reports + s.advisories + s.bulletins > 0 OR p.list_hash IS NOT NULL INTO v_shares;
+PERFORM private.myrsi_ally_put(p_peer,'share','',NULL);
+IF v_shares THEN
+PERFORM private.myrsi_ally_put(p_peer,'list','',NULL);
+END IF;
+END;
 $$;
 
 CREATE FUNCTION private.operation_seat_capacity_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_op uuid;
- v_capacity integer;
- v_held integer;
+v_op uuid;
+v_capacity integer;
+v_held integer;
 BEGIN
- IF NEW.status IS DISTINCT FROM 'assigned' THEN
-  RETURN NEW;
- END IF;
- IF TG_OP = 'UPDATE' THEN
-  IF OLD.status = 'assigned' AND OLD.slot_id = NEW.slot_id THEN
-   RETURN NEW;
-  END IF;
- END IF;
- SELECT s.operation_id, s.capacity INTO v_op, v_capacity
-  FROM public.operation_ship_slots s
-  WHERE s.id = NEW.slot_id
-  FOR NO KEY UPDATE;
- IF NOT FOUND OR v_op IS DISTINCT FROM NEW.operation_id THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'seat_missing';
- END IF;
- PERFORM 1 FROM public.operation_ship_slots c WHERE c.parent_slot_id = NEW.slot_id;
- IF FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'seat_is_ship';
- END IF;
- SELECT count(*)::integer INTO v_held
-  FROM public.operation_slot_assignments a
-  WHERE a.slot_id = NEW.slot_id
-  AND a.status = 'assigned'
-  AND a.id IS DISTINCT FROM NEW.id;
- IF v_held >= v_capacity THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'seat_full';
- END IF;
- RETURN NEW;
+IF NEW.status IS DISTINCT FROM 'assigned' THEN
+RETURN NEW;
+END IF;
+IF TG_OP='UPDATE' THEN
+IF OLD.status='assigned' AND OLD.slot_id=NEW.slot_id THEN
+RETURN NEW;
+END IF;
+END IF;
+SELECT s.operation_id,s.capacity INTO v_op,v_capacity
+FROM public.operation_ship_slots s
+WHERE s.id=NEW.slot_id
+FOR NO KEY UPDATE;
+IF NOT FOUND OR v_op IS DISTINCT FROM NEW.operation_id THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='seat_missing';
+END IF;
+PERFORM 1 FROM public.operation_ship_slots c WHERE c.parent_slot_id=NEW.slot_id;
+IF FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='seat_is_ship';
+END IF;
+SELECT count(*)::integer INTO v_held
+FROM public.operation_slot_assignments a
+WHERE a.slot_id=NEW.slot_id
+AND a.status='assigned'
+AND a.id IS DISTINCT FROM NEW.id;
+IF v_held>=v_capacity THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='seat_full';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.operation_slot_left_live() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF TG_OP = 'INSERT' THEN
-  NEW.left_live_booking_ids := NULL;
-  RETURN NEW;
- END IF;
- NEW.left_live_booking_ids := OLD.left_live_booking_ids;
- IF OLD.fleet_booking_id IS NOT NULL
-  AND NEW.fleet_booking_id IS DISTINCT FROM OLD.fleet_booking_id
-  AND OLD.parent_slot_id IS NULL
-  AND NOT (OLD.fleet_booking_id = ANY (COALESCE(OLD.left_live_booking_ids, '{}'::uuid[])))
-  AND EXISTS (SELECT 1 FROM public.operations o
-     WHERE o.id = OLD.operation_id
-      AND o.active_start_time IS NOT NULL
-      AND o.status IS DISTINCT FROM 'Concluded'
-      AND o.settled_at IS NULL) THEN
-  NEW.left_live_booking_ids := COALESCE(OLD.left_live_booking_ids, '{}'::uuid[]) || OLD.fleet_booking_id;
- END IF;
- RETURN NEW;
+IF TG_OP='INSERT' THEN
+NEW.left_live_booking_ids:=NULL;
+RETURN NEW;
+END IF;
+NEW.left_live_booking_ids:=OLD.left_live_booking_ids;
+IF OLD.fleet_booking_id IS NOT NULL
+AND NEW.fleet_booking_id IS DISTINCT FROM OLD.fleet_booking_id
+AND OLD.parent_slot_id IS NULL
+AND NOT(OLD.fleet_booking_id=ANY(COALESCE(OLD.left_live_booking_ids,'{}'::uuid[])))
+AND EXISTS(SELECT 1 FROM public.operations o
+WHERE o.id=OLD.operation_id
+AND o.active_start_time IS NOT NULL
+AND o.status IS DISTINCT FROM 'Concluded'
+AND o.settled_at IS NULL)THEN
+NEW.left_live_booking_ids:=COALESCE(OLD.left_live_booking_ids,'{}'::uuid[])||OLD.fleet_booking_id;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.operations_settlement_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_from timestamptz;
+v_from timestamptz;
 BEGIN
- IF OLD.settled_at IS NOT NULL THEN
-  IF NEW.total_uec IS DISTINCT FROM OLD.total_uec
-   OR NEW.total_costs IS DISTINCT FROM OLD.total_costs
-   OR NEW.payout_mode IS DISTINCT FROM OLD.payout_mode
-   OR NEW.status IS DISTINCT FROM OLD.status
-   OR NEW.active_start_time IS DISTINCT FROM OLD.active_start_time
-   OR NEW.active_end_time IS DISTINCT FROM OLD.active_end_time
-   OR NEW.settle_ready_at IS DISTINCT FROM OLD.settle_ready_at
-   OR NEW.settled_at IS DISTINCT FROM OLD.settled_at
-   OR NEW.closed_spans IS DISTINCT FROM OLD.closed_spans
-   OR NEW.closed_hulls IS DISTINCT FROM OLD.closed_hulls
-   OR NEW.split_basis IS DISTINCT FROM OLD.split_basis
-   OR NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'operation_settled';
-  END IF;
-  RETURN NEW;
- END IF;
- IF NEW.settled_at IS NULL THEN
-  NEW.split_basis := OLD.split_basis;
- END IF;
- IF NEW.status = 'Concluded' AND OLD.status IS DISTINCT FROM 'Concluded' THEN
-  NEW.settle_ready_at := now();
-  NEW.closed_spans := OLD.closed_spans;
-  NEW.closed_hulls := COALESCE((
-   SELECT jsonb_agg(jsonb_build_object('ship_id', h.ship_id, 'owner_id', h.owner_id, 'via', h.via) ORDER BY h.ship_id)
-    FROM (
-    SELECT DISTINCT ON (p.ship_id) p.ship_id, p.owner_id, p.via
-     FROM (
-     SELECT DISTINCT ON (e.id, s.org_owned IS TRUE, CASE WHEN s.org_owned THEN s.id ELSE s.user_id END)
-       s.id AS ship_id,
-       CASE WHEN s.org_owned THEN NULL ELSE s.user_id END AS owner_id,
-       CASE WHEN b.holder_kind = 'loan' THEN 'loan' ELSE 'operation' END AS via
-      FROM public.operation_ship_slots e
-      JOIN public.fleet_bookings b ON b.id = e.fleet_booking_id OR b.id = ANY (e.left_live_booking_ids)
-      JOIN public.user_ships s ON s.id = b.user_ship_id
-      WHERE e.operation_id = NEW.id
-      AND e.parent_slot_id IS NULL
-      AND b.organization_id = NEW.organization_id
-      AND s.organization_id = NEW.organization_id
-      AND (b.id = e.fleet_booking_id OR s.archived_at IS NULL)
-      AND (b.state = 'held'
-       OR (b.state = 'released' AND b.ended_reason = 'operation_concluded')
-       OR (b.state = 'released' AND NEW.active_start_time IS NOT NULL AND b.ended_at > NEW.active_start_time))
-      AND ((b.holder_kind = 'operation' AND lower(b.holder_id) = NEW.id::text) OR b.holder_kind = 'loan')
-      ORDER BY e.id, s.org_owned IS TRUE, CASE WHEN s.org_owned THEN s.id ELSE s.user_id END,
-        (b.id = e.fleet_booking_id) DESC, (b.holder_kind = 'operation') DESC, s.id
-     ) p
-     ORDER BY p.ship_id, (p.via = 'operation') DESC
-    ) h
-  ), '[]'::jsonb);
- ELSIF OLD.status = 'Concluded' AND NEW.status IS DISTINCT FROM 'Concluded' THEN
-  NEW.settle_ready_at := NULL;
-  NEW.closed_hulls := OLD.closed_hulls;
-  v_from := COALESCE(OLD.active_end_time, OLD.settle_ready_at);
-  IF v_from IS NOT NULL THEN
-   NEW.closed_spans := COALESCE(OLD.closed_spans, '[]'::jsonb)
-    || jsonb_build_array(jsonb_build_object('from', v_from, 'to', GREATEST(v_from, now())));
-  ELSE
-   NEW.closed_spans := OLD.closed_spans;
-  END IF;
- ELSE
-  NEW.settle_ready_at := OLD.settle_ready_at;
-  NEW.closed_spans := OLD.closed_spans;
-  NEW.closed_hulls := OLD.closed_hulls;
- END IF;
- RETURN NEW;
+IF OLD.settled_at IS NOT NULL THEN
+IF NEW.total_uec IS DISTINCT FROM OLD.total_uec
+OR NEW.total_costs IS DISTINCT FROM OLD.total_costs
+OR NEW.payout_mode IS DISTINCT FROM OLD.payout_mode
+OR NEW.status IS DISTINCT FROM OLD.status
+OR NEW.active_start_time IS DISTINCT FROM OLD.active_start_time
+OR NEW.active_end_time IS DISTINCT FROM OLD.active_end_time
+OR NEW.settle_ready_at IS DISTINCT FROM OLD.settle_ready_at
+OR NEW.settled_at IS DISTINCT FROM OLD.settled_at
+OR NEW.closed_spans IS DISTINCT FROM OLD.closed_spans
+OR NEW.closed_hulls IS DISTINCT FROM OLD.closed_hulls
+OR NEW.split_basis IS DISTINCT FROM OLD.split_basis
+OR NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='operation_settled';
+END IF;
+RETURN NEW;
+END IF;
+IF NEW.settled_at IS NULL THEN
+NEW.split_basis:=OLD.split_basis;
+END IF;
+IF NEW.status='Concluded' AND OLD.status IS DISTINCT FROM 'Concluded' THEN
+NEW.settle_ready_at:=now();
+NEW.closed_spans:=OLD.closed_spans;
+NEW.closed_hulls:=COALESCE((
+SELECT jsonb_agg(jsonb_build_object('ship_id',h.ship_id,'owner_id',h.owner_id,'via',h.via)ORDER BY h.ship_id)
+FROM(
+SELECT DISTINCT ON(p.ship_id)p.ship_id,p.owner_id,p.via
+FROM(
+SELECT DISTINCT ON(e.id,s.org_owned IS TRUE,CASE WHEN s.org_owned THEN s.id ELSE s.user_id END)
+s.id AS ship_id,
+CASE WHEN s.org_owned THEN NULL ELSE s.user_id END AS owner_id,
+CASE WHEN b.holder_kind='loan' THEN 'loan' ELSE 'operation' END AS via
+FROM public.operation_ship_slots e
+JOIN public.fleet_bookings b ON b.id=e.fleet_booking_id OR b.id=ANY(e.left_live_booking_ids)
+JOIN public.user_ships s ON s.id=b.user_ship_id
+WHERE e.operation_id=NEW.id
+AND e.parent_slot_id IS NULL
+AND b.organization_id=NEW.organization_id
+AND s.organization_id=NEW.organization_id
+AND(b.id=e.fleet_booking_id OR s.archived_at IS NULL)
+AND(b.state='held'
+OR(b.state='released' AND b.ended_reason='operation_concluded')
+OR(b.state='released' AND NEW.active_start_time IS NOT NULL AND b.ended_at > NEW.active_start_time))
+AND((b.holder_kind='operation' AND lower(b.holder_id)=NEW.id::text)OR b.holder_kind='loan')
+ORDER BY e.id,s.org_owned IS TRUE,CASE WHEN s.org_owned THEN s.id ELSE s.user_id END,
+(b.id=e.fleet_booking_id)DESC,(b.holder_kind='operation')DESC,s.id
+)p
+ORDER BY p.ship_id,(p.via='operation')DESC
+)h
+),'[]'::jsonb);
+ELSIF OLD.status='Concluded' AND NEW.status IS DISTINCT FROM 'Concluded' THEN
+NEW.settle_ready_at:=NULL;
+NEW.closed_hulls:=OLD.closed_hulls;
+v_from:=COALESCE(OLD.active_end_time,OLD.settle_ready_at);
+IF v_from IS NOT NULL THEN
+NEW.closed_spans:=COALESCE(OLD.closed_spans,'[]'::jsonb)
+||jsonb_build_array(jsonb_build_object('from',v_from,'to',GREATEST(v_from,now())));
+ELSE
+NEW.closed_spans:=OLD.closed_spans;
+END IF;
+ELSE
+NEW.settle_ready_at:=OLD.settle_ready_at;
+NEW.closed_spans:=OLD.closed_spans;
+NEW.closed_hulls:=OLD.closed_hulls;
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.org_audit_log_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
- END IF;
- RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'The audit log is append-only.';
+IF pg_trigger_depth()> 1 THEN
+RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='The audit log is append-only.';
 END
 $$;
 
 CREATE FUNCTION private.place_live_for_stock() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_place bigint;
- v_archived timestamptz;
+v_place bigint;
+v_archived timestamptz;
 BEGIN
- IF TG_TABLE_NAME IN ('warehouse_stock', 'quartermaster_inventory') THEN
-  IF NEW.location_id IS NULL OR (TG_OP = 'UPDATE' AND NEW.location_id IS NOT DISTINCT FROM OLD.location_id) THEN
-   RETURN NEW;
-  END IF;
-  v_place := NEW.location_id;
- ELSIF TG_TABLE_NAME = 'warehouse_movements' THEN
-  IF NEW.delta <= 0 OR NEW.reason IN ('era_wipe', 'era_restore') THEN
-   RETURN NEW;
-  END IF;
-  IF NEW.reason = 'restock' AND NEW.related_stage_id IS NOT NULL AND NEW.related_movement_id IS NOT NULL
-   AND EXISTS (SELECT 1 FROM public.warehouse_movements o
-      WHERE o.id = NEW.related_movement_id AND o.stock_id = NEW.stock_id AND o.reason = 'withdraw_sale'
-       AND o.related_stage_id = NEW.related_stage_id AND o.delta = -NEW.delta) THEN
-   RETURN NEW;
-  END IF;
-  SELECT s.location_id INTO v_place FROM public.warehouse_stock s WHERE s.id = NEW.stock_id;
- ELSIF TG_TABLE_NAME = 'quartermaster_inventory_movements' THEN
-  IF NEW.delta <= 0 OR NEW.reason IN ('era_wipe', 'era_restore') THEN
-   RETURN NEW;
-  END IF;
-  IF NEW.reason = 'sale_reversal' AND NEW.related_stage_id IS NOT NULL
-   AND EXISTS (SELECT 1 FROM public.quartermaster_inventory_movements o
-      WHERE o.inventory_id = NEW.inventory_id AND o.reason = 'sale'
-       AND o.related_stage_id = NEW.related_stage_id AND o.delta = -NEW.delta) THEN
-   RETURN NEW;
-  END IF;
-  SELECT i.location_id INTO v_place FROM public.quartermaster_inventory i
-   WHERE i.id = NEW.inventory_id AND NOT coalesce(i.is_archived, false);
- ELSE
-  RETURN NEW;
- END IF;
- IF v_place IS NULL THEN
-  RETURN NEW;
- END IF;
- SELECT p.archived_at INTO v_archived FROM public.quartermaster_locations p WHERE p.id = v_place FOR KEY SHARE;
- IF v_archived IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'place_archived';
- END IF;
- RETURN NEW;
+IF TG_TABLE_NAME IN('warehouse_stock','quartermaster_inventory')THEN
+IF NEW.location_id IS NULL OR(TG_OP='UPDATE' AND NEW.location_id IS NOT DISTINCT FROM OLD.location_id)THEN
+RETURN NEW;
+END IF;
+v_place:=NEW.location_id;
+ELSIF TG_TABLE_NAME='warehouse_movements' THEN
+IF NEW.delta<=0 OR NEW.reason IN('era_wipe','era_restore')THEN
+RETURN NEW;
+END IF;
+IF NEW.reason='restock' AND NEW.related_stage_id IS NOT NULL AND NEW.related_movement_id IS NOT NULL
+AND EXISTS(SELECT 1 FROM public.warehouse_movements o
+WHERE o.id=NEW.related_movement_id AND o.stock_id=NEW.stock_id AND o.reason='withdraw_sale'
+AND o.related_stage_id=NEW.related_stage_id AND o.delta=-NEW.delta)THEN
+RETURN NEW;
+END IF;
+SELECT s.location_id INTO v_place FROM public.warehouse_stock s WHERE s.id=NEW.stock_id;
+ELSIF TG_TABLE_NAME='quartermaster_inventory_movements' THEN
+IF NEW.delta<=0 OR NEW.reason IN('era_wipe','era_restore')THEN
+RETURN NEW;
+END IF;
+IF NEW.reason='sale_reversal' AND NEW.related_stage_id IS NOT NULL
+AND EXISTS(SELECT 1 FROM public.quartermaster_inventory_movements o
+WHERE o.inventory_id=NEW.inventory_id AND o.reason='sale'
+AND o.related_stage_id=NEW.related_stage_id AND o.delta=-NEW.delta)THEN
+RETURN NEW;
+END IF;
+SELECT i.location_id INTO v_place FROM public.quartermaster_inventory i
+WHERE i.id=NEW.inventory_id AND NOT coalesce(i.is_archived,false);
+ELSE
+RETURN NEW;
+END IF;
+IF v_place IS NULL THEN
+RETURN NEW;
+END IF;
+SELECT p.archived_at INTO v_archived FROM public.quartermaster_locations p WHERE p.id=v_place FOR KEY SHARE;
+IF v_archived IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='place_archived';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.qm_catalog_org_fixed() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CATALOG_ORG_FIXED';
- END IF;
- RETURN NEW;
+IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CATALOG_ORG_FIXED';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.rsi_handle_proven() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- NEW.rsi_verified := true;
- RETURN NEW;
+NEW.rsi_verified:=true;
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION private.rsi_handle_return() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF (OLD.deleted_at IS NOT NULL OR OLD.departed_at IS NOT NULL) AND NEW.deleted_at IS NULL AND NEW.departed_at IS NULL AND EXISTS (
-  SELECT 1 FROM public.users u WHERE u.id <> NEW.id AND lower(u.rsi_handle) = lower(NEW.rsi_handle) AND u.rsi_verified AND u.deleted_at IS NULL AND u.departed_at IS NULL) THEN
-  NEW.rsi_verified := false;
- END IF;
- RETURN NEW;
+IF(OLD.deleted_at IS NOT NULL OR OLD.departed_at IS NOT NULL)AND NEW.deleted_at IS NULL AND NEW.departed_at IS NULL AND EXISTS(
+SELECT 1 FROM public.users u WHERE u.id<>NEW.id AND lower(u.rsi_handle)=lower(NEW.rsi_handle)AND u.rsi_verified AND u.deleted_at IS NULL AND u.departed_at IS NULL)THEN
+NEW.rsi_verified:=false;
+END IF;
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION private.stock_line_ceiling() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_on_hand bigint;
+v_on_hand bigint;
 BEGIN
- IF NEW.delta <= 0 OR NEW.reason = 'era_restore' THEN
-  RETURN NEW;
- END IF;
- IF NEW.reason IN ('return', 'sale_reversal') THEN
-  RETURN NEW;
- END IF;
- IF TG_TABLE_NAME = 'warehouse_movements' THEN
-  IF NEW.reason = 'restock' AND NEW.related_stage_id IS NOT NULL AND NEW.related_movement_id IS NOT NULL THEN
-   RETURN NEW;
-  END IF;
-  SELECT COALESCE(SUM(m.delta), 0) INTO v_on_hand FROM public.warehouse_movements m WHERE m.stock_id = NEW.stock_id;
- ELSIF TG_TABLE_NAME = 'quartermaster_inventory_movements' THEN
-  SELECT COALESCE(SUM(m.delta), 0) INTO v_on_hand FROM public.quartermaster_inventory_movements m WHERE m.inventory_id = NEW.inventory_id;
- ELSE
-  RETURN NEW;
- END IF;
- IF v_on_hand + NEW.delta > 1000000000 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stock_line_full';
- END IF;
- RETURN NEW;
+IF NEW.delta<=0 OR NEW.reason='era_restore' THEN
+RETURN NEW;
+END IF;
+IF NEW.reason IN('return','sale_reversal')THEN
+RETURN NEW;
+END IF;
+IF TG_TABLE_NAME='warehouse_movements' THEN
+IF NEW.reason='restock' AND NEW.related_stage_id IS NOT NULL AND NEW.related_movement_id IS NOT NULL THEN
+RETURN NEW;
+END IF;
+SELECT COALESCE(SUM(m.delta),0)INTO v_on_hand FROM public.warehouse_movements m WHERE m.stock_id=NEW.stock_id;
+ELSIF TG_TABLE_NAME='quartermaster_inventory_movements' THEN
+SELECT COALESCE(SUM(m.delta),0)INTO v_on_hand FROM public.quartermaster_inventory_movements m WHERE m.inventory_id=NEW.inventory_id;
+ELSE
+RETURN NEW;
+END IF;
+IF v_on_hand + NEW.delta > 1000000000 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stock_line_full';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.support_report_events_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF pg_trigger_depth() > 1 THEN
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
- END IF;
- RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'A report''s history is append-only.';
+IF pg_trigger_depth()> 1 THEN
+RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END IF;
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='A report''s history is append-only.';
 END
 $$;
 
 CREATE FUNCTION private.support_thread_org_count() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_threads uuid[];
+v_threads uuid[];
 BEGIN
- IF TG_OP = 'INSERT' THEN
-  SELECT array_agg(DISTINCT n.thread_id) INTO v_threads FROM reports_new n WHERE n.thread_id IS NOT NULL;
- ELSIF TG_OP = 'DELETE' THEN
-  SELECT array_agg(DISTINCT o.thread_id) INTO v_threads FROM reports_old o WHERE o.thread_id IS NOT NULL;
- ELSE
-  SELECT array_agg(DISTINCT x.thread_id) INTO v_threads
-   FROM (SELECT o.thread_id FROM reports_old o JOIN reports_new n ON n.id = o.id
-     WHERE o.thread_id IS DISTINCT FROM n.thread_id AND o.thread_id IS NOT NULL
-    UNION
-    SELECT n.thread_id FROM reports_old o JOIN reports_new n ON n.id = o.id
-     WHERE o.thread_id IS DISTINCT FROM n.thread_id AND n.thread_id IS NOT NULL) x;
- END IF;
- IF v_threads IS NULL THEN
-  RETURN NULL;
- END IF;
- PERFORM 1 FROM public.support_threads t WHERE t.id = ANY (v_threads) ORDER BY t.id FOR UPDATE;
- UPDATE public.support_threads t
-  SET org_count = (SELECT count(DISTINCT r.organization_id) FROM public.support_reports r WHERE r.thread_id = t.id)
-  WHERE t.id = ANY (v_threads);
- RETURN NULL;
+IF TG_OP='INSERT' THEN
+SELECT array_agg(DISTINCT n.thread_id)INTO v_threads FROM reports_new n WHERE n.thread_id IS NOT NULL;
+ELSIF TG_OP='DELETE' THEN
+SELECT array_agg(DISTINCT o.thread_id)INTO v_threads FROM reports_old o WHERE o.thread_id IS NOT NULL;
+ELSE
+SELECT array_agg(DISTINCT x.thread_id)INTO v_threads
+FROM(SELECT o.thread_id FROM reports_old o JOIN reports_new n ON n.id=o.id
+WHERE o.thread_id IS DISTINCT FROM n.thread_id AND o.thread_id IS NOT NULL
+UNION
+SELECT n.thread_id FROM reports_old o JOIN reports_new n ON n.id=o.id
+WHERE o.thread_id IS DISTINCT FROM n.thread_id AND n.thread_id IS NOT NULL)x;
+END IF;
+IF v_threads IS NULL THEN
+RETURN NULL;
+END IF;
+PERFORM 1 FROM public.support_threads t WHERE t.id=ANY(v_threads)ORDER BY t.id FOR UPDATE;
+UPDATE public.support_threads t
+SET org_count=(SELECT count(DISTINCT r.organization_id)FROM public.support_reports r WHERE r.thread_id=t.id)
+WHERE t.id=ANY(v_threads);
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.support_thread_voice_counts() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_threads uuid[];
+v_threads uuid[];
 BEGIN
- IF TG_OP = 'INSERT' THEN
-  SELECT array_agg(DISTINCT n.thread_id) INTO v_threads FROM voices_new n;
- ELSIF TG_OP = 'DELETE' THEN
-  SELECT array_agg(DISTINCT o.thread_id) INTO v_threads FROM voices_old o;
- ELSE
-  SELECT array_agg(DISTINCT x.thread_id) INTO v_threads
-   FROM (SELECT o.thread_id FROM voices_old o UNION SELECT n.thread_id FROM voices_new n) x;
- END IF;
- IF v_threads IS NULL THEN
-  RETURN NULL;
- END IF;
- PERFORM 1 FROM public.support_threads t WHERE t.id = ANY (v_threads) ORDER BY t.id FOR UPDATE;
- UPDATE public.support_threads t
-  SET voice_orgs = (SELECT count(DISTINCT v.organization_id) FROM public.support_voices v WHERE v.thread_id = t.id),
-   voice_members = (SELECT count(*) FROM public.support_voices v WHERE v.thread_id = t.id)
-  WHERE t.id = ANY (v_threads);
- RETURN NULL;
+IF TG_OP='INSERT' THEN
+SELECT array_agg(DISTINCT n.thread_id)INTO v_threads FROM voices_new n;
+ELSIF TG_OP='DELETE' THEN
+SELECT array_agg(DISTINCT o.thread_id)INTO v_threads FROM voices_old o;
+ELSE
+SELECT array_agg(DISTINCT x.thread_id)INTO v_threads
+FROM(SELECT o.thread_id FROM voices_old o UNION SELECT n.thread_id FROM voices_new n)x;
+END IF;
+IF v_threads IS NULL THEN
+RETURN NULL;
+END IF;
+PERFORM 1 FROM public.support_threads t WHERE t.id=ANY(v_threads)ORDER BY t.id FOR UPDATE;
+UPDATE public.support_threads t
+SET voice_orgs=(SELECT count(DISTINCT v.organization_id)FROM public.support_voices v WHERE v.thread_id=t.id),
+voice_members=(SELECT count(*)FROM public.support_voices v WHERE v.thread_id=t.id)
+WHERE t.id=ANY(v_threads);
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.treasury_statement_correction_final() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF EXISTS (SELECT 1 FROM public.treasury_statements s
-    WHERE s.organization_id = OLD.organization_id AND s.correction_entry_id = OLD.id) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_correction_final';
- END IF;
- RETURN NEW;
+IF EXISTS(SELECT 1 FROM public.treasury_statements s
+WHERE s.organization_id=OLD.organization_id AND s.correction_entry_id=OLD.id)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_correction_final';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.treasury_statement_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF TG_OP = 'DELETE' THEN
-  IF EXISTS (SELECT 1 FROM public.organizations o WHERE o.id = OLD.organization_id) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_final';
-  END IF;
-  RETURN OLD;
- END IF;
- IF (to_jsonb(NEW) - ARRAY['filed_by', 'closed_by', 'closed_at', 'close_note'])
-  IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['filed_by', 'closed_by', 'closed_at', 'close_note']) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_final';
- END IF;
- IF OLD.closed_at IS NULL AND NEW.closed_at IS NOT NULL THEN
-  IF NEW.close_note IS NULL OR NEW.closed_by IS NULL OR OLD.closed_by IS NOT NULL OR OLD.close_note IS NOT NULL
-   OR NEW.filed_by IS DISTINCT FROM OLD.filed_by THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_final';
-  END IF;
-  RETURN NEW;
- END IF;
- IF NEW.closed_at IS DISTINCT FROM OLD.closed_at
-  OR NEW.close_note IS DISTINCT FROM OLD.close_note
-  OR (NEW.filed_by IS DISTINCT FROM OLD.filed_by
-   AND (NEW.filed_by IS NOT NULL
-    OR EXISTS (SELECT 1 FROM public.users u WHERE u.organization_id = OLD.organization_id AND u.id = OLD.filed_by)))
-  OR (NEW.closed_by IS DISTINCT FROM OLD.closed_by
-   AND (NEW.closed_by IS NOT NULL
-    OR EXISTS (SELECT 1 FROM public.users u WHERE u.organization_id = OLD.organization_id AND u.id = OLD.closed_by))) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'statement_final';
- END IF;
- RETURN NEW;
+IF TG_OP='DELETE' THEN
+IF EXISTS(SELECT 1 FROM public.organizations o WHERE o.id=OLD.organization_id)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_final';
+END IF;
+RETURN OLD;
+END IF;
+IF(to_jsonb(NEW)- ARRAY['filed_by','closed_by','closed_at','close_note'])
+IS DISTINCT FROM(to_jsonb(OLD)- ARRAY['filed_by','closed_by','closed_at','close_note'])THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_final';
+END IF;
+IF OLD.closed_at IS NULL AND NEW.closed_at IS NOT NULL THEN
+IF NEW.close_note IS NULL OR NEW.closed_by IS NULL OR OLD.closed_by IS NOT NULL OR OLD.close_note IS NOT NULL
+OR NEW.filed_by IS DISTINCT FROM OLD.filed_by THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_final';
+END IF;
+RETURN NEW;
+END IF;
+IF NEW.closed_at IS DISTINCT FROM OLD.closed_at
+OR NEW.close_note IS DISTINCT FROM OLD.close_note
+OR(NEW.filed_by IS DISTINCT FROM OLD.filed_by
+AND(NEW.filed_by IS NOT NULL
+OR EXISTS(SELECT 1 FROM public.users u WHERE u.organization_id=OLD.organization_id AND u.id=OLD.filed_by)))
+OR(NEW.closed_by IS DISTINCT FROM OLD.closed_by
+AND(NEW.closed_by IS NOT NULL
+OR EXISTS(SELECT 1 FROM public.users u WHERE u.organization_id=OLD.organization_id AND u.id=OLD.closed_by)))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='statement_final';
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION private.wiki_page_marks_counts() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF TG_OP IN ('DELETE', 'UPDATE') THEN
-  UPDATE public.wiki_pages p
-   SET helped_count = greatest(p.helped_count - (OLD.kind = 'helped')::integer, 0),
-    stale_count = greatest(p.stale_count - (OLD.kind = 'stale')::integer, 0)
-   WHERE p.id = OLD.page_id AND p.organization_id = OLD.organization_id;
- END IF;
- IF TG_OP IN ('INSERT', 'UPDATE') THEN
-  UPDATE public.wiki_pages p
-   SET helped_count = p.helped_count + (NEW.kind = 'helped')::integer,
-    stale_count = p.stale_count + (NEW.kind = 'stale')::integer
-   WHERE p.id = NEW.page_id AND p.organization_id = NEW.organization_id;
- END IF;
- RETURN NULL;
+IF TG_OP IN('DELETE','UPDATE')THEN
+UPDATE public.wiki_pages p
+SET helped_count=greatest(p.helped_count -(OLD.kind='helped')::integer,0),
+stale_count=greatest(p.stale_count -(OLD.kind='stale')::integer,0)
+WHERE p.id=OLD.page_id AND p.organization_id=OLD.organization_id;
+END IF;
+IF TG_OP IN('INSERT','UPDATE')THEN
+UPDATE public.wiki_pages p
+SET helped_count=p.helped_count +(NEW.kind='helped')::integer,
+stale_count=p.stale_count +(NEW.kind='stale')::integer
+WHERE p.id=NEW.page_id AND p.organization_id=NEW.organization_id;
+END IF;
+RETURN NULL;
 END
 $$;
 
 CREATE FUNCTION private.wiki_page_readable(p_page uuid, p_page_level int, p_level int, p_held int[]) RETURNS bool LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT coalesce(p_page_level, 0) <= greatest(coalesce(p_level, 0), 0)
-  AND NOT EXISTS (SELECT 1 FROM public.wiki_page_limiting_markers m
-      WHERE m.page_id = p_page
-       AND NOT (m.marker_id = ANY (array_remove(coalesce(p_held, '{}'::integer[]), NULL))))
+SELECT coalesce(p_page_level,0)<=greatest(coalesce(p_level,0),0)
+AND NOT EXISTS(SELECT 1 FROM public.wiki_page_limiting_markers m
+WHERE m.page_id=p_page
+AND NOT(m.marker_id=ANY(array_remove(coalesce(p_held,'{}'::integer[]),NULL))))
 $$;
 
 CREATE FUNCTION private.wiki_page_text(p_doc jsonb) RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
 DECLARE
- v_top jsonb;
- v_node jsonb;
- v_sections jsonb := '[]'::jsonb;
- v_ord integer := 0;
- v_head_id text;
- v_head text;
- v_lines text[] := '{}';
- v_bodies text[] := '{}';
- v_words text[] := '{}';
- v_body text;
- v_excerpt text;
- v_count integer;
+v_top jsonb;
+v_node jsonb;
+v_sections jsonb:='[]'::jsonb;
+v_ord integer:=0;
+v_head_id text;
+v_head text;
+v_lines text[]:='{}';
+v_bodies text[]:='{}';
+v_words text[]:='{}';
+v_body text;
+v_excerpt text;
+v_count integer;
 BEGIN
- v_top := CASE WHEN jsonb_typeof(p_doc) = 'object' AND jsonb_typeof(p_doc -> 'content') = 'array'
-     THEN p_doc -> 'content' ELSE '[]'::jsonb END;
- FOR v_node IN SELECT k.e FROM jsonb_array_elements(v_top) WITH ORDINALITY AS k(e, i) ORDER BY k.i LOOP
-  IF jsonb_typeof(v_node) = 'object' AND v_node ->> 'type' = 'heading' THEN
-   v_body := left(array_to_string(v_lines, E'\n'), 100000);
-   v_sections := v_sections || jsonb_build_array(jsonb_build_object(
-    'ord', v_ord, 'heading_id', v_head_id, 'heading', v_head, 'body_text', v_body));
-   v_bodies := v_bodies || v_body;
-   v_words := v_words || coalesce(v_head, '') || v_body;
-   v_ord := v_ord + 1;
-   v_head_id := CASE WHEN jsonb_typeof(v_node -> 'attrs' -> 'id') = 'string'
-        AND (v_node -> 'attrs' ->> 'id') ~ '^[A-Za-z][A-Za-z0-9_-]{0,63}$'
-        THEN v_node -> 'attrs' ->> 'id' ELSE 'h' || v_ord END;
-   v_head := left(coalesce((private.wiki_text_lines(v_node))[1], ''), 200);
-   v_lines := '{}';
-  ELSE
-   v_lines := v_lines || private.wiki_text_lines(v_node);
-  END IF;
- END LOOP;
- v_body := left(array_to_string(v_lines, E'\n'), 100000);
- v_sections := v_sections || jsonb_build_array(jsonb_build_object(
-  'ord', v_ord, 'heading_id', v_head_id, 'heading', v_head, 'body_text', v_body));
- v_bodies := v_bodies || v_body;
- v_words := v_words || coalesce(v_head, '') || v_body;
- v_excerpt := rtrim(left(btrim(regexp_replace(array_to_string(v_bodies, E'\n'), E'[ \t\n\r]+', ' ', 'g'), ' '), 200), ' ');
- SELECT count(*)::integer INTO v_count FROM regexp_matches(array_to_string(v_words, E'\n'), E'[^ \t\n\r]+', 'g');
- RETURN jsonb_build_object('sections', v_sections, 'excerpt', v_excerpt, 'word_count', v_count);
+v_top:=CASE WHEN jsonb_typeof(p_doc)='object' AND jsonb_typeof(p_doc -> 'content')='array'
+THEN p_doc -> 'content' ELSE '[]'::jsonb END;
+FOR v_node IN SELECT k.e FROM jsonb_array_elements(v_top)WITH ORDINALITY AS k(e,i)ORDER BY k.i LOOP
+IF jsonb_typeof(v_node)='object' AND v_node ->> 'type'='heading' THEN
+v_body:=left(array_to_string(v_lines,E'\n'),100000);
+v_sections:=v_sections||jsonb_build_array(jsonb_build_object(
+'ord',v_ord,'heading_id',v_head_id,'heading',v_head,'body_text',v_body));
+v_bodies:=v_bodies||v_body;
+v_words:=v_words||coalesce(v_head,'')||v_body;
+v_ord:=v_ord + 1;
+v_head_id:=CASE WHEN jsonb_typeof(v_node -> 'attrs' -> 'id')='string'
+AND(v_node -> 'attrs' ->> 'id')~ '^[A-Za-z][A-Za-z0-9_-]{0,63}$'
+THEN v_node -> 'attrs' ->> 'id' ELSE 'h'||v_ord END;
+v_head:=left(coalesce((private.wiki_text_lines(v_node))[1],''),200);
+v_lines:='{}';
+ELSE
+v_lines:=v_lines||private.wiki_text_lines(v_node);
+END IF;
+END LOOP;
+v_body:=left(array_to_string(v_lines,E'\n'),100000);
+v_sections:=v_sections||jsonb_build_array(jsonb_build_object(
+'ord',v_ord,'heading_id',v_head_id,'heading',v_head,'body_text',v_body));
+v_bodies:=v_bodies||v_body;
+v_words:=v_words||coalesce(v_head,'')||v_body;
+v_excerpt:=rtrim(left(btrim(regexp_replace(array_to_string(v_bodies,E'\n'),E'[ \t\n\r]+',' ','g'),' '),200),' ');
+SELECT count(*)::integer INTO v_count FROM regexp_matches(array_to_string(v_words,E'\n'),E'[^ \t\n\r]+','g');
+RETURN jsonb_build_object('sections',v_sections,'excerpt',v_excerpt,'word_count',v_count);
 END
 $$;
 
 CREATE FUNCTION private.wiki_pages_before_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_label text;
+v_label text;
 BEGIN
- IF pg_trigger_depth() <> 1 THEN
-  RETURN OLD;
- END IF;
- v_label := nullif(left(OLD.title, 200), '');
- IF coalesce(OLD.classification_level, 0) <= 0 AND v_label IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM public.wiki_page_limiting_markers m WHERE m.page_id = OLD.id) THEN
-  UPDATE public.wiki_page_links l
-   SET to_id = NULL, label = v_label
-   WHERE l.organization_id = OLD.organization_id AND l.to_kind = 'page' AND l.to_id = OLD.id::text
-   AND l.from_page_id IS DISTINCT FROM OLD.id;
- ELSE
-  UPDATE public.wiki_page_links l
-   SET to_id = NULL, label = NULL, removed = true
-   WHERE l.organization_id = OLD.organization_id AND l.to_kind = 'page' AND l.to_id = OLD.id::text
-   AND l.from_page_id IS DISTINCT FROM OLD.id;
- END IF;
- RETURN OLD;
+IF pg_trigger_depth()<>1 THEN
+RETURN OLD;
+END IF;
+v_label:=nullif(left(OLD.title,200),'');
+IF coalesce(OLD.classification_level,0)<=0 AND v_label IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.wiki_page_limiting_markers m WHERE m.page_id=OLD.id)THEN
+UPDATE public.wiki_page_links l
+SET to_id=NULL,label=v_label
+WHERE l.organization_id=OLD.organization_id AND l.to_kind='page' AND l.to_id=OLD.id::text
+AND l.from_page_id IS DISTINCT FROM OLD.id;
+ELSE
+UPDATE public.wiki_page_links l
+SET to_id=NULL,label=NULL,removed=true
+WHERE l.organization_id=OLD.organization_id AND l.to_kind='page' AND l.to_id=OLD.id::text
+AND l.from_page_id IS DISTINCT FROM OLD.id;
+END IF;
+RETURN OLD;
 END
 $$;
 
 CREATE FUNCTION private.wiki_text_lines(p_node jsonb) RETURNS text[] LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
 DECLARE
- v_kids jsonb;
- v_kid jsonb;
- v_lines text[] := '{}';
+v_kids jsonb;
+v_kid jsonb;
+v_lines text[]:='{}';
 BEGIN
- IF jsonb_typeof(p_node) IS DISTINCT FROM 'object' THEN
-  RETURN v_lines;
- END IF;
- v_kids := p_node -> 'content';
- IF jsonb_typeof(v_kids) IS DISTINCT FROM 'array' THEN
-  RETURN v_lines;
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_kids) AS k(e)
-    WHERE k.e ->> 'type' = 'text' AND jsonb_typeof(k.e -> 'text') = 'string') THEN
-  RETURN ARRAY[(SELECT string_agg(CASE WHEN k.e ->> 'type' = 'text' AND jsonb_typeof(k.e -> 'text') = 'string' THEN k.e ->> 'text'
-            WHEN k.e ->> 'type' = 'hardBreak' THEN E'\n'
-            ELSE '' END, '' ORDER BY k.i)
-      FROM jsonb_array_elements(v_kids) WITH ORDINALITY AS k(e, i))];
- END IF;
- FOR v_kid IN SELECT k.e FROM jsonb_array_elements(v_kids) WITH ORDINALITY AS k(e, i) ORDER BY k.i LOOP
-  v_lines := v_lines || private.wiki_text_lines(v_kid);
- END LOOP;
- RETURN v_lines;
+IF jsonb_typeof(p_node)IS DISTINCT FROM 'object' THEN
+RETURN v_lines;
+END IF;
+v_kids:=p_node -> 'content';
+IF jsonb_typeof(v_kids)IS DISTINCT FROM 'array' THEN
+RETURN v_lines;
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(v_kids)AS k(e)
+WHERE k.e ->> 'type'='text' AND jsonb_typeof(k.e -> 'text')='string')THEN
+RETURN ARRAY[(SELECT string_agg(CASE WHEN k.e ->> 'type'='text' AND jsonb_typeof(k.e -> 'text')='string' THEN k.e ->> 'text'
+WHEN k.e ->> 'type'='hardBreak' THEN E'\n'
+ELSE '' END,'' ORDER BY k.i)
+FROM jsonb_array_elements(v_kids)WITH ORDINALITY AS k(e,i))];
+END IF;
+FOR v_kid IN SELECT k.e FROM jsonb_array_elements(v_kids)WITH ORDINALITY AS k(e,i)ORDER BY k.i LOOP
+v_lines:=v_lines||private.wiki_text_lines(v_kid);
+END LOOP;
+RETURN v_lines;
 END
 $$;
 
 CREATE FUNCTION _fleet_set_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- NEW.updated_at = now();
- RETURN NEW;
+NEW.updated_at=now();
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION _hr_set_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- NEW.updated_at = now();
- RETURN NEW;
+NEW.updated_at=now();
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION _operation_templates_set_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- NEW.updated_at = now();
- RETURN NEW;
+NEW.updated_at=now();
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION _treasury_set_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF (NEW.drift_checked_at IS DISTINCT FROM OLD.drift_checked_at
-  OR NEW.drift_seen_at IS DISTINCT FROM OLD.drift_seen_at
-  OR NEW.drift_cached IS DISTINCT FROM OLD.drift_cached
-  OR NEW.drift_computed IS DISTINCT FROM OLD.drift_computed)
-  AND (to_jsonb(NEW) - ARRAY['drift_checked_at', 'drift_seen_at', 'drift_cached', 'drift_computed', 'updated_at'])
-   = (to_jsonb(OLD) - ARRAY['drift_checked_at', 'drift_seen_at', 'drift_cached', 'drift_computed', 'updated_at']) THEN
-  NEW.updated_at := OLD.updated_at;
- ELSE
-  NEW.updated_at := now();
- END IF;
- RETURN NEW;
+IF(NEW.drift_checked_at IS DISTINCT FROM OLD.drift_checked_at
+OR NEW.drift_seen_at IS DISTINCT FROM OLD.drift_seen_at
+OR NEW.drift_cached IS DISTINCT FROM OLD.drift_cached
+OR NEW.drift_computed IS DISTINCT FROM OLD.drift_computed)
+AND(to_jsonb(NEW)- ARRAY['drift_checked_at','drift_seen_at','drift_cached','drift_computed','updated_at'])
+=(to_jsonb(OLD)- ARRAY['drift_checked_at','drift_seen_at','drift_cached','drift_computed','updated_at'])THEN
+NEW.updated_at:=OLD.updated_at;
+ELSE
+NEW.updated_at:=now();
+END IF;
+RETURN NEW;
 END
 $$;
 
 CREATE FUNCTION academy_cert_currency(p_org uuid, p_client_role int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS TABLE(certification_id int, refresh_months smallint, holders int, due_soon int, lapsed int, earliest_due timestamptz) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
+v_now timestamptz:=coalesce(p_now,now());
 BEGIN
- IF p_org IS NULL OR p_client_role IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'academy_cert_currency: p_org and p_client_role are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_currency: p_now is the server clock';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = p_client_role AND r.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_currency: p_client_role is this organisation''s Client role';
- END IF;
- RETURN QUERY
- WITH certs AS (
-  SELECT c.id AS cert, c.refresh_months AS months, c.refresh_set_at AS set_at
-   FROM public.certifications c
-   WHERE c.organization_id = p_org AND c.refresh_months IS NOT NULL
- ),
- held AS (
-  SELECT ce.cert,
-    ((greatest(uc.awarded_at, uc.reviewed_at, ce.set_at) AT TIME ZONE 'UTC')
-     + make_interval(months => ce.months::integer)) AT TIME ZONE 'UTC' AS due
-   FROM certs ce
-   JOIN public.user_certifications uc ON uc.certification_id = ce.cert
-   JOIN public.users u ON u.id = uc.user_id
-   WHERE u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
- )
- SELECT ce.cert, ce.months,
-   count(h.due)::integer,
-   count(h.due) FILTER (WHERE h.due > v_now AND h.due <= v_now + interval '90 days')::integer,
-   count(h.due) FILTER (WHERE h.due <= v_now)::integer,
-   min(h.due)
-  FROM certs ce
-  LEFT JOIN held h ON h.cert = ce.cert
-  GROUP BY ce.cert, ce.months
-  ORDER BY ce.cert;
+IF p_org IS NULL OR p_client_role IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='academy_cert_currency: p_org and p_client_role are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_currency: p_now is the server clock';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=p_client_role AND r.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_currency: p_client_role is this organisation''s Client role';
+END IF;
+RETURN QUERY
+WITH certs AS(
+SELECT c.id AS cert,c.refresh_months AS months,c.refresh_set_at AS set_at
+FROM public.certifications c
+WHERE c.organization_id=p_org AND c.refresh_months IS NOT NULL
+),
+held AS(
+SELECT ce.cert,
+((greatest(uc.awarded_at,uc.reviewed_at,ce.set_at)AT TIME ZONE 'UTC')
++ make_interval(months=>ce.months::integer))AT TIME ZONE 'UTC' AS due
+FROM certs ce
+JOIN public.user_certifications uc ON uc.certification_id=ce.cert
+JOIN public.users u ON u.id=uc.user_id
+WHERE u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
+)
+SELECT ce.cert,ce.months,
+count(h.due)::integer,
+count(h.due)FILTER(WHERE h.due > v_now AND h.due<=v_now + interval '90 days')::integer,
+count(h.due)FILTER(WHERE h.due<=v_now)::integer,
+min(h.due)
+FROM certs ce
+LEFT JOIN held h ON h.cert=ce.cert
+GROUP BY ce.cert,ce.months
+ORDER BY ce.cert;
 END
 $$;
 
 CREATE FUNCTION academy_cert_due_page(p_org uuid, p_cert int, p_client_role int, p_state text, p_after_due timestamptz, p_after_user int, p_limit int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS TABLE(member_id int, awarded_at timestamptz, reviewed_at timestamptz, due_at timestamptz, lapsed bool) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
+v_now timestamptz:=coalesce(p_now,now());
 BEGIN
- IF p_org IS NULL OR p_cert IS NULL OR p_client_role IS NULL OR p_state IS NULL OR p_limit IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004',
-   MESSAGE = 'academy_cert_due_page: p_org, p_cert, p_client_role, p_state and p_limit are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_due_page: p_now is the server clock';
- END IF;
- IF p_state NOT IN ('due', 'lapsed', 'all') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_due_page: p_state is due, lapsed or all';
- END IF;
- IF (p_after_due IS NULL) <> (p_after_user IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_due_page: the keyset is p_after_due and p_after_user together';
- END IF;
- IF p_limit < 1 OR p_limit > 50 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_due_page: p_limit is 1 to 50';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = p_client_role AND r.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_cert_due_page: p_client_role is this organisation''s Client role';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.certifications c WHERE c.id = p_cert AND c.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_found';
- END IF;
- RETURN QUERY
- WITH held AS (
-  SELECT uc.user_id AS uid, uc.awarded_at AS got, uc.reviewed_at AS rev,
-    ((greatest(uc.awarded_at, uc.reviewed_at, c.refresh_set_at) AT TIME ZONE 'UTC')
-     + make_interval(months => c.refresh_months::integer)) AT TIME ZONE 'UTC' AS due
-   FROM public.certifications c
-   JOIN public.user_certifications uc ON uc.certification_id = c.id
-   JOIN public.users u ON u.id = uc.user_id
-   WHERE c.id = p_cert AND c.organization_id = p_org AND c.refresh_months IS NOT NULL
-   AND u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
- )
- SELECT h.uid, h.got, h.rev, h.due, h.due <= v_now
-  FROM held h
-  WHERE (p_state = 'all'
-   OR (p_state = 'lapsed' AND h.due <= v_now)
-   OR (p_state = 'due' AND h.due <= v_now + interval '90 days'))
-  AND (p_after_due IS NULL OR (h.due, h.uid) > (p_after_due, p_after_user))
-  ORDER BY h.due, h.uid
-  LIMIT p_limit;
+IF p_org IS NULL OR p_cert IS NULL OR p_client_role IS NULL OR p_state IS NULL OR p_limit IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',
+MESSAGE='academy_cert_due_page: p_org, p_cert, p_client_role, p_state and p_limit are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_due_page: p_now is the server clock';
+END IF;
+IF p_state NOT IN('due','lapsed','all')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_due_page: p_state is due, lapsed or all';
+END IF;
+IF(p_after_due IS NULL)<>(p_after_user IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_due_page: the keyset is p_after_due and p_after_user together';
+END IF;
+IF p_limit < 1 OR p_limit > 50 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_due_page: p_limit is 1 to 50';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=p_client_role AND r.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_cert_due_page: p_client_role is this organisation''s Client role';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.certifications c WHERE c.id=p_cert AND c.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_found';
+END IF;
+RETURN QUERY
+WITH held AS(
+SELECT uc.user_id AS uid,uc.awarded_at AS got,uc.reviewed_at AS rev,
+((greatest(uc.awarded_at,uc.reviewed_at,c.refresh_set_at)AT TIME ZONE 'UTC')
++ make_interval(months=>c.refresh_months::integer))AT TIME ZONE 'UTC' AS due
+FROM public.certifications c
+JOIN public.user_certifications uc ON uc.certification_id=c.id
+JOIN public.users u ON u.id=uc.user_id
+WHERE c.id=p_cert AND c.organization_id=p_org AND c.refresh_months IS NOT NULL
+AND u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
+)
+SELECT h.uid,h.got,h.rev,h.due,h.due<=v_now
+FROM held h
+WHERE(p_state='all'
+OR(p_state='lapsed' AND h.due<=v_now)
+OR(p_state='due' AND h.due<=v_now + interval '90 days'))
+AND(p_after_due IS NULL OR(h.due,h.uid)>(p_after_due,p_after_user))
+ORDER BY h.due,h.uid
+LIMIT p_limit;
 END
 $$;
 
 CREATE FUNCTION academy_claim_seat(p_org uuid, p_session_id uuid, p_student_id int, p_source text, p_assigned_by int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_course uuid;
- v_locked uuid;
- v_capacity integer;
- v_enrollment uuid;
- v_status text;
- v_taken integer;
+v_course uuid;
+v_locked uuid;
+v_capacity integer;
+v_enrollment uuid;
+v_status text;
+v_taken integer;
 BEGIN
- SELECT s.course_id INTO v_course
-  FROM public.academy_sessions s
-  WHERE s.id = p_session_id AND s.organization_id = p_org;
- IF v_course IS NULL THEN
-  RETURN -1;
- END IF;
- PERFORM 1 FROM public.academy_courses c
-  WHERE c.id = v_course AND c.organization_id = p_org
-  FOR KEY SHARE;
- SELECT s.id, s.capacity INTO v_locked, v_capacity
-  FROM public.academy_sessions s
-  WHERE s.id = p_session_id AND s.organization_id = p_org
-  FOR UPDATE;
- IF v_locked IS NULL THEN
-  RETURN -1;
- END IF;
- SELECT e.id, e.status INTO v_enrollment, v_status
-  FROM public.academy_enrollments e
-  WHERE e.session_id = p_session_id AND e.student_id = p_student_id;
- IF v_status IS NOT NULL AND v_status <> 'withdrawn' THEN
-  RETURN 2;
- END IF;
- IF v_capacity IS NOT NULL THEN
-  SELECT count(*)::integer INTO v_taken
-   FROM public.academy_enrollments e
-   WHERE e.session_id = p_session_id AND e.status <> 'withdrawn';
-  IF v_taken >= v_capacity THEN
-   RETURN 0;
-  END IF;
- END IF;
- IF v_enrollment IS NOT NULL THEN
-  DELETE FROM public.academy_outcome_results r WHERE r.enrollment_id = v_enrollment;
-  UPDATE public.academy_enrollments e
-   SET status = 'enrolled',
-    source = p_source,
-    assigned_by = p_assigned_by,
-    enrolled_at = now(),
-    recommended_by = NULL,
-    recommended_at = NULL,
-    certified_by = NULL,
-    completed_at = NULL,
-    rsvp = NULL,
-    rsvp_at = NULL,
-    attendance = NULL,
-    present_minutes = NULL,
-    attendance_by = NULL,
-    attendance_at = NULL,
-    awarded_at = NULL,
-    awarded_by = NULL
-   WHERE e.id = v_enrollment;
- ELSE
-  INSERT INTO public.academy_enrollments (organization_id, session_id, student_id, source, status, assigned_by)
-  VALUES (p_org, p_session_id, p_student_id, p_source, 'enrolled', p_assigned_by);
- END IF;
- RETURN 1;
+SELECT s.course_id INTO v_course
+FROM public.academy_sessions s
+WHERE s.id=p_session_id AND s.organization_id=p_org;
+IF v_course IS NULL THEN
+RETURN -1;
+END IF;
+PERFORM 1 FROM public.academy_courses c
+WHERE c.id=v_course AND c.organization_id=p_org
+FOR KEY SHARE;
+SELECT s.id,s.capacity INTO v_locked,v_capacity
+FROM public.academy_sessions s
+WHERE s.id=p_session_id AND s.organization_id=p_org
+FOR UPDATE;
+IF v_locked IS NULL THEN
+RETURN -1;
+END IF;
+SELECT e.id,e.status INTO v_enrollment,v_status
+FROM public.academy_enrollments e
+WHERE e.session_id=p_session_id AND e.student_id=p_student_id;
+IF v_status IS NOT NULL AND v_status<>'withdrawn' THEN
+RETURN 2;
+END IF;
+IF v_capacity IS NOT NULL THEN
+SELECT count(*)::integer INTO v_taken
+FROM public.academy_enrollments e
+WHERE e.session_id=p_session_id AND e.status<>'withdrawn';
+IF v_taken>=v_capacity THEN
+RETURN 0;
+END IF;
+END IF;
+IF v_enrollment IS NOT NULL THEN
+DELETE FROM public.academy_outcome_results r WHERE r.enrollment_id=v_enrollment;
+UPDATE public.academy_enrollments e
+SET status='enrolled',
+source=p_source,
+assigned_by=p_assigned_by,
+enrolled_at=now(),
+recommended_by=NULL,
+recommended_at=NULL,
+certified_by=NULL,
+completed_at=NULL,
+rsvp=NULL,
+rsvp_at=NULL,
+attendance=NULL,
+present_minutes=NULL,
+attendance_by=NULL,
+attendance_at=NULL,
+awarded_at=NULL,
+awarded_by=NULL
+WHERE e.id=v_enrollment;
+ELSE
+INSERT INTO public.academy_enrollments(organization_id,session_id,student_id,source,status,assigned_by)
+VALUES(p_org,p_session_id,p_student_id,p_source,'enrolled',p_assigned_by);
+END IF;
+RETURN 1;
 END
 $$;
 
 CREATE FUNCTION academy_claim_seat_keep(p_org uuid, p_session_id uuid, p_student_id int, p_source text, p_assigned_by int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_course uuid;
- v_locked uuid;
- v_capacity integer;
- v_enrollment uuid;
- v_status text;
- v_taken integer;
+v_course uuid;
+v_locked uuid;
+v_capacity integer;
+v_enrollment uuid;
+v_status text;
+v_taken integer;
 BEGIN
- SELECT s.course_id INTO v_course
-  FROM public.academy_sessions s
-  WHERE s.id = p_session_id AND s.organization_id = p_org;
- IF v_course IS NULL THEN
-  RETURN -1;
- END IF;
- PERFORM 1 FROM public.academy_courses c
-  WHERE c.id = v_course AND c.organization_id = p_org
-  FOR KEY SHARE;
- SELECT s.id, s.capacity INTO v_locked, v_capacity
-  FROM public.academy_sessions s
-  WHERE s.id = p_session_id AND s.organization_id = p_org
-  FOR UPDATE;
- IF v_locked IS NULL THEN
-  RETURN -1;
- END IF;
- SELECT e.id, e.status INTO v_enrollment, v_status
-  FROM public.academy_enrollments e
-  WHERE e.session_id = p_session_id AND e.organization_id = p_org AND e.student_id = p_student_id;
- IF v_status IS NOT NULL AND v_status <> 'withdrawn' THEN
-  RETURN 2;
- END IF;
- IF v_capacity IS NOT NULL THEN
-  SELECT count(*)::integer INTO v_taken
-   FROM public.academy_enrollments e
-   WHERE e.session_id = p_session_id AND e.status <> 'withdrawn';
-  IF v_taken >= v_capacity THEN
-   RETURN 0;
-  END IF;
- END IF;
- IF v_enrollment IS NOT NULL THEN
-  UPDATE public.academy_enrollments e
-   SET status = CASE WHEN e.completed_at IS NOT NULL THEN 'completed' ELSE 'enrolled' END,
-    source = p_source,
-    assigned_by = p_assigned_by
-   WHERE e.id = v_enrollment AND e.organization_id = p_org;
- ELSE
-  INSERT INTO public.academy_enrollments (organization_id, session_id, student_id, source, status, assigned_by)
-  VALUES (p_org, p_session_id, p_student_id, p_source, 'enrolled', p_assigned_by);
- END IF;
- RETURN 1;
+SELECT s.course_id INTO v_course
+FROM public.academy_sessions s
+WHERE s.id=p_session_id AND s.organization_id=p_org;
+IF v_course IS NULL THEN
+RETURN -1;
+END IF;
+PERFORM 1 FROM public.academy_courses c
+WHERE c.id=v_course AND c.organization_id=p_org
+FOR KEY SHARE;
+SELECT s.id,s.capacity INTO v_locked,v_capacity
+FROM public.academy_sessions s
+WHERE s.id=p_session_id AND s.organization_id=p_org
+FOR UPDATE;
+IF v_locked IS NULL THEN
+RETURN -1;
+END IF;
+SELECT e.id,e.status INTO v_enrollment,v_status
+FROM public.academy_enrollments e
+WHERE e.session_id=p_session_id AND e.organization_id=p_org AND e.student_id=p_student_id;
+IF v_status IS NOT NULL AND v_status<>'withdrawn' THEN
+RETURN 2;
+END IF;
+IF v_capacity IS NOT NULL THEN
+SELECT count(*)::integer INTO v_taken
+FROM public.academy_enrollments e
+WHERE e.session_id=p_session_id AND e.status<>'withdrawn';
+IF v_taken>=v_capacity THEN
+RETURN 0;
+END IF;
+END IF;
+IF v_enrollment IS NOT NULL THEN
+UPDATE public.academy_enrollments e
+SET status=CASE WHEN e.completed_at IS NOT NULL THEN 'completed' ELSE 'enrolled' END,
+source=p_source,
+assigned_by=p_assigned_by
+WHERE e.id=v_enrollment AND e.organization_id=p_org;
+ELSE
+INSERT INTO public.academy_enrollments(organization_id,session_id,student_id,source,status,assigned_by)
+VALUES(p_org,p_session_id,p_student_id,p_source,'enrolled',p_assigned_by);
+END IF;
+RETURN 1;
 END
 $$;
 
 CREATE FUNCTION academy_records_working(p_org uuid, p_client_role int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_out jsonb;
+v_now timestamptz:=coalesce(p_now,now());
+v_out jsonb;
 BEGIN
- IF p_org IS NULL OR p_client_role IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'academy_records_working: p_org and p_client_role are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_records_working: p_now is the server clock';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = p_client_role AND r.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_records_working: p_client_role is this organisation''s Client role';
- END IF;
- WITH live AS (
-  SELECT u.id FROM public.users u
-   WHERE u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
- ),
- done AS (
-  SELECT count(*) FILTER (WHERE e.completed_at > v_now - interval '90 days' AND e.completed_at <= v_now)::integer AS last90,
-    count(*) FILTER (WHERE e.completed_at > v_now - interval '180 days' AND e.completed_at <= v_now - interval '90 days')::integer AS prior90
-   FROM public.academy_enrollments e
-   JOIN live ON live.id = e.student_id
-   WHERE e.organization_id = p_org AND e.status = 'completed'
- ),
- course_lessons AS (
-  SELECT m.course_id, count(*)::integer AS n
-   FROM public.academy_modules m
-   JOIN public.academy_lessons l ON l.module_id = m.id
-   JOIN public.academy_courses c ON c.id = m.course_id AND c.organization_id = p_org
-   GROUP BY m.course_id
- ),
- finished AS (
-  SELECT e.id, max(p.completed_at) AS last_tick
-   FROM public.academy_enrollments e
-   JOIN live ON live.id = e.student_id
-   JOIN public.academy_sessions s ON s.id = e.session_id AND s.organization_id = p_org
-   JOIN course_lessons cl ON cl.course_id = s.course_id
-   JOIN public.academy_lesson_progress p ON p.enrollment_id = e.id
-   JOIN public.academy_lessons l ON l.id = p.lesson_id
-   JOIN public.academy_modules m ON m.id = l.module_id AND m.course_id = s.course_id
-   WHERE e.organization_id = p_org AND e.status IN ('enrolled', 'in_progress')
-   GROUP BY e.id, cl.n
-  HAVING count(DISTINCT p.lesson_id) = cl.n
- ),
- shown AS (
-  SELECT count(*) FILTER (WHERE e.attendance IS NOT NULL)::integer AS marked,
-    count(*) FILTER (WHERE e.attendance IN ('present', 'late'))::integer AS present
-   FROM public.academy_enrollments e
-   JOIN live ON live.id = e.student_id
-   JOIN public.academy_sessions s ON s.id = e.session_id AND s.organization_id = p_org
-   WHERE e.organization_id = p_org AND e.status <> 'withdrawn'
-   AND NOT s.is_implicit AND s.status = 'completed'
-   AND coalesce(s.ends_at, s.starts_at) > v_now - interval '90 days' AND coalesce(s.ends_at, s.starts_at) <= v_now
- ),
- quiet AS (
-  SELECT count(*)::integer AS n
-   FROM public.academy_courses c
-   WHERE c.organization_id = p_org AND c.status = 'published' AND c.delivery <> 'self_paced'
-   AND NOT EXISTS (SELECT 1 FROM public.academy_sessions s
-       WHERE s.course_id = c.id AND s.organization_id = p_org AND NOT s.is_implicit
-        AND s.status <> 'cancelled' AND coalesce(s.starts_at, s.created_at) > v_now - interval '90 days')
- )
- SELECT jsonb_build_object(
-    'completedLast90', d.last90, 'completedPrior90', d.prior90,
-    'finishedNotSignedOff', (SELECT count(*)::integer FROM finished),
-    'finishedOldestAt', (SELECT min(f.last_tick) FROM finished f),
-    'showMarked', sh.marked, 'showPresentOrLate', sh.present,
-    'quietCourses', q.n)
-  INTO v_out
-  FROM done d, shown sh, quiet q;
- RETURN v_out;
+IF p_org IS NULL OR p_client_role IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='academy_records_working: p_org and p_client_role are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_records_working: p_now is the server clock';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=p_client_role AND r.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_records_working: p_client_role is this organisation''s Client role';
+END IF;
+WITH live AS(
+SELECT u.id FROM public.users u
+WHERE u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id IS DISTINCT FROM p_client_role
+),
+done AS(
+SELECT count(*)FILTER(WHERE e.completed_at > v_now - interval '90 days' AND e.completed_at<=v_now)::integer AS last90,
+count(*)FILTER(WHERE e.completed_at > v_now - interval '180 days' AND e.completed_at<=v_now - interval '90 days')::integer AS prior90
+FROM public.academy_enrollments e
+JOIN live ON live.id=e.student_id
+WHERE e.organization_id=p_org AND e.status='completed'
+),
+course_lessons AS(
+SELECT m.course_id,count(*)::integer AS n
+FROM public.academy_modules m
+JOIN public.academy_lessons l ON l.module_id=m.id
+JOIN public.academy_courses c ON c.id=m.course_id AND c.organization_id=p_org
+GROUP BY m.course_id
+),
+finished AS(
+SELECT e.id,max(p.completed_at)AS last_tick
+FROM public.academy_enrollments e
+JOIN live ON live.id=e.student_id
+JOIN public.academy_sessions s ON s.id=e.session_id AND s.organization_id=p_org
+JOIN course_lessons cl ON cl.course_id=s.course_id
+JOIN public.academy_lesson_progress p ON p.enrollment_id=e.id
+JOIN public.academy_lessons l ON l.id=p.lesson_id
+JOIN public.academy_modules m ON m.id=l.module_id AND m.course_id=s.course_id
+WHERE e.organization_id=p_org AND e.status IN('enrolled','in_progress')
+GROUP BY e.id,cl.n
+HAVING count(DISTINCT p.lesson_id)=cl.n
+),
+shown AS(
+SELECT count(*)FILTER(WHERE e.attendance IS NOT NULL)::integer AS marked,
+count(*)FILTER(WHERE e.attendance IN('present','late'))::integer AS present
+FROM public.academy_enrollments e
+JOIN live ON live.id=e.student_id
+JOIN public.academy_sessions s ON s.id=e.session_id AND s.organization_id=p_org
+WHERE e.organization_id=p_org AND e.status<>'withdrawn'
+AND NOT s.is_implicit AND s.status='completed'
+AND coalesce(s.ends_at,s.starts_at)> v_now - interval '90 days' AND coalesce(s.ends_at,s.starts_at)<=v_now
+),
+quiet AS(
+SELECT count(*)::integer AS n
+FROM public.academy_courses c
+WHERE c.organization_id=p_org AND c.status='published' AND c.delivery<>'self_paced'
+AND NOT EXISTS(SELECT 1 FROM public.academy_sessions s
+WHERE s.course_id=c.id AND s.organization_id=p_org AND NOT s.is_implicit
+AND s.status<>'cancelled' AND coalesce(s.starts_at,s.created_at)> v_now - interval '90 days')
+)
+SELECT jsonb_build_object(
+'completedLast90',d.last90,'completedPrior90',d.prior90,
+'finishedNotSignedOff',(SELECT count(*)::integer FROM finished),
+'finishedOldestAt',(SELECT min(f.last_tick)FROM finished f),
+'showMarked',sh.marked,'showPresentOrLate',sh.present,
+'quietCourses',q.n)
+INTO v_out
+FROM done d,shown sh,quiet q;
+RETURN v_out;
 END
 $$;
 
 CREATE FUNCTION academy_set_delivery(p_org uuid, p_course uuid, p_delivery text, p_actor int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_from text;
- v_status text;
- v_made uuid;
- v_removed uuid[];
+v_now timestamptz:=coalesce(p_now,now());
+v_from text;
+v_status text;
+v_made uuid;
+v_removed uuid[];
 BEGIN
- IF p_org IS NULL OR p_course IS NULL OR p_delivery IS NULL OR p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004',
-   MESSAGE = 'academy_set_delivery: p_org, p_course, p_delivery and p_actor are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_set_delivery: p_now is the server clock';
- END IF;
- IF p_delivery NOT IN ('cohort', 'self_paced', 'assessment') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_set_delivery: p_delivery is cohort, self_paced or assessment';
- END IF;
- SELECT c.delivery, c.status INTO v_from, v_status
-  FROM public.academy_courses c
-  WHERE c.id = p_course AND c.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_found';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'academy_set_delivery: p_actor is a member of this organisation';
- END IF;
- PERFORM 1 FROM public.academy_sessions s
-  WHERE s.course_id = p_course AND s.organization_id = p_org
-  ORDER BY s.id
-  FOR UPDATE;
- IF v_from = p_delivery THEN
-  RETURN jsonb_build_object('delivery', p_delivery, 'changed', false, 'runMade', NULL, 'runsRemoved', '[]'::jsonb);
- END IF;
- IF EXISTS (SELECT 1 FROM public.academy_enrollments e
-     JOIN public.academy_sessions s ON s.id = e.session_id
-    WHERE s.course_id = p_course AND s.organization_id = p_org)
-  OR EXISTS (SELECT 1 FROM public.academy_enrollment_requests r
-     JOIN public.academy_sessions s ON s.id = r.session_id
-     WHERE s.course_id = p_course AND s.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'enrolled';
- END IF;
- IF p_delivery = 'assessment' AND EXISTS (SELECT 1 FROM public.academy_modules m WHERE m.course_id = p_course) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'has_modules';
- END IF;
- IF p_delivery = 'self_paced' AND EXISTS (SELECT 1 FROM public.academy_sessions s
-            WHERE s.course_id = p_course AND s.organization_id = p_org
-            AND NOT s.is_implicit AND s.status <> 'cancelled') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'has_runs';
- END IF;
- UPDATE public.academy_courses c SET delivery = p_delivery, updated_at = v_now
-  WHERE c.id = p_course AND c.organization_id = p_org;
- IF v_from = 'self_paced' THEN
-  WITH gone AS (
-   DELETE FROM public.academy_sessions s
-    WHERE s.course_id = p_course AND s.organization_id = p_org AND s.is_implicit
-   RETURNING s.id
-  )
-  SELECT array_agg(g.id ORDER BY g.id) INTO v_removed FROM gone g;
- END IF;
- IF p_delivery = 'self_paced' AND v_status = 'published'
-  AND NOT EXISTS (SELECT 1 FROM public.academy_sessions s
-      WHERE s.course_id = p_course AND s.organization_id = p_org AND s.is_implicit) THEN
-  INSERT INTO public.academy_sessions
-   (organization_id, course_id, title, status, enrollment_open, capacity, is_implicit, created_by, created_at, updated_at)
-  VALUES (p_org, p_course, 'Self-paced', 'in_progress', true, NULL, true, p_actor, v_now, v_now)
-  RETURNING id INTO v_made;
- END IF;
- RETURN jsonb_build_object('delivery', p_delivery, 'changed', true, 'runMade', v_made,
-        'runsRemoved', coalesce(to_jsonb(v_removed), '[]'::jsonb));
+IF p_org IS NULL OR p_course IS NULL OR p_delivery IS NULL OR p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',
+MESSAGE='academy_set_delivery: p_org, p_course, p_delivery and p_actor are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_set_delivery: p_now is the server clock';
+END IF;
+IF p_delivery NOT IN('cohort','self_paced','assessment')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_set_delivery: p_delivery is cohort, self_paced or assessment';
+END IF;
+SELECT c.delivery,c.status INTO v_from,v_status
+FROM public.academy_courses c
+WHERE c.id=p_course AND c.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_found';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='academy_set_delivery: p_actor is a member of this organisation';
+END IF;
+PERFORM 1 FROM public.academy_sessions s
+WHERE s.course_id=p_course AND s.organization_id=p_org
+ORDER BY s.id
+FOR UPDATE;
+IF v_from=p_delivery THEN
+RETURN jsonb_build_object('delivery',p_delivery,'changed',false,'runMade',NULL,'runsRemoved','[]'::jsonb);
+END IF;
+IF EXISTS(SELECT 1 FROM public.academy_enrollments e
+JOIN public.academy_sessions s ON s.id=e.session_id
+WHERE s.course_id=p_course AND s.organization_id=p_org)
+OR EXISTS(SELECT 1 FROM public.academy_enrollment_requests r
+JOIN public.academy_sessions s ON s.id=r.session_id
+WHERE s.course_id=p_course AND s.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='enrolled';
+END IF;
+IF p_delivery='assessment' AND EXISTS(SELECT 1 FROM public.academy_modules m WHERE m.course_id=p_course)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='has_modules';
+END IF;
+IF p_delivery='self_paced' AND EXISTS(SELECT 1 FROM public.academy_sessions s
+WHERE s.course_id=p_course AND s.organization_id=p_org
+AND NOT s.is_implicit AND s.status<>'cancelled')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='has_runs';
+END IF;
+UPDATE public.academy_courses c SET delivery=p_delivery,updated_at=v_now
+WHERE c.id=p_course AND c.organization_id=p_org;
+IF v_from='self_paced' THEN
+WITH gone AS(
+DELETE FROM public.academy_sessions s
+WHERE s.course_id=p_course AND s.organization_id=p_org AND s.is_implicit
+RETURNING s.id
+)
+SELECT array_agg(g.id ORDER BY g.id)INTO v_removed FROM gone g;
+END IF;
+IF p_delivery='self_paced' AND v_status='published'
+AND NOT EXISTS(SELECT 1 FROM public.academy_sessions s
+WHERE s.course_id=p_course AND s.organization_id=p_org AND s.is_implicit)THEN
+INSERT INTO public.academy_sessions
+(organization_id,course_id,title,status,enrollment_open,capacity,is_implicit,created_by,created_at,updated_at)
+VALUES(p_org,p_course,'Self-paced','in_progress',true,NULL,true,p_actor,v_now,v_now)
+RETURNING id INTO v_made;
+END IF;
+RETURN jsonb_build_object('delivery',p_delivery,'changed',true,'runMade',v_made,
+'runsRemoved',coalesce(to_jsonb(v_removed),'[]'::jsonb));
 END
 $$;
 
 CREATE FUNCTION add_cost_to_operation(op_id uuid, amount_to_add bigint) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
- UPDATE operations SET total_costs = COALESCE(total_costs, 0) + amount_to_add
- WHERE id = op_id;
+UPDATE operations SET total_costs=COALESCE(total_costs,0)+ amount_to_add
+WHERE id=op_id;
 END;
 $$;
 
 CREATE FUNCTION add_uec_to_operation(op_id uuid, amount_to_add bigint) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 begin
- update public.operations
- set total_uec = total_uec + amount_to_add,
-  updated_at = now()
- where id = op_id;
+update public.operations
+set total_uec=total_uec + amount_to_add,
+updated_at=now()
+where id=op_id;
 end;
 $$;
 
 CREATE FUNCTION admin_adjust_reputation(user_id_in int, new_reputation_in int, admin_id_in int, reason_in text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 declare
- v_old_reputation integer;
- v_org_id uuid;
+v_old_reputation integer;
+v_org_id uuid;
 begin
- select reputation, organization_id into v_old_reputation, v_org_id
- from public.users
- where id = user_id_in;
- if not found then
-  raise exception 'User not found';
- end if;
- update public.users
- set reputation = new_reputation_in
- where id = user_id_in;
- insert into public.reputation_history (
-  organization_id, user_id, admin_user_id,
-  old_reputation, new_reputation, reason
- ) values (
-  v_org_id, user_id_in, admin_id_in,
-  v_old_reputation, new_reputation_in, reason_in
- );
+select reputation,organization_id into v_old_reputation,v_org_id
+from public.users
+where id=user_id_in;
+if not found then
+raise exception 'User not found';
+end if;
+update public.users
+set reputation=new_reputation_in
+where id=user_id_in;
+insert into public.reputation_history(
+organization_id,user_id,admin_user_id,
+old_reputation,new_reputation,reason
+)values(
+v_org_id,user_id_in,admin_id_in,
+v_old_reputation,new_reputation_in,reason_in
+);
 end;
 $$;
 
 CREATE FUNCTION blueprint_ask_materials(p_org uuid, p_craft bigint, p_actor int, p_takes jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- c public.blueprint_requests%ROWTYPE;
- v_blueprint bigint;
- v_stores text[];
- v_ids bigint[];
- v_lines bigint[];
- v_qty integer[];
- v_builds bigint;
- v_i integer;
- v_uuid uuid;
- v_bigint bigint;
- v_out jsonb := '[]'::jsonb;
+c public.blueprint_requests%ROWTYPE;
+v_blueprint bigint;
+v_stores text[];
+v_ids bigint[];
+v_lines bigint[];
+v_qty integer[];
+v_builds bigint;
+v_i integer;
+v_uuid uuid;
+v_bigint bigint;
+v_out jsonb:='[]'::jsonb;
 BEGIN
- IF p_org IS NULL OR p_craft IS NULL OR p_actor IS NULL OR p_takes IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'blueprint_ask_materials: an argument is missing';
- END IF;
- IF jsonb_typeof(p_takes) <> 'array' OR jsonb_array_length(p_takes) NOT BETWEEN 1 AND 500 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'blueprint_ask_materials: the takes are 1 to 500 lines';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_takes) AS e(x)
-    WHERE CASE WHEN jsonb_typeof(e.x) IS DISTINCT FROM 'object' THEN true
-       ELSE EXISTS (SELECT 1 FROM jsonb_object_keys(e.x) k WHERE k NOT IN ('store', 'id', 'line_id', 'quantity'))
-        OR (e.x ->> 'store') IS DISTINCT FROM 'warehouse' AND (e.x ->> 'store') IS DISTINCT FROM 'armoury'
-        OR jsonb_typeof(e.x -> 'id') IS DISTINCT FROM 'number'
-        OR jsonb_typeof(e.x -> 'line_id') IS DISTINCT FROM 'number'
-        OR jsonb_typeof(e.x -> 'quantity') IS DISTINCT FROM 'number' END)
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_takes) AS e(x)
-     WHERE (e.x ->> 'quantity')::numeric NOT BETWEEN 1 AND 1000000000 OR (e.x ->> 'quantity')::numeric % 1 <> 0
-      OR (e.x ->> 'id')::numeric % 1 <> 0 OR (e.x ->> 'line_id')::numeric % 1 <> 0) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'blueprint_ask_materials: a take is out of shape';
- END IF;
- SELECT array_agg(e.x ->> 'store' ORDER BY e.i), array_agg((e.x ->> 'id')::bigint ORDER BY e.i),
-   array_agg((e.x ->> 'line_id')::bigint ORDER BY e.i), array_agg((e.x ->> 'quantity')::integer ORDER BY e.i)
-  INTO v_stores, v_ids, v_lines, v_qty
-  FROM jsonb_array_elements(p_takes) WITH ORDINALITY AS e(x, i);
- SELECT r.blueprint_id INTO v_blueprint FROM public.blueprint_requests r WHERE r.id = p_craft AND r.organization_id = p_org;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CRAFT_NOT_FOUND';
- END IF;
- IF v_blueprint IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NO_BILL';
- END IF;
- PERFORM 1 FROM public.blueprints b WHERE b.id = v_blueprint AND b.organization_id = p_org FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NO_BILL';
- END IF;
- SELECT * INTO c FROM public.blueprint_requests r WHERE r.id = p_craft AND r.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CRAFT_NOT_FOUND';
- END IF;
- IF c.blueprint_id IS DISTINCT FROM v_blueprint THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_CHANGED';
- END IF;
- IF c.crafter_id IS DISTINCT FROM p_actor THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_CRAFTER';
- END IF;
- IF c.status <> 'claimed' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CRAFT_NOT_CLAIMED';
- END IF;
- v_builds := greatest(coalesce(c.quantity, 1), 1);
- IF EXISTS (SELECT 1 FROM unnest(v_lines) AS t(line)
-    WHERE NOT EXISTS (SELECT 1 FROM public.blueprint_materials m
-         WHERE m.id = t.line AND m.organization_id = p_org AND m.blueprint_id = v_blueprint)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_CHANGED';
- END IF;
- IF EXISTS (SELECT 1 FROM unnest(v_stores, v_ids, v_lines) AS t(store, id, line)
-     JOIN public.blueprint_materials m ON m.id = t.line
-    WHERE NOT CASE WHEN t.store = 'warehouse' THEN
-        m.platform_commodity_id IS NOT NULL AND EXISTS (
-         SELECT 1 FROM public.warehouse_stock s
-          JOIN public.warehouse_catalog w ON w.id = s.catalog_id AND w.organization_id = s.organization_id
-         WHERE s.id = t.id AND s.organization_id = p_org AND w.platform_commodity_id = m.platform_commodity_id)
-       ELSE m.qm_catalog_id IS NOT NULL AND EXISTS (
-         SELECT 1 FROM public.quartermaster_inventory v
-         WHERE v.id = t.id AND v.organization_id = p_org AND v.catalog_id = m.qm_catalog_id AND NOT v.is_archived) END) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_LINES_STOCK';
- END IF;
- IF EXISTS (
-  SELECT 1
-   FROM (SELECT t.line, sum(t.qty)::bigint AS more FROM unnest(v_lines, v_qty) AS t(line, qty) GROUP BY t.line) w
-   JOIN public.blueprint_materials m ON m.id = w.line
-   WHERE w.more
-    + coalesce((SELECT sum(coalesce(r.approved_quantity, r.requested_quantity))::bigint
-        FROM public.warehouse_requests r
-        JOIN public.warehouse_stock s ON s.id = r.stock_id AND s.organization_id = p_org
-        JOIN public.warehouse_catalog k ON k.id = s.catalog_id AND k.organization_id = p_org
-       WHERE r.organization_id = p_org AND r.blueprint_request_id = p_craft AND r.status IN ('pending', 'approved', 'fulfilled')
-        AND k.platform_commodity_id = m.platform_commodity_id), 0)
-    + coalesce((SELECT sum(i.quantity)::bigint
-        FROM public.quartermaster_issuances i
-        JOIN public.quartermaster_inventory v ON v.id = i.inventory_id AND v.organization_id = p_org
-       WHERE i.organization_id = p_org AND i.blueprint_request_id = p_craft AND i.status IN ('requested', 'active', 'written_off')
-        AND v.catalog_id = m.qm_catalog_id), 0)
-    > m.quantity::bigint * v_builds) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'OVER_BILL';
- END IF;
- FOR v_i IN 1 .. cardinality(v_lines) LOOP
-  IF v_stores[v_i] = 'warehouse' THEN
-   INSERT INTO public.warehouse_requests
-    (organization_id, stock_id, requested_by_user_id, requested_quantity, reason_category, reason_notes, blueprint_request_id)
-   VALUES (p_org, v_ids[v_i], p_actor, v_qty[v_i], 'craft', 'Materials for a craft', p_craft)
-   RETURNING id INTO v_uuid;
-   v_out := v_out || jsonb_build_object('store', 'warehouse', 'id', v_uuid, 'line_id', v_lines[v_i], 'quantity', v_qty[v_i]);
-  ELSE
-   INSERT INTO public.quartermaster_issuances
-    (organization_id, inventory_id, issued_to_user_id, quantity, status, requested_at, requested_by_user_id, notes, blueprint_request_id)
-   VALUES (p_org, v_ids[v_i], p_actor, v_qty[v_i], 'requested', now(), p_actor, 'Materials for a craft', p_craft)
-   RETURNING id INTO v_bigint;
-   v_out := v_out || jsonb_build_object('store', 'armoury', 'id', v_bigint, 'line_id', v_lines[v_i], 'quantity', v_qty[v_i]);
-  END IF;
- END LOOP;
- RETURN v_out;
+IF p_org IS NULL OR p_craft IS NULL OR p_actor IS NULL OR p_takes IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='blueprint_ask_materials: an argument is missing';
+END IF;
+IF jsonb_typeof(p_takes)<>'array' OR jsonb_array_length(p_takes)NOT BETWEEN 1 AND 500 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='blueprint_ask_materials: the takes are 1 to 500 lines';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_takes)AS e(x)
+WHERE CASE WHEN jsonb_typeof(e.x)IS DISTINCT FROM 'object' THEN true
+ELSE EXISTS(SELECT 1 FROM jsonb_object_keys(e.x)k WHERE k NOT IN('store','id','line_id','quantity'))
+OR(e.x ->> 'store')IS DISTINCT FROM 'warehouse' AND(e.x ->> 'store')IS DISTINCT FROM 'armoury'
+OR jsonb_typeof(e.x -> 'id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(e.x -> 'line_id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(e.x -> 'quantity')IS DISTINCT FROM 'number' END)
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_takes)AS e(x)
+WHERE(e.x ->> 'quantity')::numeric NOT BETWEEN 1 AND 1000000000 OR(e.x ->> 'quantity')::numeric % 1<>0
+OR(e.x ->> 'id')::numeric % 1<>0 OR(e.x ->> 'line_id')::numeric % 1<>0)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='blueprint_ask_materials: a take is out of shape';
+END IF;
+SELECT array_agg(e.x ->> 'store' ORDER BY e.i),array_agg((e.x ->> 'id')::bigint ORDER BY e.i),
+array_agg((e.x ->> 'line_id')::bigint ORDER BY e.i),array_agg((e.x ->> 'quantity')::integer ORDER BY e.i)
+INTO v_stores,v_ids,v_lines,v_qty
+FROM jsonb_array_elements(p_takes)WITH ORDINALITY AS e(x,i);
+SELECT r.blueprint_id INTO v_blueprint FROM public.blueprint_requests r WHERE r.id=p_craft AND r.organization_id=p_org;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CRAFT_NOT_FOUND';
+END IF;
+IF v_blueprint IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NO_BILL';
+END IF;
+PERFORM 1 FROM public.blueprints b WHERE b.id=v_blueprint AND b.organization_id=p_org FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NO_BILL';
+END IF;
+SELECT * INTO c FROM public.blueprint_requests r WHERE r.id=p_craft AND r.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CRAFT_NOT_FOUND';
+END IF;
+IF c.blueprint_id IS DISTINCT FROM v_blueprint THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_CHANGED';
+END IF;
+IF c.crafter_id IS DISTINCT FROM p_actor THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_CRAFTER';
+END IF;
+IF c.status<>'claimed' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CRAFT_NOT_CLAIMED';
+END IF;
+v_builds:=greatest(coalesce(c.quantity,1),1);
+IF EXISTS(SELECT 1 FROM unnest(v_lines)AS t(line)
+WHERE NOT EXISTS(SELECT 1 FROM public.blueprint_materials m
+WHERE m.id=t.line AND m.organization_id=p_org AND m.blueprint_id=v_blueprint))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_CHANGED';
+END IF;
+IF EXISTS(SELECT 1 FROM unnest(v_stores,v_ids,v_lines)AS t(store,id,line)
+JOIN public.blueprint_materials m ON m.id=t.line
+WHERE NOT CASE WHEN t.store='warehouse' THEN
+m.platform_commodity_id IS NOT NULL AND EXISTS(
+SELECT 1 FROM public.warehouse_stock s
+JOIN public.warehouse_catalog w ON w.id=s.catalog_id AND w.organization_id=s.organization_id
+WHERE s.id=t.id AND s.organization_id=p_org AND w.platform_commodity_id=m.platform_commodity_id)
+ELSE m.qm_catalog_id IS NOT NULL AND EXISTS(
+SELECT 1 FROM public.quartermaster_inventory v
+WHERE v.id=t.id AND v.organization_id=p_org AND v.catalog_id=m.qm_catalog_id AND NOT v.is_archived)END)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_LINES_STOCK';
+END IF;
+IF EXISTS(
+SELECT 1
+FROM(SELECT t.line,sum(t.qty)::bigint AS more FROM unnest(v_lines,v_qty)AS t(line,qty)GROUP BY t.line)w
+JOIN public.blueprint_materials m ON m.id=w.line
+WHERE w.more
++ coalesce((SELECT sum(coalesce(r.approved_quantity,r.requested_quantity))::bigint
+FROM public.warehouse_requests r
+JOIN public.warehouse_stock s ON s.id=r.stock_id AND s.organization_id=p_org
+JOIN public.warehouse_catalog k ON k.id=s.catalog_id AND k.organization_id=p_org
+WHERE r.organization_id=p_org AND r.blueprint_request_id=p_craft AND r.status IN('pending','approved','fulfilled')
+AND k.platform_commodity_id=m.platform_commodity_id),0)
++ coalesce((SELECT sum(i.quantity)::bigint
+FROM public.quartermaster_issuances i
+JOIN public.quartermaster_inventory v ON v.id=i.inventory_id AND v.organization_id=p_org
+WHERE i.organization_id=p_org AND i.blueprint_request_id=p_craft AND i.status IN('requested','active','written_off')
+AND v.catalog_id=m.qm_catalog_id),0)
+> m.quantity::bigint * v_builds)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='OVER_BILL';
+END IF;
+FOR v_i IN 1 .. cardinality(v_lines)LOOP
+IF v_stores[v_i]='warehouse' THEN
+INSERT INTO public.warehouse_requests
+(organization_id,stock_id,requested_by_user_id,requested_quantity,reason_category,reason_notes,blueprint_request_id)
+VALUES(p_org,v_ids[v_i],p_actor,v_qty[v_i],'craft','Materials for a craft',p_craft)
+RETURNING id INTO v_uuid;
+v_out:=v_out||jsonb_build_object('store','warehouse','id',v_uuid,'line_id',v_lines[v_i],'quantity',v_qty[v_i]);
+ELSE
+INSERT INTO public.quartermaster_issuances
+(organization_id,inventory_id,issued_to_user_id,quantity,status,requested_at,requested_by_user_id,notes,blueprint_request_id)
+VALUES(p_org,v_ids[v_i],p_actor,v_qty[v_i],'requested',now(),p_actor,'Materials for a craft',p_craft)
+RETURNING id INTO v_bigint;
+v_out:=v_out||jsonb_build_object('store','armoury','id',v_bigint,'line_id',v_lines[v_i],'quantity',v_qty[v_i]);
+END IF;
+END LOOP;
+RETURN v_out;
 END
 $$;
 
 CREATE FUNCTION blueprint_set_materials(p_org uuid, p_blueprint bigint, p_lines jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_items bigint[];
- v_commodities bigint[];
- v_qty integer[];
- v_n integer;
- v_removed integer;
- v_added integer;
+v_items bigint[];
+v_commodities bigint[];
+v_qty integer[];
+v_n integer;
+v_removed integer;
+v_added integer;
 BEGIN
- IF p_org IS NULL OR p_blueprint IS NULL OR p_lines IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'blueprint_set_materials: an argument is missing';
- END IF;
- IF jsonb_typeof(p_lines) <> 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'blueprint_set_materials: the lines are an array';
- END IF;
- PERFORM 1 FROM public.blueprints b WHERE b.id = p_blueprint AND b.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BLUEPRINT_NOT_FOUND';
- END IF;
- IF EXISTS (SELECT 1 FROM public.blueprint_requests c
-    WHERE c.organization_id = p_org AND c.blueprint_id = p_blueprint AND c.status IN ('open', 'claimed', 'ready')
-     AND (EXISTS (SELECT 1 FROM public.warehouse_requests r
-        WHERE r.organization_id = p_org AND r.blueprint_request_id = c.id AND r.status IN ('pending', 'approved', 'fulfilled'))
-      OR EXISTS (SELECT 1 FROM public.quartermaster_issuances i
-         WHERE i.organization_id = p_org AND i.blueprint_request_id = c.id AND i.status IN ('requested', 'active', 'written_off')))) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_FROZEN';
- END IF;
- v_n := jsonb_array_length(p_lines);
- IF v_n > 30 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_TOO_LONG';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_lines) AS e(x)
-    WHERE CASE WHEN jsonb_typeof(e.x) IS DISTINCT FROM 'object' THEN true
-       ELSE EXISTS (SELECT 1 FROM jsonb_object_keys(e.x) k WHERE k NOT IN ('qm_catalog_id', 'platform_commodity_id', 'quantity'))
-        OR coalesce(jsonb_typeof(e.x -> 'qm_catalog_id'), 'null') NOT IN ('number', 'null')
-        OR coalesce(jsonb_typeof(e.x -> 'platform_commodity_id'), 'null') NOT IN ('number', 'null')
-        OR jsonb_typeof(e.x -> 'quantity') IS DISTINCT FROM 'number' END) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_REFUSED';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_lines) AS e(x)
-    WHERE num_nonnulls((e.x ->> 'qm_catalog_id')::numeric, (e.x ->> 'platform_commodity_id')::numeric) <> 1
-     OR coalesce((e.x ->> 'qm_catalog_id')::numeric, (e.x ->> 'platform_commodity_id')::numeric) NOT BETWEEN 1 AND 9007199254740991
-     OR coalesce((e.x ->> 'qm_catalog_id')::numeric, (e.x ->> 'platform_commodity_id')::numeric) % 1 <> 0
-     OR (e.x ->> 'quantity')::numeric NOT BETWEEN 1 AND 1000000
-     OR (e.x ->> 'quantity')::numeric % 1 <> 0)
-  OR (SELECT count(DISTINCT coalesce('i' || (e.x ->> 'qm_catalog_id'), 'c' || (e.x ->> 'platform_commodity_id'))) FROM jsonb_array_elements(p_lines) AS e(x)) <> v_n THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BILL_REFUSED';
- END IF;
- SELECT array_agg((e.x ->> 'qm_catalog_id')::bigint ORDER BY e.i), array_agg((e.x ->> 'platform_commodity_id')::bigint ORDER BY e.i),
-   array_agg((e.x ->> 'quantity')::integer ORDER BY e.i)
-  INTO v_items, v_commodities, v_qty
-  FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS e(x, i);
- DELETE FROM public.blueprint_materials m
-  WHERE m.organization_id = p_org AND m.blueprint_id = p_blueprint
-  AND NOT EXISTS (SELECT 1 FROM unnest(v_items, v_commodities) AS n(item, commodity)
-      WHERE n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id);
- GET DIAGNOSTICS v_removed = ROW_COUNT;
- UPDATE public.blueprint_materials m
-  SET quantity = n.qty, sort_order = (n.pos - 1)::integer
-  FROM unnest(v_items, v_commodities, v_qty) WITH ORDINALITY AS n(item, commodity, qty, pos)
-  WHERE m.organization_id = p_org AND m.blueprint_id = p_blueprint
-  AND n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id
-  AND (m.quantity <> n.qty OR m.sort_order <> n.pos - 1);
- INSERT INTO public.blueprint_materials (organization_id, blueprint_id, qm_catalog_id, platform_commodity_id, quantity, sort_order)
- SELECT p_org, p_blueprint, n.item, n.commodity, n.qty, (n.pos - 1)::integer
-  FROM unnest(v_items, v_commodities, v_qty) WITH ORDINALITY AS n(item, commodity, qty, pos)
-  WHERE NOT EXISTS (SELECT 1 FROM public.blueprint_materials m
-      WHERE m.organization_id = p_org AND m.blueprint_id = p_blueprint
-       AND n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id)
-  ORDER BY n.pos;
- GET DIAGNOSTICS v_added = ROW_COUNT;
- RETURN jsonb_build_object('kept', v_n - v_added, 'added', v_added, 'removed', v_removed);
+IF p_org IS NULL OR p_blueprint IS NULL OR p_lines IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='blueprint_set_materials: an argument is missing';
+END IF;
+IF jsonb_typeof(p_lines)<>'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='blueprint_set_materials: the lines are an array';
+END IF;
+PERFORM 1 FROM public.blueprints b WHERE b.id=p_blueprint AND b.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BLUEPRINT_NOT_FOUND';
+END IF;
+IF EXISTS(SELECT 1 FROM public.blueprint_requests c
+WHERE c.organization_id=p_org AND c.blueprint_id=p_blueprint AND c.status IN('open','claimed','ready')
+AND(EXISTS(SELECT 1 FROM public.warehouse_requests r
+WHERE r.organization_id=p_org AND r.blueprint_request_id=c.id AND r.status IN('pending','approved','fulfilled'))
+OR EXISTS(SELECT 1 FROM public.quartermaster_issuances i
+WHERE i.organization_id=p_org AND i.blueprint_request_id=c.id AND i.status IN('requested','active','written_off'))))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_FROZEN';
+END IF;
+v_n:=jsonb_array_length(p_lines);
+IF v_n > 30 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_TOO_LONG';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_lines)AS e(x)
+WHERE CASE WHEN jsonb_typeof(e.x)IS DISTINCT FROM 'object' THEN true
+ELSE EXISTS(SELECT 1 FROM jsonb_object_keys(e.x)k WHERE k NOT IN('qm_catalog_id','platform_commodity_id','quantity'))
+OR coalesce(jsonb_typeof(e.x -> 'qm_catalog_id'),'null')NOT IN('number','null')
+OR coalesce(jsonb_typeof(e.x -> 'platform_commodity_id'),'null')NOT IN('number','null')
+OR jsonb_typeof(e.x -> 'quantity')IS DISTINCT FROM 'number' END)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_REFUSED';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_lines)AS e(x)
+WHERE num_nonnulls((e.x ->> 'qm_catalog_id')::numeric,(e.x ->> 'platform_commodity_id')::numeric)<>1
+OR coalesce((e.x ->> 'qm_catalog_id')::numeric,(e.x ->> 'platform_commodity_id')::numeric)NOT BETWEEN 1 AND 9007199254740991
+OR coalesce((e.x ->> 'qm_catalog_id')::numeric,(e.x ->> 'platform_commodity_id')::numeric)% 1<>0
+OR(e.x ->> 'quantity')::numeric NOT BETWEEN 1 AND 1000000
+OR(e.x ->> 'quantity')::numeric % 1<>0)
+OR(SELECT count(DISTINCT coalesce('i'||(e.x ->> 'qm_catalog_id'),'c'||(e.x ->> 'platform_commodity_id')))FROM jsonb_array_elements(p_lines)AS e(x))<>v_n THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BILL_REFUSED';
+END IF;
+SELECT array_agg((e.x ->> 'qm_catalog_id')::bigint ORDER BY e.i),array_agg((e.x ->> 'platform_commodity_id')::bigint ORDER BY e.i),
+array_agg((e.x ->> 'quantity')::integer ORDER BY e.i)
+INTO v_items,v_commodities,v_qty
+FROM jsonb_array_elements(p_lines)WITH ORDINALITY AS e(x,i);
+DELETE FROM public.blueprint_materials m
+WHERE m.organization_id=p_org AND m.blueprint_id=p_blueprint
+AND NOT EXISTS(SELECT 1 FROM unnest(v_items,v_commodities)AS n(item,commodity)
+WHERE n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id);
+GET DIAGNOSTICS v_removed=ROW_COUNT;
+UPDATE public.blueprint_materials m
+SET quantity=n.qty,sort_order=(n.pos - 1)::integer
+FROM unnest(v_items,v_commodities,v_qty)WITH ORDINALITY AS n(item,commodity,qty,pos)
+WHERE m.organization_id=p_org AND m.blueprint_id=p_blueprint
+AND n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id
+AND(m.quantity<>n.qty OR m.sort_order<>n.pos - 1);
+INSERT INTO public.blueprint_materials(organization_id,blueprint_id,qm_catalog_id,platform_commodity_id,quantity,sort_order)
+SELECT p_org,p_blueprint,n.item,n.commodity,n.qty,(n.pos - 1)::integer
+FROM unnest(v_items,v_commodities,v_qty)WITH ORDINALITY AS n(item,commodity,qty,pos)
+WHERE NOT EXISTS(SELECT 1 FROM public.blueprint_materials m
+WHERE m.organization_id=p_org AND m.blueprint_id=p_blueprint
+AND n.item IS NOT DISTINCT FROM m.qm_catalog_id AND n.commodity IS NOT DISTINCT FROM m.platform_commodity_id)
+ORDER BY n.pos;
+GET DIAGNOSTICS v_added=ROW_COUNT;
+RETURN jsonb_build_object('kept',v_n - v_added,'added',v_added,'removed',v_removed);
 END
 $$;
 
 CREATE FUNCTION bulk_add_intel_tags(p_report_ids text[], p_tags text[], p_org_id uuid) RETURNS text[] LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_ids text[];
+v_ids text[];
 BEGIN
- IF p_tags IS NULL
-  OR coalesce(cardinality(p_report_ids), 0) > 200
-  OR cardinality(p_tags) > 25
-  OR EXISTS (SELECT 1 FROM unnest(p_tags) AS t WHERE t IS NULL OR btrim(t) = '' OR char_length(btrim(t)) > 50) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'intel_tags_bad';
- END IF;
- PERFORM 1
-  FROM public.intel_reports r
-  WHERE r.id::text = ANY (p_report_ids)
-  AND r.organization_id = p_org_id
-  ORDER BY r.id
-  FOR UPDATE;
- IF EXISTS (SELECT 1
-     FROM public.intel_reports r
-    WHERE r.id::text = ANY (p_report_ids)
-     AND r.organization_id = p_org_id
-     AND (SELECT count(DISTINCT t) FROM unnest(coalesce(r.tags, '{}'::text[]) || p_tags) AS t) > 25) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'intel_tags_full';
- END IF;
- WITH written AS (
-  UPDATE public.intel_reports r
-   SET tags = (SELECT array_agg(DISTINCT t ORDER BY t) FROM unnest(coalesce(r.tags, '{}'::text[]) || p_tags) AS t)
-   WHERE r.id::text = ANY (p_report_ids)
-   AND r.organization_id = p_org_id
-  RETURNING r.id::text AS id
- )
- SELECT coalesce(array_agg(w.id ORDER BY w.id), '{}'::text[]) INTO v_ids FROM written w;
- RETURN v_ids;
+IF p_tags IS NULL
+OR coalesce(cardinality(p_report_ids),0)> 200
+OR cardinality(p_tags)> 25
+OR EXISTS(SELECT 1 FROM unnest(p_tags)AS t WHERE t IS NULL OR btrim(t)='' OR char_length(btrim(t))> 50)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='intel_tags_bad';
+END IF;
+PERFORM 1
+FROM public.intel_reports r
+WHERE r.id::text=ANY(p_report_ids)
+AND r.organization_id=p_org_id
+ORDER BY r.id
+FOR UPDATE;
+IF EXISTS(SELECT 1
+FROM public.intel_reports r
+WHERE r.id::text=ANY(p_report_ids)
+AND r.organization_id=p_org_id
+AND(SELECT count(DISTINCT t)FROM unnest(coalesce(r.tags,'{}'::text[])||p_tags)AS t)> 25)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='intel_tags_full';
+END IF;
+WITH written AS(
+UPDATE public.intel_reports r
+SET tags=(SELECT array_agg(DISTINCT t ORDER BY t)FROM unnest(coalesce(r.tags,'{}'::text[])||p_tags)AS t)
+WHERE r.id::text=ANY(p_report_ids)
+AND r.organization_id=p_org_id
+RETURNING r.id::text AS id
+)
+SELECT coalesce(array_agg(w.id ORDER BY w.id),'{}'::text[])INTO v_ids FROM written w;
+RETURN v_ids;
 END
 $$;
 
 CREATE FUNCTION cron_minute_due(p_checks jsonb) RETURNS text[] LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- c_tables CONSTANT text[] := ARRAY['operation_reminders', 'operations', 'duty_watches', 'comms_moves',
-          'comms_voice_leases', 'comms_log_sessions', 'duty_shifts', 'notifications',
-          'fleet_bookings', 'user_ships', 'fleet_loans', 'notification_push_holds',
-          'access_asks', 'intel_bulletins', 'intel_subjects', 'academy_sessions'];
- c_col CONSTANT text := '^[a-z_][a-z0-9_]{0,62}$';
- v_check jsonb;
- v_table text;
- v_name text;
- v_pred jsonb;
- v_term jsonb;
- v_items jsonb;
- v_is_any boolean;
- v_ors text[];
- v_ands text[];
- v_alts text[];
- v_hit boolean;
- v_due text[] := '{}';
+c_tables CONSTANT text[]:=ARRAY['operation_reminders','operations','duty_watches','comms_moves',
+'comms_voice_leases','comms_log_sessions','duty_shifts','notifications',
+'fleet_bookings','user_ships','fleet_loans','notification_push_holds',
+'access_asks','intel_bulletins','intel_subjects','academy_sessions'];
+c_col CONSTANT text:='^[a-z_][a-z0-9_]{0,62}$';
+v_check jsonb;
+v_table text;
+v_name text;
+v_pred jsonb;
+v_term jsonb;
+v_items jsonb;
+v_is_any boolean;
+v_ors text[];
+v_ands text[];
+v_alts text[];
+v_hit boolean;
+v_due text[]:='{}';
 BEGIN
- IF jsonb_typeof(p_checks) IS DISTINCT FROM 'array' OR jsonb_array_length(p_checks) NOT BETWEEN 1 AND 24 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: name 1 to 24 checks';
- END IF;
- FOR v_check IN SELECT e FROM jsonb_array_elements(p_checks) AS e LOOP
-  v_table := v_check->>'table';
-  IF v_table IS NULL OR NOT (v_table = ANY (c_tables)) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: a check names a table the sweeps do not read';
-  END IF;
-  IF v_check ? 'key' AND (jsonb_typeof(v_check->'key') IS DISTINCT FROM 'string' OR (v_check->>'key') !~ c_col) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: a key is a lower-case name';
-  END IF;
-  v_name := coalesce(v_check->>'key', v_table);
-  IF jsonb_typeof(v_check->'predicates') IS DISTINCT FROM 'array' OR jsonb_array_length(v_check->'predicates') NOT BETWEEN 1 AND 16 THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: a check names 1 to 16 predicates';
-  END IF;
-  v_ors := '{}';
-  FOR v_pred IN SELECT e FROM jsonb_array_elements(v_check->'predicates') AS e LOOP
-   IF jsonb_typeof(v_pred) IS DISTINCT FROM 'array' OR jsonb_array_length(v_pred) NOT BETWEEN 1 AND 16 THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: a predicate holds 1 to 16 terms';
-   END IF;
-   v_ands := '{}';
-   FOR v_term IN SELECT e FROM jsonb_array_elements(v_pred) AS e LOOP
-    v_is_any := v_term->>'op' = 'any';
-    IF v_is_any THEN
-     IF jsonb_typeof(v_term->'of') IS DISTINCT FROM 'array' OR jsonb_array_length(v_term->'of') NOT BETWEEN 1 AND 16 THEN
-      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: an any term holds 1 to 16 terms';
-     END IF;
-     v_items := v_term->'of';
-    ELSE
-     v_items := jsonb_build_array(v_term);
-    END IF;
-    SELECT array_agg(
-       CASE WHEN jsonb_typeof(x.item) IS DISTINCT FROM 'object' OR coalesce(x.item->>'col', '') !~ c_col THEN NULL
-        WHEN x.item->>'op' = 'eq' AND jsonb_typeof(x.item->'val') = 'string'
-         THEN format('t.%I = %L', x.item->>'col', x.item->>'val')
-        WHEN x.item->>'op' = 'eq' AND jsonb_typeof(x.item->'val') = 'boolean'
-         THEN format('t.%I = %s', x.item->>'col', CASE WHEN x.item->>'val' = 'true' THEN 'true' ELSE 'false' END)
-        WHEN x.item->>'op' = 'neq' AND jsonb_typeof(x.item->'val') = 'string'
-         THEN format('t.%I <> %L', x.item->>'col', x.item->>'val')
-        WHEN x.item->>'op' IN ('lt', 'lte', 'gt', 'gte', 'like') AND jsonb_typeof(x.item->'val') = 'string'
-         THEN format('t.%I %s %L', x.item->>'col',
-            CASE x.item->>'op' WHEN 'lt' THEN '<' WHEN 'lte' THEN '<=' WHEN 'gt' THEN '>'
-                 WHEN 'gte' THEN '>=' ELSE 'LIKE' END,
-            x.item->>'val')
-        WHEN x.item->>'op' = 'is_null' THEN format('t.%I IS NULL', x.item->>'col')
-        WHEN x.item->>'op' = 'not_null' THEN format('t.%I IS NOT NULL', x.item->>'col')
-        ELSE NULL END
-       ORDER BY x.n)
-     INTO v_alts
-     FROM jsonb_array_elements(v_items) WITH ORDINALITY AS x(item, n);
-    IF v_alts IS NULL OR array_position(v_alts, NULL) IS NOT NULL THEN
-     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_due: a term the sweeps cannot read';
-    END IF;
-    v_ands := v_ands || CASE WHEN v_is_any THEN '(' || array_to_string(v_alts, ' OR ') || ')' ELSE v_alts[1] END;
-   END LOOP;
-   v_ors := v_ors || ('(' || array_to_string(v_ands, ' AND ') || ')');
-  END LOOP;
-  EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I AS t WHERE %s)', v_table, array_to_string(v_ors, ' OR '))
-   INTO v_hit;
-  IF v_hit THEN
-   v_due := v_due || v_name;
-  END IF;
- END LOOP;
- RETURN coalesce((SELECT array_agg(DISTINCT d ORDER BY d) FROM unnest(v_due) AS d), '{}');
+IF jsonb_typeof(p_checks)IS DISTINCT FROM 'array' OR jsonb_array_length(p_checks)NOT BETWEEN 1 AND 24 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: name 1 to 24 checks';
+END IF;
+FOR v_check IN SELECT e FROM jsonb_array_elements(p_checks)AS e LOOP
+v_table:=v_check->>'table';
+IF v_table IS NULL OR NOT(v_table=ANY(c_tables))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: a check names a table the sweeps do not read';
+END IF;
+IF v_check ? 'key' AND(jsonb_typeof(v_check->'key')IS DISTINCT FROM 'string' OR(v_check->>'key')!~ c_col)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: a key is a lower-case name';
+END IF;
+v_name:=coalesce(v_check->>'key',v_table);
+IF jsonb_typeof(v_check->'predicates')IS DISTINCT FROM 'array' OR jsonb_array_length(v_check->'predicates')NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: a check names 1 to 16 predicates';
+END IF;
+v_ors:='{}';
+FOR v_pred IN SELECT e FROM jsonb_array_elements(v_check->'predicates')AS e LOOP
+IF jsonb_typeof(v_pred)IS DISTINCT FROM 'array' OR jsonb_array_length(v_pred)NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: a predicate holds 1 to 16 terms';
+END IF;
+v_ands:='{}';
+FOR v_term IN SELECT e FROM jsonb_array_elements(v_pred)AS e LOOP
+v_is_any:=v_term->>'op'='any';
+IF v_is_any THEN
+IF jsonb_typeof(v_term->'of')IS DISTINCT FROM 'array' OR jsonb_array_length(v_term->'of')NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: an any term holds 1 to 16 terms';
+END IF;
+v_items:=v_term->'of';
+ELSE
+v_items:=jsonb_build_array(v_term);
+END IF;
+SELECT array_agg(
+CASE WHEN jsonb_typeof(x.item)IS DISTINCT FROM 'object' OR coalesce(x.item->>'col','')!~ c_col THEN NULL
+WHEN x.item->>'op'='eq' AND jsonb_typeof(x.item->'val')='string'
+THEN format('t.%I = %L',x.item->>'col',x.item->>'val')
+WHEN x.item->>'op'='eq' AND jsonb_typeof(x.item->'val')='boolean'
+THEN format('t.%I = %s',x.item->>'col',CASE WHEN x.item->>'val'='true' THEN 'true' ELSE 'false' END)
+WHEN x.item->>'op'='neq' AND jsonb_typeof(x.item->'val')='string'
+THEN format('t.%I <> %L',x.item->>'col',x.item->>'val')
+WHEN x.item->>'op' IN('lt','lte','gt','gte','like')AND jsonb_typeof(x.item->'val')='string'
+THEN format('t.%I %s %L',x.item->>'col',
+CASE x.item->>'op' WHEN 'lt' THEN '<' WHEN 'lte' THEN '<=' WHEN 'gt' THEN '>'
+WHEN 'gte' THEN '>=' ELSE 'LIKE' END,
+x.item->>'val')
+WHEN x.item->>'op'='is_null' THEN format('t.%I IS NULL',x.item->>'col')
+WHEN x.item->>'op'='not_null' THEN format('t.%I IS NOT NULL',x.item->>'col')
+ELSE NULL END
+ORDER BY x.n)
+INTO v_alts
+FROM jsonb_array_elements(v_items)WITH ORDINALITY AS x(item,n);
+IF v_alts IS NULL OR array_position(v_alts,NULL)IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_due: a term the sweeps cannot read';
+END IF;
+v_ands:=v_ands||CASE WHEN v_is_any THEN '('||array_to_string(v_alts,' OR ')||')' ELSE v_alts[1] END;
+END LOOP;
+v_ors:=v_ors||('('||array_to_string(v_ands,' AND ')||')');
+END LOOP;
+EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I AS t WHERE %s)',v_table,array_to_string(v_ors,' OR '))
+INTO v_hit;
+IF v_hit THEN
+v_due:=v_due||v_name;
+END IF;
+END LOOP;
+RETURN coalesce((SELECT array_agg(DISTINCT d ORDER BY d)FROM unnest(v_due)AS d),'{}');
 END;
 $$;
 
 CREATE FUNCTION cron_minute_hold(p_worker_id text, p_now timestamptz, p_leases jsonb, p_checks jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- c_jobs CONSTANT text[] := ARRAY['scheduler', 'discord_gateway'];
- v_lease jsonb;
- v_job text;
- v_hold integer;
- v_seen text[] := '{}';
- v_held text[] := '{}';
- v_renewed integer;
- v_due text[];
+c_jobs CONSTANT text[]:=ARRAY['scheduler','discord_gateway'];
+v_lease jsonb;
+v_job text;
+v_hold integer;
+v_seen text[]:='{}';
+v_held text[]:='{}';
+v_renewed integer;
+v_due text[];
 BEGIN
- IF p_worker_id IS NULL OR length(p_worker_id) NOT BETWEEN 1 AND 200 OR p_now IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_hold: name the worker and the instant';
- END IF;
- IF jsonb_typeof(p_leases) IS DISTINCT FROM 'array' OR jsonb_array_length(p_leases) NOT BETWEEN 1 AND 2 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_hold: name 1 or 2 leases';
- END IF;
- IF jsonb_typeof(p_checks) = 'array' THEN
-  BEGIN
-   v_due := public.cron_minute_due(p_checks);
-  EXCEPTION WHEN OTHERS THEN
-   v_due := NULL;
-  END;
- END IF;
- FOR v_lease IN SELECT e FROM jsonb_array_elements(p_leases) AS e ORDER BY e->>'job' LOOP
-  v_job := v_lease->>'job';
-  IF v_job IS NULL OR NOT (v_job = ANY (c_jobs)) OR v_job = ANY (v_seen) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_hold: a lease names a job that is not held across ticks, or one twice';
-  END IF;
-  IF jsonb_typeof(v_lease->'hold_seconds') IS DISTINCT FROM 'number' OR (v_lease->>'hold_seconds') !~ '^[0-9]{1,4}$'
-   OR (v_lease->>'hold_seconds')::integer NOT BETWEEN 1 AND 3600 THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'cron_minute_hold: a hold is whole seconds, 1 to 3600';
-  END IF;
-  v_hold := (v_lease->>'hold_seconds')::integer;
-  v_seen := v_seen || v_job;
-  UPDATE public.cron_locks
-   SET locked_until = p_now + make_interval(secs => v_hold), locked_at = p_now, updated_at = p_now
-   WHERE job_name = v_job AND worker_id = p_worker_id AND locked_until > p_now;
-  GET DIAGNOSTICS v_renewed = ROW_COUNT;
-  IF v_renewed > 0 OR public.try_acquire_cron_lock(v_job, p_worker_id, v_hold) IS TRUE THEN
-   v_held := v_held || v_job;
-  END IF;
- END LOOP;
- RETURN jsonb_build_object('held', to_jsonb(v_held), 'due', to_jsonb(v_due));
+IF p_worker_id IS NULL OR length(p_worker_id)NOT BETWEEN 1 AND 200 OR p_now IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_hold: name the worker and the instant';
+END IF;
+IF jsonb_typeof(p_leases)IS DISTINCT FROM 'array' OR jsonb_array_length(p_leases)NOT BETWEEN 1 AND 2 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_hold: name 1 or 2 leases';
+END IF;
+IF jsonb_typeof(p_checks)='array' THEN
+BEGIN
+v_due:=public.cron_minute_due(p_checks);
+EXCEPTION WHEN OTHERS THEN
+v_due:=NULL;
+END;
+END IF;
+FOR v_lease IN SELECT e FROM jsonb_array_elements(p_leases)AS e ORDER BY e->>'job' LOOP
+v_job:=v_lease->>'job';
+IF v_job IS NULL OR NOT(v_job=ANY(c_jobs))OR v_job=ANY(v_seen)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_hold: a lease names a job that is not held across ticks, or one twice';
+END IF;
+IF jsonb_typeof(v_lease->'hold_seconds')IS DISTINCT FROM 'number' OR(v_lease->>'hold_seconds')!~ '^[0-9]{1,4}$'
+OR(v_lease->>'hold_seconds')::integer NOT BETWEEN 1 AND 3600 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='cron_minute_hold: a hold is whole seconds, 1 to 3600';
+END IF;
+v_hold:=(v_lease->>'hold_seconds')::integer;
+v_seen:=v_seen||v_job;
+UPDATE public.cron_locks
+SET locked_until=p_now + make_interval(secs=>v_hold),locked_at=p_now,updated_at=p_now
+WHERE job_name=v_job AND worker_id=p_worker_id AND locked_until > p_now;
+GET DIAGNOSTICS v_renewed=ROW_COUNT;
+IF v_renewed > 0 OR public.try_acquire_cron_lock(v_job,p_worker_id,v_hold)IS TRUE THEN
+v_held:=v_held||v_job;
+END IF;
+END LOOP;
+RETURN jsonb_build_object('held',to_jsonb(v_held),'due',to_jsonb(v_due));
 END;
 $$;
 
 CREATE FUNCTION diplomatic_inbox_heads(p_org uuid, p_user int, p_match text, p_after uuid, p_limit int) RETURNS TABLE(conversation_id uuid, partner_org_id uuid, latest_id uuid, latest_at timestamptz, latest_from_us bool, unread bigint) LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT m.conversation_id,
-   (array_agg(m.partner_org_id ORDER BY m.created_at DESC, m.id DESC))[1],
-   (array_agg(m.id ORDER BY m.created_at DESC, m.id DESC))[1],
-   max(m.created_at),
-   (array_agg(m.sender_org_id = m.organization_id ORDER BY m.created_at DESC, m.id DESC))[1],
-   count(*) FILTER (WHERE m.sender_org_id <> m.organization_id AND (r.read_at IS NULL OR m.created_at > r.read_at))
-  FROM public.diplomatic_messages m
-  LEFT JOIN public.diplomatic_reads r
-  ON r.organization_id = m.organization_id AND r.conversation_id = m.conversation_id AND r.user_id = p_user
-  WHERE m.organization_id = p_org
-  AND (p_match IS NULL OR m.content ~* p_match)
-  AND (p_after IS NULL OR m.conversation_id > p_after)
-  GROUP BY m.conversation_id
-  ORDER BY m.conversation_id
-  LIMIT LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000)
+SELECT m.conversation_id,
+(array_agg(m.partner_org_id ORDER BY m.created_at DESC,m.id DESC))[1],
+(array_agg(m.id ORDER BY m.created_at DESC,m.id DESC))[1],
+max(m.created_at),
+(array_agg(m.sender_org_id=m.organization_id ORDER BY m.created_at DESC,m.id DESC))[1],
+count(*)FILTER(WHERE m.sender_org_id<>m.organization_id AND(r.read_at IS NULL OR m.created_at > r.read_at))
+FROM public.diplomatic_messages m
+LEFT JOIN public.diplomatic_reads r
+ON r.organization_id=m.organization_id AND r.conversation_id=m.conversation_id AND r.user_id=p_user
+WHERE m.organization_id=p_org
+AND(p_match IS NULL OR m.content ~* p_match)
+AND(p_after IS NULL OR m.conversation_id > p_after)
+GROUP BY m.conversation_id
+ORDER BY m.conversation_id
+LIMIT LEAST(GREATEST(COALESCE(p_limit,1000),1),1000)
 $$;
 
 CREATE FUNCTION drop_safety_copy(p_older_than_days int DEFAULT 30) RETURNS bool LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
- v_made timestamptz;
- v_table text;
+v_made timestamptz;
+v_table text;
 BEGIN
- IF to_regclass('before_v16.upgrade_info') IS NULL THEN
-  RETURN false;
- END IF;
- EXECUTE 'SELECT made_at FROM before_v16.upgrade_info' INTO v_made;
- IF v_made IS NULL OR v_made > now() - make_interval(days => greatest(p_older_than_days, 7)) THEN
-  RETURN false;
- END IF;
- EXECUTE 'UPDATE before_v16.upgrade_info SET kept = false';
- FOR v_table IN SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'before_v16'::regnamespace AND c.relkind = 'r' AND c.relname <> 'upgrade_info' ORDER BY c.relname LIMIT 40 LOOP
-  EXECUTE format('DROP TABLE before_v16.%I CASCADE', v_table);
- END LOOP;
- IF EXISTS (SELECT 1 FROM pg_class c WHERE c.relnamespace = 'before_v16'::regnamespace AND c.relkind = 'r' AND c.relname <> 'upgrade_info') THEN
-  RETURN false;
- END IF;
- DROP SCHEMA before_v16 CASCADE;
- RETURN true;
+IF to_regclass('before_v16.upgrade_info')IS NULL THEN
+RETURN false;
+END IF;
+EXECUTE 'SELECT made_at FROM before_v16.upgrade_info' INTO v_made;
+IF v_made IS NULL OR v_made > now()- make_interval(days=>greatest(p_older_than_days,7))THEN
+RETURN false;
+END IF;
+EXECUTE 'UPDATE before_v16.upgrade_info SET kept = false';
+FOR v_table IN SELECT c.relname FROM pg_class c WHERE c.relnamespace='before_v16'::regnamespace AND c.relkind='r' AND c.relname<>'upgrade_info' ORDER BY c.relname LIMIT 40 LOOP
+EXECUTE format('DROP TABLE before_v16.%I CASCADE',v_table);
+END LOOP;
+IF EXISTS(SELECT 1 FROM pg_class c WHERE c.relnamespace='before_v16'::regnamespace AND c.relkind='r' AND c.relname<>'upgrade_info')THEN
+RETURN false;
+END IF;
+DROP SCHEMA before_v16 CASCADE;
+RETURN true;
 END;
 $$;
 
 CREATE FUNCTION duty_leave_crew(p_org uuid, p_shift uuid, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_user integer;
- v_ended timestamptz;
- v_ends timestamptz;
- v_old uuid;
- v_kind text;
- v_solo uuid;
+v_now timestamptz:=coalesce(p_now,now());
+v_user integer;
+v_ended timestamptz;
+v_ends timestamptz;
+v_old uuid;
+v_kind text;
+v_solo uuid;
 BEGIN
- IF p_org IS NULL OR p_shift IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'duty_leave_crew: p_org and p_shift are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_leave_crew: p_now is the server clock';
- END IF;
- SELECT s.user_id, s.ended_at, s.ends_at INTO v_user, v_ended, v_ends
-  FROM public.duty_shifts s
-  WHERE s.id = p_shift AND s.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF v_ended IS NOT NULL OR v_ends <= v_now THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_LIVE';
- END IF;
- SELECT m.element_id, e.kind INTO v_old, v_kind
-  FROM public.duty_element_members m
-  JOIN public.duty_elements e ON e.id = m.element_id AND e.organization_id = m.organization_id
-  WHERE m.shift_id = p_shift AND m.organization_id = p_org AND m.left_at IS NULL;
- IF v_old IS NOT NULL AND v_kind = 'solo' THEN
-  RETURN jsonb_build_object('elementId', v_old, 'leftElementId', NULL);
- END IF;
- IF v_old IS NOT NULL THEN
-  PERFORM 1 FROM public.duty_elements e WHERE e.id = v_old AND e.organization_id = p_org FOR UPDATE;
-  UPDATE public.duty_element_members m
-   SET left_at = greatest(v_now, m.joined_at)
-   WHERE m.shift_id = p_shift AND m.organization_id = p_org AND m.left_at IS NULL;
-  PERFORM private.duty_after_leave(p_org, v_old, v_user, v_now);
- END IF;
- v_solo := private.duty_open_solo(p_org, p_shift, v_now);
- RETURN jsonb_build_object('elementId', v_solo, 'leftElementId', v_old);
+IF p_org IS NULL OR p_shift IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='duty_leave_crew: p_org and p_shift are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_leave_crew: p_now is the server clock';
+END IF;
+SELECT s.user_id,s.ended_at,s.ends_at INTO v_user,v_ended,v_ends
+FROM public.duty_shifts s
+WHERE s.id=p_shift AND s.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF v_ended IS NOT NULL OR v_ends<=v_now THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_LIVE';
+END IF;
+SELECT m.element_id,e.kind INTO v_old,v_kind
+FROM public.duty_element_members m
+JOIN public.duty_elements e ON e.id=m.element_id AND e.organization_id=m.organization_id
+WHERE m.shift_id=p_shift AND m.organization_id=p_org AND m.left_at IS NULL;
+IF v_old IS NOT NULL AND v_kind='solo' THEN
+RETURN jsonb_build_object('elementId',v_old,'leftElementId',NULL);
+END IF;
+IF v_old IS NOT NULL THEN
+PERFORM 1 FROM public.duty_elements e WHERE e.id=v_old AND e.organization_id=p_org FOR UPDATE;
+UPDATE public.duty_element_members m
+SET left_at=greatest(v_now,m.joined_at)
+WHERE m.shift_id=p_shift AND m.organization_id=p_org AND m.left_at IS NULL;
+PERFORM private.duty_after_leave(p_org,v_old,v_user,v_now);
+END IF;
+v_solo:=private.duty_open_solo(p_org,p_shift,v_now);
+RETURN jsonb_build_object('elementId',v_solo,'leftElementId',v_old);
 END
 $$;
 
 CREATE FUNCTION duty_move_to_crew(p_org uuid, p_shift uuid, p_element uuid, p_callsign text, p_capability text, p_net text, p_seat text, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_user integer;
- v_ended timestamptz;
- v_ends timestamptz;
- v_old uuid;
- v_target uuid;
- v_member uuid;
+v_now timestamptz:=coalesce(p_now,now());
+v_user integer;
+v_ended timestamptz;
+v_ends timestamptz;
+v_old uuid;
+v_target uuid;
+v_member uuid;
 BEGIN
- IF p_org IS NULL OR p_shift IS NULL OR p_seat IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'duty_move_to_crew: p_org, p_shift and p_seat are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_move_to_crew: p_now is the server clock';
- END IF;
- IF p_seat NOT IN ('pilot', 'crew') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_move_to_crew: the seat is pilot or crew';
- END IF;
- IF p_element IS NULL AND p_callsign IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_move_to_crew: a new crew needs its callsign';
- END IF;
- IF p_element IS NOT NULL AND num_nonnulls(p_callsign, p_capability, p_net) > 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_move_to_crew: a join takes the crew''s callsign, capability and net';
- END IF;
- SELECT s.user_id, s.ended_at, s.ends_at INTO v_user, v_ended, v_ends
-  FROM public.duty_shifts s
-  WHERE s.id = p_shift AND s.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF v_ended IS NOT NULL OR v_ends <= v_now THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_LIVE';
- END IF;
- IF p_element IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.duty_elements e WHERE e.id = p_element AND e.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- SELECT m.element_id INTO v_old
-  FROM public.duty_element_members m
-  WHERE m.shift_id = p_shift AND m.organization_id = p_org AND m.left_at IS NULL;
- IF p_element IS NOT NULL AND v_old = p_element THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_move_to_crew: the shift is already in this crew';
- END IF;
- PERFORM 1 FROM public.duty_elements e
-  WHERE e.id IN (v_old, p_element) AND e.organization_id = p_org
-  ORDER BY e.id
-  FOR UPDATE;
- IF p_element IS NOT NULL THEN
-  IF NOT EXISTS (SELECT 1 FROM public.duty_elements e
-      WHERE e.id = p_element AND e.kind = 'crew' AND e.stood_down_at IS NULL
-       AND EXISTS (SELECT 1 FROM public.duty_element_members m
-          JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-          WHERE m.element_id = e.id AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now)) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_LIVE';
-  END IF;
-  IF p_seat = 'pilot' AND EXISTS (SELECT 1 FROM public.duty_element_members m
-           WHERE m.element_id = p_element AND m.left_at IS NULL AND m.seat = 'pilot') THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'SEAT_TAKEN';
-  END IF;
- END IF;
- IF v_old IS NOT NULL THEN
-  UPDATE public.duty_element_members m
-   SET left_at = greatest(v_now, m.joined_at)
-   WHERE m.shift_id = p_shift AND m.organization_id = p_org AND m.left_at IS NULL;
-  PERFORM private.duty_after_leave(p_org, v_old, v_user, v_now);
- END IF;
- IF p_element IS NULL THEN
-  BEGIN
-   INSERT INTO public.duty_elements (organization_id, kind, callsign, capability, net, formed_by, formed_at)
-   VALUES (p_org, 'crew', p_callsign, p_capability, p_net, v_user, v_now)
-   RETURNING id INTO v_target;
-  EXCEPTION WHEN unique_violation THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CALLSIGN_TAKEN';
-  END;
-  INSERT INTO public.duty_element_members (organization_id, element_id, shift_id, seat, is_lead, joined_at)
-  VALUES (p_org, v_target, p_shift, p_seat, true, v_now)
-  RETURNING id INTO v_member;
- ELSE
-  v_target := p_element;
-  INSERT INTO public.duty_element_members (organization_id, element_id, shift_id, seat, is_lead, joined_at)
-  VALUES (p_org, p_element, p_shift, p_seat,
-    NOT EXISTS (SELECT 1 FROM public.duty_element_members m
-        WHERE m.element_id = p_element AND m.left_at IS NULL AND m.is_lead),
-    v_now)
-  RETURNING id INTO v_member;
- END IF;
- RETURN jsonb_build_object('elementId', v_target, 'membershipId', v_member, 'leftElementId', v_old);
+IF p_org IS NULL OR p_shift IS NULL OR p_seat IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='duty_move_to_crew: p_org, p_shift and p_seat are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_move_to_crew: p_now is the server clock';
+END IF;
+IF p_seat NOT IN('pilot','crew')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_move_to_crew: the seat is pilot or crew';
+END IF;
+IF p_element IS NULL AND p_callsign IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_move_to_crew: a new crew needs its callsign';
+END IF;
+IF p_element IS NOT NULL AND num_nonnulls(p_callsign,p_capability,p_net)> 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_move_to_crew: a join takes the crew''s callsign, capability and net';
+END IF;
+SELECT s.user_id,s.ended_at,s.ends_at INTO v_user,v_ended,v_ends
+FROM public.duty_shifts s
+WHERE s.id=p_shift AND s.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF v_ended IS NOT NULL OR v_ends<=v_now THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_LIVE';
+END IF;
+IF p_element IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.duty_elements e WHERE e.id=p_element AND e.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+SELECT m.element_id INTO v_old
+FROM public.duty_element_members m
+WHERE m.shift_id=p_shift AND m.organization_id=p_org AND m.left_at IS NULL;
+IF p_element IS NOT NULL AND v_old=p_element THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_move_to_crew: the shift is already in this crew';
+END IF;
+PERFORM 1 FROM public.duty_elements e
+WHERE e.id IN(v_old,p_element)AND e.organization_id=p_org
+ORDER BY e.id
+FOR UPDATE;
+IF p_element IS NOT NULL THEN
+IF NOT EXISTS(SELECT 1 FROM public.duty_elements e
+WHERE e.id=p_element AND e.kind='crew' AND e.stood_down_at IS NULL
+AND EXISTS(SELECT 1 FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=e.id AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_LIVE';
+END IF;
+IF p_seat='pilot' AND EXISTS(SELECT 1 FROM public.duty_element_members m
+WHERE m.element_id=p_element AND m.left_at IS NULL AND m.seat='pilot')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='SEAT_TAKEN';
+END IF;
+END IF;
+IF v_old IS NOT NULL THEN
+UPDATE public.duty_element_members m
+SET left_at=greatest(v_now,m.joined_at)
+WHERE m.shift_id=p_shift AND m.organization_id=p_org AND m.left_at IS NULL;
+PERFORM private.duty_after_leave(p_org,v_old,v_user,v_now);
+END IF;
+IF p_element IS NULL THEN
+BEGIN
+INSERT INTO public.duty_elements(organization_id,kind,callsign,capability,net,formed_by,formed_at)
+VALUES(p_org,'crew',p_callsign,p_capability,p_net,v_user,v_now)
+RETURNING id INTO v_target;
+EXCEPTION WHEN unique_violation THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CALLSIGN_TAKEN';
+END;
+INSERT INTO public.duty_element_members(organization_id,element_id,shift_id,seat,is_lead,joined_at)
+VALUES(p_org,v_target,p_shift,p_seat,true,v_now)
+RETURNING id INTO v_member;
+ELSE
+v_target:=p_element;
+INSERT INTO public.duty_element_members(organization_id,element_id,shift_id,seat,is_lead,joined_at)
+VALUES(p_org,p_element,p_shift,p_seat,
+NOT EXISTS(SELECT 1 FROM public.duty_element_members m
+WHERE m.element_id=p_element AND m.left_at IS NULL AND m.is_lead),
+v_now)
+RETURNING id INTO v_member;
+END IF;
+RETURN jsonb_build_object('elementId',v_target,'membershipId',v_member,'leftElementId',v_old);
 END
 $$;
 
 CREATE FUNCTION duty_take_watch(p_org uuid, p_watch uuid, p_taker int, p_holder int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
+v_now timestamptz:=coalesce(p_now,now());
 BEGIN
- IF p_org IS NULL OR p_watch IS NULL OR p_taker IS NULL OR p_holder IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'duty_take_watch: an argument is missing';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_take_watch: p_now is the server clock';
- END IF;
- UPDATE public.duty_watches w
-  SET holder_id = p_taker, claimed_at = v_now, reminded_at = NULL
-  WHERE w.id = p_watch AND w.organization_id = p_org AND w.holder_id = p_holder AND w.ends_at > v_now
-  AND w.claimed_at <= v_now - interval '15 minutes'
-  AND NOT EXISTS (SELECT 1 FROM public.duty_shifts s
-      WHERE s.organization_id = p_org AND s.user_id = p_holder AND s.ended_at IS NULL AND s.ends_at > v_now);
- IF FOUND THEN
-  RETURN 'taken';
- END IF;
- IF EXISTS (SELECT 1 FROM public.duty_shifts s
-    WHERE s.organization_id = p_org AND s.user_id = p_holder AND s.ended_at IS NULL AND s.ends_at > v_now)
-  AND EXISTS (SELECT 1 FROM public.duty_watches w
-     WHERE w.id = p_watch AND w.organization_id = p_org AND w.holder_id = p_holder AND w.ends_at > v_now) THEN
-  RETURN 'on_duty';
- END IF;
- RETURN 'gone';
+IF p_org IS NULL OR p_watch IS NULL OR p_taker IS NULL OR p_holder IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='duty_take_watch: an argument is missing';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_take_watch: p_now is the server clock';
+END IF;
+UPDATE public.duty_watches w
+SET holder_id=p_taker,claimed_at=v_now,reminded_at=NULL
+WHERE w.id=p_watch AND w.organization_id=p_org AND w.holder_id=p_holder AND w.ends_at > v_now
+AND w.claimed_at<=v_now - interval '15 minutes'
+AND NOT EXISTS(SELECT 1 FROM public.duty_shifts s
+WHERE s.organization_id=p_org AND s.user_id=p_holder AND s.ended_at IS NULL AND s.ends_at > v_now);
+IF FOUND THEN
+RETURN 'taken';
+END IF;
+IF EXISTS(SELECT 1 FROM public.duty_shifts s
+WHERE s.organization_id=p_org AND s.user_id=p_holder AND s.ended_at IS NULL AND s.ends_at > v_now)
+AND EXISTS(SELECT 1 FROM public.duty_watches w
+WHERE w.id=p_watch AND w.organization_id=p_org AND w.holder_id=p_holder AND w.ends_at > v_now)THEN
+RETURN 'on_duty';
+END IF;
+RETURN 'gone';
 END
 $$;
 
 CREATE FUNCTION duty_task_element(p_org uuid, p_request text, p_element uuid, p_by int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS int[] LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_callsign text;
- v_live boolean;
- v_added integer[];
+v_now timestamptz:=coalesce(p_now,now());
+v_callsign text;
+v_live boolean;
+v_added integer[];
 BEGIN
- IF p_org IS NULL OR p_request IS NULL OR p_element IS NULL OR p_by IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'duty_task_element: p_org, p_request, p_element and p_by are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'duty_task_element: p_now is the server clock';
- END IF;
- PERFORM 1 FROM public.service_requests r
-  WHERE r.id = p_request AND r.organization_id = p_org
-  FOR NO KEY UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_by AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- SELECT e.callsign, e.stood_down_at IS NULL INTO v_callsign, v_live
-  FROM public.duty_elements e
-  WHERE e.id = p_element AND e.organization_id = p_org
-  FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF NOT v_live OR NOT EXISTS (SELECT 1 FROM public.duty_element_members m
-         JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-         WHERE m.element_id = p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_LIVE';
- END IF;
- SELECT array_agg(s.user_id ORDER BY s.user_id) INTO v_added
-  FROM public.duty_element_members m
-  JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-  WHERE m.element_id = p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now
-  AND NOT EXISTS (SELECT 1 FROM public.request_responders r WHERE r.request_id = p_request AND r.user_id = s.user_id);
- INSERT INTO public.request_responders AS rr (request_id, user_id, element_id, crew_callsign)
- SELECT p_request, s.user_id, p_element, v_callsign
-  FROM public.duty_element_members m
-  JOIN public.duty_shifts s ON s.id = m.shift_id AND s.organization_id = m.organization_id
-  WHERE m.element_id = p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now
- ON CONFLICT (request_id, user_id) DO UPDATE
-  SET element_id = coalesce(rr.element_id, EXCLUDED.element_id),
-   crew_callsign = coalesce(rr.crew_callsign, EXCLUDED.crew_callsign);
- RETURN coalesce(v_added, '{}'::integer[]);
+IF p_org IS NULL OR p_request IS NULL OR p_element IS NULL OR p_by IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='duty_task_element: p_org, p_request, p_element and p_by are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='duty_task_element: p_now is the server clock';
+END IF;
+PERFORM 1 FROM public.service_requests r
+WHERE r.id=p_request AND r.organization_id=p_org
+FOR NO KEY UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_by AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+SELECT e.callsign,e.stood_down_at IS NULL INTO v_callsign,v_live
+FROM public.duty_elements e
+WHERE e.id=p_element AND e.organization_id=p_org
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF NOT v_live OR NOT EXISTS(SELECT 1 FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_LIVE';
+END IF;
+SELECT array_agg(s.user_id ORDER BY s.user_id)INTO v_added
+FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now
+AND NOT EXISTS(SELECT 1 FROM public.request_responders r WHERE r.request_id=p_request AND r.user_id=s.user_id);
+INSERT INTO public.request_responders AS rr(request_id,user_id,element_id,crew_callsign)
+SELECT p_request,s.user_id,p_element,v_callsign
+FROM public.duty_element_members m
+JOIN public.duty_shifts s ON s.id=m.shift_id AND s.organization_id=m.organization_id
+WHERE m.element_id=p_element AND m.left_at IS NULL AND s.ended_at IS NULL AND s.ends_at > v_now
+ON CONFLICT(request_id,user_id)DO UPDATE
+SET element_id=coalesce(rr.element_id,EXCLUDED.element_id),
+crew_callsign=coalesce(rr.crew_callsign,EXCLUDED.crew_callsign);
+RETURN coalesce(v_added,'{}'::integer[]);
 END
 $$;
 
 CREATE FUNCTION eam_reach_counts(p_org uuid, p_sender int, p_role_ids int[], p_cap int, p_on_net int[] DEFAULT NULL::int[], p_wing bool DEFAULT false) RETURNS TABLE(recipients int, over_cap int, push_people int, push_devices int, on_net int, no_push_no_net int) LANGUAGE sql STABLE SET search_path = '' AS $$
- WITH root AS (
-  SELECT u.unit_id FROM public.users u WHERE u.id = p_sender AND u.organization_id = p_org AND u.deleted_at IS NULL
- ), eligible AS (
-  SELECT e.member_id AS id
-   FROM private.eam_eligible(p_org, p_sender, p_role_ids, CASE WHEN p_wing THEN (SELECT r.unit_id FROM root r) END) e
-   WHERE NOT p_wing OR EXISTS (SELECT 1 FROM root r WHERE r.unit_id IS NOT NULL)
- ), capped AS (
-  SELECT e.id FROM eligible e ORDER BY e.id LIMIT p_cap
- ), devices AS (
-  SELECT s.user_id, count(*) AS n
-   FROM public.push_subscriptions s
-   WHERE s.user_id IN (SELECT c.id FROM capped c)
-   GROUP BY s.user_id
- )
- SELECT (SELECT count(*) FROM capped)::integer,
-   ((SELECT count(*) FROM eligible) - (SELECT count(*) FROM capped))::integer,
-   (SELECT count(*) FROM devices)::integer,
-   COALESCE((SELECT sum(d.n) FROM devices d), 0)::integer,
-   (SELECT count(*) FROM capped c WHERE c.id = ANY (COALESCE(p_on_net, '{}'::integer[])))::integer,
-   (SELECT count(*) FROM capped c
-    WHERE NOT EXISTS (SELECT 1 FROM devices d WHERE d.user_id = c.id)
-    AND NOT (c.id = ANY (COALESCE(p_on_net, '{}'::integer[]))))::integer
-  WHERE p_org IS NOT NULL AND p_sender IS NOT NULL AND p_role_ids IS NOT NULL AND p_cap >= 1 AND p_wing IS NOT NULL
+WITH root AS(
+SELECT u.unit_id FROM public.users u WHERE u.id=p_sender AND u.organization_id=p_org AND u.deleted_at IS NULL
+),eligible AS(
+SELECT e.member_id AS id
+FROM private.eam_eligible(p_org,p_sender,p_role_ids,CASE WHEN p_wing THEN(SELECT r.unit_id FROM root r)END)e
+WHERE NOT p_wing OR EXISTS(SELECT 1 FROM root r WHERE r.unit_id IS NOT NULL)
+),capped AS(
+SELECT e.id FROM eligible e ORDER BY e.id LIMIT p_cap
+),devices AS(
+SELECT s.user_id,count(*)AS n
+FROM public.push_subscriptions s
+WHERE s.user_id IN(SELECT c.id FROM capped c)
+GROUP BY s.user_id
+)
+SELECT(SELECT count(*)FROM capped)::integer,
+((SELECT count(*)FROM eligible)-(SELECT count(*)FROM capped))::integer,
+(SELECT count(*)FROM devices)::integer,
+COALESCE((SELECT sum(d.n)FROM devices d),0)::integer,
+(SELECT count(*)FROM capped c WHERE c.id=ANY(COALESCE(p_on_net,'{}'::integer[])))::integer,
+(SELECT count(*)FROM capped c
+WHERE NOT EXISTS(SELECT 1 FROM devices d WHERE d.user_id=c.id)
+AND NOT(c.id=ANY(COALESCE(p_on_net,'{}'::integer[]))))::integer
+WHERE p_org IS NOT NULL AND p_sender IS NOT NULL AND p_role_ids IS NOT NULL AND p_cap>=1 AND p_wing IS NOT NULL
 $$;
 
 CREATE FUNCTION eam_send(p_org uuid, p_sender int, p_body text, p_request uuid, p_role_ids int[], p_cap int, p_merge_secs int, p_inflight_secs int, p_template text DEFAULT NULL, p_wing bool DEFAULT false, p_operation uuid DEFAULT NULL::uuid) RETURNS TABLE(line_id uuid, head_id uuid, merged bool, replayed bool, rev int, recipients int, over_cap int, recipient_ids int[], heads_last_hour int) LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_line uuid;
- v_head uuid;
- v_kind text;
- v_rev integer;
- v_by integer;
- v_recips integer;
- v_over integer;
- v_eligible integer;
- v_ids integer[] := '{}';
- v_hour integer;
- v_unit integer;
+v_line uuid;
+v_head uuid;
+v_kind text;
+v_rev integer;
+v_by integer;
+v_recips integer;
+v_over integer;
+v_eligible integer;
+v_ids integer[]:='{}';
+v_hour integer;
+v_unit integer;
 BEGIN
- IF p_org IS NULL OR p_sender IS NULL OR p_body IS NULL OR p_request IS NULL OR p_role_ids IS NULL
-  OR p_cap IS NULL OR p_cap < 1 OR p_merge_secs IS NULL OR p_merge_secs < 0
-  OR p_inflight_secs IS NULL OR p_inflight_secs < 0 OR p_wing IS NULL
-  OR (p_wing AND p_operation IS NOT NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA001', MESSAGE = 'eam_send: an argument is missing or out of range';
- END IF;
- SELECT u.unit_id INTO v_unit FROM public.users u
-  WHERE u.id = p_sender AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA002', MESSAGE = 'eam_send: the sender is not a member of this org';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('eam:' || p_org::text, 0));
- SELECT l.id, COALESCE(l.head_id, l.id), l.kind, l.rev, l.sender_id
-  INTO v_line, v_head, v_kind, v_rev, v_by
-  FROM public.eam_messages l
-  WHERE l.organization_id = p_org AND l.request_id = p_request;
- IF FOUND THEN
-  IF v_kind = 'stand_down' OR v_by IS DISTINCT FROM p_sender THEN
-   RAISE EXCEPTION USING ERRCODE = 'EA001', MESSAGE = 'eam_send: the request id belongs to another line';
-  END IF;
-  SELECT h.recipients, h.over_cap INTO v_recips, v_over
-   FROM public.eam_messages h
-   WHERE h.id = v_head AND h.organization_id = p_org;
-  SELECT count(*)::integer INTO v_hour
-   FROM public.eam_messages h
-   WHERE h.organization_id = p_org AND h.head_id IS NULL AND h.created_at > now() - interval '1 hour';
-  RETURN QUERY SELECT v_line, v_head, v_kind = 'update', true, v_rev, v_recips, v_over, '{}'::integer[], v_hour;
-  RETURN;
- END IF;
- IF p_operation IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM public.operations o WHERE o.id = p_operation AND o.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA001', MESSAGE = 'eam_send: the operation is not this org''s';
- END IF;
- IF p_wing AND v_unit IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA004', MESSAGE = 'eam_send: the sender sits in no unit';
- END IF;
- IF NOT p_wing THEN
-  v_unit := NULL;
- END IF;
- SELECT h.id, h.current_rev INTO v_head, v_rev
-  FROM public.eam_messages h
-  WHERE h.organization_id = p_org
-  AND h.head_id IS NULL
-  AND h.stood_down_at IS NULL
-  AND h.reach = CASE WHEN p_wing THEN 'wing' ELSE 'org' END
-  AND (NOT p_wing OR h.reach_unit_id = v_unit)
-  AND h.operation_id IS NOT DISTINCT FROM p_operation
-  AND h.created_at > now() - make_interval(secs => p_merge_secs)
-  AND (h.fanned_out_at IS NOT NULL OR h.created_at > now() - make_interval(secs => p_inflight_secs))
-  ORDER BY h.created_at DESC, h.id DESC
-  LIMIT 1
-  FOR UPDATE;
- IF FOUND THEN
-  v_rev := v_rev + 1;
-  INSERT INTO public.eam_messages (organization_id, head_id, kind, rev, sender_id, body, template_key, request_id)
-  VALUES (p_org, v_head, 'update', v_rev, p_sender, p_body, p_template, p_request)
-  RETURNING id INTO v_line;
-  UPDATE public.eam_messages h
-   SET current_rev = v_rev, last_line_at = now()
-   WHERE h.id = v_head AND h.organization_id = p_org AND h.head_id IS NULL;
-  UPDATE public.eam_recipients r
-   SET acked_rev = v_rev
-   WHERE r.eam_id = v_head AND r.organization_id = p_org AND r.user_id = p_sender
-   AND (r.acked_rev IS NULL OR r.acked_rev < v_rev);
-  SELECT h.recipients, h.over_cap INTO v_recips, v_over
-   FROM public.eam_messages h
-   WHERE h.id = v_head AND h.organization_id = p_org;
-  SELECT count(*)::integer INTO v_hour
-   FROM public.eam_messages h
-   WHERE h.organization_id = p_org AND h.head_id IS NULL AND h.created_at > now() - interval '1 hour';
-  RETURN QUERY SELECT v_line, v_head, true, false, v_rev, v_recips, v_over, '{}'::integer[], v_hour;
-  RETURN;
- END IF;
- INSERT INTO public.eam_messages (organization_id, kind, rev, sender_id, body, template_key, request_id,
-          current_rev, last_line_at, recipients, over_cap, reach, reach_unit_id, operation_id)
- VALUES (p_org, 'send', 1, p_sender, p_body, p_template, p_request, 1, now(), 0, 0, CASE WHEN p_wing THEN 'wing' ELSE 'org' END, v_unit, p_operation)
- RETURNING id INTO v_head;
- WITH eligible AS (
-  SELECT e.member_id AS id FROM private.eam_eligible(p_org, p_sender, p_role_ids, v_unit) e
- ), written AS (
-  INSERT INTO public.eam_recipients (eam_id, organization_id, user_id)
-  SELECT v_head, p_org, e.id FROM eligible e ORDER BY e.id LIMIT p_cap
-  RETURNING user_id
- )
- SELECT (SELECT count(*) FROM eligible)::integer,
-   COALESCE((SELECT array_agg(w.user_id ORDER BY w.user_id) FROM written w), '{}'::integer[])
-  INTO v_eligible, v_ids;
- v_recips := cardinality(v_ids);
- IF v_recips = 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA003', MESSAGE = 'eam_send: nobody but the sender receives emergency messages';
- END IF;
- v_over := v_eligible - v_recips;
- INSERT INTO public.eam_recipients (eam_id, organization_id, user_id, acked_rev)
- VALUES (v_head, p_org, p_sender, 1);
- UPDATE public.eam_messages h
-  SET recipients = v_recips, over_cap = v_over
-  WHERE h.id = v_head AND h.organization_id = p_org;
- SELECT count(*)::integer INTO v_hour
-  FROM public.eam_messages h
-  WHERE h.organization_id = p_org AND h.head_id IS NULL AND h.created_at > now() - interval '1 hour';
- RETURN QUERY SELECT v_head, v_head, false, false, 1, v_recips, v_over, v_ids, v_hour;
+IF p_org IS NULL OR p_sender IS NULL OR p_body IS NULL OR p_request IS NULL OR p_role_ids IS NULL
+OR p_cap IS NULL OR p_cap < 1 OR p_merge_secs IS NULL OR p_merge_secs < 0
+OR p_inflight_secs IS NULL OR p_inflight_secs < 0 OR p_wing IS NULL
+OR(p_wing AND p_operation IS NOT NULL)THEN
+RAISE EXCEPTION USING ERRCODE='EA001',MESSAGE='eam_send: an argument is missing or out of range';
+END IF;
+SELECT u.unit_id INTO v_unit FROM public.users u
+WHERE u.id=p_sender AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='EA002',MESSAGE='eam_send: the sender is not a member of this org';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('eam:'||p_org::text,0));
+SELECT l.id,COALESCE(l.head_id,l.id),l.kind,l.rev,l.sender_id
+INTO v_line,v_head,v_kind,v_rev,v_by
+FROM public.eam_messages l
+WHERE l.organization_id=p_org AND l.request_id=p_request;
+IF FOUND THEN
+IF v_kind='stand_down' OR v_by IS DISTINCT FROM p_sender THEN
+RAISE EXCEPTION USING ERRCODE='EA001',MESSAGE='eam_send: the request id belongs to another line';
+END IF;
+SELECT h.recipients,h.over_cap INTO v_recips,v_over
+FROM public.eam_messages h
+WHERE h.id=v_head AND h.organization_id=p_org;
+SELECT count(*)::integer INTO v_hour
+FROM public.eam_messages h
+WHERE h.organization_id=p_org AND h.head_id IS NULL AND h.created_at > now()- interval '1 hour';
+RETURN QUERY SELECT v_line,v_head,v_kind='update',true,v_rev,v_recips,v_over,'{}'::integer[],v_hour;
+RETURN;
+END IF;
+IF p_operation IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.operations o WHERE o.id=p_operation AND o.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='EA001',MESSAGE='eam_send: the operation is not this org''s';
+END IF;
+IF p_wing AND v_unit IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='EA004',MESSAGE='eam_send: the sender sits in no unit';
+END IF;
+IF NOT p_wing THEN
+v_unit:=NULL;
+END IF;
+SELECT h.id,h.current_rev INTO v_head,v_rev
+FROM public.eam_messages h
+WHERE h.organization_id=p_org
+AND h.head_id IS NULL
+AND h.stood_down_at IS NULL
+AND h.reach=CASE WHEN p_wing THEN 'wing' ELSE 'org' END
+AND(NOT p_wing OR h.reach_unit_id=v_unit)
+AND h.operation_id IS NOT DISTINCT FROM p_operation
+AND h.created_at > now()- make_interval(secs=>p_merge_secs)
+AND(h.fanned_out_at IS NOT NULL OR h.created_at > now()- make_interval(secs=>p_inflight_secs))
+ORDER BY h.created_at DESC,h.id DESC
+LIMIT 1
+FOR UPDATE;
+IF FOUND THEN
+v_rev:=v_rev + 1;
+INSERT INTO public.eam_messages(organization_id,head_id,kind,rev,sender_id,body,template_key,request_id)
+VALUES(p_org,v_head,'update',v_rev,p_sender,p_body,p_template,p_request)
+RETURNING id INTO v_line;
+UPDATE public.eam_messages h
+SET current_rev=v_rev,last_line_at=now()
+WHERE h.id=v_head AND h.organization_id=p_org AND h.head_id IS NULL;
+UPDATE public.eam_recipients r
+SET acked_rev=v_rev
+WHERE r.eam_id=v_head AND r.organization_id=p_org AND r.user_id=p_sender
+AND(r.acked_rev IS NULL OR r.acked_rev < v_rev);
+SELECT h.recipients,h.over_cap INTO v_recips,v_over
+FROM public.eam_messages h
+WHERE h.id=v_head AND h.organization_id=p_org;
+SELECT count(*)::integer INTO v_hour
+FROM public.eam_messages h
+WHERE h.organization_id=p_org AND h.head_id IS NULL AND h.created_at > now()- interval '1 hour';
+RETURN QUERY SELECT v_line,v_head,true,false,v_rev,v_recips,v_over,'{}'::integer[],v_hour;
+RETURN;
+END IF;
+INSERT INTO public.eam_messages(organization_id,kind,rev,sender_id,body,template_key,request_id,
+current_rev,last_line_at,recipients,over_cap,reach,reach_unit_id,operation_id)
+VALUES(p_org,'send',1,p_sender,p_body,p_template,p_request,1,now(),0,0,CASE WHEN p_wing THEN 'wing' ELSE 'org' END,v_unit,p_operation)
+RETURNING id INTO v_head;
+WITH eligible AS(
+SELECT e.member_id AS id FROM private.eam_eligible(p_org,p_sender,p_role_ids,v_unit)e
+),written AS(
+INSERT INTO public.eam_recipients(eam_id,organization_id,user_id)
+SELECT v_head,p_org,e.id FROM eligible e ORDER BY e.id LIMIT p_cap
+RETURNING user_id
+)
+SELECT(SELECT count(*)FROM eligible)::integer,
+COALESCE((SELECT array_agg(w.user_id ORDER BY w.user_id)FROM written w),'{}'::integer[])
+INTO v_eligible,v_ids;
+v_recips:=cardinality(v_ids);
+IF v_recips=0 THEN
+RAISE EXCEPTION USING ERRCODE='EA003',MESSAGE='eam_send: nobody but the sender receives emergency messages';
+END IF;
+v_over:=v_eligible - v_recips;
+INSERT INTO public.eam_recipients(eam_id,organization_id,user_id,acked_rev)
+VALUES(v_head,p_org,p_sender,1);
+UPDATE public.eam_messages h
+SET recipients=v_recips,over_cap=v_over
+WHERE h.id=v_head AND h.organization_id=p_org;
+SELECT count(*)::integer INTO v_hour
+FROM public.eam_messages h
+WHERE h.organization_id=p_org AND h.head_id IS NULL AND h.created_at > now()- interval '1 hour';
+RETURN QUERY SELECT v_head,v_head,false,false,1,v_recips,v_over,v_ids,v_hour;
 END
 $$;
 
 CREATE FUNCTION eam_stand_down(p_org uuid, p_head uuid, p_actor int, p_body text, p_request uuid, p_live_secs int) RETURNS TABLE(line_id uuid, rev int, replayed bool, recipient_ids int[]) LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_line uuid;
- v_rev integer;
- v_kind text;
- v_of uuid;
- v_by integer;
- v_ids integer[] := '{}';
+v_line uuid;
+v_rev integer;
+v_kind text;
+v_of uuid;
+v_by integer;
+v_ids integer[]:='{}';
 BEGIN
- IF p_org IS NULL OR p_head IS NULL OR p_actor IS NULL OR p_body IS NULL OR p_request IS NULL
-  OR p_live_secs IS NULL OR p_live_secs < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA001', MESSAGE = 'eam_stand_down: an argument is missing or out of range';
- END IF;
- PERFORM 1 FROM public.users u
-  WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'EA002', MESSAGE = 'eam_stand_down: the actor is not a member of this org';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('eam:' || p_org::text, 0));
- SELECT l.id, l.rev, l.kind, l.head_id, l.sender_id INTO v_line, v_rev, v_kind, v_of, v_by
-  FROM public.eam_messages l
-  WHERE l.organization_id = p_org AND l.request_id = p_request;
- IF FOUND THEN
-  IF v_kind <> 'stand_down' OR v_of IS DISTINCT FROM p_head OR v_by IS DISTINCT FROM p_actor THEN
-   RAISE EXCEPTION USING ERRCODE = 'EA001', MESSAGE = 'eam_stand_down: the request id belongs to another line';
-  END IF;
-  RETURN QUERY SELECT v_line, v_rev, true, '{}'::integer[];
-  RETURN;
- END IF;
- UPDATE public.eam_messages h
-  SET stood_down_at = now(), stood_down_by = p_actor, current_rev = h.current_rev + 1, last_line_at = now()
-  WHERE h.id = p_head
-  AND h.organization_id = p_org
-  AND h.head_id IS NULL
-  AND h.stood_down_at IS NULL
-  AND h.last_line_at > now() - make_interval(secs => p_live_secs)
- RETURNING h.current_rev INTO v_rev;
- IF NOT FOUND THEN
-  RETURN;
- END IF;
- INSERT INTO public.eam_messages (organization_id, head_id, kind, rev, sender_id, body, request_id)
- VALUES (p_org, p_head, 'stand_down', v_rev, p_actor, p_body, p_request)
- RETURNING id INTO v_line;
- UPDATE public.eam_recipients r
-  SET acked_rev = v_rev
-  WHERE r.eam_id = p_head AND r.organization_id = p_org AND r.user_id = p_actor;
- SELECT COALESCE(array_agg(r.user_id ORDER BY r.user_id), '{}'::integer[]) INTO v_ids
-  FROM public.eam_recipients r
-  WHERE r.eam_id = p_head AND r.organization_id = p_org AND r.user_id <> p_actor;
- RETURN QUERY SELECT v_line, v_rev, false, v_ids;
+IF p_org IS NULL OR p_head IS NULL OR p_actor IS NULL OR p_body IS NULL OR p_request IS NULL
+OR p_live_secs IS NULL OR p_live_secs < 0 THEN
+RAISE EXCEPTION USING ERRCODE='EA001',MESSAGE='eam_stand_down: an argument is missing or out of range';
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='EA002',MESSAGE='eam_stand_down: the actor is not a member of this org';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('eam:'||p_org::text,0));
+SELECT l.id,l.rev,l.kind,l.head_id,l.sender_id INTO v_line,v_rev,v_kind,v_of,v_by
+FROM public.eam_messages l
+WHERE l.organization_id=p_org AND l.request_id=p_request;
+IF FOUND THEN
+IF v_kind<>'stand_down' OR v_of IS DISTINCT FROM p_head OR v_by IS DISTINCT FROM p_actor THEN
+RAISE EXCEPTION USING ERRCODE='EA001',MESSAGE='eam_stand_down: the request id belongs to another line';
+END IF;
+RETURN QUERY SELECT v_line,v_rev,true,'{}'::integer[];
+RETURN;
+END IF;
+UPDATE public.eam_messages h
+SET stood_down_at=now(),stood_down_by=p_actor,current_rev=h.current_rev + 1,last_line_at=now()
+WHERE h.id=p_head
+AND h.organization_id=p_org
+AND h.head_id IS NULL
+AND h.stood_down_at IS NULL
+AND h.last_line_at > now()- make_interval(secs=>p_live_secs)
+RETURNING h.current_rev INTO v_rev;
+IF NOT FOUND THEN
+RETURN;
+END IF;
+INSERT INTO public.eam_messages(organization_id,head_id,kind,rev,sender_id,body,request_id)
+VALUES(p_org,p_head,'stand_down',v_rev,p_actor,p_body,p_request)
+RETURNING id INTO v_line;
+UPDATE public.eam_recipients r
+SET acked_rev=v_rev
+WHERE r.eam_id=p_head AND r.organization_id=p_org AND r.user_id=p_actor;
+SELECT COALESCE(array_agg(r.user_id ORDER BY r.user_id),'{}'::integer[])INTO v_ids
+FROM public.eam_recipients r
+WHERE r.eam_id=p_head AND r.organization_id=p_org AND r.user_id<>p_actor;
+RETURN QUERY SELECT v_line,v_rev,false,v_ids;
 END
 $$;
 
 CREATE FUNCTION finance_approve_entry(p_entry_id uuid, p_approver_id int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_account_id bigint;
- v_balance bigint;
- v_amount bigint;
- v_type text;
- v_rows integer;
+v_account_id bigint;
+v_balance bigint;
+v_amount bigint;
+v_type text;
+v_rows integer;
 BEGIN
- SELECT e.account_id INTO v_account_id
-  FROM public.treasury_ledger_entries e
-  WHERE e.id = p_entry_id;
- IF v_account_id IS NULL THEN
-  RETURN 0;
- END IF;
- SELECT a.balance_cached INTO v_balance
-  FROM public.treasury_accounts a
-  WHERE a.id = v_account_id
-  FOR UPDATE;
- UPDATE public.treasury_ledger_entries
-  SET status = 'confirmed',
-   approved_by_user_id = p_approver_id,
-   approved_at = now(),
-   updated_at = now()
-  WHERE id = p_entry_id AND status = 'pending'
-  RETURNING amount, entry_type INTO v_amount, v_type;
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- IF v_rows = 0 THEN
-  RETURN 0;
- END IF;
- IF v_type IN ('withdrawal', 'payout') AND v_amount < 0 AND v_balance + v_amount < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'account_below_zero';
- END IF;
- UPDATE public.treasury_accounts
-  SET balance_cached = balance_cached + v_amount,
-   updated_at = now()
-  WHERE id = v_account_id;
- RETURN 1;
+SELECT e.account_id INTO v_account_id
+FROM public.treasury_ledger_entries e
+WHERE e.id=p_entry_id;
+IF v_account_id IS NULL THEN
+RETURN 0;
+END IF;
+SELECT a.balance_cached INTO v_balance
+FROM public.treasury_accounts a
+WHERE a.id=v_account_id
+FOR UPDATE;
+UPDATE public.treasury_ledger_entries
+SET status='confirmed',
+approved_by_user_id=p_approver_id,
+approved_at=now(),
+updated_at=now()
+WHERE id=p_entry_id AND status='pending'
+RETURNING amount,entry_type INTO v_amount,v_type;
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+IF v_rows=0 THEN
+RETURN 0;
+END IF;
+IF v_type IN('withdrawal','payout')AND v_amount < 0 AND v_balance + v_amount < 0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='account_below_zero';
+END IF;
+UPDATE public.treasury_accounts
+SET balance_cached=balance_cached + v_amount,
+updated_at=now()
+WHERE id=v_account_id;
+RETURN 1;
 END
 $$;
 
 CREATE FUNCTION finance_archive_account(p_org uuid, p_account bigint) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_active boolean;
- v_balance bigint;
+v_active boolean;
+v_balance bigint;
 BEGIN
- IF p_org IS NULL OR p_account IS NULL THEN
-  RETURN 'missing';
- END IF;
- SELECT a.is_active, a.balance_cached INTO v_active, v_balance
-  FROM public.treasury_accounts a
-  WHERE a.id = p_account AND a.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN 'missing';
- END IF;
- IF v_active IS FALSE THEN
-  RETURN 'archived';
- END IF;
- IF v_balance <> 0 THEN
-  RETURN 'balance';
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.treasury_ledger_entries e
-   WHERE e.organization_id = p_org AND e.account_id = p_account AND e.status IN ('pending', 'receivable')
- ) THEN
-  RETURN 'open';
- END IF;
- UPDATE public.treasury_accounts a
-  SET is_active = false, updated_at = now()
-  WHERE a.id = p_account AND a.organization_id = p_org;
- RETURN 'archived';
+IF p_org IS NULL OR p_account IS NULL THEN
+RETURN 'missing';
+END IF;
+SELECT a.is_active,a.balance_cached INTO v_active,v_balance
+FROM public.treasury_accounts a
+WHERE a.id=p_account AND a.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RETURN 'missing';
+END IF;
+IF v_active IS FALSE THEN
+RETURN 'archived';
+END IF;
+IF v_balance<>0 THEN
+RETURN 'balance';
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.account_id=p_account AND e.status IN('pending','receivable')
+)THEN
+RETURN 'open';
+END IF;
+UPDATE public.treasury_accounts a
+SET is_active=false,updated_at=now()
+WHERE a.id=p_account AND a.organization_id=p_org;
+RETURN 'archived';
 END
 $$;
 
 CREATE FUNCTION finance_clear_archived_balance(p_org uuid, p_actor int, p_account bigint, p_balance bigint, p_to bigint, p_reason text, p_counterparty text, p_request uuid) RETURNS TABLE(outcome text, entry_id uuid) LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_reason text;
- v_legs integer;
- v_same integer;
- v_active boolean;
- v_balance bigint;
- v_to_ok boolean;
- v_entry uuid;
+v_now timestamptz:=now();
+v_reason text;
+v_legs integer;
+v_same integer;
+v_active boolean;
+v_balance bigint;
+v_to_ok boolean;
+v_entry uuid;
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_account IS NULL OR p_balance IS NULL OR p_reason IS NULL
-  OR (p_to IS NOT NULL AND p_request IS NULL) OR p_to = p_account THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid;
-  RETURN;
- END IF;
- v_reason := btrim(p_reason, E' \t\r\n');
- IF char_length(v_reason) NOT BETWEEN 1 AND 500
-  OR (p_counterparty IS NOT NULL AND char_length(p_counterparty) > 100) THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid;
-  RETURN;
- END IF;
- PERFORM 1 FROM public.treasury_accounts a
-  WHERE a.id = LEAST(p_account, COALESCE(p_to, p_account)) AND a.organization_id = p_org
-  FOR UPDATE;
- PERFORM 1 FROM public.treasury_accounts a
-  WHERE a.id = GREATEST(p_account, COALESCE(p_to, p_account)) AND a.organization_id = p_org
-  FOR UPDATE;
- IF p_to IS NOT NULL THEN
-  SELECT count(*),
-    count(*) FILTER (WHERE e.entry_type = 'transfer'
-         AND ((e.account_id = p_account AND e.amount = -p_balance)
-         OR (e.account_id = p_to AND e.amount = p_balance)))
-   INTO v_legs, v_same
-   FROM public.treasury_ledger_entries e
-   WHERE e.organization_id = p_org AND e.transfer_group_id = p_request;
-  IF v_legs > 0 THEN
-   RETURN QUERY SELECT (CASE WHEN v_legs = 2 AND v_same = 2 THEN 'moved' ELSE 'refused' END)::text, NULL::uuid;
-   RETURN;
-  END IF;
- END IF;
- SELECT a.is_active, a.balance_cached INTO v_active, v_balance
-  FROM public.treasury_accounts a
-  WHERE a.id = p_account AND a.organization_id = p_org;
- IF NOT FOUND THEN
-  RETURN QUERY SELECT 'missing'::text, NULL::uuid;
-  RETURN;
- END IF;
- IF v_active IS NOT FALSE THEN
-  RETURN QUERY SELECT 'not_archived'::text, NULL::uuid;
-  RETURN;
- END IF;
- IF v_balance <> p_balance OR v_balance = 0 OR (p_to IS NOT NULL AND v_balance < 0) THEN
-  RETURN QUERY SELECT 'changed'::text, NULL::uuid;
-  RETURN;
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.treasury_ledger_entries e
-   WHERE e.organization_id = p_org AND e.account_id = p_account AND e.status IN ('pending', 'receivable')
- ) THEN
-  RETURN QUERY SELECT 'waiting'::text, NULL::uuid;
-  RETURN;
- END IF;
- IF p_to IS NOT NULL THEN
-  SELECT a.is_active INTO v_to_ok
-   FROM public.treasury_accounts a
-   WHERE a.id = p_to AND a.organization_id = p_org;
-  IF v_to_ok IS NOT TRUE THEN
-   RETURN QUERY SELECT 'refused'::text, NULL::uuid;
-   RETURN;
-  END IF;
- END IF;
- PERFORM 1 FROM public.users u
-  WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid;
-  RETURN;
- END IF;
- BEGIN
-  UPDATE public.treasury_accounts a SET is_active = true WHERE a.id = p_account AND a.organization_id = p_org;
-  IF p_to IS NOT NULL THEN
-   INSERT INTO public.treasury_ledger_entries
-     (organization_id, account_id, entry_type, amount, status, category, notes,
-     transfer_group_id, created_by_user_id, approved_by_user_id, approved_at)
-   VALUES (p_org, p_account, 'transfer', -p_balance, 'confirmed', NULL, v_reason, p_request, p_actor, p_actor, v_now),
-     (p_org, p_to, 'transfer', p_balance, 'confirmed', NULL, v_reason, p_request, p_actor, p_actor, v_now);
-   UPDATE public.treasury_accounts a
-    SET balance_cached = a.balance_cached + p_balance, updated_at = v_now
-    WHERE a.id = p_to AND a.organization_id = p_org;
-  ELSE
-   INSERT INTO public.treasury_ledger_entries
-     (organization_id, account_id, entry_type, amount, status, category, notes, counterparty_text,
-     created_by_user_id, approved_by_user_id, approved_at)
-   VALUES (p_org, p_account, 'adjustment', -p_balance, 'confirmed', 'correction', v_reason, p_counterparty,
-     p_actor, p_actor, v_now)
-   RETURNING id INTO v_entry;
-  END IF;
-  UPDATE public.treasury_accounts a
-   SET balance_cached = 0, is_active = false, updated_at = v_now
-   WHERE a.id = p_account AND a.organization_id = p_org;
- EXCEPTION
-  WHEN unique_violation OR check_violation OR foreign_key_violation THEN
-   RETURN QUERY SELECT 'refused'::text, NULL::uuid;
-   RETURN;
- END;
- RETURN QUERY SELECT (CASE WHEN p_to IS NOT NULL THEN 'moved' ELSE 'written_off' END)::text, v_entry;
+IF p_org IS NULL OR p_actor IS NULL OR p_account IS NULL OR p_balance IS NULL OR p_reason IS NULL
+OR(p_to IS NOT NULL AND p_request IS NULL)OR p_to=p_account THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid;
+RETURN;
+END IF;
+v_reason:=btrim(p_reason,E' \t\r\n');
+IF char_length(v_reason)NOT BETWEEN 1 AND 500
+OR(p_counterparty IS NOT NULL AND char_length(p_counterparty)> 100)THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid;
+RETURN;
+END IF;
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.id=LEAST(p_account,COALESCE(p_to,p_account))AND a.organization_id=p_org
+FOR UPDATE;
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.id=GREATEST(p_account,COALESCE(p_to,p_account))AND a.organization_id=p_org
+FOR UPDATE;
+IF p_to IS NOT NULL THEN
+SELECT count(*),
+count(*)FILTER(WHERE e.entry_type='transfer'
+AND((e.account_id=p_account AND e.amount=-p_balance)
+OR(e.account_id=p_to AND e.amount=p_balance)))
+INTO v_legs,v_same
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.transfer_group_id=p_request;
+IF v_legs > 0 THEN
+RETURN QUERY SELECT(CASE WHEN v_legs=2 AND v_same=2 THEN 'moved' ELSE 'refused' END)::text,NULL::uuid;
+RETURN;
+END IF;
+END IF;
+SELECT a.is_active,a.balance_cached INTO v_active,v_balance
+FROM public.treasury_accounts a
+WHERE a.id=p_account AND a.organization_id=p_org;
+IF NOT FOUND THEN
+RETURN QUERY SELECT 'missing'::text,NULL::uuid;
+RETURN;
+END IF;
+IF v_active IS NOT FALSE THEN
+RETURN QUERY SELECT 'not_archived'::text,NULL::uuid;
+RETURN;
+END IF;
+IF v_balance<>p_balance OR v_balance=0 OR(p_to IS NOT NULL AND v_balance < 0)THEN
+RETURN QUERY SELECT 'changed'::text,NULL::uuid;
+RETURN;
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.account_id=p_account AND e.status IN('pending','receivable')
+)THEN
+RETURN QUERY SELECT 'waiting'::text,NULL::uuid;
+RETURN;
+END IF;
+IF p_to IS NOT NULL THEN
+SELECT a.is_active INTO v_to_ok
+FROM public.treasury_accounts a
+WHERE a.id=p_to AND a.organization_id=p_org;
+IF v_to_ok IS NOT TRUE THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid;
+RETURN;
+END IF;
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid;
+RETURN;
+END IF;
+BEGIN
+UPDATE public.treasury_accounts a SET is_active=true WHERE a.id=p_account AND a.organization_id=p_org;
+IF p_to IS NOT NULL THEN
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,category,notes,
+transfer_group_id,created_by_user_id,approved_by_user_id,approved_at)
+VALUES(p_org,p_account,'transfer',-p_balance,'confirmed',NULL,v_reason,p_request,p_actor,p_actor,v_now),
+(p_org,p_to,'transfer',p_balance,'confirmed',NULL,v_reason,p_request,p_actor,p_actor,v_now);
+UPDATE public.treasury_accounts a
+SET balance_cached=a.balance_cached + p_balance,updated_at=v_now
+WHERE a.id=p_to AND a.organization_id=p_org;
+ELSE
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,category,notes,counterparty_text,
+created_by_user_id,approved_by_user_id,approved_at)
+VALUES(p_org,p_account,'adjustment',-p_balance,'confirmed','correction',v_reason,p_counterparty,
+p_actor,p_actor,v_now)
+RETURNING id INTO v_entry;
+END IF;
+UPDATE public.treasury_accounts a
+SET balance_cached=0,is_active=false,updated_at=v_now
+WHERE a.id=p_account AND a.organization_id=p_org;
+EXCEPTION
+WHEN unique_violation OR check_violation OR foreign_key_violation THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid;
+RETURN;
+END;
+RETURN QUERY SELECT(CASE WHEN p_to IS NOT NULL THEN 'moved' ELSE 'written_off' END)::text,v_entry;
 END
 $$;
 
 CREATE FUNCTION finance_commitments(p_org uuid) RETURNS TABLE(entry_type text, source text, source_id text, operation_uuid uuid, entries int, total bigint, oldest timestamptz) LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT e.entry_type,
-   e.source,
-   CASE WHEN e.entry_type = 'payout' AND e.source = 'operation' THEN e.source_id END AS source_id,
-   CASE WHEN e.entry_type = 'payout' AND e.source = 'operation' THEN e.operation_uuid END AS operation_uuid,
-   count(*)::integer AS entries,
-   coalesce(sum(abs(e.amount)), 0)::bigint AS total,
-   min(e.created_at) AS oldest
-  FROM public.treasury_ledger_entries e
-  WHERE e.organization_id = p_org
-  AND e.status = 'pending'
-  AND e.entry_type IN ('withdrawal', 'payout')
-  GROUP BY 1, 2, 3, 4
-  ORDER BY min(e.created_at), 1, 2, 3
+SELECT e.entry_type,
+e.source,
+CASE WHEN e.entry_type='payout' AND e.source='operation' THEN e.source_id END AS source_id,
+CASE WHEN e.entry_type='payout' AND e.source='operation' THEN e.operation_uuid END AS operation_uuid,
+count(*)::integer AS entries,
+coalesce(sum(abs(e.amount)),0)::bigint AS total,
+min(e.created_at)AS oldest
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org
+AND e.status='pending'
+AND e.entry_type IN('withdrawal','payout')
+GROUP BY 1,2,3,4
+ORDER BY min(e.created_at),1,2,3
 $$;
 
 CREATE FUNCTION finance_drift_check(p_org uuid, p_after bigint, p_limit int) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 500), 1), 500);
- v_ids bigint[];
- v_out jsonb;
+v_now timestamptz:=now();
+v_limit integer:=LEAST(GREATEST(COALESCE(p_limit,500),1),500);
+v_ids bigint[];
+v_out jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RETURN NULL;
- END IF;
- SELECT array_agg(p.id ORDER BY p.id) INTO v_ids
-  FROM (SELECT a.id FROM public.treasury_accounts a
-    WHERE a.organization_id = p_org AND (p_after IS NULL OR a.id > p_after)
-    ORDER BY a.id
-    LIMIT v_limit
-    FOR NO KEY UPDATE) AS p;
- IF v_ids IS NULL THEN
-  RETURN jsonb_build_object('last_id', NULL, 'checked', 0, 'faults', '[]'::jsonb, 'cleared', '[]'::jsonb);
- END IF;
- WITH s AS (
-  SELECT a.id, a.balance_cached AS cached,
-    COALESCE((SELECT sum(e.amount) FROM public.treasury_ledger_entries e
-       WHERE e.account_id = a.id AND e.status IN ('confirmed', 'reversed')), 0)::bigint AS computed,
-    a.drift_seen_at IS NOT NULL AS was_seen
-   FROM public.treasury_accounts a
-   WHERE a.organization_id = p_org AND a.id = ANY (v_ids)
- ), u AS (
-  UPDATE public.treasury_accounts a
-   SET drift_checked_at = v_now,
-    drift_seen_at = CASE WHEN s.cached = s.computed THEN NULL WHEN s.was_seen THEN a.drift_seen_at ELSE v_now END,
-    drift_cached = CASE WHEN s.cached = s.computed THEN NULL ELSE s.cached END,
-    drift_computed = CASE WHEN s.cached = s.computed THEN NULL ELSE s.computed END
-   FROM s
-   WHERE a.id = s.id AND a.organization_id = p_org
-  RETURNING a.id, s.cached, s.computed, s.was_seen
- )
- SELECT jsonb_build_object(
-    'last_id', max(u.id),
-    'checked', count(*),
-    'faults', COALESCE(jsonb_agg(jsonb_build_object('account_id', u.id, 'cached', u.cached, 'computed', u.computed,
-                'newly_seen', NOT u.was_seen) ORDER BY u.id)
-         FILTER (WHERE u.cached <> u.computed), '[]'::jsonb),
-    'cleared', COALESCE(jsonb_agg(u.id ORDER BY u.id) FILTER (WHERE u.cached = u.computed AND u.was_seen), '[]'::jsonb))
-  INTO v_out
-  FROM u;
- RETURN v_out;
+IF p_org IS NULL THEN
+RETURN NULL;
+END IF;
+SELECT array_agg(p.id ORDER BY p.id)INTO v_ids
+FROM(SELECT a.id FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND(p_after IS NULL OR a.id > p_after)
+ORDER BY a.id
+LIMIT v_limit
+FOR NO KEY UPDATE)AS p;
+IF v_ids IS NULL THEN
+RETURN jsonb_build_object('last_id',NULL,'checked',0,'faults','[]'::jsonb,'cleared','[]'::jsonb);
+END IF;
+WITH s AS(
+SELECT a.id,a.balance_cached AS cached,
+COALESCE((SELECT sum(e.amount)FROM public.treasury_ledger_entries e
+WHERE e.account_id=a.id AND e.status IN('confirmed','reversed')),0)::bigint AS computed,
+a.drift_seen_at IS NOT NULL AS was_seen
+FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND a.id=ANY(v_ids)
+),u AS(
+UPDATE public.treasury_accounts a
+SET drift_checked_at=v_now,
+drift_seen_at=CASE WHEN s.cached=s.computed THEN NULL WHEN s.was_seen THEN a.drift_seen_at ELSE v_now END,
+drift_cached=CASE WHEN s.cached=s.computed THEN NULL ELSE s.cached END,
+drift_computed=CASE WHEN s.cached=s.computed THEN NULL ELSE s.computed END
+FROM s
+WHERE a.id=s.id AND a.organization_id=p_org
+RETURNING a.id,s.cached,s.computed,s.was_seen
+)
+SELECT jsonb_build_object(
+'last_id',max(u.id),
+'checked',count(*),
+'faults',COALESCE(jsonb_agg(jsonb_build_object('account_id',u.id,'cached',u.cached,'computed',u.computed,
+'newly_seen',NOT u.was_seen)ORDER BY u.id)
+FILTER(WHERE u.cached<>u.computed),'[]'::jsonb),
+'cleared',COALESCE(jsonb_agg(u.id ORDER BY u.id)FILTER(WHERE u.cached=u.computed AND u.was_seen),'[]'::jsonb))
+INTO v_out
+FROM u;
+RETURN v_out;
 END
 $$;
 
 CREATE FUNCTION finance_file_statement(p_org uuid, p_actor int, p_handle text, p_ledger_total bigint, p_typed bigint, p_reason text, p_notes text, p_account bigint, p_request uuid) RETURNS TABLE(outcome text, statement_id uuid, entry_id uuid) LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz;
- v_key text;
- v_prior record;
- v_accounts jsonb;
- v_ledger bigint;
- v_n integer;
- v_count integer;
- v_diff bigint;
- v_balance bigint;
- v_entry uuid;
- v_id uuid;
+v_now timestamptz;
+v_key text;
+v_prior record;
+v_accounts jsonb;
+v_ledger bigint;
+v_n integer;
+v_count integer;
+v_diff bigint;
+v_balance bigint;
+v_entry uuid;
+v_id uuid;
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_handle IS NULL OR p_ledger_total IS NULL OR p_typed IS NULL OR p_request IS NULL
-  OR p_handle !~ '^[A-Za-z0-9_-]{1,60}$' OR p_typed < 0
-  OR (p_reason IS NOT NULL AND p_reason NOT IN ('unrecorded_spend', 'deposit_never_arrived', 'game_reset', 'unknown'))
-  OR (p_notes IS NOT NULL AND char_length(p_notes) NOT BETWEEN 1 AND 500) THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- v_key := lower(p_handle);
- PERFORM 1 FROM public.treasury_accounts a
-  WHERE a.organization_id = p_org AND lower(a.game_handle) = v_key
-  ORDER BY a.id
-  FOR UPDATE;
- v_now := clock_timestamp();
- SELECT s.id, s.game_handle, s.ledger_total, s.typed_total, s.reason, s.difference, s.correction_entry_id
-  INTO v_prior
-  FROM public.treasury_statements s
-  WHERE s.organization_id = p_org AND s.request_id = p_request;
- IF FOUND THEN
-  IF lower(v_prior.game_handle) = v_key AND v_prior.ledger_total = p_ledger_total AND v_prior.typed_total = p_typed
-   AND v_prior.reason IS NOT DISTINCT FROM p_reason THEN
-   RETURN QUERY SELECT (CASE WHEN v_prior.difference = 0 THEN 'agreed' ELSE 'corrected' END)::text, v_prior.id, v_prior.correction_entry_id;
-  ELSE
-   RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  END IF;
-  RETURN;
- END IF;
- SELECT COALESCE(jsonb_agg(jsonb_build_object('id', a.id, 'balance', a.balance_cached) ORDER BY a.id), '[]'::jsonb),
-   COALESCE(sum(a.balance_cached), 0)::bigint, count(*)::integer
-  INTO v_accounts, v_ledger, v_n
-  FROM public.treasury_accounts a
-  WHERE a.organization_id = p_org AND lower(a.game_handle) = v_key AND (a.is_active OR a.balance_cached <> 0);
- IF v_n = 0 THEN
-  RETURN QUERY SELECT 'missing'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.treasury_accounts a
-   WHERE a.organization_id = p_org AND lower(a.game_handle) = v_key AND (a.is_active OR a.balance_cached <> 0)
-   AND a.balance_cached <> COALESCE((SELECT sum(e.amount) FROM public.treasury_ledger_entries e
-            WHERE e.account_id = a.id AND e.status IN ('confirmed', 'reversed')), 0)
- ) THEN
-  RETURN QUERY SELECT 'drift'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF v_ledger <> p_ledger_total THEN
-  RETURN QUERY SELECT 'changed'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- PERFORM 1 FROM public.users u
-  WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- SELECT count(*)::integer INTO v_count
-  FROM public.treasury_ledger_entries e
-  WHERE e.organization_id = p_org AND e.status IN ('confirmed', 'reversed')
-  AND e.account_id IN (SELECT (x.e ->> 'id')::bigint FROM jsonb_array_elements(v_accounts) AS x(e));
- v_diff := p_typed - v_ledger;
- IF v_diff = 0 THEN
-  IF p_reason IS NOT NULL THEN
-   RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-   RETURN;
-  END IF;
-  BEGIN
-   INSERT INTO public.treasury_statements
-     (organization_id, request_id, game_handle, accounts, entry_count, ledger_total, typed_total, difference,
-     filed_by, filed_at)
-   VALUES (p_org, p_request, p_handle, v_accounts, v_count, v_ledger, p_typed, 0, p_actor, v_now)
-   RETURNING id INTO v_id;
-  EXCEPTION
-   WHEN unique_violation OR check_violation OR foreign_key_violation THEN
-    RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-    RETURN;
-  END;
-  RETURN QUERY SELECT 'agreed'::text, v_id, NULL::uuid;
-  RETURN;
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.treasury_ledger_entries e
-   WHERE e.organization_id = p_org AND e.status IN ('pending', 'receivable')
-   AND e.account_id IN (SELECT a.id FROM public.treasury_accounts a
-         WHERE a.organization_id = p_org AND lower(a.game_handle) = v_key)
- ) THEN
-  RETURN QUERY SELECT 'waiting'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF p_reason IS NULL THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.treasury_accounts a
-     WHERE a.organization_id = p_org AND lower(a.game_handle) = v_key AND a.is_active) THEN
-  RETURN QUERY SELECT 'no_account'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF p_account IS NULL THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- SELECT a.balance_cached INTO v_balance
-  FROM public.treasury_accounts a
-  WHERE a.id = p_account AND a.organization_id = p_org AND lower(a.game_handle) = v_key AND a.is_active;
- IF NOT FOUND THEN
-  RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- IF v_balance + v_diff < 0 THEN
-  RETURN QUERY SELECT 'short'::text, NULL::uuid, NULL::uuid;
-  RETURN;
- END IF;
- BEGIN
-  INSERT INTO public.treasury_ledger_entries
-    (organization_id, account_id, entry_type, amount, status, category, notes,
-    created_by_user_id, approved_by_user_id, approved_at)
-  VALUES (p_org, p_account, 'adjustment', v_diff, 'confirmed', 'correction', p_notes, p_actor, p_actor, v_now)
-  RETURNING id INTO v_entry;
-  UPDATE public.treasury_accounts a
-   SET balance_cached = a.balance_cached + v_diff, updated_at = v_now
-   WHERE a.id = p_account AND a.organization_id = p_org;
-  INSERT INTO public.treasury_statements
-    (organization_id, request_id, game_handle, accounts, entry_count, ledger_total, typed_total, difference,
-    reason, correction_account_id, correction_entry_id, filed_by, filed_at)
-  VALUES (p_org, p_request, p_handle, v_accounts, v_count, v_ledger, p_typed, v_diff,
-    p_reason, p_account, v_entry, p_actor, v_now)
-  RETURNING id INTO v_id;
- EXCEPTION
-  WHEN unique_violation OR check_violation OR foreign_key_violation THEN
-   RETURN QUERY SELECT 'refused'::text, NULL::uuid, NULL::uuid;
-   RETURN;
- END;
- RETURN QUERY SELECT 'corrected'::text, v_id, v_entry;
+IF p_org IS NULL OR p_actor IS NULL OR p_handle IS NULL OR p_ledger_total IS NULL OR p_typed IS NULL OR p_request IS NULL
+OR p_handle !~ '^[A-Za-z0-9_-]{1,60}$' OR p_typed < 0
+OR(p_reason IS NOT NULL AND p_reason NOT IN('unrecorded_spend','deposit_never_arrived','game_reset','unknown'))
+OR(p_notes IS NOT NULL AND char_length(p_notes)NOT BETWEEN 1 AND 500)THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+v_key:=lower(p_handle);
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND lower(a.game_handle)=v_key
+ORDER BY a.id
+FOR UPDATE;
+v_now:=clock_timestamp();
+SELECT s.id,s.game_handle,s.ledger_total,s.typed_total,s.reason,s.difference,s.correction_entry_id
+INTO v_prior
+FROM public.treasury_statements s
+WHERE s.organization_id=p_org AND s.request_id=p_request;
+IF FOUND THEN
+IF lower(v_prior.game_handle)=v_key AND v_prior.ledger_total=p_ledger_total AND v_prior.typed_total=p_typed
+AND v_prior.reason IS NOT DISTINCT FROM p_reason THEN
+RETURN QUERY SELECT(CASE WHEN v_prior.difference=0 THEN 'agreed' ELSE 'corrected' END)::text,v_prior.id,v_prior.correction_entry_id;
+ELSE
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+END IF;
+RETURN;
+END IF;
+SELECT COALESCE(jsonb_agg(jsonb_build_object('id',a.id,'balance',a.balance_cached)ORDER BY a.id),'[]'::jsonb),
+COALESCE(sum(a.balance_cached),0)::bigint,count(*)::integer
+INTO v_accounts,v_ledger,v_n
+FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND lower(a.game_handle)=v_key AND(a.is_active OR a.balance_cached<>0);
+IF v_n=0 THEN
+RETURN QUERY SELECT 'missing'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND lower(a.game_handle)=v_key AND(a.is_active OR a.balance_cached<>0)
+AND a.balance_cached<>COALESCE((SELECT sum(e.amount)FROM public.treasury_ledger_entries e
+WHERE e.account_id=a.id AND e.status IN('confirmed','reversed')),0)
+)THEN
+RETURN QUERY SELECT 'drift'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF v_ledger<>p_ledger_total THEN
+RETURN QUERY SELECT 'changed'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+SELECT count(*)::integer INTO v_count
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.status IN('confirmed','reversed')
+AND e.account_id IN(SELECT(x.e ->> 'id')::bigint FROM jsonb_array_elements(v_accounts)AS x(e));
+v_diff:=p_typed - v_ledger;
+IF v_diff=0 THEN
+IF p_reason IS NOT NULL THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+BEGIN
+INSERT INTO public.treasury_statements
+(organization_id,request_id,game_handle,accounts,entry_count,ledger_total,typed_total,difference,
+filed_by,filed_at)
+VALUES(p_org,p_request,p_handle,v_accounts,v_count,v_ledger,p_typed,0,p_actor,v_now)
+RETURNING id INTO v_id;
+EXCEPTION
+WHEN unique_violation OR check_violation OR foreign_key_violation THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END;
+RETURN QUERY SELECT 'agreed'::text,v_id,NULL::uuid;
+RETURN;
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.status IN('pending','receivable')
+AND e.account_id IN(SELECT a.id FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND lower(a.game_handle)=v_key)
+)THEN
+RETURN QUERY SELECT 'waiting'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF p_reason IS NULL THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.treasury_accounts a
+WHERE a.organization_id=p_org AND lower(a.game_handle)=v_key AND a.is_active)THEN
+RETURN QUERY SELECT 'no_account'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF p_account IS NULL THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+SELECT a.balance_cached INTO v_balance
+FROM public.treasury_accounts a
+WHERE a.id=p_account AND a.organization_id=p_org AND lower(a.game_handle)=v_key AND a.is_active;
+IF NOT FOUND THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+IF v_balance + v_diff < 0 THEN
+RETURN QUERY SELECT 'short'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END IF;
+BEGIN
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,category,notes,
+created_by_user_id,approved_by_user_id,approved_at)
+VALUES(p_org,p_account,'adjustment',v_diff,'confirmed','correction',p_notes,p_actor,p_actor,v_now)
+RETURNING id INTO v_entry;
+UPDATE public.treasury_accounts a
+SET balance_cached=a.balance_cached + v_diff,updated_at=v_now
+WHERE a.id=p_account AND a.organization_id=p_org;
+INSERT INTO public.treasury_statements
+(organization_id,request_id,game_handle,accounts,entry_count,ledger_total,typed_total,difference,
+reason,correction_account_id,correction_entry_id,filed_by,filed_at)
+VALUES(p_org,p_request,p_handle,v_accounts,v_count,v_ledger,p_typed,v_diff,
+p_reason,p_account,v_entry,p_actor,v_now)
+RETURNING id INTO v_id;
+EXCEPTION
+WHEN unique_violation OR check_violation OR foreign_key_violation THEN
+RETURN QUERY SELECT 'refused'::text,NULL::uuid,NULL::uuid;
+RETURN;
+END;
+RETURN QUERY SELECT 'corrected'::text,v_id,v_entry;
 END
 $$;
 
 CREATE FUNCTION finance_ledger_search(p_org uuid, p_viewer int, p_scope text, p_ops uuid[], p_pattern text, p_members int[]) RETURNS SETOF treasury_ledger_entries LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT e.*
-  FROM public.treasury_ledger_entries e
-  WHERE p_org IS NOT NULL
-  AND e.organization_id = p_org
-  AND p_pattern IS NOT NULL AND p_pattern <> ''
-  AND (e.memo ~* p_pattern
-   OR e.notes ~* p_pattern
-   OR e.counterparty_text ~* p_pattern
-   OR e.counterparty_user_id = ANY (COALESCE(p_members, '{}'::integer[])))
-  AND CASE p_scope
-    WHEN 'desk' THEN true
-    WHEN 'every' THEN e.operation_uuid IS NOT NULL
-     OR (e.operation_uuid IS NULL AND (e.source IS NULL OR e.source <> 'operation' OR e.source_id IS NULL))
-     OR e.counterparty_user_id = p_viewer
-    WHEN 'some' THEN (e.operation_uuid IS NULL AND (e.source IS NULL OR e.source <> 'operation' OR e.source_id IS NULL))
-     OR e.counterparty_user_id = p_viewer
-     OR e.operation_uuid = ANY (COALESCE(p_ops, '{}'::uuid[]))
-    ELSE false
-   END
+SELECT e.*
+FROM public.treasury_ledger_entries e
+WHERE p_org IS NOT NULL
+AND e.organization_id=p_org
+AND p_pattern IS NOT NULL AND p_pattern<>''
+AND(e.memo ~* p_pattern
+OR e.notes ~* p_pattern
+OR e.counterparty_text ~* p_pattern
+OR e.counterparty_user_id=ANY(COALESCE(p_members,'{}'::integer[])))
+AND CASE p_scope
+WHEN 'desk' THEN true
+WHEN 'every' THEN e.operation_uuid IS NOT NULL
+OR(e.operation_uuid IS NULL AND(e.source IS NULL OR e.source<>'operation' OR e.source_id IS NULL))
+OR e.counterparty_user_id=p_viewer
+WHEN 'some' THEN(e.operation_uuid IS NULL AND(e.source IS NULL OR e.source<>'operation' OR e.source_id IS NULL))
+OR e.counterparty_user_id=p_viewer
+OR e.operation_uuid=ANY(COALESCE(p_ops,'{}'::uuid[]))
+ELSE false
+END
 $$;
 
 CREATE FUNCTION finance_overview_stats(p_org_id uuid) RETURNS TABLE(pending_deposits_count bigint, pending_deposits_amount numeric, pending_withdrawals_count bigint, pending_withdrawals_amount numeric, thirty_day_net numeric) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- RETURN QUERY
- SELECT p.dep_n, p.dep_sum, p.out_n, p.out_sum, b.net
-  FROM (SELECT
-    COUNT(*) FILTER (WHERE e.entry_type = 'deposit')::bigint AS dep_n,
-    COALESCE(SUM(ABS(e.amount)) FILTER (WHERE e.entry_type = 'deposit'), 0) AS dep_sum,
-    COUNT(*) FILTER (WHERE e.entry_type IN ('withdrawal', 'payout'))::bigint AS out_n,
-    COALESCE(SUM(ABS(e.amount)) FILTER (WHERE e.entry_type IN ('withdrawal', 'payout')), 0) AS out_sum
-    FROM public.treasury_ledger_entries e
-    WHERE e.organization_id = p_org_id AND e.status = 'pending') p,
-   (SELECT COALESCE(SUM(e.amount), 0) AS net
-    FROM public.treasury_ledger_entries e
-    WHERE e.organization_id = p_org_id AND e.status IN ('confirmed', 'reversed')
-    AND e.approved_at >= now() - interval '30 days') b;
+RETURN QUERY
+SELECT p.dep_n,p.dep_sum,p.out_n,p.out_sum,b.net
+FROM(SELECT
+COUNT(*)FILTER(WHERE e.entry_type='deposit')::bigint AS dep_n,
+COALESCE(SUM(ABS(e.amount))FILTER(WHERE e.entry_type='deposit'),0)AS dep_sum,
+COUNT(*)FILTER(WHERE e.entry_type IN('withdrawal','payout'))::bigint AS out_n,
+COALESCE(SUM(ABS(e.amount))FILTER(WHERE e.entry_type IN('withdrawal','payout')),0)AS out_sum
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org_id AND e.status='pending')p,
+(SELECT COALESCE(SUM(e.amount),0)AS net
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org_id AND e.status IN('confirmed','reversed')
+AND e.approved_at>=now()- interval '30 days')b;
 END
 $$;
 
 CREATE FUNCTION finance_recompute_balance(p_org uuid, p_account bigint, p_cached bigint, p_computed bigint) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_cached bigint;
- v_computed bigint;
+v_cached bigint;
+v_computed bigint;
 BEGIN
- IF p_org IS NULL OR p_account IS NULL OR p_cached IS NULL OR p_computed IS NULL THEN
-  RETURN 'refused';
- END IF;
- PERFORM 1 FROM public.treasury_accounts a WHERE a.id = p_account AND a.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN 'missing';
- END IF;
- SELECT a.balance_cached,
-   COALESCE((SELECT sum(e.amount) FROM public.treasury_ledger_entries e
-      WHERE e.account_id = a.id AND e.status IN ('confirmed', 'reversed')), 0)::bigint
-  INTO v_cached, v_computed
-  FROM public.treasury_accounts a
-  WHERE a.id = p_account AND a.organization_id = p_org;
- IF v_cached <> p_cached OR v_computed <> p_computed THEN
-  RETURN 'changed';
- END IF;
- IF v_cached = v_computed THEN
-  UPDATE public.treasury_accounts a
-   SET drift_seen_at = NULL, drift_cached = NULL, drift_computed = NULL
-   WHERE a.id = p_account AND a.organization_id = p_org AND a.drift_seen_at IS NOT NULL;
-  RETURN 'agrees';
- END IF;
- UPDATE public.treasury_accounts a
-  SET balance_cached = v_computed,
-   drift_checked_at = now(), drift_seen_at = NULL, drift_cached = NULL, drift_computed = NULL
-  WHERE a.id = p_account AND a.organization_id = p_org;
- RETURN 'recomputed';
+IF p_org IS NULL OR p_account IS NULL OR p_cached IS NULL OR p_computed IS NULL THEN
+RETURN 'refused';
+END IF;
+PERFORM 1 FROM public.treasury_accounts a WHERE a.id=p_account AND a.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RETURN 'missing';
+END IF;
+SELECT a.balance_cached,
+COALESCE((SELECT sum(e.amount)FROM public.treasury_ledger_entries e
+WHERE e.account_id=a.id AND e.status IN('confirmed','reversed')),0)::bigint
+INTO v_cached,v_computed
+FROM public.treasury_accounts a
+WHERE a.id=p_account AND a.organization_id=p_org;
+IF v_cached<>p_cached OR v_computed<>p_computed THEN
+RETURN 'changed';
+END IF;
+IF v_cached=v_computed THEN
+UPDATE public.treasury_accounts a
+SET drift_seen_at=NULL,drift_cached=NULL,drift_computed=NULL
+WHERE a.id=p_account AND a.organization_id=p_org AND a.drift_seen_at IS NOT NULL;
+RETURN 'agrees';
+END IF;
+UPDATE public.treasury_accounts a
+SET balance_cached=v_computed,
+drift_checked_at=now(),drift_seen_at=NULL,drift_cached=NULL,drift_computed=NULL
+WHERE a.id=p_account AND a.organization_id=p_org;
+RETURN 'recomputed';
 END
 $$;
 
 CREATE FUNCTION finance_reconcile_balances(p_org uuid) RETURNS TABLE(account_id bigint, cached bigint, computed bigint, delta bigint) LANGUAGE sql SET search_path = '' AS $$
- SELECT
-  a.id,
-  a.balance_cached,
-  COALESCE(SUM(e.amount) FILTER (WHERE e.status IN ('confirmed', 'reversed')), 0)::bigint,
-  (a.balance_cached - COALESCE(SUM(e.amount) FILTER (WHERE e.status IN ('confirmed', 'reversed')), 0))::bigint
- FROM public.treasury_accounts a
- LEFT JOIN public.treasury_ledger_entries e ON e.account_id = a.id
- WHERE a.organization_id = p_org
- GROUP BY a.id, a.balance_cached
- HAVING a.balance_cached <> COALESCE(SUM(e.amount) FILTER (WHERE e.status IN ('confirmed', 'reversed')), 0);
+SELECT
+a.id,
+a.balance_cached,
+COALESCE(SUM(e.amount)FILTER(WHERE e.status IN('confirmed','reversed')),0)::bigint,
+(a.balance_cached - COALESCE(SUM(e.amount)FILTER(WHERE e.status IN('confirmed','reversed')),0))::bigint
+FROM public.treasury_accounts a
+LEFT JOIN public.treasury_ledger_entries e ON e.account_id=a.id
+WHERE a.organization_id=p_org
+GROUP BY a.id,a.balance_cached
+HAVING a.balance_cached<>COALESCE(SUM(e.amount)FILTER(WHERE e.status IN('confirmed','reversed')),0);
 $$;
 
 CREATE FUNCTION finance_reject_entry(p_entry_id uuid, p_approver_id int, p_reason text) RETURNS int LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
- v_rows integer;
+v_rows integer;
 BEGIN
- UPDATE public.treasury_ledger_entries
-  SET status = 'rejected',
-   approved_by_user_id = p_approver_id,
-   approved_at = now(),
-   notes = COALESCE(notes, '') ||
-         CASE WHEN p_reason IS NOT NULL AND p_reason <> ''
-          THEN E'\n[rejected] ' || p_reason
-          ELSE '' END,
-   updated_at = now()
-  WHERE id = p_entry_id AND status = 'pending';
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- RETURN v_rows;
+UPDATE public.treasury_ledger_entries
+SET status='rejected',
+approved_by_user_id=p_approver_id,
+approved_at=now(),
+notes=COALESCE(notes,'')||
+CASE WHEN p_reason IS NOT NULL AND p_reason<>''
+THEN E'\n[rejected] '||p_reason
+ELSE '' END,
+updated_at=now()
+WHERE id=p_entry_id AND status='pending';
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+RETURN v_rows;
 END;
 $$;
 
 CREATE FUNCTION finance_reverse_entry(p_entry_id uuid, p_actor_id int, p_reason text) RETURNS uuid LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
- v_orig public.treasury_ledger_entries;
- v_new_id uuid;
- v_rows integer;
+v_orig public.treasury_ledger_entries;
+v_new_id uuid;
+v_rows integer;
 BEGIN
- SELECT * INTO v_orig
- FROM public.treasury_ledger_entries
- WHERE id = p_entry_id;
- IF NOT FOUND THEN
-  RAISE EXCEPTION 'Entry % not found', p_entry_id;
- END IF;
- IF v_orig.status <> 'confirmed' THEN
-  RAISE EXCEPTION 'Only confirmed entries may be reversed (status=%)', v_orig.status;
- END IF;
- PERFORM 1 FROM public.treasury_accounts WHERE id = v_orig.account_id FOR UPDATE;
- UPDATE public.treasury_ledger_entries
-  SET status = 'reversed',
-   updated_at = now()
-  WHERE id = p_entry_id AND status = 'confirmed';
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- IF v_rows = 0 THEN
-  RAISE EXCEPTION 'Entry % was no longer in confirmed state', p_entry_id;
- END IF;
- INSERT INTO public.treasury_ledger_entries (
-  organization_id, account_id, entry_type, amount, status,
-  memo, counterparty_user_id, counterparty_text,
-  operation_id, related_inventory_id, related_entry_id,
-  created_by_user_id, approved_by_user_id, approved_at, notes
- ) VALUES (
-  v_orig.organization_id,
-  v_orig.account_id,
-  'adjustment',
-  -v_orig.amount,
-  'confirmed',
-  v_orig.memo,
-  v_orig.counterparty_user_id,
-  v_orig.counterparty_text,
-  v_orig.operation_id,
-  v_orig.related_inventory_id,
-  p_entry_id,
-  p_actor_id,
-  p_actor_id,
-  now(),
-  CASE WHEN p_reason IS NOT NULL AND p_reason <> ''
-    THEN '[reversal] ' || p_reason
-    ELSE '[reversal]' END
- )
- RETURNING id INTO v_new_id;
- UPDATE public.treasury_accounts
-  SET balance_cached = balance_cached - v_orig.amount,
-   updated_at = now()
-  WHERE id = v_orig.account_id;
- RETURN v_new_id;
+SELECT * INTO v_orig
+FROM public.treasury_ledger_entries
+WHERE id=p_entry_id;
+IF NOT FOUND THEN
+RAISE EXCEPTION 'Entry % not found',p_entry_id;
+END IF;
+IF v_orig.status<>'confirmed' THEN
+RAISE EXCEPTION 'Only confirmed entries may be reversed (status=%)',v_orig.status;
+END IF;
+PERFORM 1 FROM public.treasury_accounts WHERE id=v_orig.account_id FOR UPDATE;
+UPDATE public.treasury_ledger_entries
+SET status='reversed',
+updated_at=now()
+WHERE id=p_entry_id AND status='confirmed';
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+IF v_rows=0 THEN
+RAISE EXCEPTION 'Entry % was no longer in confirmed state',p_entry_id;
+END IF;
+INSERT INTO public.treasury_ledger_entries(
+organization_id,account_id,entry_type,amount,status,
+memo,counterparty_user_id,counterparty_text,
+operation_id,related_inventory_id,related_entry_id,
+created_by_user_id,approved_by_user_id,approved_at,notes
+)VALUES(
+v_orig.organization_id,
+v_orig.account_id,
+'adjustment',
+-v_orig.amount,
+'confirmed',
+v_orig.memo,
+v_orig.counterparty_user_id,
+v_orig.counterparty_text,
+v_orig.operation_id,
+v_orig.related_inventory_id,
+p_entry_id,
+p_actor_id,
+p_actor_id,
+now(),
+CASE WHEN p_reason IS NOT NULL AND p_reason<>''
+THEN '[reversal] '||p_reason
+ELSE '[reversal]' END
+)
+RETURNING id INTO v_new_id;
+UPDATE public.treasury_accounts
+SET balance_cached=balance_cached - v_orig.amount,
+updated_at=now()
+WHERE id=v_orig.account_id;
+RETURN v_new_id;
 END;
 $$;
 
 CREATE FUNCTION finance_rollup(p_org uuid, p_since timestamptz, p_bucket text) RETURNS TABLE(bucket date, category text, money_in bigint, money_out bigint, entries int) LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT CASE p_bucket
-    WHEN 'week'  THEN date_trunc('week', e.approved_at AT TIME ZONE 'UTC')::date
-    WHEN 'month' THEN date_trunc('month', e.approved_at AT TIME ZONE 'UTC')::date
-    ELSE (greatest(p_since, now() - interval '400 days') AT TIME ZONE 'UTC')::date
-   END AS bucket,
-   e.category,
-   coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint AS money_in,
-   coalesce(sum(-e.amount) FILTER (WHERE e.amount < 0), 0)::bigint AS money_out,
-   count(*)::integer AS entries
-  FROM public.treasury_ledger_entries e
-  WHERE e.organization_id = p_org
-  AND p_bucket IN ('none', 'week', 'month')
-  AND e.status IN ('confirmed', 'reversed')
-  AND e.entry_type <> 'transfer'
-  AND e.approved_at >= greatest(p_since, now() - interval '400 days')
-  GROUP BY 1, 2
-  ORDER BY 1, 2
+SELECT CASE p_bucket
+WHEN 'week' THEN date_trunc('week',e.approved_at AT TIME ZONE 'UTC')::date
+WHEN 'month' THEN date_trunc('month',e.approved_at AT TIME ZONE 'UTC')::date
+ELSE(greatest(p_since,now()- interval '400 days')AT TIME ZONE 'UTC')::date
+END AS bucket,
+e.category,
+coalesce(sum(e.amount)FILTER(WHERE e.amount > 0),0)::bigint AS money_in,
+coalesce(sum(-e.amount)FILTER(WHERE e.amount < 0),0)::bigint AS money_out,
+count(*)::integer AS entries
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org
+AND p_bucket IN('none','week','month')
+AND e.status IN('confirmed','reversed')
+AND e.entry_type<>'transfer'
+AND e.approved_at>=greatest(p_since,now()- interval '400 days')
+GROUP BY 1,2
+ORDER BY 1,2
 $$;
 
 CREATE FUNCTION finance_settle_operation(p_org uuid, p_operation uuid, p_actor int, p_account bigint, p_expect jsonb, p_costs jsonb, p_payouts jsonb) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_group uuid := gen_random_uuid();
- v_uec bigint;
- v_costs bigint;
- v_mode text;
- v_start timestamptz;
- v_end timestamptz;
- v_ready timestamptz;
- v_members jsonb;
- v_n integer;
- v_sum numeric;
- v_basis jsonb := NULLIF(p_expect -> 'basis', 'null'::jsonb);
- v_closed jsonb;
- v_pct integer;
- v_per bigint;
+v_now timestamptz:=now();
+v_group uuid:=gen_random_uuid();
+v_uec bigint;
+v_costs bigint;
+v_mode text;
+v_start timestamptz;
+v_end timestamptz;
+v_ready timestamptz;
+v_members jsonb;
+v_n integer;
+v_sum numeric;
+v_basis jsonb:=NULLIF(p_expect -> 'basis','null'::jsonb);
+v_closed jsonb;
+v_pct integer;
+v_per bigint;
 BEGIN
- IF p_org IS NULL OR p_operation IS NULL OR p_actor IS NULL OR p_account IS NULL
-  OR p_expect IS NULL OR p_costs IS NULL OR p_payouts IS NULL THEN
-  RETURN NULL;
- END IF;
- IF jsonb_typeof(p_expect) IS DISTINCT FROM 'object'
-  OR jsonb_typeof(p_costs) IS DISTINCT FROM 'array'
-  OR jsonb_typeof(p_payouts) IS DISTINCT FROM 'array'
-  OR jsonb_typeof(p_expect -> 'uec') IS DISTINCT FROM 'number'
-  OR jsonb_typeof(p_expect -> 'costs') IS DISTINCT FROM 'number'
-  OR jsonb_typeof(p_expect -> 'mode') IS DISTINCT FROM 'string'
-  OR COALESCE(jsonb_typeof(p_expect -> 'start'), '') NOT IN ('string', 'null')
-  OR COALESCE(jsonb_typeof(p_expect -> 'end'), '') NOT IN ('string', 'null')
-  OR jsonb_typeof(p_expect -> 'ready_at') IS DISTINCT FROM 'string'
-  OR jsonb_typeof(p_expect -> 'members') IS DISTINCT FROM 'array' THEN
-  RETURN NULL;
- END IF;
- IF EXISTS (
-  SELECT 1 FROM jsonb_array_elements(p_expect -> 'members') AS m(e)
-   WHERE jsonb_typeof(m.e) IS DISTINCT FROM 'object'
-   OR jsonb_typeof(m.e -> 'user_id') IS DISTINCT FROM 'number'
-   OR COALESCE(jsonb_typeof(m.e -> 'share'), '') NOT IN ('number', 'null')
-   OR jsonb_typeof(m.e -> 'joined_at') IS DISTINCT FROM 'string'
- ) OR EXISTS (
-  SELECT 1 FROM jsonb_array_elements(p_costs) AS c(e)
-   WHERE jsonb_typeof(c.e) IS DISTINCT FROM 'object'
-   OR COALESCE(jsonb_typeof(c.e -> 'category'), '') NOT IN ('string', 'null')
-   OR jsonb_typeof(c.e -> 'amount') IS DISTINCT FROM 'number'
- ) OR EXISTS (
-  SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-   WHERE jsonb_typeof(x.e) IS DISTINCT FROM 'object'
-   OR jsonb_typeof(x.e -> 'user_id') IS DISTINCT FROM 'number'
-   OR jsonb_typeof(x.e -> 'amount') IS DISTINCT FROM 'number'
- ) THEN
-  RETURN NULL;
- END IF;
- BEGIN
-  v_uec := (p_expect ->> 'uec')::bigint;
-  v_costs := (p_expect ->> 'costs')::bigint;
-  v_mode := p_expect ->> 'mode';
-  v_start := (p_expect ->> 'start')::timestamptz;
-  v_end := (p_expect ->> 'end')::timestamptz;
-  v_ready := (p_expect ->> 'ready_at')::timestamptz;
-  v_members := p_expect -> 'members';
-  IF v_uec < 0 THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a negative take is not settled';
-  END IF;
-  UPDATE public.operations o
-   SET settled_at = v_now,
-    settled_by = p_actor,
-    split_basis = v_basis,
-    updated_at = v_now
-   WHERE o.id = p_operation
-   AND o.organization_id = p_org
-   AND o.status = 'Concluded'
-   AND o.settle_ready_at IS NOT NULL
-   AND o.settled_at IS NULL
-   AND COALESCE(o.tracks_uec, false)
-   AND COALESCE(o.total_uec, 0) = v_uec
-   AND COALESCE(o.total_costs, 0) = v_costs
-   AND o.payout_mode IS NOT DISTINCT FROM v_mode
-   AND o.active_start_time IS NOT DISTINCT FROM v_start
-   AND o.active_end_time IS NOT DISTINCT FROM v_end
-   AND o.settle_ready_at = v_ready;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the operation is not ready to settle as previewed';
-  END IF;
-  PERFORM 1 FROM public.users u
-   WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the settler is not a member';
-  END IF;
-  PERFORM 1 FROM public.operation_participants p
-   WHERE p.operation_id = p_operation
-   ORDER BY p.user_id
-   FOR UPDATE;
-  SELECT count(*) INTO v_n FROM public.operation_participants p WHERE p.operation_id = p_operation;
-  IF v_n <> jsonb_array_length(v_members)
-   OR (SELECT count(DISTINCT (m.e ->> 'user_id')::integer) FROM jsonb_array_elements(v_members) AS m(e)) <> v_n
-   OR EXISTS (
-    SELECT 1 FROM jsonb_array_elements(v_members) AS m(e)
-    WHERE NOT EXISTS (
-     SELECT 1 FROM public.operation_participants p
-      WHERE p.operation_id = p_operation
-      AND p.user_id = (m.e ->> 'user_id')::integer
-      AND p.payout_share_percent IS NOT DISTINCT FROM (m.e ->> 'share')::numeric
-      AND p.joined_at = (m.e ->> 'joined_at')::timestamptz
-    )
-   ) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the roster changed since the preview';
-  END IF;
-  PERFORM 1 FROM public.treasury_accounts a
-   WHERE a.id = p_account AND a.organization_id = p_org AND a.is_active
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the account is not an active account of this org';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_costs) AS c(e)
-    WHERE ((c.e ->> 'category') IS NOT NULL AND (c.e ->> 'category') NOT IN ('kit_supply', 'repairs', 'payout'))
-     OR (c.e ->> 'amount')::bigint <= 0
-   )
-   OR (SELECT count(DISTINCT COALESCE(c.e ->> 'category', '')) FROM jsonb_array_elements(p_costs) AS c(e)) <> jsonb_array_length(p_costs) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a cost line is out of shape';
-  END IF;
-  SELECT COALESCE(sum((c.e ->> 'amount')::bigint), 0) INTO v_sum FROM jsonb_array_elements(p_costs) AS c(e);
-  IF v_sum <> v_costs THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the cost lines do not add up to the costs';
-  END IF;
-  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e) WHERE (x.e ->> 'amount')::bigint <= 0)
-   OR (SELECT count(DISTINCT (x.e ->> 'user_id')::integer) FROM jsonb_array_elements(p_payouts) AS x(e)) <> jsonb_array_length(p_payouts)
-   OR EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-    WHERE NOT EXISTS (
-     SELECT 1 FROM public.operation_participants p
-      WHERE p.operation_id = p_operation AND p.user_id = (x.e ->> 'user_id')::integer
-    )
-   ) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a payout line is out of shape';
-  END IF;
-  SELECT COALESCE(sum((x.e ->> 'amount')::bigint), 0) INTO v_sum FROM jsonb_array_elements(p_payouts) AS x(e);
-  IF v_sum > GREATEST(v_uec - v_costs, 0) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the payouts are more than the take less the costs';
-  END IF;
-  IF v_basis IS NULL THEN
-   IF v_mode = 'role' THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a role-weight split needs its basis';
-   END IF;
-  ELSE
-   IF jsonb_typeof(v_basis) IS DISTINCT FROM 'object'
-    OR jsonb_typeof(v_basis -> 'percent') IS DISTINCT FROM 'number'
-    OR jsonb_typeof(v_basis -> 'per_hull') IS DISTINCT FROM 'number'
-    OR jsonb_typeof(v_basis -> 'weights') IS DISTINCT FROM 'array'
-    OR jsonb_typeof(v_basis -> 'hulls') IS DISTINCT FROM 'array'
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights') AS w(e)
-       WHERE jsonb_typeof(w.e) IS DISTINCT FROM 'object'
-        OR jsonb_typeof(w.e -> 'user_id') IS DISTINCT FROM 'number'
-        OR jsonb_typeof(w.e -> 'tenths') IS DISTINCT FROM 'number'
-        OR COALESCE(jsonb_typeof(w.e -> 'role'), '') NOT IN ('string', 'null'))
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e)
-       WHERE jsonb_typeof(h.e) IS DISTINCT FROM 'object'
-        OR jsonb_typeof(h.e -> 'user_id') IS DISTINCT FROM 'number'
-        OR jsonb_typeof(h.e -> 'count') IS DISTINCT FROM 'number') THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the basis is out of shape';
-   END IF;
-   v_pct := (v_basis ->> 'percent')::integer;
-   v_per := (v_basis ->> 'per_hull')::bigint;
-   IF v_basis IS DISTINCT FROM jsonb_build_object(
-     'v', 1, 'mode', v_mode, 'percent', v_pct, 'per_hull', v_per,
-     'weights', COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id', (w.e ->> 'user_id')::integer,
-                   'tenths', (w.e ->> 'tenths')::integer,
-                   'role', w.e -> 'role') ORDER BY w.i)
-           FROM jsonb_array_elements(v_basis -> 'weights') WITH ORDINALITY AS w(e, i)), '[]'::jsonb),
-     'hulls', COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id', (h.e ->> 'user_id')::integer,
-                   'count', (h.e ->> 'count')::integer) ORDER BY h.i)
-          FROM jsonb_array_elements(v_basis -> 'hulls') WITH ORDINALITY AS h(e, i)), '[]'::jsonb))
-    OR v_pct NOT BETWEEN 0 AND 20
-    OR v_per < 0
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights') AS w(e)
-       WHERE (w.e ->> 'tenths')::integer NOT BETWEEN 1 AND 50
-        OR char_length(w.e ->> 'role') NOT BETWEEN 1 AND 40)
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e)
-       WHERE (h.e ->> 'count')::integer NOT BETWEEN 1 AND 20) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the basis is out of shape';
-   END IF;
-   IF (SELECT count(DISTINCT (w.e ->> 'user_id')::integer) FROM jsonb_array_elements(v_basis -> 'weights') AS w(e)) <> jsonb_array_length(v_basis -> 'weights')
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights') AS w(e)
-       WHERE NOT EXISTS (SELECT 1 FROM public.operation_participants p
-            WHERE p.operation_id = p_operation AND p.user_id = (w.e ->> 'user_id')::integer))
-    OR (SELECT count(DISTINCT (h.e ->> 'user_id')::integer) FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e)) <> jsonb_array_length(v_basis -> 'hulls')
-    OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e)
-       WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-            WHERE (x.e ->> 'user_id')::integer = (h.e ->> 'user_id')::integer)) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the basis names someone the split does not pay';
-   END IF;
-   IF (v_mode = 'role') <> (jsonb_array_length(v_basis -> 'weights') > 0) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'weights belong to a role-weight split, and it needs them';
-   END IF;
-   IF (v_mode = 'custom' AND v_pct > 0)
-    OR (v_pct = 0 AND (v_per <> 0 OR jsonb_array_length(v_basis -> 'hulls') > 0)) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the allowance is off, or Custom takes none';
-   END IF;
-   SELECT o.closed_hulls INTO v_closed FROM public.operations o WHERE o.id = p_operation;
-   IF v_pct > 0 AND (
-     EXISTS (SELECT (h.e ->> 'user_id')::integer, (h.e ->> 'count')::integer
-        FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e)
-       EXCEPT
-       SELECT (c.e ->> 'owner_id')::integer, count(*)::integer
-        FROM jsonb_array_elements(COALESCE(v_closed, '[]'::jsonb)) AS c(e)
-       WHERE jsonb_typeof(c.e -> 'owner_id') = 'number'
-        AND EXISTS (SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-           WHERE (x.e ->> 'user_id')::integer = (c.e ->> 'owner_id')::integer)
-       GROUP BY 1)
-     OR EXISTS (SELECT (c.e ->> 'owner_id')::integer, count(*)::integer
-        FROM jsonb_array_elements(COALESCE(v_closed, '[]'::jsonb)) AS c(e)
-        WHERE jsonb_typeof(c.e -> 'owner_id') = 'number'
-         AND EXISTS (SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-            WHERE (x.e ->> 'user_id')::integer = (c.e ->> 'owner_id')::integer)
-        GROUP BY 1
-        EXCEPT
-        SELECT (h.e ->> 'user_id')::integer, (h.e ->> 'count')::integer
-        FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e))) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the hull counts are not the hulls recorded at close';
-   END IF;
-   IF v_per IS DISTINCT FROM (CASE WHEN jsonb_array_length(v_basis -> 'hulls') = 0 THEN 0
-     ELSE LEAST((GREATEST(v_uec - v_costs, 0) * v_pct) / 100,
-        (GREATEST(v_uec - v_costs, 0) / 2)
-        / (SELECT sum((h.e ->> 'count')::integer) FROM jsonb_array_elements(v_basis -> 'hulls') AS h(e))) END) THEN
-    RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the allowance is not its percent per hull, cut to half the pool';
-   END IF;
-  END IF;
-  IF v_uec = 0 AND jsonb_array_length(p_costs) = 0 AND jsonb_array_length(p_payouts) = 0 THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'nothing to settle';
-  END IF;
-  IF v_uec > 0 THEN
-   INSERT INTO public.treasury_ledger_entries
-     (organization_id, account_id, entry_type, amount, status, memo, category, source, source_id,
-     operation_uuid, transfer_group_id, created_by_user_id, approved_by_user_id, approved_at)
-   VALUES (p_org, p_account, 'deposit', v_uec, 'confirmed', NULL, 'op_earnings', 'operation', p_operation::text,
-     p_operation, v_group, p_actor, p_actor, v_now);
-  END IF;
-  INSERT INTO public.treasury_ledger_entries
-    (organization_id, account_id, entry_type, amount, status, memo, category, source, source_id,
-    operation_uuid, transfer_group_id, created_by_user_id, approved_by_user_id, approved_at)
-  SELECT p_org, p_account, 'withdrawal', -((c.e ->> 'amount')::bigint), 'confirmed', NULL, c.e ->> 'category',
-    'operation', p_operation::text, p_operation, v_group, p_actor, p_actor, v_now
-   FROM jsonb_array_elements(p_costs) WITH ORDINALITY AS c(e, i)
-   ORDER BY c.i;
-  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_payouts) AS x(e)
-      JOIN public.users u ON u.id = (x.e ->> 'user_id')::integer
-     WHERE u.organization_id <> p_org AND nullif(btrim(x.e ->> 'guest_label'), '') IS NULL) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a non-member payee has no label';
-  END IF;
-  INSERT INTO public.treasury_ledger_entries
-    (organization_id, account_id, entry_type, amount, status, memo, category, source, source_id,
-    operation_uuid, transfer_group_id, counterparty_user_id, counterparty_text, created_by_user_id)
-  SELECT p_org, p_account, 'payout', -((x.e ->> 'amount')::bigint), 'pending', NULL, 'payout',
-    'operation', p_operation::text, p_operation, v_group,
-    CASE WHEN u.organization_id = p_org THEN u.id END,
-    CASE WHEN u.organization_id = p_org THEN NULL ELSE left(x.e ->> 'guest_label', 80) END,
-    p_actor
-   FROM jsonb_array_elements(p_payouts) WITH ORDINALITY AS x(e, i)
-   JOIN public.users u ON u.id = (x.e ->> 'user_id')::integer
-   ORDER BY x.i;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> jsonb_array_length(p_payouts) THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'a payee has no member row';
-  END IF;
-  UPDATE public.treasury_accounts a
-   SET balance_cached = a.balance_cached + (v_uec - v_costs),
-    updated_at = v_now
-   WHERE a.id = p_account AND a.organization_id = p_org;
-  INSERT INTO public.operation_log_entries (operation_id, entry_type, log_entry, author_id, created_at)
-  VALUES (p_operation, 'SETTLEMENT', 'Settled to the treasury', p_actor, v_now);
- EXCEPTION
-  WHEN SQLSTATE 'FN001' OR unique_violation OR check_violation OR foreign_key_violation
-    OR invalid_text_representation OR numeric_value_out_of_range
-    OR invalid_datetime_format OR datetime_field_overflow THEN
-   RETURN NULL;
- END;
- RETURN v_group;
+IF p_org IS NULL OR p_operation IS NULL OR p_actor IS NULL OR p_account IS NULL
+OR p_expect IS NULL OR p_costs IS NULL OR p_payouts IS NULL THEN
+RETURN NULL;
+END IF;
+IF jsonb_typeof(p_expect)IS DISTINCT FROM 'object'
+OR jsonb_typeof(p_costs)IS DISTINCT FROM 'array'
+OR jsonb_typeof(p_payouts)IS DISTINCT FROM 'array'
+OR jsonb_typeof(p_expect -> 'uec')IS DISTINCT FROM 'number'
+OR jsonb_typeof(p_expect -> 'costs')IS DISTINCT FROM 'number'
+OR jsonb_typeof(p_expect -> 'mode')IS DISTINCT FROM 'string'
+OR COALESCE(jsonb_typeof(p_expect -> 'start'),'')NOT IN('string','null')
+OR COALESCE(jsonb_typeof(p_expect -> 'end'),'')NOT IN('string','null')
+OR jsonb_typeof(p_expect -> 'ready_at')IS DISTINCT FROM 'string'
+OR jsonb_typeof(p_expect -> 'members')IS DISTINCT FROM 'array' THEN
+RETURN NULL;
+END IF;
+IF EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_expect -> 'members')AS m(e)
+WHERE jsonb_typeof(m.e)IS DISTINCT FROM 'object'
+OR jsonb_typeof(m.e -> 'user_id')IS DISTINCT FROM 'number'
+OR COALESCE(jsonb_typeof(m.e -> 'share'),'')NOT IN('number','null')
+OR jsonb_typeof(m.e -> 'joined_at')IS DISTINCT FROM 'string'
+)OR EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_costs)AS c(e)
+WHERE jsonb_typeof(c.e)IS DISTINCT FROM 'object'
+OR COALESCE(jsonb_typeof(c.e -> 'category'),'')NOT IN('string','null')
+OR jsonb_typeof(c.e -> 'amount')IS DISTINCT FROM 'number'
+)OR EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+WHERE jsonb_typeof(x.e)IS DISTINCT FROM 'object'
+OR jsonb_typeof(x.e -> 'user_id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(x.e -> 'amount')IS DISTINCT FROM 'number'
+)THEN
+RETURN NULL;
+END IF;
+BEGIN
+v_uec:=(p_expect ->> 'uec')::bigint;
+v_costs:=(p_expect ->> 'costs')::bigint;
+v_mode:=p_expect ->> 'mode';
+v_start:=(p_expect ->> 'start')::timestamptz;
+v_end:=(p_expect ->> 'end')::timestamptz;
+v_ready:=(p_expect ->> 'ready_at')::timestamptz;
+v_members:=p_expect -> 'members';
+IF v_uec < 0 THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a negative take is not settled';
+END IF;
+UPDATE public.operations o
+SET settled_at=v_now,
+settled_by=p_actor,
+split_basis=v_basis,
+updated_at=v_now
+WHERE o.id=p_operation
+AND o.organization_id=p_org
+AND o.status='Concluded'
+AND o.settle_ready_at IS NOT NULL
+AND o.settled_at IS NULL
+AND COALESCE(o.tracks_uec,false)
+AND COALESCE(o.total_uec,0)=v_uec
+AND COALESCE(o.total_costs,0)=v_costs
+AND o.payout_mode IS NOT DISTINCT FROM v_mode
+AND o.active_start_time IS NOT DISTINCT FROM v_start
+AND o.active_end_time IS NOT DISTINCT FROM v_end
+AND o.settle_ready_at=v_ready;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the operation is not ready to settle as previewed';
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the settler is not a member';
+END IF;
+PERFORM 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation
+ORDER BY p.user_id
+FOR UPDATE;
+SELECT count(*)INTO v_n FROM public.operation_participants p WHERE p.operation_id=p_operation;
+IF v_n<>jsonb_array_length(v_members)
+OR(SELECT count(DISTINCT(m.e ->> 'user_id')::integer)FROM jsonb_array_elements(v_members)AS m(e))<>v_n
+OR EXISTS(
+SELECT 1 FROM jsonb_array_elements(v_members)AS m(e)
+WHERE NOT EXISTS(
+SELECT 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation
+AND p.user_id=(m.e ->> 'user_id')::integer
+AND p.payout_share_percent IS NOT DISTINCT FROM(m.e ->> 'share')::numeric
+AND p.joined_at=(m.e ->> 'joined_at')::timestamptz
+)
+)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the roster changed since the preview';
+END IF;
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.id=p_account AND a.organization_id=p_org AND a.is_active
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the account is not an active account of this org';
+END IF;
+IF EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_costs)AS c(e)
+WHERE((c.e ->> 'category')IS NOT NULL AND(c.e ->> 'category')NOT IN('kit_supply','repairs','payout'))
+OR(c.e ->> 'amount')::bigint<=0
+)
+OR(SELECT count(DISTINCT COALESCE(c.e ->> 'category',''))FROM jsonb_array_elements(p_costs)AS c(e))<>jsonb_array_length(p_costs)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a cost line is out of shape';
+END IF;
+SELECT COALESCE(sum((c.e ->> 'amount')::bigint),0)INTO v_sum FROM jsonb_array_elements(p_costs)AS c(e);
+IF v_sum<>v_costs THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the cost lines do not add up to the costs';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)WHERE(x.e ->> 'amount')::bigint<=0)
+OR(SELECT count(DISTINCT(x.e ->> 'user_id')::integer)FROM jsonb_array_elements(p_payouts)AS x(e))<>jsonb_array_length(p_payouts)
+OR EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+WHERE NOT EXISTS(
+SELECT 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation AND p.user_id=(x.e ->> 'user_id')::integer
+)
+)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a payout line is out of shape';
+END IF;
+SELECT COALESCE(sum((x.e ->> 'amount')::bigint),0)INTO v_sum FROM jsonb_array_elements(p_payouts)AS x(e);
+IF v_sum > GREATEST(v_uec - v_costs,0)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the payouts are more than the take less the costs';
+END IF;
+IF v_basis IS NULL THEN
+IF v_mode='role' THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a role-weight split needs its basis';
+END IF;
+ELSE
+IF jsonb_typeof(v_basis)IS DISTINCT FROM 'object'
+OR jsonb_typeof(v_basis -> 'percent')IS DISTINCT FROM 'number'
+OR jsonb_typeof(v_basis -> 'per_hull')IS DISTINCT FROM 'number'
+OR jsonb_typeof(v_basis -> 'weights')IS DISTINCT FROM 'array'
+OR jsonb_typeof(v_basis -> 'hulls')IS DISTINCT FROM 'array'
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights')AS w(e)
+WHERE jsonb_typeof(w.e)IS DISTINCT FROM 'object'
+OR jsonb_typeof(w.e -> 'user_id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(w.e -> 'tenths')IS DISTINCT FROM 'number'
+OR COALESCE(jsonb_typeof(w.e -> 'role'),'')NOT IN('string','null'))
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)
+WHERE jsonb_typeof(h.e)IS DISTINCT FROM 'object'
+OR jsonb_typeof(h.e -> 'user_id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(h.e -> 'count')IS DISTINCT FROM 'number')THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the basis is out of shape';
+END IF;
+v_pct:=(v_basis ->> 'percent')::integer;
+v_per:=(v_basis ->> 'per_hull')::bigint;
+IF v_basis IS DISTINCT FROM jsonb_build_object(
+'v',1,'mode',v_mode,'percent',v_pct,'per_hull',v_per,
+'weights',COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id',(w.e ->> 'user_id')::integer,
+'tenths',(w.e ->> 'tenths')::integer,
+'role',w.e -> 'role')ORDER BY w.i)
+FROM jsonb_array_elements(v_basis -> 'weights')WITH ORDINALITY AS w(e,i)),'[]'::jsonb),
+'hulls',COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id',(h.e ->> 'user_id')::integer,
+'count',(h.e ->> 'count')::integer)ORDER BY h.i)
+FROM jsonb_array_elements(v_basis -> 'hulls')WITH ORDINALITY AS h(e,i)),'[]'::jsonb))
+OR v_pct NOT BETWEEN 0 AND 20
+OR v_per < 0
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights')AS w(e)
+WHERE(w.e ->> 'tenths')::integer NOT BETWEEN 1 AND 50
+OR char_length(w.e ->> 'role')NOT BETWEEN 1 AND 40)
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)
+WHERE(h.e ->> 'count')::integer NOT BETWEEN 1 AND 20)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the basis is out of shape';
+END IF;
+IF(SELECT count(DISTINCT(w.e ->> 'user_id')::integer)FROM jsonb_array_elements(v_basis -> 'weights')AS w(e))<>jsonb_array_length(v_basis -> 'weights')
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'weights')AS w(e)
+WHERE NOT EXISTS(SELECT 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation AND p.user_id=(w.e ->> 'user_id')::integer))
+OR(SELECT count(DISTINCT(h.e ->> 'user_id')::integer)FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e))<>jsonb_array_length(v_basis -> 'hulls')
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)
+WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+WHERE(x.e ->> 'user_id')::integer=(h.e ->> 'user_id')::integer))THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the basis names someone the split does not pay';
+END IF;
+IF(v_mode='role')<>(jsonb_array_length(v_basis -> 'weights')> 0)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='weights belong to a role-weight split, and it needs them';
+END IF;
+IF(v_mode='custom' AND v_pct > 0)
+OR(v_pct=0 AND(v_per<>0 OR jsonb_array_length(v_basis -> 'hulls')> 0))THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the allowance is off, or Custom takes none';
+END IF;
+SELECT o.closed_hulls INTO v_closed FROM public.operations o WHERE o.id=p_operation;
+IF v_pct > 0 AND(
+EXISTS(SELECT(h.e ->> 'user_id')::integer,(h.e ->> 'count')::integer
+FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)
+EXCEPT
+SELECT(c.e ->> 'owner_id')::integer,count(*)::integer
+FROM jsonb_array_elements(COALESCE(v_closed,'[]'::jsonb))AS c(e)
+WHERE jsonb_typeof(c.e -> 'owner_id')='number'
+AND EXISTS(SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+WHERE(x.e ->> 'user_id')::integer=(c.e ->> 'owner_id')::integer)
+GROUP BY 1)
+OR EXISTS(SELECT(c.e ->> 'owner_id')::integer,count(*)::integer
+FROM jsonb_array_elements(COALESCE(v_closed,'[]'::jsonb))AS c(e)
+WHERE jsonb_typeof(c.e -> 'owner_id')='number'
+AND EXISTS(SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+WHERE(x.e ->> 'user_id')::integer=(c.e ->> 'owner_id')::integer)
+GROUP BY 1
+EXCEPT
+SELECT(h.e ->> 'user_id')::integer,(h.e ->> 'count')::integer
+FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)))THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the hull counts are not the hulls recorded at close';
+END IF;
+IF v_per IS DISTINCT FROM(CASE WHEN jsonb_array_length(v_basis -> 'hulls')=0 THEN 0
+ELSE LEAST((GREATEST(v_uec - v_costs,0)* v_pct)/ 100,
+(GREATEST(v_uec - v_costs,0)/ 2)
+/(SELECT sum((h.e ->> 'count')::integer)FROM jsonb_array_elements(v_basis -> 'hulls')AS h(e)))END)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the allowance is not its percent per hull, cut to half the pool';
+END IF;
+END IF;
+IF v_uec=0 AND jsonb_array_length(p_costs)=0 AND jsonb_array_length(p_payouts)=0 THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='nothing to settle';
+END IF;
+IF v_uec > 0 THEN
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,memo,category,source,source_id,
+operation_uuid,transfer_group_id,created_by_user_id,approved_by_user_id,approved_at)
+VALUES(p_org,p_account,'deposit',v_uec,'confirmed',NULL,'op_earnings','operation',p_operation::text,
+p_operation,v_group,p_actor,p_actor,v_now);
+END IF;
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,memo,category,source,source_id,
+operation_uuid,transfer_group_id,created_by_user_id,approved_by_user_id,approved_at)
+SELECT p_org,p_account,'withdrawal',-((c.e ->> 'amount')::bigint),'confirmed',NULL,c.e ->> 'category',
+'operation',p_operation::text,p_operation,v_group,p_actor,p_actor,v_now
+FROM jsonb_array_elements(p_costs)WITH ORDINALITY AS c(e,i)
+ORDER BY c.i;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_payouts)AS x(e)
+JOIN public.users u ON u.id=(x.e ->> 'user_id')::integer
+WHERE u.organization_id<>p_org AND nullif(btrim(x.e ->> 'guest_label'),'')IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a non-member payee has no label';
+END IF;
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,memo,category,source,source_id,
+operation_uuid,transfer_group_id,counterparty_user_id,counterparty_text,created_by_user_id)
+SELECT p_org,p_account,'payout',-((x.e ->> 'amount')::bigint),'pending',NULL,'payout',
+'operation',p_operation::text,p_operation,v_group,
+CASE WHEN u.organization_id=p_org THEN u.id END,
+CASE WHEN u.organization_id=p_org THEN NULL ELSE left(x.e ->> 'guest_label',80)END,
+p_actor
+FROM jsonb_array_elements(p_payouts)WITH ORDINALITY AS x(e,i)
+JOIN public.users u ON u.id=(x.e ->> 'user_id')::integer
+ORDER BY x.i;
+GET DIAGNOSTICS v_n=ROW_COUNT;
+IF v_n<>jsonb_array_length(p_payouts)THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='a payee has no member row';
+END IF;
+UPDATE public.treasury_accounts a
+SET balance_cached=a.balance_cached +(v_uec - v_costs),
+updated_at=v_now
+WHERE a.id=p_account AND a.organization_id=p_org;
+INSERT INTO public.operation_log_entries(operation_id,entry_type,log_entry,author_id,created_at)
+VALUES(p_operation,'SETTLEMENT','Settled to the treasury',p_actor,v_now);
+EXCEPTION
+WHEN SQLSTATE 'FN001' OR unique_violation OR check_violation OR foreign_key_violation
+OR invalid_text_representation OR numeric_value_out_of_range
+OR invalid_datetime_format OR datetime_field_overflow THEN
+RETURN NULL;
+END;
+RETURN v_group;
 END
 $$;
 
 CREATE FUNCTION finance_statement_heads(p_org uuid, p_handles text[]) RETURNS TABLE(handle_key text, id uuid, filed_at timestamptz, difference bigint, closed_at timestamptz) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_handles IS NULL OR cardinality(p_handles) > 500 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'finance_statement_heads takes an org and at most 500 alts';
- END IF;
- RETURN QUERY
-  SELECT DISTINCT ON (lower(s.game_handle)) lower(s.game_handle), s.id, s.filed_at, s.difference, s.closed_at
-   FROM public.treasury_statements s
-   WHERE s.organization_id = p_org
-   AND lower(s.game_handle) = ANY (SELECT lower(h) FROM unnest(p_handles) AS h)
-   ORDER BY lower(s.game_handle), s.filed_at DESC, s.id DESC;
+IF p_org IS NULL OR p_handles IS NULL OR cardinality(p_handles)> 500 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='finance_statement_heads takes an org and at most 500 alts';
+END IF;
+RETURN QUERY
+SELECT DISTINCT ON(lower(s.game_handle))lower(s.game_handle),s.id,s.filed_at,s.difference,s.closed_at
+FROM public.treasury_statements s
+WHERE s.organization_id=p_org
+AND lower(s.game_handle)=ANY(SELECT lower(h)FROM unnest(p_handles)AS h)
+ORDER BY lower(s.game_handle),s.filed_at DESC,s.id DESC;
 END
 $$;
 
 CREATE FUNCTION finance_transfer(p_org uuid, p_actor int, p_from bigint, p_to bigint, p_amount bigint, p_reason text, p_request uuid) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_reason text;
- v_legs integer;
- v_same integer;
- v_active integer;
- v_held bigint;
+v_now timestamptz:=now();
+v_reason text;
+v_legs integer;
+v_same integer;
+v_active integer;
+v_held bigint;
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_from IS NULL OR p_to IS NULL
-  OR p_amount IS NULL OR p_reason IS NULL OR p_request IS NULL THEN
-  RETURN NULL;
- END IF;
- IF p_from = p_to OR p_amount <= 0 THEN
-  RETURN NULL;
- END IF;
- v_reason := btrim(p_reason, E' \t\r\n');
- IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
-  RETURN NULL;
- END IF;
- BEGIN
-  PERFORM 1 FROM public.treasury_accounts a
-   WHERE a.id = LEAST(p_from, p_to) AND a.organization_id = p_org
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'an account is not an account of this org';
-  END IF;
-  PERFORM 1 FROM public.treasury_accounts a
-   WHERE a.id = GREATEST(p_from, p_to) AND a.organization_id = p_org
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'an account is not an account of this org';
-  END IF;
-  SELECT count(*),
-    count(*) FILTER (WHERE e.entry_type = 'transfer'
-         AND ((e.account_id = p_from AND e.amount = -p_amount)
-         OR (e.account_id = p_to AND e.amount = p_amount)))
-   INTO v_legs, v_same
-   FROM public.treasury_ledger_entries e
-   WHERE e.organization_id = p_org AND e.transfer_group_id = p_request;
-  IF v_legs > 0 THEN
-   IF v_legs = 2 AND v_same = 2 THEN
-    RETURN p_request;
-   END IF;
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the request id belongs to other entries';
-  END IF;
-  SELECT count(*) INTO v_active
-   FROM public.treasury_accounts a
-   WHERE a.id IN (p_from, p_to) AND a.organization_id = p_org AND a.is_active;
-  IF v_active <> 2 THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'an account is not an active account of this org';
-  END IF;
-  PERFORM 1 FROM public.users u
-   WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the actor is not a member';
-  END IF;
-  SELECT a.balance_cached INTO v_held
-   FROM public.treasury_accounts a
-   WHERE a.id = p_from AND a.organization_id = p_org;
-  IF v_held < p_amount THEN
-   RAISE EXCEPTION USING ERRCODE = 'FN001', MESSAGE = 'the account does not hold the amount';
-  END IF;
-  INSERT INTO public.treasury_ledger_entries
-    (organization_id, account_id, entry_type, amount, status, category, notes,
-    transfer_group_id, created_by_user_id, approved_by_user_id, approved_at)
-  VALUES (p_org, p_from, 'transfer', -p_amount, 'confirmed', NULL, v_reason, p_request, p_actor, p_actor, v_now),
-    (p_org, p_to, 'transfer', p_amount, 'confirmed', NULL, v_reason, p_request, p_actor, p_actor, v_now);
-  UPDATE public.treasury_accounts a
-   SET balance_cached = a.balance_cached - p_amount, updated_at = v_now
-   WHERE a.id = p_from AND a.organization_id = p_org;
-  UPDATE public.treasury_accounts a
-   SET balance_cached = a.balance_cached + p_amount, updated_at = v_now
-   WHERE a.id = p_to AND a.organization_id = p_org;
- EXCEPTION
-  WHEN SQLSTATE 'FN001' OR unique_violation OR check_violation OR foreign_key_violation
-    OR invalid_text_representation OR numeric_value_out_of_range THEN
-   RETURN NULL;
- END;
- RETURN p_request;
+IF p_org IS NULL OR p_actor IS NULL OR p_from IS NULL OR p_to IS NULL
+OR p_amount IS NULL OR p_reason IS NULL OR p_request IS NULL THEN
+RETURN NULL;
+END IF;
+IF p_from=p_to OR p_amount<=0 THEN
+RETURN NULL;
+END IF;
+v_reason:=btrim(p_reason,E' \t\r\n');
+IF char_length(v_reason)NOT BETWEEN 1 AND 500 THEN
+RETURN NULL;
+END IF;
+BEGIN
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.id=LEAST(p_from,p_to)AND a.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='an account is not an account of this org';
+END IF;
+PERFORM 1 FROM public.treasury_accounts a
+WHERE a.id=GREATEST(p_from,p_to)AND a.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='an account is not an account of this org';
+END IF;
+SELECT count(*),
+count(*)FILTER(WHERE e.entry_type='transfer'
+AND((e.account_id=p_from AND e.amount=-p_amount)
+OR(e.account_id=p_to AND e.amount=p_amount)))
+INTO v_legs,v_same
+FROM public.treasury_ledger_entries e
+WHERE e.organization_id=p_org AND e.transfer_group_id=p_request;
+IF v_legs > 0 THEN
+IF v_legs=2 AND v_same=2 THEN
+RETURN p_request;
+END IF;
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the request id belongs to other entries';
+END IF;
+SELECT count(*)INTO v_active
+FROM public.treasury_accounts a
+WHERE a.id IN(p_from,p_to)AND a.organization_id=p_org AND a.is_active;
+IF v_active<>2 THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='an account is not an active account of this org';
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the actor is not a member';
+END IF;
+SELECT a.balance_cached INTO v_held
+FROM public.treasury_accounts a
+WHERE a.id=p_from AND a.organization_id=p_org;
+IF v_held < p_amount THEN
+RAISE EXCEPTION USING ERRCODE='FN001',MESSAGE='the account does not hold the amount';
+END IF;
+INSERT INTO public.treasury_ledger_entries
+(organization_id,account_id,entry_type,amount,status,category,notes,
+transfer_group_id,created_by_user_id,approved_by_user_id,approved_at)
+VALUES(p_org,p_from,'transfer',-p_amount,'confirmed',NULL,v_reason,p_request,p_actor,p_actor,v_now),
+(p_org,p_to,'transfer',p_amount,'confirmed',NULL,v_reason,p_request,p_actor,p_actor,v_now);
+UPDATE public.treasury_accounts a
+SET balance_cached=a.balance_cached - p_amount,updated_at=v_now
+WHERE a.id=p_from AND a.organization_id=p_org;
+UPDATE public.treasury_accounts a
+SET balance_cached=a.balance_cached + p_amount,updated_at=v_now
+WHERE a.id=p_to AND a.organization_id=p_org;
+EXCEPTION
+WHEN SQLSTATE 'FN001' OR unique_violation OR check_violation OR foreign_key_violation
+OR invalid_text_representation OR numeric_value_out_of_range THEN
+RETURN NULL;
+END;
+RETURN p_request;
 END
 $$;
 
 CREATE FUNCTION fleet_end_loan(p_org uuid, p_loan uuid, p_outcome text, p_actor int) RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_ship integer;
- v_archived boolean;
- v_status text;
- v_condition text;
- v_stored boolean;
- v_back text;
- v_returned timestamptz;
- v_found boolean;
+v_now timestamptz:=now();
+v_ship integer;
+v_archived boolean;
+v_status text;
+v_condition text;
+v_stored boolean;
+v_back text;
+v_returned timestamptz;
+v_found boolean;
 BEGIN
- IF p_org IS NULL OR p_loan IS NULL OR p_outcome IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'fleet_end_loan: p_org, p_loan and p_outcome are required';
- END IF;
- IF p_outcome NOT IN ('as_left', 'needs_work', 'did_not', 'retired') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'not_a_return_outcome';
- END IF;
- IF p_actor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
- END IF;
- SELECT l.user_ship_id INTO v_ship FROM public.fleet_loans l WHERE l.organization_id = p_org AND l.id = p_loan;
- IF v_ship IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_not_found';
- END IF;
- SELECT s.archived_at IS NOT NULL OR s.status = 'Sold', s.status::text, s.condition, s.in_storage
-  INTO v_archived, v_status, v_condition, v_stored
-  FROM public.user_ships s WHERE s.organization_id = p_org AND s.id = v_ship FOR UPDATE;
- SELECT l.returned_at, true INTO v_returned, v_found
-  FROM public.fleet_loans l WHERE l.organization_id = p_org AND l.id = p_loan FOR UPDATE;
- IF v_returned IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_closed';
- END IF;
- v_stored := v_stored OR (v_condition IS NULL AND v_status = 'Stored');
- v_condition := CASE WHEN v_condition IN ('flyable', 'needs_work', 'in_repair', 'destroyed') THEN v_condition
-      WHEN v_status = 'Damaged' THEN 'needs_work' ELSE 'flyable' END;
- v_back := CASE p_outcome WHEN 'as_left' THEN v_condition WHEN 'needs_work' THEN 'needs_work' WHEN 'did_not' THEN 'destroyed' END;
- UPDATE public.fleet_loans l
-  SET returned_at = v_now, returned_by = p_actor, return_outcome = p_outcome, condition_back = v_back
-  WHERE l.organization_id = p_org AND l.id = p_loan;
- UPDATE public.fleet_bookings b
-  SET state = CASE WHEN p_outcome = 'retired' THEN 'cancelled' ELSE 'released' END,
-   ended_at = v_now, ended_by = p_actor,
-   ended_reason = CASE WHEN p_outcome = 'retired' THEN 'hull_retired' ELSE 'released' END
-  WHERE b.organization_id = p_org AND b.holder_kind = 'loan' AND b.holder_id = p_loan::text AND b.state = 'held';
- UPDATE public.user_ships s
-  SET lent_out = false, in_storage = v_stored, condition = coalesce(v_back, v_condition),
-   status = public.fleet_status_of(v_archived, false, coalesce(v_back, v_condition), v_stored)
-  WHERE s.organization_id = p_org AND s.id = v_ship;
- INSERT INTO public.fleet_hull_events (organization_id, user_ship_id, kind, from_label, to_label, actor_id)
- VALUES (p_org, v_ship, 'loan', 'Lent',
-   CASE p_outcome WHEN 'as_left' THEN 'Returned' WHEN 'needs_work' THEN 'Returned · needs work'
-       WHEN 'did_not' THEN 'Not returned' ELSE 'Retired' END,
-   p_actor);
+IF p_org IS NULL OR p_loan IS NULL OR p_outcome IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='fleet_end_loan: p_org, p_loan and p_outcome are required';
+END IF;
+IF p_outcome NOT IN('as_left','needs_work','did_not','retired')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='not_a_return_outcome';
+END IF;
+IF p_actor IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+SELECT l.user_ship_id INTO v_ship FROM public.fleet_loans l WHERE l.organization_id=p_org AND l.id=p_loan;
+IF v_ship IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_not_found';
+END IF;
+SELECT s.archived_at IS NOT NULL OR s.status='Sold',s.status::text,s.condition,s.in_storage
+INTO v_archived,v_status,v_condition,v_stored
+FROM public.user_ships s WHERE s.organization_id=p_org AND s.id=v_ship FOR UPDATE;
+SELECT l.returned_at,true INTO v_returned,v_found
+FROM public.fleet_loans l WHERE l.organization_id=p_org AND l.id=p_loan FOR UPDATE;
+IF v_returned IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_closed';
+END IF;
+v_stored:=v_stored OR(v_condition IS NULL AND v_status='Stored');
+v_condition:=CASE WHEN v_condition IN('flyable','needs_work','in_repair','destroyed')THEN v_condition
+WHEN v_status='Damaged' THEN 'needs_work' ELSE 'flyable' END;
+v_back:=CASE p_outcome WHEN 'as_left' THEN v_condition WHEN 'needs_work' THEN 'needs_work' WHEN 'did_not' THEN 'destroyed' END;
+UPDATE public.fleet_loans l
+SET returned_at=v_now,returned_by=p_actor,return_outcome=p_outcome,condition_back=v_back
+WHERE l.organization_id=p_org AND l.id=p_loan;
+UPDATE public.fleet_bookings b
+SET state=CASE WHEN p_outcome='retired' THEN 'cancelled' ELSE 'released' END,
+ended_at=v_now,ended_by=p_actor,
+ended_reason=CASE WHEN p_outcome='retired' THEN 'hull_retired' ELSE 'released' END
+WHERE b.organization_id=p_org AND b.holder_kind='loan' AND b.holder_id=p_loan::text AND b.state='held';
+UPDATE public.user_ships s
+SET lent_out=false,in_storage=v_stored,condition=coalesce(v_back,v_condition),
+status=public.fleet_status_of(v_archived,false,coalesce(v_back,v_condition),v_stored)
+WHERE s.organization_id=p_org AND s.id=v_ship;
+INSERT INTO public.fleet_hull_events(organization_id,user_ship_id,kind,from_label,to_label,actor_id)
+VALUES(p_org,v_ship,'loan','Lent',
+CASE p_outcome WHEN 'as_left' THEN 'Returned' WHEN 'needs_work' THEN 'Returned · needs work'
+WHEN 'did_not' THEN 'Not returned' ELSE 'Retired' END,
+p_actor);
 END
 $$;
 
 CREATE FUNCTION fleet_extend_loan(p_org uuid, p_loan uuid, p_due_at timestamptz, p_borrower int, p_actor int) RETURNS void LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_ship integer;
- v_archived timestamptz;
- v_status text;
- v_source text;
- v_borrower integer;
- v_partner uuid;
- v_due timestamptz;
- v_count smallint;
- v_returned timestamptz;
+v_now timestamptz:=now();
+v_ship integer;
+v_archived timestamptz;
+v_status text;
+v_source text;
+v_borrower integer;
+v_partner uuid;
+v_due timestamptz;
+v_count smallint;
+v_returned timestamptz;
 BEGIN
- IF p_org IS NULL OR p_loan IS NULL OR p_due_at IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'fleet_extend_loan: p_org, p_loan and p_due_at are required';
- END IF;
- IF p_due_at <= v_now THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_terms';
- END IF;
- IF p_actor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
- END IF;
- SELECT l.user_ship_id INTO v_ship FROM public.fleet_loans l WHERE l.organization_id = p_org AND l.id = p_loan;
- IF v_ship IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_not_found';
- END IF;
- SELECT s.archived_at, s.status::text INTO v_archived, v_status
-  FROM public.user_ships s WHERE s.organization_id = p_org AND s.id = v_ship FOR UPDATE;
- SELECT l.source, l.borrower_user_id, l.borrower_org_id, l.due_at, l.extended_count, l.returned_at
-  INTO v_source, v_borrower, v_partner, v_due, v_count, v_returned
-  FROM public.fleet_loans l WHERE l.organization_id = p_org AND l.id = p_loan FOR UPDATE;
- IF v_returned IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_closed';
- END IF;
- IF v_archived IS NOT NULL OR v_status = 'Sold' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hull_archived';
- END IF;
- IF p_borrower IS NOT NULL THEN
-  IF v_source <> 'unrecorded' OR v_borrower IS NOT NULL OR v_partner IS NOT NULL THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_terms';
-  END IF;
-  UPDATE public.fleet_loans l SET borrower_user_id = p_borrower, due_at = p_due_at, overdue_told = 0
-   WHERE l.organization_id = p_org AND l.id = p_loan;
- ELSE
-  IF v_due IS NULL THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_terms';
-  END IF;
-  IF v_count >= 20 THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_extended_max';
-  END IF;
-  UPDATE public.fleet_loans l SET due_at = p_due_at, extended_count = l.extended_count + 1, overdue_told = 0
-   WHERE l.organization_id = p_org AND l.id = p_loan;
- END IF;
- UPDATE public.fleet_bookings b SET ends_at = p_due_at
-  WHERE b.organization_id = p_org AND b.holder_kind = 'loan' AND b.holder_id = p_loan::text AND b.state = 'held';
- IF NOT FOUND THEN
-  INSERT INTO public.fleet_bookings (organization_id, user_ship_id, holder_kind, holder_id, starts_at, ends_at, state, created_by)
-  VALUES (p_org, v_ship, 'loan', p_loan::text, v_now, p_due_at, 'held', p_actor);
- END IF;
- INSERT INTO public.fleet_hull_events (organization_id, user_ship_id, kind, from_label, to_label, actor_id)
- VALUES (p_org, v_ship, 'loan', 'Lent', CASE WHEN p_borrower IS NOT NULL THEN 'Borrower recorded' ELSE 'Extended' END, p_actor);
+IF p_org IS NULL OR p_loan IS NULL OR p_due_at IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='fleet_extend_loan: p_org, p_loan and p_due_at are required';
+END IF;
+IF p_due_at<=v_now THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_terms';
+END IF;
+IF p_actor IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+SELECT l.user_ship_id INTO v_ship FROM public.fleet_loans l WHERE l.organization_id=p_org AND l.id=p_loan;
+IF v_ship IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_not_found';
+END IF;
+SELECT s.archived_at,s.status::text INTO v_archived,v_status
+FROM public.user_ships s WHERE s.organization_id=p_org AND s.id=v_ship FOR UPDATE;
+SELECT l.source,l.borrower_user_id,l.borrower_org_id,l.due_at,l.extended_count,l.returned_at
+INTO v_source,v_borrower,v_partner,v_due,v_count,v_returned
+FROM public.fleet_loans l WHERE l.organization_id=p_org AND l.id=p_loan FOR UPDATE;
+IF v_returned IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_closed';
+END IF;
+IF v_archived IS NOT NULL OR v_status='Sold' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='hull_archived';
+END IF;
+IF p_borrower IS NOT NULL THEN
+IF v_source<>'unrecorded' OR v_borrower IS NOT NULL OR v_partner IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_terms';
+END IF;
+UPDATE public.fleet_loans l SET borrower_user_id=p_borrower,due_at=p_due_at,overdue_told=0
+WHERE l.organization_id=p_org AND l.id=p_loan;
+ELSE
+IF v_due IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_terms';
+END IF;
+IF v_count>=20 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_extended_max';
+END IF;
+UPDATE public.fleet_loans l SET due_at=p_due_at,extended_count=l.extended_count + 1,overdue_told=0
+WHERE l.organization_id=p_org AND l.id=p_loan;
+END IF;
+UPDATE public.fleet_bookings b SET ends_at=p_due_at
+WHERE b.organization_id=p_org AND b.holder_kind='loan' AND b.holder_id=p_loan::text AND b.state='held';
+IF NOT FOUND THEN
+INSERT INTO public.fleet_bookings(organization_id,user_ship_id,holder_kind,holder_id,starts_at,ends_at,state,created_by)
+VALUES(p_org,v_ship,'loan',p_loan::text,v_now,p_due_at,'held',p_actor);
+END IF;
+INSERT INTO public.fleet_hull_events(organization_id,user_ship_id,kind,from_label,to_label,actor_id)
+VALUES(p_org,v_ship,'loan','Lent',CASE WHEN p_borrower IS NOT NULL THEN 'Borrower recorded' ELSE 'Extended' END,p_actor);
 END
 $$;
 
 CREATE FUNCTION fleet_lend(p_org uuid, p_ship int, p_source text, p_borrower int, p_partner_org uuid, p_partner_label text, p_term uuid, p_due_at timestamptz, p_note text, p_actor int) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_archived timestamptz;
- v_status text;
- v_condition text;
- v_lent boolean;
- v_stored boolean;
- v_found boolean;
- v_loan uuid;
+v_now timestamptz:=now();
+v_archived timestamptz;
+v_status text;
+v_condition text;
+v_lent boolean;
+v_stored boolean;
+v_found boolean;
+v_loan uuid;
 BEGIN
- IF p_org IS NULL OR p_ship IS NULL OR p_source IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'fleet_lend: p_org, p_ship and p_source are required';
- END IF;
- IF p_source NOT IN ('issued', 'unrecorded') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'not_a_loan_source';
- END IF;
- IF p_source = 'issued' AND (p_due_at IS NULL OR p_due_at <= v_now OR (p_borrower IS NULL AND p_partner_org IS NULL)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_terms';
- END IF;
- IF p_source = 'unrecorded' AND (p_borrower IS NOT NULL OR p_partner_org IS NOT NULL OR p_partner_label IS NOT NULL
-         OR p_term IS NOT NULL OR p_due_at IS NOT NULL OR p_note IS NOT NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'loan_terms';
- END IF;
- IF p_actor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
- END IF;
- SELECT s.archived_at, s.status::text, s.condition, s.lent_out, s.in_storage, true
-  INTO v_archived, v_status, v_condition, v_lent, v_stored, v_found
-  FROM public.user_ships s
-  WHERE s.organization_id = p_org AND s.id = p_ship
-  FOR UPDATE;
- IF v_found IS NOT TRUE THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hull_not_found';
- END IF;
- IF v_archived IS NOT NULL OR v_status = 'Sold' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hull_archived';
- END IF;
- v_lent := v_lent OR (v_condition IS NULL AND v_status = 'Lent');
- v_stored := v_stored OR (v_condition IS NULL AND v_status = 'Stored');
- IF v_lent OR EXISTS (SELECT 1 FROM public.fleet_loans l WHERE l.user_ship_id = p_ship AND l.returned_at IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'already_lent';
- END IF;
- v_condition := CASE WHEN v_condition IN ('flyable', 'needs_work', 'in_repair', 'destroyed') THEN v_condition
-      WHEN v_status = 'Damaged' THEN 'needs_work' ELSE 'flyable' END;
- IF p_source = 'issued' AND v_condition NOT IN ('flyable', 'needs_work') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'hull_not_lendable';
- END IF;
- INSERT INTO public.fleet_loans (organization_id, user_ship_id, source, borrower_user_id, borrower_org_id, borrower_label,
-         alliance_term_id, issued_by, issued_at, due_at, condition_out, handover_note)
- VALUES (p_org, p_ship, p_source, p_borrower, p_partner_org, p_partner_label, p_term,
-   CASE WHEN p_source = 'issued' THEN p_actor END, CASE WHEN p_source = 'issued' THEN v_now END, p_due_at,
-   CASE WHEN p_source = 'issued' THEN v_condition END, nullif(btrim(p_note), ''))
- RETURNING id INTO v_loan;
- IF p_source = 'issued' THEN
-  INSERT INTO public.fleet_bookings (organization_id, user_ship_id, holder_kind, holder_id, starts_at, ends_at, state, created_by)
-  VALUES (p_org, p_ship, 'loan', v_loan::text, v_now, p_due_at, 'held', p_actor);
- END IF;
- UPDATE public.user_ships s
-  SET lent_out = true, in_storage = v_stored, condition = v_condition,
-   status = public.fleet_status_of(false, true, v_condition, v_stored)
-  WHERE s.organization_id = p_org AND s.id = p_ship;
- INSERT INTO public.fleet_hull_events (organization_id, user_ship_id, kind, from_label, to_label, actor_id)
- VALUES (p_org, p_ship, 'loan', 'Here', CASE WHEN p_source = 'issued' THEN 'Lent' ELSE 'Lent out' END, p_actor);
- RETURN v_loan;
+IF p_org IS NULL OR p_ship IS NULL OR p_source IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='fleet_lend: p_org, p_ship and p_source are required';
+END IF;
+IF p_source NOT IN('issued','unrecorded')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='not_a_loan_source';
+END IF;
+IF p_source='issued' AND(p_due_at IS NULL OR p_due_at<=v_now OR(p_borrower IS NULL AND p_partner_org IS NULL))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_terms';
+END IF;
+IF p_source='unrecorded' AND(p_borrower IS NOT NULL OR p_partner_org IS NOT NULL OR p_partner_label IS NOT NULL
+OR p_term IS NOT NULL OR p_due_at IS NOT NULL OR p_note IS NOT NULL)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='loan_terms';
+END IF;
+IF p_actor IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+SELECT s.archived_at,s.status::text,s.condition,s.lent_out,s.in_storage,true
+INTO v_archived,v_status,v_condition,v_lent,v_stored,v_found
+FROM public.user_ships s
+WHERE s.organization_id=p_org AND s.id=p_ship
+FOR UPDATE;
+IF v_found IS NOT TRUE THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='hull_not_found';
+END IF;
+IF v_archived IS NOT NULL OR v_status='Sold' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='hull_archived';
+END IF;
+v_lent:=v_lent OR(v_condition IS NULL AND v_status='Lent');
+v_stored:=v_stored OR(v_condition IS NULL AND v_status='Stored');
+IF v_lent OR EXISTS(SELECT 1 FROM public.fleet_loans l WHERE l.user_ship_id=p_ship AND l.returned_at IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='already_lent';
+END IF;
+v_condition:=CASE WHEN v_condition IN('flyable','needs_work','in_repair','destroyed')THEN v_condition
+WHEN v_status='Damaged' THEN 'needs_work' ELSE 'flyable' END;
+IF p_source='issued' AND v_condition NOT IN('flyable','needs_work')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='hull_not_lendable';
+END IF;
+INSERT INTO public.fleet_loans(organization_id,user_ship_id,source,borrower_user_id,borrower_org_id,borrower_label,
+alliance_term_id,issued_by,issued_at,due_at,condition_out,handover_note)
+VALUES(p_org,p_ship,p_source,p_borrower,p_partner_org,p_partner_label,p_term,
+CASE WHEN p_source='issued' THEN p_actor END,CASE WHEN p_source='issued' THEN v_now END,p_due_at,
+CASE WHEN p_source='issued' THEN v_condition END,nullif(btrim(p_note),''))
+RETURNING id INTO v_loan;
+IF p_source='issued' THEN
+INSERT INTO public.fleet_bookings(organization_id,user_ship_id,holder_kind,holder_id,starts_at,ends_at,state,created_by)
+VALUES(p_org,p_ship,'loan',v_loan::text,v_now,p_due_at,'held',p_actor);
+END IF;
+UPDATE public.user_ships s
+SET lent_out=true,in_storage=v_stored,condition=v_condition,
+status=public.fleet_status_of(false,true,v_condition,v_stored)
+WHERE s.organization_id=p_org AND s.id=p_ship;
+INSERT INTO public.fleet_hull_events(organization_id,user_ship_id,kind,from_label,to_label,actor_id)
+VALUES(p_org,p_ship,'loan','Here',CASE WHEN p_source='issued' THEN 'Lent' ELSE 'Lent out' END,p_actor);
+RETURN v_loan;
 END
 $$;
 
 CREATE FUNCTION fleet_status_of(p_archived bool, p_lent bool, p_condition text, p_stored bool) RETURNS ship_status LANGUAGE sql IMMUTABLE STRICT SET search_path = '' AS $$
- SELECT (CASE
-  WHEN p_archived THEN 'Sold'
-  WHEN p_lent THEN 'Lent'
-  WHEN p_condition <> 'flyable' THEN 'Damaged'
-  WHEN p_stored THEN 'Stored'
-  ELSE 'Active'
- END)::public.ship_status
+SELECT(CASE
+WHEN p_archived THEN 'Sold'
+WHEN p_lent THEN 'Lent'
+WHEN p_condition<>'flyable' THEN 'Damaged'
+WHEN p_stored THEN 'Stored'
+ELSE 'Active'
+END)::public.ship_status
 $$;
 
 CREATE FUNCTION get_org_secret(p_org_id uuid, p_name text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 declare
- v_secret_id uuid;
- v_secret_value text;
+v_secret_id uuid;
+v_secret_value text;
 begin
- if auth.role() != 'service_role' and not exists (
-  select 1 from public.users
-  where auth_user_id = auth.uid() and organization_id = p_org_id
- ) then
-  raise exception 'Access Denied';
- end if;
- select vault_secret_id into v_secret_id
- from public.org_secrets
- where organization_id = p_org_id and name = p_name;
- if v_secret_id is null then
-  return null;
- end if;
- select decrypted_secret into v_secret_value
- from vault.decrypted_secrets
- where id = v_secret_id;
- return v_secret_value;
+if auth.role()!='service_role' and not exists(
+select 1 from public.users
+where auth_user_id=auth.uid()and organization_id=p_org_id
+)then
+raise exception 'Access Denied';
+end if;
+select vault_secret_id into v_secret_id
+from public.org_secrets
+where organization_id=p_org_id and name=p_name;
+if v_secret_id is null then
+return null;
+end if;
+select decrypted_secret into v_secret_value
+from vault.decrypted_secrets
+where id=v_secret_id;
+return v_secret_value;
 end;
 $$;
 
 CREATE FUNCTION gov_case_list_page(p_org uuid, p_viewer int, p_q text DEFAULT NULL, p_stage text DEFAULT NULL, p_kind text DEFAULT NULL, p_after_at timestamptz DEFAULT NULL::timestamptz, p_after_id uuid DEFAULT NULL::uuid, p_limit int DEFAULT NULL::int) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_limit integer := least(greatest(coalesce(p_limit, 25), 1), 100);
- v_stages text[] := ARRAY['hearing', 'decided', 'concluded', 'lapsed', 'ended'];
- v_q text;
- v_result jsonb;
+v_limit integer:=least(greatest(coalesce(p_limit,25),1),100);
+v_stages text[]:=ARRAY['hearing','decided','concluded','lapsed','ended'];
+v_q text;
+v_result jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_case_list_page: p_org is required';
- END IF;
- IF p_viewer IS NULL OR p_viewer <= 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_case_list_page: p_viewer is required';
- END IF;
- IF p_stage IS NOT NULL AND NOT (p_stage = ANY (v_stages)) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_case_list_page: unknown stage';
- END IF;
- IF p_kind IS NOT NULL AND p_kind NOT IN ('contested_conduct', 'member_dispute', 'order_or_election', 'office_removal') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_case_list_page: unknown kind';
- END IF;
- IF (p_after_at IS NULL) <> (p_after_id IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_case_list_page: a cursor needs its time and its id';
- END IF;
- v_q := nullif(lower(btrim(coalesce(p_q, ''))), '');
- IF v_q IS NOT NULL THEN
-  v_q := replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_');
- END IF;
- WITH mine AS (
-  SELECT b.case_id
-   FROM public.government_case_bench b
-   WHERE b.organization_id = p_org AND b.member_id = p_viewer AND b.left_at IS NULL
- ),
- cases AS (
-  SELECT c.id, c.ref_year, c.ref_seq, c.kind, c.mode, c.state, c.accused_id, c.other_party_id, c.hearing_closed,
-    c.opened_at, c.ended_at, c.paused_at, c.allegation,
-    c.ref_year::text || '-' || lpad(c.ref_seq::text, greatest(2, length(c.ref_seq::text)), '0') AS ref,
-    CASE WHEN c.state IN ('withdrawn', 'ended') THEN 'ended' ELSE c.state END AS stage,
-    (coalesce(p_viewer IN (c.accused_id, c.other_party_id, c.referred_by_id, c.putter_id, CASE WHEN c.advocate_state = 'declined' THEN NULL ELSE c.advocate_id END, c.called_id, c.respondent_id), false)
-    OR EXISTS (SELECT 1 FROM mine m WHERE m.case_id = c.id)) AS involved
-   FROM public.government_cases c
-   WHERE c.organization_id = p_org
- ),
- shown AS (
-  SELECT x.* FROM cases x WHERE NOT x.hearing_closed OR x.involved
- ),
- narrowed AS (
-  SELECT y.* FROM shown y
-   WHERE (p_kind IS NULL OR y.kind = p_kind)
-   AND (v_q IS NULL OR y.ref LIKE '%' || v_q || '%' OR lower(y.allegation) LIKE '%' || v_q || '%')
- ),
- filtered AS (
-  SELECT z.* FROM narrowed z WHERE p_stage IS NULL OR z.stage = p_stage
- ),
- page AS (
-  SELECT f.* FROM filtered f
-   WHERE p_after_at IS NULL
-   OR f.opened_at < p_after_at
-   OR (f.opened_at = p_after_at AND f.id > p_after_id)
-   ORDER BY f.opened_at DESC, f.id
-   LIMIT v_limit + 1
- ),
- page_rows AS (
-  SELECT p.*, row_number() OVER (ORDER BY p.opened_at DESC, p.id) AS n FROM page p
- )
- SELECT jsonb_build_object(
-  'rows', coalesce((
-   SELECT jsonb_agg(jsonb_build_object(
-      'id', pr.id,
-      'refYear', pr.ref_year,
-      'refSeq', pr.ref_seq,
-      'kind', pr.kind,
-      'mode', pr.mode,
-      'stage', pr.stage,
-      'state', pr.state,
-      'accusedId', pr.accused_id,
-      'otherPartyId', pr.other_party_id,
-      'closed', pr.hearing_closed,
-      'involved', pr.involved,
-      'openedAt', pr.opened_at,
-      'stageSince', CASE
-       WHEN pr.stage = 'hearing' THEN pr.opened_at
-       WHEN pr.stage = 'ended' THEN pr.ended_at
-       ELSE (SELECT j.entered_at FROM public.government_judgments j
-         WHERE j.organization_id = p_org AND j.case_id = pr.id AND j.state = 'entered') END,
-      'paused', pr.paused_at IS NOT NULL,
-      'bench', coalesce((SELECT jsonb_agg(b.member_id ORDER BY b.member_id)
-           FROM public.government_case_bench b
-           WHERE b.organization_id = p_org AND b.case_id = pr.id AND b.left_at IS NULL), '[]'::jsonb)
-     ) ORDER BY pr.n)
-    FROM page_rows pr WHERE pr.n <= v_limit), '[]'::jsonb),
-  'next', (SELECT jsonb_build_object('at', pr.opened_at, 'id', pr.id)
-     FROM page_rows pr
-     WHERE pr.n = v_limit AND EXISTS (SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
-  'counts', (SELECT jsonb_object_agg(st.stage, (SELECT count(*) FROM narrowed nn WHERE nn.stage = st.stage))
-      FROM unnest(v_stages) AS st(stage))
- ) INTO v_result;
- RETURN v_result;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_case_list_page: p_org is required';
+END IF;
+IF p_viewer IS NULL OR p_viewer<=0 THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_case_list_page: p_viewer is required';
+END IF;
+IF p_stage IS NOT NULL AND NOT(p_stage=ANY(v_stages))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_case_list_page: unknown stage';
+END IF;
+IF p_kind IS NOT NULL AND p_kind NOT IN('contested_conduct','member_dispute','order_or_election','office_removal')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_case_list_page: unknown kind';
+END IF;
+IF(p_after_at IS NULL)<>(p_after_id IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_case_list_page: a cursor needs its time and its id';
+END IF;
+v_q:=nullif(lower(btrim(coalesce(p_q,''))),'');
+IF v_q IS NOT NULL THEN
+v_q:=replace(replace(replace(v_q,'\','\\'),'%','\%'),'_','\_');
+END IF;
+WITH mine AS(
+SELECT b.case_id
+FROM public.government_case_bench b
+WHERE b.organization_id=p_org AND b.member_id=p_viewer AND b.left_at IS NULL
+),
+cases AS(
+SELECT c.id,c.ref_year,c.ref_seq,c.kind,c.mode,c.state,c.accused_id,c.other_party_id,c.hearing_closed,
+c.opened_at,c.ended_at,c.paused_at,c.allegation,
+c.ref_year::text||'-'||lpad(c.ref_seq::text,greatest(2,length(c.ref_seq::text)),'0')AS ref,
+CASE WHEN c.state IN('withdrawn','ended')THEN 'ended' ELSE c.state END AS stage,
+(coalesce(p_viewer IN(c.accused_id,c.other_party_id,c.referred_by_id,c.putter_id,CASE WHEN c.advocate_state='declined' THEN NULL ELSE c.advocate_id END,c.called_id,c.respondent_id),false)
+OR EXISTS(SELECT 1 FROM mine m WHERE m.case_id=c.id))AS involved
+FROM public.government_cases c
+WHERE c.organization_id=p_org
+),
+shown AS(
+SELECT x.* FROM cases x WHERE NOT x.hearing_closed OR x.involved
+),
+narrowed AS(
+SELECT y.* FROM shown y
+WHERE(p_kind IS NULL OR y.kind=p_kind)
+AND(v_q IS NULL OR y.ref LIKE '%'||v_q||'%' OR lower(y.allegation)LIKE '%'||v_q||'%')
+),
+filtered AS(
+SELECT z.* FROM narrowed z WHERE p_stage IS NULL OR z.stage=p_stage
+),
+page AS(
+SELECT f.* FROM filtered f
+WHERE p_after_at IS NULL
+OR f.opened_at < p_after_at
+OR(f.opened_at=p_after_at AND f.id > p_after_id)
+ORDER BY f.opened_at DESC,f.id
+LIMIT v_limit + 1
+),
+page_rows AS(
+SELECT p.*,row_number()OVER(ORDER BY p.opened_at DESC,p.id)AS n FROM page p
+)
+SELECT jsonb_build_object(
+'rows',coalesce((
+SELECT jsonb_agg(jsonb_build_object(
+'id',pr.id,
+'refYear',pr.ref_year,
+'refSeq',pr.ref_seq,
+'kind',pr.kind,
+'mode',pr.mode,
+'stage',pr.stage,
+'state',pr.state,
+'accusedId',pr.accused_id,
+'otherPartyId',pr.other_party_id,
+'closed',pr.hearing_closed,
+'involved',pr.involved,
+'openedAt',pr.opened_at,
+'stageSince',CASE
+WHEN pr.stage='hearing' THEN pr.opened_at
+WHEN pr.stage='ended' THEN pr.ended_at
+ELSE(SELECT j.entered_at FROM public.government_judgments j
+WHERE j.organization_id=p_org AND j.case_id=pr.id AND j.state='entered')END,
+'paused',pr.paused_at IS NOT NULL,
+'bench',coalesce((SELECT jsonb_agg(b.member_id ORDER BY b.member_id)
+FROM public.government_case_bench b
+WHERE b.organization_id=p_org AND b.case_id=pr.id AND b.left_at IS NULL),'[]'::jsonb)
+)ORDER BY pr.n)
+FROM page_rows pr WHERE pr.n<=v_limit),'[]'::jsonb),
+'next',(SELECT jsonb_build_object('at',pr.opened_at,'id',pr.id)
+FROM page_rows pr
+WHERE pr.n=v_limit AND EXISTS(SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
+'counts',(SELECT jsonb_object_agg(st.stage,(SELECT count(*)FROM narrowed nn WHERE nn.stage=st.stage))
+FROM unnest(v_stages)AS st(stage))
+)INTO v_result;
+RETURN v_result;
 END
 $$;
 
 CREATE FUNCTION gov_cast_ballot(p_org uuid, p_election bigint, p_user int, p_voter_hash text, p_choices jsonb) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_n integer;
- v_valid integer;
- v_dupes integer;
- v_first boolean := false;
- v_sealed timestamptz;
- v_found boolean;
- v_deleted integer;
+v_now timestamptz:=now();
+v_n integer;
+v_valid integer;
+v_dupes integer;
+v_first boolean:=false;
+v_sealed timestamptz;
+v_found boolean;
+v_deleted integer;
 BEGIN
- IF p_org IS NULL OR p_election IS NULL OR p_user IS NULL
-  OR p_voter_hash IS NULL OR char_length(btrim(p_voter_hash)) = 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
- END IF;
- PERFORM 1 FROM public.government_elections e
-  WHERE e.id = p_election AND e.organization_id = p_org AND e.status = 'Voting'
-  AND (e.voting_end IS NULL OR e.voting_end > v_now)
-  FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'polls_closed';
- END IF;
- PERFORM 1 FROM public.users u WHERE u.id = p_user AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_a_member';
- END IF;
- PERFORM 1 FROM public.government_election_count_seen s
-  WHERE s.organization_id = p_org AND s.election_id = p_election AND s.user_id = p_user;
- IF FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'count_seen',
-   DETAIL = 'You read the running count of this election, so you cannot vote in it.';
- END IF;
- IF jsonb_typeof(p_choices) IS DISTINCT FROM 'array'
-  OR jsonb_array_length(p_choices) NOT BETWEEN 1 AND 100 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
- END IF;
- SELECT count(*) INTO v_n
-  FROM jsonb_array_elements(p_choices) AS x
-  WHERE jsonb_typeof(x) IS DISTINCT FROM 'object'
-  OR (x->>'candidate_id') IS NULL
-  OR (x->>'candidate_id') !~ '^[1-9][0-9]{0,17}$'
-  OR (jsonb_typeof(x->'rank_order') IS NOT NULL AND jsonb_typeof(x->'rank_order') <> 'null'
-   AND coalesce(x->>'rank_order', '') !~ '^[1-9][0-9]{0,5}$');
- IF v_n > 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
- END IF;
- SELECT count(*), count(DISTINCT c.cand), count(c.rnk) - count(DISTINCT c.rnk)
-  INTO v_n, v_valid, v_dupes
-  FROM (SELECT (x->>'candidate_id')::bigint AS cand, (x->>'rank_order')::integer AS rnk
-    FROM jsonb_array_elements(p_choices) AS x) c;
- IF v_valid <> v_n OR v_dupes <> 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
- END IF;
- SELECT count(*) INTO v_valid
-  FROM public.government_election_candidates c
-  WHERE c.election_id = p_election AND c.organization_id = p_org AND c.withdrawn_at IS NULL
-  AND c.id IN (SELECT (x->>'candidate_id')::bigint FROM jsonb_array_elements(p_choices) AS x);
- IF v_valid <> v_n THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
- END IF;
- SELECT r.sealed_at, true INTO v_sealed, v_found
-  FROM public.government_election_voter_registry r
-  WHERE r.election_id = p_election AND r.user_id = p_user AND r.organization_id = p_org
-  FOR UPDATE;
- IF v_found IS NOT TRUE THEN
-  INSERT INTO public.government_election_voter_registry (organization_id, election_id, user_id, voted_at)
-  VALUES (p_org, p_election, p_user, v_now)
-  ON CONFLICT (election_id, user_id) DO NOTHING
-  RETURNING true INTO v_first;
-  v_first := coalesce(v_first, false);
-  SELECT r.sealed_at, true INTO v_sealed, v_found
-   FROM public.government_election_voter_registry r
-   WHERE r.election_id = p_election AND r.user_id = p_user AND r.organization_id = p_org
-   FOR UPDATE;
-  IF v_found IS NOT TRUE THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_ballot';
-  END IF;
- END IF;
- IF v_sealed IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ballot_sealed';
- END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:e:' || p_election::text, 0));
- DELETE FROM public.government_election_votes v
-  WHERE v.election_id = p_election AND v.organization_id = p_org AND v.voter_hash = p_voter_hash;
- GET DIAGNOSTICS v_deleted = ROW_COUNT;
- IF NOT v_first AND v_deleted = 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ballot_unmatched';
- END IF;
- INSERT INTO public.government_election_votes (organization_id, election_id, voter_hash, candidate_id, rank_order)
- SELECT p_org, p_election, p_voter_hash, (x->>'candidate_id')::bigint, (x->>'rank_order')::integer
-  FROM jsonb_array_elements(p_choices) AS x;
- RETURN CASE WHEN v_first THEN 'cast' ELSE 'changed' END;
+IF p_org IS NULL OR p_election IS NULL OR p_user IS NULL
+OR p_voter_hash IS NULL OR char_length(btrim(p_voter_hash))=0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+PERFORM 1 FROM public.government_elections e
+WHERE e.id=p_election AND e.organization_id=p_org AND e.status='Voting'
+AND(e.voting_end IS NULL OR e.voting_end > v_now)
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='polls_closed';
+END IF;
+PERFORM 1 FROM public.users u WHERE u.id=p_user AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_a_member';
+END IF;
+PERFORM 1 FROM public.government_election_count_seen s
+WHERE s.organization_id=p_org AND s.election_id=p_election AND s.user_id=p_user;
+IF FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='count_seen',
+DETAIL='You read the running count of this election, so you cannot vote in it.';
+END IF;
+IF jsonb_typeof(p_choices)IS DISTINCT FROM 'array'
+OR jsonb_array_length(p_choices)NOT BETWEEN 1 AND 100 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+SELECT count(*)INTO v_n
+FROM jsonb_array_elements(p_choices)AS x
+WHERE jsonb_typeof(x)IS DISTINCT FROM 'object'
+OR(x->>'candidate_id')IS NULL
+OR(x->>'candidate_id')!~ '^[1-9][0-9]{0,17}$'
+OR(jsonb_typeof(x->'rank_order')IS NOT NULL AND jsonb_typeof(x->'rank_order')<>'null'
+AND coalesce(x->>'rank_order','')!~ '^[1-9][0-9]{0,5}$');
+IF v_n > 0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+SELECT count(*),count(DISTINCT c.cand),count(c.rnk)- count(DISTINCT c.rnk)
+INTO v_n,v_valid,v_dupes
+FROM(SELECT(x->>'candidate_id')::bigint AS cand,(x->>'rank_order')::integer AS rnk
+FROM jsonb_array_elements(p_choices)AS x)c;
+IF v_valid<>v_n OR v_dupes<>0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+SELECT count(*)INTO v_valid
+FROM public.government_election_candidates c
+WHERE c.election_id=p_election AND c.organization_id=p_org AND c.withdrawn_at IS NULL
+AND c.id IN(SELECT(x->>'candidate_id')::bigint FROM jsonb_array_elements(p_choices)AS x);
+IF v_valid<>v_n THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+SELECT r.sealed_at,true INTO v_sealed,v_found
+FROM public.government_election_voter_registry r
+WHERE r.election_id=p_election AND r.user_id=p_user AND r.organization_id=p_org
+FOR UPDATE;
+IF v_found IS NOT TRUE THEN
+INSERT INTO public.government_election_voter_registry(organization_id,election_id,user_id,voted_at)
+VALUES(p_org,p_election,p_user,v_now)
+ON CONFLICT(election_id,user_id)DO NOTHING
+RETURNING true INTO v_first;
+v_first:=coalesce(v_first,false);
+SELECT r.sealed_at,true INTO v_sealed,v_found
+FROM public.government_election_voter_registry r
+WHERE r.election_id=p_election AND r.user_id=p_user AND r.organization_id=p_org
+FOR UPDATE;
+IF v_found IS NOT TRUE THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_ballot';
+END IF;
+END IF;
+IF v_sealed IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ballot_sealed';
+END IF;
+PERFORM pg_advisory_xact_lock(hashtextextended('govballotshuffle:e:'||p_election::text,0));
+DELETE FROM public.government_election_votes v
+WHERE v.election_id=p_election AND v.organization_id=p_org AND v.voter_hash=p_voter_hash;
+GET DIAGNOSTICS v_deleted=ROW_COUNT;
+IF NOT v_first AND v_deleted=0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ballot_unmatched';
+END IF;
+INSERT INTO public.government_election_votes(organization_id,election_id,voter_hash,candidate_id,rank_order)
+SELECT p_org,p_election,p_voter_hash,(x->>'candidate_id')::bigint,(x->>'rank_order')::integer
+FROM jsonb_array_elements(p_choices)AS x;
+RETURN CASE WHEN v_first THEN 'cast' ELSE 'changed' END;
 END
 $$;
 
 CREATE FUNCTION gov_certify_election(p_org uuid, p_election bigint, p_actor int, p_end_holder_ids bigint[], p_winner_user_ids int[], p_term_ends_at timestamptz DEFAULT NULL::timestamptz) RETURNS bool LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_ends bigint[] := COALESCE(p_end_holder_ids, '{}');
- v_winners integer[] := COALESCE(p_winner_user_ids, '{}');
- v_position bigint;
- v_closed timestamptz;
- v_max integer;
- v_n integer;
+v_now timestamptz:=now();
+v_ends bigint[]:=COALESCE(p_end_holder_ids,'{}');
+v_winners integer[]:=COALESCE(p_winner_user_ids,'{}');
+v_position bigint;
+v_closed timestamptz;
+v_max integer;
+v_n integer;
 BEGIN
- IF p_org IS NULL OR p_election IS NULL OR p_actor IS NULL THEN
-  RETURN false;
- END IF;
- IF cardinality(v_winners) = 0
-  OR array_position(v_winners, NULL) IS NOT NULL
-  OR array_position(v_ends, NULL) IS NOT NULL
-  OR (SELECT count(DISTINCT w) FROM unnest(v_winners) AS w) <> cardinality(v_winners)
-  OR (SELECT count(DISTINCT e) FROM unnest(v_ends) AS e) <> cardinality(v_ends) THEN
-  RETURN false;
- END IF;
- IF p_term_ends_at IS NOT NULL AND p_term_ends_at <= v_now THEN
-  RETURN false;
- END IF;
- BEGIN
-  UPDATE public.government_elections
-   SET status = 'Concluded',
-    certified_by_id = p_actor,
-    certified_at = v_now,
-    concluded_at = v_now,
-    updated_at = v_now
-   WHERE id = p_election
-   AND organization_id = p_org
-   AND status = 'Counted'
-   AND certified_at IS NULL
-  RETURNING position_id, polls_closed_at INTO v_position, v_closed;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'election is not Counted in this org';
-  END IF;
-  PERFORM 1 FROM public.users u
-   WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'certifier is not a member';
-  END IF;
-  PERFORM 1 FROM public.government_election_candidates c
-   WHERE c.election_id = p_election AND c.organization_id = p_org
-   AND c.user_id = p_actor
-   AND (c.withdrawn_at IS NULL OR (v_closed IS NOT NULL AND c.withdrawn_at >= v_closed));
-  IF FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'certifier is a candidate';
-  END IF;
-  SELECT p.max_holders INTO v_max
-   FROM public.government_positions p
-   WHERE p.id = v_position AND p.organization_id = p_org
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'office not found';
-  END IF;
-  SELECT count(*) INTO v_n
-   FROM public.users u
-   WHERE u.id = ANY (v_winners) AND u.organization_id = p_org AND u.deleted_at IS NULL
-   AND NOT EXISTS (
-    SELECT 1 FROM public.organization_bans b
-    WHERE b.organization_id = p_org AND b.user_id = u.id
-     AND b.lifted_at IS NULL AND b.expires_at IS NULL
-   );
-  IF v_n <> cardinality(v_winners) THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'a winner is not a member';
-  END IF;
-  UPDATE public.government_position_holders h
-   SET ended_at = LEAST(v_now, COALESCE(h.term_ends_at, v_now)),
-    end_reason = 'term_ended'
-   WHERE h.id = ANY (v_ends)
-   AND h.organization_id = p_org
-   AND h.position_id = v_position
-   AND h.ended_at IS NULL;
-  GET DIAGNOSTICS v_n = ROW_COUNT;
-  IF v_n <> cardinality(v_ends) THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'a named seat is not an open seat of this office';
-  END IF;
-  INSERT INTO public.government_position_holders
-    (organization_id, position_id, user_id, election_id, started_at, term_ends_at, appointed_by_id)
-  SELECT p_org, v_position, w, p_election, v_now, p_term_ends_at, NULL
-   FROM unnest(v_winners) AS w;
-  IF EXISTS (
-   SELECT 1
-    FROM public.government_position_holders h
-    WHERE h.organization_id = p_org AND h.position_id = v_position
-    AND h.user_id = ANY (v_winners)
-    AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-    GROUP BY h.user_id
-   HAVING count(*) > 1
-  ) THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'a winner would hold two seats of this office';
-  END IF;
-  SELECT count(*) INTO v_n
-   FROM public.government_position_holders h
-   WHERE h.organization_id = p_org AND h.position_id = v_position
-   AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now);
-  IF v_n > v_max THEN
-   RAISE EXCEPTION USING ERRCODE = 'GV001', MESSAGE = 'the office would be over its size';
-  END IF;
- EXCEPTION
-  WHEN SQLSTATE 'GV001' OR unique_violation THEN
-   RETURN false;
- END;
- RETURN true;
+IF p_org IS NULL OR p_election IS NULL OR p_actor IS NULL THEN
+RETURN false;
+END IF;
+IF cardinality(v_winners)=0
+OR array_position(v_winners,NULL)IS NOT NULL
+OR array_position(v_ends,NULL)IS NOT NULL
+OR(SELECT count(DISTINCT w)FROM unnest(v_winners)AS w)<>cardinality(v_winners)
+OR(SELECT count(DISTINCT e)FROM unnest(v_ends)AS e)<>cardinality(v_ends)THEN
+RETURN false;
+END IF;
+IF p_term_ends_at IS NOT NULL AND p_term_ends_at<=v_now THEN
+RETURN false;
+END IF;
+BEGIN
+UPDATE public.government_elections
+SET status='Concluded',
+certified_by_id=p_actor,
+certified_at=v_now,
+concluded_at=v_now,
+updated_at=v_now
+WHERE id=p_election
+AND organization_id=p_org
+AND status='Counted'
+AND certified_at IS NULL
+RETURNING position_id,polls_closed_at INTO v_position,v_closed;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='election is not Counted in this org';
+END IF;
+PERFORM 1 FROM public.users u
+WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='certifier is not a member';
+END IF;
+PERFORM 1 FROM public.government_election_candidates c
+WHERE c.election_id=p_election AND c.organization_id=p_org
+AND c.user_id=p_actor
+AND(c.withdrawn_at IS NULL OR(v_closed IS NOT NULL AND c.withdrawn_at>=v_closed));
+IF FOUND THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='certifier is a candidate';
+END IF;
+SELECT p.max_holders INTO v_max
+FROM public.government_positions p
+WHERE p.id=v_position AND p.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='office not found';
+END IF;
+SELECT count(*)INTO v_n
+FROM public.users u
+WHERE u.id=ANY(v_winners)AND u.organization_id=p_org AND u.deleted_at IS NULL
+AND NOT EXISTS(
+SELECT 1 FROM public.organization_bans b
+WHERE b.organization_id=p_org AND b.user_id=u.id
+AND b.lifted_at IS NULL AND b.expires_at IS NULL
+);
+IF v_n<>cardinality(v_winners)THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='a winner is not a member';
+END IF;
+UPDATE public.government_position_holders h
+SET ended_at=LEAST(v_now,COALESCE(h.term_ends_at,v_now)),
+end_reason='term_ended'
+WHERE h.id=ANY(v_ends)
+AND h.organization_id=p_org
+AND h.position_id=v_position
+AND h.ended_at IS NULL;
+GET DIAGNOSTICS v_n=ROW_COUNT;
+IF v_n<>cardinality(v_ends)THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='a named seat is not an open seat of this office';
+END IF;
+INSERT INTO public.government_position_holders
+(organization_id,position_id,user_id,election_id,started_at,term_ends_at,appointed_by_id)
+SELECT p_org,v_position,w,p_election,v_now,p_term_ends_at,NULL
+FROM unnest(v_winners)AS w;
+IF EXISTS(
+SELECT 1
+FROM public.government_position_holders h
+WHERE h.organization_id=p_org AND h.position_id=v_position
+AND h.user_id=ANY(v_winners)
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+GROUP BY h.user_id
+HAVING count(*)> 1
+)THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='a winner would hold two seats of this office';
+END IF;
+SELECT count(*)INTO v_n
+FROM public.government_position_holders h
+WHERE h.organization_id=p_org AND h.position_id=v_position
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now);
+IF v_n > v_max THEN
+RAISE EXCEPTION USING ERRCODE='GV001',MESSAGE='the office would be over its size';
+END IF;
+EXCEPTION
+WHEN SQLSTATE 'GV001' OR unique_violation THEN
+RETURN false;
+END;
+RETURN true;
 END
 $$;
 
 CREATE FUNCTION gov_clock_due(p_orgs uuid[], p_checks jsonb) RETURNS TABLE(due_org uuid, due_tables text[]) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- c_tables CONSTANT text[] := ARRAY['government_elections', 'government_motions', 'government_legislation',
-          'government_orders', 'government_cases', 'sanction_actions'];
- c_col CONSTANT text := '^[a-z_][a-z0-9_]{0,62}$';
- v_orgs uuid[];
- v_check jsonb;
- v_table text;
- v_pred jsonb;
- v_term jsonb;
- v_ors text[];
- v_ands text[];
- v_alts text[];
- v_sql text;
- v_hit uuid[];
- v_org_of uuid[] := '{}';
- v_tbl_of text[] := '{}';
+c_tables CONSTANT text[]:=ARRAY['government_elections','government_motions','government_legislation',
+'government_orders','government_cases','sanction_actions'];
+c_col CONSTANT text:='^[a-z_][a-z0-9_]{0,62}$';
+v_orgs uuid[];
+v_check jsonb;
+v_table text;
+v_pred jsonb;
+v_term jsonb;
+v_ors text[];
+v_ands text[];
+v_alts text[];
+v_sql text;
+v_hit uuid[];
+v_org_of uuid[]:='{}';
+v_tbl_of text[]:='{}';
 BEGIN
- SELECT coalesce(array_agg(DISTINCT o), '{}') INTO v_orgs FROM unnest(p_orgs) AS o WHERE o IS NOT NULL;
- IF cardinality(v_orgs) = 0 OR cardinality(v_orgs) > 100 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: name 1 to 100 organisations';
- END IF;
- IF jsonb_typeof(p_checks) IS DISTINCT FROM 'array' OR jsonb_array_length(p_checks) NOT BETWEEN 1 AND 12 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: name 1 to 12 checks';
- END IF;
- FOR v_check IN SELECT e FROM jsonb_array_elements(p_checks) AS e LOOP
-  v_table := v_check->>'table';
-  IF v_table IS NULL OR NOT (v_table = ANY (c_tables)) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: a check names a table the clock does not read';
-  END IF;
-  IF jsonb_typeof(v_check->'predicates') IS DISTINCT FROM 'array' OR jsonb_array_length(v_check->'predicates') NOT BETWEEN 1 AND 16 THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: a check names 1 to 16 predicates';
-  END IF;
-  v_ors := '{}';
-  FOR v_pred IN SELECT e FROM jsonb_array_elements(v_check->'predicates') AS e LOOP
-   IF jsonb_typeof(v_pred) IS DISTINCT FROM 'array' OR jsonb_array_length(v_pred) NOT BETWEEN 1 AND 16 THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: a predicate holds 1 to 16 terms';
-   END IF;
-   v_ands := '{}';
-   FOR v_term IN SELECT e FROM jsonb_array_elements(v_pred) AS e LOOP
-    IF v_term->>'op' = 'any' THEN
-     IF jsonb_typeof(v_term->'of') IS DISTINCT FROM 'array' OR jsonb_array_length(v_term->'of') NOT BETWEEN 1 AND 16 THEN
-      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: an any term holds 1 to 16 terms';
-     END IF;
-     SELECT array_agg(
-        CASE WHEN coalesce(x->>'col', '') !~ c_col THEN NULL
-         WHEN x->>'op' = 'eq' AND jsonb_typeof(x->'val') = 'string' THEN format('t.%I = %L', x->>'col', x->>'val')
-         WHEN x->>'op' = 'lte' AND jsonb_typeof(x->'val') = 'string' THEN format('t.%I <= %L', x->>'col', x->>'val')
-         WHEN x->>'op' = 'lt' AND jsonb_typeof(x->'val') = 'string' THEN format('t.%I < %L', x->>'col', x->>'val')
-         WHEN x->>'op' = 'is_null' THEN format('t.%I IS NULL', x->>'col')
-         WHEN x->>'op' = 'not_null' THEN format('t.%I IS NOT NULL', x->>'col')
-         WHEN x->>'op' = 'in' AND jsonb_typeof(x->'val') = 'array' AND jsonb_array_length(x->'val') > 0
-          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(x->'val') AS v WHERE jsonb_typeof(v) <> 'string')
-          THEN format('t.%I IN (%s)', x->>'col',
-             (SELECT string_agg(format('%L', v), ', ') FROM jsonb_array_elements_text(x->'val') AS v))
-         ELSE NULL END)
-      INTO v_alts
-      FROM jsonb_array_elements(v_term->'of') AS x;
-     IF array_position(v_alts, NULL) IS NOT NULL THEN
-      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: a term the clock cannot read';
-     END IF;
-     v_ands := v_ands || ('(' || array_to_string(v_alts, ' OR ') || ')');
-    ELSE
-     v_sql := CASE WHEN coalesce(v_term->>'col', '') !~ c_col THEN NULL
-         WHEN v_term->>'op' = 'eq' AND jsonb_typeof(v_term->'val') = 'string' THEN format('t.%I = %L', v_term->>'col', v_term->>'val')
-         WHEN v_term->>'op' = 'lte' AND jsonb_typeof(v_term->'val') = 'string' THEN format('t.%I <= %L', v_term->>'col', v_term->>'val')
-         WHEN v_term->>'op' = 'lt' AND jsonb_typeof(v_term->'val') = 'string' THEN format('t.%I < %L', v_term->>'col', v_term->>'val')
-         WHEN v_term->>'op' = 'is_null' THEN format('t.%I IS NULL', v_term->>'col')
-         WHEN v_term->>'op' = 'not_null' THEN format('t.%I IS NOT NULL', v_term->>'col')
-         WHEN v_term->>'op' = 'in' AND jsonb_typeof(v_term->'val') = 'array' AND jsonb_array_length(v_term->'val') > 0
-          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_term->'val') AS v WHERE jsonb_typeof(v) <> 'string')
-          THEN format('t.%I IN (%s)', v_term->>'col',
-             (SELECT string_agg(format('%L', v), ', ') FROM jsonb_array_elements_text(v_term->'val') AS v))
-         ELSE NULL END;
-     IF v_sql IS NULL THEN
-      RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_clock_due: a term the clock cannot read';
-     END IF;
-     v_ands := v_ands || v_sql;
-    END IF;
-   END LOOP;
-   v_ors := v_ors || ('(' || array_to_string(v_ands, ' AND ') || ')');
-  END LOOP;
-  v_sql := format('SELECT coalesce(array_agg(o.org_key ORDER BY o.org_key), ''{}'') FROM unnest($1) AS o(org_key) '
-      || 'WHERE EXISTS (SELECT 1 FROM public.%I AS t WHERE t.organization_id = o.org_key AND (%s))',
-      v_table, array_to_string(v_ors, ' OR '));
-  EXECUTE v_sql INTO v_hit USING v_orgs;
-  v_org_of := v_org_of || v_hit;
-  v_tbl_of := v_tbl_of || array_fill(v_table, ARRAY[cardinality(v_hit)]);
- END LOOP;
- RETURN QUERY
-  SELECT o.org_key,
-    coalesce((SELECT array_agg(DISTINCT p.tbl ORDER BY p.tbl)
-       FROM unnest(v_org_of, v_tbl_of) AS p(org, tbl)
-       WHERE p.org = o.org_key), '{}')
-   FROM unnest(v_orgs) AS o(org_key)
-   ORDER BY o.org_key;
+SELECT coalesce(array_agg(DISTINCT o),'{}')INTO v_orgs FROM unnest(p_orgs)AS o WHERE o IS NOT NULL;
+IF cardinality(v_orgs)=0 OR cardinality(v_orgs)> 100 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: name 1 to 100 organisations';
+END IF;
+IF jsonb_typeof(p_checks)IS DISTINCT FROM 'array' OR jsonb_array_length(p_checks)NOT BETWEEN 1 AND 12 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: name 1 to 12 checks';
+END IF;
+FOR v_check IN SELECT e FROM jsonb_array_elements(p_checks)AS e LOOP
+v_table:=v_check->>'table';
+IF v_table IS NULL OR NOT(v_table=ANY(c_tables))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: a check names a table the clock does not read';
+END IF;
+IF jsonb_typeof(v_check->'predicates')IS DISTINCT FROM 'array' OR jsonb_array_length(v_check->'predicates')NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: a check names 1 to 16 predicates';
+END IF;
+v_ors:='{}';
+FOR v_pred IN SELECT e FROM jsonb_array_elements(v_check->'predicates')AS e LOOP
+IF jsonb_typeof(v_pred)IS DISTINCT FROM 'array' OR jsonb_array_length(v_pred)NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: a predicate holds 1 to 16 terms';
+END IF;
+v_ands:='{}';
+FOR v_term IN SELECT e FROM jsonb_array_elements(v_pred)AS e LOOP
+IF v_term->>'op'='any' THEN
+IF jsonb_typeof(v_term->'of')IS DISTINCT FROM 'array' OR jsonb_array_length(v_term->'of')NOT BETWEEN 1 AND 16 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: an any term holds 1 to 16 terms';
+END IF;
+SELECT array_agg(
+CASE WHEN coalesce(x->>'col','')!~ c_col THEN NULL
+WHEN x->>'op'='eq' AND jsonb_typeof(x->'val')='string' THEN format('t.%I = %L',x->>'col',x->>'val')
+WHEN x->>'op'='lte' AND jsonb_typeof(x->'val')='string' THEN format('t.%I <= %L',x->>'col',x->>'val')
+WHEN x->>'op'='lt' AND jsonb_typeof(x->'val')='string' THEN format('t.%I < %L',x->>'col',x->>'val')
+WHEN x->>'op'='is_null' THEN format('t.%I IS NULL',x->>'col')
+WHEN x->>'op'='not_null' THEN format('t.%I IS NOT NULL',x->>'col')
+WHEN x->>'op'='in' AND jsonb_typeof(x->'val')='array' AND jsonb_array_length(x->'val')> 0
+AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(x->'val')AS v WHERE jsonb_typeof(v)<>'string')
+THEN format('t.%I IN (%s)',x->>'col',
+(SELECT string_agg(format('%L',v),', ')FROM jsonb_array_elements_text(x->'val')AS v))
+ELSE NULL END)
+INTO v_alts
+FROM jsonb_array_elements(v_term->'of')AS x;
+IF array_position(v_alts,NULL)IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: a term the clock cannot read';
+END IF;
+v_ands:=v_ands||('('||array_to_string(v_alts,' OR ')||')');
+ELSE
+v_sql:=CASE WHEN coalesce(v_term->>'col','')!~ c_col THEN NULL
+WHEN v_term->>'op'='eq' AND jsonb_typeof(v_term->'val')='string' THEN format('t.%I = %L',v_term->>'col',v_term->>'val')
+WHEN v_term->>'op'='lte' AND jsonb_typeof(v_term->'val')='string' THEN format('t.%I <= %L',v_term->>'col',v_term->>'val')
+WHEN v_term->>'op'='lt' AND jsonb_typeof(v_term->'val')='string' THEN format('t.%I < %L',v_term->>'col',v_term->>'val')
+WHEN v_term->>'op'='is_null' THEN format('t.%I IS NULL',v_term->>'col')
+WHEN v_term->>'op'='not_null' THEN format('t.%I IS NOT NULL',v_term->>'col')
+WHEN v_term->>'op'='in' AND jsonb_typeof(v_term->'val')='array' AND jsonb_array_length(v_term->'val')> 0
+AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_term->'val')AS v WHERE jsonb_typeof(v)<>'string')
+THEN format('t.%I IN (%s)',v_term->>'col',
+(SELECT string_agg(format('%L',v),', ')FROM jsonb_array_elements_text(v_term->'val')AS v))
+ELSE NULL END;
+IF v_sql IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_clock_due: a term the clock cannot read';
+END IF;
+v_ands:=v_ands||v_sql;
+END IF;
+END LOOP;
+v_ors:=v_ors||('('||array_to_string(v_ands,' AND ')||')');
+END LOOP;
+v_sql:=format('SELECT coalesce(array_agg(o.org_key ORDER BY o.org_key), ''{}'') FROM unnest($1) AS o(org_key) '
+||'WHERE EXISTS (SELECT 1 FROM public.%I AS t WHERE t.organization_id = o.org_key AND (%s))',
+v_table,array_to_string(v_ors,' OR '));
+EXECUTE v_sql INTO v_hit USING v_orgs;
+v_org_of:=v_org_of||v_hit;
+v_tbl_of:=v_tbl_of||array_fill(v_table,ARRAY[cardinality(v_hit)]);
+END LOOP;
+RETURN QUERY
+SELECT o.org_key,
+coalesce((SELECT array_agg(DISTINCT p.tbl ORDER BY p.tbl)
+FROM unnest(v_org_of,v_tbl_of)AS p(org,tbl)
+WHERE p.org=o.org_key),'{}')
+FROM unnest(v_orgs)AS o(org_key)
+ORDER BY o.org_key;
 END;
 $$;
 
 CREATE FUNCTION gov_enter_judgment(p_org uuid, p_case uuid, p_signer int, p_version int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_case record;
- v_j record;
- v_label text;
- v_signs integer;
- v_due integer;
- v_owed integer;
- v_window timestamptz;
+v_now timestamptz:=coalesce(p_now,now());
+v_case record;
+v_j record;
+v_label text;
+v_signs integer;
+v_due integer;
+v_owed integer;
+v_window timestamptz;
 BEGIN
- IF p_org IS NULL OR p_case IS NULL OR p_signer IS NULL OR p_version IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_enter_judgment: p_org, p_case, p_signer and p_version are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_enter_judgment: p_now is the server clock';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:' || p_org::text, 0));
- SELECT c.id, c.mode, c.state, c.basis, c.paused_at, c.appeal_of_judgment_id INTO v_case
-  FROM public.government_cases c WHERE c.id = p_case AND c.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'case_not_hearing';
- END IF;
- IF v_case.state <> 'hearing' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'case_not_hearing';
- END IF;
- IF v_case.paused_at IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'paused';
- END IF;
- SELECT p.name INTO v_label
-  FROM public.government_case_bench b
-  JOIN public.government_position_holders h ON h.id = b.holder_id AND h.organization_id = b.organization_id
-  JOIN public.government_positions p ON p.id = h.position_id AND p.organization_id = h.organization_id
-  JOIN public.users u ON u.id = h.user_id AND u.organization_id = h.organization_id
-  WHERE b.case_id = p_case AND b.organization_id = p_org AND b.member_id = p_signer AND b.left_at IS NULL
-  AND h.user_id = b.member_id AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-  AND p.can_judge AND p.archived_at IS NULL AND u.deleted_at IS NULL AND u.departed_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM public.roles r
-      WHERE r.id = u.role_id AND r.organization_id = u.organization_id AND lower(btrim(r.name)) = 'client'
-       AND (r.is_system OR NOT EXISTS (SELECT 1 FROM public.roles s
-               WHERE s.organization_id = u.organization_id AND s.is_system)))
-  AND NOT EXISTS (SELECT 1 FROM public.organization_bans x
-      WHERE x.organization_id = u.organization_id AND x.user_id = u.id AND x.lifted_at IS NULL
-       AND (x.expires_at IS NULL OR x.expires_at > v_now))
-  LIMIT 1;
- IF v_label IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_bench';
- END IF;
- SELECT j.id, j.state, j.version, j.appeal_outcome INTO v_j
-  FROM public.government_judgments j WHERE j.case_id = p_case AND j.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'draft_moved';
- END IF;
- IF v_j.state <> 'draft' OR v_j.version <> p_version THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'draft_moved';
- END IF;
- IF (v_case.basis = 'appeal') <> (v_j.appeal_outcome IS NOT NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_enter_judgment: an appeal''s draft says upheld or replaced, and only an appeal''s';
- END IF;
- INSERT INTO public.government_judgment_signatures (organization_id, judgment_id, member_id, version, kind, office_label, signed_at)
- VALUES (p_org, v_j.id, p_signer, p_version, 'sign', left(v_label, 200), v_now)
- ON CONFLICT (judgment_id, member_id, version) DO NOTHING;
- SELECT count(DISTINCT s.member_id) INTO v_signs
-  FROM public.government_judgment_signatures s
-  JOIN public.government_case_bench b ON b.case_id = p_case AND b.organization_id = p_org AND b.member_id = s.member_id AND b.left_at IS NULL
-  JOIN public.government_position_holders h ON h.id = b.holder_id AND h.organization_id = b.organization_id
-  JOIN public.government_positions p ON p.id = h.position_id AND p.organization_id = h.organization_id
-  JOIN public.users u ON u.id = h.user_id AND u.organization_id = h.organization_id
-  WHERE s.judgment_id = v_j.id AND s.organization_id = p_org AND s.version = p_version AND s.kind = 'sign'
-  AND h.user_id = b.member_id AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now)
-  AND p.can_judge AND p.archived_at IS NULL AND u.deleted_at IS NULL AND u.departed_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM public.roles r
-      WHERE r.id = u.role_id AND r.organization_id = u.organization_id AND lower(btrim(r.name)) = 'client'
-       AND (r.is_system OR NOT EXISTS (SELECT 1 FROM public.roles s2
-               WHERE s2.organization_id = u.organization_id AND s2.is_system)))
-  AND NOT EXISTS (SELECT 1 FROM public.organization_bans x
-      WHERE x.organization_id = u.organization_id AND x.user_id = u.id AND x.lifted_at IS NULL
-       AND (x.expires_at IS NULL OR x.expires_at > v_now));
- IF v_signs < (CASE v_case.mode WHEN 'court' THEN 1 ELSE 2 END) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'signatures_short';
- END IF;
- v_window := CASE WHEN v_case.basis = 'appeal' THEN NULL ELSE v_now + interval '14 days' END;
- UPDATE public.government_judgments
-  SET state = 'entered', entered_at = v_now, appeal_due_at = v_window, updated_at = v_now
-  WHERE id = v_j.id AND organization_id = p_org;
- UPDATE public.sanction_actions
-  SET state = CASE mode WHEN 'does' THEN 'due' ELSE 'owed' END, updated_at = v_now
-  WHERE organization_id = p_org AND source = 'judgment' AND judgment_id = v_j.id AND state = 'planned';
- SELECT count(*) FILTER (WHERE a.state = 'due'), count(*) FILTER (WHERE a.state = 'owed') INTO v_due, v_owed
-  FROM public.sanction_actions a WHERE a.organization_id = p_org AND a.source = 'judgment' AND a.judgment_id = v_j.id;
- UPDATE public.government_cases SET state = 'decided' WHERE id = p_case AND organization_id = p_org;
- IF v_j.appeal_outcome = 'replaced' THEN
-  UPDATE public.government_judgments
-   SET replaced_by_judgment_id = v_j.id, updated_at = v_now
-   WHERE id = v_case.appeal_of_judgment_id AND organization_id = p_org AND replaced_by_judgment_id IS NULL;
- END IF;
- RETURN jsonb_build_object('judgmentId', v_j.id, 'enteredAt', v_now, 'appealDueAt', v_window, 'due', v_due, 'owed', v_owed);
+IF p_org IS NULL OR p_case IS NULL OR p_signer IS NULL OR p_version IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_enter_judgment: p_org, p_case, p_signer and p_version are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_enter_judgment: p_now is the server clock';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:'||p_org::text,0));
+SELECT c.id,c.mode,c.state,c.basis,c.paused_at,c.appeal_of_judgment_id INTO v_case
+FROM public.government_cases c WHERE c.id=p_case AND c.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='case_not_hearing';
+END IF;
+IF v_case.state<>'hearing' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='case_not_hearing';
+END IF;
+IF v_case.paused_at IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='paused';
+END IF;
+SELECT p.name INTO v_label
+FROM public.government_case_bench b
+JOIN public.government_position_holders h ON h.id=b.holder_id AND h.organization_id=b.organization_id
+JOIN public.government_positions p ON p.id=h.position_id AND p.organization_id=h.organization_id
+JOIN public.users u ON u.id=h.user_id AND u.organization_id=h.organization_id
+WHERE b.case_id=p_case AND b.organization_id=p_org AND b.member_id=p_signer AND b.left_at IS NULL
+AND h.user_id=b.member_id AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+AND p.can_judge AND p.archived_at IS NULL AND u.deleted_at IS NULL AND u.departed_at IS NULL
+AND NOT EXISTS(SELECT 1 FROM public.roles r
+WHERE r.id=u.role_id AND r.organization_id=u.organization_id AND lower(btrim(r.name))='client'
+AND(r.is_system OR NOT EXISTS(SELECT 1 FROM public.roles s
+WHERE s.organization_id=u.organization_id AND s.is_system)))
+AND NOT EXISTS(SELECT 1 FROM public.organization_bans x
+WHERE x.organization_id=u.organization_id AND x.user_id=u.id AND x.lifted_at IS NULL
+AND(x.expires_at IS NULL OR x.expires_at > v_now))
+LIMIT 1;
+IF v_label IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_bench';
+END IF;
+SELECT j.id,j.state,j.version,j.appeal_outcome INTO v_j
+FROM public.government_judgments j WHERE j.case_id=p_case AND j.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='draft_moved';
+END IF;
+IF v_j.state<>'draft' OR v_j.version<>p_version THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='draft_moved';
+END IF;
+IF(v_case.basis='appeal')<>(v_j.appeal_outcome IS NOT NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_enter_judgment: an appeal''s draft says upheld or replaced, and only an appeal''s';
+END IF;
+INSERT INTO public.government_judgment_signatures(organization_id,judgment_id,member_id,version,kind,office_label,signed_at)
+VALUES(p_org,v_j.id,p_signer,p_version,'sign',left(v_label,200),v_now)
+ON CONFLICT(judgment_id,member_id,version)DO NOTHING;
+SELECT count(DISTINCT s.member_id)INTO v_signs
+FROM public.government_judgment_signatures s
+JOIN public.government_case_bench b ON b.case_id=p_case AND b.organization_id=p_org AND b.member_id=s.member_id AND b.left_at IS NULL
+JOIN public.government_position_holders h ON h.id=b.holder_id AND h.organization_id=b.organization_id
+JOIN public.government_positions p ON p.id=h.position_id AND p.organization_id=h.organization_id
+JOIN public.users u ON u.id=h.user_id AND u.organization_id=h.organization_id
+WHERE s.judgment_id=v_j.id AND s.organization_id=p_org AND s.version=p_version AND s.kind='sign'
+AND h.user_id=b.member_id AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)
+AND p.can_judge AND p.archived_at IS NULL AND u.deleted_at IS NULL AND u.departed_at IS NULL
+AND NOT EXISTS(SELECT 1 FROM public.roles r
+WHERE r.id=u.role_id AND r.organization_id=u.organization_id AND lower(btrim(r.name))='client'
+AND(r.is_system OR NOT EXISTS(SELECT 1 FROM public.roles s2
+WHERE s2.organization_id=u.organization_id AND s2.is_system)))
+AND NOT EXISTS(SELECT 1 FROM public.organization_bans x
+WHERE x.organization_id=u.organization_id AND x.user_id=u.id AND x.lifted_at IS NULL
+AND(x.expires_at IS NULL OR x.expires_at > v_now));
+IF v_signs <(CASE v_case.mode WHEN 'court' THEN 1 ELSE 2 END)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='signatures_short';
+END IF;
+v_window:=CASE WHEN v_case.basis='appeal' THEN NULL ELSE v_now + interval '14 days' END;
+UPDATE public.government_judgments
+SET state='entered',entered_at=v_now,appeal_due_at=v_window,updated_at=v_now
+WHERE id=v_j.id AND organization_id=p_org;
+UPDATE public.sanction_actions
+SET state=CASE mode WHEN 'does' THEN 'due' ELSE 'owed' END,updated_at=v_now
+WHERE organization_id=p_org AND source='judgment' AND judgment_id=v_j.id AND state='planned';
+SELECT count(*)FILTER(WHERE a.state='due'),count(*)FILTER(WHERE a.state='owed')INTO v_due,v_owed
+FROM public.sanction_actions a WHERE a.organization_id=p_org AND a.source='judgment' AND a.judgment_id=v_j.id;
+UPDATE public.government_cases SET state='decided' WHERE id=p_case AND organization_id=p_org;
+IF v_j.appeal_outcome='replaced' THEN
+UPDATE public.government_judgments
+SET replaced_by_judgment_id=v_j.id,updated_at=v_now
+WHERE id=v_case.appeal_of_judgment_id AND organization_id=p_org AND replaced_by_judgment_id IS NULL;
+END IF;
+RETURN jsonb_build_object('judgmentId',v_j.id,'enteredAt',v_now,'appealDueAt',v_window,'due',v_due,'owed',v_owed);
 END
 $$;
 
 CREATE FUNCTION gov_judgment_list_page(p_org uuid, p_viewer int, p_q text DEFAULT NULL, p_finding text DEFAULT NULL, p_kind text DEFAULT NULL, p_after_at timestamptz DEFAULT NULL::timestamptz, p_after_id uuid DEFAULT NULL::uuid, p_limit int DEFAULT NULL::int) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_limit integer := least(greatest(coalesce(p_limit, 25), 1), 100);
- v_findings text[] := ARRAY['not_proven', 'proven', 'proven_no_sanction', 'lapsed'];
- v_q text;
- v_result jsonb;
+v_limit integer:=least(greatest(coalesce(p_limit,25),1),100);
+v_findings text[]:=ARRAY['not_proven','proven','proven_no_sanction','lapsed'];
+v_q text;
+v_result jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_judgment_list_page: p_org is required';
- END IF;
- IF p_viewer IS NULL OR p_viewer <= 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_judgment_list_page: p_viewer is required';
- END IF;
- IF p_finding IS NOT NULL AND NOT (p_finding = ANY (v_findings)) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_judgment_list_page: unknown finding';
- END IF;
- IF p_kind IS NOT NULL AND p_kind NOT IN ('contested_conduct', 'member_dispute', 'order_or_election', 'office_removal') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_judgment_list_page: unknown kind';
- END IF;
- IF (p_after_at IS NULL) <> (p_after_id IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_judgment_list_page: a cursor needs its time and its id';
- END IF;
- v_q := nullif(lower(btrim(coalesce(p_q, ''))), '');
- IF v_q IS NOT NULL THEN
-  v_q := replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_');
- END IF;
- WITH mine AS (
-  SELECT b.case_id
-   FROM public.government_case_bench b
-   WHERE b.organization_id = p_org AND b.member_id = p_viewer AND b.left_at IS NULL
- ),
- entered AS (
-  SELECT j.id, j.case_id, j.entered_at, j.appeal_outcome, j.body,
-    (j.replaced_by_judgment_id IS NOT NULL) AS replaced,
-    CASE WHEN j.lapsed THEN 'lapsed' ELSE j.finding END AS finding_word,
-    c.ref_year, c.ref_seq, c.kind, c.mode, c.basis, c.accused_id, c.other_party_id, c.hearing_closed,
-    c.ref_year::text || '-' || lpad(c.ref_seq::text, greatest(2, length(c.ref_seq::text)), '0') AS ref,
-    (coalesce(p_viewer IN (c.accused_id, c.other_party_id, c.referred_by_id, c.putter_id, CASE WHEN c.advocate_state = 'declined' THEN NULL ELSE c.advocate_id END, c.called_id, c.respondent_id), false)
-    OR EXISTS (SELECT 1 FROM mine m WHERE m.case_id = c.id)) AS involved
-   FROM public.government_judgments j
-   JOIN public.government_cases c ON c.organization_id = j.organization_id AND c.id = j.case_id
-   WHERE j.organization_id = p_org AND j.state = 'entered'
- ),
- shown AS (
-  SELECT x.* FROM entered x WHERE NOT x.hearing_closed OR x.involved
- ),
- narrowed AS (
-  SELECT y.* FROM shown y
-   WHERE (p_kind IS NULL OR y.kind = p_kind)
-   AND (v_q IS NULL OR y.ref LIKE '%' || v_q || '%' OR lower(coalesce(y.body, '')) LIKE '%' || v_q || '%')
- ),
- filtered AS (
-  SELECT z.* FROM narrowed z WHERE p_finding IS NULL OR z.finding_word = p_finding
- ),
- page AS (
-  SELECT f.* FROM filtered f
-   WHERE p_after_at IS NULL
-   OR f.entered_at < p_after_at
-   OR (f.entered_at = p_after_at AND f.id > p_after_id)
-   ORDER BY f.entered_at DESC, f.id
-   LIMIT v_limit + 1
- ),
- page_rows AS (
-  SELECT p.*, row_number() OVER (ORDER BY p.entered_at DESC, p.id) AS n FROM page p
- )
- SELECT jsonb_build_object(
-  'rows', coalesce((
-   SELECT jsonb_agg(jsonb_build_object(
-      'id', pr.id,
-      'caseId', pr.case_id,
-      'refYear', pr.ref_year,
-      'refSeq', pr.ref_seq,
-      'kind', pr.kind,
-      'mode', pr.mode,
-      'finding', pr.finding_word,
-      'appealOutcome', pr.appeal_outcome,
-      'isAppeal', pr.basis = 'appeal',
-      'replaced', pr.replaced,
-      'accusedId', pr.accused_id,
-      'otherPartyId', pr.other_party_id,
-      'closed', pr.hearing_closed,
-      'involved', pr.involved,
-      'enteredAt', pr.entered_at
-     ) ORDER BY pr.n)
-    FROM page_rows pr WHERE pr.n <= v_limit), '[]'::jsonb),
-  'next', (SELECT jsonb_build_object('at', pr.entered_at, 'id', pr.id)
-     FROM page_rows pr
-     WHERE pr.n = v_limit AND EXISTS (SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
-  'counts', (SELECT jsonb_object_agg(fw.word, (SELECT count(*) FROM narrowed nn WHERE nn.finding_word = fw.word))
-      FROM unnest(v_findings) AS fw(word))
- ) INTO v_result;
- RETURN v_result;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_judgment_list_page: p_org is required';
+END IF;
+IF p_viewer IS NULL OR p_viewer<=0 THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_judgment_list_page: p_viewer is required';
+END IF;
+IF p_finding IS NOT NULL AND NOT(p_finding=ANY(v_findings))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_judgment_list_page: unknown finding';
+END IF;
+IF p_kind IS NOT NULL AND p_kind NOT IN('contested_conduct','member_dispute','order_or_election','office_removal')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_judgment_list_page: unknown kind';
+END IF;
+IF(p_after_at IS NULL)<>(p_after_id IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_judgment_list_page: a cursor needs its time and its id';
+END IF;
+v_q:=nullif(lower(btrim(coalesce(p_q,''))),'');
+IF v_q IS NOT NULL THEN
+v_q:=replace(replace(replace(v_q,'\','\\'),'%','\%'),'_','\_');
+END IF;
+WITH mine AS(
+SELECT b.case_id
+FROM public.government_case_bench b
+WHERE b.organization_id=p_org AND b.member_id=p_viewer AND b.left_at IS NULL
+),
+entered AS(
+SELECT j.id,j.case_id,j.entered_at,j.appeal_outcome,j.body,
+(j.replaced_by_judgment_id IS NOT NULL)AS replaced,
+CASE WHEN j.lapsed THEN 'lapsed' ELSE j.finding END AS finding_word,
+c.ref_year,c.ref_seq,c.kind,c.mode,c.basis,c.accused_id,c.other_party_id,c.hearing_closed,
+c.ref_year::text||'-'||lpad(c.ref_seq::text,greatest(2,length(c.ref_seq::text)),'0')AS ref,
+(coalesce(p_viewer IN(c.accused_id,c.other_party_id,c.referred_by_id,c.putter_id,CASE WHEN c.advocate_state='declined' THEN NULL ELSE c.advocate_id END,c.called_id,c.respondent_id),false)
+OR EXISTS(SELECT 1 FROM mine m WHERE m.case_id=c.id))AS involved
+FROM public.government_judgments j
+JOIN public.government_cases c ON c.organization_id=j.organization_id AND c.id=j.case_id
+WHERE j.organization_id=p_org AND j.state='entered'
+),
+shown AS(
+SELECT x.* FROM entered x WHERE NOT x.hearing_closed OR x.involved
+),
+narrowed AS(
+SELECT y.* FROM shown y
+WHERE(p_kind IS NULL OR y.kind=p_kind)
+AND(v_q IS NULL OR y.ref LIKE '%'||v_q||'%' OR lower(coalesce(y.body,''))LIKE '%'||v_q||'%')
+),
+filtered AS(
+SELECT z.* FROM narrowed z WHERE p_finding IS NULL OR z.finding_word=p_finding
+),
+page AS(
+SELECT f.* FROM filtered f
+WHERE p_after_at IS NULL
+OR f.entered_at < p_after_at
+OR(f.entered_at=p_after_at AND f.id > p_after_id)
+ORDER BY f.entered_at DESC,f.id
+LIMIT v_limit + 1
+),
+page_rows AS(
+SELECT p.*,row_number()OVER(ORDER BY p.entered_at DESC,p.id)AS n FROM page p
+)
+SELECT jsonb_build_object(
+'rows',coalesce((
+SELECT jsonb_agg(jsonb_build_object(
+'id',pr.id,
+'caseId',pr.case_id,
+'refYear',pr.ref_year,
+'refSeq',pr.ref_seq,
+'kind',pr.kind,
+'mode',pr.mode,
+'finding',pr.finding_word,
+'appealOutcome',pr.appeal_outcome,
+'isAppeal',pr.basis='appeal',
+'replaced',pr.replaced,
+'accusedId',pr.accused_id,
+'otherPartyId',pr.other_party_id,
+'closed',pr.hearing_closed,
+'involved',pr.involved,
+'enteredAt',pr.entered_at
+)ORDER BY pr.n)
+FROM page_rows pr WHERE pr.n<=v_limit),'[]'::jsonb),
+'next',(SELECT jsonb_build_object('at',pr.entered_at,'id',pr.id)
+FROM page_rows pr
+WHERE pr.n=v_limit AND EXISTS(SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
+'counts',(SELECT jsonb_object_agg(fw.word,(SELECT count(*)FROM narrowed nn WHERE nn.finding_word=fw.word))
+FROM unnest(v_findings)AS fw(word))
+)INTO v_result;
+RETURN v_result;
 END
 $$;
 
 CREATE FUNCTION gov_justice_pause(p_org uuid, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_n integer;
+v_now timestamptz:=coalesce(p_now,now());
+v_n integer;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_justice_pause: p_org is required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_justice_pause: p_now is the server clock';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:' || p_org::text, 0));
- UPDATE public.government_cases c
-  SET paused_at = v_now
-  WHERE c.organization_id = p_org AND c.paused_at IS NULL
-  AND (c.state = 'hearing'
-   OR EXISTS (SELECT 1 FROM public.government_judgments j
-      WHERE j.case_id = c.id AND j.organization_id = p_org AND j.state = 'entered' AND j.appeal_due_at > v_now));
- GET DIAGNOSTICS v_n = ROW_COUNT;
- RETURN v_n;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_justice_pause: p_org is required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_justice_pause: p_now is the server clock';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:'||p_org::text,0));
+UPDATE public.government_cases c
+SET paused_at=v_now
+WHERE c.organization_id=p_org AND c.paused_at IS NULL
+AND(c.state='hearing'
+OR EXISTS(SELECT 1 FROM public.government_judgments j
+WHERE j.case_id=c.id AND j.organization_id=p_org AND j.state='entered' AND j.appeal_due_at > v_now));
+GET DIAGNOSTICS v_n=ROW_COUNT;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION gov_justice_pause_if_off(p_org uuid) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_cfg jsonb;
+v_cfg jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_justice_pause_if_off: p_org is required';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:' || p_org::text, 0));
- SELECT s.value::jsonb INTO v_cfg
-  FROM public.settings s
-  WHERE s.organization_id = p_org AND s.key = 'governmentsConfig';
- IF pg_catalog.jsonb_typeof(v_cfg) = 'object' AND (v_cfg -> 'enabled') = 'true'::jsonb THEN
-  RETURN 0;
- END IF;
- RETURN public.gov_justice_pause(p_org, NULL);
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_justice_pause_if_off: p_org is required';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:'||p_org::text,0));
+SELECT s.value::jsonb INTO v_cfg
+FROM public.settings s
+WHERE s.organization_id=p_org AND s.key='governmentsConfig';
+IF pg_catalog.jsonb_typeof(v_cfg)='object' AND(v_cfg -> 'enabled')='true'::jsonb THEN
+RETURN 0;
+END IF;
+RETURN public.gov_justice_pause(p_org,NULL);
 END
 $$;
 
 CREATE FUNCTION gov_justice_resume(p_org uuid, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_n integer;
+v_now timestamptz:=coalesce(p_now,now());
+v_n integer;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_justice_resume: p_org is required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_justice_resume: p_now is the server clock';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:' || p_org::text, 0));
- UPDATE public.government_judgments j
-  SET appeal_due_at = j.appeal_due_at + greatest(v_now - c.paused_at, interval '0'), updated_at = v_now
-  FROM public.government_cases c
-  WHERE c.id = j.case_id AND c.organization_id = p_org AND j.organization_id = p_org
-  AND c.paused_at IS NOT NULL AND j.appeal_due_at IS NOT NULL;
- UPDATE public.government_cases c
-  SET turn_due_at = c.turn_due_at + greatest(v_now - c.paused_at, interval '0'),
-   answer_due_at = c.answer_due_at + greatest(v_now - c.paused_at, interval '0'),
-   lapse_due_at = c.lapse_due_at + greatest(v_now - c.paused_at, interval '0'),
-   paused_at = NULL
-  WHERE c.organization_id = p_org AND c.paused_at IS NOT NULL;
- GET DIAGNOSTICS v_n = ROW_COUNT;
- RETURN v_n;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_justice_resume: p_org is required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_justice_resume: p_now is the server clock';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:'||p_org::text,0));
+UPDATE public.government_judgments j
+SET appeal_due_at=j.appeal_due_at + greatest(v_now - c.paused_at,interval '0'),updated_at=v_now
+FROM public.government_cases c
+WHERE c.id=j.case_id AND c.organization_id=p_org AND j.organization_id=p_org
+AND c.paused_at IS NOT NULL AND j.appeal_due_at IS NOT NULL;
+UPDATE public.government_cases c
+SET turn_due_at=c.turn_due_at + greatest(v_now - c.paused_at,interval '0'),
+answer_due_at=c.answer_due_at + greatest(v_now - c.paused_at,interval '0'),
+lapse_due_at=c.lapse_due_at + greatest(v_now - c.paused_at,interval '0'),
+paused_at=NULL
+WHERE c.organization_id=p_org AND c.paused_at IS NOT NULL;
+GET DIAGNOSTICS v_n=ROW_COUNT;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION gov_lapse_case(p_org uuid, p_case uuid, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_appeal uuid;
- v_first text;
- v_outcome text;
- v_j uuid;
+v_now timestamptz:=coalesce(p_now,now());
+v_appeal uuid;
+v_first text;
+v_outcome text;
+v_j uuid;
 BEGIN
- IF p_org IS NULL OR p_case IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_lapse_case: p_org and p_case are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_lapse_case: p_now is the server clock';
- END IF;
- UPDATE public.government_cases
-  SET state = 'lapsed'
-  WHERE id = p_case AND organization_id = p_org AND state = 'hearing' AND paused_at IS NULL AND lapse_due_at <= v_now
- RETURNING appeal_of_judgment_id INTO v_appeal;
- IF NOT FOUND THEN
-  RETURN jsonb_build_object('lapsed', false);
- END IF;
- IF v_appeal IS NOT NULL THEN
-  SELECT j.finding INTO v_first FROM public.government_judgments j WHERE j.id = v_appeal AND j.organization_id = p_org;
-  v_outcome := CASE WHEN v_first = 'not_proven' THEN 'upheld' ELSE 'replaced' END;
- END IF;
- INSERT INTO public.government_judgments AS j (
-  organization_id, case_id, state, version, finding, lapsed, appeal_outcome, body, drafted_by, entered_at, appeal_due_at,
-  created_at, updated_at)
- VALUES (p_org, p_case, 'entered', 1, 'not_proven', true, v_outcome, NULL, NULL, v_now, NULL, v_now, v_now)
- ON CONFLICT (case_id) DO UPDATE
-  SET state = 'entered', version = j.version + 1, finding = 'not_proven', lapsed = true,
-   appeal_outcome = EXCLUDED.appeal_outcome, body = NULL, drafted_by = NULL, entered_at = EXCLUDED.entered_at,
-   appeal_due_at = NULL, updated_at = EXCLUDED.updated_at
-  WHERE j.state = 'draft' AND j.organization_id = p_org
- RETURNING j.id INTO v_j;
- IF v_j IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'gov_lapse_case: the case already has an entered judgment';
- END IF;
- UPDATE public.sanction_actions
-  SET state = 'withdrawn', updated_at = v_now
-  WHERE organization_id = p_org AND source = 'judgment' AND judgment_id = v_j AND state = 'planned';
- IF v_outcome = 'replaced' THEN
-  UPDATE public.government_judgments
-   SET replaced_by_judgment_id = v_j, updated_at = v_now
-   WHERE id = v_appeal AND organization_id = p_org AND replaced_by_judgment_id IS NULL;
- END IF;
- RETURN jsonb_build_object('lapsed', true, 'judgmentId', v_j, 'appealOutcome', v_outcome);
+IF p_org IS NULL OR p_case IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_lapse_case: p_org and p_case are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_lapse_case: p_now is the server clock';
+END IF;
+UPDATE public.government_cases
+SET state='lapsed'
+WHERE id=p_case AND organization_id=p_org AND state='hearing' AND paused_at IS NULL AND lapse_due_at<=v_now
+RETURNING appeal_of_judgment_id INTO v_appeal;
+IF NOT FOUND THEN
+RETURN jsonb_build_object('lapsed',false);
+END IF;
+IF v_appeal IS NOT NULL THEN
+SELECT j.finding INTO v_first FROM public.government_judgments j WHERE j.id=v_appeal AND j.organization_id=p_org;
+v_outcome:=CASE WHEN v_first='not_proven' THEN 'upheld' ELSE 'replaced' END;
+END IF;
+INSERT INTO public.government_judgments AS j(
+organization_id,case_id,state,version,finding,lapsed,appeal_outcome,body,drafted_by,entered_at,appeal_due_at,
+created_at,updated_at)
+VALUES(p_org,p_case,'entered',1,'not_proven',true,v_outcome,NULL,NULL,v_now,NULL,v_now,v_now)
+ON CONFLICT(case_id)DO UPDATE
+SET state='entered',version=j.version + 1,finding='not_proven',lapsed=true,
+appeal_outcome=EXCLUDED.appeal_outcome,body=NULL,drafted_by=NULL,entered_at=EXCLUDED.entered_at,
+appeal_due_at=NULL,updated_at=EXCLUDED.updated_at
+WHERE j.state='draft' AND j.organization_id=p_org
+RETURNING j.id INTO v_j;
+IF v_j IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='gov_lapse_case: the case already has an entered judgment';
+END IF;
+UPDATE public.sanction_actions
+SET state='withdrawn',updated_at=v_now
+WHERE organization_id=p_org AND source='judgment' AND judgment_id=v_j AND state='planned';
+IF v_outcome='replaced' THEN
+UPDATE public.government_judgments
+SET replaced_by_judgment_id=v_j,updated_at=v_now
+WHERE id=v_appeal AND organization_id=p_org AND replaced_by_judgment_id IS NULL;
+END IF;
+RETURN jsonb_build_object('lapsed',true,'judgmentId',v_j,'appealOutcome',v_outcome);
 END
 $$;
 
 CREATE FUNCTION gov_open_case(p_org uuid, p_case jsonb, p_draw jsonb, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_mode text;
- v_size integer;
- v_key text;
- v_appeal uuid;
- v_parties integer[];
- v_eligible integer[];
- v_drawn integer[];
- v_n integer;
- v_year smallint;
- v_seq integer;
- v_case uuid;
- v_draw uuid;
- v_seat jsonb;
- v_member integer;
- v_holder bigint;
- v_position bigint;
+v_now timestamptz:=coalesce(p_now,now());
+v_mode text;
+v_size integer;
+v_key text;
+v_appeal uuid;
+v_parties integer[];
+v_eligible integer[];
+v_drawn integer[];
+v_n integer;
+v_year smallint;
+v_seq integer;
+v_case uuid;
+v_draw uuid;
+v_seat jsonb;
+v_member integer;
+v_holder bigint;
+v_position bigint;
 BEGIN
- IF p_org IS NULL OR p_case IS NULL OR p_draw IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'gov_open_case: p_org, p_case and p_draw are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: p_now is the server clock';
- END IF;
- IF jsonb_typeof(p_case) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_case) k WHERE k NOT IN (
-   'kind', 'mode', 'basis', 'referredById', 'putterId', 'accusedId', 'otherPartyId', 'orderId', 'electionId',
-   'holderId', 'hrCaseId', 'conductRecordId', 'appealOfJudgmentId', 'subjectKey', 'allegation', 'links', 'inGame',
-   'hearingClosed')) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: p_case carries an unknown key';
- END IF;
- IF jsonb_typeof(p_draw) <> 'object'
-  OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_draw) k WHERE k NOT IN ('eligible', 'recusedCount', 'bench'))
-  OR jsonb_typeof(p_draw->'eligible') IS DISTINCT FROM 'array' OR jsonb_typeof(p_draw->'bench') IS DISTINCT FROM 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: p_draw is { eligible, recusedCount?, bench }';
- END IF;
- v_mode := p_case->>'mode';
- v_size := CASE v_mode WHEN 'tribunal' THEN 3 WHEN 'court' THEN 1 END;
- v_key := p_case->>'subjectKey';
- v_appeal := (p_case->>'appealOfJudgmentId')::uuid;
- IF v_size IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: mode is tribunal or court';
- END IF;
- SELECT array_agg(e.t::integer ORDER BY e.t::integer), count(*), count(DISTINCT e.t::integer)
-  INTO v_eligible, v_n, v_seq
-  FROM jsonb_array_elements_text(p_draw->'eligible') AS e(t);
- IF v_n = 0 OR v_n <> v_seq OR array_position(v_eligible, NULL) IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: eligible is a list of member ids, each once';
- END IF;
- SELECT array_agg((b.s->>'memberId')::integer ORDER BY (b.s->>'memberId')::integer), count(*), count(DISTINCT (b.s->>'memberId')::integer)
-  INTO v_drawn, v_n, v_seq
-  FROM jsonb_array_elements(p_draw->'bench') AS b(s);
- IF v_n <> v_size OR v_n <> v_seq OR array_position(v_drawn, NULL) IS NOT NULL OR NOT (v_drawn <@ v_eligible) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: a tribunal sits three and a court one, each eligible and once';
- END IF;
- v_parties := array_remove(ARRAY[(p_case->>'referredById')::integer, (p_case->>'putterId')::integer,
-         (p_case->>'accusedId')::integer, (p_case->>'otherPartyId')::integer], NULL);
- IF v_drawn && v_parties THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: a party cannot sit on the bench';
- END IF;
- IF EXISTS (SELECT 1 FROM unnest(v_eligible) AS e(id)
-    WHERE NOT EXISTS (SELECT 1 FROM public.users u WHERE u.organization_id = p_org AND u.id = e.id)) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'gov_open_case: eligible names someone outside the org';
- END IF;
- IF EXISTS (SELECT 1 FROM public.users u
-    WHERE u.organization_id = p_org AND u.id = ANY (v_eligible)
-     AND (u.deleted_at IS NOT NULL OR u.departed_at IS NOT NULL)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bench_stale';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:' || p_org::text, 0));
- IF EXISTS (SELECT 1 FROM public.government_cases c
-    WHERE c.organization_id = p_org AND c.subject_key = v_key AND c.state = 'hearing') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'case_open';
- END IF;
- IF v_appeal IS NOT NULL AND EXISTS (SELECT 1 FROM public.government_cases c
-    WHERE c.organization_id = p_org AND c.appeal_of_judgment_id = v_appeal) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'appeal_lodged';
- END IF;
- FOR v_seat IN SELECT b.s FROM jsonb_array_elements(p_draw->'bench') AS b(s) LOOP
-  v_member := (v_seat->>'memberId')::integer;
-  v_holder := (v_seat->>'holderId')::bigint;
-  v_position := NULL;
-  SELECT h.position_id INTO v_position
-   FROM public.government_position_holders h
-   JOIN public.users u ON u.id = h.user_id AND u.organization_id = h.organization_id
-   WHERE h.id = v_holder AND h.organization_id = p_org AND h.user_id = v_member
-   AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now) AND u.deleted_at IS NULL
-   FOR SHARE OF h;
-  IF v_position IS NULL OR NOT EXISTS (SELECT 1 FROM public.government_positions p
-    WHERE p.id = v_position AND p.organization_id = p_org AND p.can_judge AND p.archived_at IS NULL
-     FOR SHARE) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bench_stale';
-  END IF;
- END LOOP;
- v_year := extract(year FROM v_now AT TIME ZONE 'UTC')::smallint;
- SELECT coalesce(max(c.ref_seq), 0) + 1 INTO v_seq
-  FROM public.government_cases c WHERE c.organization_id = p_org AND c.ref_year = v_year;
- INSERT INTO public.government_cases (
-  organization_id, ref_year, ref_seq, kind, mode, state, basis, referred_by_id, putter_id, accused_id, other_party_id,
-  order_id, election_id, holder_id, hr_case_id, conduct_record_id, appeal_of_judgment_id, subject_key, allegation,
-  links, in_game, hearing_closed, turn, turn_due_at, opened_at, lapse_due_at)
- VALUES (
-  p_org, v_year, v_seq, p_case->>'kind', v_mode, 'hearing', p_case->>'basis', (p_case->>'referredById')::integer,
-  (p_case->>'putterId')::integer, (p_case->>'accusedId')::integer, (p_case->>'otherPartyId')::integer,
-  (p_case->>'orderId')::uuid, (p_case->>'electionId')::bigint, (p_case->>'holderId')::bigint,
-  (p_case->>'hrCaseId')::uuid, (p_case->>'conductRecordId')::integer, v_appeal, v_key, p_case->>'allegation',
-  coalesce(p_case->'links', '[]'::jsonb), (p_case->>'inGame')::boolean, coalesce((p_case->>'hearingClosed')::boolean, false),
-  1, v_now + interval '72 hours', v_now, v_now + interval '30 days')
- RETURNING id INTO v_case;
- INSERT INTO public.government_case_draws (organization_id, case_id, draw_no, reason, eligible, drawn, recused_count, drawn_at)
- VALUES (p_org, v_case, 1, 'opening', v_eligible, v_drawn, coalesce((p_draw->>'recusedCount')::integer, 0), v_now)
- RETURNING id INTO v_draw;
- INSERT INTO public.government_case_bench (organization_id, case_id, member_id, position_id, holder_id, draw_id, seated_at)
- SELECT p_org, v_case, (b.s->>'memberId')::integer, h.position_id, h.id, v_draw, v_now
-  FROM jsonb_array_elements(p_draw->'bench') AS b(s)
-  JOIN public.government_position_holders h ON h.id = (b.s->>'holderId')::bigint AND h.organization_id = p_org;
- RETURN jsonb_build_object('caseId', v_case, 'refYear', v_year, 'refSeq', v_seq, 'drawId', v_draw, 'drawn', to_jsonb(v_drawn));
+IF p_org IS NULL OR p_case IS NULL OR p_draw IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='gov_open_case: p_org, p_case and p_draw are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: p_now is the server clock';
+END IF;
+IF jsonb_typeof(p_case)<>'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_case)k WHERE k NOT IN(
+'kind','mode','basis','referredById','putterId','accusedId','otherPartyId','orderId','electionId',
+'holderId','hrCaseId','conductRecordId','appealOfJudgmentId','subjectKey','allegation','links','inGame',
+'hearingClosed'))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: p_case carries an unknown key';
+END IF;
+IF jsonb_typeof(p_draw)<>'object'
+OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_draw)k WHERE k NOT IN('eligible','recusedCount','bench'))
+OR jsonb_typeof(p_draw->'eligible')IS DISTINCT FROM 'array' OR jsonb_typeof(p_draw->'bench')IS DISTINCT FROM 'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: p_draw is { eligible, recusedCount?, bench }';
+END IF;
+v_mode:=p_case->>'mode';
+v_size:=CASE v_mode WHEN 'tribunal' THEN 3 WHEN 'court' THEN 1 END;
+v_key:=p_case->>'subjectKey';
+v_appeal:=(p_case->>'appealOfJudgmentId')::uuid;
+IF v_size IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: mode is tribunal or court';
+END IF;
+SELECT array_agg(e.t::integer ORDER BY e.t::integer),count(*),count(DISTINCT e.t::integer)
+INTO v_eligible,v_n,v_seq
+FROM jsonb_array_elements_text(p_draw->'eligible')AS e(t);
+IF v_n=0 OR v_n<>v_seq OR array_position(v_eligible,NULL)IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: eligible is a list of member ids, each once';
+END IF;
+SELECT array_agg((b.s->>'memberId')::integer ORDER BY(b.s->>'memberId')::integer),count(*),count(DISTINCT(b.s->>'memberId')::integer)
+INTO v_drawn,v_n,v_seq
+FROM jsonb_array_elements(p_draw->'bench')AS b(s);
+IF v_n<>v_size OR v_n<>v_seq OR array_position(v_drawn,NULL)IS NOT NULL OR NOT(v_drawn <@ v_eligible)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: a tribunal sits three and a court one, each eligible and once';
+END IF;
+v_parties:=array_remove(ARRAY[(p_case->>'referredById')::integer,(p_case->>'putterId')::integer,
+(p_case->>'accusedId')::integer,(p_case->>'otherPartyId')::integer],NULL);
+IF v_drawn && v_parties THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: a party cannot sit on the bench';
+END IF;
+IF EXISTS(SELECT 1 FROM unnest(v_eligible)AS e(id)
+WHERE NOT EXISTS(SELECT 1 FROM public.users u WHERE u.organization_id=p_org AND u.id=e.id))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='gov_open_case: eligible names someone outside the org';
+END IF;
+IF EXISTS(SELECT 1 FROM public.users u
+WHERE u.organization_id=p_org AND u.id=ANY(v_eligible)
+AND(u.deleted_at IS NOT NULL OR u.departed_at IS NOT NULL))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bench_stale';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('gov_case:'||p_org::text,0));
+IF EXISTS(SELECT 1 FROM public.government_cases c
+WHERE c.organization_id=p_org AND c.subject_key=v_key AND c.state='hearing')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='case_open';
+END IF;
+IF v_appeal IS NOT NULL AND EXISTS(SELECT 1 FROM public.government_cases c
+WHERE c.organization_id=p_org AND c.appeal_of_judgment_id=v_appeal)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='appeal_lodged';
+END IF;
+FOR v_seat IN SELECT b.s FROM jsonb_array_elements(p_draw->'bench')AS b(s)LOOP
+v_member:=(v_seat->>'memberId')::integer;
+v_holder:=(v_seat->>'holderId')::bigint;
+v_position:=NULL;
+SELECT h.position_id INTO v_position
+FROM public.government_position_holders h
+JOIN public.users u ON u.id=h.user_id AND u.organization_id=h.organization_id
+WHERE h.id=v_holder AND h.organization_id=p_org AND h.user_id=v_member
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now)AND u.deleted_at IS NULL
+FOR SHARE OF h;
+IF v_position IS NULL OR NOT EXISTS(SELECT 1 FROM public.government_positions p
+WHERE p.id=v_position AND p.organization_id=p_org AND p.can_judge AND p.archived_at IS NULL
+FOR SHARE)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bench_stale';
+END IF;
+END LOOP;
+v_year:=extract(year FROM v_now AT TIME ZONE 'UTC')::smallint;
+SELECT coalesce(max(c.ref_seq),0)+ 1 INTO v_seq
+FROM public.government_cases c WHERE c.organization_id=p_org AND c.ref_year=v_year;
+INSERT INTO public.government_cases(
+organization_id,ref_year,ref_seq,kind,mode,state,basis,referred_by_id,putter_id,accused_id,other_party_id,
+order_id,election_id,holder_id,hr_case_id,conduct_record_id,appeal_of_judgment_id,subject_key,allegation,
+links,in_game,hearing_closed,turn,turn_due_at,opened_at,lapse_due_at)
+VALUES(
+p_org,v_year,v_seq,p_case->>'kind',v_mode,'hearing',p_case->>'basis',(p_case->>'referredById')::integer,
+(p_case->>'putterId')::integer,(p_case->>'accusedId')::integer,(p_case->>'otherPartyId')::integer,
+(p_case->>'orderId')::uuid,(p_case->>'electionId')::bigint,(p_case->>'holderId')::bigint,
+(p_case->>'hrCaseId')::uuid,(p_case->>'conductRecordId')::integer,v_appeal,v_key,p_case->>'allegation',
+coalesce(p_case->'links','[]'::jsonb),(p_case->>'inGame')::boolean,coalesce((p_case->>'hearingClosed')::boolean,false),
+1,v_now + interval '72 hours',v_now,v_now + interval '30 days')
+RETURNING id INTO v_case;
+INSERT INTO public.government_case_draws(organization_id,case_id,draw_no,reason,eligible,drawn,recused_count,drawn_at)
+VALUES(p_org,v_case,1,'opening',v_eligible,v_drawn,coalesce((p_draw->>'recusedCount')::integer,0),v_now)
+RETURNING id INTO v_draw;
+INSERT INTO public.government_case_bench(organization_id,case_id,member_id,position_id,holder_id,draw_id,seated_at)
+SELECT p_org,v_case,(b.s->>'memberId')::integer,h.position_id,h.id,v_draw,v_now
+FROM jsonb_array_elements(p_draw->'bench')AS b(s)
+JOIN public.government_position_holders h ON h.id=(b.s->>'holderId')::bigint AND h.organization_id=p_org;
+RETURN jsonb_build_object('caseId',v_case,'refYear',v_year,'refSeq',v_seq,'drawId',v_draw,'drawn',to_jsonb(v_drawn));
 END
 $$;
 
 CREATE FUNCTION gov_restructure(p_org uuid, p_actor int, p_base jsonb, p_plan jsonb, p_adopt_tabs text[] DEFAULT NULL::text[]) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := now();
- v_type text;
- v_offices bigint[];
- v_seats bigint[];
- v_base_offices bigint[];
- v_base_seats bigint[];
- v_cancelled bigint[];
- v_ended integer := 0;
- v_lapsed integer := 0;
- v_branch jsonb;
- v_pos jsonb;
- v_branch_id bigint;
- v_pos_id bigint;
- v_new_branches bigint[] := '{}';
- v_new_offices bigint[] := '{}';
+v_now timestamptz:=now();
+v_type text;
+v_offices bigint[];
+v_seats bigint[];
+v_base_offices bigint[];
+v_base_seats bigint[];
+v_cancelled bigint[];
+v_ended integer:=0;
+v_lapsed integer:=0;
+v_branch jsonb;
+v_pos jsonb;
+v_branch_id bigint;
+v_pos_id bigint;
+v_new_branches bigint[]:='{}';
+v_new_offices bigint[]:='{}';
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_base IS NULL OR p_plan IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_plan';
- END IF;
- PERFORM 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_a_member';
- END IF;
- v_type := p_plan->>'type';
- IF v_type IS NULL OR v_type !~ '^[a-z_]{1,40}$'
-  OR jsonb_typeof(p_plan->'branches') IS DISTINCT FROM 'array'
-  OR jsonb_array_length(p_plan->'branches') > 20
-  OR (p_plan ? 'name' AND coalesce(char_length(btrim(p_plan->>'name')), 0) NOT BETWEEN 1 AND 80)
-  OR (p_plan ? 'description' AND jsonb_typeof(p_plan->'description') NOT IN ('string', 'null'))
-  OR char_length(coalesce(p_plan->>'description', '')) > 2000 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_plan';
- END IF;
- IF EXISTS (
-  SELECT 1 FROM jsonb_array_elements(p_plan->'branches') AS b
-   WHERE jsonb_typeof(b) IS DISTINCT FROM 'object'
-   OR coalesce(char_length(btrim(b->>'name')), 0) NOT BETWEEN 1 AND 80
-   OR coalesce(b->>'branch_type', '') NOT IN ('Executive', 'Legislative', 'Judicial', 'Custom')
-   OR char_length(coalesce(b->>'icon', '')) > 80
-   OR coalesce(b->>'sort_order', '0') !~ '^[0-9]{1,5}$'
-   OR jsonb_typeof(coalesce(b->'positions', '[]'::jsonb)) IS DISTINCT FROM 'array'
-   OR jsonb_array_length(coalesce(b->'positions', '[]'::jsonb)) > 30
- ) OR EXISTS (
-  SELECT 1 FROM jsonb_array_elements(p_plan->'branches') AS b,
-      jsonb_array_elements(coalesce(b->'positions', '[]'::jsonb)) AS p
-   WHERE jsonb_typeof(p) IS DISTINCT FROM 'object'
-   OR coalesce(char_length(btrim(p->>'name')), 0) NOT BETWEEN 1 AND 80
-   OR coalesce(p->>'fill_method', '') NOT IN ('Appointed', 'Elected', 'Hereditary', 'Merit')
-   OR coalesce(p->>'max_holders', '') !~ '^[1-9][0-9]?$|^100$'
-   OR (p->>'term_length_days' IS NOT NULL AND p->>'term_length_days' !~ '^[1-9][0-9]{0,3}$')
-   OR char_length(coalesce(p->>'icon', '')) > 80
-   OR coalesce(p->>'sort_order', '0') !~ '^[0-9]{1,5}$'
-   OR coalesce(p->>'can_propose_legislation', 'false') NOT IN ('true', 'false')
-   OR coalesce(p->>'can_vote_legislation', 'false') NOT IN ('true', 'false')
-   OR coalesce(p->>'can_veto_legislation', 'false') NOT IN ('true', 'false')
-   OR coalesce(p->>'can_call_elections', 'false') NOT IN ('true', 'false')
-   OR coalesce(p->>'can_issue_orders', 'false') NOT IN ('true', 'false')
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_plan';
- END IF;
- IF jsonb_typeof(p_base->'offices') IS DISTINCT FROM 'array' OR jsonb_typeof(p_base->'seats') IS DISTINCT FROM 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stale_preview';
- END IF;
- IF jsonb_array_length(p_base->'offices') > 5000 OR jsonb_array_length(p_base->'seats') > 5000
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_base->'offices') AS x
-     WHERE jsonb_typeof(x) NOT IN ('number', 'string') OR (x #>> '{}') !~ '^[1-9][0-9]{0,17}$')
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_base->'seats') AS x
-     WHERE jsonb_typeof(x) NOT IN ('number', 'string') OR (x #>> '{}') !~ '^[1-9][0-9]{0,17}$') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_plan';
- END IF;
- IF p_adopt_tabs IS NOT NULL AND (
-   coalesce(cardinality(p_adopt_tabs), 0) NOT BETWEEN 1 AND 6
-  OR array_ndims(p_adopt_tabs) IS DISTINCT FROM 1
-  OR array_position(p_adopt_tabs, NULL) IS NOT NULL
-  OR NOT (p_adopt_tabs <@ ARRAY['overview', 'elections', 'legislation', 'motions', 'orders', 'constitution']::text[])
-  OR (SELECT count(DISTINCT t) FROM unnest(p_adopt_tabs) AS t) <> cardinality(p_adopt_tabs)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_plan';
- END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('govrestructure:' || p_org::text, 0));
- SELECT coalesce(array_agg(l.id ORDER BY l.id), '{}') INTO v_offices
-  FROM (SELECT p.id FROM public.government_positions p
-    WHERE p.organization_id = p_org AND p.archived_at IS NULL
-    ORDER BY p.id
-    FOR NO KEY UPDATE) l;
- SELECT coalesce(array_agg(h.id ORDER BY h.id), '{}') INTO v_seats
-  FROM public.government_position_holders h
-  WHERE h.organization_id = p_org AND h.position_id = ANY (v_offices)
-  AND h.ended_at IS NULL AND (h.term_ends_at IS NULL OR h.term_ends_at > v_now);
- SELECT coalesce(array_agg(x::bigint ORDER BY x::bigint), '{}') INTO v_base_offices
-  FROM jsonb_array_elements_text(p_base->'offices') AS x;
- SELECT coalesce(array_agg(x::bigint ORDER BY x::bigint), '{}') INTO v_base_seats
-  FROM jsonb_array_elements_text(p_base->'seats') AS x;
- IF v_base_offices IS DISTINCT FROM v_offices OR v_base_seats IS DISTINCT FROM v_seats THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stale_preview';
- END IF;
- IF EXISTS (SELECT 1 FROM public.government_legislation l WHERE l.organization_id = p_org AND l.status = 'Voting')
-  OR EXISTS (SELECT 1 FROM public.government_motions m WHERE m.organization_id = p_org AND m.status IN ('Open', 'Voting'))
-  OR EXISTS (SELECT 1 FROM public.government_elections e WHERE e.organization_id = p_org AND e.status IN ('Voting', 'Counting', 'Counted')) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'restructure_busy';
- END IF;
- IF EXISTS (
-  SELECT 1 FROM public.government_election_candidates c
-   JOIN public.government_elections e ON e.id = c.election_id AND e.organization_id = c.organization_id
-   WHERE c.organization_id = p_org AND c.user_id = p_actor AND c.withdrawn_at IS NULL
-   AND e.status IN ('Draft', 'Candidacy') AND e.position_id = ANY (v_offices)
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'restructure_candidate';
- END IF;
- UPDATE public.government_position_holders h
-  SET ended_at = v_now, end_reason = 'restructured'
-  WHERE h.id = ANY (v_seats) AND h.organization_id = p_org AND h.ended_at IS NULL;
- GET DIAGNOSTICS v_ended = ROW_COUNT;
- UPDATE public.government_position_holders h
-  SET ended_at = h.term_ends_at, end_reason = 'term_ended'
-  WHERE h.organization_id = p_org AND h.position_id = ANY (v_offices)
-  AND h.ended_at IS NULL AND h.term_ends_at IS NOT NULL AND h.term_ends_at <= v_now;
- GET DIAGNOSTICS v_lapsed = ROW_COUNT;
- WITH c AS (
-  UPDATE public.government_elections e
-   SET status = 'Cancelled', conclusion_reason = 'Government restructured', concluded_at = v_now,
-    ended_by = 'user:' || p_actor::text, updated_at = v_now
-   WHERE e.organization_id = p_org AND e.position_id = ANY (v_offices) AND e.status IN ('Draft', 'Candidacy')
-  RETURNING e.id
- )
- SELECT coalesce(array_agg(c.id ORDER BY c.id), '{}') INTO v_cancelled FROM c;
- UPDATE public.government_positions p
-  SET archived_at = v_now, archived_by_id = p_actor
-  WHERE p.organization_id = p_org AND p.id = ANY (v_offices);
- UPDATE public.government_branches b
-  SET archived_at = v_now
-  WHERE b.organization_id = p_org AND b.archived_at IS NULL;
- FOR v_branch IN SELECT b FROM jsonb_array_elements(p_plan->'branches') AS b LOOP
-  INSERT INTO public.government_branches (organization_id, name, branch_type, icon, sort_order)
-  VALUES (p_org, btrim(v_branch->>'name'), v_branch->>'branch_type', NULLIF(v_branch->>'icon', ''),
-    coalesce((v_branch->>'sort_order')::integer, 0))
-  RETURNING id INTO v_branch_id;
-  v_new_branches := v_new_branches || v_branch_id;
-  FOR v_pos IN SELECT p FROM jsonb_array_elements(coalesce(v_branch->'positions', '[]'::jsonb)) AS p LOOP
-   INSERT INTO public.government_positions
-     (organization_id, branch_id, name, fill_method, term_length_days, max_holders, icon, sort_order,
-     permissions_granted, can_propose_legislation, can_vote_legislation, can_veto_legislation,
-     can_call_elections, can_issue_orders)
-   VALUES (p_org, v_branch_id, btrim(v_pos->>'name'), v_pos->>'fill_method', (v_pos->>'term_length_days')::integer,
-     (v_pos->>'max_holders')::integer, NULLIF(v_pos->>'icon', ''), coalesce((v_pos->>'sort_order')::integer, 0),
-     '{}', coalesce((v_pos->>'can_propose_legislation')::boolean, false),
-     coalesce((v_pos->>'can_vote_legislation')::boolean, false),
-     coalesce((v_pos->>'can_veto_legislation')::boolean, false),
-     coalesce((v_pos->>'can_call_elections')::boolean, false),
-     coalesce((v_pos->>'can_issue_orders')::boolean, false))
-   RETURNING id INTO v_pos_id;
-   v_new_offices := v_new_offices || v_pos_id;
-  END LOOP;
- END LOOP;
- INSERT INTO public.government_configs AS g (organization_id, government_type, name, description, tabs, updated_at)
- VALUES (p_org, v_type, coalesce(btrim(p_plan->>'name'), 'Government'), p_plan->>'description', p_adopt_tabs, v_now)
- ON CONFLICT (organization_id) DO UPDATE
-  SET government_type = EXCLUDED.government_type,
-   name = CASE WHEN p_plan ? 'name' THEN EXCLUDED.name ELSE g.name END,
-   description = CASE WHEN p_plan ? 'description' THEN EXCLUDED.description ELSE g.description END,
-   tabs = CASE WHEN p_adopt_tabs IS NULL THEN g.tabs ELSE p_adopt_tabs END,
-   updated_at = v_now;
- RETURN jsonb_build_object(
-  'cancelledElections', to_jsonb(v_cancelled),
-  'endedSeats', v_ended,
-  'lapsedSeats', v_lapsed,
-  'archivedOffices', cardinality(v_offices),
-  'branches', to_jsonb(v_new_branches),
-  'offices', to_jsonb(v_new_offices)
- );
+IF p_org IS NULL OR p_actor IS NULL OR p_base IS NULL OR p_plan IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_plan';
+END IF;
+PERFORM 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_a_member';
+END IF;
+v_type:=p_plan->>'type';
+IF v_type IS NULL OR v_type !~ '^[a-z_]{1,40}$'
+OR jsonb_typeof(p_plan->'branches')IS DISTINCT FROM 'array'
+OR jsonb_array_length(p_plan->'branches')> 20
+OR(p_plan ? 'name' AND coalesce(char_length(btrim(p_plan->>'name')),0)NOT BETWEEN 1 AND 80)
+OR(p_plan ? 'description' AND jsonb_typeof(p_plan->'description')NOT IN('string','null'))
+OR char_length(coalesce(p_plan->>'description',''))> 2000 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_plan';
+END IF;
+IF EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_plan->'branches')AS b
+WHERE jsonb_typeof(b)IS DISTINCT FROM 'object'
+OR coalesce(char_length(btrim(b->>'name')),0)NOT BETWEEN 1 AND 80
+OR coalesce(b->>'branch_type','')NOT IN('Executive','Legislative','Judicial','Custom')
+OR char_length(coalesce(b->>'icon',''))> 80
+OR coalesce(b->>'sort_order','0')!~ '^[0-9]{1,5}$'
+OR jsonb_typeof(coalesce(b->'positions','[]'::jsonb))IS DISTINCT FROM 'array'
+OR jsonb_array_length(coalesce(b->'positions','[]'::jsonb))> 30
+)OR EXISTS(
+SELECT 1 FROM jsonb_array_elements(p_plan->'branches')AS b,
+jsonb_array_elements(coalesce(b->'positions','[]'::jsonb))AS p
+WHERE jsonb_typeof(p)IS DISTINCT FROM 'object'
+OR coalesce(char_length(btrim(p->>'name')),0)NOT BETWEEN 1 AND 80
+OR coalesce(p->>'fill_method','')NOT IN('Appointed','Elected','Hereditary','Merit')
+OR coalesce(p->>'max_holders','')!~ '^[1-9][0-9]?$|^100$'
+OR(p->>'term_length_days' IS NOT NULL AND p->>'term_length_days' !~ '^[1-9][0-9]{0,3}$')
+OR char_length(coalesce(p->>'icon',''))> 80
+OR coalesce(p->>'sort_order','0')!~ '^[0-9]{1,5}$'
+OR coalesce(p->>'can_propose_legislation','false')NOT IN('true','false')
+OR coalesce(p->>'can_vote_legislation','false')NOT IN('true','false')
+OR coalesce(p->>'can_veto_legislation','false')NOT IN('true','false')
+OR coalesce(p->>'can_call_elections','false')NOT IN('true','false')
+OR coalesce(p->>'can_issue_orders','false')NOT IN('true','false')
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_plan';
+END IF;
+IF jsonb_typeof(p_base->'offices')IS DISTINCT FROM 'array' OR jsonb_typeof(p_base->'seats')IS DISTINCT FROM 'array' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stale_preview';
+END IF;
+IF jsonb_array_length(p_base->'offices')> 5000 OR jsonb_array_length(p_base->'seats')> 5000
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_base->'offices')AS x
+WHERE jsonb_typeof(x)NOT IN('number','string')OR(x #>> '{}')!~ '^[1-9][0-9]{0,17}$')
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_base->'seats')AS x
+WHERE jsonb_typeof(x)NOT IN('number','string')OR(x #>> '{}')!~ '^[1-9][0-9]{0,17}$')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_plan';
+END IF;
+IF p_adopt_tabs IS NOT NULL AND(
+coalesce(cardinality(p_adopt_tabs),0)NOT BETWEEN 1 AND 6
+OR array_ndims(p_adopt_tabs)IS DISTINCT FROM 1
+OR array_position(p_adopt_tabs,NULL)IS NOT NULL
+OR NOT(p_adopt_tabs <@ ARRAY['overview','elections','legislation','motions','orders','constitution']::text[])
+OR(SELECT count(DISTINCT t)FROM unnest(p_adopt_tabs)AS t)<>cardinality(p_adopt_tabs))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='bad_plan';
+END IF;
+PERFORM pg_advisory_xact_lock(hashtextextended('govrestructure:'||p_org::text,0));
+SELECT coalesce(array_agg(l.id ORDER BY l.id),'{}')INTO v_offices
+FROM(SELECT p.id FROM public.government_positions p
+WHERE p.organization_id=p_org AND p.archived_at IS NULL
+ORDER BY p.id
+FOR NO KEY UPDATE)l;
+SELECT coalesce(array_agg(h.id ORDER BY h.id),'{}')INTO v_seats
+FROM public.government_position_holders h
+WHERE h.organization_id=p_org AND h.position_id=ANY(v_offices)
+AND h.ended_at IS NULL AND(h.term_ends_at IS NULL OR h.term_ends_at > v_now);
+SELECT coalesce(array_agg(x::bigint ORDER BY x::bigint),'{}')INTO v_base_offices
+FROM jsonb_array_elements_text(p_base->'offices')AS x;
+SELECT coalesce(array_agg(x::bigint ORDER BY x::bigint),'{}')INTO v_base_seats
+FROM jsonb_array_elements_text(p_base->'seats')AS x;
+IF v_base_offices IS DISTINCT FROM v_offices OR v_base_seats IS DISTINCT FROM v_seats THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stale_preview';
+END IF;
+IF EXISTS(SELECT 1 FROM public.government_legislation l WHERE l.organization_id=p_org AND l.status='Voting')
+OR EXISTS(SELECT 1 FROM public.government_motions m WHERE m.organization_id=p_org AND m.status IN('Open','Voting'))
+OR EXISTS(SELECT 1 FROM public.government_elections e WHERE e.organization_id=p_org AND e.status IN('Voting','Counting','Counted'))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='restructure_busy';
+END IF;
+IF EXISTS(
+SELECT 1 FROM public.government_election_candidates c
+JOIN public.government_elections e ON e.id=c.election_id AND e.organization_id=c.organization_id
+WHERE c.organization_id=p_org AND c.user_id=p_actor AND c.withdrawn_at IS NULL
+AND e.status IN('Draft','Candidacy')AND e.position_id=ANY(v_offices)
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='restructure_candidate';
+END IF;
+UPDATE public.government_position_holders h
+SET ended_at=v_now,end_reason='restructured'
+WHERE h.id=ANY(v_seats)AND h.organization_id=p_org AND h.ended_at IS NULL;
+GET DIAGNOSTICS v_ended=ROW_COUNT;
+UPDATE public.government_position_holders h
+SET ended_at=h.term_ends_at,end_reason='term_ended'
+WHERE h.organization_id=p_org AND h.position_id=ANY(v_offices)
+AND h.ended_at IS NULL AND h.term_ends_at IS NOT NULL AND h.term_ends_at<=v_now;
+GET DIAGNOSTICS v_lapsed=ROW_COUNT;
+WITH c AS(
+UPDATE public.government_elections e
+SET status='Cancelled',conclusion_reason='Government restructured',concluded_at=v_now,
+ended_by='user:'||p_actor::text,updated_at=v_now
+WHERE e.organization_id=p_org AND e.position_id=ANY(v_offices)AND e.status IN('Draft','Candidacy')
+RETURNING e.id
+)
+SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}')INTO v_cancelled FROM c;
+UPDATE public.government_positions p
+SET archived_at=v_now,archived_by_id=p_actor
+WHERE p.organization_id=p_org AND p.id=ANY(v_offices);
+UPDATE public.government_branches b
+SET archived_at=v_now
+WHERE b.organization_id=p_org AND b.archived_at IS NULL;
+FOR v_branch IN SELECT b FROM jsonb_array_elements(p_plan->'branches')AS b LOOP
+INSERT INTO public.government_branches(organization_id,name,branch_type,icon,sort_order)
+VALUES(p_org,btrim(v_branch->>'name'),v_branch->>'branch_type',NULLIF(v_branch->>'icon',''),
+coalesce((v_branch->>'sort_order')::integer,0))
+RETURNING id INTO v_branch_id;
+v_new_branches:=v_new_branches||v_branch_id;
+FOR v_pos IN SELECT p FROM jsonb_array_elements(coalesce(v_branch->'positions','[]'::jsonb))AS p LOOP
+INSERT INTO public.government_positions
+(organization_id,branch_id,name,fill_method,term_length_days,max_holders,icon,sort_order,
+permissions_granted,can_propose_legislation,can_vote_legislation,can_veto_legislation,
+can_call_elections,can_issue_orders)
+VALUES(p_org,v_branch_id,btrim(v_pos->>'name'),v_pos->>'fill_method',(v_pos->>'term_length_days')::integer,
+(v_pos->>'max_holders')::integer,NULLIF(v_pos->>'icon',''),coalesce((v_pos->>'sort_order')::integer,0),
+'{}',coalesce((v_pos->>'can_propose_legislation')::boolean,false),
+coalesce((v_pos->>'can_vote_legislation')::boolean,false),
+coalesce((v_pos->>'can_veto_legislation')::boolean,false),
+coalesce((v_pos->>'can_call_elections')::boolean,false),
+coalesce((v_pos->>'can_issue_orders')::boolean,false))
+RETURNING id INTO v_pos_id;
+v_new_offices:=v_new_offices||v_pos_id;
+END LOOP;
+END LOOP;
+INSERT INTO public.government_configs AS g(organization_id,government_type,name,description,tabs,updated_at)
+VALUES(p_org,v_type,coalesce(btrim(p_plan->>'name'),'Government'),p_plan->>'description',p_adopt_tabs,v_now)
+ON CONFLICT(organization_id)DO UPDATE
+SET government_type=EXCLUDED.government_type,
+name=CASE WHEN p_plan ? 'name' THEN EXCLUDED.name ELSE g.name END,
+description=CASE WHEN p_plan ? 'description' THEN EXCLUDED.description ELSE g.description END,
+tabs=CASE WHEN p_adopt_tabs IS NULL THEN g.tabs ELSE p_adopt_tabs END,
+updated_at=v_now;
+RETURN jsonb_build_object(
+'cancelledElections',to_jsonb(v_cancelled),
+'endedSeats',v_ended,
+'lapsedSeats',v_lapsed,
+'archivedOffices',cardinality(v_offices),
+'branches',to_jsonb(v_new_branches),
+'offices',to_jsonb(v_new_offices)
+);
 END
 $$;
 
 CREATE FUNCTION hr_raise_sensitivity(p_org uuid, p_case uuid, p_tier text, p_named int[], p_actor int, p_reason text) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_old text;
- v_owner integer;
- v_keep integer[];
- v_removed integer[];
- v_names text;
- v_actor text;
- v_word text;
+v_old text;
+v_owner integer;
+v_keep integer[];
+v_removed integer[];
+v_names text;
+v_actor text;
+v_word text;
 BEGIN
- IF p_org IS NULL OR p_case IS NULL OR p_tier IS NULL OR p_actor IS NULL OR p_reason IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'hr_raise_sensitivity: p_org, p_case, p_tier, p_actor and p_reason are required';
- END IF;
- IF p_tier NOT IN ('routine', 'restricted', 'sealed') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'unknown_tier';
- END IF;
- IF char_length(btrim(p_reason)) NOT BETWEEN 1 AND 500 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'reason_required';
- END IF;
- SELECT a.sensitivity, a.assigned_recruiter_id INTO v_old, v_owner
-  FROM public.hr_applications a
-  WHERE a.organization_id = p_org AND a.id = p_case
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'case_not_found';
- END IF;
- IF array_position(ARRAY['routine', 'restricted', 'sealed'], p_tier) <= array_position(ARRAY['routine', 'restricted', 'sealed'], v_old) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_a_raise';
- END IF;
- SELECT COALESCE(NULLIF(btrim(u.display_name), ''), u.name) INTO v_actor
-  FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org;
- IF NOT FOUND OR EXISTS (
-  SELECT 1 FROM unnest(COALESCE(p_named, ARRAY[]::integer[])) AS n(uid)
-   WHERE n.uid IS NULL OR NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = n.uid AND u.organization_id = p_org)
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
- END IF;
- UPDATE public.hr_applications a SET sensitivity = p_tier WHERE a.organization_id = p_org AND a.id = p_case;
- IF p_tier = 'sealed' THEN
-  v_keep := array_remove(COALESCE(p_named, ARRAY[]::integer[]) || v_owner, NULL);
-  WITH pruned AS (
-   UPDATE public.hr_case_access x
-    SET removed_at = now(), removed_by = p_actor, removed_reason = 'Removed when the case was sealed'
-    WHERE x.organization_id = p_org AND x.case_id = p_case AND x.removed_at IS NULL
-    AND NOT (x.user_id = ANY (v_keep))
-   RETURNING x.user_id
-  )
-  SELECT array_agg(pr.user_id ORDER BY pr.user_id) INTO v_removed FROM pruned pr;
-  SELECT string_agg(COALESCE(NULLIF(btrim(u.display_name), ''), u.name), ', ' ORDER BY u.id) INTO v_names
-   FROM public.users u WHERE u.id = ANY (COALESCE(v_removed, ARRAY[]::integer[]));
- END IF;
- v_word := CASE p_tier WHEN 'sealed' THEN 'Sealed' ELSE 'Restricted' END;
- INSERT INTO public.hr_application_logs (organization_id, application_id, user_id, action_type, message, entry_kind, internal)
- VALUES (p_org, p_case, p_actor, 'sensitivity',
-   v_word || ' by ' || COALESCE(v_actor, 'a member') || '. Reason: ' || btrim(p_reason)
-   || CASE WHEN v_names IS NOT NULL THEN ' Removed from the case by ' || COALESCE(v_actor, 'a member') || ': ' || v_names || '.' ELSE '' END,
-   'system', true);
- RETURN p_tier;
+IF p_org IS NULL OR p_case IS NULL OR p_tier IS NULL OR p_actor IS NULL OR p_reason IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='hr_raise_sensitivity: p_org, p_case, p_tier, p_actor and p_reason are required';
+END IF;
+IF p_tier NOT IN('routine','restricted','sealed')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='unknown_tier';
+END IF;
+IF char_length(btrim(p_reason))NOT BETWEEN 1 AND 500 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='reason_required';
+END IF;
+SELECT a.sensitivity,a.assigned_recruiter_id INTO v_old,v_owner
+FROM public.hr_applications a
+WHERE a.organization_id=p_org AND a.id=p_case
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='case_not_found';
+END IF;
+IF array_position(ARRAY['routine','restricted','sealed'],p_tier)<=array_position(ARRAY['routine','restricted','sealed'],v_old)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_a_raise';
+END IF;
+SELECT COALESCE(NULLIF(btrim(u.display_name),''),u.name)INTO v_actor
+FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org;
+IF NOT FOUND OR EXISTS(
+SELECT 1 FROM unnest(COALESCE(p_named,ARRAY[]::integer[]))AS n(uid)
+WHERE n.uid IS NULL OR NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=n.uid AND u.organization_id=p_org)
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+UPDATE public.hr_applications a SET sensitivity=p_tier WHERE a.organization_id=p_org AND a.id=p_case;
+IF p_tier='sealed' THEN
+v_keep:=array_remove(COALESCE(p_named,ARRAY[]::integer[])||v_owner,NULL);
+WITH pruned AS(
+UPDATE public.hr_case_access x
+SET removed_at=now(),removed_by=p_actor,removed_reason='Removed when the case was sealed'
+WHERE x.organization_id=p_org AND x.case_id=p_case AND x.removed_at IS NULL
+AND NOT(x.user_id=ANY(v_keep))
+RETURNING x.user_id
+)
+SELECT array_agg(pr.user_id ORDER BY pr.user_id)INTO v_removed FROM pruned pr;
+SELECT string_agg(COALESCE(NULLIF(btrim(u.display_name),''),u.name),', ' ORDER BY u.id)INTO v_names
+FROM public.users u WHERE u.id=ANY(COALESCE(v_removed,ARRAY[]::integer[]));
+END IF;
+v_word:=CASE p_tier WHEN 'sealed' THEN 'Sealed' ELSE 'Restricted' END;
+INSERT INTO public.hr_application_logs(organization_id,application_id,user_id,action_type,message,entry_kind,internal)
+VALUES(p_org,p_case,p_actor,'sensitivity',
+v_word||' by '||COALESCE(v_actor,'a member')||'. Reason: '||btrim(p_reason)
+||CASE WHEN v_names IS NOT NULL THEN ' Removed from the case by '||COALESCE(v_actor,'a member')||': '||v_names||'.' ELSE '' END,
+'system',true);
+RETURN p_tier;
 END
 $$;
 
 CREATE FUNCTION hr_record_finding(p_org uuid, p_case uuid, p_outcome text, p_reason text, p_shown text, p_decided_by int, p_sanctions jsonb, p_base_stage text) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_kind text;
- v_stage text;
- v_outcome text;
- v_subject integer;
- v_items jsonb := COALESCE(p_sanctions, '[]'::jsonb);
- v_item jsonb;
- v_key text;
- v_skind text;
- v_mode text;
- v_params jsonb;
- v_type text := 'Observation';
- v_conduct integer;
- v_susp uuid;
- v_holder bigint;
- v_state text;
- v_aid uuid;
- v_keys text[] := ARRAY[]::text[];
- v_susps uuid[] := ARRAY[]::uuid[];
- v_actions uuid[] := ARRAY[]::uuid[];
+v_kind text;
+v_stage text;
+v_outcome text;
+v_subject integer;
+v_items jsonb:=COALESCE(p_sanctions,'[]'::jsonb);
+v_item jsonb;
+v_key text;
+v_skind text;
+v_mode text;
+v_params jsonb;
+v_type text:='Observation';
+v_conduct integer;
+v_susp uuid;
+v_holder bigint;
+v_state text;
+v_aid uuid;
+v_keys text[]:=ARRAY[]::text[];
+v_susps uuid[]:=ARRAY[]::uuid[];
+v_actions uuid[]:=ARRAY[]::uuid[];
 BEGIN
- IF p_org IS NULL OR p_case IS NULL OR p_outcome IS NULL OR p_reason IS NULL OR p_decided_by IS NULL OR p_base_stage IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'hr_record_finding: p_org, p_case, p_outcome, p_reason, p_decided_by and p_base_stage are required';
- END IF;
- IF p_outcome NOT IN ('upheld', 'not_upheld', 'upheld_no_sanction') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'not_a_finding';
- END IF;
- IF char_length(btrim(p_reason)) NOT BETWEEN 1 AND 500 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'reason_required';
- END IF;
- IF jsonb_typeof(v_items) IS DISTINCT FROM 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions';
- END IF;
- IF p_outcome <> 'upheld' AND jsonb_array_length(v_items) > 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'sanctions_need_upheld';
- END IF;
- SELECT a.kind, a.ladder_stage, a.outcome, a.subject_user_id INTO v_kind, v_stage, v_outcome, v_subject
-  FROM public.hr_applications a
-  WHERE a.organization_id = p_org AND a.id = p_case
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'case_not_found';
- END IF;
- IF v_kind <> 'conduct' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_a_conduct_case';
- END IF;
- IF v_outcome IS NOT NULL OR v_stage IS DISTINCT FROM p_base_stage OR v_stage = 'with_court' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stale_stage';
- END IF;
- IF v_subject IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'no_subject';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_decided_by AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
- END IF;
- FOR v_item IN SELECT e.value FROM jsonb_array_elements(v_items) AS e LOOP
-  IF jsonb_typeof(v_item) IS DISTINCT FROM 'object' THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions';
-  END IF;
-  v_key := v_item ->> 'key';
-  v_skind := v_item ->> 'kind';
-  v_mode := v_item ->> 'mode';
-  v_params := COALESCE(v_item -> 'params', '{}'::jsonb);
-  IF v_key IS NULL OR v_key !~ '^[a-z0-9][a-z0-9_:.-]{0,63}$' OR v_key = ANY (v_keys) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions', DETAIL = 'key';
-  END IF;
-  v_keys := v_keys || v_key;
-  IF v_skind IN ('order_revoke', 'election_void', 'reseat', 'ban_review', 'rank_restore', 'fine_refund') THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'court_only';
-  END IF;
-  IF v_skind IS NULL OR v_skind NOT IN ('conduct', 'fine', 'suspension', 'seat_removal', 'rank_demotion', 'unit_transfer', 'org_removal')
-   OR v_mode IS NULL OR v_mode NOT IN ('does', 'owes') OR jsonb_typeof(v_params) <> 'object' THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions', DETAIL = 'kind';
-  END IF;
-  IF v_skind = 'org_removal' AND v_mode <> 'owes' THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'org_removal_owed';
-  END IF;
-  IF v_skind = 'conduct' THEN
-   IF (v_params ->> 'type') IS NULL OR (v_params ->> 'type') NOT IN ('Observation', 'Counseling', 'Warning', 'Infraction') THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions', DETAIL = 'conduct_type';
-   END IF;
-   v_type := v_params ->> 'type';
-  END IF;
-  IF v_skind = 'suspension' AND ((v_params ->> 'privilege') IS NULL OR (v_params ->> 'privilege') NOT IN ('kit', 'marketplace_listing', 'hull_loan')) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions', DETAIL = 'privilege';
-  END IF;
-  IF v_skind = 'seat_removal' AND ((v_params ->> 'holder_id') IS NULL OR (v_params ->> 'holder_id') !~ '^[0-9]{1,18}$') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_sanctions', DETAIL = 'holder';
-  END IF;
- END LOOP;
- UPDATE public.hr_applications a
-  SET outcome = p_outcome, outcome_reason = btrim(p_reason), outcome_shown = NULLIF(btrim(p_shown), ''),
-   decided_by = p_decided_by, decided_at = now(), ladder_stage = 'finding',
-   stage_entered_at = CASE WHEN a.ladder_stage = 'finding' THEN a.stage_entered_at ELSE now() END
-  WHERE a.organization_id = p_org AND a.id = p_case;
- IF p_outcome IN ('upheld', 'upheld_no_sanction') THEN
-  INSERT INTO public.conduct_records (organization_id, user_id, type, reason, entered_by_id, case_id)
-  VALUES (p_org, v_subject, v_type::public.conduct_record_type, btrim(p_reason), p_decided_by, p_case)
-  RETURNING id INTO v_conduct;
- END IF;
- FOR v_item IN SELECT e.value FROM jsonb_array_elements(v_items) AS e LOOP
-  v_key := v_item ->> 'key';
-  v_skind := v_item ->> 'kind';
-  v_mode := v_item ->> 'mode';
-  v_params := COALESCE(v_item -> 'params', '{}'::jsonb);
-  v_susp := NULL;
-  v_holder := NULL;
-  v_state := CASE WHEN v_mode = 'owes' THEN 'owed' ELSE 'due' END;
-  IF v_skind = 'conduct' THEN
-   v_state := 'done';
-  ELSIF v_skind = 'suspension' THEN
-   INSERT INTO public.member_suspensions (organization_id, user_id, privilege, ends_at, source, source_id, created_by)
-   VALUES (p_org, v_subject, v_params ->> 'privilege', (v_params ->> 'ends_at')::timestamptz, 'hr_case', p_case, p_decided_by)
-   RETURNING id INTO v_susp;
-   v_susps := v_susps || v_susp;
-   v_state := 'done';
-  ELSIF v_skind = 'seat_removal' THEN
-   v_holder := (v_params ->> 'holder_id')::bigint;
-   IF NOT EXISTS (SELECT 1 FROM public.government_position_holders h
-       WHERE h.organization_id = p_org AND h.id = v_holder AND h.user_id = v_subject) THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_in_org';
-   END IF;
-  END IF;
-  INSERT INTO public.sanction_actions (organization_id, target_user_id, source, hr_case_id, item_key, kind, mode, state,
-            holder_id, params, conduct_id, suspension_id, created_by)
-  VALUES (p_org, v_subject, 'hr_case', p_case, v_key, v_skind, v_mode, v_state, v_holder, v_params,
-    CASE WHEN v_skind = 'conduct' THEN v_conduct END, v_susp, p_decided_by)
-  RETURNING id INTO v_aid;
-  v_actions := v_actions || v_aid;
- END LOOP;
- INSERT INTO public.hr_application_logs (organization_id, application_id, user_id, action_type, message, entry_kind, internal)
- VALUES (p_org, p_case, p_decided_by, 'finding',
-   'Finding recorded: ' || CASE p_outcome WHEN 'upheld' THEN 'upheld' WHEN 'not_upheld' THEN 'not upheld'
-             ELSE 'upheld, no sanction' END || '.',
-   'decision', true);
- RETURN jsonb_build_object('conductId', v_conduct, 'suspensionIds', to_jsonb(v_susps), 'sanctionIds', to_jsonb(v_actions));
+IF p_org IS NULL OR p_case IS NULL OR p_outcome IS NULL OR p_reason IS NULL OR p_decided_by IS NULL OR p_base_stage IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='hr_record_finding: p_org, p_case, p_outcome, p_reason, p_decided_by and p_base_stage are required';
+END IF;
+IF p_outcome NOT IN('upheld','not_upheld','upheld_no_sanction')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='not_a_finding';
+END IF;
+IF char_length(btrim(p_reason))NOT BETWEEN 1 AND 500 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='reason_required';
+END IF;
+IF jsonb_typeof(v_items)IS DISTINCT FROM 'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions';
+END IF;
+IF p_outcome<>'upheld' AND jsonb_array_length(v_items)> 0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='sanctions_need_upheld';
+END IF;
+SELECT a.kind,a.ladder_stage,a.outcome,a.subject_user_id INTO v_kind,v_stage,v_outcome,v_subject
+FROM public.hr_applications a
+WHERE a.organization_id=p_org AND a.id=p_case
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='case_not_found';
+END IF;
+IF v_kind<>'conduct' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_a_conduct_case';
+END IF;
+IF v_outcome IS NOT NULL OR v_stage IS DISTINCT FROM p_base_stage OR v_stage='with_court' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stale_stage';
+END IF;
+IF v_subject IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='no_subject';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_decided_by AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+FOR v_item IN SELECT e.value FROM jsonb_array_elements(v_items)AS e LOOP
+IF jsonb_typeof(v_item)IS DISTINCT FROM 'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions';
+END IF;
+v_key:=v_item ->> 'key';
+v_skind:=v_item ->> 'kind';
+v_mode:=v_item ->> 'mode';
+v_params:=COALESCE(v_item -> 'params','{}'::jsonb);
+IF v_key IS NULL OR v_key !~ '^[a-z0-9][a-z0-9_:.-]{0,63}$' OR v_key=ANY(v_keys)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions',DETAIL='key';
+END IF;
+v_keys:=v_keys||v_key;
+IF v_skind IN('order_revoke','election_void','reseat','ban_review','rank_restore','fine_refund')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='court_only';
+END IF;
+IF v_skind IS NULL OR v_skind NOT IN('conduct','fine','suspension','seat_removal','rank_demotion','unit_transfer','org_removal')
+OR v_mode IS NULL OR v_mode NOT IN('does','owes')OR jsonb_typeof(v_params)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions',DETAIL='kind';
+END IF;
+IF v_skind='org_removal' AND v_mode<>'owes' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='org_removal_owed';
+END IF;
+IF v_skind='conduct' THEN
+IF(v_params ->> 'type')IS NULL OR(v_params ->> 'type')NOT IN('Observation','Counseling','Warning','Infraction')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions',DETAIL='conduct_type';
+END IF;
+v_type:=v_params ->> 'type';
+END IF;
+IF v_skind='suspension' AND((v_params ->> 'privilege')IS NULL OR(v_params ->> 'privilege')NOT IN('kit','marketplace_listing','hull_loan'))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions',DETAIL='privilege';
+END IF;
+IF v_skind='seat_removal' AND((v_params ->> 'holder_id')IS NULL OR(v_params ->> 'holder_id')!~ '^[0-9]{1,18}$')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_sanctions',DETAIL='holder';
+END IF;
+END LOOP;
+UPDATE public.hr_applications a
+SET outcome=p_outcome,outcome_reason=btrim(p_reason),outcome_shown=NULLIF(btrim(p_shown),''),
+decided_by=p_decided_by,decided_at=now(),ladder_stage='finding',
+stage_entered_at=CASE WHEN a.ladder_stage='finding' THEN a.stage_entered_at ELSE now()END
+WHERE a.organization_id=p_org AND a.id=p_case;
+IF p_outcome IN('upheld','upheld_no_sanction')THEN
+INSERT INTO public.conduct_records(organization_id,user_id,type,reason,entered_by_id,case_id)
+VALUES(p_org,v_subject,v_type::public.conduct_record_type,btrim(p_reason),p_decided_by,p_case)
+RETURNING id INTO v_conduct;
+END IF;
+FOR v_item IN SELECT e.value FROM jsonb_array_elements(v_items)AS e LOOP
+v_key:=v_item ->> 'key';
+v_skind:=v_item ->> 'kind';
+v_mode:=v_item ->> 'mode';
+v_params:=COALESCE(v_item -> 'params','{}'::jsonb);
+v_susp:=NULL;
+v_holder:=NULL;
+v_state:=CASE WHEN v_mode='owes' THEN 'owed' ELSE 'due' END;
+IF v_skind='conduct' THEN
+v_state:='done';
+ELSIF v_skind='suspension' THEN
+INSERT INTO public.member_suspensions(organization_id,user_id,privilege,ends_at,source,source_id,created_by)
+VALUES(p_org,v_subject,v_params ->> 'privilege',(v_params ->> 'ends_at')::timestamptz,'hr_case',p_case,p_decided_by)
+RETURNING id INTO v_susp;
+v_susps:=v_susps||v_susp;
+v_state:='done';
+ELSIF v_skind='seat_removal' THEN
+v_holder:=(v_params ->> 'holder_id')::bigint;
+IF NOT EXISTS(SELECT 1 FROM public.government_position_holders h
+WHERE h.organization_id=p_org AND h.id=v_holder AND h.user_id=v_subject)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_in_org';
+END IF;
+END IF;
+INSERT INTO public.sanction_actions(organization_id,target_user_id,source,hr_case_id,item_key,kind,mode,state,
+holder_id,params,conduct_id,suspension_id,created_by)
+VALUES(p_org,v_subject,'hr_case',p_case,v_key,v_skind,v_mode,v_state,v_holder,v_params,
+CASE WHEN v_skind='conduct' THEN v_conduct END,v_susp,p_decided_by)
+RETURNING id INTO v_aid;
+v_actions:=v_actions||v_aid;
+END LOOP;
+INSERT INTO public.hr_application_logs(organization_id,application_id,user_id,action_type,message,entry_kind,internal)
+VALUES(p_org,p_case,p_decided_by,'finding',
+'Finding recorded: '||CASE p_outcome WHEN 'upheld' THEN 'upheld' WHEN 'not_upheld' THEN 'not upheld'
+ELSE 'upheld, no sanction' END||'.',
+'decision',true);
+RETURN jsonb_build_object('conductId',v_conduct,'suspensionIds',to_jsonb(v_susps),'sanctionIds',to_jsonb(v_actions));
 END
 $$;
 
 CREATE FUNCTION hr_set_pipeline(p_org uuid, p_stages jsonb, p_base_version int) RETURNS TABLE(id uuid, name text, stage_type text, "position" int, due_days int) LANGUAGE plpgsql SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
- v_version integer;
- v_n integer;
- v_item jsonb;
- v_ord integer;
- v_id uuid;
- v_name text;
- v_type text;
- v_due integer;
- v_ids uuid[] := ARRAY[]::uuid[];
- v_names text[] := ARRAY[]::text[];
+v_version integer;
+v_n integer;
+v_item jsonb;
+v_ord integer;
+v_id uuid;
+v_name text;
+v_type text;
+v_due integer;
+v_ids uuid[]:=ARRAY[]::uuid[];
+v_names text[]:=ARRAY[]::text[];
 BEGIN
- IF p_org IS NULL OR p_stages IS NULL OR p_base_version IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'hr_set_pipeline: p_org, p_stages and p_base_version are required';
- END IF;
- INSERT INTO public.hr_settings (organization_id) VALUES (p_org) ON CONFLICT (organization_id) DO NOTHING;
- SELECT s.pipeline_version INTO v_version FROM public.hr_settings s WHERE s.organization_id = p_org FOR UPDATE;
- IF v_version IS DISTINCT FROM p_base_version THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stale_list';
- END IF;
- IF jsonb_typeof(p_stages) IS DISTINCT FROM 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'not_a_list';
- END IF;
- v_n := jsonb_array_length(p_stages);
- IF v_n < 2 OR v_n > 10 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'stage_count';
- END IF;
- FOR v_item, v_ord IN SELECT e.value, e.ordinality::integer FROM jsonb_array_elements(p_stages) WITH ORDINALITY AS e LOOP
-  IF jsonb_typeof(v_item) IS DISTINCT FROM 'object' THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'not_a_stage';
-  END IF;
-  v_name := btrim(v_item ->> 'name');
-  v_type := v_item ->> 'stage_type';
-  IF v_name IS NULL OR char_length(v_name) NOT BETWEEN 1 AND 40 THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'name';
-  END IF;
-  IF lower(v_name) = ANY (v_names) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'name_taken';
-  END IF;
-  v_names := v_names || lower(v_name);
-  IF (v_ord = 1 AND v_type IS DISTINCT FROM 'review')
-   OR (v_ord = v_n AND v_type IS DISTINCT FROM 'decision')
-   OR (v_ord > 1 AND v_ord < v_n AND (v_type IS NULL OR v_type NOT IN ('screening', 'conversation', 'trial'))) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'stage_type';
-  END IF;
-  IF v_item ? 'due_days' AND jsonb_typeof(v_item -> 'due_days') <> 'null' THEN
-   IF jsonb_typeof(v_item -> 'due_days') <> 'number' OR (v_item ->> 'due_days') !~ '^[0-9]{1,3}$'
-    OR (v_item ->> 'due_days')::integer NOT BETWEEN 1 AND 365 THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'due_days';
-   END IF;
-  END IF;
-  IF v_item ? 'id' AND jsonb_typeof(v_item -> 'id') <> 'null' THEN
-   IF (v_item ->> 'id') !~ '^[0-9a-fA-F-]{36}$' THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'stage_id';
-   END IF;
-   v_id := (v_item ->> 'id')::uuid;
-   IF v_id = ANY (v_ids) OR NOT EXISTS (
-    SELECT 1 FROM public.hr_pipeline_stages s WHERE s.organization_id = p_org AND s.id = v_id) THEN
-    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid_pipeline', DETAIL = 'stage_id';
-   END IF;
-   v_ids := v_ids || v_id;
-  END IF;
- END LOOP;
- IF EXISTS (
-  SELECT 1 FROM public.hr_pipeline_stages s
-   JOIN public.hr_applications a ON a.organization_id = s.organization_id AND a.stage_id = s.id
-   WHERE s.organization_id = p_org AND NOT (s.id = ANY (v_ids))
-   AND (a.outcome IS NULL OR a.outcome = 'on_hold')
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'stage_in_use';
- END IF;
- DELETE FROM public.hr_pipeline_stages s WHERE s.organization_id = p_org AND NOT (s.id = ANY (v_ids));
- FOR v_item, v_ord IN SELECT e.value, e.ordinality::integer FROM jsonb_array_elements(p_stages) WITH ORDINALITY AS e LOOP
-  v_name := btrim(v_item ->> 'name');
-  v_type := v_item ->> 'stage_type';
-  v_due := CASE WHEN jsonb_typeof(v_item -> 'due_days') = 'number' THEN (v_item ->> 'due_days')::integer END;
-  IF v_item ? 'id' AND jsonb_typeof(v_item -> 'id') <> 'null' THEN
-   UPDATE public.hr_pipeline_stages s
-    SET name = v_name, stage_type = v_type, position = v_ord, due_days = v_due, updated_at = now()
-    WHERE s.organization_id = p_org AND s.id = (v_item ->> 'id')::uuid;
-  ELSE
-   INSERT INTO public.hr_pipeline_stages (organization_id, name, stage_type, position, due_days)
-   VALUES (p_org, v_name, v_type, v_ord, v_due);
-  END IF;
- END LOOP;
- UPDATE public.hr_settings s SET pipeline_version = s.pipeline_version + 1, updated_at = now() WHERE s.organization_id = p_org;
- RETURN QUERY
-  SELECT s.id, s.name, s.stage_type, s.position, s.due_days
-   FROM public.hr_pipeline_stages s
-   WHERE s.organization_id = p_org
-   ORDER BY s.position;
+IF p_org IS NULL OR p_stages IS NULL OR p_base_version IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='hr_set_pipeline: p_org, p_stages and p_base_version are required';
+END IF;
+INSERT INTO public.hr_settings(organization_id)VALUES(p_org)ON CONFLICT(organization_id)DO NOTHING;
+SELECT s.pipeline_version INTO v_version FROM public.hr_settings s WHERE s.organization_id=p_org FOR UPDATE;
+IF v_version IS DISTINCT FROM p_base_version THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stale_list';
+END IF;
+IF jsonb_typeof(p_stages)IS DISTINCT FROM 'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='not_a_list';
+END IF;
+v_n:=jsonb_array_length(p_stages);
+IF v_n < 2 OR v_n > 10 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='stage_count';
+END IF;
+FOR v_item,v_ord IN SELECT e.value,e.ordinality::integer FROM jsonb_array_elements(p_stages)WITH ORDINALITY AS e LOOP
+IF jsonb_typeof(v_item)IS DISTINCT FROM 'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='not_a_stage';
+END IF;
+v_name:=btrim(v_item ->> 'name');
+v_type:=v_item ->> 'stage_type';
+IF v_name IS NULL OR char_length(v_name)NOT BETWEEN 1 AND 40 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='name';
+END IF;
+IF lower(v_name)=ANY(v_names)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='name_taken';
+END IF;
+v_names:=v_names||lower(v_name);
+IF(v_ord=1 AND v_type IS DISTINCT FROM 'review')
+OR(v_ord=v_n AND v_type IS DISTINCT FROM 'decision')
+OR(v_ord > 1 AND v_ord < v_n AND(v_type IS NULL OR v_type NOT IN('screening','conversation','trial')))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='stage_type';
+END IF;
+IF v_item ? 'due_days' AND jsonb_typeof(v_item -> 'due_days')<>'null' THEN
+IF jsonb_typeof(v_item -> 'due_days')<>'number' OR(v_item ->> 'due_days')!~ '^[0-9]{1,3}$'
+OR(v_item ->> 'due_days')::integer NOT BETWEEN 1 AND 365 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='due_days';
+END IF;
+END IF;
+IF v_item ? 'id' AND jsonb_typeof(v_item -> 'id')<>'null' THEN
+IF(v_item ->> 'id')!~ '^[0-9a-fA-F-]{36}$' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='stage_id';
+END IF;
+v_id:=(v_item ->> 'id')::uuid;
+IF v_id=ANY(v_ids)OR NOT EXISTS(
+SELECT 1 FROM public.hr_pipeline_stages s WHERE s.organization_id=p_org AND s.id=v_id)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='invalid_pipeline',DETAIL='stage_id';
+END IF;
+v_ids:=v_ids||v_id;
+END IF;
+END LOOP;
+IF EXISTS(
+SELECT 1 FROM public.hr_pipeline_stages s
+JOIN public.hr_applications a ON a.organization_id=s.organization_id AND a.stage_id=s.id
+WHERE s.organization_id=p_org AND NOT(s.id=ANY(v_ids))
+AND(a.outcome IS NULL OR a.outcome='on_hold')
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='stage_in_use';
+END IF;
+DELETE FROM public.hr_pipeline_stages s WHERE s.organization_id=p_org AND NOT(s.id=ANY(v_ids));
+FOR v_item,v_ord IN SELECT e.value,e.ordinality::integer FROM jsonb_array_elements(p_stages)WITH ORDINALITY AS e LOOP
+v_name:=btrim(v_item ->> 'name');
+v_type:=v_item ->> 'stage_type';
+v_due:=CASE WHEN jsonb_typeof(v_item -> 'due_days')='number' THEN(v_item ->> 'due_days')::integer END;
+IF v_item ? 'id' AND jsonb_typeof(v_item -> 'id')<>'null' THEN
+UPDATE public.hr_pipeline_stages s
+SET name=v_name,stage_type=v_type,position=v_ord,due_days=v_due,updated_at=now()
+WHERE s.organization_id=p_org AND s.id=(v_item ->> 'id')::uuid;
+ELSE
+INSERT INTO public.hr_pipeline_stages(organization_id,name,stage_type,position,due_days)
+VALUES(p_org,v_name,v_type,v_ord,v_due);
+END IF;
+END LOOP;
+UPDATE public.hr_settings s SET pipeline_version=s.pipeline_version + 1,updated_at=now()WHERE s.organization_id=p_org;
+RETURN QUERY
+SELECT s.id,s.name,s.stage_type,s.position,s.due_days
+FROM public.hr_pipeline_stages s
+WHERE s.organization_id=p_org
+ORDER BY s.position;
 END
 $$;
 
 CREATE FUNCTION intel_advisory_reclassify(p_org uuid, p_advisory uuid, p_seen_level int, p_seen_markers int[], p_level int, p_markers int[], p_fields jsonb DEFAULT NULL::jsonb) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_fields jsonb := coalesce(p_fields, '{}'::jsonb);
- v_seen integer[] := ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_seen_markers, '{}'::integer[])) AS m WHERE m IS NOT NULL ORDER BY m);
- v_next integer[] := ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_markers, '{}'::integer[])) AS m WHERE m IS NOT NULL ORDER BY m);
- v_level integer;
- v_closed timestamptz;
- v_feed uuid;
- v_now integer[];
- v_key text;
+v_fields jsonb:=coalesce(p_fields,'{}'::jsonb);
+v_seen integer[]:=ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_seen_markers,'{}'::integer[]))AS m WHERE m IS NOT NULL ORDER BY m);
+v_next integer[]:=ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_markers,'{}'::integer[]))AS m WHERE m IS NOT NULL ORDER BY m);
+v_level integer;
+v_closed timestamptz;
+v_feed uuid;
+v_now integer[];
+v_key text;
 BEGIN
- IF p_org IS NULL OR p_advisory IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'intel_advisory_reclassify: p_org and p_advisory are required';
- END IF;
- IF p_seen_level IS NULL OR p_level IS NULL OR p_level < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_advisory_reclassify: the judged level, and a level of 0 or more, are required';
- END IF;
- IF jsonb_typeof(v_fields) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_advisory_reclassify: p_fields is an object';
- END IF;
- FOR v_key IN SELECT jsonb_object_keys(v_fields) LOOP
-  IF v_key NOT IN ('severity', 'action', 'reason', 'instruction', 'review_due_at', 'review_flagged_at') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_advisory_reclassify: ' || v_key || ' is not a field it writes';
-  END IF;
- END LOOP;
- SELECT w.classification_level, w.closed_at, w.source_feed_id INTO v_level, v_closed, v_feed
-  FROM public.warrants w
-  WHERE w.id = p_advisory AND w.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'advisory_gone';
- END IF;
- IF v_feed IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'advisory_foreign';
- END IF;
- IF v_closed IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'advisory_closed';
- END IF;
- v_now := ARRAY(SELECT m.marker_id FROM public.warrant_limiting_markers m
-     WHERE m.warrant_id = p_advisory AND m.organization_id = p_org ORDER BY m.marker_id);
- IF v_level IS DISTINCT FROM p_seen_level OR v_now IS DISTINCT FROM v_seen THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'advisory_moved';
- END IF;
- IF EXISTS (SELECT 1 FROM unnest(v_next) AS m
-    WHERE NOT EXISTS (SELECT 1 FROM public.security_limiting_markers s WHERE s.id = m AND s.organization_id = p_org)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'marker_not_in_org';
- END IF;
- INSERT INTO public.warrant_limiting_markers (warrant_id, marker_id, organization_id)
- SELECT p_advisory, m, p_org FROM unnest(v_next) AS m
- ON CONFLICT DO NOTHING;
- DELETE FROM public.warrant_limiting_markers
-  WHERE warrant_id = p_advisory AND organization_id = p_org AND NOT (marker_id = ANY (v_next));
- UPDATE public.warrants w SET
-  classification_level = p_level,
-  updated_at = now(),
-  severity = CASE WHEN v_fields ? 'severity' THEN v_fields->>'severity' ELSE w.severity END,
-  action = CASE WHEN v_fields ? 'action' THEN (v_fields->>'action')::public.warrant_action ELSE w.action END,
-  reason = CASE WHEN v_fields ? 'reason' THEN v_fields->>'reason' ELSE w.reason END,
-  instruction = CASE WHEN v_fields ? 'instruction' THEN v_fields->>'instruction' ELSE w.instruction END,
-  review_due_at = CASE WHEN v_fields ? 'review_due_at' THEN (v_fields->>'review_due_at')::timestamptz ELSE w.review_due_at END,
-  review_flagged_at = CASE WHEN v_fields ? 'review_flagged_at' THEN (v_fields->>'review_flagged_at')::timestamptz ELSE w.review_flagged_at END
-  WHERE w.id = p_advisory AND w.organization_id = p_org;
- RETURN p_advisory;
+IF p_org IS NULL OR p_advisory IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='intel_advisory_reclassify: p_org and p_advisory are required';
+END IF;
+IF p_seen_level IS NULL OR p_level IS NULL OR p_level < 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_advisory_reclassify: the judged level, and a level of 0 or more, are required';
+END IF;
+IF jsonb_typeof(v_fields)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_advisory_reclassify: p_fields is an object';
+END IF;
+FOR v_key IN SELECT jsonb_object_keys(v_fields)LOOP
+IF v_key NOT IN('severity','action','reason','instruction','review_due_at','review_flagged_at')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_advisory_reclassify: '||v_key||' is not a field it writes';
+END IF;
+END LOOP;
+SELECT w.classification_level,w.closed_at,w.source_feed_id INTO v_level,v_closed,v_feed
+FROM public.warrants w
+WHERE w.id=p_advisory AND w.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='advisory_gone';
+END IF;
+IF v_feed IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='advisory_foreign';
+END IF;
+IF v_closed IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='advisory_closed';
+END IF;
+v_now:=ARRAY(SELECT m.marker_id FROM public.warrant_limiting_markers m
+WHERE m.warrant_id=p_advisory AND m.organization_id=p_org ORDER BY m.marker_id);
+IF v_level IS DISTINCT FROM p_seen_level OR v_now IS DISTINCT FROM v_seen THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='advisory_moved';
+END IF;
+IF EXISTS(SELECT 1 FROM unnest(v_next)AS m
+WHERE NOT EXISTS(SELECT 1 FROM public.security_limiting_markers s WHERE s.id=m AND s.organization_id=p_org))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='marker_not_in_org';
+END IF;
+INSERT INTO public.warrant_limiting_markers(warrant_id,marker_id,organization_id)
+SELECT p_advisory,m,p_org FROM unnest(v_next)AS m
+ON CONFLICT DO NOTHING;
+DELETE FROM public.warrant_limiting_markers
+WHERE warrant_id=p_advisory AND organization_id=p_org AND NOT(marker_id=ANY(v_next));
+UPDATE public.warrants w SET
+classification_level=p_level,
+updated_at=now(),
+severity=CASE WHEN v_fields ? 'severity' THEN v_fields->>'severity' ELSE w.severity END,
+action=CASE WHEN v_fields ? 'action' THEN(v_fields->>'action')::public.warrant_action ELSE w.action END,
+reason=CASE WHEN v_fields ? 'reason' THEN v_fields->>'reason' ELSE w.reason END,
+instruction=CASE WHEN v_fields ? 'instruction' THEN v_fields->>'instruction' ELSE w.instruction END,
+review_due_at=CASE WHEN v_fields ? 'review_due_at' THEN(v_fields->>'review_due_at')::timestamptz ELSE w.review_due_at END,
+review_flagged_at=CASE WHEN v_fields ? 'review_flagged_at' THEN(v_fields->>'review_flagged_at')::timestamptz ELSE w.review_flagged_at END
+WHERE w.id=p_advisory AND w.organization_id=p_org;
+RETURN p_advisory;
 END
 $$;
 
 CREATE FUNCTION intel_index_page(p_org uuid, p_viewer int, p_level int, p_markers int[], p_bypass bool, p_board bool, p_now timestamptz DEFAULT NULL::timestamptz, p_q text DEFAULT NULL, p_words text[] DEFAULT NULL::text[], p_kind text DEFAULT NULL, p_tag text DEFAULT NULL, p_advisory bool DEFAULT NULL::bool, p_decaying bool DEFAULT NULL::bool, p_source text DEFAULT NULL, p_place bigint DEFAULT NULL::bigint, p_after_rank int DEFAULT NULL::int, p_after_last timestamptz DEFAULT NULL::timestamptz, p_after_id uuid DEFAULT NULL::uuid, p_limit int DEFAULT NULL::int) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_limit integer := least(greatest(coalesce(p_limit, 25), 1), 100);
- v_level integer := greatest(coalesce(p_level, 0), 0);
- v_held integer[] := array_remove(coalesce(p_markers, '{}'::integer[]), NULL);
- v_bypass boolean := coalesce(p_bypass, false);
- v_board boolean := coalesce(p_board, false);
- v_q text;
- v_words text[] := ARRAY['hostile', 'caution', 'watch', 'unknown', 'clear', 'trusted', 'not_checked'];
- v_result jsonb;
+v_now timestamptz:=coalesce(p_now,now());
+v_limit integer:=least(greatest(coalesce(p_limit,25),1),100);
+v_level integer:=greatest(coalesce(p_level,0),0);
+v_held integer[]:=array_remove(coalesce(p_markers,'{}'::integer[]),NULL);
+v_bypass boolean:=coalesce(p_bypass,false);
+v_board boolean:=coalesce(p_board,false);
+v_q text;
+v_words text[]:=ARRAY['hostile','caution','watch','unknown','clear','trusted','not_checked'];
+v_result jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'intel_index_page: p_org is required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_index_page: p_now is the server clock';
- END IF;
- IF p_kind IS NOT NULL AND p_kind NOT IN ('person', 'org') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_index_page: unknown kind';
- END IF;
- IF p_source IS NOT NULL AND p_source NOT IN ('own', 'foreign') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_index_page: unknown source';
- END IF;
- IF p_words IS NOT NULL AND NOT (p_words <@ v_words) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_index_page: unknown word';
- END IF;
- IF (p_after_rank IS NULL) <> (p_after_id IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_index_page: a cursor needs its rank and its id';
- END IF;
- v_q := nullif(lower(btrim(coalesce(p_q, ''))), '');
- IF v_q IS NOT NULL THEN
-  v_q := replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_');
- END IF;
- WITH blocked AS (
-  SELECT t.partner_organization_id AS org_id, t.feed_id
-   FROM public.intel_source_tiers t
-   WHERE t.organization_id = p_org AND t.tier = 'blocked'
- ),
- recs AS (
-  SELECT r.id, r.subject_id, r.record_kind, r.origin, r.review_state, r.created_at,
-    coalesce(r.occurred_at, r.created_at) AS seen_at,
-    r.created_by_id, r.tags, r.platform_location_id,
-    coalesce(r.source_organization_id::text, f.partner_organization_id::text, r.source_feed_id::text) AS source_key,
-    (v_bypass
-    OR (p_viewer IS NOT NULL AND r.created_by_id = p_viewer)
-    OR (coalesce(r.classification_level, 0) <= v_level
-     AND NOT EXISTS (SELECT 1 FROM public.intel_report_limiting_markers m
-          WHERE m.report_id = r.id AND NOT (m.marker_id = ANY (v_held))))) AS cleared
-   FROM public.intel_reports r
-   LEFT JOIN public.trusted_intel_feeds f ON f.id = r.source_feed_id AND f.organization_id = r.organization_id
-   WHERE r.organization_id = p_org
-   AND (r.record_kind <> 'decision' OR v_board)
-   AND (r.origin <> 'ext'
-    OR NOT EXISTS (SELECT 1 FROM blocked b
-        WHERE (b.feed_id IS NOT NULL AND b.feed_id = r.source_feed_id)
-         OR (b.org_id IS NOT NULL AND (b.org_id = r.source_organization_id OR b.org_id = f.partner_organization_id))))
- ),
- advs AS (
-  SELECT w.id, w.subject_id, w.created_at, w.source_feed_id,
-    (w.closed_at IS NULL
-    AND (w.severity = 'notice' OR w.classification_level > 0
-      OR EXISTS (SELECT 1 FROM public.warrant_limiting_markers c WHERE c.warrant_id = w.id)
-      OR w.status::text IN ('Active', 'Standing'))) AS is_open,
-    (v_bypass
-    OR (p_viewer IS NOT NULL AND w.issued_by = p_viewer AND w.source_feed_id IS NULL)
-    OR (w.classification_level <= v_level
-     AND NOT EXISTS (SELECT 1 FROM public.warrant_limiting_markers m
-          WHERE m.warrant_id = w.id AND NOT (m.marker_id = ANY (v_held))))) AS cleared
-   FROM public.warrants w
-   LEFT JOIN public.trusted_intel_feeds f ON f.id = w.source_feed_id AND f.organization_id = w.organization_id
-   WHERE w.organization_id = p_org
-   AND w.subject_id IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM blocked b
-       WHERE (b.feed_id IS NOT NULL AND b.feed_id = w.source_feed_id)
-        OR (b.org_id IS NOT NULL AND b.org_id = f.partner_organization_id))
- ),
- rec_agg AS (
-  SELECT r.subject_id,
-    count(*) FILTER (WHERE r.cleared) AS n_records,
-    count(*) FILTER (WHERE r.cleared AND r.record_kind <> 'decision') AS n_listing,
-    count(*) FILTER (WHERE NOT r.cleared AND r.record_kind <> 'decision') AS n_withheld,
-    max(r.seen_at) FILTER (WHERE r.cleared) AS last_at,
-    coalesce(bool_or(r.cleared AND r.origin = 'ext'), false) AS has_foreign,
-    coalesce(bool_or(r.cleared AND r.origin <> 'ext' AND r.record_kind <> 'decision'), false) AS has_own,
-    coalesce(bool_or(r.cleared AND p_tag IS NOT NULL AND p_tag = ANY (r.tags)), false) AS has_tag,
-    coalesce(bool_or(r.cleared AND p_place IS NOT NULL AND r.platform_location_id = p_place), false) AS has_place
-   FROM recs r
-   WHERE r.subject_id IS NOT NULL
-   GROUP BY r.subject_id
- ),
- adv_agg AS (
-  SELECT a.subject_id,
-    count(*) FILTER (WHERE a.cleared) AS n_cleared,
-    count(*) FILTER (WHERE NOT a.cleared) AS n_withheld,
-    max(a.created_at) FILTER (WHERE a.cleared) AS last_at,
-    coalesce(bool_or(a.cleared AND a.is_open), false) AS has_open,
-    coalesce(bool_or(a.cleared AND a.source_feed_id IS NOT NULL), false) AS has_foreign,
-    coalesce(bool_or(a.cleared AND a.source_feed_id IS NULL), false) AS has_own
-   FROM advs a
-   GROUP BY a.subject_id
- ),
- base AS (
-  SELECT s.id, s.kind, s.handle, s.handle_key,
-    coalesce(ra.n_listing, 0) + coalesce(aa.n_cleared, 0) AS n_listing,
-    coalesce(ra.n_withheld, 0) + coalesce(aa.n_withheld, 0) AS n_withheld,
-    coalesce(ra.n_records, 0) AS n_records,
-    greatest(ra.last_at, aa.last_at) AS last_at,
-    coalesce(ra.has_tag, false) AS has_tag,
-    coalesce(ra.has_place, false) AS has_place,
-    coalesce(aa.has_open, false) AS has_open,
-    (coalesce(ra.has_own, false) OR coalesce(aa.has_own, false)) AS has_own,
-    (coalesce(ra.has_foreign, false) OR coalesce(aa.has_foreign, false)) AS has_foreign,
-    st.override_word,
-    pw.path_word,
-    CASE WHEN st.subject_id IS NULL THEN NULL ELSE coalesce(st.override_word, pw.path_word) END AS raw_word,
-    (SELECT min(u.at) FROM unnest(st.decay_words, st.decay_at) AS u(w, at)
-     WHERE u.at > v_now
-     AND (CASE WHEN NOT v_board AND u.w IN ('clear', 'trusted') THEN 'unknown' ELSE u.w END)
-      IS DISTINCT FROM (CASE WHEN NOT v_board AND pw.path_word IN ('clear', 'trusted') THEN 'unknown' ELSE pw.path_word END)) AS next_at,
-    st.confidence,
-    (st.subject_id IS NOT NULL AND (v_bypass OR (st.max_level <= v_level AND st.markers <@ v_held))) AS clears_all
-   FROM public.intel_subjects s
-   LEFT JOIN rec_agg ra ON ra.subject_id = s.id
-   LEFT JOIN adv_agg aa ON aa.subject_id = s.id
-   LEFT JOIN public.intel_standings st ON st.subject_id = s.id AND st.organization_id = s.organization_id
-   LEFT JOIN LATERAL (
-    SELECT coalesce((SELECT u.w FROM unnest(st.decay_words, st.decay_at) AS u(w, at)
-         WHERE u.at <= v_now ORDER BY u.at DESC LIMIT 1),
-        st.decay_words[1]) AS path_word
-   ) pw ON st.subject_id IS NOT NULL
-   WHERE s.organization_id = p_org
- ),
- shown AS (
-  SELECT b.*,
-    w.word,
-    array_position(v_words, w.word) AS rank,
-    coalesce(b.last_at, '-infinity'::timestamptz) AS last_key,
-    (b.clears_all AND b.override_word IS NULL AND b.next_at IS NOT NULL AND b.next_at <= v_now + interval '7 days') AS stale_soon
-   FROM base b
-   CROSS JOIN LATERAL (
-    SELECT CASE WHEN b.raw_word IS NULL THEN 'not_checked'
-       WHEN NOT v_board AND b.raw_word IN ('clear', 'trusted') THEN 'unknown'
-       ELSE b.raw_word END AS word
-   ) w
-   WHERE b.n_listing > 0
- ),
- narrowed AS (
-  SELECT x.* FROM shown x
-   WHERE (v_q IS NULL OR x.handle_key LIKE '%' || v_q || '%')
-   AND (p_kind IS NULL OR x.kind = p_kind)
-   AND (p_tag IS NULL OR x.has_tag)
-   AND (p_advisory IS NULL OR x.has_open = p_advisory)
-   AND (p_decaying IS NULL OR x.stale_soon = p_decaying)
-   AND (p_source IS NULL OR (p_source = 'own' AND x.has_own) OR (p_source = 'foreign' AND x.has_foreign))
-   AND (p_place IS NULL OR x.has_place)
- ),
- filtered AS (
-  SELECT y.* FROM narrowed y WHERE p_words IS NULL OR y.word = ANY (p_words)
- ),
- page AS (
-  SELECT z.* FROM filtered z
-   WHERE p_after_rank IS NULL
-   OR z.rank > p_after_rank
-   OR (z.rank = p_after_rank
-    AND (z.last_key < coalesce(p_after_last, '-infinity'::timestamptz)
-      OR (z.last_key = coalesce(p_after_last, '-infinity'::timestamptz) AND z.id > p_after_id)))
-   ORDER BY z.rank, z.last_key DESC, z.id
-   LIMIT v_limit + 1
- ),
- page_rows AS (
-  SELECT p.*, row_number() OVER (ORDER BY p.rank, p.last_key DESC, p.id) AS n FROM page p
- ),
- queue AS (
-  SELECT count(*) AS n, min(r.created_at) AS oldest
-   FROM recs r
-   WHERE r.cleared AND r.review_state = 'unverified' AND r.record_kind <> 'decision'
- ),
- week AS (
-  SELECT count(*) AS n,
-    count(DISTINCT r.created_by_id) FILTER (WHERE r.origin <> 'ext') AS members,
-    count(DISTINCT r.source_key) FILTER (WHERE r.origin = 'ext') AS sources
-   FROM recs r
-   WHERE r.cleared AND r.record_kind <> 'decision'
-   AND r.created_at > v_now - interval '7 days' AND r.created_at <= v_now
- )
- SELECT jsonb_build_object(
-  'rows', coalesce((
-   SELECT jsonb_agg(jsonb_build_object(
-      'id', pr.id,
-      'kind', pr.kind,
-      'handle', pr.handle,
-      'word', CASE WHEN pr.word = 'not_checked' THEN NULL ELSE pr.word END,
-      'rank', pr.rank,
-      'confidence', CASE WHEN pr.clears_all THEN pr.confidence END,
-      'clearsAll', pr.clears_all,
-      'records', pr.n_records,
-      'lastAt', pr.last_at,
-      'openAdvisory', pr.has_open,
-      'nextStepAt', CASE WHEN pr.clears_all AND pr.override_word IS NULL THEN pr.next_at END
-     ) ORDER BY pr.n)
-    FROM page_rows pr WHERE pr.n <= v_limit), '[]'::jsonb),
-  'next', (SELECT jsonb_build_object('rank', pr.rank, 'last', pr.last_at, 'id', pr.id)
-     FROM page_rows pr
-     WHERE pr.n = v_limit AND EXISTS (SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
-  'counts', (SELECT jsonb_object_agg(cw.word, cw.n)
-      FROM (SELECT v.word, (SELECT count(*) FROM narrowed nn WHERE nn.word = v.word) AS n
-        FROM unnest(v_words) AS v(word)
-       WHERE v_board OR v.word NOT IN ('clear', 'trusted')) cw),
-  'figures', jsonb_build_object(
-   'hostile', (SELECT count(*) FROM shown x WHERE x.word = 'hostile'),
-   'underWatch', (SELECT count(*) FROM shown x WHERE x.word IN ('hostile', 'caution', 'watch')),
-   'goingStale', (SELECT count(*) FROM shown x WHERE x.stale_soon),
-   'total', (SELECT count(*) FROM shown),
-   'awaiting', (SELECT q.n FROM queue q),
-   'oldestAwaitingAt', (SELECT q.oldest FROM queue q),
-   'filedWeek', (SELECT wk.n FROM week wk),
-   'filedWeekMembers', (SELECT wk.members FROM week wk),
-   'filedWeekSources', (SELECT wk.sources FROM week wk)
-  ),
-  'above', (SELECT count(*) FROM base b WHERE b.n_listing = 0 AND b.n_withheld > 0)
- ) INTO v_result;
- RETURN v_result;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='intel_index_page: p_org is required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_index_page: p_now is the server clock';
+END IF;
+IF p_kind IS NOT NULL AND p_kind NOT IN('person','org')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_index_page: unknown kind';
+END IF;
+IF p_source IS NOT NULL AND p_source NOT IN('own','foreign')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_index_page: unknown source';
+END IF;
+IF p_words IS NOT NULL AND NOT(p_words <@ v_words)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_index_page: unknown word';
+END IF;
+IF(p_after_rank IS NULL)<>(p_after_id IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_index_page: a cursor needs its rank and its id';
+END IF;
+v_q:=nullif(lower(btrim(coalesce(p_q,''))),'');
+IF v_q IS NOT NULL THEN
+v_q:=replace(replace(replace(v_q,'\','\\'),'%','\%'),'_','\_');
+END IF;
+WITH blocked AS(
+SELECT t.partner_organization_id AS org_id,t.feed_id
+FROM public.intel_source_tiers t
+WHERE t.organization_id=p_org AND t.tier='blocked'
+),
+recs AS(
+SELECT r.id,r.subject_id,r.record_kind,r.origin,r.review_state,r.created_at,
+coalesce(r.occurred_at,r.created_at)AS seen_at,
+r.created_by_id,r.tags,r.platform_location_id,
+coalesce(r.source_organization_id::text,f.partner_organization_id::text,r.source_feed_id::text)AS source_key,
+(v_bypass
+OR(p_viewer IS NOT NULL AND r.created_by_id=p_viewer)
+OR(coalesce(r.classification_level,0)<=v_level
+AND NOT EXISTS(SELECT 1 FROM public.intel_report_limiting_markers m
+WHERE m.report_id=r.id AND NOT(m.marker_id=ANY(v_held)))))AS cleared
+FROM public.intel_reports r
+LEFT JOIN public.trusted_intel_feeds f ON f.id=r.source_feed_id AND f.organization_id=r.organization_id
+WHERE r.organization_id=p_org
+AND(r.record_kind<>'decision' OR v_board)
+AND(r.origin<>'ext'
+OR NOT EXISTS(SELECT 1 FROM blocked b
+WHERE(b.feed_id IS NOT NULL AND b.feed_id=r.source_feed_id)
+OR(b.org_id IS NOT NULL AND(b.org_id=r.source_organization_id OR b.org_id=f.partner_organization_id))))
+),
+advs AS(
+SELECT w.id,w.subject_id,w.created_at,w.source_feed_id,
+(w.closed_at IS NULL
+AND(w.severity='notice' OR w.classification_level > 0
+OR EXISTS(SELECT 1 FROM public.warrant_limiting_markers c WHERE c.warrant_id=w.id)
+OR w.status::text IN('Active','Standing')))AS is_open,
+(v_bypass
+OR(p_viewer IS NOT NULL AND w.issued_by=p_viewer AND w.source_feed_id IS NULL)
+OR(w.classification_level<=v_level
+AND NOT EXISTS(SELECT 1 FROM public.warrant_limiting_markers m
+WHERE m.warrant_id=w.id AND NOT(m.marker_id=ANY(v_held)))))AS cleared
+FROM public.warrants w
+LEFT JOIN public.trusted_intel_feeds f ON f.id=w.source_feed_id AND f.organization_id=w.organization_id
+WHERE w.organization_id=p_org
+AND w.subject_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM blocked b
+WHERE(b.feed_id IS NOT NULL AND b.feed_id=w.source_feed_id)
+OR(b.org_id IS NOT NULL AND b.org_id=f.partner_organization_id))
+),
+rec_agg AS(
+SELECT r.subject_id,
+count(*)FILTER(WHERE r.cleared)AS n_records,
+count(*)FILTER(WHERE r.cleared AND r.record_kind<>'decision')AS n_listing,
+count(*)FILTER(WHERE NOT r.cleared AND r.record_kind<>'decision')AS n_withheld,
+max(r.seen_at)FILTER(WHERE r.cleared)AS last_at,
+coalesce(bool_or(r.cleared AND r.origin='ext'),false)AS has_foreign,
+coalesce(bool_or(r.cleared AND r.origin<>'ext' AND r.record_kind<>'decision'),false)AS has_own,
+coalesce(bool_or(r.cleared AND p_tag IS NOT NULL AND p_tag=ANY(r.tags)),false)AS has_tag,
+coalesce(bool_or(r.cleared AND p_place IS NOT NULL AND r.platform_location_id=p_place),false)AS has_place
+FROM recs r
+WHERE r.subject_id IS NOT NULL
+GROUP BY r.subject_id
+),
+adv_agg AS(
+SELECT a.subject_id,
+count(*)FILTER(WHERE a.cleared)AS n_cleared,
+count(*)FILTER(WHERE NOT a.cleared)AS n_withheld,
+max(a.created_at)FILTER(WHERE a.cleared)AS last_at,
+coalesce(bool_or(a.cleared AND a.is_open),false)AS has_open,
+coalesce(bool_or(a.cleared AND a.source_feed_id IS NOT NULL),false)AS has_foreign,
+coalesce(bool_or(a.cleared AND a.source_feed_id IS NULL),false)AS has_own
+FROM advs a
+GROUP BY a.subject_id
+),
+base AS(
+SELECT s.id,s.kind,s.handle,s.handle_key,
+coalesce(ra.n_listing,0)+ coalesce(aa.n_cleared,0)AS n_listing,
+coalesce(ra.n_withheld,0)+ coalesce(aa.n_withheld,0)AS n_withheld,
+coalesce(ra.n_records,0)AS n_records,
+greatest(ra.last_at,aa.last_at)AS last_at,
+coalesce(ra.has_tag,false)AS has_tag,
+coalesce(ra.has_place,false)AS has_place,
+coalesce(aa.has_open,false)AS has_open,
+(coalesce(ra.has_own,false)OR coalesce(aa.has_own,false))AS has_own,
+(coalesce(ra.has_foreign,false)OR coalesce(aa.has_foreign,false))AS has_foreign,
+st.override_word,
+pw.path_word,
+CASE WHEN st.subject_id IS NULL THEN NULL ELSE coalesce(st.override_word,pw.path_word)END AS raw_word,
+(SELECT min(u.at)FROM unnest(st.decay_words,st.decay_at)AS u(w,at)
+WHERE u.at > v_now
+AND(CASE WHEN NOT v_board AND u.w IN('clear','trusted')THEN 'unknown' ELSE u.w END)
+IS DISTINCT FROM(CASE WHEN NOT v_board AND pw.path_word IN('clear','trusted')THEN 'unknown' ELSE pw.path_word END))AS next_at,
+st.confidence,
+(st.subject_id IS NOT NULL AND(v_bypass OR(st.max_level<=v_level AND st.markers <@ v_held)))AS clears_all
+FROM public.intel_subjects s
+LEFT JOIN rec_agg ra ON ra.subject_id=s.id
+LEFT JOIN adv_agg aa ON aa.subject_id=s.id
+LEFT JOIN public.intel_standings st ON st.subject_id=s.id AND st.organization_id=s.organization_id
+LEFT JOIN LATERAL(
+SELECT coalesce((SELECT u.w FROM unnest(st.decay_words,st.decay_at)AS u(w,at)
+WHERE u.at<=v_now ORDER BY u.at DESC LIMIT 1),
+st.decay_words[1])AS path_word
+)pw ON st.subject_id IS NOT NULL
+WHERE s.organization_id=p_org
+),
+shown AS(
+SELECT b.*,
+w.word,
+array_position(v_words,w.word)AS rank,
+coalesce(b.last_at,'-infinity'::timestamptz)AS last_key,
+(b.clears_all AND b.override_word IS NULL AND b.next_at IS NOT NULL AND b.next_at<=v_now + interval '7 days')AS stale_soon
+FROM base b
+CROSS JOIN LATERAL(
+SELECT CASE WHEN b.raw_word IS NULL THEN 'not_checked'
+WHEN NOT v_board AND b.raw_word IN('clear','trusted')THEN 'unknown'
+ELSE b.raw_word END AS word
+)w
+WHERE b.n_listing > 0
+),
+narrowed AS(
+SELECT x.* FROM shown x
+WHERE(v_q IS NULL OR x.handle_key LIKE '%'||v_q||'%')
+AND(p_kind IS NULL OR x.kind=p_kind)
+AND(p_tag IS NULL OR x.has_tag)
+AND(p_advisory IS NULL OR x.has_open=p_advisory)
+AND(p_decaying IS NULL OR x.stale_soon=p_decaying)
+AND(p_source IS NULL OR(p_source='own' AND x.has_own)OR(p_source='foreign' AND x.has_foreign))
+AND(p_place IS NULL OR x.has_place)
+),
+filtered AS(
+SELECT y.* FROM narrowed y WHERE p_words IS NULL OR y.word=ANY(p_words)
+),
+page AS(
+SELECT z.* FROM filtered z
+WHERE p_after_rank IS NULL
+OR z.rank > p_after_rank
+OR(z.rank=p_after_rank
+AND(z.last_key < coalesce(p_after_last,'-infinity'::timestamptz)
+OR(z.last_key=coalesce(p_after_last,'-infinity'::timestamptz)AND z.id > p_after_id)))
+ORDER BY z.rank,z.last_key DESC,z.id
+LIMIT v_limit + 1
+),
+page_rows AS(
+SELECT p.*,row_number()OVER(ORDER BY p.rank,p.last_key DESC,p.id)AS n FROM page p
+),
+queue AS(
+SELECT count(*)AS n,min(r.created_at)AS oldest
+FROM recs r
+WHERE r.cleared AND r.review_state='unverified' AND r.record_kind<>'decision'
+),
+week AS(
+SELECT count(*)AS n,
+count(DISTINCT r.created_by_id)FILTER(WHERE r.origin<>'ext')AS members,
+count(DISTINCT r.source_key)FILTER(WHERE r.origin='ext')AS sources
+FROM recs r
+WHERE r.cleared AND r.record_kind<>'decision'
+AND r.created_at > v_now - interval '7 days' AND r.created_at<=v_now
+)
+SELECT jsonb_build_object(
+'rows',coalesce((
+SELECT jsonb_agg(jsonb_build_object(
+'id',pr.id,
+'kind',pr.kind,
+'handle',pr.handle,
+'word',CASE WHEN pr.word='not_checked' THEN NULL ELSE pr.word END,
+'rank',pr.rank,
+'confidence',CASE WHEN pr.clears_all THEN pr.confidence END,
+'clearsAll',pr.clears_all,
+'records',pr.n_records,
+'lastAt',pr.last_at,
+'openAdvisory',pr.has_open,
+'nextStepAt',CASE WHEN pr.clears_all AND pr.override_word IS NULL THEN pr.next_at END
+)ORDER BY pr.n)
+FROM page_rows pr WHERE pr.n<=v_limit),'[]'::jsonb),
+'next',(SELECT jsonb_build_object('rank',pr.rank,'last',pr.last_at,'id',pr.id)
+FROM page_rows pr
+WHERE pr.n=v_limit AND EXISTS(SELECT 1 FROM page_rows more WHERE more.n > v_limit)),
+'counts',(SELECT jsonb_object_agg(cw.word,cw.n)
+FROM(SELECT v.word,(SELECT count(*)FROM narrowed nn WHERE nn.word=v.word)AS n
+FROM unnest(v_words)AS v(word)
+WHERE v_board OR v.word NOT IN('clear','trusted'))cw),
+'figures',jsonb_build_object(
+'hostile',(SELECT count(*)FROM shown x WHERE x.word='hostile'),
+'underWatch',(SELECT count(*)FROM shown x WHERE x.word IN('hostile','caution','watch')),
+'goingStale',(SELECT count(*)FROM shown x WHERE x.stale_soon),
+'total',(SELECT count(*)FROM shown),
+'awaiting',(SELECT q.n FROM queue q),
+'oldestAwaitingAt',(SELECT q.oldest FROM queue q),
+'filedWeek',(SELECT wk.n FROM week wk),
+'filedWeekMembers',(SELECT wk.members FROM week wk),
+'filedWeekSources',(SELECT wk.sources FROM week wk)
+),
+'above',(SELECT count(*)FROM base b WHERE b.n_listing=0 AND b.n_withheld > 0)
+)INTO v_result;
+RETURN v_result;
 END
 $$;
 
 CREATE FUNCTION intel_report_reclassify(p_org uuid, p_report uuid, p_mode text, p_seen_state text, p_seen_level int, p_seen_markers int[], p_level int, p_markers int[], p_fields jsonb DEFAULT NULL::jsonb, p_actor int DEFAULT NULL::int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_fields jsonb := coalesce(p_fields, '{}'::jsonb);
- v_seen integer[] := ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_seen_markers, '{}'::integer[])) AS m WHERE m IS NOT NULL ORDER BY m);
- v_next integer[] := ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_markers, '{}'::integer[])) AS m WHERE m IS NOT NULL ORDER BY m);
- v_state text;
- v_level integer;
- v_now integer[];
- v_key text;
+v_fields jsonb:=coalesce(p_fields,'{}'::jsonb);
+v_seen integer[]:=ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_seen_markers,'{}'::integer[]))AS m WHERE m IS NOT NULL ORDER BY m);
+v_next integer[]:=ARRAY(SELECT DISTINCT m FROM unnest(coalesce(p_markers,'{}'::integer[]))AS m WHERE m IS NOT NULL ORDER BY m);
+v_state text;
+v_level integer;
+v_now integer[];
+v_key text;
 BEGIN
- IF p_org IS NULL OR p_report IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'intel_report_reclassify: p_org and p_report are required';
- END IF;
- IF p_mode IS NULL OR p_mode NOT IN ('author', 'officer', 'accept') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_report_reclassify: unknown mode';
- END IF;
- IF p_seen_state IS NULL OR p_seen_level IS NULL OR p_level IS NULL OR p_level < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_report_reclassify: the judged state and level, and a level of 0 or more, are required';
- END IF;
- IF p_mode = 'accept' AND p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_report_reclassify: an acceptance names its officer';
- END IF;
- IF jsonb_typeof(v_fields) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_report_reclassify: p_fields is an object';
- END IF;
- FOR v_key IN SELECT jsonb_object_keys(v_fields) LOOP
-  IF v_key NOT IN ('summary', 'sureness', 'platform_location_id', 'place_text', 'occurred_at', 'tags', 'evidence_urls',
-       'affiliated_org', 'suggested_level', 'subject_id', 'subject_type') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'intel_report_reclassify: ' || v_key || ' is not a field it writes';
-  END IF;
- END LOOP;
- SELECT r.review_state, r.classification_level INTO v_state, v_level
-  FROM public.intel_reports r
-  WHERE r.id = p_report AND r.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'report_gone';
- END IF;
- v_now := ARRAY(SELECT m.marker_id FROM public.intel_report_limiting_markers m WHERE m.report_id = p_report ORDER BY m.marker_id);
- IF p_mode IN ('author', 'accept') AND v_state <> 'unverified' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'report_decided';
- END IF;
- IF v_state IS DISTINCT FROM p_seen_state OR v_level IS DISTINCT FROM p_seen_level OR v_now IS DISTINCT FROM v_seen THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'report_moved';
- END IF;
- IF EXISTS (SELECT 1 FROM unnest(v_next) AS m
-    WHERE NOT EXISTS (SELECT 1 FROM public.security_limiting_markers s WHERE s.id = m AND s.organization_id = p_org)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'marker_not_in_org';
- END IF;
- INSERT INTO public.intel_report_limiting_markers (report_id, marker_id)
- SELECT p_report, m FROM unnest(v_next) AS m
- ON CONFLICT DO NOTHING;
- DELETE FROM public.intel_report_limiting_markers
-  WHERE report_id = p_report AND NOT (marker_id = ANY (v_next));
- UPDATE public.intel_reports r SET
-  classification_level = p_level,
-  review_state = CASE WHEN p_mode = 'accept' THEN 'accepted' ELSE r.review_state END,
-  accepted_at = CASE WHEN p_mode = 'accept' THEN coalesce(p_now, now()) ELSE r.accepted_at END,
-  accepted_by = CASE WHEN p_mode = 'accept' THEN p_actor ELSE r.accepted_by END,
-  summary = CASE WHEN v_fields ? 'summary' THEN v_fields->>'summary' ELSE r.summary END,
-  sureness = CASE WHEN v_fields ? 'sureness' THEN v_fields->>'sureness' ELSE r.sureness END,
-  platform_location_id = CASE WHEN v_fields ? 'platform_location_id' THEN (v_fields->>'platform_location_id')::bigint ELSE r.platform_location_id END,
-  place_text = CASE WHEN v_fields ? 'place_text' THEN v_fields->>'place_text' ELSE r.place_text END,
-  occurred_at = CASE WHEN v_fields ? 'occurred_at' THEN (v_fields->>'occurred_at')::timestamptz ELSE r.occurred_at END,
-  tags = CASE WHEN v_fields ? 'tags' THEN ARRAY(SELECT jsonb_array_elements_text(v_fields->'tags')) ELSE r.tags END,
-  evidence_urls = CASE WHEN v_fields ? 'evidence_urls' THEN ARRAY(SELECT jsonb_array_elements_text(v_fields->'evidence_urls')) ELSE r.evidence_urls END,
-  affiliated_org = CASE WHEN v_fields ? 'affiliated_org' THEN v_fields->>'affiliated_org' ELSE r.affiliated_org END,
-  suggested_level = CASE WHEN v_fields ? 'suggested_level' THEN (v_fields->>'suggested_level')::integer ELSE r.suggested_level END,
-  subject_id = CASE WHEN v_fields ? 'subject_id' THEN (v_fields->>'subject_id')::uuid ELSE r.subject_id END,
-  subject_type = CASE WHEN v_fields ? 'subject_type' THEN (v_fields->>'subject_type')::public.intel_subject_type ELSE r.subject_type END
-  WHERE r.id = p_report AND r.organization_id = p_org;
- RETURN p_report;
+IF p_org IS NULL OR p_report IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='intel_report_reclassify: p_org and p_report are required';
+END IF;
+IF p_mode IS NULL OR p_mode NOT IN('author','officer','accept')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_report_reclassify: unknown mode';
+END IF;
+IF p_seen_state IS NULL OR p_seen_level IS NULL OR p_level IS NULL OR p_level < 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_report_reclassify: the judged state and level, and a level of 0 or more, are required';
+END IF;
+IF p_mode='accept' AND p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_report_reclassify: an acceptance names its officer';
+END IF;
+IF jsonb_typeof(v_fields)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_report_reclassify: p_fields is an object';
+END IF;
+FOR v_key IN SELECT jsonb_object_keys(v_fields)LOOP
+IF v_key NOT IN('summary','sureness','platform_location_id','place_text','occurred_at','tags','evidence_urls',
+'affiliated_org','suggested_level','subject_id','subject_type')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='intel_report_reclassify: '||v_key||' is not a field it writes';
+END IF;
+END LOOP;
+SELECT r.review_state,r.classification_level INTO v_state,v_level
+FROM public.intel_reports r
+WHERE r.id=p_report AND r.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='report_gone';
+END IF;
+v_now:=ARRAY(SELECT m.marker_id FROM public.intel_report_limiting_markers m WHERE m.report_id=p_report ORDER BY m.marker_id);
+IF p_mode IN('author','accept')AND v_state<>'unverified' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='report_decided';
+END IF;
+IF v_state IS DISTINCT FROM p_seen_state OR v_level IS DISTINCT FROM p_seen_level OR v_now IS DISTINCT FROM v_seen THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='report_moved';
+END IF;
+IF EXISTS(SELECT 1 FROM unnest(v_next)AS m
+WHERE NOT EXISTS(SELECT 1 FROM public.security_limiting_markers s WHERE s.id=m AND s.organization_id=p_org))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='marker_not_in_org';
+END IF;
+INSERT INTO public.intel_report_limiting_markers(report_id,marker_id)
+SELECT p_report,m FROM unnest(v_next)AS m
+ON CONFLICT DO NOTHING;
+DELETE FROM public.intel_report_limiting_markers
+WHERE report_id=p_report AND NOT(marker_id=ANY(v_next));
+UPDATE public.intel_reports r SET
+classification_level=p_level,
+review_state=CASE WHEN p_mode='accept' THEN 'accepted' ELSE r.review_state END,
+accepted_at=CASE WHEN p_mode='accept' THEN coalesce(p_now,now())ELSE r.accepted_at END,
+accepted_by=CASE WHEN p_mode='accept' THEN p_actor ELSE r.accepted_by END,
+summary=CASE WHEN v_fields ? 'summary' THEN v_fields->>'summary' ELSE r.summary END,
+sureness=CASE WHEN v_fields ? 'sureness' THEN v_fields->>'sureness' ELSE r.sureness END,
+platform_location_id=CASE WHEN v_fields ? 'platform_location_id' THEN(v_fields->>'platform_location_id')::bigint ELSE r.platform_location_id END,
+place_text=CASE WHEN v_fields ? 'place_text' THEN v_fields->>'place_text' ELSE r.place_text END,
+occurred_at=CASE WHEN v_fields ? 'occurred_at' THEN(v_fields->>'occurred_at')::timestamptz ELSE r.occurred_at END,
+tags=CASE WHEN v_fields ? 'tags' THEN ARRAY(SELECT jsonb_array_elements_text(v_fields->'tags'))ELSE r.tags END,
+evidence_urls=CASE WHEN v_fields ? 'evidence_urls' THEN ARRAY(SELECT jsonb_array_elements_text(v_fields->'evidence_urls'))ELSE r.evidence_urls END,
+affiliated_org=CASE WHEN v_fields ? 'affiliated_org' THEN v_fields->>'affiliated_org' ELSE r.affiliated_org END,
+suggested_level=CASE WHEN v_fields ? 'suggested_level' THEN(v_fields->>'suggested_level')::integer ELSE r.suggested_level END,
+subject_id=CASE WHEN v_fields ? 'subject_id' THEN(v_fields->>'subject_id')::uuid ELSE r.subject_id END,
+subject_type=CASE WHEN v_fields ? 'subject_type' THEN(v_fields->>'subject_type')::public.intel_subject_type ELSE r.subject_type END
+WHERE r.id=p_report AND r.organization_id=p_org;
+RETURN p_report;
 END
 $$;
 
 CREATE FUNCTION list_motion_voters(p_motion bigint, p_voters int[]) RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
- v_open jsonb;
- v_votes integer;
- v_voters integer;
+v_open jsonb;
+v_votes integer;
+v_voters integer;
 BEGIN
- SELECT value INTO v_open FROM public.settings WHERE key = 'open_secret_motions' FOR UPDATE;
- IF v_open IS NULL OR NOT v_open @> to_jsonb(p_motion) THEN
-  RETURN 0;
- END IF;
- SELECT count(*) INTO v_votes FROM public.government_motion_votes WHERE motion_id = p_motion AND voter_hash ~ '^[0-9a-f]{64}$';
- SELECT count(*) INTO v_voters FROM public.users WHERE id = ANY (p_voters);
- IF v_voters > v_votes THEN
-  RAISE EXCEPTION 'More voters than votes.';
- END IF;
- INSERT INTO public.government_motion_voter_registry (organization_id, motion_id, user_id)
- SELECT u.organization_id, p_motion, u.id FROM public.users u WHERE u.id = ANY (p_voters) ORDER BY random() ON CONFLICT DO NOTHING;
- UPDATE public.government_motion_votes SET voter_hash = replace(gen_random_uuid()::text, '-', '') WHERE motion_id = p_motion AND voter_hash ~ '^[0-9a-f]{64}$';
- IF v_open = jsonb_build_array(p_motion) THEN
-  DELETE FROM public.settings WHERE key = 'open_secret_motions';
- ELSE
-  UPDATE public.settings SET value = (SELECT jsonb_agg(x) FROM jsonb_array_elements(v_open) x WHERE x <> to_jsonb(p_motion)) WHERE key = 'open_secret_motions';
- END IF;
- RETURN v_votes - v_voters;
+SELECT value INTO v_open FROM public.settings WHERE key='open_secret_motions' FOR UPDATE;
+IF v_open IS NULL OR NOT v_open @> to_jsonb(p_motion)THEN
+RETURN 0;
+END IF;
+SELECT count(*)INTO v_votes FROM public.government_motion_votes WHERE motion_id=p_motion AND voter_hash ~ '^[0-9a-f]{64}$';
+SELECT count(*)INTO v_voters FROM public.users WHERE id=ANY(p_voters);
+IF v_voters > v_votes THEN
+RAISE EXCEPTION 'More voters than votes.';
+END IF;
+INSERT INTO public.government_motion_voter_registry(organization_id,motion_id,user_id)
+SELECT u.organization_id,p_motion,u.id FROM public.users u WHERE u.id=ANY(p_voters)ORDER BY random()ON CONFLICT DO NOTHING;
+UPDATE public.government_motion_votes SET voter_hash=replace(gen_random_uuid()::text,'-','')WHERE motion_id=p_motion AND voter_hash ~ '^[0-9a-f]{64}$';
+IF v_open=jsonb_build_array(p_motion)THEN
+DELETE FROM public.settings WHERE key='open_secret_motions';
+ELSE
+UPDATE public.settings SET value=(SELECT jsonb_agg(x)FROM jsonb_array_elements(v_open)x WHERE x<>to_jsonb(p_motion))WHERE key='open_secret_motions';
+END IF;
+RETURN v_votes - v_voters;
 END;
 $$;
 
 CREATE FUNCTION logistics_era_counts(p_org uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_out jsonb;
+v_out jsonb;
 BEGIN
- IF p_org IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'logistics_era_counts: an argument is missing';
- END IF;
- WITH kit AS (
-  SELECT COALESCE((SELECT SUM(m.delta) FROM public.quartermaster_inventory_movements m WHERE m.inventory_id = i.id), 0) AS on_hand
-   FROM public.quartermaster_inventory i
-   WHERE i.organization_id = p_org
- ), stock AS (
-  SELECT COALESCE((SELECT SUM(m.delta) FROM public.warehouse_movements m WHERE m.stock_id = w.id), 0) AS on_hand,
-    upper(btrim(c.unit)) = 'SCU' AS scu
-   FROM public.warehouse_stock w
-   JOIN public.warehouse_catalog c ON c.id = w.catalog_id
-   WHERE w.organization_id = p_org
- )
- SELECT jsonb_build_object(
-  'era', COALESCE((SELECT max(e.number) FROM public.org_eras e WHERE e.organization_id = p_org), 1) + 1,
-  'kit_lines', (SELECT count(*) FROM kit WHERE on_hand <> 0),
-  'kit_units', (SELECT COALESCE(sum(on_hand), 0) FROM kit WHERE on_hand <> 0),
-  'stock_lines', (SELECT count(*) FROM stock WHERE on_hand <> 0),
-  'stock_units', (SELECT COALESCE(sum(on_hand), 0) FROM stock WHERE on_hand <> 0),
-  'scu', (SELECT COALESCE(sum(on_hand), 0) FROM stock WHERE on_hand <> 0 AND scu),
-  'issuances', (SELECT count(*) FROM public.quartermaster_issuances x WHERE x.organization_id = p_org AND x.status = 'active'),
-  'withdrawals', (SELECT count(*) FROM public.warehouse_requests r WHERE r.organization_id = p_org AND r.status IN ('pending', 'approved')),
-  'listings', (SELECT count(*) FROM public.marketplace_listings l
-      WHERE l.organization_id = p_org AND l.status = 'active' AND (l.warehouse_stock_id IS NOT NULL OR l.qm_inventory_id IS NOT NULL))
- ) INTO v_out;
- RETURN v_out;
+IF p_org IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='logistics_era_counts: an argument is missing';
+END IF;
+WITH kit AS(
+SELECT COALESCE((SELECT SUM(m.delta)FROM public.quartermaster_inventory_movements m WHERE m.inventory_id=i.id),0)AS on_hand
+FROM public.quartermaster_inventory i
+WHERE i.organization_id=p_org
+),stock AS(
+SELECT COALESCE((SELECT SUM(m.delta)FROM public.warehouse_movements m WHERE m.stock_id=w.id),0)AS on_hand,
+upper(btrim(c.unit))='SCU' AS scu
+FROM public.warehouse_stock w
+JOIN public.warehouse_catalog c ON c.id=w.catalog_id
+WHERE w.organization_id=p_org
+)
+SELECT jsonb_build_object(
+'era',COALESCE((SELECT max(e.number)FROM public.org_eras e WHERE e.organization_id=p_org),1)+ 1,
+'kit_lines',(SELECT count(*)FROM kit WHERE on_hand<>0),
+'kit_units',(SELECT COALESCE(sum(on_hand),0)FROM kit WHERE on_hand<>0),
+'stock_lines',(SELECT count(*)FROM stock WHERE on_hand<>0),
+'stock_units',(SELECT COALESCE(sum(on_hand),0)FROM stock WHERE on_hand<>0),
+'scu',(SELECT COALESCE(sum(on_hand),0)FROM stock WHERE on_hand<>0 AND scu),
+'issuances',(SELECT count(*)FROM public.quartermaster_issuances x WHERE x.organization_id=p_org AND x.status='active'),
+'withdrawals',(SELECT count(*)FROM public.warehouse_requests r WHERE r.organization_id=p_org AND r.status IN('pending','approved')),
+'listings',(SELECT count(*)FROM public.marketplace_listings l
+WHERE l.organization_id=p_org AND l.status='active' AND(l.warehouse_stock_id IS NOT NULL OR l.qm_inventory_id IS NOT NULL))
+)INTO v_out;
+RETURN v_out;
 END
 $$;
 
 CREATE FUNCTION logistics_short(p_org uuid, p_kind text, p_limit int) RETURNS TABLE(ref_id bigint, place_id bigint, place_name text, catalog_id bigint, item_name text, unit text, held bigint, min_level int, total bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_kind IS NULL OR p_limit IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'logistics_short: an argument is missing';
- END IF;
- IF p_kind NOT IN ('kit', 'commodity') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'logistics_short: unknown kind';
- END IF;
- IF p_limit < 1 OR p_limit > 1000 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'logistics_short: the limit is 1 to 1000';
- END IF;
- IF p_kind = 'kit' THEN
-  RETURN QUERY
-  WITH counted AS (
-   SELECT l.id, l.location_id, l.catalog_id, l.custom_name, l.min_level,
-     COALESCE((
-      SELECT SUM(m.delta)
-       FROM public.quartermaster_inventory_movements m
-       JOIN public.quartermaster_inventory i ON i.id = m.inventory_id
-      WHERE i.organization_id = p_org
-       AND i.location_id = l.location_id
-       AND NOT i.is_archived
-       AND ((l.catalog_id IS NOT NULL AND i.catalog_id = l.catalog_id)
-       OR (l.custom_name IS NOT NULL AND i.catalog_id IS NULL AND i.custom_name = l.custom_name))
-     ), 0)::bigint AS on_hand
-    FROM public.quartermaster_levels l
-    JOIN public.quartermaster_locations p ON p.id = l.location_id AND p.archived_at IS NULL
-    WHERE l.organization_id = p_org
-  ), short AS (
-   SELECT c.*, count(*) OVER () AS n
-    FROM counted c
-    WHERE c.on_hand < c.min_level
-  )
-  SELECT s.id, s.location_id, p.name, s.catalog_id, COALESCE(k.name, s.custom_name), NULL::text,
-    s.on_hand, s.min_level, s.n
-   FROM short s
-   JOIN public.quartermaster_locations p ON p.id = s.location_id
-   LEFT JOIN public.quartermaster_catalog k ON k.id = s.catalog_id
-   ORDER BY (s.on_hand::numeric / s.min_level) ASC, (s.min_level - s.on_hand) DESC, s.id ASC
-   LIMIT p_limit;
- ELSE
-  RETURN QUERY
-  WITH counted AS (
-   SELECT w.id, w.location_id, w.catalog_id, w.min_level,
-     COALESCE((
-      SELECT SUM(m.delta) FROM public.warehouse_movements m WHERE m.stock_id = w.id
-     ), 0)::bigint AS on_hand
-    FROM public.warehouse_stock w
-    JOIN public.quartermaster_locations p ON p.id = w.location_id AND p.archived_at IS NULL
-    JOIN public.warehouse_catalog c ON c.id = w.catalog_id AND c.archived_at IS NULL
-    WHERE w.organization_id = p_org AND w.min_level IS NOT NULL
-  ), short AS (
-   SELECT c.*, count(*) OVER () AS n
-    FROM counted c
-    WHERE c.on_hand < c.min_level
-  )
-  SELECT s.id, s.location_id, p.name, s.catalog_id, c.name, c.unit,
-    s.on_hand, s.min_level, s.n
-   FROM short s
-   JOIN public.quartermaster_locations p ON p.id = s.location_id
-   JOIN public.warehouse_catalog c ON c.id = s.catalog_id
-   ORDER BY (s.on_hand::numeric / s.min_level) ASC, (s.min_level - s.on_hand) DESC, s.id ASC
-   LIMIT p_limit;
- END IF;
+IF p_org IS NULL OR p_kind IS NULL OR p_limit IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='logistics_short: an argument is missing';
+END IF;
+IF p_kind NOT IN('kit','commodity')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='logistics_short: unknown kind';
+END IF;
+IF p_limit < 1 OR p_limit > 1000 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='logistics_short: the limit is 1 to 1000';
+END IF;
+IF p_kind='kit' THEN
+RETURN QUERY
+WITH counted AS(
+SELECT l.id,l.location_id,l.catalog_id,l.custom_name,l.min_level,
+COALESCE((
+SELECT SUM(m.delta)
+FROM public.quartermaster_inventory_movements m
+JOIN public.quartermaster_inventory i ON i.id=m.inventory_id
+WHERE i.organization_id=p_org
+AND i.location_id=l.location_id
+AND NOT i.is_archived
+AND((l.catalog_id IS NOT NULL AND i.catalog_id=l.catalog_id)
+OR(l.custom_name IS NOT NULL AND i.catalog_id IS NULL AND i.custom_name=l.custom_name))
+),0)::bigint AS on_hand
+FROM public.quartermaster_levels l
+JOIN public.quartermaster_locations p ON p.id=l.location_id AND p.archived_at IS NULL
+WHERE l.organization_id=p_org
+),short AS(
+SELECT c.*,count(*)OVER()AS n
+FROM counted c
+WHERE c.on_hand < c.min_level
+)
+SELECT s.id,s.location_id,p.name,s.catalog_id,COALESCE(k.name,s.custom_name),NULL::text,
+s.on_hand,s.min_level,s.n
+FROM short s
+JOIN public.quartermaster_locations p ON p.id=s.location_id
+LEFT JOIN public.quartermaster_catalog k ON k.id=s.catalog_id
+ORDER BY(s.on_hand::numeric / s.min_level)ASC,(s.min_level - s.on_hand)DESC,s.id ASC
+LIMIT p_limit;
+ELSE
+RETURN QUERY
+WITH counted AS(
+SELECT w.id,w.location_id,w.catalog_id,w.min_level,
+COALESCE((
+SELECT SUM(m.delta)FROM public.warehouse_movements m WHERE m.stock_id=w.id
+),0)::bigint AS on_hand
+FROM public.warehouse_stock w
+JOIN public.quartermaster_locations p ON p.id=w.location_id AND p.archived_at IS NULL
+JOIN public.warehouse_catalog c ON c.id=w.catalog_id AND c.archived_at IS NULL
+WHERE w.organization_id=p_org AND w.min_level IS NOT NULL
+),short AS(
+SELECT c.*,count(*)OVER()AS n
+FROM counted c
+WHERE c.on_hand < c.min_level
+)
+SELECT s.id,s.location_id,p.name,s.catalog_id,c.name,c.unit,
+s.on_hand,s.min_level,s.n
+FROM short s
+JOIN public.quartermaster_locations p ON p.id=s.location_id
+JOIN public.warehouse_catalog c ON c.id=s.catalog_id
+ORDER BY(s.on_hand::numeric / s.min_level)ASC,(s.min_level - s.on_hand)DESC,s.id ASC
+LIMIT p_limit;
+END IF;
 END
 $$;
 
 CREATE FUNCTION logistics_start_era(p_org uuid, p_actor int, p_name text, p_expected jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_counts jsonb;
- v_era bigint;
- v_number integer;
- v_kit integer;
- v_stock integer;
- v_listings integer;
- v_holders integer[];
- v_wiped integer;
- v_denied uuid[];
- v_requesters integer[];
+v_counts jsonb;
+v_era bigint;
+v_number integer;
+v_kit integer;
+v_stock integer;
+v_listings integer;
+v_holders integer[];
+v_wiped integer;
+v_denied uuid[];
+v_requesters integer[];
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_name IS NULL OR p_expected IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'logistics_start_era: an argument is missing';
- END IF;
- IF jsonb_typeof(p_expected) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'logistics_start_era: expected is not an object';
- END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('logistics_era:' || p_org::text, 0));
- PERFORM 1 FROM public.warehouse_requests r
-  WHERE r.organization_id = p_org AND r.status IN ('pending', 'approved') ORDER BY r.id FOR UPDATE;
- PERFORM 1 FROM public.quartermaster_inventory i WHERE i.organization_id = p_org ORDER BY i.id FOR UPDATE;
- PERFORM 1 FROM public.warehouse_stock w WHERE w.organization_id = p_org ORDER BY w.id FOR UPDATE;
- v_counts := public.logistics_era_counts(p_org);
- IF v_counts IS DISTINCT FROM p_expected THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'era_stale';
- END IF;
- v_number := (v_counts->>'era')::integer;
- INSERT INTO public.org_eras (organization_id, number, name, started_by_id)
- VALUES (p_org, v_number, p_name, p_actor)
- RETURNING id INTO v_era;
- INSERT INTO public.quartermaster_inventory_movements (organization_id, inventory_id, delta, reason, actor_user_id, era_id)
- SELECT p_org, q.id, -q.on_hand, 'era_wipe', p_actor, v_era
-  FROM (SELECT i.id, COALESCE((SELECT SUM(m.delta) FROM public.quartermaster_inventory_movements m WHERE m.inventory_id = i.id), 0)::integer AS on_hand
-    FROM public.quartermaster_inventory i
-    WHERE i.organization_id = p_org) q
-  WHERE q.on_hand <> 0
-  ORDER BY q.id;
- GET DIAGNOSTICS v_kit = ROW_COUNT;
- INSERT INTO public.warehouse_movements (organization_id, stock_id, delta, reason, actor_user_id, era_id)
- SELECT p_org, q.id, -q.on_hand, 'era_wipe', p_actor, v_era
-  FROM (SELECT w.id, COALESCE((SELECT SUM(m.delta) FROM public.warehouse_movements m WHERE m.stock_id = w.id), 0)::integer AS on_hand
-    FROM public.warehouse_stock w
-    WHERE w.organization_id = p_org) q
-  WHERE q.on_hand <> 0
-  ORDER BY q.id;
- GET DIAGNOSTICS v_stock = ROW_COUNT;
- UPDATE public.warehouse_stock w SET updated_at = now()
-  WHERE w.organization_id = p_org
-  AND EXISTS (SELECT 1 FROM public.warehouse_movements m WHERE m.stock_id = w.id AND m.era_id = v_era);
- WITH closed AS (
-  UPDATE public.quartermaster_issuances x
-   SET status = 'wiped', wiped_era_id = v_era, closed_by_user_id = p_actor, updated_at = now()
-   WHERE x.organization_id = p_org AND x.status = 'active'
-  RETURNING x.issued_to_user_id
- )
- SELECT count(*)::integer, array_agg(DISTINCT c.issued_to_user_id) INTO v_wiped, v_holders FROM closed c;
- WITH denied AS (
-  UPDATE public.warehouse_requests r
-   SET status = 'denied',
-    denial_reason = 'Era ' || v_number::text || ' began and the stock was reset.',
-    approved_by_user_id = NULL,
-    approved_at = now(),
-    updated_at = now()
-   WHERE r.organization_id = p_org AND r.status IN ('pending', 'approved')
-  RETURNING r.id, r.requested_by_user_id
- )
- SELECT array_agg(d.id ORDER BY d.id), array_agg(DISTINCT d.requested_by_user_id) INTO v_denied, v_requesters FROM denied d;
- UPDATE public.marketplace_listings l
-  SET status = 'paused', updated_at = now()
-  WHERE l.organization_id = p_org AND l.status = 'active' AND (l.warehouse_stock_id IS NOT NULL OR l.qm_inventory_id IS NOT NULL);
- GET DIAGNOSTICS v_listings = ROW_COUNT;
- RETURN jsonb_build_object(
-  'era_id', v_era,
-  'number', v_number,
-  'kit_lines', v_kit,
-  'stock_lines', v_stock,
-  'issuances_wiped', v_wiped,
-  'holders', COALESCE(to_jsonb(v_holders), '[]'::jsonb),
-  'withdrawals_denied', COALESCE(to_jsonb(v_denied), '[]'::jsonb),
-  'requesters', COALESCE(to_jsonb(v_requesters), '[]'::jsonb),
-  'listings_paused', v_listings
- );
+IF p_org IS NULL OR p_actor IS NULL OR p_name IS NULL OR p_expected IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='logistics_start_era: an argument is missing';
+END IF;
+IF jsonb_typeof(p_expected)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='logistics_start_era: expected is not an object';
+END IF;
+PERFORM pg_advisory_xact_lock(hashtextextended('logistics_era:'||p_org::text,0));
+PERFORM 1 FROM public.warehouse_requests r
+WHERE r.organization_id=p_org AND r.status IN('pending','approved')ORDER BY r.id FOR UPDATE;
+PERFORM 1 FROM public.quartermaster_inventory i WHERE i.organization_id=p_org ORDER BY i.id FOR UPDATE;
+PERFORM 1 FROM public.warehouse_stock w WHERE w.organization_id=p_org ORDER BY w.id FOR UPDATE;
+v_counts:=public.logistics_era_counts(p_org);
+IF v_counts IS DISTINCT FROM p_expected THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='era_stale';
+END IF;
+v_number:=(v_counts->>'era')::integer;
+INSERT INTO public.org_eras(organization_id,number,name,started_by_id)
+VALUES(p_org,v_number,p_name,p_actor)
+RETURNING id INTO v_era;
+INSERT INTO public.quartermaster_inventory_movements(organization_id,inventory_id,delta,reason,actor_user_id,era_id)
+SELECT p_org,q.id,-q.on_hand,'era_wipe',p_actor,v_era
+FROM(SELECT i.id,COALESCE((SELECT SUM(m.delta)FROM public.quartermaster_inventory_movements m WHERE m.inventory_id=i.id),0)::integer AS on_hand
+FROM public.quartermaster_inventory i
+WHERE i.organization_id=p_org)q
+WHERE q.on_hand<>0
+ORDER BY q.id;
+GET DIAGNOSTICS v_kit=ROW_COUNT;
+INSERT INTO public.warehouse_movements(organization_id,stock_id,delta,reason,actor_user_id,era_id)
+SELECT p_org,q.id,-q.on_hand,'era_wipe',p_actor,v_era
+FROM(SELECT w.id,COALESCE((SELECT SUM(m.delta)FROM public.warehouse_movements m WHERE m.stock_id=w.id),0)::integer AS on_hand
+FROM public.warehouse_stock w
+WHERE w.organization_id=p_org)q
+WHERE q.on_hand<>0
+ORDER BY q.id;
+GET DIAGNOSTICS v_stock=ROW_COUNT;
+UPDATE public.warehouse_stock w SET updated_at=now()
+WHERE w.organization_id=p_org
+AND EXISTS(SELECT 1 FROM public.warehouse_movements m WHERE m.stock_id=w.id AND m.era_id=v_era);
+WITH closed AS(
+UPDATE public.quartermaster_issuances x
+SET status='wiped',wiped_era_id=v_era,closed_by_user_id=p_actor,updated_at=now()
+WHERE x.organization_id=p_org AND x.status='active'
+RETURNING x.issued_to_user_id
+)
+SELECT count(*)::integer,array_agg(DISTINCT c.issued_to_user_id)INTO v_wiped,v_holders FROM closed c;
+WITH denied AS(
+UPDATE public.warehouse_requests r
+SET status='denied',
+denial_reason='Era '||v_number::text||' began and the stock was reset.',
+approved_by_user_id=NULL,
+approved_at=now(),
+updated_at=now()
+WHERE r.organization_id=p_org AND r.status IN('pending','approved')
+RETURNING r.id,r.requested_by_user_id
+)
+SELECT array_agg(d.id ORDER BY d.id),array_agg(DISTINCT d.requested_by_user_id)INTO v_denied,v_requesters FROM denied d;
+UPDATE public.marketplace_listings l
+SET status='paused',updated_at=now()
+WHERE l.organization_id=p_org AND l.status='active' AND(l.warehouse_stock_id IS NOT NULL OR l.qm_inventory_id IS NOT NULL);
+GET DIAGNOSTICS v_listings=ROW_COUNT;
+RETURN jsonb_build_object(
+'era_id',v_era,
+'number',v_number,
+'kit_lines',v_kit,
+'stock_lines',v_stock,
+'issuances_wiped',v_wiped,
+'holders',COALESCE(to_jsonb(v_holders),'[]'::jsonb),
+'withdrawals_denied',COALESCE(to_jsonb(v_denied),'[]'::jsonb),
+'requesters',COALESCE(to_jsonb(v_requesters),'[]'::jsonb),
+'listings_paused',v_listings
+);
 END
 $$;
 
 CREATE FUNCTION logistics_undo_era(p_org uuid, p_actor int, p_era bigint) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_number integer;
- v_kit integer;
- v_stock integer;
- v_reopened integer;
- v_holders integer[];
- v_since timestamptz;
+v_number integer;
+v_kit integer;
+v_stock integer;
+v_reopened integer;
+v_holders integer[];
+v_since timestamptz;
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL OR p_era IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'logistics_undo_era: an argument is missing';
- END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('logistics_era:' || p_org::text, 0));
- UPDATE public.org_eras e
-  SET reversed_at = now(), reversed_by_id = p_actor
-  WHERE e.id = p_era
-  AND e.organization_id = p_org
-  AND e.reversed_at IS NULL
-  AND e.started_at > now() - interval '7 days'
-  AND e.number = (SELECT max(x.number) FROM public.org_eras x WHERE x.organization_id = p_org AND x.reversed_at IS NULL)
- RETURNING e.number, e.started_at - interval '1 minute' INTO v_number, v_since;
- IF v_number IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'era_not_undoable';
- END IF;
- PERFORM 1 FROM public.quartermaster_inventory i WHERE i.organization_id = p_org ORDER BY i.id FOR UPDATE;
- PERFORM 1 FROM public.warehouse_stock w WHERE w.organization_id = p_org ORDER BY w.id FOR UPDATE;
- IF EXISTS (
-  SELECT 1
-   FROM public.quartermaster_inventory i
-   LEFT JOIN public.quartermaster_locations p ON p.id = i.location_id
-   WHERE i.organization_id = p_org
-   AND ((i.is_archived AND i.updated_at >= v_since) OR p.archived_at >= v_since)
-   AND (EXISTS (SELECT 1 FROM public.quartermaster_inventory_movements m
-       WHERE m.inventory_id = i.id AND m.era_id = p_era AND m.reason = 'era_wipe')
-    OR EXISTS (SELECT 1 FROM public.quartermaster_issuances x
-       WHERE x.inventory_id = i.id AND x.wiped_era_id = p_era AND x.status = 'wiped'))
- ) OR EXISTS (
-  SELECT 1
-   FROM public.warehouse_stock w
-   JOIN public.quartermaster_locations p ON p.id = w.location_id
-   WHERE w.organization_id = p_org
-   AND p.archived_at >= v_since
-   AND EXISTS (SELECT 1 FROM public.warehouse_movements m
-      WHERE m.stock_id = w.id AND m.era_id = p_era AND m.reason = 'era_wipe')
- ) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'era_lines_archived';
- END IF;
- INSERT INTO public.quartermaster_inventory_movements (organization_id, inventory_id, delta, reason, actor_user_id, era_id)
- SELECT m.organization_id, m.inventory_id, -m.delta, 'era_restore', p_actor, p_era
-  FROM public.quartermaster_inventory_movements m
-  WHERE m.era_id = p_era AND m.reason = 'era_wipe' AND m.organization_id = p_org
-  ORDER BY m.inventory_id;
- GET DIAGNOSTICS v_kit = ROW_COUNT;
- INSERT INTO public.warehouse_movements (organization_id, stock_id, delta, reason, actor_user_id, era_id)
- SELECT m.organization_id, m.stock_id, -m.delta, 'era_restore', p_actor, p_era
-  FROM public.warehouse_movements m
-  WHERE m.era_id = p_era AND m.reason = 'era_wipe' AND m.organization_id = p_org
-  ORDER BY m.stock_id;
- GET DIAGNOSTICS v_stock = ROW_COUNT;
- UPDATE public.warehouse_stock w SET updated_at = now()
-  WHERE w.organization_id = p_org
-  AND EXISTS (SELECT 1 FROM public.warehouse_movements m WHERE m.stock_id = w.id AND m.era_id = p_era AND m.reason = 'era_restore');
- WITH reopened AS (
-  UPDATE public.quartermaster_issuances x
-   SET status = 'active', wiped_era_id = NULL, closed_by_user_id = NULL, updated_at = now()
-   WHERE x.organization_id = p_org AND x.wiped_era_id = p_era AND x.status = 'wiped'
-  RETURNING x.issued_to_user_id
- )
- SELECT count(*)::integer, array_agg(DISTINCT r.issued_to_user_id) INTO v_reopened, v_holders FROM reopened r;
- RETURN jsonb_build_object(
-  'era_id', p_era,
-  'number', v_number,
-  'kit_lines', v_kit,
-  'stock_lines', v_stock,
-  'issuances_reopened', v_reopened,
-  'holders', COALESCE(to_jsonb(v_holders), '[]'::jsonb)
- );
+IF p_org IS NULL OR p_actor IS NULL OR p_era IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='logistics_undo_era: an argument is missing';
+END IF;
+PERFORM pg_advisory_xact_lock(hashtextextended('logistics_era:'||p_org::text,0));
+UPDATE public.org_eras e
+SET reversed_at=now(),reversed_by_id=p_actor
+WHERE e.id=p_era
+AND e.organization_id=p_org
+AND e.reversed_at IS NULL
+AND e.started_at > now()- interval '7 days'
+AND e.number=(SELECT max(x.number)FROM public.org_eras x WHERE x.organization_id=p_org AND x.reversed_at IS NULL)
+RETURNING e.number,e.started_at - interval '1 minute' INTO v_number,v_since;
+IF v_number IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='era_not_undoable';
+END IF;
+PERFORM 1 FROM public.quartermaster_inventory i WHERE i.organization_id=p_org ORDER BY i.id FOR UPDATE;
+PERFORM 1 FROM public.warehouse_stock w WHERE w.organization_id=p_org ORDER BY w.id FOR UPDATE;
+IF EXISTS(
+SELECT 1
+FROM public.quartermaster_inventory i
+LEFT JOIN public.quartermaster_locations p ON p.id=i.location_id
+WHERE i.organization_id=p_org
+AND((i.is_archived AND i.updated_at>=v_since)OR p.archived_at>=v_since)
+AND(EXISTS(SELECT 1 FROM public.quartermaster_inventory_movements m
+WHERE m.inventory_id=i.id AND m.era_id=p_era AND m.reason='era_wipe')
+OR EXISTS(SELECT 1 FROM public.quartermaster_issuances x
+WHERE x.inventory_id=i.id AND x.wiped_era_id=p_era AND x.status='wiped'))
+)OR EXISTS(
+SELECT 1
+FROM public.warehouse_stock w
+JOIN public.quartermaster_locations p ON p.id=w.location_id
+WHERE w.organization_id=p_org
+AND p.archived_at>=v_since
+AND EXISTS(SELECT 1 FROM public.warehouse_movements m
+WHERE m.stock_id=w.id AND m.era_id=p_era AND m.reason='era_wipe')
+)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='era_lines_archived';
+END IF;
+INSERT INTO public.quartermaster_inventory_movements(organization_id,inventory_id,delta,reason,actor_user_id,era_id)
+SELECT m.organization_id,m.inventory_id,-m.delta,'era_restore',p_actor,p_era
+FROM public.quartermaster_inventory_movements m
+WHERE m.era_id=p_era AND m.reason='era_wipe' AND m.organization_id=p_org
+ORDER BY m.inventory_id;
+GET DIAGNOSTICS v_kit=ROW_COUNT;
+INSERT INTO public.warehouse_movements(organization_id,stock_id,delta,reason,actor_user_id,era_id)
+SELECT m.organization_id,m.stock_id,-m.delta,'era_restore',p_actor,p_era
+FROM public.warehouse_movements m
+WHERE m.era_id=p_era AND m.reason='era_wipe' AND m.organization_id=p_org
+ORDER BY m.stock_id;
+GET DIAGNOSTICS v_stock=ROW_COUNT;
+UPDATE public.warehouse_stock w SET updated_at=now()
+WHERE w.organization_id=p_org
+AND EXISTS(SELECT 1 FROM public.warehouse_movements m WHERE m.stock_id=w.id AND m.era_id=p_era AND m.reason='era_restore');
+WITH reopened AS(
+UPDATE public.quartermaster_issuances x
+SET status='active',wiped_era_id=NULL,closed_by_user_id=NULL,updated_at=now()
+WHERE x.organization_id=p_org AND x.wiped_era_id=p_era AND x.status='wiped'
+RETURNING x.issued_to_user_id
+)
+SELECT count(*)::integer,array_agg(DISTINCT r.issued_to_user_id)INTO v_reopened,v_holders FROM reopened r;
+RETURN jsonb_build_object(
+'era_id',p_era,
+'number',v_number,
+'kit_lines',v_kit,
+'stock_lines',v_stock,
+'issuances_reopened',v_reopened,
+'holders',COALESCE(to_jsonb(v_holders),'[]'::jsonb)
+);
 END
 $$;
 
 CREATE FUNCTION logistics_work(p_org uuid, p_since timestamptz) RETURNS TABLE(user_id int, kind text, acts bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_since IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'logistics_work: an argument is missing';
- END IF;
- RETURN QUERY
- SELECT x.issued_by_user_id, 'kit_issued'::text, count(*)
-  FROM public.quartermaster_issuances x
-  WHERE x.organization_id = p_org AND x.issued_by_user_id IS NOT NULL AND x.issued_at >= p_since
-  GROUP BY x.issued_by_user_id
- UNION ALL
- SELECT x.closed_by_user_id, 'kit_returned'::text, count(*)
-  FROM public.quartermaster_issuances x
-  WHERE x.organization_id = p_org AND x.closed_by_user_id IS NOT NULL AND x.status = 'returned' AND x.returned_at >= p_since
-  GROUP BY x.closed_by_user_id
- UNION ALL
- SELECT x.closed_by_user_id, 'kit_written_off'::text, count(*)
-  FROM public.quartermaster_issuances x
-  WHERE x.organization_id = p_org AND x.closed_by_user_id IS NOT NULL AND x.status = 'written_off' AND x.returned_at >= p_since
-  GROUP BY x.closed_by_user_id
- UNION ALL
- SELECT x.closed_by_user_id, 'kit_declined'::text, count(*)
-  FROM public.quartermaster_issuances x
-  WHERE x.organization_id = p_org AND x.closed_by_user_id IS NOT NULL AND x.status = 'declined' AND x.declined_at >= p_since
-  GROUP BY x.closed_by_user_id
- UNION ALL
- SELECT m.actor_user_id, 'kit_counted'::text, count(*)
-  FROM public.quartermaster_inventory_movements m
-  WHERE m.organization_id = p_org AND m.created_at >= p_since AND m.reason IN ('initial', 'adjust', 'loss', 'destruction')
-  GROUP BY m.actor_user_id
- UNION ALL
- SELECT m.actor_user_id, 'stock_moved'::text, count(*)
-  FROM public.warehouse_movements m
-  WHERE m.organization_id = p_org AND m.created_at >= p_since AND m.reason NOT IN ('era_wipe', 'era_restore')
-  GROUP BY m.actor_user_id
- UNION ALL
- SELECT r.approved_by_user_id, 'withdrawal_decided'::text, count(*)
-  FROM public.warehouse_requests r
-  WHERE r.organization_id = p_org AND r.approved_by_user_id IS NOT NULL AND r.approved_at >= p_since
-  AND r.status IN ('approved', 'denied', 'fulfilled')
-  GROUP BY r.approved_by_user_id
- UNION ALL
- SELECT b.crafter_id, 'craft_delivered'::text, count(*)
-  FROM public.blueprint_requests b
-  WHERE b.organization_id = p_org AND b.crafter_id IS NOT NULL AND b.delivered_at >= p_since
-  GROUP BY b.crafter_id;
+IF p_org IS NULL OR p_since IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='logistics_work: an argument is missing';
+END IF;
+RETURN QUERY
+SELECT x.issued_by_user_id,'kit_issued'::text,count(*)
+FROM public.quartermaster_issuances x
+WHERE x.organization_id=p_org AND x.issued_by_user_id IS NOT NULL AND x.issued_at>=p_since
+GROUP BY x.issued_by_user_id
+UNION ALL
+SELECT x.closed_by_user_id,'kit_returned'::text,count(*)
+FROM public.quartermaster_issuances x
+WHERE x.organization_id=p_org AND x.closed_by_user_id IS NOT NULL AND x.status='returned' AND x.returned_at>=p_since
+GROUP BY x.closed_by_user_id
+UNION ALL
+SELECT x.closed_by_user_id,'kit_written_off'::text,count(*)
+FROM public.quartermaster_issuances x
+WHERE x.organization_id=p_org AND x.closed_by_user_id IS NOT NULL AND x.status='written_off' AND x.returned_at>=p_since
+GROUP BY x.closed_by_user_id
+UNION ALL
+SELECT x.closed_by_user_id,'kit_declined'::text,count(*)
+FROM public.quartermaster_issuances x
+WHERE x.organization_id=p_org AND x.closed_by_user_id IS NOT NULL AND x.status='declined' AND x.declined_at>=p_since
+GROUP BY x.closed_by_user_id
+UNION ALL
+SELECT m.actor_user_id,'kit_counted'::text,count(*)
+FROM public.quartermaster_inventory_movements m
+WHERE m.organization_id=p_org AND m.created_at>=p_since AND m.reason IN('initial','adjust','loss','destruction')
+GROUP BY m.actor_user_id
+UNION ALL
+SELECT m.actor_user_id,'stock_moved'::text,count(*)
+FROM public.warehouse_movements m
+WHERE m.organization_id=p_org AND m.created_at>=p_since AND m.reason NOT IN('era_wipe','era_restore')
+GROUP BY m.actor_user_id
+UNION ALL
+SELECT r.approved_by_user_id,'withdrawal_decided'::text,count(*)
+FROM public.warehouse_requests r
+WHERE r.organization_id=p_org AND r.approved_by_user_id IS NOT NULL AND r.approved_at>=p_since
+AND r.status IN('approved','denied','fulfilled')
+GROUP BY r.approved_by_user_id
+UNION ALL
+SELECT b.crafter_id,'craft_delivered'::text,count(*)
+FROM public.blueprint_requests b
+WHERE b.organization_id=p_org AND b.crafter_id IS NOT NULL AND b.delivered_at>=p_since
+GROUP BY b.crafter_id;
 END
 $$;
 
 CREATE FUNCTION marketplace_accept_line(p_org uuid, p_contract uuid, p_kind text, p_line bigint, p_qty int, p_stamps jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- c public.marketplace_contracts%ROWTYPE;
- v_type text;
- v_armoury bigint;
- v_stock bigint;
- v_accepted timestamptz;
- v_updated timestamptz;
- v_free integer;
+c public.marketplace_contracts%ROWTYPE;
+v_type text;
+v_armoury bigint;
+v_stock bigint;
+v_accepted timestamptz;
+v_updated timestamptz;
+v_free integer;
 BEGIN
- IF p_org IS NULL OR p_contract IS NULL OR p_kind IS NULL OR p_line IS NULL OR p_qty IS NULL OR p_stamps IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'marketplace_accept_line: an argument is missing';
- END IF;
- IF p_kind NOT IN ('armoury', 'stock') OR p_qty < 1 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_accept_line: the kind is armoury or stock, the quantity at least 1';
- END IF;
- IF jsonb_typeof(p_stamps) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_stamps) k WHERE k NOT IN ('accepted_at', 'updated_at')) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_accept_line: the stamps are accepted_at and updated_at';
- END IF;
- v_accepted := (p_stamps ->> 'accepted_at')::timestamptz;
- v_updated := (p_stamps ->> 'updated_at')::timestamptz;
- IF v_accepted IS NULL OR v_updated IS NULL
-  OR greatest(v_accepted, v_updated) > now() + interval '2 minutes' OR least(v_accepted, v_updated) < now() - interval '2 minutes' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_accept_line: the stamps are the server clock';
- END IF;
- SELECT * INTO c FROM public.marketplace_contracts k WHERE k.id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_FOUND';
- END IF;
- IF c.listing_org_id IS DISTINCT FROM p_org THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_LISTING_ORG';
- END IF;
- IF c.status <> 'proposed' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_PROPOSED';
- END IF;
- SELECT l.listing_type, l.qm_inventory_id, l.warehouse_stock_id INTO v_type, v_armoury, v_stock
-  FROM public.marketplace_listings l WHERE l.id = c.listing_id AND l.organization_id = p_org;
- IF NOT FOUND OR c.quantity IS DISTINCT FROM p_qty
-  OR p_line IS DISTINCT FROM (CASE WHEN p_kind = 'armoury' THEN v_armoury ELSE v_stock END)
-  OR (p_kind = 'armoury' AND v_type <> 'sell') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_CHANGED';
- END IF;
- IF p_kind = 'armoury' THEN
-  PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id = p_line AND i.organization_id = p_org FOR UPDATE;
- ELSE
-  PERFORM 1 FROM public.warehouse_stock s WHERE s.id = p_line AND s.organization_id = p_org FOR UPDATE;
- END IF;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
- END IF;
- IF p_kind = 'armoury' THEN
-  SELECT v.quantity_on_hand - v.quantity_held INTO v_free FROM public.v_qm_inventory_with_qty v WHERE v.id = p_line;
- ELSE
-  SELECT v.quantity_on_hand - v.quantity_reserved INTO v_free FROM public.v_warehouse_stock_with_qty v WHERE v.id = p_line;
- END IF;
- IF v_type = 'sell' AND coalesce(v_free, 0) < p_qty THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_SPARE', DETAIL = greatest(coalesce(v_free, 0), 0)::text;
- END IF;
- UPDATE public.marketplace_contracts k
-  SET status = 'accepted', accepted_at = v_accepted, updated_at = v_updated,
-   qm_inventory_id = CASE WHEN p_kind = 'armoury' THEN p_line ELSE k.qm_inventory_id END,
-   warehouse_stock_id = CASE WHEN p_kind = 'stock' THEN p_line ELSE k.warehouse_stock_id END
-  WHERE k.id = p_contract AND k.status = 'proposed';
- RETURN jsonb_build_object('contract_id', p_contract, 'status', 'accepted', 'free', v_free - CASE WHEN v_type = 'sell' THEN p_qty ELSE 0 END);
+IF p_org IS NULL OR p_contract IS NULL OR p_kind IS NULL OR p_line IS NULL OR p_qty IS NULL OR p_stamps IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='marketplace_accept_line: an argument is missing';
+END IF;
+IF p_kind NOT IN('armoury','stock')OR p_qty < 1 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_accept_line: the kind is armoury or stock, the quantity at least 1';
+END IF;
+IF jsonb_typeof(p_stamps)<>'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_stamps)k WHERE k NOT IN('accepted_at','updated_at'))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_accept_line: the stamps are accepted_at and updated_at';
+END IF;
+v_accepted:=(p_stamps ->> 'accepted_at')::timestamptz;
+v_updated:=(p_stamps ->> 'updated_at')::timestamptz;
+IF v_accepted IS NULL OR v_updated IS NULL
+OR greatest(v_accepted,v_updated)> now()+ interval '2 minutes' OR least(v_accepted,v_updated)< now()- interval '2 minutes' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_accept_line: the stamps are the server clock';
+END IF;
+SELECT * INTO c FROM public.marketplace_contracts k WHERE k.id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_FOUND';
+END IF;
+IF c.listing_org_id IS DISTINCT FROM p_org THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_LISTING_ORG';
+END IF;
+IF c.status<>'proposed' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_PROPOSED';
+END IF;
+SELECT l.listing_type,l.qm_inventory_id,l.warehouse_stock_id INTO v_type,v_armoury,v_stock
+FROM public.marketplace_listings l WHERE l.id=c.listing_id AND l.organization_id=p_org;
+IF NOT FOUND OR c.quantity IS DISTINCT FROM p_qty
+OR p_line IS DISTINCT FROM(CASE WHEN p_kind='armoury' THEN v_armoury ELSE v_stock END)
+OR(p_kind='armoury' AND v_type<>'sell')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_CHANGED';
+END IF;
+IF p_kind='armoury' THEN
+PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id=p_line AND i.organization_id=p_org FOR UPDATE;
+ELSE
+PERFORM 1 FROM public.warehouse_stock s WHERE s.id=p_line AND s.organization_id=p_org FOR UPDATE;
+END IF;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+IF p_kind='armoury' THEN
+SELECT v.quantity_on_hand - v.quantity_held INTO v_free FROM public.v_qm_inventory_with_qty v WHERE v.id=p_line;
+ELSE
+SELECT v.quantity_on_hand - v.quantity_reserved INTO v_free FROM public.v_warehouse_stock_with_qty v WHERE v.id=p_line;
+END IF;
+IF v_type='sell' AND coalesce(v_free,0)< p_qty THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_SPARE',DETAIL=greatest(coalesce(v_free,0),0)::text;
+END IF;
+UPDATE public.marketplace_contracts k
+SET status='accepted',accepted_at=v_accepted,updated_at=v_updated,
+qm_inventory_id=CASE WHEN p_kind='armoury' THEN p_line ELSE k.qm_inventory_id END,
+warehouse_stock_id=CASE WHEN p_kind='stock' THEN p_line ELSE k.warehouse_stock_id END
+WHERE k.id=p_contract AND k.status='proposed';
+RETURN jsonb_build_object('contract_id',p_contract,'status','accepted','free',v_free - CASE WHEN v_type='sell' THEN p_qty ELSE 0 END);
 END
 $$;
 
 CREATE FUNCTION marketplace_deliver_stage(p_org uuid, p_contract uuid, p_stage bigint, p_actor int, p_now timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- c public.marketplace_contracts%ROWTYPE;
- st public.marketplace_contract_milestones%ROWTYPE;
- v_type text;
- v_stock_org uuid;
- v_on_hand integer;
- v_wh_move uuid;
- v_qm_move uuid;
- v_left integer;
- v_status text;
+v_now timestamptz:=coalesce(p_now,now());
+c public.marketplace_contracts%ROWTYPE;
+st public.marketplace_contract_milestones%ROWTYPE;
+v_type text;
+v_stock_org uuid;
+v_on_hand integer;
+v_wh_move uuid;
+v_qm_move uuid;
+v_left integer;
+v_status text;
 BEGIN
- IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'marketplace_deliver_stage: an argument is missing';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_deliver_stage: p_now is the server clock';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ACTOR_NOT_IN_ORG';
- END IF;
- SELECT * INTO c FROM public.marketplace_contracts WHERE id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_FOUND';
- END IF;
- IF c.seller_org_id IS DISTINCT FROM p_org OR (NOT c.seller_is_org AND c.seller_id IS DISTINCT FROM p_actor) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_SELLER';
- END IF;
- IF c.status NOT IN ('accepted', 'in_progress') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_LIVE';
- END IF;
- SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id = p_stage AND contract_id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_FOUND';
- END IF;
- IF st.quantity IS NULL AND st.amount_uec IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_A_STAGE';
- END IF;
- IF st.delivered_at IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_ALREADY_DELIVERED';
- END IF;
- SELECT l.listing_type INTO v_type FROM public.marketplace_listings l WHERE l.id = c.listing_id;
- IF c.blueprint_id IS NOT NULL THEN
-  IF NOT EXISTS (SELECT 1 FROM public.blueprint_requests b
-      WHERE b.marketplace_stage_id = p_stage AND b.organization_id = p_org AND b.status IN ('delivered', 'completed')) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'BUILD_NOT_DELIVERED';
-  END IF;
- ELSIF c.warehouse_stock_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type IN ('sell', 'buy') THEN
-  SELECT s.organization_id INTO v_stock_org FROM public.warehouse_stock s WHERE s.id = c.warehouse_stock_id FOR UPDATE;
-  IF v_type = 'sell' THEN
-   IF v_stock_org IS DISTINCT FROM p_org THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-   END IF;
-   SELECT COALESCE(SUM(m.delta), 0) INTO v_on_hand FROM public.warehouse_movements m WHERE m.stock_id = c.warehouse_stock_id;
-   IF v_on_hand < st.quantity THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'WAREHOUSE_INSUFFICIENT_STOCK';
-   END IF;
-   INSERT INTO public.warehouse_movements
-    (organization_id, stock_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, notes)
-   VALUES
-    (p_org, c.warehouse_stock_id, -st.quantity, 'withdraw_sale', p_actor, p_contract, p_stage, '[marketplace] Stage delivered')
-   RETURNING id INTO v_wh_move;
-   UPDATE public.warehouse_stock SET updated_at = v_now WHERE id = c.warehouse_stock_id;
-  ELSIF c.buyer_org_id = p_org THEN
-   IF v_stock_org IS DISTINCT FROM p_org THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-   END IF;
-   INSERT INTO public.warehouse_movements
-    (organization_id, stock_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, notes)
-   VALUES
-    (p_org, c.warehouse_stock_id, st.quantity, 'restock', p_actor, p_contract, p_stage, '[marketplace] Stage delivered')
-   RETURNING id INTO v_wh_move;
-   UPDATE public.warehouse_stock SET updated_at = v_now WHERE id = c.warehouse_stock_id;
-  END IF;
- ELSIF c.qm_inventory_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type = 'sell' THEN
-  PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id = c.qm_inventory_id AND i.organization_id = p_org FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-  END IF;
-  SELECT COALESCE(SUM(m.delta), 0) INTO v_on_hand FROM public.quartermaster_inventory_movements m WHERE m.inventory_id = c.qm_inventory_id;
-  IF v_on_hand < st.quantity THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ARMOURY_INSUFFICIENT_STOCK';
-  END IF;
-  INSERT INTO public.quartermaster_inventory_movements
-   (organization_id, inventory_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, notes)
-  VALUES
-   (p_org, c.qm_inventory_id, -st.quantity, 'sale', p_actor, p_contract, p_stage, '[marketplace] Stage delivered')
-  RETURNING id INTO v_qm_move;
- END IF;
- UPDATE public.marketplace_contract_milestones SET delivered_at = v_now WHERE id = p_stage;
- INSERT INTO public.marketplace_contract_acts (contract_id, organization_id, actor_id, side, as_org, act, stage_id, created_at)
- VALUES (p_contract, p_org, p_actor, 'seller', c.seller_is_org, 'stage_delivered', p_stage, v_now);
- SELECT count(*) INTO v_left FROM public.marketplace_contract_milestones m
-  WHERE m.contract_id = p_contract AND (m.quantity IS NOT NULL OR m.amount_uec IS NOT NULL) AND m.delivered_at IS NULL;
- v_status := CASE WHEN v_left = 0 THEN 'delivered' ELSE 'in_progress' END;
- UPDATE public.marketplace_contracts
-  SET status = v_status,
-   delivered_at = CASE WHEN v_left = 0 THEN v_now ELSE delivered_at END,
-   updated_at = v_now
-  WHERE id = p_contract;
- RETURN jsonb_build_object('stage_id', p_stage, 'status', v_status,
-        'warehouse_movement_id', v_wh_move, 'armoury_movement_id', v_qm_move);
+IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='marketplace_deliver_stage: an argument is missing';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_deliver_stage: p_now is the server clock';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACTOR_NOT_IN_ORG';
+END IF;
+SELECT * INTO c FROM public.marketplace_contracts WHERE id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_FOUND';
+END IF;
+IF c.seller_org_id IS DISTINCT FROM p_org OR(NOT c.seller_is_org AND c.seller_id IS DISTINCT FROM p_actor)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_SELLER';
+END IF;
+IF c.status NOT IN('accepted','in_progress')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_LIVE';
+END IF;
+SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id=p_stage AND contract_id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_FOUND';
+END IF;
+IF st.quantity IS NULL AND st.amount_uec IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_A_STAGE';
+END IF;
+IF st.delivered_at IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_ALREADY_DELIVERED';
+END IF;
+SELECT l.listing_type INTO v_type FROM public.marketplace_listings l WHERE l.id=c.listing_id;
+IF c.blueprint_id IS NOT NULL THEN
+IF NOT EXISTS(SELECT 1 FROM public.blueprint_requests b
+WHERE b.marketplace_stage_id=p_stage AND b.organization_id=p_org AND b.status IN('delivered','completed'))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='BUILD_NOT_DELIVERED';
+END IF;
+ELSIF c.warehouse_stock_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type IN('sell','buy')THEN
+SELECT s.organization_id INTO v_stock_org FROM public.warehouse_stock s WHERE s.id=c.warehouse_stock_id FOR UPDATE;
+IF v_type='sell' THEN
+IF v_stock_org IS DISTINCT FROM p_org THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+SELECT COALESCE(SUM(m.delta),0)INTO v_on_hand FROM public.warehouse_movements m WHERE m.stock_id=c.warehouse_stock_id;
+IF v_on_hand < st.quantity THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='WAREHOUSE_INSUFFICIENT_STOCK';
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,notes)
+VALUES
+(p_org,c.warehouse_stock_id,-st.quantity,'withdraw_sale',p_actor,p_contract,p_stage,'[marketplace] Stage delivered')
+RETURNING id INTO v_wh_move;
+UPDATE public.warehouse_stock SET updated_at=v_now WHERE id=c.warehouse_stock_id;
+ELSIF c.buyer_org_id=p_org THEN
+IF v_stock_org IS DISTINCT FROM p_org THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,notes)
+VALUES
+(p_org,c.warehouse_stock_id,st.quantity,'restock',p_actor,p_contract,p_stage,'[marketplace] Stage delivered')
+RETURNING id INTO v_wh_move;
+UPDATE public.warehouse_stock SET updated_at=v_now WHERE id=c.warehouse_stock_id;
+END IF;
+ELSIF c.qm_inventory_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type='sell' THEN
+PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id=c.qm_inventory_id AND i.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+SELECT COALESCE(SUM(m.delta),0)INTO v_on_hand FROM public.quartermaster_inventory_movements m WHERE m.inventory_id=c.qm_inventory_id;
+IF v_on_hand < st.quantity THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ARMOURY_INSUFFICIENT_STOCK';
+END IF;
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,notes)
+VALUES
+(p_org,c.qm_inventory_id,-st.quantity,'sale',p_actor,p_contract,p_stage,'[marketplace] Stage delivered')
+RETURNING id INTO v_qm_move;
+END IF;
+UPDATE public.marketplace_contract_milestones SET delivered_at=v_now WHERE id=p_stage;
+INSERT INTO public.marketplace_contract_acts(contract_id,organization_id,actor_id,side,as_org,act,stage_id,created_at)
+VALUES(p_contract,p_org,p_actor,'seller',c.seller_is_org,'stage_delivered',p_stage,v_now);
+SELECT count(*)INTO v_left FROM public.marketplace_contract_milestones m
+WHERE m.contract_id=p_contract AND(m.quantity IS NOT NULL OR m.amount_uec IS NOT NULL)AND m.delivered_at IS NULL;
+v_status:=CASE WHEN v_left=0 THEN 'delivered' ELSE 'in_progress' END;
+UPDATE public.marketplace_contracts
+SET status=v_status,
+delivered_at=CASE WHEN v_left=0 THEN v_now ELSE delivered_at END,
+updated_at=v_now
+WHERE id=p_contract;
+RETURN jsonb_build_object('stage_id',p_stage,'status',v_status,
+'warehouse_movement_id',v_wh_move,'armoury_movement_id',v_qm_move);
 END
 $$;
 
 CREATE FUNCTION marketplace_drop_orphans(p_limit int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_n integer;
+v_n integer;
 BEGIN
- WITH gone AS (
-  SELECT c.id FROM public.marketplace_contracts c
-   WHERE c.seller_org_id IS NULL AND c.buyer_org_id IS NULL
-   ORDER BY c.id
-   LIMIT least(greatest(coalesce(p_limit, 100), 1), 1000)
-   FOR UPDATE SKIP LOCKED
- ), dropped AS (
-  DELETE FROM public.marketplace_contracts c USING gone WHERE c.id = gone.id RETURNING 1
- )
- SELECT count(*)::integer INTO v_n FROM dropped;
- RETURN v_n;
+WITH gone AS(
+SELECT c.id FROM public.marketplace_contracts c
+WHERE c.seller_org_id IS NULL AND c.buyer_org_id IS NULL
+ORDER BY c.id
+LIMIT least(greatest(coalesce(p_limit,100),1),1000)
+FOR UPDATE SKIP LOCKED
+),dropped AS(
+DELETE FROM public.marketplace_contracts c USING gone WHERE c.id=gone.id RETURNING 1
+)
+SELECT count(*)::integer INTO v_n FROM dropped;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION marketplace_receive_stage(p_org uuid, p_contract uuid, p_stage bigint, p_actor int, p_now timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- c public.marketplace_contracts%ROWTYPE;
- st public.marketplace_contract_milestones%ROWTYPE;
- v_type text;
- v_stock_org uuid;
- v_wh_move uuid;
+v_now timestamptz:=coalesce(p_now,now());
+c public.marketplace_contracts%ROWTYPE;
+st public.marketplace_contract_milestones%ROWTYPE;
+v_type text;
+v_stock_org uuid;
+v_wh_move uuid;
 BEGIN
- IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'marketplace_receive_stage: an argument is missing';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_receive_stage: p_now is the server clock';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ACTOR_NOT_IN_ORG';
- END IF;
- SELECT * INTO c FROM public.marketplace_contracts WHERE id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_FOUND';
- END IF;
- IF c.buyer_org_id IS DISTINCT FROM p_org OR (NOT c.buyer_is_org AND c.buyer_id IS DISTINCT FROM p_actor) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_THE_BUYER';
- END IF;
- SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id = p_stage AND contract_id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_FOUND';
- END IF;
- IF st.delivered_at IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_DELIVERED';
- END IF;
- IF st.unwound_at IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_UNWOUND';
- END IF;
- IF st.received_at IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_ALREADY_RECEIVED';
- END IF;
- SELECT l.listing_type INTO v_type FROM public.marketplace_listings l WHERE l.id = c.listing_id;
- IF c.warehouse_stock_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type = 'buy' AND c.seller_org_id IS DISTINCT FROM p_org THEN
-  SELECT s.organization_id INTO v_stock_org FROM public.warehouse_stock s WHERE s.id = c.warehouse_stock_id FOR UPDATE;
-  IF v_stock_org IS DISTINCT FROM p_org THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-  END IF;
-  INSERT INTO public.warehouse_movements
-   (organization_id, stock_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, notes)
-  VALUES
-   (p_org, c.warehouse_stock_id, st.quantity, 'restock', p_actor, p_contract, p_stage, '[marketplace] Stage received')
-  RETURNING id INTO v_wh_move;
-  UPDATE public.warehouse_stock SET updated_at = v_now WHERE id = c.warehouse_stock_id;
- END IF;
- UPDATE public.marketplace_contract_milestones SET received_at = v_now WHERE id = p_stage;
- INSERT INTO public.marketplace_contract_acts (contract_id, organization_id, actor_id, side, as_org, act, stage_id, created_at)
- VALUES (p_contract, p_org, p_actor, 'buyer', c.buyer_is_org, 'stage_received', p_stage, v_now);
- UPDATE public.marketplace_contracts SET updated_at = v_now WHERE id = p_contract;
- RETURN jsonb_build_object('stage_id', p_stage, 'warehouse_movement_id', v_wh_move);
+IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='marketplace_receive_stage: an argument is missing';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_receive_stage: p_now is the server clock';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACTOR_NOT_IN_ORG';
+END IF;
+SELECT * INTO c FROM public.marketplace_contracts WHERE id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_FOUND';
+END IF;
+IF c.buyer_org_id IS DISTINCT FROM p_org OR(NOT c.buyer_is_org AND c.buyer_id IS DISTINCT FROM p_actor)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_THE_BUYER';
+END IF;
+SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id=p_stage AND contract_id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_FOUND';
+END IF;
+IF st.delivered_at IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_DELIVERED';
+END IF;
+IF st.unwound_at IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_UNWOUND';
+END IF;
+IF st.received_at IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_ALREADY_RECEIVED';
+END IF;
+SELECT l.listing_type INTO v_type FROM public.marketplace_listings l WHERE l.id=c.listing_id;
+IF c.warehouse_stock_id IS NOT NULL AND st.quantity IS NOT NULL AND v_type='buy' AND c.seller_org_id IS DISTINCT FROM p_org THEN
+SELECT s.organization_id INTO v_stock_org FROM public.warehouse_stock s WHERE s.id=c.warehouse_stock_id FOR UPDATE;
+IF v_stock_org IS DISTINCT FROM p_org THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,notes)
+VALUES
+(p_org,c.warehouse_stock_id,st.quantity,'restock',p_actor,p_contract,p_stage,'[marketplace] Stage received')
+RETURNING id INTO v_wh_move;
+UPDATE public.warehouse_stock SET updated_at=v_now WHERE id=c.warehouse_stock_id;
+END IF;
+UPDATE public.marketplace_contract_milestones SET received_at=v_now WHERE id=p_stage;
+INSERT INTO public.marketplace_contract_acts(contract_id,organization_id,actor_id,side,as_org,act,stage_id,created_at)
+VALUES(p_contract,p_org,p_actor,'buyer',c.buyer_is_org,'stage_received',p_stage,v_now);
+UPDATE public.marketplace_contracts SET updated_at=v_now WHERE id=p_contract;
+RETURN jsonb_build_object('stage_id',p_stage,'warehouse_movement_id',v_wh_move);
 END
 $$;
 
 CREATE FUNCTION marketplace_reverse_stage(p_org uuid, p_contract uuid, p_stage bigint, p_actor int, p_reason text, p_now timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- c public.marketplace_contracts%ROWTYPE;
- st public.marketplace_contract_milestones%ROWTYPE;
- m record;
- v_on_hand integer;
- v_ids uuid[] := ARRAY[]::uuid[];
- v_id uuid;
+v_now timestamptz:=coalesce(p_now,now());
+c public.marketplace_contracts%ROWTYPE;
+st public.marketplace_contract_milestones%ROWTYPE;
+m record;
+v_on_hand integer;
+v_ids uuid[]:=ARRAY[]::uuid[];
+v_id uuid;
 BEGIN
- IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL OR p_reason IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'marketplace_reverse_stage: an argument is missing';
- END IF;
- IF char_length(btrim(p_reason)) NOT BETWEEN 1 AND 200 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_reverse_stage: the reason is 1 to 200 characters';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_reverse_stage: p_now is the server clock';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org AND u.deleted_at IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ACTOR_NOT_IN_ORG';
- END IF;
- SELECT * INTO c FROM public.marketplace_contracts WHERE id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_FOUND';
- END IF;
- IF p_org IS DISTINCT FROM c.seller_org_id AND p_org IS DISTINCT FROM c.buyer_org_id THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_A_PARTY';
- END IF;
- IF c.status <> 'cancelled' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CONTRACT_NOT_CANCELLED';
- END IF;
- SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id = p_stage AND contract_id = p_contract FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_FOUND';
- END IF;
- IF st.delivered_at IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'STAGE_NOT_DELIVERED';
- END IF;
- FOR m IN SELECT w.id, w.stock_id, w.delta, w.reason
-    FROM public.warehouse_movements w
-    WHERE w.related_stage_id = p_stage AND w.organization_id = p_org
-    AND w.reason IN ('withdraw_sale', 'restock') AND w.related_movement_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM public.warehouse_movements x WHERE x.related_movement_id = w.id)
-    ORDER BY w.id
- LOOP
-  PERFORM 1 FROM public.warehouse_stock s WHERE s.id = m.stock_id AND s.organization_id = p_org FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-  END IF;
-  IF m.reason = 'restock' THEN
-   SELECT COALESCE(SUM(x.delta), 0) INTO v_on_hand FROM public.warehouse_movements x WHERE x.stock_id = m.stock_id;
-   IF v_on_hand < m.delta THEN
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'WAREHOUSE_INSUFFICIENT_STOCK';
-   END IF;
-  END IF;
-  INSERT INTO public.warehouse_movements
-   (organization_id, stock_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, related_movement_id, notes)
-  VALUES
-   (p_org, m.stock_id, -m.delta, CASE WHEN m.reason = 'withdraw_sale' THEN 'restock' ELSE 'loss' END, p_actor,
-    p_contract, p_stage, m.id, '[marketplace] Reversal: ' || btrim(p_reason))
-  RETURNING id INTO v_id;
-  v_ids := array_append(v_ids, v_id);
-  UPDATE public.warehouse_stock SET updated_at = v_now WHERE id = m.stock_id;
- END LOOP;
- FOR m IN SELECT q.id, q.inventory_id, q.delta
-    FROM public.quartermaster_inventory_movements q
-    WHERE q.related_stage_id = p_stage AND q.organization_id = p_org AND q.reason = 'sale'
-    AND NOT EXISTS (SELECT 1 FROM public.quartermaster_inventory_movements x
-         WHERE x.related_stage_id = p_stage AND x.organization_id = p_org AND x.inventory_id = q.inventory_id
-         AND x.reason = 'sale_reversal')
-    ORDER BY q.id
- LOOP
-  PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id = m.inventory_id AND i.organization_id = p_org FOR UPDATE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'CROSS_TENANT_STOCK';
-  END IF;
-  INSERT INTO public.quartermaster_inventory_movements
-   (organization_id, inventory_id, delta, reason, actor_user_id, related_contract_id, related_stage_id, notes)
-  VALUES
-   (p_org, m.inventory_id, -m.delta, 'sale_reversal', p_actor, p_contract, p_stage, '[marketplace] Reversal: ' || btrim(p_reason))
-  RETURNING id INTO v_id;
-  v_ids := array_append(v_ids, v_id);
- END LOOP;
- RETURN jsonb_build_object('stage_id', p_stage, 'reversed', cardinality(v_ids), 'movement_ids', to_jsonb(v_ids));
+IF p_org IS NULL OR p_contract IS NULL OR p_stage IS NULL OR p_actor IS NULL OR p_reason IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='marketplace_reverse_stage: an argument is missing';
+END IF;
+IF char_length(btrim(p_reason))NOT BETWEEN 1 AND 200 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_reverse_stage: the reason is 1 to 200 characters';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_reverse_stage: p_now is the server clock';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org AND u.deleted_at IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='ACTOR_NOT_IN_ORG';
+END IF;
+SELECT * INTO c FROM public.marketplace_contracts WHERE id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_FOUND';
+END IF;
+IF p_org IS DISTINCT FROM c.seller_org_id AND p_org IS DISTINCT FROM c.buyer_org_id THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_A_PARTY';
+END IF;
+IF c.status<>'cancelled' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CONTRACT_NOT_CANCELLED';
+END IF;
+SELECT * INTO st FROM public.marketplace_contract_milestones WHERE id=p_stage AND contract_id=p_contract FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_FOUND';
+END IF;
+IF st.delivered_at IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='STAGE_NOT_DELIVERED';
+END IF;
+FOR m IN SELECT w.id,w.stock_id,w.delta,w.reason
+FROM public.warehouse_movements w
+WHERE w.related_stage_id=p_stage AND w.organization_id=p_org
+AND w.reason IN('withdraw_sale','restock')AND w.related_movement_id IS NULL
+AND NOT EXISTS(SELECT 1 FROM public.warehouse_movements x WHERE x.related_movement_id=w.id)
+ORDER BY w.id
+LOOP
+PERFORM 1 FROM public.warehouse_stock s WHERE s.id=m.stock_id AND s.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+IF m.reason='restock' THEN
+SELECT COALESCE(SUM(x.delta),0)INTO v_on_hand FROM public.warehouse_movements x WHERE x.stock_id=m.stock_id;
+IF v_on_hand < m.delta THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='WAREHOUSE_INSUFFICIENT_STOCK';
+END IF;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,related_movement_id,notes)
+VALUES
+(p_org,m.stock_id,-m.delta,CASE WHEN m.reason='withdraw_sale' THEN 'restock' ELSE 'loss' END,p_actor,
+p_contract,p_stage,m.id,'[marketplace] Reversal: '||btrim(p_reason))
+RETURNING id INTO v_id;
+v_ids:=array_append(v_ids,v_id);
+UPDATE public.warehouse_stock SET updated_at=v_now WHERE id=m.stock_id;
+END LOOP;
+FOR m IN SELECT q.id,q.inventory_id,q.delta
+FROM public.quartermaster_inventory_movements q
+WHERE q.related_stage_id=p_stage AND q.organization_id=p_org AND q.reason='sale'
+AND NOT EXISTS(SELECT 1 FROM public.quartermaster_inventory_movements x
+WHERE x.related_stage_id=p_stage AND x.organization_id=p_org AND x.inventory_id=q.inventory_id
+AND x.reason='sale_reversal')
+ORDER BY q.id
+LOOP
+PERFORM 1 FROM public.quartermaster_inventory i WHERE i.id=m.inventory_id AND i.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='CROSS_TENANT_STOCK';
+END IF;
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,related_contract_id,related_stage_id,notes)
+VALUES
+(p_org,m.inventory_id,-m.delta,'sale_reversal',p_actor,p_contract,p_stage,'[marketplace] Reversal: '||btrim(p_reason))
+RETURNING id INTO v_id;
+v_ids:=array_append(v_ids,v_id);
+END LOOP;
+RETURN jsonb_build_object('stage_id',p_stage,'reversed',cardinality(v_ids),'movement_ids',to_jsonb(v_ids));
 END
 $$;
 
 CREATE FUNCTION marketplace_shelf_counts(p_org uuid, p_partners uuid[], p_platform bool, p_caps jsonb, p_filters jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_out jsonb;
+v_out jsonb;
 BEGIN
- SELECT jsonb_build_object(
-  'total', count(*),
-  'own', count(*) FILTER (WHERE s.scope = 'own'),
-  'allied', count(*) FILTER (WHERE s.scope = 'allied'),
-  'platform', count(*) FILTER (WHERE s.scope = 'platform'),
-  'sell', count(*) FILTER (WHERE l.listing_type = 'sell'),
-  'buy', count(*) FILTER (WHERE l.listing_type = 'buy'),
-  'offer', count(*) FILTER (WHERE l.listing_type = 'offer'),
-  'request', count(*) FILTER (WHERE l.listing_type = 'request'))
-  INTO v_out
-  FROM private.marketplace_shelf_rows(p_org, p_partners, p_platform, p_caps, p_filters) s
-  JOIN public.marketplace_listings l ON l.id = s.listing_id;
- RETURN v_out;
+SELECT jsonb_build_object(
+'total',count(*),
+'own',count(*)FILTER(WHERE s.scope='own'),
+'allied',count(*)FILTER(WHERE s.scope='allied'),
+'platform',count(*)FILTER(WHERE s.scope='platform'),
+'sell',count(*)FILTER(WHERE l.listing_type='sell'),
+'buy',count(*)FILTER(WHERE l.listing_type='buy'),
+'offer',count(*)FILTER(WHERE l.listing_type='offer'),
+'request',count(*)FILTER(WHERE l.listing_type='request'))
+INTO v_out
+FROM private.marketplace_shelf_rows(p_org,p_partners,p_platform,p_caps,p_filters)s
+JOIN public.marketplace_listings l ON l.id=s.listing_id;
+RETURN v_out;
 END
 $$;
 
 CREATE FUNCTION marketplace_shelf_page(p_org uuid, p_partners uuid[], p_platform bool, p_caps jsonb, p_filters jsonb, p_after jsonb, p_limit int) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 50);
- v_after_at timestamptz;
- v_after_id uuid;
- v_sort text := coalesce(p_filters ->> 'sort', 'newest');
- v_after_end timestamptz;
- v_rows jsonb;
- v_n integer;
+v_limit integer:=least(greatest(coalesce(p_limit,50),1),50);
+v_after_at timestamptz;
+v_after_id uuid;
+v_sort text:=coalesce(p_filters ->> 'sort','newest');
+v_after_end timestamptz;
+v_rows jsonb;
+v_n integer;
 BEGIN
- IF p_after IS NOT NULL THEN
-  IF jsonb_typeof(p_after) <> 'object' OR p_after ->> 'id' IS NULL
-   OR (v_sort = 'ending' AND NOT (p_after ? 'expires_at'))
-   OR (v_sort <> 'ending' AND p_after ->> 'created_at' IS NULL) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_shelf_page: after names its sort''s time and an id';
-  END IF;
-  v_after_at := (p_after ->> 'created_at')::timestamptz;
-  v_after_end := (p_after ->> 'expires_at')::timestamptz;
-  v_after_id := (p_after ->> 'id')::uuid;
- END IF;
- WITH page AS (
-  SELECT s.listing_id, s.scope, s.created_at, e.expires_at
-   FROM private.marketplace_shelf_rows(p_org, p_partners, p_platform, p_caps, p_filters) s
-   JOIN public.marketplace_listings e ON e.id = s.listing_id
-   WHERE v_after_id IS NULL
-   OR (v_sort <> 'ending' AND (s.created_at, s.listing_id) < (v_after_at, v_after_id))
-   OR (v_sort = 'ending' AND v_after_end IS NOT NULL AND (e.expires_at IS NULL OR e.expires_at > v_after_end OR (e.expires_at = v_after_end AND s.listing_id < v_after_id)))
-   OR (v_sort = 'ending' AND v_after_end IS NULL AND e.expires_at IS NULL AND s.listing_id < v_after_id)
-   ORDER BY CASE WHEN v_sort = 'ending' THEN e.expires_at END ASC NULLS LAST,
-     CASE WHEN v_sort <> 'ending' THEN s.created_at END DESC,
-     s.listing_id DESC
-   LIMIT v_limit + 1
- ), numbered AS (
-  SELECT p.*, row_number() OVER (ORDER BY CASE WHEN v_sort = 'ending' THEN p.expires_at END ASC NULLS LAST,
-            CASE WHEN v_sort <> 'ending' THEN p.created_at END DESC,
-            p.listing_id DESC) AS n FROM page p
- )
- SELECT count(*)::integer,
-   COALESCE(jsonb_agg(jsonb_build_object(
-    'id', l.id, 'organization_id', l.organization_id, 'scope', x.scope, 'by_org', l.by_org, 'seller_id', l.seller_id,
-    'kind', l.kind, 'listing_type', l.listing_type, 'title', l.title, 'price_uec', l.price_uec,
-    'price_type', l.price_type, 'quantity', l.quantity, 'category_id', l.category_id, 'visibility', l.visibility,
-    'platform_location_id', l.platform_location_id, 'location', l.location, 'tags', to_jsonb(l.tags),
-    'created_at', l.created_at, 'expires_at', l.expires_at,
-    'backed', CASE WHEN l.warehouse_stock_id IS NOT NULL THEN 'stock' WHEN l.qm_inventory_id IS NOT NULL THEN 'armoury'
-        WHEN l.blueprint_id IS NOT NULL THEN 'build' END
-   ) ORDER BY x.n) FILTER (WHERE x.n <= v_limit), '[]'::jsonb)
-  INTO v_n, v_rows
-  FROM numbered x
-  JOIN public.marketplace_listings l ON l.id = x.listing_id;
- RETURN jsonb_build_object(
-  'rows', v_rows,
-  'next', CASE WHEN v_n > v_limit THEN
-   (SELECT CASE WHEN v_sort = 'ending' THEN jsonb_build_object('expires_at', e -> 'expires_at', 'id', e ->> 'id')
-       ELSE jsonb_build_object('created_at', e ->> 'created_at', 'id', e ->> 'id') END
-    FROM jsonb_array_elements(v_rows) WITH ORDINALITY AS t(e, i)
-    ORDER BY t.i DESC LIMIT 1) END
- );
+IF p_after IS NOT NULL THEN
+IF jsonb_typeof(p_after)<>'object' OR p_after ->> 'id' IS NULL
+OR(v_sort='ending' AND NOT(p_after ? 'expires_at'))
+OR(v_sort<>'ending' AND p_after ->> 'created_at' IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_shelf_page: after names its sort''s time and an id';
+END IF;
+v_after_at:=(p_after ->> 'created_at')::timestamptz;
+v_after_end:=(p_after ->> 'expires_at')::timestamptz;
+v_after_id:=(p_after ->> 'id')::uuid;
+END IF;
+WITH page AS(
+SELECT s.listing_id,s.scope,s.created_at,e.expires_at
+FROM private.marketplace_shelf_rows(p_org,p_partners,p_platform,p_caps,p_filters)s
+JOIN public.marketplace_listings e ON e.id=s.listing_id
+WHERE v_after_id IS NULL
+OR(v_sort<>'ending' AND(s.created_at,s.listing_id)<(v_after_at,v_after_id))
+OR(v_sort='ending' AND v_after_end IS NOT NULL AND(e.expires_at IS NULL OR e.expires_at > v_after_end OR(e.expires_at=v_after_end AND s.listing_id < v_after_id)))
+OR(v_sort='ending' AND v_after_end IS NULL AND e.expires_at IS NULL AND s.listing_id < v_after_id)
+ORDER BY CASE WHEN v_sort='ending' THEN e.expires_at END ASC NULLS LAST,
+CASE WHEN v_sort<>'ending' THEN s.created_at END DESC,
+s.listing_id DESC
+LIMIT v_limit + 1
+),numbered AS(
+SELECT p.*,row_number()OVER(ORDER BY CASE WHEN v_sort='ending' THEN p.expires_at END ASC NULLS LAST,
+CASE WHEN v_sort<>'ending' THEN p.created_at END DESC,
+p.listing_id DESC)AS n FROM page p
+)
+SELECT count(*)::integer,
+COALESCE(jsonb_agg(jsonb_build_object(
+'id',l.id,'organization_id',l.organization_id,'scope',x.scope,'by_org',l.by_org,'seller_id',l.seller_id,
+'kind',l.kind,'listing_type',l.listing_type,'title',l.title,'price_uec',l.price_uec,
+'price_type',l.price_type,'quantity',l.quantity,'category_id',l.category_id,'visibility',l.visibility,
+'platform_location_id',l.platform_location_id,'location',l.location,'tags',to_jsonb(l.tags),
+'created_at',l.created_at,'expires_at',l.expires_at,
+'backed',CASE WHEN l.warehouse_stock_id IS NOT NULL THEN 'stock' WHEN l.qm_inventory_id IS NOT NULL THEN 'armoury'
+WHEN l.blueprint_id IS NOT NULL THEN 'build' END
+)ORDER BY x.n)FILTER(WHERE x.n<=v_limit),'[]'::jsonb)
+INTO v_n,v_rows
+FROM numbered x
+JOIN public.marketplace_listings l ON l.id=x.listing_id;
+RETURN jsonb_build_object(
+'rows',v_rows,
+'next',CASE WHEN v_n > v_limit THEN
+(SELECT CASE WHEN v_sort='ending' THEN jsonb_build_object('expires_at',e -> 'expires_at','id',e ->> 'id')
+ELSE jsonb_build_object('created_at',e ->> 'created_at','id',e ->> 'id')END
+FROM jsonb_array_elements(v_rows)WITH ORDINALITY AS t(e,i)
+ORDER BY t.i DESC LIMIT 1)END
+);
 END
 $$;
 
 CREATE FUNCTION marketplace_trader_record(p_member int, p_org uuid, p_now timestamptz) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_out jsonb;
+v_now timestamptz:=coalesce(p_now,now());
+v_out jsonb;
 BEGIN
- IF (p_member IS NULL) = (p_org IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_trader_record: one member or one org, never both';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'marketplace_trader_record: p_now is the server clock';
- END IF;
- WITH mine AS (
-  SELECT c.id, c.status, c.proposed_at, c.accepted_at, c.delivered_at,
-    CASE WHEN (p_member IS NOT NULL AND NOT c.seller_is_org AND c.seller_id = p_member)
-      OR (p_org IS NOT NULL AND c.seller_is_org AND c.seller_org_id = p_org) THEN 'seller' ELSE 'buyer' END AS my_side,
-    COALESCE((SELECT a.side FROM public.marketplace_contract_acts a
-       WHERE a.contract_id = c.id AND a.act = 'proposed' ORDER BY a.id LIMIT 1),
-      CASE WHEN c.proposed_by_id IS NOT NULL AND c.proposed_by_id = c.seller_id THEN 'seller'
-        WHEN c.proposed_by_id IS NOT NULL AND c.proposed_by_id = c.buyer_id THEN 'buyer' END) AS proposer_side,
-    EXISTS (SELECT 1 FROM public.marketplace_contract_acts a WHERE a.contract_id = c.id) AS has_acts
-   FROM public.marketplace_contracts c
-   WHERE c.proposed_at <= v_now
-   AND ((p_member IS NOT NULL AND ((NOT c.seller_is_org AND c.seller_id = p_member) OR (NOT c.buyer_is_org AND c.buyer_id = p_member)))
-    OR (p_org IS NOT NULL AND ((c.seller_is_org AND c.seller_org_id = p_org) OR (c.buyer_is_org AND c.buyer_org_id = p_org))))
- ), replies AS (
-  SELECT extract(epoch FROM (CASE WHEN m.has_acts THEN
-     (SELECT min(a.created_at) FROM public.marketplace_contract_acts a
-      WHERE a.contract_id = m.id AND a.side <> m.proposer_side AND a.act IN ('accepted', 'cancelled') AND a.created_at <= v_now)
-     ELSE m.accepted_at END) - m.proposed_at) AS seconds
-   FROM mine m
-   WHERE m.proposer_side IS NOT NULL AND m.my_side <> m.proposer_side
- ), rated AS (
-  SELECT g.stars FROM public.marketplace_ratings g
-   WHERE g.created_at <= v_now
-   AND ((p_member IS NOT NULL AND g.ratee_id = p_member) OR (p_org IS NOT NULL AND g.ratee_org_id = p_org))
- )
- SELECT jsonb_build_object(
-  'ratings', (SELECT count(*) FROM rated),
-  'mean_stars', (SELECT round(avg(stars)::numeric, 2) FROM rated),
-  'completed', (SELECT count(*) FROM mine WHERE status = 'completed'),
-  'accepted_as_seller', (SELECT count(*) FROM mine WHERE my_side = 'seller' AND accepted_at IS NOT NULL),
-  'delivered_as_seller', (SELECT count(*) FROM mine WHERE my_side = 'seller' AND accepted_at IS NOT NULL AND delivered_at IS NOT NULL),
-  'cancelled', (SELECT count(*) FROM mine WHERE status = 'cancelled'),
-  'replies', (SELECT count(*) FROM replies WHERE seconds IS NOT NULL),
-  'median_reply_seconds', (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) FROM replies WHERE seconds IS NOT NULL)
- ) INTO v_out;
- RETURN v_out;
+IF(p_member IS NULL)=(p_org IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_trader_record: one member or one org, never both';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='marketplace_trader_record: p_now is the server clock';
+END IF;
+WITH mine AS(
+SELECT c.id,c.status,c.proposed_at,c.accepted_at,c.delivered_at,
+CASE WHEN(p_member IS NOT NULL AND NOT c.seller_is_org AND c.seller_id=p_member)
+OR(p_org IS NOT NULL AND c.seller_is_org AND c.seller_org_id=p_org)THEN 'seller' ELSE 'buyer' END AS my_side,
+COALESCE((SELECT a.side FROM public.marketplace_contract_acts a
+WHERE a.contract_id=c.id AND a.act='proposed' ORDER BY a.id LIMIT 1),
+CASE WHEN c.proposed_by_id IS NOT NULL AND c.proposed_by_id=c.seller_id THEN 'seller'
+WHEN c.proposed_by_id IS NOT NULL AND c.proposed_by_id=c.buyer_id THEN 'buyer' END)AS proposer_side,
+EXISTS(SELECT 1 FROM public.marketplace_contract_acts a WHERE a.contract_id=c.id)AS has_acts
+FROM public.marketplace_contracts c
+WHERE c.proposed_at<=v_now
+AND((p_member IS NOT NULL AND((NOT c.seller_is_org AND c.seller_id=p_member)OR(NOT c.buyer_is_org AND c.buyer_id=p_member)))
+OR(p_org IS NOT NULL AND((c.seller_is_org AND c.seller_org_id=p_org)OR(c.buyer_is_org AND c.buyer_org_id=p_org))))
+),replies AS(
+SELECT extract(epoch FROM(CASE WHEN m.has_acts THEN
+(SELECT min(a.created_at)FROM public.marketplace_contract_acts a
+WHERE a.contract_id=m.id AND a.side<>m.proposer_side AND a.act IN('accepted','cancelled')AND a.created_at<=v_now)
+ELSE m.accepted_at END)- m.proposed_at)AS seconds
+FROM mine m
+WHERE m.proposer_side IS NOT NULL AND m.my_side<>m.proposer_side
+),rated AS(
+SELECT g.stars FROM public.marketplace_ratings g
+WHERE g.created_at<=v_now
+AND((p_member IS NOT NULL AND g.ratee_id=p_member)OR(p_org IS NOT NULL AND g.ratee_org_id=p_org))
+)
+SELECT jsonb_build_object(
+'ratings',(SELECT count(*)FROM rated),
+'mean_stars',(SELECT round(avg(stars)::numeric,2)FROM rated),
+'completed',(SELECT count(*)FROM mine WHERE status='completed'),
+'accepted_as_seller',(SELECT count(*)FROM mine WHERE my_side='seller' AND accepted_at IS NOT NULL),
+'delivered_as_seller',(SELECT count(*)FROM mine WHERE my_side='seller' AND accepted_at IS NOT NULL AND delivered_at IS NOT NULL),
+'cancelled',(SELECT count(*)FROM mine WHERE status='cancelled'),
+'replies',(SELECT count(*)FROM replies WHERE seconds IS NOT NULL),
+'median_reply_seconds',(SELECT percentile_cont(0.5)WITHIN GROUP(ORDER BY seconds)FROM replies WHERE seconds IS NOT NULL)
+)INTO v_out;
+RETURN v_out;
 END
 $$;
 
+CREATE FUNCTION myrsi_ally_answer(p_peer uuid, p_by_us bool, p_yes bool) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v public.alliance_peers;
+BEGIN
+PERFORM private.myrsi_ally_own();
+SELECT * INTO v FROM public.alliance_peers WHERE id=p_peer AND via='myrsi' FOR UPDATE;
+IF NOT FOUND THEN
+RETURN 'gone';
+END IF;
+IF v.status<>'Pending' OR v.asked_by_us IS NOT DISTINCT FROM p_by_us THEN
+RETURN CASE WHEN NOT p_by_us AND v.status='Active' AND p_yes THEN 'again' ELSE 'state' END;
+END IF;
+IF NOT p_yes THEN
+PERFORM private.myrsi_ally_finish(p_peer,CASE WHEN p_by_us THEN 'we_declined' ELSE 'declined' END);
+ELSE
+UPDATE public.alliance_peers SET status='Active',pairing_state='active',channels=jsonb_build_object('operations',v.held_why IS NULL),inbound_max_clearance=0,outbound_max_clearance=0,updated_at=now()WHERE id=p_peer;
+END IF;
+IF p_by_us THEN
+PERFORM private.myrsi_ally_put(p_peer,'answer','',jsonb_build_object('yes',p_yes));
+END IF;
+IF p_yes THEN
+PERFORM private.myrsi_ally_stamp(p_peer);
+END IF;
+RETURN 'done';
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_ask(p_peer uuid, p_label text, p_to uuid, p_code text, p_name text, p_message text, p_most int) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+PERFORM private.myrsi_ally_own();
+IF(SELECT count(*)FROM public.alliance_peers WHERE via='myrsi' AND status<>'Dissolved')>=p_most THEN
+RETURN 'full';
+END IF;
+INSERT INTO public.alliance_peers(id,label,base_url,via,asked_by_us,ask_message,status,is_local_initiator)VALUES(p_peer,p_label,'myrsi:'||p_peer::text,'myrsi',true,p_message,'Pending',true);
+PERFORM private.myrsi_ally_put(p_peer,'ask','',jsonb_build_object('to',p_to,'code',p_code,'name',p_name,'message',p_message));
+RETURN 'done';
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_asked(p_peer uuid, p_label text, p_message text, p_most int) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v public.myrsi_ally_state;
+BEGIN
+v:=private.myrsi_ally_own();
+IF EXISTS(SELECT 1 FROM public.alliance_peers WHERE id=p_peer)THEN
+RETURN CASE WHEN EXISTS(SELECT 1 FROM public.alliance_peers WHERE id=p_peer AND via='myrsi')THEN 'again' ELSE 'gone' END;
+END IF;
+IF NOT v.switched_on OR NOT v.takes_requests THEN
+RETURN 'closed';
+END IF;
+IF(SELECT count(*)FROM public.alliance_peers WHERE via='myrsi' AND status<>'Dissolved')>=p_most THEN
+RETURN 'full';
+END IF;
+INSERT INTO public.alliance_peers(id,label,peer_org_name,base_url,via,asked_by_us,ask_message,status,is_local_initiator)VALUES(p_peer,p_label,p_label,'myrsi:'||p_peer::text,'myrsi',false,p_message,'Pending',false);
+RETURN 'filed';
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_close(p_ticket text, p_took jsonb, p_roll jsonb, p_next_at timestamptz) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+r record;
+v_ended uuid[]:='{}';
+v_lowered uuid[]:='{}';
+BEGIN
+PERFORM private.myrsi_ally_own();
+FOR r IN SELECT m.*,t.x ->> 1 AS code FROM jsonb_array_elements(p_took)t(x)JOIN public.myrsi_ally_marks m ON m.n=(t.x ->> 0)::bigint ORDER BY m.n LOOP
+IF r.kind='ask' AND r.code IS NOT NULL THEN
+PERFORM private.myrsi_ally_finish(r.peer_id,'refused:'||r.code);
+v_ended:=v_ended||r.peer_id;
+ELSIF r.kind='say' THEN
+UPDATE public.myrsi_ally_messages SET sent_at=CASE WHEN r.code IS NULL THEN now()END,refused=r.code WHERE peer_id=r.peer_id AND id=r.ref::uuid;
+END IF;
+DELETE FROM public.myrsi_ally_marks WHERE n=r.n;
+END LOOP;
+FOR r IN SELECT p.id,p.status,p.share_version,p.share_hash,t.x AS theirs,
+EXISTS(SELECT 1 FROM public.myrsi_ally_marks m WHERE m.peer_id=p.id AND m.kind='ask')AS asking,EXISTS(SELECT 1 FROM public.myrsi_ally_marks m WHERE m.peer_id=p.id AND m.kind='answer')AS answering
+FROM public.alliance_peers p LEFT JOIN jsonb_array_elements(p_roll)t(x)ON t.x ->> 0=p.id::text WHERE p.via='myrsi' AND p.status<>'Dissolved' ORDER BY p.id FOR UPDATE OF p LOOP
+IF r.theirs IS NULL OR r.theirs ->> 1='ended' THEN
+IF r.theirs IS NOT NULL OR NOT r.asking THEN
+PERFORM private.myrsi_ally_finish(r.id,CASE WHEN r.theirs IS NULL THEN 'lost' ELSE 'ended' END);
+v_ended:=v_ended||r.id;
+END IF;
+ELSIF r.status='Active' AND r.theirs ->> 1 IN('asked_by_us','asked_by_them')AND NOT r.answering THEN
+UPDATE public.alliance_peers SET status='Pending',asked_by_us=r.theirs ->> 1='asked_by_them',channels='{}'::jsonb,held_why=coalesce(held_why,'state'),held_at=coalesce(held_at,now())WHERE id=r.id;
+DELETE FROM public.mirrored_operations WHERE host_peer_id=r.id;
+DELETE FROM public.operation_allied_participants WHERE peer_id=r.id;
+DELETE FROM public.operation_federated_orgs WHERE peer_id=r.id;
+PERFORM private.myrsi_ally_stamp(r.id);
+DELETE FROM public.myrsi_ally_marks WHERE peer_id=r.id;
+v_lowered:=v_lowered||r.id;
+ELSIF r.status='Active' THEN
+UPDATE public.alliance_peers SET heard_version=greatest(heard_version,(r.theirs ->> 4)::integer),last_contact_at=now()WHERE id=r.id;
+IF(r.theirs ->> 4)::integer > r.share_version OR((r.theirs ->> 4)::integer=r.share_version AND r.share_version > 0 AND r.theirs ->> 5 IS DISTINCT FROM r.share_hash)THEN
+UPDATE public.alliance_peers SET held_why='doubt',held_at=now()WHERE id=r.id AND held_why IS NULL;
+ELSIF(r.theirs ->> 4)::integer < r.share_version THEN
+IF NOT EXISTS(SELECT 1 FROM public.myrsi_ally_marks WHERE peer_id=r.id AND kind='share')THEN
+PERFORM private.myrsi_ally_put(r.id,'share','',NULL);
+END IF;
+END IF;
+END IF;
+END LOOP;
+UPDATE public.myrsi_ally_state SET ticket=p_ticket,restored=false,paused=NULL,last_ok_at=now(),next_at=p_next_at,failures=0;
+RETURN jsonb_build_object('ended',to_jsonb(v_ended),'lowered',to_jsonb(v_lowered),'waits',(SELECT count(*)FROM public.myrsi_ally_marks));
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_end(p_peer uuid, p_by_us bool, p_take_back bool) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v public.alliance_peers;
+BEGIN
+PERFORM private.myrsi_ally_own();
+SELECT * INTO v FROM public.alliance_peers WHERE id=p_peer AND via='myrsi' FOR UPDATE;
+IF NOT FOUND THEN
+RETURN 'gone';
+END IF;
+IF NOT p_by_us AND p_take_back THEN
+UPDATE public.alliance_peers SET their_list='{"reports": [], "warrants": [], "bulletins": []}'::jsonb,their_list_open=true WHERE id=p_peer;
+END IF;
+IF v.status='Dissolved' THEN
+RETURN 'again';
+END IF;
+PERFORM private.myrsi_ally_finish(p_peer,CASE WHEN p_by_us THEN 'we_ended' ELSE 'ended' END);
+IF p_by_us THEN
+UPDATE public.alliance_peers SET took_back=coalesce(p_take_back,false)WHERE id=p_peer;
+PERFORM private.myrsi_ally_put(p_peer,'end','',jsonb_build_object('take_back',p_take_back));
+END IF;
+RETURN 'done';
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_hold(p_number bigint, p_why text) RETURNS bool LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v public.myrsi_ally_state;
+BEGIN
+v:=private.myrsi_ally_own();
+IF p_number IS NOT NULL THEN
+IF p_number=v.hold_seen THEN
+RETURN false;
+END IF;
+UPDATE public.myrsi_ally_state SET hold_seen=p_number;
+PERFORM private.myrsi_ally_put(p.id,'end','','{"take_back": true}'::jsonb)FROM public.alliance_peers p
+WHERE p.via='myrsi' AND p.status='Dissolved' AND p.took_back AND p.revoked_at > now()- interval '90 days';
+END IF;
+PERFORM private.myrsi_ally_hold_all(p_why);
+RETURN true;
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_leave() RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v_ended integer;
+BEGIN
+PERFORM private.myrsi_ally_own();
+SELECT count(private.myrsi_ally_finish(p.id,'left'))INTO v_ended FROM public.alliance_peers p WHERE p.via='myrsi' AND p.status<>'Dissolved';
+DELETE FROM public.myrsi_ally_marks;
+UPDATE public.myrsi_ally_state SET ticket=NULL,restored=false,paused=NULL,next_at=NULL,failures=0,last_ok_at=NULL;
+RETURN v_ended;
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_mark(p_peer uuid, p_kind text, p_ref text, p_payload jsonb) RETURNS bool LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+PERFORM 1 FROM public.alliance_peers WHERE id=p_peer AND via='myrsi' AND status='Active' FOR SHARE;
+IF NOT FOUND THEN
+RETURN false;
+END IF;
+PERFORM private.myrsi_ally_put(p_peer,p_kind,p_ref,p_payload);
+RETURN true;
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_new_key() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+PERFORM private.myrsi_ally_own();
+PERFORM private.myrsi_ally_hold_all('key');
+UPDATE public.myrsi_ally_state SET ticket=NULL,restored=false,paused=NULL,next_at=NULL,failures=0;
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_now() RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+SELECT to_jsonb(private.myrsi_ally_own())- 'organization_id' - 'id' - 'table_number';
+$$;
+
+CREATE FUNCTION myrsi_ally_resume(p_peer uuid) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+v public.alliance_peers;
+BEGIN
+PERFORM private.myrsi_ally_own();
+SELECT * INTO v FROM public.alliance_peers WHERE id=p_peer AND via='myrsi' AND status='Active' AND held_why IS NOT NULL FOR UPDATE;
+IF NOT FOUND THEN
+RETURN 'state';
+END IF;
+RETURN public.myrsi_ally_share(p_peer,v.channels,v.outbound_max_clearance);
+END;
+$$;
+
+CREATE FUNCTION myrsi_ally_share(p_peer uuid, p_channels jsonb, p_up_to int) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+PERFORM private.myrsi_ally_own();
+UPDATE public.alliance_peers SET channels=p_channels,outbound_max_clearance=p_up_to,held_why=NULL,held_at=NULL WHERE id=p_peer AND via='myrsi' AND status='Active';
+IF NOT FOUND THEN
+RETURN 'state';
+END IF;
+PERFORM private.myrsi_ally_stamp(p_peer);
+PERFORM private.myrsi_ally_put(p_peer,'ops','',NULL);
+PERFORM private.myrsi_ally_put(p_peer,'op_people',m.id::text,NULL)FROM public.mirrored_operations m WHERE m.host_peer_id=p_peer AND m.accepted;
+RETURN 'done';
+END;
+$$;
+
 CREATE FUNCTION open_to_visitors() RETURNS bool LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) w WHERE has_function_privilege(w, 'public.open_to_visitors()', 'EXECUTE')
-  OR EXISTS (SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid WHERE c.relnamespace = 'public'::regnamespace AND p.polname = 'deny_all'
-   AND has_table_privilege(w, c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')));
+SELECT EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated'])w WHERE has_function_privilege(w,'public.open_to_visitors()','EXECUTE')
+OR EXISTS(SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace='public'::regnamespace AND p.polname='deny_all'
+AND has_table_privilege(w,c.oid,'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')));
 $$;
 
 CREATE FUNCTION operation_leave_seat(p_org uuid, p_op uuid, p_user int, p_actor int) RETURNS bigint LANGUAGE plpgsql SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
- v_status text;
- v_settled timestamptz;
- v_hold bigint;
- v_from bigint;
+v_status text;
+v_settled timestamptz;
+v_hold bigint;
+v_from bigint;
 BEGIN
- IF p_org IS NULL OR p_op IS NULL OR p_user IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'operation_leave_seat: an argument is missing';
- END IF;
- SELECT o.status::text, o.settled_at INTO v_status, v_settled
-  FROM public.operations o
-  WHERE o.id = p_op AND o.organization_id = p_org
-  FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'op_missing';
- END IF;
- IF v_settled IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'operation_settled';
- END IF;
- IF v_status = 'Concluded' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'op_concluded';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('opseat:' || p_op::text || ':' || p_user::text, 0));
- SELECT a.id, a.slot_id INTO v_hold, v_from
-  FROM public.operation_slot_assignments a
-  WHERE a.operation_id = p_op AND a.user_id = p_user AND a.status = 'assigned'
-  ORDER BY a.id
-  LIMIT 1
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN NULL;
- END IF;
- DELETE FROM public.operation_slot_assignments a WHERE a.id = v_hold;
- INSERT INTO public.operation_seat_events (organization_id, operation_id, slot_id, user_id, kind, actor_id)
- VALUES (p_org, p_op, v_from, p_user, 'release', p_actor);
- RETURN v_from;
+IF p_org IS NULL OR p_op IS NULL OR p_user IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='operation_leave_seat: an argument is missing';
+END IF;
+SELECT o.status::text,o.settled_at INTO v_status,v_settled
+FROM public.operations o
+WHERE o.id=p_op AND o.organization_id=p_org
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='op_missing';
+END IF;
+IF v_settled IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='operation_settled';
+END IF;
+IF v_status='Concluded' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='op_concluded';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('opseat:'||p_op::text||':'||p_user::text,0));
+SELECT a.id,a.slot_id INTO v_hold,v_from
+FROM public.operation_slot_assignments a
+WHERE a.operation_id=p_op AND a.user_id=p_user AND a.status='assigned'
+ORDER BY a.id
+LIMIT 1
+FOR UPDATE;
+IF NOT FOUND THEN
+RETURN NULL;
+END IF;
+DELETE FROM public.operation_slot_assignments a WHERE a.id=v_hold;
+INSERT INTO public.operation_seat_events(organization_id,operation_id,slot_id,user_id,kind,actor_id)
+VALUES(p_org,p_op,v_from,p_user,'release',p_actor);
+RETURN v_from;
 END
 $$;
 
 CREATE FUNCTION operation_ran_at(o operations) RETURNS timestamptz LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT COALESCE(o.active_start_time, o.scheduled_start, o.active_end_time, o.created_at)
+SELECT COALESCE(o.active_start_time,o.scheduled_start,o.active_end_time,o.created_at)
 $$;
 
 CREATE FUNCTION operation_seat_snapshot(p_org uuid, p_op uuid) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
- v_n integer;
+v_n integer;
 BEGIN
- IF p_org IS NULL OR p_op IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'operation_seat_snapshot: an argument is missing';
- END IF;
- PERFORM 1 FROM public.operations o WHERE o.id = p_op AND o.organization_id = p_org;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'op_missing';
- END IF;
- WITH held AS (
-  SELECT a.user_id AS user_id, a.slot_id AS slot_id
-   FROM public.operation_slot_assignments a
-   WHERE a.operation_id = p_op AND a.status = 'assigned'
- ), last_event AS (
-  SELECT DISTINCT ON (e.user_id) e.user_id AS user_id, e.slot_id AS slot_id, e.kind AS kind
-   FROM public.operation_seat_events e
-   WHERE e.operation_id = p_op AND e.user_id IS NOT NULL
-   ORDER BY e.user_id, e.created_at DESC, e.id DESC
- ), written AS (
-  INSERT INTO public.operation_seat_events (organization_id, operation_id, slot_id, user_id, kind, actor_id)
-  SELECT p_org, p_op, h.slot_id, h.user_id, 'claim', NULL
-   FROM held h
-   LEFT JOIN last_event l ON l.user_id = h.user_id
-   WHERE l.user_id IS NULL OR l.kind <> 'claim' OR l.slot_id IS DISTINCT FROM h.slot_id
-  RETURNING 1
- )
- SELECT count(*)::integer INTO v_n FROM written;
- RETURN v_n;
+IF p_org IS NULL OR p_op IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='operation_seat_snapshot: an argument is missing';
+END IF;
+PERFORM 1 FROM public.operations o WHERE o.id=p_op AND o.organization_id=p_org;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='op_missing';
+END IF;
+WITH held AS(
+SELECT a.user_id AS user_id,a.slot_id AS slot_id
+FROM public.operation_slot_assignments a
+WHERE a.operation_id=p_op AND a.status='assigned'
+),last_event AS(
+SELECT DISTINCT ON(e.user_id)e.user_id AS user_id,e.slot_id AS slot_id,e.kind AS kind
+FROM public.operation_seat_events e
+WHERE e.operation_id=p_op AND e.user_id IS NOT NULL
+ORDER BY e.user_id,e.created_at DESC,e.id DESC
+),written AS(
+INSERT INTO public.operation_seat_events(organization_id,operation_id,slot_id,user_id,kind,actor_id)
+SELECT p_org,p_op,h.slot_id,h.user_id,'claim',NULL
+FROM held h
+LEFT JOIN last_event l ON l.user_id=h.user_id
+WHERE l.user_id IS NULL OR l.kind<>'claim' OR l.slot_id IS DISTINCT FROM h.slot_id
+RETURNING 1
+)
+SELECT count(*)::integer INTO v_n FROM written;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION operation_set_payout_shares(p_org uuid, p_operation uuid, p_shares jsonb) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_settled timestamptz;
- v_n integer;
+v_settled timestamptz;
+v_n integer;
 BEGIN
- IF p_org IS NULL OR p_operation IS NULL OR p_shares IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'operation_set_payout_shares: an argument is missing';
- END IF;
- IF jsonb_typeof(p_shares) IS DISTINCT FROM 'array' OR jsonb_array_length(p_shares) = 0
-  OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_shares) AS s(e)
-     WHERE jsonb_typeof(s.e) IS DISTINCT FROM 'object'
-      OR jsonb_typeof(s.e -> 'user_id') IS DISTINCT FROM 'number'
-      OR jsonb_typeof(s.e -> 'share') IS DISTINCT FROM 'number'
-      OR (s.e ->> 'user_id')::numeric <> trunc((s.e ->> 'user_id')::numeric)
-      OR (s.e ->> 'share')::numeric NOT BETWEEN 0 AND 100)
-  OR (SELECT count(DISTINCT (s.e ->> 'user_id')::numeric) FROM jsonb_array_elements(p_shares) AS s(e)) <> jsonb_array_length(p_shares)
-  OR (SELECT sum((s.e ->> 'share')::numeric) FROM jsonb_array_elements(p_shares) AS s(e)) <> 100 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'operation_set_payout_shares: one share each, 0 to 100, making 100';
- END IF;
- PERFORM 1 FROM public.operations o WHERE o.id = p_operation AND o.organization_id = p_org;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'operation_not_found';
- END IF;
- PERFORM 1 FROM public.operation_participants p
-  WHERE p.operation_id = p_operation
-  ORDER BY p.user_id
-  FOR UPDATE;
- SELECT o.settled_at INTO v_settled FROM public.operations o WHERE o.id = p_operation AND o.organization_id = p_org;
- IF v_settled IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'operation_settled';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_shares) AS s(e)
-    WHERE NOT EXISTS (SELECT 1 FROM public.operation_participants p
-         WHERE p.operation_id = p_operation AND p.user_id = (s.e ->> 'user_id')::integer)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'not_on_roster';
- END IF;
- UPDATE public.operation_participants p
-  SET payout_share_percent = NULL
-  WHERE p.operation_id = p_operation
-  AND p.payout_share_percent IS NOT NULL
-  AND p.user_id NOT IN (SELECT (s.e ->> 'user_id')::integer FROM jsonb_array_elements(p_shares) AS s(e));
- UPDATE public.operation_participants p
-  SET payout_share_percent = x.share
-  FROM (SELECT (s.e ->> 'user_id')::integer AS user_id, (s.e ->> 'share')::numeric AS share
-    FROM jsonb_array_elements(p_shares) AS s(e)) x
-  WHERE p.operation_id = p_operation
-  AND p.user_id = x.user_id;
- GET DIAGNOSTICS v_n = ROW_COUNT;
- RETURN v_n;
+IF p_org IS NULL OR p_operation IS NULL OR p_shares IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='operation_set_payout_shares: an argument is missing';
+END IF;
+IF jsonb_typeof(p_shares)IS DISTINCT FROM 'array' OR jsonb_array_length(p_shares)=0
+OR EXISTS(SELECT 1 FROM jsonb_array_elements(p_shares)AS s(e)
+WHERE jsonb_typeof(s.e)IS DISTINCT FROM 'object'
+OR jsonb_typeof(s.e -> 'user_id')IS DISTINCT FROM 'number'
+OR jsonb_typeof(s.e -> 'share')IS DISTINCT FROM 'number'
+OR(s.e ->> 'user_id')::numeric<>trunc((s.e ->> 'user_id')::numeric)
+OR(s.e ->> 'share')::numeric NOT BETWEEN 0 AND 100)
+OR(SELECT count(DISTINCT(s.e ->> 'user_id')::numeric)FROM jsonb_array_elements(p_shares)AS s(e))<>jsonb_array_length(p_shares)
+OR(SELECT sum((s.e ->> 'share')::numeric)FROM jsonb_array_elements(p_shares)AS s(e))<>100 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='operation_set_payout_shares: one share each, 0 to 100, making 100';
+END IF;
+PERFORM 1 FROM public.operations o WHERE o.id=p_operation AND o.organization_id=p_org;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='operation_not_found';
+END IF;
+PERFORM 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation
+ORDER BY p.user_id
+FOR UPDATE;
+SELECT o.settled_at INTO v_settled FROM public.operations o WHERE o.id=p_operation AND o.organization_id=p_org;
+IF v_settled IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='operation_settled';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_shares)AS s(e)
+WHERE NOT EXISTS(SELECT 1 FROM public.operation_participants p
+WHERE p.operation_id=p_operation AND p.user_id=(s.e ->> 'user_id')::integer))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='not_on_roster';
+END IF;
+UPDATE public.operation_participants p
+SET payout_share_percent=NULL
+WHERE p.operation_id=p_operation
+AND p.payout_share_percent IS NOT NULL
+AND p.user_id NOT IN(SELECT(s.e ->> 'user_id')::integer FROM jsonb_array_elements(p_shares)AS s(e));
+UPDATE public.operation_participants p
+SET payout_share_percent=x.share
+FROM(SELECT(s.e ->> 'user_id')::integer AS user_id,(s.e ->> 'share')::numeric AS share
+FROM jsonb_array_elements(p_shares)AS s(e))x
+WHERE p.operation_id=p_operation
+AND p.user_id=x.user_id;
+GET DIAGNOSTICS v_n=ROW_COUNT;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION operation_take_seat(p_org uuid, p_op uuid, p_slot bigint, p_user int, p_actor int) RETURNS TABLE(slot_id bigint, moved_from bigint) LANGUAGE plpgsql SET search_path = '' AS $$
 #variable_conflict use_column
 DECLARE
- v_status text;
- v_settled timestamptz;
- v_hold bigint;
- v_from bigint;
+v_status text;
+v_settled timestamptz;
+v_hold bigint;
+v_from bigint;
 BEGIN
- IF p_org IS NULL OR p_op IS NULL OR p_slot IS NULL OR p_user IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'operation_take_seat: an argument is missing';
- END IF;
- SELECT o.status::text, o.settled_at INTO v_status, v_settled
-  FROM public.operations o
-  WHERE o.id = p_op AND o.organization_id = p_org
-  FOR SHARE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'op_missing';
- END IF;
- IF v_settled IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'operation_settled';
- END IF;
- IF v_status = 'Concluded' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'op_concluded';
- END IF;
- PERFORM 1 FROM public.operation_ship_slots s WHERE s.id = p_slot AND s.operation_id = p_op;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'seat_missing';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('opseat:' || p_op::text || ':' || p_user::text, 0));
- SELECT a.id, a.slot_id INTO v_hold, v_from
-  FROM public.operation_slot_assignments a
-  WHERE a.operation_id = p_op AND a.user_id = p_user AND a.status = 'assigned'
-  ORDER BY a.id
-  LIMIT 1
-  FOR UPDATE;
- IF FOUND AND v_from = p_slot THEN
-  RETURN QUERY SELECT p_slot, NULL::bigint;
-  RETURN;
- END IF;
- IF FOUND THEN
-  DELETE FROM public.operation_slot_assignments a WHERE a.id = v_hold;
-  INSERT INTO public.operation_seat_events (organization_id, operation_id, slot_id, user_id, kind, actor_id)
-  VALUES (p_org, p_op, v_from, p_user, 'release', p_actor);
- ELSE
-  v_from := NULL;
- END IF;
- UPDATE public.operation_slot_assignments a
-  SET status = 'assigned', assigned_by = p_actor, updated_at = now()
-  WHERE a.slot_id = p_slot AND a.user_id = p_user;
- IF NOT FOUND THEN
-  INSERT INTO public.operation_slot_assignments (operation_id, slot_id, user_id, status, assigned_by)
-  VALUES (p_op, p_slot, p_user, 'assigned', p_actor);
- END IF;
- INSERT INTO public.operation_seat_events (organization_id, operation_id, slot_id, user_id, kind, actor_id)
- VALUES (p_org, p_op, p_slot, p_user, 'claim', p_actor);
- INSERT INTO public.operation_participants (operation_id, user_id, attendance_status, is_ready, rsvp_status, rsvp_at)
- VALUES (p_op, p_user, 'Registered', false,
-   CASE WHEN v_status = 'Active' THEN 'Pending' ELSE 'Accepted' END,
-   CASE WHEN v_status = 'Active' THEN NULL ELSE now() END)
- ON CONFLICT (operation_id, user_id) DO NOTHING;
- IF v_status <> 'Active' THEN
-  UPDATE public.operation_participants p
-   SET rsvp_status = 'Accepted', rsvp_at = now()
-   WHERE p.operation_id = p_op AND p.user_id = p_user
-   AND p.rsvp_status IS DISTINCT FROM 'Accepted';
- END IF;
- RETURN QUERY SELECT p_slot, v_from;
+IF p_org IS NULL OR p_op IS NULL OR p_slot IS NULL OR p_user IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='operation_take_seat: an argument is missing';
+END IF;
+SELECT o.status::text,o.settled_at INTO v_status,v_settled
+FROM public.operations o
+WHERE o.id=p_op AND o.organization_id=p_org
+FOR SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='op_missing';
+END IF;
+IF v_settled IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='operation_settled';
+END IF;
+IF v_status='Concluded' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='op_concluded';
+END IF;
+PERFORM 1 FROM public.operation_ship_slots s WHERE s.id=p_slot AND s.operation_id=p_op;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='seat_missing';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('opseat:'||p_op::text||':'||p_user::text,0));
+SELECT a.id,a.slot_id INTO v_hold,v_from
+FROM public.operation_slot_assignments a
+WHERE a.operation_id=p_op AND a.user_id=p_user AND a.status='assigned'
+ORDER BY a.id
+LIMIT 1
+FOR UPDATE;
+IF FOUND AND v_from=p_slot THEN
+RETURN QUERY SELECT p_slot,NULL::bigint;
+RETURN;
+END IF;
+IF FOUND THEN
+DELETE FROM public.operation_slot_assignments a WHERE a.id=v_hold;
+INSERT INTO public.operation_seat_events(organization_id,operation_id,slot_id,user_id,kind,actor_id)
+VALUES(p_org,p_op,v_from,p_user,'release',p_actor);
+ELSE
+v_from:=NULL;
+END IF;
+UPDATE public.operation_slot_assignments a
+SET status='assigned',assigned_by=p_actor,updated_at=now()
+WHERE a.slot_id=p_slot AND a.user_id=p_user;
+IF NOT FOUND THEN
+INSERT INTO public.operation_slot_assignments(operation_id,slot_id,user_id,status,assigned_by)
+VALUES(p_op,p_slot,p_user,'assigned',p_actor);
+END IF;
+INSERT INTO public.operation_seat_events(organization_id,operation_id,slot_id,user_id,kind,actor_id)
+VALUES(p_org,p_op,p_slot,p_user,'claim',p_actor);
+INSERT INTO public.operation_participants(operation_id,user_id,attendance_status,is_ready,rsvp_status,rsvp_at)
+VALUES(p_op,p_user,'Registered',false,
+CASE WHEN v_status='Active' THEN 'Pending' ELSE 'Accepted' END,
+CASE WHEN v_status='Active' THEN NULL ELSE now()END)
+ON CONFLICT(operation_id,user_id)DO NOTHING;
+IF v_status<>'Active' THEN
+UPDATE public.operation_participants p
+SET rsvp_status='Accepted',rsvp_at=now()
+WHERE p.operation_id=p_op AND p.user_id=p_user
+AND p.rsvp_status IS DISTINCT FROM 'Accepted';
+END IF;
+RETURN QUERY SELECT p_slot,v_from;
 END
 $$;
 
 CREATE FUNCTION org_promote_client_capped(p_org uuid, p_user int, p_client_role int, p_member_role int, p_limit int, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_role integer;
- v_found boolean;
- v_count integer;
- v_status text;
+v_now timestamptz:=coalesce(p_now,now());
+v_role integer;
+v_found boolean;
+v_count integer;
+v_status text;
 BEGIN
- IF p_org IS NULL OR p_user IS NULL OR p_client_role IS NULL OR p_member_role IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004',
-   MESSAGE = 'org_promote_client_capped: p_org, p_user, p_client_role and p_member_role are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'org_promote_client_capped: p_now is the server clock';
- END IF;
- IF p_limit IS NOT NULL AND p_limit < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'org_promote_client_capped: p_limit is a count of members';
- END IF;
- IF p_member_role = p_client_role
-  OR NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = p_client_role AND r.organization_id = p_org)
-  OR NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = p_member_role AND r.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023',
-   MESSAGE = 'org_promote_client_capped: both roles are this organisation''s, and the member role is not the Client role';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('org_member_cap:' || p_org::text, 0));
- SELECT u.role_id INTO v_role
-  FROM public.users u
-  WHERE u.id = p_user AND u.organization_id = p_org
-  FOR UPDATE;
- v_found := FOUND;
- SELECT count(*)::integer INTO v_count
-  FROM public.users u
-  WHERE u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id <> p_client_role;
- IF NOT v_found THEN
-  v_status := 'not_found';
- ELSIF v_role IS NOT DISTINCT FROM p_member_role THEN
-  v_status := 'already_member';
- ELSIF v_role IS DISTINCT FROM p_client_role THEN
-  v_status := 'not_client';
- ELSIF p_limit IS NOT NULL AND v_count >= p_limit THEN
-  v_status := 'at_capacity';
- ELSE
-  UPDATE public.users u SET role_id = p_member_role
-   WHERE u.id = p_user AND u.organization_id = p_org AND u.role_id = p_client_role;
-  IF FOUND THEN
-   v_status := 'promoted';
-   SELECT count(*)::integer INTO v_count
-    FROM public.users u
-    WHERE u.organization_id = p_org AND u.deleted_at IS NULL AND u.role_id <> p_client_role;
-  ELSE
-   v_status := 'not_client';
-  END IF;
- END IF;
- UPDATE public.organizations o SET member_count = v_count, member_count_last_updated = v_now WHERE o.id = p_org;
- RETURN jsonb_build_object('status', v_status, 'memberCount', v_count);
+IF p_org IS NULL OR p_user IS NULL OR p_client_role IS NULL OR p_member_role IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',
+MESSAGE='org_promote_client_capped: p_org, p_user, p_client_role and p_member_role are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='org_promote_client_capped: p_now is the server clock';
+END IF;
+IF p_limit IS NOT NULL AND p_limit < 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='org_promote_client_capped: p_limit is a count of members';
+END IF;
+IF p_member_role=p_client_role
+OR NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=p_client_role AND r.organization_id=p_org)
+OR NOT EXISTS(SELECT 1 FROM public.roles r WHERE r.id=p_member_role AND r.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',
+MESSAGE='org_promote_client_capped: both roles are this organisation''s, and the member role is not the Client role';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('org_member_cap:'||p_org::text,0));
+SELECT u.role_id INTO v_role
+FROM public.users u
+WHERE u.id=p_user AND u.organization_id=p_org
+FOR UPDATE;
+v_found:=FOUND;
+SELECT count(*)::integer INTO v_count
+FROM public.users u
+WHERE u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id<>p_client_role;
+IF NOT v_found THEN
+v_status:='not_found';
+ELSIF v_role IS NOT DISTINCT FROM p_member_role THEN
+v_status:='already_member';
+ELSIF v_role IS DISTINCT FROM p_client_role THEN
+v_status:='not_client';
+ELSIF p_limit IS NOT NULL AND v_count>=p_limit THEN
+v_status:='at_capacity';
+ELSE
+UPDATE public.users u SET role_id=p_member_role
+WHERE u.id=p_user AND u.organization_id=p_org AND u.role_id=p_client_role;
+IF FOUND THEN
+v_status:='promoted';
+SELECT count(*)::integer INTO v_count
+FROM public.users u
+WHERE u.organization_id=p_org AND u.deleted_at IS NULL AND u.role_id<>p_client_role;
+ELSE
+v_status:='not_client';
+END IF;
+END IF;
+UPDATE public.organizations o SET member_count=v_count,member_count_last_updated=v_now WHERE o.id=p_org;
+RETURN jsonb_build_object('status',v_status,'memberCount',v_count);
 END
 $$;
 
 CREATE FUNCTION places_archive(p_org uuid, p_place bigint, p_actor int DEFAULT NULL::int) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_archived timestamptz;
- v_now timestamptz := now();
- v_stock integer;
- v_kit integer;
- v_issued integer;
- v_requests integer;
- v_kit_asks integer;
- v_line_asks integer;
+v_archived timestamptz;
+v_now timestamptz:=now();
+v_stock integer;
+v_kit integer;
+v_issued integer;
+v_requests integer;
+v_kit_asks integer;
+v_line_asks integer;
 BEGIN
- IF p_org IS NULL OR p_place IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'places_archive: p_org and p_place are required';
- END IF;
- SELECT p.archived_at INTO v_archived
-  FROM public.quartermaster_locations p
-  WHERE p.id = p_place AND p.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN jsonb_build_object('result', 'missing');
- END IF;
- IF v_archived IS NOT NULL THEN
-  RETURN jsonb_build_object('result', 'already');
- END IF;
- SELECT count(*) INTO v_stock
-  FROM public.v_warehouse_stock_with_qty v
-  WHERE v.organization_id = p_org AND v.location_id = p_place AND (v.quantity_on_hand <> 0 OR v.quantity_reserved > 0);
- SELECT count(*) INTO v_kit
-  FROM public.quartermaster_inventory i
-  WHERE i.organization_id = p_org AND i.location_id = p_place AND NOT coalesce(i.is_archived, false)
-  AND coalesce((SELECT sum(m.delta) FROM public.quartermaster_inventory_movements m
-      WHERE m.inventory_id = i.id AND m.organization_id = p_org), 0) <> 0;
- SELECT count(*) INTO v_issued
-  FROM public.quartermaster_issuances x
-  JOIN public.quartermaster_inventory i ON i.id = x.inventory_id AND i.organization_id = p_org AND i.location_id = p_place
-  WHERE x.organization_id = p_org AND x.status IN ('requested', 'active');
- SELECT count(*) INTO v_requests
-  FROM public.warehouse_requests r
-  JOIN public.warehouse_stock s ON s.id = r.stock_id AND s.organization_id = p_org AND s.location_id = p_place
-  WHERE r.organization_id = p_org AND r.status IN ('pending', 'approved');
- SELECT count(*) INTO v_kit_asks
-  FROM public.logistics_supply_asks a
-  WHERE a.organization_id = p_org AND a.location_id = p_place AND a.status = 'open';
- SELECT count(*) INTO v_line_asks
-  FROM public.logistics_supply_asks a
-  JOIN public.warehouse_stock s ON s.id = a.warehouse_stock_id AND s.organization_id = p_org AND s.location_id = p_place
-  WHERE a.organization_id = p_org AND a.status = 'open';
- IF v_stock + v_kit + v_issued + v_requests + v_kit_asks + v_line_asks > 0 THEN
-  RETURN jsonb_build_object('result', 'in_use', 'usage', jsonb_build_object(
-   'stockRows', v_stock, 'qmItems', v_kit, 'openIssuances', v_issued, 'openRequests', v_requests,
-   'openKitAsks', v_kit_asks, 'openStockAsks', v_line_asks));
- END IF;
- UPDATE public.quartermaster_locations
-  SET archived_at = v_now, archived_by_id = p_actor, updated_at = v_now
-  WHERE id = p_place AND organization_id = p_org;
- RETURN jsonb_build_object('result', 'archived');
+IF p_org IS NULL OR p_place IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='places_archive: p_org and p_place are required';
+END IF;
+SELECT p.archived_at INTO v_archived
+FROM public.quartermaster_locations p
+WHERE p.id=p_place AND p.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RETURN jsonb_build_object('result','missing');
+END IF;
+IF v_archived IS NOT NULL THEN
+RETURN jsonb_build_object('result','already');
+END IF;
+SELECT count(*)INTO v_stock
+FROM public.v_warehouse_stock_with_qty v
+WHERE v.organization_id=p_org AND v.location_id=p_place AND(v.quantity_on_hand<>0 OR v.quantity_reserved > 0);
+SELECT count(*)INTO v_kit
+FROM public.quartermaster_inventory i
+WHERE i.organization_id=p_org AND i.location_id=p_place AND NOT coalesce(i.is_archived,false)
+AND coalesce((SELECT sum(m.delta)FROM public.quartermaster_inventory_movements m
+WHERE m.inventory_id=i.id AND m.organization_id=p_org),0)<>0;
+SELECT count(*)INTO v_issued
+FROM public.quartermaster_issuances x
+JOIN public.quartermaster_inventory i ON i.id=x.inventory_id AND i.organization_id=p_org AND i.location_id=p_place
+WHERE x.organization_id=p_org AND x.status IN('requested','active');
+SELECT count(*)INTO v_requests
+FROM public.warehouse_requests r
+JOIN public.warehouse_stock s ON s.id=r.stock_id AND s.organization_id=p_org AND s.location_id=p_place
+WHERE r.organization_id=p_org AND r.status IN('pending','approved');
+SELECT count(*)INTO v_kit_asks
+FROM public.logistics_supply_asks a
+WHERE a.organization_id=p_org AND a.location_id=p_place AND a.status='open';
+SELECT count(*)INTO v_line_asks
+FROM public.logistics_supply_asks a
+JOIN public.warehouse_stock s ON s.id=a.warehouse_stock_id AND s.organization_id=p_org AND s.location_id=p_place
+WHERE a.organization_id=p_org AND a.status='open';
+IF v_stock + v_kit + v_issued + v_requests + v_kit_asks + v_line_asks > 0 THEN
+RETURN jsonb_build_object('result','in_use','usage',jsonb_build_object(
+'stockRows',v_stock,'qmItems',v_kit,'openIssuances',v_issued,'openRequests',v_requests,
+'openKitAsks',v_kit_asks,'openStockAsks',v_line_asks));
+END IF;
+UPDATE public.quartermaster_locations
+SET archived_at=v_now,archived_by_id=p_actor,updated_at=v_now
+WHERE id=p_place AND organization_id=p_org;
+RETURN jsonb_build_object('result','archived');
 END
 $$;
 
 CREATE FUNCTION platform_org_signal_facts() RETURNS TABLE(org_id uuid, client_count int, discord_configured bool) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
- WITH sys AS (
- SELECT r.organization_id,
-   r.id,
-   row_number() OVER (PARTITION BY r.organization_id ORDER BY r.id) AS rn,
-   count(*) OVER (PARTITION BY r.organization_id) AS n
- FROM public.roles r
- WHERE r.is_system = true
- ),
- by_slot AS (
- SELECT organization_id, id AS role_id
- FROM sys
- WHERE rn = 1 AND n >= 4
- ),
- by_name AS (
- SELECT DISTINCT ON (r.organization_id) r.organization_id, r.id AS role_id
- FROM public.roles r
- WHERE lower(btrim(r.name)) = 'client'
-  AND NOT EXISTS (SELECT 1 FROM by_slot b WHERE b.organization_id = r.organization_id)
- ORDER BY r.organization_id, r.id
- ),
- client_roles AS (
- SELECT organization_id, role_id FROM by_slot
- UNION ALL
- SELECT organization_id, role_id FROM by_name
- )
- SELECT o.id AS org_id,
-   COALESCE((
-   SELECT count(*)::integer
-   FROM public.users u
-   JOIN client_roles cr ON cr.organization_id = o.id AND cr.role_id = u.role_id
-   WHERE u.organization_id = o.id
-    AND u.deleted_at IS NULL
-   ), 0) AS client_count,
-   EXISTS (
-   SELECT 1
-   FROM public.settings s
-   WHERE s.organization_id = o.id
-    AND s.key = 'discordConfig'
-    AND COALESCE(s.value->>'clientId', '') <> ''
-    AND COALESCE(s.value->>'botToken', '') <> ''
-   ) AS discord_configured
- FROM public.organizations o;
+WITH sys AS(
+SELECT r.organization_id,
+r.id,
+row_number()OVER(PARTITION BY r.organization_id ORDER BY r.id)AS rn,
+count(*)OVER(PARTITION BY r.organization_id)AS n
+FROM public.roles r
+WHERE r.is_system=true
+),
+by_slot AS(
+SELECT organization_id,id AS role_id
+FROM sys
+WHERE rn=1 AND n>=4
+),
+by_name AS(
+SELECT DISTINCT ON(r.organization_id)r.organization_id,r.id AS role_id
+FROM public.roles r
+WHERE lower(btrim(r.name))='client'
+AND NOT EXISTS(SELECT 1 FROM by_slot b WHERE b.organization_id=r.organization_id)
+ORDER BY r.organization_id,r.id
+),
+client_roles AS(
+SELECT organization_id,role_id FROM by_slot
+UNION ALL
+SELECT organization_id,role_id FROM by_name
+)
+SELECT o.id AS org_id,
+COALESCE((
+SELECT count(*)::integer
+FROM public.users u
+JOIN client_roles cr ON cr.organization_id=o.id AND cr.role_id=u.role_id
+WHERE u.organization_id=o.id
+AND u.deleted_at IS NULL
+),0)AS client_count,
+EXISTS(
+SELECT 1
+FROM public.settings s
+WHERE s.organization_id=o.id
+AND s.key='discordConfig'
+AND COALESCE(s.value->>'clientId','')<>''
+AND COALESCE(s.value->>'botToken','')<>''
+)AS discord_configured
+FROM public.organizations o;
 $$;
 
 CREATE FUNCTION platform_resolve_notice(p_target uuid, p_title text, p_still_works text, p_now timestamptz) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_component text;
- v_audience text;
- v_started timestamptz;
- v_id uuid;
+v_component text;
+v_audience text;
+v_started timestamptz;
+v_id uuid;
 BEGIN
- IF p_target IS NULL OR p_title IS NULL OR p_still_works IS NULL OR p_now IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'platform_resolve_notice: an argument is missing';
- END IF;
- UPDATE public.platform_announcements a
-  SET resolved_at = p_now, updated_at = p_now, expires_at = p_now
-  WHERE a.id = p_target
-  AND a.kind IN ('incident', 'degraded')
-  AND a.is_active IS TRUE
-  AND a.resolved_at IS NULL
- RETURNING a.component, a.audience, COALESCE(a.starts_at, a.created_at)
-   INTO v_component, v_audience, v_started;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'notice_not_live';
- END IF;
- INSERT INTO public.platform_announcements
-  (title, content, type, audience, is_active, kind, component, still_works, starts_at, ends_at, resolves_id, expires_at)
- VALUES (p_title, p_still_works, 'info', v_audience, true, 'resolved', v_component, p_still_works, v_started, p_now, p_target,
-   p_now + interval '24 hours')
- RETURNING id INTO v_id;
- RETURN v_id;
+IF p_target IS NULL OR p_title IS NULL OR p_still_works IS NULL OR p_now IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='platform_resolve_notice: an argument is missing';
+END IF;
+UPDATE public.platform_announcements a
+SET resolved_at=p_now,updated_at=p_now,expires_at=p_now
+WHERE a.id=p_target
+AND a.kind IN('incident','degraded')
+AND a.is_active IS TRUE
+AND a.resolved_at IS NULL
+RETURNING a.component,a.audience,COALESCE(a.starts_at,a.created_at)
+INTO v_component,v_audience,v_started;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='notice_not_live';
+END IF;
+INSERT INTO public.platform_announcements
+(title,content,type,audience,is_active,kind,component,still_works,starts_at,ends_at,resolves_id,expires_at)
+VALUES(p_title,p_still_works,'info',v_audience,true,'resolved',v_component,p_still_works,v_started,p_now,p_target,
+p_now + interval '24 hours')
+RETURNING id INTO v_id;
+RETURN v_id;
 END
 $$;
 
 CREATE FUNCTION platform_roster_over(p_alert_at int, p_limit int) RETURNS TABLE(over_org uuid, over_slug text, over_name text, over_users bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- IF p_alert_at IS NULL OR p_alert_at < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'platform_roster_over: the line is a count of 0 or more';
- END IF;
- IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'platform_roster_over: name 1 to 1000 orgs';
- END IF;
- RETURN QUERY
-  SELECT c.org, o.slug, o.name, c.n
-   FROM (SELECT u.organization_id AS org, count(*) AS n
-     FROM public.users u
-     WHERE u.deleted_at IS NULL AND u.organization_id IS NOT NULL
-     GROUP BY u.organization_id
-    HAVING count(*) > p_alert_at) AS c
-   LEFT JOIN public.organizations o ON o.id = c.org
-   ORDER BY c.n DESC, c.org
-   LIMIT p_limit;
+IF p_alert_at IS NULL OR p_alert_at < 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='platform_roster_over: the line is a count of 0 or more';
+END IF;
+IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='platform_roster_over: name 1 to 1000 orgs';
+END IF;
+RETURN QUERY
+SELECT c.org,o.slug,o.name,c.n
+FROM(SELECT u.organization_id AS org,count(*)AS n
+FROM public.users u
+WHERE u.deleted_at IS NULL AND u.organization_id IS NOT NULL
+GROUP BY u.organization_id
+HAVING count(*)> p_alert_at)AS c
+LEFT JOIN public.organizations o ON o.id=c.org
+ORDER BY c.n DESC,c.org
+LIMIT p_limit;
 END;
 $$;
 
 CREATE FUNCTION public_stats_for_org(org_id uuid) RETURNS TABLE(total_completed int, avg_rating_times10 int, avg_response_minutes int, last30_completed int) LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
- SELECT
-  COUNT(*) FILTER (WHERE status = 'Success')::int AS total_completed,
-  COALESCE(
-   ROUND(AVG(client_rating) FILTER (WHERE client_rating IS NOT NULL) * 10),
-   0
-  )::int AS avg_rating_times10,
-  COALESCE(
-   ROUND(
-    AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) / 60.0)
-     FILTER (WHERE status = 'Success')
-   ),
-   0
-  )::int AS avg_response_minutes,
-  COUNT(*) FILTER (
-   WHERE status = 'Success' AND updated_at > now() - interval '30 days'
-  )::int AS last30_completed
- FROM public.service_requests
- WHERE organization_id = org_id;
+SELECT
+COUNT(*)FILTER(WHERE status='Success')::int AS total_completed,
+COALESCE(
+ROUND(AVG(client_rating)FILTER(WHERE client_rating IS NOT NULL)* 10),
+0
+)::int AS avg_rating_times10,
+COALESCE(
+ROUND(
+AVG(EXTRACT(EPOCH FROM(updated_at - created_at))/ 60.0)
+FILTER(WHERE status='Success')
+),
+0
+)::int AS avg_response_minutes,
+COUNT(*)FILTER(
+WHERE status='Success' AND updated_at > now()- interval '30 days'
+)::int AS last30_completed
+FROM public.service_requests
+WHERE organization_id=org_id;
 $$;
 
 CREATE FUNCTION qm_adjust_inventory(p_inventory_id bigint, p_delta int, p_reason text, p_actor_id int, p_notes text) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_org_id uuid;
- v_new_id uuid;
- v_on_hand integer;
+v_org_id uuid;
+v_new_id uuid;
+v_on_hand integer;
 BEGIN
- IF p_delta = 0 THEN
-  RAISE EXCEPTION 'Delta cannot be zero';
- END IF;
- IF p_reason NOT IN ('initial', 'adjust', 'loss', 'destruction') THEN
-  RAISE EXCEPTION 'Invalid adjustment reason: %', p_reason;
- END IF;
- SELECT organization_id INTO v_org_id
-  FROM public.quartermaster_inventory WHERE id = p_inventory_id FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Inventory % not found', p_inventory_id;
- END IF;
- IF p_delta < 0 THEN
-  SELECT v.quantity_on_hand INTO v_on_hand FROM public.v_qm_inventory_with_qty v WHERE v.id = p_inventory_id;
-  IF coalesce(v_on_hand, 0)::bigint + p_delta < 0 THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'There is not enough of this on hand.', DETAIL = p_inventory_id::text;
-  END IF;
- END IF;
- INSERT INTO public.quartermaster_inventory_movements
-  (organization_id, inventory_id, delta, reason, actor_user_id, notes)
- VALUES
-  (v_org_id, p_inventory_id, p_delta, p_reason, p_actor_id, p_notes)
- RETURNING id INTO v_new_id;
- RETURN v_new_id;
+IF p_delta=0 THEN
+RAISE EXCEPTION 'Delta cannot be zero';
+END IF;
+IF p_reason NOT IN('initial','adjust','loss','destruction')THEN
+RAISE EXCEPTION 'Invalid adjustment reason: %',p_reason;
+END IF;
+SELECT organization_id INTO v_org_id
+FROM public.quartermaster_inventory WHERE id=p_inventory_id FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Inventory % not found',p_inventory_id;
+END IF;
+IF p_delta < 0 THEN
+SELECT v.quantity_on_hand INTO v_on_hand FROM public.v_qm_inventory_with_qty v WHERE v.id=p_inventory_id;
+IF coalesce(v_on_hand,0)::bigint + p_delta < 0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='There is not enough of this on hand.',DETAIL=p_inventory_id::text;
+END IF;
+END IF;
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,notes)
+VALUES
+(v_org_id,p_inventory_id,p_delta,p_reason,p_actor_id,p_notes)
+RETURNING id INTO v_new_id;
+RETURN v_new_id;
 END;
 $$;
 
 CREATE FUNCTION qm_catalog_platform_readonly_trg() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF (TG_OP = 'DELETE' AND OLD.source = 'platform')
-  OR (TG_OP = 'UPDATE' AND OLD.source = 'platform') THEN
-  IF current_user NOT IN ('service_role', 'postgres', 'supabase_admin') THEN
-   RAISE EXCEPTION 'Platform catalog rows are read-only (caller=%)', current_user
-    USING ERRCODE = 'insufficient_privilege';
-  END IF;
- END IF;
- IF TG_OP = 'DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+IF(TG_OP='DELETE' AND OLD.source='platform')
+OR(TG_OP='UPDATE' AND OLD.source='platform')THEN
+IF current_user NOT IN('service_role','postgres','supabase_admin')THEN
+RAISE EXCEPTION 'Platform catalog rows are read-only (caller=%)',current_user
+USING ERRCODE='insufficient_privilege';
+END IF;
+END IF;
+IF TG_OP='DELETE' THEN RETURN OLD;ELSE RETURN NEW;END IF;
 END;
 $$;
 
 CREATE FUNCTION qm_fulfil_issuance(p_issuance_id bigint, p_actor_id int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_inv_id bigint;
- v_org_id uuid;
- v_qty integer;
- v_rows integer;
- v_on_hand integer;
- v_held integer;
+v_inv_id bigint;
+v_org_id uuid;
+v_qty integer;
+v_rows integer;
+v_on_hand integer;
+v_held integer;
 BEGIN
- SELECT inventory_id, organization_id, quantity
-  INTO v_inv_id, v_org_id, v_qty
-  FROM public.quartermaster_issuances
-  WHERE id = p_issuance_id;
- IF v_inv_id IS NULL THEN RETURN 0; END IF;
- PERFORM 1 FROM public.quartermaster_inventory WHERE id = v_inv_id FOR UPDATE;
- IF EXISTS (SELECT 1 FROM public.quartermaster_issuances x WHERE x.id = p_issuance_id AND x.status = 'requested') THEN
-  SELECT v.quantity_on_hand, v.quantity_held INTO v_on_hand, v_held
-   FROM public.v_qm_inventory_with_qty v WHERE v.id = v_inv_id;
-  IF coalesce(v_on_hand, 0) < v_qty THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'There is not enough of this on hand.', DETAIL = v_inv_id::text;
-  END IF;
-  IF v_on_hand - coalesce(v_held, 0) < v_qty THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'Some of this is sold and held for a buyer.', DETAIL = v_inv_id::text;
-  END IF;
- END IF;
- UPDATE public.quartermaster_issuances
-  SET status = 'active',
-   issued_by_user_id = p_actor_id,
-   issued_at = now(),
-   updated_at = now()
-  WHERE id = p_issuance_id AND status = 'requested';
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- IF v_rows = 0 THEN RETURN 0; END IF;
- INSERT INTO public.quartermaster_inventory_movements
-  (organization_id, inventory_id, delta, reason, actor_user_id, related_issuance_id)
- VALUES
-  (v_org_id, v_inv_id, -v_qty, 'issue', p_actor_id, p_issuance_id);
- RETURN 1;
+SELECT inventory_id,organization_id,quantity
+INTO v_inv_id,v_org_id,v_qty
+FROM public.quartermaster_issuances
+WHERE id=p_issuance_id;
+IF v_inv_id IS NULL THEN RETURN 0;END IF;
+PERFORM 1 FROM public.quartermaster_inventory WHERE id=v_inv_id FOR UPDATE;
+IF EXISTS(SELECT 1 FROM public.quartermaster_issuances x WHERE x.id=p_issuance_id AND x.status='requested')THEN
+SELECT v.quantity_on_hand,v.quantity_held INTO v_on_hand,v_held
+FROM public.v_qm_inventory_with_qty v WHERE v.id=v_inv_id;
+IF coalesce(v_on_hand,0)< v_qty THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='There is not enough of this on hand.',DETAIL=v_inv_id::text;
+END IF;
+IF v_on_hand - coalesce(v_held,0)< v_qty THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='Some of this is sold and held for a buyer.',DETAIL=v_inv_id::text;
+END IF;
+END IF;
+UPDATE public.quartermaster_issuances
+SET status='active',
+issued_by_user_id=p_actor_id,
+issued_at=now(),
+updated_at=now()
+WHERE id=p_issuance_id AND status='requested';
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+IF v_rows=0 THEN RETURN 0;END IF;
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,related_issuance_id)
+VALUES
+(v_org_id,v_inv_id,-v_qty,'issue',p_actor_id,p_issuance_id);
+RETURN 1;
 END;
 $$;
 
 CREATE FUNCTION qm_issue_bulk(p_issued_to int, p_due_back_at timestamptz, p_actor_id int, p_notes text, p_operation_uuid uuid, p_lines jsonb) RETURNS bigint[] LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_line jsonb;
- v_inventory_id bigint;
- v_quantity integer;
- v_ids bigint[] := ARRAY[]::bigint[];
+v_line jsonb;
+v_inventory_id bigint;
+v_quantity integer;
+v_ids bigint[]:=ARRAY[]::bigint[];
 BEGIN
- IF p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) = 0 THEN
-  RAISE EXCEPTION 'Lines must be a non-empty JSON array';
- END IF;
- FOR v_line IN SELECT * FROM jsonb_array_elements(p_lines)
- LOOP
-  v_inventory_id := NULLIF(v_line->>'inventory_id', '')::bigint;
-  v_quantity := NULLIF(v_line->>'quantity', '')::integer;
-  IF v_inventory_id IS NULL THEN RAISE EXCEPTION 'Each line needs inventory_id'; END IF;
-  IF v_quantity IS NULL THEN RAISE EXCEPTION 'Each line needs quantity'; END IF;
-  v_ids := array_append(v_ids, public.qm_issue_direct(
-   v_inventory_id, p_issued_to, v_quantity, p_due_back_at, p_actor_id, p_notes, p_operation_uuid));
- END LOOP;
- RETURN v_ids;
+IF p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
+RAISE EXCEPTION 'Lines must be a non-empty JSON array';
+END IF;
+FOR v_line IN SELECT * FROM jsonb_array_elements(p_lines)
+LOOP
+v_inventory_id:=NULLIF(v_line->>'inventory_id','')::bigint;
+v_quantity:=NULLIF(v_line->>'quantity','')::integer;
+IF v_inventory_id IS NULL THEN RAISE EXCEPTION 'Each line needs inventory_id';END IF;
+IF v_quantity IS NULL THEN RAISE EXCEPTION 'Each line needs quantity';END IF;
+v_ids:=array_append(v_ids,public.qm_issue_direct(
+v_inventory_id,p_issued_to,v_quantity,p_due_back_at,p_actor_id,p_notes,p_operation_uuid));
+END LOOP;
+RETURN v_ids;
 END
 $$;
 
 CREATE FUNCTION qm_issue_direct(p_inventory_id bigint, p_issued_to int, p_quantity int, p_due_back_at timestamptz, p_actor_id int, p_notes text, p_operation_uuid uuid) RETURNS bigint LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_org_id uuid;
- v_issuance_id bigint;
- v_on_hand integer;
- v_held integer;
+v_org_id uuid;
+v_issuance_id bigint;
+v_on_hand integer;
+v_held integer;
 BEGIN
- IF p_quantity IS NULL OR p_quantity <= 0 THEN
-  RAISE EXCEPTION 'Quantity must be positive';
- END IF;
- SELECT i.organization_id INTO v_org_id
-  FROM public.quartermaster_inventory i
-  WHERE i.id = p_inventory_id
-  FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Inventory % not found', p_inventory_id;
- END IF;
- SELECT v.quantity_on_hand, v.quantity_held INTO v_on_hand, v_held
-  FROM public.v_qm_inventory_with_qty v WHERE v.id = p_inventory_id;
- IF coalesce(v_on_hand, 0) < p_quantity THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'There is not enough of this on hand.', DETAIL = p_inventory_id::text;
- END IF;
- IF v_on_hand - coalesce(v_held, 0) < p_quantity THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'Some of this is sold and held for a buyer.', DETAIL = p_inventory_id::text;
- END IF;
- INSERT INTO public.quartermaster_issuances
-  (organization_id, inventory_id, issued_to_user_id, quantity, status,
-   requested_at, issued_at, due_back_at, issued_by_user_id, notes, operation_uuid)
- VALUES
-  (v_org_id, p_inventory_id, p_issued_to, p_quantity, 'active',
-   now(), now(), p_due_back_at, p_actor_id, p_notes, p_operation_uuid)
- RETURNING id INTO v_issuance_id;
- INSERT INTO public.quartermaster_inventory_movements
-  (organization_id, inventory_id, delta, reason, actor_user_id, related_issuance_id)
- VALUES
-  (v_org_id, p_inventory_id, -p_quantity, 'issue', p_actor_id, v_issuance_id);
- RETURN v_issuance_id;
+IF p_quantity IS NULL OR p_quantity<=0 THEN
+RAISE EXCEPTION 'Quantity must be positive';
+END IF;
+SELECT i.organization_id INTO v_org_id
+FROM public.quartermaster_inventory i
+WHERE i.id=p_inventory_id
+FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Inventory % not found',p_inventory_id;
+END IF;
+SELECT v.quantity_on_hand,v.quantity_held INTO v_on_hand,v_held
+FROM public.v_qm_inventory_with_qty v WHERE v.id=p_inventory_id;
+IF coalesce(v_on_hand,0)< p_quantity THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='There is not enough of this on hand.',DETAIL=p_inventory_id::text;
+END IF;
+IF v_on_hand - coalesce(v_held,0)< p_quantity THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='Some of this is sold and held for a buyer.',DETAIL=p_inventory_id::text;
+END IF;
+INSERT INTO public.quartermaster_issuances
+(organization_id,inventory_id,issued_to_user_id,quantity,status,
+requested_at,issued_at,due_back_at,issued_by_user_id,notes,operation_uuid)
+VALUES
+(v_org_id,p_inventory_id,p_issued_to,p_quantity,'active',
+now(),now(),p_due_back_at,p_actor_id,p_notes,p_operation_uuid)
+RETURNING id INTO v_issuance_id;
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,related_issuance_id)
+VALUES
+(v_org_id,p_inventory_id,-p_quantity,'issue',p_actor_id,v_issuance_id);
+RETURN v_issuance_id;
 END
 $$;
 
 CREATE FUNCTION qm_issue_unit_ask(p_org uuid, p_ask uuid, p_actor int, p_members int[], p_now timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_unit integer;
- v_status text;
- v_op uuid;
- v_due timestamptz;
- v_members integer[];
- v_count integer;
- v_lines jsonb;
- v_line record;
- v_on_hand integer;
- v_member integer;
- v_ids bigint[] := ARRAY[]::bigint[];
+v_unit integer;
+v_status text;
+v_op uuid;
+v_due timestamptz;
+v_members integer[];
+v_count integer;
+v_lines jsonb;
+v_line record;
+v_on_hand integer;
+v_member integer;
+v_ids bigint[]:=ARRAY[]::bigint[];
 BEGIN
- SELECT a.unit_id, a.status, a.operation_uuid, a.due_back_at
-  INTO v_unit, v_status, v_op, v_due
-  FROM public.qm_unit_asks a
-  WHERE a.id = p_ask AND a.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND OR v_status <> 'requested' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'unit_ask_not_open';
- END IF;
- SELECT coalesce(array_agg(x.m ORDER BY x.m), ARRAY[]::integer[]) INTO v_members
-  FROM (SELECT DISTINCT m FROM unnest(p_members) AS t(m) WHERE m IS NOT NULL) x;
- IF cardinality(v_members) = 0 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'unit_ask_no_members';
- END IF;
- PERFORM 1
-  FROM public.users u
-  WHERE u.id = ANY (v_members) AND u.organization_id = p_org AND u.unit_id = v_unit
-  AND u.deleted_at IS NULL AND u.departed_at IS NULL
-  ORDER BY u.id
-  FOR SHARE;
- GET DIAGNOSTICS v_count = ROW_COUNT;
- IF v_count <> cardinality(v_members) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'unit_ask_member_moved';
- END IF;
- SELECT jsonb_agg(jsonb_build_object('inventory_id', l.inventory_id, 'quantity', l.quantity_each) ORDER BY l.inventory_id)
-  INTO v_lines
-  FROM public.qm_unit_ask_lines l
-  WHERE l.ask_id = p_ask AND l.organization_id = p_org;
- IF v_lines IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'unit_ask_no_lines';
- END IF;
- FOR v_line IN
-  SELECT l.inventory_id, l.quantity_each, i.is_archived
-   FROM public.qm_unit_ask_lines l
-   JOIN public.quartermaster_inventory i ON i.id = l.inventory_id AND i.organization_id = l.organization_id
-   WHERE l.ask_id = p_ask AND l.organization_id = p_org
-   ORDER BY l.inventory_id
-   FOR UPDATE OF i
- LOOP
-  SELECT v.quantity_on_hand INTO v_on_hand
-   FROM public.v_qm_inventory_with_qty v WHERE v.id = v_line.inventory_id;
-  IF v_line.is_archived OR coalesce(v_on_hand, 0) < v_line.quantity_each * cardinality(v_members) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'unit_ask_short', DETAIL = v_line.inventory_id::text;
-  END IF;
- END LOOP;
- FOREACH v_member IN ARRAY v_members LOOP
-  v_ids := v_ids || public.qm_issue_bulk(v_member, v_due, p_actor, NULL::text, v_op, v_lines);
- END LOOP;
- UPDATE public.quartermaster_issuances
-  SET unit_ask_id = p_ask
-  WHERE organization_id = p_org AND id = ANY (v_ids);
- UPDATE public.qm_unit_asks
-  SET status = 'issued', decided_by = p_actor, decided_at = coalesce(p_now, now()), updated_at = coalesce(p_now, now())
-  WHERE id = p_ask AND organization_id = p_org;
- RETURN jsonb_build_object('members', to_jsonb(v_members), 'issuances', to_jsonb(v_ids));
+SELECT a.unit_id,a.status,a.operation_uuid,a.due_back_at
+INTO v_unit,v_status,v_op,v_due
+FROM public.qm_unit_asks a
+WHERE a.id=p_ask AND a.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND OR v_status<>'requested' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='unit_ask_not_open';
+END IF;
+SELECT coalesce(array_agg(x.m ORDER BY x.m),ARRAY[]::integer[])INTO v_members
+FROM(SELECT DISTINCT m FROM unnest(p_members)AS t(m)WHERE m IS NOT NULL)x;
+IF cardinality(v_members)=0 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='unit_ask_no_members';
+END IF;
+PERFORM 1
+FROM public.users u
+WHERE u.id=ANY(v_members)AND u.organization_id=p_org AND u.unit_id=v_unit
+AND u.deleted_at IS NULL AND u.departed_at IS NULL
+ORDER BY u.id
+FOR SHARE;
+GET DIAGNOSTICS v_count=ROW_COUNT;
+IF v_count<>cardinality(v_members)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='unit_ask_member_moved';
+END IF;
+SELECT jsonb_agg(jsonb_build_object('inventory_id',l.inventory_id,'quantity',l.quantity_each)ORDER BY l.inventory_id)
+INTO v_lines
+FROM public.qm_unit_ask_lines l
+WHERE l.ask_id=p_ask AND l.organization_id=p_org;
+IF v_lines IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='unit_ask_no_lines';
+END IF;
+FOR v_line IN
+SELECT l.inventory_id,l.quantity_each,i.is_archived
+FROM public.qm_unit_ask_lines l
+JOIN public.quartermaster_inventory i ON i.id=l.inventory_id AND i.organization_id=l.organization_id
+WHERE l.ask_id=p_ask AND l.organization_id=p_org
+ORDER BY l.inventory_id
+FOR UPDATE OF i
+LOOP
+SELECT v.quantity_on_hand INTO v_on_hand
+FROM public.v_qm_inventory_with_qty v WHERE v.id=v_line.inventory_id;
+IF v_line.is_archived OR coalesce(v_on_hand,0)< v_line.quantity_each * cardinality(v_members)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='unit_ask_short',DETAIL=v_line.inventory_id::text;
+END IF;
+END LOOP;
+FOREACH v_member IN ARRAY v_members LOOP
+v_ids:=v_ids||public.qm_issue_bulk(v_member,v_due,p_actor,NULL::text,v_op,v_lines);
+END LOOP;
+UPDATE public.quartermaster_issuances
+SET unit_ask_id=p_ask
+WHERE organization_id=p_org AND id=ANY(v_ids);
+UPDATE public.qm_unit_asks
+SET status='issued',decided_by=p_actor,decided_at=coalesce(p_now,now()),updated_at=coalesce(p_now,now())
+WHERE id=p_ask AND organization_id=p_org;
+RETURN jsonb_build_object('members',to_jsonb(v_members),'issuances',to_jsonb(v_ids));
 END
 $$;
 
 CREATE FUNCTION qm_merge_and_archive(p_source_id bigint, p_sibling_id bigint, p_actor_id int) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_org_id uuid;
- v_archived boolean;
- v_on_hand integer;
- v_open_count integer;
- v_moved integer := 0;
- v_merged boolean := false;
+v_org_id uuid;
+v_archived boolean;
+v_on_hand integer;
+v_open_count integer;
+v_moved integer:=0;
+v_merged boolean:=false;
 BEGIN
- SELECT organization_id, is_archived
-  INTO v_org_id, v_archived
-  FROM public.quartermaster_inventory
-  WHERE id = p_source_id
-  FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Inventory % not found', p_source_id;
- END IF;
- IF v_archived THEN
-  RETURN jsonb_build_object('archived', true, 'merged', false, 'movedQuantity', 0, 'siblingId', NULL);
- END IF;
- SELECT count(*) INTO v_open_count
-  FROM public.quartermaster_issuances
-  WHERE inventory_id = p_source_id
-  AND status IN ('requested', 'active');
- IF v_open_count > 0 THEN
-  RAISE EXCEPTION 'Inventory % has outstanding issuances', p_source_id;
- END IF;
- IF p_sibling_id IS NOT NULL THEN
-  IF p_sibling_id = p_source_id THEN
-   RAISE EXCEPTION 'Sibling must differ from source';
-  END IF;
-  PERFORM 1
-   FROM public.quartermaster_inventory
-   WHERE id = p_sibling_id
-   AND organization_id = v_org_id
-   AND is_archived = false
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   p_sibling_id := NULL;
-  END IF;
- END IF;
- SELECT COALESCE(SUM(delta), 0) INTO v_on_hand
-  FROM public.quartermaster_inventory_movements
-  WHERE inventory_id = p_source_id;
- IF p_sibling_id IS NOT NULL AND v_on_hand <> 0 THEN
-  INSERT INTO public.quartermaster_inventory_movements
-   (organization_id, inventory_id, delta, reason, actor_user_id, notes)
-  VALUES
-   (v_org_id, p_source_id, -v_on_hand, 'adjust', p_actor_id,
-    'Merged into inventory #' || p_sibling_id || ' on removal');
-  INSERT INTO public.quartermaster_inventory_movements
-   (organization_id, inventory_id, delta, reason, actor_user_id, notes)
-  VALUES
-   (v_org_id, p_sibling_id, v_on_hand, 'adjust', p_actor_id,
-    'Merged from inventory #' || p_source_id || ' on removal');
-  v_moved := v_on_hand;
-  v_merged := true;
- END IF;
- UPDATE public.quartermaster_inventory
-  SET is_archived = true, updated_at = now()
-  WHERE id = p_source_id;
- RETURN jsonb_build_object(
-  'archived', true,
-  'merged', v_merged,
-  'movedQuantity', v_moved,
-  'siblingId', p_sibling_id
- );
+SELECT organization_id,is_archived
+INTO v_org_id,v_archived
+FROM public.quartermaster_inventory
+WHERE id=p_source_id
+FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Inventory % not found',p_source_id;
+END IF;
+IF v_archived THEN
+RETURN jsonb_build_object('archived',true,'merged',false,'movedQuantity',0,'siblingId',NULL);
+END IF;
+SELECT count(*)INTO v_open_count
+FROM public.quartermaster_issuances
+WHERE inventory_id=p_source_id
+AND status IN('requested','active');
+IF v_open_count > 0 THEN
+RAISE EXCEPTION 'Inventory % has outstanding issuances',p_source_id;
+END IF;
+IF p_sibling_id IS NOT NULL THEN
+IF p_sibling_id=p_source_id THEN
+RAISE EXCEPTION 'Sibling must differ from source';
+END IF;
+PERFORM 1
+FROM public.quartermaster_inventory
+WHERE id=p_sibling_id
+AND organization_id=v_org_id
+AND is_archived=false
+FOR UPDATE;
+IF NOT FOUND THEN
+p_sibling_id:=NULL;
+END IF;
+END IF;
+SELECT COALESCE(SUM(delta),0)INTO v_on_hand
+FROM public.quartermaster_inventory_movements
+WHERE inventory_id=p_source_id;
+IF p_sibling_id IS NOT NULL AND v_on_hand<>0 THEN
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,notes)
+VALUES
+(v_org_id,p_source_id,-v_on_hand,'adjust',p_actor_id,
+'Merged into inventory #'||p_sibling_id||' on removal');
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,notes)
+VALUES
+(v_org_id,p_sibling_id,v_on_hand,'adjust',p_actor_id,
+'Merged from inventory #'||p_source_id||' on removal');
+v_moved:=v_on_hand;
+v_merged:=true;
+END IF;
+UPDATE public.quartermaster_inventory
+SET is_archived=true,updated_at=now()
+WHERE id=p_source_id;
+RETURN jsonb_build_object(
+'archived',true,
+'merged',v_merged,
+'movedQuantity',v_moved,
+'siblingId',p_sibling_id
+);
 END;
 $$;
 
 CREATE FUNCTION qm_overview_stats(p_org_id uuid) RETURNS TABLE(total_items bigint, items_on_issue bigint, distinct_skus bigint, pending_requests bigint, overdue_count bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- RETURN QUERY
- SELECT
-  COALESCE((
-   SELECT SUM(m.delta)::bigint
-   FROM public.quartermaster_inventory_movements m
-   JOIN public.quartermaster_inventory i ON i.id = m.inventory_id
-   WHERE i.organization_id = p_org_id AND i.is_archived = false
-  ), 0) AS total_items,
-  COALESCE((
-   SELECT SUM(quantity)::bigint
-   FROM public.quartermaster_issuances
-   WHERE organization_id = p_org_id AND status = 'active'
-  ), 0) AS items_on_issue,
-  (
-   SELECT COUNT(*)::bigint
-   FROM public.quartermaster_inventory
-   WHERE organization_id = p_org_id AND is_archived = false
-  ) AS distinct_skus,
-  (
-   SELECT COUNT(*)::bigint
-   FROM public.quartermaster_issuances
-   WHERE organization_id = p_org_id AND status = 'requested'
-  ) AS pending_requests,
-  (
-   SELECT COUNT(*)::bigint
-   FROM public.quartermaster_issuances
-   WHERE organization_id = p_org_id
-    AND status = 'active'
-    AND due_back_at IS NOT NULL
-    AND due_back_at < now()
-  ) AS overdue_count;
+RETURN QUERY
+SELECT
+COALESCE((
+SELECT SUM(m.delta)::bigint
+FROM public.quartermaster_inventory_movements m
+JOIN public.quartermaster_inventory i ON i.id=m.inventory_id
+WHERE i.organization_id=p_org_id AND i.is_archived=false
+),0)AS total_items,
+COALESCE((
+SELECT SUM(quantity)::bigint
+FROM public.quartermaster_issuances
+WHERE organization_id=p_org_id AND status='active'
+),0)AS items_on_issue,
+(
+SELECT COUNT(*)::bigint
+FROM public.quartermaster_inventory
+WHERE organization_id=p_org_id AND is_archived=false
+)AS distinct_skus,
+(
+SELECT COUNT(*)::bigint
+FROM public.quartermaster_issuances
+WHERE organization_id=p_org_id AND status='requested'
+)AS pending_requests,
+(
+SELECT COUNT(*)::bigint
+FROM public.quartermaster_issuances
+WHERE organization_id=p_org_id
+AND status='active'
+AND due_back_at IS NOT NULL
+AND due_back_at < now()
+)AS overdue_count;
 END;
 $$;
 
 CREATE FUNCTION qm_record_counts(p_org uuid, p_user_ids int[]) RETURNS TABLE(user_id int, era int, on_time bigint, late bigint, damaged bigint, written_off bigint, wiped bigint, holding bigint, overdue bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_user_ids IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'qm_record_counts: an argument is missing';
- END IF;
- IF cardinality(p_user_ids) > 200 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'qm_record_counts: at most 200 members';
- END IF;
- RETURN QUERY
- WITH eras AS (
-  SELECT e.number, e.started_at
-   FROM public.org_eras e
-   WHERE e.organization_id = p_org AND e.reversed_at IS NULL
- ), issued AS (
-  SELECT x.issued_to_user_id AS uid, x.status, x.outcome, x.due_back_at,
-    COALESCE((SELECT max(e.number) FROM eras e WHERE e.started_at <= x.issued_at), 1) AS era_no
-   FROM public.quartermaster_issuances x
-   WHERE x.organization_id = p_org
-   AND x.issued_to_user_id = ANY (p_user_ids)
-   AND x.issued_at IS NOT NULL
- )
- SELECT i.uid, i.era_no,
-   count(*) FILTER (WHERE i.outcome = 'returned_on_time'),
-   count(*) FILTER (WHERE i.outcome = 'returned_late'),
-   count(*) FILTER (WHERE i.outcome = 'returned_damaged'),
-   count(*) FILTER (WHERE i.outcome IN ('lost', 'destroyed_in_action')),
-   count(*) FILTER (WHERE i.status = 'wiped'),
-   count(*) FILTER (WHERE i.status = 'active'),
-   count(*) FILTER (WHERE i.status = 'active' AND i.due_back_at IS NOT NULL AND i.due_back_at < now())
-  FROM issued i
-  GROUP BY i.uid, i.era_no
-  ORDER BY i.uid, i.era_no;
+IF p_org IS NULL OR p_user_ids IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='qm_record_counts: an argument is missing';
+END IF;
+IF cardinality(p_user_ids)> 200 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='qm_record_counts: at most 200 members';
+END IF;
+RETURN QUERY
+WITH eras AS(
+SELECT e.number,e.started_at
+FROM public.org_eras e
+WHERE e.organization_id=p_org AND e.reversed_at IS NULL
+),issued AS(
+SELECT x.issued_to_user_id AS uid,x.status,x.outcome,x.due_back_at,
+COALESCE((SELECT max(e.number)FROM eras e WHERE e.started_at<=x.issued_at),1)AS era_no
+FROM public.quartermaster_issuances x
+WHERE x.organization_id=p_org
+AND x.issued_to_user_id=ANY(p_user_ids)
+AND x.issued_at IS NOT NULL
+)
+SELECT i.uid,i.era_no,
+count(*)FILTER(WHERE i.outcome='returned_on_time'),
+count(*)FILTER(WHERE i.outcome='returned_late'),
+count(*)FILTER(WHERE i.outcome='returned_damaged'),
+count(*)FILTER(WHERE i.outcome IN('lost','destroyed_in_action')),
+count(*)FILTER(WHERE i.status='wiped'),
+count(*)FILTER(WHERE i.status='active'),
+count(*)FILTER(WHERE i.status='active' AND i.due_back_at IS NOT NULL AND i.due_back_at < now())
+FROM issued i
+GROUP BY i.uid,i.era_no
+ORDER BY i.uid,i.era_no;
 END
 $$;
 
 CREATE FUNCTION qm_return_bulk(p_actor_id int, p_notes text, p_lines jsonb) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_line jsonb;
- v_iss_id bigint;
- v_qty integer;
- v_outcome text;
- v_count integer := 0;
- v_result integer;
+v_line jsonb;
+v_iss_id bigint;
+v_qty integer;
+v_outcome text;
+v_count integer:=0;
+v_result integer;
 BEGIN
- IF p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) = 0 THEN
-  RAISE EXCEPTION 'Lines must be a non-empty JSON array';
- END IF;
- FOR v_line IN SELECT * FROM jsonb_array_elements(p_lines)
- LOOP
-  v_iss_id := NULLIF(v_line->>'issuance_id', '')::bigint;
-  v_qty := NULLIF(v_line->>'returned_quantity', '')::integer;
-  v_outcome := v_line->>'outcome';
-  IF v_iss_id IS NULL THEN RAISE EXCEPTION 'Each line needs issuance_id'; END IF;
-  IF v_qty IS NULL THEN RAISE EXCEPTION 'Each line needs returned_quantity'; END IF;
-  IF v_outcome IS NULL OR v_outcome = '' THEN RAISE EXCEPTION 'Each line needs outcome'; END IF;
-  v_result := public.qm_return_issuance(v_iss_id, v_qty, v_outcome, p_actor_id, p_notes);
-  v_count := v_count + v_result;
- END LOOP;
- RETURN v_count;
+IF p_lines IS NULL OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
+RAISE EXCEPTION 'Lines must be a non-empty JSON array';
+END IF;
+FOR v_line IN SELECT * FROM jsonb_array_elements(p_lines)
+LOOP
+v_iss_id:=NULLIF(v_line->>'issuance_id','')::bigint;
+v_qty:=NULLIF(v_line->>'returned_quantity','')::integer;
+v_outcome:=v_line->>'outcome';
+IF v_iss_id IS NULL THEN RAISE EXCEPTION 'Each line needs issuance_id';END IF;
+IF v_qty IS NULL THEN RAISE EXCEPTION 'Each line needs returned_quantity';END IF;
+IF v_outcome IS NULL OR v_outcome='' THEN RAISE EXCEPTION 'Each line needs outcome';END IF;
+v_result:=public.qm_return_issuance(v_iss_id,v_qty,v_outcome,p_actor_id,p_notes);
+v_count:=v_count + v_result;
+END LOOP;
+RETURN v_count;
 END;
 $$;
 
 CREATE FUNCTION qm_return_issuance(p_issuance_id bigint, p_returned_qty int, p_outcome text, p_actor_id int, p_notes text) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_inv_id bigint;
- v_org_id uuid;
- v_qty integer;
- v_rows integer;
+v_inv_id bigint;
+v_org_id uuid;
+v_qty integer;
+v_rows integer;
 BEGIN
- IF p_outcome NOT IN ('returned_on_time', 'returned_late', 'returned_damaged') THEN
-  RAISE EXCEPTION 'Invalid return outcome: %', p_outcome;
- END IF;
- SELECT inventory_id, organization_id, quantity
-  INTO v_inv_id, v_org_id, v_qty
-  FROM public.quartermaster_issuances
-  WHERE id = p_issuance_id;
- IF v_inv_id IS NULL THEN RETURN 0; END IF;
- IF p_returned_qty IS NULL OR p_returned_qty < 0 OR p_returned_qty > v_qty THEN
-  RAISE EXCEPTION 'Returned quantity % is outside issued range [0, %]', p_returned_qty, v_qty;
- END IF;
- PERFORM 1 FROM public.quartermaster_inventory WHERE id = v_inv_id FOR UPDATE;
- UPDATE public.quartermaster_issuances
-  SET status = 'returned',
-   returned_at = now(),
-   returned_quantity = p_returned_qty,
-   outcome = p_outcome,
-   closed_by_user_id = p_actor_id,
-   notes = CASE WHEN p_notes IS NOT NULL AND p_notes <> ''
-         THEN COALESCE(notes, '') ||
-           CASE WHEN notes IS NOT NULL AND notes <> '' THEN E'\n' ELSE '' END ||
-           '[return] ' || p_notes
-         ELSE notes END,
-   updated_at = now()
-  WHERE id = p_issuance_id AND status = 'active';
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- IF v_rows = 0 THEN RETURN 0; END IF;
- IF p_returned_qty > 0 THEN
-  INSERT INTO public.quartermaster_inventory_movements
-   (organization_id, inventory_id, delta, reason, actor_user_id, related_issuance_id)
-  VALUES
-   (v_org_id, v_inv_id, p_returned_qty, 'return', p_actor_id, p_issuance_id);
- END IF;
- RETURN 1;
+IF p_outcome NOT IN('returned_on_time','returned_late','returned_damaged')THEN
+RAISE EXCEPTION 'Invalid return outcome: %',p_outcome;
+END IF;
+SELECT inventory_id,organization_id,quantity
+INTO v_inv_id,v_org_id,v_qty
+FROM public.quartermaster_issuances
+WHERE id=p_issuance_id;
+IF v_inv_id IS NULL THEN RETURN 0;END IF;
+IF p_returned_qty IS NULL OR p_returned_qty < 0 OR p_returned_qty > v_qty THEN
+RAISE EXCEPTION 'Returned quantity % is outside issued range [0, %]',p_returned_qty,v_qty;
+END IF;
+PERFORM 1 FROM public.quartermaster_inventory WHERE id=v_inv_id FOR UPDATE;
+UPDATE public.quartermaster_issuances
+SET status='returned',
+returned_at=now(),
+returned_quantity=p_returned_qty,
+outcome=p_outcome,
+closed_by_user_id=p_actor_id,
+notes=CASE WHEN p_notes IS NOT NULL AND p_notes<>''
+THEN COALESCE(notes,'')||
+CASE WHEN notes IS NOT NULL AND notes<>'' THEN E'\n' ELSE '' END||
+'[return] '||p_notes
+ELSE notes END,
+updated_at=now()
+WHERE id=p_issuance_id AND status='active';
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+IF v_rows=0 THEN RETURN 0;END IF;
+IF p_returned_qty > 0 THEN
+INSERT INTO public.quartermaster_inventory_movements
+(organization_id,inventory_id,delta,reason,actor_user_id,related_issuance_id)
+VALUES
+(v_org_id,v_inv_id,p_returned_qty,'return',p_actor_id,p_issuance_id);
+END IF;
+RETURN 1;
 END;
 $$;
 
 CREATE FUNCTION qm_transfer_inventory(p_org uuid, p_source bigint, p_quantity int, p_to_place bigint, p_condition text, p_actor int) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_catalog bigint;
- v_custom text;
- v_place bigint;
- v_cond text;
- v_archived boolean;
- v_to_cond text;
- v_place_off timestamptz;
- v_on_hand integer;
- v_held integer;
- v_target bigint;
- v_created boolean := false;
+v_catalog bigint;
+v_custom text;
+v_place bigint;
+v_cond text;
+v_archived boolean;
+v_to_cond text;
+v_place_off timestamptz;
+v_on_hand integer;
+v_held integer;
+v_target bigint;
+v_created boolean:=false;
 BEGIN
- IF p_org IS NULL OR p_source IS NULL OR p_quantity IS NULL OR p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'qm_transfer_inventory: p_org, p_source, p_quantity and p_actor are required';
- END IF;
- IF p_quantity < 1 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'qm_transfer_inventory: p_quantity is a whole number from 1';
- END IF;
- IF p_condition IS NOT NULL AND p_condition NOT IN ('pristine', 'used', 'damaged', 'broken') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'qm_transfer_inventory: p_condition is not a condition';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'qm_transfer_inventory: p_actor is not a member of the org';
- END IF;
- SELECT i.catalog_id, i.custom_name, i.location_id, i.condition, coalesce(i.is_archived, false)
-  INTO v_catalog, v_custom, v_place, v_cond, v_archived
-  FROM public.quartermaster_inventory i
-  WHERE i.id = p_source AND i.organization_id = p_org
-  FOR UPDATE;
- IF NOT FOUND OR v_archived THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'line_gone';
- END IF;
- v_to_cond := coalesce(p_condition, v_cond);
- IF p_to_place IS NOT DISTINCT FROM v_place AND v_to_cond = v_cond THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'same_line';
- END IF;
- IF p_to_place IS NOT NULL THEN
-  SELECT p.archived_at INTO v_place_off
-   FROM public.quartermaster_locations p
-   WHERE p.id = p_to_place AND p.organization_id = p_org
-   FOR KEY SHARE;
-  IF NOT FOUND THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'place_gone';
-  END IF;
-  IF v_place_off IS NOT NULL THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'place_archived';
-  END IF;
- END IF;
- SELECT v.quantity_on_hand, v.quantity_held INTO v_on_hand, v_held
-  FROM public.v_qm_inventory_with_qty v WHERE v.id = p_source;
- IF p_quantity > coalesce(v_on_hand, 0) - 1 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'over_on_hand';
- END IF;
- IF coalesce(v_held, 0) > 0 AND v_on_hand - p_quantity < v_held THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'Some of this is sold and held for a buyer.';
- END IF;
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
-  'qm_line:' || p_org::text || ':' || coalesce(v_catalog::text, '') || ':' || coalesce(v_custom, '') || ':'
-  || coalesce(p_to_place::text, '') || ':' || v_to_cond, 0));
- SELECT i.id INTO v_target
-  FROM public.quartermaster_inventory i
-  WHERE i.organization_id = p_org
-  AND NOT coalesce(i.is_archived, false)
-  AND i.id <> p_source
-  AND i.catalog_id IS NOT DISTINCT FROM v_catalog
-  AND i.custom_name IS NOT DISTINCT FROM v_custom
-  AND i.location_id IS NOT DISTINCT FROM p_to_place
-  AND i.condition = v_to_cond
-  ORDER BY i.id
-  LIMIT 1
-  FOR UPDATE;
- IF v_target IS NULL THEN
-  INSERT INTO public.quartermaster_inventory (organization_id, catalog_id, custom_name, location_id, condition)
-  VALUES (p_org, v_catalog, v_custom, p_to_place, v_to_cond)
-  RETURNING id INTO v_target;
-  v_created := true;
- END IF;
- INSERT INTO public.quartermaster_inventory_movements (organization_id, inventory_id, delta, reason, actor_user_id)
- VALUES (p_org, p_source, -p_quantity, 'transfer', p_actor),
-   (p_org, v_target, p_quantity, 'transfer', p_actor);
- UPDATE public.quartermaster_inventory SET updated_at = now()
-  WHERE id IN (p_source, v_target) AND organization_id = p_org;
- RETURN jsonb_build_object('targetId', v_target, 'created', v_created, 'left', v_on_hand - p_quantity);
+IF p_org IS NULL OR p_source IS NULL OR p_quantity IS NULL OR p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='qm_transfer_inventory: p_org, p_source, p_quantity and p_actor are required';
+END IF;
+IF p_quantity < 1 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='qm_transfer_inventory: p_quantity is a whole number from 1';
+END IF;
+IF p_condition IS NOT NULL AND p_condition NOT IN('pristine','used','damaged','broken')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='qm_transfer_inventory: p_condition is not a condition';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='qm_transfer_inventory: p_actor is not a member of the org';
+END IF;
+SELECT i.catalog_id,i.custom_name,i.location_id,i.condition,coalesce(i.is_archived,false)
+INTO v_catalog,v_custom,v_place,v_cond,v_archived
+FROM public.quartermaster_inventory i
+WHERE i.id=p_source AND i.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND OR v_archived THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='line_gone';
+END IF;
+v_to_cond:=coalesce(p_condition,v_cond);
+IF p_to_place IS NOT DISTINCT FROM v_place AND v_to_cond=v_cond THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='same_line';
+END IF;
+IF p_to_place IS NOT NULL THEN
+SELECT p.archived_at INTO v_place_off
+FROM public.quartermaster_locations p
+WHERE p.id=p_to_place AND p.organization_id=p_org
+FOR KEY SHARE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='place_gone';
+END IF;
+IF v_place_off IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='place_archived';
+END IF;
+END IF;
+SELECT v.quantity_on_hand,v.quantity_held INTO v_on_hand,v_held
+FROM public.v_qm_inventory_with_qty v WHERE v.id=p_source;
+IF p_quantity > coalesce(v_on_hand,0)- 1 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='over_on_hand';
+END IF;
+IF coalesce(v_held,0)> 0 AND v_on_hand - p_quantity < v_held THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='Some of this is sold and held for a buyer.';
+END IF;
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+'qm_line:'||p_org::text||':'||coalesce(v_catalog::text,'')||':'||coalesce(v_custom,'')||':'
+||coalesce(p_to_place::text,'')||':'||v_to_cond,0));
+SELECT i.id INTO v_target
+FROM public.quartermaster_inventory i
+WHERE i.organization_id=p_org
+AND NOT coalesce(i.is_archived,false)
+AND i.id<>p_source
+AND i.catalog_id IS NOT DISTINCT FROM v_catalog
+AND i.custom_name IS NOT DISTINCT FROM v_custom
+AND i.location_id IS NOT DISTINCT FROM p_to_place
+AND i.condition=v_to_cond
+ORDER BY i.id
+LIMIT 1
+FOR UPDATE;
+IF v_target IS NULL THEN
+INSERT INTO public.quartermaster_inventory(organization_id,catalog_id,custom_name,location_id,condition)
+VALUES(p_org,v_catalog,v_custom,p_to_place,v_to_cond)
+RETURNING id INTO v_target;
+v_created:=true;
+END IF;
+INSERT INTO public.quartermaster_inventory_movements(organization_id,inventory_id,delta,reason,actor_user_id)
+VALUES(p_org,p_source,-p_quantity,'transfer',p_actor),
+(p_org,v_target,p_quantity,'transfer',p_actor);
+UPDATE public.quartermaster_inventory SET updated_at=now()
+WHERE id IN(p_source,v_target)AND organization_id=p_org;
+RETURN jsonb_build_object('targetId',v_target,'created',v_created,'left',v_on_hand - p_quantity);
 END
 $$;
 
 CREATE FUNCTION qm_write_off_issuance(p_issuance_id bigint, p_outcome text, p_actor_id int, p_notes text) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_rows integer;
+v_rows integer;
 BEGIN
- IF p_outcome NOT IN ('lost', 'destroyed_in_action') THEN
-  RAISE EXCEPTION 'Invalid write-off outcome: %', p_outcome;
- END IF;
- UPDATE public.quartermaster_issuances
-  SET status = 'written_off',
-   returned_at = now(),
-   returned_quantity = 0,
-   outcome = p_outcome,
-   closed_by_user_id = p_actor_id,
-   notes = CASE WHEN p_notes IS NOT NULL AND p_notes <> ''
-         THEN COALESCE(notes, '') ||
-           CASE WHEN notes IS NOT NULL AND notes <> '' THEN E'\n' ELSE '' END ||
-           '[write-off] ' || p_notes
-         ELSE notes END,
-   updated_at = now()
-  WHERE id = p_issuance_id AND status = 'active';
- GET DIAGNOSTICS v_rows = ROW_COUNT;
- RETURN v_rows;
+IF p_outcome NOT IN('lost','destroyed_in_action')THEN
+RAISE EXCEPTION 'Invalid write-off outcome: %',p_outcome;
+END IF;
+UPDATE public.quartermaster_issuances
+SET status='written_off',
+returned_at=now(),
+returned_quantity=0,
+outcome=p_outcome,
+closed_by_user_id=p_actor_id,
+notes=CASE WHEN p_notes IS NOT NULL AND p_notes<>''
+THEN COALESCE(notes,'')||
+CASE WHEN notes IS NOT NULL AND notes<>'' THEN E'\n' ELSE '' END||
+'[write-off] '||p_notes
+ELSE notes END,
+updated_at=now()
+WHERE id=p_issuance_id AND status='active';
+GET DIAGNOSTICS v_rows=ROW_COUNT;
+RETURN v_rows;
 END;
 $$;
 
 CREATE FUNCTION release_cron_lock(p_job_name text, p_worker_id text) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
- UPDATE public.cron_locks
-  SET locked_until = now(),
-   updated_at = now()
-  WHERE job_name = p_job_name
-  AND worker_id = p_worker_id;
+UPDATE public.cron_locks
+SET locked_until=now(),
+updated_at=now()
+WHERE job_name=p_job_name
+AND worker_id=p_worker_id;
 $$;
 
 CREATE FUNCTION settings_member_value(s settings) RETURNS jsonb LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT CASE
-  WHEN s.key = 'brandingConfig' AND jsonb_typeof(s.value) = 'object'
-   THEN (s.value - 'termsOfService' - 'termsOfServiceSet')
-     || jsonb_build_object('termsOfServiceSet',
-      coalesce(jsonb_typeof(s.value -> 'termsOfService') = 'string'
-         AND (s.value ->> 'termsOfService') ~ '[^\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]',
-         false))
-  ELSE s.value
- END
+SELECT CASE
+WHEN s.key='brandingConfig' AND jsonb_typeof(s.value)='object'
+THEN(s.value - 'termsOfService' - 'termsOfServiceSet')
+||jsonb_build_object('termsOfServiceSet',
+coalesce(jsonb_typeof(s.value -> 'termsOfService')='string'
+AND(s.value ->> 'termsOfService')~ '[^\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]',
+false))
+ELSE s.value
+END
 $$;
 
 CREATE FUNCTION settings_replace_if_unchanged(p_org uuid, p_key text, p_expected jsonb, p_next jsonb) RETURNS bool LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_key IS NULL OR p_expected IS NULL OR p_next IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'settings_replace_if_unchanged: an argument is missing';
- END IF;
- UPDATE public.settings s
-  SET value = p_next
-  WHERE s.organization_id = p_org
-  AND s.key = p_key
-  AND s.value = p_expected;
- RETURN FOUND;
+IF p_org IS NULL OR p_key IS NULL OR p_expected IS NULL OR p_next IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='settings_replace_if_unchanged: an argument is missing';
+END IF;
+UPDATE public.settings s
+SET value=p_next
+WHERE s.organization_id=p_org
+AND s.key=p_key
+AND s.value=p_expected;
+RETURN FOUND;
 END
 $$;
 
 CREATE FUNCTION structure_reorder(p_org uuid, p_kind text, p_ids int[], p_parent int DEFAULT NULL::int) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_set integer[];
- v_n integer;
+v_set integer[];
+v_n integer;
 BEGIN
- IF p_org IS NULL OR p_kind IS NULL OR p_ids IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'structure_reorder: an argument is missing';
- END IF;
- IF p_kind NOT IN ('ranks', 'units') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'structure_reorder: unknown kind';
- END IF;
- IF p_kind = 'ranks' AND p_parent IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'structure_reorder: a rank has no parent';
- END IF;
- IF p_kind = 'ranks' THEN
-  SELECT array_agg(s.id ORDER BY s.id) INTO v_set
-   FROM (SELECT r.id FROM public.ranks r WHERE r.organization_id = p_org ORDER BY r.id FOR UPDATE) s;
- ELSE
-  SELECT array_agg(s.id ORDER BY s.id) INTO v_set
-   FROM (SELECT u.id FROM public.units u
-     WHERE u.organization_id = p_org AND u.parent_unit_id IS NOT DISTINCT FROM p_parent
-     ORDER BY u.id FOR UPDATE) s;
- END IF;
- IF v_set IS NULL
-  OR cardinality(p_ids) <> cardinality(v_set)
-  OR array_position(p_ids, NULL) IS NOT NULL
-  OR (SELECT count(DISTINCT x) FROM unnest(p_ids) AS x) <> cardinality(p_ids)
-  OR NOT (p_ids <@ v_set AND v_set <@ p_ids) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'reorder_set_changed';
- END IF;
- IF p_kind = 'ranks' THEN
-  UPDATE public.ranks r
-   SET sort_order = 10 * o.ord
-   FROM unnest(p_ids) WITH ORDINALITY AS o(id, ord)
-   WHERE r.id = o.id AND r.organization_id = p_org;
- ELSE
-  UPDATE public.units u
-   SET sort_order = 10 * o.ord
-   FROM unnest(p_ids) WITH ORDINALITY AS o(id, ord)
-   WHERE u.id = o.id AND u.organization_id = p_org;
- END IF;
- GET DIAGNOSTICS v_n = ROW_COUNT;
- RETURN v_n;
+IF p_org IS NULL OR p_kind IS NULL OR p_ids IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='structure_reorder: an argument is missing';
+END IF;
+IF p_kind NOT IN('ranks','units')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='structure_reorder: unknown kind';
+END IF;
+IF p_kind='ranks' AND p_parent IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='structure_reorder: a rank has no parent';
+END IF;
+IF p_kind='ranks' THEN
+SELECT array_agg(s.id ORDER BY s.id)INTO v_set
+FROM(SELECT r.id FROM public.ranks r WHERE r.organization_id=p_org ORDER BY r.id FOR UPDATE)s;
+ELSE
+SELECT array_agg(s.id ORDER BY s.id)INTO v_set
+FROM(SELECT u.id FROM public.units u
+WHERE u.organization_id=p_org AND u.parent_unit_id IS NOT DISTINCT FROM p_parent
+ORDER BY u.id FOR UPDATE)s;
+END IF;
+IF v_set IS NULL
+OR cardinality(p_ids)<>cardinality(v_set)
+OR array_position(p_ids,NULL)IS NOT NULL
+OR(SELECT count(DISTINCT x)FROM unnest(p_ids)AS x)<>cardinality(p_ids)
+OR NOT(p_ids <@ v_set AND v_set <@ p_ids)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='reorder_set_changed';
+END IF;
+IF p_kind='ranks' THEN
+UPDATE public.ranks r
+SET sort_order=10 * o.ord
+FROM unnest(p_ids)WITH ORDINALITY AS o(id,ord)
+WHERE r.id=o.id AND r.organization_id=p_org;
+ELSE
+UPDATE public.units u
+SET sort_order=10 * o.ord
+FROM unnest(p_ids)WITH ORDINALITY AS o(id,ord)
+WHERE u.id=o.id AND u.organization_id=p_org;
+END IF;
+GET DIAGNOSTICS v_n=ROW_COUNT;
+RETURN v_n;
 END
 $$;
 
 CREATE FUNCTION support_cast_voice(p_org uuid, p_user int, p_thread uuid) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_month date := date_trunc('month', now() AT TIME ZONE 'UTC')::date;
- v_kind text;
- v_state text;
- v_votable boolean;
- v_card uuid;
- v_used integer;
+v_month date:=date_trunc('month',now()AT TIME ZONE 'UTC')::date;
+v_kind text;
+v_state text;
+v_votable boolean;
+v_card uuid;
+v_used integer;
 BEGIN
- PERFORM pg_advisory_xact_lock(hashtextextended('support_voice:' || p_org::text || ':' || p_user::text, 0));
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That member is not in this organisation.';
- END IF;
- SELECT t.kind, t.state, t.votable, t.roadmap_item_id INTO v_kind, v_state, v_votable, v_card
-  FROM public.support_threads t WHERE t.id = p_thread FOR UPDATE;
- IF NOT FOUND OR NOT v_votable THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That card is not open to voices.';
- END IF;
- IF v_kind = 'fault' THEN
-  IF v_state <> 'reproduced' THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'A fault takes voices only once the platform has confirmed it.';
-  END IF;
- ELSIF v_kind = 'ask' THEN
-  IF v_state NOT IN ('considering', 'on_roadmap')
-   OR NOT EXISTS (SELECT 1 FROM public.platform_roadmap_items c WHERE c.id = v_card AND c.publish_status = 'published') THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'An ask takes voices only once the platform has published it.';
-  END IF;
- ELSE
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That kind of thread takes no voices.';
- END IF;
- IF EXISTS (SELECT 1 FROM public.support_voices v WHERE v.thread_id = p_thread AND v.organization_id = p_org AND v.user_id = p_user) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'Your voice is already on this card.';
- END IF;
- SELECT count(*)::integer INTO v_used FROM public.support_voices v
-  WHERE v.organization_id = p_org AND v.user_id = p_user AND v.month = v_month;
- IF v_used >= 5 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'You have used your five voices this month. They come back on the first.';
- END IF;
- INSERT INTO public.support_voices (organization_id, user_id, thread_id, month) VALUES (p_org, p_user, p_thread, v_month);
- RETURN 5 - v_used - 1;
+PERFORM pg_advisory_xact_lock(hashtextextended('support_voice:'||p_org::text||':'||p_user::text,0));
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_user AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That member is not in this organisation.';
+END IF;
+SELECT t.kind,t.state,t.votable,t.roadmap_item_id INTO v_kind,v_state,v_votable,v_card
+FROM public.support_threads t WHERE t.id=p_thread FOR UPDATE;
+IF NOT FOUND OR NOT v_votable THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That card is not open to voices.';
+END IF;
+IF v_kind='fault' THEN
+IF v_state<>'reproduced' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='A fault takes voices only once the platform has confirmed it.';
+END IF;
+ELSIF v_kind='ask' THEN
+IF v_state NOT IN('considering','on_roadmap')
+OR NOT EXISTS(SELECT 1 FROM public.platform_roadmap_items c WHERE c.id=v_card AND c.publish_status='published')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='An ask takes voices only once the platform has published it.';
+END IF;
+ELSE
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That kind of thread takes no voices.';
+END IF;
+IF EXISTS(SELECT 1 FROM public.support_voices v WHERE v.thread_id=p_thread AND v.organization_id=p_org AND v.user_id=p_user)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='Your voice is already on this card.';
+END IF;
+SELECT count(*)::integer INTO v_used FROM public.support_voices v
+WHERE v.organization_id=p_org AND v.user_id=p_user AND v.month=v_month;
+IF v_used>=5 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='You have used your five voices this month. They come back on the first.';
+END IF;
+INSERT INTO public.support_voices(organization_id,user_id,thread_id,month)VALUES(p_org,p_user,p_thread,v_month);
+RETURN 5 - v_used - 1;
 END
 $$;
 
 CREATE FUNCTION support_decide_thread(p_thread uuid, p_state text, p_words text, p_build text, p_line text, p_actor text) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_closes boolean := p_state = ANY (ARRAY['answered', 'fixed', 'not_a_bug', 'shipped', 'not_planned', 'declined', 'by_email', 'closed']);
- v_count integer;
+v_closes boolean:=p_state=ANY(ARRAY['answered','fixed','not_a_bug','shipped','not_planned','declined','by_email','closed']);
+v_count integer;
 BEGIN
- IF p_actor IS NULL OR p_actor NOT IN ('platform', 'system') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'A thread is decided by the platform, never by a member.';
- END IF;
- IF p_state IS NULL OR p_state NOT IN ('with_platform', 'answered', 'reproduced', 'fixed', 'not_a_bug', 'cant_reproduce',
-           'considering', 'on_roadmap', 'shipped', 'not_planned', 'declined', 'closed') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That is not a state a thread can take.';
- END IF;
- IF p_state IN ('answered', 'not_a_bug', 'not_planned', 'declined', 'by_email') AND btrim(coalesce(p_words, '')) = '' THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That decision needs its words.';
- END IF;
- IF char_length(p_words) > 1000 THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'The words on a decision are at most 1000 characters.';
- END IF;
- IF p_state = 'fixed' AND (btrim(coalesce(p_build, '')) = '' OR btrim(coalesce(p_line, '')) = '') THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'A fixed thread names its build and its changelog line.';
- END IF;
- PERFORM 1 FROM public.support_threads t WHERE t.id = p_thread FOR UPDATE;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That thread is not there.';
- END IF;
- WITH RECURSIVE kin (organization_id, id) AS (
-  SELECT r.organization_id, r.id FROM public.support_reports r WHERE r.thread_id = p_thread
-  UNION
-  SELECT c.organization_id, c.id FROM public.support_reports c
-   JOIN kin k ON c.organization_id = k.organization_id AND c.merged_into = k.id
- ), decided AS (
-  UPDATE public.support_threads t
-   SET state = p_state,
-    fixed_in_build = coalesce(p_build, t.fixed_in_build),
-    release_line = coalesce(p_line, t.release_line),
-    votable = t.votable AND NOT v_closes,
-    updated_at = now()
-   WHERE t.id = p_thread
- ), moved AS (
-  UPDATE public.support_reports r
-   SET state = p_state,
-    state_words = p_words,
-    last_moved_at = now(),
-    closed_at = CASE WHEN v_closes THEN coalesce(r.closed_at, now()) END
-   FROM kin k
-   WHERE r.organization_id = k.organization_id AND r.id = k.id
-   AND (r.state <> p_state OR r.state_words IS DISTINCT FROM p_words)
-  RETURNING r.organization_id, r.id
- ), told AS (
-  INSERT INTO public.support_report_events (organization_id, report_id, actor, act, words)
-  SELECT m.organization_id, m.id, p_actor, CASE WHEN p_state = 'shipped' THEN 'shipped' ELSE 'decided' END, p_words
-   FROM moved m
-  RETURNING 1
- )
- SELECT count(*)::integer INTO v_count FROM told;
- RETURN v_count;
+IF p_actor IS NULL OR p_actor NOT IN('platform','system')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='A thread is decided by the platform, never by a member.';
+END IF;
+IF p_state IS NULL OR p_state NOT IN('with_platform','answered','reproduced','fixed','not_a_bug','cant_reproduce',
+'considering','on_roadmap','shipped','not_planned','declined','closed')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That is not a state a thread can take.';
+END IF;
+IF p_state IN('answered','not_a_bug','not_planned','declined','by_email')AND btrim(coalesce(p_words,''))='' THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That decision needs its words.';
+END IF;
+IF char_length(p_words)> 1000 THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='The words on a decision are at most 1000 characters.';
+END IF;
+IF p_state='fixed' AND(btrim(coalesce(p_build,''))='' OR btrim(coalesce(p_line,''))='')THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='A fixed thread names its build and its changelog line.';
+END IF;
+PERFORM 1 FROM public.support_threads t WHERE t.id=p_thread FOR UPDATE;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That thread is not there.';
+END IF;
+WITH RECURSIVE kin(organization_id,id)AS(
+SELECT r.organization_id,r.id FROM public.support_reports r WHERE r.thread_id=p_thread
+UNION
+SELECT c.organization_id,c.id FROM public.support_reports c
+JOIN kin k ON c.organization_id=k.organization_id AND c.merged_into=k.id
+),decided AS(
+UPDATE public.support_threads t
+SET state=p_state,
+fixed_in_build=coalesce(p_build,t.fixed_in_build),
+release_line=coalesce(p_line,t.release_line),
+votable=t.votable AND NOT v_closes,
+updated_at=now()
+WHERE t.id=p_thread
+),moved AS(
+UPDATE public.support_reports r
+SET state=p_state,
+state_words=p_words,
+last_moved_at=now(),
+closed_at=CASE WHEN v_closes THEN coalesce(r.closed_at,now())END
+FROM kin k
+WHERE r.organization_id=k.organization_id AND r.id=k.id
+AND(r.state<>p_state OR r.state_words IS DISTINCT FROM p_words)
+RETURNING r.organization_id,r.id
+),told AS(
+INSERT INTO public.support_report_events(organization_id,report_id,actor,act,words)
+SELECT m.organization_id,m.id,p_actor,CASE WHEN p_state='shipped' THEN 'shipped' ELSE 'decided' END,p_words
+FROM moved m
+RETURNING 1
+)
+SELECT count(*)::integer INTO v_count FROM told;
+RETURN v_count;
 END
 $$;
 
 CREATE FUNCTION support_withdraw_voice(p_org uuid, p_user int, p_thread uuid) RETURNS int LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_month date := date_trunc('month', now() AT TIME ZONE 'UTC')::date;
- v_votable boolean;
- v_used integer;
+v_month date:=date_trunc('month',now()AT TIME ZONE 'UTC')::date;
+v_votable boolean;
+v_used integer;
 BEGIN
- PERFORM pg_advisory_xact_lock(hashtextextended('support_voice:' || p_org::text || ':' || p_user::text, 0));
- SELECT t.votable INTO v_votable FROM public.support_threads t WHERE t.id = p_thread FOR UPDATE;
- IF EXISTS (SELECT 1 FROM public.support_voices v WHERE v.thread_id = p_thread AND v.organization_id = p_org AND v.user_id = p_user) THEN
-  IF NOT v_votable THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'That card has moved on, so your voice stays on its history.';
-  END IF;
-  DELETE FROM public.support_voices v WHERE v.thread_id = p_thread AND v.organization_id = p_org AND v.user_id = p_user;
- END IF;
- SELECT count(*)::integer INTO v_used FROM public.support_voices v
-  WHERE v.organization_id = p_org AND v.user_id = p_user AND v.month = v_month;
- RETURN greatest(5 - v_used, 0);
+PERFORM pg_advisory_xact_lock(hashtextextended('support_voice:'||p_org::text||':'||p_user::text,0));
+SELECT t.votable INTO v_votable FROM public.support_threads t WHERE t.id=p_thread FOR UPDATE;
+IF EXISTS(SELECT 1 FROM public.support_voices v WHERE v.thread_id=p_thread AND v.organization_id=p_org AND v.user_id=p_user)THEN
+IF NOT v_votable THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='That card has moved on, so your voice stays on its history.';
+END IF;
+DELETE FROM public.support_voices v WHERE v.thread_id=p_thread AND v.organization_id=p_org AND v.user_id=p_user;
+END IF;
+SELECT count(*)::integer INTO v_used FROM public.support_voices v
+WHERE v.organization_id=p_org AND v.user_id=p_user AND v.month=v_month;
+RETURN greatest(5 - v_used,0);
 END
 $$;
 
 CREATE FUNCTION trusted_intel_feed_key_replace_if_unchanged(p_org uuid, p_feed uuid, p_expected text, p_next text) RETURNS bool LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
- IF p_org IS NULL OR p_feed IS NULL OR p_expected IS NULL OR p_next IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'trusted_intel_feed_key_replace_if_unchanged: an argument is missing';
- END IF;
- UPDATE public.trusted_intel_feeds f
-  SET api_key = p_next
-  WHERE f.id = p_feed
-  AND f.organization_id = p_org
-  AND f.api_key = p_expected;
- RETURN FOUND;
+IF p_org IS NULL OR p_feed IS NULL OR p_expected IS NULL OR p_next IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='trusted_intel_feed_key_replace_if_unchanged: an argument is missing';
+END IF;
+UPDATE public.trusted_intel_feeds f
+SET api_key=p_next
+WHERE f.id=p_feed
+AND f.organization_id=p_org
+AND f.api_key=p_expected;
+RETURN FOUND;
 END
 $$;
 
 CREATE FUNCTION try_acquire_cron_lock(p_job_name text, p_worker_id text, p_hold_seconds int) RETURNS bool LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
- INSERT INTO public.cron_locks AS cl (job_name, locked_until, locked_at, worker_id, updated_at)
- VALUES (
-  p_job_name,
-  now() + make_interval(secs => p_hold_seconds),
-  now(),
-  p_worker_id,
-  now()
- )
- ON CONFLICT (job_name) DO UPDATE
-  SET locked_until = now() + make_interval(secs => p_hold_seconds),
-   locked_at = now(),
-   worker_id = p_worker_id,
-   updated_at = now()
-  WHERE cl.locked_until < now()
- RETURNING (cl.worker_id = p_worker_id);
+INSERT INTO public.cron_locks AS cl(job_name,locked_until,locked_at,worker_id,updated_at)
+VALUES(
+p_job_name,
+now()+ make_interval(secs=>p_hold_seconds),
+now(),
+p_worker_id,
+now()
+)
+ON CONFLICT(job_name)DO UPDATE
+SET locked_until=now()+ make_interval(secs=>p_hold_seconds),
+locked_at=now(),
+worker_id=p_worker_id,
+updated_at=now()
+WHERE cl.locked_until < now()
+RETURNING(cl.worker_id=p_worker_id);
 $$;
 
 CREATE FUNCTION user_presence_create_for_new_user() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
- INSERT INTO public.user_presence (user_id, organization_id)
- VALUES (NEW.id, NEW.organization_id)
- ON CONFLICT (user_id) DO NOTHING;
- RETURN NEW;
+INSERT INTO public.user_presence(user_id,organization_id)
+VALUES(NEW.id,NEW.organization_id)
+ON CONFLICT(user_id)DO NOTHING;
+RETURN NEW;
 END;
 $$;
 
 CREATE FUNCTION warehouse_adjust_stock(p_stock_id bigint, p_delta int, p_reason text, p_actor_id int, p_notes text) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_org_id uuid;
- v_current integer;
- v_new_id uuid;
+v_org_id uuid;
+v_current integer;
+v_new_id uuid;
 BEGIN
- IF p_delta = 0 THEN
-  RAISE EXCEPTION 'Delta cannot be zero';
- END IF;
- IF p_reason NOT IN ('initial', 'adjust', 'restock', 'loss', 'destruction') THEN
-  RAISE EXCEPTION 'Invalid adjustment reason: %', p_reason;
- END IF;
- SELECT organization_id INTO v_org_id
-  FROM public.warehouse_stock WHERE id = p_stock_id FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Warehouse stock % not found', p_stock_id;
- END IF;
- SELECT COALESCE(SUM(delta), 0) INTO v_current
-  FROM public.warehouse_movements
-  WHERE stock_id = p_stock_id;
- IF v_current + p_delta < 0 THEN
-  RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, delta %', v_current, p_delta;
- END IF;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id, notes)
- VALUES
-  (v_org_id, p_stock_id, p_delta, p_reason, p_actor_id, p_notes)
- RETURNING id INTO v_new_id;
- UPDATE public.warehouse_stock SET updated_at = now() WHERE id = p_stock_id;
- RETURN v_new_id;
+IF p_delta=0 THEN
+RAISE EXCEPTION 'Delta cannot be zero';
+END IF;
+IF p_reason NOT IN('initial','adjust','restock','loss','destruction')THEN
+RAISE EXCEPTION 'Invalid adjustment reason: %',p_reason;
+END IF;
+SELECT organization_id INTO v_org_id
+FROM public.warehouse_stock WHERE id=p_stock_id FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Warehouse stock % not found',p_stock_id;
+END IF;
+SELECT COALESCE(SUM(delta),0)INTO v_current
+FROM public.warehouse_movements
+WHERE stock_id=p_stock_id;
+IF v_current + p_delta < 0 THEN
+RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, delta %',v_current,p_delta;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,notes)
+VALUES
+(v_org_id,p_stock_id,p_delta,p_reason,p_actor_id,p_notes)
+RETURNING id INTO v_new_id;
+UPDATE public.warehouse_stock SET updated_at=now()WHERE id=p_stock_id;
+RETURN v_new_id;
 END;
 $$;
 
 CREATE FUNCTION warehouse_ask_withdrawal(p_org uuid, p_stock bigint, p_quantity int, p_category text, p_notes text, p_member int, p_member_max int, p_asking_org uuid, p_asking_label text, p_term uuid) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_free integer;
- v_row public.warehouse_requests%ROWTYPE;
+v_free integer;
+v_row public.warehouse_requests%ROWTYPE;
 BEGIN
- IF p_org IS NULL OR p_stock IS NULL OR p_quantity IS NULL OR p_category IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'warehouse_ask_withdrawal: an argument is missing';
- END IF;
- IF (p_member IS NULL) = (p_asking_org IS NULL) OR (p_member IS NOT NULL AND p_member_max IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'warehouse_ask_withdrawal: one requester, a member with their limit or an org';
- END IF;
- IF p_quantity < 1 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'warehouse_ask_withdrawal: a quantity is at least 1';
- END IF;
- IF p_member IS NOT NULL THEN
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('withdrawal_ask:' || p_org::text || ':' || p_member::text, 0));
-  IF (SELECT count(*) FROM public.warehouse_requests r
-    WHERE r.organization_id = p_org AND r.requested_by_user_id = p_member AND r.status IN ('pending', 'approved')) >= p_member_max THEN
-   RETURN jsonb_build_object('result', 'too_many');
-  END IF;
- END IF;
- PERFORM 1 FROM public.warehouse_stock s WHERE s.id = p_stock AND s.organization_id = p_org FOR UPDATE;
- IF NOT FOUND THEN
-  RETURN jsonb_build_object('result', 'no_stock');
- END IF;
- SELECT v.quantity_on_hand - v.quantity_reserved INTO v_free FROM public.v_warehouse_stock_with_qty v WHERE v.id = p_stock;
- IF p_quantity > coalesce(v_free, 0) THEN
-  RETURN jsonb_build_object('result', 'over_free');
- END IF;
- INSERT INTO public.warehouse_requests
-  (organization_id, stock_id, requested_by_user_id, requester_org_id, requester_label, alliance_term_id,
-   requested_quantity, reason_category, reason_notes)
- VALUES
-  (p_org, p_stock, p_member, p_asking_org, CASE WHEN p_asking_org IS NULL THEN NULL ELSE p_asking_label END,
-   CASE WHEN p_asking_org IS NULL THEN NULL ELSE p_term END, p_quantity, p_category, p_notes)
- RETURNING * INTO v_row;
- RETURN jsonb_build_object('result', 'filed', 'id', v_row.id, 'status', v_row.status,
-        'created_at', v_row.created_at, 'updated_at', v_row.updated_at);
+IF p_org IS NULL OR p_stock IS NULL OR p_quantity IS NULL OR p_category IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='warehouse_ask_withdrawal: an argument is missing';
+END IF;
+IF(p_member IS NULL)=(p_asking_org IS NULL)OR(p_member IS NOT NULL AND p_member_max IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='warehouse_ask_withdrawal: one requester, a member with their limit or an org';
+END IF;
+IF p_quantity < 1 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='warehouse_ask_withdrawal: a quantity is at least 1';
+END IF;
+IF p_member IS NOT NULL THEN
+PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('withdrawal_ask:'||p_org::text||':'||p_member::text,0));
+IF(SELECT count(*)FROM public.warehouse_requests r
+WHERE r.organization_id=p_org AND r.requested_by_user_id=p_member AND r.status IN('pending','approved'))>=p_member_max THEN
+RETURN jsonb_build_object('result','too_many');
+END IF;
+END IF;
+PERFORM 1 FROM public.warehouse_stock s WHERE s.id=p_stock AND s.organization_id=p_org FOR UPDATE;
+IF NOT FOUND THEN
+RETURN jsonb_build_object('result','no_stock');
+END IF;
+SELECT v.quantity_on_hand - v.quantity_reserved INTO v_free FROM public.v_warehouse_stock_with_qty v WHERE v.id=p_stock;
+IF p_quantity > coalesce(v_free,0)THEN
+RETURN jsonb_build_object('result','over_free');
+END IF;
+INSERT INTO public.warehouse_requests
+(organization_id,stock_id,requested_by_user_id,requester_org_id,requester_label,alliance_term_id,
+requested_quantity,reason_category,reason_notes)
+VALUES
+(p_org,p_stock,p_member,p_asking_org,CASE WHEN p_asking_org IS NULL THEN NULL ELSE p_asking_label END,
+CASE WHEN p_asking_org IS NULL THEN NULL ELSE p_term END,p_quantity,p_category,p_notes)
+RETURNING * INTO v_row;
+RETURN jsonb_build_object('result','filed','id',v_row.id,'status',v_row.status,
+'created_at',v_row.created_at,'updated_at',v_row.updated_at);
 END
 $$;
 
 CREATE FUNCTION warehouse_fulfil_request(p_request_id uuid, p_actor_id int) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_org_id uuid;
- v_stock_id bigint;
- v_qty integer;
- v_category text;
- v_status text;
- v_current integer;
- v_movement_id uuid;
+v_org_id uuid;
+v_stock_id bigint;
+v_qty integer;
+v_category text;
+v_status text;
+v_current integer;
+v_movement_id uuid;
 BEGIN
- SELECT r.organization_id, r.stock_id, COALESCE(r.approved_quantity, r.requested_quantity), r.reason_category, r.status
-  INTO v_org_id, v_stock_id, v_qty, v_category, v_status
-  FROM public.warehouse_requests r
-  WHERE r.id = p_request_id
-  FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Request % not found', p_request_id;
- END IF;
- IF v_status NOT IN ('pending', 'approved') THEN
-  RAISE EXCEPTION 'Request % is not fulfilable (status=%)', p_request_id, v_status;
- END IF;
- PERFORM 1 FROM public.warehouse_stock s WHERE s.id = v_stock_id FOR UPDATE;
- SELECT COALESCE(SUM(m.delta), 0) INTO v_current
-  FROM public.warehouse_movements m
-  WHERE m.stock_id = v_stock_id;
- IF v_current < v_qty THEN
-  RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: have %, need %', v_current, v_qty;
- END IF;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id, related_request_id, notes)
- VALUES
-  (v_org_id, v_stock_id, -v_qty, 'withdraw_' || v_category, p_actor_id, p_request_id,
-   'Fulfilled request ' || p_request_id::text)
- RETURNING id INTO v_movement_id;
- UPDATE public.warehouse_requests
-  SET status = 'fulfilled',
-   fulfilled_movement_id = v_movement_id,
-   fulfilled_at = now(),
-   approved_by_user_id = COALESCE(approved_by_user_id, p_actor_id),
-   approved_at = COALESCE(approved_at, now()),
-   updated_at = now()
-  WHERE id = p_request_id AND status IN ('pending', 'approved');
- UPDATE public.warehouse_stock SET updated_at = now() WHERE id = v_stock_id;
- RETURN v_movement_id;
+SELECT r.organization_id,r.stock_id,COALESCE(r.approved_quantity,r.requested_quantity),r.reason_category,r.status
+INTO v_org_id,v_stock_id,v_qty,v_category,v_status
+FROM public.warehouse_requests r
+WHERE r.id=p_request_id
+FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Request % not found',p_request_id;
+END IF;
+IF v_status NOT IN('pending','approved')THEN
+RAISE EXCEPTION 'Request % is not fulfilable (status=%)',p_request_id,v_status;
+END IF;
+PERFORM 1 FROM public.warehouse_stock s WHERE s.id=v_stock_id FOR UPDATE;
+SELECT COALESCE(SUM(m.delta),0)INTO v_current
+FROM public.warehouse_movements m
+WHERE m.stock_id=v_stock_id;
+IF v_current < v_qty THEN
+RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: have %, need %',v_current,v_qty;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_request_id,notes)
+VALUES
+(v_org_id,v_stock_id,-v_qty,'withdraw_'||v_category,p_actor_id,p_request_id,
+'Fulfilled request '||p_request_id::text)
+RETURNING id INTO v_movement_id;
+UPDATE public.warehouse_requests
+SET status='fulfilled',
+fulfilled_movement_id=v_movement_id,
+fulfilled_at=now(),
+approved_by_user_id=COALESCE(approved_by_user_id,p_actor_id),
+approved_at=COALESCE(approved_at,now()),
+updated_at=now()
+WHERE id=p_request_id AND status IN('pending','approved');
+UPDATE public.warehouse_stock SET updated_at=now()WHERE id=v_stock_id;
+RETURN v_movement_id;
 END
 $$;
 
 CREATE FUNCTION warehouse_marketplace_deliver(p_contract_id uuid, p_actor_id int) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_stock_id bigint;
- v_org_id uuid;
- v_quantity integer;
- v_listing_type text;
- v_listing_id uuid;
- v_current integer;
- v_existing_id uuid;
- v_new_id uuid;
- v_reason text;
- v_delta integer;
+v_stock_id bigint;
+v_org_id uuid;
+v_quantity integer;
+v_listing_type text;
+v_listing_id uuid;
+v_current integer;
+v_existing_id uuid;
+v_new_id uuid;
+v_reason text;
+v_delta integer;
 BEGIN
- SELECT c.warehouse_stock_id, c.quantity, c.listing_id, l.listing_type
-  INTO v_stock_id, v_quantity, v_listing_id, v_listing_type
-  FROM public.marketplace_contracts c
-  LEFT JOIN public.marketplace_listings l ON l.id = c.listing_id
-  WHERE c.id = p_contract_id;
- IF v_stock_id IS NULL THEN
-  RAISE EXCEPTION 'Contract % has no linked warehouse stock', p_contract_id;
- END IF;
- IF v_quantity IS NULL OR v_quantity <= 0 THEN
-  RAISE EXCEPTION 'Contract % has invalid quantity', p_contract_id;
- END IF;
- IF v_listing_type NOT IN ('sell', 'buy') THEN
-  RAISE EXCEPTION 'Contract %: only sell/buy listings move warehouse stock (got %)', p_contract_id, v_listing_type;
- END IF;
- IF v_listing_type = 'sell' THEN
-  v_reason := 'withdraw_sale';
-  v_delta := -v_quantity;
- ELSE
-  v_reason := 'restock';
-  v_delta := v_quantity;
- END IF;
- SELECT id INTO v_existing_id
-  FROM public.warehouse_movements
-  WHERE related_contract_id = p_contract_id
-  AND reason = v_reason
-  LIMIT 1;
- IF v_existing_id IS NOT NULL THEN
-  RETURN v_existing_id;
- END IF;
- SELECT organization_id INTO v_org_id
-  FROM public.warehouse_stock WHERE id = v_stock_id FOR UPDATE;
- IF v_org_id IS NULL THEN
-  RAISE EXCEPTION 'Warehouse stock % not found', v_stock_id;
- END IF;
- IF v_listing_type = 'sell' THEN
-  SELECT COALESCE(SUM(delta), 0) INTO v_current
-   FROM public.warehouse_movements
-   WHERE stock_id = v_stock_id;
-  IF v_current + v_delta < 0 THEN
-   RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, delta %', v_current, v_delta;
-  END IF;
- END IF;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id, related_contract_id, notes)
- VALUES
-  (v_org_id, v_stock_id, v_delta, v_reason, p_actor_id, p_contract_id,
-   '[marketplace] Delivered against contract ' || p_contract_id::text)
- RETURNING id INTO v_new_id;
- UPDATE public.warehouse_stock SET updated_at = now() WHERE id = v_stock_id;
- RETURN v_new_id;
+SELECT c.warehouse_stock_id,c.quantity,c.listing_id,l.listing_type
+INTO v_stock_id,v_quantity,v_listing_id,v_listing_type
+FROM public.marketplace_contracts c
+LEFT JOIN public.marketplace_listings l ON l.id=c.listing_id
+WHERE c.id=p_contract_id;
+IF v_stock_id IS NULL THEN
+RAISE EXCEPTION 'Contract % has no linked warehouse stock',p_contract_id;
+END IF;
+IF v_quantity IS NULL OR v_quantity<=0 THEN
+RAISE EXCEPTION 'Contract % has invalid quantity',p_contract_id;
+END IF;
+IF v_listing_type NOT IN('sell','buy')THEN
+RAISE EXCEPTION 'Contract %: only sell/buy listings move warehouse stock (got %)',p_contract_id,v_listing_type;
+END IF;
+IF v_listing_type='sell' THEN
+v_reason:='withdraw_sale';
+v_delta:=-v_quantity;
+ELSE
+v_reason:='restock';
+v_delta:=v_quantity;
+END IF;
+SELECT id INTO v_existing_id
+FROM public.warehouse_movements
+WHERE related_contract_id=p_contract_id
+AND reason=v_reason
+LIMIT 1;
+IF v_existing_id IS NOT NULL THEN
+RETURN v_existing_id;
+END IF;
+SELECT organization_id INTO v_org_id
+FROM public.warehouse_stock WHERE id=v_stock_id FOR UPDATE;
+IF v_org_id IS NULL THEN
+RAISE EXCEPTION 'Warehouse stock % not found',v_stock_id;
+END IF;
+IF v_listing_type='sell' THEN
+SELECT COALESCE(SUM(delta),0)INTO v_current
+FROM public.warehouse_movements
+WHERE stock_id=v_stock_id;
+IF v_current + v_delta < 0 THEN
+RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, delta %',v_current,v_delta;
+END IF;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_contract_id,notes)
+VALUES
+(v_org_id,v_stock_id,v_delta,v_reason,p_actor_id,p_contract_id,
+'[marketplace] Delivered against contract '||p_contract_id::text)
+RETURNING id INTO v_new_id;
+UPDATE public.warehouse_stock SET updated_at=now()WHERE id=v_stock_id;
+RETURN v_new_id;
 END;
 $$;
 
 CREATE FUNCTION warehouse_marketplace_reverse(p_contract_id uuid, p_actor_id int, p_reason_text text) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_orig_id uuid;
- v_orig_reason text;
- v_orig_delta integer;
- v_stock_id bigint;
- v_org_id uuid;
- v_existing_id uuid;
- v_new_id uuid;
- v_reverse_reason text;
- v_reverse_delta integer;
- v_current integer;
+v_orig_id uuid;
+v_orig_reason text;
+v_orig_delta integer;
+v_stock_id bigint;
+v_org_id uuid;
+v_existing_id uuid;
+v_new_id uuid;
+v_reverse_reason text;
+v_reverse_delta integer;
+v_current integer;
 BEGIN
- SELECT m.id, m.reason, m.delta, m.stock_id, m.organization_id
-  INTO v_orig_id, v_orig_reason, v_orig_delta, v_stock_id, v_org_id
-  FROM public.warehouse_movements m
-  WHERE m.related_contract_id = p_contract_id
-  AND m.reason IN ('withdraw_sale', 'restock')
-  ORDER BY m.created_at ASC
-  LIMIT 1;
- IF v_orig_id IS NULL THEN
-  RAISE EXCEPTION 'No delivery movement found for contract %', p_contract_id;
- END IF;
- IF v_orig_reason = 'withdraw_sale' THEN
-  v_reverse_reason := 'restock';
-  v_reverse_delta := -v_orig_delta;
- ELSE
-  v_reverse_reason := 'loss';
-  v_reverse_delta := -v_orig_delta;
- END IF;
- SELECT id INTO v_existing_id
-  FROM public.warehouse_movements
-  WHERE related_contract_id = p_contract_id
-  AND related_movement_id = v_orig_id
-  LIMIT 1;
- IF v_existing_id IS NOT NULL THEN
-  RETURN v_existing_id;
- END IF;
- PERFORM 1 FROM public.warehouse_stock WHERE id = v_stock_id FOR UPDATE;
- IF v_reverse_reason = 'loss' THEN
-  SELECT COALESCE(SUM(delta), 0) INTO v_current
-   FROM public.warehouse_movements WHERE stock_id = v_stock_id;
-  IF v_current + v_reverse_delta < 0 THEN
-   RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, reverse delta %', v_current, v_reverse_delta;
-  END IF;
- END IF;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id,
-   related_contract_id, related_movement_id, notes)
- VALUES
-  (v_org_id, v_stock_id, v_reverse_delta, v_reverse_reason, p_actor_id,
-   p_contract_id, v_orig_id,
-   '[marketplace] Reversal: ' || COALESCE(p_reason_text, 'contract cancelled after delivery'))
- RETURNING id INTO v_new_id;
- UPDATE public.warehouse_stock SET updated_at = now() WHERE id = v_stock_id;
- RETURN v_new_id;
+SELECT m.id,m.reason,m.delta,m.stock_id,m.organization_id
+INTO v_orig_id,v_orig_reason,v_orig_delta,v_stock_id,v_org_id
+FROM public.warehouse_movements m
+WHERE m.related_contract_id=p_contract_id
+AND m.reason IN('withdraw_sale','restock')
+ORDER BY m.created_at ASC
+LIMIT 1;
+IF v_orig_id IS NULL THEN
+RAISE EXCEPTION 'No delivery movement found for contract %',p_contract_id;
+END IF;
+IF v_orig_reason='withdraw_sale' THEN
+v_reverse_reason:='restock';
+v_reverse_delta:=-v_orig_delta;
+ELSE
+v_reverse_reason:='loss';
+v_reverse_delta:=-v_orig_delta;
+END IF;
+SELECT id INTO v_existing_id
+FROM public.warehouse_movements
+WHERE related_contract_id=p_contract_id
+AND related_movement_id=v_orig_id
+LIMIT 1;
+IF v_existing_id IS NOT NULL THEN
+RETURN v_existing_id;
+END IF;
+PERFORM 1 FROM public.warehouse_stock WHERE id=v_stock_id FOR UPDATE;
+IF v_reverse_reason='loss' THEN
+SELECT COALESCE(SUM(delta),0)INTO v_current
+FROM public.warehouse_movements WHERE stock_id=v_stock_id;
+IF v_current + v_reverse_delta < 0 THEN
+RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: current %, reverse delta %',v_current,v_reverse_delta;
+END IF;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,
+related_contract_id,related_movement_id,notes)
+VALUES
+(v_org_id,v_stock_id,v_reverse_delta,v_reverse_reason,p_actor_id,
+p_contract_id,v_orig_id,
+'[marketplace] Reversal: '||COALESCE(p_reason_text,'contract cancelled after delivery'))
+RETURNING id INTO v_new_id;
+UPDATE public.warehouse_stock SET updated_at=now()WHERE id=v_stock_id;
+RETURN v_new_id;
 END;
 $$;
 
 CREATE FUNCTION warehouse_overview_stats(p_org_id uuid) RETURNS TABLE(total_stocks bigint, total_on_hand bigint, total_reserved bigint, low_stock_count bigint, open_request_count bigint) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
- RETURN QUERY
- WITH stock_qty AS (
-  SELECT
-   s.id AS stock_id,
-   COALESCE((SELECT SUM(m.delta)::bigint
-      FROM public.warehouse_movements m
-      WHERE m.stock_id = s.id), 0) AS qty_on_hand,
-   COALESCE((SELECT SUM(r.requested_quantity)::bigint
-      FROM public.warehouse_requests r
-      WHERE r.stock_id = s.id
-      AND r.status IN ('pending', 'approved')), 0) AS qty_reserved
-  FROM public.warehouse_stock s
-  WHERE s.organization_id = p_org_id
- )
- SELECT
-  COUNT(*)::bigint AS total_stocks,
-  COALESCE(SUM(qty_on_hand), 0)::bigint AS total_on_hand,
-  COALESCE(SUM(qty_reserved), 0)::bigint AS total_reserved,
-  COUNT(*) FILTER (WHERE qty_on_hand = 0)::bigint AS low_stock_count,
-  (
-   SELECT COUNT(*)::bigint
-   FROM public.warehouse_requests
-   WHERE organization_id = p_org_id
-    AND status IN ('pending', 'approved')
-  ) AS open_request_count
- FROM stock_qty;
+RETURN QUERY
+WITH stock_qty AS(
+SELECT
+s.id AS stock_id,
+COALESCE((SELECT SUM(m.delta)::bigint
+FROM public.warehouse_movements m
+WHERE m.stock_id=s.id),0)AS qty_on_hand,
+COALESCE((SELECT SUM(r.requested_quantity)::bigint
+FROM public.warehouse_requests r
+WHERE r.stock_id=s.id
+AND r.status IN('pending','approved')),0)AS qty_reserved
+FROM public.warehouse_stock s
+WHERE s.organization_id=p_org_id
+)
+SELECT
+COUNT(*)::bigint AS total_stocks,
+COALESCE(SUM(qty_on_hand),0)::bigint AS total_on_hand,
+COALESCE(SUM(qty_reserved),0)::bigint AS total_reserved,
+COUNT(*)FILTER(WHERE qty_on_hand=0)::bigint AS low_stock_count,
+(
+SELECT COUNT(*)::bigint
+FROM public.warehouse_requests
+WHERE organization_id=p_org_id
+AND status IN('pending','approved')
+)AS open_request_count
+FROM stock_qty;
 END;
 $$;
 
 CREATE FUNCTION warehouse_transfer_stock(p_from_stock_id bigint, p_to_stock_id bigint, p_quantity int, p_actor_id int, p_notes text) RETURNS uuid LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_from_org uuid;
- v_to_org uuid;
- v_from_cat bigint;
- v_to_cat bigint;
- v_current integer;
- v_out_id uuid;
- v_in_id uuid;
+v_from_org uuid;
+v_to_org uuid;
+v_from_cat bigint;
+v_to_cat bigint;
+v_current integer;
+v_out_id uuid;
+v_in_id uuid;
 BEGIN
- IF p_quantity IS NULL OR p_quantity <= 0 THEN
-  RAISE EXCEPTION 'Transfer quantity must be positive';
- END IF;
- IF p_from_stock_id = p_to_stock_id THEN
-  RAISE EXCEPTION 'Cannot transfer to the same stock row';
- END IF;
- IF p_from_stock_id < p_to_stock_id THEN
-  SELECT organization_id, catalog_id INTO v_from_org, v_from_cat
-   FROM public.warehouse_stock WHERE id = p_from_stock_id FOR UPDATE;
-  SELECT organization_id, catalog_id INTO v_to_org, v_to_cat
-   FROM public.warehouse_stock WHERE id = p_to_stock_id FOR UPDATE;
- ELSE
-  SELECT organization_id, catalog_id INTO v_to_org, v_to_cat
-   FROM public.warehouse_stock WHERE id = p_to_stock_id FOR UPDATE;
-  SELECT organization_id, catalog_id INTO v_from_org, v_from_cat
-   FROM public.warehouse_stock WHERE id = p_from_stock_id FOR UPDATE;
- END IF;
- IF v_from_org IS NULL OR v_to_org IS NULL THEN
-  RAISE EXCEPTION 'One or both stock rows not found';
- END IF;
- IF v_from_org <> v_to_org THEN
-  RAISE EXCEPTION 'Transfer across organizations is not permitted';
- END IF;
- IF v_from_cat <> v_to_cat THEN
-  RAISE EXCEPTION 'Transfer must be between the same commodity (catalog_id)';
- END IF;
- SELECT COALESCE(SUM(delta), 0) INTO v_current
-  FROM public.warehouse_movements WHERE stock_id = p_from_stock_id;
- IF v_current < p_quantity THEN
-  RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: have %, need %', v_current, p_quantity;
- END IF;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id, notes)
- VALUES
-  (v_from_org, p_from_stock_id, -p_quantity, 'transfer_out', p_actor_id, p_notes)
- RETURNING id INTO v_out_id;
- INSERT INTO public.warehouse_movements
-  (organization_id, stock_id, delta, reason, actor_user_id, related_movement_id, notes)
- VALUES
-  (v_to_org, p_to_stock_id, p_quantity, 'transfer_in', p_actor_id, v_out_id, p_notes)
- RETURNING id INTO v_in_id;
- UPDATE public.warehouse_movements SET related_movement_id = v_in_id WHERE id = v_out_id;
- UPDATE public.warehouse_stock SET updated_at = now() WHERE id IN (p_from_stock_id, p_to_stock_id);
- RETURN v_out_id;
+IF p_quantity IS NULL OR p_quantity<=0 THEN
+RAISE EXCEPTION 'Transfer quantity must be positive';
+END IF;
+IF p_from_stock_id=p_to_stock_id THEN
+RAISE EXCEPTION 'Cannot transfer to the same stock row';
+END IF;
+IF p_from_stock_id < p_to_stock_id THEN
+SELECT organization_id,catalog_id INTO v_from_org,v_from_cat
+FROM public.warehouse_stock WHERE id=p_from_stock_id FOR UPDATE;
+SELECT organization_id,catalog_id INTO v_to_org,v_to_cat
+FROM public.warehouse_stock WHERE id=p_to_stock_id FOR UPDATE;
+ELSE
+SELECT organization_id,catalog_id INTO v_to_org,v_to_cat
+FROM public.warehouse_stock WHERE id=p_to_stock_id FOR UPDATE;
+SELECT organization_id,catalog_id INTO v_from_org,v_from_cat
+FROM public.warehouse_stock WHERE id=p_from_stock_id FOR UPDATE;
+END IF;
+IF v_from_org IS NULL OR v_to_org IS NULL THEN
+RAISE EXCEPTION 'One or both stock rows not found';
+END IF;
+IF v_from_org<>v_to_org THEN
+RAISE EXCEPTION 'Transfer across organizations is not permitted';
+END IF;
+IF v_from_cat<>v_to_cat THEN
+RAISE EXCEPTION 'Transfer must be between the same commodity (catalog_id)';
+END IF;
+SELECT COALESCE(SUM(delta),0)INTO v_current
+FROM public.warehouse_movements WHERE stock_id=p_from_stock_id;
+IF v_current < p_quantity THEN
+RAISE EXCEPTION 'WAREHOUSE_INSUFFICIENT_STOCK: have %, need %',v_current,p_quantity;
+END IF;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,notes)
+VALUES
+(v_from_org,p_from_stock_id,-p_quantity,'transfer_out',p_actor_id,p_notes)
+RETURNING id INTO v_out_id;
+INSERT INTO public.warehouse_movements
+(organization_id,stock_id,delta,reason,actor_user_id,related_movement_id,notes)
+VALUES
+(v_to_org,p_to_stock_id,p_quantity,'transfer_in',p_actor_id,v_out_id,p_notes)
+RETURNING id INTO v_in_id;
+UPDATE public.warehouse_movements SET related_movement_id=v_in_id WHERE id=v_out_id;
+UPDATE public.warehouse_stock SET updated_at=now()WHERE id IN(p_from_stock_id,p_to_stock_id);
+RETURN v_out_id;
 END;
 $$;
 
 CREATE FUNCTION wiki_search(p_org uuid, p_level int, p_held int[], p_q text, p_limit int) RETURNS TABLE(page_id uuid, title text, template text, classification_level int, caveat_codes text[], heading_id text, heading text, snippet text) LANGUAGE sql STABLE SET search_path = '' AS $$
- WITH q AS (
-  SELECT websearch_to_tsquery('english', left(coalesce(p_q, ''), 200)) AS tsq
- ),
- cand AS (
-  SELECT s.page_id, s.ord FROM public.wiki_page_sections s, q
-   WHERE s.organization_id = p_org AND s.search_tsv @@ q.tsq
-  UNION
-  SELECT p.id, 0::smallint FROM public.wiki_pages p, q
-   WHERE p.organization_id = p_org AND p.search_tsv @@ q.tsq
- ),
- best AS (
-  SELECT DISTINCT ON (p.id)
-    p.id, p.title, p.template, coalesce(p.classification_level, 0) AS lvl, p.updated_at,
-    s.heading_id, s.heading, s.body_text,
-    ts_rank(p.search_tsv || coalesce(s.search_tsv, ''::tsvector), q.tsq) AS rank
-   FROM cand c
-   JOIN public.wiki_pages p ON p.id = c.page_id AND p.organization_id = p_org
-   LEFT JOIN public.wiki_page_sections s ON s.page_id = c.page_id AND s.ord = c.ord AND s.organization_id = p_org
-   CROSS JOIN q
-   WHERE private.wiki_page_readable(p.id, p.classification_level, p_level, p_held)
-   ORDER BY p.id, rank DESC, c.ord
- ),
- top AS (
-  SELECT b.* FROM best b
-   ORDER BY b.rank DESC, b.updated_at DESC, b.id
-   LIMIT least(greatest(coalesce(p_limit, 20), 1), 50) + 1
- )
- SELECT t.id, t.title, t.template, t.lvl,
-   ARRAY(SELECT lm.code FROM public.wiki_page_limiting_markers m
-     JOIN public.security_limiting_markers lm ON lm.id = m.marker_id
-     WHERE m.page_id = t.id ORDER BY lm.code),
-   t.heading_id, t.heading,
-   ts_headline('english', translate(coalesce(t.body_text, ''), chr(57344) || chr(57345), ''), q.tsq,
-      'MaxFragments=1, MaxWords=30, MinWords=12, StartSel=' || chr(57344) || ', StopSel=' || chr(57345))
-  FROM top t CROSS JOIN q
-  ORDER BY t.rank DESC, t.updated_at DESC, t.id
+WITH q AS(
+SELECT websearch_to_tsquery('english',left(coalesce(p_q,''),200))AS tsq
+),
+cand AS(
+SELECT s.page_id,s.ord FROM public.wiki_page_sections s,q
+WHERE s.organization_id=p_org AND s.search_tsv @@ q.tsq
+UNION
+SELECT p.id,0::smallint FROM public.wiki_pages p,q
+WHERE p.organization_id=p_org AND p.search_tsv @@ q.tsq
+),
+best AS(
+SELECT DISTINCT ON(p.id)
+p.id,p.title,p.template,coalesce(p.classification_level,0)AS lvl,p.updated_at,
+s.heading_id,s.heading,s.body_text,
+ts_rank(p.search_tsv||coalesce(s.search_tsv,''::tsvector),q.tsq)AS rank
+FROM cand c
+JOIN public.wiki_pages p ON p.id=c.page_id AND p.organization_id=p_org
+LEFT JOIN public.wiki_page_sections s ON s.page_id=c.page_id AND s.ord=c.ord AND s.organization_id=p_org
+CROSS JOIN q
+WHERE private.wiki_page_readable(p.id,p.classification_level,p_level,p_held)
+ORDER BY p.id,rank DESC,c.ord
+),
+top AS(
+SELECT b.* FROM best b
+ORDER BY b.rank DESC,b.updated_at DESC,b.id
+LIMIT least(greatest(coalesce(p_limit,20),1),50)+ 1
+)
+SELECT t.id,t.title,t.template,t.lvl,
+ARRAY(SELECT lm.code FROM public.wiki_page_limiting_markers m
+JOIN public.security_limiting_markers lm ON lm.id=m.marker_id
+WHERE m.page_id=t.id ORDER BY lm.code),
+t.heading_id,t.heading,
+ts_headline('english',translate(coalesce(t.body_text,''),chr(57344)||chr(57345),''),q.tsq,
+'MaxFragments=1, MaxWords=30, MinWords=12, StartSel='||chr(57344)||', StopSel='||chr(57345))
+FROM top t CROSS JOIN q
+ORDER BY t.rank DESC,t.updated_at DESC,t.id
 $$;
 
 CREATE FUNCTION wiki_wanted(p_org uuid, p_level int, p_held int[], p_after_count int, p_after_label text, p_limit int) RETURNS TABLE(label text, page_count int, source_ids uuid[]) LANGUAGE sql STABLE SET search_path = '' AS $$
- WITH red AS (
-  SELECT DISTINCT ON (lower(l.label), l.from_page_id)
-    lower(l.label) AS k, l.label AS words, l.from_page_id, p.updated_at
-   FROM public.wiki_page_links l
-   JOIN public.wiki_pages p ON p.id = l.from_page_id AND p.organization_id = p_org
-   WHERE l.organization_id = p_org AND l.from_kind = 'page' AND l.to_kind = 'page'
-   AND l.to_id IS NULL AND NOT l.removed AND l.label IS NOT NULL
-   AND private.wiki_page_readable(p.id, p.classification_level, p_level, p_held)
-   ORDER BY lower(l.label), l.from_page_id, l.label
- ),
- grouped AS (
-  SELECT r.k, min(r.words) AS words, count(*)::integer AS n,
-    (array_agg(r.from_page_id ORDER BY r.updated_at DESC, r.from_page_id))[1:3] AS ids
-   FROM red r
-   GROUP BY r.k
- )
- SELECT g.words, g.n, g.ids
-  FROM grouped g
-  WHERE p_after_count IS NULL
-  OR g.n < p_after_count
-  OR (g.n = p_after_count AND g.k > lower(coalesce(p_after_label, '')))
-  ORDER BY g.n DESC, g.k
-  LIMIT least(greatest(coalesce(p_limit, 20), 1), 50) + 1
+WITH red AS(
+SELECT DISTINCT ON(lower(l.label),l.from_page_id)
+lower(l.label)AS k,l.label AS words,l.from_page_id,p.updated_at
+FROM public.wiki_page_links l
+JOIN public.wiki_pages p ON p.id=l.from_page_id AND p.organization_id=p_org
+WHERE l.organization_id=p_org AND l.from_kind='page' AND l.to_kind='page'
+AND l.to_id IS NULL AND NOT l.removed AND l.label IS NOT NULL
+AND private.wiki_page_readable(p.id,p.classification_level,p_level,p_held)
+ORDER BY lower(l.label),l.from_page_id,l.label
+),
+grouped AS(
+SELECT r.k,min(r.words)AS words,count(*)::integer AS n,
+(array_agg(r.from_page_id ORDER BY r.updated_at DESC,r.from_page_id))[1:3] AS ids
+FROM red r
+GROUP BY r.k
+)
+SELECT g.words,g.n,g.ids
+FROM grouped g
+WHERE p_after_count IS NULL
+OR g.n < p_after_count
+OR(g.n=p_after_count AND g.k > lower(coalesce(p_after_label,'')))
+ORDER BY g.n DESC,g.k
+LIMIT least(greatest(coalesce(p_limit,20),1),50)+ 1
 $$;
 
 CREATE FUNCTION wiki_write_page(p_org uuid, p_page uuid, p_actor int, p_reader_level int, p_reader_held int[], p_seen_level int, p_seen_caveats int[], p_expected timestamptz, p_overwrite bool, p_fields jsonb, p_caveats int[], p_sections jsonb, p_excerpt text, p_word_count int, p_links jsonb, p_from_wanted text, p_now timestamptz DEFAULT NULL::timestamptz) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_now timestamptz := coalesce(p_now, now());
- v_fields jsonb := coalesce(p_fields, '{}'::jsonb);
- v_page uuid;
- v_row record;
- v_cur integer[];
- v_seen integer[];
- v_held integer[] := array_remove(coalesce(p_reader_held, '{}'::integer[]), NULL);
- v_caveats integer[];
- v_level integer;
- v_parent uuid;
- v_bad text;
- v_updated timestamptz;
+v_now timestamptz:=coalesce(p_now,now());
+v_fields jsonb:=coalesce(p_fields,'{}'::jsonb);
+v_page uuid;
+v_row record;
+v_cur integer[];
+v_seen integer[];
+v_held integer[]:=array_remove(coalesce(p_reader_held,'{}'::integer[]),NULL);
+v_caveats integer[];
+v_level integer;
+v_parent uuid;
+v_bad text;
+v_updated timestamptz;
 BEGIN
- IF p_org IS NULL OR p_actor IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_page: p_org and p_actor are required';
- END IF;
- IF p_now IS NOT NULL AND (p_now > now() + interval '2 minutes' OR p_now < now() - interval '2 minutes') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_now is the server clock';
- END IF;
- IF jsonb_typeof(v_fields) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_fields is an object';
- END IF;
- SELECT k INTO v_bad FROM jsonb_object_keys(v_fields) AS k
-  WHERE k NOT IN ('title', 'slug', 'content', 'classification_level', 'parent_page_id', 'sort_order', 'menu_structure_locked',
-      'template', 'summary', 'cover_image_url', 'facts', 'doctrine_status', 'reading_minutes')
-  LIMIT 1;
- IF v_bad IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_fields has no column ' || v_bad;
- END IF;
- IF (p_page IS NULL OR v_fields ? 'content') AND (p_sections IS NULL OR p_excerpt IS NULL OR p_word_count IS NULL OR p_links IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_page: a create, or new content, needs its sections, excerpt, word count and links';
- END IF;
- IF p_sections IS NOT NULL AND (jsonb_typeof(p_sections) <> 'array' OR p_excerpt IS NULL OR p_word_count IS NULL) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_sections is an array, with the excerpt and the word count';
- END IF;
- IF p_links IS NOT NULL AND jsonb_typeof(p_links) <> 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_links is an array';
- END IF;
- IF p_page IS NOT NULL AND p_from_wanted IS NOT NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_from_wanted is a create''s';
- END IF;
- IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_actor AND u.organization_id = p_org) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF p_page IS NOT NULL THEN
-  IF p_seen_level IS NULL OR p_seen_caveats IS NULL THEN
-   RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_page: an update needs the level and caveats the check saw';
-  END IF;
-  IF NOT coalesce(p_overwrite, false) AND p_expected IS NULL THEN
-   RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_page: an update needs p_expected unless p_overwrite';
-  END IF;
-  SELECT p.id, p.classification_level, p.updated_at, p.updated_by_id INTO v_row
-   FROM public.wiki_pages p
-   WHERE p.id = p_page AND p.organization_id = p_org
-   FOR UPDATE;
-  IF NOT FOUND THEN
-   RETURN jsonb_build_object('status', 'not_found');
-  END IF;
-  v_page := v_row.id;
-  SELECT coalesce(array_agg(m.marker_id ORDER BY m.marker_id), '{}'::integer[]) INTO v_cur
-   FROM public.wiki_page_limiting_markers m WHERE m.page_id = v_page;
-  v_seen := ARRAY(SELECT DISTINCT x FROM unnest(p_seen_caveats) AS x WHERE x IS NOT NULL ORDER BY x);
-  IF coalesce(v_row.classification_level, 0) <> p_seen_level OR v_cur <> v_seen THEN
-   RETURN jsonb_build_object('status', 'conflict', 'at', v_row.updated_at, 'byId', v_row.updated_by_id, 'reclassified', true);
-  END IF;
-  IF NOT coalesce(p_overwrite, false) AND v_row.updated_at IS DISTINCT FROM p_expected THEN
-   RETURN jsonb_build_object('status', 'conflict', 'at', v_row.updated_at, 'byId', v_row.updated_by_id, 'reclassified', false);
-  END IF;
-  IF NOT private.wiki_page_readable(v_page, v_row.classification_level, p_reader_level, v_held) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_CLEARED';
-  END IF;
-  v_level := CASE WHEN v_fields ? 'classification_level' THEN (v_fields ->> 'classification_level')::integer
-      ELSE coalesce(v_row.classification_level, 0) END;
-  v_caveats := coalesce(p_caveats, v_cur);
- ELSE
-  IF NOT (v_fields ? 'title' AND v_fields ? 'slug') THEN
-   RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_page: a create needs a title and a slug';
-  END IF;
-  v_level := coalesce((v_fields ->> 'classification_level')::integer, 0);
-  v_caveats := coalesce(p_caveats, '{}'::integer[]);
- END IF;
- IF v_level < 0 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: classification_level is at least 0';
- END IF;
- v_caveats := ARRAY(SELECT DISTINCT x FROM unnest(v_caveats) AS x WHERE x IS NOT NULL ORDER BY x);
- IF v_level > greatest(coalesce(p_reader_level, 0), 0) OR NOT (v_caveats <@ v_held) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_CLEARED';
- END IF;
- IF EXISTS (SELECT 1 FROM unnest(v_caveats) AS x
-    WHERE NOT EXISTS (SELECT 1 FROM public.security_limiting_markers lm WHERE lm.id = x AND lm.organization_id = p_org)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF v_fields ? 'parent_page_id' AND jsonb_typeof(v_fields -> 'parent_page_id') <> 'null' THEN
-  v_parent := (v_fields ->> 'parent_page_id')::uuid;
-  IF v_parent IS NOT DISTINCT FROM v_page
-   OR NOT EXISTS (SELECT 1 FROM public.wiki_pages p WHERE p.id = v_parent AND p.organization_id = p_org) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
-  END IF;
- END IF;
- IF p_page IS NULL THEN
-  INSERT INTO public.wiki_pages (
-   organization_id, parent_page_id, title, slug, content, classification_level, sort_order, created_by_id,
-   updated_by_id, created_at, updated_at, menu_structure_locked, template, summary, cover_image_url, facts,
-   doctrine_status, reading_minutes)
-  VALUES (
-   p_org, v_parent, v_fields ->> 'title', v_fields ->> 'slug',
-   coalesce(v_fields -> 'content', '{"type": "doc", "content": []}'::jsonb), v_level,
-   coalesce((v_fields ->> 'sort_order')::integer,
-      (SELECT coalesce(max(s.sort_order) + 1, 0) FROM public.wiki_pages s
-      WHERE s.organization_id = p_org AND s.parent_page_id IS NOT DISTINCT FROM v_parent)),
-   p_actor, p_actor, v_now, v_now, coalesce((v_fields ->> 'menu_structure_locked')::boolean, false),
-   coalesce(v_fields ->> 'template', 'plain'), v_fields ->> 'summary', v_fields ->> 'cover_image_url',
-   coalesce(v_fields -> 'facts', '[]'::jsonb), v_fields ->> 'doctrine_status', (v_fields ->> 'reading_minutes')::smallint)
-  RETURNING id INTO v_page;
- ELSE
-  UPDATE public.wiki_pages p SET
-   title = CASE WHEN v_fields ? 'title' THEN v_fields ->> 'title' ELSE p.title END,
-   slug = CASE WHEN v_fields ? 'slug' THEN v_fields ->> 'slug' ELSE p.slug END,
-   content = CASE WHEN v_fields ? 'content' THEN v_fields -> 'content' ELSE p.content END,
-   classification_level = CASE WHEN v_fields ? 'classification_level' THEN v_level ELSE p.classification_level END,
-   parent_page_id = CASE WHEN v_fields ? 'parent_page_id' THEN v_parent ELSE p.parent_page_id END,
-   sort_order = CASE WHEN v_fields ? 'sort_order' THEN (v_fields ->> 'sort_order')::integer ELSE p.sort_order END,
-   menu_structure_locked = CASE WHEN v_fields ? 'menu_structure_locked' THEN (v_fields ->> 'menu_structure_locked')::boolean ELSE p.menu_structure_locked END,
-   template = CASE WHEN v_fields ? 'template' THEN v_fields ->> 'template' ELSE p.template END,
-   summary = CASE WHEN v_fields ? 'summary' THEN v_fields ->> 'summary' ELSE p.summary END,
-   cover_image_url = CASE WHEN v_fields ? 'cover_image_url' THEN v_fields ->> 'cover_image_url' ELSE p.cover_image_url END,
-   facts = CASE WHEN v_fields ? 'facts' THEN v_fields -> 'facts' ELSE p.facts END,
-   doctrine_status = CASE WHEN v_fields ? 'doctrine_status' THEN v_fields ->> 'doctrine_status' ELSE p.doctrine_status END,
-   reading_minutes = CASE WHEN v_fields ? 'reading_minutes' THEN (v_fields ->> 'reading_minutes')::smallint ELSE p.reading_minutes END,
-   updated_by_id = p_actor,
-   updated_at = v_now
-   WHERE p.id = v_page AND p.organization_id = p_org;
- END IF;
- IF p_caveats IS NOT NULL THEN
-  DELETE FROM public.wiki_page_limiting_markers m WHERE m.page_id = v_page AND NOT (m.marker_id = ANY (v_caveats));
-  INSERT INTO public.wiki_page_limiting_markers (page_id, marker_id)
-  SELECT v_page, x FROM unnest(v_caveats) AS x
-  ON CONFLICT DO NOTHING;
- END IF;
- IF p_sections IS NOT NULL THEN
-  IF (SELECT count(*) <> coalesce(max(x.ord) + 1, -1) OR min(x.ord) <> 0 OR count(DISTINCT x.ord) <> count(*)
-     OR coalesce(sum(char_length(x.body_text)), 0) > 100000
-    FROM jsonb_to_recordset(p_sections) AS x(ord integer, heading_id text, heading text, body_text text)) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: p_sections is sections 0 to n, at most 100,000 characters in all';
-  END IF;
-  DELETE FROM public.wiki_page_sections s WHERE s.organization_id = p_org AND s.page_id = v_page;
-  INSERT INTO public.wiki_page_sections (organization_id, page_id, ord, heading_id, heading, body_text)
-  SELECT p_org, v_page, x.ord, x.heading_id, x.heading, coalesce(x.body_text, '')
-   FROM jsonb_to_recordset(p_sections) AS x(ord smallint, heading_id text, heading text, body_text text);
-  UPDATE public.wiki_pages p SET excerpt = p_excerpt, word_count = p_word_count
-   WHERE p.id = v_page AND p.organization_id = p_org;
- END IF;
- IF p_links IS NOT NULL THEN
-  IF EXISTS (SELECT 1 FROM jsonb_to_recordset(p_links) AS x(nid text, to_kind text, to_id text)
-     WHERE x.to_kind = 'page' AND x.to_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM public.wiki_pages t
-          WHERE t.organization_id = p_org
-           AND t.id = CASE WHEN x.to_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-               THEN x.to_id::uuid END)) THEN
-   RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
-  END IF;
-  IF (SELECT count(*) <> count(DISTINCT x.nid) FROM jsonb_to_recordset(p_links) AS x(nid text)) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_page: a nid appears twice in p_links';
-  END IF;
-  DELETE FROM public.wiki_page_links l
-   WHERE l.organization_id = p_org AND l.from_kind = 'page' AND l.from_id = v_page::text
-   AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_links) AS x(nid text) WHERE x.nid = l.nid);
-  INSERT INTO public.wiki_page_links AS l (organization_id, from_kind, from_page_id, from_id, nid, to_kind, to_id, label, removed)
-  SELECT p_org, 'page', v_page, v_page::text, x.nid, x.to_kind, x.to_id, x.label, coalesce(x.removed, false)
-   FROM jsonb_to_recordset(p_links) AS x(nid text, to_kind text, to_id text, label text, removed boolean)
-  ON CONFLICT (organization_id, from_kind, from_id, nid) DO UPDATE
-   SET to_kind = EXCLUDED.to_kind, to_id = EXCLUDED.to_id, label = EXCLUDED.label, removed = EXCLUDED.removed;
- END IF;
- INSERT INTO public.wiki_page_contributors AS c (organization_id, page_id, user_id, first_at, last_at, seeded)
- VALUES (p_org, v_page, p_actor, v_now, v_now, false)
- ON CONFLICT (page_id, user_id) DO UPDATE SET last_at = greatest(EXCLUDED.last_at, c.last_at);
- IF p_page IS NULL AND p_from_wanted IS NOT NULL THEN
-  PERFORM 1 FROM public.wiki_pages sp
-   WHERE sp.organization_id = p_org AND sp.id <> v_page
-   AND sp.id IN (SELECT l.from_page_id FROM public.wiki_page_links l
-       WHERE l.organization_id = p_org AND l.from_kind = 'page' AND l.to_kind = 'page'
-       AND l.to_id IS NULL AND NOT l.removed AND lower(l.label) = lower(p_from_wanted))
-   ORDER BY sp.id
-   FOR UPDATE;
-  UPDATE public.wiki_page_links l
-   SET to_id = v_page::text, label = NULL
-   FROM public.wiki_pages sp
-   WHERE l.organization_id = p_org AND l.from_kind = 'page' AND l.to_kind = 'page'
-   AND l.to_id IS NULL AND NOT l.removed AND lower(l.label) = lower(p_from_wanted)
-   AND sp.id = l.from_page_id AND sp.organization_id = p_org AND sp.id <> v_page
-   AND private.wiki_page_readable(sp.id, sp.classification_level, p_reader_level, v_held)
-   AND greatest(coalesce(sp.classification_level, 0), 0) >= v_level
-   AND NOT EXISTS (SELECT 1 FROM unnest(v_caveats) AS x
-       WHERE NOT EXISTS (SELECT 1 FROM public.wiki_page_limiting_markers m
-            WHERE m.page_id = sp.id AND m.marker_id = x));
- END IF;
- SELECT p.updated_at INTO v_updated FROM public.wiki_pages p WHERE p.id = v_page;
- RETURN jsonb_build_object('status', 'written', 'id', v_page, 'updatedAt', v_updated);
+IF p_org IS NULL OR p_actor IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_page: p_org and p_actor are required';
+END IF;
+IF p_now IS NOT NULL AND(p_now > now()+ interval '2 minutes' OR p_now < now()- interval '2 minutes')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_now is the server clock';
+END IF;
+IF jsonb_typeof(v_fields)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_fields is an object';
+END IF;
+SELECT k INTO v_bad FROM jsonb_object_keys(v_fields)AS k
+WHERE k NOT IN('title','slug','content','classification_level','parent_page_id','sort_order','menu_structure_locked',
+'template','summary','cover_image_url','facts','doctrine_status','reading_minutes')
+LIMIT 1;
+IF v_bad IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_fields has no column '||v_bad;
+END IF;
+IF(p_page IS NULL OR v_fields ? 'content')AND(p_sections IS NULL OR p_excerpt IS NULL OR p_word_count IS NULL OR p_links IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_page: a create, or new content, needs its sections, excerpt, word count and links';
+END IF;
+IF p_sections IS NOT NULL AND(jsonb_typeof(p_sections)<>'array' OR p_excerpt IS NULL OR p_word_count IS NULL)THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_sections is an array, with the excerpt and the word count';
+END IF;
+IF p_links IS NOT NULL AND jsonb_typeof(p_links)<>'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_links is an array';
+END IF;
+IF p_page IS NOT NULL AND p_from_wanted IS NOT NULL THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_from_wanted is a create''s';
+END IF;
+IF NOT EXISTS(SELECT 1 FROM public.users u WHERE u.id=p_actor AND u.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF p_page IS NOT NULL THEN
+IF p_seen_level IS NULL OR p_seen_caveats IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_page: an update needs the level and caveats the check saw';
+END IF;
+IF NOT coalesce(p_overwrite,false)AND p_expected IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_page: an update needs p_expected unless p_overwrite';
+END IF;
+SELECT p.id,p.classification_level,p.updated_at,p.updated_by_id INTO v_row
+FROM public.wiki_pages p
+WHERE p.id=p_page AND p.organization_id=p_org
+FOR UPDATE;
+IF NOT FOUND THEN
+RETURN jsonb_build_object('status','not_found');
+END IF;
+v_page:=v_row.id;
+SELECT coalesce(array_agg(m.marker_id ORDER BY m.marker_id),'{}'::integer[])INTO v_cur
+FROM public.wiki_page_limiting_markers m WHERE m.page_id=v_page;
+v_seen:=ARRAY(SELECT DISTINCT x FROM unnest(p_seen_caveats)AS x WHERE x IS NOT NULL ORDER BY x);
+IF coalesce(v_row.classification_level,0)<>p_seen_level OR v_cur<>v_seen THEN
+RETURN jsonb_build_object('status','conflict','at',v_row.updated_at,'byId',v_row.updated_by_id,'reclassified',true);
+END IF;
+IF NOT coalesce(p_overwrite,false)AND v_row.updated_at IS DISTINCT FROM p_expected THEN
+RETURN jsonb_build_object('status','conflict','at',v_row.updated_at,'byId',v_row.updated_by_id,'reclassified',false);
+END IF;
+IF NOT private.wiki_page_readable(v_page,v_row.classification_level,p_reader_level,v_held)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_CLEARED';
+END IF;
+v_level:=CASE WHEN v_fields ? 'classification_level' THEN(v_fields ->> 'classification_level')::integer
+ELSE coalesce(v_row.classification_level,0)END;
+v_caveats:=coalesce(p_caveats,v_cur);
+ELSE
+IF NOT(v_fields ? 'title' AND v_fields ? 'slug')THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_page: a create needs a title and a slug';
+END IF;
+v_level:=coalesce((v_fields ->> 'classification_level')::integer,0);
+v_caveats:=coalesce(p_caveats,'{}'::integer[]);
+END IF;
+IF v_level < 0 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: classification_level is at least 0';
+END IF;
+v_caveats:=ARRAY(SELECT DISTINCT x FROM unnest(v_caveats)AS x WHERE x IS NOT NULL ORDER BY x);
+IF v_level > greatest(coalesce(p_reader_level,0),0)OR NOT(v_caveats <@ v_held)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_CLEARED';
+END IF;
+IF EXISTS(SELECT 1 FROM unnest(v_caveats)AS x
+WHERE NOT EXISTS(SELECT 1 FROM public.security_limiting_markers lm WHERE lm.id=x AND lm.organization_id=p_org))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF v_fields ? 'parent_page_id' AND jsonb_typeof(v_fields -> 'parent_page_id')<>'null' THEN
+v_parent:=(v_fields ->> 'parent_page_id')::uuid;
+IF v_parent IS NOT DISTINCT FROM v_page
+OR NOT EXISTS(SELECT 1 FROM public.wiki_pages p WHERE p.id=v_parent AND p.organization_id=p_org)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+END IF;
+IF p_page IS NULL THEN
+INSERT INTO public.wiki_pages(
+organization_id,parent_page_id,title,slug,content,classification_level,sort_order,created_by_id,
+updated_by_id,created_at,updated_at,menu_structure_locked,template,summary,cover_image_url,facts,
+doctrine_status,reading_minutes)
+VALUES(
+p_org,v_parent,v_fields ->> 'title',v_fields ->> 'slug',
+coalesce(v_fields -> 'content','{"type": "doc", "content": []}'::jsonb),v_level,
+coalesce((v_fields ->> 'sort_order')::integer,
+(SELECT coalesce(max(s.sort_order)+ 1,0)FROM public.wiki_pages s
+WHERE s.organization_id=p_org AND s.parent_page_id IS NOT DISTINCT FROM v_parent)),
+p_actor,p_actor,v_now,v_now,coalesce((v_fields ->> 'menu_structure_locked')::boolean,false),
+coalesce(v_fields ->> 'template','plain'),v_fields ->> 'summary',v_fields ->> 'cover_image_url',
+coalesce(v_fields -> 'facts','[]'::jsonb),v_fields ->> 'doctrine_status',(v_fields ->> 'reading_minutes')::smallint)
+RETURNING id INTO v_page;
+ELSE
+UPDATE public.wiki_pages p SET
+title=CASE WHEN v_fields ? 'title' THEN v_fields ->> 'title' ELSE p.title END,
+slug=CASE WHEN v_fields ? 'slug' THEN v_fields ->> 'slug' ELSE p.slug END,
+content=CASE WHEN v_fields ? 'content' THEN v_fields -> 'content' ELSE p.content END,
+classification_level=CASE WHEN v_fields ? 'classification_level' THEN v_level ELSE p.classification_level END,
+parent_page_id=CASE WHEN v_fields ? 'parent_page_id' THEN v_parent ELSE p.parent_page_id END,
+sort_order=CASE WHEN v_fields ? 'sort_order' THEN(v_fields ->> 'sort_order')::integer ELSE p.sort_order END,
+menu_structure_locked=CASE WHEN v_fields ? 'menu_structure_locked' THEN(v_fields ->> 'menu_structure_locked')::boolean ELSE p.menu_structure_locked END,
+template=CASE WHEN v_fields ? 'template' THEN v_fields ->> 'template' ELSE p.template END,
+summary=CASE WHEN v_fields ? 'summary' THEN v_fields ->> 'summary' ELSE p.summary END,
+cover_image_url=CASE WHEN v_fields ? 'cover_image_url' THEN v_fields ->> 'cover_image_url' ELSE p.cover_image_url END,
+facts=CASE WHEN v_fields ? 'facts' THEN v_fields -> 'facts' ELSE p.facts END,
+doctrine_status=CASE WHEN v_fields ? 'doctrine_status' THEN v_fields ->> 'doctrine_status' ELSE p.doctrine_status END,
+reading_minutes=CASE WHEN v_fields ? 'reading_minutes' THEN(v_fields ->> 'reading_minutes')::smallint ELSE p.reading_minutes END,
+updated_by_id=p_actor,
+updated_at=v_now
+WHERE p.id=v_page AND p.organization_id=p_org;
+END IF;
+IF p_caveats IS NOT NULL THEN
+DELETE FROM public.wiki_page_limiting_markers m WHERE m.page_id=v_page AND NOT(m.marker_id=ANY(v_caveats));
+INSERT INTO public.wiki_page_limiting_markers(page_id,marker_id)
+SELECT v_page,x FROM unnest(v_caveats)AS x
+ON CONFLICT DO NOTHING;
+END IF;
+IF p_sections IS NOT NULL THEN
+IF(SELECT count(*)<>coalesce(max(x.ord)+ 1,-1)OR min(x.ord)<>0 OR count(DISTINCT x.ord)<>count(*)
+OR coalesce(sum(char_length(x.body_text)),0)> 100000
+FROM jsonb_to_recordset(p_sections)AS x(ord integer,heading_id text,heading text,body_text text))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: p_sections is sections 0 to n, at most 100,000 characters in all';
+END IF;
+DELETE FROM public.wiki_page_sections s WHERE s.organization_id=p_org AND s.page_id=v_page;
+INSERT INTO public.wiki_page_sections(organization_id,page_id,ord,heading_id,heading,body_text)
+SELECT p_org,v_page,x.ord,x.heading_id,x.heading,coalesce(x.body_text,'')
+FROM jsonb_to_recordset(p_sections)AS x(ord smallint,heading_id text,heading text,body_text text);
+UPDATE public.wiki_pages p SET excerpt=p_excerpt,word_count=p_word_count
+WHERE p.id=v_page AND p.organization_id=p_org;
+END IF;
+IF p_links IS NOT NULL THEN
+IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_links)AS x(nid text,to_kind text,to_id text)
+WHERE x.to_kind='page' AND x.to_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.wiki_pages t
+WHERE t.organization_id=p_org
+AND t.id=CASE WHEN x.to_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+THEN x.to_id::uuid END))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF(SELECT count(*)<>count(DISTINCT x.nid)FROM jsonb_to_recordset(p_links)AS x(nid text))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_page: a nid appears twice in p_links';
+END IF;
+DELETE FROM public.wiki_page_links l
+WHERE l.organization_id=p_org AND l.from_kind='page' AND l.from_id=v_page::text
+AND NOT EXISTS(SELECT 1 FROM jsonb_to_recordset(p_links)AS x(nid text)WHERE x.nid=l.nid);
+INSERT INTO public.wiki_page_links AS l(organization_id,from_kind,from_page_id,from_id,nid,to_kind,to_id,label,removed)
+SELECT p_org,'page',v_page,v_page::text,x.nid,x.to_kind,x.to_id,x.label,coalesce(x.removed,false)
+FROM jsonb_to_recordset(p_links)AS x(nid text,to_kind text,to_id text,label text,removed boolean)
+ON CONFLICT(organization_id,from_kind,from_id,nid)DO UPDATE
+SET to_kind=EXCLUDED.to_kind,to_id=EXCLUDED.to_id,label=EXCLUDED.label,removed=EXCLUDED.removed;
+END IF;
+INSERT INTO public.wiki_page_contributors AS c(organization_id,page_id,user_id,first_at,last_at,seeded)
+VALUES(p_org,v_page,p_actor,v_now,v_now,false)
+ON CONFLICT(page_id,user_id)DO UPDATE SET last_at=greatest(EXCLUDED.last_at,c.last_at);
+IF p_page IS NULL AND p_from_wanted IS NOT NULL THEN
+PERFORM 1 FROM public.wiki_pages sp
+WHERE sp.organization_id=p_org AND sp.id<>v_page
+AND sp.id IN(SELECT l.from_page_id FROM public.wiki_page_links l
+WHERE l.organization_id=p_org AND l.from_kind='page' AND l.to_kind='page'
+AND l.to_id IS NULL AND NOT l.removed AND lower(l.label)=lower(p_from_wanted))
+ORDER BY sp.id
+FOR UPDATE;
+UPDATE public.wiki_page_links l
+SET to_id=v_page::text,label=NULL
+FROM public.wiki_pages sp
+WHERE l.organization_id=p_org AND l.from_kind='page' AND l.to_kind='page'
+AND l.to_id IS NULL AND NOT l.removed AND lower(l.label)=lower(p_from_wanted)
+AND sp.id=l.from_page_id AND sp.organization_id=p_org AND sp.id<>v_page
+AND private.wiki_page_readable(sp.id,sp.classification_level,p_reader_level,v_held)
+AND greatest(coalesce(sp.classification_level,0),0)>=v_level
+AND NOT EXISTS(SELECT 1 FROM unnest(v_caveats)AS x
+WHERE NOT EXISTS(SELECT 1 FROM public.wiki_page_limiting_markers m
+WHERE m.page_id=sp.id AND m.marker_id=x));
+END IF;
+SELECT p.updated_at INTO v_updated FROM public.wiki_pages p WHERE p.id=v_page;
+RETURN jsonb_build_object('status','written','id',v_page,'updatedAt',v_updated);
 END
 $$;
 
 CREATE FUNCTION wiki_write_text_source(p_org uuid, p_from_kind text, p_from_id text, p_texts jsonb, p_links jsonb, p_expected jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
- v_cols text[];
- v_key text;
- v_op uuid;
- v_member integer;
- v_held jsonb;
+v_cols text[];
+v_key text;
+v_op uuid;
+v_member integer;
+v_held jsonb;
 BEGIN
- IF p_org IS NULL OR p_from_kind IS NULL OR p_from_id IS NULL OR p_texts IS NULL OR p_links IS NULL OR p_expected IS NULL THEN
-  RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'wiki_write_text_source: every argument is required';
- END IF;
- IF jsonb_typeof(p_texts) <> 'object' OR p_texts = '{}'::jsonb THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: p_texts is an object naming at least one text';
- END IF;
- IF jsonb_typeof(p_expected) <> 'object' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: p_expected is an object';
- END IF;
- IF jsonb_typeof(p_links) <> 'array' THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: p_links is an array';
- END IF;
- IF jsonb_array_length(p_links) > 1000 THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: a source holds at most 1,000 links';
- END IF;
- IF p_from_kind IN ('op_order', 'debrief') THEN
-  IF p_from_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: p_from_id is not an operation id';
-  END IF;
-  v_op := p_from_id::uuid;
-  v_cols := CASE p_from_kind WHEN 'op_order' THEN ARRAY['description', 'situation', 'roe'] ELSE ARRAY['aar_summary'] END;
- ELSIF p_from_kind = 'staff_note' THEN
-  IF p_from_id !~ '^(admin|personnel):[1-9][0-9]{0,8}$' THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: p_from_id is not a staff note';
-  END IF;
-  v_member := split_part(p_from_id, ':', 2)::integer;
-  v_cols := ARRAY[CASE split_part(p_from_id, ':', 1) WHEN 'admin' THEN 'admin_notes' ELSE 'personnel_notes' END];
- ELSE
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: ' || p_from_kind || ' is not a text source';
- END IF;
- FOR v_key IN SELECT jsonb_object_keys(p_texts) LOOP
-  IF NOT (v_key = ANY (v_cols)) THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: ' || p_from_kind || ' has no text ' || v_key;
-  END IF;
-  IF jsonb_typeof(p_texts -> v_key) NOT IN ('string', 'null') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: ' || v_key || ' is text or null';
-  END IF;
- END LOOP;
- FOR v_key IN SELECT jsonb_object_keys(p_expected) LOOP
-  IF NOT (v_key = ANY (v_cols)) OR p_texts ? v_key THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: ' || v_key || ' is not a text this save leaves';
-  END IF;
-  IF jsonb_typeof(p_expected -> v_key) NOT IN ('string', 'null') THEN
-   RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: ' || v_key || ' is text or null';
-  END IF;
- END LOOP;
- IF EXISTS (SELECT 1 FROM unnest(v_cols) AS c(col) WHERE NOT (p_texts ? c.col) AND NOT (p_expected ? c.col)) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: every text of the source is written or expected';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_links) AS e(v) WHERE jsonb_typeof(e.v) <> 'object') THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: each link row is an object';
- END IF;
- IF (SELECT count(x.nid) <> count(DISTINCT x.nid) FROM jsonb_to_recordset(p_links) AS x(nid text)) THEN
-  RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'wiki_write_text_source: a nid appears twice in p_links';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_to_recordset(p_links) AS x(to_kind text, to_id text)
-    WHERE x.to_kind = 'page' AND x.to_id IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM public.wiki_pages t
-         WHERE t.organization_id = p_org
-          AND t.id = CASE WHEN x.to_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-              THEN x.to_id::uuid END)) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF v_member IS NOT NULL THEN
-  PERFORM 1 FROM public.users u WHERE u.id = v_member AND u.organization_id = p_org FOR UPDATE;
- ELSE
-  SELECT jsonb_build_object('description', o.description, 'situation', o.situation, 'roe', o.roe, 'aar_summary', o.aar_summary)
-   INTO v_held
-   FROM public.operations o WHERE o.id = v_op AND o.organization_id = p_org FOR UPDATE;
- END IF;
- IF NOT FOUND THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'NOT_IN_ORG';
- END IF;
- IF EXISTS (SELECT 1 FROM jsonb_each(p_expected) AS x(k, v) WHERE (v_held -> x.k) IS DISTINCT FROM x.v) THEN
-  RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'TEXT_MOVED';
- END IF;
- IF p_from_kind = 'staff_note' AND v_cols[1] = 'admin_notes' THEN
-  UPDATE public.users u SET admin_notes = p_texts ->> 'admin_notes'
-   WHERE u.id = v_member AND u.organization_id = p_org AND p_texts ? 'admin_notes';
- ELSIF p_from_kind = 'staff_note' THEN
-  UPDATE public.users u SET personnel_notes = p_texts ->> 'personnel_notes'
-   WHERE u.id = v_member AND u.organization_id = p_org AND p_texts ? 'personnel_notes';
- ELSIF p_from_kind = 'debrief' THEN
-  UPDATE public.operations o SET aar_summary = p_texts ->> 'aar_summary'
-   WHERE o.id = v_op AND o.organization_id = p_org AND p_texts ? 'aar_summary';
- ELSE
-  UPDATE public.operations o
-   SET description = CASE WHEN p_texts ? 'description' THEN p_texts ->> 'description' ELSE o.description END,
-    situation = CASE WHEN p_texts ? 'situation' THEN p_texts ->> 'situation' ELSE o.situation END,
-    roe = CASE WHEN p_texts ? 'roe' THEN p_texts ->> 'roe' ELSE o.roe END
-   WHERE o.id = v_op AND o.organization_id = p_org;
- END IF;
- DELETE FROM public.wiki_page_links l
-  WHERE l.organization_id = p_org AND l.from_kind = p_from_kind AND l.from_id = p_from_id
-  AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(p_links) AS x(nid text) WHERE x.nid = l.nid);
- INSERT INTO public.wiki_page_links AS l (organization_id, from_kind, from_page_id, from_id, nid, to_kind, to_id, label, removed, required)
- SELECT p_org, p_from_kind, NULL, p_from_id, x.nid, x.to_kind, x.to_id, x.label, coalesce(x.removed, false), false
-  FROM jsonb_to_recordset(p_links) AS x(nid text, to_kind text, to_id text, label text, removed boolean)
- ON CONFLICT (organization_id, from_kind, from_id, nid) DO UPDATE
-  SET to_kind = EXCLUDED.to_kind, to_id = EXCLUDED.to_id, label = EXCLUDED.label, removed = EXCLUDED.removed, required = false;
- RETURN jsonb_build_object('status', 'written', 'links', jsonb_array_length(p_links));
+IF p_org IS NULL OR p_from_kind IS NULL OR p_from_id IS NULL OR p_texts IS NULL OR p_links IS NULL OR p_expected IS NULL THEN
+RAISE EXCEPTION USING ERRCODE='22004',MESSAGE='wiki_write_text_source: every argument is required';
+END IF;
+IF jsonb_typeof(p_texts)<>'object' OR p_texts='{}'::jsonb THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: p_texts is an object naming at least one text';
+END IF;
+IF jsonb_typeof(p_expected)<>'object' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: p_expected is an object';
+END IF;
+IF jsonb_typeof(p_links)<>'array' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: p_links is an array';
+END IF;
+IF jsonb_array_length(p_links)> 1000 THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: a source holds at most 1,000 links';
+END IF;
+IF p_from_kind IN('op_order','debrief')THEN
+IF p_from_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: p_from_id is not an operation id';
+END IF;
+v_op:=p_from_id::uuid;
+v_cols:=CASE p_from_kind WHEN 'op_order' THEN ARRAY['description','situation','roe'] ELSE ARRAY['aar_summary'] END;
+ELSIF p_from_kind='staff_note' THEN
+IF p_from_id !~ '^(admin|personnel):[1-9][0-9]{0,8}$' THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: p_from_id is not a staff note';
+END IF;
+v_member:=split_part(p_from_id,':',2)::integer;
+v_cols:=ARRAY[CASE split_part(p_from_id,':',1)WHEN 'admin' THEN 'admin_notes' ELSE 'personnel_notes' END];
+ELSE
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: '||p_from_kind||' is not a text source';
+END IF;
+FOR v_key IN SELECT jsonb_object_keys(p_texts)LOOP
+IF NOT(v_key=ANY(v_cols))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: '||p_from_kind||' has no text '||v_key;
+END IF;
+IF jsonb_typeof(p_texts -> v_key)NOT IN('string','null')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: '||v_key||' is text or null';
+END IF;
+END LOOP;
+FOR v_key IN SELECT jsonb_object_keys(p_expected)LOOP
+IF NOT(v_key=ANY(v_cols))OR p_texts ? v_key THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: '||v_key||' is not a text this save leaves';
+END IF;
+IF jsonb_typeof(p_expected -> v_key)NOT IN('string','null')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: '||v_key||' is text or null';
+END IF;
+END LOOP;
+IF EXISTS(SELECT 1 FROM unnest(v_cols)AS c(col)WHERE NOT(p_texts ? c.col)AND NOT(p_expected ? c.col))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: every text of the source is written or expected';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_links)AS e(v)WHERE jsonb_typeof(e.v)<>'object')THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: each link row is an object';
+END IF;
+IF(SELECT count(x.nid)<>count(DISTINCT x.nid)FROM jsonb_to_recordset(p_links)AS x(nid text))THEN
+RAISE EXCEPTION USING ERRCODE='22023',MESSAGE='wiki_write_text_source: a nid appears twice in p_links';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_to_recordset(p_links)AS x(to_kind text,to_id text)
+WHERE x.to_kind='page' AND x.to_id IS NOT NULL
+AND NOT EXISTS(SELECT 1 FROM public.wiki_pages t
+WHERE t.organization_id=p_org
+AND t.id=CASE WHEN x.to_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+THEN x.to_id::uuid END))THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF v_member IS NOT NULL THEN
+PERFORM 1 FROM public.users u WHERE u.id=v_member AND u.organization_id=p_org FOR UPDATE;
+ELSE
+SELECT jsonb_build_object('description',o.description,'situation',o.situation,'roe',o.roe,'aar_summary',o.aar_summary)
+INTO v_held
+FROM public.operations o WHERE o.id=v_op AND o.organization_id=p_org FOR UPDATE;
+END IF;
+IF NOT FOUND THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='NOT_IN_ORG';
+END IF;
+IF EXISTS(SELECT 1 FROM jsonb_each(p_expected)AS x(k,v)WHERE(v_held -> x.k)IS DISTINCT FROM x.v)THEN
+RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='TEXT_MOVED';
+END IF;
+IF p_from_kind='staff_note' AND v_cols[1]='admin_notes' THEN
+UPDATE public.users u SET admin_notes=p_texts ->> 'admin_notes'
+WHERE u.id=v_member AND u.organization_id=p_org AND p_texts ? 'admin_notes';
+ELSIF p_from_kind='staff_note' THEN
+UPDATE public.users u SET personnel_notes=p_texts ->> 'personnel_notes'
+WHERE u.id=v_member AND u.organization_id=p_org AND p_texts ? 'personnel_notes';
+ELSIF p_from_kind='debrief' THEN
+UPDATE public.operations o SET aar_summary=p_texts ->> 'aar_summary'
+WHERE o.id=v_op AND o.organization_id=p_org AND p_texts ? 'aar_summary';
+ELSE
+UPDATE public.operations o
+SET description=CASE WHEN p_texts ? 'description' THEN p_texts ->> 'description' ELSE o.description END,
+situation=CASE WHEN p_texts ? 'situation' THEN p_texts ->> 'situation' ELSE o.situation END,
+roe=CASE WHEN p_texts ? 'roe' THEN p_texts ->> 'roe' ELSE o.roe END
+WHERE o.id=v_op AND o.organization_id=p_org;
+END IF;
+DELETE FROM public.wiki_page_links l
+WHERE l.organization_id=p_org AND l.from_kind=p_from_kind AND l.from_id=p_from_id
+AND NOT EXISTS(SELECT 1 FROM jsonb_to_recordset(p_links)AS x(nid text)WHERE x.nid=l.nid);
+INSERT INTO public.wiki_page_links AS l(organization_id,from_kind,from_page_id,from_id,nid,to_kind,to_id,label,removed,required)
+SELECT p_org,p_from_kind,NULL,p_from_id,x.nid,x.to_kind,x.to_id,x.label,coalesce(x.removed,false),false
+FROM jsonb_to_recordset(p_links)AS x(nid text,to_kind text,to_id text,label text,removed boolean)
+ON CONFLICT(organization_id,from_kind,from_id,nid)DO UPDATE
+SET to_kind=EXCLUDED.to_kind,to_id=EXCLUDED.to_id,label=EXCLUDED.label,removed=EXCLUDED.removed,required=false;
+RETURN jsonb_build_object('status','written','links',jsonb_array_length(p_links));
 END
 $$;
 
 CREATE FUNCTION wiki_writers(p_org uuid, p_level int, p_held int[], p_limit int) RETURNS TABLE(user_id int, page_count int, last_at timestamptz) LANGUAGE sql STABLE SET search_path = '' AS $$
- SELECT c.user_id, count(*)::integer, max(c.last_at)
-  FROM public.wiki_page_contributors c
-  JOIN public.wiki_pages p ON p.id = c.page_id AND p.organization_id = p_org
-  WHERE c.organization_id = p_org
-  AND private.wiki_page_readable(p.id, p.classification_level, p_level, p_held)
-  GROUP BY c.user_id
-  ORDER BY max(c.last_at) DESC, c.user_id
-  LIMIT least(greatest(coalesce(p_limit, 20), 1), 50) + 1
+SELECT c.user_id,count(*)::integer,max(c.last_at)
+FROM public.wiki_page_contributors c
+JOIN public.wiki_pages p ON p.id=c.page_id AND p.organization_id=p_org
+WHERE c.organization_id=p_org
+AND private.wiki_page_readable(p.id,p.classification_level,p_level,p_held)
+GROUP BY c.user_id
+ORDER BY max(c.last_at)DESC,c.user_id
+LIMIT least(greatest(coalesce(p_limit,20),1),50)+ 1
 $$;
 
 -- The organisation. No plan and no member limit
@@ -12472,8 +12846,17 @@ ADD PRIMARY KEY (organization_id, user_id),
 ADD CONSTRAINT alliance_partner_clients_partner_check CHECK (partner_org_id <> organization_id);
 ALTER TABLE alliance_peer_directory_cache
 ADD PRIMARY KEY (peer_id);
-ALTER TABLE alliance_peers
+ALTER TABLE alliance_peer_notes
 ADD PRIMARY KEY (id);
+ALTER TABLE alliance_peers
+ADD PRIMARY KEY (id),
+ADD CONSTRAINT alliance_peers_held_check CHECK ((held_why IS NULL) OR ((via = 'myrsi') AND (status <> 'Dissolved'::alliance_status) AND (held_why IN ('restored','key','copies','doubt','state','other_side')))),
+ADD CONSTRAINT alliance_peers_via_check CHECK (
+CASE via
+    WHEN 'direct' THEN (base_url !~~ 'myrsi:%')
+    WHEN 'myrsi' THEN (base_url = ('myrsi:' || (id)::text))
+    ELSE false
+END);
 ALTER TABLE alliance_records_deleted
 ADD PRIMARY KEY (partner_id, record);
 ALTER TABLE alliance_share_ledger
@@ -13252,6 +13635,14 @@ ALTER TABLE mirrored_operation_participation
 ADD PRIMARY KEY (mirror_op_id, user_id);
 ALTER TABLE mirrored_operations
 ADD PRIMARY KEY (id);
+ALTER TABLE myrsi_ally_marks
+ADD PRIMARY KEY (n),
+ADD UNIQUE (peer_id, kind, ref);
+ALTER TABLE myrsi_ally_messages
+ADD PRIMARY KEY (peer_id, id);
+ALTER TABLE myrsi_ally_state
+ADD PRIMARY KEY (id),
+ADD CHECK (id);
 ALTER TABLE notification_digest_subscriptions
 ADD PRIMARY KEY (organization_id, user_id),
 ADD CONSTRAINT notification_digest_subscriptions_address_when_live CHECK ((state IN ('pending','active')) = (email_ciphertext IS NOT NULL)),
@@ -13929,6 +14320,7 @@ CREATE INDEX idx_access_asks_member ON access_asks (organization_id, member_id, 
 CREATE INDEX idx_access_asks_open ON access_asks (organization_id, created_at, id) WHERE status = 'open';
 CREATE INDEX idx_alliance_member_lines_alliance ON alliance_member_lines (alliance_id) WHERE alliance_id IS NOT NULL;
 CREATE INDEX idx_alliance_partner_clients_partner ON alliance_partner_clients (organization_id, partner_org_id);
+CREATE INDEX idx_alliance_peer_notes_peer ON alliance_peer_notes (peer_id, created_at DESC);
 CREATE INDEX idx_alliance_peers_status ON alliance_peers (status, type);
 CREATE UNIQUE INDEX uq_alliance_peers_base_url ON alliance_peers (lower(base_url));
 CREATE INDEX idx_alliance_share_ledger_alliance ON alliance_share_ledger (alliance_id) WHERE alliance_id IS NOT NULL;
@@ -14248,6 +14640,7 @@ CREATE INDEX idx_member_record_events_subject ON member_record_events (user_id, 
 CREATE INDEX idx_member_suspensions_live ON member_suspensions (organization_id, user_id, privilege) WHERE lifted_at IS NULL;
 CREATE INDEX idx_member_suspensions_source ON member_suspensions (organization_id, source, source_id);
 CREATE INDEX idx_mirrored_operations_peer ON mirrored_operations (host_peer_id);
+CREATE INDEX idx_myrsi_ally_messages_said ON myrsi_ally_messages (peer_id, said_at DESC, id);
 CREATE INDEX idx_notification_digest_hmac ON notification_digest_subscriptions (email_hmac);
 CREATE UNIQUE INDEX notification_digest_confirm_token_once ON notification_digest_subscriptions (confirm_token_hash) WHERE confirm_token_hash IS NOT NULL;
 CREATE UNIQUE INDEX notification_digest_mail_tag_once ON notification_digest_subscriptions (mail_tag) WHERE mail_tag IS NOT NULL;
@@ -14668,6 +15061,9 @@ ADD CONSTRAINT alliance_partner_clients_marked_by_fkey FOREIGN KEY (organization
 ADD CONSTRAINT alliance_partner_clients_user_fkey FOREIGN KEY (organization_id, user_id) REFERENCES users (organization_id, id) ON DELETE CASCADE;
 ALTER TABLE alliance_peer_directory_cache
 ADD FOREIGN KEY (peer_id) REFERENCES alliance_peers ON DELETE CASCADE;
+ALTER TABLE alliance_peer_notes
+ADD FOREIGN KEY (peer_id) REFERENCES alliance_peers ON DELETE CASCADE,
+ADD FOREIGN KEY (user_id) REFERENCES users ON DELETE SET NULL;
 ALTER TABLE alliance_peers
 ADD FOREIGN KEY (inbound_key_id) REFERENCES api_keys ON DELETE SET NULL;
 ALTER TABLE alliance_records_deleted
@@ -15139,6 +15535,11 @@ ADD FOREIGN KEY (mirror_op_id) REFERENCES mirrored_operations ON DELETE CASCADE,
 ADD FOREIGN KEY (user_id) REFERENCES users ON DELETE CASCADE;
 ALTER TABLE mirrored_operations
 ADD FOREIGN KEY (host_peer_id) REFERENCES alliance_peers ON DELETE CASCADE;
+ALTER TABLE myrsi_ally_marks
+ADD FOREIGN KEY (peer_id) REFERENCES alliance_peers ON DELETE CASCADE;
+ALTER TABLE myrsi_ally_messages
+ADD FOREIGN KEY (peer_id) REFERENCES alliance_peers ON DELETE CASCADE,
+ADD FOREIGN KEY (user_id) REFERENCES users ON DELETE SET NULL;
 ALTER TABLE notification_digest_subscriptions
 ADD CONSTRAINT notification_digest_subscriptions_user_fkey FOREIGN KEY (organization_id, user_id) REFERENCES users (organization_id, id) ON DELETE CASCADE;
 ALTER TABLE notification_preferences
@@ -15511,35 +15912,7 @@ ADD CONSTRAINT wiki_path_progress_user_fkey FOREIGN KEY (organization_id, user_i
 DO $$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY string_to_array(regexp_replace('academy_course_requirements academy_course_reviews academy_course_watches academy_courses academy_enrollment_requests academy_enrollments
-academy_lesson_notes academy_lesson_outcomes academy_sessions access_asks alliance_member_lines alliance_partner_clients alliance_peer_directory_cache
-alliance_peers alliance_records_deleted alliance_share_ledger alliance_shared_certifications alliance_sharing alliance_term_pages
-alliance_term_stockrooms alliance_terms announcements api_keys blueprint_materials blueprint_requests blueprints bot_interaction_claims certifications
-clearance_history commendations comms_discord_links comms_discord_voice comms_log comms_log_sessions comms_moves comms_net_access comms_net_calls
-comms_nets comms_voice_leases conduct_records diplomatic_conversation_claims diplomatic_events diplomatic_health_ratings diplomatic_messages
-diplomatic_notes diplomatic_reads dossier_summaries duty_element_members duty_elements duty_shifts duty_watches eam_messages eam_recipients
-external_tools fleet_berths fleet_bookings fleet_diagram_editors fleet_diagram_elements fleet_diagram_nodes fleet_diagrams fleet_groups
-fleet_hull_events fleet_loans fleet_repairs government_branches government_case_bench government_case_draws government_case_statements
-government_cases government_clock government_configs government_election_candidates government_election_count_seen government_election_voter_registry
-government_election_votes government_elections government_judgment_signatures government_judgments government_legislation
-government_legislation_comments government_legislation_votes government_motion_voter_registry government_motion_votes government_motions
-government_order_scopes government_orders government_position_holders government_positions help_answer_marks hr_applications hr_case_access
-hr_case_glass hr_case_overrides hr_interview_templates hr_job_postings hr_onboarding_checklist_items hr_onboarding_ticks hr_onboarding_tracks
-hr_pipeline_stages hr_settings hr_transfer_requests intel_ai_reads intel_bulletins intel_clock intel_collection_tasks intel_eyes_requests
-intel_report_questions intel_reports intel_source_tiers intel_standing_changes intel_standings intel_subjects intel_task_takers intel_watch locations
-logistics_supply_asks logistics_supply_offers marketplace_contract_acts marketplace_contract_messages marketplace_listings member_absences
-member_profiles member_record_events member_suspensions mirrored_operation_participation mirrored_operations notification_digest_subscriptions
-notification_preferences notification_push_holds notifications office_grant_policy operation_allied_orgs operation_allied_participants
-operation_award_nominations operation_comms_record operation_federated_orgs operation_grants operation_guest_certifications operation_intents
-operation_seat_events operation_series operation_templates operations org_audit_log org_directory_profiles org_eras org_event_answers org_events
-org_released_subscriptions org_secrets org_setup_answers org_transfer_requests organization_ban_appeals organization_bans personnel_positions
-position_requirements qm_unit_ask_lines qm_unit_asks quartermaster_catalog quartermaster_inventory quartermaster_inventory_movements
-quartermaster_issuances quartermaster_levels quartermaster_locations radio_channels rank_mappings ranks release_notices reputation_history roles
-sanction_actions security_clearances security_limiting_markers service_requests service_types settings specialization_tags support_report_events
-support_reports support_voices sweep_actions synced_discord_roles treasury_accounts treasury_ledger_entries treasury_statements trusted_intel_feeds
-units user_hr_position_history user_presence user_ships users warehouse_catalog warehouse_movements warehouse_requests warehouse_stock
-warrant_limiting_markers warrants wiki_page_contributors wiki_page_drafts wiki_page_edit_claims wiki_page_links wiki_page_marks wiki_page_sections
-wiki_pages wiki_path_progress', '\s+', ' ', 'g'), ' ') LOOP
+ FOREACH t IN ARRAY string_to_array(current_setting('myrsi.org_tables'), ' ') LOOP
   EXECUTE format('ALTER TABLE public.%I ADD FOREIGN KEY (organization_id) REFERENCES public.organizations ON DELETE CASCADE', t);
  END LOOP;
 END $$;
@@ -15632,7 +16005,7 @@ FROM quartermaster_inventory i;
 
 -- Triggers
 CREATE TRIGGER alliance_member_lines_party_guard BEFORE INSERT OR UPDATE OF organization_id, partner_org_id, alliance_id ON alliance_member_lines FOR EACH ROW EXECUTE FUNCTION private.alliance_party_guard();
-CREATE TRIGGER alliance_peer_feed_trg AFTER INSERT OR DELETE OR UPDATE OF label, base_url, inbound_max_clearance ON alliance_peers FOR EACH ROW EXECUTE FUNCTION private.alliance_peer_feed();
+CREATE TRIGGER alliance_peer_feed_trg AFTER INSERT OR DELETE OR UPDATE OF label, base_url, inbound_max_clearance, status ON alliance_peers FOR EACH ROW EXECUTE FUNCTION private.alliance_peer_feed();
 CREATE TRIGGER alliance_share_ledger_party_guard BEFORE INSERT OR UPDATE OF organization_id, partner_org_id, alliance_id ON alliance_share_ledger FOR EACH ROW EXECUTE FUNCTION private.alliance_party_guard();
 CREATE TRIGGER alliance_sharing_party_guard BEFORE INSERT OR UPDATE OF organization_id, partner_org_id, alliance_id ON alliance_sharing FOR EACH ROW EXECUTE FUNCTION private.alliance_party_guard();
 CREATE TRIGGER alliance_terms_party_guard BEFORE INSERT OR UPDATE OF organization_id, partner_org_id, alliance_id ON alliance_terms FOR EACH ROW EXECUTE FUNCTION private.alliance_party_guard();
@@ -15759,7 +16132,7 @@ BEGIN
  PERFORM set_config('search_path', 'public, pg_temp', true);
 END $$;
 
-INSERT INTO settings (organization_id, key, value) VALUES ('00000000-0000-4000-8000-000000000001', 'schema_version', '"16.0.10-open"');
+INSERT INTO settings (organization_id, key, value) VALUES ('00000000-0000-4000-8000-000000000001', 'schema_version', '"16.1.0-open"');
 
 -- The file checks its own work. Any fault here undoes all of it
 DO $$
@@ -15786,16 +16159,16 @@ BEGIN
  END LOOP;
  FOR t IN SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (regexp_split_to_array('user_position_history_unified v_warehouse_stock_with_qty v_qm_inventory_with_qty academy_course_instructors_id_seq academy_course_reviews_id_seq
 academy_lesson_progress_id_seq academy_lessons_id_seq academy_modules_id_seq academy_outcome_results_id_seq academy_outcomes_id_seq
-academy_session_instructors_id_seq alliance_share_ledger_id_seq blueprint_materials_id_seq blueprint_requests_id_seq blueprints_id_seq
-certifications_id_seq clearance_history_id_seq commendations_id_seq comms_net_access_id_seq conduct_records_id_seq content_reports_id_seq
-external_tools_id_seq fleet_berths_id_seq fleet_group_ships_id_seq fleet_groups_id_seq fleet_hull_events_id_seq government_branches_id_seq
-government_election_candidates_id_seq government_election_voter_registry_id_seq government_elections_id_seq government_legislation_comments_id_seq
-government_legislation_id_seq government_legislation_votes_id_seq government_motion_voter_registry_id_seq government_motion_votes_id_seq
-government_motions_id_seq government_order_scopes_id_seq government_position_holders_id_seq government_positions_id_seq hr_interview_panel_id_seq
-hr_interview_questions_id_seq hr_interview_responses_id_seq hr_interview_templates_id_seq intel_report_questions_id_seq intel_standing_changes_id_seq
-locations_id_seq marketplace_categories_id_seq marketplace_contract_acts_id_seq marketplace_contract_messages_id_seq
-marketplace_contract_milestones_id_seq marketplace_ratings_id_seq marketplace_reports_id_seq notification_push_holds_id_seq notifications_id_seq
-operation_aar_entries_id_seq operation_allied_orgs_id_seq operation_board_elements_id_seq operation_command_nodes_id_seq
+academy_session_instructors_id_seq alliance_peer_notes_id_seq alliance_share_ledger_id_seq blueprint_materials_id_seq blueprint_requests_id_seq
+blueprints_id_seq certifications_id_seq clearance_history_id_seq commendations_id_seq comms_net_access_id_seq conduct_records_id_seq
+content_reports_id_seq external_tools_id_seq fleet_berths_id_seq fleet_group_ships_id_seq fleet_groups_id_seq fleet_hull_events_id_seq
+government_branches_id_seq government_election_candidates_id_seq government_election_voter_registry_id_seq government_elections_id_seq
+government_legislation_comments_id_seq government_legislation_id_seq government_legislation_votes_id_seq government_motion_voter_registry_id_seq
+government_motion_votes_id_seq government_motions_id_seq government_order_scopes_id_seq government_position_holders_id_seq government_positions_id_seq
+hr_interview_panel_id_seq hr_interview_questions_id_seq hr_interview_responses_id_seq hr_interview_templates_id_seq intel_report_questions_id_seq
+intel_standing_changes_id_seq locations_id_seq marketplace_categories_id_seq marketplace_contract_acts_id_seq marketplace_contract_messages_id_seq
+marketplace_contract_milestones_id_seq marketplace_ratings_id_seq marketplace_reports_id_seq myrsi_ally_marks_n_seq notification_push_holds_id_seq
+notifications_id_seq operation_aar_entries_id_seq operation_allied_orgs_id_seq operation_board_elements_id_seq operation_command_nodes_id_seq
 operation_federated_orgs_id_seq operation_grants_id_seq operation_log_entries_id_seq operation_logistics_id_seq operation_phases_id_seq
 operation_schedule_entries_id_seq operation_seat_events_id_seq operation_ship_slots_id_seq operation_slot_assignments_id_seq operation_tasks_id_seq
 operation_templates_id_seq org_eras_id_seq organization_ban_appeals_id_seq organization_bans_id_seq permissions_id_seq personnel_positions_id_seq
@@ -15824,4 +16197,4 @@ warehouse_platform_categories_id_seq warehouse_platform_commodities_id_seq wareh
 END $$;
 
 NOTIFY pgrst, 'reload schema';
-SELECT 'The database is ready for MyRSI 16.0.10-open. Open your MyRSI address to finish the setup.' AS result;
+SELECT 'The database is ready for MyRSI 16.1.0-open. Open your MyRSI address to finish the setup.' AS result;

@@ -116,7 +116,7 @@ describe('an alert always names its type (left out, the shard makes it an emerge
         await starCommsActions['starcomms:acars']({ organizationId: 'org-1', text: 'Hi', user: { id: 7, name: 'Ann' } as User });
         expect(lastBody()).toEqual({ text: 'Hi', senderName: 'Ann', alertType: 'non-emergency' });
         expect(h.audits).toEqual([expect.objectContaining({ event: 'starcomms.acars', alertType: 'non-emergency', actorUserId: 7 })]);
-        for (const bad of [null, '', 'EMERGENCY', 1]) expect(() => starCommsAlertTypeOf(bad)).toThrow('Choose an alert type.');
+        for (const bad of [null, '', 'EMERGENCY', 1]) expect(() => starCommsAlertTypeOf(bad)).toThrow('Select an alert type.');
     });
 });
 
@@ -180,10 +180,10 @@ describe('what a failed command may claim', () => {
     });
 
     it.each([
-        ['no such host', Object.assign(coded('ENOTFOUND'), { syscall: 'getaddrinfo' }), /nothing was sent/],
-        ['a refused connection', Object.assign(coded('ECONNREFUSED'), { syscall: 'connect' }), /nothing was sent/],
-        ['no address that connects', Object.assign(new AggregateError([]), { code: 'ETIMEDOUT' }), /nothing was sent/],
-        ['a certificate refused', coded('CERT_HAS_EXPIRED'), /nothing was sent/],
+        ['no such host', Object.assign(coded('ENOTFOUND'), { syscall: 'getaddrinfo' }), /Nothing was sent/],
+        ['a refused connection', Object.assign(coded('ECONNREFUSED'), { syscall: 'connect' }), /Nothing was sent/],
+        ['no address that connects', Object.assign(new AggregateError([]), { code: 'ETIMEDOUT' }), /Nothing was sent/],
+        ['a certificate refused', coded('CERT_HAS_EXPIRED'), /Nothing was sent/],
         ['a private address', new Error('SSRF: host resolves to a private/reserved address.'), /Shard Base URL/],
         ['a redirect', new Error('Shard returned a redirect. Refusing to follow.'), /Shard Base URL/],
         ['a key without the scope', { status: 403, body: 'scok_test_key' }, /write:acars scope/],

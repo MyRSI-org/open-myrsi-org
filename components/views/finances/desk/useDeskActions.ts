@@ -33,7 +33,7 @@ export function rowName(e: LedgerEntry): string {
 type Verdict = { applied?: boolean; withdrawn?: boolean } | null;
 /** The approver may have sent or seen the money already, and nothing was booked for it. */
 const unbookedWords = (deposit: boolean): string =>
-    `Nothing was booked. If ${deposit ? 'the money did arrive' : 'you already sent the money'}, it needs an adjustment on Accounts.`;
+    `Nothing was booked. If ${deposit ? 'the money arrived' : 'you already sent the money'}, record an adjustment on Accounts.`;
 
 const LEAVE_MS = 200;
 
@@ -72,8 +72,8 @@ export function useDeskActions(refresh: () => Promise<void>) {
         timers.current.push(window.setTimeout(() => setDone((prev) => new Set([...prev, ...ids])), LEAVE_MS));
     }, []);
 
-    const alreadyDone = () => addToast('Already processed', null, '', { variant: 'info', description: 'Someone else already acted on this entry.' });
-    const takenBack = (entry: LedgerEntry) => addToast('Withdrawn by the member', null, '', { variant: 'warning', description: `${rowName(entry)}: they took it back first. ${unbookedWords(isMoneyIn(entry))}` });
+    const alreadyDone = () => addToast('Already processed', null, '', { variant: 'info', description: 'Already handled by someone else.' });
+    const takenBack = (entry: LedgerEntry) => addToast('Withdrawn by the member', null, '', { variant: 'warning', description: `${rowName(entry)}: withdrawn first. ${unbookedWords(isMoneyIn(entry))}` });
 
     /** One entry, already asked in its row (PendingRow's InlineAsk, in deskVerbs' words): the write goes at once. */
     const approveOne = async (entry: LedgerEntry): Promise<void> => {
@@ -141,8 +141,8 @@ export function useDeskActions(refresh: () => Promise<void>) {
             title: deposits ? `Mark ${n} deposits matched` : `Mark ${n} payments paid`,
             message: deposits
                 ? `Confirm ${formatAuec(total)} aUEC from ${n} deposits has reached the org's in-game account.`
-                : `Confirm you have sent ${formatAuec(total)} aUEC in game, ${n} payments in all.`,
-            confirmText: deposits ? 'Matched' : 'I have paid these',
+                : `Confirm you have sent ${formatAuec(total)} aUEC in game, ${n} payments.`,
+            confirmText: deposits ? 'Matched' : 'Mark paid',
             variant: 'info',
         });
         if (!ok) return [];
@@ -181,12 +181,12 @@ export function useDeskActions(refresh: () => Promise<void>) {
             const booked = n - withdrawn.length;
             addToast(deposits ? `${booked} of ${n} matched` : `${booked} of ${n} marked paid`, null, '', {
                 variant: 'warning',
-                description: `${took}${already > 0 ? ` ${already} had already been done by someone else.` : ''}`,
+                description: `${took}${already > 0 ? ` ${already} already handled by someone else.` : ''}`,
             });
         } else {
             addToast(deposits ? `${n} matched` : `${n} marked paid`, null, '', {
                 variant: 'success',
-                description: already > 0 ? `${already} had already been done by someone else.` : undefined,
+                description: already > 0 ? `${already} already handled by someone else.` : undefined,
             });
         }
         if (went.length > 0 || belowZero) void refresh();
@@ -197,7 +197,7 @@ export function useDeskActions(refresh: () => Promise<void>) {
         mark([entry.id], true);
         try {
             const res = await rpcAction('finance:reject_entry', { entryId: entry.id, reason }) as Verdict;
-            if (res?.withdrawn) addToast('Already withdrawn', null, '', { variant: 'info', description: 'The member took this request back first.' });
+            if (res?.withdrawn) addToast('Already withdrawn', null, '', { variant: 'info', description: 'The member withdrew this request first.' });
             else if (res && res.applied === false) alreadyDone();
             else addToast(isMoneyIn(entry) ? 'Marked not there' : 'Declined', null, '', { variant: 'success', description: rowName(entry) });
             leave([entry.id]);
@@ -223,7 +223,7 @@ export function useDeskActions(refresh: () => Promise<void>) {
         mark([entry.id], true);
         try {
             const res = await rpcAction('finance:mark_receivable_paid', { receivableId: entry.id }) as { existed?: boolean } | null;
-            addToast(res?.existed ? 'Already marked paid' : 'Marked paid', null, '', { variant: res?.existed ? 'info' : 'success', description: 'It waits under Deposits to be matched.' });
+            addToast(res?.existed ? 'Already marked paid' : 'Marked paid', null, '', { variant: res?.existed ? 'info' : 'success', description: 'Moves to Deposits for matching.' });
             void refresh();
         } catch (err) {
             addToast('Not marked paid', null, '', { variant: 'error', description: words(err) });
@@ -241,10 +241,10 @@ export function useDeskActions(refresh: () => Promise<void>) {
         try {
             const deposit = isMoneyIn(entry);
             const ok = await confirm({
-                title: deposit ? 'Withdraw this deposit?' : 'Withdraw this request?',
+                title: deposit ? 'Withdraw deposit?' : 'Withdraw request?',
                 message: deposit
-                    ? 'No officer will look for this payment after that, so leave it if you have already sent the money. It stays in your entries as withdrawn.'
-                    : 'No officer will pay it after that, so leave it if the money has already reached you. It stays in your entries as withdrawn, and you can ask again.',
+                    ? 'Officers won\'t match this payment. Don\'t withdraw it if you have already sent the money.'
+                    : 'Officers won\'t pay this request. Don\'t withdraw it if the money has already reached you.',
                 confirmText: 'Withdraw',
                 variant: 'warning',
             });

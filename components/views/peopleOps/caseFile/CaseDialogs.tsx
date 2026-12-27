@@ -58,7 +58,7 @@ export function ReasonDialog({ open, title, consequence, label, submitLabel, req
             setReason('');
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "That wasn't done. Try again."));
+            setRefusal(wordsOf(err, "Not done. Try again."));
         } finally {
             setBusy(false);
         }
@@ -88,9 +88,9 @@ export function ReasonDialog({ open, title, consequence, label, submitLabel, req
 // ── The finding (conduct), over the kit SanctionList ───────────────────────────────
 
 const FINDING_CHOICES = [
-    { value: 'upheld', label: 'Upheld', consequence: 'Writes an entry on their conduct record. Sanctions may go with it.' },
-    { value: 'upheld_no_sanction', label: 'Upheld, no sanction', consequence: 'Writes an entry on their conduct record, and nothing more.' },
-    { value: 'not_upheld', label: 'Not upheld', consequence: 'Nothing is written to their record. The case closes.' },
+    { value: 'upheld', label: 'Upheld', consequence: 'Adds an entry to their conduct record. Sanctions are optional.' },
+    { value: 'upheld_no_sanction', label: 'Upheld, no sanction', consequence: 'Adds an entry to their conduct record.' },
+    { value: 'not_upheld', label: 'Not upheld', consequence: 'Closes the case with no entry on their record.' },
 ] as const;
 type FindingChoice = typeof FINDING_CHOICES[number]['value'];
 
@@ -157,7 +157,7 @@ export function FindingDialog({ open, file, baseStage, can, finances, government
                     case 'fine': return (
                         <div className="grid gap-2 sm:grid-cols-2">
                             <Field label="Amount (aUEC)"><TextInput inputMode="numeric" value={p.amount} onChange={set('amount')} data-testid="finding-fine-amount" /></Field>
-                            <Field label="Owed to"><Select value={p.accountId} onChange={set('accountId')} data-testid="finding-fine-account"><option value="">Choose an account</option>{(accounts ?? []).map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}</Select></Field>
+                            <Field label="Owed to"><Select value={p.accountId} onChange={set('accountId')} data-testid="finding-fine-account"><option value="">Select account</option>{(accounts ?? []).map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}</Select></Field>
                         </div>
                     );
                     case 'suspension': return (
@@ -167,13 +167,13 @@ export function FindingDialog({ open, file, baseStage, can, finances, government
                         </div>
                     );
                     case 'seat_removal': return (
-                        <Field label="Office"><Select value={p.holderId} onChange={set('holderId')}><option value="">Choose a seat</option>{(seats ?? []).map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}</Select></Field>
+                        <Field label="Office"><Select value={p.holderId} onChange={set('holderId')}><option value="">Select seat</option>{(seats ?? []).map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}</Select></Field>
                     );
                     case 'rank_demotion': return (
-                        <Field label="To rank"><Select value={p.toRankId} onChange={set('toRankId')}><option value="">Choose a rank</option>{ranks.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}</Select></Field>
+                        <Field label="To rank"><Select value={p.toRankId} onChange={set('toRankId')}><option value="">Select rank</option>{ranks.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}</Select></Field>
                     );
                     case 'unit_transfer': return (
-                        <Field label="To unit"><Select value={p.toUnitId} onChange={set('toUnitId')}><option value="">Choose a unit</option>{units.map((u) => <option key={u.id} value={String(u.id)}>{u.name}</option>)}</Select></Field>
+                        <Field label="To unit"><Select value={p.toUnitId} onChange={set('toUnitId')}><option value="">Select unit</option>{units.map((u) => <option key={u.id} value={String(u.id)}>{u.name}</option>)}</Select></Field>
                     );
                     default: return undefined;
                 }
@@ -214,7 +214,7 @@ export function FindingDialog({ open, file, baseStage, can, finances, government
             });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "The finding wasn't recorded. Try again."));
+            setRefusal(wordsOf(err, "Finding not recorded. Try again."));
         } finally {
             setBusy(false);
         }
@@ -223,12 +223,12 @@ export function FindingDialog({ open, file, baseStage, can, finances, government
     const said = FINDING_CHOICES.find((c) => c.value === choice)?.consequence ?? '';
     return (
         <Modal
-            open={open} onClose={onClose} title="Record a finding" consequence="The finding is the decision on this case. It cannot be undone here."
+            open={open} onClose={onClose} title="Record finding" consequence="This decides the case and can't be undone here."
             size="wide" dirty={changed && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="case-finding"
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="case-finding-submit">Record the finding</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="case-finding-submit">Record finding</ActionButton>
                 </>
             )}
         >
@@ -237,10 +237,10 @@ export function FindingDialog({ open, file, baseStage, can, finances, government
                     <Segmented label="Finding" options={[FINDING_CHOICES[0], FINDING_CHOICES[1], FINDING_CHOICES[2]]} value={choice} onChange={(v) => setChoice(v as FindingChoice)} />
                     <p className="text-[12.5px] text-mute" data-testid="case-finding-consequence">{said}</p>
                 </div>
-                <Field label="Reasons" required hint="On the file for those who read it." aside={count(reason.length, OUTCOME_REASON_MAX)}>
+                <Field label="Reasons" required hint="Visible to everyone who can read the case." aside={count(reason.length, OUTCOME_REASON_MAX)}>
                     <TextArea rows={4} value={reason} maxLength={OUTCOME_REASON_MAX} onChange={(e) => setReason(e.target.value)} data-testid="case-finding-reason" />
                 </Field>
-                <Field label="What they read" hint="The one line the subject is shown. Leave it empty to show the finding alone." aside={count(shown.length, OUTCOME_SHOWN_MAX)}>
+                <Field label="Line to the subject" hint="Shown to the subject. Leave empty to show only the finding." aside={count(shown.length, OUTCOME_SHOWN_MAX)}>
                     <TextInput value={shown} maxLength={OUTCOME_SHOWN_MAX} onChange={(e) => setShown(e.target.value)} />
                 </Field>
                 {sanctions && (
@@ -290,17 +290,17 @@ export function VettingDialog({ open, decision, file, writesClearance, clearance
             await act('hr:decide_vetting', { caseId: file.id, decision, ...(grant && level ? { levelId: Number(level) } : {}), ...(reason.trim() ? { reason: reason.trim() } : {}) });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "That decision wasn't recorded. Try again."));
+            setRefusal(wordsOf(err, "Decision not recorded. Try again."));
         } finally {
             setBusy(false);
         }
     };
     const consequence = grant
-        ? (writesClearance ? 'Their clearance is written now, at this level.' : "You don't write clearances: the grant is recorded and the clearance is owed to those who do.")
-        : 'Their clearance stays as it is. The reason is on the file.';
+        ? (writesClearance ? 'Sets their clearance to this level now.' : "Records the grant. Someone with clearance permission must set the level.")
+        : 'Their clearance doesn\'t change. The reason is kept on the case.';
     return (
         <Modal
-            open={open} onClose={onClose} title={grant ? 'Grant the clearance' : 'Refuse the clearance'} consequence={consequence} size="standard"
+            open={open} onClose={onClose} title={grant ? 'Grant clearance' : 'Refuse clearance'} consequence={consequence} size="standard"
             tone={grant ? undefined : 'warn'} dirty={(reason !== '' || level !== '') && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="case-vetting"
             footer={(
                 <>
@@ -313,7 +313,7 @@ export function VettingDialog({ open, decision, file, writesClearance, clearance
                 {grant && (
                     <Field label="Level">
                         <Select value={level} onChange={(e) => setLevel(e.target.value)} data-testid="case-vetting-level">
-                            <option value="">The level asked for</option>
+                            <option value="">Requested level</option>
                             {clearances.map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                         </Select>
                     </Field>
@@ -356,25 +356,25 @@ export function AppealDialog({ open, decision, appealId, act, onDone, onClose }:
             await act('ban:decide_appeal', { appealId, decision, ...(reason.trim() ? { reason: reason.trim() } : {}) });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "That decision wasn't recorded. Try again."));
+            setRefusal(wordsOf(err, "Decision not recorded. Try again."));
         } finally {
             setBusy(false);
         }
     };
     return (
         <Modal
-            open={open} onClose={onClose} title={uphold ? 'Uphold the appeal' : 'Decline the appeal'} size="standard" tone={uphold ? undefined : 'warn'}
-            consequence={uphold ? 'The ban is lifted now, and they may come back.' : 'The ban stands. Their ban notice shows the reason you give here.'}
+            open={open} onClose={onClose} title={uphold ? 'Uphold appeal' : 'Decline appeal'} size="standard" tone={uphold ? undefined : 'warn'}
+            consequence={uphold ? 'Lifts the ban now. They can rejoin.' : 'The ban stands. This reason is shown on their ban notice.'}
             dirty={reason !== '' && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="case-appeal"
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant={uphold ? 'primary' : 'danger'} type="submit" loading={busy} disabled={!ready} data-testid="case-appeal-submit">{uphold ? 'Uphold and lift the ban' : 'Decline'}</ActionButton>
+                    <ActionButton variant={uphold ? 'primary' : 'danger'} type="submit" loading={busy} disabled={!ready} data-testid="case-appeal-submit">{uphold ? 'Uphold and lift ban' : 'Decline'}</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-3">
-                <Field label={uphold ? 'Reason' : 'The reason their notice shows'} required={!uphold} aside={count(reason.length, APPEAL_SHOWN_MAX)}>
+                <Field label={uphold ? 'Reason' : 'Reason shown on their notice'} required={!uphold} aside={count(reason.length, APPEAL_SHOWN_MAX)}>
                     <TextArea rows={3} value={reason} maxLength={APPEAL_SHOWN_MAX} onChange={(e) => setReason(e.target.value)} data-testid="case-appeal-reason" />
                 </Field>
                 <Refusal words={refusal} />
@@ -386,9 +386,9 @@ export function AppealDialog({ open, decision, appealId, act, onDone, onClose }:
 // ── Manage access (1h) ─────────────────────────────────────────────────────────────
 
 const TIER_WORDS: Readonly<Record<CaseTier, { label: string; says: string; icon: string; tone: string }>> = Object.freeze({
-    routine: { label: 'Routine', says: 'Any caseworker opens it.', icon: 'fa-solid fa-folder-open', tone: 'text-ok' },
-    restricted: { label: 'Restricted', says: 'Seen in the register as a row: kind, age, owner. The file needs you on the access list.', icon: 'fa-solid fa-user-group', tone: 'text-warn' },
-    sealed: { label: 'Sealed', says: 'One row saying a case exists. Everyone not kept on the list leaves it.', icon: 'fa-solid fa-lock', tone: 'text-risk' },
+    routine: { label: 'Routine', says: 'Open to any caseworker.', icon: 'fa-solid fa-folder-open', tone: 'text-ok' },
+    restricted: { label: 'Restricted', says: 'The register shows its kind, age and owner. The file is limited to the access list.', icon: 'fa-solid fa-user-group', tone: 'text-warn' },
+    sealed: { label: 'Sealed', says: 'The register shows only that a case exists. Anyone not kept on the list loses access.', icon: 'fa-solid fa-lock', tone: 'text-risk' },
 });
 
 /** Each tier's tone on the kit MonoLabel (the summary card), the same hue as its TIER_WORDS class. */
@@ -396,10 +396,10 @@ const TIER_TONE: Readonly<Record<CaseTier, MonoLabelTone>> = Object.freeze({ rou
 
 /** 1h's recusal rules, as the people they apply to read them. */
 const RECUSAL_RULES: readonly string[] = [
-    'You are the subject.',
-    'You are the complainant, gave a statement, or are named in one.',
-    "The subject is in your chain of command, either direction: you lead their unit or one above it, or they lead yours.",
-    'On a ban appeal: you placed the ban.',
+    'The subject.',
+    'The complainant, and anyone who gave or is named in a statement.',
+    "Anyone in the subject's chain of command, in either direction.",
+    'On a ban appeal: whoever placed the ban.',
 ];
 
 /** The tiers a case may rise to, as the Segmented's two or three options (drawn only when there is a higher one). */
@@ -492,7 +492,7 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
             setDropped(new Set());
             onChanged();
         } catch (err) {
-            setRefusal(wordsOf(err, "That wasn't done. Try again."));
+            setRefusal(wordsOf(err, "Not done. Try again."));
         } finally {
             setRaising(false);
         }
@@ -523,7 +523,7 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
             await act('hr:remove_from_access', { caseId: file.id, memberId: userId });
             onChanged();
         } catch (err) {
-            setRefusal(wordsOf(err, "They weren't taken off the list. Try again."));
+            setRefusal(wordsOf(err, "Not removed. Try again."));
         } finally {
             setRemoving(null);
         }
@@ -562,11 +562,11 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                     <i className={`${shownTier.icon} text-[11px]`} aria-hidden="true" />
                     {shownTier.label}
                 </MonoLabel>
-                <span>{`${listed} on the list`}</span>
+                <span>{`${listed} listed`}</span>
                 {recused.length > 0 && <span>{`· ${recused.length} recused`}</span>}
             </p>
             <Modal
-                open={open} onClose={onClose} title="Who can open this case" consequence="Every change here is on the case's log, with who made it."
+                open={open} onClose={onClose} title="Access list" consequence="Changes are recorded in the case log."
                 size="wide" busy={busy} refusal={refusalLine} data-testid="case-access-dialog"
                 footer={<ActionButton variant="ghost" onClick={onClose} disabled={busy} data-testid="case-access-done">Done</ActionButton>}
             >
@@ -588,9 +588,9 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                         </ul>
                     </section>
                     {caseworker && higher.length > 1 && (
-                        <section aria-label="Raise the tier" className="flex flex-col gap-2" data-testid="case-access-raise-tier">
+                        <section aria-label="Raise tier" className="flex flex-col gap-2" data-testid="case-access-raise-tier">
                             <Segmented label="Tier" options={tierOptions(higher)} value={tier} onChange={(v) => setTier(v as CaseTier)} />
-                            <p className="text-[12.5px] text-mute">{TIER_WORDS[tier].says} A tier only rises.</p>
+                            <p className="text-[12.5px] text-mute">{TIER_WORDS[tier].says} A tier can&apos;t be lowered.</p>
                             {rising && (
                                 <>
                                     {tier === 'sealed' && keepable.length > 0 && (
@@ -604,7 +604,7 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                                             ))}
                                         </fieldset>
                                     )}
-                                    <Field label="Why it rises" required aside={count(reason.length, OUTCOME_REASON_MAX)}>
+                                    <Field label="Reason" required aside={count(reason.length, OUTCOME_REASON_MAX)}>
                                         <TextArea rows={2} value={reason} maxLength={OUTCOME_REASON_MAX} onChange={(e) => setReason(e.target.value)} data-testid="case-access-tier-reason" />
                                     </Field>
                                     <div>
@@ -618,9 +618,9 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                     )}
     
                     <section aria-labelledby="case-access-list" className="flex flex-col gap-2">
-                        <h3 id="case-access-list" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">{`On the list · ${listed}`}</h3>
+                        <h3 id="case-access-list" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">{`Members · ${listed}`}</h3>
                         {listed === 0
-                            ? <p className="text-[12.5px] text-mute">Nobody is on the list. {file.tier === 'routine' ? 'Any caseworker opens a Routine case.' : ''}</p>
+                            ? <p className="text-[12.5px] text-mute">{file.tier === 'routine' ? 'No members. Routine cases are open to any caseworker.' : 'No members'}</p>
                             : (
                                 <ul className="flex flex-col gap-1.5" data-testid="case-access-rows">
                                     {adding.filter((a) => !accessList.some((x) => x.userId === a.userId)).map((a) => (
@@ -647,17 +647,17 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                             )}
                         {caseworker && canWrite && (addable.length > 0 || pick !== '') && (
                             <div className="mt-1 flex flex-col gap-2 rounded-lg border border-dashed border-line p-3" data-testid="case-access-add">
-                                <p className="text-[12.5px] text-mute">Add someone. They are told they were added, and by whom.</p>
+                                <p className="text-[12.5px] text-mute">They are notified, with your name.</p>
                                 <MemberPick
                                     label="Member to add" name="case-access-add-member" testId="case-access-add-member"
                                     members={members} mayBeCut={roster.mayBeCut} unread={roster.unread} exclude={notOffered}
                                     value={pick === '' ? null : Number(pick)} onPick={(id) => { formRef.current = { ...formRef.current, pick: String(id) }; setPick(String(id)); }}
                                 />
                                 <Switch label="May write" checked={addWrite} onChange={(v) => { formRef.current = { ...formRef.current, write: v }; setAddWrite(v); }} />
-                                <TextInput value={addReason} maxLength={OUTCOME_REASON_MAX} placeholder="Why they need it" aria-label="Why they need it" onChange={(e) => { formRef.current = { ...formRef.current, reason: e.target.value }; setAddReason(e.target.value); }} />
+                                <TextInput value={addReason} maxLength={OUTCOME_REASON_MAX} placeholder="Reason" aria-label="Reason" onChange={(e) => { formRef.current = { ...formRef.current, reason: e.target.value }; setAddReason(e.target.value); }} />
                                 <div>
                                     <ActionButton variant="primary" size="sm" disabled={pick === '' || addReason.trim() === ''} data-testid="case-access-add-submit" onClick={() => { void submitAdd(); }}>
-                                        Add to the list
+                                        Add
                                     </ActionButton>
                                 </div>
                             </div>
@@ -665,9 +665,9 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                     </section>
     
                     <section aria-labelledby="case-access-recused" className="flex flex-col gap-2">
-                        <h3 id="case-access-recused" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-risk">{`Automatically recused · ${recused.length}`}</h3>
+                        <h3 id="case-access-recused" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-risk">{`Recused · ${recused.length}`}</h3>
                         {recused.length === 0
-                            ? <p className="text-[12.5px] text-mute">Nobody is recused.</p>
+                            ? <p className="text-[12.5px] text-mute">None</p>
                             : (
                                 <ul className="flex flex-col gap-1.5" data-testid="case-access-recused-rows">
                                     {recused.map((r) => (
@@ -676,22 +676,22 @@ export function CaseAccessSection({ file, canWrite, can, accessList, recused, re
                                             <span className="flex min-w-0 flex-col gap-0.5">
                                                 <MemberChip userId={r.userId} density="inline" link="none" shift={null} />
                                                 <span className="text-[12px] text-mute">{r.reasons.map((c) => RECUSAL_WORDS[c] ?? 'Recused.').join(' ')}</span>
-                                                {r.overridden && <span className="text-[12px] font-semibold text-warn">Overrode this, with a reason on the log.</span>}
+                                                {r.overridden && <span className="text-[12px] font-semibold text-warn">Overridden. Reason in the case log.</span>}
                                             </span>
                                         </li>
                                     ))}
                                 </ul>
                             )}
-                        {!recusedComplete && <p className="text-[12px] text-warn" data-testid="case-access-recused-partial">More people could read this case than the list weighs, so it may not name everyone.</p>}
+                        {!recusedComplete && <p className="text-[12px] text-warn" data-testid="case-access-recused-partial">This list may be incomplete.</p>}
                     </section>
     
                     <section aria-labelledby="case-access-rules" className="flex flex-col gap-2 rounded-lg border border-line bg-well p-3" data-testid="case-access-rules">
-                        <h3 id="case-access-rules" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">The recusal rules</h3>
+                        <h3 id="case-access-rules" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">Recusal rules</h3>
                         <ul className="flex flex-col gap-1.5">
                             {RECUSAL_RULES.map((r) => (
                                 <li key={r} className="flex gap-2 text-[12.5px] text-ink"><i className="fa-solid fa-chevron-right mt-1 text-[9px] text-risk" aria-hidden="true" />{r}</li>
                             ))}
-                            <li className="flex gap-2 text-[12.5px] text-mute"><i className="fa-solid fa-chevron-right mt-1 text-[9px]" aria-hidden="true" />Whoever holds the override can work a case despite these, with a reason on its log.</li>
+                            <li className="flex gap-2 text-[12.5px] text-mute"><i className="fa-solid fa-chevron-right mt-1 text-[9px]" aria-hidden="true" />Holders of the override permission can work the case, with a logged reason.</li>
                         </ul>
                     </section>
                 </div>

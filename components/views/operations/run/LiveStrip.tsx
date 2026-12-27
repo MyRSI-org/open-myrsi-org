@@ -32,7 +32,7 @@ export default function LiveStrip({ operation, abilities, show, onShow }: {
     const marks = operation.boardElementsUnavailable === true ? 0 : (operation.boardElements ?? []).length;
     const roe = operation.roe?.trim() ?? '';
     return (
-        <section aria-label="The operation, live" className="shrink-0 rounded-[13px] border border-line bg-panel" data-testid="live-strip">
+        <section aria-label="Live operation" className="shrink-0 rounded-[13px] border border-line bg-panel" data-testid="live-strip">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2">
                 <span className="flex items-baseline gap-2">
                     <LiveClock start={operation.activeStartTime} className="font-mono text-[21px] font-bold tabular-nums text-ok" testId="live-clock" />

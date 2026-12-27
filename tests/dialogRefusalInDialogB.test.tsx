@@ -77,11 +77,11 @@ const CASES: ReadonlyArray<Case> = [
         async (d) => { await submitForm(d); }],
     ['TriageRequestModal (refuse)', 'Triage', (close) => <TriageRequestModal isOpen onClose={close} request={request} />,
         async (d) => { fireEvent.change(within(d).getByRole('textbox'), { target: { value: 'Out of range' } }); await press(d, 'Refuse'); }],
-    ['RateRequestModal (rate)', 'How was your experience?', (close) => <RateRequestModal isOpen onClose={close} request={request} />,
+    ['RateRequestModal (rate)', 'Rate request', (close) => <RateRequestModal isOpen onClose={close} request={request} />,
         async (d) => { fireEvent.click(within(d).getByRole('radio', { name: '4 stars' })); await submitForm(d); }],
-    ['RateRequestModal (dismiss)', 'How was your experience?', (close) => <RateRequestModal isOpen onClose={close} request={request} />,
-        async (d) => { await press(d, "Don't ask again for this job"); }],
-    ['CompleteRequestModal', 'Complete the request', (close) => <CompleteRequestModal isOpen onClose={close} request={request} />,
+    ['RateRequestModal (dismiss)', 'Rate request', (close) => <RateRequestModal isOpen onClose={close} request={request} />,
+        async (d) => { await press(d, "Don't ask again"); }],
+    ['CompleteRequestModal', 'Complete request', (close) => <CompleteRequestModal isOpen onClose={close} request={request} />,
         async (d) => { await submitForm(d); }],
     ['ReportListingDialog', 'Report this listing', (close) => <ReportListingDialog target={{ kind: 'listing', id: 'L-1' }} title="Agricium" open onClose={close} />,
         async (d) => { fireEvent.change(within(d).getByTestId('report-reason'), { target: { value: within(d).getAllByRole('option')[1].getAttribute('value') } }); await submitForm(d); }],
@@ -148,7 +148,7 @@ describe('a refused act is said inside the dialog, never in a toast under its ba
         h.held.gate = new Promise<void>((resolve) => { land = resolve; });
         const onClose = vi.fn();
         render(<CompleteRequestModal isOpen onClose={onClose} request={request} />);
-        const dialog = screen.getByRole('dialog', { name: 'Complete the request' });
+        const dialog = screen.getByRole('dialog', { name: 'Complete request' });
         await submitForm(dialog);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(onClose).not.toHaveBeenCalled();
@@ -159,10 +159,10 @@ describe('a refused act is said inside the dialog, never in a toast under its ba
     it('a failure of the wire (a proxy\'s page) says the dialog\'s own words, never the wire\'s', async () => {
         h.rateRequest.mockImplementation(async () => { throw new Error('RPC action request:rate failed: HTTP 502 <html>'); });
         render(<RateRequestModal isOpen onClose={() => undefined} request={request} />);
-        const dialog = screen.getByRole('dialog', { name: 'How was your experience?' });
+        const dialog = screen.getByRole('dialog', { name: 'Rate request' });
         fireEvent.click(within(dialog).getByRole('radio', { name: '2 stars' }));
         await submitForm(dialog);
-        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Your rating was not sent. Try again.'));
+        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Rating not sent. Try again.'));
         expect(within(dialog).getByRole('alert').textContent).not.toContain('HTTP 502');
     });
 });

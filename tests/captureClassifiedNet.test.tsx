@@ -272,10 +272,10 @@ describe('Finances: the operations ready to settle, the settlement and debrief s
 
     it('the debrief\'s cost sheet: the operation\'s name over it is out; an open operation\'s stays', async () => {
         const r = render(<Shell><AddCostModal isOpen onClose={() => undefined} operation={OPS[0]} /></Shell>);
-        held([KESTREL, 'Record cost']);
+        held([KESTREL, 'Add cost']);
         const p = await picture('finances');
         expectOut(p, [KESTREL]);
-        expect(p.copy).toContain('Record cost');
+        expect(p.copy).toContain('Add cost');
         r.unmount();
         render(<Shell><AddCostModal isOpen onClose={() => undefined} operation={OPS[2]} /></Shell>);
         expect((await picture('finances')).copy).toContain(FUEL_RUN);

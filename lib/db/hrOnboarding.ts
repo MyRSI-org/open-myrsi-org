@@ -60,7 +60,7 @@ export const ONBOARDING_WORDS = Object.freeze({
     verdict: 'Choose confirm, extend or part ways.',
     ticked: 'Choose whether the item is done.',
     changed: 'The onboarding changed while you were on it. Reload to see it.',
-    sponsorWord: `Keep your word to ${SPONSOR_WORD_MAX} characters.`,
+    sponsorWord: `Keep the comment to ${SPONSOR_WORD_MAX} characters.`,
     clientNotOnboarded: 'Clients are not onboarded. Promote them to member first.',
     alreadyOpen: 'They already have an open onboarding.',
     atOrAbove: "You can't put someone at or above your own level on probation.",

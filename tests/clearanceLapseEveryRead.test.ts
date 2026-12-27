@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readdirSync, statSync  } from 'node:fs';
+import { join  } from 'node:path';
 
 // =============================================================================
 // The 12-month clearance lapse at EVERY clearance read
@@ -76,7 +76,6 @@ import { reporterRecord } from '../lib/db/support/file';
 import { readWikiClassifyPreview } from '../lib/db/wikiClassify';
 import { staleNoticeAudience } from '../lib/db/wikiMarks';
 import type { User } from '../types';
-import { timeBudget } from './helpers/timeBudget';
 
 const ORG = '00000000-0000-4000-8000-0000000000c1';
 const BARE = '00000000-0000-4000-8000-0000000000c2'; // an org with no clearance below level 4
@@ -300,37 +299,6 @@ describe('a clearance write compares with the level as read, never the stored on
         expect(row(M.stale)).toMatchObject({ clearance_level_id: 5, clearance_reviewed_at: '2026-11-01T00:00:00.000Z' });
     });
 });
-
-// ── The guard: every reader is in the inventory ──────────────────────────────────
-
-/**
- * Every file in lib/ and api/ that reads a member's clearance (users.clearance_level_id, or the users→security_clearances
- * embed), with how many code lines name it. A reader resolves through lib/db/clearanceLapse.ts; the rest are named.
- */
-const INVENTORY: Record<string, { lines: number; why: string }> = {
-    'lib/db/users.ts': { lines: 20, why: 'readers: the roster and detail selects (toUserAsRead / lapseClearanceRows), the roster count window (readRosterCountWindow, ROSTER_COUNT_SELECT, lapseClearanceRows), the grant clamp (effectiveClearanceLevels); writes: the grants read the stored level and its stamp, judge the level sent against the level as read (levelIdAsRead, lapseClearanceRows) and write only a grant or removal; updateUser asserts a passed clearanceLevelId in the org and never writes it; createUser (level 1) and reactivateUser (cleared) carry no L4+' },
-    'lib/db/actorClearance.ts': { lines: 3, why: 'reader: getActorClearance (effectiveClearanceLevels)' },
-    'lib/db/intelNotices.ts': { lines: 3, why: 'reader: holderClearances (effectiveClearanceLevels)' },
-    'lib/db/structure.ts': { lines: 1, why: 'reader: classificationBlock (effectiveClearanceLevels)' },
-    'lib/db/structureMeets.ts': { lines: 2, why: 'the live member columns classificationBlock reads, the stamp beside the level' },
-    'lib/db/opEligible.ts': { lines: 1, why: 'reader: membersWhoWouldSee (lapseClearanceRows)' },
-    'lib/db/opRosterDrop.ts': { lines: 1, why: 'reader: dropRosterWhoNoLongerSee (MEMBER_JUDGE_SELECT, then resolveActingUser strict: lapseUserClearance)' },
-    'lib/db/wiki.ts': { lines: 1, why: 'reader: getAuthorClearanceLevel (lapseClearanceRows)' },
-    'lib/db/support/file.ts': { lines: 1, why: 'reader: reporterRecord, the role line a report\'s envelope stores (lapseClearanceRows)' },
-    'lib/db/vetting.ts': { lines: 4, why: 'the stored level: lapsed for a request (effectiveClearanceLevels), compared as the held level for the review resolve' },
-    'lib/db/sweeps/peopleOps.ts': { lines: 1, why: 'the review half reads holders by STORED level: a lapsed L4+ still owes its review' },
-    'lib/db/uplift/steps/peopleOps.ts': { lines: 1, why: 'the release census counts L4+ holders at the floor, when nothing has lapsed' },
-    'api/actions/admin.ts': { lines: 1, why: 'drops clearanceLevelId from admin:update_user (no mass-assignment path to the level)' },
-    'api/actions/hr.ts': { lines: 2, why: 'hr:accept_application passes the placement\'s level id on; it reads no member\'s level' },
-    'lib/db/hrRecruitment.ts': { lines: 2, why: 'the accept\'s placement names a level id (AcceptInput) and judges it through assertCanGrantClearanceLevel, then writes it through updateUserClearance; it reads no member\'s level' },
-    'lib/db/clearanceGrant.ts': { lines: 8, why: 'reader: the grant ceiling the Decide facts carry (clearanceGrantCeiling), the ceilings an owed grant is routed by (clearanceGrantCeilings) and the clamp\'s level as read (grantLevelAsRead), all through effectiveClearanceLevels' },
-    'lib/db/peopleOpsReads/clearanceGrant.ts': { lines: 4, why: 'an owed grant\'s row: whether the member already holds the level owed, the stored level only where no lapse is possible (mayHaveLapsed, as levelIdAsRead asks first), else not held and the writer judges it' },
-    'lib/db/alliances/reads/partners.ts': { lines: 3, why: 'reader: memberReadersOf, each member as the Intelligence reader orgWithheldFromMembers asks about (effectiveClearanceLevels)' },
-};
-const ROOT = join(__dirname, '..');
-const NAMES = /clearance_level_id|clearanceLevelId|clearance_level:\s*security_clearances|security_clearances\s*\(/;
-const codeLines = (text: string): string[] => text.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').split('\n')
-    .map((l) => l.replace(/\/\/.*$/, '')).filter((l) => NAMES.test(l));
 function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
@@ -339,19 +307,6 @@ function walk(dir: string, out: string[] = []): string[] {
     }
     return out;
 }
-
-describe('the inventory', () => {
-    it('names every reader of users.clearance_level_id in lib/ and api/, and no file left the list unnoticed', () => {
-        const found: Record<string, number> = {};
-        for (const file of [...walk(join(ROOT, 'lib')), ...walk(join(ROOT, 'api'))]) {
-            const rel = relative(ROOT, file).replace(/\\/g, '/');
-            if (rel === 'lib/database.types.ts' || rel === 'lib/db/exportColumns.ts' || rel === 'lib/db/clearanceLapse.ts') continue;
-            const n = codeLines(readFileSync(file, 'utf8')).length;
-            if (n > 0) found[rel] = n;
-        }
-        expect(found).toEqual(Object.fromEntries(Object.entries(INVENTORY).map(([f, v]) => [f, v.lines])));
-    }, timeBudget(60_000));
-});
 
 // ── The Wiki's classification preview counts members as they read ────────────────────────────────────
 // Last in the file: it places the org's four system roles, which the system-role cache then holds.

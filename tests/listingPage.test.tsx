@@ -5,10 +5,10 @@ import type { ListingView } from '../lib/marketplaceReads';
 
 // =============================================================================
 // =============================================================================
-// What backs it is drawn two ways that never look alike: a record (org stock, the armoury) in the ok panel with what is
-// available, and somebody's word in a plain panel saying the quantity is what they typed. On hand and held are our own
-// org's only: drawn on our own listing, never on another org's, whatever the answer carries. The seller's record never
-// draws a mean without its count. Each act hidden where the viewer may not: Make an offer and Ask a question need
+// What backs it is drawn two ways that never look alike: a record (org stock, the armoury) in the ok panel with available
+// balance, and somebody's word in a plain panel saying the quantity is what they typed. On hand and held are our own org's
+// only: drawn on our own listing, never on another org's, whatever the answer carries. The seller's record never draws a
+// mean without its count. Each act hidden where the viewer may not: Make an offer and Ask a question need
 // marketplace:contract and a listing on sale that is not their own; the owner of a member listing gets Edit and Delete,
 // never Report or an offer. Unseen is the server's ONE 404 in its words; a failed read Unavailable. Make an offer sends
 // propose_contract by name, its stages refused in the server's words before anything is sent.
@@ -78,7 +78,7 @@ describe('backed by stock and his word are never alike', () => {
         expect(screen.getByTestId('listing-free')).toHaveTextContent('480');
         expect(screen.getByTestId('listing-held')).toHaveTextContent('120');
         expect(screen.getByTestId('listing-on-hand')).toHaveTextContent('600');
-        expect(panel).toHaveTextContent('Backed by real stock');
+        expect(panel).toHaveTextContent('Warehouse stock');
         expect(panel).not.toHaveTextContent(/typed/);
         expect(panel.querySelector('.sf-hatch-commit')).not.toBeNull();
     });
@@ -89,8 +89,8 @@ describe('backed by stock and his word are never alike', () => {
         const panel = screen.getByTestId('listing-backing');
         expect(panel).toHaveAttribute('data-backing', 'word');
         expect(panel.className).not.toMatch(/border-ok/);
-        expect(panel).toHaveTextContent('says they have 96');
-        expect(panel).toHaveTextContent('Not linked to any stock record. The quantity is what they typed.');
+        expect(panel).toHaveTextContent('offers 96');
+        expect(panel).toHaveTextContent('Quantity not verified');
         expect(panel.querySelector('[data-backed="word"]')).not.toBeNull();
         expect(panel.querySelector('[data-backed="stock"]')).toBeNull();
         expect(screen.queryByTestId('listing-held')).toBeNull();
@@ -137,7 +137,7 @@ describe('who you are dealing with', () => {
     it('no ratings is said in words, never a mean', async () => {
         h.listing = WORD({ sellerRecord: { ...RECORD, rating: { mean: null, count: 0 } } });
         await mount();
-        expect(screen.getByTestId('listing-who')).toHaveTextContent('No ratings yet');
+        expect(screen.getByTestId('listing-who')).toHaveTextContent('No ratings');
         expect(screen.getByTestId('listing-who').querySelector('[data-rating="rated"]')).toBeNull();
     });
 });
@@ -147,7 +147,7 @@ describe('the acts, hidden never greyed', () => {
         h.listing = WORD();
         await mount();
         const acts = screen.getByTestId('listing-acts');
-        expect(within(acts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Report', 'Ask a question', 'Make an offer']);
+        expect(within(acts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Report', 'Ask a question', 'Make offer']);
     });
 
     it('without marketplace:contract: Report only', async () => {
@@ -204,7 +204,7 @@ describe('honest states', () => {
         first.unmount();
         h.listing = Object.assign(new Error('down'), { status: 500 });
         render(<ListingPage id={ID} />);
-        await waitFor(() => expect(screen.getByTestId('listing-unavailable')).toHaveTextContent("Couldn't read this listing."));
+        await waitFor(() => expect(screen.getByTestId('listing-unavailable')).toHaveTextContent("Couldn't load this listing"));
     });
 });
 
@@ -226,7 +226,7 @@ describe('Make an offer', () => {
             { key: 'a', title: 'First', quantity: '4', amount: '352' },
             { key: 'b', title: 'Second', quantity: '4', amount: '352' },
         ] };
-        expect(offerProblem(l, draft, false)).toBe('The stages must add up to the quantity and the total.');
+        expect(offerProblem(l, draft, false)).toBe('Stages must add up to the quantity and total.');
         const fixed = { ...draft, stages: [draft.stages[0], { ...draft.stages[1], quantity: '6', amount: '528' }] };
         expect(offerProblem(l, fixed, false)).toBeNull();
         expect(offerPayload(l, fixed, false)).toEqual({ listingId: ID, quantity: 10, stages: [
@@ -260,9 +260,9 @@ describe('Make an offer', () => {
         h.listing = WORD({ priceType: 'negotiable', priceUec: 5000, totalUec: 5000 });
         await mount();
         await act(async () => { fireEvent.click(screen.getByTestId('listing-make-offer')); });
-        expect(screen.getByRole('spinbutton', { name: /^aUEC you offer/ })).toBe(screen.getByTestId('offer-uec'));
+        expect(screen.getByRole('spinbutton', { name: /^Offer \(aUEC\)/ })).toBe(screen.getByTestId('offer-uec'));
         expect(screen.getByTestId('offer-uec')).not.toBeRequired();
-        expect(screen.getByTestId('make-offer')).toHaveTextContent('Their guide is 5,000 for the whole offer. Leave it empty to offer that.');
+        expect(screen.getByTestId('make-offer')).toHaveTextContent('Guide: 5,000 total. Used if empty.');
         expect(screen.queryByTestId('barter-legs')).toBeNull();
         fireEvent.change(screen.getByTestId('offer-quantity'), { target: { value: '3' } });
         fireEvent.change(screen.getByTestId('offer-uec'), { target: { value: '4200' } });
@@ -283,7 +283,7 @@ describe('Make an offer', () => {
         await mount();
         await act(async () => { fireEvent.click(screen.getByTestId('listing-make-offer')); });
         expect(screen.getByTestId('offer-uec')).toBeRequired();
-        expect(screen.getByTestId('make-offer')).toHaveTextContent('They name no guide price. Name your figure for the whole offer.');
+        expect(screen.getByTestId('make-offer')).toHaveTextContent('No guide price. Enter a total.');
         await act(async () => { fireEvent.click(screen.getByTestId('offer-send')); });
         expect(h.rpc).not.toHaveBeenCalledWith('marketplace:propose_contract', expect.anything());
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
@@ -311,14 +311,14 @@ describe('Make an offer', () => {
             expect(offerProblem(bare, draft, true)).toBe(MARKETPLACE_WORDS.NAME_YOUR_FIGURE.words);
             expect(offerProblem(bare, { ...draft, asking: true }, false)).toBeNull();
             expect(offerProblem(bare, { ...draft, offeredUec: 0 }, false)).toBeNull();
-            expect(offerProblem(bare, { ...draft, offeredUec: 1.5 }, false)).toBe('Offer a whole number of aUEC.');
+            expect(offerProblem(bare, { ...draft, offeredUec: 1.5 }, false)).toBe('Offer must be a whole number of aUEC.');
         }
         const guided = WORD({ priceType: 'negotiable', priceUec: 1000 });
         expect(offerProblem(guided, draft, false)).toBeNull();
-        expect(offerProblem(guided, { ...draft, offeredUec: 1_000_000_000_001 }, false)).toBe('Offer at most 1,000,000,000,000 aUEC.');
+        expect(offerProblem(guided, { ...draft, offeredUec: 1_000_000_000_001 }, false)).toBe('Maximum offer: 1,000,000,000,000 aUEC.');
         const split = { ...draft, offeredUec: 700, split: true, stages: [{ key: 'a', title: 'A', quantity: '1', amount: '400' }, { key: 'b', title: 'B', quantity: '1', amount: '300' }] };
         expect(offerProblem(guided, split, false)).toBeNull();
-        expect(offerProblem(guided, { ...split, offeredUec: null }, false)).toBe('The stages must add up to the quantity and the total.');
+        expect(offerProblem(guided, { ...split, offeredUec: null }, false)).toBe('Stages must add up to the quantity and total.');
         // A fixed price: a figure in the draft is neither judged nor sent.
         expect(offerPayload(WORD({ priceType: 'fixed' }), { ...draft, offeredUec: 1 }, false)).toEqual({ listingId: ID, quantity: 2 });
     });
@@ -327,7 +327,7 @@ describe('Make an offer', () => {
         h.listing = WORD({ listingType: 'buy', priceType: 'negotiable', priceUec: 5000, totalUec: 5000 });
         await mount();
         await act(async () => { fireEvent.click(screen.getByTestId('listing-make-offer')); });
-        expect(screen.getByRole('spinbutton', { name: /^aUEC you ask for/ })).toBeInTheDocument();
+        expect(screen.getByRole('spinbutton', { name: /^Price \(aUEC\)/ })).toBeInTheDocument();
     });
 });
 
@@ -338,7 +338,7 @@ describe('The title, the seller\'s record and an offer already waiting', () => {
     it('a build\'s note of what the buyer supplies is the seller\'s own words: marked for the picture, like the description', async () => {
         h.listing = view({ backed: 'build', stock: null, build: { leadTimeDays: 3, buildCapacity: 2, buyerSuppliesNote: 'Bring your own hull plating' } });
         await mount();
-        expect(screen.getByTestId('listing-backing')).toHaveTextContent('The buyer supplies: Bring your own hull plating');
+        expect(screen.getByTestId('listing-backing')).toHaveTextContent('Buyer supplies: Bring your own hull plating');
         expect(screen.getByTestId('listing-buyer-supplies')).toHaveTextContent('Bring your own hull plating');
         expect(screen.getByTestId('listing-buyer-supplies')).toHaveAttribute('data-capture', 'classified');
         expect(screen.getByTestId('listing-description')).toHaveAttribute('data-capture', 'classified');
@@ -358,7 +358,7 @@ describe('The title, the seller\'s record and an offer already waiting', () => {
         first.unmount();
         h.listing = WORD({ seller: { kind: 'member', memberId: 7 } });
         await mount();
-        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Your trading record');
+        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Trading record');
         fireEvent.click(screen.getByTestId('listing-trader-record'));
         expect(h.openMarketplace).toHaveBeenCalledWith('record');
     });
@@ -372,11 +372,11 @@ describe('The title, the seller\'s record and an offer already waiting', () => {
         first.unmount();
         h.listing = WORD({ seller: { kind: 'member', memberId: 9 }, recordOpens: true });
         const second = await mount();
-        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Their trading record');
+        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Trading record');
         second.unmount();
         h.listing = WORD({ seller: { kind: 'member', memberId: 7 }, recordOpens: false });
         await mount();
-        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Your trading record');
+        expect(screen.getByTestId('listing-trader-record')).toHaveTextContent('Trading record');
     });
 
     it('no seller left to stand behind it: no record link', async () => {
@@ -390,7 +390,7 @@ describe('The title, the seller\'s record and an offer already waiting', () => {
         h.listing = WORD({ myOffer: C });
         await mount();
         expect(screen.queryByTestId('listing-make-offer')).toBeNull();
-        expect(screen.getByTestId('listing-offer-waiting')).toHaveTextContent('Your offer on this is waiting.');
+        expect(screen.getByTestId('listing-offer-waiting')).toHaveTextContent('Offer pending');
         await act(async () => { fireEvent.click(screen.getByTestId('listing-ask')); });
         expect(h.openMarketplace).toHaveBeenCalledWith(null, { record: { kind: 'contract', id: C } });
         expect(screen.queryByTestId('offer-message')).toBeNull();
@@ -495,7 +495,7 @@ describe('the listing edit, in the page: each field saves itself', () => {
         fireEvent.change(title, { target: { value: 'Qu' } });
         await act(async () => { fireEvent.blur(title); });
         expect(update).not.toHaveBeenCalled();
-        expect(await within(edit).findByRole('alert')).toHaveTextContent('A title needs at least 3 characters.');
+        expect(await within(edit).findByRole('alert')).toHaveTextContent('Title needs at least 3 characters.');
     });
 
 
@@ -541,18 +541,18 @@ describe('the delete dialog', () => {
         const gate = new Promise<void>((r) => { land = r; });
         h.rpc.mockImplementation(async (action: string) => {
             if (action === 'marketplace:listing') return h.listing;
-            if (action === 'marketplace:delete_listing') { await gate; throw new Error('Contracts or reports name this listing, so it stays on record. Take it off sale instead.'); }
+            if (action === 'marketplace:delete_listing') { await gate; throw new Error("Can't delete: contracts or reports use this listing. Take it off sale instead."); }
             throw new Error(`unexpected ${action}`);
         });
         const dialog = await openDelete();
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-delete-confirm')); });
-        const keep = within(dialog).getByRole('button', { name: 'Keep it' });
+        const keep = within(dialog).getByRole('button', { name: 'Cancel' });
         expect(keep).toBeDisabled();
         await act(async () => { fireEvent.click(keep); });
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(dialog).toHaveAttribute('open');
         await act(async () => { land(); });
-        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Contracts or reports name this listing, so it stays on record. Take it off sale instead.'));
+        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Can't delete: contracts or reports use this listing. Take it off sale instead."));
         expect(dialog).toHaveAttribute('open');
         expect(h.toast).not.toHaveBeenCalled();
     });
@@ -573,7 +573,7 @@ describe('the delete dialog', () => {
 // The owner takes their own listing off sale and puts it back on sale, with when it ends, through update_listing; a delete
 // refused because contracts or reports name it offers Take off sale in its place.
 describe('Off sale and back on sale, by its owner', () => {
-    const IN_USE = 'Contracts or reports name this listing, so it stays on record. Take it off sale instead.';
+    const IN_USE = "Can't delete: contracts or reports use this listing. Take it off sale instead.";
     const OWN = (over: Partial<ListingView> = {}) => WORD({ seller: { kind: 'member', memberId: 7 }, ...over });
     let sent: Array<[string, Record<string, unknown>]>;
     let refuse: Error | null;
@@ -609,7 +609,7 @@ describe('Off sale and back on sale, by its owner', () => {
         await mount();
         expect(screen.queryByTestId('listing-take-off')).toBeNull();
         fireEvent.click(screen.getByTestId('listing-put-back'));
-        const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         const ends = within(dialog).getByTestId('listing-sale-ends') as HTMLSelectElement;
         expect(Array.from(ends.options).map((o) => o.textContent)).toEqual(['No end date', 'In 7 days', 'In 14 days', 'In 30 days']);
         expect(ends.value).toBe('14');
@@ -628,7 +628,7 @@ describe('Off sale and back on sale, by its owner', () => {
         h.listing = OWN({ status: 'closed', expiresAt: null });
         await mount();
         fireEvent.click(screen.getByTestId('listing-put-back'));
-        let dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        let dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         expect((within(dialog).getByTestId('listing-sale-ends') as HTMLSelectElement).value).toBe('never');
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
         expect(sent[0][1]).toEqual({ listingId: ID, status: 'active', expiresAt: null });
@@ -638,7 +638,7 @@ describe('Off sale and back on sale, by its owner', () => {
         h.listing = OWN({ status: 'closed', expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString() });
         await mount();
         fireEvent.click(screen.getByTestId('listing-put-back'));
-        dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         expect((within(dialog).getByTestId('listing-sale-ends') as HTMLSelectElement).value).toBe('keep');
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
         expect(sent[0][1]).toEqual({ listingId: ID, status: 'active' });
@@ -649,7 +649,7 @@ describe('Off sale and back on sale, by its owner', () => {
         refuse = new Error('Listing not found or not editable by you.');
         await mount();
         fireEvent.click(screen.getByTestId('listing-put-back'));
-        const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
         await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Listing not found or not editable by you.'));
         expect(dialog).toHaveAttribute('open');
@@ -666,7 +666,7 @@ describe('Off sale and back on sale, by its owner', () => {
             await mount();
             vi.setSystemTime(t0 + 30 * 60_000);
             fireEvent.click(screen.getByTestId('listing-put-back'));
-            const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+            const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
             const sel = within(dialog).getByTestId('listing-sale-ends') as HTMLSelectElement;
             expect(Array.from(sel.options).map((o) => o.value)).not.toContain('keep');
             expect(sel.value).toBe('14');
@@ -689,13 +689,13 @@ describe('Off sale and back on sale, by its owner', () => {
             h.listing = OWN({ status: 'closed', expiresAt: new Date(t0 + 10 * 60_000).toISOString() });
             await mount();
             fireEvent.click(screen.getByTestId('listing-put-back'));
-            const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+            const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
             const sel = () => within(dialog).getByTestId('listing-sale-ends') as HTMLSelectElement;
             expect(sel().value).toBe('keep');
             vi.setSystemTime(t0 + 30 * 60_000);
-            refuse = new Error('This listing\'s end date has passed. Choose when it ends to put it back on sale.');
+            refuse = new Error('This listing has expired. Set a new end date to relist it.');
             await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
-            await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose when it ends'));
+            await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('This listing has expired. Set a new end date to relist it.'));
             expect(Array.from(sel().options).map((o) => o.value)).not.toContain('keep');
             expect(sel().value).toBe('14');
         } finally {
@@ -742,7 +742,7 @@ describe('Off sale and back on sale, by its owner', () => {
         expect(within(dialog).queryByTestId('listing-delete-confirm')).toBeNull();
         // Opened afresh, the dialog offers Delete again (the refusal is the server's to repeat).
         refuse = null;
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         expect(within(screen.getByRole('dialog', { name: 'Delete this listing?' })).getByTestId('listing-delete-confirm')).toBeInTheDocument();
     });
@@ -753,7 +753,7 @@ describe('Off sale and back on sale, by its owner', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         const dialog = screen.getByRole('dialog', { name: 'Delete this listing?' });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-delete-confirm')); });
-        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('It is already off sale.'));
+        await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("It's already off sale."));
         expect(within(dialog).queryByTestId('listing-delete-take-off')).toBeNull();
         expect(within(dialog).queryByTestId('listing-delete-confirm')).toBeNull();
     });
@@ -764,7 +764,7 @@ describe('Off sale and back on sale, by its owner', () => {
         await act(async () => { fireEvent.click(within(screen.getByTestId('listing-acts')).getByRole('button', { name: 'Edit' })); });
         const ends = await screen.findByTestId('listing-edit-ends') as HTMLSelectElement;
         expect(ends.value).toBe('');
-        expect(ends).toHaveAccessibleDescription('A new end date puts it back on sale.');
+        expect(ends).toHaveAccessibleDescription('A new end date relists it.');
         expect(endsHintOf('expired', false)).toBeNull();
         expect(endsHintOf('closed', true)).toBeNull();
         const t0 = Date.now();
@@ -860,12 +860,12 @@ describe('The org listing, edited and closed by those who sell for the org', () 
             fireEvent.change(box, { target: { value } });
             await act(async () => { fireEvent.blur(box); });
         };
-        await type('Lead time, days', '91');
+        await type('Lead time (days)', '91');
         expect(terms.getByText('Enter a whole number from 1 to 90')).toBeInTheDocument();
         expect(sent).toEqual([]);
-        await type('Lead time, days', '10');
-        await type('Open builds at a time', '4');
-        await type('The buyer supplies', '');
+        await type('Lead time (days)', '10');
+        await type('Concurrent builds', '4');
+        await type('Buyer supplies', '');
         await waitFor(() => expect(sent).toEqual([
             ['marketplace:update_org_listing', { listingId: ID, leadTimeDays: 10 }],
             ['marketplace:update_org_listing', { listingId: ID, buildCapacity: 4 }],
@@ -904,7 +904,7 @@ describe('The org listing, edited and closed by those who sell for the org', () 
         h.listing = ORG_LISTING({ status: 'closed' });
         await mount();
         fireEvent.click(screen.getByTestId('listing-put-back'));
-        const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
         expect(sent).toEqual([['marketplace:update_org_listing', { listingId: ID, status: 'active', expiresAt: null }]]);
         const holder = { id: 7, mayContract: true, mayList: true, mayActForOrg: true };
@@ -924,7 +924,7 @@ describe('The org listing, edited and closed by those who sell for the org', () 
         h.perms = new Set(['marketplace:view', 'marketplace:list', 'marketplace:contract']);
         h.listing = ORG_LISTING();
         await mount();
-        expect(buttons()).toEqual(['Report', 'Ask a question', 'Make an offer']);
+        expect(buttons()).toEqual(['Report', 'Ask a question', 'Make offer']);
         cleanupPage();
         h.perms = new Set(['marketplace:view', 'marketplace:list', 'marketplace:contract', 'marketplace:sell_as_org']);
         clientRole.on = true;
@@ -955,7 +955,7 @@ describe('Who is offering, Me or the org by its name', () => {
         await openOffer();
         expect(screen.getByRole('radio', { name: /Me/ })).toBeChecked();
         fireEvent.click(orgPick() as HTMLElement);
-        expect(screen.getByTestId('org-account-default')).toHaveTextContent("Paid from the org's default account");
+        expect(screen.getByTestId('org-account-default')).toHaveTextContent('Paid from Default account');
         await act(async () => { fireEvent.click(screen.getByTestId('offer-send')); });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marketplace:propose_contract', { listingId: ID, quantity: 1, asOrg: true }));
     });

@@ -10,7 +10,7 @@ import { OperationStatus, OperationType, type HydratedOperation } from '../types
 //     zone named in the header; the viewer's own commitment is pinned;
 //   - a PIN operation off the viewer's roster shows when it runs and NOTHING else — no name — until
 //     the code; the code is entered through operation:join and the operation then opens;
-//   - a failed read says "Couldn't read operations." and offers Retry; it is never "No operations yet.";
+//   - a failed read says "Couldn't load operations" and offers Retry; it is never "No operations yet.";
 //   - every staff control is absent (not greyed) without its permission: New operation
 //     (operations:create), a joint invite's Accept / Decline (operations:manage);
 //   - at 390 the rail stacks under the lanes and a row is two lines (the container classes).
@@ -52,7 +52,7 @@ vi.mock('../contexts/AuthContext', () => ({
 // The module header reads the view gate (hooks/useJumpTo useViewGateContext), which reads Government's switch.
 vi.mock('../contexts/GovernmentContext', () => ({ useGovernment: () => ({ governmentsFeatureConfig: { enabled: false } }) }));
 vi.mock('../contexts/DataContext', () => ({
-    useData: () => ({ refreshOperations: h.refreshOperations, isFetching: {}, rpcAction: h.rpc, orgMeta: { features: {} } }),
+    useData: () => ({ refreshOperations: h.refreshOperations, isFetching: {}, rpcAction: h.rpc, orgMeta: { features: { alliances: { enabled: false } } } }),
 }));
 vi.mock('../contexts/OperationsContext', () => ({
     useOperations: () => ({
@@ -158,13 +158,13 @@ describe('the lanes', () => {
         h.ops = [live, next];
         render(<OperationsCentre />);
         const pinned = screen.getByTestId('pinned-live');
-        expect(pinned).toHaveTextContent('Live now · you\'re on it');
+        expect(pinned).toHaveTextContent('Live now');
         expect(pinned).toHaveTextContent('Mission clock 00:42:18');
-        expect(pinned).toHaveTextContent('Your seat: Vanduul-Bait · Seat 1');
-        fireEvent.click(within(pinned).getByRole('button', { name: /Enter live op/ }));
+        expect(pinned).toHaveTextContent('Seat: Vanduul-Bait · Seat 1');
+        fireEvent.click(within(pinned).getByRole('button', { name: /View live op/ }));
         expect(h.viewOperationDetails.mock.lastCall).toEqual([live]);
-        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next up for you · T-2H 10M');
-        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Your seat · Nightjar · Scanner');
+        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next operation · T-2H 10M');
+        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Seat · Nightjar · Scanner');
         // The live one is pulled out of the lanes; the next one stays in its lane too.
         expect(screen.queryByTestId('lane-live')).toBeNull();
         expect(within(screen.getByTestId('lane-tonight')).getByText('OP LANTERN')).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('the lanes', () => {
         render(<OperationsCentre />);
         // OP IN is pinned as next up too: the row is the one in its lane.
         const rowOf = (name: string) => within(screen.getByTestId('centre-main')).getAllByText(name).map((el) => el.closest('[data-testid="lane-row"]')).find(Boolean) as HTMLElement;
-        expect(screen.queryByText(/Claim a seat|Seats full/)).toBeNull();
+        expect(screen.queryByText(/Claim seat|Seats full/)).toBeNull();
         await act(async () => { fireEvent.click(within(rowOf('OP OPEN')).getByRole('button', { name: "I'm in" })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: open.id, intent: 'in' });
         // It settles on the one row, never the list.
@@ -191,7 +191,7 @@ describe('the lanes', () => {
         await act(async () => { fireEvent.click(within(rowOf('OP MAYBE')).getByRole('button', { name: 'Maybe' })); });
         expect(h.rpc).toHaveBeenLastCalledWith('operation:set_intent', { operationId: maybe.id, intent: 'maybe' });
         // On the roster without a seat: "You're in", and the press goes to Admin & Logistics, where the seats are.
-        fireEvent.click(within(rowOf('OP IN')).getByRole('button', { name: "You're in, no seat yet" }));
+        fireEvent.click(within(rowOf('OP IN')).getByRole('button', { name: "You're in · no seat" }));
         expect(h.viewOperationDetails.mock.lastCall).toEqual([inNoSeat, 'admin']);
         // An answer nobody could read offers no answer, only the way in; no seat count either.
         expect(within(rowOf('OP UNREAD')).queryByRole('button', { name: "I'm in" })).toBeNull();
@@ -214,7 +214,7 @@ describe('the lanes', () => {
         const words = () => within(row()).getAllByRole('button').map((b) => b.textContent?.trim());
         fireEvent.click(within(row()).getByRole('button', { name: "I'm in" }));
         expect(words()).toContain("You're in");
-        fireEvent.click(within(row()).getByRole('button', { name: "You're in, no seat yet" }));
+        fireEvent.click(within(row()).getByRole('button', { name: "You're in · no seat" }));
         expect(h.viewOperationDetails).not.toHaveBeenCalled();
         await act(async () => { land(); await Promise.resolve(); });
         expect(words()).toContain("You're in");
@@ -222,7 +222,7 @@ describe('the lanes', () => {
         h.ops = [{ ...open, myIntent: 'in', viewer: { staff: false, deputy: false, onRoster: true } }];
         rerender(<OperationsCentre />);
         expect(words()).toContain("You're in");
-        fireEvent.click(within(row()).getByRole('button', { name: "You're in, no seat yet" }));
+        fireEvent.click(within(row()).getByRole('button', { name: "You're in · no seat" }));
         expect(h.viewOperationDetails).toHaveBeenCalledTimes(1);
         h.ops = [{ ...open, myIntent: 'maybe' }];
         rerender(<OperationsCentre />);
@@ -310,12 +310,12 @@ describe('a PIN operation off the roster', () => {
         const s = stub();
         h.ops = [s];
         render(<OperationsCentre />);
-        fireEvent.click(screen.getByRole('button', { name: /Enter the code/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Enter code/ }));
         const dialog = await screen.findByRole('dialog');
         const wrong = Object.assign(new Error('That code is not right. (ref: r1)'), { code: 'OP_JOIN_CODE', body: { message: 'That code is not right.' } });
         h.joinOperation.mockRejectedValueOnce(wrong);
         fireEvent.change(within(dialog).getByLabelText(/Code/), { target: { value: '1111' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Open it' })); });
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Join' })); });
         expect(h.joinOperation).toHaveBeenCalledWith(s.id, '1111');
         expect(within(dialog).getByRole('alert')).toHaveTextContent('That code is not right.');
         expect(within(dialog).getByRole('alert')).not.toHaveTextContent('ref:');
@@ -325,7 +325,7 @@ describe('a PIN operation off the roster', () => {
         h.joinOperation.mockResolvedValueOnce(undefined);
         h.getOperation.mockResolvedValueOnce(full);
         fireEvent.change(within(dialog).getByLabelText(/Code/), { target: { value: '4242' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Open it' })); });
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Join' })); });
         expect(h.joinOperation).toHaveBeenLastCalledWith(s.id, '4242');
         expect(h.getOperation).toHaveBeenCalledWith(s.id);
         expect(h.viewOperationDetails.mock.lastCall).toEqual([full]);
@@ -342,11 +342,11 @@ describe('a PIN operation off the roster', () => {
 });
 
 describe('honest states', () => {
-    it('a failed read is "Couldn\'t read operations." with Retry, never "No operations yet."', async () => {
+    it('a failed read is "Couldn\'t load operations" with Retry, never "No operations yet."', async () => {
         h.unavailable = true;
         render(<OperationsCentre />);
-        expect(screen.getByTestId('centre-failed')).toHaveTextContent('Couldn\'t read operations.');
-        expect(screen.queryByText('No operations yet.')).toBeNull();
+        expect(screen.getByTestId('centre-failed')).toHaveTextContent('Couldn\'t load operations');
+        expect(screen.queryByText('No operations')).toBeNull();
         expect(screen.queryByTestId('centre-rail')).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(h.refreshOperations).toHaveBeenCalled();
@@ -358,28 +358,28 @@ describe('honest states', () => {
         h.refreshOperations.mockReturnValueOnce(new Promise<void>((r) => { land = () => { h.loaded = true; r(); }; }));
         render(<OperationsCentre />);
         expect(screen.getByTestId('centre-loading')).toBeInTheDocument();
-        expect(screen.queryByText('No operations yet.')).toBeNull();
+        expect(screen.queryByText('No operations')).toBeNull();
         await act(async () => { land(); await Promise.resolve(); });
-        expect(screen.getByTestId('centre-empty')).toHaveTextContent('No operations yet.');
+        expect(screen.getByTestId('centre-empty')).toHaveTextContent('No operations');
         // Signature touch 06: the kit empty with its drawing; New operation only for who may plan one.
         expect(screen.getByTestId('centre-empty').querySelector('[data-empty-drawing="radar"]')).not.toBeNull();
         expect(within(screen.getByTestId('centre-empty')).queryByRole('button', { name: 'New operation' })).toBeNull();
     });
 
-    it('review: a first read that failed on the way (the refresh settles, nothing lands) is "Couldn\'t read operations.", never an empty board', async () => {
+    it('review: a first read that failed on the way (the refresh settles, nothing lands) is "Couldn\'t load operations", never an empty board', async () => {
         // fetchDataSubset logs and swallows a failed request, so refreshOperations resolves either way: only a
         // LANDED list (operationsLoaded) may be "No operations yet."
         h.loaded = false;
         render(<OperationsCentre />);
         await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-        expect(screen.getByTestId('centre-failed')).toHaveTextContent('Couldn\'t read operations.');
-        expect(screen.queryByText('No operations yet.')).toBeNull();
+        expect(screen.getByTestId('centre-failed')).toHaveTextContent('Couldn\'t load operations');
+        expect(screen.queryByText('No operations')).toBeNull();
         expect(screen.queryByTestId('centre-rail')).toBeNull();
         // Retry lands the list this time: now the empty board may say so.
         h.refreshOperations.mockImplementationOnce(async () => { h.loaded = true; });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(h.refreshOperations).toHaveBeenCalledTimes(2);
-        expect(screen.getByTestId('centre-empty')).toHaveTextContent('No operations yet.');
+        expect(screen.getByTestId('centre-empty')).toHaveTextContent('No operations');
     });
 });
 
@@ -469,7 +469,7 @@ describe('AWARDS PENDING: the award permission decides, and REVIEW NOMINATIONS l
         h.viewOperationDetails.mockClear();
         h.getOperation.mockResolvedValueOnce(null);
         fireEvent.click(await opened());
-        expect(await screen.findByText('That operation could not be opened.')).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't open that operation.")).toBeInTheDocument();
         expect(h.viewOperationDetails).not.toHaveBeenCalled();
     });
 });
@@ -500,7 +500,7 @@ describe('the 390 layout', () => {
         expect(phoneLine).toHaveTextContent('T-2H 10M');
         expect(phoneLine).toHaveTextContent('1 of 3 seats');
         // The call to action stays on the first line at every width.
-        expect(within(row).getByRole('group', { name: 'Your answer for OP A' }).className).not.toContain('@max-[40rem]:hidden');
+        expect(within(row).getByRole('group', { name: 'RSVP: OP A' }).className).not.toContain('@max-[40rem]:hidden');
     });
 });
 
@@ -567,12 +567,12 @@ describe('Next up says LATE on an operation whose start passed', () => {
     it('the countdown reads LATE in the risk tone; one still ahead says only its countdown', () => {
         h.ops = [op({ name: 'OP LANTERN', scheduledStart: iso('2026-09-15T17:20:00Z'), seatSummary: { total: 12, claimed: 9, mine: { slotId: 2, label: 'Scanner', element: 'Nightjar' } } })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next up for you · LATE · T+30M');
+        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next operation · LATE · T+30M');
         expect(screen.getByTestId('pinned-next-late')).toHaveClass('text-risk');
         cleanup();
         h.ops = [op({ name: 'OP LANTERN', scheduledStart: iso('2026-09-15T20:00:00Z'), seatSummary: { total: 12, claimed: 9, mine: { slotId: 2, label: 'Scanner', element: 'Nightjar' } } })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next up for you · T-2H 10M');
+        expect(screen.getByTestId('pinned-next')).toHaveTextContent('Next operation · T-2H 10M');
         expect(screen.queryByTestId('pinned-next-late')).toBeNull();
     });
 });
@@ -590,13 +590,13 @@ describe('review — the pinned cards never say "no seat" for seats nobody could
         const next = screen.getByTestId('pinned-next');
         expect(next).not.toHaveTextContent(/no seat/i);
         expect(within(next).queryByRole('button', { name: /claim/i })).toBeNull();
-        expect(within(next).getByRole('button', { name: 'Read the brief' })).toBeInTheDocument();
+        expect(within(next).getByRole('button', { name: 'View briefing' })).toBeInTheDocument();
         cleanup();
         // Read, and the viewer truly has none: then it is said, and the claim is offered.
         h.ops = [op({ name: 'OP LANTERN', scheduledStart: iso('2026-09-15T20:00:00Z'), seatSummary: { total: 4, claimed: 1, mine: null }, viewer: { staff: false, deputy: false, onRoster: true } })];
         render(<OperationsCentre />);
         // A seat is optional: said plainly, and the press goes to Admin & Logistics, where the seats are.
-        fireEvent.click(within(screen.getByTestId('pinned-next')).getByRole('button', { name: /No seat yet · take one/ }));
+        fireEvent.click(within(screen.getByTestId('pinned-next')).getByRole('button', { name: /No seat/ }));
         expect(h.viewOperationDetails.mock.lastCall?.[1]).toBe('admin');
     });
 });
@@ -605,15 +605,15 @@ describe('review — honest counts in the rail', () => {
     it('seat counts nobody could read are said, never "Every scheduled seat is taken."', () => {
         h.ops = [op({ name: 'OP UNREAD', scheduledStart: iso('2026-09-15T21:00:00Z'), seatSummary: null })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent('The seat counts could not be read.');
+        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent("Couldn't load seat counts");
         cleanup();
         h.ops = [op({ name: 'OP FULL', scheduledStart: iso('2026-09-15T21:00:00Z'), seatSummary: { total: 2, claimed: 2, mine: null } })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent('Every scheduled seat is taken.');
+        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent('All seats filled');
         cleanup();
         h.ops = [op({ name: 'OP BARE', scheduledStart: iso('2026-09-15T21:00:00Z'), seatSummary: { total: 0, claimed: 0, mine: null } })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent('No scheduled seats yet.');
+        expect(screen.getByTestId('seats-to-fill-none')).toHaveTextContent('No scheduled seats');
     });
 });
 
@@ -695,7 +695,7 @@ describe('the lanes on the kit filter bar and page footer', () => {
         fireEvent.click(within(pager).getByRole('button', { name: /Next/ }));
         expect(screen.queryByTestId('pinned-live')).toBeNull();
         expect(rowsIn('week')).toHaveLength(5);
-        expect(screen.getByTestId('lane-week')).toHaveTextContent(/continued · 30 ops/i);
+        expect(screen.getByTestId('lane-week')).toHaveTextContent(/cont\. · 30 ops/i);
     });
 
     it('Still planning and Recently closed are on page 1 whole, however long the week: the Pager pages This week and Later', () => {
@@ -727,7 +727,7 @@ describe('the lanes on the kit filter bar and page footer', () => {
         expect(bar()).toHaveTextContent('Times in UTC');
     });
 
-    it('a re-read that failed keeps the old list behind "Couldn\'t read operations." and counts no lanes', () => {
+    it('a re-read that failed keeps the old list behind "Couldn\'t load operations" and counts no lanes', () => {
         h.ops = Array.from({ length: 8 }, (_, i) => op({ name: `OP WEEK ${i}`, scheduledStart: at(16 + (i % 3), 10 + i) }));
         h.unavailable = true;
         render(<OperationsCentre />);
@@ -744,7 +744,7 @@ describe('the lanes on the kit filter bar and page footer', () => {
         fireEvent.change(within(bar()).getByRole('searchbox', { name: 'Search operations' }), { target: { value: 'nightshade' } });
         await act(async () => { await new Promise((r) => setTimeout(r, 260)); });
         expect(screen.queryByTestId('lane-tonight')).toBeNull();
-        expect(screen.getByTestId('centre-no-match')).toHaveTextContent('Nothing matches');
+        expect(screen.getByTestId('centre-no-match')).toHaveTextContent('No results for “nightshade”');
         expect(document.body).not.toHaveTextContent('OP NIGHTSHADE');
     });
 });

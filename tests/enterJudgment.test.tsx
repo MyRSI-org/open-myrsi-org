@@ -56,7 +56,7 @@ const caseRecord = (mode: 'court' | 'tribunal', may: Partial<typeof MAY> = {}) =
         openedAt: '2026-09-10T10:00:00Z', lapseDueAt: '2026-10-10T10:00:00Z', paused: false, endedAt: null, endReason: null, appealOfJudgmentId: null,
     },
     bench: [9, 11, 12].slice(0, mode === 'court' ? 1 : 3).map((id, i) => ({ person: person(id, ['Lt Raghunathan', 'Cdr Osei', 'Lt Mora'][i]), office: { id: 3, name: 'Judge' }, termEndsAt: null, seatedAt: '2026-09-10T10:00:00Z' })),
-    benchChecks: ['Holds a seat that can judge cases'],
+    benchChecks: ['Holds a judicial seat'],
     draws: [{ drawNo: 1, reason: 'opening', eligibleCount: 5, drawn: [], drawnAt: '2026-09-10T10:00:00Z' }],
     statements: [], plan: [{ turn: 1, holder: 'putter' }, { turn: 2, holder: 'bench' }], turn: { at: 2, dueAt: null, awaiting: 'the bench' },
     judgmentId: null, involved: true, may: { ...MAY, ...may },
@@ -165,8 +165,8 @@ describe("each consequence is the server's, before the click", () => {
         // The desk's line sits under the recommendations, and the band says who gets it.
         expect(line('org_removal')?.closest('[data-sanction-column]')).toHaveAttribute('data-sanction-column', 'recommends');
         const band = screen.getByTestId('judgment-summary');
-        expect(band).toHaveTextContent('An entry on the conduct record: Written to the conduct record by the server.');
-        expect(band).toHaveTextContent('Removal from the org: Whoever can ban members.');
+        expect(band).toHaveTextContent('Conduct record entry: Written to the conduct record by the server.');
+        expect(band).toHaveTextContent('Removal from org: Members who can ban.');
         // The text is required.
         expect(screen.getByTestId('judgment-enter')).toBeDisabled();
         fireEvent.change(screen.getByTestId('judgment-text'), { target: { value: 'Proven on the statements heard.' } });
@@ -223,7 +223,7 @@ describe("each consequence is the server's, before the click", () => {
         open();
         await pickFinding('Proven');
         await waitFor(() => expect(line('suspension')).not.toBeNull());
-        expect(line('suspension')).toHaveTextContent('Kit issue, marketplace listing or hull loans, for 1 to 90 days.');
+        expect(line('suspension')).toHaveTextContent('Kit issue, marketplace listings or hull loans, for 1 to 90 days.');
         fireEvent.click(within(line('suspension') as HTMLElement).getByRole('checkbox'));
         const pick = await screen.findByTestId('judgment-suspension-privilege', {}, { timeout: timeBudget(5000) });
         expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Kit issue', 'Hull loans']);
@@ -262,12 +262,12 @@ describe('a Tribunal: two signatures on one text', () => {
         open('tribunal');
         await pickFinding('Proven, no sanction');
         fireEvent.change(screen.getByTestId('judgment-text'), { target: { value: 'Broken, for a good reason.' } });
-        expect(screen.getByTestId('judgment-signing')).toHaveTextContent('It takes effect once 2 of the three judges have signed the same text.');
+        expect(screen.getByTestId('judgment-signing')).toHaveTextContent('Takes effect when 2 of the 3 judges have signed the same text.');
         await waitFor(() => expect(screen.getByTestId('judgment-enter')).not.toBeDisabled());
         expect(screen.getByTestId('judgment-enter')).toHaveTextContent('Sign');
         fireEvent.click(screen.getByTestId('judgment-enter'));
         await waitFor(() => expect(lastOf('gov:enter_judgment')).toEqual({ caseId: CASE, finding: 'proven_no_sanction', sanctions: [], body: 'Broken, for a good reason.' }));
-        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Signed', expect.anything(), '', expect.objectContaining({ description: 'It takes effect once another judge signs the same text.' })));
+        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Signed', expect.anything(), '', expect.objectContaining({ description: 'Takes effect when another judge signs the same text.' })));
     });
 
     it("another judge reads the draft's text and who signed it, and signs that version", async () => {
@@ -296,11 +296,11 @@ describe('a Tribunal: two signatures on one text', () => {
         h.act = () => ({ entered: false, signatures: 1, needed: 2 });
         open('tribunal');
         fireEvent.click(await screen.findByTestId('judgment-new-version'));
-        expect(screen.getByTestId('judgment-signing')).toHaveTextContent('A new version voids the 1 signature on version 2.');
+        expect(screen.getByTestId('judgment-signing')).toHaveTextContent('1 signature on version 2 will be voided.');
         expect(screen.getByTestId('judgment-text')).toHaveValue('The order was broken for a good reason.');
         fireEvent.change(screen.getByTestId('judgment-text'), { target: { value: 'The order was broken. The reason was good.' } });
         await waitFor(() => expect(screen.getByTestId('judgment-enter')).not.toBeDisabled());
-        expect(screen.getByTestId('judgment-enter')).toHaveTextContent('Sign the new version');
+        expect(screen.getByTestId('judgment-enter')).toHaveTextContent('Sign new version');
         fireEvent.click(screen.getByTestId('judgment-enter'));
         await waitFor(() => expect(lastOf('gov:enter_judgment')).toEqual({
             caseId: CASE, finding: 'proven_no_sanction', sanctions: [], body: 'The order was broken. The reason was good.', version: 2,
@@ -322,7 +322,7 @@ describe('a Tribunal: two signatures on one text', () => {
         ] } });
         open('tribunal');
         expect(await screen.findByTestId('judgment-draft-refused'))
-            .toHaveTextContent(`${JUSTICE_WORDS.FINE_OFF.words} This version can't be signed. Write a new version.`);
+            .toHaveTextContent(`${JUSTICE_WORDS.FINE_OFF.words} This version can't be signed. Create a new version.`);
         expect(screen.queryByTestId('judgment-sign')).toBeNull();
         expect(screen.getByTestId('judgment-new-version')).toBeInTheDocument();
         const said = screen.getByTestId('judgment-summary');

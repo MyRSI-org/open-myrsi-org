@@ -158,7 +158,7 @@ describe('everyone else gets the ONE 404, the same as a contract that does not e
 
     it('a new org listing without the permission is refused in words (there is nothing to confirm)', async () => {
         const err = await createOrgListing({ kind: 'item', listingType: 'sell', title: 'Ore', quantity: 1 }, { organizationId: ORG_A, userId: A_MEMBER }).catch((e) => e);
-        expect(err).toMatchObject({ clientCode: 'NOT_FOR_ORG', httpStatus: 403, message: 'Only people who sell for the org can do that.' });
+        expect(err).toMatchObject({ clientCode: 'NOT_FOR_ORG', httpStatus: 403, message: 'Requires permission to sell for the org.' });
         expect(h.db.written('marketplace_listings', 'insert')).toEqual([]);
     });
 
@@ -250,7 +250,7 @@ describe('a moderator\'s close holds against the org\'s holders', () => {
 describe('back on sale ends ahead or never, by either writer', () => {
     const past = () => new Date(Date.now() - 60 * 60_000).toISOString();
     const ahead = () => new Date(Date.now() + 14 * 86_400_000).toISOString();
-    const ENDED = { clientCode: 'LISTING_ENDED', httpStatus: 409, message: 'This listing\'s end date has passed. Choose when it ends to put it back on sale.' };
+    const ENDED = { clientCode: 'LISTING_ENDED', httpStatus: 409, message: 'This listing has expired. Set a new end date to relist it.' };
 
     it('the owner\'s update_listing: its own past end date, or a past one sent, is refused and nothing written; a fresh one or none stands', async () => {
         const MEMBER_LISTING = 'ab000000-0000-4000-8000-0000000000c4';
@@ -311,7 +311,7 @@ describe('org selling off refuses new, and never an act on a live contract', () 
     it('a new org listing: ORG_SELLING_OFF (409), nothing written', async () => {
         sellingOff();
         const err = await createOrgListing({ kind: 'item', listingType: 'sell', title: 'Ore', quantity: 1 }, { organizationId: ORG_A, userId: A_HOLDER_1 }).catch((e) => e);
-        expect(err).toMatchObject({ clientCode: 'ORG_SELLING_OFF', httpStatus: 409, message: 'The org isn\'t trading as itself. An admin turns it on in Modules.' });
+        expect(err).toMatchObject({ clientCode: 'ORG_SELLING_OFF', httpStatus: 409, message: 'Org trading is off. An admin can enable it in Modules.' });
         expect(h.db.written('marketplace_listings', 'insert')).toEqual([]);
     });
 
@@ -414,7 +414,7 @@ describe('a cancel frees a sold-out org listing: it reopens only while the org s
 describe('a listing a contract or report names is closed, never deleted', () => {
     const MEMBER_LISTING = 'ab000000-0000-4000-8000-0000000000b1';
     const seedMemberListing = () => h.db.tables.marketplace_listings.push({ id: MEMBER_LISTING, organization_id: ORG_A, seller_id: A_MEMBER, by_org: false, status: 'active' });
-    const LISTING_IN_USE = { clientCode: 'LISTING_IN_USE', httpStatus: 409, message: 'Contracts or reports name this listing, so it stays on record. Take it off sale instead.' };
+    const LISTING_IN_USE = { clientCode: 'LISTING_IN_USE', httpStatus: 409, message: "Can't delete: contracts or reports use this listing. Take it off sale instead." };
 
     it('a contract names it: LISTING_IN_USE, the listing stays', async () => {
         seedMemberListing();
@@ -445,7 +445,7 @@ describe('a cancel says why', () => {
     it.each([[undefined], [''], ['   ']])('no reason (%j) is CANCEL_NEEDS_REASON (400), and nothing moves', async (reason) => {
         const id = await offerFromB();
         await expect(mkt.cancelMarketplaceContract(id, B_MEMBER, ORG_B, reason as string | undefined))
-            .rejects.toMatchObject({ clientCode: 'CANCEL_NEEDS_REASON', httpStatus: 400, message: 'Say why. The other side reads it on the contract.' });
+            .rejects.toMatchObject({ clientCode: 'CANCEL_NEEDS_REASON', httpStatus: 400, message: 'Required. Shown to the other party on the contract.' });
         expect(contracts()[0].status).toBe('proposed');
     });
 
@@ -457,7 +457,7 @@ describe('a cancel says why', () => {
 });
 
 describe('accept re-checks the listing org and its reach to the proposer', () => {
-    const NO_LONGER_REACHES = { clientCode: 'NO_LONGER_REACHES', httpStatus: 409, message: 'This listing no longer reaches your org, so the offer can\'t be accepted.' };
+    const NO_LONGER_REACHES = { clientCode: 'NO_LONGER_REACHES', httpStatus: 409, message: "Can't accept: this listing is no longer visible to your org." };
     const refusedNothingHeld = async (id: string) => {
         await expect(mkt.acceptMarketplaceContract(id, A_HOLDER_1, ORG_A)).rejects.toMatchObject(NO_LONGER_REACHES);
         expect(contracts()[0].status).toBe('proposed');

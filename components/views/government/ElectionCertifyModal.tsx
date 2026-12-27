@@ -30,14 +30,14 @@ const ElectionCertifyModal: React.FC<ElectionCertifyModalProps> = ({ winners, si
             await onSubmit();
             onClose();
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'The result was not certified. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Result not certified. Try again.');
         } finally {
             setBusy(false);
         }
     };
 
     const seats = winners.length > 0 ? `Seats ${joinNames(winners)}. ` : '';
-    const consequence = stampOnly ? 'Seats nobody. They were seated when it closed.' : `${seats}The result is final.`;
+    const consequence = stampOnly ? 'The winners were already seated when it closed.' : `${seats}This can't be undone.`;
 
     return (
         <Modal
@@ -45,11 +45,11 @@ const ElectionCertifyModal: React.FC<ElectionCertifyModalProps> = ({ winners, si
             onClose={onClose}
             tone="warn"
             size="confirm"
-            title="Certify this result"
+            title="Certify result"
             consequence={consequence}
             footer={(
                 <>
-                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Not yet</ActionButton>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
                     <ActionButton onClick={() => { void submit(); }} loading={busy}>Certify</ActionButton>
                 </>
             )}

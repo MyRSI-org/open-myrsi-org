@@ -27,7 +27,7 @@ function WhenStep({ value, onChange, words, testId }: { value: string; onChange:
     }
     return (
         <span className="flex items-center gap-1.5 sm:w-[260px]">
-            <TextInput type="datetime-local" aria-label="When" value={value} autoFocus={value === ''} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1" data-testid={`${testId}-when`} />
+            <TextInput type="datetime-local" aria-label="Time" value={value} autoFocus={value === ''} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1" data-testid={`${testId}-when`} />
             <ActionButton variant="link" size="sm" onClick={() => { onChange(''); setEditing(false); }}>{words.clear}</ActionButton>
         </span>
     );
@@ -87,7 +87,7 @@ export default function ReportWizard({ open, onClose, testId, title, eyebrow, co
     const { ladder } = useIntelReader();
     const baseId = useId();
     const { what, place, when, sureness, set } = form;
-    const sureTitle = othersFiling ? 'How sure the filer was' : 'How sure are you';
+    const sureTitle = othersFiling ? "Filer's reliability" : 'Reliability';
     const whereDone = place !== null || when !== '';
     const steps = filingSteps([who.done, what.trim() !== '', whereDone, sureness !== null], !surenessOptional);
     const placeShown = place ? ('key' in place ? place.name : place.text) : null;
@@ -141,22 +141,22 @@ export default function ReportWizard({ open, onClose, testId, title, eyebrow, co
 
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_272px] lg:items-start" data-capture={classified ? 'classified' : undefined}>
                     <div className="flex min-w-0 flex-col gap-6">
-                        <NumberedStep n={1} title="Who" done={who.done}>
+                        <NumberedStep n={1} title="Subject" done={who.done}>
                             {who.body}
                             {who.affiliation && <div className="mt-4">{who.affiliation}</div>}
                         </NumberedStep>
 
-                        <NumberedStep n={2} title="What happened" done={what.trim() !== ''}>
+                        <NumberedStep n={2} title="Details" done={what.trim() !== ''}>
                             <div className="mb-2 flex flex-wrap items-center gap-1.5" data-testid={`${testId}-start`}>
-                                <MonoLabel size="xs" tone="faint" className="mr-1">Start with</MonoLabel>
+                                <MonoLabel size="xs" tone="faint" className="mr-1">Quick start</MonoLabel>
                                 {ENCOUNTER_WORDS.map((w) => (
                                     <ActionButton key={w} size="sm" variant="ghost" onClick={() => set({ what: startWith(w, what, INTEL_SUMMARY_MAX) })}>{w}</ActionButton>
                                 ))}
                             </div>
-                            <TextArea ref={whatRef} aria-label="What happened" value={what} onChange={(e) => set({ what: e.target.value })} rows={4} maxLength={INTEL_SUMMARY_MAX} data-testid={`${testId}-what`} />
+                            <TextArea ref={whatRef} aria-label="Details" value={what} onChange={(e) => set({ what: e.target.value })} rows={4} maxLength={INTEL_SUMMARY_MAX} data-testid={`${testId}-what`} />
                         </NumberedStep>
 
-                        <NumberedStep n={3} title="Where and when" optional done={whereDone}>
+                        <NumberedStep n={3} title="Location and time" optional done={whereDone}>
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                                 <div className="min-w-0 sm:flex-1">{onRecord ? <RecordPlaceStep place={place} recorded={form.start.place} onPlace={(p) => set({ place: p })} /> : <PlaceStep place={place} onPlace={(p) => set({ place: p })} />}</div>
                                 <WhenStep value={when} onChange={(v) => set({ when: v })} words={whenWords} testId={testId} />
@@ -192,7 +192,7 @@ export default function ReportWizard({ open, onClose, testId, title, eyebrow, co
                             {level.hint}
                             {/* Below lg the preview (and its marking) is hidden, so the marking is said here. */}
                             <p className="text-[12px] text-mute lg:hidden" data-testid={`${testId}-marking-small`}>
-                                Will read as <span className="font-mono font-semibold text-ink-2">{marking}</span>
+                                Classification <span className="font-mono font-semibold text-ink-2">{marking}</span>
                             </p>
                         </div>
                         {children}
@@ -205,10 +205,10 @@ export default function ReportWizard({ open, onClose, testId, title, eyebrow, co
                                 <MonoLabel as="div" size="xs" tone="mute" className="border-b border-line-2 px-3 py-1 text-center" data-testid={`${testId}-preview-marking`}>{marking}</MonoLabel>
                                 <div className="flex flex-col gap-2 px-3.5 py-3">
                                     <div className="flex min-w-0 items-center gap-2">
-                                        <span className={cx('min-w-0 truncate font-mono text-[12px] font-semibold', who.handle ? 'text-ink' : 'text-faint')}>{who.handle || 'Not chosen yet'}</span>
+                                        <span className={cx('min-w-0 truncate font-mono text-[12px] font-semibold', who.handle ? 'text-ink' : 'text-faint')}>{who.handle || 'Not selected'}</span>
                                         <MonoLabel size="xs" tone={preview.tone} className="ml-auto shrink-0">{preview.state}</MonoLabel>
                                     </div>
-                                    <p className={cx('whitespace-pre-wrap break-words text-[13px] leading-[1.55]', what.trim() ? 'text-ink-2' : 'text-faint')}>{what.trim() || 'Nothing written yet.'}</p>
+                                    <p className={cx('whitespace-pre-wrap break-words text-[13px] leading-[1.55]', what.trim() ? 'text-ink-2' : 'text-faint')}>{what.trim() || 'No details'}</p>
                                     <MonoLabel as="p" size="xs" tone="faint">{[who.org ? `With ${who.org}` : null, placeShown, whenRead(when, whenWords.preview), sureness ? SURENESS_WORDS[sureness] : null].filter(Boolean).join(' · ')}</MonoLabel>
                                 </div>
                             </div>

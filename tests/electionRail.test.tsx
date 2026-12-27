@@ -57,7 +57,7 @@ const election = (id: number, over: Partial<GovernmentElection> = {}): Governmen
 
 const castYourVote = () => {
     const { result } = renderHook(() => useActionRequired(), { wrapper: ActionRequiredProvider });
-    return result.current.needsYou.filter(i => i.title === 'Cast your vote').map(i => i.detail);
+    return result.current.needsYou.filter(i => i.title === 'Cast vote').map(i => i.detail);
 };
 
 beforeEach(() => {
@@ -67,7 +67,7 @@ beforeEach(() => {
     h.notifications = [];
 });
 
-describe('Cast your vote', () => {
+describe('Cast vote', () => {
     it('asks for a ballot the server says the member still owes', () => {
         h.elections = [election(1)];
         expect(castYourVote()).toEqual(['Election 1']);
@@ -116,7 +116,7 @@ describe('Cast your vote', () => {
 // the spine's cap), so a member owed one vote sees it once, and the badge counts it once.
 describe('Cast your vote, beside the owed row', () => {
     const row = (id: number, sourceId: string, over: Record<string, unknown> = {}) => ({
-        id, type: 'election_voting_open', title: 'Voting is open', body: 'Cast your vote in an election.', link: null, metadata: {},
+        id, type: 'election_voting_open', title: 'Voting open', body: 'Cast your vote in an election.', link: null, metadata: {},
         readAt: null, createdAt: at(-HOUR), kind: 'action', category: 'work', source: 'government', sourceId,
         resolvedAt: null, resolvedBy: null, voice: null, recipients: 3, ...over,
     });
@@ -125,8 +125,8 @@ describe('Cast your vote, beside the owed row', () => {
         h.elections = [election(1), election(2)];
         h.notifications = [row(900, 'election:1')];
         const { result } = renderHook(() => useActionRequired(), { wrapper: ActionRequiredProvider });
-        expect(result.current.needsYou.filter((i) => i.title === 'Cast your vote').map((i) => i.detail)).toEqual(['Election 2']);
-        expect(result.current.needsYou.filter((i) => i.title === 'Voting is open')).toHaveLength(1);
+        expect(result.current.needsYou.filter((i) => i.title === 'Cast vote').map((i) => i.detail)).toEqual(['Election 2']);
+        expect(result.current.needsYou.filter((i) => i.title === 'Voting open')).toHaveLength(1);
         expect(result.current.openActionCount).toBe(2);
     });
 
@@ -173,11 +173,11 @@ describe('Cast your vote, from the owed votes the home strip hands up', () => {
         const bundle: unknown[] = [];
         h.elections = bundle;
         const { result } = renderHook(() => ({ feed: useActionRequired(), hand: useHandOwedVotes() }), { wrapper: ActionRequiredProvider });
-        expect(result.current.feed.needsYou.filter((i) => i.title === 'Cast your vote')).toEqual([]);
+        expect(result.current.feed.needsYou.filter((i) => i.title === 'Cast vote')).toEqual([]);
         act(() => { result.current.hand?.([vote(7)]); });
-        const items = result.current.feed.needsYou.filter((i) => i.title === 'Cast your vote');
+        const items = result.current.feed.needsYou.filter((i) => i.title === 'Cast vote');
         expect(items.map((i) => i.detail)).toEqual(['Seat 7']);
         act(() => { result.current.hand?.(null); });
-        expect(result.current.feed.needsYou.filter((i) => i.title === 'Cast your vote')).toEqual([]);
+        expect(result.current.feed.needsYou.filter((i) => i.title === 'Cast vote')).toEqual([]);
     });
 });

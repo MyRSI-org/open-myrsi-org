@@ -65,7 +65,7 @@ describe('the page asks search:global, never a module subset of its own', () => 
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [hit('member', '4', 'Smith Applicant')])));
         await land(callFor(h.calls, 'operation'), answer(group('operation', 'failed')));
         expect(groupLine('operations')).toHaveTextContent('Did not answer');
-        expect(screen.queryByText(/Nothing matches/)).toBeNull();
+        expect(screen.queryByText(/No results for/)).toBeNull();
     });
 
     it('a kind the viewer may not read draws nothing; one switched off says so and draws no row; a group its call did not ask is dropped', async () => {
@@ -77,7 +77,7 @@ describe('the page asks search:global, never a module subset of its own', () => 
         await land(callFor(h.calls, 'operation'), answer(group('operation', 'off')));
         expect(screen.queryByText('Smith Conduct')).toBeNull();
         expect(document.querySelector('[data-search-group="cases"]')).toBeNull();
-        expect(document.querySelector('[data-empty-kind="off"]')).toHaveTextContent('Operations is switched off');
+        expect(document.querySelector('[data-empty-kind="off"]')).toHaveTextContent('Operations is turned off');
         expect(document.querySelector('[data-search-group="people"]')).toBeNull();
     });
 

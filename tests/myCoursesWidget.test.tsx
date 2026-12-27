@@ -70,11 +70,11 @@ describe("Home's My courses widget", () => {
         expect(h.reads).toEqual(['academy_learning']);
         const [stopped, next] = rows();
         expect(stopped).toHaveTextContent('Field Medicine · Splints');
-        expect(stopped).toHaveTextContent('9 OF 14 LESSONS TICKED · 1 OF 3 COMPETENCIES JUDGED');
+        expect(stopped).toHaveTextContent('9 OF 14 LESSONS · 1 OF 3 COMPETENCIES');
         await act(async () => { stopped.click(); });
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'enrolment', id: E } });
         expect(next).toHaveTextContent('Field Medicine · Night lift');
-        expect(next).toHaveTextContent('TODAY · 19:30 · NOT ANSWERED YET');
+        expect(next).toHaveTextContent('TODAY · 19:30 · RSVP PENDING');
         await act(async () => { next.click(); });
         expect(h.openAcademy).toHaveBeenCalledWith('learning');
     });
@@ -82,7 +82,7 @@ describe("Home's My courses widget", () => {
     it('a band that could not be read says so in its row, never a 0 or a missing line; the other band still reads', async () => {
         h.learning = learning({ resume: { state: 'unavailable' } });
         await mount();
-        expect(rows()[0]).toHaveTextContent('Where you stopped is unavailable. Try again.');
+        expect(rows()[0]).toHaveTextContent('Couldn\'t load your progress. Try again.');
         expect(rows()[1]).toHaveTextContent('Night lift');
         expect(document.body.textContent).not.toMatch(/\b0 OF\b/);
     });
@@ -91,7 +91,7 @@ describe("Home's My courses widget", () => {
         h.fail = true;
         await mount();
         expect(rows()).toHaveLength(1);
-        expect(rows()[0]).toHaveTextContent('Your courses are unavailable. Try again.');
+        expect(rows()[0]).toHaveTextContent("Couldn't load your courses. Try again.");
         h.fail = false;
         await act(async () => { rows()[0].click(); });
         await waitFor(() => expect(rows()).toHaveLength(2));
@@ -103,7 +103,7 @@ describe("Home's My courses widget", () => {
         const before = rows().length;
         h.fail = true;
         await act(async () => { h.relay?.(); });
-        await waitFor(() => expect(rows()[0]).toHaveTextContent("Your courses couldn't be read again. Try again."));
+        await waitFor(() => expect(rows()[0]).toHaveTextContent("Couldn't refresh. Try again."));
         expect(rows()).toHaveLength(before + 1);
     });
 
@@ -113,6 +113,6 @@ describe("Home's My courses widget", () => {
         expect(rows()).toHaveLength(0);
         expect(container.children).toHaveLength(1);
         expect(container.firstElementChild?.tagName).toBe('P');
-        expect(container.textContent).toBe("You're not on a course.");
+        expect(container.textContent).toBe("No courses in progress");
     });
 });

@@ -17,11 +17,11 @@ export default function SeatCertificateField({ value, onChange, options, seat, c
 }) {
     return (
         <label className={cx('flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0', className)}>
-            <MonoLabel size="xs" tone="faint" className="shrink-0 tracking-[0.12em]">Needs a certificate</MonoLabel>
+            <MonoLabel size="xs" tone="faint" className="shrink-0 tracking-[0.12em]">Certificate required</MonoLabel>
             <Select
                 value={value ?? ''}
                 onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-                aria-label={`Needs a certificate: ${seat}`}
+                aria-label={`Certificate required: ${seat}`}
                 data-testid="seat-certificate-field"
                 className="min-w-0 flex-1 basis-[150px] py-1.5"
             >

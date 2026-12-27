@@ -41,7 +41,7 @@ import PageBody from '../../../shared/ui/surface/PageBody';
  */
 const IN_USE = MARKETPLACE_WORDS.LISTING_IN_USE.words;
 /** The in-use refusal on a listing already off sale: the same reason, without asking for what is done. */
-export const IN_USE_OFF_SALE = 'Contracts or reports name this listing, so it stays on record. It is already off sale.';
+export const IN_USE_OFF_SALE = "Can't delete: contracts or reports use this listing. It's already off sale.";
 const formRowOf = (l: ListingView, via: ListingActs['via']) => (via === 'org' ? orgEditRowOf(l) : via === 'member' ? editRowOf(l) : null);
 const writerOf = (via: ListingActs['via']) => (via === 'org' ? 'marketplace:update_org_listing' : 'marketplace:update_listing');
 type Load = { state: 'loading' } | { state: 'ready'; listing: ListingView } | { state: 'gone' } | { state: 'failed' };
@@ -59,9 +59,9 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
                     <i aria-hidden="true" className={`fa-solid ${backing.source === 'stock' ? 'fa-warehouse' : 'fa-boxes-stacked'} text-[15px] text-ok`} />
                     <div className="min-w-0 flex-1 basis-[220px]">
-                        <p className="text-[13px] font-semibold text-ink">{backing.source === 'stock' ? 'Backed by real stock' : 'Backed by the armoury'}</p>
+                        <p className="text-[13px] font-semibold text-ink">{backing.source === 'stock' ? 'Warehouse stock' : 'Armoury stock'}</p>
                         <p className="mt-1 text-[12px] leading-snug text-mute">
-                            {line ? `${line.bay ?? 'The bay is not named'}. What is on the shelf now, less what accepted contracts hold.` : 'Read from the org\'s own record, less what accepted contracts hold.'}
+                            {line ? `Location: ${line.bay ?? 'not set'}` : 'Verified against org records'}
                         </p>
                     </div>
                     <div className="text-right" data-testid="listing-free">
@@ -73,7 +73,7 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
                             <span aria-hidden="true" className="hidden h-9 w-px bg-ok/20 sm:block" />
                             <div className="text-right" data-testid="listing-held">
                                 <p className="font-mono text-[17px] font-bold tabular-nums text-accent">{count(line.held)}</p>
-                                <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-dim">Already held</p>
+                                <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-dim">Reserved</p>
                             </div>
                             <div className="text-right" data-testid="listing-on-hand">
                                 <p className="font-mono text-[17px] font-bold tabular-nums text-ink-2">{count(line.onHand)}</p>
@@ -85,7 +85,7 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
                 {line && line.onHand > 0 && (() => {
                     const share = lineShares(line);
                     return (
-                        <div className="flex h-2 overflow-hidden rounded-full bg-well" role="img" aria-label={`${count(line.free)} free, ${count(line.held)} held, of ${count(line.onHand)} on hand`}>
+                        <div className="flex h-2 overflow-hidden rounded-full bg-well" role="img" aria-label={`${count(line.free)} available, ${count(line.held)} reserved, of ${count(line.onHand)} on hand`}>
                             <span className="h-full bg-ok/70" style={{ width: `${share.free * 100}%` }} />
                             <span className="sf-hatch-commit h-full" style={{ width: `${share.held * 100}%` }} />
                         </div>
@@ -103,13 +103,13 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
                     {/* The seller's own words cross orgs: marked, so a report's picture leaves them out. */}
                     <p className="mt-1 text-[12px] leading-snug text-mute">
                         {backing.buyerSuppliesNote
-                            ? <>The buyer supplies: <span data-capture="classified" data-testid="listing-buyer-supplies">{backing.buyerSuppliesNote}</span></>
-                            : 'Each stage is built when the offer is accepted.'}
+                            ? <>Buyer supplies: <span data-capture="classified" data-testid="listing-buyer-supplies">{backing.buyerSuppliesNote}</span></>
+                            : 'Built after acceptance'}
                     </p>
                 </div>
                 <dl className="flex gap-5 text-right">
                     <div><dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-dim">Lead time</dt><dd className="font-mono text-[14px] font-semibold tabular-nums text-ink">{backing.leadTimeDays !== null ? `${backing.leadTimeDays}d` : 'Not set'}</dd></div>
-                    <div><dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-dim">At once</dt><dd className="font-mono text-[14px] font-semibold tabular-nums text-ink">{backing.buildCapacity !== null ? count(backing.buildCapacity) : 'Not set'}</dd></div>
+                    <div><dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-dim">Concurrent builds</dt><dd className="font-mono text-[14px] font-semibold tabular-nums text-ink">{backing.buildCapacity !== null ? count(backing.buildCapacity) : 'Not set'}</dd></div>
                 </dl>
             </div>
         );
@@ -119,8 +119,8 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
             <div className="flex items-center gap-3.5 rounded-[11px] border border-line bg-panel px-4 py-3.5" data-testid="listing-backing" data-backing="service">
                 <i aria-hidden="true" className="fa-solid fa-handshake text-[14px] text-dim" />
                 <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-ink">{backing.wanted ? 'A service wanted' : 'A service'}</p>
-                    <p className="mt-1 text-[12px] text-mute">On the word of whoever listed it. Nothing in the app records it.</p>
+                    <p className="text-[13px] font-semibold text-ink">{backing.wanted ? 'Service wanted' : 'Service'}</p>
+                    <p className="mt-1 text-[12px] text-mute">Not verified</p>
                 </div>
                 <BackedBadge kind="service" boxed />
             </div>
@@ -132,11 +132,11 @@ function BackingPanel({ backing, listing, ownOrgName }: { backing: Backing; list
             <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] font-semibold text-ink">
                     <TraderMark face={listing.seller} ownOrgName={ownOrgName} link="none" />
-                    <span>{backing.quantity !== null ? `${backing.wanted ? 'wants' : 'says they have'} ${count(backing.quantity)}` : backing.wanted ? 'wants this' : 'says they have this'}</span>
+                    <span>{backing.quantity !== null ? `${backing.wanted ? 'wants' : 'offers'} ${count(backing.quantity)}` : backing.wanted ? 'wants this' : 'offers this'}</span>
                 </p>
                 <p className="mt-1 text-[12px] text-mute">
-                    {backing.wanted ? 'Not linked to any stock record.' : 'Not linked to any stock record. The quantity is what they typed.'}
-                    {backing.left !== null && backing.quantity !== null && backing.left !== backing.quantity ? ` ${count(backing.left)} still on offer.` : ''}
+                    {backing.wanted ? 'Not verified' : 'Quantity not verified'}
+                    {backing.left !== null && backing.quantity !== null && backing.left !== backing.quantity ? ` · ${count(backing.left)} remaining` : ''}
                 </p>
             </div>
             <BackedBadge kind="word" boxed />
@@ -202,7 +202,7 @@ export default function ListingPage({ id }: { id: string }) {
 
     const back = () => openMarketplace('listings');
     const listing = load.state === 'ready' ? load.listing : null;
-    const crumbs = [{ label: MARKETPLACE_NAV.label, onClick: back }, { label: listing?.title ?? 'A listing' }];
+    const crumbs = [{ label: MARKETPLACE_NAV.label, onClick: back }, { label: listing?.title ?? 'Listing' }];
 
     const viewer = {
         id: currentUser?.id ?? null,
@@ -219,7 +219,7 @@ export default function ListingPage({ id }: { id: string }) {
             const cats = await rpcAction('marketplace:get_categories', {});
             setEditing({ categories: Array.isArray(cats) ? cats as MarketplaceCategory[] : [] });
         } catch (err) {
-            addToast(errWords(err) ?? "Couldn't open the listing to edit. Try again.", null, '', { variant: 'error' });
+            addToast(errWords(err) ?? "Couldn't open the editor. Try again.", null, '', { variant: 'error' });
         }
     };
     const remove = async () => {
@@ -262,7 +262,7 @@ export default function ListingPage({ id }: { id: string }) {
                 <PageBar icon={MARKETPLACE_NAV.icon} crumbs={crumbs} pageGutter />
                 <PageBody className="py-5">
                     <div className="rounded-[11px] border border-line bg-panel">
-                        {load.state === 'loading' && <MarketSkeleton rows={6} label="Loading the listing" />}
+                        {load.state === 'loading' && <MarketSkeleton rows={6} label="Loading listing" />}
                         {load.state === 'failed' && <MarketUnavailable what="this listing" onRetry={reload} data-testid="listing-unavailable" />}
                         {load.state === 'gone' && <p role="status" className="px-4 py-3.5 text-[13px] text-mute" data-testid="listing-gone">{MARKETPLACE_WORDS.RECORD_GONE.words}</p>}
                     </div>
@@ -306,7 +306,7 @@ export default function ListingPage({ id }: { id: string }) {
                             <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                                 <span className="rounded-[4px] border border-line-strong px-[7px] py-[5px] font-mono text-[10px] font-bold uppercase leading-none tracking-[0.06em] text-ink-2" data-testid="listing-type">{listingTypeWord(listing.listingType)}</span>
                                 {notOnSale && <StatusChip word={notOnSale} size="sm" />}
-                                {listing.scope !== 'own' && <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-dim">{listing.scope === 'allied' ? 'From an ally' : 'From the game catalogue'}</span>}
+                                {listing.scope !== 'own' && <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-dim">{listing.scope === 'allied' ? 'Ally' : 'Platform'}</span>}
                             </div>
                             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-mute" data-testid="listing-seller">
                                 <TraderMark face={listing.seller} ownOrgName={ownOrgName} />
@@ -330,7 +330,7 @@ export default function ListingPage({ id }: { id: string }) {
                     )}
 
                     <div className="grid gap-4 md:grid-cols-2">
-                        <MarketCard title="What they'll take" icon="fa-coins" data-testid="listing-take">
+                        <MarketCard title="Price" icon="fa-coins" data-testid="listing-take">
                             <ul className="flex flex-col gap-2.5 px-4 py-3.5">
                                 <li className="flex items-center gap-2.5">
                                     <i aria-hidden="true" className="fa-solid fa-coins text-[11px] text-accent" />
@@ -341,7 +341,7 @@ export default function ListingPage({ id }: { id: string }) {
                                     <li className="flex flex-col gap-2 border-t border-line-2 pt-2.5">
                                         <span className="flex items-center gap-2.5">
                                             <i aria-hidden="true" className="fa-solid fa-right-left text-[11px] text-dim" />
-                                            <span className="flex-1 text-[12.5px] text-ink-2">Or part-trade</span>
+                                            <span className="flex-1 text-[12.5px] text-ink-2">Trade accepted</span>
                                             <BackedBadge kind="trust" boxed />
                                         </span>
                                         <ul className="flex flex-col gap-1.5" data-capture="classified">
@@ -358,7 +358,7 @@ export default function ListingPage({ id }: { id: string }) {
                             </ul>
                         </MarketCard>
 
-                        <MarketCard title="Who you're dealing with" icon="fa-handshake" data-testid="listing-who">
+                        <MarketCard title="Seller" icon="fa-handshake" data-testid="listing-who">
                             <div className="flex flex-col gap-3.5 px-4 py-3.5">
                                 {isOrg
                                     ? <OrgActorMark density="tile" name={listing.seller.kind === 'org' ? (listing.seller.own ? ownOrgName : listing.seller.name) : ''} />
@@ -373,11 +373,11 @@ export default function ListingPage({ id }: { id: string }) {
                                         </div>
                                     </>
                                 ) : (
-                                    <p className="text-[12.5px] text-mute" data-testid="listing-no-record">No trading record: nobody stands behind this listing now.</p>
+                                    <p className="text-[12.5px] text-mute" data-testid="listing-no-record">No trading record</p>
                                 )}
                                 {openRecord && (
                                     <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={openRecord} data-testid="listing-trader-record">
-                                        {ownMember ? 'Your trading record' : 'Their trading record'}
+                                        Trading record
                                     </ActionButton>
                                 )}
                             </div>
@@ -390,13 +390,13 @@ export default function ListingPage({ id }: { id: string }) {
                             {acts.remove && <ActionButton variant="danger" size="md" className="max-md:min-h-11" icon={<i className="fa-solid fa-trash" aria-hidden="true" />} onClick={() => { setRemoveRefusal(null); setInUse(false); setRemoving(true); }}>Delete</ActionButton>}
                             <span className="flex-1" />
                             {acts.takeOff && <ActionButton variant="ghost" size="md" className="max-md:min-h-11" icon={<i className="fa-solid fa-circle-pause" aria-hidden="true" />} onClick={() => setSale('off')} data-testid="listing-take-off">Take off sale</ActionButton>}
-                            {acts.putBack && <ActionButton variant="ghost" size="md" className="max-md:min-h-11" icon={<i className="fa-solid fa-rotate-right" aria-hidden="true" />} onClick={() => setSale('on')} data-testid="listing-put-back">Put back on sale</ActionButton>}
+                            {acts.putBack && <ActionButton variant="ghost" size="md" className="max-md:min-h-11" icon={<i className="fa-solid fa-rotate-right" aria-hidden="true" />} onClick={() => setSale('on')} data-testid="listing-put-back">Relist</ActionButton>}
                             {acts.edit && !editRow && <ActionButton variant="ghost" size="md" className="max-md:min-h-11" icon={<i className="fa-solid fa-pen" aria-hidden="true" />} onClick={() => { void startEdit(); }}>Edit</ActionButton>}
                             {editRow && <ActionButton variant="primary" size="md" className="max-md:min-h-11" onClick={() => setEditing(null)} data-testid="listing-edit-done">Done</ActionButton>}
-                            {openOffer && <p className="text-[12.5px] text-mute" data-testid="listing-offer-waiting">Your offer on this is waiting.</p>}
+                            {openOffer && <p className="text-[12.5px] text-mute" data-testid="listing-offer-waiting">Offer pending</p>}
                             {acts.offer && <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => (openOffer ? openOffer() : setOffer('ask'))} data-testid="listing-ask">Ask a question</ActionButton>}
-                            {acts.offer && !openOffer && <ActionButton variant="primary" size="md" className="max-md:min-h-11" onClick={() => setOffer('offer')} data-testid="listing-make-offer">Make an offer</ActionButton>}
-                            {openOffer && <ActionButton variant="primary" size="md" className="max-md:min-h-11" onClick={openOffer} data-testid="listing-see-offer">See your offer</ActionButton>}
+                            {acts.offer && !openOffer && <ActionButton variant="primary" size="md" className="max-md:min-h-11" onClick={() => setOffer('offer')} data-testid="listing-make-offer">Make offer</ActionButton>}
+                            {openOffer && <ActionButton variant="primary" size="md" className="max-md:min-h-11" onClick={openOffer} data-testid="listing-see-offer">View offer</ActionButton>}
                         </div>
                     )}
                 </PageBody>
@@ -427,7 +427,7 @@ export default function ListingPage({ id }: { id: string }) {
                     onClose={() => setSale(null)}
                     send={(patch) => rpcAction(writerOf(acts.via), { listingId: listing.id, ...patch })}
                     onDone={() => {
-                        addToast(sale === 'off' ? 'Taken off sale' : 'Back on sale', null, '', { variant: 'success' });
+                        addToast(sale === 'off' ? 'Taken off sale' : 'Relisted', null, '', { variant: 'success' });
                         setSale(null);
                         void refresh();
                     }}
@@ -440,12 +440,12 @@ export default function ListingPage({ id }: { id: string }) {
                     size="confirm"
                     tone="danger"
                     title="Delete this listing?"
-                    consequence={`${listing.title} comes off the Marketplace for good. Contracts already made stand.`}
+                    consequence={`Permanently deletes ${listing.title}. Existing contracts continue.`}
                     busy={busy}
                     refusal={inUse && listing.status !== 'active' ? IN_USE_OFF_SALE : removeRefusal}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy} onClick={() => setRemoving(false)}>Keep it</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy} onClick={() => setRemoving(false)}>Cancel</ActionButton>
                             {offerTakeOff
                                 ? <ActionButton variant="primary" size="md" className="max-md:min-h-11" loading={busy} onClick={() => { void takeOffInstead(); }} data-testid="listing-delete-take-off">Take off sale</ActionButton>
                                 : !inUse && <ActionButton variant="danger" size="md" className="max-md:min-h-11" loading={busy} onClick={() => { void remove(); }} data-testid="listing-delete-confirm">Delete</ActionButton>}

@@ -49,12 +49,12 @@ export const STOCK_SEARCH_READ_MAX = 1000;
 /** A leg's rows, or a throw carrying the PostgREST code alone (never the message); a read that filled the cap fails rather than count short. */
 export function stockSearchRows<T>(res: { data: unknown; error: unknown }, what: string): T[] {
     if (res.error || !Array.isArray(res.data)) {
-        const e = new Error(`could not read ${what}`) as Error & { code?: string };
+        const e = new Error(`couldn't load ${what}`) as Error & { code?: string };
         const code = (res.error as { code?: unknown } | null)?.code;
         if (typeof code === 'string' && /^[0-9A-Z]{2,8}$/.test(code)) e.code = code;
         throw e;
     }
-    if (res.data.length >= STOCK_SEARCH_READ_MAX) throw new Error(`could not read ${what}: over the search's read`);
+    if (res.data.length >= STOCK_SEARCH_READ_MAX) throw new Error(`couldn't load ${what}: over the search's read`);
     return res.data as T[];
 }
 

@@ -190,5 +190,5 @@ export const SEARCH_UNCOVERED: readonly UncoveredLine[] = Object.freeze([
     { what: 'Comms nets', reason: 'A live board, not a record.', modules: ['starcomms'] },
     { what: "Partners' stock and hulls", reason: 'No search crosses an org.' },
     { what: 'Logistics movements and work', reason: 'Read in the movement ledger with its own filters.', modules: ['logistics'] },
-    { what: 'External Tools', reason: 'A list of outbound links on Home, one click behind its widget.', modules: ['externalTools'] },
+    { what: 'External links', reason: 'A list of outbound links on Home, one click behind its widget.', modules: ['externalTools'] },
 ]);

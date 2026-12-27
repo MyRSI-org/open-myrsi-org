@@ -15,9 +15,9 @@ import { notApplied } from '../../warehouse/warehouseModel';
 const okList = (r: Read<LogisticsSupplyList> | null): LogisticsSupplyList | null => (r?.state.status === 'ok' ? r.state.data : null);
 
 /**
- * What the org is asking members to bring after an era, "I can bring [n]", their own offer with Withdraw, and what became of the last
- * few (a decline's words are read here, behind the notice's link). Only ever the viewer's own offer: the read holds no one else's.
- * `kit` and `stock` are null where the viewer cannot offer to that store.
+ * What the org is asking members to bring after an era, "Quantity offered [n]", their own offer with Withdraw, and what became of the last
+ * few (a decline's words are read here, behind the notice's link). Only ever the viewer's own offer: the read holds no one else's. `kit` and
+ * `stock` are null where the viewer cannot offer to that store.
  */
 export default function SupplyAsks({ kit, stock, now, index, area }: { kit: Read<LogisticsSupplyList> | null; stock: Read<LogisticsSupplyList> | null; now: number; index: number; area: number }) {
     const kitList = okList(kit);
@@ -30,11 +30,11 @@ export default function SupplyAsks({ kit, stock, now, index, area }: { kit: Read
     const cut = (kitList?.meta.saturated ?? false) || (stockList?.meta.saturated ?? false);
     const reread = (store: LogisticsSupplyAsk['store']) => (store === 'kit' ? kit : stock)?.reload();
     return (
-        <HubPanel title="The org is asking for" icon="fa-hand-holding" index={index} area={area} footer={cut ? 'The oldest asks are shown; there are more.' : undefined}>
-            {loading && <PanelLoading rows={2} label="Loading what the org is asking for" />}
+        <HubPanel title="Supply requests" icon="fa-hand-holding" index={index} area={area} footer={cut ? 'Showing the oldest requests only.' : undefined}>
+            {loading && <PanelLoading rows={2} label="Loading supply requests" />}
             {(kitFailed || stockFailed) && (
                 <PanelUnavailable
-                    what={kitFailed && stockFailed ? 'what the org is asking for' : kitFailed ? 'the kit the org is asking for' : 'the commodities the org is asking for'}
+                    what={kitFailed && stockFailed ? 'supply requests' : kitFailed ? 'kit requests' : 'commodity requests'}
                     onRetry={() => { if (kitFailed) kit?.reload(); if (stockFailed) stock?.reload(); }}
                 />
             )}
@@ -44,7 +44,7 @@ export default function SupplyAsks({ kit, stock, now, index, area }: { kit: Read
                 </ul>
             )}
             {decided.length > 0 && (
-                <ul className={cx('divide-y divide-line-2', asks.length > 0 && 'border-t border-line-2')} aria-label="Your last offers">
+                <ul className={cx('divide-y divide-line-2', asks.length > 0 && 'border-t border-line-2')} aria-label="My offers">
                     {decided.map((o) => <DecidedRow key={o.id} offer={o} />)}
                 </ul>
             )}
@@ -78,11 +78,11 @@ function OfferForm({ ask, onDone }: { ask: LogisticsSupplyAsk; onDone: () => voi
         setBusy(true);
         try {
             await rpcAction(`${SUPPLY_NAMESPACE[ask.store]}:offer_supply`, { askId: ask.id, quantity: n });
-            addToast('Offer made', null, '', { variant: 'success', description: supplyItem(n, ask.unit, ask.itemName) });
+            addToast('Offer sent', null, '', { variant: 'success', description: supplyItem(n, ask.unit, ask.itemName) });
             setText('');
             onDone();
         } catch (err) {
-            addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Offer not sent", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
             onDone();
         } finally {
             setBusy(false);
@@ -91,12 +91,12 @@ function OfferForm({ ask, onDone }: { ask: LogisticsSupplyAsk; onDone: () => voi
     return (
         <form className="flex shrink-0 flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void offer(); }}>
             <label className="flex items-center gap-2 text-[12.5px] text-ink-2">
-                <span className="whitespace-nowrap">I can bring</span>
+                <span className="whitespace-nowrap">Quantity offered</span>
                 <span className="w-24 shrink-0">
                     <TextInput
                         inputMode="numeric"
                         autoComplete="off"
-                        aria-label={`I can bring, of ${ask.itemName}`}
+                        aria-label={`Quantity offered, ${ask.itemName}`}
                         aria-invalid={problem ? true : undefined}
                         className={cx(TOOL_FIELD, 'tabular-nums')}
                         value={text === '' ? '' : grouped(Number(text))}
@@ -119,18 +119,18 @@ function YourOffer({ ask, offer, onDone }: { ask: LogisticsSupplyAsk; offer: Non
         setBusy(true);
         try {
             const res = await rpcAction(`${SUPPLY_NAMESPACE[ask.store]}:withdraw_supply_offer`, { offerId: offer.id });
-            if (notApplied(res)) addToast('Already answered', null, '', { variant: 'info', description: 'This offer has already been answered.' });
+            if (notApplied(res)) addToast('Already decided', null, '', { variant: 'info', description: 'This offer has already been decided.' });
             else addToast('Offer withdrawn', null, '', { variant: 'success', description: ask.itemName });
             onDone();
         } catch (err) {
-            addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Offer not withdrawn", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(false);
         }
     };
     return (
         <div className="flex shrink-0 items-center gap-3">
-            <p className="text-[12.5px] text-ink-2">Your offer: <span className="font-semibold text-ink tabular-nums">{supplyAmount(offer.quantity, ask.unit)}</span></p>
+            <p className="text-[12.5px] text-ink-2">My offer: <span className="font-semibold text-ink tabular-nums">{supplyAmount(offer.quantity, ask.unit)}</span></p>
             <ActionButton variant="ghost" size="sm" loading={busy} onClick={() => { void withdraw(); }} aria-label={`Withdraw: ${ask.itemName}`}>Withdraw</ActionButton>
         </div>
     );

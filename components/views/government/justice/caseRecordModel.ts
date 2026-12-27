@@ -14,12 +14,12 @@ import type { StepRailStep } from '../../../shared/ui';
  */
 export function rightsFor(mode: HearingMode): readonly string[] {
     return Object.freeze([
-        'To read the allegation in full before answering',
-        `To answer, in their own words, without a time limit shorter than ${ANSWER_MIN_HOURS} hours`,
+        'Read the full allegation before answering',
+        `At least ${ANSWER_MIN_HOURS} hours to answer`,
         mode === 'court'
-            ? 'To call one member to speak, and to ask a member to speak for them as their Advocate'
-            : 'To call one member to speak',
-        'To read the judgment and its reasons, and to appeal once',
+            ? 'Call one member to speak, and name an Advocate'
+            : 'Call one member to speak',
+        'Read the judgment and its reasons, and appeal once',
     ]);
 }
 
@@ -29,7 +29,7 @@ export const PROVENANCE_WORDS: Readonly<Record<JusticeBasis, string>> = Object.f
     subject: 'Disputed by the member',
     party: 'Brought by a party',
     seat: 'Brought by an office-holder',
-    appeal: 'An appeal against a judgment',
+    appeal: 'Appeal',
 });
 
 /**
@@ -38,10 +38,10 @@ export const PROVENANCE_WORDS: Readonly<Record<JusticeBasis, string>> = Object.f
  * or one no longer heard never says that anyone can.
  */
 export function watchWords(c: Pick<GovCaseRecord['case'], 'closed' | 'accused' | 'stage'>): string {
-    if (c.closed) return c.accused ? "Closed at the member's request: only those in the case can read it." : 'Closed: only those in the case can read it.';
+    if (c.closed) return c.accused ? "Closed at the member's request. Visible to those in the case only." : 'Closed. Visible to those in the case only.';
     return c.accused && c.stage === 'hearing'
-        ? 'Open to anyone who can open Government. Only the member can close it.'
-        : 'Open to anyone who can open Government.';
+        ? 'Open to everyone with Government access. Only the member can close it.'
+        : 'Open to everyone with Government access.';
 }
 
 /** The page's one chip: the stage in words, a pause or how it ended said as the stage. */
@@ -55,11 +55,11 @@ export function statusWords(c: Pick<GovCaseRecord['case'], 'stage' | 'state' | '
 /** A case no longer heard, said once over the statements. Null while it is being heard. */
 export function endLine(c: Pick<GovCaseRecord['case'], 'stage' | 'state' | 'endReason'>): string | null {
     if (c.stage === 'hearing') return null;
-    if (c.stage === 'lapsed') return `Lapsed after ${LAPSE_DAYS} days with no judgment. It is entered as not proven.`;
-    if (c.state === 'withdrawn' || c.endReason === 'withdrawn') return 'Withdrawn by whoever brought it. No finding was made.';
-    if (c.state === 'ended') return 'Ended: the member left. No finding was made.';
-    if (c.stage === 'decided') return 'Decided. Some of what the judgment orders is still open.';
-    return 'Decided, and everything the judgment orders is settled.';
+    if (c.stage === 'lapsed') return `Lapsed after ${LAPSE_DAYS} days without a judgment. Entered as not proven.`;
+    if (c.state === 'withdrawn' || c.endReason === 'withdrawn') return 'Withdrawn. No finding.';
+    if (c.state === 'ended') return 'Ended: the member left. No finding.';
+    if (c.stage === 'decided') return 'Decided. Actions pending.';
+    return 'Decided. All actions complete.';
 }
 
 /** A hearing whose bench is short (a seat ended and no judge without a conflict could be drawn). */

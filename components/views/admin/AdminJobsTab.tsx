@@ -28,7 +28,7 @@ const AdminJobsTab: React.FC = () => {
     const handleDelete = async (id: string) => {
         const confirmed = await confirm({
             title: 'Delete Job Posting',
-            message: 'Are you sure you want to delete this job posting?',
+            message: 'Delete this vacancy?',
             confirmText: 'Delete',
             variant: 'danger',
         });
@@ -39,7 +39,7 @@ const AdminJobsTab: React.FC = () => {
             setHrJobs(prev => prev.filter(j => j.id !== id));
         } catch (err) {
             // A vacancy an application names is refused in words ("Close it instead"): they are said, never swallowed.
-            addToast(wordsOf(err, "That vacancy wasn't deleted. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, "Vacancy not deleted. Try again."), null, '', { variant: 'error' });
         } finally {
             setIsSaving(false);
         }
@@ -51,7 +51,7 @@ const AdminJobsTab: React.FC = () => {
             await rpcAction('hr:update_job_status', { id, status });
             setHrJobs(prev => prev.map(j => j.id === id ? { ...j, status } : j));
         } catch (err) {
-            addToast(wordsOf(err, "That vacancy's status wasn't changed. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, "Status not changed. Try again."), null, '', { variant: 'error' });
         } finally {
             setIsSaving(false);
         }
@@ -99,14 +99,13 @@ const AdminJobsTab: React.FC = () => {
                 </div>
             ) : !hrRead.answered ? (
                 <div className="rounded-[13px] border border-line bg-panel">
-                    <NotYetRead what="The vacancies" testId="vacancies-unread" />
+                    <NotYetRead what="vacancies" testId="vacancies-unread" />
                 </div>
             ) : (
                 <div className="rounded-[13px] border border-line bg-panel">
                     <EmptyNote
                         icon="fa-pen-to-square"
-                        words="No vacancies yet"
-                        detail="Create a job posting to begin the recruitment cycle."
+                        words="No vacancies"
                     />
                 </div>
             )}

@@ -22,7 +22,7 @@ import { join } from 'node:path';
 
 const h = vi.hoisted(() => ({
     perms: new Set<string>(),
-    // People Ops' Needs you read: what `people_needs_you` answers this viewer.
+    // People Ops' Action required read: what `people_needs_you` answers this viewer.
     needs: null as unknown,
     roleId: 2,
     features: {} as Record<string, unknown>,
@@ -165,7 +165,7 @@ describe('lib/moduleNav.ts tab modules: one list, the gates the views had', () =
     it('People Ops: every v15 HR tab opens at its new place exactly when it opened in the hub, for every holder', () => {
         // The v15 hub's gates, restated from HRHubView as it was at 2e31d40c: self service and the gazette for every member;
         // case work on recruiter or admin; vacancies on manager or admin; templates on admin. The overview is the one change,
-        // on purpose (each section behind its own permission): it is Needs you now, an HR reader's.
+        // on purpose (each section behind its own permission): it is Action required now, an HR reader's.
         for (const perms of subsets(['hr:recruiter', 'hr:manager', 'hr:admin', 'hr:manage:positions'])) {
             const held = ['hr:view', ...perms];
             const has = (p: string) => permissionSatisfied(held, p);
@@ -218,10 +218,10 @@ describe('lib/moduleNav.ts tab modules: one list, the gates the views had', () =
         expect(Object.keys(TAB_MODULE_NAV)).not.toContain('hr');
         expect(MODULE_NAV['people-ops']).toBe(PEOPLE_OPS_NAV);
         const rows = moduleJumpRows(ctxOf(['hr:view', 'hr:admin'])).filter((r) => r.module === 'People Ops');
-        expect(rows.map((r) => r.label)).toEqual(['Needs you', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage', 'Add applicant', 'Open a case', 'Post a vacancy']);
+        expect(rows.map((r) => r.label)).toEqual(['Action required', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage', 'Add applicant', 'Open a case', 'Post a vacancy']);
         expect(rows.find((r) => r.label === 'Openings')?.keywords).toContain('Job gazette');
         expect(rows.find((r) => r.label === 'Add applicant')?.address).toEqual({ view: 'people-ops', peopleOps: 'recruitment', act: 'applicant' });
-        // A member is offered Openings alone; a Client nothing.
+        // Member is offered Openings alone; a Client nothing.
         expect(moduleJumpRows(ctxOf(['hr:view'])).filter((r) => r.module === 'People Ops').map((r) => r.label)).toEqual(['Openings']);
         expect(moduleJumpRows(ctxOf(['hr:view', 'hr:admin'], { isClient: true })).filter((r) => r.module === 'People Ops')).toEqual([]);
     });
@@ -241,7 +241,7 @@ describe('lib/moduleNav.ts tab modules: one list, the gates the views had', () =
     });
 
     it('Operations and Dispatch: every tab is anyone\'s who can open the view, bar Dispatch\'s two duty tabs', () => {
-        // v16 Events EB: Events is a second tab beside the board, on the view's own gate (no page gate of its own).
+        // v16 Events EB: Events is a second tab beside board, on the view's own gate (no page gate of its own).
         expect(pageKeys('operations', ctxOf(['operations:view']))).toEqual(['board', 'events']);
         // Crews and Shifts read the duty facts the view hands in; without them, neither.
         expect(pageKeys('dispatch', ctxOf(['request:dispatch']))).toEqual(['cad', 'mdt']);
@@ -262,7 +262,7 @@ describe('lib/moduleNav.ts tab modules: one list, the gates the views had', () =
             expect(dispatchCrewsOpen(ctxOf(['request:dispatch'], { ...duty(mode), isClient: true })), mode).toBe(false);
             expect(dispatchShiftsOpen(ctxOf(['request:dispatch'], { ...duty(mode), isClient: true })), mode).toBe(false);
         }
-        // Elements the board withholds draw no Crews; the keeper's Shifts stay.
+        // Elements board withholds draw no Crews; the keeper's Shifts stay.
         expect(pageKeys('dispatch', ctxOf(['request:dispatch'], duty('watches', { elementsWithheld: true })))).toEqual(['cad', 'mdt', 'shifts']);
         // A tab the viewer may not open is no section: its key finds nothing, so the view draws its fallback (the CAD).
         expect(tabSectionOf(visibleTabSections('dispatch', ctxOf(['request:dispatch'], duty('availability'))), 'crews')).toBeNull();
@@ -362,18 +362,18 @@ describe('People Ops on the module header', () => {
         expect(document.querySelector('[data-shell-scroller]')).toHaveClass('px-4', 'md:px-8');
     });
 
-    it('an HR admin lands on Needs you; the five sections each move to their address; page tabs move within the page', async () => {
+    it('an HR admin lands on Action required; the five sections each move to their address; page tabs move within the page', async () => {
         h.perms = new Set(['hr:view', 'hr:admin']);
         h.over.hr = { hrJobs: [{ id: 1, status: 'Open' }, { id: 2, status: 'Open' }], hrApplicants: [{ id: 'a', status: 'Applied', createdAt: '2020-01-01T00:00:00Z' }], hrInterviews: [] };
-        // The facts are the Needs you read's (people_needs_you), not the HR bundle's.
+        // The facts are the Action required read's (people_needs_you), not the HR bundle's.
         const band = (rows: unknown[]) => ({ rows, meta: null, more: false });
         h.needs = {
             owed: band([]), interviews: band([]), owned: band([]), month: { opened: 1, decided: 0 },
             unclaimed: band([{ id: '00000000-0000-4000-8000-000000000001', withheld: false, level: 'full', canWrite: true, kind: 'conduct', tier: 'routine', subject: { userId: 7, name: 'Example', handle: null }, ladderStage: 'reported', stageId: null, ownerId: null, outcome: null, createdAt: '2020-01-01T00:00:00Z', stageDueAt: null, overdue: false }]),
         };
         render(<PeopleOpsView />);
-        expect(sectionNames()).toEqual(['Needs you', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage']);
-        expect(sectionButton(/^Needs you/)).toHaveAttribute('aria-current', 'page');
+        expect(sectionNames()).toEqual(['Action required', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage']);
+        expect(sectionButton(/^Action required/)).toHaveAttribute('aria-current', 'page');
         expect(screen.getByTestId('page-overview')).toBeInTheDocument();
         expect(h.replacePeopleOps).toHaveBeenCalledWith('needs-you', { tab: 'overview' });
         // The facts: own owed work and the unclaimed pool, nothing about who is looking.

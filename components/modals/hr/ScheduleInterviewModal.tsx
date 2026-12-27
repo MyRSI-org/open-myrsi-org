@@ -159,7 +159,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         try {
             if (isEditMode) {
                 if (!templateId || !interviewerId || !scheduledAt) {
-                    setRefusal('Choose the protocol, the lead and the time.');
+                    setRefusal('Select a protocol, lead and time.');
                     return;
                 }
 
@@ -184,7 +184,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
 
             if (!applicant && mode === 'adhoc') {
                 if (!adHocHandle.trim()) {
-                    setRefusal('An ad hoc interview needs the RSI handle.');
+                    setRefusal('RSI handle required.');
                     return;
                 }
 
@@ -200,7 +200,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             }
 
             if (!templateId || !interviewerId || !scheduledAt || !targetAppId) {
-                setRefusal('Choose the subject, the protocol, the lead and the time.');
+                setRefusal('Select a subject, protocol, lead and time.');
                 return;
             }
 
@@ -215,7 +215,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             onClose();
         } catch (err) {
             console.error('Failed to schedule interview:', err);
-            setRefusal(refusalOf(err, "Couldn't save the interview. Try again."));
+            setRefusal(refusalOf(err, "Interview not saved. Try again."));
         } finally {
             setIsLoading(false);
         }
@@ -261,7 +261,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                 {!applicant && !isEditMode && mode === 'existing' && (
                     <Field label="Subject or candidate" required>
                         <Select value={selectedApplicantId} onChange={(e) => setSelectedApplicantId(e.target.value)} disabled={isLoading}>
-                            <option value="">Select a subject</option>
+                            <option value="">Select subject</option>
                             {hrApplicants.filter(a => a.status !== 'Hired' && a.status !== 'Rejected').map(a => (
                                 <option key={a.id} value={a.id}>{a.applicantName} ({a.rsiHandle})</option>
                             ))}
@@ -277,7 +277,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                         <Field label="Subject name">
                             <TextInput value={adHocName} onChange={(e) => setAdHocName(e.target.value)} placeholder="Discord name or alias" disabled={isLoading} />
                         </Field>
-                        <Field label="Context or file type" hint="A case file is made for this interview.">
+                        <Field label="Context or file type" hint="Creates a case file.">
                             <TextInput value={adHocContext} onChange={(e) => setAdHocContext(e.target.value)} maxLength={200} placeholder="Recruitment, investigation" disabled={isLoading} />
                         </Field>
                     </div>
@@ -285,14 +285,14 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
 
                 <Field label="Protocol" required>
                     <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={isLoading}>
-                        <option value="">Select a protocol</option>
+                        <option value="">Select protocol</option>
                         {hrTemplates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                     </Select>
                 </Field>
 
                 <Field label="Lead interviewer" required>
                     <Select value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)} disabled={isLoading}>
-                        <option value="">Select the lead</option>
+                        <option value="">Select lead</option>
                         {leadOptions.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </Select>
                 </Field>
@@ -325,7 +325,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                         </Field>
                     )}
                     {addablePanelMembers.length > 0 && (
-                        <Field label="Add to the panel" hint="Panel members can view and take part in this interview.">
+                        <Field label="Add to the panel" hint="Panel members can view and score the interview.">
                             <Select
                                 value=""
                                 onChange={(e) => {
@@ -334,7 +334,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                                 }}
                                 disabled={isLoading}
                             >
-                                <option value="">Add a panel member</option>
+                                <option value="">Add panel member</option>
                                 {addablePanelMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                             </Select>
                         </Field>

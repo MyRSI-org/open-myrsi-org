@@ -69,6 +69,20 @@ function liveBehind(what: string, organizationId: string, work: (recheck: typeof
     }
 }
 
+/** The reasons that say that a member may read less, or that they are gone. */
+const RIGHTS_MOVED: ReadonlySet<CommsCutReason> = new Set<CommsCutReason>(['role_change', 'role_permissions', 'office_grant', 'clearance', 'departure', 'removed', 'banned']);
+
+/** What allies on myrsi.org hold of these members (null: of any member) is made right behind the caller. Never throws. */
+function alliesBehind(organizationId: string, members: readonly number[] | null, reason: CommsCutReason): void {
+    if (!RIGHTS_MOVED.has(reason)) return;
+    const failed = (err: unknown): void => log.warn('allies on myrsi.org: a signal could not run', { organizationId, kind: err instanceof Error ? err.name : typeof err });
+    try {
+        void import('../myrsiAlly/memberGone.js').then((m) => m.myrsiRightsChanged(members)).catch(failed);
+    } catch (err) {
+        failed(err);
+    }
+}
+
 /** These members may have lost a net. One id or many, duplicates and non-ids dropped. Never throws. */
 export function signalCutOff(organizationId: string | null | undefined, ids: number | readonly number[], reason: CommsCutReason): void {
     if (!organizationId) return;
@@ -77,6 +91,7 @@ export function signalCutOff(organizationId: string | null | undefined, ids: num
     if (members.length === 0) return;
     behind('cut off', organizationId, (cut) => cut.cutOffMembers(organizationId, members, reason));
     liveBehind('cut off', organizationId, (recheck) => recheck.onCutOff(organizationId, members));
+    alliesBehind(organizationId, members, reason);
 }
 
 /**
@@ -132,4 +147,5 @@ export function signalOrgCheck(organizationId: string | null | undefined, reason
     if (!organizationId) return;
     behind('org check', organizationId, (cut) => cut.checkOrgNets(organizationId, reason, { judge: 'all' }));
     liveBehind('org check', organizationId, (recheck) => recheck.onOrgCheck(organizationId));
+    alliesBehind(organizationId, null, reason);
 }

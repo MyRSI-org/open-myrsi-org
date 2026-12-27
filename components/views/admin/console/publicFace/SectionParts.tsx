@@ -28,7 +28,7 @@ export function SaveRow({ count, saving, saved, blocked, label, onSave, onDiscar
             <div className="flex flex-wrap items-center gap-3 border-t border-line-2 pt-4">
                 <span role="status" className={cx('inline-flex items-center gap-2 text-[12.5px] font-medium', count > 0 ? 'text-warn' : 'text-mute')} data-testid="section-status">
                     {count > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />}
-                    {count > 0 ? unsavedWords(count) : saved ? 'Saved.' : 'Nothing unsaved.'}
+                    {count > 0 ? unsavedWords(count) : saved ? 'Saved.' : 'No changes'}
                 </span>
                 <span className="flex-1" />
                 {count > 0 && (

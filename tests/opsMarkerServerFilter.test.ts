@@ -898,7 +898,7 @@ describe('operation:get_participant_ships — clearance/marker gate', () => {
     it.each([['7'], [{ 0: 7 }], [7]])('refuses userIds %j in words before any read', async (userIds) => {
         hdb.state.fullDetailsResult = FULL_OP;
         await expect(handler({ operationId: 'op-1', userIds: userIds as never, userId: 1, organizationId: ORG }))
-            .rejects.toMatchObject({ name: 'BadRequest', message: 'Send the members as a list.' });
+            .rejects.toMatchObject({ name: 'BadRequest', message: 'Select the members to add.' });
         expect(hdb.state.calls.getFullOperationDetails).toBe(0);
         expect(hdb.state.calls.getUserShipsByUserIds).toBe(0);
     });

@@ -44,9 +44,9 @@ export const SETUP_WORDS = Object.freeze({
     sla: `The response time is a whole number of days from ${CASE_SLA_DAYS.min} to ${CASE_SLA_DAYS.max}.`,
     tier: "That tier isn't one this kind of case can start at.",
     recusalScope: 'Choose whole chain or direct lead only.',
-    recusalNarrow: 'Only someone who may lift a recusal can choose direct lead only.',
+    recusalNarrow: '"Direct lead only" requires permission to lift recusals.',
     checklistSize: `A checklist has at most ${CHECKLIST_MAX} items.`,
-    checklistLabel: `Give each item a name of up to ${CHECKLIST_LABEL_MAX} characters.`,
+    checklistLabel: `Item names are 1 to ${CHECKLIST_LABEL_MAX} characters.`,
     checklistItem: "An item in the list isn't on this organisation's checklist.",
 } as const);
 

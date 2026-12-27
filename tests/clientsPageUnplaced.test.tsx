@@ -48,7 +48,7 @@ describe('People › Clients: the record follows the Client ROLE ID, and fails c
         h.members.clientRoleId = null;
         show('8');
         expect(screen.queryByTestId('client-record')).toBeNull();
-        expect(screen.getByTestId('client-untold').textContent).toMatch(/could not be read/);
+        expect(screen.getByTestId('client-untold').textContent).toMatch(/Couldn't load/);
         expect(h.open).not.toHaveBeenCalled();
     });
 

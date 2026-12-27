@@ -197,7 +197,7 @@ const EditorToolbar: React.FC<EditorToolbarProps> = ({ editor, barRef, items, on
 
     return (
         <div ref={barRef} className="wk-bar-room sticky top-0 z-sticky">
-            <div role="toolbar" aria-label="Writing tools" className="wk-bar" onKeyDown={onKeyDown} data-testid="wiki-editor-toolbar">
+            <div role="toolbar" aria-label="Formatting" className="wk-bar" onKeyDown={onKeyDown} data-testid="wiki-editor-toolbar">
                 <div className="wk-bar-row">
                     <div className="wk-bar-group">
                         <Tool {...base('undo')} label="Undo" icon="fa-rotate-left" off={!on.undo} onPress={(_, byKey) => run((c) => c.undo(), byKey)} />

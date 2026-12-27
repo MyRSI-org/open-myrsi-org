@@ -35,11 +35,11 @@ export default function CatalogueItemSearch({ onPick, hint, autoFocus }: { onPic
 
     return (
         <div className="flex flex-col gap-2">
-            <Field label="Find it in the item catalogue" hint={hint}>
+            <Field label="Find in item catalogue" hint={hint}>
                 <TextInput type="search" autoComplete="off" autoFocus={autoFocus} value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value.trim().length < 2) setResults(null); }} />
             </Field>
             {results === 'failed' && <p className="text-[12px] text-warn">Couldn&apos;t search the catalogue.</p>}
-            {Array.isArray(results) && results.length === 0 && <p className="text-[12px] text-mute">No match.</p>}
+            {Array.isArray(results) && results.length === 0 && <p className="text-[12px] text-mute">No results</p>}
             {Array.isArray(results) && results.length > 0 && (
                 <ul className="rounded-lg border border-line divide-y divide-line-2 overflow-hidden">
                     {results.map((row) => (

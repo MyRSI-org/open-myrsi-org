@@ -445,11 +445,11 @@ export const JUSTICE_WORDS: Readonly<Record<JusticeRefusal, Readonly<{ status: n
     NOT_A_REFERRER: { status: 403, words: "You can't refer this kind of case." },
     CASE_OPEN: { status: 409, words: "There's already an open case about this." },
     NO_BENCH: { status: 409, words: 'Not enough judges without a conflict to hear this case.' },
-    NOT_IN_GAME: { status: 400, words: 'The court hears conduct in the game only. Take anything else to People Ops.' },
+    NOT_IN_GAME: { status: 400, words: 'The court hears in-game conduct only. Take anything else to People Ops.' },
     NOT_YOUR_TURN: { status: 409, words: "It's not your turn." },
     EDIT_WINDOW: { status: 409, words: `A statement can be changed for ${EDIT_MINUTES} minutes. Add a new one instead.` },
     NOT_BENCH: { status: 403, words: 'Only the judges on this case can do that.' },
-    BENCH_REDRAWN: { status: 409, words: 'A judge on this case had a conflict, so a new judge was drawn. Read the case again.' },
+    BENCH_REDRAWN: { status: 409, words: 'A judge on this case had a conflict and was replaced. Reload the case.' },
     APPEAL_CLOSED: { status: 409, words: 'The time to appeal has passed.' },
     ALREADY_APPEALED: { status: 409, words: 'This judgment has already been appealed.' },
     ACTION_ANSWERED: { status: 409, words: 'That has already been answered.' },
@@ -459,36 +459,36 @@ export const JUSTICE_WORDS: Readonly<Record<JusticeRefusal, Readonly<{ status: n
     BENCH_STALE: { status: 409, words: "A judge's seat changed while the bench was being drawn. Try again." },
     CASE_CLOSED: { status: 409, words: 'This case is no longer being heard.' },
     JUSTICE_PAUSED: { status: 409, words: 'Government is off, so this case is paused.' },
-    DRAFT_MOVED: { status: 409, words: 'The draft changed while you had it open. Read it again.' },
+    DRAFT_MOVED: { status: 409, words: 'The draft changed while you had it open. Reload and try again.' },
     SIGNATURES_SHORT: { status: 409, words: `It's entered once ${SIGNATURES_TO_ENTER.tribunal} judges have signed the same text.` },
-    STATEMENT_LOCKED: { status: 409, words: "Only a statement's text can change, and only for a short while." },
+    STATEMENT_LOCKED: { status: 409, words: "Only a statement's text can be edited, for a limited time." },
     STATEMENT_PERMANENT: { status: 409, words: "A statement can't be deleted." },
-    TARGET_GONE: { status: 404, words: 'What this case would be about is no longer available.' },
+    TARGET_GONE: { status: 404, words: 'The subject of this case is no longer available.' },
     DISPUTE_CLOSED: { status: 409, words: `The time to dispute this finding has passed. A finding can be disputed for ${DISPUTE_WINDOW_DAYS} days.` },
     ALREADY_DISPUTED: { status: 409, words: 'This finding has already been disputed.' },
     NO_GOVERNMENT: { status: 409, words: 'Set up the government first. Justice is part of it.' },
     OFFICE_NAME_TAKEN: { status: 409, words: 'An office with that name already exists. Let it judge cases, or rename it, then try again.' },
-    TURN_OPEN: { status: 409, words: 'This turn is still open. The bench can move on once its time has passed.' },
+    TURN_OPEN: { status: 409, words: 'This turn is still open. The bench can skip it once it is overdue.' },
     NOT_ACCUSED: { status: 403, words: 'Only the member this case is about can do that.' },
-    NOT_ASKED: { status: 403, words: "You weren't asked to be the advocate in this case." },
+    NOT_ASKED: { status: 403, words: "You haven't been asked to be the advocate in this case." },
     NO_ADVOCATE: { status: 409, words: 'Only a court case has an advocate.' },
     ADVOCATE_NOT_NEEDED: { status: 409, words: 'The bench names an advocate only when the member asked for one and nobody accepted.' },
     ANSWER_GIVEN: { status: 409, words: "The member's turn to answer has passed, so that can't change now." },
     ALREADY_CALLED: { status: 409, words: 'A member has already been called in this case.' },
-    NOT_REFERRER: { status: 403, words: 'Only whoever brought this case can withdraw it.' },
-    BAD_STATEMENT: { status: 400, words: `Write the statement, in up to ${STATEMENT_MAX} characters.` },
-    BAD_REASON: { status: 400, words: `Give a reason, in up to ${END_NOTE_MAX} characters.` },
+    NOT_REFERRER: { status: 403, words: 'Only the member who brought this case can withdraw it.' },
+    BAD_STATEMENT: { status: 400, words: `Enter a statement of up to ${STATEMENT_MAX} characters.` },
+    BAD_REASON: { status: 400, words: `Enter a reason of up to ${END_NOTE_MAX} characters.` },
     JUDGMENT_NOT_DUE: { status: 409, words: 'The judgment is due once every turn has been heard.' },
-    BAD_FINDING: { status: 400, words: 'Choose a finding: not proven, proven, or proven with no sanction.' },
-    BAD_JUDGMENT: { status: 400, words: `Write the judgment, in up to ${JUDGMENT_BODY_MAX} characters.` },
+    BAD_FINDING: { status: 400, words: 'Select a finding: not proven, proven, or proven with no sanction.' },
+    BAD_JUDGMENT: { status: 400, words: `Enter a judgment of up to ${JUDGMENT_BODY_MAX} characters.` },
     BAD_SANCTION: { status: 400, words: "That sanction can't be part of this judgment." },
     FINE_OFF: { status: 409, words: "Finances is off, so a fine can't be part of a judgment." },
     MODULE_OFF: { status: 409, words: 'Kit, listings and hull loans can be suspended only while their module is on.' },
-    BAD_DISSENT: { status: 400, words: `Write the dissent, in up to ${DISSENT_MAX} characters.` },
+    BAD_DISSENT: { status: 400, words: `Enter a dissent of up to ${DISSENT_MAX} characters.` },
     ALREADY_SIGNED: { status: 409, words: 'You have already signed or dissented on this text.' },
     NO_DRAFT: { status: 409, words: 'There is no draft judgment to sign yet.' },
-    NOT_APPELLANT: { status: 403, words: 'Only the member it is about, the other side, or whoever brought the case can appeal it.' },
-    BAD_GROUNDS: { status: 400, words: `Say why you are appealing, in up to ${ALLEGATION_MAX} characters.` },
+    NOT_APPELLANT: { status: 403, words: 'Only the parties to the case can appeal.' },
+    BAD_GROUNDS: { status: 400, words: `Enter grounds of up to ${ALLEGATION_MAX} characters.` },
 });
 
 /**
@@ -520,20 +520,20 @@ export const CASE_REF_PATTERN = /^\d{4}-\d{2,}$/;
 
 /** What each line of a judgment will do, said before the click and on the answer after it. */
 export const JUDGMENT_LINE_WORDS = Object.freeze({
-    conduct: 'Recorded on their conduct record now',
-    fine: 'On the treasury desk as a receivable',
-    suspension: 'Suspended now',
-    seatNow: 'Removed now',
-    govAdmin: 'Sent to the government administrator',
-    electoral: 'Sent to the electoral officers',
-    orgRemoval: 'Sent to whoever can ban members',
-    rank: 'Sent to whoever can change ranks',
-    transfer: "Sent to the unit's leads as a transfer",
-    keepEntry: 'Their People Ops entry stays',
-    withdrawEntry: 'Their People Ops entry is withdrawn',
-    undoNow: 'Undone now',
-    undoOwed: 'Sent to its desk to be put right',
-    stays: 'Stays as it is',
+    conduct: 'Added to their conduct record',
+    fine: 'Added to the treasury desk as a receivable',
+    suspension: 'Suspended',
+    seatNow: 'Removed',
+    govAdmin: 'Assigned to the government administrator',
+    electoral: 'Assigned to electoral officers',
+    orgRemoval: 'Assigned to members who can ban',
+    rank: 'Assigned to members who can change ranks',
+    transfer: "Assigned to unit leads as a transfer",
+    keepEntry: 'People Ops entry kept',
+    withdrawEntry: 'People Ops entry withdrawn',
+    undoNow: 'Reversed',
+    undoOwed: 'Assigned for correction',
+    stays: 'Unchanged',
 });
 
 /**
@@ -568,12 +568,12 @@ export const JUSTICE_UNREAD_WORDS = Object.freeze({
     mode: "Couldn't check whether Justice is on.",
     bench: "Couldn't check which judges can sit. Try again.",
     named: "Couldn't check who can be named in a case. Try again.",
-    hearing: "Couldn't read the case. Try again.",
+    hearing: "Couldn't load the case. Try again.",
 });
 
 /** The bench forecast the referral dialog shows before the click. */
 export function benchForecastWords(eligibleCount: number, benchSize: number): string {
-    return `${eligibleCount} ${eligibleCount === 1 ? 'judge' : 'judges'} can sit; a bench of ${benchSize} will be drawn at random.`;
+    return `${eligibleCount} ${eligibleCount === 1 ? 'judge' : 'judges'} eligible. ${benchSize} drawn at random.`;
 }
 
 /**
@@ -624,13 +624,13 @@ export const END_REASON_WORDS: Readonly<Record<CaseEndReason, string>> = Object.
  * Said to the member before they dispute a finding (and to whoever appeals): a judgment is read by every member who can
  * open Government, never outside the org, never on a member chip, the directory or a public page.
  */
-export const JUDGMENTS_PUBLISHED_WORDS = 'Judgments are published, with their reasons, to every member who can open Government.';
+export const JUDGMENTS_PUBLISHED_WORDS = 'Judgments and their reasons are published to all members with Government access.';
 
 /** What a hearing waits on from this member, as the home strip and the Overview say it ("Case 2026-04: your answer"). */
 export function justiceOwedWords(kind: 'answer' | 'turn' | 'sign' | 'judgment', ref: string): string {
     switch (kind) {
-        case 'answer': return `Case ${ref} waits on your answer`;
-        case 'turn': return `Case ${ref} waits on your statement`;
+        case 'answer': return `Case ${ref}: answer due`;
+        case 'turn': return `Case ${ref}: statement due`;
         case 'sign': return `Case ${ref}: sign or dissent the draft judgment`;
         default: return `Case ${ref}: judgment due`;
     }

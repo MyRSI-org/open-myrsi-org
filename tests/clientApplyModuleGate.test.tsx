@@ -76,7 +76,7 @@ describe('Desk & Openings OFF — the control is rendered out, not greyed', () =
         expect(screen.queryByTestId('apply-modal')).toBeNull();
         expect(screen.queryByText(/Apply to join/)).toBeNull();
         // The rest of the account page is untouched by the module switch.
-        expect(screen.getByRole('region', { name: 'Who you are' })).toHaveTextContent('Tala Renn');
+        expect(screen.getByRole('region', { name: 'Profile' })).toHaveTextContent('Tala Renn');
         expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument();
     });
 

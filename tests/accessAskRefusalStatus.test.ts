@@ -110,10 +110,10 @@ describe('a refusal is a 400 in its words, and the screen prints them', () => {
         db.tables.users.find((u) => u.id === 10)!.role_id = 2; // no Admin left: nobody can give intel:view
         cases.push([await call(11, MANAGER, 'personnel:ask_access', { key: 'intel', reason: 'x' }), ACCESS_ASK_WORDS.nobody, ACCESS_ASK_WORDS.failed]);
         const own = await call(12, MANAGER, 'personnel:ask_access', { key: 'recruitment', reason: 'mine' });
-        cases.push([await call(12, MANAGER, 'personnel:decline_access_ask', { id: own.body.data?.id, words: 'no' }), ACCESS_ASK_WORDS.ownAsk, 'Could not decline it. Try again.']);
+        cases.push([await call(12, MANAGER, 'personnel:decline_access_ask', { id: own.body.data?.id, words: 'no' }), ACCESS_ASK_WORDS.ownAsk, 'Not declined. Try again.']);
         expect((await call(20, SELF, 'personnel:withdraw_access_ask', { id })).statusCode).toBe(200);
         cases.push([await call(20, SELF, 'personnel:withdraw_access_ask', { id }), ACCESS_ASK_WORDS.notFound, ACCESS_ASK_WORDS.failed]);
-        cases.push([await call(11, MANAGER, 'personnel:decline_access_ask', { id, words: 'no' }), ACCESS_ASK_WORDS.notFound, 'Could not decline it. Try again.']);
+        cases.push([await call(11, MANAGER, 'personnel:decline_access_ask', { id, words: 'no' }), ACCESS_ASK_WORDS.notFound, 'Not declined. Try again.']);
         cases.push([await call(20, SELF, 'personnel:ask_access', { key: 'recruitment', reason: 'again' }), ACCESS_ASK_WORDS.coolingDown, ACCESS_ASK_WORDS.failed]);
 
         for (const [res, words, fallback] of cases) {

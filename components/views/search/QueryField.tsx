@@ -19,7 +19,7 @@ const TONE: Readonly<Record<TokenChip['tone'], string>> = {
 export default function QueryField({ chips }: { chips: readonly TokenChip[] }) {
     if (chips.length === 0) return null;
     return (
-        <ul aria-label="How the search reads" className="flex flex-wrap items-center gap-[7px]" data-testid="search-tokens">
+        <ul aria-label="Search terms" className="flex flex-wrap items-center gap-[7px]" data-testid="search-tokens">
             {chips.map((c) => (
                 <li
                     key={c.key}

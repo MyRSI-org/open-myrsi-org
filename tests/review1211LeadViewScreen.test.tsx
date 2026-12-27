@@ -7,8 +7,8 @@ import { render, screen, cleanup, fireEvent, waitFor, within, act as settle } fr
 // passes while the property holds.
 //
 //         the act's re-read was the ONE 404 (a decided transfer gives a lead nothing, readPeopleCase), and CaseFileView turned
-//         a 404 into its `gone` state, dropping the file, the "Declined." it had just said, and the Needs you crumb.
-//   HOLD  An endorsement's re-read (the transfer still open) keeps the lead view and its Needs you crumb.
+//         a 404 into its `gone` state, dropping the file, the "Declined." it had just said, and the Action required crumb.
+//   HOLD  An endorsement's re-read (the transfer still open) keeps the lead view and its Action required crumb.
 // =============================================================================
 
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
@@ -55,10 +55,10 @@ const step = (key: string) => document.querySelector(`[data-step="${key}"]`) as 
 
 afterEach(cleanup);
 
-// A Decline is not read again (the case is decided, so a lead's read of it is the ONE 404); the file stays, its step saying
-// "You declined it." with no act. A re-read that lands on the 404 anyway (the relay's hr_update, which a caseworker lead's tab
+// A Decline is not read again (case is decided, so a lead's read of it is the ONE 404); the file stays, its step saying "You
+// declined it." with no act. A re-read that lands on the 404 anyway (the relay's hr_update, which a caseworker lead's tab
 // hears) keeps that file; over a view with no decline of theirs it says the transfer is no longer open to them, in words, with
-// the Needs you crumb, never "That case wasn't found." under Casework.
+// the Action required crumb, never "That case wasn't found." under Casework.
 const relay = () => settle(() => { window.dispatchEvent(new CustomEvent(PEOPLE_OPS_UPDATE_EVENT, { detail: { kind: 'case' } })); });
 const declineLosing = async () => {
     fireEvent.click(within(step('losing')).getByRole('button', { name: /^Decline/ }));
@@ -68,7 +68,7 @@ const declineLosing = async () => {
 };
 
 describe('The lead\'s own Decline stays said on its file', () => {
-    it('Decline sends, the case is not read again, the step says "You declined it." with no act, and the Needs you crumb stays', async () => {
+    it('Decline sends, case is not read again, the step says "You declined it." with no act, and the Action required crumb stays', async () => {
         const { act: send, load, onToast } = show([leadRead(), 'gone']);
         await waitFor(() => expect(screen.getByTestId('case-lead-view')).toBeInTheDocument());
         await declineLosing();
@@ -76,13 +76,13 @@ describe('The lead\'s own Decline stays said on its file', () => {
         await waitFor(() => expect(onToast).toHaveBeenCalledWith('Declined.', 'success'));
         await waitFor(() => expect(step('losing')).toHaveAttribute('data-step-state', 'declined'));
         expect(load).toHaveBeenCalledTimes(1);
-        expect(step('losing')).toHaveTextContent('You declined it.');
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('You declined it.');
+        expect(step('losing')).toHaveTextContent('Declined by you.');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Declined by you.');
         expect(step('gaining')).toHaveTextContent('Not reached');
         expect(document.querySelectorAll('[data-decision]')).toHaveLength(0);
         expect(screen.queryByTestId('case-gone')).toBeNull();
         const nav = screen.getByRole('navigation');
-        expect(within(nav).getByText('Needs you')).toBeInTheDocument();
+        expect(within(nav).getByText('Action required')).toBeInTheDocument();
         expect(within(nav).queryByText('Casework')).toBeNull();
     });
 
@@ -95,12 +95,12 @@ describe('The lead\'s own Decline stays said on its file', () => {
         await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
         await new Promise((r) => setTimeout(r, 0));
         expect(screen.getByTestId('case-lead-view')).toBeInTheDocument();
-        expect(step('losing')).toHaveTextContent('You declined it.');
+        expect(step('losing')).toHaveTextContent('Losing unitDeclinedDeclined by you.');
         expect(screen.queryByTestId('case-gone')).toBeNull();
         expect(screen.queryByText(CASE_GONE_WORDS)).toBeNull();
     });
 
-    it('a re-read that finds the transfer no longer theirs (decided elsewhere) says so in words, under the Needs you crumb', async () => {
+    it('a re-read that finds the transfer no longer theirs (decided elsewhere) says so in words, under the Action required crumb', async () => {
         const { load } = show([leadRead(), 'gone']);
         await waitFor(() => expect(screen.getByTestId('case-lead-view')).toBeInTheDocument());
         relay();
@@ -109,7 +109,7 @@ describe('The lead\'s own Decline stays said on its file', () => {
         expect(screen.queryByTestId('case-gone')).toBeNull();
         expect(document.querySelectorAll('[data-decision]')).toHaveLength(0);
         const nav = screen.getByRole('navigation');
-        expect(within(nav).getByText('Needs you')).toBeInTheDocument();
+        expect(within(nav).getByText('Action required')).toBeInTheDocument();
         expect(within(nav).queryByText('Casework')).toBeNull();
     });
 
@@ -121,7 +121,7 @@ describe('The lead\'s own Decline stays said on its file', () => {
 });
 
 describe('HOLD: an endorsement keeps the lead view', () => {
-    it('the losing lead endorses with comments; the re-read is the lead view with the step done and the Needs you crumb', async () => {
+    it('the losing lead endorses with comments; the re-read is the lead view with the step done and the Action required crumb', async () => {
         const { act } = show([leadRead(), leadRead({ answers: null }, { losing: 'endorsed' })]);
         await waitFor(() => expect(screen.getByTestId('case-lead-view')).toBeInTheDocument());
         fireEvent.click(within(step('losing')).getByRole('button', { name: /Endorse transfer/ }));
@@ -130,6 +130,6 @@ describe('HOLD: an endorsement keeps the lead view', () => {
         fireEvent.click(form.querySelector('[data-transfer-act="endorse-send"]') as HTMLElement);
         await waitFor(() => expect(act).toHaveBeenCalledTimes(1));
         await waitFor(() => expect(step('losing')).toHaveAttribute('data-step-state', 'done'));
-        expect(within(screen.getByRole('navigation')).getByText('Needs you')).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation')).getByText('Action required')).toBeInTheDocument();
     });
 });

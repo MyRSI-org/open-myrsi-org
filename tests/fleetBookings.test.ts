@@ -303,8 +303,8 @@ describe('Only its staff and its roster book for it or are told its id', () => {
 
 describe('createFleetBooking: the window', () => {
     it('refuses a window that is missing, backwards, over, or longer than 30 days', async () => {
-        await expect(book({ startsAt: 'soon' })).rejects.toThrow('Pick a start and an end time.');
-        await expect(book({ endsAt: undefined })).rejects.toThrow('Pick a start and an end time.');
+        await expect(book({ startsAt: 'soon' })).rejects.toThrow('Select a start and end time.');
+        await expect(book({ endsAt: undefined })).rejects.toThrow('Select a start and end time.');
         await expect(book({ startsAt: at(5), endsAt: at(2) })).rejects.toThrow('A booking must end after it starts.');
         // One clock reading for both ends: two at() calls a millisecond apart are a window that ends after it starts.
         const moment = at(5);
@@ -331,7 +331,7 @@ describe('createFleetBooking: the window', () => {
         store.tables.fleet_bookings = rows;
         await expect(book()).resolves.toMatchObject({ state: 'held' });
         await expect(book({ holderKind: 'owner_reserved', startsAt: at(10), endsAt: at(11) }))
-            .rejects.toThrow(`That hull already has ${FLEET_BOOKING_MAX_AHEAD_PER_HULL} bookings ahead.`);
+            .rejects.toThrow(`That hull already has ${FLEET_BOOKING_MAX_AHEAD_PER_HULL} upcoming bookings, the maximum.`);
     });
 });
 
@@ -418,7 +418,7 @@ describe('cancel / release: the owner, the creator or fleet:manage', () => {
         const B5 = 'aaaaaaaa-0000-4000-8000-000000000005';
         const LOAN = 'bbbbbbbb-0000-4000-8000-000000000001';
         store.tables.fleet_bookings.push(booking(B5, 5, 'loan', LOAN, at(-1), at(48), { created_by: OWNER }));
-        const words = "A loan's hold ends when the hull is returned.";
+        const words = "Record the loan's return to end this booking.";
         await expect(cancelFleetBooking({ organizationId: ORG, bookingId: B5, actor: member(OWNER) })).rejects.toThrow(words);
         await expect(releaseFleetBooking({ organizationId: ORG, bookingId: B5, actor: member(OWNER) })).rejects.toThrow(words);
         await expect(releaseFleetBooking({ organizationId: ORG, bookingId: B5, actor: member(PEER, { permissions: ['fleet:manage'] }) })).rejects.toThrow(words);

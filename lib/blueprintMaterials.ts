@@ -26,10 +26,10 @@ export type BillCheck = { ok: true; lines: MaterialLine[] } | { ok: false; words
  * past bill × quantity, re-derived under the craft's lock. STOCK: a row picked from the shelf no longer holds the material.
  */
 export const BILL_RACE_WORDS = {
-    FROZEN: 'This bill is frozen while a craft has materials asked for. It can change once that craft is finished.',
-    CHANGED: 'The bill changed. Look again.',
-    OVER: 'That is more than the bill needs. Look again.',
-    STOCK: 'The org\'s stock changed, so nothing was asked for. Try again.',
+    FROZEN: 'This bill is locked while a craft has materials on request.',
+    CHANGED: 'The bill of materials has changed. Review it and try again.',
+    OVER: 'That exceeds the bill of materials. Review it and try again.',
+    STOCK: 'Stock changed. Nothing was requested. Try again.',
 } as const;
 
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
@@ -177,15 +177,15 @@ export const MATERIALS_CLAIM_NOTE_MAX = 500;
 
 /** Why a claim is refused, in the words the craft card reads. */
 export const CLAIM_WORDS = {
-    NOT_ORG_BUILD: 'The org pays back materials only on a build it sells through the Marketplace. Settle these with the requester.',
-    NOT_NOW: 'Materials are claimed once the craft is claimed, and never on a cancelled craft.',
-    AMOUNT: 'Claim between 1 and 100,000,000 aUEC, in whole aUEC.',
-    NOTE: `Keep the note to ${MATERIALS_CLAIM_NOTE_MAX} characters.`,
-    ALREADY: 'The materials for this craft are already claimed.',
-    FINANCES_OFF: 'Finances is switched off, so nothing was sent to the treasury.',
-    NO_ACCOUNT: 'This build\'s listing names no treasury account, so the claim cannot be paid.',
-    ACCOUNT_ARCHIVED: 'This build\'s treasury account is archived, so the claim cannot be paid.',
-    CONTRACT_CANCELLED: 'The contract for this build was cancelled, so its materials cannot be claimed.',
+    NOT_ORG_BUILD: 'Material costs are reimbursed only on builds the org sells through the Marketplace.',
+    NOT_NOW: 'Material costs can only be claimed on a claimed, active craft.',
+    AMOUNT: 'Enter a whole amount from 1 to 100,000,000 aUEC.',
+    NOTE: `The note can be ${MATERIALS_CLAIM_NOTE_MAX} characters at most.`,
+    ALREADY: 'Material costs for this craft are already claimed.',
+    FINANCES_OFF: 'Finances is turned off. Nothing was sent.',
+    NO_ACCOUNT: 'This build\'s listing has no treasury account.',
+    ACCOUNT_ARCHIVED: 'This build\'s treasury account is archived.',
+    CONTRACT_CANCELLED: 'The contract for this build was cancelled.',
 } as const;
 
 /**

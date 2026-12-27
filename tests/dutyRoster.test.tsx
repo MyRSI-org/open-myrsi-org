@@ -405,7 +405,7 @@ describe('when duty is not a reading, one line says which', () => {
         h.dutyUnknown = true;
         h.onDutyCount = 0;
         renderView();
-        expect(screen.getByTestId('duty-unknown')).toHaveTextContent("Couldn't read duty.");
+        expect(screen.getByTestId('duty-unknown')).toHaveTextContent("Couldn't load duty");
         expect(countLine()).toBe('4 members');
         fireEvent.click(within(screen.getByTestId('duty-unknown')).getByRole('button', { name: 'Try again' }));
         expect(h.refreshDuty).toHaveBeenCalledTimes(1);
@@ -416,7 +416,7 @@ describe('when duty is not a reading, one line says which', () => {
         h.shifts = [];
         h.onDutyCount = 3;
         renderView();
-        expect(screen.getByTestId('shifts-withheld')).toHaveTextContent("You can't see shifts.");
+        expect(screen.getByTestId('shifts-withheld')).toHaveTextContent("You don't have access to shifts.");
         expect(countLine()).toBe('4 members · 3 on duty');
     });
 
@@ -425,7 +425,7 @@ describe('when duty is not a reading, one line says which', () => {
         h.onDutyCount = 0;
         h.permissions = ['request:dispatch'];
         renderView();
-        expect(screen.getByText('This org does not run shifts.')).toBeInTheDocument();
+        expect(screen.getByText('Duty shifts are off.')).toBeInTheDocument();
         expect(countLine()).toBe('4 members');
         expect(rows().flatMap(chipsIn)).toEqual([]);
         expect(screen.queryByRole('button', { name: /clear duty/i })).toBeNull();
@@ -439,8 +439,8 @@ describe('the roster\'s own states', () => {
         h.rosterState = 'missing';
         h.members = [];
         renderView();
-        expect(screen.getByRole('alert')).toHaveTextContent("The roster didn't load.");
-        expect(screen.queryByText('No members yet.')).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load roster");
+        expect(screen.queryByText('No members')).toBeNull();
         fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRoster).toHaveBeenCalledTimes(1);
     });
@@ -455,14 +455,14 @@ describe('the roster\'s own states', () => {
         h.rosterState = 'pending';
         h.members = [];
         renderView();
-        expect(screen.getByRole('status')).toHaveTextContent('Loading personnel…');
+        expect(screen.getByRole('status')).toHaveTextContent('Loading roster');
         expect(rows()).toEqual([]);
     });
 
     it('a filter that matches nobody says so, and Clear filters restores the list', () => {
         renderView();
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search personnel' }), { target: { value: 'zzz' } });
-        return waitFor(() => expect(screen.getByText('No one matches these filters.')).toBeInTheDocument()).then(() => {
+        return waitFor(() => expect(screen.getByText('No results')).toBeInTheDocument()).then(() => {
             fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
             return waitFor(() => expect(rows()).toHaveLength(4));
         });
@@ -676,8 +676,8 @@ describe('an officer may CLEAR a live shift, never set one', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Clear duty for Ann' }));
         expect(h.confirm).toHaveBeenCalledWith({
-            title: 'Clear their duty?',
-            message: 'Ann will be taken off duty and told.',
+            title: 'Clear duty?',
+            message: 'Ann is taken off duty and notified.',
             confirmText: 'Clear duty',
         });
         await waitFor(() => expect(h.clearDuty).toHaveBeenCalledWith(1));
@@ -722,7 +722,7 @@ describe('an officer may CLEAR a live shift, never set one', () => {
         renderView();
         fireEvent.click(screen.getByRole('button', { name: 'Clear duty for Ann' }));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toBe('Duty was not cleared');
+        expect(h.addToast.mock.calls[0][0]).toBe('Duty not cleared');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Nothing live to clear.' });
         h.clearDuty.mockResolvedValueOnce(undefined);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Clear duty for Bob' })); });
@@ -955,7 +955,7 @@ describe('The Crew column and Your crew card', () => {
         expect(card).toHaveAttribute('data-capture', 'classified');
         expect(within(card).getByRole('heading', { name: 'Your crew' })).toHaveClass('text-accent');
         expect(within(card).getByTestId('your-crew-callsign')).toHaveTextContent('Rescue 1');
-        expect(card).toHaveTextContent('Who is in it · 2');
+        expect(card).toHaveTextContent('Members · 2');
         const seats = within(within(card).getByTestId('your-crew-members')).getAllByRole('listitem').map((li) => li.lastElementChild?.textContent);
         expect(seats).toEqual(['Lead · Pilot', 'Crew']);
         expect(within(card).getByTestId('your-crew-net')).toHaveTextContent('MED-NET');
@@ -1108,7 +1108,7 @@ describe('The Crew column and Your crew card', () => {
         fireEvent.click(stand);
         await waitFor(() => expect(h.standDownCrewAsOfficer).toHaveBeenCalledWith('e1'));
         expect(h.standDownCrew).not.toHaveBeenCalled();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Everyone in it stays on duty and is told.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Members stay on duty and are notified.' }));
     });
 
     it('an officer whose user:toggle_duty is gone keeps the officer’s Stand down and loses Leave', () => {

@@ -113,9 +113,9 @@ describe('an armoury line is listed by the org, behind qm:manage, from its own o
     });
 
     it('a listing that buys, an archived line, and Quartermaster off are refused in words', async () => {
-        await expect(createOrgListing(sale({ listingType: 'buy' }), holder)).rejects.toThrow('The armoury sells its kit. A listing that buys cannot name an armoury line.');
+        await expect(createOrgListing(sale({ listingType: 'buy' }), holder)).rejects.toThrow('Only listings for sale can use an armoury line.');
         h.db.tables.quartermaster_inventory.find((i) => i.id === KIT)!.is_archived = true;
-        await expect(createOrgListing(sale(), holder)).rejects.toThrow('That armoury line is archived. Restore it to sell from it.');
+        await expect(createOrgListing(sale(), holder)).rejects.toThrow('That armoury line is archived. Restore it first.');
         h.db.tables.quartermaster_inventory.find((i) => i.id === KIT)!.is_archived = false;
         h.db.tables.organizations.find((o) => o.id === ORG_A)!.features = { ...(h.db.tables.organizations.find((o) => o.id === ORG_A)!.features as Row), quartermaster: { enabled: false } };
         invalidateFeatureCache(ORG_A);
@@ -125,7 +125,7 @@ describe('an armoury line is listed by the org, behind qm:manage, from its own o
 
     it('one source: a stock-linked listing cannot also name an armoury line', async () => {
         listing(L_ORG).warehouse_stock_id = K.STOCK_A;
-        await expect(updateOrgListing(L_ORG, { qmInventoryId: KIT }, holder)).rejects.toThrow('A listing sells from one source');
+        await expect(updateOrgListing(L_ORG, { qmInventoryId: KIT }, holder)).rejects.toThrow('A listing has one source');
         expect(listingsWritten()).toEqual([]);
     });
 });
@@ -263,7 +263,7 @@ describe('what a sale holds, the armoury never issues (036\'s check, through the
         await armourySale(8);
         h.db.tables.quartermaster_inventory.find((i) => i.id === KIT)!.custom_name = 'Arclight';
         const e = await quartermasterActions['qm:issue_bulk']({ ...kitIssue, lines: [{ inventoryId: KIT_USED, quantity: 1 }, { inventoryId: KIT, quantity: 3 }] } as never).catch((x: unknown) => x);
-        expect(e).toMatchObject({ clientCode: 'HELD_FOR_BUYER', httpStatus: 409, message: 'Some of the Arclight is sold and held for a buyer.', clientData: { inventoryId: KIT } });
+        expect(e).toMatchObject({ clientCode: 'HELD_FOR_BUYER', httpStatus: 409, message: 'Some of the Arclight is reserved for a buyer.', clientData: { inventoryId: KIT } });
         expect(h.db.tables.quartermaster_issuances).toEqual([]);
     });
 
@@ -286,7 +286,7 @@ describe('what a sale holds, the armoury never issues (036\'s check, through the
 
 describe('the armoury never goes below zero (076)', () => {
     const kitIssue = { organizationId: ORG_A, userId: A_HOLDER_2, issuedToUserId: A_MEMBER };
-    const SHORT = 'There is not enough of this on hand. Restock the line or count it first.';
+    const SHORT = 'Not enough stock on hand. Restock it or correct the count first.';
     const caught = (p: Promise<unknown>) => p.catch((x: unknown) => x);
     const adjust = (delta: number, reason = 'loss') => quartermasterActions['qm:adjust_inventory']({ organizationId: ORG_A, userId: A_HOLDER_2, inventoryId: KIT, delta, reason } as never);
 
@@ -305,7 +305,7 @@ describe('the armoury never goes below zero (076)', () => {
         const e = await caught(quartermasterActions['qm:issue_bulk']({ ...kitIssue, lines } as never));
         expect(e).toMatchObject({
             clientCode: 'NOT_ENOUGH_ON_HAND', httpStatus: 409, clientData: { inventoryId: KIT_USED },
-            message: 'There is not enough Medkit on hand. Restock the line or count it first.',
+            message: 'Not enough Medkit on hand. Restock it or correct the count first.',
         });
         expect(h.db.tables.quartermaster_issuances).toEqual([]);
     });
@@ -330,7 +330,7 @@ describe('the armoury never goes below zero (076)', () => {
     });
 
     it('a loss past what is on hand is a 409 in words; one down to none is recorded', async () => {
-        expect(await caught(adjust(-11))).toMatchObject({ clientCode: 'NOT_ENOUGH_ON_HAND', httpStatus: 409, message: 'Fewer are on hand now than this shows. Close this and open the line again.' });
+        expect(await caught(adjust(-11))).toMatchObject({ clientCode: 'NOT_ENOUGH_ON_HAND', httpStatus: 409, message: 'Stock has changed. Reopen the line and try again.' });
         expect(onHand(KIT)).toBe(10);
         await adjust(-10);
         expect(onHand(KIT)).toBe(0);

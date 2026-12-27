@@ -24,7 +24,7 @@ import { useHeldCounts } from './shell/useHeldCounts';
  * Hulls and the Ledger are. A failed read says so and offers to try again; "no elections" is said only when the read
  * succeeded. A new page rises in, its rows in turn. Each row opens the election's record address.
  *
- * The page's verb is the shell header's ONE act, Call an election, for an electoral officer or a member in a live seat that
+ * The page's verb is the shell header's ONE act, Call election, for an electoral officer or a member in a live seat that
  * can call one (never `user.role`); the dialog itself offers a by-election while an elected office has an empty seat.
  */
 interface ElectionsTabProps {
@@ -117,14 +117,14 @@ const ElectionsTab: React.FC<ElectionsTabProps> = ({ onViewElection, embedded = 
     const clearAll = () => { setTyped(''); setFilter(NO_FILTER); };
     // The server refused the filter itself (a 400): trying again would be refused again, so it says so and the bar's Clear
     // all is the way back. Anything else is a read that failed, with Try again. (The search is checked before it is sent.)
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every election." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all elections." : null;
 
     return (
         <div className="flex flex-col gap-4" data-testid="elections-page">
             {!embedded && (
                 <div className="flex items-center justify-between">
                     <h2 className="text-[15px] font-semibold text-ink">Elections</h2>
-                    {canCall && <ActionButton size="sm" onClick={() => setOwnCreate(true)}>Call an election</ActionButton>}
+                    {canCall && <ActionButton size="sm" onClick={() => setOwnCreate(true)}>Call election</ActionButton>}
                 </div>
             )}
 
@@ -157,16 +157,16 @@ const ElectionsTab: React.FC<ElectionsTabProps> = ({ onViewElection, embedded = 
 
             {pages.status === 'error' && rows.length === 0 && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="elections-unavailable">
-                    <Unavailable what="the elections" words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what="elections" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <BlockSkeleton rows={6} label="Loading the elections" className="rounded-xl border border-line bg-panel p-5" />
+                <BlockSkeleton rows={6} label="Loading elections" className="rounded-xl border border-line bg-panel p-5" />
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="elections-empty">
                     <i className="fa-solid fa-check-to-slot text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No elections match.' : 'No elections have been called yet.'}
+                    {filtered ? 'No results' : 'No elections'}
                 </p>
             )}
 
@@ -267,7 +267,7 @@ function ElectionRow({ row, index, canParticipate, when, onOpen }: {
             {voting && canParticipate && row.hasVoted !== undefined && (
                 <p className={cx('text-[12px] font-medium', row.hasVoted ? 'text-ok' : 'text-warn')} data-testid="election-my-vote">
                     <i className={cx('fa-solid mr-1.5', row.hasVoted ? 'fa-check' : 'fa-circle-exclamation')} aria-hidden="true" />
-                    {row.hasVoted ? "You've voted" : "You haven't voted yet"}
+                    {row.hasVoted ? "Voted" : "Not voted"}
                 </p>
             )}
         </li>

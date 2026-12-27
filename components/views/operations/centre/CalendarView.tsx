@@ -82,7 +82,7 @@ export default function CalendarView({ scale, cursor, today, ops, invites = [], 
     return (
         <section aria-label={calendarTitle(cursor, scale, MONTH_WORDS)} className="flex flex-col gap-3" data-testid={`calendar-${scale}`}>
             {/* Said, not left to an empty grid (v15's day said so too). On a phone the week's list says it. */}
-            {empty && <p className={cx('text-[12.5px] text-dim', scale === 'week' && '@max-[40rem]:hidden')} data-testid="calendar-empty">{scale === 'day' ? 'Nothing on this day.' : 'Nothing on this week.'}</p>}
+            {empty && <p className={cx('text-[12.5px] text-dim', scale === 'week' && '@max-[40rem]:hidden')} data-testid="calendar-empty">No events</p>}
             <div className={cx(scale === 'week' && '@max-[40rem]:hidden')}>
                 <TimeGrid days={days} today={today} ops={ops} events={evByDay} clock={clock} scale={scale} />
             </div>
@@ -153,7 +153,7 @@ function TimeGrid({ days, today, ops, events, clock, scale }: {
                     return (
                         <div key={dayKeyOf(d)} className="flex min-w-0 items-center justify-between gap-1 border-l border-line-2 px-2 py-2">
                             {scale === 'week' ? (
-                                <button type="button" onClick={() => ctl.onDay(d)} aria-label={`${dayWords(d)}, show the day`} aria-current={isToday ? 'date' : undefined}
+                                <button type="button" onClick={() => ctl.onDay(d)} aria-label={`${dayWords(d)}, day view`} aria-current={isToday ? 'date' : undefined}
                                     className={cx('flex min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-ghost', FOCUS)}>
                                     <DayHead d={d} isToday={isToday} />
                                 </button>
@@ -304,14 +304,14 @@ function WeekAgenda({ days, today, ops, events, eventsKnown, clock }: {
     const byDay = useMemo(() => opsByDay(ops, tz), [ops, tz]);
     const shown = days.filter((d) => (byDay.get(dayKeyOf(d))?.length ?? 0) > 0 || (events.get(dayKeyOf(d))?.length ?? 0) > 0 || (ctl.canCreate && !dayBefore(d, today)));
     return (
-        <ol className="hidden @max-[40rem]:flex flex-col gap-3" aria-label="The week, day by day" data-testid="calendar-week-list">
-            {shown.length === 0 && eventsKnown && <li className="text-[12.5px] text-dim">Nothing on this week.</li>}
+        <ol className="hidden @max-[40rem]:flex flex-col gap-3" aria-label="Week" data-testid="calendar-week-list">
+            {shown.length === 0 && eventsKnown && <li className="text-[12.5px] text-dim">No events</li>}
             {shown.map((d) => {
                 const list = byDay.get(dayKeyOf(d)) ?? [];
                 const isToday = sameDay(d, today);
                 return (
                     <li key={dayKeyOf(d)} className="flex gap-3">
-                        <button type="button" onClick={() => ctl.onDay(d)} aria-label={`${dayWords(d)}, show the day`}
+                        <button type="button" onClick={() => ctl.onDay(d)} aria-label={`${dayWords(d)}, day view`}
                             className={cx('w-11 shrink-0 self-start rounded-md pt-1 text-left font-mono text-[10px] uppercase leading-tight', isToday ? 'text-accent font-bold' : 'text-faint', FOCUS)}>
                             {weekdayWord(d)}<span className="block text-[13px]">{d.day}</span>
                         </button>

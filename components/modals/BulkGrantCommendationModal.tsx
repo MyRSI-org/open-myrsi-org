@@ -60,8 +60,7 @@ const BulkGrantCommendationModal: React.FC<Props> = ({ selectedUsers, onClose })
 
     return (
         <BulkActionShell
-            title="Grant a commendation"
-            subtitle="The chosen commendation will be awarded to every selected member."
+            title="Grant commendation"
             selectedUsers={targets}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -72,13 +71,13 @@ const BulkGrantCommendationModal: React.FC<Props> = ({ selectedUsers, onClose })
         >
             {!isRunning && !isFinished && (
                 <div className="flex flex-col gap-4">
-                    {presserLeftOut && <p className="text-[12.5px] text-ink-2" data-testid="bulk-grant-self-left-out">You are left out of this grant: nobody awards themselves.</p>}
+                    {presserLeftOut && <p className="text-[12.5px] text-ink-2" data-testid="bulk-grant-self-left-out">You are excluded: you can&apos;t award yourself.</p>}
                     <Field label="Commendation">
                         <Select
                             value={commendationId ?? ''}
                             onChange={(e) => setCommendationId(e.target.value ? Number(e.target.value) : null)}
                         >
-                            <option value="">Select a commendation</option>
+                            <option value="">Select commendation</option>
                             {(commendations || []).filter((c) => c.catalogued !== false).map((c) => (
                                 <option key={c.id} value={c.id}>{c.name}</option>
                             ))}

@@ -140,7 +140,7 @@ describe('the roles list: add, weight, remove, reorder; one save', () => {
         expect((within(card()).getByRole('textbox', { name: 'Weight of Pilot' }) as HTMLInputElement).value).toBe('1.5');
         expect(within(card()).getByRole('button', { name: 'Save' })).toBeDisabled();
         // Add Medic at ×1.2, lift it over Gunner, take Pilot off.
-        fireEvent.click(within(card()).getByRole('button', { name: 'Add a role' }));
+        fireEvent.click(within(card()).getByRole('button', { name: 'Add role' }));
         type(within(card()).getByRole('textbox', { name: 'Seat role 3' }), 'Medic');
         type(within(card()).getByRole('textbox', { name: 'Weight of Medic' }), '1.2');
         // The first row has no Move up and the last no Move down: hidden, never greyed.
@@ -171,7 +171,7 @@ describe('the roles list: add, weight, remove, reorder; one save', () => {
         h.config = { debriefLockDays: 21, seatRoles: Array.from({ length: 30 }, (_, i) => ({ label: `Role ${i + 1}`, tenths: 10 })), hullAllowancePercent: 0 };
         render(<SeatRolesSetting />);
         expect(rowsOf()).toHaveLength(30);
-        expect(within(card()).queryByRole('button', { name: 'Add a role' })).toBeNull();
+        expect(within(card()).queryByRole('button', { name: 'Add role' })).toBeNull();
     });
 });
 
@@ -207,11 +207,11 @@ describe('refusals keep the server\'s words, and a refused save writes nothing',
         expect(await refusalAfter(() => type(within(card()).getByRole('textbox', { name: 'Weight of Gunner' }), '6'))).toBe(W.roleWeight);
         expect(await refusalAfter(() => type(within(card()).getByRole('textbox', { name: 'Seat role 2' }), '<b></b>'))).toBe(W.roleLabel);
         expect(await refusalAfter(() => {
-            fireEvent.click(within(card()).getByRole('radio', { name: 'A share per hull' }));
+            fireEvent.click(within(card()).getByRole('radio', { name: 'Per hull' }));
             type(within(card()).getByRole('textbox', { name: /Percent per hull/ }), '25');
         })).toBe(W.allowance);
         expect(await refusalAfter(() => {
-            fireEvent.click(within(card()).getByRole('radio', { name: 'A share per hull' }));
+            fireEvent.click(within(card()).getByRole('radio', { name: 'Per hull' }));
             type(within(card()).getByRole('textbox', { name: /Percent per hull/ }), '');
         })).toBe(W.allowance);
         expect(h.upserts).toEqual([]);
@@ -223,7 +223,7 @@ describe('the allowance: Off, or a percentage, 10 offered', () => {
         render(<SeatRolesSetting />);
         expect(within(card()).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
         expect(within(card()).queryByRole('textbox', { name: /Percent per hull/ })).toBeNull();
-        fireEvent.click(within(card()).getByRole('radio', { name: 'A share per hull' }));
+        fireEvent.click(within(card()).getByRole('radio', { name: 'Per hull' }));
         expect((within(card()).getByRole('textbox', { name: /Percent per hull/ }) as HTMLInputElement).value).toBe('10');
         await save();
         expect(h.sent).toEqual([{ hullAllowancePercent: 10 }]);
@@ -231,7 +231,7 @@ describe('the allowance: Off, or a percentage, 10 offered', () => {
         cleanup();
         h.config = { debriefLockDays: 21, seatRoles: ROLES, hullAllowancePercent: 10 };
         render(<SeatRolesSetting />);
-        expect(within(card()).getByRole('radio', { name: 'A share per hull' })).toHaveAttribute('aria-checked', 'true');
+        expect(within(card()).getByRole('radio', { name: 'Per hull' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(within(card()).getByRole('radio', { name: 'Off' }));
         await save();
         expect(h.sent.at(-1)).toEqual({ hullAllowancePercent: 0 });
@@ -242,17 +242,17 @@ describe('only what it knows', () => {
     it('a list or allowance the server left out (stored out of its shape) is said to be unread, never an empty list or Off', () => {
         h.config = { debriefLockDays: 21 };
         render(<SeatRolesSetting />);
-        expect(within(card()).getByTestId('seat-roles-unread')).toHaveTextContent("Couldn't read the seat roles. Saving a list replaces them.");
+        expect(within(card()).getByTestId('seat-roles-unread')).toHaveTextContent("Couldn't load seat roles. Saving replaces the existing list.");
         expect(within(card()).queryByTestId('seat-roles-none')).toBeNull();
         expect(within(card()).getByTestId('hull-allowance-unread')).toBeInTheDocument();
         expect(within(card()).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'false');
-        expect(within(card()).getByRole('radio', { name: 'A share per hull' })).toHaveAttribute('aria-checked', 'false');
+        expect(within(card()).getByRole('radio', { name: 'Per hull' })).toHaveAttribute('aria-checked', 'false');
     });
 
     it('for an operations:view holder a bundle with no settings is none set: no roles yet, the allowance Off', () => {
         h.config = null;
         render(<SeatRolesSetting />);
-        expect(within(card()).getByTestId('seat-roles-none')).toHaveTextContent('No seat roles yet. Every member weighs ×1.');
+        expect(within(card()).getByTestId('seat-roles-none')).toHaveTextContent('No seat roles. All members weigh ×1.');
         expect(within(card()).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
     });
 
@@ -260,7 +260,7 @@ describe('only what it knows', () => {
         h.perms = new Set(['admin:config:features']);
         h.config = null;
         render(<SeatRolesSetting />);
-        expect(card()).toHaveTextContent("Couldn't read the seat roles or the hull allowance.");
+        expect(card()).toHaveTextContent("Couldn't load seat roles or the hull allowance");
         expect(within(card()).queryByRole('button', { name: /Save|Add a role/ })).toBeNull();
         expect(within(card()).queryByRole('radiogroup')).toBeNull();
     });

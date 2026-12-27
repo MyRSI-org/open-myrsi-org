@@ -8,13 +8,13 @@ import type { ExternalTool } from '../../../types';
 export const GENERAL_CATEGORY = 'General';
 
 /** A member's line when the server could not tell who may read the links: what is drawn is not a confident list. */
-export const TOOL_LINKS_UNREAD_WORDS = "Your org's links could not be read just now, so this list may be missing some.";
+export const TOOL_LINKS_UNREAD_WORDS = "Couldn't load the org's links. This list may be incomplete.";
 
 /** The app's own tile (27g): the platform's trade data comes from UEX, so every org has it. Not a row, so not in the editor. */
 export const UEX_LINK: ExternalTool = Object.freeze({
     id: -1,
     title: 'UEX',
-    description: 'Commodity prices and trade routes across the verse.',
+    description: 'Commodity prices and trade routes.',
     url: 'https://uexcorp.space',
     icon: 'fa-solid fa-chart-line',
     audience: Object.freeze([TOOL_AUDIENCE_EVERYONE]) as string[],

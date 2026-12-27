@@ -33,14 +33,14 @@ describe('what the delete touches', () => {
         expect(read).toHaveBeenCalledWith(ID, expect.anything());
         expect(screen.getByText('Medevac checklist')).toBeInTheDocument();
         expect(screen.getByText('and 3 more')).toBeInTheDocument();
-        expect(screen.getByText('2 pages you cannot read link here.')).toBeInTheDocument();
-        expect(screen.getByText(/turn red and the page joins Wanted/)).toBeInTheDocument();
+        expect(screen.getByText('2 restricted pages link here.')).toBeInTheDocument();
+        expect(screen.getByText(/turn red and the title is added to Wanted pages/)).toBeInTheDocument();
         expect(screen.getByText('Delete page')).toBeInTheDocument();
     });
 
     it('a classified page\'s links read as removed', async () => {
         mount(async () => preview(), undefined, true);
-        expect(await screen.findByText('Links to it will read as removed.')).toBeInTheDocument();
+        expect(await screen.findByText('Links to it will show as removed.')).toBeInTheDocument();
     });
 
     it('a page with pages under it says the server\'s words and draws no Delete', async () => {
@@ -53,7 +53,7 @@ describe('what the delete touches', () => {
     it('a refusal at the delete itself is shown in the server\'s words', async () => {
         const onDelete = vi.fn(async () => { throw new Error(SERVER_WORDS); });
         mount(async () => preview({ linkedFrom: [], linkedFromMore: 0, withheld: 0 }), onDelete);
-        expect(await screen.findByText('No page links here.')).toBeInTheDocument();
+        expect(await screen.findByText('No page links here')).toBeInTheDocument();
         await act(async () => { fireEvent.click(screen.getByText('Delete page')); });
         expect(onDelete).toHaveBeenCalledTimes(1);
         expect(screen.getByRole('alert')).toHaveTextContent(SERVER_WORDS);
@@ -62,7 +62,7 @@ describe('what the delete touches', () => {
     it('a preview that failed says so, offers Try again, and still lets the server decide', async () => {
         const read = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(preview());
         mount(read);
-        expect(await screen.findByText("Couldn't check what links here.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load linked pages")).toBeInTheDocument();
         expect(screen.getByText('Delete page')).toBeInTheDocument();
         await act(async () => { fireEvent.click(screen.getByText('Try again')); });
         expect(await screen.findByText('Rescue Wing standing orders')).toBeInTheDocument();
@@ -85,21 +85,21 @@ describe('the staff notes linking here', () => {
         const box = await screen.findByText('Staff notes').then((h) => h.parentElement as HTMLElement);
         expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ann Able in the admin notes', 'Bo Brand in the admin and personnel notes']);
         expect(within(box).getByText('and 2 more')).toBeInTheDocument();
-        expect(screen.getByText(/turn red and the page joins Wanted/)).toBeInTheDocument();
-        expect(screen.queryByText('No page links here.')).toBeNull();
+        expect(screen.getByText(/turn red and the title is added to Wanted pages/)).toBeInTheDocument();
+        expect(screen.queryByText('No page links here')).toBeNull();
     });
 
     it('none: nothing drawn for them; a cut says so; an unreadable answer says it could not check, never none', async () => {
         mount(notes({ state: 'ok', items: [], more: 0, cut: false }));
-        expect(await screen.findByText('No page links here.')).toBeInTheDocument();
+        expect(await screen.findByText('No page links here')).toBeInTheDocument();
         expect(screen.queryByText('Staff notes')).toBeNull();
         cleanup();
         mount(notes({ state: 'ok', items: [], more: 0, cut: true }));
-        expect(await screen.findByText("Couldn't read every staff note linking here.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load every staff note linking here")).toBeInTheDocument();
         cleanup();
         for (const raw of [{ state: 'unavailable' }, undefined]) {
             mount(notes(raw));
-            expect(await screen.findByText("Couldn't check the staff notes linking here.")).toBeInTheDocument();
+            expect(await screen.findByText("Couldn't load linked staff notes")).toBeInTheDocument();
             expect(screen.queryByText('Staff notes')).toBeNull();
             cleanup();
         }

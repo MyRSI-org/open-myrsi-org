@@ -12,14 +12,14 @@ import type { PersonnelRecord } from '../types';
 // `personnel_record` carried for THIS viewer. Pinned as renders of the real component.
 //   - an optional section the viewer may not read is ABSENT, never an empty card that hints
 //     at it.
-//   - a section the server could not read says "Couldn't read this section." with Try
+//   - a section the server could not read says "Couldn't load section" with Try
 //     again, never an empty list, and Try again reads the record again.
 //   - a count of nothing is a dash and "None yet", never a 0 on a person; a count that could
 //     not be read says so; the Operations cell exists only when the module is on.
 //   - the history counts what it cannot show: a capped part says how much it shows, a part
 //     the viewer may not read is counted as withheld — never silently dropped.
 //   - the history's honesty line names the day the org's change history began.
-//   - the whole record: loading is a skeleton, the one 404 is "This member isn't on the roster.",
+//   - the whole record: loading is a skeleton, the one 404 is "Member not on the roster.",
 //     a failure says so with Try again, and a body that is not the member asked for never renders.
 
 const ID = 11;
@@ -72,8 +72,8 @@ describe('sections the viewer may not read are absent', () => {
         expect(section('record-private')).toBeNull();
         cleanup();
         await show(recordFor(ID, 'Ann Able', { conduct: [] }));
-        expect(within(fold('record-conduct') as HTMLElement).getByText('Nothing on record')).toBeInTheDocument();
-        expect(within(fold('record-conduct') as HTMLElement).getByText('Nothing on record.')).toBeInTheDocument();
+        expect(within(fold('record-conduct') as HTMLElement).getByText('None')).toBeInTheDocument();
+        expect(within(fold('record-conduct') as HTMLElement).getByText('No entries')).toBeInTheDocument();
     });
 
     it('no clearance key ⇒ no clearance line and no Clearance history fold; with it, the level and markers (header) and the change list (Private)', async () => {
@@ -108,14 +108,14 @@ describe('a section that could not be read says so', () => {
     it('events unavailable ⇒ Latest service and the history say it, and Try again reads the record again', async () => {
         await show(recordFor(ID, 'Ann Able', { events: { state: 'unavailable' } }));
         const card = section('record-latest') as HTMLElement;
-        expect(within(card).getByText("Some of this history couldn't load.")).toBeInTheDocument();
+        expect(within(card).getByText("History incomplete: some entries couldn't load.")).toBeInTheDocument();
         const before = calls.length;
         fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(calls.length).toBe(before + 1));
         cleanup();
         await show(recordFor(ID, 'Ann Able', { events: { state: 'unavailable' } }), 'service');
         const hist = section('record-history') as HTMLElement;
-        expect(within(hist).getByText("Some of this history couldn't load.")).toBeInTheDocument();
+        expect(within(hist).getByText("History incomplete: some entries couldn't load.")).toBeInTheDocument();
         // The Changes chip has no count to give (never a 0), and the Service tab names none.
         expect(within(hist).getByRole('button', { name: /^Changes$/ })).toBeInTheDocument();
         expect(screen.getByRole('tab', { name: 'Service' })).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe('a section that could not be read says so', () => {
     it('positions unavailable ⇒ Postings says it, never "None yet."', async () => {
         await show(recordFor(ID, 'Ann Able', { positions: { state: 'unavailable' } }), 'service');
         const card = section('record-postings') as HTMLElement;
-        expect(within(card).getByText("Couldn't read this section.")).toBeInTheDocument();
+        expect(within(card).getByText("Couldn't load section")).toBeInTheDocument();
         expect(within(card).queryByText('None yet.')).toBeNull();
     });
 });
@@ -133,12 +133,12 @@ describe('the band: acts, counted, never a zero on a person', () => {
     it('a count of nothing says None yet where the figure would be; a count that failed says so; Operations only with the module on', async () => {
         await show(recordFor(ID, 'Ann Able', { counts: { requests: { state: 'ok', data: 0 }, certifications: 0, commendations: 0 }, certifications: [], commendations: [] }));
         expect(cell('requests')).not.toHaveTextContent('·');
-        expect(cell('requests')).toHaveTextContent('None yet');
+        expect(cell('requests')).toHaveTextContent('None');
         expect(cell('requests')).not.toHaveTextContent(/\b0\b/);
         expect(cell('operations')).toBeNull();
         cleanup();
         await show(recordFor(ID, 'Ann Able', { counts: { requests: { state: 'unavailable' }, operations: { state: 'ok', data: 147 }, certifications: 1, commendations: 1 } }));
-        expect(cell('requests')).toHaveTextContent("Couldn't read");
+        expect(cell('requests')).toHaveTextContent("Couldn't load");
         expect(cell('operations')).toHaveTextContent('147');
     });
 });
@@ -194,7 +194,7 @@ describe('the history counts what it cannot show', () => {
         const rows = within(hist).getAllByRole('listitem');
         expect(rows).toHaveLength(1);
         expect(rows[0]).toHaveTextContent('Rank changed to Lieutenant from Ensign by Cdr Vale');
-        expect(within(hist).getByText('Rank, unit and position changes are on record from 26 Sept 2026.')).toBeInTheDocument();
+        expect(within(hist).getByText('Rank, unit and position changes recorded from 26 Sept 2026.')).toBeInTheDocument();
     });
 
     it('066: a rank line shows the reason its maker gave, under the move; a line without one shows none', async () => {
@@ -244,7 +244,7 @@ describe('personnel notes', () => {
         const toggle = within(card).getByRole('button', { name: /Personnel notes/ });
         expect(toggle).toHaveAttribute('aria-expanded', 'false');
         expect(toggle).toHaveTextContent('Good in a crisis.');
-        expect(within(section('record-private') as HTMLElement).getByText('You and People Ops only')).toBeInTheDocument();
+        expect(within(section('record-private') as HTMLElement).getByText('Visible to you and People Ops')).toBeInTheDocument();
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         const body = within(card).getByText(/Good in a crisis\.\s+Steady/);
@@ -285,24 +285,24 @@ describe('the way back', () => {
         serve(null, 500);
         const onBack = vi.fn();
         render(<MemberRecord userId={ID} onBack={onBack} backLabel="Members" />);
-        await screen.findByText("Couldn't read this record.");
+        await screen.findByText("Couldn't load record");
         fireEvent.click(within(document.querySelector('[data-page-bar]') as HTMLElement).getByRole('button', { name: 'Members' }));
         expect(onBack).toHaveBeenCalledTimes(1);
     });
 });
 
 describe('the whole record', () => {
-    it('loading is a skeleton; the one 404 is "This member isn\'t on the roster."', async () => {
+    it('loading is a skeleton; the one 404 is "Member not on the roster."', async () => {
         serve(null);
         render(<MemberRecord userId={ID} />);
-        expect(screen.getByLabelText('Loading the record')).toHaveAttribute('aria-busy', 'true');
-        expect(await screen.findByText("This member isn't on the roster.")).toBeInTheDocument();
+        expect(screen.getByLabelText('Loading record')).toHaveAttribute('aria-busy', 'true');
+        expect(await screen.findByText("Member not on the roster.")).toBeInTheDocument();
     });
 
     it('a failed read says so and Try again reads it again', async () => {
         serve(null, 500);
         render(<MemberRecord userId={ID} />);
-        expect(await screen.findByText("Couldn't read this record.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load record")).toBeInTheDocument();
         serve(recordFor(ID, 'Ann Able'));
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByRole('heading', { level: 2, name: 'Ann Able' })).toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('the whole record', () => {
     it('a body that is not the member asked for never renders (only the record asked for opens)', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(recordFor(12, 'Bob Baker')), { status: 200 })));
         render(<MemberRecord userId={ID} />);
-        expect(await screen.findByText("This member isn't on the roster.")).toBeInTheDocument();
+        expect(await screen.findByText("Member not on the roster.")).toBeInTheDocument();
         expect(screen.queryByText('Bob Baker')).toBeNull();
     });
 
@@ -339,7 +339,7 @@ describe('the whole record', () => {
         // The member left (a `deleted: true` user_update): the read 404s and the record closes.
         serve(null);
         act(() => h.watchers.get(ID)?.());
-        expect(await screen.findByText("This member isn't on the roster.")).toBeInTheDocument();
+        expect(await screen.findByText("Member not on the roster.")).toBeInTheDocument();
     });
 });
 

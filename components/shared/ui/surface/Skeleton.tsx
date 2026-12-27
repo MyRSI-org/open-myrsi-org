@@ -45,7 +45,7 @@ export function SkeletonRows({ rows = 3, className, delay = 0, label, bar = 'h-3
     rows?: number;
     className?: string;
     delay?: number;
-    /** Names the wait ("Loading the vacancies"): the rows become the one status a screen reader hears. */
+    /** Names the wait ("Loading vacancies"): the rows become the one status a screen reader hears. */
     label?: string;
     /** The bar's height class. */
     bar?: string;

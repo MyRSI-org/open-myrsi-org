@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor, act, cleanup } from '@testing-library/react';
 
 // =============================================================================
-// The Wiki home. The blocks are the server's home read (`wiki_home`, every block over the pages the reader may read): What
-// people use, Needs a person (flagged, the top of Wanted, reference pages unchecked), the writers, Start here and Featured;
-// By what you came for counts the reader's tree (and says "+" when the tree was cut). Week one's empties say why in one
+// The Wiki home. The blocks are the server's home read (`wiki_home`, every block over the pages the reader may read):
+// Most helpful, Needs attention (flagged, the top of Wanted, reference pages unchecked), the writers, Start here and
+// Featured; Page types counts the reader's tree (and says "+" when the tree was cut). Week one's empties say why in one
 // plain line; a block that failed says so in words, alone, with Try again; nothing is drawn that the read did not send.
 // =============================================================================
 
@@ -51,7 +51,7 @@ describe('where the home sits (1i)', () => {
         const home = document.querySelector('[data-wiki-home]') as HTMLElement;
         expect(home).toHaveAttribute('data-page-body', 'read');
         expect(home).toHaveClass('mx-auto', 'w-full', 'max-w-[820px]');
-        expect(home.contains(screen.getByRole('region', { name: 'Needs a person' }))).toBe(true);
+        expect(home.contains(screen.getByRole('region', { name: 'Needs attention' }))).toBe(true);
         cleanup();
     });
 });
@@ -95,15 +95,15 @@ const card = (name: string) => screen.getByRole('region', { name });
 beforeEach(() => { h.answer = EMPTY; h.fail = false; h.reads = 0; });
 
 describe('the blocks are the home read', () => {
-    it('What people use, Needs a person and the writers draw what the read sent, and open what they name', async () => {
+    it('Most helpful, Needs attention and the writers draw what the read sent, and open what they name', async () => {
         h.answer = FULL;
         const hs = mount([tree(1, 'doctrine'), tree(2, 'reference')]);
-        await within(card('What people use')).findByText('Search and rescue SOP');
-        expect(within(card('What people use')).getAllByRole('button').map((b) => b.textContent)).toEqual(['23 helpedSearch and rescue SOPDoctrine', '17 helpedMedical loadoutsReference']);
+        await within(card('Most helpful')).findByText('Search and rescue SOP');
+        expect(within(card('Most helpful')).getAllByRole('button').map((b) => b.textContent)).toEqual(['23 helpedSearch and rescue SOPDoctrine', '17 helpedMedical loadoutsReference']);
 
-        const needs = card('Needs a person');
-        expect(within(needs).getByText('3 people flagged it out of date')).toBeInTheDocument();
-        expect(within(needs).getByText('6 pages link to it · not written yet')).toBeInTheDocument();
+        const needs = card('Needs attention');
+        expect(within(needs).getByText('3 people flagged this out of date')).toBeInTheDocument();
+        expect(within(needs).getByText('6 links · missing page')).toBeInTheDocument();
         expect(within(needs).getByText('Never checked')).toBeInTheDocument();
         expect(within(needs).getByText('Last checked D(2026-03-01)')).toBeInTheDocument();
         // Four rows shown and Wanted holds more: the count is a floor.
@@ -113,7 +113,7 @@ describe('the blocks are the home read', () => {
         fireEvent.click(within(needs).getByText('Price reference'));
         expect(hs.onOpenPage).toHaveBeenCalledWith(ID(2));
 
-        const writers = card('The people who wrote it');
+        const writers = card('Contributors');
         expect(within(writers).getAllByText(/member \d+/).map((e) => e.getAttribute('data-member-chip'))).toEqual(['15', '22']);
         expect(within(writers).getByText('· 18 pages')).toBeInTheDocument();
         expect(within(writers).getByText('· 1 page')).toBeInTheDocument();
@@ -128,10 +128,10 @@ describe('the blocks are the home read', () => {
 describe('week one: each empty block says why, in one plain line', () => {
     it('no marks, no writers, nothing waiting and no template yet', async () => {
         mount([tree(1, 'plain'), tree(2, 'plain')]);
-        expect(await within(card('What people use')).findByText('Empty until readers tap This helped on the pages they use.')).toBeInTheDocument();
-        expect(within(card('Needs a person')).getByText('Nothing needs a person right now.')).toBeInTheDocument();
-        expect(within(card('The people who wrote it')).getByText('Writers appear here from their first save after 16.0.')).toBeInTheDocument();
-        expect(within(card('By what you came for')).getByText('No page has a template yet.')).toBeInTheDocument();
+        expect(await within(card('Most helpful')).findByText('No pages marked helpful')).toBeInTheDocument();
+        expect(within(card('Needs attention')).getByText('No pages need attention')).toBeInTheDocument();
+        expect(within(card('Contributors')).getByText('No contributors')).toBeInTheDocument();
+        expect(within(card('Page types')).getByText('No pages with a template')).toBeInTheDocument();
         // No Start here is set, and Featured has nothing: neither is drawn.
         expect(screen.queryByRole('button', { name: 'Start here' })).toBeNull();
         expect(screen.queryByRole('region', { name: 'Featured' })).toBeNull();
@@ -142,42 +142,42 @@ describe('failures are words, each block alone', () => {
     it('a block the read could not answer says so, beside the blocks it did answer', async () => {
         h.answer = { ...FULL, used: { state: 'unavailable' }, writers: { state: 'unavailable' } };
         mount([tree(1, 'doctrine')]);
-        expect(await within(card('What people use')).findByText('What people use is unavailable.')).toBeInTheDocument();
-        expect(within(card('The people who wrote it')).getByText('The writers are unavailable.')).toBeInTheDocument();
-        expect(within(card('Needs a person')).getByText('3 people flagged it out of date')).toBeInTheDocument();
+        expect(await within(card('Most helpful')).findByText("Couldn't load helpful pages")).toBeInTheDocument();
+        expect(within(card('Contributors')).getByText("Couldn't load contributors")).toBeInTheDocument();
+        expect(within(card('Needs attention')).getByText('3 people flagged this out of date')).toBeInTheDocument();
         // Never a confident empty in place of the failure.
-        expect(screen.queryByText('Empty until readers tap This helped on the pages they use.')).toBeNull();
+        expect(screen.queryByText('No pages marked helpful')).toBeNull();
     });
 
     it('a failed read leaves every block in words with Try again, and Try again reads it again', async () => {
         h.fail = true;
         mount([tree(1, 'doctrine')]);
-        expect(await within(card('Needs a person')).findByText('Needs a person is unavailable.')).toBeInTheDocument();
-        expect(within(card('What people use')).getByText('What people use is unavailable.')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing needs a person right now.')).toBeNull();
+        expect(await within(card('Needs attention')).findByText("Couldn't load pages needing attention")).toBeInTheDocument();
+        expect(within(card('Most helpful')).getByText("Couldn't load helpful pages")).toBeInTheDocument();
+        expect(screen.queryByText('No pages need attention')).toBeNull();
         // The welcome words ride the read, so they say they could not be read (never the empty welcome).
         expect(screen.queryByText('Welcome to the wiki.')).toBeNull();
-        expect(screen.getByText("Couldn't read the welcome words.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load the welcome message")).toBeInTheDocument();
         const before = h.reads;
         h.fail = false;
         h.answer = FULL;
-        await act(async () => { fireEvent.click(within(card('What people use')).getByRole('button', { name: 'Try again' })); });
+        await act(async () => { fireEvent.click(within(card('Most helpful')).getByRole('button', { name: 'Try again' })); });
         await waitFor(() => expect(h.reads).toBe(before + 1));
-        expect(await within(card('What people use')).findByText('Medical loadouts')).toBeInTheDocument();
+        expect(await within(card('Most helpful')).findByText('Medical loadouts')).toBeInTheDocument();
     });
 });
 
-describe('By what you came for counts the reader\'s tree', () => {
+describe('Page types counts the reader\'s tree', () => {
     const PAGES = [tree(1, 'doctrine', { flagged: true }), tree(2, 'doctrine'), tree(3, 'lore'), tree(4, 'plain'), tree(5, 'reference')];
 
     it('each template\'s pages and flags; a template with none is not a door; a door lists its pages', async () => {
         const hs = mount(PAGES);
-        const doors = card('By what you came for');
-        await within(card('What people use')).findByText(/Empty until/);
+        const doors = card('Page types');
+        await within(card('Most helpful')).findByText(/No pages marked helpful/);
         expect(within(doors).getByText('2 pages · 1 flagged')).toBeInTheDocument();
         // Lore and Reference, one page each.
         expect(within(doors).getAllByText('1 page')).toHaveLength(2);
-        expect(within(doors).getByText('No pages yet')).toBeInTheDocument();
+        expect(within(doors).getByText('No pages')).toBeInTheDocument();
         // Onboarding has no pages: it is drawn, but it is no control.
         expect(within(doors).queryByRole('button', { name: /Onboarding/ })).toBeNull();
         fireEvent.click(within(doors).getByRole('button', { name: /Doctrine/ }));
@@ -189,11 +189,11 @@ describe('By what you came for counts the reader\'s tree', () => {
 
     it('a cut tree says its counts are a floor', async () => {
         mount(PAGES, { cut: true });
-        const doors = card('By what you came for');
-        await within(card('What people use')).findByText(/Empty until/);
+        const doors = card('Page types');
+        await within(card('Most helpful')).findByText(/No pages marked helpful/);
         expect(within(doors).getByText('2+ pages · 1 flagged')).toBeInTheDocument();
         expect(within(doors).getAllByText('1+ pages')).toHaveLength(2);
-        expect(within(doors).getByText('Counted from the pages the list holds; the wiki has more.')).toBeInTheDocument();
+        expect(within(doors).getByText('Partial count.')).toBeInTheDocument();
     });
 });
 
@@ -252,7 +252,7 @@ describe('The welcome words come from the home read, and Edit home never draws a
         editing({ pages: [tree(91, 'plain')] });
         fireEvent.click(await screen.findByRole('button', { name: 'Edit home' }));
         const box = document.querySelector('[data-wiki-home-edit-welcome]') as HTMLElement;
-        expect(within(box).getByText("Couldn't read the welcome words.")).toBeInTheDocument();
+        expect(within(box).getByText("Couldn't load the welcome message")).toBeInTheDocument();
         expect(document.querySelector('.ProseMirror')).toBeNull();
         const before = h.reads;
         h.answer = FULL;
@@ -264,10 +264,10 @@ describe('The welcome words come from the home read, and Edit home never draws a
         h.answer = FULL;
         const hs = editing({ pagesStatus: 'unavailable' });
         fireEvent.click(await screen.findByRole('button', { name: 'Edit home' }));
-        expect(screen.queryByText('No featured articles selected.')).toBeNull();
-        expect(screen.queryByText('Write a page on the onboarding template to set one.')).toBeNull();
-        expect(screen.getAllByText("Couldn't read the pages.")).toHaveLength(2);
-        expect(screen.queryByRole('button', { name: 'Save Start here and Featured' })).toBeNull();
+        expect(screen.queryByText('No featured pages')).toBeNull();
+        expect(screen.queryByText('Requires a page with the Onboarding template.')).toBeNull();
+        expect(screen.getAllByText("Couldn't load pages")).toHaveLength(2);
+        expect(screen.queryByRole('button', { name: 'Save featured' })).toBeNull();
         fireEvent.click(within(document.querySelector('[data-wiki-home-edit-featured]') as HTMLElement).getByRole('button', { name: 'Try again' }));
         expect(hs.onRetryPages).toHaveBeenCalledTimes(1);
     });
@@ -276,8 +276,8 @@ describe('The welcome words come from the home read, and Edit home never draws a
         h.answer = FULL;
         editing({ pages: [tree(12, 'doctrine')] });
         fireEvent.click(await screen.findByRole('button', { name: 'Edit home' }));
-        expect(screen.getByText('No featured articles selected.')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Save Start here and Featured' })).toBeInTheDocument();
+        expect(screen.getByText('No featured pages')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save featured' })).toBeInTheDocument();
     });
 
     describe('Main could not check the featured and Start here pages (pagesUnchecked)', () => {
@@ -298,10 +298,10 @@ describe('The welcome words come from the home read, and Edit home never draws a
             h.answer = FULL;
             const hs = uncheckedThenRead();
             fireEvent.click(await screen.findByRole('button', { name: 'Edit home' }));
-            expect(screen.queryByText('No featured articles selected.')).toBeNull();
-            expect(screen.queryByRole('combobox', { name: 'The Start here page' })).toBeNull();
-            expect(screen.getAllByText("Couldn't read the pages.")).toHaveLength(2);
-            expect(screen.queryByRole('button', { name: 'Save Start here and Featured' })).toBeNull();
+            expect(screen.queryByText('No featured pages')).toBeNull();
+            expect(screen.queryByRole('combobox', { name: 'Start here page' })).toBeNull();
+            expect(screen.getAllByText("Couldn't load pages")).toHaveLength(2);
+            expect(screen.queryByRole('button', { name: 'Save featured' })).toBeNull();
             fireEvent.click(within(document.querySelector('[data-wiki-home-edit-featured]') as HTMLElement).getByRole('button', { name: 'Try again' }));
             expect(hs.onRetryConfig).toHaveBeenCalledTimes(1);
             expect(hs.onRetryPages).not.toHaveBeenCalled();
@@ -313,10 +313,10 @@ describe('The welcome words come from the home read, and Edit home never draws a
             const hs = uncheckedThenRead();
             fireEvent.click(await screen.findByRole('button', { name: 'Edit home' }));
             hs.reread({ featuredPageIds: [ID(91)], startHerePageId: ID(10) });
-            expect(screen.queryByText('No featured articles selected.')).toBeNull();
+            expect(screen.queryByText('No featured pages')).toBeNull();
             expect(screen.getByRole('button', { name: 'Remove Page 91 from featured' })).toBeInTheDocument();
-            expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'The Start here page' }).value).toBe(ID(10));
-            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Start here and Featured' })); });
+            expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Start here page' }).value).toBe(ID(10));
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save featured' })); });
             expect(hs.onSaveConfig).toHaveBeenCalledTimes(1);
             expect((hs.onSaveConfig.mock.calls[0] as unknown[])[0]).toStrictEqual({ featuredPageIds: [ID(91)], startHerePageId: ID(10) });
         });
@@ -336,18 +336,18 @@ describe('Edit home: the Start here chooser', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Edit home' }));
         return onSaveConfig;
     }
-    const chooser = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'The Start here page' });
+    const chooser = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Start here page' });
     const options = () => [...chooser().options].map((o) => [o.value, o.textContent]);
     const choose = (value: string) => fireEvent.change(chooser(), { target: { value } });
-    const save = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Start here and Featured' })); }); };
+    const save = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save featured' })); }); };
 
-    it('lists the onboarding pages the editor may read, after No Start here page, and opens on the stored one', () => {
+    it('lists the onboarding pages the editor may read, after None, and opens on the stored one', () => {
         edit({ startHerePageId: START, featuredPageIds: [] });
-        expect(options()).toEqual([['', 'No Start here page'], [ID(10), 'Your first week'], [ID(11), 'Your first op']]);
+        expect(options()).toEqual([['', 'None'], [ID(10), 'Your first week'], [ID(11), 'Your first op']]);
         expect(chooser().value).toBe(START);
     });
 
-    it('choosing a page sends its id; "No Start here page" sends null, the clear', async () => {
+    it('choosing a page sends its id; "None" sends null, the clear', async () => {
         const saved = edit({ startHerePageId: START, featuredPageIds: [ID(12)] });
         choose(ID(11));
         await save();
@@ -370,10 +370,10 @@ describe('Edit home: the Start here chooser', () => {
         expect(unset.mock.calls[0][0]).not.toHaveProperty('startHerePageId');
     });
 
-    it('a Start here the editor may not read is kept as "The page set now", and cleared only by choosing to', async () => {
+    it('a Start here the editor may not read is kept as "Current page", and cleared only by choosing to', async () => {
         const HIDDEN = ID(99);
         const saved = edit({ startHerePageId: HIDDEN, featuredPageIds: [] });
-        expect(options()).toEqual([['', 'No Start here page'], [HIDDEN, 'The page set now'], [ID(10), 'Your first week'], [ID(11), 'Your first op']]);
+        expect(options()).toEqual([['', 'None'], [HIDDEN, 'Current page'], [ID(10), 'Your first week'], [ID(11), 'Your first op']]);
         expect(chooser().value).toBe(HIDDEN);
         await save();
         expect(saved.mock.calls[0][0]).toStrictEqual({ startHerePageId: HIDDEN, featuredPageIds: [] });
@@ -389,8 +389,8 @@ describe('Edit home: the Start here chooser', () => {
             </WikiProvider>,
         );
         fireEvent.click(screen.getByRole('button', { name: 'Edit home' }));
-        expect(screen.queryByRole('combobox', { name: 'The Start here page' })).toBeNull();
-        expect(screen.getByText('Write a page on the onboarding template to set one.')).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Start here page' })).toBeNull();
+        expect(screen.getByText('Requires a page with the Onboarding template.')).toBeInTheDocument();
     });
 });
 

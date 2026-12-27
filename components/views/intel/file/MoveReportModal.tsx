@@ -39,20 +39,20 @@ export default function MoveReportModal({ record: r, from, readsIndex, onClose, 
         const ok = await confirm({
             title: `Move this ${noun} to ${name}?`,
             message: accepted
-                ? 'Both threat assessments are worked out again. An ally who already received it keeps their copy. This is logged.'
-                : `It keeps waiting for review, on ${name}'s file. This is logged.`,
-            confirmText: 'Move it',
+                ? 'Both threat assessments are recalculated. Allies who received it keep their copy. Logged.'
+                : `Still pending review, on ${name}'s file. Logged.`,
+            confirmText: 'Move',
         });
         if (!ok) return;
         setBusy(true);
         setProblem(null);
         try {
             await intelAct('intel:move_report', { reportId: r.id, fromSubjectId: r.subjectId, ...subjectPayload(to) });
-            addToast(`The ${noun} is on ${name}'s file`, <i className="fa-solid fa-check" />, '', { variant: 'success' });
+            addToast(`Moved to ${name}'s file`, <i className="fa-solid fa-check" />, '', { variant: 'success' });
             onMoved();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, `The ${noun} wasn't moved. Try again.`));
+            setProblem(wordsOf(err, `Not moved. Try again.`));
             setBusy(false);
         }
     };
@@ -61,8 +61,8 @@ export default function MoveReportModal({ record: r, from, readsIndex, onClose, 
         <Modal
             open
             onClose={onClose}
-            title={`Move this ${noun}`}
-            consequence={from ? `It is filed under ${from.handle}. Choose who it is really about.` : 'Choose who it is really about.'}
+            title={`Move ${noun}`}
+            consequence={from ? `Currently filed under ${from.handle}.` : 'Select the subject.'}
             dirty={to.picked !== null || to.handle !== '' || to.kind !== start.kind}
             confirmDiscard={discardQuestion}
             size="standard"

@@ -4,8 +4,8 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 
 // =============================================================================
 // Release row 155 (wh-handle): a withheld case is opened by a handle that lasts a day. When an override or break glass
-// answers the case's id (the case is readable by it now), the address holds the id in place of the handle, replaced in
-// place (never a new entry), so the same address still opens the case the next day. An answer with no id (a Sealed case
+// answers case's id (case is readable by it now), the address holds the id in place of the handle, replaced in
+// place (never a new entry), so the same address still opens case the next day. An answer with no id (a Sealed case
 // the holder is not on) leaves the handle. The real case file; People Ops' navigation is a stand-in that records the
 // replace (components/layout/AddressableRecords.tsx writes the address from it).
 // =============================================================================
@@ -45,7 +45,7 @@ beforeEach(() => { nav.replacePeopleOps.mockReset(); nav.openPeopleOps.mockReset
 afterEach(cleanup);
 
 describe('the address after an override or break glass', () => {
-    it('an override answering the case id: the address holds the id, replaced in place on the same page and tab', async () => {
+    it('an override answering case id: the address holds the id, replaced in place on the same page and tab', async () => {
         const { act } = show({ caseId: CASE_ID }, ['hr:recruiter', 'hr:case:override_recusal']);
         await override();
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:override_recusal', { caseId: HANDLE, reason: 'Needed for the review' }));
@@ -53,7 +53,7 @@ describe('the address after an override or break glass', () => {
         expect(nav.openPeopleOps).not.toHaveBeenCalled();
     });
 
-    it('break glass answering the case id does the same', async () => {
+    it('break glass answering case id does the same', async () => {
         show({ caseId: CASE_ID }, ['hr:case:break_glass']);
         fireEvent.click(await screen.findByTestId('case-break-glass'));
         fireEvent.change(screen.getByTestId('case-glass-reason'), { target: { value: 'An urgent safeguarding concern was raised' } });

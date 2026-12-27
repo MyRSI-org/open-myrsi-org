@@ -41,10 +41,10 @@ describe('the manual\'s directions', () => {
     it('the trading record claims no reputation score; the debrief\'s conduct assessment is a Client\'s', () => {
         render(<HowItWorksNotes />);
         const text = document.body.textContent ?? '';
-        expect(text, 'vacuity: the Marketplace section rendered').toMatch(/your Trading record shows your record/);
+        expect(text, 'vacuity: the Marketplace section rendered').toMatch(/Your Trading record holds your history/);
         expect(text).not.toMatch(/reputation score 0 to 100/i);
         expect(text).not.toMatch(/immediately adjusts client reputation/i);
-        expect(text).toMatch(/On a Client's request, Client conduct nudges their reputation with this org/);
+        expect(text).toMatch(/On a Client's request, Client conduct affects their reputation with this org/);
     });
 
     // The subject file's AI read is generated (intel:manage, the org's own AI, the generator's own clearance) and read
@@ -54,8 +54,8 @@ describe('the manual\'s directions', () => {
         const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
         expect(text, 'vacuity: the console section rendered').toContain('Feeds and keys:');
         expect(text).not.toMatch(/AI Tactical Analysis|dossier analysis/i);
-        expect(text).toContain('An Intelligence manager can generate an AI read of a file');
-        expect(text).toContain('You see it only when you can read everything it drew on, and it never sets the standing.');
+        expect(text).toContain('Intelligence managers can generate an AI summary of a file');
+        expect(text).toContain("It is shown only to readers cleared for every record it used, and doesn't affect the assessment.");
         expect(text).not.toMatch(/Index's bulk tools/);
         expect(text).toContain("A subject file's record tools (tags, affiliation, delete) are for Intelligence managers.");
     });
@@ -74,7 +74,7 @@ describe('the Government card', () => {
         for (const t of GOVERNMENT_TEMPLATES) expect(text, t.label).toContain(t.label);
         expect(text).toContain(SECRECY_LINE);
         expect(text).toMatch(/change your ballot until the polls close/);
-        expect(text).toMatch(/Needs you/);
+        expect(text).toMatch(/Action required/);
         expect(text).toMatch(/to everyone or to named units/);
         expect(text).toMatch(/turns office grants on/);
         expect(text).not.toMatch(/eight common government models|Military Junta|Pirate Code|Westminster Parliament/);

@@ -124,7 +124,7 @@ describe('the list: the server\'s rows, honest states', () => {
         const outcomes = await screen.findAllByTestId('election-outcome');
         expect(outcomes.map((o) => o.textContent)).toEqual([
             'Elected: Cdr Vale',
-            'CPO Okonkwo and a former member won the count. Waiting to be certified.',
+            'CPO Okonkwo and a former member won. Pending certification.',
             'Below quorum',
         ]);
     });
@@ -132,7 +132,7 @@ describe('the list: the server\'s rows, honest states', () => {
     it('a failed read says so and offers to try again: never "no elections"', async () => {
         h.fail = true;
         render(<ElectionsTab onViewElection={() => {}} />);
-        expect(await screen.findByTestId('elections-unavailable')).toHaveTextContent("Couldn't read the elections.");
+        expect(await screen.findByTestId('elections-unavailable')).toHaveTextContent("Couldn't load elections");
         expect(screen.queryByTestId('elections-empty')).toBeNull();
         h.fail = false;
         h.pages.set('first', pageOf([row(1)], null));
@@ -142,9 +142,9 @@ describe('the list: the server\'s rows, honest states', () => {
 
     it('empty only on a read that succeeded; filtered, it says nothing matches', async () => {
         render(<ElectionsTab onViewElection={() => {}} />);
-        expect(await screen.findByTestId('elections-empty')).toHaveTextContent('No elections have been called yet.');
+        expect(await screen.findByTestId('elections-empty')).toHaveTextContent('No elections');
         fireEvent.click(within(screen.getByRole('group', { name: 'Filter by stage' })).getByRole('button', { name: /Voting/ }));
-        await waitFor(() => expect(screen.getByTestId('elections-empty')).toHaveTextContent('No elections match.'));
+        await waitFor(() => expect(screen.getByTestId('elections-empty')).toHaveTextContent('No results'));
     });
 
     it('the quick row, the office facet and the search each reach the server\'s query (in SQL, never a filter of a page)', async () => {
@@ -180,7 +180,7 @@ describe('the list: the server\'s rows, honest states', () => {
         h.fail = 400;
         render(<ElectionsTab onViewElection={() => {}} />);
         const box = await screen.findByTestId('elections-unavailable');
-        expect(box).toHaveTextContent("These filters couldn't be used. Clear them to see every election.");
+        expect(box).toHaveTextContent("Invalid filters. Clear them to see all elections.");
         expect(within(box).queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 
@@ -217,7 +217,7 @@ describe('the list: the server\'s rows, honest states', () => {
         h.pages.set('first', pageOf([row(1, { hasVoted: true }), row(2, { hasVoted: false })], null));
         render(<ElectionsTab onViewElection={() => {}} />);
         const marks = await screen.findAllByTestId('election-my-vote');
-        expect(marks.map((m) => m.textContent)).toEqual(["You've voted", "You haven't voted yet"]);
+        expect(marks.map((m) => m.textContent)).toEqual(["Voted", "Not voted"]);
     });
 
     it('a change to an election re-reads page 1 in place', async () => {
@@ -251,9 +251,9 @@ describe('the model', () => {
     });
     it('a decided row\'s words: the winners by name, a gone one as a former member, an officer\'s void as voided', () => {
         expect(outcomeLine({ status: 'Concluded', countOutcome: 'elected', winners: [{ id: 1, name: 'A', avatarUrl: null }, { id: 2, name: 'B', avatarUrl: null }, null] })).toBe('Elected: A, B and a former member');
-        expect(outcomeLine({ status: 'Counted', countOutcome: 'elected', winners: [] })).toBe('Counted. Waiting to be certified.');
+        expect(outcomeLine({ status: 'Counted', countOutcome: 'elected', winners: [] })).toBe('Pending certification');
         expect(outcomeLine({ status: 'Void', countOutcome: 'elected' })).toBe('Voided');
-        expect(outcomeLine({ status: 'Runoff', countOutcome: 'runoff' })).toBe('Went to a runoff');
+        expect(outcomeLine({ status: 'Runoff', countOutcome: 'runoff' })).toBe('Runoff');
     });
     it('a vacant seat is an elected office with fewer live seats than it has', () => {
         const v = vacantSeatsOf([{ id: 1, fillMethod: 'Elected', maxHolders: 2 }, { id: 2, fillMethod: 'Appointed', maxHolders: 1 }, { id: 3, fillMethod: 'Elected', maxHolders: 1 }] as never,
@@ -265,7 +265,7 @@ describe('the model', () => {
 describe('calling an election (an officer or a calling seat), and a by-election for a vacant elected office', () => {
     const open = async () => {
         render(<ElectionsTab onViewElection={() => {}} />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Call an election' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Call election' }));
         return screen.getByRole('dialog');
     };
     const fill = (d: HTMLElement, label: string | RegExp, value: string) => fireEvent.change(within(d).getByLabelText(label), { target: { value } });
@@ -273,7 +273,7 @@ describe('calling an election (an officer or a calling seat), and a by-election 
     it('absent for a member who may not call', async () => {
         render(<ElectionsTab onViewElection={() => {}} />);
         await screen.findByTestId('elections-empty');
-        expect(screen.queryByRole('button', { name: 'Call an election' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Call election' })).toBeNull();
     });
 
     it('offers only elected offices; refuses more winners than seats; sends the windows set as ISO', async () => {
@@ -300,11 +300,11 @@ describe('calling an election (an officer or a calling seat), and a by-election 
     it('a by-election offers only the elected offices with an empty seat and goes to gov:call_by_election', async () => {
         h.perms = ['gov:electoral_officer'];
         const d = await open();
-        fireEvent.click(within(d).getByRole('radio', { name: /A vacant seat/ }));
-        expect(within(d).getByRole('heading', { name: 'Call a by-election' })).toBeInTheDocument();
+        fireEvent.click(within(d).getByRole('radio', { name: /Vacant seat/ }));
+        expect(within(d).getByRole('heading', { name: 'Call by-election' })).toBeInTheDocument();
         const options = Array.from(within(d).getByLabelText(/^Office/).querySelectorAll('option')).map((o) => o.textContent);
         // Treasurer is full (one live seat of one); the Assembly has six empty.
-        expect(options).toEqual(['Select an office', 'Assembly seat (6 empty seats)']);
+        expect(options).toEqual(['Select an office', 'Assembly seat (6 vacant seats)']);
         fill(d, /Title/, 'Assembly by-election');
         fill(d, /^Office/, '4');
         fireEvent.click(within(d).getByRole('button', { name: 'Call by-election' }));
@@ -320,7 +320,7 @@ describe('calling an election (an officer or a calling seat), and a by-election 
         render(<ElectionsTab onViewElection={() => {}} embedded onCanCreate={canCreate} createOpen />);
         await waitFor(() => expect(canCreate).toHaveBeenLastCalledWith(true));
         const d = screen.getByRole('dialog');
-        expect(within(d).getByRole('radio', { name: /A vacant seat/ })).toBeInTheDocument();
+        expect(within(d).getByRole('radio', { name: /Vacant seat/ })).toBeInTheDocument();
     });
 
     it('refuses a schedule out of order', async () => {

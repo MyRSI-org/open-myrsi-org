@@ -67,13 +67,13 @@ describe('Setting — the six parts', () => {
         expect(screen.getByText(EXPLAINER)).toBeInTheDocument();
         expect(sw).toHaveAccessibleDescription(`${EXPLAINER} 6 people would gain the ability to commit org stock.`);
         // 3, 4, 5 — the eyebrows and their content.
-        expect(screen.getByText('What it is doing now')).toBeInTheDocument();
+        expect(screen.getByText('Current state')).toBeInTheDocument();
         expect(screen.getByText(NOW, { exact: false })).toBeInTheDocument();
         expect(screen.getByText('Consequence, in people')).toBeInTheDocument();
         expect(screen.getByText('everyone holding marketplace:sell_as_org', { exact: false })).toBeInTheDocument();
         expect(screen.getByText('Not the 412 who can list.')).toBeInTheDocument();
         expect(screen.getByText(ALSO_TRUE)).toBeInTheDocument();
-        expect(screen.getByText('Where this lands')).toBeInTheDocument();
+        expect(screen.getByText('Used in')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Marketplace › Listings' })).toHaveAttribute('href', '/marketplace/listings');
         expect(screen.getByRole('button', { name: 'Roles › who holds it' })).toHaveAttribute('type', 'button');
     });
@@ -117,7 +117,7 @@ describe('Setting — the six parts', () => {
 
     it('no places → no "Where this lands" block at all', () => {
         render(<Setting {...base} lands={[]} checked={false} onChange={() => undefined} />);
-        expect(screen.queryByText('Where this lands')).toBeNull();
+        expect(screen.queryByText('Used in')).toBeNull();
     });
 });
 
@@ -695,9 +695,9 @@ describe('Setting — compact (Admin 1m)', () => {
         fireEvent.click(within(row()).getByRole('button', { name: 'Open Warehouse' }));
         expect(onOpen).toHaveBeenCalledTimes(1);
         // The card's eyebrows are the card's: a row says the parts in place.
-        expect(within(row()).queryByText('What it is doing now')).toBeNull();
+        expect(within(row()).queryByText('Current state')).toBeNull();
         expect(within(row()).queryByText('Consequence, in people')).toBeNull();
-        expect(within(row()).queryByText('Where this lands')).toBeNull();
+        expect(within(row()).queryByText('Used in')).toBeNull();
         // No save bar and no Save.
         expect(row().textContent).not.toMatch(/save/i);
         expect(row()).toHaveAttribute('data-setting-density', 'compact');

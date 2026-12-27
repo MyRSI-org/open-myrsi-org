@@ -40,7 +40,7 @@ export default function DeclineDialog({ issuance, preset = '', onClose, onDone }
             onDone();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'The request was not declined.');
+            setError(err instanceof Error ? err.message : 'Request not declined.');
         } finally {
             setBusy(false);
         }
@@ -51,9 +51,9 @@ export default function DeclineDialog({ issuance, preset = '', onClose, onDone }
             open
             onClose={onClose}
             size="confirm"
-            title="Decline this request"
+            title="Decline request"
             eyebrow={`${who} · ${what}`}
-            consequence={`${who} reads the reason.`}
+            consequence={`${who} can see the reason.`}
             dirty={reason.trim() !== preset.trim()}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => {

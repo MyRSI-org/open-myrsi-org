@@ -10,8 +10,8 @@ import { SHUT_LINES } from '../lib/openToVisitors';
 // never said or a page that is not there costs them an evening. So each is held against the code.
 const root = process.cwd();
 const read = (f: string): string => readFileSync(path.join(root, f), 'utf8').replaceAll('\r\n', '\n');
-const [EXTRAS, PARTNERS, UPKEEP] = ['docs/extras.md', 'docs/partner-orgs.md', 'docs/looking-after-it.md'];
-const GUIDES = ['README.md', 'DEPLOYMENT_GUIDE.md', 'UPGRADE_TO_V16.md', 'CHANGELOG.md', 'SECURITY.md', EXTRAS, PARTNERS, UPKEEP];
+const [EXTRAS, PARTNERS, UPKEEP, MYRSI, IMPORT] = ['docs/extras.md', 'docs/partner-orgs.md', 'docs/looking-after-it.md', 'docs/myrsi-org.md', 'docs/import.md'];
+const GUIDES = ['README.md', 'DEPLOYMENT_GUIDE.md', 'UPGRADE_TO_V16.md', 'CHANGELOG.md', 'SECURITY.md', EXTRAS, PARTNERS, UPKEEP, MYRSI, IMPORT];
 
 const filesUnder = (dir: string): string[] => readdirSync(path.join(root, dir), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? filesUnder(`${dir}/${e.name}`) : /\.ts$/.test(e.name) ? [`${dir}/${e.name}`] : []));
@@ -34,6 +34,7 @@ const UNSAID: Record<string, string> = {
     DISCORD_INTERACTIONS_ORIGIN: 'for a developer whose own machine sits behind a tunnel',
     ORG_MEDIA_GC_DRY_RUN: 'for a developer looking at what the picture clean-up would take',
     ALLIANCE_DEV_ALLOW_LOOPBACK: 'for a developer with two servers on one machine',
+    MYRSI_LINK_TO: 'for a developer whose own machine stands in for myrsi.org, never read in production',
 };
 /** 15.x settings the guides tell people to delete. */
 const RETIRED = ['SUPABASE_ANON_KEY', 'SUPABASE_JWT_SECRET', 'MEDIA_SIGN_TTL_SECONDS', 'MEDIA_SIGN_TTL_EDITOR_SECONDS', 'SECURITY_EVENT_RETENTION_DAYS'];
@@ -124,7 +125,7 @@ describe('what the guides promise', () => {
 });
 
 // ── The messages ──────────────────────────────────────────────────────
-const SQL = ['v16-upgrade.sql', 'v16-undo.sql', 'schema.sql', 'setup.sql'];
+const SQL = ['update-16.1.sql', 'v16-upgrade.sql', 'v16-undo.sql', 'schema.sql', 'setup.sql'];
 /** Every sentence a database file can stop with, its holes as `%`. */
 const stops = (f: string): string[] => [...read(f).matchAll(/RAISE EXCEPTION '((?:[^']|'')*)'/g)].map((m) => m[1].replaceAll("''", "'"));
 const pageWords = filesUnder('lib/setup').map(read).join('\n');
@@ -170,19 +171,30 @@ describe('what the guides point at', () => {
         const app = ['lib/setup', 'lib/adminConsole', 'components/open', 'components/views/admin', 'components/views/onboarding'].flatMap((d) => readdirSync(path.join(root, d), { recursive: true, encoding: 'utf8' })
             .filter((f) => /\.tsx?$/.test(f)).map((f) => read(`${d}/${f}`))).join('\n');
         const said = GUIDES.map(read).join('\n');
-        for (const words of ['Check the database', 'Install MyRSI', 'Check my data', 'Upgrade to v16', 'Sign in with a code instead', 'Fetch the lists', 'Lists of the game',
-            'Use the new key', 'Turn on', 'Check again', 'Health check', 'Data & maintenance', 'Permission sets', 'Audit log',
-            'Close the site', 'Open the site', 'Sign everyone out', 'Set in the server\'s settings', 'Verify later']) {
+        for (const words of ['Check the database', 'Install MyRSI', 'Check my data', 'Upgrade to v16', 'Sign in with a code instead', 'Game data', 'Database access',
+            'Saved keys', 'Re-encrypt keys', 'Turn on', 'Check again', 'Health check', 'Data & maintenance', 'Permission sets', 'Audit log',
+            'Close site', 'Open site', 'Sign everyone out', 'Set in the server\'s settings', 'Verify later']) {
             expect(said, words).toContain(words);
             expect(app.replaceAll('&amp;', '&'), words).toContain(words);
         }
     });
     it('the steps for linking with another org are what the pages say', () => {
         const pages = readdirSync(path.join(root, 'components/views/alliances'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => read(`components/views/alliances/${f}`)).join('\n');
-        for (const words of ['Pair with an org', 'Make a code', 'Their address', 'Their code', 'Add partner', 'Connect', 'New codes', 'What we share', 'We send up to', 'We take in up to', 'Sync now', 'End partnership', 'Pair again']) {
+        for (const words of ['Add a partner', 'Generate code', 'Their address', 'Their code', 'Add partner', 'Connect', 'New codes', 'Sharing', 'Classification limit', 'Accept up to', 'Sync now', 'End partnership', 'Pair again']) {
             expect(read(PARTNERS), words).toContain(words);
             expect(pages, words).toContain(words);
         }
+    });
+    it('the page on myrsi.org is called what the card says, a test copy is told to leave it off, and so is a moving server', () => {
+        const card = read('components/open/MyrsiLink.tsx');
+        for (const words of ['Count our members', 'Show our card on the public list of orgs', 'Show our card to orgs looking for allies', 'What is sent', 'Alliances with orgs on myrsi.org', 'Requests from other orgs', 'Connect again', 'Send now', 'Disconnect', 'Self-hosted servers', 'Generate code', 'Connect', 'myrsi.org has not confirmed yet', 'The saved key cannot be opened', 'myrsi.org does not know this server any more', "This server's address changed", 'This server has to be connected again']) {
+            expect(read(MYRSI), words).toContain(words);
+            expect(card, words).toContain(words);
+        }
+        expect(read('.env.example')).toContain('Leave it empty on a test copy.');
+        expect(read('UPGRADE_TO_V16.md')).toContain('`MYRSI_LINK`: empty');
+        for (const g of [UPKEEP, MYRSI]) expect(read(g), g).toMatch(/test copy, leave `MYRSI_LINK` empty/);
+        expect(read(UPKEEP).split('## Moving to a new domain')[1].split('\n## ')[0]).toContain('press **Connect again** there');
     });
     it('the commands exist', () => {
         const scripts = Object.keys((JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts);
@@ -204,9 +216,25 @@ describe('what the guides point at', () => {
             expect(said.filter((v) => v !== engines), g).toEqual([]);
         }
     });
-    it('the ones for a new install and for an upgrade say near the top that a hosted export cannot be brought in yet', () => {
+    it('the import is called what the card and the server say', () => {
+        const card = ['ImportOrg', 'ImportOrgReview', 'ImportOrgRunning', 'importOrgSend'].map((f) => read(`components/open/${f}.ts${f === 'importOrgSend' ? '' : 'x'}`)).join('\n') + read('lib/orgImport/words.ts');
+        for (const words of ['Org import', 'Database access', 'Export file', 'Choose file', 'Sensitive roles', 'Check again', 'Server offline', 'You become Admin',
+            'This is not a current myrsi.org export, or the file was changed or cut off.', 'This file is from a newer MyRSI version.', 'A proxy in front of the server refused the upload.', 'The database is full or read-only.', 'The pictures exceed this server\'s storage limit.', 'Sealed cases, statements of closed hearings and classified advisories never leave myrsi.org.',
+            'Start over', 'Banned', 'Suspended', 'Left the org', 'This server is already in use', 'This release cannot import an org']) {
+            expect(read(IMPORT), words).toContain(words);
+            expect(card, words).toContain(words);
+        }
+    });
+    it('the import is refused in the words of the database', () => {
+        const text = read('import.sql').replaceAll("''", "'");
+        for (const words of ['A vote is open in this file.', 'The org needs one Client, one Member, one Dispatcher and one Admin role.', 'Another file is already uploaded.', 'This org exceeds the import limit', 'are not compatible with this server.', 'days old.', 'The org changed during the export.']) {
+            expect(read(IMPORT), words).toContain(words);
+            expect(text, words).toContain(words);
+        }
+    });
+    it('the ones for a new install and for an upgrade send people from myrsi.org to the import near the top', () => {
         for (const g of ['README.md', 'DEPLOYMENT_GUIDE.md', 'UPGRADE_TO_V16.md']) {
-            const at = read(g).indexOf('exported from the hosted service is **not in this release**. It comes in the next one.');
+            const at = read(g).indexOf('[`docs/import.md`](./docs/import.md)');
             expect(at, g).toBeGreaterThan(0);
             expect(at, g).toBeLessThan(2_900);
         }

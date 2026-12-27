@@ -260,7 +260,7 @@ export function WithheldSummary({ withheld, total, what, reasons, className = ''
                     )}
                 >
                     <i className="fa-solid fa-chevron-right text-[9px] transition-[transform] duration-150 group-open:rotate-90" aria-hidden="true" />
-                    Why am I seeing this?
+                    Details
                 </summary>
                 <ul className="mt-2 flex flex-col gap-1 text-[12px] text-mute">
                     {reasons.map((r) => (
@@ -269,7 +269,7 @@ export function WithheldSummary({ withheld, total, what, reasons, className = ''
                 </ul>
                 {/* A sentence, so prose at the 12px floor — never a 9.5px mono microlabel. */}
                 <p className="mt-3 text-[12px] text-faint">
-                    This panel never says what they are, who filed them, or who they concern.
+                    Details are not shown.
                 </p>
             </details>
         </div>

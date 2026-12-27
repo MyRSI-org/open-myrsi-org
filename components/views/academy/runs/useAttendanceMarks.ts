@@ -37,7 +37,7 @@ export function useAttendanceMarks(run: AcademyRunRecord, reload: () => void) {
         } catch (err) {
             waiting.current.delete(enrollmentId);
             setTaps((p) => { const n = new Map(p); n.delete(enrollmentId); return n; });
-            addToast(errWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+            addToast(errWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
             reload();
             return;
         }

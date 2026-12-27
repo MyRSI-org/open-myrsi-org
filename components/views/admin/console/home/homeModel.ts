@@ -48,8 +48,8 @@ export function needsRow(item: NeedsHumanItem, nowMs: number, timeZone?: string)
                 icon: 'fa-users-viewfinder',
                 tone: 'risk',
                 title: item.writesStopAt
-                    ? `Over your member capacity · writes stop ${shortDate(item.writesStopAt, timeZone)}`
-                    : 'Over your member capacity · the org is read-only',
+                    ? `Over member capacity · read-only from ${shortDate(item.writesStopAt, timeZone)}`
+                    : 'Over member capacity · org is read-only',
                 detail: `${grouped(item.members)} of ${grouped(item.limit)} members. Remove members.`,
                 cta: 'Review',
                 hot: true,
@@ -62,12 +62,12 @@ export function needsRow(item: NeedsHumanItem, nowMs: number, timeZone?: string)
                 key: item.kind,
                 icon: 'fa-scale-balanced',
                 tone: 'warn',
-                title: `${grouped(item.count)} ${plural(item.count, 'ban appeal', 'ban appeals')} waiting on a decision`,
+                title: `${grouped(item.count)} ${plural(item.count, 'ban appeal', 'ban appeals')} pending`,
                 detail: days === null
-                    ? "They're locked out until someone answers."
+                    ? "Members are locked out until decided."
                     : days === 0
-                        ? "The oldest came in today. They're locked out until someone answers."
-                        : `The oldest has waited ${days === 1 ? '1 day' : `${grouped(days)} days`}. They're locked out until someone answers.`,
+                        ? "Oldest: today. Members are locked out until decided."
+                        : `Oldest: ${days === 1 ? '1 day' : `${grouped(days)} days`}. Members are locked out until decided.`,
                 cta: 'Review',
                 hot: false,
                 page: 'people.bans',
@@ -79,8 +79,8 @@ export function needsRow(item: NeedsHumanItem, nowMs: number, timeZone?: string)
                 key: item.kind,
                 icon: 'fa-key',
                 tone: 'warn',
-                title: `${grouped(item.count)} ${plural(item.count, 'permission nobody holds', 'permissions nobody holds')}`,
-                detail: 'Nobody can do what they allow until a permission set has them.',
+                title: `${grouped(item.count)} ${plural(item.count, 'permission with no holders', 'permissions with no holders')}`,
+                detail: 'Add them to a permission set to use them.',
                 cta: 'Review',
                 hot: false,
                 page: 'people.sets',
@@ -91,10 +91,10 @@ export function needsRow(item: NeedsHumanItem, nowMs: number, timeZone?: string)
                 key: item.kind,
                 icon: 'fa-scroll',
                 tone: 'info',
-                title: "Your terms of service aren't published",
+                title: "Terms of Service not published",
                 detail: item.clients > 0
-                    ? `${grouped(item.clients)} ${plural(item.clients, 'client has', 'clients have')} no terms to read.`
-                    : 'Clients have no terms to read.',
+                    ? `${grouped(item.clients)} ${plural(item.clients, 'client has', 'clients have')} no Terms of Service.`
+                    : 'Clients have no Terms of Service.',
                 cta: 'Write',
                 hot: false,
                 page: 'public.legal',
@@ -105,8 +105,8 @@ export function needsRow(item: NeedsHumanItem, nowMs: number, timeZone?: string)
                 key: item.kind,
                 icon: 'fa-list-check',
                 tone: 'accent',
-                title: `Finish setting up · ${grouped(item.answered)} of ${grouped(item.total)} answered`,
-                detail: 'Nothing here is urgent. Take as long as you like.',
+                title: `v16 setup · ${grouped(item.answered)} of ${grouped(item.total)} answered`,
+                detail: 'No deadline',
                 cta: 'Continue',
                 hot: false,
                 page: 'home',
@@ -124,7 +124,7 @@ export function oldestWaiting(rows: readonly NeedsRow[], nowMs: number): string 
         if (d !== null && (oldest === null || d > oldest)) oldest = d;
     }
     if (oldest === null) return null;
-    return oldest === 0 ? 'Oldest has been waiting since today' : `Oldest has been waiting ${oldest === 1 ? '1 day' : `${grouped(oldest)} days`}`;
+    return oldest === 0 ? 'Oldest: today' : `Oldest: ${oldest === 1 ? '1 day' : `${grouped(oldest)} days`}`;
 }
 
 export type FigureTone = 'ink' | 'ok' | 'warn' | 'risk';
@@ -146,7 +146,7 @@ export function peopleFigures(f: ConsoleAreaFacts['people']): Figure[] {
             : { key: 'members', value: grouped(f.members), words: f.members === 1 ? 'member' : 'members', tone: 'ink' });
     }
     if (typeof f.membersNoUnit === 'number' && f.membersNoUnit > 0) {
-        out.push({ key: 'noUnit', value: grouped(f.membersNoUnit), words: f.membersNoUnit === 1 ? 'member has no unit' : 'members have no unit', tone: 'warn' });
+        out.push({ key: 'noUnit', value: grouped(f.membersNoUnit), words: f.membersNoUnit === 1 ? 'member without a unit' : 'members without a unit', tone: 'warn' });
     }
     if (typeof f.appealsWaiting === 'number' && f.appealsWaiting > 0) {
         out.push({ key: 'appeals', value: grouped(f.appealsWaiting), words: f.appealsWaiting === 1 ? 'appeal waiting' : 'appeals waiting', tone: 'risk' });
@@ -158,10 +158,10 @@ export function peopleFigures(f: ConsoleAreaFacts['people']): Figure[] {
 export function structureFigures(f: ConsoleAreaFacts['structure']): Figure[] {
     const out: Figure[] = [];
     if (typeof f.emptyUnits === 'number' && f.emptyUnits > 0) {
-        out.push({ key: 'emptyUnits', value: grouped(f.emptyUnits), words: f.emptyUnits === 1 ? 'unit with nobody in it' : 'units with nobody in them', tone: 'warn' });
+        out.push({ key: 'emptyUnits', value: grouped(f.emptyUnits), words: f.emptyUnits === 1 ? 'empty unit' : 'empty units', tone: 'warn' });
     }
     if (typeof f.vacantPositions === 'number' && f.vacantPositions > 0) {
-        out.push({ key: 'vacant', value: grouped(f.vacantPositions), words: f.vacantPositions === 1 ? 'position nobody holds' : 'positions nobody holds', tone: 'warn' });
+        out.push({ key: 'vacant', value: grouped(f.vacantPositions), words: f.vacantPositions === 1 ? 'vacant position' : 'vacant positions', tone: 'warn' });
     }
     if (typeof f.setsWithOneHolder === 'number' && f.setsWithOneHolder > 0) {
         out.push({ key: 'oneHolder', value: grouped(f.setsWithOneHolder), words: f.setsWithOneHolder === 1 ? 'permission set with one holder' : 'permission sets with one holder', tone: 'warn' });
@@ -220,7 +220,7 @@ export interface HealthRow { check: string; status: string; count: number | null
  */
 export function healthWord(status: string): string {
     if (status === 'OK') return 'Healthy';
-    if (status === 'WARNING') return 'Needs you';
+    if (status === 'WARNING') return 'Action required';
     if (status === 'ERROR') return 'Failed';
     return 'Couldn\'t check';
 }
@@ -234,15 +234,15 @@ export function healthSummary(rows: readonly HealthRow[]): { word: string; sente
     const n = rows.length;
     const of = (word: string) => rows.filter((r) => healthWord(r.status) === word).length;
     const failed = of('Failed');
-    const needs = of('Needs you');
+    const needs = of('Action required');
     const couldNotRun = of('Couldn\'t check');
-    if (failed === 0 && needs === 0 && couldNotRun === 0) return { word: 'Healthy', sentence: `All ${n} checks passed.`, couldNotRun };
+    if (failed === 0 && needs === 0 && couldNotRun === 0) return { word: 'Healthy', sentence: `${n} checks passed`, couldNotRun };
     const parts = [
-        needs > 0 ? `${needs} ${needs === 1 ? 'needs' : 'need'} you` : null,
+        needs > 0 ? `${needs} ${needs === 1 ? 'requires' : 'require'} action` : null,
         failed > 0 ? `${failed} failed` : null,
         couldNotRun > 0 ? `${couldNotRun} couldn’t run` : null,
     ].filter((p): p is string => p !== null);
     const said = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-    const word = failed > 0 ? 'Failed' : needs > 0 ? 'Needs you' : 'Couldn\'t check';
+    const word = failed > 0 ? 'Failed' : needs > 0 ? 'Action required' : 'Couldn\'t check';
     return { word, sentence: `Of ${n} checks, ${said}.`, couldNotRun };
 }

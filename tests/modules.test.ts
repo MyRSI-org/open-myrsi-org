@@ -238,7 +238,7 @@ describe('registry ⇄ gate maps ⇄ export header', () => {
         // Our face and the directory; a partner's kit on offer; the board, the records, sharing and its ledger CSV, the
         // inbox, a conversation and the strip; the term's page picker.
         expect(bySubset('alliances')).toEqual([
-            'alliance_partners', 'link_partner_shares', 'link_partners',
+            'alliance_partners', 'link_partner_shares', 'link_partner_talk', 'link_partners',
         ]);
         expect(bySubset('fleet')).toEqual([
             'fleet', 'fleet_berth_diagram', 'fleet_berths', 'fleet_calendar', 'fleet_catalog', 'fleet_command_diagram', 'fleet_diagram', 'fleet_diagram_reading', 'fleet_diagrams', 'fleet_group_detail', 'fleet_groups', 'fleet_hangar', 'fleet_hull',
@@ -246,7 +246,7 @@ describe('registry ⇄ gate maps ⇄ export header', () => {
         ]);
         // Every Intelligence read, advisories included; the v15 `intel` / `bulletin_detail` are retired.
         expect(bySubset('intel')).toEqual([
-            'intel_advisories', 'intel_advisory_notes', 'intel_bulletins', 'intel_client_words', 'intel_eyes', 'intel_feeds', 'intel_index', 'intel_my_questions', 'intel_my_reports', 'intel_peek', 'intel_places', 'intel_queue',
+            'intel_advisories', 'intel_advisory_notes', 'intel_bulletin_key', 'intel_bulletins', 'intel_client_words', 'intel_eyes', 'intel_feeds', 'intel_index', 'intel_my_questions', 'intel_my_reports', 'intel_peek', 'intel_places', 'intel_queue',
             'intel_queue_count', 'intel_record', 'intel_sources', 'intel_subject', 'intel_subject_associates', 'intel_subject_records', 'intel_tasks', 'intel_watch_board',
         ]);
     });

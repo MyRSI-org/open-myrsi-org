@@ -26,14 +26,14 @@ describe('the cut list says its own order', () => {
         render(<StockPicker source="stock" value={null} onPick={() => undefined} />);
         await waitFor(() => expect(screen.getByTestId('org-stock-cut')).toBeInTheDocument());
         expect(h.rpc).toHaveBeenCalledWith('warehouse:list_stock', { limit: PICK_LINES_MAX });
-        expect(screen.getByTestId('org-stock-cut')).toHaveTextContent(`The first ${PICK_LINES_MAX} lines, most recently changed first.`);
+        expect(screen.getByTestId('org-stock-cut')).toHaveTextContent(`Showing the latest ${PICK_LINES_MAX} lines`);
     });
 
     it('the armoury: newest first', async () => {
         render(<StockPicker source="armoury" value={null} onPick={() => undefined} />);
         await waitFor(() => expect(screen.getByTestId('org-stock-cut')).toBeInTheDocument());
         expect(h.rpc).toHaveBeenCalledWith('qm:list_inventory', { limit: PICK_LINES_MAX });
-        expect(screen.getByTestId('org-stock-cut')).toHaveTextContent(`The first ${PICK_LINES_MAX} lines, newest first.`);
+        expect(screen.getByTestId('org-stock-cut')).toHaveTextContent(`Showing the newest ${PICK_LINES_MAX} lines`);
     });
 
     it('a list under the cut says nothing of an order', async () => {

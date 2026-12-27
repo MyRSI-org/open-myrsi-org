@@ -41,7 +41,7 @@ import {
  * (ConfigContext.updateOrgFeatures; Government's own here) and `main` follows.
  */
 const fail = (addToast: ReturnType<typeof useNotification>['addToast'], what: string) => (err: unknown) => {
-    addToast(`${what} was not changed`, null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+    addToast(`${what} not changed`, null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
     throw err;
 };
 
@@ -114,10 +114,10 @@ export function ModuleSetting({ spec, on, row, figures, stateNote, lands, canCha
     ) : spec.key === 'blueprints' ? (
         <Setting
             density="compact"
-            name="Can clients see what the org crafts?"
-            explainer="Clients see the item list and raise their own crafting requests. Crafters' names stay hidden."
+            name="Client access"
+            explainer="Clients see the item list and can request crafting. Crafters' names stay hidden."
             now=""
-            consequence={{ audience: 'Every client', gains: 'what the org offers to craft' }}
+            consequence={{ audience: 'Every client', gains: 'the crafting list' }}
             lands={[]}
             checked={sub.client_visible !== false}
             onChange={(v) => patch('Client access to blueprints', { client_visible: v })}
@@ -129,9 +129,9 @@ export function ModuleSetting({ spec, on, row, figures, stateNote, lands, canCha
     ) : spec.key === 'starcomms' ? (
         <div>
             <MonoLabel as="h4" size="xs" tone="accent" weight="bold">Comms provider</MonoLabel>
-            <p className="mt-1.5 text-[12px] leading-[1.55] text-mute">Which voice the radio and operations use: LiveKit in the browser, or your Star Comms shard.</p>
+            <p className="mt-1.5 text-[12px] leading-[1.55] text-mute">Voice for radio and operations: LiveKit in the browser, or your Star Comms shard.</p>
             {starCommsConfig?.configured !== true && (
-                <p className="mt-2 text-[12px] leading-[1.55] text-warn">Star Comms has no shard key yet. It is added in the Admin console, under Connections.</p>
+                <p className="mt-2 text-[12px] leading-[1.55] text-warn">No Star Comms shard key. Add one in the Admin console, under Connections.</p>
             )}
             <Segmented
                 className="mt-3"
@@ -140,7 +140,7 @@ export function ModuleSetting({ spec, on, row, figures, stateNote, lands, canCha
                 value={sub.provider === 'starcomms' ? 'starcomms' : 'livekit'}
                 onChange={(v) => {
                     if (v === 'starcomms' && starCommsConfig?.configured !== true) return;
-                    void patch('The comms provider', { provider: v }).catch(() => undefined);
+                    void patch('Comms provider', { provider: v }).catch(() => undefined);
                 }}
                 options={[{ value: 'livekit', label: 'LiveKit' }, { value: 'starcomms', label: 'Star Comms' }]}
             />
@@ -149,14 +149,13 @@ export function ModuleSetting({ spec, on, row, figures, stateNote, lands, canCha
         // Where Intelligence opens for everyone, the Index or the watch board. The features record's
         // `intel.defaultView` (the allowlist takes 'index' | 'watch' for Intelligence alone); IntelView reads it.
         <div data-testid="intel-landing-setting">
-            <MonoLabel as="h4" size="xs" tone="accent" weight="bold">Where Intelligence opens</MonoLabel>
-            <p className="mt-1.5 text-[12px] leading-[1.55] text-mute">What everyone sees first: everyone on file, worst first, or the shift briefing.</p>
+            <MonoLabel as="h4" size="xs" tone="accent" weight="bold">Default view</MonoLabel>
             <Segmented
                 className="mt-3"
-                label="Where Intelligence opens"
+                label="Default view"
                 size="sm"
                 value={sub.defaultView === 'watch' ? 'watch' : 'index'}
-                onChange={(v) => { void patch('Where Intelligence opens', { defaultView: v }).catch(() => undefined); }}
+                onChange={(v) => { void patch('Default view', { defaultView: v }).catch(() => undefined); }}
                 options={[{ value: 'index', label: 'Subject index' }, { value: 'watch', label: 'Watch board' }]}
             />
         </div>
@@ -205,7 +204,7 @@ export function DutySummary() {
                         <StatusChip word={!runs ? 'Off' : !dutyUnknown && onDutyCount > 0 ? 'On · in use' : 'On'} size="sm" />
                     </div>
                     <span className="text-[12px] leading-[1.5] text-mute" data-testid="duty-summary-line">
-                        {runs ? <>{`${rowOf(dutyMode).name}. Right now: `}<span className="font-semibold text-ink-2">{now}</span></> : 'Off. Nobody goes on duty.'}
+                        {runs ? <>{`${rowOf(dutyMode).name}. Right now: `}<span className="font-semibold text-ink-2">{now}</span></> : 'Off'}
                     </span>
                 </div>
             </div>
@@ -336,7 +335,7 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
             setAsk(null);
         } catch (err) {
             // The question stays open with the server's words: Keep closes it, or confirm again.
-            setRefusal(refusalWords(err, 'Duty shifts was not changed. Try again.'));
+            setRefusal(refusalWords(err, 'Duty shifts not changed. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -381,11 +380,11 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
                         <p className={DUTY_MODE_DEMAND[target.mode] === 'bad' ? 'text-risk' : 'text-mute'}>{[target.demandLead, target.demand].filter(Boolean).join(' ')}</p>
                     </>
                 )}
-                {lowering && ask.preview === 'loading' && <ConsoleSkeleton rows={2} label="Checking what this ends" delay={SKELETON_DELAY_MS} />}
+                {lowering && ask.preview === 'loading' && <ConsoleSkeleton rows={2} label="Loading impact" delay={SKELETON_DELAY_MS} />}
                 {lowering && ask.preview !== 'loading' && facts === null && (
                     <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                        <span>What this ends couldn’t be counted. Nothing is deleted.</span>
+                        <span>Couldn’t count what this ends. No data is deleted.</span>
                     </p>
                 )}
                 {lowering && facts !== null && facts.map((f) => <p key={f}>{f}</p>)}
@@ -412,7 +411,7 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
             {(now || openRoster) && (
                 <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12px] leading-[1.4] text-faint" data-setting-now="">
                     {now && <span>{'Right now: '}<span className="font-semibold text-ink-2">{now}</span></span>}
-                    {openRoster && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={openRoster}>Open the duty roster</ActionButton>}
+                    {openRoster && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={openRoster}>Duty roster</ActionButton>}
                 </p>
             )}
             {/* Who Off takes the duty control from (or who leaving Off gives it to), the server's count. */}
@@ -427,9 +426,9 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
                 <div aria-hidden="true" className={cx('hidden @[600px]:grid gap-x-3 px-3 pb-2 border-b border-line-2', DUTY_GRID)}>
                     <span />
                     <MonoLabel size="xs" tone="dim" weight="bold">Mode</MonoLabel>
-                    <MonoLabel size="xs" tone="dim" weight="bold">What a member does</MonoLabel>
-                    <MonoLabel size="xs" tone="dim" weight="bold">What the org gets</MonoLabel>
-                    <MonoLabel size="xs" tone="risk" weight="bold">What it demands</MonoLabel>
+                    <MonoLabel size="xs" tone="dim" weight="bold">Members</MonoLabel>
+                    <MonoLabel size="xs" tone="dim" weight="bold">Org</MonoLabel>
+                    <MonoLabel size="xs" tone="risk" weight="bold">Effort</MonoLabel>
                 </div>
                 <div className="flex flex-col divide-y divide-line-2">
                     {DUTY_MODE_ROWS.map((row) => {
@@ -469,14 +468,14 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
                                     </div>
                                     <MonoLabel as="div" size="xs" tone={on ? 'accent' : 'faint'} weight="normal" className="mt-1 tracking-[0.06em]">{row.who}</MonoLabel>
                                 </div>
-                                {([['member', 'What a member does', row.member], ['gets', 'What the org gets', row.gets]] as const).map(([key, caption, text]) => (
+                                {([['member', 'Members', row.member], ['gets', 'Org', row.gets]] as const).map(([key, caption, text]) => (
                                     <div key={key} className="col-start-2 @[600px]:col-start-auto min-w-0">
                                         <MonoLabel as="div" size="xs" tone="dim" className="@[600px]:hidden mb-0.5">{caption}</MonoLabel>
                                         <p id={`${rid}-${key}`} className="text-[12px] leading-[1.5] text-ink-2">{text}</p>
                                     </div>
                                 ))}
                                 <div className="col-start-2 @[600px]:col-start-auto min-w-0">
-                                    <MonoLabel as="div" size="xs" tone="risk" className="@[600px]:hidden mb-0.5">What it demands</MonoLabel>
+                                    <MonoLabel as="div" size="xs" tone="risk" className="@[600px]:hidden mb-0.5">Effort</MonoLabel>
                                     <p id={`${rid}-demand`} className={cx('text-[12px] leading-[1.5]', bad ? 'text-risk-soft' : 'text-mute')} data-demand-tone={DUTY_MODE_DEMAND[row.mode]}>
                                         {row.demandLead && <b className="font-semibold text-risk">{`${row.demandLead} `}</b>}
                                         {row.demand}
@@ -501,7 +500,7 @@ export function DutySetting({ duty, figures }: { duty: ConsoleModules['duty']; f
                         id="dutyTimeoutMinutes"
                         record="duty-timeout"
                         value={stored}
-                        hint={`${MIN_DUTY_TIMEOUT_MINUTES} to ${MAX_DUTY_TIMEOUT_MINUTES}. A member on duty who has not used the app for this long reads as quiet to dispatch. Nobody is taken off duty by it.`}
+                        hint={`${MIN_DUTY_TIMEOUT_MINUTES} to ${MAX_DUTY_TIMEOUT_MINUTES}. On-duty members inactive this long show as quiet to dispatch. They stay on duty.`}
                         send={sendMinutes}
                         className="max-w-[460px] [&_input]:w-24 [&_input]:tabular-nums"
                     />

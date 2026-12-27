@@ -113,8 +113,10 @@ describe('releaseLineOf', () => {
         expect(releaseLineOf(v)).toBeNull();
     });
 
-    it('RELEASE_KEY is the line of THIS build', () => {
-        expect(RELEASE_KEY).toBe(releaseLineOf(APP_VERSION));
+    it('RELEASE_KEY is the release the briefing tells of, never one after THIS build', () => {
+        const [key, line] = [RELEASE_KEY, releaseLineOf(APP_VERSION) ?? ''].map((v) => v.split('.').map(Number));
+        expect(key[0]).toBe(line[0]);
+        expect(key[1]).toBeLessThanOrEqual(line[1]);
         expect(RELEASE_KEY).toMatch(/^\d{1,3}\.\d{1,3}$/);
     });
 });

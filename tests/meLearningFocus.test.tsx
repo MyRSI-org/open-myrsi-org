@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { recordFor, recordFetch } from './fixtures/memberRecordPayload';
 
-// Signature touch 07, verify fix 1: on My record › Awards a landed certificate's "Open your training record" replaces the
+// Signature touch 07, verify fix 1: on My record › Awards a landed certificate's "View your training record" replaces the
 // Awards panel (and the button that held focus) with Learning. Keyboard focus is handed to the Learning tab once it is
 // drawn, never left to fall to <body>. The REAL NavigationProvider and MeView, Academy on.
 
@@ -57,12 +57,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe('Open your training record hands keyboard focus on (verify fix 1)', () => {
+describe('View your training record hands keyboard focus on (verify fix 1)', () => {
     it('from a landed certificate on Awards: Learning opens and the Learning tab holds focus, never <body>', async () => {
         render(<NavigationProvider><MeView /></NavigationProvider>);
         fireEvent.click(screen.getByRole('tab', { name: /Awards/ }));
         const moment = await screen.findByTestId('certificate-lands');
-        const open = within(moment).getByRole('button', { name: 'Open your training record' });
+        const open = within(moment).getByRole('button', { name: 'View your training record' });
         open.focus();
         expect(document.activeElement).toBe(open);
         await act(async () => { open.click(); });

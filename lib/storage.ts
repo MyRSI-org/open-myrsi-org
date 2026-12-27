@@ -7,6 +7,7 @@
 // `detectImageType()` here, so a renamed non-image, an SVG (script-bearing), or a
 // polyglot is rejected before it is stored and before its content-type is pinned.
 
+import { ORG_PUBLIC_BUCKET } from './orgPublicBucket.js';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { supabase } from './supabaseServer.js';
@@ -134,7 +135,7 @@ function keyAfterStorageMarker(ref: string, marker: string): string | null {
 // ORG_MEDIA_FEATURES below. Renaming the prefix would break every stored URL for zero
 // security gain, so this stays as-is.
 
-export const ORG_PUBLIC_BUCKET = 'org-public-media';
+export { ORG_PUBLIC_BUCKET };
 export const ORG_PRIVATE_BUCKET = 'org-media';
 /** The most of one picture, as sent and once converted. The buckets themselves refuse a converted one over 10 MB. */
 export const MAX_ORG_UPLOAD_BYTES = UPLOAD_BYTES;
@@ -359,7 +360,7 @@ async function transformOrgImage(buf: Buffer, answerNow: (e: Error) => void, bou
  * may be fine), a buffer sharp refuses an invalid image, a header over the pixels the bounds' own words. The organisation is the
  * queue's key (its own share of the waiting places).
  */
-async function reencodeInTurn(organizationId: string, buf: Buffer, bounds: ImageBounds = ORG_IMAGE_BOUNDS): Promise<Buffer> {
+export async function reencodeInTurn(organizationId: string, buf: Buffer, bounds: ImageBounds = ORG_IMAGE_BOUNDS): Promise<Buffer> {
     try {
         // The caller's answer settles once: at the header read's bound (the job then holds its slot on), or when the job ends.
         return await new Promise<Buffer>((answer, refuse) => {

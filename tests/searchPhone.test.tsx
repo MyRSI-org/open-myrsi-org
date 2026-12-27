@@ -121,7 +121,7 @@ describe('rows and chips on a phone', () => {
     it('the type chips are 44 px on a phone', async () => {
         mount();
         await answered();
-        const chips = screen.getByRole('group', { name: 'Show results from' });
+        const chips = screen.getByRole('group', { name: 'Date' });
         for (const b of within(chips).getAllByRole('button')) expect(b).toHaveClass('max-md:min-h-11');
     });
 });
@@ -134,9 +134,9 @@ describe('a search that does not answer says so', () => {
         await act(async () => { vi.advanceTimersByTime(SEARCH_CALL_TIMEOUT_MS - 1); });
         expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
         await act(async () => { vi.advanceTimersByTime(1); });
-        expect(screen.getByText('Part of the search did not answer')).toBeInTheDocument();
-        expect(screen.getByText(/did not answer in time/)).toBeInTheDocument();
-        expect(screen.queryByText(/Nothing matches/)).toBeNull();
+        expect(screen.getByText('Some results unavailable')).toBeInTheDocument();
+        expect(screen.getByText(/Part of the search failed/)).toBeInTheDocument();
+        expect(screen.queryByText(/No results for/)).toBeNull();
         expect(document.querySelector('[aria-busy="true"]')).toBeNull();
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
@@ -152,8 +152,8 @@ describe('a search that does not answer says so', () => {
         expect(screen.getByText('Pilot Ann')).toBeInTheDocument();
         expect(phoneWords(groupLine('requests'))).toBe('NO ANSWER');
         expect(phoneWords(groupLine('wiki'))).toBe('NO ANSWER');
-        expect(screen.getByText(/did not answer in time/)).toBeInTheDocument();
-        expect(screen.queryByText(/Nothing matches/)).toBeNull();
+        expect(screen.getByText(/Couldn't search/)).toBeInTheDocument();
+        expect(screen.queryByText(/No results for/)).toBeNull();
         await land(late, answer(group('request', 'server', [REQ]), group('wiki', 'server', [PAGE])));
         expect(phoneWords(groupLine('requests'))).toBe('NO ANSWER');
         expect(screen.queryByText('Recovery, Kestrel wreck')).toBeNull();

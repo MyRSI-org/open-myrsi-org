@@ -12,6 +12,10 @@ import { shownPeople } from './people.js';
 import { Malformed, answerOf, snapshotOf, type GuestRow } from './projection.js';
 import type { OpChange } from './opChanged.js';
 import type { LinkOpGuest } from './types.js';
+import { ALLY_LIMITS } from '../allyLink.js';
+import { allyRow, isMyrsi } from '../myrsiAlly/store.js';
+import { markOperations, onMyrsi } from '../myrsiAlly/soon.js';
+import { readersOfOurs } from '../myrsiAlly/people.js';
 
 /** One partner's people on one operation. */
 export const GUESTS_MAX = 200;
@@ -25,7 +29,7 @@ const HELD_WORDS: Record<Held, string> = {
 };
 
 interface Link { peer_id: string; accepted: boolean; invited_at: string; accepted_at: string | null }
-interface PartnerRow { id: string; channels: unknown; outbound_max_clearance: number | null; sync_health: string | null; status: string; label: string; peer_org_name: string | null }
+interface PartnerRow { id: string; base_url: string; channels: unknown; outbound_max_clearance: number | null; sync_health: string | null; status: string; label: string; peer_org_name: string | null }
 
 const linksOf = async (opId: string): Promise<Link[]> => {
     const { data, error } = await supabase.from('operation_federated_orgs').select('peer_id, accepted, invited_at, accepted_at').eq('organization_id', ORG).eq('operation_id', opId).order('invited_at', { ascending: true }).limit(200);
@@ -34,7 +38,7 @@ const linksOf = async (opId: string): Promise<Link[]> => {
 };
 const partnersOf = async (ids: readonly string[]): Promise<Map<string, PartnerRow>> => {
     if (ids.length === 0) return new Map();
-    const { data, error } = await supabase.from('alliance_peers').select('id, channels, outbound_max_clearance, sync_health, status, label, peer_org_name').eq('organization_id', ORG).in('id', [...ids]).limit(ids.length);
+    const { data, error } = await supabase.from('alliance_peers').select('id, base_url, channels, outbound_max_clearance, sync_health, status, label, peer_org_name').eq('organization_id', ORG).in('id', [...ids]).limit(ids.length);
     handleSupabaseError({ error, message: 'The partners could not be read' });
     return new Map(((data ?? []) as PartnerRow[]).map((p) => [p.id, p]));
 };
@@ -68,10 +72,16 @@ export function heldFrom(op: Pick<HydratedOperation, 'isSpecial' | 'clearanceLev
     return op.status === 'Planning' && !accepted ? 'draft' : null;
 }
 
-async function snapshotFor(r: Ready, partner: PartnerRow, link: Link): Promise<Record<string, unknown> | null> {
-    if (heldFrom(r.op, r.stays, r.ceiling, partner, link.accepted)) return null;
-    const people = await shownPeople([r.op.ownerId, ...(r.op.participants ?? []).map((p) => p.userId)]);
-    return snapshotOf(r.op, people, { accepted: link.accepted, invitedAt: link.invited_at, acceptedAt: link.accepted_at, guests: await guestRows(r.op.id, partner.id) });
+/** An org on myrsi.org is never sent a draft: it knows no such state. */
+const seesDraft = (partner: PartnerRow, accepted: boolean): boolean => accepted && !isMyrsi(partner);
+
+async function snapshotFor(r: Ready, partner: PartnerRow, link: Link, named?: (ids: number[]) => void): Promise<Record<string, unknown> | null> {
+    if (heldFrom(r.op, r.stays, r.ceiling, partner, seesDraft(partner, link.accepted))) return null;
+    const ids = [r.op.ownerId, ...(r.op.participants ?? []).map((p) => p.userId)];
+    // An org on myrsi.org is told of nobody who may not read it here
+    const people = isMyrsi(partner) ? await readersOfOurs(r.op, ids) : await shownPeople(ids);
+    named?.([...people.keys()]);
+    return snapshotOf(r.op, people, { accepted: link.accepted, invitedAt: link.invited_at, acceptedAt: link.accepted_at, guests: isMyrsi(partner) ? [] : await guestRows(r.op.id, partner.id) });
 }
 
 const GUEST_COLS = 'operation_id, peer_id, remote_user_handle, display_name, role, ship_text, rsvp_status, is_ready, updated_at';
@@ -110,6 +120,7 @@ export async function inviteToOperation(opId: string, rawPartner: unknown): Prom
     const partnerId = partnerIdOf(rawPartner);
     const partner = (await partnersOf([partnerId])).get(partnerId);
     if (!takesOperations(partner)) throw refuse(NOT_ON_WORDS, 'link.invite.refused', { operationId: opId, partnerId }, 409);
+    if (isMyrsi(partner)) await roomOnMyrsi(opId, partner);
     const r = await readied(opId);
     if (!r) throw refuse('That operation is no longer here.', 'authz.not_found.denied', { operationId: opId }, 404);
     if (r.op.status === 'Concluded') throw refuse('This operation has ended.', 'link.invite.refused', { operationId: opId }, 409);
@@ -125,7 +136,18 @@ export async function inviteToOperation(opId: string, rawPartner: unknown): Prom
     operationsChanged();
 }
 
+export const HELD_ALLY_WORDS = 'Nothing is shared with this ally until you resume it.';
+/** What an org on myrsi.org takes: operations while both share them, and as many as one list holds. */
+async function roomOnMyrsi(opId: string, partner: PartnerRow): Promise<void> {
+    const no = (words: string) => refuse(words, 'link.invite.refused', { operationId: opId, partnerId: partner.id }, 409);
+    const ally = await allyRow(partner.id);
+    if (ally?.their_share?.operations !== true) throw no(NOT_ON_WORDS);
+    if (ally.held_why !== null) throw no(HELD_ALLY_WORDS);
+    if ((await sharedWith(partner)).filter((o) => !o.done).length >= ALLY_LIMITS.ops) throw no(`No more than ${ALLY_LIMITS.ops} open operations with one ally on myrsi.org.`);
+}
+
 async function sendInvite(opId: string, r: Ready, partner: PartnerRow): Promise<void> {
+    if (isMyrsi(partner)) return markOperations(partner.id, opId);
     try {
         const version = await versionNow(opId);
         const snapshot = await snapshotFor(r, partner, { peer_id: partner.id, accepted: false, invited_at: nowIso(), accepted_at: null });
@@ -165,7 +187,11 @@ async function tellTakenBack(partnerId: string, opIds: readonly string[], call: 
     over = true;
     if (told < opIds.length) log.warn('a partner was not told of every operation we took back', { partnerId, told, of: opIds.length });
 }
-const tellPaired = (partnerId: string, opIds: readonly string[]): Promise<void> => tellTakenBack(partnerId, opIds, (opId) => callPartner(partnerId, REVOKE_PATH, revokeCall(opId)));
+async function tellPaired(partnerId: string, opIds: readonly string[]): Promise<void> {
+    // The list says it: what is not on it is gone
+    if (opIds.length > 0 && await onMyrsi(partnerId)) return markOperations(partnerId, null);
+    await tellTakenBack(partnerId, opIds, (opId) => callPartner(partnerId, REVOKE_PATH, revokeCall(opId)));
+}
 /** The same over a line kept from before the partnership ended. */
 export const tellParted = (partnerId: string, opIds: readonly string[], line: Line | null): Promise<void> =>
     line ? tellTakenBack(partnerId, opIds, (opId) => reach(line.origin, REVOKE_PATH, { ...revokeCall(opId), key: line.key })) : Promise.resolve();
@@ -197,7 +223,7 @@ export async function takeBackAboveCeiling(partnerId: string): Promise<void> {
     const back: string[] = [];
     for (const row of await operationsWith(partnerId)) {
         const r = await readied(row.operation_id);
-        const held = r && partner ? heldFrom(r.op, r.stays, r.ceiling, partner, row.accepted) : 'clearance';
+        const held = r && partner ? heldFrom(r.op, r.stays, r.ceiling, partner, seesDraft(partner, row.accepted)) : 'clearance';
         if (!held || held === 'draft') continue;
         await dropPlace(row.operation_id, partnerId);
         back.push(row.operation_id);
@@ -214,7 +240,7 @@ export async function operationsSwitchedOff(partnerId: string): Promise<void> {
 
 /** The org's own ceiling changed (the Intelligence sharing settings): every partner's operations are looked at again. */
 export async function ourCeilingChanged(): Promise<void> {
-    const { data, error } = await supabase.from('alliance_peers').select('id').eq('organization_id', ORG).eq('status', 'Active').order('id', { ascending: true }).limit(200);
+    const { data, error } = await supabase.from('alliance_peers').select('id').eq('organization_id', ORG).eq('status', 'Active').order('id', { ascending: true }).limit(400);
     handleSupabaseError({ error, message: 'The partners could not be read' });
     await Promise.all((data ?? []).map((p) => takeBackAboveCeiling(String(p.id)).catch((err: unknown) =>
         log.warn('a partner\'s operations were not looked at again', { partnerId: String(p.id), kind: err instanceof Error ? err.name : typeof err }))));
@@ -232,6 +258,8 @@ export async function clearPartner(partnerId: string): Promise<void> {
 // ── Sending changes ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type Push = 'status_change' | 'alert' | 'cancel' | 'full';
+/** Changes of one operation go to myrsi.org together. */
+const ALLY_PUSH_MS = 5_000;
 
 /**
  * The operation as it stands to every partner that accepted. A partner that is down is left out: it asks for what it missed when it
@@ -240,9 +268,13 @@ type Push = 'status_change' | 'alert' | 'cancel' | 'full';
 export async function pushToPartners(opId: string, event: Push): Promise<void> {
     const must = event !== 'full';
     if (must) cancelSettle(`op:${opId}`);
-    const links = (await linksOf(opId)).filter((l) => l.accepted);
+    const all = await linksOf(opId);
+    if (all.length === 0) return;
+    const partners = await partnersOf(all.map((l) => l.peer_id));
+    // Those on myrsi.org are told by their next call, asked and accepted alike
+    for (const p of partners.values()) if (isMyrsi(p) && takesOperations(p)) await markOperations(p.id, event === 'cancel' ? null : opId, must ? 0 : ALLY_PUSH_MS);
+    const links = all.filter((l) => l.accepted && !isMyrsi(partners.get(l.peer_id) ?? {}));
     if (links.length === 0) return;
-    const partners = await partnersOf(links.map((l) => l.peer_id));
     // The version first: a change saved while the operation is read raises it again
     const version = await versionNow(opId);
     const r = event === 'cancel' ? null : await readied(opId);
@@ -283,7 +315,7 @@ export async function operationChanged(opId: string, change: OpChange): Promise<
         const partners = await partnersOf(links.map((l) => l.peer_id));
         for (const l of links.filter((x) => !x.accepted)) {
             const partner = partners.get(l.peer_id);
-            if (r && takesOperations(partner) && !heldFrom(r.op, r.stays, r.ceiling, partner, false)) await sendInvite(opId, r, partner);
+            if (r && takesOperations(partner) && !isMyrsi(partner) && !heldFrom(r.op, r.stays, r.ceiling, partner, false)) await sendInvite(opId, r, partner);
         }
     } catch (err) {
         log.warn('a change was not offered to partners', { operationId: opId, change, kind: err instanceof Error ? err.name : typeof err });
@@ -307,7 +339,7 @@ async function placeOf(opId: string, partner: CallingPartner): Promise<Link> {
     if (!data) throw new NotTheirs();
     return data as Link;
 }
-const asRow = (p: CallingPartner): PartnerRow => ({ id: p.id, channels: p.channels, outbound_max_clearance: p.outboundMaxClearance, sync_health: null, status: 'Active', label: '', peer_org_name: null });
+const asRow = (p: CallingPartner): PartnerRow => ({ id: p.id, base_url: '', channels: p.channels, outbound_max_clearance: p.outboundMaxClearance, sync_health: null, status: 'Active', label: '', peer_org_name: null });
 
 export async function operationFor(rawId: unknown, partner: CallingPartner, since?: number): Promise<Record<string, unknown>> {
     const opId = operationIdOf(rawId);
@@ -319,10 +351,10 @@ export async function operationFor(rawId: unknown, partner: CallingPartner, sinc
     return { v: 1, op_id: opId, version, snapshot: r ? await snapshotFor(r, asRow(partner), link) : null };
 }
 
-/** Everything this partner is on, in one answer: it finds what it missed by comparing. */
-export async function manifestFor(partner: CallingPartner): Promise<{ v: 1; fetchedAt: string; accepted: Record<string, number>; invited: string[] }> {
-    const out = { v: 1 as const, fetchedAt: nowIso(), accepted: {} as Record<string, number>, invited: [] as string[] };
-    if (partner.channels.operations !== true) return out;
+interface SharedOp { id: string; version: number; accepted: boolean; done: boolean }
+/** Every operation this partner is on and is sent as it stands, the newest invitation first. */
+async function sharedWith(partner: PartnerRow): Promise<SharedOp[]> {
+    const out: SharedOp[] = [];
     const { data, error } = await supabase.from('operation_federated_orgs')
         .select('operation_id, accepted, operation:operations!inner(joint_version, clearance_level, is_special, status, limiting_markers:operation_limiting_markers(marker:security_limiting_markers(sync_restricted)))')
         .eq('organization_id', ORG).eq('peer_id', partner.id).order('id', { ascending: false }).limit(1000);
@@ -333,12 +365,63 @@ export async function manifestFor(partner: CallingPartner): Promise<{ v: 1; fetc
         const op = Array.isArray(row.operation) ? row.operation[0] : row.operation;
         if (!op) continue;
         const stays = (op.limiting_markers ?? []).some((m) => m.marker?.sync_restricted !== false);
-        const held = heldFrom({ isSpecial: op.is_special === true, clearanceLevel: op.clearance_level ?? 0, status: op.status as HydratedOperation['status'] }, stays, ceiling, asRow(partner), row.accepted);
-        if (held) continue;
-        if (row.accepted) out.accepted[row.operation_id] = op.joint_version ?? 0;
-        else out.invited.push(row.operation_id);
+        const held = heldFrom({ isSpecial: op.is_special === true, clearanceLevel: op.clearance_level ?? 0, status: op.status as HydratedOperation['status'] }, stays, ceiling, partner, seesDraft(partner, row.accepted));
+        if (!held) out.push({ id: row.operation_id, version: op.joint_version ?? 0, accepted: row.accepted, done: op.status === 'Concluded' });
     }
     return out;
+}
+/** Everything this partner is on, in one answer: it finds what it missed by comparing. */
+export async function manifestFor(partner: CallingPartner): Promise<{ v: 1; fetchedAt: string; accepted: Record<string, number>; invited: string[] }> {
+    const out = { v: 1 as const, fetchedAt: nowIso(), accepted: {} as Record<string, number>, invited: [] as string[] };
+    if (partner.channels.operations !== true) return out;
+    for (const o of await sharedWith(asRow(partner))) if (o.accepted) out.accepted[o.id] = o.version; else out.invited.push(o.id);
+    return out;
+}
+/** The same for an org on myrsi.org, with one plan as it is sent. */
+type AllyPartner = Pick<PartnerRow, 'id' | 'channels' | 'outbound_max_clearance'>;
+const asAlly = (p: AllyPartner): PartnerRow => ({ ...p, base_url: 'myrsi:', sync_health: null, status: 'Active', label: '', peer_org_name: null });
+export async function listForAlly(p: AllyPartner): Promise<Array<{ op: string; version: number }>> {
+    if (channelsOf(p.channels).operations !== true) return [];
+    const all = await sharedWith(asAlly(p));
+    return [...all.filter((o) => !o.done), ...all.filter((o) => o.done)].slice(0, ALLY_LIMITS.ops).map((o) => ({ op: o.id.toLowerCase(), version: Math.max(1, o.version) }));
+}
+/** `names`: the members of ours it names. */
+export async function planForAlly(rawId: string, p: AllyPartner): Promise<{ version: number; snapshot: Record<string, unknown>; names: number[] } | null> {
+    try {
+        const opId = operationIdOf(rawId);
+        const link = await placeOf(opId, callerOf(p));
+        // The version first: a change saved while the operation is read raises it again
+        const version = await versionNow(opId);
+        const r = version === null ? null : await readied(opId);
+        let names: number[] = [];
+        const snapshot = r && await snapshotFor(r, asAlly(p), link, (ids) => { names = ids; });
+        return snapshot && version !== null ? { version: Math.max(1, version), snapshot, names } : null;
+    } catch (err) {
+        if (err instanceof NotTheirs || err instanceof Malformed) return null;
+        throw err;
+    }
+}
+export const callerOf = (p: AllyPartner): CallingPartner => ({ id: p.id, channels: channelsOf(p.channels), outboundMaxClearance: p.outbound_max_clearance ?? 0 });
+
+/** Their people on an operation of ours: the whole list, in place of the one before. The same list again changes nothing. */
+export async function peopleOfAlly(rawId: string, partner: CallingPartner, people: ReadonlyArray<{ ref: string; name: string; ship: string | null; answer: string; ready: boolean }>): Promise<void> {
+    const opId = operationIdOf(rawId);
+    if (!(await placeOf(opId, partner)).accepted) throw new NotTheirs();
+    const had = new Map((await guestRows(opId, partner.id)).map((g) => [g.remote_user_handle, g]));
+    const said = people.slice(0, GUESTS_MAX).map((p) => ({ remote_user_handle: p.ref, display_name: nameFrom(p.name) || null, ship_text: stripHtmlSingleLine(p.ship, 200) || null, rsvp_status: answerOf(p.answer), is_ready: p.ready }));
+    const changed = said.filter((s) => { const g = had.get(s.remote_user_handle); return !g || g.display_name !== s.display_name || g.ship_text !== s.ship_text || g.rsvp_status !== s.rsvp_status || g.is_ready !== s.is_ready; });
+    const names = new Set(said.map((s) => s.remote_user_handle));
+    const left = [...had.keys()].filter((ref) => !names.has(ref));
+    if (changed.length + left.length === 0) return;
+    if (changed.length > 0) {
+        const { error } = await supabase.from('operation_allied_participants').upsert(changed.map((s) => ({ organization_id: ORG, operation_id: opId, peer_id: partner.id, avatar_url: null, role: null, updated_at: nowIso(), ...s })), { onConflict: 'operation_id,peer_id,remote_user_handle' });
+        handleSupabaseError({ error, message: 'Their people were not saved' });
+    }
+    for (let i = 0; i < left.length; i += 50) {
+        const { error } = await supabase.from('operation_allied_participants').delete().eq('organization_id', ORG).eq('operation_id', opId).eq('peer_id', partner.id).in('remote_user_handle', left.slice(i, i + 50));
+        handleSupabaseError({ error, message: 'Their people were not taken off' });
+    }
+    operationsChanged();
 }
 
 export async function acceptedBy(rawId: unknown, partner: CallingPartner): Promise<Record<string, unknown>> {
@@ -407,7 +490,7 @@ export async function guestsOn(opId: string): Promise<LinkOpGuest[]> {
     const [partners, people, r] = await Promise.all([partnersOf(links.map((l) => l.peer_id)), guestRows(opId), readied(opId)]);
     return links.filter((l) => partners.get(l.peer_id)?.status === 'Active').map((l) => {
         const p = partners.get(l.peer_id)!;
-        const held = !takesOperations(p) ? NOT_ON_WORDS : r ? HELD_WORDS[heldFrom(r.op, r.stays, r.ceiling, p, l.accepted) as Held] ?? null : null;
+        const held = !takesOperations(p) ? NOT_ON_WORDS : r ? HELD_WORDS[heldFrom(r.op, r.stays, r.ceiling, p, seesDraft(p, l.accepted)) as Held] ?? null : null;
         return {
             partnerId: l.peer_id, partnerName: nameOf(p), partnerTheirName: theirNameOf(p), accepted: l.accepted, invitedAt: l.invited_at, held,
             people: people.filter((g) => g.peer_id === l.peer_id).map((g) => ({

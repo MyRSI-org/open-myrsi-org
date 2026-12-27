@@ -31,7 +31,7 @@ export default function MotionCard() {
     return (
         <SettingsCard title="Motion" data-testid="settings-motion">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                <p className="min-w-0 flex-1 text-[12.5px] leading-[1.5] text-mute">On this device.</p>
+                <p className="min-w-0 flex-1 text-[12.5px] leading-[1.5] text-mute">This device only</p>
                 <Segmented
                     label="Motion"
                     size="sm"

@@ -60,7 +60,7 @@ describe('a Learning Manager\'s act, never an instructor\'s', () => {
 
     it('an instructor\'s update_course still refuses a delivery, writing nothing', async () => {
         course().status = 'draft';
-        await expect(academy.updateCourse(ORG, C1, U.instructor, false, { delivery: 'self_paced' })).rejects.toThrow(/cannot be changed here/);
+        await expect(academy.updateCourse(ORG, C1, U.instructor, false, { delivery: 'self_paced' })).rejects.toThrow(/Only a Learning Manager can change the format/);
         noCourseWrite();
         expect(world.rpcCalls).toEqual([]);
     });
@@ -93,20 +93,20 @@ describe('refused once anyone has enrolled or asked (DELIVERY_LOCKED)', () => {
     it('an enrolment on any run, a withdrawn one too', async () => {
         t().academy_enrollments.push(enrolment('e1', U.student, { status: 'withdrawn' }));
         t().academy_sessions[0].status = 'cancelled';
-        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'DELIVERY_LOCKED', 'People have enrolled, so how this course runs is locked.');
+        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'DELIVERY_LOCKED', 'The format is locked once members have enrolled.');
         expect(course().delivery).toBe('cohort');
     });
 
     it('an ask, in any state', async () => {
         t().academy_enrollment_requests.push({ id: 'rq1', organization_id: ORG, session_id: S1, student_id: U.student, status: 'denied' });
-        await refused(setCourseDelivery(ORG, C1, 'assessment', U.manager), 'DELIVERY_LOCKED', 'People have enrolled, so how this course runs is locked.');
+        await refused(setCourseDelivery(ORG, C1, 'assessment', U.manager), 'DELIVERY_LOCKED', 'The format is locked once members have enrolled.');
         expect(course().delivery).toBe('cohort');
     });
 
     it('the race: a seat claimed after every read the writer made still locks it (the function\'s verdict, under its lock)', async () => {
         t().academy_sessions[0].status = 'cancelled';
         world.beforeSetDelivery = () => { t().academy_enrollments.push(enrolment('e-raced', U.student2)); };
-        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'DELIVERY_LOCKED', 'People have enrolled, so how this course runs is locked.');
+        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'DELIVERY_LOCKED', 'The format is locked once members have enrolled.');
         expect(course().delivery).toBe('cohort');
         expect(t().academy_sessions.filter((s) => s.is_implicit)).toEqual([]);
     });
@@ -136,7 +136,7 @@ describe('the implicit run: made and removed by the function', () => {
 describe('the function\'s other refusals, in words', () => {
     it('to an assessment while a module exists', async () => {
         course().status = 'draft';
-        await refused(setCourseDelivery(ORG, C1, 'assessment', U.manager), 'DELIVERY_HAS_MODULES', 'An assessment has no lessons. Remove the modules first.');
+        await refused(setCourseDelivery(ORG, C1, 'assessment', U.manager), 'DELIVERY_HAS_MODULES', "Assessment-only courses can't have lessons. Remove the modules first.");
     });
 
     it('to self-paced while a dated run is not cancelled', async () => {
@@ -147,7 +147,7 @@ describe('the function\'s other refusals, in words', () => {
 
     it('in review: frozen, the function never called', async () => {
         course().status = 'pending_approval';
-        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'COURSE_IN_REVIEW', 'Editing is frozen until a Learning Manager decides.');
+        await refused(setCourseDelivery(ORG, C1, 'self_paced', U.manager), 'COURSE_IN_REVIEW', 'Editing is locked while the course is in review.');
         expect(world.rpcCalls).toEqual([]);
     });
 });

@@ -9,7 +9,7 @@ import type { EncounterContext } from '../../intel/collection/LogSightingModal';
 export function opEncounterContext(op: Pick<HydratedOperation, 'locationText' | 'location'>, occurredAt?: string | null): EncounterContext {
     const where = (op.locationText ?? '').trim() || op.location?.name?.trim() || '';
     return {
-        ...(where ? { place: { text: where }, placeFrom: occurredAt ? 'From the op you were on' : 'From the op you are on' } : {}),
+        ...(where ? { place: { text: where }, placeFrom: occurredAt ? 'Last operation' : 'Current operation' } : {}),
         ...(occurredAt ? { occurredAt } : {}),
     };
 }

@@ -127,11 +127,11 @@ describe('a manager reads them whole, by role, ladder or office grant alike', ()
         expect(jobs.map((j) => j.status)).toEqual(['Open', 'Filled', 'Closed', 'Open', 'Draft']);
         expect(jobs.every((j) => j.description === BRIEF)).toBe(true);
         expect(jobs.find((j) => j.id === POSITIONED)?.inheritedRequirements).toEqual(expect.objectContaining({ state: 'ok' }));
-        expect(n).toBe(12); // was 12
+        expect(n).toBe(11); // the positions' requirements are one statement: their count rides the page
         const draft = await statements(() => hr.getJobPostingDetail(ORG, DRAFT, who));
         expect(draft.answer).toEqual(jobs.find((j) => j.id === DRAFT));
         const positioned = await statements(() => hr.getJobPostingDetail(ORG, POSITIONED, who));
-        expect(positioned.n).toBe(4); // was 4
+        expect(positioned.n).toBe(3); // the same one statement
     });
 
     it('the three answer the same vacancies, byte for byte', async () => {

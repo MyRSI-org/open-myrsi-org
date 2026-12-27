@@ -23,7 +23,7 @@ import { MY_VOTE_WORDS } from '../legislation/billModel';
  * A motion's record page, read from the strict `gov_motion`, in the bill's shape: the crumbs-only PageBar with the status
  * chip (Raised, Voting, the result), the question in the serif, who raised it and who may vote, the turnout said once ("5 of
  * 7 have voted", in its box), and the result once decided; the rail carries Your vote (the bill's three buttons) and, for
- * gov:manage, Run this motion, both first on a phone, and there is no rail when neither is there. A SECRET motion never
+ * gov:manage, Officer actions, both first on a phone, and there is no rail when neither is there. A SECRET motion never
  * shows a tally or the viewer's own choice before it is decided, and its booth carries the honest secrecy line. gov:manage
  * opens the vote (1 to 72 hours), concludes it and cancels it; the member who raised it withdraws it before voting opens.
  * The ONE 404 leaves for the list with a notice; any other failure is said in place; a re-read that fails after a write
@@ -62,15 +62,15 @@ export default function MotionRecordPage({ motionId, crumbs, icon, bodyClassName
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={6} label="Loading the motion" className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={6} label="Loading motion" className="py-2" />}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="motion-unavailable">
-                            <Unavailable words="This motion couldn't be read." onRetry={() => { void reload(); }} />
+                            <Unavailable words="Couldn't load motion" onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {record && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid="motion-stale" icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={"Couldn't refresh this motion. What you see may be out of date."}
+                            title={"Couldn't refresh. This may be out of date."}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {record && <MotionRecord record={record} onChanged={after} />}
@@ -114,7 +114,7 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
             await fn();
             await onChanged();
         } catch (err) {
-            addToast('Nothing changed', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
+            addToast('No changes made', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
             // A refusal can mean the motion moved on in the meantime: read it again so the page stops offering what was refused.
             try { await onChanged(); } catch { /* the toast already says nothing changed */ }
         } finally {
@@ -128,19 +128,19 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
         }));
         // The owed vote is resolved quietly on the server: this tab asks for its own inbox again.
         if (res.ok) requestInboxRefresh();
-        else addToast('Your vote was not cast', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: res.words });
+        else addToast('Vote not cast', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: res.words });
     };
     const cancel = async () => {
-        const yes = await confirm({ title: 'Cancel this motion?', message: 'It is decided by nobody, and any vote cast on it no longer counts.', confirmText: 'Cancel motion', variant: 'danger' });
-        if (yes) await run(() => rpcAction('gov:cancel_motion', { motionId: m.id }), 'The motion was not cancelled. Try again.');
+        const yes = await confirm({ title: 'Cancel motion?', message: 'Votes already cast are discarded.', confirmText: 'Cancel motion', variant: 'danger' });
+        if (yes) await run(() => rpcAction('gov:cancel_motion', { motionId: m.id }), 'Motion not cancelled. Try again.');
     };
     const withdraw = async () => {
-        const yes = await confirm({ title: 'Withdraw this motion?', message: 'It comes off the floor and is never voted on. It stays on the record as withdrawn.', confirmText: 'Withdraw motion', variant: 'danger' });
-        if (yes) await run(() => rpcAction('gov:withdraw_motion', { motionId: m.id }), 'The motion was not withdrawn. Try again.');
+        const yes = await confirm({ title: 'Withdraw motion?', message: "It stays on record as withdrawn and can't be voted on.", confirmText: 'Withdraw motion', variant: 'danger' });
+        if (yes) await run(() => rpcAction('gov:withdraw_motion', { motionId: m.id }), 'Motion not withdrawn. Try again.');
     };
     const conclude = async () => {
-        const yes = await confirm({ title: 'Conclude the vote?', message: 'The count is taken now: more for than against passes it.', confirmText: 'Conclude', variant: 'info' });
-        if (yes) await run(() => rpcAction('gov:conclude_motion', { motionId: m.id }), 'The vote was not concluded. Try again.');
+        const yes = await confirm({ title: 'Conclude vote?', message: 'Votes are counted now. A simple majority passes it.', confirmText: 'Conclude', variant: 'info' });
+        if (yes) await run(() => rpcAction('gov:conclude_motion', { motionId: m.id }), 'Vote not concluded. Try again.');
     };
 
     const closesWords = m.status === 'Voting' && m.closesAt ? (closed ? 'Voting has closed' : `Closes ${fmt(m.closesAt)}`) : null;
@@ -154,8 +154,8 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
             <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`motion-vote-${m.id}`}>{verbs.voteAs ? `Your vote · ${verbs.voteAs}` : 'Your vote'}</MonoLabel>
             {verbs.vote ? (
                 <>
-                    <p className="mt-2 text-[13px] text-ink-2">One vote, cast once.</p>
-                    <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Cast your vote">
+                    <p className="mt-2 text-[13px] text-ink-2">Votes can't be changed.</p>
+                    <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Cast vote">
                         <ActionButton variant="ok" className="max-md:min-h-11" disabled={busy} onClick={() => { void vote('for'); }} data-testid="motion-vote-for">For</ActionButton>
                         <ActionButton variant="danger" className="max-md:min-h-11" disabled={busy} onClick={() => { void vote('against'); }} data-testid="motion-vote-against">Against</ActionButton>
                         <ActionButton variant="ghost" className="max-md:min-h-11" disabled={busy} onClick={() => { void vote('abstain'); }} data-testid="motion-vote-abstain">Abstain</ActionButton>
@@ -166,7 +166,7 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                 <p className="mt-2 flex items-center gap-2 text-[13.5px] text-ink" data-testid="motion-my-vote">
                     <i className="fa-solid fa-circle-check text-ok" aria-hidden="true" />
                     {/* A secret motion never carries the choice: only that the viewer voted. */}
-                    {!m.isSecretBallot && me.myVote ? MY_VOTE_WORDS[me.myVote] : "You've voted."}
+                    {!m.isSecretBallot && me.myVote ? MY_VOTE_WORDS[me.myVote] : "Voted"}
                 </p>
             )}
         </section>
@@ -174,22 +174,22 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
 
     const manage = hasManage ? (
         <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="motion-manage">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">{runs ? 'Run this motion' : 'Your motion'}</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">{runs ? 'Officer actions' : 'Actions'}</MonoLabel>
             {verbs.openVote && (
                 <div className="mt-3 flex flex-col gap-2">
-                    <Field label="The vote runs for">
+                    <Field label="Voting period">
                         <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))} disabled={held}>
                             {VOTE_HOURS.map((h) => <option key={h} value={h}>{hoursWords(h)}</option>)}
                         </Select>
                     </Field>
                     <ActionButton size="sm" className="self-start max-md:min-h-11" disabled={held} data-testid="motion-vote-open"
-                        onClick={() => { void run(() => rpcAction('gov:start_motion_vote', { motionId: m.id, durationHours: hours }), 'The vote did not open. Try again.'); }}>
-                        Open the vote
+                        onClick={() => { void run(() => rpcAction('gov:start_motion_vote', { motionId: m.id, durationHours: hours }), 'Vote not opened. Try again.'); }}>
+                        Open vote
                     </ActionButton>
                 </div>
             )}
             {verbs.conclude && (
-                <ActionButton size="sm" className="mt-3 max-md:min-h-11" disabled={held} onClick={() => { void conclude(); }} data-testid="motion-conclude">Conclude the vote</ActionButton>
+                <ActionButton size="sm" className="mt-3 max-md:min-h-11" disabled={held} onClick={() => { void conclude(); }} data-testid="motion-conclude">Conclude vote</ActionButton>
             )}
             {verbs.withdraw && (
                 <ActionButton variant="ghost" size="sm" className="mt-3 max-md:min-h-11" disabled={held} icon={<i className="fa-solid fa-arrow-rotate-left text-[11px]" aria-hidden="true" />} onClick={() => { void withdraw(); }} data-testid="motion-withdraw">Withdraw motion</ActionButton>
@@ -208,7 +208,7 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
         <div className={cx('grid gap-5', rail && 'lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start')} data-testid="motion-record" data-motion-status={m.status} data-secret={m.isSecretBallot ? '' : undefined} data-rail={rail ? '' : undefined}>
             {/* What the viewer came to do comes first on a phone; from lg it is the rail beside the question. */}
             {rail && (
-                <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1" aria-label="Your part in this motion">
+                <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1" aria-label="Actions">
                     {booth}
                     {manage}
                 </aside>
@@ -223,12 +223,12 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                     )}
                 </div>
                 <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
-                    <StepRail variant="passage" label="Where this motion stands" steps={passage.steps} current={passage.current} done={passage.done} />
+                    <StepRail variant="passage" label="Motion stage" steps={passage.steps} current={passage.current} done={passage.done} />
                     <p className="font-serif text-[21px] font-semibold leading-snug text-ink sm:text-[23px]" data-testid="motion-title">{m.title}</p>
                     {m.description && typeof m.description === 'object' && (m.description as { type?: unknown }).type ? (
                         <div className="font-serif text-[15px] leading-[1.6] text-ink-2"><WikiEditor content={m.description} editable={false} /></div>
                     ) : typeof m.description === 'string' && m.description.trim() ? (
-                        <p className="whitespace-pre-wrap font-serif text-[15px] leading-[1.6] text-ink-2">{m.description}</p>
+                        <p className="max-w-[46rem] whitespace-pre-wrap font-serif text-[15px] leading-[1.6] text-ink-2">{m.description}</p>
                     ) : null}
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-mute" data-testid="motion-provenance">
                         <span>{`Raised by ${m.createdBy?.name ?? 'a former member'} · ${fmt.date(m.createdAt)}`}</span>
@@ -237,7 +237,7 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                     </p>
 
                     {m.status === 'Voting' && m.flaggedAt && canManage && (
-                        <Banner tone="warn" variant="boxed" icon={<i className="fa-solid fa-triangle-exclamation" />} title="Its vote time ran out" data-testid="motion-flag">
+                        <Banner tone="warn" variant="boxed" icon={<i className="fa-solid fa-triangle-exclamation" />} title="Voting period ended" data-testid="motion-flag">
                             Conclude or cancel it.
                         </Banner>
                     )}
@@ -246,14 +246,14 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                     {m.status === 'Voting' && (
                         <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel px-4 py-4 sm:flex-row sm:items-center sm:gap-6" data-testid="motion-turnout">
                             {record.voted?.state === 'unavailable' ? (
-                                <Unavailable words="Who has voted couldn't be counted." />
+                                <Unavailable words="Couldn't load the voter count" />
                             ) : (
                                 <>
                                     <div className="shrink-0">
                                         <p className="font-mono text-[26px] font-semibold tabular-nums text-ink" aria-hidden="true" data-testid="motion-turnout-words">
                                             {record.voted?.state === 'ok' ? (record.voted.data.of !== null ? `${record.voted.data.count} of ${record.voted.data.of}` : String(record.voted.data.count)) : ''}
                                         </p>
-                                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-mute" aria-hidden="true">have voted</p>
+                                        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-mute" aria-hidden="true">voted</p>
                                         <p className="sr-only">{turnout}</p>
                                     </div>
                                     <div className="flex min-w-0 flex-1 flex-col gap-2 sm:border-l sm:border-line-2 sm:pl-6">
@@ -263,7 +263,7 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                                         {record.voted?.state === 'ok' && record.voted.data.of !== null && record.voted.data.of > 0 && (
                                             <LevelBar share held={record.voted.data.count} level={record.voted.data.of} words="none" aria-hidden="true" data-testid="motion-turnout-bar" />
                                         )}
-                                        {m.isSecretBallot && <p className="font-mono text-[10.5px] uppercase leading-[1.5] tracking-[0.08em] text-mute" data-testid="motion-hidden">Result hidden until the vote closes</p>}
+                                        {m.isSecretBallot && <p className="font-mono text-[10.5px] uppercase leading-[1.5] tracking-[0.08em] text-mute" data-testid="motion-hidden">Results hidden until voting closes</p>}
                                         {!m.isSecretBallot && m.tally && <TallyLine tally={m.tally} />}
                                     </div>
                                 </>
@@ -274,13 +274,13 @@ function MotionRecord({ record, onChanged }: { record: GovMotionRecord; onChange
                     {/* The result, once decided: it appears, it never counts up. */}
                     {decided && (
                         <div className="flex flex-col gap-3 rounded-xl border border-line bg-well px-4 py-4" data-testid="motion-result">
-                            <p className={cx('text-[15px] font-semibold', m.status === 'Passed' ? 'text-ok' : 'text-risk')}>{m.status === 'Passed' ? 'The motion passed' : 'The motion failed'}</p>
-                            {m.tally ? <ResultBars tally={m.tally} /> : <Unavailable words="The count couldn't be read." />}
+                            <p className={cx('text-[15px] font-semibold', m.status === 'Passed' ? 'text-ok' : 'text-risk')}>{m.status === 'Passed' ? 'Passed' : 'Failed'}</p>
+                            {m.tally ? <ResultBars tally={m.tally} /> : <Unavailable words="Couldn't load results" />}
                             {m.concludedAt && <p className="text-[12px] text-mute">{`Decided ${fmt(m.concludedAt)}`}</p>}
                         </div>
                     )}
-                    {m.status === 'Cancelled' && <p className="text-[13.5px] text-mute" data-testid="motion-cancelled">This motion was cancelled. Nothing was decided.</p>}
-                    {m.status === 'Withdrawn' && <p className="text-[13.5px] text-mute" data-testid="motion-withdrawn">The member who raised this motion withdrew it before voting opened.</p>}
+                    {m.status === 'Cancelled' && <p className="text-[13.5px] text-mute" data-testid="motion-cancelled">Cancelled</p>}
+                    {m.status === 'Withdrawn' && <p className="text-[13.5px] text-mute" data-testid="motion-withdrawn">Withdrawn before voting opened</p>}
                 </div>
             </article>
         </div>

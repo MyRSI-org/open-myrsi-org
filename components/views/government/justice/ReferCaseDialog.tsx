@@ -26,7 +26,7 @@ import {
 } from './referModel';
 
 /**
- * Refer a case (24r as the form's copy): a page of its own in three numbered steps. 1 the kind: only the kinds this
+ * Refer case (24r as the form's copy): a page of its own in three numbered steps. 1 the kind: only the kinds this
  * referrer may bring from here (a dispute with another member; from a seat with a power.
  *     a challenge to an order or an election, and removal from office while the court hears it). Contested conduct comes
  *     from People Ops, said once.
@@ -34,7 +34,7 @@ import {
  *     serif field, the four things the court may never do, and the attestation: "This is about conduct in the game", with
  *     the route for something outside it (People Ops' Open a case for an officer, else "Tell a People Ops officer").
  *   3 the bench: the server's forecast (`gov:preview_case`) or its refusal, in its words.
- * Refer the case sends `gov:refer_case`; every refusal comes back in the server's words with the page left open. The
+ * Refer case sends `gov:refer_case`; every refusal comes back in the server's words with the page left open. The
  * page decides nothing: the server reads the basis, the people and the bench again.
  */
 export interface ReferCaseDialogProps {
@@ -46,12 +46,12 @@ export interface ReferCaseDialogProps {
     bodyClassName?: string;
     /** The case it opened (its record opens next). */
     onReferred: (caseId: string) => void;
-    /** People Ops' Open a case, for an officer (the attestation's route); null: the words "Tell a People Ops officer." */
+    /** People Ops' Open a case, for an officer (the attestation's route); null: the words "Contact a People Ops officer." */
     onPeopleOps: (() => void) | null;
 }
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error && err.message ? err.message : fallback);
-const CHECK_FAILED = "Couldn't check who can sit. Try again.";
+const CHECK_FAILED = "Couldn't load eligible judges. Try again.";
 
 type BenchState =
     | { at: string; status: 'ok'; preview: ReferPreview }
@@ -115,17 +115,17 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
         try {
             const opened = landReferResult(await rpcAction('gov:refer_case', { ...referInput(kind, picked), allegation: text, inGame: true }));
             if (!opened) throw new Error("The case may not have opened. Check Cases before referring it again.");
-            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: 'The bench is drawn and the parties are told.' });
+            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: 'Bench drawn. The parties are notified.' });
             onReferred(opened.caseId);
         } catch (err) {
-            setSendError(messageOf(err, "That didn't go through. Try again."));
+            setSendError(messageOf(err, "Not saved. Try again."));
         } finally {
             setBusy(false);
         }
     };
 
     const dirty = allegation.trim() !== '' || target !== null;
-    const askDiscard = useCallback(() => confirm({ title: 'Discard this case?', message: 'What you wrote is not kept.', confirmText: 'Discard' }), [confirm]);
+    const askDiscard = useCallback(() => confirm({ title: 'Discard case?', message: 'Your text will be lost.', confirmText: 'Discard' }), [confirm]);
     const leave = useLeaveForm(dirty && !busy, askDiscard, onClose);
 
     return (
@@ -133,15 +133,15 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
             icon={icon}
             crumbs={crumbs}
             bodyClassName={bodyClassName}
-            title="Refer a case"
-            consequence="The bench is drawn when you refer it, and whoever the case names is told."
+            title="Refer case"
+            consequence="The bench is drawn on referral and named parties are notified."
             leave={leave}
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={() => { void leave(); }} data-testid="refer-cancel">Cancel</ActionButton>
                     <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="refer-submit">
-                        {busy ? 'Referring' : 'Refer the case'}
+                        {busy ? 'Referring' : 'Refer case'}
                     </ActionButton>
                 </>
             )}
@@ -149,10 +149,10 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
         >
             <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-8">
                 <div className="flex min-w-0 flex-col gap-7">
-                    <NumberedStep n={1} title="What kind of case" done={kind !== null}>
+                    <NumberedStep n={1} title="Case type" done={kind !== null}>
                         <ChoiceCard
                             name="refer-kind"
-                            legend="What kind of case"
+                            legend="Case type"
                             hideLegend
                             columns={1}
                             options={kinds.map((k) => ({
@@ -166,13 +166,13 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
                             onChange={chooseKind}
                         />
                         {/* A seat is what brings more than a dispute: with the offices not read, what is offered is not all there is. */}
-                        {governmentConfig === null && <Unavailable what="the offices" onRetry={() => { void refreshGovernment(); }} className="mt-2.5" data-testid="refer-offices-unread" />}
+                        {governmentConfig === null && <Unavailable what="offices" onRetry={() => { void refreshGovernment(); }} className="mt-2.5" data-testid="refer-offices-unread" />}
                         <p className="mt-2.5 text-[12.5px] leading-[1.5] text-mute" data-testid="refer-conduct-from">{CONDUCT_FROM_WORDS}</p>
                     </NumberedStep>
 
-                    <NumberedStep n={2} title="Who or what, and what happened" done={!!picked && textOk && inGame}>
+                    <NumberedStep n={2} title="Subject and details" done={!!picked && textOk && inGame}>
                         {!kind
-                            ? <p className="text-[13px] text-mute">Choose the kind of case first.</p>
+                            ? <p className="text-[13px] text-mute">Select a case type first.</p>
                             : (
                                 <div className="flex flex-col gap-5">
                                     {kind === 'member_dispute' && (
@@ -188,11 +188,11 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
                                         <div className="flex flex-col gap-3">
                                             <ChoiceCard
                                                 name="refer-subject"
-                                                legend="What is challenged"
+                                                legend="Challenged"
                                                 legendStyle="label"
                                                 variant="chip"
                                                 chipCase="sentence"
-                                                options={[{ value: 'order', title: 'An order' }, { value: 'election', title: 'An election' }]}
+                                                options={[{ value: 'order', title: 'Order' }, { value: 'election', title: 'Election' }]}
                                                 value={subjectOn}
                                                 onChange={(v) => { setSubjectOn(v as 'order' | 'election'); setTarget(null); }}
                                             />
@@ -216,7 +216,7 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
                                         />
                                     )}
 
-                                    <Field label="What happened" required hint={`Say what happened in the game, in up to ${ALLEGATION_MAX} characters. The bench and the parties read it as written.`}>
+                                    <Field label="Allegation" required hint={`In-game events only. Up to ${ALLEGATION_MAX} characters. Shown to the bench and the parties.`}>
                                         <TextArea
                                             value={allegation}
                                             onChange={(e) => setAllegation(e.target.value)}
@@ -238,8 +238,8 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
                                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-2 pt-2.5 text-[12.5px] text-mute" data-testid="refer-outside">
                                             <span>{`${OUTSIDE_GAME_WORDS}?`}</span>
                                             {onPeopleOps
-                                                ? <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onPeopleOps} data-testid="refer-people-ops">Open a People Ops case</ActionButton>
-                                                : <span className="text-ink-2">Tell a People Ops officer.</span>}
+                                                ? <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onPeopleOps} data-testid="refer-people-ops">Open People Ops case</ActionButton>
+                                                : <span className="text-ink-2">Contact a People Ops officer.</span>}
                                         </div>
                                     </div>
                                 </div>
@@ -248,8 +248,8 @@ export default function ReferCaseDialog({ onClose, onReferred, onPeopleOps, crum
 
                     <NumberedStep n={3} title="The bench" done={forecast !== null}>
                         <div aria-live="polite" data-testid="refer-bench">
-                            {!picked && <p className="text-[13px] text-mute">Once you choose who or what it is about, the court checks who can sit.</p>}
-                            {checking && <BlockSkeleton rows={1} label="Checking who can sit" delay={SKELETON_DELAY_MS} />}
+                            {!picked && <p className="text-[13px] text-mute">Select a subject to check eligible judges.</p>}
+                            {checking && <BlockSkeleton rows={1} label="Checking eligible judges" delay={SKELETON_DELAY_MS} />}
                             {forecast !== null && (
                                 <p className="flex items-center gap-2 text-[13.5px] text-ink-2" data-testid="refer-forecast">
                                     <i className="fa-solid fa-shuffle text-[11px] text-faint" aria-hidden="true" />
@@ -287,7 +287,7 @@ function NeverList({ as: Tag = 'div', headingId, className, 'data-testid': testI
 }) {
     return (
         <Tag className={`min-w-0 flex-col gap-3 rounded-xl border border-risk/30 bg-risk/5 px-4 py-4 ${className}`} aria-labelledby={headingId} data-testid={testId}>
-            <MonoLabel as="h3" size="xs" tone="accent" weight="bold" id={headingId}>The court may never</MonoLabel>
+            <MonoLabel as="h3" size="xs" tone="accent" weight="bold" id={headingId}>Out of scope</MonoLabel>
             <ul className="flex flex-col gap-3">
                 {NEVER_LINES.map((l) => (
                     <li key={l.title} className="flex items-start gap-2.5">
@@ -328,18 +328,18 @@ function OrderPick({ value, onPick }: { value: string | null; onPick: (id: strin
     const state = answer && answer.for === key ? answer : { status: 'loading' as const };
     return (
         <div className="flex flex-col gap-2.5" data-testid="refer-order-pick">
-            <Field label="The order">
+            <Field label="Order">
                 <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number or title" maxLength={80} autoComplete="off" />
             </Field>
-            {state.status === 'loading' && <BlockSkeleton rows={4} label="Reading the orders" delay={SKELETON_DELAY_MS} />}
+            {state.status === 'loading' && <BlockSkeleton rows={4} label="Loading orders" delay={SKELETON_DELAY_MS} />}
             {state.status === 'error' && (
                 <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-mute">
-                    {"Couldn't read the orders."}
+                    {"Couldn't load orders"}
                     <ActionButton variant="link" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</ActionButton>
                 </p>
             )}
             {state.status === 'ok' && (state.rows.length === 0
-                ? <p className="text-[13px] text-mute">{asked ? 'No order matches that.' : 'No order has been issued.'}</p>
+                ? <p className="text-[13px] text-mute">{asked ? 'No results' : 'No orders'}</p>
                 : (
                     <ul className={LIST} role="radiogroup" aria-label="Orders">
                         {state.rows.map((o) => (
@@ -382,18 +382,18 @@ function ElectionPick({ value, onPick }: { value: number | null; onPick: (id: nu
     const state = answer && answer.for === key ? answer : { status: 'loading' as const };
     return (
         <div className="flex flex-col gap-2.5" data-testid="refer-election-pick">
-            <Field label="The election">
+            <Field label="Election">
                 <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title" maxLength={ELECTION_SEARCH_MAX} autoComplete="off" />
             </Field>
-            {state.status === 'loading' && <BlockSkeleton rows={4} label="Reading the elections" delay={SKELETON_DELAY_MS} />}
+            {state.status === 'loading' && <BlockSkeleton rows={4} label="Loading elections" delay={SKELETON_DELAY_MS} />}
             {state.status === 'error' && (
                 <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-mute">
-                    {"Couldn't read the elections."}
+                    {"Couldn't load elections"}
                     <ActionButton variant="link" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</ActionButton>
                 </p>
             )}
             {state.status === 'ok' && (state.rows.length === 0
-                ? <p className="text-[13px] text-mute">{asked ? 'No election matches that.' : 'No election has been called.'}</p>
+                ? <p className="text-[13px] text-mute">{asked ? 'No results' : 'No elections'}</p>
                 : (
                     <ul className={LIST} role="radiogroup" aria-label="Elections">
                         {state.rows.map((e) => (
@@ -422,9 +422,9 @@ function SeatPick({ seats, offices, members, value, onPick }: {
     const rows = seats.filter((s) => officeOf.has(s.positionId));
     return (
         <div className="flex flex-col gap-2.5" data-testid="refer-seat-pick">
-            <MonoLabel size="xs" tone="faint">Whose seat</MonoLabel>
+            <MonoLabel size="xs" tone="faint">Seat</MonoLabel>
             {rows.length === 0
-                ? <p className="text-[13px] text-mute">Nobody else holds a seat now.</p>
+                ? <p className="text-[13px] text-mute">No other seat holders</p>
                 : (
                     <ul className={LIST} role="radiogroup" aria-label="Seats">
                         {rows.map((s) => {

@@ -53,7 +53,7 @@ beforeEach(() => { Object.assign(w, { tables: {}, lock: null, fail: null, writes
 describe('the first-start work', () => {
     const ran: string[] = [];
     let broken: string | null = null;
-    const step = (id: string, must = true): FirstStep => ({ id, words: must ? `Part ${id}` : 'Notes for your members about what is new', must, run: async () => { ran.push(id); if (id === broken) throw new Error('no'); } });
+    const step = (id: string, must = true): FirstStep => ({ id, words: must ? `Part ${id}` : 'Release notices for members', must, run: async () => { ran.push(id); if (id === broken) throw new Error('no'); } });
     const steps = [step('a'), step('b'), step('note', false), step('c')];
     beforeEach(() => { ran.length = 0; broken = null; });
 
@@ -86,7 +86,7 @@ describe('which steps', () => {
         const wanted = UPLIFT_STEPS.filter((s) => !LEFT_OUT.has(s.id));
         expect(steps.map((s) => s.id).sort()).toEqual(['open.admin_rights', 'open.motion_voters', ...wanted.map((s) => s.id)].sort());
         expect(steps[0]).toMatchObject({ id: 'open.motion_voters', must: true });
-        for (const s of wanted.filter((x) => x.apply)) { const mine = steps.find((x) => x.id === s.id)!; expect(mine.must, s.id).toBe(s.id !== 'quartermaster.place_pins'); expect(mine.words, s.id).not.toMatch(/^Notes for/); }
+        for (const s of wanted.filter((x) => x.apply)) { const mine = steps.find((x) => x.id === s.id)!; expect(mine.must, s.id).toBe(s.id !== 'quartermaster.place_pins'); expect(mine.words, s.id).not.toMatch(/^Release notices/); }
         for (const id of LEFT_OUT) expect(UPLIFT_STEPS.some((s) => s.id === id), id).toBe(true);
     });
     it('one from v16 runs only what a later version adds', () => {
@@ -189,7 +189,7 @@ describe('the first admin', () => {
     });
     it('an admin who left does not count, and a read that failed is not "none"', async () => {
         w.tables.users = [{ organization_id: THE_ORG_ID, role_id: 4, deleted_at: 'x' }]; await expect(assertNoAdminYet(THE_ORG_ID)).resolves.toBeUndefined();
-        w.fail = 'read users'; await expect(assertNoAdminYet(THE_ORG_ID)).rejects.toThrow(/could not be checked/);
+        w.fail = 'read users'; await expect(assertNoAdminYet(THE_ORG_ID)).rejects.toThrow(/Couldn't check the claim/);
     });
     it('is made only where the licence was agreed to; the first agreement stands', async () => {
         await expect(assertLicenceAgreed(THE_ORG_ID)).rejects.toThrow(LICENCE_FIRST_WORDS);

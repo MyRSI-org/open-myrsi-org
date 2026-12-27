@@ -113,9 +113,9 @@ describe('a reader the rule admits finds the event, a cancelled one as the Cance
         const group = (await search(world, 'member')).groups.find((g) => g.kind === 'event');
         expect(group?.state).toBe('server');
         expect(group?.hits.map((x) => [x.id, x.title, x.sub, x.link, x.at, x.status ?? null])).toEqual([
-            [uuid(1462), 'Kestrel drill', 'Port Olisar · Everyone in the org', `?view=event-detail&event=${uuid(1462)}`, AT(22), 'Cancelled'],
-            [uuid(1460), 'Kestrel muster', 'Port Olisar · Everyone in the org', `?view=event-detail&event=${uuid(1460)}`, AT(20), null],
-            [uuid(1461), 'Race night', 'Kestrel Ring · Allies too', `?view=event-detail&event=${uuid(1461)}`, AT(21), null],
+            [uuid(1462), 'Kestrel drill', 'Port Olisar · Org', `?view=event-detail&event=${uuid(1462)}`, AT(22), 'Cancelled'],
+            [uuid(1460), 'Kestrel muster', 'Port Olisar · Org', `?view=event-detail&event=${uuid(1460)}`, AT(20), null],
+            [uuid(1461), 'Race night', 'Kestrel Ring · Org and allies', `?view=event-detail&event=${uuid(1461)}`, AT(21), null],
         ]);
     });
 

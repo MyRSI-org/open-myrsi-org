@@ -128,7 +128,7 @@ export default function JumpToDialog({ onClose, onNavigate }: { onClose: () => v
             ...nav.groups.flatMap(g => g.items.map(item => ({ item, group: g.label }))),
             ...nav.foot.map(item => ({ item, group: null })),
         ];
-        // A place with no sidebar row (External Tools) is found by its word, typed; it is never in the unfiltered list.
+        // A place with no sidebar row (External links) is found by its word, typed; it is never in the unfiltered list.
         const offSidebar = q ? visibleOffSidebarPlaces(ctx).map(item => ({ item, group: null })) : [];
         const navRows: Row[] = (q ? [...all, ...offSidebar].filter(r => navItemMatches(r.item, q)) : all)
             .map(r => ({ ...r, kind: 'nav' as const, id: `${listId}-${r.item.view}` }));
@@ -279,7 +279,7 @@ export default function JumpToDialog({ onClose, onNavigate }: { onClose: () => v
     };
 
     return (
-        <Modal open onClose={onClose} title="Jump to" size="confirm" consequence={<>Anywhere you can open.<span className="pointer-coarse:hidden" data-testid="jump-keys-hint"> ↑↓ to move, Enter to go.</span></>}>
+        <Modal open onClose={onClose} title="Jump to" size="confirm" consequence={<><span className="pointer-coarse:hidden" data-testid="jump-keys-hint">↑↓ to move, Enter to go.</span></>}>
             <Field label="Name, record or place">
                 <TextInput
                     type="text"
@@ -367,7 +367,7 @@ export default function JumpToDialog({ onClose, onNavigate }: { onClose: () => v
                         ) : (
                             <>
                                 <i className="fa-solid fa-camera-retro w-4 text-center text-dim text-[12px]" aria-hidden="true" />
-                                <span className="flex-1 min-w-0 truncate text-[13px]">Open the OnlyCitizens feed</span>
+                                <span className="flex-1 min-w-0 truncate text-[13px]">Open OnlyCitizens</span>
                             </>
                         )}
                     </li>
@@ -386,7 +386,7 @@ export default function JumpToDialog({ onClose, onNavigate }: { onClose: () => v
                 </div>
             )}
             {rows.length === 0 && (
-                <p role="status" className="px-3 py-3 text-[12.5px] text-mute">No destination matches.</p>
+                <p role="status" className="px-3 py-3 text-[12.5px] text-mute">No results</p>
             )}
         </Modal>
     );

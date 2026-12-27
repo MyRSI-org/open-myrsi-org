@@ -22,7 +22,7 @@ describe('the database refuses the browser roles', () => {
 
     it('nothing is granted to them, by the install or by the upgrade', () => {
         expect(handsOut('GRANT SELECT ON roles TO anon;')).toHaveLength(1);
-        for (const name of ['schema.sql', 'v16-upgrade.sql']) expect(handsOut(sqlOf(name)), name).toEqual([]);
+        for (const name of ['schema.sql', 'v16-upgrade.sql', 'update-16.1.sql']) expect(handsOut(sqlOf(name)), name).toEqual([]);
     });
 
     // The two files ask the database itself before they finish, and undo everything when one answer is wrong.
@@ -34,6 +34,17 @@ describe('the database refuses the browser roles', () => {
         for (const asked of ['relrowsecurity', 'has_table_privilege', 'has_any_column_privilege', 'has_sequence_privilege', 'has_function_privilege', 'supabase_realtime']) expect(check, asked).toContain(asked);
         expect(check).toMatch(/RAISE EXCEPTION 'The table "%" could still be read with the public key/);
         expect(check).toMatch(/RAISE EXCEPTION 'These functions are open to the wrong role/);
+    });
+
+    // The update of a database that is on the release before: its own tables, shut as the others are.
+    it('update-16.1.sql shuts every table and function it makes, and asks', () => {
+        const raw = readFileSync(join(process.cwd(), 'update-16.1.sql'), 'utf8').replace(/\r\n/g, '\n');
+        const named = (list: string): string[] => (new RegExp(`${list} constant text\\[\\] := '\\{([^}]*)\\}'`).exec(raw)?.[1] ?? '').split(',').sort();
+        const made = (what: RegExp): string[] => [...new Set([...raw.matchAll(what)].map((m) => m[1]))].sort();
+        expect(made(/^CREATE TABLE public\.(\w+)/gm).length).toBeGreaterThan(3);
+        expect(named('v_tables')).toEqual(made(/^CREATE TABLE public\.(\w+)/gm));
+        expect(named('v_functions')).toEqual(made(/^CREATE (?:OR REPLACE )?FUNCTION \w+\.(\w+)/gm));
+        for (const asked of ['relrowsecurity', 'has_table_privilege', 'has_function_privilege', 'supabase_realtime']) expect(raw.slice(raw.indexOf('checks its own work')), asked).toContain(asked);
     });
 
     it('and what is made later is not theirs either', () => {

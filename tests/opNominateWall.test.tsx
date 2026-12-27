@@ -100,7 +100,7 @@ describe('one operation per mount: a bell or a search link between two live wall
     const nominate = () => {
         fireEvent.click(nominateOn('Kael Drexler')!);
         const form = screen.getByTestId('nominate-form');
-        fireEvent.change(within(form).getByRole('textbox', { name: 'Why' }), { target: { value: 'Held the rear screen' } });
+        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Held the rear screen' } });
         fireEvent.click(within(form).getByRole('button', { name: 'Nominate' }));
     };
 
@@ -134,7 +134,7 @@ describe('the line of why', () => {
         fireEvent.click(nominateOn(name)!);
         return screen.getByTestId('nominate-form');
     };
-    const why = (form: HTMLElement, text: string) => fireEvent.change(within(form).getByRole('textbox', { name: 'Why' }), { target: { value: text } });
+    const why = (form: HTMLElement, text: string) => fireEvent.change(within(form).getByRole('textbox', { name: 'Reason' }), { target: { value: text } });
     const send = (form: HTMLElement) => fireEvent.click(within(form).getByRole('button', { name: 'Nominate' }));
 
     it('sends the member and the line, then the control is the mark', async () => {
@@ -151,12 +151,12 @@ describe('the line of why', () => {
         wall();
         const form = open('Kael Drexler');
         send(form);
-        expect(await within(form).findByTestId('nominate-error')).toHaveTextContent('A nomination needs a line of why, at most 120 characters.');
+        expect(await within(form).findByTestId('nominate-error')).toHaveTextContent('Enter a reason, up to 120 characters.');
         const long = 'x'.repeat(121);
         why(form, long);
         send(form);
-        expect(within(form).getByTestId('nominate-error')).toHaveTextContent('at most 120 characters');
-        expect((within(form).getByRole('textbox', { name: 'Why' }) as HTMLInputElement).value).toBe(long);
+        expect(within(form).getByTestId('nominate-error')).toHaveTextContent('Enter a reason, up to 120 characters.');
+        expect((within(form).getByRole('textbox', { name: 'Reason' }) as HTMLInputElement).value).toBe(long);
         expect(within(form).getByText('121 / 120')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
     });
@@ -200,7 +200,7 @@ describe("the wall's seat drawer", () => {
         const kael = within(drawer).getByRole('button', { name: 'Nominate Kael Drexler' });
         fireEvent.click(kael);
         const form = screen.getByTestId('nominate-form');
-        fireEvent.change(within(form).getByRole('textbox', { name: 'Why' }), { target: { value: 'Held the rear screen' } });
+        fireEvent.change(within(form).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Held the rear screen' } });
         fireEvent.click(within(form).getByRole('button', { name: 'Nominate' }));
         await waitFor(() => expect(within(drawer).getAllByTestId('nominated-mark').length).toBeGreaterThan(0));
         // The seat board opens in the Desk's place (direction B); Done brings the Desk back, and its readiness row hears it

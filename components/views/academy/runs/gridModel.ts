@@ -76,7 +76,7 @@ export const readyIds = (rows: readonly AcademyRosterLine[]): string[] => rows.f
 /** What a bulk act says of the viewer's own line, left out here or by the server (its `own` count); '' when it was not. */
 export const ownLeftWords = (here: boolean, answer: unknown): string => {
     const own = (answer as { own?: unknown } | null)?.own;
-    return here || (typeof own === 'number' && own > 0) ? ' · yours left for someone else' : '';
+    return here || (typeof own === 'number' && own > 0) ? ' · your own not included' : '';
 };
 
 export interface Readiness { words: string; tone: 'ok' | 'warn' | 'mute'; done: number; of: number }
@@ -93,10 +93,10 @@ export function readiness(line: AcademyRosterLine, run: RunFacts, required: read
     if (line.status === 'completed') return at('Completed', 'ok');
     if (line.recommendedAt !== null) return at('Recommended', 'ok');
     if (line.readyToRecommend) return at('Ready', 'ok');
-    if (!ACTIVE.includes(line.status)) return at('Not on the run', 'mute');
-    if (!run.isImplicit && line.attendance === 'absent') return at('Absent from this run', 'mute');
+    if (!ACTIVE.includes(line.status)) return at('Withdrawn', 'mute');
+    if (!run.isImplicit && line.attendance === 'absent') return at('Absent', 'mute');
     const missing = of - done;
-    if (missing === 1) return at('One required competency outstanding', 'warn');
+    if (missing === 1) return at('1 required competency outstanding', 'warn');
     if (missing > 1) return at(`${missing.toLocaleString('en-GB')} required competencies outstanding`, 'warn');
     return at(own ? ACADEMY_WORDS.SELF_RECOMMEND.words : 'Not ready', 'mute');
 }

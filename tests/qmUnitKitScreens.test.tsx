@@ -6,7 +6,7 @@ import type { QmInventoryItem, QmOwnUnitAsk, QmUnitAskRow } from '../types';
 // =============================================================================
 // A unit's kit on screen, and the place on a held line
 // =============================================================================
-// The block above Needs you on its own read, its words and its presses; the ask dialog's unit choice for a leader alone and more
+// The block above Action required on its own read, its words and its presses; the ask dialog's unit choice for a leader alone and more
 // than one line; the asker's own asks on their record with a decline's words; the held line's place through PlaceLabel. Rendered,
 // through the page and the dialog, with only the network and the contexts stubbed. The server's half is tests/qmUnitAsk.test.ts.
 
@@ -102,19 +102,19 @@ beforeEach(() => {
     h.addToast.mockClear();
 });
 
-describe('the block above Needs you (21g)', () => {
-    it('draws the row in the drawn words, in the accent head, above Needs you', async () => {
+describe('the block above Action required (21g)', () => {
+    it('draws the row in the drawn words, in the accent head, above Action required', async () => {
         page([askRow()], 1);
         const row = await screen.findByTestId('unit-ask-ask-1');
         expect(row).toHaveTextContent('Rescue 3, 4 members');
         expect(row).toHaveTextContent('4× medkit, 4× comms unit');
         expect(row).toHaveTextContent('Standing kit for the unit');
-        expect(row).toHaveTextContent('Unit request, no single record');
+        expect(row).toHaveTextContent('Unit request');
         expect(row).toHaveTextContent('Enough for all 4');
         expect(within(row).getByRole('button', { name: 'Issue all to Rescue 3' })).toBeInTheDocument();
         expect(within(row).getByRole('button', { name: "Decline Rescue 3's request" })).toBeInTheDocument();
-        // Whoever asked, through the chip, never a bare name.
-        expect(within(row).getByText('Asked by')).toBeInTheDocument();
+        // The requester, through the chip, never a bare name.
+        expect(within(row).getByText('Requested by')).toBeInTheDocument();
         // The card's header is the accent, not grey.
         expect(screen.getByRole('heading', { name: 'Unit requests' }).className).toContain('text-accent');
         const needs = await screen.findByTestId('needs-you');
@@ -127,7 +127,7 @@ describe('the block above Needs you (21g)', () => {
         page([two, unknown]);
         expect(await screen.findByTestId('unit-ask-ask-1')).toHaveTextContent('8× medkit (2 each)');
         const row = screen.getByTestId('unit-ask-ask-2');
-        expect(row).toHaveTextContent('Rescue 3, members not counted');
+        expect(row).toHaveTextContent('Rescue 3, member count unavailable');
         expect(row).toHaveTextContent('2× medkit each');
         expect(row).not.toHaveTextContent('Enough');
         expect(within(row).getByText('Unavailable')).toBeInTheDocument();
@@ -153,11 +153,11 @@ describe('the block above Needs you (21g)', () => {
         expect(within(row).queryByRole('button', { name: /Issue all/ })).toBeNull();
     });
 
-    it('a unit with nobody in it offers no press', async () => {
+    it('a empty unit offers no press', async () => {
         page([askRow({ id: 'ask-none', members: 0, issuable: 0, lines: [{ inventoryId: 501, name: 'medkit', quantityEach: 1, free: 40, needed: 0, enough: true }] })]);
         const row = await screen.findByTestId('unit-ask-ask-none');
         expect(row).toHaveTextContent('Rescue 3, no members');
-        expect(row).toHaveTextContent('Nobody in the unit');
+        expect(row).toHaveTextContent('No members in the unit');
         expect(within(row).queryByRole('button', { name: /Issue all/ })).toBeNull();
     });
 
@@ -177,7 +177,7 @@ describe('the block above Needs you (21g)', () => {
         expect(row).toHaveTextContent('Rescue 3, 3 members');
         expect(row).toHaveTextContent('1× medkit each');
         expect(row).not.toHaveTextContent('0× medkit');
-        expect(within(row).getByTestId('unit-ask-available')).toHaveTextContent('All under a kit suspension');
+        expect(within(row).getByTestId('unit-ask-available')).toHaveTextContent('All members under kit suspension');
         expect(within(row).queryByRole('button', { name: /Issue all/ })).toBeNull();
         expect(within(row).getByRole('button', { name: /Decline/ })).toBeEnabled();
     });
@@ -201,30 +201,30 @@ describe('the block above Needs you (21g)', () => {
     it('A failed read says Unavailable with Try again, and the page never says nothing waits', async () => {
         page(new Error('down'), 0);
         const block = await screen.findByTestId('unit-asks');
-        expect(within(block).getByRole('status')).toHaveTextContent("Couldn't read the unit requests.");
+        expect(within(block).getByRole('status')).toHaveTextContent("Couldn't load unit requests");
         expect(within(block).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-        expect(await screen.findByText('No single member is waiting on you.')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing waiting on you.')).toBeNull();
+        expect(await screen.findByText('No member requests')).toBeInTheDocument();
+        expect(screen.queryByText('No open requests')).toBeNull();
         // The pill does not count what it could not read.
-        expect(screen.getByRole('button', { name: /Needs you/ }).textContent).not.toMatch(/\d/);
+        expect(screen.getByRole('button', { name: /Action required/ }).textContent).not.toMatch(/\d/);
     });
 
-    it('an answer with nothing open draws no block, and only then "Nothing waiting on you" where the page stays on it', async () => {
+    it('an answer with nothing open draws no block, and only then "No pending withdrawals on you" where the page stays on it', async () => {
         h.perms = new Set(MANAGER);
         page([], 0);
-        // With nothing waiting the page lands on what is out; Needs you on demand says the plain empty.
-        fireEvent.click(await screen.findByRole('button', { name: /Needs you/ }));
-        expect(await screen.findByText('Nothing waiting on you.')).toBeInTheDocument();
+        // With nothing waiting the page lands on what is out; Action required on demand says the plain empty.
+        fireEvent.click(await screen.findByRole('button', { name: /Action required/ }));
+        expect(await screen.findByText('No pending requests')).toBeInTheDocument();
         expect(screen.queryByTestId('unit-asks')).toBeNull();
     });
 
-    it('a unit ask waiting alone holds the page on Needs you, counted, with no empty queue under it', async () => {
+    it('a unit ask waiting alone holds the page on Action required, counted, with no empty queue under it', async () => {
         page([askRow()], 0);
         await screen.findByTestId('unit-ask-ask-1');
-        await waitFor(() => expect(screen.getByRole('button', { name: /Needs you/ })).toHaveTextContent('1'));
+        await waitFor(() => expect(screen.getByRole('button', { name: /Action required/ })).toHaveTextContent('1'));
         expect(screen.queryByTestId('on-issue')).toBeNull();
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:list_issuances', expect.anything()));
-        expect(screen.queryByText('Nothing waiting on you.')).toBeNull();
+        expect(screen.queryByText('No open requests')).toBeNull();
         const requestsTab = within(screen.getByRole('tablist', { name: 'Quartermaster pages' })).getByRole('tab', { name: /Requests/ });
         await waitFor(() => expect(requestsTab.querySelector('[data-tab-count]')).toHaveTextContent('1'));
     });
@@ -233,16 +233,16 @@ describe('the block above Needs you (21g)', () => {
         page([askRow()], 3, { ...META, saturated: true });
         await screen.findByTestId('unit-ask-ask-1');
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:list_issuances', expect.anything()));
-        expect(screen.getByRole('button', { name: /Needs you/ }).textContent).not.toMatch(/[0-9]/);
+        expect(screen.getByRole('button', { name: /Action required/ }).textContent).not.toMatch(/[0-9]/);
         const requestsTab = within(screen.getByRole('tablist', { name: 'Quartermaster pages' })).getByRole('tab', { name: /Requests/ });
         // The tab keeps the overview's exact count; never the floor the block and the queue would add to (1 + 3).
         expect(requestsTab.querySelector('[data-tab-count]')?.textContent).not.toBe('4');
     });
 
-    it('asks and the queue count together on the pill and the tab', async () => {
+    it('requests and the queue count together on the pill and the tab', async () => {
         page([askRow(), SHORT], 3);
         await screen.findByTestId('unit-ask-ask-1');
-        await waitFor(() => expect(screen.getByRole('button', { name: /Needs you/ })).toHaveTextContent('5'));
+        await waitFor(() => expect(screen.getByRole('button', { name: /Action required/ })).toHaveTextContent('5'));
         const requestsTab = within(screen.getByRole('tablist', { name: 'Quartermaster pages' })).getByRole('tab', { name: /Requests/ });
         await waitFor(() => expect(requestsTab.querySelector('[data-tab-count]')).toHaveTextContent('5'));
     });
@@ -283,7 +283,7 @@ describe('the press', () => {
         const until = '2026-12-01T00:00:00.000Z';
         const base = h.rpc.getMockImplementation()!;
         h.rpc.mockImplementation(async (a: string, p?: Record<string, unknown>) => {
-            if (a === 'qm:issue_unit_ask' && !p?.excludeSuspended) throw refused('Some of this unit are under a kit suspension. Issue to the rest?', 'MEMBERS_SUSPENDED', { suspended: [{ memberId: 9, name: 'T. Ansel', endsAt: until }] });
+            if (a === 'qm:issue_unit_ask' && !p?.excludeSuspended) throw refused('Some members are under kit suspension. Issue to the remaining members?', 'MEMBERS_SUSPENDED', { suspended: [{ memberId: 9, name: 'T. Ansel', endsAt: until }] });
             if (a === 'qm:issue_unit_ask') return { issued: 3, issuanceIds: [1], skipped: 1 };
             return base(a, p);
         });
@@ -293,8 +293,8 @@ describe('the press', () => {
         expect(dialog).toHaveTextContent('Until on 2026-12-01');
         // Nothing has gone: only the first press so far.
         expect(h.addToast).not.toHaveBeenCalledWith('Issued', null, '', expect.anything());
-        fireEvent.click(await within(dialog).findByRole('button', { name: 'Issue to the rest' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Issued', null, '', expect.objectContaining({ description: 'Rescue 3 · 3 members, 1 suspended left out' })));
+        fireEvent.click(await within(dialog).findByRole('button', { name: 'Issue to remaining' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Issued', null, '', expect.objectContaining({ description: 'Rescue 3 · 3 members, 1 suspended, not issued' })));
         const presses = h.rpc.mock.calls.filter(([a]) => a === 'qm:issue_unit_ask').map(([, p]) => p);
         expect(presses).toEqual([{ askId: 'ask-1' }, { askId: 'ask-1', excludeSuspended: true }]);
         await waitFor(() => expect(screen.queryByTestId('unit-ask-suspended')).toBeNull());
@@ -304,7 +304,7 @@ describe('the press', () => {
         page([askRow()]);
         const base = h.rpc.getMockImplementation()!;
         h.rpc.mockImplementation(async (a: string, p?: Record<string, unknown>) => {
-            if (a === 'qm:issue_unit_ask') throw refused('Some of this unit are under a kit suspension. Issue to the rest?', 'MEMBERS_SUSPENDED', { suspended: [{ memberId: 9, name: 'T. Ansel', endsAt: '2026-12-01T00:00:00.000Z' }] });
+            if (a === 'qm:issue_unit_ask') throw refused('Some members are under kit suspension. Issue to the remaining members?', 'MEMBERS_SUSPENDED', { suspended: [{ memberId: 9, name: 'T. Ansel', endsAt: '2026-12-01T00:00:00.000Z' }] });
             return base(a, p);
         });
         fireEvent.click(await screen.findByRole('button', { name: 'Issue all to Rescue 3' }));
@@ -322,7 +322,7 @@ describe('the press', () => {
             return base(a, p);
         });
         fireEvent.click(await screen.findByRole('button', { name: 'Issue all to Rescue 3' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Couldn't issue it", null, '', expect.objectContaining({ variant: 'error', description: 'Not enough comms unit for everyone.' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Not issued", null, '', expect.objectContaining({ variant: 'error', description: 'Not enough comms unit for everyone.' })));
         expect(screen.queryByTestId('unit-ask-suspended')).toBeNull();
         await waitFor(() => expect(h.subset.mock.calls.filter(([s]) => s === 'qm_unit_asks').length).toBeGreaterThan(1));
     });
@@ -331,10 +331,10 @@ describe('the press', () => {
         page([askRow()]);
         fireEvent.click(await screen.findByRole('button', { name: "Decline Rescue 3's request" }));
         const dialog = await screen.findByTestId('unit-ask-decline');
-        expect(dialog).toHaveTextContent('M. Sovik reads the reason.');
+        expect(dialog).toHaveTextContent('M. Sovik can see the reason.');
         await act(async () => { fireEvent.submit(dialog.querySelector('form')!); });
         expect(h.rpc.mock.calls.filter(([a]) => a === 'qm:decline_unit_ask')).toEqual([]);
-        expect(dialog).toHaveTextContent('Say why.');
+        expect(dialog).toHaveTextContent('Enter a reason.');
         fireEvent.change(screen.getByTestId('unit-ask-decline-reason'), { target: { value: '  Not this week  ' } });
         await act(async () => { fireEvent.submit(dialog.querySelector('form')!); });
         expect(h.rpc).toHaveBeenCalledWith('qm:decline_unit_ask', { askId: 'ask-1', reason: 'Not this week' });
@@ -373,10 +373,10 @@ const addLine = async (name: RegExp) => {
 };
 
 describe('the ask dialog', () => {
-    it('Ask for is a unit leader\'s alone: not a member\'s, not a quartermaster\'s who leads nothing', async () => {
+    it('Request for is a unit leader\'s alone: not a member\'s, not a quartermaster\'s who leads nothing', async () => {
         h.units = [{ id: 3, name: 'Rescue 3', leaderId: 2 }];
         ask();
-        expect(screen.queryByText('Ask for')).toBeNull();
+        expect(screen.queryByText('Request for')).toBeNull();
         expect(screen.queryByRole('radio', { name: 'Rescue 3' })).toBeNull();
     });
 
@@ -386,11 +386,11 @@ describe('the ask dialog', () => {
         expect(screen.getByRole('radio', { name: 'Me' })).toBeChecked();
         expect(screen.queryByRole('radio', { name: 'Escort 2' })).toBeNull();
         fireEvent.click(screen.getByRole('radio', { name: 'Rescue 3' }));
-        expect(screen.getByText('How many each')).toBeInTheDocument();
-        expect(screen.getByText('Whoever is in Rescue 3 when it is issued gets this.')).toBeInTheDocument();
+        expect(screen.getByText('Quantity each')).toBeInTheDocument();
+        expect(screen.getByText('Issued to the members of Rescue 3 at the time of issue.')).toBeInTheDocument();
         await submit();
         expect(h.rpc.mock.calls.filter(([a]) => a === 'qm:ask_unit_kit')).toEqual([]);
-        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('Say what it is for.');
+        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('Enter a purpose.');
         fireEvent.change(screen.getByTestId('ask-qty'), { target: { value: '2' } });
         fireEvent.change(screen.getByTestId('ask-note'), { target: { value: ' Standing kit ' } });
         await submit();
@@ -425,11 +425,11 @@ describe('the ask dialog', () => {
         fireEvent.click(screen.getByRole('radio', { name: 'Rescue 3' }));
         fireEvent.change(screen.getByTestId('ask-note'), { target: { value: 'x'.repeat(141) } });
         await submit();
-        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('Keep it to 140 characters.');
+        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('140 characters max.');
         fireEvent.change(screen.getByTestId('ask-note'), { target: { value: 'ok' } });
         fireEvent.change(screen.getByTestId('ask-qty'), { target: { value: '1001' } });
         await submit();
-        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('At most 1,000 each.');
+        expect(screen.getByTestId('ask-dialog')).toHaveTextContent('1,000 each max.');
         expect(h.rpc.mock.calls.filter(([a]) => a === 'qm:ask_unit_kit')).toEqual([]);
     });
 
@@ -437,7 +437,7 @@ describe('the ask dialog', () => {
         h.units = [RESCUE];
         ask();
         fireEvent.click(screen.getByTestId('ask-add'));
-        const list = await screen.findByRole('list', { name: 'Kit you can ask for' });
+        const list = await screen.findByRole('list', { name: 'Available kit' });
         const offered = within(list).getAllByRole('button').map((b) => b.textContent ?? '');
         expect(offered.some((t) => t.startsWith('Medkit'))).toBe(false);
         expect(offered.some((t) => t.startsWith('Comms unit'))).toBe(true);
@@ -445,7 +445,7 @@ describe('the ask dialog', () => {
         const lines = await screen.findByTestId('ask-lines');
         expect(lines).toHaveTextContent('Medkit');
         expect(lines).toHaveTextContent('Comms unit');
-        expect(screen.getByRole('heading', { name: 'Ask for kit' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Request kit' })).toBeInTheDocument();
         fireEvent.click(screen.getByRole('radio', { name: 'Rescue 3' }));
         fireEvent.change(screen.getByTestId('ask-qty-502'), { target: { value: '3' } });
         fireEvent.change(screen.getByTestId('ask-note'), { target: { value: 'Standing kit' } });
@@ -459,11 +459,11 @@ describe('the ask dialog', () => {
         ask();
         await addLine(/^Comms unit/);
         await addLine(/^Stim/);
-        fireEvent.click(screen.getByRole('button', { name: 'Take Stim off the ask' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Stim' }));
         expect(screen.getByTestId('ask-lines')).not.toHaveTextContent('Stim');
         fireEvent.change(screen.getByTestId('ask-qty-502'), { target: { value: '0' } });
         await submit();
-        expect(screen.getByTestId('ask-lines')).toHaveTextContent('A whole number, 1 or more.');
+        expect(screen.getByTestId('ask-lines')).toHaveTextContent('Enter a whole number, 1 or more.');
         expect(h.rpc.mock.calls.filter(([a]) => a === 'qm:request_issuance')).toEqual([]);
     });
 
@@ -477,7 +477,7 @@ describe('the ask dialog', () => {
             { inventoryId: 501, quantity: 1, notes: 'An op' },
             { inventoryId: 502, quantity: 2, notes: 'An op' },
         ]);
-        expect(h.addToast).toHaveBeenCalledWith('Asked', null, '', expect.objectContaining({ description: '2 items' }));
+        expect(h.addToast).toHaveBeenCalledWith('Kit requested', null, '', expect.objectContaining({ description: '2 items' }));
         expect(onClose).toHaveBeenCalled();
     });
 
@@ -521,7 +521,7 @@ describe('the ask dialog', () => {
         }
         expect(screen.getByTestId('ask-lines').querySelectorAll('li')).toHaveLength(20);
         expect(screen.queryByTestId('ask-add')).toBeNull();
-        expect(screen.getByTestId('ask-full')).toHaveTextContent('An ask holds at most 20 items.');
+        expect(screen.getByTestId('ask-full')).toHaveTextContent('20 items max.');
     }, 30_000);
 
     it('Back from the picker leaves the ask as it was', async () => {
@@ -587,7 +587,7 @@ describe("the asker's own asks (qm_mine)", () => {
         h.units = [RESCUE];
         myRecord({ state: 'ok', data: [own()] });
         const block = await screen.findByTestId('q-unit-asks');
-        expect(block).toHaveTextContent('With QM');
+        expect(block).toHaveTextContent('Pending');
         fireEvent.click(within(block).getByRole('button', { name: 'Withdraw the request for Rescue 3' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:withdraw_unit_ask', { askId: 'm1' }));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Withdrawn', null, '', expect.anything()));
@@ -608,7 +608,7 @@ describe("the asker's own asks (qm_mine)", () => {
     it('That part failing says Unavailable; none asked draws no block', async () => {
         h.perms = new Set(MEMBER);
         const first = myRecord({ state: 'unavailable' });
-        expect(await screen.findByTestId('q-unit-asks')).toHaveTextContent("Couldn't read your unit requests.");
+        expect(await screen.findByTestId('q-unit-asks')).toHaveTextContent("Couldn't load your unit requests");
         first.unmount();
         myRecord({ state: 'ok', data: [] });
         await screen.findByTestId('q-record');
@@ -641,12 +641,12 @@ describe("the quartermaster's door", () => {
     const figures = (pendingRequests: number) => ({ status: 'ok', at: 1, data: { totalItems: 1, itemsOnIssue: 0, overdueCount: 0, pendingRequests, distinctSkus: 1, recentIssuances: [] } }) as never;
     it('a unit ask waiting alone fills Work requests and never says nothing waits, on the door and its count', () => {
         const door = qmOrgDoor({ figures: figures(1), queue, overdue, now: 1 });
-        expect(door.act).toMatchObject({ label: 'Work requests', count: 1 });
-        expect(door.lines[0]).toMatchObject({ lead: '1 kit request', text: ' waits on you.' });
+        expect(door.act).toMatchObject({ label: 'View requests', count: 1 });
+        expect(door.lines[0]).toMatchObject({ lead: '1 kit request', text: ' pending.' });
         expect(qmCount('org', queue, { status: 'loading' }, figures(1))).toEqual({ n: 1, urgent: true });
     });
     it('with nothing waiting it says so; without the overview the queue is all that speaks', () => {
-        expect(qmOrgDoor({ figures: figures(0), queue, overdue, now: 1 }).lines[0]).toEqual({ text: 'No kit requests waiting.' });
+        expect(qmOrgDoor({ figures: figures(0), queue, overdue, now: 1 }).lines[0]).toEqual({ text: 'No pending requests' });
         expect(qmOrgDoor({ figures: null, queue, overdue, now: 1 }).act).toMatchObject({ count: 0 });
         expect(qmCount('org', queue, { status: 'loading' }, null)).toEqual({ n: 0, urgent: true });
     });
@@ -677,7 +677,7 @@ describe('the place on a held line', () => {
     });
     it('a consumable keeps its place: each member\'s record says where the kit came from', async () => {
         const el = await line({ place: { name: 'Armoury', path: null }, inventory: { id: 41, customName: null, catalog: { name: 'Medkit', category: 'consumable' } } });
-        expect(el).toHaveTextContent('Armoury · consumable, not expected back');
+        expect(el).toHaveTextContent('Armoury · consumable, no return');
     });
     it('an overdue line keeps its place beside its days', async () => {
         const el = await line({ place: { name: 'Main Hangar', path: null }, dueBackAt: iso(Date.now() - 9 * DAY), isOverdue: true });

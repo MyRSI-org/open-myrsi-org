@@ -4264,7 +4264,7 @@ export async function bulkAssignUsersUnit(targetUserIds: number[], unitId: numbe
 /** bulkAssignUsersRank's refusal of a value that is no member id. */
 export const BULK_MEMBER_IDS_WORDS = 'Choose the members again.';
 /** bulkAssignUsersRank's refusal when the members' ranks could not be read (nothing is moved). */
-export const BULK_RANKS_UNREADABLE_WORDS = "Couldn't read the members' ranks. Try again.";
+export const BULK_RANKS_UNREADABLE_WORDS = "Couldn't load the members' ranks. Try again.";
 
 export async function bulkAssignUsersRank(memberIds: readonly unknown[], rankId: number | null, organizationId: string, actorUserId?: number, rankReason?: unknown, opts: { refuseOwn?: boolean } = {}) {
     if (!organizationId) throw new Error('bulkAssignUsersRank: organizationId is required');
@@ -6090,7 +6090,7 @@ async function evictExcessPushSubscriptions(userId: number): Promise<void> {
 export interface OwnPushDevice { id: string; label: string | null; addedAt: string; current: boolean }
 
 export const PUSH_DEVICE_WORDS = Object.freeze({
-    unread: 'Your devices could not be read. Try again.',
+    unread: 'Couldn\'t load devices. Try again.',
     gone: 'That device is no longer on your account.',
     failed: 'That device could not be removed. Try again.',
     offService: 'One of your devices has an alert address we do not send to, so no test was sent. Remove it from the list, then turn alerts on again on that device.',

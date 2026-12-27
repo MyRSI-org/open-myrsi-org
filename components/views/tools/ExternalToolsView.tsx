@@ -8,7 +8,7 @@ import { TOOL_LINKS_UNREAD_WORDS, groupToolLinks, memberToolLinks } from './tool
 import PageBody from '../../shared/ui/surface/PageBody';
 
 /**
- * External Tools, the long list: one click behind Home's widget and Jump to's word, with no sidebar row. Every link this
+ * External links, the long list: one click behind Home's widget and Jump to's word, with no sidebar row. Every link this
  * member's audience reaches, by category, with its description and address. The audience is the server's
  * (lib/toolAudience.ts); nothing here reads a role.
  */
@@ -46,10 +46,10 @@ const ExternalToolsView: React.FC = () => {
         <div className="flex h-full flex-col overflow-hidden">
             <ModuleHeader
                 icon="fa-toolbox"
-                title="External tools"
+                title="External links"
                 meta={externalToolsUnread ? undefined : links.length === 1 ? '1 link' : `${links.length} links`}
                 sections={[]}
-                sectionsLabel="External tools"
+                sectionsLabel="External links"
             />
             <div className="min-h-0 flex-1 overflow-y-auto" data-page-scroll="">
                 <PageBody className="space-y-8 py-4 sm:py-6">

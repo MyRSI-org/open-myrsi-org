@@ -40,12 +40,12 @@ export function StateBar({ states, className, label }: { states: Record<GlanceSt
 const SIZE_ORDER: readonly GlanceSize[] = ['capital', 'large', 'medium', 'small', 'snub', 'vehicle', 'unknown'];
 
 /** The fleet in one band (the board's "On this diagram"): hulls, kept private and empty slots; by size; state; roles. */
-export function GlanceSummary({ counts, label = 'On this diagram' }: { counts: GlanceCounts; label?: string }) {
+export function GlanceSummary({ counts, label = 'Diagram' }: { counts: GlanceCounts; label?: string }) {
     const roles = (Object.entries(counts.roles) as Array<[CapabilityGroup, number]>).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const aside = [counts.withheld > 0 ? `${counts.withheld.toLocaleString('en-GB')} kept private` : null, counts.slots > 0 ? `${counts.slots.toLocaleString('en-GB')} empty ${counts.slots === 1 ? 'slot' : 'slots'}` : null].filter(Boolean).join(' · ');
     const head = (text: string) => <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" className="m-0 tracking-[0.14em]">{text}</MonoLabel>;
     return (
-        <section aria-label={`What is ${label.toLowerCase()}`} className="grid gap-4 rounded-[12px] border border-line bg-panel/40 p-4 sm:grid-cols-2 xl:grid-cols-4" data-glance-summary="">
+        <section aria-label={`${label} summary`} className="grid gap-4 rounded-[12px] border border-line bg-panel/40 p-4 sm:grid-cols-2 xl:grid-cols-4" data-glance-summary="">
             <div className="flex flex-col gap-1">
                 {head(label)}
                 <p className="m-0 flex items-baseline gap-1.5"><span className="text-[26px] font-bold leading-none text-ink" data-summary-hulls="">{counts.hulls.toLocaleString('en-GB')}</span><span className="text-[13px] text-ink-2">{counts.hulls === 1 ? 'hull' : 'hulls'}</span></p>
@@ -272,7 +272,7 @@ export default function GlanceTree({ tree, label, rootName, rootLine, onOpenHull
             </div>
             {legend.length > 0 && <ShipGlyphLegend sizes={legend} className="justify-end max-sm:hidden" />}
             {tree.rows.length === 0
-                ? <p className="m-0 text-[13px] text-mute" data-glance-empty="">Nothing to show.</p>
+                ? <p className="m-0 text-[13px] text-mute" data-glance-empty="">No hulls</p>
                 : (
                     <ul ref={treeRef} role="tree" aria-label={label} className="m-0 grid list-none items-start gap-3 p-0 lg:grid-cols-2 2xl:grid-cols-3" onKeyDown={onKeyDown} onClick={onClick}>
                         {top.map((r, i) => <Row key={r.key} row={r} level={1} pos={i + 1} size={tree.rows.length} open={open} pageOf={pageOf} tab={tab} onOpenHull={onOpenHull} />)}
@@ -332,7 +332,7 @@ function GroupItem({ group: g, level, pos, size, open, pageOf, tab, onOpenHull }
                 <p className="m-0 flex flex-wrap items-center gap-x-1.5 ps-5 text-[12px] text-ink-2">
                     {g.commander !== undefined && (g.commander !== null
                         ? <><MemberChip userId={g.commander} density="inline" /><span>commanding ·</span></>
-                        : <span>No commander set ·</span>)}
+                        : <span>No commander ·</span>)}
                     <span data-glance-line="">{groupLine(g)}</span>
                 </p>
                 {(note || strip.length > 0) && (

@@ -265,7 +265,7 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
                     )}
                     {debouncedQuery && !loading && !error && results.length === 0 && (
                         <div className="px-3 py-3 text-xs text-mute">
-                            No matches{showScopeToggle && scope === 'custom' ? '. Try expanding to the game catalogue.' : '.'}
+                            No results{showScopeToggle && scope === 'custom' ? '. Try expanding to the game catalogue.' : ''}
                         </div>
                     )}
                     {debouncedQuery && results.length > 0 && (

@@ -15,10 +15,10 @@ const ACTION: Record<CrewAct['kind'], string> = { add: 'request:add_responder', 
 
 /** A refusal said after its surface has gone (the dialog closed, the record left): the toast's title, the server's words under it. */
 export const CREW_REFUSED_OFF_SCREEN: Record<CrewAct['kind'], string> = {
-    add: 'The member was not added',
-    remove: 'The member was not removed',
-    leave: 'You did not leave the crew',
-    lead: 'The lead was not changed',
+    add: 'Member not added',
+    remove: 'Member not removed',
+    leave: 'Crew not left',
+    lead: 'Lead not changed',
 };
 
 /**

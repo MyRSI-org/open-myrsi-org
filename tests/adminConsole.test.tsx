@@ -15,7 +15,7 @@ import type { AdminAnalytics } from '../types';
 //   - the console is entered by ANY page permission and refused otherwise, never to a Client.
 //   - the rail lists only the areas the viewer can open, and a page the viewer cannot open is refused at
 //     its address (the console goes Home).
-//   - Home: a block that could not be read says "Couldn't read this." + Try again, never a zero; Issue EAM only
+//   - Home: a block that could not be read says "Couldn't load this" + Try again, never a zero; Issue EAM only
 //     for a sender; Health check only for admin:config:roles; the set-up list's "Keep it" writes answer_setup;
 //   - Modules: a switch states its consequence in people BEFORE anything changes;
 //   - Data & maintenance: the count is the server's and the purge arms only on the exact phrase;
@@ -169,7 +169,7 @@ describe('the gate — any console page enters; nothing else does', () => {
     it('a viewer with no console page permission is refused', () => {
         h.perms = new Set(['request:dispatch', 'operations:view']);
         render(<Console />);
-        expect(screen.getByTestId('admin-console-refused')).toHaveTextContent("The admin console isn't open to you.");
+        expect(screen.getByTestId('admin-console-refused')).toHaveTextContent("You don't have access to the admin console.");
         expect(screen.queryByRole('navigation', { name: 'Admin console' })).toBeNull();
     });
 
@@ -185,7 +185,7 @@ describe('the gate — any console page enters; nothing else does', () => {
         setReads({ console_home: () => scopedHome() });
         render(<Console />);
         expect(railButtons()).toEqual(['Home', 'Connections']);
-        expect(await screen.findByRole('heading', { level: 1, name: 'One thing is yours, Jim' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { level: 1, name: /^Good \w+, Jim$/ })).toBeInTheDocument();
         for (const absent of ['People', 'Structure', 'Modules', 'Broadcast', 'Branding', 'Server', 'Analytics']) {
             expect(within(rail()).queryByRole('button', { name: absent })).toBeNull();
         }
@@ -279,7 +279,7 @@ describe('the gate — any console page enters; nothing else does', () => {
         fireEvent.click(within(rail()).getByRole('button', { name: 'Connections' }));
         await waitFor(() => expect(where()).toBe('admin:connections:'));
         const tabs = await screen.findByRole('navigation', { name: 'Connections' }, { timeout: 20_000 });
-        expect(within(tabs).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Overview', 'Discord', 'AI', 'Feeds and keys', 'Links members use', "What's working"]);
+        expect(within(tabs).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Overview', 'Discord', 'AI', 'Feeds and keys', 'External links', "What's working"]);
         expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
     });
 });
@@ -301,11 +301,11 @@ describe('Home (1b, 1c)', () => {
         });
         render(<Console />);
         const people = await screen.findByRole('article', { name: 'People' });
-        await waitFor(() => expect(people).toHaveTextContent("Couldn't read this."));
+        await waitFor(() => expect(people).toHaveTextContent("Couldn't load this"));
         expect(within(people).queryByText(/^0$/)).toBeNull();
         expect(within(people).queryByText(/appeals waiting/)).toBeNull();
-        const needs = screen.getByRole('region', { name: 'Needs a human' });
-        expect(within(needs).getByText("Couldn't read this.")).toBeInTheDocument();
+        const needs = screen.getByRole('region', { name: 'Action required' });
+        expect(within(needs).getByText("Couldn't load this")).toBeInTheDocument();
         const before = h.readLog.filter((q) => q === 'console_home').length;
         fireEvent.click(within(people).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(h.readLog.filter((q) => q === 'console_home').length).toBe(before + 1));
@@ -314,27 +314,27 @@ describe('Home (1b, 1c)', () => {
     it('a home that could not be read at all says so, and draws no card figures', async () => {
         setReads({ console_home: () => { throw new Error('down'); } });
         render(<Console />);
-        expect(await screen.findByText("Couldn't read this.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load this")).toBeInTheDocument();
         expect(screen.queryByTestId('area-cards')).toBeNull();
     });
 
     it('needs-a-human rows say what waits, oldest first in the header, and open the page that clears them', async () => {
         render(<Console />);
-        const needs = await screen.findByRole('region', { name: 'Needs a human' });
-        expect(within(needs).getByText('Oldest has been waiting 4 days')).toBeInTheDocument();
+        const needs = await screen.findByRole('region', { name: 'Action required' });
+        expect(within(needs).getByText('Oldest: 4 days')).toBeInTheDocument();
         expect(within(needs).getByTestId('needs-human-count')).toHaveTextContent('3');
-        fireEvent.click(within(needs).getByRole('button', { name: /2 ban appeals waiting on a decision/ }));
+        fireEvent.click(within(needs).getByRole('button', { name: /2 ban appeals pending/ }));
         await waitFor(() => expect(where()).toBe('admin:people.bans:'));
     });
 
     it('a needs-a-human row whose page the viewer cannot open is said, never offered', async () => {
         h.perms = new Set(OWNER_PERMISSIONS.filter((p) => p !== 'admin:user:ban'));
         render(<Console />);
-        const needs = await screen.findByRole('region', { name: 'Needs a human' });
-        expect(within(needs).getByText('2 ban appeals waiting on a decision')).toBeInTheDocument();
-        expect(within(needs).queryByRole('button', { name: /2 ban appeals waiting on a decision/ })).toBeNull();
+        const needs = await screen.findByRole('region', { name: 'Action required' });
+        expect(within(needs).getByText('2 ban appeals pending')).toBeInTheDocument();
+        expect(within(needs).queryByRole('button', { name: /2 ban appeals pending/ })).toBeNull();
         // The rows this viewer can act on stay controls.
-        expect(within(needs).getByRole('button', { name: /terms of service/ })).toBeInTheDocument();
+        expect(within(needs).getByRole('button', { name: /terms of service/i })).toBeInTheDocument();
     });
 
     it('Issue EAM is drawn only for a sender, and opens the composer', async () => {
@@ -386,7 +386,7 @@ describe('Health check — "Couldn\'t check", never "Healthy", for a read that f
         const d = await open();
         const summary = await d.findByTestId('health-summary');
         expect(within(summary).getByText('Healthy')).toBeInTheDocument();
-        expect(summary).toHaveTextContent('All 5 checks passed.');
+        expect(summary).toHaveTextContent('Healthy5 checks passed');
         expect(lineOf(d, 'Total Intel Reports')).toHaveTextContent('88');
     });
 
@@ -418,8 +418,8 @@ describe('Health check — "Couldn\'t check", never "Healthy", for a read that f
             : {}));
         const d = await open();
         const summary = await d.findByTestId('health-summary');
-        expect(within(summary).getByText('Needs you')).toBeInTheDocument();
-        expect(summary).toHaveTextContent('Of 5 checks, 1 needs you and 1 couldn’t run.');
+        expect(within(summary).getByText('Action required')).toBeInTheDocument();
+        expect(summary).toHaveTextContent('Of 5 checks, 1 requires action and 1 couldn’t run.');
         expect(d.getByRole('button', { name: 'Repair' })).toBeInTheDocument();
     });
 
@@ -432,7 +432,7 @@ describe('Health check — "Couldn\'t check", never "Healthy", for a read that f
         cleanup();
         h.rpc.mockImplementation(async (a: string) => (a === 'admin:db:check' ? [] : {}));
         const e = await open();
-        expect(await e.findByText('The check did not run.')).toBeInTheDocument();
+        expect(await e.findByText('Check failed.')).toBeInTheDocument();
         expect(e.queryByTestId('health-summary')).toBeNull();
     });
 });
@@ -442,12 +442,12 @@ describe('the set-up list (Broadcasts 1j, home&item=setup)', () => {
         render(<Console page="home" item="setup" />);
         expect(await screen.findByTestId('setup-answered')).toHaveTextContent('2 of 6 answered');
         const start = screen.getByTestId('setup-start-here');
-        expect(start).toHaveTextContent('Who may send an emergency message?');
-        expect(start).toHaveTextContent("31 people can ring every member's phone, 29 of them outside the Admin set");
+        expect(start).toHaveTextContent('Emergency message senders');
+        expect(start).toHaveTextContent("31 people can alert every member's phone, 29 of them outside the Admin set");
         const row = document.querySelector('[data-setup-row="roles.emergency_senders"]') as HTMLElement;
         expect(within(row).getByText('Too wide')).toBeInTheDocument();
         const reads = h.readLog.length;
-        fireEvent.click(within(row).getByRole('button', { name: 'Keep it' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Keep' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin:answer_setup', { key: 'roles.emergency_senders' }));
         await waitFor(() => expect(h.readLog.length).toBeGreaterThan(reads));
         // An answered row reads Answered and offers no Keep it.
@@ -474,7 +474,7 @@ describe('the set-up list (Broadcasts 1j, home&item=setup)', () => {
         // Modules is this viewer's page: "Change it" opens it; the row's Keep it is theirs to press.
         const modules = document.querySelector('[data-setup-row="modules.arrived_on"]') as HTMLElement;
         expect(within(modules).queryByRole('button', { name: 'Keep it' })).toBeNull(); // answered already
-        fireEvent.click(within(modules).getByRole('button', { name: 'Change it' }));
+        fireEvent.click(within(modules).getByRole('button', { name: 'Change' }));
         await waitFor(() => expect(where()).toBe('admin:modules:'));
     });
 
@@ -484,18 +484,18 @@ describe('the set-up list (Broadcasts 1j, home&item=setup)', () => {
         await screen.findByTestId('setup-answered');
         // Permission sets is not this viewer's page: the emergency senders row says what it is and offers no way there.
         const roles = document.querySelector('[data-setup-row="roles.emergency_senders"]') as HTMLElement;
-        expect(within(roles).queryByRole('button', { name: 'Change it' })).toBeNull();
-        expect(within(screen.getByTestId('setup-start-here')).queryByRole('button', { name: 'Change it' })).toBeNull();
+        expect(within(roles).queryByRole('button', { name: 'Change' })).toBeNull();
+        expect(within(screen.getByTestId('setup-start-here')).queryByRole('button', { name: 'Change' })).toBeNull();
         // Modules opens for this viewer, but the Duty shifts switch there is admin:config:branding's: "Change it" would
         // land on a page with nothing for them to change.
         const duty = document.querySelector('[data-setup-row="duty.shifts"]') as HTMLElement;
-        expect(within(duty).queryByRole('button', { name: 'Change it' })).toBeNull();
+        expect(within(duty).queryByRole('button', { name: 'Change' })).toBeNull();
         cleanup();
         h.perms = new Set(['admin:config:features', 'admin:config:branding']);
         render(<Console page="home" item="setup" />);
         await screen.findByTestId('setup-answered');
         const dutyAgain = document.querySelector('[data-setup-row="duty.shifts"]') as HTMLElement;
-        fireEvent.click(within(dutyAgain).getByRole('button', { name: 'Change it' }));
+        fireEvent.click(within(dutyAgain).getByRole('button', { name: 'Change' }));
         // Straight to Duty shifts' own page on Modules.
         await waitFor(() => expect(where()).toBe('admin:modules:duty'));
         expect(await screen.findByRole('radiogroup', { name: 'Duty shifts' })).toBeInTheDocument();
@@ -546,7 +546,7 @@ describe('Modules (1m) — a live switch with a consequence confirm, no save bar
         setReads({ console_modules: () => { throw new Error('down'); } });
         render(<Console page="modules" />);
         const region = await screen.findByRole('region', { name: 'Operations' });
-        await waitFor(() => expect(region).toHaveTextContent('Everyone who can open Operations loses it.'));
+        await waitFor(() => expect(region).toHaveTextContent('Members with access to Operations loses it.'));
         // The page's notice says the read failed; the row does not repeat it.
         expect(region).not.toHaveTextContent('could not be counted');
     });
@@ -606,7 +606,7 @@ describe('Data & maintenance (1n) — the purge', () => {
         expect(await screen.findByTestId('purge-count')).toHaveTextContent('1,847');
         expect(h.rpc).toHaveBeenCalledWith('admin:data_purge_preview', { target: 'operations', olderThanDays: 365 });
         expect(screen.getByTestId('purge-preview')).toHaveTextContent('4,102 crew places, RSVPs and attendance marks');
-        expect(screen.getByTestId('purge-preview')).toHaveTextContent('Op credits on 389 member records.');
+        expect(screen.getByTestId('purge-preview')).toHaveTextContent('Op credits on 389 member records are removed');
         expect(purgeButton()).toBeDisabled();
         for (const typed of ['PURGE 1847 OP', 'purge 1847 ops', 'PURGE 1848 OPS', 'PURGE 1847 OPS!']) {
             fireEvent.change(phrase(), { target: { value: typed } });
@@ -628,7 +628,7 @@ describe('Data & maintenance (1n) — the purge', () => {
         await screen.findByTestId('purge-count');
         fireEvent.change(phrase(), { target: { value: 'PURGE 1847 OPS' } });
         fireEvent.click(purgeButton());
-        expect(await screen.findByText('The count changed to 1,850 since you looked. Type the new phrase.')).toBeInTheDocument();
+        expect(await screen.findByText('Count changed to 1,850. Type the new phrase.')).toBeInTheDocument();
     });
 
     it('the deletion floor is drawn only for admin:data:purge; the wiki keeps its count here and its tools on the Wiki', async () => {
@@ -645,7 +645,7 @@ describe('Data & maintenance (1n) — the purge', () => {
         h.perms = new Set(['admin:data:purge', 'wiki:edit_page', 'wiki:add_page']);
         render(<Console page="platform.data" />);
         const door = await screen.findByTestId('wiki-tools-door');
-        expect(door).toHaveTextContent('84 pages. Its export and import are on the Wiki\'s Tools page.');
+        expect(door).toHaveTextContent('84 pages. Export and import are on the Wiki\'s Tools page.');
         expect(within(door).queryByRole('button', { name: 'Export' })).toBeNull();
         expect(within(door).queryByRole('button', { name: 'Import' })).toBeNull();
         expect(await screen.findByTestId('purge-panel')).toBeInTheDocument();
@@ -671,7 +671,7 @@ describe('the narrow layout', () => {
         const rows = within(sheet).getAllByRole('button').filter((b) => b.closest('nav'));
         expect(rows.map((b) => b.querySelector('span > span')?.textContent?.trim())).toEqual(['Home', 'People', 'Structure', 'Modules', 'Connections', 'Branding', 'Server', 'Analytics']);
         for (const row of rows) expect(row.className).toMatch(/\bmin-h-11\b/);
-        expect(within(sheet).getByRole('button', { name: /^Modules/ })).toHaveTextContent('What this org runs');
+        expect(within(sheet).getByRole('button', { name: /^Modules/ })).toHaveTextContent('Features and their settings');
         fireEvent.click(within(sheet).getByRole('button', { name: /^Modules/ }));
         await waitFor(() => expect(where()).toBe('admin:modules:'));
         await waitFor(() => expect(screen.queryByTestId('console-rail-sheet')).toBeNull());
@@ -710,22 +710,22 @@ describe('review — never a figure for a check that did not run', () => {
     it('a needs-a-human check that failed takes the count out of the heading: "· 0" would claim nothing waits', async () => {
         setReads({ console_home: () => canvasHome({ needsHuman: { items: [], unavailable: ['ban_appeals'] } }) });
         render(<Console />);
-        const needs = await screen.findByRole('region', { name: 'Needs a human' });
-        expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(/^Needs a human$/);
+        const needs = await screen.findByRole('region', { name: 'Action required' });
+        expect(within(needs).getByRole('heading', { level: 2 })).toHaveTextContent(/^Action required$/);
         expect(within(needs).queryByTestId('needs-human-count')).toBeNull();
-        expect(within(needs).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(needs).getByText("Couldn't load this")).toBeInTheDocument();
         cleanup();
         // With rows beside a failed check the heading still claims no total.
         setReads({ console_home: () => canvasHome({ needsHuman: { items: [{ kind: 'terms_unpublished', clients: 38 }], unavailable: ['setup'] } }) });
         render(<Console />);
-        const again = await screen.findByRole('region', { name: 'Needs a human' });
+        const again = await screen.findByRole('region', { name: 'Action required' });
         expect(within(again).queryByTestId('needs-human-count')).toBeNull();
-        expect(within(again).getByText("Your terms of service aren't published")).toBeInTheDocument();
+        expect(within(again).getByText("Terms of Service not published")).toBeInTheDocument();
         cleanup();
         // Every check ran: the count is the heading's.
         setReads();
         render(<Console />);
-        expect(within(await screen.findByRole('region', { name: 'Needs a human' })).getByTestId('needs-human-count')).toHaveTextContent('3');
+        expect(within(await screen.findByRole('region', { name: 'Action required' })).getByTestId('needs-human-count')).toHaveTextContent('3');
     });
 
     it('a set-up row whose facts could not be read offers no "Keep it": an answer would say the owner looked at it', async () => {
@@ -734,11 +734,11 @@ describe('review — never a figure for a check that did not run', () => {
         render(<Console page="home" item="setup" />);
         await screen.findByTestId('setup-answered');
         const duty = document.querySelector('[data-setup-row="duty.shifts"]') as HTMLElement;
-        expect(within(duty).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(duty).getByText("Couldn't load this")).toBeInTheDocument();
         expect(within(duty).queryByRole('button', { name: 'Keep it' })).toBeNull();
         // The rows that could be read keep theirs.
         const nets = document.querySelector('[data-setup-row="comms.net_managers"]') as HTMLElement;
-        expect(within(nets).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+        expect(within(nets).getByRole('button', { name: 'Keep' })).toBeInTheDocument();
     });
 
     it('the decision to start with is the START HERE card alone (1j): the table lists the rest, and the card keeps its NOW word and its people', async () => {
@@ -747,7 +747,7 @@ describe('review — never a figure for a check that did not run', () => {
         expect(document.querySelectorAll('[data-setup-row="roles.emergency_senders"]')).toHaveLength(1);
         expect(start).toHaveAttribute('data-setup-row', 'roles.emergency_senders');
         const table = screen.getByRole('table', { name: 'Decisions' });
-        expect(within(table).queryByText('Who may send an emergency message?')).toBeNull();
+        expect(within(table).queryByText('Emergency message senders')).toBeNull();
         expect(within(table).getAllByRole('row')).toHaveLength(1 + CANVAS_SETUP.rows.length - 1);
         expect(within(start).getByText('Too wide')).toBeInTheDocument();
         expect(within(start).getByText('Start here · 31 people')).toBeInTheDocument();
@@ -756,26 +756,26 @@ describe('review — never a figure for a check that did not run', () => {
     it('the set-up list\'s address is the list from the first paint: a home read that failed says so under its own title, never Home', async () => {
         setReads({ console_home: () => { throw new Error('down'); } });
         render(<Console page="home" item="setup" />);
-        expect(await screen.findByText("Couldn't read this.")).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Finish setting up');
+        expect(await screen.findByText("Couldn't load this")).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('v16 setup');
         cleanup();
         // A viewer the list is not for (no Modules) is shown Home at that address — read or failed.
         setReads({ console_home: () => scopedHome() });
         h.perms = new Set(COMMS_OFFICER_PERMISSIONS);
         render(<Console page="home" item="setup" />);
-        expect(await screen.findByRole('heading', { level: 1, name: 'One thing is yours, Jim' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { level: 1, name: /^Good \w+, Jim$/ })).toBeInTheDocument();
         cleanup();
         setReads({ console_home: () => { throw new Error('down'); } });
         render(<Console page="home" item="setup" />);
-        expect(await screen.findByText("Couldn't read this.")).toBeInTheDocument();
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('One thing is yours, Jim');
+        expect(await screen.findByText("Couldn't load this")).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Good \w+, Jim/);
     });
 
     it('op credits that could not be counted are still said, without a number', async () => {
         h.rpc.mockImplementation(async (action: string) => (action === 'admin:data_purge_preview' ? canvasPurgePreview({ members: null }) : {}));
         render(<Console page="platform.data" />);
         const preview = await screen.findByTestId('purge-preview');
-        expect(preview).toHaveTextContent('Op credits on member records. How many could not be counted. Service histories get shorter.');
+        expect(preview).toHaveTextContent('Op credits on member records (count unavailable) are removed from service histories.');
         expect(preview).not.toHaveTextContent(/Op credits on \d/);
     });
 
@@ -816,7 +816,7 @@ describe('review — a control only where the viewer can use it (hide, never gre
         cleanup();
         h.perms = new Set(['admin:config:features', 'admin:config:branding', 'user:toggle_duty']);
         render(<Console page="modules" item="duty" />);
-        fireEvent.click(within(await screen.findByRole('region', { name: 'Duty shifts' })).getByRole('button', { name: 'Open the duty roster' }));
+        fireEvent.click(within(await screen.findByRole('region', { name: 'Duty shifts' })).getByRole('button', { name: 'Duty roster' }));
         await waitFor(() => expect(where()).toBe('roster:modules:duty'));
     });
 
@@ -884,7 +884,7 @@ describe('Analytics — a figure that only counts what you can see says so', () 
     it('the whole org: no scope words, and the types nobody asked for are said for the range', async () => {
         render(<Console page="analytics" />);
         const types = await screen.findByTestId('types-chart');
-        expect(types).toHaveTextContent('2 service types have never been requested in this range.');
+        expect(types).toHaveTextContent('2 service types with no requests in this range');
         expect(within(types).getByRole('button', { name: 'Review service types' })).toBeInTheDocument();
         expect(screen.queryByText('Requests you can see')).toBeNull();
     });
@@ -899,7 +899,7 @@ describe('Analytics — a figure that only counts what you can see says so', () 
         expect(within(types).getByText('Requests you can see')).toBeInTheDocument();
         // "Never requested" is an org-wide claim a scoped count cannot make.
         expect(types).not.toHaveTextContent('never been requested');
-        expect(types).toHaveTextContent('2 service types appear in none of the requests you can see.');
+        expect(types).toHaveTextContent('2 service types with no requests visible to you');
         expect(within(types).queryByRole('button', { name: 'Review service types' })).toBeNull();
     });
 
@@ -907,10 +907,10 @@ describe('Analytics — a figure that only counts what you can see says so', () 
         h.reads.set('admin_analytics', () => ({ ...canvasAnalytics(), requests: { state: 'unavailable' }, clients: undefined, applications: undefined }));
         render(<Console page="analytics" />);
         const tiles = await screen.findByTestId('analytics-tiles');
-        expect(within(tiles).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(tiles).getByText("Couldn't load this")).toBeInTheDocument();
         expect(tiles.querySelector('[data-tile="clients"]')).toBeNull();
         expect(tiles.querySelector('[data-tile="applications"]')).toBeNull();
-        expect(within(screen.getByTestId('types-chart')).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(screen.getByTestId('types-chart')).getByText("Couldn't load this")).toBeInTheDocument();
         expect(screen.queryByTestId('outcomes-total')).toBeNull();
     });
 });
@@ -922,16 +922,16 @@ describe('An area card the server sends no line for says so, never an empty card
         const base = canvasHome();
         h.reads.set('console_home', () => ({ ...base, areas: { ...base.areas, connections: { state: 'ok', data: {} }, public: { state: 'ok', data: {} } } }));
         render(<Console />);
-        expect(await screen.findByRole('article', { name: 'Connections' })).toHaveTextContent('Nothing here needs you.');
-        expect(screen.getByRole('article', { name: 'Branding' })).toHaveTextContent('Nothing here needs you.');
+        expect(await screen.findByRole('article', { name: 'Connections' })).toHaveTextContent('No action required');
+        expect(screen.getByRole('article', { name: 'Branding' })).toHaveTextContent('No action required');
     });
 });
 
 describe('No export reminder on the console', () => {
-    it('Home: no last-export row in Needs a human and no export line on the Platform card, however old the export', async () => {
+    it('Home: no last-export row in Action required and no export line on the Platform card, however old the export', async () => {
         render(<Console />);
         const cards = await screen.findByRole('article', { name: 'Server' });
-        expect(cards).toHaveTextContent('Nothing here needs you.');
+        expect(cards).toHaveTextContent('No action required');
         expect(cards).not.toHaveTextContent(/export/i);
         expect(document.body.textContent).not.toMatch(/No export in|never been exported|Last export|Never exported/);
     });

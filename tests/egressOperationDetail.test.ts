@@ -121,7 +121,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 type Viewer = { id: number; roleId: number; organizationId: string; permissions: string[]; clearanceLevel: { level: number }; limitingMarkers: unknown[]; rsiHandle: string; name: string };
 const viewer = (id: number, roleId: number, permissions: string[]): Viewer => ({ id, roleId, organizationId: ORG, permissions, clearanceLevel: { level: 5 }, limitingMarkers: [], rsiHandle: `handle_${id}`, name: `Member Name ${id}` });
-/** Each viewer kind with its warm statements (N, was the same on 56f7ccb). */
+/** Each viewer kind with its warm statements (N). */
 const VIEWERS: Array<[string, Viewer, number]> = [
     ['an operations manager (the join code and the commander\'s notes)', viewer(100, 4, ['operations:view', 'operations:manage', 'request:dispatch']), 14],
     ['a member on the roster', viewer(103, 2, ['operations:view']), 16],
@@ -152,7 +152,7 @@ describe('The operation detail reads its units\' id and name, and no participant
         const changed = before.calls.filter((c, i) => c.select !== after.calls[i].select).map((c) => c.table);
         expect(changed.sort()).toEqual(['operation_command_nodes', 'operation_tasks', 'operations']);
         expect(before.calls.find((c) => c.table === 'operations' && c.select?.includes('log:operation_log_entries('))?.select).toContain(`unit:units(${FULL_UNIT})`);
-        // The statements, warm: 14 for the manager and 16 for the member, each was the same on 56f7ccb.
+        // The statements, warm: 14 for the manager and 16 for the member.
         expect(after.calls).toHaveLength(statements);
         expect(JSON.stringify(after.answer)).toBe(JSON.stringify(before.answer));
         const sent = JSON.parse(JSON.stringify(after.answer)) as DetailOp;

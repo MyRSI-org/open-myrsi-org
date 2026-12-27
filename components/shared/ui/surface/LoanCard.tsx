@@ -55,9 +55,9 @@ export default function LoanCard({ hull, model, onOpen, lentBy, heldBy, outSince
     const facts: Array<{ key: string; label: string; value: ReactNode; tone?: string }> = [
         { key: 'lent', label: 'Lent by', value: lentBy ?? NOT_RECORDED, tone: lentBy ? undefined : 'text-mute' },
         { key: 'held', label: 'Held by', value: heldBy ?? NOT_RECORDED, tone: heldBy ? undefined : 'text-mute' },
-        { key: 'since', label: 'Out since', value: outSince ?? NOT_RECORDED, tone: outSince ? undefined : 'text-mute' },
+        { key: 'since', label: 'On loan since', value: outSince ?? NOT_RECORDED, tone: outSince ? undefined : 'text-mute' },
         { key: 'due', label: 'Due back', value: dueBack ?? NOT_RECORDED, tone: dueBack ? (overdue ? 'text-warn' : undefined) : 'text-mute' },
-        { key: 'went', label: 'Went out', value: wentOut?.word ?? NOT_RECORDED, tone: wentOut ? WENT_TONE[wentOut.tone] : 'text-mute' },
+        { key: 'went', label: 'Condition at loan', value: wentOut?.word ?? NOT_RECORDED, tone: wentOut ? WENT_TONE[wentOut.tone] : 'text-mute' },
     ];
     return (
         <article
@@ -93,7 +93,7 @@ export default function LoanCard({ hull, model, onOpen, lentBy, heldBy, outSince
                     </dl>
                     {note && (
                         <p className="border-l-2 border-line-strong pl-3 text-[12.5px] leading-[1.55] text-ink-2" data-capture="classified" data-loan-note="">
-                            {note.fromOwner ? 'Handover note from the owner: ' : 'Handover note: '}
+                            {note.fromOwner ? "Owner's handover note: " : 'Handover note: '}
                             <q className="italic">{note.text}</q>
                         </p>
                     )}

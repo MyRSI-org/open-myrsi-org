@@ -3,10 +3,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 
 // =============================================================================
-// No one is owed work they cannot act on, and a row that waits on someone says why they cannot. Needs you: a row owed on a
-// case the viewer is recused from NOW (the server's `recused`) says so, never why, and offers the Override only where it
-// would lift it (hr:override_recusal by the handle the server sealed), then opens the case it named. A seat on an interview
-// that recusal now refuses: the member's own row says they can no longer sit on it, with no act.
+// No one is owed work they cannot act on, and a row that waits on someone says why they cannot. Action required: a row owed on a
+// case the viewer is recused from NOW (the server's `recused`) says so, never why, and offers the Override only where it would
+// lift it (hr:override_recusal by the handle the server sealed), then opens the case it named. A seat on an interview that recusal
+// now refuses: the member's own row says they can no longer sit on it, with no act.
 // =============================================================================
 
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
@@ -36,7 +36,7 @@ const page = (read: NeedsYouRead, o: Partial<NeedsYouPageProps> = {}) => render(
 
 afterEach(cleanup);
 
-describe('Needs you: a row owed on a case the viewer is recused from now', () => {
+describe('Action required: a row owed on a case the viewer is recused from now', () => {
     it('lands the mark: a sealed handle for the Override, else null; nothing on a row without it', () => {
         expect(readOf([referral({ override: HANDLE })]).owed.rows[0].recused).toEqual({ override: HANDLE });
         expect(readOf([referral({ override: CASE_ID })]).owed.rows[0].recused).toEqual({ override: null });
@@ -72,12 +72,12 @@ describe('Needs you: a row owed on a case the viewer is recused from now', () =>
 });
 
 describe('a seat recusal now refuses, as its own member reads it', () => {
-    it('Needs you lands it and says they can no longer sit on it, with no candidate and no act', () => {
+    it('Action required lands it and says they can no longer sit on it, with no candidate and no act', () => {
         const read = readOf([], [{ handle: HANDLE, withheld: true, scheduledAt: '2026-12-13T19:00:00Z', seatRecused: true }]);
         const row = read.interviews.rows[0];
         expect(row).toEqual({ handle: HANDLE, withheld: true, scheduledAt: '2026-12-13T19:00:00Z', seatRecused: true });
         const item = interviewItem(row, NOW);
-        expect(item).toMatchObject({ subject: 'An interview', blocks: SEAT_RECUSED_WORDS, verb: null });
+        expect(item).toMatchObject({ subject: 'Interview', blocks: SEAT_RECUSED_WORDS, verb: null });
         page(read);
         expect(screen.getByText(SEAT_RECUSED_WORDS, { exact: false })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Conduct/ })).toBeNull();
@@ -96,7 +96,7 @@ describe('a seat recusal now refuses, as its own member reads it', () => {
 
 // An owed row whose case recusal now withholds, with no Override to offer, is drawn (it says why) but nothing of theirs moves
 // it, so the section's pill and Home's "waiting" leave it out, as they do a seat. One the Override lifts counts.
-describe('Needs you: an owed row recusal now stops them acting on', () => {
+describe('Action required: an owed row recusal now stops them acting on', () => {
     it('is drawn but never counted as waiting without the Override; with it, it counts', () => {
         const cannot = needsYouModel(readOf([referral({ override: null })]), NOW, false);
         expect(cannot.yours).toHaveLength(1);

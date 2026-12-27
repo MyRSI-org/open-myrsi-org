@@ -302,9 +302,9 @@ describe('review: the stores read alike', () => {
     });
 
     it('one word and one tone for the officer\'s waiting pill; every page of a store hands its tabs the same counts', () => {
-        expect(src('components/views/warehouse/withdrawals/WithdrawalsPage.tsx')).toMatch(/key: 'pending', label: 'Needs you'/);
+        expect(src('components/views/warehouse/withdrawals/WithdrawalsPage.tsx')).toMatch(/key: 'pending', label: 'Action required'/);
         expect(src('components/views/warehouse/withdrawals/WithdrawalsPage.tsx')).toMatch(/k === 'pending' \? 'accent' : 'neutral'/);
-        expect(src('components/views/quartermaster/requests/RequestsPage.tsx')).toMatch(/key: 'needs', label: 'Needs you'/);
+        expect(src('components/views/quartermaster/requests/RequestsPage.tsx')).toMatch(/key: 'needs', label: 'Action required'/);
         expect(src('components/views/quartermaster/requests/RequestsPage.tsx')).toMatch(/k === 'needs' \? 'accent'/);
         expect(src('components/views/warehouse/WarehouseView.tsx')).toMatch(/<LedgerPage scope="warehouse" counts=\{\{ 'warehouse-withdrawals': \{ n: waiting, urgent: can\.manage \} \}\} \/>/);
         const bp = src('components/views/blueprints/BlueprintsView.tsx');

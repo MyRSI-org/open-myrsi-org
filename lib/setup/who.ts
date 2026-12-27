@@ -15,7 +15,7 @@ const API = 'https://discord.com/api/v10';
 export interface Admin { userId: number; name: string }
 /** Something could not be read or reached: neither a yes nor a no. The words are for the page. */
 export class CouldNotTell extends Error {}
-const DATABASE_SILENT = 'The database did not answer. Try again in a minute.';
+const DATABASE_SILENT = 'No answer from the database. Try again in a minute.';
 
 interface DiscordKeys { clientId: string; clientSecret: string }
 /** The keys 15.x signs in with: the server's own settings first, then the saved ones. Null when there are none to use. */
@@ -49,14 +49,14 @@ export async function discordAccount(code: string, redirect: string): Promise<st
             body: new URLSearchParams({ client_id: keys.clientId, client_secret: keys.clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirect }).toString(),
         });
     } catch {
-        throw new CouldNotTell('Discord did not answer. Try again in a minute.');
+        throw new CouldNotTell('No answer from Discord. Try again in a minute.');
     }
     const body = await answer.json().catch(() => null) as { access_token?: unknown; error?: unknown } | null;
     if (!answer.ok || typeof body?.access_token !== 'string') {
         const error = typeof body?.error === 'string' ? body.error : '';
         log.warn('a setup sign-in was turned down by Discord', { status: answer.status, error: /^[a-z_]{1,40}$/.test(error) ? error : null });
-        if (error === 'invalid_client') throw new CouldNotTell("Discord did not accept this server's keys. Check DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET, or use the code in your server's console.");
-        throw new CouldNotTell(`Discord did not finish the sign-in. Try once more. If it happens again, check that ${redirect} is one of the redirect addresses of your Discord app, or use the code in your server's console.`);
+        if (error === 'invalid_client') throw new CouldNotTell("Discord does not accept this server's keys. Check DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET, or use the code in your server's console.");
+        throw new CouldNotTell(`Discord sign-in failed. Try again. If it keeps failing, check that ${redirect} is a redirect address of your Discord app, or use the code in your server's console.`);
     }
     try {
         const me = await fetch(`${API}/users/@me`, { headers: { Authorization: `Bearer ${body.access_token}` }, signal: AbortSignal.timeout(PATIENCE_MS), redirect: 'error' });
@@ -65,7 +65,7 @@ export async function discordAccount(code: string, redirect: string): Promise<st
     } catch {
         // Told below.
     }
-    throw new CouldNotTell('Discord did not answer. Try again in a minute.');
+    throw new CouldNotTell('No answer from Discord. Try again in a minute.');
 }
 
 type UserRow = { id: number; name: string | null; role_id: number | null; discord_id: string | null; deleted_at: string | null };

@@ -53,7 +53,7 @@ export function LoanBand({ record, tends, busy, run, onDialog, onRetry }: {
         return (
             <section className="px-4 md:px-6 py-5 border-b border-line-2" aria-labelledby="loan-head" data-testid="hull-loan" data-loan="on-loan">
                 <SectionHead rule title="On loan" id="loan-head" />
-                <p className="mt-2 text-[13.5px] text-ink-2">It is out on loan.</p>
+                <p className="mt-2 text-[13.5px] text-ink-2">Currently on loan</p>
             </section>
         );
     }
@@ -65,13 +65,13 @@ export function LoanBand({ record, tends, busy, run, onDialog, onRetry }: {
             <section className="px-4 md:px-6 py-5 border-b border-line-2" aria-labelledby="loan-head" data-testid="hull-carried-loan">
                 <SectionHead rule title="On loan" id="loan-head" />
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-dashed border-accent-line bg-panel px-4 py-3">
-                    <p className="min-w-0 flex-1 basis-56 text-[14px] font-semibold text-ink">Who has this, and when is it due?</p>
+                    <p className="min-w-0 flex-1 basis-56 text-[14px] font-semibold text-ink">No borrower recorded</p>
                     <div className="flex shrink-0 items-center gap-2">
                         {loanCan.returnLoan && (
                             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === 'fleet:return_loan'} data-action="carried-back"
-                                onClick={() => { void run('fleet:return_loan', { loanId: loan.id, outcome: 'as_left' }, `${hullTitle(hull)} is back.`); }}>It’s back</ActionButton>
+                                onClick={() => { void run('fleet:return_loan', { loanId: loan.id, outcome: 'as_left' }, `${hullTitle(hull)} returned.`); }}>Mark returned</ActionButton>
                         )}
-                        {loanCan.nameBorrower && <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => onDialog('name')} data-action="carried-name">Name them</ActionButton>}
+                        {loanCan.nameBorrower && <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => onDialog('name')} data-action="carried-name">Add borrower</ActionButton>}
                     </div>
                 </div>
             </section>
@@ -93,7 +93,7 @@ export function AboardBand({ record, onRetry }: { record: FleetHullRecordView; o
             <SectionHead rule title="Aboard" id="aboard-head" />
             {block.status !== 'ok'
                 ? <Unavailable what="what is aboard" onRetry={onRetry} className="mt-3" />
-                : <p className="mt-3 text-[13.5px] leading-[1.55] text-ink-2">{block.lines.length > 0 ? heldWords(block.lines, block.more) : 'Nothing'}</p>}
+                : <p className="mt-3 text-[13.5px] leading-[1.55] text-ink-2">{block.lines.length > 0 ? heldWords(block.lines, block.more) : 'None'}</p>}
         </section>
     );
 }
@@ -117,11 +117,11 @@ export function RepairBand({ record, nowMs, busy, onWithdraw, onRetry }: {
     const open = repair.state === 'open';
     const days = daysSince(repair.raisedAt, nowMs);
     const facts: RepairCardFact[] = [];
-    if (repair.fault) facts.push({ key: 'fault', label: 'What is wrong', value: repair.fault });
+    if (repair.fault) facts.push({ key: 'fault', label: 'Fault', value: repair.fault });
     if (repair.estimate !== null) facts.push({ key: 'estimate', label: 'Estimate', value: <Money amount={repair.estimate} size="inline" unit /> });
     if (repair.cost !== null) facts.push({ key: 'cost', label: 'Cost', value: <Money amount={repair.cost} size="inline" unit /> });
     if (repair.account !== undefined) {
-        facts.push({ key: 'account', label: 'Paid from', value: repair.account === null ? 'Not named yet' : repair.account.name ?? 'Not loaded', tone: repair.account === null ? 'text-warn' : undefined });
+        facts.push({ key: 'account', label: 'Paid from', value: repair.account === null ? 'Not set' : repair.account.name ?? 'Not loaded', tone: repair.account === null ? 'text-warn' : undefined });
     }
     if (repair.readyBy) facts.push({ key: 'readyBy', label: 'Ready by', value: time.date(`${repair.readyBy}T00:00:00Z`) });
     return (
@@ -130,7 +130,7 @@ export function RepairBand({ record, nowMs, busy, onWithdraw, onRetry }: {
             <RepairCard className="mt-3" hull={hullTitle(record.hull)} data-testid="hull-repair-card"
                 mark={{ text: open ? `${REPAIR_STATE_WORDS.open} · ${raisedWords(days)}` : REPAIR_STATE_WORDS.in_hand, tone: open ? 'warn' : 'info' }}
                 report={{ lead: 'Reported:', text: repair.report }} waitedDays={open ? days : null} facts={facts}
-                acts={record.can.withdrawRepair ? [{ key: 'withdraw', label: 'Withdraw the report', primary: false, loading: busy, onClick: () => onWithdraw(repair.id) }] : []} />
+                acts={record.can.withdrawRepair ? [{ key: 'withdraw', label: 'Withdraw', primary: false, loading: busy, onClick: () => onWithdraw(repair.id) }] : []} />
         </section>
     );
 }
@@ -162,12 +162,12 @@ export function ClaimBand({ record, nowMs, busy, onSettle, onRetry }: {
                 <p className="min-w-0 flex-1 basis-64 text-[13.5px] text-ink-2">
                     <time dateTime={claim.openedAt} title={time.date(claim.openedAt)}>{ago <= 0 ? 'Destroyed today.' : `Destroyed ${ageText(ago)} ago.`}</time>
                     {' '}
-                    {timer !== null ? `Claim timer set by the org at ${timer} ${timer === 1 ? 'day' : 'days'}.` : 'No claim timer: settled by hand.'}
+                    {timer !== null ? `${timer}-day claim timer.` : 'Settled manually.'}
                 </p>
                 {left !== null && (
                     <MonoLabel as="span" size="sm" tone={left <= 1 ? 'warn' : 'risk'} weight="bold" className="tracking-[0.1em] tabular-nums" data-claim-left="">{claimLeftWords(left)}</MonoLabel>
                 )}
-                {settle && <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy} onClick={onSettle} data-action="settle">Settle now</ActionButton>}
+                {settle && <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy} onClick={onSettle} data-action="settle">Settle</ActionButton>}
             </div>
         </section>
     );

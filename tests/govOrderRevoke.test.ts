@@ -131,7 +131,7 @@ describe('a reason is required, and refused (never cut) past its bound', () => {
     it('missing or blank: a 400 in words, nothing written', async () => {
         for (const reason of [undefined, null, '', '   ', 7]) {
             const e = await refusal(orders.revokeGovernmentOrder('o-live', reason, ADMIN, ORG));
-            expect(e).toMatchObject({ clientCode: 'REASON_REQUIRED', httpStatus: 400, message: 'Give a reason for revoking it.' });
+            expect(e).toMatchObject({ clientCode: 'REASON_REQUIRED', httpStatus: 400, message: 'Enter a reason for revoking the order.' });
         }
         expect(h.db.writes('government_orders')).toEqual([]);
     });

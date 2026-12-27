@@ -110,7 +110,7 @@ describe("What's working", () => {
         await flush();
         expect(rowEl('voice').querySelector('[data-state]')!.textContent).toBe('COULD NOT CHECK');
         expect(document.querySelector('[data-remedy]')).toBeNull();
-        expect(document.body.textContent).not.toContain('What to do');
+        expect(document.body.textContent).not.toContain('Instruction');
         expect(document.body.textContent).toContain('What that means for tonight');
     });
 

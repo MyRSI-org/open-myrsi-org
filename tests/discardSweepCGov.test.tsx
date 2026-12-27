@@ -50,18 +50,18 @@ const send = async () => undefined;
 
 const CASES: ReadonlyArray<DiscardCase> = [
     ['ReasonDialog (a veto)', 'Veto it', (close) => <ReasonDialog title="Veto it" consequence="It goes back." act="Veto" required onClose={close} onSubmit={send} />],
-    ['ReasonDialog, a held child alone (the repeal)', 'Repeal this act', (close) => <RepealDialog billId={9} onClose={close} onDone={send} />, pickSelect()],
-    ['ElectionReasonModal', 'Cancel this election', (close) => <ElectionReasonModal mode="cancel" onClose={close} onSubmit={send} />],
-    ['CallElectionModal', 'Call an election', (close) => <CallElectionModal positions={[]} onClose={close} onSubmit={send} />, typeFirst],
-    ['PersonDialog (Justice)', 'Call a member', (close) => <PersonDialog kind="call" asAccused={false} exclude={[]} onClose={close} onSend={send} />, pickAnother],
-    ['ReasonDialog (Justice)', 'Withdraw the case', (close) => <CaseReasonDialog kind="withdraw" onClose={close} onSend={send} />],
-    ['DisputeDialog', 'Dispute this finding', (close) => <DisputeDialog named={{ hrCaseId: 'c1' }} forecast="A bench of three" onClose={close} onOpened={() => undefined} />, tickFirst],
-    ['BillEditor', 'Draft a bill', (close) => <BillEditor offices={[]} onClose={close} onSaved={() => undefined} />],
-    ['BillEditor, the body alone', 'Draft a bill', (close) => <BillEditor offices={[]} onClose={close} onSaved={() => undefined} />, typeInto(/Body/, 'Be it enacted')],
-    ['MotionEditor', 'Raise a motion', (close) => <MotionEditor onClose={close} onSaved={() => undefined} />],
-    ['MotionEditor, the description alone', 'Raise a motion', (close) => <MotionEditor onClose={close} onSaved={() => undefined} />, typeInto(/Body/, 'Why it matters')],
+    ['ReasonDialog, a held child alone (the repeal)', 'Repeal act', (close) => <RepealDialog billId={9} onClose={close} onDone={send} />, pickSelect()],
+    ['ElectionReasonModal', 'Cancel election', (close) => <ElectionReasonModal mode="cancel" onClose={close} onSubmit={send} />],
+    ['CallElectionModal', 'Call election', (close) => <CallElectionModal positions={[]} onClose={close} onSubmit={send} />, typeFirst],
+    ['PersonDialog (Justice)', 'Call member', (close) => <PersonDialog kind="call" asAccused={false} exclude={[]} onClose={close} onSend={send} />, pickAnother],
+    ['ReasonDialog (Justice)', 'Withdraw case', (close) => <CaseReasonDialog kind="withdraw" onClose={close} onSend={send} />],
+    ['DisputeDialog', 'Dispute finding', (close) => <DisputeDialog named={{ hrCaseId: 'c1' }} forecast="A bench of three" onClose={close} onOpened={() => undefined} />, tickFirst],
+    ['BillEditor', 'Draft bill', (close) => <BillEditor offices={[]} onClose={close} onSaved={() => undefined} />],
+    ['BillEditor, the body alone', 'Draft bill', (close) => <BillEditor offices={[]} onClose={close} onSaved={() => undefined} />, typeInto(/Body/, 'Be it enacted')],
+    ['MotionEditor', 'Raise motion', (close) => <MotionEditor onClose={close} onSaved={() => undefined} />],
+    ['MotionEditor, the description alone', 'Raise motion', (close) => <MotionEditor onClose={close} onSaved={() => undefined} />, typeInto(/Body/, 'Why it matters')],
     ['AppointDialog', 'Appoint to Speaker', (close) => <AppointDialog office={{ id: 4, name: 'Speaker' } as never} holderIds={[]} onClose={close} onDone={() => undefined} />, pickAnother],
-    ['IssueDialog (an order)', 'Put this order in force?', (close) => <IssueDialog consequence="It binds." under={[{ id: 2, name: 'Wing' }] as never} several={false} onClose={close} onSubmit={send} />, tickFirst],
+    ['IssueDialog (an order)', 'Issue order?', (close) => <IssueDialog consequence="It binds." under={[{ id: 2, name: 'Wing' }] as never} several={false} onClose={close} onSubmit={send} />, tickFirst],
 ];
 
 beforeEach(() => {
@@ -77,6 +77,6 @@ describe('the discard sweep, shape C (Government): a form holding input asks the
     });
 
     it('a sent reason closes without the question', async () => {
-        await expectSendClosesQuietly(h.confirm, 'Withdraw the case', (close) => <CaseReasonDialog kind="withdraw" onClose={close} onSend={async () => { close(); }} />, typeFirst, /Withdraw/);
+        await expectSendClosesQuietly(h.confirm, 'Withdraw case', (close) => <CaseReasonDialog kind="withdraw" onClose={close} onSend={async () => { close(); }} />, typeFirst, /Withdraw/);
     });
 });

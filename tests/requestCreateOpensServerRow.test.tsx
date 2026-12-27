@@ -61,7 +61,7 @@ const onClose = vi.fn();
 
 const fillMember = () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Location' }), { target: { value: 'Port Olisar' } });
-    fireEvent.change(screen.getByPlaceholderText('Provide detailed briefing...'), { target: { value: 'Ship down' } });
+    fireEvent.change(screen.getByPlaceholderText('Situation, hazards, requirements'), { target: { value: 'Ship down' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
 };
 const fillAdHoc = () => {
@@ -106,7 +106,7 @@ describe.each(FORMS)('%s: the new request opens on the server\'s row', (_name, r
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
         expect(h.viewRequestDetails).not.toHaveBeenCalled();
         expect(h.setActiveView).toHaveBeenCalledWith('requests');
-        expect(h.addToast).toHaveBeenCalledWith('Request sent', null, '', { variant: 'success', description: 'It is in your requests.' });
+        expect(h.addToast).toHaveBeenCalledWith('Request sent', null, '', { variant: 'success', description: 'See it under Service requests.' });
         expect(create()).toHaveBeenCalledTimes(1);
     });
 

@@ -22,8 +22,8 @@ import {
 export type CreateStep = 'template' | 'when' | 'need';
 export const CREATE_STEPS: ReadonlyArray<{ key: CreateStep; label: string }> = Object.freeze([
     { key: 'template', label: 'Template' },
-    { key: 'when', label: 'When and where' },
-    { key: 'need', label: 'What you need' },
+    { key: 'when', label: 'Schedule' },
+    { key: 'need', label: 'Requirements' },
 ]);
 
 /** Who can see it: everyone in the org, members cleared to a level, or only with the code. */
@@ -266,15 +266,15 @@ export type CreateIntent = 'draft' | 'publish' | 'goLive';
  * blocking lines — the same refusal the server would give.
  */
 export function createRefusal(draft: CreateDraft, intent: CreateIntent, nowMs: number, timeZone?: string | null): string | null {
-    if (!draft.name.trim()) return 'Name the operation.';
-    if (draft.visibility === 'code' && !draft.joinCode.trim()) return 'Set the code members will need.';
+    if (!draft.name.trim()) return 'Enter a name.';
+    if (draft.visibility === 'code' && !draft.joinCode.trim()) return 'Set a join code.';
     if (draft.visibility === 'code') { const weak = joinCodeProblem(draft.joinCode); if (weak) return weak; }
     if (intent === 'draft') return null;
     const gaps = checklistGaps(draftChecklist(draft, intent, timeZone));
     if (gaps.length) return notReadyWords(intent, gaps);
     if (intent === 'publish' && draft.discordEvent) {
         const { start } = windowOf(draft, timeZone);
-        if (start && Date.parse(start) <= nowMs) return 'A Discord event needs a start in the future.';
+        if (start && Date.parse(start) <= nowMs) return 'Discord events need a future start time.';
     }
     if (intent === 'publish' && draft.repeatEvery !== 0 && repeatOffered(draft)) {
         const { start, end } = windowOf(draft, timeZone);

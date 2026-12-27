@@ -113,7 +113,7 @@ describe('the debrief, drawn', () => {
         await openLedger();
         expect(screen.queryByTestId('settle-open')).toBeNull();
         expect(screen.queryByTestId('op-nothing-to-pay')).toBeNull();
-        expect(screen.getByText('No take or costs recorded yet.')).toBeInTheDocument();
+        expect(screen.getByText('No entries')).toBeInTheDocument();
         expect(screen.queryByText(DEBRIEF_COPY.readyToSettle)).toBeNull();
     });
     it('the same op once the debrief locked: "Nothing to pay" on the debrief and once under the ledger', async () => {

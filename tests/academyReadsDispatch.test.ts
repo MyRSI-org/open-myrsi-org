@@ -285,8 +285,8 @@ describe('people_openings: the remedy of each certificate gap', () => {
     });
 });
 
-// The v15 staff bundle (`academy`) is retired; People in flight finds a self-paced course's hidden run on the course record's
-// staff side instead: the newest, whatever its state (a closed one still has people in flight), and only to its staff.
+// The v15 staff bundle (`academy`) is retired; Learners enrolled finds a self-paced course's hidden run on the course
+// record's staff side instead: the newest, whatever its state (a closed one still has learners), and only to its staff.
 describe('academy_course: the hidden run rides the staff side', () => {
     const OLD = '00000000-0000-4000-8000-0000000000e1';
     const NEW = '00000000-0000-4000-8000-0000000000e2';

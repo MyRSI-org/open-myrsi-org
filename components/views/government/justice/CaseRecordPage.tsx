@@ -27,7 +27,7 @@ import { PROVENANCE_WORDS, benchShort, endLine, paintTurn, passageOf, rightsFor,
  * crumbs-only PageBar ("Government › Cases › Case 2026-04") with the status chip as the page's one chip (a hearing in
  * warn, its dot the module's one loop, folded by both reduce rules); the passage rail; the allegation in the serif with
  * where it came from; the statements in turn (the kit StatementRow) and the dashed awaiting row; the composer only for the
- * turn's holder (`may.speak`), with its window, Call a member and, in a Court, Name an Advocate. The rail (above the main
+ * turn's holder (`may.speak`), with its window, Call member and, in a Court, Name Advocate. The rail (above the main
  * column on a phone): the bench (the kit BenchCard: office and term, the checks the draw ran, the eligible COUNT), the
  * draw block with the eligible names only for a gov:admin outside the case (`drawAudit`), the member's rights by mode, who
  * can watch (the switch for the accused alone, the sentence for everyone else) and the bench's act (Proceed past this
@@ -36,7 +36,7 @@ import { PROVENANCE_WORDS, benchShort, endLine, paintTurn, passageOf, rightsFor,
 
 /** A person the read named (never null here), as the kit MemberChip takes them. */
 const chipFor = (p: GovPerson): MemberChipData => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl });
-const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "That didn't go through. Try again.");
+const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "Not saved. Try again.");
 
 /** The hearing's turn is one key: a statement posted and a turn passed both move it, so a second waits for the first. */
 const TURN = 'turn';
@@ -241,7 +241,7 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
         .filter((n): n is number => typeof n === 'number');
     const eligible = latestEligibleCount(record);
     const parties = [
-        c.accused && { role: c.kind === 'member_dispute' ? 'Named' : 'The member', person: c.accused },
+        c.accused && { role: c.kind === 'member_dispute' ? 'Respondent' : 'Member', person: c.accused },
         c.otherParty && { role: 'Brought by', person: c.otherParty },
     ].filter((p): p is { role: string; person: NonNullable<typeof c.accused> } => !!p);
 
@@ -249,9 +249,9 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
         <div className="grid overflow-hidden rounded-xl border border-line bg-panel lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="case-record" data-capture-view="classified" data-case-stage={c.stage}>
             {/* ONE panel (24s): the rail heads it on a phone (as the bill's); from lg it is the right column, ruled off. */}
             <aside className="flex min-w-0 flex-col border-b border-line-2 bg-panel-2 lg:col-start-2 lg:row-start-1 lg:border-b-0 lg:border-l" aria-label="About this case" data-testid="case-rail">
-                <RailPart title="The bench">
+                <RailPart title="Bench">
                     {record.bench.length === 0
-                        ? <p className="text-[13px] text-mute">No judge sits on this case now.</p>
+                        ? <p className="text-[13px] text-mute">No judges</p>
                         : (
                             <BenchCard
                                 judges={record.bench.map((b) => ({ id: `${b.person?.id ?? 'former'}:${b.seatedAt}`, person: chipOf(b.person), office: b.office?.name ?? null, termEnds: b.termEndsAt ? fmt.date(b.termEndsAt) : null }))}
@@ -261,19 +261,19 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                         )}
                     {benchShort(record) && (
                         <p className="text-[12.5px] leading-[1.5] text-warn" data-testid="case-bench-short">
-                            {"Couldn't draw a new judge. The case waits for one who can sit, and lapses if no judgment is entered in time."}
+                            {"No eligible judge available. The case lapses if no judgment is entered in time."}
                         </p>
                     )}
                 </RailPart>
 
                 {record.drawAudit && record.drawAudit.length > 0 && (
-                    <RailPart title="The draw" testId="case-draw-audit">
+                    <RailPart title="Draw" testId="case-draw-audit">
                         {record.drawAudit.map((d) => (
                             <div key={d.drawNo} className="flex flex-col gap-2">
                                 <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-mute">
-                                    {`Draw ${d.drawNo} · ${d.eligible.length} could sit · ${d.recusedCount} set aside`}
+                                    {`Draw ${d.drawNo} · ${d.eligible.length} eligible · ${d.recusedCount} recused`}
                                 </p>
-                                <ul className="flex flex-wrap gap-x-3 gap-y-1.5" aria-label={`Who could sit at draw ${d.drawNo}`}>
+                                <ul className="flex flex-wrap gap-x-3 gap-y-1.5" aria-label={`Eligible at draw ${d.drawNo}`}>
                                     {d.eligible.filter((p): p is GovPerson => p !== null).map((p) => (
                                         <li key={p.id}><MemberChip person={chipFor(p)} density="inline" /></li>
                                     ))}
@@ -281,12 +281,12 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                                 </ul>
                             </div>
                         ))}
-                        <p className="text-[12px] leading-[1.5] text-mute">You see who could sit because you administer the government and are not in this case.</p>
+                        <p className="text-[12px] leading-[1.5] text-mute">Visible to government administrators outside the case.</p>
                     </RailPart>
                 )}
 
                 {c.accused && (
-                    <RailPart title="The member's rights" testId="case-rights">
+                    <RailPart title="Member's rights" testId="case-rights">
                         <ol className="flex flex-col gap-2">
                             {rightsFor(c.mode).map((r, i) => (
                                 <li key={r} className="flex items-start gap-2.5">
@@ -298,7 +298,7 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                     </RailPart>
                 )}
 
-                <RailPart title="Who can watch" testId="case-watch">
+                <RailPart title="Visibility" testId="case-watch">
                     {may.setHearingClosed
                         ? (
                             <>
@@ -307,10 +307,9 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                                     checked={!c.closed}
                                     disabled={watchBusy}
                                     onChange={(next) => { void setWatch(next); }}
-                                    consequence="Takes effect now. Closed, only those in the case can read it."
+                                    consequence="When closed, only those in the case can read it."
                                     data-testid="case-watch-switch"
                                 />
-                                <p className="text-[12px] leading-[1.5] text-mute">A hearing can be closed at your request, never at the request of whoever brought it.</p>
                                 {watchError && <p className="text-[12.5px] text-risk" role="alert">{watchError}</p>}
                             </>
                         )
@@ -318,7 +317,7 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                 </RailPart>
 
                 {(may.proceed || may.withdraw || may.enterJudgment) && (
-                    <RailPart title={may.proceed || may.enterJudgment ? "The bench's act" : 'Your case'} testId="case-acts">
+                    <RailPart title={may.proceed || may.enterJudgment ? 'Bench actions' : 'Actions'} testId="case-acts">
                         {/* Enter judgment, for the case's live bench only (the server checks it again, recusal included). */}
                         {may.enterJudgment && (
                             <ActionButton variant="primary" size="sm" className="self-start max-md:min-h-11" onClick={() => onJudge(true)} data-testid="case-enter-judgment">
@@ -328,12 +327,12 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                         )}
                         {may.proceed && (
                             <>
-                                <p className="text-[12.5px] leading-[1.5] text-ink-2">{`This turn's time has passed: ${record.turn?.awaiting ?? 'the turn'}. You may move past it with a reason.`}</p>
-                                <ActionButton variant="primary" size="sm" className="self-start max-md:min-h-11" onClick={() => setDialog('proceed')} data-testid="case-proceed">Proceed past this turn</ActionButton>
+                                <p className="text-[12.5px] leading-[1.5] text-ink-2">{`Overdue: ${record.turn?.awaiting ?? 'this turn'}`}</p>
+                                <ActionButton variant="primary" size="sm" className="self-start max-md:min-h-11" onClick={() => setDialog('proceed')} data-testid="case-proceed">Skip turn</ActionButton>
                             </>
                         )}
                         {may.withdraw && (
-                            <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={() => setDialog('withdraw')} data-testid="case-withdraw">Withdraw the case</ActionButton>
+                            <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={() => setDialog('withdraw')} data-testid="case-withdraw">Withdraw case</ActionButton>
                         )}
                     </RailPart>
                 )}
@@ -341,11 +340,11 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
 
             <article className="flex min-w-0 flex-col lg:col-start-1 lg:row-start-1">
                 <div className="border-b border-line-2 px-4 py-4 sm:px-5" data-testid="case-passage">
-                    <StepRail variant="passage" label="Where this case stands" steps={passage.steps} current={passage.current} done={passage.done} />
+                    <StepRail variant="passage" label="Case stage" steps={passage.steps} current={passage.current} done={passage.done} />
                 </div>
 
                 <section className="flex flex-col gap-3 border-b border-line-2 px-4 py-4 sm:px-5" aria-labelledby={`allegation-${c.id}`}>
-                    <MonoLabel as="h2" size="xs" tone="accent" weight="bold" id={`allegation-${c.id}`}>The allegation</MonoLabel>
+                    <MonoLabel as="h2" size="xs" tone="accent" weight="bold" id={`allegation-${c.id}`}>Allegation</MonoLabel>
                     <p className="max-w-[640px] whitespace-pre-wrap break-words font-serif text-[15px] leading-[1.65] text-ink" data-testid="case-allegation">{c.allegation}</p>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-mute" data-testid="case-provenance">
                         <span>{PROVENANCE_WORDS[c.basis]}</span>
@@ -372,16 +371,14 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
 
                 <section className="flex flex-col gap-3 px-4 py-4 sm:px-5" aria-labelledby={`statements-${c.id}`}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <MonoLabel as="h2" size="xs" tone="accent" weight="bold" id={`statements-${c.id}`}>Statements · in turn</MonoLabel>
-                        <span className="flex-1" />
-                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-mute">Nobody may speak out of turn</span>
+                        <MonoLabel as="h2" size="xs" tone="accent" weight="bold" id={`statements-${c.id}`}>Statements</MonoLabel>
                     </div>
 
                     {may.answerAdvocacy && (
                         <Banner
                             tone="warn"
                             variant="boxed"
-                            title="You've been asked to speak for the member as their Advocate."
+                            title="You've been asked to act as the member's Advocate."
                             action={(
                                 <span className="flex flex-wrap gap-2">
                                     <ActionButton variant="primary" size="sm" disabled={askBusy} onClick={() => { void answerAsk(true); }} data-testid="case-ask-accept">Accept</ActionButton>
@@ -399,17 +396,17 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                             variant="boxed"
                             title={ended}
                             action={judgmentId && onOpenJudgment
-                                ? <ActionButton variant="link" size="sm" onClick={() => onOpenJudgment(judgmentId)} data-testid="case-judgment-link">Read the judgment</ActionButton>
+                                ? <ActionButton variant="link" size="sm" onClick={() => onOpenJudgment(judgmentId)} data-testid="case-judgment-link">View judgment</ActionButton>
                                 : undefined}
                             data-testid="case-ended"
                         />
                     )}
                     {c.stage === 'hearing' && c.paused && (
-                        <Banner tone="info" variant="boxed" title="Government is off, so this case is paused. Nothing is due until it is back on." data-testid="case-paused" />
+                        <Banner tone="info" variant="boxed" title="Paused while Government is turned off. Deadlines are suspended." data-testid="case-paused" />
                     )}
 
                     {record.statements.length === 0 && !record.turn
-                        ? <p className="text-[13px] text-mute">No statements were taken.</p>
+                        ? <p className="text-[13px] text-mute">No statements</p>
                         : (
                             <ol ref={statementsRef} className="flex flex-col gap-2.5" data-testid="case-statements">
                                 {record.statements.map((s) => (editing?.id === s.id ? (
@@ -454,7 +451,7 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                             data-testid="case-unsent"
                         >
                             {draft && (
-                                <Field label="Your statement, not sent">
+                                <Field label="Unsent statement">
                                     <TextArea value={draft} readOnly rows={4} className="font-serif text-[15px] leading-[1.6]" data-testid="case-unsent-text" />
                                 </Field>
                             )}
@@ -471,16 +468,16 @@ function CaseBody({ record: read, reload, draft, onDraft: setDraft, onOpenJudgme
                             onSend={(body) => { void postStatement(body); }}
                             extras={(may.callMember || may.nameAdvocate) ? (
                                 <>
-                                    {may.callMember && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('call')} data-testid="case-call">Call a member</ActionButton>}
-                                    {may.nameAdvocate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('advocate')} data-testid="case-advocate">Name an Advocate</ActionButton>}
+                                    {may.callMember && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('call')} data-testid="case-call">Call member</ActionButton>}
+                                    {may.nameAdvocate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('advocate')} data-testid="case-advocate">Name Advocate</ActionButton>}
                                 </>
                             ) : null}
                         />
                     )}
                     {!may.speak && (may.callMember || may.nameAdvocate) && (
                         <div className="flex flex-wrap gap-2">
-                            {may.callMember && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('call')} data-testid="case-call">Call a member</ActionButton>}
-                            {may.nameAdvocate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('advocate')} data-testid="case-advocate">Name an Advocate</ActionButton>}
+                            {may.callMember && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('call')} data-testid="case-call">Call member</ActionButton>}
+                            {may.nameAdvocate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('advocate')} data-testid="case-advocate">Name Advocate</ActionButton>}
                         </div>
                     )}
                 </section>
@@ -538,16 +535,16 @@ function Composer({ awaiting, dueAt, fmt, body, onBody, error, onSend, extras }:
         >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-[13.5px] font-semibold text-ink">{`Your turn: ${awaiting}`}</span>
-                {dueAt && <span className="font-mono text-[10.5px] text-mute" data-testid="case-composer-due">{`Due ${fmt(dueAt)}. After that the bench may move past it.`}</span>}
+                {dueAt && <span className="font-mono text-[10.5px] text-mute" data-testid="case-composer-due">{`Due ${fmt(dueAt)}. The bench can skip an overdue turn.`}</span>}
             </div>
-            <Field label="Your statement" hint={`Up to ${STATEMENT_MAX} characters. It ends your turn. You can change it for ${EDIT_MINUTES} minutes.`}>
+            <Field label="Statement" hint={`Up to ${STATEMENT_MAX} characters. Ends your turn. Editable for ${EDIT_MINUTES} minutes.`}>
                 <TextArea value={body} onChange={(e) => onBody(e.target.value)} rows={5} maxLength={STATEMENT_MAX} className="font-serif text-[15px] leading-[1.6]" data-testid="case-statement" />
             </Field>
             {error && <p className="text-[12.5px] text-risk" role="alert" data-testid="case-composer-error">{error}</p>}
             <div className={cx('flex flex-wrap items-center gap-2', extras ? 'justify-between' : 'justify-end')}>
                 {extras && <span className="flex flex-wrap gap-2">{extras}</span>}
                 <ActionButton type="submit" variant="primary" size="sm" className="max-md:min-h-11" disabled={!text} data-testid="case-statement-send">
-                    Add your statement
+                    Submit statement
                 </ActionButton>
             </div>
         </form>
@@ -577,7 +574,7 @@ function StatementEdit({ proceed, body, onBody, busy, error, onCancel, onSave }:
             onSubmit={(e) => { e.preventDefault(); if (body.trim()) onSave(); }}
             data-testid="case-statement-editor"
         >
-            <Field label={proceed ? 'Your reason' : 'Your statement'} hint={`Up to ${max} characters. It can be changed for ${EDIT_MINUTES} minutes after it was added.`}>
+            <Field label={proceed ? 'Reason' : 'Statement'} hint={`Up to ${max} characters. Editable for ${EDIT_MINUTES} minutes after it was added.`}>
                 <TextArea ref={textRef} value={body} onChange={(e) => onBody(e.target.value)} rows={proceed ? 3 : 5} maxLength={max} className="font-serif text-[15px] leading-[1.6]" data-testid="case-statement-edit-text" />
             </Field>
             {error && <p className="text-[12.5px] text-risk" role="alert" data-testid="case-statement-edit-error">{error}</p>}
@@ -609,17 +606,17 @@ export function PersonDialog({ kind, asAccused, exclude, onClose, onSend }: {
         <Modal
             open
             onClose={onClose}
-            title={call ? 'Call a member' : 'Name an Advocate'}
+            title={call ? 'Call member' : 'Name Advocate'}
             dirty={picked !== null || answers}
             confirmDiscard={discardQuestion}
             consequence={call
-                ? 'They speak after your answer. You can call one member, once.'
-                : 'They are asked, and may accept or decline. An Advocate is never one of the bench.'}
+                ? 'One member only. They speak after your answer.'
+                : 'They can accept or decline.'}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" disabled={picked === null || busy} data-testid="case-person-send">{call ? 'Call them' : 'Ask them'}</ActionButton>
+                    <ActionButton variant="primary" type="submit" disabled={picked === null || busy} data-testid="case-person-send">{call ? 'Call member' : 'Send request'}</ActionButton>
                 </>
             )}
             data-testid="case-person-dialog"
@@ -631,14 +628,14 @@ export function PersonDialog({ kind, asAccused, exclude, onClose, onSend }: {
                     exclude={exclude}
                     value={picked}
                     onPick={setPicked}
-                    label="Find a member"
+                    label="Member"
                     name="case-person"
                     testId="case-person-pick"
                 />
                 {!call && asAccused && (
                     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[13px] text-ink-2">
                         <input type="checkbox" checked={answers} onChange={(e) => setAnswers(e.target.checked)} className="accent-accent" />
-                        They may give my answer for me
+                        Can answer on my behalf
                     </label>
                 )}
                 {error && <Banner tone="risk" variant="boxed" title={error} data-testid="case-person-error" />}
@@ -664,24 +661,24 @@ export function ReasonDialog({ kind, onClose, onSend }: { kind: 'proceed' | 'wit
         <Modal
             open
             onClose={onClose}
-            title={proceed ? 'Proceed past this turn' : 'Withdraw the case'}
+            title={proceed ? 'Skip turn' : 'Withdraw case'}
             dirty={reason !== ''}
             confirmDiscard={discardQuestion}
             tone={proceed ? 'info' : 'warn'}
             consequence={proceed
-                ? 'The hearing moves to the next turn. Your reason is recorded on the case, signed by you.'
-                : 'The case ends with no finding. The bench leaves and everyone in it is told.'}
+                ? 'The hearing moves to the next turn. Your name and reason are recorded on the case.'
+                : 'The case ends with no finding. Everyone in it is notified.'}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant={proceed ? 'primary' : 'danger'} type="submit" disabled={!text || busy} data-testid="case-reason-send">{proceed ? 'Proceed' : 'Withdraw'}</ActionButton>
+                    <ActionButton variant={proceed ? 'primary' : 'danger'} type="submit" disabled={!text || busy} data-testid="case-reason-send">{proceed ? 'Skip turn' : 'Withdraw case'}</ActionButton>
                 </>
             )}
             data-testid="case-reason-dialog"
         >
             <div className="flex flex-col gap-3">
-                <Field label="Why" required hint={`Up to ${END_NOTE_MAX} characters.`}>
+                <Field label="Reason" required hint={`Up to ${END_NOTE_MAX} characters.`}>
                     <TextArea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={END_NOTE_MAX} data-testid="case-reason" />
                 </Field>
                 {error && <Banner tone="risk" variant="boxed" title={error} data-testid="case-reason-error" />}

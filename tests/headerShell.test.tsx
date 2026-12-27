@@ -200,7 +200,7 @@ describe('the header names no view: the page\'s own header is its one h1', () =>
     const avatar = () => screen.getByTestId('avatar-menu-trigger');
     const searchRow = () => within(screen.getByTestId('avatar-menu-bar-doors')).getByRole('button', { name: 'Search' });
     const openField = () => { fireEvent.click(avatar()); fireEvent.click(searchRow()); };
-    const headerField = () => within(screen.getByTestId('shell-header')).getByRole('searchbox', { name: 'Search the org' }) as HTMLInputElement;
+    const headerField = () => within(screen.getByTestId('shell-header')).getByRole('searchbox', { name: 'Search' }) as HTMLInputElement;
 
     it('under md the bar draws no search pill and nothing under itself: the avatar menu holds Search', () => {
         renderSearchBar();
@@ -725,7 +725,7 @@ describe('the profile is said once', () => {
         h.currentUser = { ...h.currentUser, rank: { name: 'Ensign', iconUrl: '/ensign.png' } };
         renderHeader('dashboard');
         const trigger = screen.getByTestId('avatar-menu-trigger');
-        expect(trigger).toHaveAccessibleName('Your account');
+        expect(trigger).toHaveAccessibleName('Account');
         expect(trigger.textContent).toBe('');
         expect(trigger.querySelectorAll('img')).toHaveLength(1);
         expect(document.body.textContent).not.toMatch(/Pilot Five|Ensign/);

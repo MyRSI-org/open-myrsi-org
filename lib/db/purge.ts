@@ -64,8 +64,8 @@ export const SEAT_ASK_SOURCE = 'operation_seat_request';
 interface PurgedAsk { id: number; operation_id: string; user_id: number; askerOrg: string | null }
 
 export const PURGE_UNREADABLE = "The records couldn't be counted. Nothing was deleted. Try again.";
-export const PURGE_OVER_LIMIT = `That is more than ${PURGE_MAX_ROWS.toLocaleString('en-GB')} records at once. Choose an older cut-off first.`;
-export const PURGE_STALE_WORDS = 'The count changed since you looked. Type the new phrase to confirm.';
+export const PURGE_OVER_LIMIT = `Over ${PURGE_MAX_ROWS.toLocaleString('en-GB')} records. Select an older cut-off.`;
+export const PURGE_STALE_WORDS = 'The count changed. Type the new phrase to confirm.';
 
 /** The untyped door: one filter written once for five tables. */
 interface PurgeQuery extends PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null; count: number | null }> {
@@ -163,8 +163,8 @@ export function eligible(q: PurgeQuery, target: PurgeTargetId, organizationId: s
 
 /** A target and a window as the action takes them, refused in words when either is not one. */
 export function purgeArgs(rawTarget: unknown, rawDays: unknown): { target: PurgeTargetId; olderThanDays: PurgeWindowDays } {
-    if (!isPurgeTargetId(rawTarget)) throw new Error('Choose what to delete.');
-    if (!isPurgeWindow(rawDays)) throw new Error('Choose how old: 30, 90, 180, 365 or 730 days.');
+    if (!isPurgeTargetId(rawTarget)) throw new Error('Select what to delete.');
+    if (!isPurgeWindow(rawDays)) throw new Error('Select an age: 30, 90, 180, 365 or 730 days.');
     return { target: rawTarget, olderThanDays: rawDays };
 }
 
@@ -326,7 +326,7 @@ export function purgeNoticeWords(target: PurgeTargetId, olderThanDays: PurgeWind
     const body = scope === 'partial' ? `Some ${label.toLowerCase()} older than ${olderThanDays} days. The rest are still there.`
         : scope === 'runner' ? `${label} older than ${olderThanDays} days that the person who ran it could read.`
             : `${label} older than ${olderThanDays} days.`;
-    return { title: 'Old records were deleted', body };
+    return { title: 'Old records deleted', body };
 }
 
 /**

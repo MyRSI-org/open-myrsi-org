@@ -53,6 +53,7 @@ beforeEach(() => {
             { ...org, key: 'discordConfig', value: { clientId: '42', clientSecret: under(OLD, 'discord'), botToken: '' } },
             { ...org, key: 'geminiKey', value: under(OLD, 'gemini') },
             { ...org, key: 'allianceLocalPairingCode', value: { codeEnc: under(OLD, 'pairing'), expires: 'soon' } },
+            { ...org, key: 'myrsiLinkKey', value: { keyEnc: under(OLD, 'link') } },
         ],
         trusted_intel_feeds: [{ ...org, id: 'f1', api_key: under(OLD, 'feed') }, { ...org, id: 'f2', api_key: '' }],
         alliance_peers: [
@@ -67,11 +68,11 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('changing the encryption key', () => {
     it('everything opens with the new key alone, and a second run finds nothing to do', async () => {
-        expect(await rewriteSavedKeys(1)).toEqual({ rewritten: 6, current: 1, failed: 0, done: true });
-        expect(await rewriteSavedKeys(1)).toEqual({ rewritten: 0, current: 7, failed: 0, done: true });
+        expect(await rewriteSavedKeys(1)).toEqual({ rewritten: 7, current: 1, failed: 0, done: true });
+        expect(await rewriteSavedKeys(1)).toEqual({ rewritten: 0, current: 8, failed: 0, done: true });
         keys(NEW);
-        const [discord, gemini, pairing] = h.tables.settings.map((r) => r.value) as [Row, string, Row];
-        expect([decryptSecret(discord.clientSecret as string), decryptSecret(gemini), decryptSecret(pairing.codeEnc as string)]).toEqual(['discord', 'gemini', 'pairing']);
+        const [discord, gemini, pairing, link] = h.tables.settings.map((r) => r.value) as [Row, string, Row, Row];
+        expect([decryptSecret(discord.clientSecret as string), decryptSecret(gemini), decryptSecret(pairing.codeEnc as string), decryptSecret(link.keyEnc as string)]).toEqual(['discord', 'gemini', 'pairing', 'link']);
         expect([discord.clientId, pairing.expires]).toEqual(['42', 'soon']);
         const [one, two, three] = h.tables.alliance_peers as Record<string, string | null>[];
         expect([one.outbound_key_enc, one.entered_peer_code_enc, three.outbound_key_enc].map((v) => decryptSecret(v as string))).toEqual(['partner one', 'code', 'partner three']);
@@ -84,7 +85,7 @@ describe('changing the encryption key', () => {
         const lost = under('a-key-nobody-has-any-more-cccccccccccc', 'lost');
         keys(NEW, OLD);
         h.tables.alliance_peers[1].outbound_key_enc = lost;
-        expect(await rewriteSavedKeys(1)).toMatchObject({ rewritten: 6, failed: 1, done: false });
+        expect(await rewriteSavedKeys(1)).toMatchObject({ rewritten: 7, failed: 1, done: false });
         expect(h.tables.alliance_peers[1].outbound_key_enc).toBe(lost);
     });
 
@@ -96,7 +97,7 @@ describe('changing the encryption key', () => {
 
     it('only the Admin role may, whatever permissions another role holds', async () => {
         const before = structuredClone(h.tables);
-        await expect(rewriteSavedKeys(2)).rejects.toThrow('Only someone with the Admin role can do this.');
+        await expect(rewriteSavedKeys(2)).rejects.toThrow('Admin role required.');
         expect(h.tables).toEqual(before);
         expect(await savedKeysState(2)).toEqual({ mayChange: false, oldKeySet: false });
         expect(await savedKeysState(1)).toEqual({ mayChange: true, oldKeySet: true });

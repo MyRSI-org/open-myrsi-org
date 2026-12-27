@@ -160,6 +160,9 @@ export function nextSortOrder(units: readonly StructureUnitRow[], parentId: numb
 
 // ── One order, one move (the drag and the keyboard make the same move) ─────────────────────────────
 
+/** The same ids in the same places. */
+export const sameOrder = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
+
 /** `list` with `item` moved to `toIndex`; null when it is not there or would not move. */
 export function moveTo<T>(list: readonly T[], item: T, toIndex: number): T[] | null {
     const from = list.indexOf(item);
@@ -217,9 +220,9 @@ export const readerTitle = (r: ReaderRow): string => capitalise(r.words);
 
 /** What a delete does to a reader, for a `noun` (unit, rank, position). */
 export function readerEffectWords(effect: ReaderEffect, noun: string): string {
-    if (effect === 'blocks') return 'Blocks a delete while any remain';
+    if (effect === 'blocks') return 'Blocks deletion';
     if (effect === 'cascade') return `Deleted with the ${noun}`;
-    return `Kept, unlinked if the ${noun} goes`;
+    return 'Kept, unlinked';
 }
 
 const readerKey = (r: Pick<ReaderRow, 'table' | 'column'>): string => `${r.table}.${r.column}`;
@@ -269,7 +272,7 @@ export function deleteCascadeSentence(reads: StructureReads): string {
     const parts: string[] = [];
     if (kept.length > 0) parts.push(`${andList(kept)} ${kept.length === 1 && /^1 /.test(kept[0]) ? 'is' : 'are'} kept but unlinked`);
     if (gone.length > 0) parts.push(`${andList(gone)} ${gone.length === 1 && /^1 /.test(gone[0]) ? 'is' : 'are'} deleted`);
-    if (parts.length === 0) return 'Nothing else points at it.';
+    if (parts.length === 0) return 'Not used elsewhere.';
     return `${capitalise(parts.join(', and '))}.`;
 }
 
@@ -328,7 +331,7 @@ export const BAR_CHANGE_TITLE: Readonly<Record<BarChangeKind, string>> = Object.
     add: 'Adding a requirement',
     remove: 'Removing a requirement',
     unit: 'Changing the unit',
-    mixed: 'Changing what it asks for',
+    mixed: 'Changing requirements',
 });
 
 /**
@@ -338,10 +341,10 @@ export const BAR_CHANGE_TITLE: Readonly<Record<BarChangeKind, string>> = Object.
 export function belowSentence(preview: PositionRequirementsPreview, rankChange: { from: string; to: string } | null): string {
     const { holders } = preview;
     const below = preview.belowAfter.count;
-    if (holders === 0) return 'Nobody holds it now.';
-    if (below === 0) return holders === 1 ? 'Its holder still meets the bar.' : `All ${grouped(holders)} holders still meet the bar.`;
-    const subject = rankChange ? `${rankChange.from} → ${rankChange.to}` : 'The new bar';
-    return `${subject} leaves ${grouped(below)} of ${plural(holders, 'holder', 'holders')} below the bar. They keep the position.`;
+    if (holders === 0) return 'No holders.';
+    if (below === 0) return holders === 1 ? 'Its holder still qualifies.' : `All ${grouped(holders)} holders still qualify.`;
+    const subject = rankChange ? `${rankChange.from} → ${rankChange.to}` : 'This change';
+    return `${subject} leaves ${grouped(below)} of ${plural(holders, 'holder', 'holders')} below requirements. They keep the position.`;
 }
 
 /**
@@ -350,9 +353,9 @@ export function belowSentence(preview: PositionRequirementsPreview, rankChange: 
  */
 export function meetingSentence(preview: PositionRequirementsPreview, hrOn: boolean): string {
     const { before, after } = preview.meeting;
-    const lead = hrOn ? `People Ops would rank ${plural(after, 'member', 'members')} as meeting it` : `${plural(after, 'member', 'members')} would meet it`;
-    if (after < before) return hrOn ? `${lead}, ${grouped(before - after)} below.` : `${lead}, ${grouped(before - after)} fewer than today.`;
-    if (after > before) return `${lead}, ${grouped(after - before)} more than today.`;
+    const lead = hrOn ? `People Ops would rate ${plural(after, 'member', 'members')} as qualified` : `${plural(after, 'member', 'members')} would qualify`;
+    if (after < before) return hrOn ? `${lead}, ${grouped(before - after)} below.` : `${lead}, ${grouped(before - after)} fewer than now.`;
+    if (after > before) return `${lead}, ${grouped(after - before)} more than now.`;
     return `${lead}, as today.`;
 }
 
@@ -380,11 +383,11 @@ export function vacancyWords(want: number | null, holders: number): { words: str
 
 /** The editor's line under its headline (7a). */
 export function vacancySentence(want: number | null, holders: number): string {
-    if (want === null) return 'No cap set: the org takes as many as it can get, and its listing says so rather than a count.';
+    if (want === null) return 'No cap. The listing shows no number.';
     const gap = want - holders;
-    if (gap > 0) return `${plural(gap, 'vacancy', 'vacancies')}: the number the org typed, less who holds it.`;
-    if (gap === 0) return 'Full. It still shows here: a full position is worth seeing.';
-    return `Over by ${gap === -1 ? 'one' : grouped(-gap)}. Nobody is removed and nothing is flagged.`;
+    if (gap > 0) return `${plural(gap, 'vacancy', 'vacancies')}: want minus holders.`;
+    if (gap === 0) return 'Full.';
+    return `Over by ${gap === -1 ? 'one' : grouped(-gap)}. Holders keep the position.`;
 }
 
 /** Where a position's vacancies are advertised, in the words the rows and the editor use. */
@@ -411,8 +414,8 @@ export function filterPositions(rows: readonly StructurePositionRow[], filter: P
 
 /** A requirement in words: the certification's or specialisation's name, or the time in the org. */
 export function requirementLabel(r: PositionRequirement, names: { certifications: ReadonlyMap<number, string>; specialisations: ReadonlyMap<number, string> }): string {
-    if (r.kind === 'certification') return names.certifications.get(r.certificationId) ?? 'A certification';
-    if (r.kind === 'specialisation') return names.specialisations.get(r.specialisationId) ?? 'A specialisation';
+    if (r.kind === 'certification') return names.certifications.get(r.certificationId) ?? 'Certification';
+    if (r.kind === 'specialisation') return names.specialisations.get(r.specialisationId) ?? 'Specialisation';
     return `${grouped(r.days)} ${r.days === 1 ? 'day' : 'days'} in the org`;
 }
 

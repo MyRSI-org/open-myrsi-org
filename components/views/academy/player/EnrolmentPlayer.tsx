@@ -26,8 +26,8 @@ import {
 
 /**
  * The player: the three panes kept. The header carries TwoTrackBar. Left: the modules and their lessons, then the
- * competencies with their verdict and the instructor's note. Centre: the lesson, "Mark complete and continue", and My
- * notes. How this ends, the three steps named; and what you were told about it, only on your own enrolment. It reads
+ * competencies with their verdict and the instructor's note. Centre: the lesson, "Mark complete and continue", and Notes.
+ * How this ends, the three steps named; and what you were told about it, only on your own enrolment. It reads
  * `academy_enrolment` and nothing else; the member's inbox relay reads it again. The learner's controls are drawn only on
  * their own live enrolment; anyone else the reader admits reads it.
  */
@@ -116,7 +116,7 @@ function Player({ e: served, reload }: { e: AcademyEnrolmentRecord; reload: () =
     const runWords = e.run.isImplicit ? 'Self-paced' : e.run.title;
     return (
         <div className="flex flex-col gap-4" data-testid="course-player" data-own={own ? 'yes' : 'no'}>
-            <section className="flex flex-col gap-3 rounded-[12px] border border-line bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-6 md:px-5" aria-label="Where you are">
+            <section className="flex flex-col gap-3 rounded-[12px] border border-line bg-panel px-4 py-3.5 md:flex-row md:items-center md:gap-6 md:px-5" aria-label="Progress">
                 <div className="flex min-w-0 flex-col gap-1 md:w-[280px] md:flex-none">
                     <a
                         href={academyCourseLink(e.course.id)}
@@ -141,7 +141,7 @@ function Player({ e: served, reload }: { e: AcademyEnrolmentRecord; reload: () =
                 <div ref={paneRef} className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:col-start-2 lg:row-start-1" data-testid="player-lesson-column">
                     {active
                         ? <LessonPane key={active.id} e={e} lessonId={active.id} canTick={own && live} onTick={(lessonId, completed, next) => { void tick(lessonId, completed, next); }} onNext={pick} />
-                        : <AcademyCard title="Lessons" icon="fa-book-open"><p className="px-4 py-4 text-[13px] text-ink-2">No lessons.</p></AcademyCard>}
+                        : <AcademyCard title="Lessons" icon="fa-book-open"><p className="px-4 py-4 text-[13px] text-ink-2">No lessons</p></AcademyCard>}
                     {active && own && e.status !== 'withdrawn' && <MyNotes key={`notes-${active.id}`} e={e} lessonId={active.id} reload={reload} drafts={drafts} />}
                     {active && own && e.status === 'withdrawn' && <MyNoteKept e={e} lessonId={active.id} />}
                 </div>
@@ -194,7 +194,7 @@ function LessonsCard({ e, activeId, onPick }: { e: AcademyEnrolmentRecord; activ
                                     <i className={cx('fa-solid w-3 text-[11px]', ticked ? 'fa-circle-check text-ok' : on ? 'fa-circle-dot text-accent' : 'fa-circle text-line-strong')} aria-hidden="true" />
                                     <span className={cx('min-w-0 flex-1 text-[12.5px] leading-snug wrap-break-word', on ? 'font-semibold text-ink' : 'text-ink-2')}>
                                         {l.title}
-                                        {ticked && <span className="sr-only"> (ticked)</span>}
+                                        {ticked && <span className="sr-only"> (complete)</span>}
                                     </span>
                                     {length !== null && <span className="font-mono text-[10px] tabular-nums text-faint">{length}</span>}
                                 </button>
@@ -213,14 +213,14 @@ function CompetenciesCard({ e }: { e: AcademyEnrolmentRecord }) {
     if (e.status === 'withdrawn') {
         return (
             <AcademyCard title="Competencies" icon="fa-clipboard-check" data-testid="player-competencies">
-                <p className="px-4 py-3.5 text-[12.5px] text-mute">No verdicts while you are withdrawn.</p>
+                <p className="px-4 py-3.5 text-[12.5px] text-mute">Verdicts are hidden while withdrawn.</p>
             </AcademyCard>
         );
     }
     return (
         <AcademyCard title="Competencies" icon="fa-clipboard-check" aside={e.competencies.length.toLocaleString('en-GB')} data-testid="player-competencies">
             <ul className="flex flex-col">
-                {e.competencies.length === 0 && <li className="px-4 py-3 text-[12.5px] text-mute">Nothing is judged.</li>}
+                {e.competencies.length === 0 && <li className="px-4 py-3 text-[12.5px] text-mute">No competencies</li>}
                 {e.competencies.map((c) => (
                     <li key={c.outcomeId} data-testid="player-competency" data-verdict={c.verdict ?? 'none'} className="flex flex-col gap-1 border-b border-line-2 px-4 py-2.5 last:border-b-0">
                         <span className="flex items-start gap-2">
@@ -229,7 +229,7 @@ function CompetenciesCard({ e }: { e: AcademyEnrolmentRecord }) {
                         </span>
                         <span className="pl-[18px] font-mono text-[10px] uppercase tracking-[0.06em] text-mute">{c.verdict ? VERDICT_WORDS[c.verdict] : 'Not assessed'}</span>
                         {c.note && <q data-capture="classified" className="pl-[18px] text-[12px] italic leading-relaxed text-ink-2 wrap-break-word">{c.note}</q>}
-                        {c.beforeNotes && <span className="pl-[18px] text-[11.5px] text-faint">Assessed before notes were kept.</span>}
+                        {c.beforeNotes && <span className="pl-[18px] text-[11.5px] text-faint">No note recorded</span>}
                     </li>
                 ))}
             </ul>
@@ -237,7 +237,7 @@ function CompetenciesCard({ e }: { e: AcademyEnrolmentRecord }) {
     );
 }
 
-// ── Centre: the lesson and My notes ──────────────────────────────────────────────────────────────────────────────
+// ── Centre: the lesson and Notes ──────────────────────────────────────────────────────────────────────────────
 
 function LessonPane({ e, lessonId, canTick, onTick, onNext }: {
     e: AcademyEnrolmentRecord; lessonId: number; canTick: boolean;
@@ -266,20 +266,20 @@ function LessonPane({ e, lessonId, canTick, onTick, onNext }: {
             )}
             {lesson.videoUrl && !embed && (
                 <a href={lesson.videoUrl} target="_blank" rel="noopener noreferrer" className="mx-4 mb-3 inline-flex items-center gap-2 text-[13px] font-semibold text-accent hover:underline md:mx-5">
-                    <i className="fa-solid fa-play text-[11px]" aria-hidden="true" />Watch the video
+                    <i className="fa-solid fa-play text-[11px]" aria-hidden="true" />Watch video
                 </a>
             )}
             <div className="px-4 pb-4 md:px-5" data-capture="classified">
                 <LessonBodyReader value={lesson.content} />
-                {!lesson.content && !lesson.videoUrl && <p className="text-[13px] text-mute">This lesson has no text yet.</p>}
+                {!lesson.content && !lesson.videoUrl && <p className="text-[13px] text-mute">No lesson text</p>}
             </div>
             {canTick && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-line-2 px-4 py-3 md:px-5">
                     {ticked
                         ? (
                             <>
-                                <span className="mr-auto inline-flex items-center gap-1.5 text-[12.5px] text-ok"><i className="fa-solid fa-circle-check text-[11px]" aria-hidden="true" />Ticked</span>
-                                <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => onTick(lessonId, false, null)}>Untick</ActionButton>
+                                <span className="mr-auto inline-flex items-center gap-1.5 text-[12.5px] text-ok"><i className="fa-solid fa-circle-check text-[11px]" aria-hidden="true" />Completed</span>
+                                <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => onTick(lessonId, false, null)}>Mark incomplete</ActionButton>
                                 {next !== null && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => onNext(next)}>Next lesson</ActionButton>}
                             </>
                         )
@@ -314,9 +314,9 @@ function MyNotes({ e, lessonId, reload, drafts }: { e: AcademyEnrolmentRecord; l
     const changed = trimmed !== (saved?.body ?? '');
     const tooLong = [...trimmed].length > LESSON_NOTE_MAX;
     return (
-        <AcademyCard title="My notes" icon="fa-pen" aside={saved ? `Saved ${fmt(saved.updatedAt)}` : null} data-testid="my-notes">
+        <AcademyCard title="Notes" icon="fa-pen" aside={saved ? `Saved ${fmt(saved.updatedAt)}` : null} data-testid="my-notes">
             <div className="flex flex-col gap-2.5 px-4 py-3.5">
-                <Field label="Your note on this lesson" error={tooLong ? 'A note is 1 to 4,000 characters.' : undefined}>
+                <Field label="Lesson note" error={tooLong ? '4,000 characters max.' : undefined}>
                     <TextArea value={body} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => typeBody(ev.target.value)} data-capture="classified" maxLength={LESSON_NOTE_MAX + 200} />
                 </Field>
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -344,8 +344,8 @@ function MyNoteKept({ e, lessonId }: { e: AcademyEnrolmentRecord; lessonId: numb
     const saved = e.mine?.notes.find((n) => n.lessonId === lessonId) ?? null;
     if (!saved) return null;
     return (
-        <AcademyCard title="My notes" icon="fa-pen" aside={`Saved ${fmt(saved.updatedAt)}`} data-testid="my-notes-kept">
-            <p className="whitespace-pre-wrap wrap-break-word px-4 py-3.5 text-[13px] leading-relaxed text-ink-2" data-capture="classified">{saved.body}</p>
+        <AcademyCard title="Notes" icon="fa-pen" aside={`Saved ${fmt(saved.updatedAt)}`} data-testid="my-notes-kept">
+            <p className="max-w-[46rem] whitespace-pre-wrap wrap-break-word px-4 py-3.5 text-[13px] leading-relaxed text-ink-2" data-capture="classified">{saved.body}</p>
         </AcademyCard>
     );
 }
@@ -363,14 +363,14 @@ function EndingCard({ e }: { e: AcademyEnrolmentRecord }) {
     const fmt = useFormatDate();
     if (e.status === 'withdrawn') {
         return (
-            <AcademyCard title="How this ends" icon="fa-flag-checkered" data-testid="ending-ladder">
-                <p className="px-4 py-3.5 text-[12.5px] text-ink-2">{`You withdrew. ${WITHDRAW_WORDS}`}</p>
+            <AcademyCard title="Completion" icon="fa-flag-checkered" data-testid="ending-ladder">
+                <p className="px-4 py-3.5 text-[12.5px] text-ink-2">{`Withdrawn. ${WITHDRAW_WORDS}`}</p>
             </AcademyCard>
         );
     }
     const steps = endingLadder(e);
     return (
-        <AcademyCard title="How this ends" icon="fa-flag-checkered" data-testid="ending-ladder">
+        <AcademyCard title="Completion" icon="fa-flag-checkered" data-testid="ending-ladder">
             <ol className="flex flex-col gap-3.5 px-4 py-3.5">
                 {steps.map((s, i) => {
                     const tone = STEP_TONE[s.state];
@@ -388,7 +388,7 @@ function EndingCard({ e }: { e: AcademyEnrolmentRecord }) {
                                         <span>{fmt.date(s.act.at)}</span>
                                     </span>
                                 )}
-                                {s.issuers?.state === 'unavailable' && <AcademyUnavailable what="who can issue it" className="px-0 py-1" />}
+                                {s.issuers?.state === 'unavailable' && <AcademyUnavailable what="issuers" className="px-0 py-1" />}
                                 {s.issuers?.state === 'ok' && s.issuers.data.people.length > 0 && (
                                     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-mute" data-testid="ending-issuers">
                                         {s.issuers.data.people.map((p) => <PersonChip key={p.id} person={p} />)}
@@ -409,7 +409,7 @@ function LeaveCard({ e, reload }: { e: AcademyEnrolmentRecord; reload: () => voi
     const [open, setOpen] = useState(false);
     const { busy, run } = useRecordAct(reload);
     return (
-        <AcademyCard title="If you leave" icon="fa-door-open" data-testid="leave-card">
+        <AcademyCard title="Withdraw" icon="fa-door-open" data-testid="leave-card">
             <div className="flex flex-col gap-2.5 px-4 py-3.5">
                 <p className="text-[12.5px] leading-relaxed text-ink-2">{WITHDRAW_WORDS}</p>
                 <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={() => setOpen(true)}>Withdraw</ActionButton>
@@ -419,7 +419,7 @@ function LeaveCard({ e, reload }: { e: AcademyEnrolmentRecord; reload: () => voi
                 courseTitle={e.course.title}
                 busy={busy === 'withdraw'}
                 onCancel={() => setOpen(false)}
-                onConfirm={() => void run('withdraw', 'academy:withdraw_enrollment', { enrollmentId: e.id }, "You've withdrawn.").then((ok) => { if (ok) setOpen(false); })}
+                onConfirm={() => void run('withdraw', 'academy:withdraw_enrollment', { enrollmentId: e.id }, "Withdrawn.").then((ok) => { if (ok) setOpen(false); })}
             />
         </AcademyCard>
     );
@@ -430,9 +430,9 @@ function ToldCard({ e }: { e: AcademyEnrolmentRecord }) {
     const mine = e.mine;
     if (!mine) return null;
     return (
-        <AcademyCard title="What you were told" icon="fa-bell" aside={mine.toldMeta.saturated ? `Newest ${mine.toldMeta.cap.toLocaleString('en-GB')}` : mine.told.length.toLocaleString('en-GB')} data-testid="told-list">
+        <AcademyCard title="Notifications" icon="fa-bell" aside={mine.toldMeta.saturated ? `Newest ${mine.toldMeta.cap.toLocaleString('en-GB')}` : mine.told.length.toLocaleString('en-GB')} data-testid="told-list">
             <ul className="flex flex-col">
-                {mine.told.length === 0 && <li className="px-4 py-3 text-[12.5px] text-mute">Nothing yet.</li>}
+                {mine.told.length === 0 && <li className="px-4 py-3 text-[12.5px] text-mute">No notifications</li>}
                 {mine.told.map((t) => (
                     <li key={t.id} data-testid="told-row" className="flex flex-col gap-0.5 border-b border-line-2 px-4 py-2.5 last:border-b-0">
                         <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-faint">{fmt(t.at)}</span>

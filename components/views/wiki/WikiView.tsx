@@ -180,7 +180,7 @@ function WikiScreen() {
 
     const tree = pagesStatus === 'unavailable' ? (
         <div className="flex flex-col items-start gap-2 px-2 py-3 text-[12.5px] text-mute" data-wiki-tree-unavailable="">
-            <span>The page list is unavailable.</span>
+            <span>Couldn't load pages</span>
             <ActionButton variant="ghost" size="sm" onClick={retryPages}>Try again</ActionButton>
         </div>
     ) : pagesStatus === 'loading' ? (
@@ -374,7 +374,7 @@ function WikiPageOutsideTree({ id, onHome, ...rest }: OutsideTreeProps) {
                 </div>
             ) : (
                 <div className="flex flex-wrap items-center gap-3 text-[13px] text-mute">
-                    <span>{detail.status === 'notFound' ? 'That page is not available.' : "Couldn't load this page."}</span>
+                    <span>{detail.status === 'notFound' ? 'That page is not available.' : "Couldn't load this page"}</span>
                     {detail.status === 'notFound'
                         ? <ActionButton variant="ghost" size="sm" onClick={onHome}>Wiki home</ActionButton>
                         : <ActionButton variant="ghost" size="sm" onClick={detail.reload}>Try again</ActionButton>}

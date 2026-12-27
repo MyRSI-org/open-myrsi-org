@@ -90,19 +90,19 @@ export default function CaseInterviews(p: CaseInterviewsProps) {
         setReassigning({ id: row.id, choice: '', people: null });
         p.loadInterviewers().then(
             (people) => setReassigning((r) => (r && r.id === row.id ? { ...r, people: people.filter((x) => x.id !== row.interviewerId) } : r)),
-            (err: unknown) => { setReassigning(null); p.onRefused(err, "The interviewers couldn't be read. Try again."); },
+            (err: unknown) => { setReassigning(null); p.onRefused(err, "Couldn't load interviewers. Try again."); },
         );
     };
     const reassign = async (row: PeopleInterviewRow, newInterviewerId: number) => {
-        if (await run(row.id, 'hr:update_interview_interviewer', { interviewId: row.id, newInterviewerId }, "That interview wasn't reassigned. Try again.")) setReassigning(null);
+        if (await run(row.id, 'hr:update_interview_interviewer', { interviewId: row.id, newInterviewerId }, "Interview not reassigned. Try again.")) setReassigning(null);
     };
     const reopen = async (row: PeopleInterviewRow) => {
-        const ok = await p.confirm({ title: 'Reopen this interview?', message: 'It goes back to scheduled and the panel can answer again.', confirmText: 'Reopen', variant: 'danger' });
-        if (ok) await run(row.id, 'hr:reopen_interview', { interviewId: row.id }, "That interview wasn't reopened. Try again.");
+        const ok = await p.confirm({ title: 'Reopen interview?', message: 'Returns it to Scheduled. The panel can edit answers again.', confirmText: 'Reopen', variant: 'danger' });
+        if (ok) await run(row.id, 'hr:reopen_interview', { interviewId: row.id }, "Interview not reopened. Try again.");
     };
     const remove = async (row: PeopleInterviewRow) => {
-        const ok = await p.confirm({ title: 'Delete this interview?', message: 'Its answers and verdict go with it. This cannot be undone.', confirmText: 'Delete', variant: 'danger' });
-        if (ok) await run(row.id, 'hr:delete_interview', { interviewId: row.id }, "That interview wasn't deleted. Try again.");
+        const ok = await p.confirm({ title: 'Delete interview?', message: 'Deletes its answers and verdict. This can\'t be undone.', confirmText: 'Delete', variant: 'danger' });
+        if (ok) await run(row.id, 'hr:delete_interview', { interviewId: row.id }, "Interview not deleted. Try again.");
     };
 
     const rowOf = (row: PeopleInterviewRow) => {
@@ -120,7 +120,7 @@ export default function CaseInterviews(p: CaseInterviewsProps) {
             <li key={row.id} className={cx('min-w-0 border-b border-line-2 last:border-b-0', open && 'bg-panel-2')} data-case-interview={row.id}>
                 <div className="flex min-w-0 flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between">
                     <span className="flex min-w-0 flex-col">
-                        <span className="font-mono text-[12px] font-bold tabular-nums text-ink">{when ? slotWords(when, now, timeZone) : 'No slot yet'}</span>
+                        <span className="font-mono text-[12px] font-bold tabular-nums text-ink">{when ? slotWords(when, now, timeZone) : 'Unscheduled'}</span>
                         {(words || sits) && (
                             <span className="truncate text-[11.5px] text-mute" data-interview-line="">
                                 {words}{words && sits && ' · '}{sits && <SittingNames row={row} viewerId={viewerId} nameOf={nameOf} now={now} />}
@@ -163,13 +163,13 @@ export default function CaseInterviews(p: CaseInterviewsProps) {
                 {choosing && (
                     <div className="flex flex-wrap items-end gap-2 border-t border-line-2 px-4 py-3" data-reassign={row.id}>
                         {choosing.people === null ? (
-                            <SkeletonRows rows={1} bar="h-9 rounded-[8px]" label="Reading who can lead" delay={SKELETON_DELAY_MS} className="w-56 max-w-full" />
+                            <SkeletonRows rows={1} bar="h-9 rounded-[8px]" label="Loading leads" delay={SKELETON_DELAY_MS} className="w-56 max-w-full" />
                         ) : choosing.people.length === 0 ? (
-                            <p className="text-[12px] text-mute">Nobody else can lead this interview.</p>
+                            <p className="text-[12px] text-mute">No other eligible leads.</p>
                         ) : (
                             <Field label="New lead">
                                 <Select value={choosing.choice} onChange={(e) => setReassigning({ ...choosing, choice: e.target.value })} disabled={pending}>
-                                    <option value="">Choose the lead</option>
+                                    <option value="">Select lead</option>
                                     {choosing.people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                                 </Select>
                             </Field>
@@ -214,11 +214,11 @@ export default function CaseInterviews(p: CaseInterviewsProps) {
                 )}
             </div>
             {state.status === 'error' ? (
-                <ReadFailed what="the interviews" words={state.words} onRetry={read} />
+                <ReadFailed what="interviews" words={state.words} onRetry={read} />
             ) : state.status === 'loading' ? (
-                <SkeletonRows rows={3} bar="h-14 rounded-lg" label="Reading the interviews" delay={SKELETON_DELAY_MS} className="py-6" />
+                <SkeletonRows rows={3} bar="h-14 rounded-lg" label="Loading interviews" delay={SKELETON_DELAY_MS} className="py-6" />
             ) : state.rows.length === 0 ? (
-                <p className="py-6 text-[13px] text-mute">No interviews yet.</p>
+                <p className="py-6 text-[13px] text-mute">No interviews</p>
             ) : (
                 <ul className="flex min-w-0 flex-col overflow-hidden rounded-[12px] border border-line bg-panel">{state.rows.map(rowOf)}</ul>
             )}

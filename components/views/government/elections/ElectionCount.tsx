@@ -34,7 +34,7 @@ export default function ElectionCount({ record, between }: { record: GovElection
     const winnerStands = status === 'Counted' || status === 'Concluded';
     return (
         <section aria-labelledby={`count-${record.election.id}`} className="flex flex-col gap-4 border-b border-line-2 px-4 py-5 sm:px-5" data-testid="election-count">
-            <h3 id={`count-${record.election.id}`} className="sr-only">The count</h3>
+            <h3 id={`count-${record.election.id}`} className="sr-only">Count</h3>
             {sentence && (
                 <p className="text-[17px] font-semibold leading-[1.4] tracking-[-0.01em] text-ink sm:text-[19px]" data-testid="count-sentence">
                     {sentence}
@@ -42,7 +42,7 @@ export default function ElectionCount({ record, between }: { record: GovElection
             )}
             <div className="flex flex-col gap-2">
                 {/* Faint on purpose: a sub-head inside the count's card, under its accent header (the card-header rule). */}
-                <MonoLabel as="h4" size="sm" tone="faint" weight="bold">The tests, in order</MonoLabel>
+                <MonoLabel as="h4" size="sm" tone="faint" weight="bold">Checks</MonoLabel>
                 <ol className="flex flex-col gap-2">
                     {tests.map((t) => {
                         const look = ROW[t.verdict];
@@ -84,7 +84,7 @@ export default function ElectionCount({ record, between }: { record: GovElection
                                             {won && (
                                                 <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ok" data-testid="count-winner">
                                                     <i className="fa-solid fa-award text-[10px]" aria-hidden="true" />
-                                                    {status === 'Concluded' ? 'Elected' : 'Won the count'}
+                                                    {status === 'Concluded' ? 'Elected' : 'Winner'}
                                                 </span>
                                             )}
                                         </p>

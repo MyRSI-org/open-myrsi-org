@@ -5,8 +5,8 @@ import { REFRESH_MONTHS_WORDS } from '../lib/certCurrency';
 import type { Certification } from '../types';
 
 // =============================================================================
-// Credentials' certificate editor (the v15 body, kept mounted) gains the refresh interval: "Needs a refresh every N
-// months", and "Holders are counted from today." once the months differ from the ones set now (the server stamps the
+// Credentials' certificate editor (the v15 body, kept mounted) gains the refresh interval: "Refresh interval N months",
+// and "Counted from today for current holders." once the months differ from the ones set now (the server stamps the
 // change, so every holder counts from it).
 //   - The field shows the months the org's certificate list carries; a list that carried none draws no field and says
 //     it could not be read (never "none" for "could not tell"); adding a certificate takes no interval (the server's
@@ -29,7 +29,7 @@ const { REFRESH_COUNTED_WORDS } = await import('../components/modals/Certificati
 
 const CERT: Certification = { id: 9, name: 'Field Medic', description: 'Patches people up.', icon: 'fa-solid fa-kit-medical', refreshMonths: 12 };
 const open = (certification?: Certification) => render(<CertificationModal isOpen onClose={vi.fn()} certification={certification} />);
-const field = () => screen.queryByLabelText('Needs a refresh every') as HTMLInputElement | null;
+const field = () => screen.queryByLabelText('Refresh interval') as HTMLInputElement | null;
 const save = async (name = /Save changes|Create certification/) => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
 };
@@ -48,11 +48,11 @@ describe('Credentials: the certificate\'s refresh interval', () => {
         expect(h.update.mock.calls[0][0]).toMatchObject({ id: 9, name: 'Field Medic', refreshMonths: 12 });
     });
 
-    it('new months say "Holders are counted from today." and are what is sent', async () => {
+    it('new months say "Counted from today for current holders." and are what is sent', async () => {
         open(CERT);
         fireEvent.change(field()!, { target: { value: '6' } });
         expect(words()).toBe(REFRESH_COUNTED_WORDS);
-        expect(REFRESH_COUNTED_WORDS).toBe('Holders are counted from today.');
+        expect(REFRESH_COUNTED_WORDS).toBe('Counted from today for current holders.');
         await save();
         expect(h.update.mock.calls[0][0]).toMatchObject({ id: 9, refreshMonths: 6 });
     });
@@ -86,7 +86,7 @@ describe('Credentials: the certificate\'s refresh interval', () => {
         const unread: Certification = { id: 9, name: 'Field Medic' };
         open(unread);
         expect(field()).toBeNull();
-        expect(screen.getByTestId('cert-refresh-unread')).toHaveTextContent("Couldn't read its refresh interval.");
+        expect(screen.getByTestId('cert-refresh-unread')).toHaveTextContent("Couldn't load refresh interval");
         await save();
         expect(h.update.mock.calls[0][0]).not.toHaveProperty('refreshMonths');
     });

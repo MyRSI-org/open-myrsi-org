@@ -15,7 +15,7 @@ type RecordBerth = Extract<FleetHullRecordView['berth'], { status: 'ok' }>['bert
 
 export interface HullPaint {
     hull?: { id: number; patch: HullPatch };
-    /** The record's berth block as the move paints it (the berths read's row; null: Somewhere else). */
+    /** The record's berth block as the move paints it (the berths read's row; null: Unassigned). */
     berth?: RecordBerth;
     booking?: { id: string; to: 'held' | 'gone' };
 }

@@ -150,8 +150,6 @@ describe('the CSV surface inventory is complete and classified', () => {
         'components/views/logistics/short/ShortListPage.tsx': { role: 'SINK' },
         // Records' three bands, each through csvDocument (no per-member rate column).
         'lib/academyCsv.ts': { role: 'PRODUCER', coveredBy: 'csvExportDefusal.test.ts' },
-        // The share ledger's CSV (readShareLedgerCsv), through csvDocument.
-        'lib/db/alliances/ledger.ts': { role: 'PRODUCER', coveredBy: 'allianceLedgerCsv.test.ts' },
         // Records downloads those documents; it assembles no cell itself.
         'components/views/academy/records/RecordsPage.tsx': { role: 'SINK' },
 

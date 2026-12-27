@@ -14,21 +14,21 @@ vi.mock('../components/views/alliances/shared/useLinkRead', () => ({ useLinkRead
 
 const PartnerPage = (await import('../components/views/alliances/partners/PartnerPage')).default;
 const read = { status: 'ready' as const, data: { managed: false, partners: [{ id: 'p', name: 'Atlas', theirName: null, tag: null, blurb: null, status: 'Active', type: 'Alliance', lastContactAt: null }] } as LinkPartnersAnswer, reload: () => undefined };
-const page = (shares: LinkShares) => { h.shares = shares; render(<PartnerPage id="p" read={read as never} onPairAgain={() => undefined} />); };
+const page = (shares: LinkShares) => { h.shares = shares; render(<PartnerPage id="p" read={read as never} onPairAgain={() => undefined} onAskAgain={() => undefined} />); };
 afterEach(cleanup);
 
 describe('their roster and fleet', () => {
-    it('no answer and nothing held is not "they don\'t share"', () => {
+    it('no answer and nothing held is not "Not shared"', () => {
         page({ roster: null, fleet: null, unread: ['roster', 'fleet'] });
         for (const id of ['partner-roster', 'partner-fleet']) {
-            expect(screen.getByTestId(id)).not.toHaveTextContent("don't share");
+            expect(screen.getByTestId(id)).not.toHaveTextContent('Not shared');
             expect(screen.getByTestId(id).querySelector('[data-alliance-unavailable]')).not.toBeNull();
         }
     });
     it('a no is said as one', () => {
         page({ roster: null, fleet: null, unread: [] });
-        expect(screen.getByTestId('partner-roster')).toHaveTextContent("They don't share their roster.");
-        expect(screen.getByTestId('partner-fleet')).toHaveTextContent("They don't share their fleet.");
+        expect(screen.getByTestId('partner-roster')).toHaveTextContent('Not shared');
+        expect(screen.getByTestId('partner-fleet')).toHaveTextContent('Not shared');
     });
 });
 

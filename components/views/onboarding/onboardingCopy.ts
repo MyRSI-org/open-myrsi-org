@@ -16,7 +16,7 @@ export const UNCLAIMED_ORG = 'UNCLAIMED ORG';
 export const CLAIMED_CHIP = 'CLAIMED';
 export const CHANGE_PENDING_CHIP = 'CHANGE PENDING';
 export const SIGN_OUT = 'SIGN OUT';
-export const RAIL_LABEL_MEMBER = 'Your arrival';
+export const RAIL_LABEL_MEMBER = 'Sign-up';
 export const RAIL_LABEL_SETUP = 'Setup progress';
 export const RAIL_LABEL_HANDLE_CHANGE = 'Handle change';
 
@@ -31,14 +31,14 @@ export function initialsOf(name: string): string {
 // ---------------------------------------------------------------------------------------
 // RSI HANDLE
 // ---------------------------------------------------------------------------------------
-export const HANDLE_TITLE = 'What’s your RSI handle?';
+export const HANDLE_TITLE = 'Enter your RSI handle';
 export const handleLede = (org: string): string =>
-    `${org} records who’s who by RSI handle, so dispatch and intel always point at a real citizen. We’ll check you own it in the next step.`;
+    `${org} identifies members by RSI handle. You verify it in the next step.`;
 export const HANDLE_LABEL = 'RSI handle';
-export const HANDLE_INFO = 'This is the handle on your RSI profile, not your Discord name, and not your Spectrum display name.';
-export const HANDLE_INVALID = 'Handles are letters, numbers, underscores and hyphens. No spaces.';
+export const HANDLE_INFO = 'The handle on your RSI profile, not your Discord or Spectrum name.';
+export const HANDLE_INVALID = 'Letters, numbers, underscores and hyphens only.';
 export const HANDLE_CONTINUE = 'Continue';
-export const HANDLE_FOOT = 'SEEN BY THIS ORG, AND BY PARTNERS IT SHARES WITH';
+export const HANDLE_FOOT = 'VISIBLE TO THIS ORG AND PARTNERS IT SHARES WITH';
 
 // ---------------------------------------------------------------------------------------
 // VERIFY
@@ -51,31 +51,31 @@ export const rsiCitizenWord = (handle: string): string => `RSI.COM/CITIZENS/${ha
 
 export const LINKING_LABEL = 'LINKING';
 export const EDIT_HANDLE = 'EDIT';
-export const VERIFY_TITLE = 'Prove the handle is yours';
-export const VERIFY_LEDE = 'Drop this code anywhere in your RSI bio and save. We’ll spot it on our own. Leave this tab open.';
-export const STEP_COPY_TITLE = 'Copy your code';
+export const VERIFY_TITLE = 'Verify RSI handle';
+export const VERIFY_LEDE = 'Add this code to your RSI bio and save. It is checked automatically. Keep this tab open.';
+export const STEP_COPY_TITLE = 'Copy code';
 export const COPY = 'COPY';
 export const COPIED = 'COPIED';
 export const STEP_PASTE_TITLE = 'Paste it into your RSI bio and save';
-export const OPEN_BIO = 'Open my RSI bio settings';
+export const OPEN_BIO = 'Open RSI bio settings';
 export const NEW_TAB = 'NEW TAB';
-export const OPEN_BIO_NOTE = 'Goes straight to Account ▸ Profile ▸ Bio. You can delete the code once you’re verified.';
+export const OPEN_BIO_NOTE = 'Account ▸ Profile ▸ Bio. You can remove the code once verified.';
 export const CHECK_NOW = 'CHECK NOW';
-export const stuckLine = (org: string): string => `Stuck? Ask an admin at ${org}`;
+export const stuckLine = (org: string): string => `Need help? Contact an admin at ${org}`;
 
-export const WATCHING_TITLE = 'Watching your RSI profile…';
-export const FOUND_TITLE = 'Found it. The handle is yours. You can take the code back out.';
-export const FOUND_META = 'NOTHING ELSE WAS READ FROM YOUR PROFILE · TAKING YOU IN…';
-export const ABSENT_TITLE = 'Your profile loads, but the code isn’t in it yet';
+export const WATCHING_TITLE = 'Checking RSI profile…';
+export const FOUND_TITLE = 'Verified. You can remove the code from your bio.';
+export const FOUND_META = 'ONLY THE CODE WAS READ · SIGNING IN…';
+export const ABSENT_TITLE = 'Code not found in your bio';
 export const absentRowFound = (handle: string): string => `PROFILE FOUND AT ${rsiCitizenWord(handle)}`;
-export const ABSENT_ROW_MISSING = 'THE CODE IS NOT IN THE BIO YET';
-export const ABSENT_BODY = 'RSI can take a minute to publish a bio edit. We’re still watching.';
-export const notFoundTitle = (handle: string): string => `No RSI profile answers to @${handle}`;
-export const notFoundRow = (handle: string): string => `${rsiCitizenWord(handle)} RETURNED NOTHING`;
+export const ABSENT_ROW_MISSING = 'CODE NOT IN BIO';
+export const ABSENT_BODY = 'RSI can take a minute to publish a bio edit. Still checking.';
+export const notFoundTitle = (handle: string): string => `No RSI profile for @${handle}`;
+export const notFoundRow = (handle: string): string => `${rsiCitizenWord(handle)} NOT FOUND`;
 export const NOT_FOUND_BODY = 'Check the spelling. EDIT the handle above.';
 export const NOT_FOUND_BODY_CHANGE = 'Check the spelling. Cancel this change and start it again from your profile.';
-export const UNREACHABLE_TITLE = 'RSI isn’t answering. That’s us waiting, not you failing.';
-export const UNREACHABLE_ROW_STATUS = 'CANNOT READ YOUR PROFILE · STATUS UNKNOWN, NOT FAILED';
+export const UNREACHABLE_TITLE = 'RSI is not responding';
+export const UNREACHABLE_ROW_STATUS = 'PROFILE COULDN’T BE READ';
 export const unreachableRowRetry = (lastReached: string): string => `LAST SUCCESSFUL CHECK ${lastReached} · RETRYING EVERY 30S`;
 /**
  * The pre-session journeys' unreachable body. The identity, the code and the claim live in THIS
@@ -83,14 +83,14 @@ export const unreachableRowRetry = (lastReached: string): string => `LAST SUCCES
  * and come back" is not a promise the member or founding VERIFY card can keep — it says what
  * holds instead.
  */
-export const UNREACHABLE_BODY = 'Leave the code in your bio and keep this tab open. This keeps trying. If you sign in again you’ll get a fresh code for the same place.';
+export const UNREACHABLE_BODY = 'Leave the code in your bio and keep this tab open. Retrying automatically. Signing in again gives you a new code.';
 /** True for the handle change; the pending handle + code are on the member's row, server-side. */
-export const UNREACHABLE_BODY_CHANGE = 'Leave the code in your bio. This keeps trying, and you can close the page and come back to it. Nothing you’ve entered is lost.';
+export const UNREACHABLE_BODY_CHANGE = 'Leave the code in your bio. Retrying automatically. You can close this page and come back.';
 
 /** The token expired mid-verify (a 403 from the probe): the honest way out is a fresh sign-in. */
-export const EXPIRED_TITLE = 'Your verification session has expired';
+export const EXPIRED_TITLE = 'Verification session expired';
 /** A fresh sign-in mints a DIFFERENT code — the bio edit has to be redone with the new one. */
-export const EXPIRED_BODY = 'Sign in with Discord again and you’ll get a fresh code. Swap it for the old one in your bio, same place.';
+export const EXPIRED_BODY = 'Sign in with Discord again for a new code, then replace the old one in your bio.';
 export const EXPIRED_ACTION = 'Sign in with Discord again';
 export const VERIFY_LATER = 'Verify later';
 export const VERIFY_LATER_FAILED = 'That did not work. Try again.';
@@ -124,15 +124,15 @@ export function agoWord(elapsedMs: number | null): string {
     const m = Math.floor(s / 60);
     if (m < 60) return m === 1 ? '1 MINUTE AGO' : `${m} MINUTES AGO`;
     const h = Math.floor(m / 60);
-    return h === 1 ? 'AN HOUR AGO' : `${h} HOURS AGO`;
+    return h === 1 ? '1 HOUR AGO' : `${h} HOURS AGO`;
 }
 
 // ---------------------------------------------------------------------------------------
 // CLAIM — platform tokens; the unclaimed org has no colour yet
 // ---------------------------------------------------------------------------------------
-export const CLAIM_TITLE = 'Claim this org';
+export const CLAIM_TITLE = 'Claim org';
 export const claimLede = (host: string): string =>
-    `Nobody administers ${host} yet. Enter the setup code from your server’s console and it’s yours.`;
+    `${host} has no admin yet. Enter the setup code from your provisioning email.`;
 export const CLAIM_CODE_LABEL = 'Setup code';
 export const CLAIM_CODE_PLACEHOLDER = 'SETUP-XXXXXXXXXXXXXXXX';
 export const CLAIM_CASE = 'CASE-INSENSITIVE';
@@ -144,10 +144,10 @@ export const CLAIM_MAX_ATTEMPTS = 10;
  * number.
  */
 export type ClaimAttempts = { kind: 'rule' } | { kind: 'left'; left: number } | { kind: 'limited' };
-export const CLAIM_ATTEMPTS_RULE = `${CLAIM_MAX_ATTEMPTS} ATTEMPTS, THEN AN HOUR’S WAIT`;
+export const CLAIM_ATTEMPTS_RULE = `${CLAIM_MAX_ATTEMPTS} ATTEMPTS, THEN A 1 HOUR WAIT`;
 export const CLAIM_ATTEMPTS_LIMITED = 'ATTEMPTS ARE LIMITED';
 export const attemptsWord = (left: number): string =>
-    left === 1 ? '1 ATTEMPT LEFT BEFORE AN HOUR’S WAIT' : `${left} ATTEMPTS LEFT BEFORE AN HOUR’S WAIT`;
+    left === 1 ? '1 ATTEMPT LEFT, THEN A 1 HOUR WAIT' : `${left} ATTEMPTS LEFT, THEN A 1 HOUR WAIT`;
 export function claimAttemptsWord(attempts: ClaimAttempts): string {
     switch (attempts.kind) {
         case 'left': return attemptsWord(attempts.left);
@@ -157,28 +157,28 @@ export function claimAttemptsWord(attempts: ClaimAttempts): string {
     }
 }
 export const CLAIM_ORG = 'Claim org';
-export const CLAIM_SIGN_IN_TITLE = 'Sign in with Discord to enter the code';
-export const CLAIM_SIGN_IN_BODY = 'The setup code is tied to the Discord account that enters it. That account becomes the org’s first admin.';
+export const CLAIM_SIGN_IN_TITLE = 'Sign in to enter the code';
+export const CLAIM_SIGN_IN_BODY = 'The Discord account that enters the code becomes the org’s first admin.';
 export const CLAIM_SIGN_IN_BUTTON = 'Continue with Discord';
-export const CLAIM_NO_DISCORD_TITLE = 'This org’s Discord app isn’t set up yet';
-export const CLAIM_NO_DISCORD_BODY = 'Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in the server’s settings and restart it. Until then nobody can sign in here.';
-export const CLAIM_FOOT_TITLE = 'You signed in through this org’s own Discord app';
+export const CLAIM_NO_DISCORD_TITLE = 'Discord sign-in not set up';
+export const CLAIM_NO_DISCORD_BODY = 'Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in the server’s settings, then restart it.';
+export const CLAIM_FOOT_TITLE = 'Signed in through this org’s Discord app';
 export const CLAIM_FOOT_META = 'KEYS SET IN THE SERVER SETTINGS';
 export const CLAIM_EMPTY = 'Enter the setup code from your server’s console.';
 export const CLAIM_WHO_FIXES = 'Whoever runs this server can see its console.';
-export const CLAIM_REFUSED_TITLE = 'That code can’t claim this org';
+export const CLAIM_REFUSED_TITLE = 'Setup code not valid for this org';
 /**
  * The claim did not reach a verdict (a throttle, the network): nothing is known about the CODE,
  * so the owner sentence is withheld — it is reserved for the code's own outcomes (expired, used).
  */
-export const CLAIM_FAILED_TITLE = 'That didn’t go through';
-export const CLAIM_FAILED_FALLBACK = 'The claim did not go through. Please try again.';
+export const CLAIM_FAILED_TITLE = 'Claim failed';
+export const CLAIM_FAILED_FALLBACK = 'Org not claimed. Try again.';
 /**
  * The rsiCodeToken behind the claim was refused (a 403) — the SESSION died, not the code: it was
  * never read (token first). Nothing has been pasted anywhere yet on this card, so the body says
  * only what a fresh sign-in gives back.
  */
-export const CLAIM_EXPIRED_BODY = 'Sign in with Discord again and enter the setup code once more. The claim never read it, so nothing about the code changed.';
+export const CLAIM_EXPIRED_BODY = 'Sign in with Discord again and re-enter the setup code. The code is unused.';
 
 // ---------------------------------------------------------------------------------------
 // HANDLE CHANGE
@@ -186,7 +186,7 @@ export const CLAIM_EXPIRED_BODY = 'Sign in with Discord again and enter the setu
 export const CURRENT_LABEL = 'CURRENT';
 export const NEW_LABEL = 'NEW';
 export const CANCEL_CHANGE = 'CANCEL CHANGE';
-export const CHANGE_TITLE = 'Confirm the new handle';
+export const CHANGE_TITLE = 'Verify new handle';
 /**
  * A member may have NO current handle: deleting an account empties it, and a member who comes
  * back adds it again through this same journey. Each line that names the old handle has a
@@ -198,20 +198,20 @@ export const NO_HANDLE_LABEL = 'NO HANDLE';
 /** Where a handle-carrying form (an application, a clearance request, a transfer) puts its submit when there is no handle. */
 export const ADD_HANDLE_FIRST = 'Add your RSI handle in Settings first.';
 export const changeLede = (oldHandle: string): string => (hasNoHandle(oldHandle)
-    ? 'You keep working without a handle until this clears. Paste the code into the profile’s bio and we’ll add it.'
-    : `You keep working as @${oldHandle} until this clears. Paste the code into the new profile’s bio and we’ll switch you over.`);
+    ? 'Paste the code into the profile’s bio. The handle is added once verified.'
+    : `Paste the code into the new profile’s bio. You stay @${oldHandle} until it is verified.`);
 export const watchingHandle = (handle: string): string => `Watching @${handle}`;
 export const keepWorkingAs = (oldHandle: string): string => (hasNoHandle(oldHandle)
-    ? 'Keep working without a handle for now →'
-    : `Keep working as @${oldHandle} for now →`);
-export const CANCEL_MODAL_TITLE = 'Cancel the handle change?';
+    ? 'Continue without a handle →'
+    : `Continue as @${oldHandle} →`);
+export const CANCEL_MODAL_TITLE = 'Cancel handle change?';
 export const cancelModalConsequence = (oldHandle: string): string => (hasNoHandle(oldHandle)
-    ? 'You stay without a handle. The code can come out of the profile’s bio. Nothing was changed on the record.'
-    : `You stay @${oldHandle}. The code can come out of the new profile’s bio. Nothing was changed on the record.`);
+    ? 'You stay without a handle. You can remove the code from the bio.'
+    : `You stay @${oldHandle}. You can remove the code from the bio.`);
 export const CANCEL_MODAL_KEEP = 'Keep verifying';
-export const CANCEL_MODAL_CONFIRM = 'Cancel the change';
-export const changeFoundTitle = (handle: string): string => `Found it. You’re @${handle} now.`;
-export const CHANGE_FOUND_META = 'NOTHING ELSE WAS READ FROM YOUR PROFILE · SWITCHING YOU OVER…';
+export const CANCEL_MODAL_CONFIRM = 'Cancel change';
+export const changeFoundTitle = (handle: string): string => `Verified. Your handle is now @${handle}.`;
+export const CHANGE_FOUND_META = 'ONLY THE CODE WAS READ · UPDATING…';
 
 /** The two-step rail for a handle change. */
 export function handleChangeSteps(oldHandle: string, newHandle: string): readonly [RailStep, RailStep] {

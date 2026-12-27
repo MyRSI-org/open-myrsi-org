@@ -35,10 +35,10 @@ export default function ElementsEditor({ elements, onChange, seatRoles = null, c
         <div className="flex flex-col gap-3" data-testid="elements-editor">
             <div className="flex items-center gap-3">
                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Elements and seats</MonoLabel>
-                <MonoLabel size="xs" tone={seats > 0 ? 'mute' : 'faint'}>{elements.length ? `${seats} seat${seats === 1 ? '' : 's'}` : 'None yet'}</MonoLabel>
+                <MonoLabel size="xs" tone={seats > 0 ? 'mute' : 'faint'}>{elements.length ? `${seats} seat${seats === 1 ? '' : 's'}` : 'None'}</MonoLabel>
             </div>
             {elements.length === 0 && (
-                <p className="text-[12.5px] text-dim">Add an element, a ship, a wing, a medical team, and the seats members will claim.</p>
+                <p className="text-[12.5px] text-dim">Group seats by ship, wing or team.</p>
             )}
             <ul className="flex flex-col gap-2.5">
                 {elements.map((el, i) => (
@@ -64,7 +64,7 @@ export default function ElementsEditor({ elements, onChange, seatRoles = null, c
                         </div>
                         <div className="px-3.5 py-2.5 flex flex-col gap-2">
                             {el.seats.length === 0 && (
-                                <p className="text-[12px] text-dim">No named seats: the element is one seat.</p>
+                                <p className="text-[12px] text-dim">Counts as one seat</p>
                             )}
                             {el.seats.length === 0 && certificates && (
                                 <SeatCertificateField
@@ -125,7 +125,7 @@ export default function ElementsEditor({ elements, onChange, seatRoles = null, c
                                     icon={<i className="fa-solid fa-plus" />}
                                     onClick={() => set(el.key, { seats: [...el.seats, { key: newKey(), label: `Seat ${el.seats.length + 1}`, role: '' }] })}
                                 >
-                                    Add a seat
+                                    Add seat
                                 </ActionButton>
                             )}
                         </div>
@@ -138,7 +138,7 @@ export default function ElementsEditor({ elements, onChange, seatRoles = null, c
                     onClick={() => onChange([...elements, blankElement(elements.length)])}
                     className={cx('flex items-center justify-center gap-2 rounded-[11px] border border-dashed border-line-strong px-3 py-3 text-[12px] font-semibold text-mute hover:border-accent-line hover:text-ink transition-colors', FOCUS)}
                 >
-                    <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" /> Add an element
+                    <i className="fa-solid fa-plus text-[11px]" aria-hidden="true" /> Add element
                 </button>
             )}
         </div>

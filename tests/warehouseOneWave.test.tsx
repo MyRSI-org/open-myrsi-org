@@ -9,7 +9,7 @@ import { render, screen, act, cleanup } from '@testing-library/react';
  *   - the REAL WarehouseView, StockPage and useWarehouseData, every read held until the test answers it, counted in order;
  *   - a bundle whose lists the page has not committed yet is still the bundle it read (no false Unavailable);
  *   - no bundle landed while the aggregate counts lines is Unavailable, never an empty warehouse;
- *   - an Unavailable page asks nothing of the movements until Try again;
+ *   - an Unavailable page asks nothing of movements until Try again;
  *   - the REAL WarehouseProvider answers the lengths of the whole bundle that landed (a one-list patch never moves them, a
  *     failed read answers the last that landed).
  */
@@ -87,7 +87,7 @@ describe('Warehouse Stock opens in one wave', () => {
     it('the bundle, the aggregate and the week\'s movements all go out together, and nothing after', async () => {
         render(<WarehouseView />);
         await flush();
-        // ['warehouse'], then the aggregate, then the movements.
+        // ['warehouse'], then the aggregate, then movements.
         expect([...out()].sort()).toEqual(['movements', 'rpc:warehouse:get_overview', 'warehouse']);
         const first = await answerWave({ warehouse: { stock: 0, requests: 0, catalog: 0 }, 'rpc:warehouse:get_overview': OVERVIEW(0), movements: MOVED });
         expect(first).toHaveLength(3);
@@ -114,7 +114,7 @@ describe('Warehouse Stock opens in one wave', () => {
         expect(out()).toEqual([]);
     });
 
-    it('a failed aggregate is Unavailable, and the movements are asked again only by Try again', async () => {
+    it('a failed aggregate is Unavailable, and movements are asked again only by Try again', async () => {
         render(<WarehouseView />);
         await flush();
         await answerWave({ warehouse: { stock: 0, requests: 0, catalog: 0 }, 'rpc:warehouse:get_overview': new Error('no'), movements: MOVED });

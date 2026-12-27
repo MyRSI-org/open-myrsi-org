@@ -80,9 +80,9 @@ describe('the five pick terms: the pick alone asks, Keep keeps it, Discard close
             fireEvent.click(await within(dialog).findByRole('button', { name: /Ballista Dunestalker/ }, { timeout: 2000 }));
             const item = within(dialog).getByRole('textbox', { name: /Item/ });
             fireEvent.change(item, { target: { value: '' } });
-            return () => expect(within(dialog).getByRole('button', { name: 'Unlink from the catalogue' })).toBeInTheDocument();
+            return () => expect(within(dialog).getByRole('button', { name: 'Unlink from catalogue' })).toBeInTheDocument();
         };
-        await expectDiscardQuestion(h.confirm, 'Register a blueprint', (close) => <RegisterBlueprintDialog onClose={close} onSaved={noop} />, drive);
+        await expectDiscardQuestion(h.confirm, 'Register blueprint', (close) => <RegisterBlueprintDialog onClose={close} onSaved={noop} />, drive);
     });
 
     it('Lend: the due day moved', async () => {
@@ -110,7 +110,7 @@ describe('the five pick terms: the pick alone asks, Keep keeps it, Discard close
                 expect(within(dialog).getByTestId('statement-account')).toHaveValue('2');
             };
         };
-        await expectDiscardQuestion(h.confirm, /File a statement/, (close) => (
+        await expectDiscardQuestion(h.confirm, /File statement/, (close) => (
             <StatementSheet mode="file" alt={alt as never} onClose={close} onFiled={noop} onReread={async () => undefined} onOpenDesk={noop} onOpenAccounts={noop} />
         ), drive);
     });
@@ -119,21 +119,21 @@ describe('the five pick terms: the pick alone asks, Keep keeps it, Discard close
         h.logisticsRead = () => ({ state: { status: 'ok', data: [shelfLine] }, reload: () => undefined });
         const quiet = vi.fn();
         const first = render(<AskKitDialog line={null} onClose={quiet} onDone={noop} />);
-        await esc(await screen.findByRole('dialog', { name: 'Ask for kit' }));
+        await esc(await screen.findByRole('dialog', { name: 'Request kit' }));
         expect(quiet).toHaveBeenCalledTimes(1);
         expect(h.confirm).not.toHaveBeenCalled();
         first.unmount();
 
         const onClose = vi.fn();
         render(<AskKitDialog line={null} onClose={onClose} onDone={noop} />);
-        const picker = await screen.findByRole('dialog', { name: 'Ask for kit' });
+        const picker = await screen.findByRole('dialog', { name: 'Request kit' });
         fireEvent.click(within(picker).getByRole('button', { name: /Medpen/ }));
-        const form = await screen.findByRole('dialog', { name: 'Ask for Medpen' });
+        const form = await screen.findByRole('dialog', { name: 'Request Medpen' });
         h.confirm.mockImplementationOnce(async () => false);
         await esc(form);
         expect(h.confirm).toHaveBeenCalledTimes(1);
         expect(onClose).not.toHaveBeenCalled();
-        expect(screen.getByRole('dialog', { name: 'Ask for Medpen' })).toBe(form);
+        expect(screen.getByRole('dialog', { name: 'Request Medpen' })).toBe(form);
         await act(async () => { backdropClick(form); });
         expect(h.confirm).toHaveBeenCalledTimes(2);
         expect(onClose).toHaveBeenCalledTimes(1);

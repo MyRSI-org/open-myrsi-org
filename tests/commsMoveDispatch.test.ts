@@ -63,7 +63,7 @@ vi.mock('../lib/db', async () => ({
     reorderStandingNets: spy('reorderStandingNets', { count: 2 }),
     deleteStandingNet: spy('deleteStandingNet', { key: 'channel:tac-1' }),
     setNetAccess: spy('setNetAccess', { key: 'channel:tac-1', count: 1 }),
-    // 1g "Who may hear it": the editor's own read (comms:manage).
+    // 1g "Discord access": the editor's own read (comms:manage).
     readNetDiscordRoles: spy('readNetDiscordRoles', { roles: [] }),
     updateUser: spy('updateUser', { id: 42 }),
     updateRadioConfig: spy('updateRadioConfig', undefined),
@@ -72,11 +72,11 @@ vi.mock('../lib/db', async () => ({
     commsUnitLeadCovers: async () => h.leadCovers,
 }));
 vi.mock('../lib/radio', () => ({
-    // Drop everyone and the stale 16.0 room read (api/actions/auth.ts), as spies: the Client belt is proved by their
+    // Disconnect all and the stale 16.0 room read (api/actions/auth.ts), as spies: the Client belt is proved by their
     // NOT being called.
     rebootRadioNetwork: spy('rebootRadioNetwork', { count: 0 }),
     getRadioStatus: spy('getRadioStatus', { configured: false }),
-    MOVE_REFUSED_WORDS: 'They can\'t join that net, so they were not moved.',
+    MOVE_REFUSED_WORDS: 'Not moved: that member can\'t join the net.',
     moveMembers: async (...args: unknown[]) => {
         h.calls.push(['moveMembers', args]);
         if (h.throwNext) { const e = h.throwNext; h.throwNext = null; throw e; }
@@ -115,7 +115,7 @@ const USER_ADMIN = { id: 10, auth_user_id: 'admin-auth', organizationId: ORG, ro
 
 const BOT_SWITCH = ['comms:bot_turn_on', 'comms:bot_turn_off', 'comms:bot_settings'];
 const COMMS_ACTIONS = ['comms:create_net', 'comms:update_net', 'comms:reorder_nets', 'comms:delete_net', 'comms:set_net_access', 'comms:discord_channels', 'comms:net_discord_roles', 'comms:board', 'comms:move', 'comms:call_reach', 'comms:call', 'comms:hail', ...BOT_SWITCH];
-/** 1g "Who may hear it": the Discord role map, on the Discord page's own permission and comms:manage in the handler. */
+/** 1g "Discord access": the Discord role map, on the Discord page's own permission and comms:manage in the handler. */
 const ROLE_MAP_READ = 'comms:net_discord_roles';
 /** Every comms:* action but the board, which is Dispatch's own gate, the bot's switch and the role map read. */
 const COMMS_MANAGED = COMMS_ACTIONS.filter(a => a !== 'comms:board' && !BOT_SWITCH.includes(a) && a !== ROLE_MAP_READ);
@@ -183,7 +183,7 @@ describe('registration: the comms: namespace (the prefix pin)', () => {
     });
 });
 
-describe('1g "Who may hear it": the role map is read by someone holding admin:config:discord AND comms:manage', () => {
+describe('1g "Discord access": the role map is read by someone holding admin:config:discord AND comms:manage', () => {
     const KEY = 'net:d0d0d0d0-0000-4000-8000-000000000001';
 
     it('the seeded Dispatcher (radio:manage, so comms:manage, but not admin:config:discord) is refused 403 and the map is never read', async () => {
@@ -233,9 +233,9 @@ describe('comms:move — the TARGETS are ordered, the caller and the org are the
         [{ targetUserId: '42', roomName: 'radio-dispatch' }, 'Pick 1 to 25 members to move.'],
         [{ targetUserId: -1, roomName: 'radio-dispatch' }, 'Pick 1 to 25 members to move.'],
         [{ targetUserIds: [42], targetUserId: 42, roomName: 'radio-dispatch' }, 'Pick 1 to 25 members to move.'],
-        [{ targetUserId: 42 }, 'Pick a net to move them to.'],
-        [{ targetUserId: 42, roomName: `radio-${'x'.repeat(300)}` }, 'Pick a net to move them to.'],
-        [{ targetUserId: 42, roomName: 'radio-dispatch', reason: 'x'.repeat(141) }, 'Keep it to 140 characters.'],
+        [{ targetUserId: 42 }, 'Select a net.'],
+        [{ targetUserId: 42, roomName: `radio-${'x'.repeat(300)}` }, 'Select a net.'],
+        [{ targetUserId: 42, roomName: 'radio-dispatch', reason: 'x'.repeat(141) }, 'Use 140 characters at most.'],
     ])('refuses %j in words (a 400), and orders nobody', async (payload, message) => {
         const res = await dispatch('comms:move', payload);
         expect(res.statusCode).toBe(400);
@@ -244,10 +244,10 @@ describe('comms:move — the TARGETS are ordered, the caller and the org are the
     });
 
     it("a refusal of the whole order (an operation's net) reaches the caller in its words and status", async () => {
-        h.throwNext = new RenderableDenial('They can\'t join that net, so they were not moved.', { auditEvent: 'authz.radio.move.denied', clientCode: 'MOVE_REFUSED', httpStatus: 409 });
+        h.throwNext = new RenderableDenial('Not moved: that member can\'t join the net.', { auditEvent: 'authz.radio.move.denied', clientCode: 'MOVE_REFUSED', httpStatus: 409 });
         const res = await dispatch('comms:move', { targetUserIds: [42], roomName: 'radio-unit-3' });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ message: 'They can\'t join that net, so they were not moved.', code: 'MOVE_REFUSED' });
+        expect(res.body).toMatchObject({ message: 'Not moved: that member can\'t join the net.', code: 'MOVE_REFUSED' });
         expect(h.audits.some(a => a.event === 'comms.move')).toBe(false);
     });
 
@@ -255,7 +255,7 @@ describe('comms:move — the TARGETS are ordered, the caller and the org are the
         h.refuse = [42];
         const single = await dispatch('comms:move', { targetUserId: 42, roomName: 'radio-unit-3' });
         expect(single.statusCode).toBe(409);
-        expect(single.body).toMatchObject({ code: 'MOVE_REFUSED', message: 'They can\'t join that net, so they were not moved.' });
+        expect(single.body).toMatchObject({ code: 'MOVE_REFUSED', message: 'Not moved: that member can\'t join the net.' });
         expect(h.audits.some(a => a.event === 'comms.move')).toBe(false);
         const list = await dispatch('comms:move', { targetUserIds: [42], roomName: 'radio-unit-3' });
         expect(list.statusCode).toBe(200);
@@ -320,22 +320,22 @@ describe('the net writers get the forced caller and the tenant, and only the nam
     });
 
     it('a stale list save reaches the editor as 409 STALE_LIST in its words', async () => {
-        h.throwNext = new RenderableDenial('Someone changed this list while you had it open. Reload it and try again.', {
+        h.throwNext = new RenderableDenial('Someone else changed this list. Reload and try again.', {
             auditEvent: 'comms.access.stale_refused', outcome: 'refused', clientCode: 'STALE_LIST', httpStatus: 409,
         });
         const res = await dispatch('comms:set_net_access', { key: 'unit:3', mode: 'hear', rules: [], baseRuleKeys: [] });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'STALE_LIST', message: 'Someone changed this list while you had it open. Reload it and try again.' });
+        expect(res.body).toMatchObject({ code: 'STALE_LIST', message: 'Someone else changed this list. Reload and try again.' });
     });
 
     it('a delete refused as in use reaches the editor as 409 NET_IN_USE with its counts', async () => {
-        h.throwNext = new RenderableDenial('2 units use this as their unit net. Someone who manages units can unlink them in Admin › Units.', {
+        h.throwNext = new RenderableDenial('2 units use this as their unit net. A unit manager can unlink them in Admin › Units.', {
             auditEvent: 'comms.delete.in_use_refused', outcome: 'refused', clientCode: 'NET_IN_USE', httpStatus: 409,
             data: { startNet: false, linkedUnits: 2 },
         });
         const res = await dispatch('comms:delete_net', { key: 'channel:tac-1' });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'NET_IN_USE', startNet: false, linkedUnits: 2, message: '2 units use this as their unit net. Someone who manages units can unlink them in Admin › Units.' });
+        expect(res.body).toMatchObject({ code: 'NET_IN_USE', startNet: false, linkedUnits: 2, message: '2 units use this as their unit net. A unit manager can unlink them in Admin › Units.' });
     });
 });
 

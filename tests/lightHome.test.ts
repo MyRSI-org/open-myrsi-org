@@ -12,7 +12,7 @@
 //     stand apart from an empty cell on light as on dark (unchanged);
 //   - the service icon's stored colour is fitted for a mark on light (the default sky is 2.1:1 on the white panel), as stored on
 //     dark;
-//   - the pairs Home, the week, Needs you, Status and My reports draw on light, measured and left as they are.
+//   - the pairs Home, the week, Action required, Status and My reports draw on light, measured and left as they are.
 // Killed by: the band's veil back on to-ground/20 or via-ground/85 (a dark banner under dark words on light); a light veil under
 // 90% or a dark one other than 20%; the free bar back on bg-ok/60 or a light bar-fill under 70%; the service icon drawn as stored
 // on light; a light hue, the well or the accent fit moved so a pair below falls under its floor.
@@ -338,7 +338,7 @@ describe('the service icon on Home\'s queue and assigned work: the stored colour
 
 // Measured and left as they are: each pair as the screen draws it, on light. On dark they stand where they stood (the token
 // values did not move), two of them under 4.5:1 there by design: the tray's faint label (3.8:1) and an owed row's dim count (4.3:1).
-describe('the pairs Home, the week, Needs you, Status and My reports draw read on light', () => {
+describe('the pairs Home, the week, Action required, Status and My reports draw read on light', () => {
     const PAIRS: Array<[string, string, (g: Ground) => string]> = [
         // My reports: a report's glyph on its 15% tile over a warn row's 5% wash over the card; the state word on the row
         ['ok', 'a report tile over a warn row', (g) => on(g, 'ok', on(g, 'warn', hex(g, 'panel'), 0.05), 0.15)],
@@ -355,12 +355,12 @@ describe('the pairs Home, the week, Needs you, Status and My reports draw read o
         ['dim', 'an owed row', (g) => on(g, 'accent-soft', hex(g, 'panel'))],
         ['accent', 'an owed row', (g) => on(g, 'accent-soft', hex(g, 'panel'))],
         ['warn', 'an owed row (a module glyph)', (g) => on(g, 'accent-soft', hex(g, 'panel'))],
-        // Home: the layout tray on the accent-soft at 40%; Start here on the accent-soft; Needs you's more tile and its hover
+        // Home: the layout tray on the accent-soft at 40%; Start here on the accent-soft; Action required's more tile and its hover
         ['faint', 'the layout tray', (g) => on(g, 'accent-soft', hex(g, 'ground'), 0.4)],
         ['ok', 'the layout tray', (g) => on(g, 'accent-soft', hex(g, 'ground'), 0.4)],
         ['accent', 'Start here', (g) => on(g, 'accent-soft', hex(g, 'ground'))],
-        ['accent', 'Needs you\'s more tile', (g) => on(g, 'panel', hex(g, 'ground'), 0.6)],
-        ['accent', 'Needs you\'s more tile hovered', (g) => hex(g, 'ghost')],
+        ['accent', 'Action required\'s more tile', (g) => on(g, 'panel', hex(g, 'ground'), 0.6)],
+        ['accent', 'Action required\'s more tile hovered', (g) => hex(g, 'ghost')],
         // A widget's hide control hovered
         ['risk', 'a widget\'s hide control hovered', (g) => on(g, 'risk', hex(g, 'panel'), 0.1)],
     ];

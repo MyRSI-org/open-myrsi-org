@@ -97,7 +97,7 @@ describe('a motion on its record page', () => {
     it('a flagged motion tells a manager what to do; a member without gov:manage does not see it', async () => {
         h.subsets = { 'gov_motion&': motionRecord({ closesAt: iso(Date.now() - DAY), flaggedAt: iso(Date.now() - HOUR) }) };
         const { unmount } = motionPage();
-        expect(await screen.findByTestId('motion-flag')).toHaveTextContent('Its vote time ran out');
+        expect(await screen.findByTestId('motion-flag')).toHaveTextContent('Voting period ended');
         expect(screen.getByTestId('motion-flag')).toHaveTextContent('Conclude or cancel it.');
         unmount();
         h.permissions = ['gov:participate', 'gov:view'];
@@ -109,11 +109,11 @@ describe('a motion on its record page', () => {
     it('opening the vote sends the chosen length (default 24 hours)', async () => {
         h.subsets = { 'gov_motion&': motionRecord({ status: 'Open', closesAt: null, votingStart: null }) };
         motionPage();
-        const length = await screen.findByLabelText('The vote runs for') as HTMLSelectElement;
+        const length = await screen.findByLabelText('Voting period') as HTMLSelectElement;
         expect(length.value).toBe('24');
         expect(within(length).getAllByRole('option').map((o) => o.textContent)).toEqual(['1 hour', '6 hours', '12 hours', '24 hours', '48 hours', '72 hours']);
         fireEvent.change(length, { target: { value: '6' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Open the vote' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Open vote' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:start_motion_vote', { motionId: 1, durationHours: 6 }));
     });
 
@@ -122,7 +122,7 @@ describe('a motion on its record page', () => {
         h.subsets = { 'gov_motion&': motionRecord({ status: 'Open', closesAt: null }) };
         motionPage();
         await screen.findByTestId('motion-record');
-        expect(screen.queryByLabelText('The vote runs for')).toBeNull();
+        expect(screen.queryByLabelText('Voting period')).toBeNull();
         expect(screen.queryByTestId('motion-manage')).toBeNull();
     });
 });
@@ -161,16 +161,16 @@ describe('an order\'s record shows only what the server would let this member do
         h.positions = [{ id: 2, name: 'Ministry', canIssueOrders: true }];
         await open(orderRow(ID, { status: 'draft', issuedAt: null }));
         expect(screen.queryByRole('button', { name: 'Edit draft' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Put it in force' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Issue order' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Delete draft' })).toBeInTheDocument();
     });
 
-    it('a draft author in the issuing office with the power sees Edit and Put it in force', async () => {
+    it('a draft author in the issuing office with the power sees Edit and Issue order', async () => {
         h.positions = [{ id: 2, name: 'Ministry', canIssueOrders: true }];
         h.holders = [seatIn(2)];
         await open(orderRow(ID, { status: 'draft', issuedAt: null }));
         expect(screen.getByRole('button', { name: 'Edit draft' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Put it in force' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Issue order' })).toBeInTheDocument();
     });
 
     it('the author still in an office that lost the power to issue sees Revoke', async () => {

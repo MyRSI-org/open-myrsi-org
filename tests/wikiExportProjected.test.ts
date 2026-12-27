@@ -68,7 +68,7 @@ describe('the export is the exporter\'s pages, bodies projected', () => {
             ...h.world.tables.wiki_pages[1], id: `5c000000-0000-4000-8000-${String(n).padStart(12, '0')}`, title: `P${n}`,
         }));
         h.world.tables.wiki_pages.push(...many);
-        await expect(readWikiExportPages(org, viewer(org))).rejects.toThrow(/more than one export holds/);
+        await expect(readWikiExportPages(org, viewer(org))).rejects.toThrow(/the export maximum/);
     });
 });
 

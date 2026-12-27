@@ -6,7 +6,7 @@ import type { LinkOperation } from '../../../../lib/link/types';
 import { useLinkRead } from '../shared/useLinkRead';
 import { AllianceCard, AllianceSkeleton, AllianceUnavailable } from '../shared/allianceParts';
 import { InviteAnswer } from './PartnerOperationView';
-import { answersInvites, opNameOf, opStatusOf, startWords } from './partnerOperations';
+import { answersInvites, hostAndStart, opNameOf, statusWordOf } from './partnerOperations';
 
 /** What our partners run with us: the invitations first, for those who may answer them. */
 export default function PartnerOperationsPage({ onOpen }: { onOpen: (id: string) => void }) {
@@ -19,8 +19,8 @@ export default function PartnerOperationsPage({ onOpen }: { onOpen: (id: string)
         <div className="flex-1 min-h-0 overflow-y-auto" data-testid="partner-operations-page">
             <PageBody className="flex flex-col gap-4 py-5">
                 {read.status === 'loading' && <Panel padding="none"><AllianceSkeleton rows={5} label="Loading operations" /></Panel>}
-                {(read.status === 'unavailable' || read.status === 'gone') && <Panel padding="none"><AllianceUnavailable what="our partners' operations" onRetry={read.reload} /></Panel>}
-                {read.status === 'ready' && ops.length === 0 && <EmptyNote words="No partner has asked us to an operation yet." icon="fa-crosshairs" />}
+                {(read.status === 'unavailable' || read.status === 'gone') && <Panel padding="none"><AllianceUnavailable what="partner operations" onRetry={read.reload} /></Panel>}
+                {read.status === 'ready' && ops.length === 0 && <EmptyNote words="No operations" icon="fa-crosshairs" />}
                 {invites.length > 0 && (
                     <AllianceCard title="Invitations" icon="fa-handshake" aside={invites.length.toLocaleString('en-GB')}>
                         <ul>
@@ -34,12 +34,12 @@ export default function PartnerOperationsPage({ onOpen }: { onOpen: (id: string)
                     </AllianceCard>
                 )}
                 {joined.length > 0 && (
-                    <AllianceCard title="We are on" icon="fa-crosshairs" aside={joined.length.toLocaleString('en-GB')}>
+                    <AllianceCard title="Accepted" icon="fa-crosshairs" aside={joined.length.toLocaleString('en-GB')}>
                         <ul>
                             {joined.map((op) => (
                                 <li key={op.id} className="flex flex-wrap items-center gap-3 border-b border-line-2 px-4 py-3 last:border-b-0">
                                     <OperationWords op={op} onOpen={onOpen} />
-                                    <StatusChip word={opStatusOf(op)} />
+                                    {op.plan && <StatusChip word={statusWordOf(op.plan.status)} />}
                                 </li>
                             ))}
                         </ul>
@@ -60,7 +60,7 @@ function OperationWords({ op, onOpen }: { op: LinkOperation; onOpen: (id: string
             data-capture={op.plan && op.plan.clearanceLevel > 0 ? 'classified' : undefined}
         >
             <span className="block truncate text-[13.5px] font-semibold text-ink">{opNameOf(op)}</span>
-            <span className="block truncate text-[12px] text-mute">{op.partnerName} · {startWords(op)}</span>
+            <span className="block truncate text-[12px] text-mute">{hostAndStart(op)}</span>
         </button>
     );
 }

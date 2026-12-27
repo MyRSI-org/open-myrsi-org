@@ -37,7 +37,7 @@ export const LEAD_STEP_LABELS: Readonly<Record<LeadStepKey, string>> = Object.fr
 export const LEAD_ENDORSE_LABEL = 'Endorse transfer';
 export const LEAD_DECLINE_LABEL = 'Decline';
 /** A lead's own decline, said on the page it was made on (the case is decided, so no read of it answers them again). */
-export const LEAD_DECLINED_BY_YOU = 'You declined it.';
+export const LEAD_DECLINED_BY_YOU = 'Declined by you.';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** The unit by its name, or the side's words where it has no name to give. */
@@ -63,14 +63,14 @@ export function leadStepsOf(v: TransferLeadView, now: number, byYou: TransferLea
         if (text === null || v.dueAt === null) return null;
         return { text, overdue: now > Date.parse(v.dueAt) };
     };
-    const notReached = { state: 'ahead' as const, tag: 'Not reached', line: "A unit declined it, so it won't reach this step." };
+    const notReached = { state: 'ahead' as const, tag: 'Not reached', line: "Declined by a unit." };
     const declinedLine = (stage: TransferLeadStage, unit: string) => (byYou === stage ? LEAD_DECLINED_BY_YOU : `${cap(unit)} declined it.`);
 
     const losing: LeadStep = { key: 'losing', label: LEAD_STEP_LABELS.losing, due: null, yours: false, ...(
-        v.stages.losing === 'none' ? { state: 'skipped' as const, tag: 'No unit', line: "They weren't in a unit, so no lead answers here." }
+        v.stages.losing === 'none' ? { state: 'skipped' as const, tag: 'No unit', line: "Not needed: they had no unit." }
             : v.stages.losing === 'endorsed' ? { state: 'done' as const, tag: 'Endorsed', line: `${cap(losingUnit)} endorsed it.` }
                 : v.stages.losing === 'declined' ? { state: 'declined' as const, tag: 'Declined', line: declinedLine('losing', losingUnit) }
-                    : { state: 'now' as const, tag: 'Now', line: v.answers === 'losing' ? 'Waiting on you.' : `Waiting on ${possessive(losingUnit)} answer.` }
+                    : { state: 'now' as const, tag: 'Now', line: v.answers === 'losing' ? 'Awaiting your answer.' : `Waiting on ${possessive(losingUnit)} answer.` }
     ) };
     if (losing.state === 'now') { losing.due = due(); losing.yours = v.answers === 'losing'; }
 
@@ -79,15 +79,15 @@ export function leadStepsOf(v: TransferLeadView, now: number, byYou: TransferLea
         v.stages.gaining === 'endorsed' ? { state: 'done' as const, tag: 'Endorsed', line: `${cap(joiningUnit)} endorsed it.` }
             : v.stages.gaining === 'declined' ? { state: 'declined' as const, tag: 'Declined', line: declinedLine('gaining', joiningUnit) }
                 : declined ? notReached
-                    : losingAnswered ? { state: 'now' as const, tag: 'Now', line: v.answers === 'gaining' ? 'Waiting on you.' : `Waiting on ${possessive(joiningUnit)} answer.` }
+                    : losingAnswered ? { state: 'now' as const, tag: 'Now', line: v.answers === 'gaining' ? 'Awaiting your answer.' : `Waiting on ${possessive(joiningUnit)} answer.` }
                         : { state: 'ahead' as const, tag: 'Next', line: `${cap(joiningUnit)} answers once ${losingUnit} has.` }
     ) };
     if (gaining.state === 'now') { gaining.due = due(); gaining.yours = v.answers === 'gaining'; }
 
     const post: LeadStep = { key: 'post', label: LEAD_STEP_LABELS.post, due: null, yours: false, ...(
-        v.stages.peopleOps === 'waiting' ? { state: 'now' as const, tag: 'Now', line: 'Both units endorsed it. People Ops posts the move or declines it.' }
+        v.stages.peopleOps === 'waiting' ? { state: 'now' as const, tag: 'Now', line: 'Endorsed by both units. With People Ops to post or decline.' }
             : declined ? notReached
-                : { state: 'ahead' as const, tag: 'Last', line: 'People Ops posts the move once both units have endorsed it.' }
+                : { state: 'ahead' as const, tag: 'Last', line: 'Needs both units\' endorsement.' }
     ) };
     return [losing, gaining, post];
 }
@@ -104,9 +104,9 @@ export function leadNowOf(v: TransferLeadView, steps: readonly LeadStep[], byYou
         return { ...base, step: 'Declined', prefix: `${cap(by)} declined it.` };
     }
     const head = { ...base, step: `Now · step ${at + 1} of ${steps.length}` };
-    if (step.key === 'post') return { ...head, prefix: 'With People Ops, to post the move or decline it' };
+    if (step.key === 'post') return { ...head, prefix: 'With People Ops, to post or decline' };
     const due = step.due ? { due: step.due.text, overdue: step.due.overdue } : {};
-    if (step.yours) return { ...head, prefix: 'Your move: endorse or decline', ...due };
+    if (step.yours) return { ...head, prefix: 'Your turn: endorse or decline', ...due };
     return { ...head, prefix: `Waiting on ${possessive(step.key === 'losing' ? unitWords(v.fromUnit, 'losing') : unitWords(v.toUnit, 'joining'))} answer`, ...due };
 }
 

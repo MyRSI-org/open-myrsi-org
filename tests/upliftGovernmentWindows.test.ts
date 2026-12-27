@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import {
     pastWindowsStep, countPastWindows, pastWindowsOutcome, nextWindowOf, clientRoleIdOf, lacksVoterCount, CLOCK_MIGRATION,
 } from '../lib/db/uplift/steps/governmentWindows';

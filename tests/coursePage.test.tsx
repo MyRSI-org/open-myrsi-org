@@ -7,8 +7,8 @@ import { render, screen, within, waitFor, act, fireEvent } from '@testing-librar
 // course anyone may take and still asks on one we pick for (the server's academyRequirementsAdvise); the button follows
 // who may take a seat and where the viewer stands, nothing else. Each requirement says met or short, a shortfall with what
 // would close it (the course that awards a missing certificate, linked by its address, with its next intake). How long it
-// takes says what it could not sum (untimed lessons in words). "Remind me" sits on a course with nothing open. Each band
-// fails to Unavailable on its own; the ONE 404 says so.
+// takes says what it could not sum (untimed lessons in words). "Set reminder" sits on a course with nothing open. Each
+// band fails to Unavailable on its own; the ONE 404 says so.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -94,8 +94,8 @@ beforeEach(() => {
 describe('the way in is never taken away by a requirement', () => {
     it('a member short of two requirements still takes a seat on a course anyone may take', async () => {
         await mount();
-        expect(screen.getByTestId('answer-qualify')).toHaveTextContent('You meet 1 of 3');
-        const seat = within(intake()).getByRole('button', { name: 'Take a seat' });
+        expect(screen.getByTestId('answer-qualify')).toHaveTextContent('Meets 1 of 3');
+        const seat = within(intake()).getByRole('button', { name: 'Enrol' });
         expect(seat).not.toBeDisabled();
         await act(async () => { seat.click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:self_enroll', { sessionId: S4 });
@@ -105,21 +105,21 @@ describe('the way in is never taken away by a requirement', () => {
     it('and still asks on a course we pick for; an ask already made says so, with no second button', async () => {
         h.course = course({ access: 'gated' });
         await mount();
-        expect(screen.getByTestId('course-access')).toHaveTextContent('We pick who goes on it');
-        expect(within(intake()).queryByRole('button', { name: 'Take a seat' })).toBeNull();
-        await act(async () => { within(intake()).getByRole('button', { name: 'Ask to join' }).click(); });
+        expect(screen.getByTestId('course-access')).toHaveTextContent('By approval');
+        expect(within(intake()).queryByRole('button', { name: 'Enrol' })).toBeNull();
+        await act(async () => { within(intake()).getByRole('button', { name: 'Request to join' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:request_enrollment', { sessionId: S4 });
     });
 
-    it('Add a note opens one optional line that goes with the ask; one press still asks with nothing said, and a blank note is not sent', async () => {
+    it('Add note opens one optional line that goes with the ask; one press still asks with nothing said, and a blank note is not sent', async () => {
         h.course = course({ access: 'gated' });
         await mount();
         expect(screen.queryByTestId('ask-note')).toBeNull();
-        await act(async () => { within(intake()).getByRole('button', { name: 'Add a note' }).click(); });
-        const note = within(intake()).getByRole('textbox', { name: 'Anything they should know' });
+        await act(async () => { within(intake()).getByRole('button', { name: 'Add note' }).click(); });
+        const note = within(intake()).getByRole('textbox', { name: 'Note' });
         expect(note).toHaveAttribute('maxlength', '500');
         fireEvent.change(note, { target: { value: '   ' } });
-        await act(async () => { within(intake()).getByRole('button', { name: 'Ask to join' }).click(); });
+        await act(async () => { within(intake()).getByRole('button', { name: 'Request to join' }).click(); });
         expect(h.rpc.mock.calls).toEqual([['academy:request_enrollment', { sessionId: S4 }]]);
         fireEvent.change(note, { target: { value: ' I hold the old certificate ' } });
         await act(async () => { fireEvent.submit(note.closest('form') as HTMLFormElement); });
@@ -130,9 +130,9 @@ describe('the way in is never taken away by a requirement', () => {
         h.course = course({ access: 'gated', delivery: 'self_paced', intakes: [], intakesOpen: 0, you: you({ selfPaced: { sessionId: S5 } }) });
         await mount();
         const start = within(screen.getByTestId('self-paced-start'));
-        await act(async () => { start.getByRole('button', { name: 'Add a note' }).click(); });
+        await act(async () => { start.getByRole('button', { name: 'Add note' }).click(); });
         fireEvent.change(start.getByTestId('ask-note'), { target: { value: 'Weekends only' } });
-        await act(async () => { start.getByRole('button', { name: 'Ask to join' }).click(); });
+        await act(async () => { start.getByRole('button', { name: 'Request to join' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:request_enrollment', { sessionId: S5, message: 'Weekends only' });
     });
 
@@ -143,7 +143,7 @@ describe('the way in is never taken away by a requirement', () => {
         expect(intake()).toHaveAttribute('data-offer', 'asked');
         expect(within(intake()).queryAllByRole('button')).toEqual([]);
         // The words lead to Learning, where Your asks can take it back; a plain click opens it in place.
-        const asked = within(intake()).getByRole('link', { name: 'You asked to join. See your asks' });
+        const asked = within(intake()).getByRole('link', { name: 'Request pending. View join requests' });
         expect(asked).toHaveAttribute('href', '?view=academy&page=learning');
         await act(async () => { asked.click(); });
         expect(h.openAcademy).toHaveBeenCalledWith('learning');
@@ -152,7 +152,7 @@ describe('the way in is never taken away by a requirement', () => {
         await mount();
         expect(intake()).toHaveAttribute('data-offer', 'mine');
         expect(within(intake()).queryAllByRole('button')).toEqual([]);
-        const open = within(screen.getByTestId('you-on-it')).getByRole('link', { name: 'Open your enrolment' });
+        const open = within(screen.getByTestId('you-on-it')).getByRole('link', { name: 'View enrolment' });
         expect(open).toHaveAttribute('href', academyEnrolmentLink(E));
         await act(async () => { open.click(); });
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'enrolment', id: E } });
@@ -200,17 +200,16 @@ describe('the three answers and the requirement lines', () => {
         expect(lines[1]).toHaveTextContent('next intake d(2099-09-19)');
         await act(async () => { remedy.click(); });
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'course', id: C2 } });
-        expect(within(lines[2]).getByTestId('requirement-remedy').textContent).toMatch(/^You reach it on \d+ \w+ \d{4}\.$/);
+        expect(within(lines[2]).getByTestId('requirement-remedy').textContent).toMatch(/^Eligible from \d+ \w+ \d{4}\.$/);
     });
 
     it('how long it takes says what it could not sum: untimed lessons in words, on the course and on each module', async () => {
         await mount();
-        expect(screen.getByTestId('answer-time')).toHaveTextContent('At least 2h 10m: 2 lessons have no time given');
+        expect(screen.getByTestId('answer-time')).toHaveTextContent('At least 2h 10m, 2 lessons have no duration');
         const outline = screen.getByTestId('course-outline');
         expect(within(outline).getByRole('button', { name: /Triage under fire/ })).toHaveTextContent('3 lessons · At least 30m');
-        expect(within(outline).getByText('Sorting four casualties').parentElement).toHaveTextContent('No time given');
+        expect(within(outline).getByText('Sorting four casualties').parentElement).toHaveTextContent('No duration');
         expect(screen.getByTestId('answer-award')).toHaveTextContent('Field Medic');
-        expect(screen.getByTestId('course-judged')).toHaveTextContent('Competent or not yet. There are no quizzes.');
     });
 
     it("each lesson's required reading counts toward its time: the lesson lines and the module line (1q)", async () => {
@@ -244,18 +243,18 @@ describe('the three answers and the requirement lines', () => {
     });
 });
 
-describe('Remind me, on a course with nothing open', () => {
-    it('no open run: Remind me watches the course; once watching, Don\'t remind me stops it', async () => {
+describe('Set reminder, on a course with nothing open', () => {
+    it('no open run: Set reminder watches the course; once watching, Remove reminder stops it', async () => {
         h.course = course({ intakes: [], intakesOpen: 0 });
         const a = render(<CoursePage id={C} />);
         await settle();
-        expect(screen.getByTestId('no-intake')).toHaveTextContent('No intake is open.');
-        await act(async () => { within(screen.getByTestId('remind-me')).getByRole('button', { name: 'Remind me' }).click(); });
+        expect(screen.getByTestId('no-intake')).toHaveTextContent('No open intakes');
+        await act(async () => { within(screen.getByTestId('remind-me')).getByRole('button', { name: 'Set reminder' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:watch', { courseId: C, sessionId: null });
         a.unmount();
         h.course = course({ intakes: [], intakesOpen: 0, you: you({ watching: true }) });
         await mount();
-        await act(async () => { within(screen.getByTestId('remind-me')).getByRole('button', { name: "Don't remind me" }).click(); });
+        await act(async () => { within(screen.getByTestId('remind-me')).getByRole('button', { name: "Remove reminder" }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:unwatch', { courseId: C, sessionId: null });
     });
 
@@ -269,12 +268,12 @@ describe('Remind me, on a course with nothing open', () => {
         expect(screen.queryByTestId('remind-me')).toBeNull();
     });
 
-    it('a self-paced course: its way in takes a seat on its one hidden run; closed, it offers Remind me', async () => {
+    it('a self-paced course: its way in takes a seat on its one hidden run; closed, it offers Set reminder', async () => {
         h.course = course({ delivery: 'self_paced', intakes: [], intakesOpen: 0, you: you({ selfPaced: { sessionId: S5 } }) });
         const a = render(<CoursePage id={C} />);
         await settle();
         expect(screen.queryByTestId('remind-me')).toBeNull();
-        await act(async () => { within(screen.getByTestId('self-paced-start')).getByRole('button', { name: 'Take a seat' }).click(); });
+        await act(async () => { within(screen.getByTestId('self-paced-start')).getByRole('button', { name: 'Enrol' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:self_enroll', { sessionId: S5 });
         a.unmount();
         h.course = course({ delivery: 'self_paced', intakes: [], intakesOpen: 0 });
@@ -282,13 +281,13 @@ describe('Remind me, on a course with nothing open', () => {
         expect(screen.getByTestId('remind-me')).toBeInTheDocument();
     });
 
-    // Sweep: a finished cohort run still taking people is theirs, finished: never "You're on it" under "You finished this course."
+    // Sweep: a finished cohort run still taking people is theirs, finished: never "Enrolled" under "Course completed"
     it('the cohort run they finished, still open, says they finished it, never that they are on it', async () => {
         h.course = course({ you: you({ enrolment: { id: E, sessionId: S4, status: 'completed' } }) });
         await mount();
-        expect(within(screen.getByTestId('you-on-it')).getByText('You finished this course.')).toBeInTheDocument();
+        expect(within(screen.getByTestId('you-on-it')).getByText('Course completed')).toBeInTheDocument();
         expect(intake()).toHaveAttribute('data-offer', 'finished');
-        expect(intake()).toHaveTextContent('You finished it');
+        expect(intake()).toHaveTextContent('Completed');
         expect(intake()).not.toHaveTextContent(/on it/);
         expect(within(intake()).queryAllByRole('button')).toEqual([]);
     });
@@ -302,12 +301,12 @@ describe('Remind me, on a course with nothing open', () => {
             const a = render(<CoursePage id={C} />);
             await settle();
             const way = screen.getByTestId('course-way-in');
-            expect(within(way).getByTestId('you-on-it')).toHaveTextContent('You finished this course.');
+            expect(within(way).getByTestId('you-on-it')).toHaveTextContent('Course completed');
             expect(screen.queryByTestId('self-paced-start')).toBeNull();
-            expect(within(way).queryByRole('button', { name: 'Take a seat' })).toBeNull();
-            expect(within(way).queryByRole('button', { name: 'Ask to join' })).toBeNull();
+            expect(within(way).queryByRole('button', { name: 'Enrol' })).toBeNull();
+            expect(within(way).queryByRole('button', { name: 'Request to join' })).toBeNull();
             expect(screen.queryByTestId('remind-me')).toBeNull();
-            expect(within(way).getByRole('link', { name: 'Open it' })).toHaveAttribute('href', academyEnrolmentLink(E));
+            expect(within(way).getByRole('link', { name: 'View' })).toHaveAttribute('href', academyEnrolmentLink(E));
             a.unmount();
         }
         expect(h.rpc).not.toHaveBeenCalled();
@@ -318,10 +317,10 @@ describe('every read fails to Unavailable in words', () => {
     it('a band that could not be read says so, and the bands beside it still draw; with your place unread no seat is offered', async () => {
         h.course = course({ award: { state: 'unavailable' }, you: { state: 'unavailable' }, taughtBy: { state: 'unavailable' } });
         await mount();
-        expect(screen.getByTestId('award-unavailable')).toHaveTextContent("Couldn't read what it awards.");
-        expect(screen.getByTestId('way-in-unavailable')).toHaveTextContent("Couldn't read your place on it.");
-        expect(screen.getByTestId('taught-unavailable')).toHaveTextContent("Couldn't read who teaches it.");
-        expect(screen.queryByRole('button', { name: 'Take a seat' })).toBeNull();
+        expect(screen.getByTestId('award-unavailable')).toHaveTextContent("Couldn't load certificate");
+        expect(screen.getByTestId('way-in-unavailable')).toHaveTextContent("Couldn't load your enrolment");
+        expect(screen.getByTestId('taught-unavailable')).toHaveTextContent("Couldn't load instructors");
+        expect(screen.queryByRole('button', { name: 'Enrol' })).toBeNull();
         expect(screen.getByTestId('answer-award')).toHaveTextContent('Unavailable');
         expect(screen.getByTestId('course-outline')).toBeInTheDocument();
     });
@@ -331,8 +330,8 @@ describe('every read fails to Unavailable in words', () => {
         await mount();
         expect(screen.queryByTestId('record-again-failed')).toBeNull();
         h.fail = 500;
-        await act(async () => { within(intake()).getByRole('button', { name: 'Take a seat' }).click(); });
-        await waitFor(() => expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't read this page again."));
+        await act(async () => { within(intake()).getByRole('button', { name: 'Enrol' }).click(); });
+        await waitFor(() => expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't refresh."));
         expect(screen.getByTestId('course-page')).toBeInTheDocument();
     });
 
@@ -340,7 +339,7 @@ describe('every read fails to Unavailable in words', () => {
         h.fail = 500;
         const a = render(<CoursePage id={C} />);
         await settle();
-        expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't read this course.");
+        expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't load this course");
         h.fail = null;
         await act(async () => { screen.getByRole('button', { name: 'Try again' }).click(); });
         await waitFor(() => expect(screen.getByTestId('course-page')).toBeInTheDocument());

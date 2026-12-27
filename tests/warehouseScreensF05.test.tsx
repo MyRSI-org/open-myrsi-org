@@ -152,7 +152,7 @@ describe('Warehouse stock lines (a line with history is never deleted)', () => {
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
         expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({
             title: 'Delete Agricium at Main Hangar?',
-            message: 'Nothing was ever held on this line.',
+            message: 'The line has never held stock.',
         }));
         expect(callsTo('warehouse:delete_stock')).toBe(0);
     });
@@ -177,7 +177,7 @@ describe('Warehouse stock lines (a line with history is never deleted)', () => {
         render(<WarehouseView />);
         await openMenu('Agricium');
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete line' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Couldn't delete the line", null, '',
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Line not deleted", null, '',
             { variant: 'error', description: "This stock line has history, so it can't be deleted." }));
     });
 });
@@ -218,8 +218,8 @@ describe('New Stock: a failed places load is not "no places"', () => {
         render(<WarehouseView />);
         await waitFor(() => expect(h.qm.refreshPlaces).toHaveBeenCalledTimes(1));
         fireEvent.click((await screen.findAllByRole('button', { name: /Add stock/ }))[0]);
-        expect(await screen.findByText("Places didn't load.")).toBeInTheDocument();
-        expect(screen.queryByText('No places yet. Add one in Logistics › Places.')).not.toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load places")).toBeInTheDocument();
+        expect(screen.queryByText('No places. Add one in Logistics › Places.')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(h.qm.refreshPlaces).toHaveBeenCalledTimes(2));
         expect(h.qm.refreshPlaces).toHaveBeenLastCalledWith({ includeArchived: true, withUsage: false });
@@ -230,8 +230,8 @@ describe('New Stock: a failed places load is not "no places"', () => {
         let finish: () => void = () => {};
         const retry = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
         render(<WhStockCreateDialog isOpen locations={[]} locationsFailed onRetryLocations={retry} onClose={noop} onSubmitted={noop} />);
-        expect(screen.getByRole('alert')).toHaveTextContent("Places didn't load.");
-        expect(screen.queryByText('No places yet. Add one in Logistics › Places.')).not.toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load places");
+        expect(screen.queryByText('No places. Add one in Logistics › Places.')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(retry).toHaveBeenCalledTimes(1);
@@ -242,8 +242,8 @@ describe('New Stock: a failed places load is not "no places"', () => {
 
     it('a viewer who may not read the places is told nothing about them, never "no places"', () => {
         render(<WhStockCreateDialog isOpen locations={[]} canViewPlaces={false} onClose={noop} onSubmitted={noop} />);
-        expect(screen.queryByText('No places yet. Add one in Logistics › Places.')).not.toBeInTheDocument();
-        expect(screen.queryByText("Places didn't load.")).not.toBeInTheDocument();
+        expect(screen.queryByText('No places. Add one in Logistics › Places.')).not.toBeInTheDocument();
+        expect(screen.queryByText("Couldn't load places")).not.toBeInTheDocument();
     });
 
     it('WarehouseView passes what the viewer may read', async () => {
@@ -252,20 +252,20 @@ describe('New Stock: a failed places load is not "no places"', () => {
         render(<WarehouseView />);
         fireEvent.click((await screen.findAllByRole('button', { name: /Add stock/ }))[0]);
         await screen.findByText('Initial quantity');
-        expect(screen.queryByText('No places yet. Add one in Logistics › Places.')).not.toBeInTheDocument();
+        expect(screen.queryByText('No places. Add one in Logistics › Places.')).not.toBeInTheDocument();
     });
 
     it('a real empty list keeps its own words', () => {
         render(<WhStockCreateDialog isOpen locations={[]} onClose={noop} onSubmitted={noop} />);
-        expect(screen.getByText('No places yet. Add one in Logistics › Places.')).toBeInTheDocument();
-        expect(screen.queryByText("Places didn't load.")).not.toBeInTheDocument();
+        expect(screen.getByText('No places. Add one in Logistics › Places.')).toBeInTheDocument();
+        expect(screen.queryByText("Couldn't load places")).not.toBeInTheDocument();
     });
 
     // 16.0.7: the org keeps one line a commodity at a place, so Add stock on one already there adds to it and says so.
     const addStock = async (answer: Record<string, unknown>, quantity: string, note: string) => {
         h.rpcAction.mockImplementation(async (action: string) => (action === 'warehouse:create_stock' ? answer : action === 'warehouse:search_catalog' ? [{ id: 150, name: 'Agricium', source: 'custom', category: 'refined' }] : {}));
         const { unmount } = render(<WhStockCreateDialog isOpen locations={[loc(1, 'Main Hangar')]} onClose={noop} onSubmitted={noop} />);
-        const pick = screen.getByPlaceholderText("Search the org's and the game's commodities");
+        const pick = screen.getByPlaceholderText("Search org and game commodities");
         fireEvent.focus(pick);
         fireEvent.change(pick, { target: { value: 'Agri' } });
         await waitFor(() => expect(callsTo('warehouse:search_catalog')).toBe(1));
@@ -284,11 +284,11 @@ describe('New Stock: a failed places load is not "no places"', () => {
     it('a line already there takes the quantity as a restock, and says so; a note it did not take is said', async () => {
         const held = { id: 61, notes: 'Top shelf', quantityOnHand: 40, consolidated: true };
         const added = await addStock(held, '200', '');
-        expect(added).toMatchObject({ words: 'Added to the line already there', options: { variant: 'success' }, adjusts: [{ stockId: 61, delta: 200, reason: 'restock' }] });
+        expect(added).toMatchObject({ words: 'Added to existing line', options: { variant: 'success' }, adjusts: [{ stockId: 61, delta: 200, reason: 'restock' }] });
         expect((await addStock(held, '200', 'Top shelf')).options?.description).toBeUndefined();
         expect((await addStock(held, '200', 'Bottom shelf')).options).toMatchObject({ variant: 'warning', description: 'Your note was not saved.' });
         const none = await addStock(held, '', '');
-        expect(none).toMatchObject({ words: 'That line is already there', options: { description: 'This place already keeps that commodity. Nothing was added.' }, adjusts: [] });
+        expect(none).toMatchObject({ words: 'Line already exists', options: { description: 'This commodity is already stocked here. Nothing was added.' }, adjusts: [] });
         expect(await addStock({ id: 70, notes: null }, '200', 'x')).toMatchObject({ words: 'Stock created', adjusts: [{ stockId: 70, delta: 200, reason: 'initial' }] });
     });
 
@@ -304,7 +304,7 @@ describe('New Stock: a failed places load is not "no places"', () => {
                 return {};
             });
             const { unmount } = render(<WhStockCreateDialog isOpen locations={[loc(1, 'Main Hangar')]} onClose={noop} onSubmitted={noop} />);
-            const pick = screen.getByPlaceholderText("Search the org's and the game's commodities");
+            const pick = screen.getByPlaceholderText("Search org and game commodities");
             fireEvent.focus(pick);
             fireEvent.change(pick, { target: { value: 'Agri' } });
             fireEvent.mouseDown(await screen.findByText('Agricium'));
@@ -319,9 +319,9 @@ describe('New Stock: a failed places load is not "no places"', () => {
             unmount();
             return { adjusts, words: h.addToast.mock.calls[0][0] as string, said: (h.addToast.mock.calls[0][3] as { description?: string }).description ?? '' };
         };
-        expect(await press(200)).toMatchObject({ adjusts: 1, words: 'That line now holds 200', said: 'Your first try may have gone through, so nothing more was added. Check the line.' });
+        expect(await press(200)).toMatchObject({ adjusts: 1, words: 'That line now holds 200', said: 'An earlier attempt may have succeeded, so nothing was added. Check the line.' });
         expect((await press(200, 'Bottom shelf')).said).toMatch(/Your note was not saved\.$/);
-        expect(await press(0)).toMatchObject({ adjusts: 2, words: 'Added to the line already there' });
+        expect(await press(0)).toMatchObject({ adjusts: 2, words: 'Added to existing line' });
     });
 
     it('a stock line\'s note is on the Stock page, and the form takes no more than 400 characters', async () => {
@@ -353,21 +353,21 @@ describe('Transfer: a failed destinations load is not "no other place"', () => {
             return [stock(11, 'Agricium', MAIN, 4)];
         });
         render(<WhTransferStockDialog isOpen fromStock={stock(10, 'Agricium', DEPOT, 5)} activePlaceIds={null} onClose={noop} onSubmitted={noop} />);
-        expect(await screen.findByText("Destinations didn't load.")).toBeInTheDocument();
-        expect(screen.queryByText(/No other place holds this commodity yet/)).not.toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load destinations")).toBeInTheDocument();
+        expect(screen.queryByText(/No other place stocks this commodity/)).not.toBeInTheDocument();
 
         fail = false;
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         const select = await screen.findByRole('combobox');
         expect(optionTexts(select)).toEqual(['Select a place…', 'Main Hangar (currently 4)']);
         expect(callsTo('warehouse:list_stock')).toBe(2);
-        expect(screen.queryByText("Destinations didn't load.")).not.toBeInTheDocument();
+        expect(screen.queryByText("Couldn't load destinations")).not.toBeInTheDocument();
     });
 
     it('an empty answer still says no other place holds it', async () => {
         render(<WhTransferStockDialog isOpen fromStock={stock(10, 'Agricium', DEPOT, 5)} activePlaceIds={null} onClose={noop} onSubmitted={noop} />);
-        expect(await screen.findByText(/No other place holds this commodity yet/)).toBeInTheDocument();
-        expect(screen.queryByText("Destinations didn't load.")).not.toBeInTheDocument();
+        expect(await screen.findByText(/No other place stocks this commodity/)).toBeInTheDocument();
+        expect(screen.queryByText("Couldn't load destinations")).not.toBeInTheDocument();
     });
 });
 
@@ -378,7 +378,7 @@ describe('Commodity delete copy', () => {
         const item = catalog(150, 'Agricium');
         render(<CatalogueItemEditor item={item} onChanged={() => {}} onClose={() => {}} />);
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-        const ask = screen.getByRole('group', { name: 'Delete it?' });
+        const ask = screen.getByRole('group', { name: 'Delete commodity?' });
         expect(ask).toHaveTextContent('Removes "Agricium" from the catalogue.');
         expect(h.confirm).not.toHaveBeenCalled();
         expect(callsTo('warehouse:delete_catalog_item')).toBe(0);
@@ -396,15 +396,15 @@ describe('Warehouse copy says "place"', () => {
 
         setStock([]);
         render(<WarehouseView />);
-        expect(await screen.findByText('No stock held yet.')).toBeInTheDocument();
+        expect(await screen.findByText('No stock')).toBeInTheDocument();
     });
 
     it('the first-run screen', async () => {
         h.perms = new Set([...WH_MANAGER, 'warehouse:admin']);
         h.warehouse.warehouseCatalog = [];
         render(<WarehouseView />);
-        expect(await screen.findByText('Nothing in the warehouse yet.')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Add a commodity' })).toBeInTheDocument();
+        expect(await screen.findByText('No warehouse stock')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add commodity' })).toBeInTheDocument();
     });
 
 
@@ -425,7 +425,7 @@ describe('Marketplace: the listing edit never makes a stock link; it keeps or dr
     const linked = (over: Record<string, unknown> = {}) => ({ id: 'l1', kind: 'item', listingType: 'buy', categoryId: 5, title: 'Buy ore', description: null, quantity: 1, priceUec: 0, priceType: 'fixed', location: null, visibility: 'internal', warehouseStockId: 22, considerations: [], ...over }) as unknown as Existing;
     const noLink = () => {
         expect(screen.queryByText(/Source from Warehouse|Deliver to Warehouse/)).toBeNull();
-        expect(screen.queryByDisplayValue('Manual (no warehouse link)')).toBeNull();
+        expect(screen.queryByDisplayValue('No warehouse link')).toBeNull();
     };
 
     beforeEach(() => {
@@ -443,21 +443,21 @@ describe('Marketplace: the listing edit never makes a stock link; it keeps or dr
         edit(linked());
         const select = screen.getByDisplayValue(/Old Depot/) as HTMLSelectElement;
         expect(select.value).toBe('22');
-        expect(optionTexts(select).map(placeOf)).toEqual(['Manual (no warehouse link)', 'Old Depot']);
+        expect(optionTexts(select).map(placeOf)).toEqual(['No warehouse link', 'Old Depot']);
         expect(h.qm.refreshPlaces).not.toHaveBeenCalled();
     });
 
     it('a linked listing whose line this tab does not hold still reads linked, never "Manual"', () => {
         h.warehouse.warehouseStock = [];
         edit(linked());
-        const select = screen.getByDisplayValue('Linked warehouse line') as HTMLSelectElement;
+        const select = screen.getByDisplayValue('Warehouse line') as HTMLSelectElement;
         expect(select.value).toBe('22');
-        expect(optionTexts(select)).toEqual(['Manual (no warehouse link)', 'Linked warehouse line']);
+        expect(optionTexts(select)).toEqual(['No warehouse link', 'Warehouse line']);
         cleanup();
         // Held, it is the line itself and no stand-in.
         h.warehouse.warehouseStock = [stock(22, 'Agricium', DEPOT, 3)];
         edit(linked());
-        expect(screen.queryByText('Linked warehouse line')).toBeNull();
+        expect(screen.queryByText('Warehouse line')).toBeNull();
     });
 
     it('dropping the link sends it as null, alone, as picked; no toast', async () => {

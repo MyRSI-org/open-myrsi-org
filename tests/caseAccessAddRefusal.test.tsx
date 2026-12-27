@@ -48,10 +48,10 @@ function setup() {
     return { rejects };
 }
 const pickOf = () => pickedMember('case-access-add-member');
-const reasonOf = () => (screen.getByRole('textbox', { name: 'Why they need it' }) as HTMLInputElement).value;
+const reasonOf = () => (screen.getByRole('textbox', { name: 'Reason' }) as HTMLInputElement).value;
 const fill = (memberId: string, reason: string) => {
     pickMember('case-access-add-member', memberId);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Why they need it' }), { target: { value: reason } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: reason } });
 };
 async function openAccess() {
     await screen.findByTestId('case-access');
@@ -120,7 +120,7 @@ describe('a refused access add while the dialog is closed', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         await rtlAct(async () => { rejects.get(30)!(refused('They are recused from this case.')); await Promise.resolve(); });
         const alert = await screen.findByTestId('case-dialog-refusal');
-        await waitFor(() => expect(screen.getByRole('dialog', { name: 'Who can open this case' })).toContainElement(alert));
+        await waitFor(() => expect(screen.getByRole('dialog', { name: 'Access list' })).toContainElement(alert));
         await waitFor(() => expect(alert).toBeVisible());
         expect(alert).toHaveTextContent('Tomas Grell was not added. They are recused from this case.');
         const chip = alert.querySelector('[data-member-chip]');

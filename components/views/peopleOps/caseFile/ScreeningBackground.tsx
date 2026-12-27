@@ -59,13 +59,13 @@ export default function ScreeningBackground({ file, userId, loadDetail, loadCase
     const open = others.filter((r) => r.outcome === null || r.outcome === 'on_hold' || r.outcome === 'referred_command');
     return (
         <section aria-labelledby="case-background-title" className="flex min-w-0 flex-col gap-4 rounded-xl bg-well p-4" data-testid="case-background" data-capture="classified">
-            <MonoLabel as="h4" id="case-background-title" size="md" tone="accent" weight="semibold">What we know about them</MonoLabel>
+            <MonoLabel as="h4" id="case-background-title" size="md" tone="accent" weight="semibold">Background</MonoLabel>
             <div className="flex flex-col gap-2">
                 <MonoLabel as="p" size="sm" tone="dim" weight="semibold">With this org</MonoLabel>
                 {userId === null ? (
-                    <p className="text-[12.5px] text-mute" data-testid="case-background-no-account">They have no account here yet, so nothing with this org is under their name.</p>
+                    <p className="text-[12.5px] text-mute" data-testid="case-background-no-account">No account in this org.</p>
                 ) : !loadDetail ? null : detail.status === 'loading' ? (
-                    <SkeletonRows rows={3} bar="h-4 rounded" label="Reading their standing" delay={SKELETON_DELAY_MS} />
+                    <SkeletonRows rows={3} bar="h-4 rounded" label="Loading standing" delay={SKELETON_DELAY_MS} />
                 ) : detail.status === 'failed' ? (
                     <ReadFailed what="their standing" onRetry={retryDetail} density="line" />
                 ) : detail.value ? <Standing user={detail.value} /> : null}
@@ -80,12 +80,12 @@ export default function ScreeningBackground({ file, userId, loadDetail, loadCase
             </div>
             {userId !== null && loadCasework && (
                 <div className="flex flex-col gap-2" data-testid="case-background-cases">
-                    {cases.status === 'loading' ? <SkeletonRows rows={2} bar="h-4 rounded" label="Reading their cases" delay={SKELETON_DELAY_MS} />
+                    {cases.status === 'loading' ? <SkeletonRows rows={2} bar="h-4 rounded" label="Loading cases" delay={SKELETON_DELAY_MS} />
                         : cases.status === 'failed' ? <ReadFailed what="their cases" onRetry={retryCases} density="line" />
                             : (
                                 <>
                                     <MonoLabel as="p" size="sm" tone="dim" weight="semibold">{`Earlier cases · ${earlier.length.toLocaleString('en-GB')}`}</MonoLabel>
-                                    {earlier.length === 0 ? <p className="text-[12.5px] text-mute">None you can read.</p> : (
+                                    {earlier.length === 0 ? <p className="text-[12.5px] text-mute">None visible to you.</p> : (
                                         <ul className="flex flex-col gap-1">
                                             {earlier.map((r) => (
                                                 <li key={r.id} className="text-[12.5px] text-ink-2">{`${caseKindWord(r.kind)} · ${OUTCOME_WORDS[r.outcome ?? ''] ?? 'Decided'} · opened ${shortDate(r.createdAt)}`}</li>
@@ -93,7 +93,7 @@ export default function ScreeningBackground({ file, userId, loadDetail, loadCase
                                         </ul>
                                     )}
                                     <p className="text-[12.5px] text-ink-2" data-testid="case-background-open">
-                                        {open.length === 0 ? 'No other open case about them.' : `Open cases about them: ${open.length.toLocaleString('en-GB')}.`}
+                                        {open.length === 0 ? 'No other open cases.' : `Other open cases: ${open.length.toLocaleString('en-GB')}.`}
                                     </p>
                                 </>
                             )}
@@ -120,13 +120,13 @@ function Standing({ user }: { user: User }) {
     const since = user.tenureStartDate ?? user.createdAt;
     return (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[12.5px] sm:grid-cols-[auto_minmax(0,1fr)]" data-testid="case-background-standing">
-            {since && <><dt className="text-mute">Account</dt><dd className="text-ink">{`Here since ${shortDate(since)}`}</dd></>}
+            {since && <><dt className="text-mute">Account</dt><dd className="text-ink">{`Member since ${shortDate(since)}`}</dd></>}
             <dt className="text-mute">Reputation</dt>
             <dd className="font-semibold tabular-nums text-ink" data-testid="case-background-reputation">{typeof user.reputation === 'number' ? user.reputation.toLocaleString('en-GB') : 'Not recorded'}</dd>
             {hasConduct && (
                 <>
                     <dt className="text-mute">Conduct record</dt>
-                    <dd className="min-w-0 text-ink">{conduct.length === 0 ? 'Nothing on record' : (
+                    <dd className="min-w-0 text-ink">{conduct.length === 0 ? 'None' : (
                         <ul className="flex flex-col gap-1">{conduct.map((c) => <li key={c.id} className="wrap-break-word">{`${String(c.type)}: ${c.reason}`}</li>)}</ul>
                     )}</dd>
                 </>

@@ -45,7 +45,7 @@ const MyApplicationsTab: React.FC = () => {
 
     const officer = (app: HydratedHRApplication) => (app.assignedRecruiter
         ? <MemberChip userId={app.assignedRecruiter.id} person={toChipData(app.assignedRecruiter)} density="inline" />
-        : <span className="text-dim">Not assigned yet</span>);
+        : <span className="text-dim">Unassigned</span>);
 
     const fileColumns: readonly Column<HydratedHRApplication>[] = [
         {
@@ -87,26 +87,26 @@ const MyApplicationsTab: React.FC = () => {
         <div className="space-y-6">
             <div>
                 <h2 className="m-0 text-[15px] font-semibold text-ink">My applications</h2>
-                <p className="m-0 mt-1 text-[12.5px] text-mute">An application can't be changed once it is sent. Anything to add goes to your case officer.</p>
+                <p className="m-0 mt-1 text-[12.5px] text-mute">Applications can&apos;t be edited after sending. Contact your case officer with changes.</p>
             </div>
 
             <HrSection id="my-applications-files" icon="fa-folder-open" title="Active files">
                 {myApplications.length === 0 && !appsRead ? (
-                    <NotYetRead what="Your applications" testId="my-applications-unread" />
+                    <NotYetRead what="applications" testId="my-applications-unread" />
                 ) : (
                     <RowTable<HydratedHRApplication>
                         caption="Active files"
                         columns={fileColumns}
                         rows={myApplications}
                         rowKey={(app) => app.id}
-                        emptyState="No applications yet"
+                        emptyState="No applications"
                     />
                 )}
             </HrSection>
 
             <HrSection id="my-applications-interviews" icon="fa-calendar-check" title="My interviews">
                 {myInterviews.length === 0 && !interviewsRead ? (
-                    <NotYetRead what="Your interviews" testId="my-interviews-unread" />
+                    <NotYetRead what="interviews" testId="my-interviews-unread" />
                 ) : (
                     <RowTable<MyInterview>
                         caption="My interviews"

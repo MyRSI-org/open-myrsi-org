@@ -7,7 +7,7 @@ import { americanSpellings } from './fixtures/britishSpelling';
 // Alliances in the field manual and the 16.0 changelog, as built
 // =============================================================================
 // HowItWorksNotes draws an Alliances entry while the module is on, never for a Client (by the Client role id): where things are
-// (Who we fly with on Home for every member, the four pages by the module bar's own words), relationships and the sign
+// (the Alliances strip on Home for every member, the four pages by the module bar's own words), relationships and the sign
 // split, what we share, the inbox, our face and its three rungs, guests. No v15 place survives (the Diplomacy tab, My
 // alliances, the health rating, the unread count). The 16.0 card carries one Alliances line. British, no em dash.
 // =============================================================================
@@ -41,7 +41,7 @@ function alliancesText(): string {
 describe("How it works: Alliances entry", () => {
     it('names every page by the module bar\'s own word, how two servers pair, and who signs', () => {
         const t = alliancesText();
-        for (const heading of ['Where to find it', 'Pairing', 'What we share', 'Joint operations']) expect(t, heading).toContain(heading);
+        for (const heading of ['Where to find it', 'Pairing', 'Sharing', 'Joint operations']) expect(t, heading).toContain(heading);
         for (const page of ALLIANCES_NAV.sections.flatMap((s) => s.pages.map((p) => p.label))) expect(t, page).toContain(page);
         expect(t).toContain('signing for the org');
         expect(t).toContain('Nothing is sent while a switch is off');

@@ -113,7 +113,7 @@ describe('the read: our titles and raters are never a Client\'s (by the system C
         expect((await readTraderRecord(ORG_A, CLIENT, { orgId: ORG_A })).ratings[0]).not.toHaveProperty('raterIsMember');
         expect((await readTraderRecord(ORG_A, STAFF, { memberId: A_MEMBER })).ratings[0]).not.toHaveProperty('raterIsMember');
         // On screen: "A member", never a chip.
-        expect(raterWords({ id: 1, stars: 5, feedback: null, raterSide: 'buyer', createdAt: '2026-10-04T00:00:00Z', contractKind: 'item', raterIsMember: true })).toEqual({ words: 'A member' });
+        expect(raterWords({ id: 1, stars: 5, feedback: null, raterSide: 'buyer', createdAt: '2026-10-04T00:00:00Z', contractKind: 'item', raterIsMember: true })).toEqual({ words: 'Member' });
     });
 
     it('fails closed: an org whose Client role cannot be placed reads them anonymised to everyone; so does a viewer not found in it', async () => {
@@ -163,13 +163,13 @@ describe('the screen', () => {
         render(<TradingRecordPage />);
         await waitFor(() => expect(screen.getByTestId('record-body')).toBeInTheDocument());
         expect(asks()).toEqual([{ memberId: 7 }]);
-        expect(screen.getByTestId('record-whose')).toHaveTextContent('You, not the org');
+        expect(screen.getByTestId('record-whose')).toHaveTextContent('Personal record');
         expect(within(screen.getByTestId('record-head')).getByText('1 rated contract')).toBeInTheDocument();
         const said = screen.getByTestId('record-rating');
         expect(within(said).getByText('"Loaded in ten minutes"')).toHaveAttribute('data-capture', 'classified');
         expect(within(said).getByTestId('member-chip')).toHaveTextContent('member 12');
         const report = await screen.findByTestId('record-report');
-        expect(within(report).getByTestId('record-report-outcome')).toHaveTextContent('Acted on');
+        expect(within(report).getByTestId('record-report-outcome')).toHaveTextContent('Action taken');
         expect(within(report).getByTestId('record-report-words')).toHaveAttribute('data-capture', 'classified');
         expect(report).toHaveTextContent('Misleading or wrong');
     });
@@ -177,8 +177,8 @@ describe('the screen', () => {
     it('the org\'s, never merged with the member\'s: asked by the org id alone; no reports there; the facts a count, never a ranking', async () => {
         render(<TradingRecordPage />);
         await waitFor(() => expect(screen.getByTestId('record-body')).toBeInTheDocument());
-        fireEvent.click(screen.getByRole('radio', { name: "The org's" }));
-        await waitFor(() => expect(screen.getByTestId('record-whose')).toHaveTextContent('The org, not a member'));
+        fireEvent.click(screen.getByRole('radio', { name: 'Org' }));
+        await waitFor(() => expect(screen.getByTestId('record-whose')).toHaveTextContent('Org record'));
         await waitFor(() => expect(screen.getByTestId('record-cancelled')).toHaveTextContent('2'));
         expect(asks()).toEqual([{ memberId: 7 }, { orgId: OWN }]);
         for (const ask of asks()) expect(['memberId', 'orgId'].filter((k) => k in ask)).toHaveLength(1);
@@ -187,7 +187,7 @@ describe('the screen', () => {
         expect(screen.getByTestId('record-delivered')).toHaveTextContent('100%');
         expect(screen.getByTestId('record-reply')).toHaveTextContent('2h');
         // An anonymised rating names its side, never a member.
-        expect(screen.getByTestId('record-rating')).toHaveTextContent('A buyer');
+        expect(screen.getByTestId('record-rating')).toHaveTextContent('Buyer');
         expect(screen.queryByTestId('member-chip')).toBeNull();
         // Older ratings come a page at a time on the kit Pager, from the cursor (no list-end button).
         expect(screen.queryByRole('button', { name: 'Show older ratings' })).toBeNull();
@@ -198,8 +198,8 @@ describe('the screen', () => {
     it("while the Marketplace is off: the viewer's reports alone, each target in words; no record, listings or switch read", async () => {
         render(<TradingRecordPage reportsOnly />);
         const report = await screen.findByTestId('record-report');
-        expect(within(report).getByTestId('record-report-outcome')).toHaveTextContent('Acted on');
-        expect(report).toHaveTextContent('A listing');
+        expect(within(report).getByTestId('record-report-outcome')).toHaveTextContent('Action taken');
+        expect(report).toHaveTextContent('Listing');
         expect(within(report).queryByRole('button')).toBeNull();
         expect(screen.queryByTestId('record-subject')).toBeNull();
         expect(screen.queryByTestId('record-body')).toBeNull();
@@ -211,7 +211,7 @@ describe('the screen', () => {
     it('a record that could not be read says so in words, never a confident empty', async () => {
         h.record = new Error('down');
         render(<TradingRecordPage />);
-        expect(await screen.findByTestId('record-unavailable')).toHaveTextContent("Couldn't read the trading record.");
+        expect(await screen.findByTestId('record-unavailable')).toHaveTextContent("Couldn't load the trading record");
         expect(screen.queryByTestId('record-said-none')).toBeNull();
     });
 });
@@ -289,7 +289,7 @@ describe('review: the record screen', () => {
         render(<TradingRecordPage />);
         await waitFor(() => expect(screen.getByTestId('record-body')).toBeInTheDocument());
         fireEvent.click(within(screen.getByRole('navigation', { name: 'Rating pages' })).getByRole('button', { name: 'Older' }));
-        expect(await screen.findByTestId('record-older-unavailable')).toHaveTextContent("Couldn't read the older ratings.");
+        expect(await screen.findByTestId('record-older-unavailable')).toHaveTextContent("Couldn't load the older ratings");
         expect(screen.queryByRole('navigation', { name: 'Rating pages' })).toBeNull();
         h.record = null;
         fireEvent.click(within(screen.getByTestId('record-older-unavailable')).getByRole('button', { name: 'Try again' }));
@@ -317,19 +317,19 @@ describe('review: the record screen', () => {
     it('your listings that could not be read are Unavailable, never "none"; none read is said so', async () => {
         h.listings = new Error('down');
         const first = render(<TradingRecordPage />);
-        expect(await screen.findByTestId('record-listings-unavailable')).toHaveTextContent("Couldn't read your listings.");
+        expect(await screen.findByTestId('record-listings-unavailable')).toHaveTextContent("Couldn't load your listings");
         expect(screen.queryByTestId('record-listings-none')).toBeNull();
         first.unmount();
         h.listings = { rows: [], more: false };
         render(<TradingRecordPage />);
-        expect(await screen.findByTestId('record-listings-none')).toHaveTextContent("You haven't listed anything.");
+        expect(await screen.findByTestId('record-listings-none')).toHaveTextContent('No listings');
     });
 
     it('the org\'s record draws no listings of yours', async () => {
         render(<TradingRecordPage />);
         await waitFor(() => expect(screen.getByTestId('record-body')).toBeInTheDocument());
-        fireEvent.click(screen.getByRole('radio', { name: "The org's" }));
-        await waitFor(() => expect(screen.getByTestId('record-whose')).toHaveTextContent('The org, not a member'));
+        fireEvent.click(screen.getByRole('radio', { name: 'Org' }));
+        await waitFor(() => expect(screen.getByTestId('record-whose')).toHaveTextContent('Org record'));
         expect(screen.queryByTestId('record-listings')).toBeNull();
     });
 

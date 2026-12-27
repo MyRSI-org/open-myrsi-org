@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, act, fireEvent } from '@testing-library/react';
 
 // =============================================================================
-// The verdict grid, on the run's Grid tab and under People in flight's Assess them.
+// The verdict grid, on the run's Grid tab and under Learners enrolled's Assess.
 //   - A cell: Competent sends one assess_outcome; a not yet is sent only with its note (the server refuses one without).
 //   - A column skips the absent: All competent and Clear act only on the learners marked present or late on a dated
 //     run, the rest counted and left; their cells read back, hatched where nobody has judged them.
@@ -98,7 +98,7 @@ describe('a cell', () => {
         expect(h.rpc).toHaveBeenCalledWith('academy:assess_outcome', { enrollmentId: E1, outcomeId: HOIST, verdict: 'competent' });
         await waitFor(() => expect(h.reads.length).toBeGreaterThan(reads));
         const signed = screen.getByTestId('grid-signed-line');
-        expect(signed).toHaveTextContent('What the last cell wrote');
+        expect(signed).toHaveTextContent('Last entry');
         expect(signed).toHaveTextContent('Competent · Hoist · Mira Sovik · judged by');
         expect(signed).toHaveTextContent('Kell Varen');
     });
@@ -108,7 +108,7 @@ describe('a cell', () => {
         await click(within(cellOf('Mira Sovik', 'Brief')).getByRole('radio', { name: 'Not yet' }));
         const cell = cellOf('Mira Sovik', 'Brief').parentElement!;
         await click(within(cell).getByRole('button', { name: 'Save not yet' }));
-        expect(within(cell).getByRole('alert')).toHaveTextContent('Say what it was based on. A not yet needs a note.');
+        expect(within(cell).getByRole('alert')).toHaveTextContent('A Not yet verdict requires a note.');
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(within(cell).getByRole('textbox'), { target: { value: '  missed the hand signals  ' } });
         await click(within(cell).getByRole('button', { name: 'Save not yet' }));
@@ -140,20 +140,20 @@ describe('a column skips the absent', () => {
     it('All competent sends the column\'s controls not already competent, and says how many were left', async () => {
         h.rpc.mockImplementation(async (a: string) => (a === 'academy:assess_outcomes_bulk' ? { assessed: 1, notPresent: 0, standing: 0 } : {}));
         await grid();
-        await click(within(columnOf('Hoist')).getByRole('button', { name: 'All competent on Hoist' }));
+        await click(within(columnOf('Hoist')).getByRole('button', { name: 'Mark all competent: Hoist' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:assess_outcomes_bulk', { sessionId: R, outcomeId: HOIST, verdict: 'competent', enrollmentIds: [E1] });
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 judged competent on Hoist · 2 not there, left as they were', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 marked competent: Hoist · 2 absent, not marked', null, '', { variant: 'success' }));
     });
 
     // Sweep: a bulk act whose answer carries no count says what was sent, never the browser's own count of it.
     it('an answer with no count: All competent and Clear say what was sent, with no number of ours', async () => {
         h.rpc.mockImplementation(async () => ({}));
         await grid();
-        await click(within(columnOf('Hoist')).getByRole('button', { name: 'All competent on Hoist' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('All competent on Hoist sent. The grid is read again.', null, '', { variant: 'success' }));
+        await click(within(columnOf('Hoist')).getByRole('button', { name: 'Mark all competent: Hoist' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('All marked competent: Hoist', null, '', { variant: 'success' }));
         await click(within(columnOf('Hoist')).getByRole('button', { name: 'Clear Hoist' }));
         await click(screen.getByTestId('column-clear-confirm'));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Verdicts on Hoist cleared. The grid is read again.', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Verdicts cleared: Hoist', null, '', { variant: 'success' }));
         for (const [words] of h.addToast.mock.calls) expect(String(words)).not.toMatch(/[0-9]/);
     });
 
@@ -175,12 +175,12 @@ describe('a column skips the absent', () => {
         const dialog = screen.getByRole('dialog', { name: 'Clear Hoist' });
         await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('This learner was recommended. Their verdicts stand.'));
         expect(h.addToast).not.toHaveBeenCalled();
-        await click(within(dialog).getByRole('button', { name: 'Keep them' }));
+        await click(within(dialog).getByRole('button', { name: 'Cancel' }));
         await click(within(columnOf('Hoist')).getByRole('button', { name: 'Clear Hoist' }));
         expect(within(screen.getByRole('dialog', { name: 'Clear Hoist' })).queryByRole('alert')).toBeNull();
     });
 
-    it('on a self-paced run (People in flight) there is no night: every learner still on it is judged', async () => {
+    it('on a self-paced run (Learners enrolled) there is no night: every learner still on it is judged', async () => {
         h.answers = { academy_run: { academyRun: runOf({ isImplicit: true, delivery: 'self_paced', startsAt: null, endsAt: null }, [line(E1, 'Mira Sovik', { attendance: null }), line(E3, 'Tarn Quill', { attendance: null })]) } };
         const staff = { record: { state: 'ok', data: { inFlight: 2, completed: 0, notAwarded: 0, withdrawn: 0 } }, hiddenRun: R } as never;
         render(<PeopleInFlight staff={staff} canManage={false} reload={() => {}} />);
@@ -205,7 +205,7 @@ describe('N from the server\'s rule', () => {
         expect(screen.getByTestId('grid-ready-words')).toHaveTextContent('1 of 3 is ready to recommend.');
         expect(within(rowOf('Deke Ruhl')).getByTestId('grid-ready')).toHaveTextContent('Ready');
         expect(within(rowOf('Mira Sovik')).getByTestId('grid-ready')).toHaveTextContent('Not ready');
-        expect(within(rowOf('Tarn Quill')).getByTestId('grid-ready')).toHaveTextContent('Absent from this run');
+        expect(within(rowOf('Tarn Quill')).getByTestId('grid-ready')).toHaveTextContent('Absent');
         await click(screen.getByRole('button', { name: 'Recommend 1 for certification' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:recommend_enrollments_bulk', { sessionId: R, enrollmentIds: [E2] });
     });
@@ -215,7 +215,7 @@ describe('N from the server\'s rule', () => {
         expect(screen.getByTestId('grid-ready-words')).toHaveTextContent('0 of 4 are ready to recommend.');
         expect(screen.queryByTestId('grid-recommend-button')).toBeNull();
         expect(within(rowOf('Mira Sovik')).getByTestId('grid-ready')).toHaveTextContent('2 required competencies outstanding');
-        expect(within(rowOf('Deke Ruhl')).getByTestId('grid-ready')).toHaveTextContent('One required competency outstanding');
+        expect(within(rowOf('Deke Ruhl')).getByTestId('grid-ready')).toHaveTextContent('1 required competency outstanding');
     });
 });
 
@@ -251,21 +251,21 @@ describe('the viewer\'s own line', () => {
         h.rpc.mockImplementation(async (a: string) => (a === 'academy:assess_outcomes_bulk' ? { assessed: 1, notPresent: 0, standing: 0, own: 0 } : {}));
         await grid();
         expect(within(rowOf('Kell Varen')).queryAllByRole('radiogroup')).toHaveLength(0);
-        expect(within(rowOf('Kell Varen')).getByTestId('grid-own')).toHaveTextContent('Someone else assesses you.');
+        expect(within(rowOf('Kell Varen')).getByTestId('grid-own')).toHaveTextContent("You can't assess yourself.");
         expect(screen.getAllByTestId('grid-own')).toHaveLength(1);
         expect(within(rowOf('Kell Varen')).getByTestId('grid-attendance')).toHaveTextContent('Present');
         // Brief's only verdict is the viewer's own: nothing there to clear.
         expect(within(columnOf('Brief')).queryByTestId('column-clear')).toBeNull();
-        await click(within(columnOf('Hoist')).getByRole('button', { name: 'All competent on Hoist' }));
+        await click(within(columnOf('Hoist')).getByRole('button', { name: 'Mark all competent: Hoist' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:assess_outcomes_bulk', { sessionId: R, outcomeId: HOIST, verdict: 'competent', enrollmentIds: [E1] });
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 judged competent on Hoist · 2 not there, left as they were · yours left for someone else', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 marked competent: Hoist · 2 absent, not marked · your own not included', null, '', { variant: 'success' }));
     });
 
     it('Clear leaves their verdict and says so', async () => {
         drawn({ verdicts: both });
         await grid();
         await click(within(columnOf('Hoist')).getByRole('button', { name: 'Clear Hoist' }));
-        expect(screen.getByRole('dialog', { name: 'Clear Hoist' })).toHaveTextContent('1 verdict goes, with its note. Yours stays.');
+        expect(screen.getByRole('dialog', { name: 'Clear Hoist' })).toHaveTextContent('1 verdict will be deleted, with its note. Your own is kept.');
         await click(screen.getByTestId('column-clear-confirm'));
         expect(h.rpc).toHaveBeenCalledWith('academy:clear_outcomes', { sessionId: R, outcomeId: HOIST, enrollmentIds: [E2] });
     });
@@ -273,7 +273,7 @@ describe('the viewer\'s own line', () => {
     it('with nothing outstanding it says who recommends them, and they are in no count', async () => {
         drawn({ verdicts: both });
         await grid();
-        expect(within(rowOf('Kell Varen')).getByTestId('grid-ready')).toHaveTextContent('Someone else recommends you for certification.');
+        expect(within(rowOf('Kell Varen')).getByTestId('grid-ready')).toHaveTextContent("You can't recommend yourself.");
         expect(screen.getByTestId('grid-ready-words')).toHaveTextContent('0 of 5 are ready to recommend.');
     });
 
@@ -283,11 +283,11 @@ describe('the viewer\'s own line', () => {
         await grid();
         expect(screen.queryByTestId('grid-own')).toBeNull();
         expect(screen.getByRole('radiogroup', { name: 'Attendance for Kell Varen' })).toBeInTheDocument();
-        await click(within(columnOf('Hoist')).getByRole('button', { name: 'All competent on Hoist' }));
+        await click(within(columnOf('Hoist')).getByRole('button', { name: 'Mark all competent: Hoist' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:assess_outcomes_bulk', { sessionId: R, outcomeId: HOIST, verdict: 'competent', enrollmentIds: [OWN] });
     });
 
-    it('People in flight: Assess them is not offered to an instructor who is the only learner on it; a Learning Manager has it', async () => {
+    it('Learners enrolled: Assess is not offered to an instructor who is the only learner on it; a Learning Manager has it', async () => {
         const only = runOf({ isImplicit: true, delivery: 'self_paced', startsAt: null, endsAt: null }, [line(OWN, 'Kell Varen', { attendance: null })]);
         only.counts.taken = 1;
         h.answers = { academy_run: { academyRun: only } };
@@ -302,10 +302,10 @@ describe('the viewer\'s own line', () => {
     });
 });
 
-// Clear says its failure in its dialog, so while it runs Keep them waits (a dialog shut mid-act would lose the refusal that
+// Clear says its failure in its dialog, so while it runs Cancel waits (a dialog shut mid-act would lose the refusal that
 // lands after) and Esc keeps it.
 describe('the Clear dialog while its act runs', () => {
-    it('Keep them waits and Esc keeps it, so the refusal that lands is said in it', async () => {
+    it('Cancel waits and Esc keeps it, so the refusal that lands is said in it', async () => {
         let land: () => void = () => undefined;
         const gate = new Promise<void>((r) => { land = r; });
         h.rpc.mockImplementation(async (a: string) => {
@@ -316,7 +316,7 @@ describe('the Clear dialog while its act runs', () => {
         await click(within(columnOf('Hoist')).getByRole('button', { name: 'Clear Hoist' }));
         await click(screen.getByTestId('column-clear-confirm'));
         const dialog = screen.getByRole('dialog', { name: 'Clear Hoist' });
-        const keep = within(dialog).getByRole('button', { name: 'Keep them' });
+        const keep = within(dialog).getByRole('button', { name: 'Cancel' });
         expect(keep).toBeDisabled();
         await click(keep);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });

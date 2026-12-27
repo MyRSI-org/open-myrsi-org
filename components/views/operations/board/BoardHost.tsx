@@ -15,7 +15,7 @@ import { preloadable } from '../../../../lib/preloadable';
 
 // The board subscribes to its own realtime channel: it loads only where it is shown.
 const TacticalBoard = preloadable(() => import('./TacticalBoard'), {
-    fallback: <SkeletonRows rows={1} bar="h-full rounded-lg" label="Opening the board" delay={SKELETON_DELAY_MS} className="h-full p-4" />,
+    fallback: <SkeletonRows rows={1} bar="h-full rounded-lg" label="Loading board" delay={SKELETON_DELAY_MS} className="h-full p-4" />,
 });
 
 /** The two places the board lives: the C tab (70vh) and Live's Board view (the screen under the strip). */
@@ -69,7 +69,7 @@ export default function BoardHost({ operation, abilities, place, fill = false, c
                 {phone && !unread && <span className="font-mono text-[10.5px] tabular-nums text-dim">{marks === 1 ? '1 mark' : `${marks} marks`}</span>}
                 {!unread && (
                     <ActionButton variant="ghost" size="sm" icon={<i className={cx('fa-solid', phone ? 'fa-map' : 'fa-expand')} />} onClick={() => setFull(true)} data-testid="board-full">
-                        {phone ? 'Open the board' : 'Full screen'}
+                        {phone ? 'Open board' : 'Full screen'}
                     </ActionButton>
                 )}
             </div>

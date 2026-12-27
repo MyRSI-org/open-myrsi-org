@@ -183,7 +183,7 @@ describe('the screens', () => {
         h.features = WH_OFF;
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
+        await screen.findByText('No kit on issue');
         expect(document.body.textContent).not.toMatch(/warehouse|withdraw|commodit/i);
         expect(h.asked.some((s) => s.startsWith('warehouse'))).toBe(false);
     });
@@ -191,7 +191,7 @@ describe('the screens', () => {
     it('the hub bar names the page, never who is looking (one rule across the module bars)', async () => {
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
+        await screen.findByText('No kit on issue');
         expect(document.querySelector('[data-module-header]')).not.toHaveTextContent('M. Sovik');
     });
 
@@ -199,9 +199,9 @@ describe('the screens', () => {
         h.perms = new Set(['qm:view', 'blueprint:view']);
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
-        expect(screen.queryByRole('button', { name: /Ask for kit/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Request a craft/ })).not.toBeInTheDocument();
+        await screen.findByText('No kit on issue');
+        expect(screen.queryByRole('button', { name: /Request kit/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Request craft/ })).not.toBeInTheDocument();
         // Browsing is the door itself; its name is the way into the store (the old "Browse what's available").
         fireEvent.click(within(screen.getByTestId('door-quartermaster')).getByRole('link', { name: 'Quartermaster' }));
         expect(h.setActiveView).toHaveBeenCalledWith('quartermaster');
@@ -215,16 +215,16 @@ describe('the screens', () => {
             issuedAt: new Date(now - 20 * 864e5).toISOString(), dueBackAt: new Date(now - 9 * 864e5).toISOString(), isOverdue: true, createdAt: new Date(now - 20 * 864e5).toISOString(),
         }]) };
         render(<LogisticsView page="hub" />);
-        expect(await screen.findByRole('img', { name: '29 of 31 back on time' })).toBeInTheDocument();
-        expect(screen.getByText('29 of 31 back on time, 1 late, 1 damaged.')).toBeInTheDocument();
+        expect(await screen.findByRole('img', { name: '29 of 31 returned on time' })).toBeInTheDocument();
+        expect(screen.getByText('29 of 31 returned on time, 1 late, 1 damaged.')).toBeInTheDocument();
         expect(document.body.textContent).not.toMatch(/%|good standing/i);
         expect(screen.queryByRole('button', { name: /Return it/ })).toBeNull();
-        expect(within(screen.getByRole('region', { name: 'Signed out to you' })).getByText('Overdue')).toBeInTheDocument();
-        expect(within(screen.getByRole('region', { name: 'Signed out to you' })).getByText('Hand it to a quartermaster.')).toBeVisible();
+        expect(within(screen.getByRole('region', { name: 'On issue to you' })).getByText('Overdue')).toBeInTheDocument();
+        expect(within(screen.getByRole('region', { name: 'On issue to you' })).getByText('Return it to a quartermaster.')).toBeVisible();
         // The Quartermaster door names it too, in its own line.
-        expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('P4-AR carbine is 9 days over. Hand it to a quartermaster.');
+        expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('P4-AR carbine is 9 days over. Return it to a quartermaster.');
     });
-    it("A unit ask you filed is in What you've asked for, a decline with its words; a closed one is not; that part failing says so", async () => {
+    it("A unit ask you filed is in My requests, a decline with its words; a closed one is not; that part failing says so", async () => {
         const ask = (x: Record<string, unknown>) => ({ id: 'a', unitId: 3, unitName: 'Rescue 3', reason: 'Kit', createdAt: new Date(Date.now() - 2 * 864e5).toISOString(), status: 'requested', declineReason: null, decidedAt: null, lines: [], ...x });
         h.subsets = { qm_mine: { ...mine([]), unitAsks: { state: 'ok', data: [
             ask({}),
@@ -232,18 +232,18 @@ describe('the screens', () => {
             ask({ id: 'c', unitName: 'Salvage 1', status: 'issued' }),
         ] } } };
         const first = render(<LogisticsView page="hub" />);
-        const panel = await screen.findByRole('region', { name: "What you've asked for" });
-        expect(panel).toHaveTextContent('Rescue 3 · unit request, waiting 2 days');
-        expect(panel).toHaveTextContent('With QM');
+        const panel = await screen.findByRole('region', { name: "My requests" });
+        expect(panel).toHaveTextContent('Rescue 3 · unit request, pending 2 days');
+        expect(panel).toHaveTextContent('Pending');
         expect(panel).toHaveTextContent('Escort 2 · unit request');
         expect(panel).toHaveTextContent('Promised elsewhere.');
         expect(panel).not.toHaveTextContent('Salvage 1');
         first.unmount();
         h.subsets = { qm_mine: { ...mine([]), unitAsks: { state: 'unavailable' } } };
         render(<LogisticsView page="hub" />);
-        const failed = await screen.findByRole('region', { name: "What you've asked for" });
-        expect(within(failed).getByRole('status')).toHaveTextContent("Couldn't read");
-        expect(failed).not.toHaveTextContent('Nothing asked for yet.');
+        const failed = await screen.findByRole('region', { name: "My requests" });
+        expect(within(failed).getByRole('status')).toHaveTextContent("Couldn't load");
+        expect(failed).not.toHaveTextContent('No requests');
     });
     it('An ask the member took back reads Withdrawn with no words quoted; a quartermaster\'s decline stays Declined with its own', async () => {
         const kit = (x: Record<string, unknown>) => ({ inventory: { catalog: { name: 'Medkit', category: 'medical' } }, quantity: 1, status: 'declined', issuedToUserId: 7, requestedByUserId: 7, declinedAt: '2026-11-30T00:00:00.000Z', createdAt: '2026-11-29T00:00:00.000Z', ...x });
@@ -252,7 +252,7 @@ describe('the screens', () => {
             kit({ id: 2, closedByUserId: 2, declineReason: 'Heavy team only.', inventory: { catalog: { name: 'P4-AR carbine', category: 'weapon' } } }),
         ]) };
         render(<LogisticsView page="hub" />);
-        const panel = await screen.findByRole('region', { name: "What you've asked for" });
+        const panel = await screen.findByRole('region', { name: "My requests" });
         const rows = within(panel).getAllByRole('listitem');
         const withdrawn = rows.find((r) => r.textContent?.includes('Medkit'))!;
         const declined = rows.find((r) => r.textContent?.includes('P4-AR carbine'))!;
@@ -267,7 +267,7 @@ describe('the screens', () => {
         render(<LogisticsView page="hub" />);
         fireEvent.click(await screen.findByTestId('hub-your-kit'));
         expect(screen.getByTestId('hub-your-kit')).toHaveTextContent('Open');
-        expect(screen.getByRole('heading', { name: 'Your kit' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Kit record' })).toBeInTheDocument();
         expect(h.setActiveView).toHaveBeenCalledWith('quartermaster-record');
     });
     it('The way to the Q-Record is drawn whatever the hub read did (a failed read still has it)', async () => {
@@ -291,18 +291,18 @@ describe('the screens', () => {
         render(<LogisticsView page="hub" />);
         // The queue's failure is said on the Quartermaster door, and its button is never filled for a count it could not read.
         const qm = await screen.findByTestId('door-quartermaster');
-        await waitFor(() => expect(qm).toHaveTextContent("Couldn't read the kit requests."));
+        await waitFor(() => expect(qm).toHaveTextContent("Couldn't load kit requests"));
         expect(qm).not.toHaveAttribute('data-waits');
-        expect(within(qm).getByRole('button', { name: 'Work requests' })).not.toHaveClass('shadow-accent');
+        expect(within(qm).getByRole('button', { name: 'View requests' })).not.toHaveClass('shadow-accent');
         // ... and the section row claims no count for it (never a 0 for "could not tell").
         const row = screen.getByRole('navigation', { name: 'Logistics' }).querySelector('[data-module-sections]') as HTMLElement;
         expect(within(row).getByRole('link', { name: /^Quartermaster/ }).querySelector('[data-section-count]')).toBeNull();
         const wh = screen.getByTestId('door-warehouse');
-        await waitFor(() => expect(wh).toHaveTextContent('1 withdrawal to approve, 2,000 SCU in all.'));
+        await waitFor(() => expect(wh).toHaveTextContent('1 withdrawal pending, 2,000 SCU total.'));
         expect(wh).toHaveAttribute('data-waits');
-        const short = screen.getByRole('region', { name: "What's short" });
-        await waitFor(() => expect(within(short).getByText(/Couldn't read commodity levels/)).toBeInTheDocument());
-        expect(within(short).queryByText('Every level is met.')).not.toBeInTheDocument();
+        const short = screen.getByRole('region', { name: "Below level" });
+        await waitFor(() => expect(within(short).getByText(/Couldn't load commodity levels/)).toBeInTheDocument());
+        expect(within(short).queryByText('All levels met.')).not.toBeInTheDocument();
         expect(within(short).queryByText(/0 below level/)).not.toBeInTheDocument();
     });
 
@@ -319,16 +319,16 @@ describe('the screens', () => {
         render(<LogisticsView page="hub" />);
         // The queue and the overdue kit nobody chased are the Quartermaster door's lines; its one button is the queue.
         const qm = await screen.findByTestId('door-quartermaster');
-        await waitFor(() => expect(qm).toHaveTextContent('2 kit requests wait on you.'));
-        expect(qm).toHaveTextContent('1 overdue, not chased. One 2 days over.');
-        fireEvent.click(within(qm).getByRole('button', { name: 'Work requests' }));
+        await waitFor(() => expect(qm).toHaveTextContent('2 kit requests pending.'));
+        expect(qm).toHaveTextContent('1 overdue, no reminder sent. One 2 days over.');
+        fireEvent.click(within(qm).getByRole('button', { name: 'View requests' }));
         expect(h.setActiveView.mock.calls.map(([v]) => v)).toEqual(['quartermaster-requests']);
     });
 
     it('a member never asks for an org queue', async () => {
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
+        await screen.findByText('No kit on issue');
         for (const s of ['qm_queue', 'qm_overdue', 'logistics_work', 'logistics_movements', 'warehouse_requests', 'logistics_short']) {
             expect(h.asked.some((a) => a.startsWith(s))).toBe(false);
         }
@@ -358,7 +358,7 @@ describe('the rules the panels read', () => {
     });
 
     it('the record is counts; a loss leads with its word; the ledger CSV says its window', () => {
-        expect(recordSentence({ onTime: 0, late: 0, damaged: 0, writtenOff: 0, wiped: 0, holding: 0, overdue: 0 })).toBe('Nothing drawn yet.');
+        expect(recordSentence({ onTime: 0, late: 0, damaged: 0, writtenOff: 0, wiped: 0, holding: 0, overdue: 0 })).toBe('No kit issued.');
         const loss = { kind: 'kit' as const, id: 'kit:1', at: '2026-10-05T12:07:00Z', reason: 'loss', delta: -4, itemName: 'cure pack', unit: null, actor: { id: 1, name: 'D. Okonkwo' }, party: null, place: null, eraId: null };
         expect(movementLine(loss)).toEqual({ who: null, lead: 'Loss recorded', text: '4× cure pack, signed by D. Okonkwo' });
         const csv = movementsCsv([loss], 'Movements, last 30 days');
@@ -374,12 +374,12 @@ describe('Places (1d)', () => {
             ? [{ id: 901, kind: 'space_station', name: 'Grim HEX', path: 'Stanton > Crusader > Yela > Grim HEX', isArmistice: false }]
             : { id: 77 }));
         render(<LogisticsView page="places" />);
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the game catalogue' }), { target: { value: 'grim hex' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search game catalogue' }), { target: { value: 'grim hex' } });
         const pick = await screen.findByRole('button', { name: /Grim HEX/ });
         expect(pick).toHaveTextContent('No armistice');
         fireEvent.click(pick);
-        const form = screen.getByRole('form', { name: 'Name your part of it' });
-        fireEvent.change(within(form).getByRole('textbox', { name: 'Your label' }), { target: { value: ' Bay 1 ' } });
+        const form = screen.getByRole('form', { name: 'Add sub-location' });
+        fireEvent.change(within(form).getByRole('textbox', { name: 'Label' }), { target: { value: ' Bay 1 ' } });
         fireEvent.click(within(form).getByRole('button', { name: 'Add place' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('org:places:create', { name: 'Bay 1', type: 'hangar', platformLocationId: 901 }));
     });
@@ -388,7 +388,7 @@ describe('Places (1d)', () => {
         h.perms = new Set(['org:places:view']);
         h.features = {};
         render(<LogisticsView page="places" />);
-        expect(screen.queryByRole('region', { name: 'Add a place' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: 'Add place' })).not.toBeInTheDocument();
         expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
         // Logistics is off for this org: the breadcrumb names it without linking to a hub the viewer cannot open.
         expect(screen.queryByRole('button', { name: 'Logistics' })).not.toBeInTheDocument();
@@ -446,15 +446,15 @@ describe('s2 review: the org hub', () => {
         h.subsets = { ...base(), 'logistics_short:kit': short('kit', [], 0, 0), 'logistics_short:commodity': short('commodity', [], 0, 0) };
         render(<LogisticsView page="hub" />);
         // Every door says its queue is empty in one line, and no door's button is filled.
-        await waitFor(() => expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('No kit requests waiting.'));
-        await waitFor(() => expect(screen.getByTestId('door-warehouse')).toHaveTextContent('No withdrawals waiting.'));
-        await waitFor(() => expect(screen.getByTestId('door-blueprints')).toHaveTextContent('Nothing on the board.'));
+        await waitFor(() => expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('No pending requests'));
+        await waitFor(() => expect(screen.getByTestId('door-warehouse')).toHaveTextContent('No pending withdrawals'));
+        await waitFor(() => expect(screen.getByTestId('door-blueprints')).toHaveTextContent('No open craft requests'));
         expect(document.querySelectorAll('[data-store-door][data-waits]')).toHaveLength(0);
         for (const b of document.querySelectorAll('[data-store-door] button')) expect(b).not.toHaveClass('shadow-accent');
-        const shortPanel = screen.getByRole('region', { name: "What's short" });
-        await waitFor(() => expect(within(shortPanel).getByText('No levels set yet.')).toBeInTheDocument());
+        const shortPanel = screen.getByRole('region', { name: "Below level" });
+        await waitFor(() => expect(within(shortPanel).getByText('No levels set')).toBeInTheDocument());
         expect(within(shortPanel).queryByText('Clear')).not.toBeInTheDocument();
-        expect(within(shortPanel).queryByText('Every level is met.')).not.toBeInTheDocument();
+        expect(within(shortPanel).queryByText('All levels met.')).not.toBeInTheDocument();
     });
 
     it('every read failed: one notice and one Try again, never a stack of panels', async () => {
@@ -462,8 +462,8 @@ describe('s2 review: the org hub', () => {
         h.subsets = {};
         h.rpc.mockImplementation(async () => { throw new Error('down'); });
         render(<LogisticsView page="hub" />);
-        const notice = (await screen.findByText("Couldn't read Logistics.")).closest('[data-read-failed="page"]') as HTMLElement;
-        expect(notice).toHaveTextContent("Couldn't read Logistics.");
+        const notice = (await screen.findByText("Couldn't load Logistics")).closest('[data-read-failed="page"]') as HTMLElement;
+        expect(notice).toHaveTextContent("Couldn't load Logistics");
         expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
         expect(document.querySelector('[data-store-doors]')).toBeNull();
     });
@@ -478,21 +478,21 @@ describe('s2 review: the org hub', () => {
             qm_overdue: { rows: [{ id: 1, chaseCount: 0, dueBackAt: new Date(Date.now() - 3 * 864e5).toISOString() }], total: 250 },
         };
         render(<LogisticsView page="hub" />);
-        const shortPanel = await screen.findByRole('region', { name: "What's short" });
+        const shortPanel = await screen.findByRole('region', { name: "Below level" });
         await waitFor(() => expect(within(shortPanel).getByText('1+ below level')).toBeInTheDocument());
         // Small kit is a comb, a tooth a unit.
         expect(within(shortPanel).getByRole('img', { name: /7 of 12\. 5 below level\./ })).toBeInTheDocument();
         // The unchased count from a capped overdue list is a floor on the Quartermaster door's line too.
-        await waitFor(() => expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('1+ overdue, not chased'));
+        await waitFor(() => expect(screen.getByTestId('door-quartermaster')).toHaveTextContent('1+ overdue, no reminder sent'));
         expect(h.rpc).toHaveBeenCalledWith('blueprint:list_requests', { strict: true, status: 'open', limit: 500 });
         expect(h.rpc).toHaveBeenCalledWith('blueprint:list_requests', { strict: true });
     });
 
-    it('What\'s moving says Live only when the kit relay feeds every kind in it', async () => {
+    it('Movements says Live only when the kit relay feeds every kind in it', async () => {
         h.perms = new Set(OFFICER);
         h.subsets = { ...base(), logistics_movements: { rows: [move('kit:1', 'kit', 'issue')], next: null, windowDays: 30, kinds: ['kit', 'commodity'] } };
         render(<LogisticsView page="hub" />);
-        const moving = await screen.findByRole('region', { name: "What's moving" });
+        const moving = await screen.findByRole('region', { name: "Movements" });
         await waitFor(() => expect(within(moving).getByText(/As of/)).toBeInTheDocument());
         expect(within(moving).queryByText('Live')).not.toBeInTheDocument();
     });
@@ -502,7 +502,7 @@ describe('s2 review: the org hub', () => {
         h.features = { quartermaster: { enabled: true } };
         h.subsets = { ...base(), logistics_movements: { rows: [move('kit:1', 'kit', 'issue')], next: null, windowDays: 30, kinds: ['kit'] } };
         render(<LogisticsView page="hub" />);
-        const moving = await screen.findByRole('region', { name: "What's moving" });
+        const moving = await screen.findByRole('region', { name: "Movements" });
         await waitFor(() => expect(within(moving).getByText('Live')).toBeInTheDocument());
         h.subsets.logistics_movements = { rows: [move('kit:2', 'kit', 'issue'), move('kit:1', 'kit', 'issue')], next: null, windowDays: 30, kinds: ['kit'] };
         window.dispatchEvent(new Event('app:realtime:qm-armory-refresh'));
@@ -593,9 +593,9 @@ describe('s2 review: the ledger', () => {
             await screen.findByText(/Issued 1× Armour/);
             fireEvent.click(screen.getByRole('button', { name: /^Kit/ }));
             await waitFor(() => expect(screen.queryByText(/Restocked/)).not.toBeInTheDocument());
-            for (const name of [/^Everything/, /^Kit/, /^Commodities/, /^Crafts/, /^Losses only/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+            for (const name of [/^All/, /^Kit/, /^Commodities/, /^Crafts/, /^Losses only/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
             fireEvent.click(screen.getByRole('button', { name: /^Commodities/ }));
-            await waitFor(() => expect(screen.getByText(/Couldn't read the movements/)).toBeInTheDocument());
+            await waitFor(() => expect(screen.getByText(/Couldn't load movements/)).toBeInTheDocument());
             expect(screen.queryByText(/Issued 1× Armour/)).not.toBeInTheDocument();
         } finally {
             api.getStateSubset = real;
@@ -610,7 +610,7 @@ describe('s2 review: the ledger', () => {
         expect(lines[0].to).toEqual({ id: 1, name: 'Bay 1' });
         expect(movementWhat(lines[0])).toBe('Transferred 800 SCU Agricium');
         expect(movementsCsv(lines, 'w')).toContain('Bay 3 → Bay 1');
-        expect(movementWhat(move('kit:5', 'kit', 'era_restore', { itemName: 'P4-AR carbine' }) as never)).toBe('P4-AR carbine: back after the era undo');
+        expect(movementWhat(move('kit:5', 'kit', 'era_restore', { itemName: 'P4-AR carbine' }) as never)).toBe('P4-AR carbine: restored by era undo');
     });
 });
 
@@ -621,8 +621,8 @@ describe('s2 review: the era', () => {
         h.subsets = { logistics_era: { current: { number: 3, name: 'Alpha 4.2', startedAt: '2026-05-15T00:00:00Z' }, eras: [], figures: { state: 'ok', data: { figures, phrase: 'START ERA 4' } } } };
         h.rpc.mockImplementation(async () => ({ number: 4, kitLines: 2, stockLines: 1, issuancesWiped: 0, listingsPaused: 0, withdrawalsDenied: [] }));
         render(<LogisticsView page="era" />);
-        expect(await screen.findByText('You hold 12 kit items and 800 SCU')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name the era' }), { target: { value: 'Alpha 4.3' } });
+        expect(await screen.findByText('Current stock: 12 kit items and 800 SCU')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Era name' }), { target: { value: 'Alpha 4.3' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Type START ERA 4' }), { target: { value: 'start era 4' } });
         fireEvent.click(screen.getByRole('button', { name: 'Start era 4' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('logistics:start_era', { name: 'Alpha 4.3', phrase: 'START ERA 4', expected: figures }));
@@ -636,8 +636,8 @@ describe('s2 review: the era', () => {
         h.subsets = { logistics_era: { current: { number: 3, name: 'Alpha 4.2', startedAt: '2026-05-15T00:00:00Z' }, eras: [], figures: { state: 'ok', data: { figures, phrase: 'START ERA 4' } } } };
         h.rpc.mockImplementation(async () => ({ number: 4, kitLines: 2, stockLines: 1, issuancesWiped: 0, listingsPaused: 0, withdrawalsDenied: [] }));
         render(<LogisticsView page="era" />);
-        expect(await screen.findByText('You hold 12 kit items and 800 SCU')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name the era' }), { target: { value: 'Alpha 4.3' } });
+        expect(await screen.findByText('Current stock: 12 kit items and 800 SCU')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Era name' }), { target: { value: 'Alpha 4.3' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Type START ERA 4' }), { target: { value: 'start  era   4' } });
         fireEvent.click(screen.getByRole('button', { name: 'Start era 4' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('logistics:start_era', { name: 'Alpha 4.3', phrase: 'START ERA 4', expected: figures }));
@@ -650,7 +650,7 @@ describe('The hub is the Overview section', () => {
         h.perms = new Set(['qm:view', 'qm:request', 'admin:data:era']);
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
+        await screen.findByText('No kit on issue');
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Logistics$/);
         const lit = screen.getByRole('navigation', { name: 'Logistics' }).querySelector('[data-module-sections] [aria-current="page"]');
         expect(lit).toHaveTextContent(/^Overview/);
@@ -663,7 +663,7 @@ describe('The hub is the Overview section', () => {
     it('without admin:data:era there is no New era anywhere (hidden, never greyed)', async () => {
         h.subsets = { qm_mine: mine([]) };
         render(<LogisticsView page="hub" />);
-        await screen.findByText('You hold no org kit.');
+        await screen.findByText('No kit on issue');
         expect(screen.queryByRole('button', { name: /New era/ })).toBeNull();
     });
 });
@@ -701,7 +701,7 @@ describe('A kit move on Movements, the Overview and the CSV', () => {
         });
     }
 
-    it('the Overview\'s What\'s moving says the same, actor first', async () => {
+    it('the Overview\'s Movements says the same, actor first', async () => {
         h.perms = new Set(['qm:view', 'qm:manage']);
         h.features = { quartermaster: { enabled: true } };
         const base = {
@@ -714,7 +714,7 @@ describe('A kit move on Movements, the Overview and the CSV', () => {
         };
         h.subsets = { ...base, logistics_movements: { rows: [...CASES[2].rows, ...CASES[0].rows.map((r) => ({ ...r, id: `${r.id}2`, at: '2026-12-01T09:00:00.000Z' }))], next: null, windowDays: 30, kinds: ['kit'] } };
         render(<LogisticsView page="hub" />);
-        const moving = await screen.findByRole('region', { name: "What's moving" });
+        const moving = await screen.findByRole('region', { name: "Movements" });
         await waitFor(() => expect(moving.querySelectorAll('li')).toHaveLength(2));
         const [regrade, move] = [...moving.querySelectorAll('li')];
         expect(regrade).toHaveTextContent('D. Okonkwo set 3× P4-AR to damaged');

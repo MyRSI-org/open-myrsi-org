@@ -21,8 +21,8 @@ import { cx } from '../shared/ui/surface/cx';
 import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 /**
- * The notice composer (Broadcasts, the org's quiet voice), on the kit Modal: Headline, Message, How it reads, Who sees
- * it, Comes down, and the card itself as members or the sign-in screen will read it. The same two actions and payloads
+ * The notice composer (Broadcasts, the org's quiet voice), on the kit Modal: Headline, Message, Type, Who sees
+ * it, Ends, and the card itself as members or the sign-in screen will read it. The same two actions and payloads
  * as before (`admin:add_announcement` with `{ title, body, type, audience, expiryDate }`, `admin:update_announcement`
  * with the notice and those fields), the server's caps (200 / 8,000) and the stored audience words; an audience word
  * this form does not offer (an old 'Dispatcher') rides along untouched on an edit.
@@ -51,16 +51,16 @@ const DOWN_OPTIONS = [
 ] as const;
 
 const PREVIEW_OPTIONS = [
-    { value: 'member', label: 'Member home' },
+    { value: 'member', label: 'Dashboard' },
     { value: 'signin', label: 'Sign-in' },
 ] as const;
 
 const WHERE: Record<NoticeAudience, { title: string; where: string }> = {
     // Members' notices reach Dispatchers and Admins too (lib/orgNotices noticeAudiencesOf), and the count includes them.
-    Member: { title: 'Members', where: 'Members, Dispatchers and Admins, on their home' },
-    Client: { title: 'Clients', where: 'On their dashboard' },
-    Admin: { title: 'Admins', where: 'On their home' },
-    'Login Screen': { title: 'Sign-in screen', where: 'Anyone with your link, no name shown' },
+    Member: { title: 'Members', where: 'Members, Dispatchers and Admins, on the Dashboard' },
+    Client: { title: 'Clients', where: 'On the Dashboard' },
+    Admin: { title: 'Admins', where: 'On the Dashboard' },
+    'Login Screen': { title: 'Sign-in screen', where: 'Anyone with the link, author not shown' },
 };
 
 // The two choice bars run the form's width, one equal segment per choice.
@@ -144,7 +144,7 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
 
     const options: ChoiceOption<NoticeAudience>[] = NOTICE_AUDIENCES.map((a) => {
         // With Members picked, Admins already read it: ticking Admins adds nobody, and the card says so.
-        if (a === 'Admin' && audience.includes('Member')) return { value: a, title: WHERE[a].title, sentence: 'Already reached through Members' };
+        if (a === 'Admin' && audience.includes('Member')) return { value: a, title: WHERE[a].title, sentence: 'Included in Members' };
         const n = a === 'Login Screen' ? null : headCount([a]);
         return { value: a, title: WHERE[a].title, sentence: n === null ? WHERE[a].where : `${WHERE[a].where}, ${peopleWords(n)}` };
     });
@@ -159,10 +159,10 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
 
     const pickedIso = fromZonedDatetimeValue(picked, fmt.prefs);
     const zoneLabel = getUserTimezoneLabel(fmt.prefs);
-    const titleError = tried && !title.trim() ? 'Write a headline.' : null;
-    const bodyError = tried && !body.trim() ? 'Write the message.' : null;
-    const audienceError = tried && audience.length === 0 ? 'Pick at least one place it shows.' : null;
-    const dateError = tried && down === 'date' && !pickedIso ? 'Pick when it comes down.' : null;
+    const titleError = tried && !title.trim() ? 'Enter a headline.' : null;
+    const bodyError = tried && !body.trim() ? 'Enter a message.' : null;
+    const audienceError = tried && audience.length === 0 ? 'Select an audience.' : null;
+    const dateError = tried && down === 'date' && !pickedIso ? 'Select an end date.' : null;
 
     const toggleAudience = (a: NoticeAudience) =>
         setAudience((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
@@ -191,7 +191,7 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
             else await addAnnouncement(noticeData);
             onClose();
         } catch (e) {
-            setRefusal(`The notice was not ${isEditing ? 'saved' : 'posted'}. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`Notice not ${isEditing ? 'saved' : 'posted'}. ${refusalText(e, 'Try again.')}`);
             setSaving(false);
         }
     };
@@ -201,19 +201,19 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
     const draftExpiry = down === 'never' ? undefined : down === 'day' ? dayFromNow : (pickedIso ?? undefined);
     const draft = {
         id: notice?.id ?? 'draft',
-        title: title.trim() || 'Your headline',
-        body: body.trim() || 'What you write shows here, three lines at a time.',
+        title: title.trim() || 'Headline',
+        body: body.trim() || 'Message preview',
         type,
         expiryDate: draftExpiry,
         author: notice?.author || currentUser?.name || orgName,
         publishDate: notice?.publishDate,
     };
     const downHint = down === 'never'
-        ? 'Stays up until you take it down.'
+        ? 'Shown until taken down.'
         : down === 'day'
-            ? `Comes down ${untilWords(dayFromNow, now, fmt.prefs)}.`
+            ? `Ends ${untilWords(dayFromNow, now, fmt.prefs)}.`
             : pickedIso && Date.parse(pickedIso) <= now
-                ? 'That time has passed: it comes down as soon as you save.'
+                ? 'That time has passed. The notice ends on save.'
                 : null;
 
     const titleNode = (
@@ -263,18 +263,18 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
                             </span>
                         )}
                         hint={bodyCount > NOTICE_BODY_SOFT
-                            ? <span className="text-warn" data-testid="notice-long">Long for a home card: members see three lines, then Read all.</span>
+                            ? <span className="text-warn" data-testid="notice-long">Members see the first three lines, then Read all.</span>
                             : undefined}
                     >
                         <TextArea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={NOTICE_BODY_MAX} disabled={saving} />
                     </Field>
                     <div className="flex flex-col gap-1.5">
-                        <span className={EYEBROW} aria-hidden="true">How it reads</span>
-                        <Segmented label="How it reads" options={KIND_OPTIONS} value={type} onChange={(v) => setType(v as AnnouncementType)} className={FULL_ROW} />
+                        <span className={EYEBROW} aria-hidden="true">Type</span>
+                        <Segmented label="Type" options={KIND_OPTIONS} value={type} onChange={(v) => setType(v as AnnouncementType)} className={FULL_ROW} />
                     </div>
                     <CheckCards
                         name="notice-audience"
-                        legend="Who sees it"
+                        legend="Audience"
                         legendStyle="label"
                         options={options}
                         value={audience.filter(isKnownAudience)}
@@ -283,21 +283,21 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
                     />
                     {oldWords.map((w) => (
                         <div key={w} className="-mt-2 flex items-center justify-between gap-3 rounded-lg border border-line-2 px-3 py-2 text-[12.5px] text-ink-2" data-testid="notice-old-audience">
-                            <span>{`Also shows to ${OLD_WORDS[w] ?? w}`}</span>
-                            <ActionButton variant="ghost" size="sm" onClick={() => setAudience((prev) => prev.filter((x) => x !== w))} disabled={saving} className="max-md:min-h-11" aria-label={`Stop showing it to ${OLD_WORDS[w] ?? w}`}>
+                            <span>{`Also visible to ${OLD_WORDS[w] ?? w}`}</span>
+                            <ActionButton variant="ghost" size="sm" onClick={() => setAudience((prev) => prev.filter((x) => x !== w))} disabled={saving} className="max-md:min-h-11" aria-label={`Remove ${OLD_WORDS[w] ?? w}`}>
                                 Remove
                             </ActionButton>
                         </div>
                     ))}
                     <div className="flex flex-col gap-1.5">
-                        <span className={EYEBROW} aria-hidden="true">Comes down</span>
+                        <span className={EYEBROW} aria-hidden="true">Ends</span>
                         <div className="flex flex-col gap-2.5">
-                            <Segmented label="Comes down" options={DOWN_OPTIONS} value={down} onChange={(v) => setDown(v as ComesDown)} className={FULL_ROW} />
+                            <Segmented label="Ends" options={DOWN_OPTIONS} value={down} onChange={(v) => setDown(v as ComesDown)} className={FULL_ROW} />
                             {down === 'date' && (
                                 <div className="flex items-center gap-2.5">
                                     <TextInput
                                         type="datetime-local"
-                                        aria-label="Comes down on"
+                                        aria-label="End date"
                                         value={picked}
                                         onChange={(e) => setPicked(e.target.value)}
                                         aria-invalid={dateError ? true : undefined}
@@ -332,7 +332,7 @@ const NoticeModal: React.FC<NoticeModalProps> = ({ isOpen, onClose, notice: sour
                             now={now}
                         />
                     </Panel>
-                    <p className="text-[12px] leading-[1.5] text-mute">Clients and the sign-in screen see the org&apos;s name, not the poster&apos;s.</p>
+                    <p className="text-[12px] leading-[1.5] text-mute">Clients and the sign-in screen show the org&apos;s name instead of the author&apos;s.</p>
                 </aside>
             </div>
         </Modal>

@@ -132,7 +132,7 @@ describe('a field keeps its last keystroke when the read after its save comes ba
         await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Medic II'));
         expect(name).toHaveValue('Medic II ');
         // What it is: the full stop and the space after it stay for the next sentence.
-        const what = within(screen.getByTestId('details-fields')).getByRole('textbox', { name: /What it is/ });
+        const what = within(screen.getByTestId('details-fields')).getByRole('textbox', { name: /Description/ });
         const before = h.reads;
         await leave(what, 'Field care under fire. ');
         expect(h.rpc).toHaveBeenLastCalledWith('academy:update_course', { courseId: C, description: 'Field care under fire.' });
@@ -158,12 +158,12 @@ describe('a field keeps its last keystroke when the read after its save comes ba
         expect(lesson).toHaveValue('Reading ');
     });
 
-    it('"How it is judged" keeps the space after a full stop', async () => {
+    it('"Assessment criteria" keeps the space after a full stop', async () => {
         serverWrites();
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         await click(screen.getByRole('button', { name: 'Details of Stabilises a casualty unaided' }));
-        const judged = screen.getByRole('textbox', { name: 'How it is judged' });
+        const judged = screen.getByRole('textbox', { name: 'Assessment criteria' });
         const before = h.reads;
         await leave(judged, 'Judged on the practical night. ');
         expect(h.rpc).toHaveBeenCalledWith('academy:update_outcome', { outcomeId: 31, description: 'Judged on the practical night.' });
@@ -219,7 +219,7 @@ describe('a lesson body written and not saved is never dropped unasked', () => {
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         const bar = screen.getByTestId('decision-bar');
-        await click(within(bar).getByRole('button', { name: 'Return with a note' }));
+        await click(within(bar).getByRole('button', { name: 'Return' }));
         fireEvent.change(within(bar).getByTestId('return-note'), { target: { value: 'Split module 2.' } });
         await click(phaseTab('Record'));
         expect(h.confirm).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe('a lesson body written and not saved is never dropped unasked', () => {
         expect(acts()).toEqual(['academy:submit_course']);
     });
 
-    it('Archive it asks first over a written body: Keep it sends nothing and keeps the body and the ask; Discard archives', async () => {
+    it('Archive asks first over a written body: Keep it sends nothing and keeps the body and the ask; Discard archives', async () => {
         h.perms = new Set(['academy:view', 'academy:manage']);
         h.course = course({ status: 'published' });
         h.rpc.mockImplementation(async (action: string) => {
@@ -277,13 +277,13 @@ describe('a lesson body written and not saved is never dropped unasked', () => {
         await writeBody();
         await click(screen.getByTestId('archive'));
         h.confirm.mockImplementationOnce(async () => false);
-        await click(within(screen.getByTestId('archive-ask')).getByRole('button', { name: 'Archive it' }));
+        await click(within(screen.getByTestId('archive-ask')).getByRole('button', { name: 'Archive' }));
         expect(h.confirm).toHaveBeenCalledTimes(1);
         expect(acts()).toEqual([]);
         expect(screen.getByTestId('lesson-body-save')).toBeInTheDocument();
         expect(screen.getByTestId('archive-ask')).toBeInTheDocument();
         const before = h.reads;
-        await click(within(screen.getByTestId('archive-ask')).getByRole('button', { name: 'Archive it' }));
+        await click(within(screen.getByTestId('archive-ask')).getByRole('button', { name: 'Archive' }));
         expect(h.confirm).toHaveBeenCalledTimes(2);
         expect(h.rpc).toHaveBeenCalledWith('academy:set_course_archived', { courseId: C, archived: true });
         expect(acts()).toEqual(['academy:set_course_archived']);
@@ -292,15 +292,15 @@ describe('a lesson body written and not saved is never dropped unasked', () => {
         expect(screen.queryByTestId('lesson-body-save')).toBeNull();
     });
 
-    it('How it runs cannot take the outline while a body is written: Just an assessment is refused while any lesson exists', async () => {
+    it('Format cannot take the outline while a body is written: Assessment only is refused while any lesson exists', async () => {
         h.perms = new Set(['academy:view', 'academy:manage']);
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         await writeBody();
         await click(screen.getByTestId('setup-open-delivery'));
-        await click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Just an assessment/ }));
+        await click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Assessment only/ }));
         expect(screen.getByTestId('delivery-problem')).toBeInTheDocument();
-        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change it' })).toBeNull();
+        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change' })).toBeNull();
         expect(screen.getByTestId('lesson-body-save')).toBeInTheDocument();
         expect(acts()).toEqual([]);
     });

@@ -20,7 +20,7 @@ export default function ThirtyDayNet({ read, onRetry }: { read: FinanceReadState
     // The comb's own block: failed is said; read fine with no weeks draws no comb (an empty read is not a failure).
     const combFailed = p?.comb.state !== 'ok';
     const weeks = p?.comb.state === 'ok' ? p.comb.data.weeks : [];
-    if (net === null) return <div>{head}<Unavailable what="the thirty-day net" onRetry={onRetry} className="mt-3" /></div>;
+    if (net === null) return <div>{head}<Unavailable what="30-day net" onRetry={onRetry} className="mt-3" /></div>;
     return (
         <div data-thirty-day-net="">
             {head}
@@ -28,7 +28,7 @@ export default function ThirtyDayNet({ read, onRetry }: { read: FinanceReadState
                 <Money amount={net} size="lg" sign="signed" tone={net === 0 ? 'ink' : 'auto'} unit={false} />
             </div>
             {combFailed ? (
-                <Unavailable what="the weekly comb" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="weekly chart" onRetry={onRetry} className="mt-3" />
             ) : weeks.length > 0 && (
                 <TrendComb
                     className="mt-4"

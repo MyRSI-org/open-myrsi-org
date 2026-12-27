@@ -52,7 +52,7 @@ const CASES: ReadonlyArray<Case> = [
             await within(d).findByRole('button', { name: 'Repair' });
             await act(async () => { fireEvent.click(within(d).getByRole('button', { name: 'Repair' })); });
         }],
-    ['ImportDialog (wiki import)', 'Import a wiki export', 'Cancel', (close) => <ImportDialog onClose={close} />,
+    ['ImportDialog (wiki import)', 'Import', 'Cancel', (close) => <ImportDialog onClose={close} />,
         async (d) => {
             const file = new File([JSON.stringify({ version: 2, pages: [{ id: 'p1', title: 'Home', slug: 'home' }] })], 'wiki.json', { type: 'application/json' });
             const input = d.querySelector<HTMLInputElement>('input[type=file]');

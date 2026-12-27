@@ -41,14 +41,14 @@ export default function CentreRail({ ops, clock, orgId, onOpen, onReviewAwards, 
     const running = board.filter((op) => !isWithheld(op) && (op.status === OperationStatus.Scheduled || op.status === OperationStatus.Active));
     const unread = running.some((op) => !op.seatSummary);
     const nothingWords = unread
-        ? 'The seat counts could not be read.'
-        : running.some((op) => (op.seatSummary?.total ?? 0) > 0) ? 'Every scheduled seat is taken.' : 'No scheduled seats yet.';
+        ? "Couldn't load seat counts"
+        : running.some((op) => (op.seatSummary?.total ?? 0) > 0) ? 'All seats filled' : 'No scheduled seats';
     return (
         <aside aria-label="Operations rail" className="flex flex-col gap-3.5" data-testid="centre-rail">
             {lead}
             <PartnerOperationsRail />
             <section className="rounded-[12px] border border-line bg-panel px-4 py-[15px]" aria-labelledby="seats-to-fill">
-                <MonoLabel as="h2" id="seats-to-fill" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Seats still to fill</MonoLabel>
+                <MonoLabel as="h2" id="seats-to-fill" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Open seats</MonoLabel>
                 {toFill.length === 0 ? (
                     <p className="mt-3 text-[12px] leading-relaxed text-dim" data-testid="seats-to-fill-none">{nothingWords}</p>
                 ) : (
@@ -63,7 +63,7 @@ export default function CentreRail({ ops, clock, orgId, onOpen, onReviewAwards, 
                                     <span className="w-7 font-mono text-[13px] font-bold text-accent tabular-nums">{open}</span>
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-[12px] font-medium text-ink-2">
-                                            {op.name} <span className="text-dim">· {whenShort(op, clock) ?? 'no start yet'}</span>
+                                            {op.name} <span className="text-dim">· {whenShort(op, clock) ?? 'no start time'}</span>
                                         </span>
                                         <span className="block mt-1.5 font-mono text-[9.5px] leading-none text-faint uppercase">
                                             {op.seatSummary?.claimed} of {op.seatSummary?.total} claimed
@@ -118,9 +118,9 @@ function SeriesCard({ rows, onOpen, onEdit }: { rows: readonly CentreSeriesRow[]
                                 )}
                             </div>
                             {series?.fillStopped && <p className="mt-2 pl-[13px] text-[11px] leading-snug text-warn" data-testid="series-fill-stopped">{SERIES_WORDS.fillStopped}</p>}
-                            {held === null && <p className="mt-2 pl-[13px] text-[11px] leading-snug text-dim" data-testid="series-drafts-unread">Couldn&apos;t count its held drafts.</p>}
+                            {held === null && <p className="mt-2 pl-[13px] text-[11px] leading-snug text-dim" data-testid="series-drafts-unread">Couldn&apos;t count held drafts.</p>}
                             {typeof held === 'number' && held > 0 && (
-                                <p className="mt-2 pl-[13px] text-[11px] leading-snug text-warn" data-testid="series-drafts-held">{held === 1 ? '1 stayed a draft.' : `${held} stayed drafts.`}</p>
+                                <p className="mt-2 pl-[13px] text-[11px] leading-snug text-warn" data-testid="series-drafts-held">{held === 1 ? '1 still a draft' : `${held} still drafts`}</p>
                             )}
                         </li>
                     );

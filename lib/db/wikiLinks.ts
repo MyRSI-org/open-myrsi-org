@@ -784,7 +784,7 @@ export function restoreWithheldNodes(incoming: unknown, stored: unknown): unknow
 
 /** Link nodes one source may hold (a projection reads at most LINK_ROWS_MAX rows a source): past it a save refuses. */
 export const WIKI_LINKS_PER_SOURCE_MAX = 1000;
-export const WIKI_TOO_MANY_LINKS_WORDS = 'A page can hold at most 1,000 links. Remove some and save again.';
+export const WIKI_TOO_MANY_LINKS_WORDS = 'A page can have 1,000 links at most. Remove some and try again.';
 
 /**
  * A link row as a save writes it (wiki_write_page's p_links, writeLinksFrom). `required` is a lesson's reading card's row
@@ -939,13 +939,13 @@ export async function writeLinksFrom(organizationId: string, fromKind: WikiLinkS
 export type WikiTextSourceKind = Extract<WikiLinkSourceKind, 'op_order' | 'debrief' | 'staff_note'>;
 
 /** Said while v16-upgrade.sql has not run: a save carrying links is refused with nothing of its text or its rows written. */
-export const WIKI_TEXT_LINKS_UNAVAILABLE_WORDS = 'Links cannot be saved yet, so this text was not changed. Try again later.';
+export const WIKI_TEXT_LINKS_UNAVAILABLE_WORDS = "Links can't be saved right now. Nothing was changed. Try again later.";
 
 /** A database error as the save's `onError` sees it. */
 export interface WikiTextWriteError { code?: string; message?: string }
 
 /** Said when another save of the same source landed between this save's read and its write, twice: nothing was written. */
-export const WIKI_TEXT_MOVED_WORDS = 'Someone else saved this while you were saving, so your text was not changed. Try again.';
+export const WIKI_TEXT_MOVED_WORDS = 'This was changed by someone else. Your text was not saved. Try again.';
 
 /**
  * A text of the source that this save does not write changed between the save's read and its write (052's TEXT_MOVED):
@@ -998,7 +998,7 @@ export async function writeTextAndLinks(
     if (e.code === 'P0001' && e.message === 'TEXT_MOVED') throw new WikiTextMovedError();
     onError?.(e);
     if (e.message === 'NOT_IN_ORG') {
-        throw new SecurityDenial('Something this text names does not belong to this organization.', {
+        throw new SecurityDenial('A linked record does not belong to this organization.', {
             auditEvent: 'authz.cross_org.denied', fields: { organizationId },
         });
     }

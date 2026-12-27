@@ -19,10 +19,10 @@ const DAY = 86_400_000;
 describe('seatWords — the register\'s seat line', () => {
     it('says the drawing\'s words only while the selection fits, and the truth past it', async () => {
         const { seatWords } = await import('../components/views/admin/console/people/peopleModel');
-        expect(seatWords(2, 88)).toBe('Promoting uses 2 of your 88 spare seats');
-        expect(seatWords(1, 1)).toBe('Promoting uses 1 of your 1 spare seat');
-        expect(seatWords(3, 1)).toBe('Promoting needs 3 seats. You have 1 spare');
-        expect(seatWords(2, 0)).toBe('No spare seats. Free one before promoting');
+        expect(seatWords(2, 88)).toBe('Uses 2 of your 88 free seats');
+        expect(seatWords(1, 1)).toBe('Uses 1 of your 1 free seat');
+        expect(seatWords(3, 1)).toBe('Needs 3 seats, 1 free');
+        expect(seatWords(2, 0)).toBe('No free seats');
     });
 });
 
@@ -110,8 +110,8 @@ describe('clients — figures only as far as they are known', () => {
     });
 
     it('the standing sentence is what the rules do today: the request floor at 10, the band beside every request', () => {
-        expect(standingSentence(10, 'POOR')).toMatch(/can't send a new request/);
-        expect(standingSentence(11, 'POOR')).toBe('Dispatch sees POOR beside every request they file.');
+        expect(standingSentence(10, 'POOR')).toMatch(/new requests are blocked/);
+        expect(standingSentence(11, 'POOR')).toBe('Shown to dispatch as POOR on each request.');
         expect(standingSentence(50, 'NEW')).toMatch(/NEW/);
     });
 
@@ -128,8 +128,8 @@ describe('clients — figures only as far as they are known', () => {
     });
 
     it('promoting says the seat as a fact — never a tier — and that a full org refuses it', () => {
-        expect(promoteConsequence({ name: 'Vex' }, 88)).toBe('Vex moves to the Member permission set and gets a service record. They take one of your 88 spare seats. Their requests stay attached.');
-        expect(promoteConsequence({ name: 'Vex' }, 0)).toMatch(/no spare seats, so it is refused/);
+        expect(promoteConsequence({ name: 'Vex' }, 88)).toBe('Vex gets the Member permission set and a service record. Uses 1 of 88 free seats.');
+        expect(promoteConsequence({ name: 'Vex' }, 0)).toMatch(/No free seats: free one first\./);
         expect(promoteConsequence({ name: 'Vex' }, null)).not.toMatch(/tier|upgrade/i);
     });
 });

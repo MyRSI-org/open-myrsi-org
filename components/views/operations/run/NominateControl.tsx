@@ -83,7 +83,7 @@ export default function NominateControl({ operationId, memberId, name, nominated
                 data-testid="nominate-form"
             >
                 <MonoLabel as="h4" size="xs" weight="bold" tone="accent" className="truncate tracking-[0.14em]">Nominate {name}</MonoLabel>
-                <TextInput value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Why" placeholder="Why" autoFocus disabled={busy} />
+                <TextInput value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Reason" placeholder="Reason" autoFocus disabled={busy} />
                 <div className="flex items-center gap-2">
                     <span className={cx('font-mono text-[10px] tabular-nums', count > NOMINATION_WHY_MAX ? 'text-risk' : 'text-faint')}>{count} / {NOMINATION_WHY_MAX}</span>
                     <span className="flex-1" aria-hidden="true" />

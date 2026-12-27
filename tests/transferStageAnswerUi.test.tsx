@@ -3,11 +3,11 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 
 // =============================================================================
-// The lead answers on their own People Ops › Needs you row: the member (MemberChip), from unit to unit, the stage, the
+// The lead answers on their own People Ops › Action required row: the member (MemberChip), from unit to unit, the stage, the
 // member's reason, the due date.: Endorse transfer asks the losing lead for comments (required, who reads them said) and is
 // one press for the gaining lead, whose row shows those comments; Decline needs a reason and says who reads it. Both send
-// hr:answer_transfer_stage with the stage the row showed. A stage row with no facts whose link opens Needs you carries no
-// verb (the self-loop gone). In the shell a lead who is no HR reader gets the page while their read holds work or the
+// hr:answer_transfer_stage with the stage the row showed. A stage row with no facts whose link opens Action required carries
+// no verb (the self-loop gone). In the shell a lead who is no HR reader gets the page while their read holds work or the
 // address names it, and still lands on Openings.
 // =============================================================================
 
@@ -96,7 +96,7 @@ describe('the lead\'s transfer row', () => {
         expect(row().querySelector('[data-transfer-stage]')?.textContent).toContain('Leaving your unit · Due 14 Dec');
         expect(row().querySelector('[data-transfer-why]')?.textContent).toBe('Their reason: I fly with Gamma now.');
         expect(row().querySelector('[data-transfer-why]')).toHaveAttribute('data-capture', 'classified');
-        expect(within(row()).getByRole('button', { name: 'Endorse the transfer: Ria Vance' })).toHaveTextContent('Endorse transfer');
+        expect(within(row()).getByRole('button', { name: 'Endorse transfer: Ria Vance' })).toHaveTextContent('Endorse transfer');
         expect(btn('decline')).not.toBeNull();
         expect(row().textContent).not.toMatch(/Approve/);
         expect(row().querySelector('[data-transfer-losing-comments]')).toBeNull();
@@ -134,7 +134,7 @@ describe('the lead\'s transfer row', () => {
         expect(btn('endorse')).toBeNull();
         expect(form.textContent).toContain('Comments');
         expect(form.textContent).toContain(TRANSFER_COMMENTS_HINT);
-        expect(TRANSFER_COMMENTS_HINT).toBe("The lead of the unit they're joining and People Ops read your comments. The member doesn't.");
+        expect(TRANSFER_COMMENTS_HINT).toBe("Visible to the joining unit's lead and People Ops, not to the member.");
         const box = within(form).getByRole('textbox');
         expect(box).toHaveAttribute('data-capture', 'classified');
         expect(box).toHaveAttribute('maxLength', String(TRANSFER_REASON_MAX));
@@ -197,7 +197,7 @@ describe('the lead\'s transfer row', () => {
         fireEvent.click(btn('decline')!);
         const form = row().querySelector('[data-transfer-decline]') as HTMLElement;
         expect(form.textContent).toContain(TRANSFER_DECLINE_HINT);
-        expect(TRANSFER_DECLINE_HINT).toBe("People Ops sees your reason. The member and the other unit's lead are told it was declined, not why.");
+        expect(TRANSFER_DECLINE_HINT).toBe("Visible to People Ops only. The member and the other lead see that it was declined, without the reason.");
         const send = btn('decline-send')!;
         expect(send).toBeDisabled();
         fireEvent.submit(form);
@@ -258,7 +258,7 @@ describe('the lead\'s transfer row', () => {
         expect(row().textContent).not.toContain('Declined.');
     });
 
-    it('a stage row with no facts whose link opens Needs you has no verb: no self-loop', () => {
+    it('a stage row with no facts whose link opens Action required has no verb: no self-loop', () => {
         const onOpenLink = vi.fn();
         render(<NeedsYouPage {...props(readOf(stageRow({ transfer: undefined })), { answerTransfer: vi.fn(async () => undefined), onOpenLink })} />);
         expect(row()).toBeNull();
@@ -267,13 +267,13 @@ describe('the lead\'s transfer row', () => {
         expect(onOpenLink).not.toHaveBeenCalled();
     });
 
-    it('the case file\'s Decline the move says what is sent (tests/transferStageAnswer.test.ts: generic words, never the reason)', () => {
-        expect(TRANSFER_DECLINE_CONSEQUENCE).toBe('They stay where they are. The member and the leads are told it was declined, not why.');
+    it('case file\'s Decline move says what is sent (tests/transferStageAnswer.test.ts: generic words, never the reason)', () => {
+        expect(TRANSFER_DECLINE_CONSEQUENCE).toBe('The member stays in their unit. They and both leads are told it was declined, without the reason.');
     });
 });
 
 describe('in the shell: a lead who is no HR reader', () => {
-    it('reaches Needs you from the notice\'s link and answers there: hr:answer_transfer_stage with the stage it showed and the comments', async () => {
+    it('reaches Action required from the notice\'s link and answers there: hr:answer_transfer_stage with the stage it showed and the comments', async () => {
         h.needs = readOf(stageRow());
         render(<PeopleOpsView />);
         await waitFor(() => expect(row()).not.toBeNull());
@@ -305,32 +305,32 @@ describe('in the shell: a lead who is no HR reader', () => {
         await waitFor(() => expect(h.act).toHaveBeenCalledWith('hr:answer_transfer_stage', { caseId: CASE, stage: 'losing', answer: 'declined', reason: 'Mid-deployment.' }));
     });
 
-    it('lands on Openings, with Needs you drawn beside it while the read holds their work', async () => {
+    it('lands on Openings, with Action required drawn beside it while the read holds their work', async () => {
         h.page = null;
         h.needs = readOf(stageRow());
         render(<PeopleOpsView />);
-        await waitFor(() => expect(document.querySelector('[data-module-sections]')?.textContent).toContain('Needs you'));
+        await waitFor(() => expect(document.querySelector('[data-module-sections]')?.textContent).toContain('Action required'));
         expect(h.replace).toHaveBeenCalledWith('openings', expect.anything());
         expect(h.replace).not.toHaveBeenCalledWith('needs-you', expect.anything());
     });
 
-    it('with no work and no address naming it, Needs you is not offered', async () => {
+    it('with no work and no address naming it, Action required is not offered', async () => {
         h.page = null;
         h.needs = readOf();
         render(<PeopleOpsView />);
         await waitFor(() => expect(h.replace).toHaveBeenCalledWith('openings', expect.anything()));
         expect(document.querySelector('[data-module-sections]')).toBeNull();
-        expect(screen.queryByText('Needs you')).toBeNull();
+        expect(screen.queryByText('Action required')).toBeNull();
     });
 });
 
 // =============================================================================
-// A lead's row says nothing of where a transfer came from (a court's transfer from a closed hearing is named to nobody
-// outside it): every lead row draws the same facts and the one Decline hint, which the server keeps true by refusing a
-// sanction's row in generic words on a lead's decline. People Ops' case file, which reads the origin, says on a court's
-// transfer that its own reason goes on the judgment's record. No verb that goes nowhere: an owed row whose link is Needs
-// you itself has none whatever its source, and an interview's Conduct only for a viewer who may open Recruitment ›
-// Interviews; a member who is no HR reader is brought Needs you only by work they can do there.
+// A lead's row says nothing of where a transfer came from (a court's transfer from a closed hearing is named to nobody outside
+// it): every lead row draws the same facts and the one Decline hint, which the server keeps true by refusing a sanction's row
+// in generic words on a lead's decline. People Ops' case file, which reads the origin, says on a court's transfer that its own
+// reason goes on the judgment's record. No verb that goes nowhere: an owed row whose link is Action required itself has none
+// whatever its source, and an interview's Conduct only for a viewer who may open Recruitment › Interviews; a member who is no
+// HR reader is brought Action required only by work they can do there.
 // =============================================================================
 
 const INTERVIEW = '00000000-0000-4000-8000-000000000701';
@@ -381,7 +381,7 @@ describe('the review: a lead\'s row never says where a transfer came from', () =
             return read.file;
         };
         expect(transferDeclineConsequence(file('judgment'))).toBe(TRANSFER_DECLINE_CONSEQUENCE_JUDGMENT);
-        expect(TRANSFER_DECLINE_CONSEQUENCE_JUDGMENT).toBe("They stay where they are. The judgment's record shows your reason and your name to everyone who can read it. The member and the leads are told it was declined.");
+        expect(TRANSFER_DECLINE_CONSEQUENCE_JUDGMENT).toBe("The member stays in their unit. They and both leads are told it was declined. Your name and reason are on the judgment's record for everyone who can read it.");
         for (const other of [file('self'), file('staff'), file('hr_case'), file('judgment', 'conduct')]) {
             expect(transferDeclineConsequence(other)).toBe(TRANSFER_DECLINE_CONSEQUENCE);
         }
@@ -390,7 +390,7 @@ describe('the review: a lead\'s row never says where a transfer came from', () =
 });
 
 describe('the review: no verb that goes nowhere', () => {
-    it('a sponsor\'s ask whose link is Needs you itself has no verb; the row stays', () => {
+    it('a sponsor\'s ask whose link is Action required itself has no verb; the row stays', () => {
         const onOpenLink = vi.fn();
         render(<NeedsYouPage {...props(readWith([sponsorRow()], []), { onOpenLink })} />);
         const sponsor = yoursBand().querySelector('[data-needs-you-row="owed:2"]') as HTMLElement;
@@ -419,7 +419,7 @@ describe('the review: no verb that goes nowhere', () => {
         expect(within(yoursBand()).queryByRole('button')).toBeNull();
     });
 
-    it('in the shell, rows with nothing to press do not bring Needs you to a member who is no HR reader', async () => {
+    it('in the shell, rows with nothing to press do not bring Action required to a member who is no HR reader', async () => {
         h.page = null;
         h.needs = readWith([sponsorRow()], [interviewRow()]);
         render(<PeopleOpsView />);
@@ -429,7 +429,7 @@ describe('the review: no verb that goes nowhere', () => {
         expect(h.reads).toBeGreaterThan(0);
         expect(document.querySelector('[data-people-ops-page]')?.getAttribute('data-people-ops-page')).toBe('openings');
         expect(document.querySelector('[data-module-sections]')).toBeNull();
-        expect(screen.queryByText('Needs you')).toBeNull();
+        expect(screen.queryByText('Action required')).toBeNull();
     });
 
     it('in the shell, a recruiter keeps the interview\'s Conduct', async () => {

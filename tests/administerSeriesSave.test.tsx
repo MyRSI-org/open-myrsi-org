@@ -49,7 +49,7 @@ async function saveWith(answer: unknown): Promise<HTMLElement> {
             </OrderWriteProvider>,
         );
     });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save who can see it' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save visibility' })); });
     expect(write).toHaveBeenCalledTimes(1);
     return screen.getByText(/^Saved\./);
 }
@@ -57,12 +57,12 @@ async function saveWith(answer: unknown): Promise<HTMLElement> {
 describe('Administer: a save on The series', () => {
     it('names each operation it could not save, as an alert', async () => {
         const note = await saveWith({ rev: 5, reached: ['op-2'], failed: [{ operationId: 'op-3', seq: 3, scheduledStart: null, words: 'That marker is not this org\'s.' }], takenOver: false, fillResumes: false });
-        expect(note).toHaveTextContent('Saved. 1 operation follows. Not saved on 3 of 6: That marker is not this org\'s.');
+        expect(note).toHaveTextContent("Saved. 1 upcoming operation updated. Not saved on: 3 of 6: That marker is not this org's.");
         expect(note).toHaveAttribute('role', 'alert');
     });
 
     it('every instance reached reads as the series line; this operation alone stays a plain Saved', async () => {
-        expect(await saveWith({ rev: 5, reached: ['op-2', 'op-3'], failed: [], takenOver: false, fillResumes: false })).toHaveTextContent(/^Saved\. 2 operations follow\.$/);
+        expect(await saveWith({ rev: 5, reached: ['op-2', 'op-3'], failed: [], takenOver: false, fillResumes: false })).toHaveTextContent(/^Saved\. 2 upcoming operations updated\.$/);
         cleanup();
         const plain = await saveWith(undefined);
         expect(plain).toHaveTextContent(/^Saved\.$/);
@@ -98,13 +98,13 @@ describe('Administer asks in place before a section\'s typed or picked field is 
             await act(async () => { draw(close); });
             drive();
             fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-            const ask = screen.getByRole('group', { name: 'Discard your changes?' });
+            const ask = screen.getByRole('group', { name: 'Discard changes?' });
             expect(close).not.toHaveBeenCalled();
             fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
-            expect(screen.queryByRole('group', { name: 'Discard your changes?' })).toBeNull();
+            expect(screen.queryByRole('group', { name: 'Discard changes?' })).toBeNull();
             expect(close).not.toHaveBeenCalled();
             fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-            fireEvent.click(within(screen.getByRole('group', { name: 'Discard your changes?' })).getByRole('button', { name: 'Discard' }));
+            fireEvent.click(within(screen.getByRole('group', { name: 'Discard changes?' })).getByRole('button', { name: 'Discard' }));
             expect(close).toHaveBeenCalledTimes(1);
             expect(hq.confirm).not.toHaveBeenCalled();
             expect(browser).not.toHaveBeenCalled();

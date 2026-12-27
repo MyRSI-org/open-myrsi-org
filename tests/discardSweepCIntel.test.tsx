@@ -40,15 +40,15 @@ const record = {
 } as never;
 
 const CASES: ReadonlyArray<DiscardCase> = [
-    ['AdvisoryModal', 'Issue an advisory', (close) => <AdvisoryModal open onClose={close} />, typeFirst],
-    ['RaiseBulletinModal', 'Raise a bulletin', (close) => <RaiseBulletinModal open onClose={close} />, typeFirst],
-    ['LogSightingModal', 'Log an encounter', (close) => <LogSightingModal open onClose={close} />, typeFirst],
-    ['PostTaskModal', 'Post a task', (close) => <PostTaskModal open onClose={close} />, typeFirst],
-    ['PostTaskModal, the priority alone', 'Post a task', (close) => <PostTaskModal open onClose={close} />, pickAnother],
-    ['EditReportModal', 'Edit this report', (close) => <EditReportModal record={record} subject={{ id: 's1', kind: 'person', handle: 'raider' }} manage onClose={close} onSaved={() => undefined} />, typeFirst],
-    ['EditReportModal, how sure alone', 'Edit this report', (close) => <EditReportModal record={record} subject={{ id: 's1', kind: 'person', handle: 'raider' }} manage onClose={close} onSaved={() => undefined} />, pickAnother],
-    ['FileReportModal', 'File a report', (close) => <FileReportModal open onClose={close} />, typeFirst],
-    ['AskEyesModal', 'Ask for eyes', (close) => <AskEyesModal open onClose={close} />, typeFirst],
+    ['AdvisoryModal', 'Issue advisory', (close) => <AdvisoryModal open onClose={close} />, typeFirst],
+    ['RaiseBulletinModal', 'New bulletin', (close) => <RaiseBulletinModal open onClose={close} />, typeFirst],
+    ['LogSightingModal', 'Log encounter', (close) => <LogSightingModal open onClose={close} />, typeFirst],
+    ['PostTaskModal', 'New task', (close) => <PostTaskModal open onClose={close} />, typeFirst],
+    ['PostTaskModal, the priority alone', 'New task', (close) => <PostTaskModal open onClose={close} />, pickAnother],
+    ['EditReportModal', 'Edit report', (close) => <EditReportModal record={record} subject={{ id: 's1', kind: 'person', handle: 'raider' }} manage onClose={close} onSaved={() => undefined} />, typeFirst],
+    ['EditReportModal, how sure alone', 'Edit report', (close) => <EditReportModal record={record} subject={{ id: 's1', kind: 'person', handle: 'raider' }} manage onClose={close} onSaved={() => undefined} />, pickAnother],
+    ['FileReportModal', 'File report', (close) => <FileReportModal open onClose={close} />, typeFirst],
+    ['AskEyesModal', 'Request sighting', (close) => <AskEyesModal open onClose={close} />, typeFirst],
 ];
 
 beforeEach(() => {

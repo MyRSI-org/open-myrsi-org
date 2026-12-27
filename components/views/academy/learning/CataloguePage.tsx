@@ -15,11 +15,10 @@ import {
 
 /**
  * The Catalogue, in the kit's list pattern: `academy_catalogue` (published courses, keyset by title) on the kit FilterBar
- * (the search first, on the title; How you take it as the quick row: Together, Alone, Just an assessment, each filtered
- * in SQL so the page's meta holds; no count the read does not carry), cards (the title, how long, what it awards, whether
- * you meet its bar, who may take a seat) and the kit Pager on the server's cursor. A skeleton before page 1 lands,
- * Unavailable with Try again when it could not be read, "none" only on a read that succeeded. A card opens the course's
- * page.
+ * (the search first, on the title; Format as the quick row: Together, Alone, Just an assessment, each filtered in SQL so
+ * the page's meta holds; no count the read does not carry), cards (the title, how long, what it awards, whether you meet
+ * its bar, who may take a seat) and the kit Pager on the server's cursor. A skeleton before page 1 lands, Unavailable
+ * with Try again when it could not be read, "none" only on a read that succeeded. A card opens the course's page.
  */
 const SEARCH_DELAY_MS = 300;
 const statusOf = (err: unknown): number | null => {
@@ -56,7 +55,7 @@ export default function CataloguePage() {
 
     const rows = pages.rows;
     const failedFirst = pages.status === 'error' && rows.length === 0;
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every course." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all courses." : null;
     const filtered = isCatalogueFiltered(filter);
     const clearAll = () => { setTyped(''); setFilter(NO_CATALOGUE_FILTER); };
 
@@ -64,13 +63,13 @@ export default function CataloguePage() {
         <div className="flex flex-col gap-4" data-testid="academy-catalogue">
             <div className="flex flex-col gap-2">
                 <FilterBar
-                    label="Filter the catalogue"
+                    label="Filter catalogue"
                     search={{
-                        value: typed, onChange: setTyped, placeholder: 'Course title', label: 'Search the catalogue by course title',
+                        value: typed, onChange: setTyped, placeholder: 'Course title', label: 'Search catalogue by course title',
                         maxLength: CATALOGUE_SEARCH_MAX, invalid: typedProblem !== null, describedBy: problemId,
                     }}
                     quick={{
-                        label: 'How you take it',
+                        label: 'Format',
                         options: [
                             { key: 'all', label: 'All', count: null },
                             ...ACADEMY_DELIVERIES.map((d) => ({ key: d, label: DELIVERY_QUICK_WORDS[d], count: null })),
@@ -80,7 +79,7 @@ export default function CataloguePage() {
                         onChange: (k) => setFilter((f) => ({ ...f, delivery: isDeliveryChoice(k) ? k : 'all' })),
                         tone: 'accent',
                     }}
-                    count={{ shown: null, noun: 'courses', nounOne: 'course', order: 'A to Z', narrowedOnly: true }}
+                    count={{ shown: null, noun: 'courses', nounOne: 'course', order: 'Name A to Z', narrowedOnly: true }}
                     onClearAll={clearAll}
                 />
                 {typedProblem && <p id={problemId} role="alert" className="text-[12px] text-risk" data-testid="catalogue-search-problem">{typedProblem}</p>}
@@ -90,16 +89,16 @@ export default function CataloguePage() {
                 <div className="rounded-[11px] border border-line bg-panel">
                     {refusal
                         ? <p role="status" className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="catalogue-refused">{refusal}</p>
-                        : <AcademyUnavailable what="the catalogue" onRetry={pages.retry} data-testid="catalogue-unavailable" />}
+                        : <AcademyUnavailable what="catalogue" onRetry={pages.retry} data-testid="catalogue-unavailable" />}
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading the catalogue" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading catalogue" /></div>
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="catalogue-empty">
                     <i className="fa-solid fa-book-open-reader text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No courses match.' : 'No courses are published yet.'}
+                    {filtered ? 'No results' : 'No published courses'}
                 </p>
             )}
 

@@ -45,7 +45,7 @@ beforeEach(() => {
     });
 });
 const mount = () => render(<BillOfMaterialsDialog blueprint={BP} onClose={() => {}} />);
-const save = () => screen.getByRole('button', { name: 'Save the bill' });
+const save = () => screen.getByRole('button', { name: 'Save' });
 const qtyOf = (name: string) => within(screen.getAllByTestId('bill-line').find((l) => l.textContent?.includes(name)) as HTMLElement).getByRole('textbox');
 
 describe('the bill of materials editor: catalogue lines only', () => {
@@ -109,7 +109,7 @@ describe('the bill of materials editor: catalogue lines only', () => {
         await act(async () => { fireEvent.click(save()); });
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent('Not saved');
-        expect(alert).toHaveTextContent('This bill is frozen while a craft has materials asked for. It can change once that craft is finished.');
+        expect(alert).toHaveTextContent('This bill is locked while a craft has materials on request.');
         expect(h.addToast).not.toHaveBeenCalled();
         expect(screen.getAllByTestId('bill-line')).toHaveLength(STORED.length - 1);
     });

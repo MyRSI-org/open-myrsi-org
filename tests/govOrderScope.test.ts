@@ -62,7 +62,7 @@ describe('the create writer: the scope is an explicit choice', () => {
     it('naming neither everyone nor units is refused (400), never read as everyone; nothing is written', async () => {
         const e = await refusal(orders.createGovernmentOrder({ ...base, status: 'active' }, MINISTER, ORG));
         expect(e).toBeInstanceOf(RenderableDenial);
-        expect(e).toMatchObject({ clientCode: 'SCOPE_REQUIRED', httpStatus: 400, message: 'Choose who the order applies to: everyone, or named units.' });
+        expect(e).toMatchObject({ clientCode: 'SCOPE_REQUIRED', httpStatus: 400, message: 'Select who the order applies to: everyone or selected units.' });
         expect(h.db.writes()).toEqual([]);
     });
 
@@ -148,7 +148,7 @@ describe('the edit writer never widens a scope by accident', () => {
         // The unit's row was unlinked (a dead unit), so the draft names nothing.
         for (const r of scopeRows()) r.unit_id = null;
         const e = await refusal(orders.updateGovernmentOrder(id, { status: 'active' }, MINISTER, ORG));
-        expect(e).toMatchObject({ clientCode: 'SCOPE_REQUIRED', httpStatus: 409, message: 'Name the units this order applies to before you issue it.' });
+        expect(e).toMatchObject({ clientCode: 'SCOPE_REQUIRED', httpStatus: 409, message: 'Select the units this order applies to before issuing it.' });
         expect(orderById(id).status).toBe('draft');
     });
 

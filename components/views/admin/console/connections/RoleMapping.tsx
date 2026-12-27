@@ -41,7 +41,7 @@ export default function RoleMapping() {
         try {
             await syncDiscordRoles();
         } catch (e) {
-            setFetchError(refusalText(e, 'The server’s roles didn’t come back. Try again.'));
+            setFetchError(refusalText(e, 'Couldn’t load the server’s roles. Try again.'));
         } finally {
             setFetching(false);
         }
@@ -53,15 +53,15 @@ export default function RoleMapping() {
     return (
         <section aria-label="Discord roles" className="flex flex-col gap-3" data-testid="role-mapping">
             <div className="flex items-center gap-3">
-                <MonoLabel as="h2" size="xs" tone="accent" className="flex flex-1 items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Discord roles → this org</MonoLabel>
+                <MonoLabel as="h2" size="xs" tone="accent" className="flex flex-1 items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Role mapping</MonoLabel>
                 {syncedDiscordRoles.length > 0 && (
                     <MonoLabel size="xs" tone="dim" data-testid="mapped-count">{`${grouped(count)} mapped`}</MonoLabel>
                 )}
             </div>
             <p className="max-w-[640px] text-[13px] leading-[1.55] text-ink-2 text-pretty">
-                When someone’s rank or permission set changes here, the bot gives them the matching Discord role and takes the old one away.
-                A sync works the other way: the first mapped role a member holds sets their rank. A mapped permission set can only raise it.
-                {anyLocked && ' A role that hands out a permission set is changed only by someone holding admin:user:update_role.'}
+                Rank and permission set changes update the member’s Discord roles.
+                A sync sets rank from the first mapped role held, and can only raise a permission set.
+                {anyLocked && ' Changing a role that grants a permission set requires admin:user:update_role.'}
             </p>
             <div className="flex flex-wrap items-center gap-2">
                 <ActionButton variant="ghost" size="sm" loading={fetching} onClick={() => { void fetchRoles(); }} className="max-md:min-h-11" icon={<i className="fa-solid fa-rotate text-[11px]" aria-hidden="true" />}>
@@ -73,10 +73,10 @@ export default function RoleMapping() {
             </div>
             {fetchError && <p role="alert" className="text-[12.5px] text-risk">{fetchError}</p>}
             {syncedDiscordRoles.length === 0 ? (
-                <p className="text-[13px] text-mute" data-testid="no-roles">No roles fetched yet. Fetch your server’s roles to map them.</p>
+                <p className="text-[13px] text-mute" data-testid="no-roles">No roles fetched</p>
             ) : (
                 <div className="@container">
-                    <ul className="grid grid-cols-1 items-start gap-2 @min-[36rem]:grid-cols-2" aria-label="Discord roles and what they map to">
+                    <ul className="grid grid-cols-1 items-start gap-2 @min-[36rem]:grid-cols-2" aria-label="Role mapping">
                         {syncedDiscordRoles.map((role) => (
                             <MappingCard
                                 key={role.id}
@@ -122,7 +122,7 @@ function MappingCard({ role, ladder, sets, allRoles, rankId, setId, onSave }: {
         try {
             await onSave(role.id, nextRank, nextSet);
         } catch (e) {
-            setError(mappingRefusal(refusalText(e, 'That mapping was not saved. Try again.')));
+            setError(mappingRefusal(refusalText(e, 'Mapping not saved. Try again.')));
         } finally {
             setBusy(false);
         }
@@ -149,7 +149,7 @@ function MappingCard({ role, ladder, sets, allRoles, rankId, setId, onSave }: {
     return (
         <li className={cx('rounded-[10px] border bg-panel', open ? 'border-line-strong' : 'border-line')} data-testid={`mapping-${role.id}`}>
             {locked ? (
-                <div className="flex min-h-11 items-center gap-2.5 px-3.5 py-2.5 md:min-h-9 md:py-2" title="It hands out a permission set, so changing it needs admin:user:update_role.">
+                <div className="flex min-h-11 items-center gap-2.5 px-3.5 py-2.5 md:min-h-9 md:py-2" title="Grants a permission set. Changing it requires admin:user:update_role.">
                     {line}
                     <i className="fa-solid fa-lock flex-none text-[10px] text-faint" aria-hidden="true" />
                 </div>
@@ -179,7 +179,7 @@ function MappingCard({ role, ladder, sets, allRoles, rankId, setId, onSave }: {
                             <Select value={setId} disabled={busy} onChange={(e) => { void save(rankId, e.target.value); }}>
                                 <option value="">No set</option>
                                 {/* A set mapped before it was offered here (the Admin set): said as what is saved, never as "No set". */}
-                                {setId !== '' && !sets.some((r) => String(r.id) === setId) && <option value={setId} disabled>{setName ?? 'A set not offered here'}</option>}
+                                {setId !== '' && !sets.some((r) => String(r.id) === setId) && <option value={setId} disabled>{setName ?? 'Another set'}</option>}
                                 {sets.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
                             </Select>
                         </Field>

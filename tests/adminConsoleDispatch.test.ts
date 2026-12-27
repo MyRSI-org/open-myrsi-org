@@ -218,11 +218,16 @@ describe('named fields — the org and the caller are the server\'s', () => {
         expect(h.calls).toEqual([['answerSetupDecision', [ORG, { id: 6, permissions: ['admin:config:features'] }, 'roles.emergency_senders']]]);
     });
 
-    it('the reorders: the ids and the parent, nothing else', async () => {
+    it('the reorders: the ids, the order they were made from and the parent, nothing else', async () => {
         h.user = member(['admin:config:ranks', 'admin:config:units']);
         await dispatch('admin:reorder_ranks', { ...forged, ids: [23, 21, 22], parentId: 5 });
         await dispatch('admin:reorder_units', { ...forged, ids: [33, 32], parentId: 31 });
-        expect(h.calls).toEqual([['reorderRanks', [ORG, [23, 21, 22]]], ['reorderUnits', [ORG, [33, 32], 31]]]);
+        // An older page sends no `baseIds`: nothing is compared.
+        expect(h.calls).toEqual([['reorderRanks', [ORG, [23, 21, 22], undefined]], ['reorderUnits', [ORG, [33, 32], 31, undefined]]]);
+        h.calls.length = 0;
+        await dispatch('admin:reorder_ranks', { ...forged, ids: [23, 21, 22], baseIds: [21, 22, 23] });
+        await dispatch('admin:reorder_units', { ...forged, ids: [33, 32], baseIds: [32, 33], parentId: 31 });
+        expect(h.calls).toEqual([['reorderRanks', [ORG, [23, 21, 22], [21, 22, 23]]], ['reorderUnits', [ORG, [33, 32], 31, [32, 33]]]]);
     });
 });
 
@@ -236,8 +241,12 @@ describe('a malformed field is 400 with the writer\'s words, and no audit line',
         ['admin:preview_position_requirements', 'hr:manage:positions', { positionId: 61, proposed: { unitId: -1 } }, 'That unit is not in this organization.'],
         ['admin:reorder_ranks', 'admin:config:ranks', { ids: [21, 21] }, 'The new order names a rank twice.'],
         ['admin:reorder_units', 'admin:config:units', { ids: [32], parentId: 'top' }, 'That unit is not in this organization.'],
-        ['admin:data_purge_preview', 'admin:data:purge', { target: 'users', olderThanDays: 90 }, 'Choose what to delete.'],
-        ['admin:data_purge', 'admin:data:purge', { target: 'requests', olderThanDays: 0, phrase: 'PURGE 9 REQUESTS' }, 'Choose how old: 30, 90, 180, 365 or 730 days.'],
+        ...[null, [], 'all', { 0: 21 }, ['21'], [21, 21], [21.5], [-1], [2 ** 60], [Number.NaN], [[21]], Array.from({ length: 501 }, (_, i) => i + 1)].flatMap((baseIds) => [
+            ['admin:reorder_ranks', 'admin:config:ranks', { ids: [21], baseIds }, 'The order of ranks this move was made from is not one. Reload and try again.'],
+            ['admin:reorder_units', 'admin:config:units', { ids: [32], baseIds }, 'The order of units this move was made from is not one. Reload and try again.'],
+        ] as const),
+        ['admin:data_purge_preview', 'admin:data:purge', { target: 'users', olderThanDays: 90 }, 'Select what to delete.'],
+        ['admin:data_purge', 'admin:data:purge', { target: 'requests', olderThanDays: 0, phrase: 'PURGE 9 REQUESTS' }, 'Select an age: 30, 90, 180, 365 or 730 days.'],
         ['admin:answer_setup', 'admin:config:features', { key: 'Bad Key' }, 'That is not on the set-up list.'],
     ];
     it.each(BAD)('%s %j', async (action, permission, payload, words) => {

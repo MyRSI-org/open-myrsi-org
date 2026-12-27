@@ -59,7 +59,7 @@ export function SeatMenu({ seats, label, text, busy, onPick, quiet = false }: {
             ))}
         >
             <ul className="flex max-h-72 flex-col overflow-y-auto">
-                {seats.length === 0 && <li className="px-2 py-2 text-[12px] text-dim">No open seats.</li>}
+                {seats.length === 0 && <li className="px-2 py-2 text-[12px] text-dim">No open seats</li>}
                 {seats.map((s) => (
                     <li key={s.slot.id}>
                         <button
@@ -70,7 +70,7 @@ export function SeatMenu({ seats, label, text, busy, onPick, quiet = false }: {
                         >
                             <i className="fa-solid fa-chair text-[10px] text-ok" aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">{s.where}</span>
-                            {s.askFirst && <i className="fa-solid fa-lock text-[9px] text-faint" aria-label="Ask first" />}
+                            {s.askFirst && <i className="fa-solid fa-lock text-[9px] text-faint" aria-label="Approval required" />}
                             {s.capacity > 1 && <span className="shrink-0 font-mono text-[10px] text-dim">{s.open} open</span>}
                         </button>
                     </li>
@@ -270,7 +270,7 @@ export default function AddPeople({ operation, seat = null, onClose }: {
 
     // 'Seat someone: Seat 2 · Scanner on Nightjar' (a seat of its own is named by its element).
     const elementLabel = here && here.where !== here.label ? here.where.slice(0, here.where.length - here.label.length - 3) : null;
-    const title = here ? `Seat someone: ${elementLabel ? `${here.label} on ${elementLabel}` : here.where}` : 'Add people';
+    const title = here ? `Assign seat: ${elementLabel ? `${here.label} on ${elementLabel}` : here.where}` : 'Add people';
     const full = !!here && here.open === 0;
     const doneCount = new Set([...Object.keys(done), ...[...paint.pending.keys()].map((k) => k.slice(4))]).size;
     // The org's roster could not be read: nobody to offer is not "everyone is on it".
@@ -287,7 +287,7 @@ export default function AddPeople({ operation, seat = null, onClose }: {
         >
             <div className="flex min-h-0 flex-col gap-3" data-testid="add-people" data-seat={here?.slot.id}>
                 <TextInput ref={searchRef} type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Name, rank or unit"
-                    aria-label="Find a member" autoComplete="off" />
+                    aria-label="Search members" autoComplete="off" />
                 {(unitChoices.length > 0 || rankChoices.length > 0 || (narrowed && addable.length > 1) || batch) && (
                     <div className="flex flex-wrap items-center gap-2" data-testid="add-people-filters">
                         {unitChoices.length > 0 && (
@@ -312,12 +312,12 @@ export default function AddPeople({ operation, seat = null, onClose }: {
                 )}
                 <ul className="flex max-h-[min(56dvh,460px)] flex-col overflow-y-auto overscroll-contain rounded-[11px] border border-line bg-ground" aria-label="Members">
                     <EligibleStatus view={eligible.view} onRetry={eligible.ask}
-                        checking={seat ? 'Checking who can sit here' : 'Checking who can join'}
-                        failed={seat ? "Couldn't check who can sit here." : "Couldn't check who can join."} />
-                    {full && <li className="px-3 py-3 text-[12.5px] font-semibold text-ink-2" role="status" data-testid="add-people-full">This seat is full.</li>}
+                        checking="Loading eligible members"
+                        failed="Couldn't load eligible members" />
+                    {full && <li className="px-3 py-3 text-[12.5px] font-semibold text-ink-2" role="status" data-testid="add-people-full">Seat taken</li>}
                     {allowed !== null && shown.length === 0 && !full && (
                         <li className="px-3 py-3 text-[12.5px] text-dim">
-                            {narrowed ? 'Nobody matches.' : membersUnread ? "Couldn't read the members." : here ? 'Nobody else can sit here.' : 'Everyone who can join is on it.'}
+                            {narrowed ? 'No results' : membersUnread ? "Couldn't load the members" : here ? 'No eligible members' : 'All eligible members added'}
                         </li>
                     )}
                     {/* A row this picker just seated stays with its outcome when that filled the seat. */}
@@ -325,7 +325,7 @@ export default function AddPeople({ operation, seat = null, onClose }: {
                         const outcome = outcomeOf(c.id);
                         // Just added (on it, no seat yet): the seat stays one click away on the same row.
                         const seatAfter = outcome === 'Added' && seatsOpen;
-                        const meta = c.onRoster ? (c.seatWhere ?? 'On it, no seat') : c.standing;
+                        const meta = c.onRoster ? (c.seatWhere ?? 'On the roster, no seat') : c.standing;
                         return (
                             <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-2 px-3 py-2.5 last:border-b-0" data-testid="add-people-row">
                                 <MemberChip userId={c.id} person={{ id: c.id, name: c.name, avatarUrl: c.avatarUrl }} density="row" link="none" meta={meta ?? undefined} className="min-w-0 flex-1 basis-[180px]" />
@@ -334,11 +334,11 @@ export default function AddPeople({ operation, seat = null, onClose }: {
                                         <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ok motion-safe:animate-rise" role="status">
                                             <i className="fa-solid fa-check text-[10px]" aria-hidden="true" />{outcome}
                                         </span>
-                                        {seatAfter && <SeatMenu seats={model.openSeats} label={`Seat ${c.name}`} text="Seat" onPick={(cell) => { void seatIn(c, cell); }} />}
+                                        {seatAfter && <SeatMenu seats={model.openSeats} label={`Assign seat to ${c.name}`} text="Assign" onPick={(cell) => { void seatIn(c, cell); }} />}
                                     </span>
                                 ) : here ? (
-                                    <ActionButton size="sm" onClick={() => { void seatIn(c, here); }} aria-label={`${c.seatWhere ? 'Move' : 'Seat'} ${c.name} here`}>
-                                        {c.seatWhere ? 'Move here' : 'Seat here'}
+                                    <ActionButton size="sm" onClick={() => { void seatIn(c, here); }} aria-label={`${c.seatWhere ? 'Move' : 'Assign'} ${c.name} here`}>
+                                        {c.seatWhere ? 'Move here' : 'Assign here'}
                                     </ActionButton>
                                 ) : (
                                     <span className="flex items-center gap-1.5">
@@ -348,7 +348,7 @@ export default function AddPeople({ operation, seat = null, onClose }: {
                                                 Add
                                             </ActionButton>
                                         )}
-                                        {seatsOpen && <SeatMenu seats={model.openSeats} label={`Seat ${c.name}`} text={c.onRoster ? 'Seat' : 'Add to a seat'} onPick={(cell) => { void seatIn(c, cell); }} />}
+                                        {seatsOpen && <SeatMenu seats={model.openSeats} label={`Assign seat to ${c.name}`} text={c.onRoster ? 'Assign' : 'Assign seat'} onPick={(cell) => { void seatIn(c, cell); }} />}
                                     </span>
                                 )}
                                 {refused[c.id] && <p role="alert" className="basis-full text-[12px] text-risk">{refused[c.id]}</p>}
@@ -356,7 +356,7 @@ export default function AddPeople({ operation, seat = null, onClose }: {
                         );
                     })}
                     {!full && unshown > 0 && (
-                        <li className="px-3 py-2.5 text-[12px] text-faint">{unshown} more. Find them by name, unit or rank.</li>
+                        <li className="px-3 py-2.5 text-[12px] text-faint">{unshown} more. Search by name, unit or rank.</li>
                     )}
                 </ul>
                 {doneCount > 0 && (

@@ -10,7 +10,7 @@ import type { SearchHit } from '../../../../lib/search/kinds';
 // One result row: 66 px on one column, the module's own glyph and hue, the record's own status colour, never a search
 // colour. The whole row opens the record; a row the viewer cannot open is text. On a phone: 56 px, two lines, the desk's
 // third column of detail (the status or handle word) dropped whole, the date at the end of the second line, and a chevron
-// on a row that opens. Every row can say why it is where it is, on demand: "Show me why" beside it opens one line.
+// on a row that opens. Every row can say why it is where it is, on demand: "Match details" beside it opens one line.
 // =============================================================================
 
 export interface SearchRowProps {
@@ -42,18 +42,18 @@ const TONE_TEXT: Readonly<Record<StatusTone, string>> = {
 /** A status word in its registered tone ("Completed" ok, "Failed" risk). */
 const statusClass = (word: string): string => TONE_TEXT[resolveStatus(word).tone];
 
-/** "Show me why" (27j): the row's place in words, one line, in the kit Popover beside the row. */
+/** "Match details" (27j): the row's place in words, one line, in the kit Popover beside the row. */
 function WhyHere({ why }: { why: string }) {
     return (
         <Popover
-            label="Why this row is here"
+            label="Match details"
             placement="bottom-end"
             className="w-64"
             trigger={(props) => (
                 <button
                     type="button"
                     {...props}
-                    aria-label="Show me why"
+                    aria-label="Match details"
                     data-search-why=""
                     className="flex w-9 shrink-0 items-center justify-center text-faint transition-colors duration-150 hover:text-accent outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-line"
                 >

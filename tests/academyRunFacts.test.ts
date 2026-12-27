@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe('the answer: the member\'s own, before the run starts', () => {
-    it('"I\'ll be there" and "Can\'t make it" are written to their own enrolment, and can change', async () => {
+    it('"Attending" and "Not attending" are written to their own enrolment, and can change', async () => {
         await confirmAttendance(ORG, S1, U.student, 'yes');
         expect(enr('e1')).toMatchObject({ rsvp: 'yes' });
         expect(typeof enr('e1').rsvp_at).toBe('string');

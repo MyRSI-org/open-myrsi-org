@@ -30,7 +30,7 @@ const LocationInput = (await import('../components/ui/LocationInput')).default;
 const row = (path: string | null, name: string, id = 1) => ({ id, name, path });
 const DEBOUNCE = 300;
 
-const Harness: React.FC<{ onChange?: (v: string) => void; label?: string; ariaLabel?: string }> = ({ onChange, label = 'Where are you?', ariaLabel }) => {
+const Harness: React.FC<{ onChange?: (v: string) => void; label?: string; ariaLabel?: string }> = ({ onChange, label = 'Location', ariaLabel }) => {
     const [value, setValue] = React.useState('');
     const change = (v: string) => { setValue(v); onChange?.(v); };
     return ariaLabel
@@ -99,9 +99,9 @@ describe('the kit chrome', () => {
 describe('the accessible name', () => {
     it('is the Field\'s label: the label points at the input and the input is the combobox', () => {
         render(<Harness />);
-        const input = screen.getByLabelText('Where are you?');
+        const input = screen.getByLabelText('Location');
         expect(input).toBe(box());
-        expect(screen.getByText('Where are you?')).toHaveAttribute('for', input.id);
+        expect(screen.getByText('Location')).toHaveAttribute('for', input.id);
         expect(input).toHaveAttribute('aria-autocomplete', 'list');
         expect(input).toHaveAttribute('aria-expanded', 'false');
         expect(input).toBeRequired();

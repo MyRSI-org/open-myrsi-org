@@ -43,7 +43,7 @@ export default function CaseScreening({ handle, find }: CaseScreeningProps) {
                     <ActionButton variant="link" size="sm" onClick={() => setNonce((n) => n + 1)}>Try again</ActionButton>
                 </p>
             )}
-            {now.status === 'none' && <p className="text-[12.5px] text-mute" data-testid="case-screening-none">{`Nothing on file under ${handle}.`}</p>}
+            {now.status === 'none' && <p className="text-[12.5px] text-mute" data-testid="case-screening-none">{`No Intelligence records for ${handle}.`}</p>}
             {now.status === 'found' && (
                 <div className="flex flex-wrap items-center justify-between gap-3" data-testid="case-screening-found">
                     <IntelSubjectChip

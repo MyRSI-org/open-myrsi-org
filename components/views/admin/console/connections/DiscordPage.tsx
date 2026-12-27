@@ -61,13 +61,13 @@ export default function DiscordPage({ page }: ConsolePageRenderProps) {
     const save = (key: TenantWritableDiscordKey, value: string) => updateDiscordConfig({ [key]: value });
 
     const identity = (() => {
-        if (!canDiscord) return 'The Discord invite your clients are sent to.';
+        if (!canDiscord) return 'Discord invite for clients';
         if (channels.status === 'error') return <ConsoleUnavailable compact onRetry={recheck} />;
         if (result === null) return <SkeletonBar className="mt-1 h-4 w-72" />;
-        const lead = 'Posts org activity into your server and keeps Discord roles in step with ranks.';
-        if (botNotSetUp(result)) return `${lead} No bot is in your server yet. Someone with the Admin role adds its keys below.`;
-        if (!botConnected(result)) return `${lead} The bot didn’t answer: ${result.error}`;
-        const reach = ` · the bot can post to ${grouped(postable.length)} ${postable.length === 1 ? 'channel' : 'channels'}.`;
+        const lead = 'Posts alerts to your server and syncs roles with ranks.';
+        if (botNotSetUp(result)) return `${lead} No bot in your server. Someone with the Admin role adds its keys below.`;
+        if (!botConnected(result)) return `${lead} No answer from the bot: ${result.error}`;
+        const reach = ` · can post to ${grouped(postable.length)} ${postable.length === 1 ? 'channel' : 'channels'}.`;
         // 1j: the server's name carries the line's weight.
         return result.guildName
             ? <>{`${lead} Connected to `}<strong className="font-semibold text-ink">{result.guildName}</strong>{reach}</>
@@ -117,17 +117,17 @@ export default function DiscordPage({ page }: ConsolePageRenderProps) {
                     </Banner>
                 )}
 
-                {canDiscord && <section aria-label="Where things get posted" className="flex flex-col gap-1" data-testid="routing">
-                    <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Where things get posted</MonoLabel>
+                {canDiscord && <section aria-label="Alert channels" className="flex flex-col gap-1" data-testid="routing">
+                    <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Alert channels</MonoLabel>
                     {channels.status === 'error' ? (
                         <ConsoleUnavailable onRetry={recheck} />
                     ) : result === null ? (
                         <ConsoleSkeleton rows={5} className="py-3" />
                     ) : botNotSetUp(result) ? (
-                        <p className="py-3 text-[13px] leading-[1.55] text-mute">Alerts can be routed once the bot is in your server.</p>
+                        <p className="py-3 text-[13px] leading-[1.55] text-mute">Connect the Discord bot to route alerts.</p>
                     ) : (
                         <RouteRows
-                            label="Where each alert is posted"
+                            label="Alert channels"
                             views={views}
                             channels={postable}
                             mode={botConnected(result) ? 'select' : 'input'}
@@ -143,14 +143,14 @@ export default function DiscordPage({ page }: ConsolePageRenderProps) {
                 {/* The org's channel for each kind of notice (the notice group of ALERT_ROUTES). Drawn once the routing
                        above draws its rows; the emergency message keeps its own route above, and its row here goes there.  */}
                 {canDiscord && channels.status === 'ok' && result !== null && !botNotSetUp(result) && (
-                    <section aria-label="Notices by kind" className="flex flex-col gap-1" data-testid="notice-routing">
-                        <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Notices by kind</MonoLabel>
+                    <section aria-label="Notice channels" className="flex flex-col gap-1" data-testid="notice-routing">
+                        <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Notice channels</MonoLabel>
                         <p className="pt-1.5 text-[12.5px] leading-[1.55] text-mute text-pretty">
-                            A notice sent to a group posts its title and a link, nobody mentioned, at most once an hour from the same place. Members choose for themselves what reaches them.
+                            Group notices post a title and link, without mentions, at most once an hour per source.
                         </p>
                         <EmergencyNoticeRow views={views} channels={postable} listed={botConnected(result)} onGo={() => goTo('eam')} />
                         <RouteRows
-                            label="Where each kind of notice is posted"
+                            label="Notice channels"
                             views={noticeViews}
                             channels={postable}
                             mode={botConnected(result) ? 'select' : 'input'}
@@ -191,14 +191,14 @@ function EmergencyNoticeRow({ views, channels, listed, onGo }: {
             <div className="min-w-0 flex-1 basis-[240px]">
                 <span className="text-[13.5px] font-semibold leading-[1.3] text-ink">{NOTIFICATION_CATEGORY_LABELS.emergency}</span>
                 <p className="mt-1 text-[12px] leading-[1.45] text-mute text-pretty" data-testid="notice-emergency-words">
-                    {own === '' ? 'Posted in full to the emergency message’s own channel once it has one.' : 'Always posted in full to the emergency message’s own channel.'}
+                    {own === '' ? 'Uses the emergency message channel (not set)' : 'Uses the emergency message channel'}
                 </p>
             </div>
             {/* 1j's set value that is not edited here (its "Not posted" box): the emergency route's channel, going up to it. */}
             <button
                 type="button"
                 onClick={onGo}
-                aria-label="Change the emergency message’s channel"
+                aria-label="Change emergency message channel"
                 className="flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-line px-3 py-[11px] text-left transition-[border-color,box-shadow] duration-150 outline-hidden hover:border-accent-line focus-visible:border-accent-line focus-visible:ring-3 focus-visible:ring-accent-soft sm:w-[228px]"
             >
                 <span className={own === '' ? 'text-[13px] leading-[1.5] text-faint' : 'truncate font-mono text-[13px] leading-[1.5] text-ink'} data-testid="notice-emergency-channel">{where}</span>
@@ -229,7 +229,7 @@ function RepairRow({ routeKey, routeName, channels, onSave }: {
         try {
             await onSave(routeKey, to);
         } catch (e) {
-            setError(refusalText(e, 'It was not changed. Try again.'));
+            setError(refusalText(e, 'Not changed. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -244,7 +244,7 @@ function RepairRow({ routeKey, routeName, channels, onSave }: {
                 </Select>
             </span>
             <ActionButton variant="danger" size="sm" onClick={() => { void repair(); }} disabled={!to} loading={busy} className="max-md:min-h-11">Repair</ActionButton>
-            <span className="text-[12px] text-dim">Posts missed meanwhile aren’t sent again.</span>
+            <span className="text-[12px] text-dim">Missed posts are not resent.</span>
             {error && <span role="alert" className="basis-full text-[12px] text-risk">{error}</span>}
         </div>
     );

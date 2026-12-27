@@ -62,6 +62,8 @@ export const UNDO_CHANGED_WORDS = 'This changed on Branding after the move. Set 
 export const UNDO_FIELD_WORDS = 'That is not a change the move made.';
 
 const SAVE_TRIES = 3;
+/** How often a copy is judged and written while other saves or decisions of the same org land, before the caller is told it is behind. */
+const COPY_TRIES = 12;
 const PAIR_PAGE = 500;
 const PAIR_PAGES_MAX = 200;
 
@@ -122,9 +124,10 @@ export async function writeSettingsBlobAtRev(
 /** org_directory_profiles as the copy and `branding_face` read it. */
 interface ProfileFaceRow extends Partial<Record<keyof DirectoryCopy, unknown>> {
     is_listed: boolean | null;
+    updated_at: string | null;
     accepts_diplomatic_messages: boolean | null;
 }
-const PROFILE_FACE_COLS = 'is_listed, accepts_diplomatic_messages, display_name, description, logo_url, banner_url, focus_areas, recruitment_status, discord_invite_url, rsi_org_url';
+const PROFILE_FACE_COLS = 'is_listed, updated_at, accepts_diplomatic_messages, display_name, description, logo_url, banner_url, focus_areas, recruitment_status, discord_invite_url, rsi_org_url';
 
 async function readProfileFace(organizationId: string): Promise<ProfileFaceRow | null> {
     const { data, error } = await supabase.from('org_directory_profiles').select(PROFILE_FACE_COLS)
@@ -206,39 +209,45 @@ export async function assertBrandingMoved(organizationId: string): Promise<void>
 // ── Other orgs' copy ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Write other orgs' copy (org_directory_profiles' identity columns) from the blobs as STORED: only the columns that differ,
- * or, with no row, an unlisted row (a 23505 race re-reads and updates). Never the two switches or the typed count. Refused
- * while the move has not recorded an existing profile. Answers whether anything changed.
+ * Write other orgs' copy (org_directory_profiles' identity columns) from the blobs as STORED: nothing when no column differs,
+ * or, with no row, an unlisted row (a 23505 race is judged again as it stands). Never the two switches or the typed count. Refused
+ * while the move has not recorded an existing profile. Two saves at once: every column goes in one write, over
+ * the row as it was read and no other, everything is read again for each try, and a write is followed by one more look, so the copy
+ * that stays was judged by what is stored. Reads the row first, the settings last: a write that lands over that
+ * row is never older than the row. Answers whether anything others see changed; throws when it never came to rest.
  */
 export async function syncDirectoryCopy(organizationId: string): Promise<boolean> {
     requireOrg('syncDirectoryCopy', organizationId);
-    const [settings, row] = await Promise.all([readBrandSettings(organizationId), readProfileFace(organizationId)]);
-    if (row && settings.move?.state !== 'moved') throw conflict(BRAND_MOVING_WORDS, organizationId, 'BRANDING_MOVING');
-    const copy = directoryCopyOf(identityOf(settings.branding, settings.page));
-    if (!row) {
-        const { error } = await supabase.from('org_directory_profiles').insert({
-            organization_id: organizationId,
-            ...copy,
-            is_listed: false,
-            updated_at: new Date().toISOString(),
-        });
-        if (!error) return true;
-        if ((error as { code?: string }).code !== '23505') handleSupabaseError({ error, message: 'Failed to update the directory profile' });
-        // Another first write landed between the read and the insert: update that row instead.
-        return updateCopy(organizationId, copy, await readProfileFace(organizationId));
+    let changed = false;
+    for (let i = 0; i < COPY_TRIES; i += 1) {
+        const row = await readProfileFace(organizationId);
+        const settings = await readBrandSettings(organizationId);
+        if (row && settings.move?.state !== 'moved') throw conflict(BRAND_MOVING_WORDS, organizationId, 'BRANDING_MOVING');
+        const copy = directoryCopyOf(identityOf(settings.branding, settings.page));
+        if (!row) {
+            const { error } = await supabase.from('org_directory_profiles')
+                .insert({ organization_id: organizationId, ...copy, is_listed: false, updated_at: new Date().toISOString() });
+            if (error && (error as { code?: string }).code !== '23505') handleSupabaseError({ error, message: 'Failed to update the directory profile' });
+            changed = changed || !error;
+            continue;
+        }
+        const wrote = await updateCopy(organizationId, copy, row);
+        if (wrote === 'nothing') return changed;
+        changed = changed || wrote === 'seen';
     }
-    return updateCopy(organizationId, copy, row);
+    throw new Error('The directory profile changed at every try');
 }
 
-async function updateCopy(organizationId: string, copy: DirectoryCopy, row: ProfileFaceRow | null): Promise<boolean> {
-    if (!row) throw new Error('Failed to update the directory profile');
+/** The whole copy, over the row as it was read. `lost`: the row moved meanwhile and nothing was written. */
+async function updateCopy(organizationId: string, copy: DirectoryCopy, row: ProfileFaceRow): Promise<'nothing' | 'seen' | 'lost'> {
     const differing = copyDifferences(row, copy);
-    if (differing.length === 0) return false;
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    for (const col of differing) patch[col] = copy[col];
-    const { error } = await supabase.from('org_directory_profiles').update(patch).eq('organization_id', organizationId);
+    if (differing.length === 0) return 'nothing';
+    // Always later than the stamp it replaces, so no two states of the row share one.
+    const at = new Date(Math.max(Date.now(), row.updated_at === null ? 0 : Date.parse(row.updated_at) + 1)).toISOString();
+    const write = supabase.from('org_directory_profiles').update({ ...copy, updated_at: at }).eq('organization_id', organizationId);
+    const { data, error } = await (row.updated_at === null ? write.is('updated_at', null) : write.eq('updated_at', row.updated_at)).select('organization_id');
     handleSupabaseError({ error, message: 'Failed to update the directory profile' });
-    return true;
+    return (data ?? []).length > 0 ? 'seen' : 'lost';
 }
 
 /**
@@ -504,7 +513,7 @@ export async function saveBrandIdentity(organizationId: string, patchIn: unknown
     } catch (err) {
         log.warn('branding: the identity saved, other orgs\' copy did not', { organizationId, code: (err as { code?: unknown } | null)?.code ?? null });
         await afterBrandingWrite(organizationId, { partners: false });
-        throw new WroteThenFailed('Saved. Partner orgs still see the old card. Update their copy on Identity.', 'BRANDING_COPY_BEHIND');
+        throw new WroteThenFailed('Saved. Partner orgs still see the old card. Press Update on Identity.', 'BRANDING_COPY_BEHIND');
     }
     await afterBrandingWrite(organizationId, { partners: copyChanged });
     return { ok: true, copyChanged };
@@ -664,12 +673,6 @@ function oldOut(field: UndoableField, old: MoveValue): MoveValue {
     return old;
 }
 
-/**
- * `branding_face` (admin:config:branding; Client-refused by role id): the listing state Branding shows beside its own
- * switches, the roster's count, whether other orgs' copy is behind, and the move's notice while it is open. No code (our
- * code as partners see it comes from a probe over every profile, which would be an oracle here; the screens say it from
- * partnerCodeOf). Strict: a failed read throws, never a confident empty.
- */
 export async function readBrandingFace(organizationId: string): Promise<BrandingFace> {
     requireOrg('readBrandingFace', organizationId);
     const orgRead = async () => {

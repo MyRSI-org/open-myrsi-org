@@ -299,9 +299,9 @@ describe('Crews: the crews on duty', () => {
         h.myShift = MY_SHIFT;
         h.shifts = [...h.shifts, MY_SHIFT];
         render(<DispatchCenterView />);
-        expect(crewsTab()).toHaveTextContent('Crews couldn\'t be read.');
+        expect(crewsTab()).toHaveTextContent('Couldn\'t load crews');
         expect(crewsTab()).not.toHaveTextContent('No crews on duty');
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         await act(async () => { fireEvent.click(within(crewsTab()).getByRole('button', { name: /Try again/ })); });
         expect(h.refreshDuty).toHaveBeenCalled();
     });
@@ -310,7 +310,7 @@ describe('Crews: the crews on duty', () => {
         render(<DispatchCenterView />);
         h.confirm.mockResolvedValueOnce(false);
         await act(async () => { fireEvent.click(within(crewCard('el-r1')).getByRole('button', { name: 'Stand down Rescue 1' })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Stand down Rescue 1?', message: 'Everyone in it stays on duty and is told.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Stand down Rescue 1?', message: 'Members stay on duty and are notified.' }));
         expect(h.standDownCrewAsOfficer).not.toHaveBeenCalled();
         await act(async () => { fireEvent.click(within(crewCard('el-r1')).getByRole('button', { name: 'Stand down Rescue 1' })); });
         expect(h.standDownCrewAsOfficer).toHaveBeenCalledTimes(1);
@@ -322,7 +322,7 @@ describe('Crews: the crews on duty', () => {
         h.standDownCrewAsOfficer.mockRejectedValueOnce(new Error('That crew has already stood down.'));
         render(<DispatchCenterView />);
         await act(async () => { fireEvent.click(within(crewCard('el-r1')).getByRole('button', { name: 'Stand down Rescue 1' })); });
-        expect(h.addToast).toHaveBeenCalledWith('The crew did not stand down', null, '', expect.objectContaining({ variant: 'error', description: 'That crew has already stood down.' }));
+        expect(h.addToast).toHaveBeenCalledWith('Crew not stood down', null, '', expect.objectContaining({ variant: 'error', description: 'That crew has already stood down.' }));
     });
 
     it('on the crew the viewer leads, Stand down is the lead\'s own act', async () => {
@@ -331,7 +331,7 @@ describe('Crews: the crews on duty', () => {
         h.elements = [crew({ members: [seat('s-me', { seat: 'pilot', isLead: true }), seat('s-b')] })];
         render(<DispatchCenterView />);
         await act(async () => { fireEvent.click(within(crewCard('el-r1')).getByRole('button', { name: 'Stand down Rescue 1' })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Everyone in it stays on duty.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Members stay on duty.' }));
         expect(h.standDownCrew).toHaveBeenCalledWith('el-r1');
         expect(h.standDownCrewAsOfficer).not.toHaveBeenCalled();
     });
@@ -342,8 +342,8 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
 
     it('off duty: said in words, and no Form a crew or Join is drawn', () => {
         render(<DispatchCenterView />);
-        expect(screen.getByTestId('dispatch-crews-off-duty')).toHaveTextContent('Go on duty to form or join a crew.');
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.getByTestId('dispatch-crews-off-duty')).toHaveTextContent('Go on duty to join a crew');
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Join / })).toBeNull();
     });
 
@@ -353,7 +353,7 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
         h.shifts = [...h.shifts, MY_SHIFT];
         render(<DispatchCenterView />);
         expect(screen.queryByTestId('dispatch-own-crew')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Join / })).toBeNull();
         // The officer's act stays.
         expect(within(crewCard('el-r1')).getByRole('button', { name: 'Stand down Rescue 1' })).toBeInTheDocument();
@@ -365,7 +365,7 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
         h.elements = [...h.elements, solo('s-me')];
         render(<DispatchCenterView />);
         expect(screen.queryByTestId('dispatch-crews-off-duty')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Form a crew' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Form crew' }));
         const form = screen.getByTestId('duty-form-crew');
         fireEvent.change(within(form).getByLabelText('Callsign'), { target: { value: 'Rescue 2' } });
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Go' })); });
@@ -378,14 +378,14 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
     });
 
     it('a refused form is a toast in the server\'s words, as the header says it', async () => {
-        h.formCrew.mockRejectedValueOnce(new Error('This org does not run crews.'));
+        h.formCrew.mockRejectedValueOnce(new Error('Crews are off in this org.'));
         h.myShift = MY_SHIFT;
         h.shifts = [...h.shifts, MY_SHIFT];
         render(<DispatchCenterView />);
-        fireEvent.click(screen.getByRole('button', { name: 'Form a crew' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Form crew' }));
         fireEvent.change(screen.getByLabelText('Callsign'), { target: { value: 'Rescue 2' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Go' })); });
-        expect(h.addToast).toHaveBeenCalledWith('Duty was not changed', null, '', expect.objectContaining({ variant: 'error', description: 'This org does not run crews.' }));
+        expect(h.addToast).toHaveBeenCalledWith('Duty not changed', null, '', expect.objectContaining({ variant: 'error', description: 'Crews are off in this org.' }));
     });
 
     it('crewed: Leave, and no Form a crew or Join', async () => {
@@ -395,7 +395,7 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
         render(<DispatchCenterView />);
         const mine = screen.getByTestId('duty-my-crew');
         expect(mine).toHaveTextContent('Rescue 1');
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Join / })).toBeNull();
         await act(async () => { fireEvent.click(within(mine).getByRole('button', { name: 'Leave' })); });
         expect(h.leaveCrew).toHaveBeenCalledTimes(1);
@@ -407,7 +407,7 @@ describe('Crews: the viewer\'s own crew acts (the header\'s CrewBranch)', () => 
         h.shifts = [...h.shifts, lapsed];
         render(<DispatchCenterView />);
         expect(screen.getByTestId('dispatch-crews-off-duty')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
     });
 });
 

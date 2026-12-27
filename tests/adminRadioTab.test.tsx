@@ -74,7 +74,7 @@ afterEach(() => cleanup());
 const LAZY = { timeout: 15_000 };
 /** Open the console on Connections › Radio and wait for its lazy chunk: resolves to the page's own root. */
 const openRadio = async () => {
-    const link = await screen.findByRole('button', { name: /open comms › nets/i }, LAZY);
+    const link = await screen.findByRole('button', { name: /^comms › nets$/i }, LAZY);
     return link.closest('[data-console-page="connections.radio"]') as HTMLElement;
 };
 const rail = () => screen.getByRole('navigation', { name: 'Admin console' });
@@ -136,7 +136,7 @@ describe('Admin › Radio — what is left', () => {
     it('its link opens OPERATE › Comms on the Nets section', async () => {
         render(<AdminPanelView />);
         await openRadio();
-        fireEvent.click(screen.getByRole('button', { name: /open comms › nets/i }));
+        fireEvent.click(screen.getByRole('button', { name: /^comms › nets$/i }));
         expect(localStorage.getItem(COMMS_SECTION_KEY)).toBe(JSON.stringify('nets'));
         expect(h.setActiveView).toHaveBeenCalledWith('radio-control');
     });
@@ -144,12 +144,12 @@ describe('Admin › Radio — what is left', () => {
     it('says whether LiveKit is set up, and never shows a key', async () => {
         render(<AdminPanelView />);
         await openRadio();
-        expect(screen.getByTestId('radio-livekit-ready')).toHaveTextContent('LiveKit is set up.');
+        expect(screen.getByTestId('radio-livekit-ready')).toHaveTextContent('LiveKit connected');
         cleanup();
         h.configured = false;
         render(<AdminPanelView />);
         await openRadio();
-        expect(screen.getByTestId('radio-livekit-missing')).toHaveTextContent("LiveKit isn't set up.");
+        expect(screen.getByTestId('radio-livekit-missing')).toHaveTextContent("LiveKit not set up");
         expect(screen.queryByLabelText(/key|secret/i)).toBeNull();
     });
 });
@@ -168,12 +168,12 @@ describe("Admin › Radio — the org's default push-to-talk key", () => {
         render(<AdminPanelView />);
         await openRadio();
         fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-        expect(screen.getByText('Press the key you want')).toBeInTheDocument();
+        expect(screen.getByText('Press a key')).toBeInTheDocument();
         fireEvent.keyDown(window, { code: 'Escape' });
         expect(h.updateRadioConfig).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Change' }));
         fireEvent.keyDown(window, { code: 'Digit3' });
-        expect(screen.getByRole('alert')).toHaveTextContent('Keys 1 to 4 answer your nets. Pick another key.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Keys 1 to 4 answer your nets. Select another key.');
         fireEvent.keyDown(window, { code: 'F13' });
         expect(h.updateRadioConfig).toHaveBeenCalledWith({ pttKey: 'F13' });
     });

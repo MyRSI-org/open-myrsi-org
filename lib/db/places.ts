@@ -148,7 +148,7 @@ function optionalId(raw: unknown, message: string): number | null | undefined {
 
 function requiredPlaceId(raw: unknown): number {
     const id = asId(raw);
-    if (id === null) throw new Error('Pick a place.');
+    if (id === null) throw new Error('Select a place.');
     return id;
 }
 
@@ -158,8 +158,8 @@ const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 function cleanName(raw: unknown): string {
     const name = typeof raw === 'string' ? raw.trim() : '';
-    if (!name) throw new Error('Give the place a name.');
-    if (name.length > PLACE_NAME_MAX) throw new Error(`Keep the name to ${PLACE_NAME_MAX} characters.`);
+    if (!name) throw new Error('Enter a name.');
+    if (name.length > PLACE_NAME_MAX) throw new Error(`The name can be ${PLACE_NAME_MAX} characters at most.`);
     if (CONTROL_CHARS.test(name) || /[\r\n\t]/.test(name)) throw new Error('The name has a character that can\'t be saved.');
     return name;
 }
@@ -169,7 +169,7 @@ function cleanDescription(raw: unknown): string | null {
     if (typeof raw !== 'string') throw new Error('The description must be text.');
     const text = raw.trim();
     if (!text) return null;
-    if (text.length > PLACE_DESCRIPTION_MAX) throw new Error(`Keep the description to ${PLACE_DESCRIPTION_MAX} characters.`);
+    if (text.length > PLACE_DESCRIPTION_MAX) throw new Error(`The description can be ${PLACE_DESCRIPTION_MAX} characters at most.`);
     if (CONTROL_CHARS.test(text)) throw new Error('The description has a character that can\'t be saved.');
     return text;
 }
@@ -191,9 +191,9 @@ function cleanSortOrder(raw: unknown): number {
 
 // Said to a writer putting stock at a place. The pickers never offer an archived place, so this
 // is met from an Adjust dialog (which has no place picker) or a race: Restore is the way out.
-const archivedMessage = (name: string) => `${name} is archived. Restore it to put stock there.`;
+const archivedMessage = (name: string) => `${name} is archived. Restore it first.`;
 // Said to the place form, which does have a parent picker.
-const archivedParentMessage = (name: string) => `${name} is archived. Pick another parent.`;
+const archivedParentMessage = (name: string) => `${name} is archived. Select another parent.`;
 
 function notInOrg(organizationId: string, placeId: number): SecurityDenial {
     return new SecurityDenial('Location does not belong to this organization.', {
@@ -244,8 +244,8 @@ async function assertParentUsable(organizationId: string, parentId: number, self
     // Walk up from the new parent: meeting the place itself means the move would make a loop.
     let next = parent.parent_id;
     for (let depth = 0; next !== null && next !== undefined; depth++) {
-        if (next === selfId) throw new Error('That would put the place inside itself.');
-        if (depth >= PLACE_DEPTH_MAX) throw new Error('Places can only nest so deep. Pick a higher parent.');
+        if (next === selfId) throw new Error("A place can't be inside itself.");
+        if (depth >= PLACE_DEPTH_MAX) throw new Error('Too many levels. Select a higher parent.');
         const { data: up, error: upErr } = await supabase.from('quartermaster_locations')
             .select('id, parent_id')
             .eq('id', next)
@@ -257,7 +257,7 @@ async function assertParentUsable(organizationId: string, parentId: number, self
 }
 
 /** Said for a hull of another org, a Private one, a retired one, one whose owner is out, Fleet off and no `fleet:view`: one set of words, so nothing can be told apart. */
-const HULL_REFUSED = 'Pick a hull from the register.';
+const HULL_REFUSED = 'Select a hull from the register.';
 
 /** Who names a hull: the action's `user`, which the dispatcher forces. No writer holds nothing. */
 export type PlaceWriter = { permissions?: readonly string[] | null } | null | undefined;
@@ -269,7 +269,7 @@ export type PlaceWriter = { permissions?: readonly string[] | null } | null | un
  */
 async function assertHullPlaceable(organizationId: string, writer: PlaceWriter, userShipId: number): Promise<void> {
     const fleet = await moduleSwitchOf(organizationId, 'fleet').catch(() => null);
-    if (fleet === null) throw new Error('Fleet could not be read just now. Try again.');
+    if (fleet === null) throw new Error("Couldn't load Fleet. Try again.");
     if (!fleet || !permissionSatisfied(writer?.permissions, 'fleet:view')) {
         throw new SecurityDenial(HULL_REFUSED, { auditEvent: 'authz.denied', fields: { organizationId, userShipId } });
     }
@@ -292,7 +292,7 @@ export async function assertPickableCatalogueLocation(platformLocationId: number
         .eq('is_hidden', false)
         .maybeSingle();
     handleSupabaseError({ error, message: 'Failed to validate catalog location' });
-    if (!data) throw new Error('Pick a location from the list.');
+    if (!data) throw new Error('Select a location from the list.');
 }
 
 async function loadOwnPlace(organizationId: string, placeId: number) {
@@ -648,7 +648,7 @@ export interface PlaceUpdateInput extends PlaceInput {
     placeId: unknown;
 }
 
-const SHIP_PLACE_ONLY = 'Only a ship place can name a hull.';
+const SHIP_PLACE_ONLY = 'Only a ship place can have a hull.';
 
 export async function createPlace(organizationId: string, input: PlaceInput, writer?: PlaceWriter): Promise<QmLocation> {
     if (!organizationId) throw new Error('createPlace: organizationId is required');
@@ -656,8 +656,8 @@ export async function createPlace(organizationId: string, input: PlaceInput, wri
     const type = input.type === undefined || input.type === null || input.type === '' ? 'custom' : cleanType(input.type);
     const description = cleanDescription(input.description);
     const sortOrder = cleanSortOrder(input.sortOrder);
-    const parentId = optionalId(input.parentId, 'Pick a parent place from the list.') ?? null;
-    const platformLocationId = optionalId(input.platformLocationId, 'Pick a location from the list.') ?? null;
+    const parentId = optionalId(input.parentId, 'Select a parent place from the list.') ?? null;
+    const platformLocationId = optionalId(input.platformLocationId, 'Select a location from the list.') ?? null;
     const userShipId = optionalId(input.userShipId, HULL_REFUSED) ?? null;
     if (userShipId !== null && type !== 'ship') throw new Error(SHIP_PLACE_ONLY);
     if (parentId !== null) await assertParentUsable(organizationId, parentId, null);
@@ -699,14 +699,14 @@ export async function updatePlace(organizationId: string, input: PlaceUpdateInpu
     if (input.description !== undefined) patch.description = cleanDescription(input.description);
     if (input.sortOrder !== undefined) patch.sort_order = cleanSortOrder(input.sortOrder);
 
-    const parentId = optionalId(input.parentId, 'Pick a parent place from the list.');
+    const parentId = optionalId(input.parentId, 'Select a parent place from the list.');
     // Only a CHANGED parent is checked: re-sending the one the place already has (even an
     // archived one) must not block a rename.
     if (parentId !== undefined && parentId !== current.parent_id) {
         if (parentId !== null) await assertParentUsable(organizationId, parentId, placeId);
         patch.parent_id = parentId;
     }
-    const platformLocationId = optionalId(input.platformLocationId, 'Pick a location from the list.');
+    const platformLocationId = optionalId(input.platformLocationId, 'Select a location from the list.');
     if (platformLocationId !== undefined && platformLocationId !== current.platform_location_id) {
         if (platformLocationId !== null) await assertPickableCatalogueLocation(platformLocationId);
         patch.platform_location_id = platformLocationId;

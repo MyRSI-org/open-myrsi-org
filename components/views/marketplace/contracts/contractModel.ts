@@ -94,7 +94,7 @@ function placeOf(status: string): { done: RailStep[]; current: RailStep | '' } {
 }
 
 export const STATUS_WORDS: Readonly<Record<string, string>> = Object.freeze({
-    proposed: 'Offer waiting', accepted: 'In progress', in_progress: 'In progress', delivered: 'Delivered', completed: 'Complete', cancelled: 'Cancelled',
+    proposed: 'Offer pending', accepted: 'In progress', in_progress: 'In progress', delivered: 'Delivered', completed: 'Complete', cancelled: 'Cancelled',
 });
 export const statusWords = (status: string): string => STATUS_WORDS[status] ?? 'Unknown';
 
@@ -160,10 +160,10 @@ export interface StageMovement { word: string; tone: 'ok' | 'accent' | 'mute' | 
 
 /** A stage's movement, for both sides: taken back, received, delivered, or not yet. */
 export function movementOf(s: ContractStageView, cancelled: boolean): StageMovement {
-    if (s.unwoundAt) return { word: `Taken back ${dayWords(s.unwoundAt) ?? ''}`.trim(), tone: 'risk' };
+    if (s.unwoundAt) return { word: `Reversed ${dayWords(s.unwoundAt) ?? ''}`.trim(), tone: 'risk' };
     if (s.receivedAt) return { word: `Received ${dayWords(s.receivedAt) ?? ''}`.trim(), tone: 'ok' };
     if (s.deliveredAt) return { word: `Delivered ${dayWords(s.deliveredAt) ?? ''}`.trim(), tone: 'ok' };
-    return cancelled ? { word: 'Released', tone: 'mute' } : { word: 'Not yet', tone: 'mute' };
+    return cancelled ? { word: 'Released', tone: 'mute' } : { word: 'Pending', tone: 'mute' };
 }
 
 export interface MoneyWords {
@@ -182,15 +182,15 @@ export function moneyOf(s: ContractStageView, standing: ContractStanding): Money
     const m = s.money;
     switch (m.state) {
         case 'none': return null;
-        case 'not_yet': return { word: 'Not yet', tone: 'mute', retry: false };
+        case 'not_yet': return { word: 'Pending', tone: 'mute', retry: false };
         case 'line': {
-            const word = LEDGER_STATUS_WORDS[m.status as LedgerEntryStatus] ?? 'On the books';
+            const word = LEDGER_STATUS_WORDS[m.status as LedgerEntryStatus] ?? 'Recorded';
             const tone = m.status === 'confirmed' || m.status === 'collected' ? 'ok' : m.status === 'rejected' || m.status === 'reversed' ? 'risk' : 'warn';
             return { word, tone, retry: false };
         }
         case 'not_written': return { word: m.words, tone: 'risk', retry: true };
         case 'finances_off': return { word: m.words, tone: 'mute', retry: false };
-        case 'unavailable': return { word: "Couldn't read the treasury", tone: 'mute', retry: false };
+        case 'unavailable': return { word: "Couldn't load the treasury", tone: 'mute', retry: false };
         default: return null;
     }
 }
@@ -218,11 +218,11 @@ export function nextStepOf(v: ContractPageView): NextStep {
     switch (v.status) {
         case 'proposed': {
             const proposer = proposerSideOf(v);
-            if (proposer === null) return { kind: 'wait', words: 'Waiting on an answer to the offer.' };
-            if (proposer === side) return { kind: 'wait', words: 'Waiting on the other side to answer your offer.' };
+            if (proposer === null) return { kind: 'wait', words: 'Awaiting an answer' };
+            if (proposer === side) return { kind: 'wait', words: 'Awaiting an answer to your offer' };
             return {
-                kind: 'act', verb: 'Accept the offer', action: 'marketplace:accept_contract',
-                effect: `${v.guide && v.terms.totalUec === null ? 'This offer names no aUEC. ' : ''}The trade starts on these terms and the other side is told.`,
+                kind: 'act', verb: 'Accept offer', action: 'marketplace:accept_contract',
+                effect: `${v.guide && v.terms.totalUec === null ? 'No aUEC amount in this offer. ' : ''}Starts the contract on these terms.`,
             };
         }
         case 'accepted':
@@ -230,26 +230,26 @@ export function nextStepOf(v: ContractPageView): NextStep {
             const next = stages.find((s) => !s.deliveredAt && !s.unwoundAt);
             if (side === 'seller') {
                 if (v.deliveryBlocked?.code === 'BUILDS_OFF') return { kind: 'blocked', words: v.deliveryBlocked.words };
-                if (v.deliveryBlocked?.code === 'unavailable') return { kind: 'blocked', words: "Couldn't read whether builds are on at the seller. Try again." };
-                if (!next) return { kind: 'wait', words: 'Every stage is delivered.' };
+                if (v.deliveryBlocked?.code === 'unavailable') return { kind: 'blocked', words: "Couldn't check the seller's build status. Try again." };
+                if (!next) return { kind: 'wait', words: 'All stages delivered' };
                 const n = at(next);
                 const money = asOrg && next.money?.state === 'not_yet' && next.amountUec !== null
-                    ? ` ${uec(next.amountUec)} aUEC goes on the org's treasury desk as money expected.` : '';
+                    ? ` ${uec(next.amountUec)} aUEC is added to the treasury as expected income.` : '';
                 return {
                     kind: 'act', verb: `Mark stage ${n} delivered`, action: 'marketplace:deliver_stage', stageId: next.id,
-                    effect: `${loadName(next, n)}${qtyText(next)} is recorded as delivered and the buyer is told.${money}`,
+                    effect: `${loadName(next, n)}${qtyText(next)}.${money}`,
                 };
             }
             const receivable = asOrg && acrossOrgs(v.seller) ? stages.find((s) => s.deliveredAt && !s.receivedAt && !s.unwoundAt) : undefined;
             if (receivable) return receiveStep(receivable, at(receivable));
-            return { kind: 'wait', words: next ? `Waiting on the seller to deliver stage ${at(next)}.` : 'Waiting on the seller.' };
+            return { kind: 'wait', words: next ? `Awaiting delivery of stage ${at(next)}` : 'Awaiting the seller' };
         }
         case 'delivered': {
-            if (side === 'seller') return { kind: 'wait', words: 'Every stage is delivered. Waiting on the buyer to confirm they received it.' };
+            if (side === 'seller') return { kind: 'wait', words: "All stages delivered. Awaiting the buyer's confirmation." };
             const unreceived = asOrg && acrossOrgs(v.seller) && stages.some((s) => s.deliveredAt && !s.receivedAt && !s.unwoundAt);
             return {
                 kind: 'act', verb: 'Confirm received', action: 'marketplace:confirm_received',
-                effect: `The contract completes and both sides can rate it.${unreceived ? ' Every load not yet marked received is marked received.' : ''}`,
+                effect: `Completes the contract.${unreceived ? ' All delivered stages are marked received.' : ''}`,
             };
         }
         default:
@@ -259,10 +259,10 @@ export function nextStepOf(v: ContractPageView): NextStep {
 
 function receiveStep(s: ContractStageView, n: number): NextStep {
     const money = s.money?.state === 'not_yet' && s.amountUec !== null
-        ? ` A ${uec(s.amountUec)} aUEC payment goes to our treasury desk to approve.` : '';
+        ? ` A ${uec(s.amountUec)} aUEC payment goes to the treasury for approval.` : '';
     return {
         kind: 'act', verb: `Mark stage ${n} received`, action: 'marketplace:receive_stage', stageId: s.id,
-        effect: `${loadName(s, n)}${qtyText(s)} is recorded as received on our books.${money}`,
+        effect: `${loadName(s, n)}${qtyText(s)}.${money}`,
     };
 }
 

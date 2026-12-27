@@ -55,7 +55,7 @@ export default function OverrideDialog({ subjectId, handle, assessment, access, 
             onDone();
             onClose();
         } catch (e) {
-            setRefused(refusalOf(e, 'Nothing was changed. Try again.'));
+            setRefused(refusalOf(e, 'Not saved. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -69,8 +69,8 @@ export default function OverrideDialog({ subjectId, handle, assessment, access, 
         <Modal
             open
             onClose={onClose}
-            title={`Override the threat assessment on ${handle}`}
-            consequence="The word stands until an officer clears it. The score keeps running underneath."
+            title={`Override threat assessment: ${handle}`}
+            consequence="Applies until an officer clears it."
             size="standard"
             dirty={reason.trim() !== '' || word !== (standing?.word ?? 'watch') || level !== (levels[0]?.level ?? 0)}
             confirmDiscard={discardQuestion}
@@ -79,28 +79,28 @@ export default function OverrideDialog({ subjectId, handle, assessment, access, 
                 <>
                     {standing?.override && (
                         <ActionButton variant="ghost" className="mr-auto" loading={busy} onClick={() => void write('intel:clear_override', {}, 'Override cleared')} data-testid="override-clear">
-                            Clear the override
+                            Clear override
                         </ActionButton>
                     )}
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={busy} disabled={reason.trim() === ''} data-testid="override-save">Set the word</ActionButton>
+                    <ActionButton type="submit" loading={busy} disabled={reason.trim() === ''} data-testid="override-save">Set override</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-4" data-testid="override-dialog">
-                <Field label="The word">
+                <Field label="Threat assessment">
                     <Select value={word} onChange={(e) => setWord(e.target.value as IntelWord)}>
                         {INTEL_WORDS.map((w) => <option key={w} value={w}>{WORD_LABEL[w]}</option>)}
                     </Select>
                 </Field>
                 {levels.length > 0 && (
-                    <Field label="Its level" hint="Readers below it see the word, not the reason.">
+                    <Field label="Classification" hint="Below this level, only the assessment is shown.">
                         <Select value={String(level)} onChange={(e) => setLevel(Number(e.target.value))}>
                             {levels.map((l) => <option key={l.level} value={l.level}>{l.name}</option>)}
                         </Select>
                     </Field>
                 )}
-                <Field label="Why" hint="Every reader at this level sees it, with your name." required>
+                <Field label="Reason" hint="Shown with your name to readers at this level." required>
                     <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={INTEL_REASON_MAX} required />
                 </Field>
                 {refused !== null && <p role="alert" className="text-[12.5px] text-risk" data-testid="override-refused">{refused}</p>}

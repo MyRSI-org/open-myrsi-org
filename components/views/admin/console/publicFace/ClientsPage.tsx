@@ -9,7 +9,7 @@ import { ClientsTile } from './BrandTiles';
 import { SaveRow, WithPreview } from './SectionParts';
 import TermsEditor from './TermsEditor';
 import { heroOf, heroPayload, heroProblems } from './identityModel';
-import { DEFAULT_TOS_HTML, LEGAL_EXPLAINER, legalOf, legalPayload } from './legalModel';
+import { DEFAULT_TOS_HTML, legalOf, legalPayload } from './legalModel';
 import { useSavedWall } from './useSavedWall';
 import { useSectionDraft } from './useSectionDraft';
 
@@ -22,8 +22,8 @@ import { useSectionDraft } from './useSectionDraft';
 export default function ClientsPage({ page }: ConsolePageRenderProps) {
     const wall = useSavedWall();
     return (
-        <ConsolePage page={page} explainer={LEGAL_EXPLAINER}>
-            <WithPreview preview={<Panel padding="sm" aria-label="What a client sees" data-testid="clients-preview"><ClientsTile w={wall} size="large" /></Panel>}>
+        <ConsolePage page={page}>
+            <WithPreview preview={<Panel padding="sm" aria-label="Client view" data-testid="clients-preview"><ClientsTile w={wall} size="large" /></Panel>}>
                 <div className="flex flex-col gap-8">
                     <TermsSection />
                     <ClientInvite />
@@ -44,9 +44,9 @@ function TermsSection() {
 
     const startFromTemplate = async () => {
         const ok = await confirm({
-            title: 'Start again from the template?',
-            message: 'The Terms of Service text here is replaced with the default template. Clients see nothing new until you publish.',
-            confirmText: 'Use the template',
+            title: 'Reset to template?',
+            message: 'Replaces this draft with the default template. The published terms don’t change until you publish.',
+            confirmText: 'Reset',
             variant: 'danger',
         });
         if (!ok) return;
@@ -63,7 +63,7 @@ function TermsSection() {
             d.settle();
             setSaved(true);
         } catch (e) {
-            setFailed(refusalText(e, 'Nothing changed. Try again in a moment.'));
+            setFailed(refusalText(e, 'Not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -77,7 +77,7 @@ function TermsSection() {
                     Terms of Service
                 </h3>
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { void startFromTemplate(); }} icon={<i className="fa-solid fa-rotate-right text-[11px]" aria-hidden="true" />}>
-                    Start from the template
+                    Use template
                 </ActionButton>
             </div>
             <TermsEditor value={d.draft.termsOfService} onChange={(html) => { d.set('termsOfService', html); setSaved(false); }} />
@@ -89,7 +89,7 @@ function TermsSection() {
                 label="Publish terms"
                 onSave={() => { void save(); }}
                 onDiscard={() => { d.discard(); setFailed(null); }}
-                failedTitle="The terms were not published."
+                failedTitle="Terms not published."
                 failed={failed}
             />
         </section>
@@ -122,7 +122,7 @@ function ClientInvite() {
             d.settle();
             setSaved(url !== '');
         } catch (e) {
-            setFailed(refusalText(e, 'Nothing changed. Try again in a moment.'));
+            setFailed(refusalText(e, 'Not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -143,15 +143,15 @@ function ClientInvite() {
             </h3>
             <p className="text-[13px] leading-[1.55] text-ink-2" data-testid="client-invite-identity">
                 {identityInvite
-                    ? <>{'Clients use your Identity invite: '}<span className="font-mono text-[12px] text-ink">{identityInvite}</span></>
-                    : 'Clients use your Identity invite. Identity has none yet, so a client turned away is shown no Discord button.'}
+                    ? <>{'Default from Identity: '}<span className="font-mono text-[12px] text-ink">{identityInvite}</span></>
+                    : 'No invite set in Identity, so clients see no Discord button.'}
             </p>
             <Switch
                 label="Use a different invite"
                 checked={different}
                 onChange={flip}
                 disabled={saving}
-                hint="A client turned away for their reputation gets an “Open Discord” button, to ask your staff for a review."
+                hint="Shown to clients blocked for low reputation, to contact your staff."
                 data-testid="client-invite-switch"
             />
             {different && (
@@ -177,7 +177,7 @@ function ClientInvite() {
                         label="Save invite"
                         onSave={() => { void write(d.draft.discordUrl.trim()); }}
                         onDiscard={() => { d.discard(); setFailed(null); }}
-                        failedTitle="The client invite did not save."
+                        failedTitle="Client invite not saved."
                         failed={failed}
                     />
                 </>

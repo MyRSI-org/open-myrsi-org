@@ -31,7 +31,7 @@ import { tellIntakeOpen } from './notices.js';
 const log = baseLog.child({ module: 'db.academy.build' });
 
 /** A read the checks rest on failed, or came back larger than it can be judged from: refused, never guessed. */
-export const COURSE_UNCHECKABLE = "This course couldn't be checked. Try again.";
+export const COURSE_UNCHECKABLE = "Couldn't check this course. Try again.";
 /** The most rows one outline read takes; a course larger than this is refused in words, never judged on a part. */
 const OUTLINE_CAP = 500;
 /** The most competencies one new lesson is linked to in its create. */
@@ -345,7 +345,7 @@ async function replaceRequirements(organizationId: string, courseId: string, req
         tenure_days: r.kind === 'tenure_days' ? r.days : null,
     })));
     if (insError && (insError.code === '23503' || insError.code === '23505')) {
-        throw new Error('What the course asks for changed while you were saving. Reload and try again.');
+        throw new Error('The requirements changed while you were saving. Reload and try again.');
     }
     handleSupabaseError({ error: insError, message: 'Failed to save what the course asks for' });
 }

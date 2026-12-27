@@ -27,7 +27,7 @@ describe('CategoryBar keepOrder', () => {
     const segments = [
         { key: 'clear', label: 'Clear now', value: 1, tone: 'ok' as const },
         { key: 'not', label: 'Not clear', value: 5, tone: 'warn' as const },
-        { key: 'private', label: 'Kept private', value: 2, hatched: true },
+        { key: 'private', label: 'Private', value: 2, hatched: true },
     ];
     it('ranks largest first by default, and keeps the given order when asked', () => {
         const { container, unmount } = render(<CategoryBar caption="split" segments={segments} legend={false} />);

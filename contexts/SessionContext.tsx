@@ -39,6 +39,7 @@ import { startPublicPageRead } from '../lib/publicPageRead';
 import { releaseThisDevicePush } from '../lib/pushDevice';
 import { playCachedSoundIfAllowed } from '../lib/audioCache';
 import { debugLog } from '../lib/debugLog';
+import { leaveByForce } from '../lib/forcedExit';
 import { verifyOAuthState } from '../lib/oauthCsrf';
 import { isDiscordSignInSetupWords } from '../lib/discordSignInWords';
 import {
@@ -284,6 +285,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (forceLogoutTimestamp <= sessionStartTimeRef.current) return false;
         apiService.tellStandingLost?.();
         console.warn('[Auth] Force logout triggered (server-issued cutoff > session start)');
+        leaveByForce();
         window.location.href = '/?force_logout=1';
         return true;
     }, []);

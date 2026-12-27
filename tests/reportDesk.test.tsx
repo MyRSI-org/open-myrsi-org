@@ -98,11 +98,11 @@ describe('the desk: a count of reports on the listing, never who reported it', (
             await waitFor(() => expect(screen.queryAllByTestId('report-row').length).toBeGreaterThan(0));
             const words = within(rowOf(a)).getAllByRole('button').map((b) => b.textContent);
             unmount();
-            return ['Leave up', 'Take down', 'Fix it', 'Under review'].filter((w) => words.includes(w));
+            return ['Keep listing', 'Remove listing', 'Change category', 'Under review'].filter((w) => words.includes(w));
         };
-        expect(await offered()).toEqual(['Take down', 'Under review']);
+        expect(await offered()).toEqual(['Remove listing', 'Under review']);
         h.viewer.permissions.push('admin:config:roles');
-        expect(await offered()).toEqual(['Leave up', 'Take down', 'Fix it', 'Under review']);
+        expect(await offered()).toEqual(['Keep listing', 'Remove listing', 'Change category', 'Under review']);
     });
 
     it("each report's listing, its owner, how many wait on it, the reason and the reporter's words (marked); no reporter anywhere", async () => {
@@ -115,20 +115,20 @@ describe('the desk: a count of reports on the listing, never who reported it', (
         expect(within(row).getByTestId('report-listing')).toHaveTextContent('Spare scrap');
         expect(within(row).getByTestId('member-chip')).toHaveTextContent(`member ${A_MEMBER}`);
         expect(within(row).getByTestId('report-count')).toHaveTextContent('2 reports');
-        expect(within(row).getByTestId('report-reason')).toHaveTextContent('A scam or fraud');
+        expect(within(row).getByTestId('report-reason')).toHaveTextContent('Scam or fraud');
         expect(within(row).getByTestId('report-details')).toHaveAttribute('data-capture', 'classified');
         expect(within(row).getByTestId('report-details')).toHaveTextContent('Sold me rocks');
         const page = screen.getByTestId('marketplace-report-desk');
         expect(page).not.toHaveTextContent(`member ${A_HOLDER_1}`);
         expect(page).not.toHaveTextContent(`member ${A_HOLDER_2}`);
         // The acts its writers accept on a waiting listing report, and nothing else.
-        expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Leave up', 'Take down', 'Fix it', 'Under review']));
+        expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Keep listing', 'Remove listing', 'Change category', 'Under review']));
     });
 
     it('a desk that could not be read says so in words, never a confident empty', async () => {
         h.rpc.mockRejectedValueOnce(new Error('boom'));
         render(<ReportDeskPage />);
-        expect(await screen.findByTestId('report-desk-unavailable')).toHaveTextContent("Couldn't read the reports.");
+        expect(await screen.findByTestId('report-desk-unavailable')).toHaveTextContent("Couldn't load reports");
         expect(screen.queryByTestId('report-desk-empty')).toBeNull();
     });
 });
@@ -139,7 +139,7 @@ describe('every decision needs words the reporter reads', () => {
         await desk();
         await act(async () => { fireEvent.click(within(rowOf(a)).getByTestId('report-act-take_down')); });
         const panel = within(rowOf(a)).getByTestId('report-decide');
-        expect(panel).toHaveTextContent('The listing closes. Its owner cannot reopen it.');
+        expect(panel).toHaveTextContent("Closes the listing. Its owner can't reopen it.");
         expect(within(panel).queryByTestId('report-send')).toBeNull();
         fireEvent.change(within(panel).getByTestId('report-words'), { target: { value: '   ' } });
         expect(within(panel).queryByTestId('report-send')).toBeNull();
@@ -204,15 +204,15 @@ describe('A decided row and the Marketplace off', () => {
 
 
 describe('a contract report opens its contract and conversation read-only', () => {
-    it('Read the contract: the terms, both sides, the conversation marked; no money state; its closes, never Take down', async () => {
+    it('View contract: the terms, both sides, the conversation marked; no money state; its closes, never Take down', async () => {
         const made = await mkt.proposeMarketplaceContract({ listingId: L_MEMBER_A, message: 'Is it still there?' }, A_HOLDER_1, ORG_A);
         const filed = await mod.reportContract({ contractId: made.id, reasonCategory: 'scam', details: 'Never answered' }, as(A_HOLDER_1));
         await desk();
         const row = rowOf(filed.reportId);
         expect(within(row).getByTestId('report-contract')).toBeInTheDocument();
         const acts = within(row).getAllByRole('button').map((b) => b.textContent);
-        expect(acts).toEqual(expect.arrayContaining(['Close, no action', 'Close, acted on']));
-        expect(acts).not.toContain('Take down');
+        expect(acts).toEqual(expect.arrayContaining(['Close without action', 'Close as actioned']));
+        expect(acts).not.toContain('Remove listing');
         await act(async () => { fireEvent.click(within(row).getByTestId('report-read-contract')); });
         const view = await screen.findByTestId('reported-contract');
         expect(screen.getByRole('dialog')).toHaveTextContent('Read-only');
@@ -239,12 +239,12 @@ describe('Fix it: the categories said honestly, and none while the Marketplace i
         await desk();
         await act(async () => { fireEvent.click(within(rowOf(a)).getByTestId('report-act-fix')); });
         const panel = within(rowOf(a)).getByTestId('report-decide');
-        expect(await within(panel).findByTestId('report-category-unavailable')).toHaveTextContent("Couldn't read the categories.");
+        expect(await within(panel).findByTestId('report-category-unavailable')).toHaveTextContent("Couldn't load the categories");
         expect(within(panel).queryByTestId('report-category')).toBeNull();
         down = false;
         await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'Try again' })); });
         const select = await within(panel).findByTestId('report-category');
-        await waitFor(() => expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Leave it as it is', 'Ores']));
+        await waitFor(() => expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['No change', 'Ores']));
         expect(h.rpc.mock.calls.filter(([x]) => x === 'marketplace:get_categories')).toHaveLength(2);
     });
 
@@ -269,7 +269,7 @@ describe('1k: the columns, the decisions in the row, Take down and the reason to
     it('heads Listing, Reason, Waiting and Decision; the decisions as buttons, Take down in the risk tone; the rest as links', async () => {
         const [a, b] = await twoReports();
         await desk();
-        expect(Array.from(screen.getByTestId('report-desk-heads').children).map((c) => c.textContent)).toEqual(['Listing', 'Reason', 'Waiting', 'Decision']);
+        expect(Array.from(screen.getByTestId('report-desk-heads').children).map((c) => c.textContent)).toEqual(['Listing', 'Reason', 'Age', 'Decision']);
         const acts = within(rowOf(a)).getByTestId('report-acts');
         // The acts are a cell of the row's grid (1k's Decision column), not a line under it.
         expect(acts.parentElement).toBe(within(rowOf(a)).getByTestId('report-reason').parentElement!.parentElement);

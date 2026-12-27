@@ -8,10 +8,9 @@ import { useHeldAccess } from '../views/home/useHeldAccess';
 import { clearHeldCard, useHeldCardFact } from './heldCardStore';
 
 /**
- * A link to a page the member cannot open, drawn at the top of the page they stay on in place of the refusal's toast. No
- * pop-up. The tray row's model and states (components/views/home/heldRowModel.ts), key `view:<view>`; its two reads go once,
- * when it is drawn. It goes when the member moves to another page or closes it. Mounted in DashboardApp's page area for a
- * member only (never a Client).
+ * A link to a page the member cannot open, drawn at the top of the page they stay on in place of the refusal's toast. No pop-up. The tray
+ * row's model and states (components/views/home/heldRowModel.ts), key `view:<view>`; its two reads go once, when it is drawn. It goes when
+ * the member moves to another page or closes it. Mounted in DashboardApp's page area for a member only (never a Client).
  */
 function Card({ target, inset }: { target: AskTarget; inset: boolean }) {
     const fmt = useFormatDate();
@@ -19,9 +18,9 @@ function Card({ target, inset }: { target: AskTarget; inset: boolean }) {
     const held = useHeldAccess(targets, true);
     const [now] = useState(() => Date.now());
     return (
-        <section aria-label={`${target.word} is not yours`} data-held-card={target.key} className={`${inset ? 'mx-4 mt-4' : ''} mb-4 flex flex-col gap-3 rounded-xl border border-line bg-panel px-[18px] py-[15px]`}>
+        <section aria-label={`You don't have access to ${target.word}.`} data-held-card={target.key} className={`${inset ? 'mx-4 mt-4' : ''} mb-4 flex flex-col gap-3 rounded-xl border border-line bg-panel px-[18px] py-[15px]`}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h2 className="m-0 text-[14px] font-semibold leading-[1.35] text-accent">{`${target.word} is not yours`}</h2>
+                <h2 className="m-0 text-[14px] font-semibold leading-[1.35] text-accent">{`You don't have access to ${target.word}.`}</h2>
                 <ActionButton variant="ghost" size="sm" className="min-h-11" onClick={clearHeldCard}>Close</ActionButton>
             </div>
             <HeldAsk target={target} model={heldRowModel(target, held.holders, held.asks, now)} onMoved={held.reread} timeZone={fmt.prefs.timezone} />

@@ -38,7 +38,7 @@ const minsOf = (op: Pick<HydratedOperation, 'scheduledStart' | 'scheduledEnd'>):
     return Number.isFinite(start) && Number.isFinite(end) && end > start ? Math.round((end - start) / 60_000) : 0;
 };
 
-const TIME_WORDS = 'Give a start date and a 24-hour time, like 20:00.';
+const TIME_WORDS = 'Enter a start date and a 24-hour time, e.g. 20:00.';
 const KIND_OPTIONS = Object.values(OperationType).map((t) => ({ value: t as string, label: t as string }));
 
 /**
@@ -85,19 +85,19 @@ export function OrderDetailsInPlace({ operation, timeZone, zone, onSave, onDone 
             className="rounded-[13px] border border-accent-line bg-panel px-[18px] py-4 @min-[40rem]:px-6 motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:-translate-y-1 motion-safe:starting:opacity-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <MonoLabel as="h2" id="order-details-heading" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">
-                    {forSeries ? 'The series · Name and place' : 'The order · Name, time and place'}
+                    {forSeries ? 'Series details' : 'Operation details'}
                 </MonoLabel>
                 <span className="flex-1" aria-hidden="true" />
                 <ActionButton size="sm" variant="ghost" onClick={panel.done}>Done</ActionButton>
             </div>
             <p className="mt-1.5 text-[12px] text-dim" data-testid="order-details-reach">
-                {forSeries ? SERIES_SCOPE_WORDS.series : note ? SERIES_SCOPE_WORDS.oneDetails : 'These freeze when the operation goes live. After that, changes are logged orders.'}
+                {forSeries ? SERIES_SCOPE_WORDS.series : note ? SERIES_SCOPE_WORDS.oneDetails : 'Locked at go-live. Later changes are logged orders.'}
             </p>
             <div className="mt-4 grid gap-4 @min-[48rem]:grid-cols-2">
                 {/* One write per edit: each renames the op's Discord channel, which Discord allows twice in ten minutes. */}
                 <AutoField label="Name" record={record} value={operation.name} maxLength={120} required sendOn="leave"
-                    send={(text) => (text.trim() ? send({ name: text.trim() }) : Promise.reject(new Error('Name the operation.')))} />
-                <PickField label="Kind" record={record} value={operation.type} options={KIND_OPTIONS} send={(type) => send({ type })} />
+                    send={(text) => (text.trim() ? send({ name: text.trim() }) : Promise.reject(new Error('Enter a name.')))} />
+                <PickField label="Type" record={record} value={operation.type} options={KIND_OPTIONS} send={(type) => send({ type })} />
                 {!forSeries && <WhenFields record={record} operation={operation} timeZone={timeZone} zone={zone} send={send} />}
                 <LocationField record={record} operation={operation} send={send} />
                 <OtherPlaces record={record} operation={operation} send={send} />
@@ -156,7 +156,7 @@ function WhenFields({ record, operation, timeZone, zone, send }: {
                     <TextInput value={time} onChange={(e) => { setTime(e.target.value); setBad(false); typedRef.current = true; }} onBlur={(e) => commit(date, e.target.value, mins)} onKeyDown={enter}
                         inputMode="numeric" placeholder="20:00" maxLength={5} autoComplete="off" className="font-mono" />
                 </Field>
-                <Field label="Runs for">
+                <Field label="Duration">
                     <Select value={String(mins)} onChange={(e) => { const m = Number(e.target.value); setMins(m); commit(date, time, m); }}>
                         {readMins === 0 && <option value="0">Not set</option>}
                         {durations.map((d) => <option key={d.mins} value={d.mins}>{d.label}</option>)}
@@ -228,13 +228,13 @@ function OtherPlaces({ record, operation, send }: { record: string; operation: H
     };
     return (
         <fieldset ref={listRef} className="flex min-w-0 flex-col gap-2" data-testid="order-places">
-            <legend className="mb-1.5 text-[12px] font-semibold text-ink-2">Other places</legend>
+            <legend className="mb-1.5 text-[12px] font-semibold text-ink-2">Other locations</legend>
             {rows.map((p, i) => (
                 <div key={p.key} className="flex min-w-0 items-start gap-2" data-place-key={p.key}>
                     <div className="min-w-0 flex-1" onBlur={save.flush}>
-                        <LocationInput value={p.text} onChange={(v) => put(rows.map((x) => (x.key === p.key ? { ...x, text: v } : x)), false)} required={false} aria-label={`Other place ${i + 1}`} />
+                        <LocationInput value={p.text} onChange={(v) => put(rows.map((x) => (x.key === p.key ? { ...x, text: v } : x)), false)} required={false} aria-label={`Location ${i + 2}`} />
                     </div>
-                    <button type="button" onClick={() => put(rows.filter((x) => x.key !== p.key), true)} aria-label={`Remove other place ${i + 1}`}
+                    <button type="button" onClick={() => put(rows.filter((x) => x.key !== p.key), true)} aria-label={`Remove location ${i + 2}`}
                         className={cx('mt-1 size-9 shrink-0 grid place-items-center rounded-md text-dim hover:bg-ghost hover:text-risk', 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line')}>
                         <i className="fa-solid fa-xmark text-[12px]" aria-hidden="true" />
                     </button>
@@ -243,7 +243,7 @@ function OtherPlaces({ record, operation, send }: { record: string; operation: H
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {rows.length < ADDITIONAL_PLACES_MAX && (
                     <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={addPlace}>
-                        Add a place
+                        Add location
                     </ActionButton>
                 )}
                 <SaveLine state={save.state} onRetry={save.retry} />
@@ -263,7 +263,7 @@ function TracksUec({ record, value, send }: { record: string; value: boolean; se
     }
     return (
         <div className="flex min-w-0 flex-col gap-1">
-            <Switch label="Track aUEC" hint="Record the take and the costs, and split the payout." checked={shown} onChange={(next) => { setShown(next); save.commit(next); }} />
+            <Switch label="Track aUEC" hint="Records income, costs and payout" checked={shown} onChange={(next) => { setShown(next); save.commit(next); }} />
             <SaveLine state={save.state} onRetry={save.retry} />
         </div>
     );

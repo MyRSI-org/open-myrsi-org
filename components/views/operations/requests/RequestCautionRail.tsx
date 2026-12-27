@@ -28,12 +28,12 @@ const ASKS: ReadonlySet<string> = new Set(['watch', 'caution', 'hostile']);
 
 /** The three fills (one tap each), editable once in the box. */
 const FILLS: readonly string[] = [
-    'Checked with an intelligence officer first.',
-    'Payment up front and a second crew on standby.',
-    'What is on file matches this kind of job.',
+    'Cleared with an intelligence officer.',
+    'Payment up front, second crew on standby.',
+    'Clean record.',
 ];
 
-const MISSING = 'Give a reason first. It files with your decision.';
+const MISSING = 'Reason required';
 
 interface RequestCautionRailProps {
     verdict: CheckedVerdict;
@@ -72,7 +72,7 @@ export default function RequestCautionRail({ verdict, onAccept, onRefuse, busy, 
             {/* Hazard tape only at HOSTILE (the subject file's own rule): decoration, the head says the word. */}
             {hostile && <div aria-hidden="true" data-rail-tape="" className="sf-tape sf-tape-risk h-1.5" />}
             <div className="flex flex-col gap-3 px-[18px] py-[15px]">
-                <MonoLabel as="p" size="xs" tone="dim" data-testid="rail-on-file">On file as</MonoLabel>
+                <MonoLabel as="p" size="xs" tone="dim" data-testid="rail-on-file">Recorded as</MonoLabel>
                 <IntelSubjectChip
                     marking={marking}
                     density="row"
@@ -87,14 +87,14 @@ export default function RequestCautionRail({ verdict, onAccept, onRefuse, busy, 
                     }}
                 />
 
-                <RiskVerdictPanel subjectId={verdict.subject.id} word={word} confidence={verdict.confidence} records={verdict.records} openLabel="Open the dossier ›" testIdPrefix="rail" />
+                <RiskVerdictPanel subjectId={verdict.subject.id} word={word} confidence={verdict.confidence} records={verdict.records} openLabel="View file ›" testIdPrefix="rail" />
 
                 {asks && (
                     <>
                         <div className="flex flex-col gap-2.5 rounded-[11px] border border-line-strong bg-well px-3.5 py-3">
                             <div className="flex items-center gap-2">
                                 <i className="fa-solid fa-pen-to-square text-[11px] text-accent" aria-hidden="true" />
-                                <label htmlFor={boxId} className="min-w-0 flex-1"><MonoLabel size="xs" tone="mute">{onAccept ? 'Why you are taking it anyway' : 'Why you are declining it'}</MonoLabel></label>
+                                <label htmlFor={boxId} className="min-w-0 flex-1"><MonoLabel size="xs" tone="mute">{onAccept ? 'Reason to accept' : 'Reason to decline'}</MonoLabel></label>
                                 <MonoLabel size="xs" tone="dim">Required</MonoLabel>
                             </div>
                             <TextArea
@@ -106,9 +106,9 @@ export default function RequestCautionRail({ verdict, onAccept, onRefuse, busy, 
                                 aria-invalid={error ? true : undefined}
                                 aria-describedby={error ? errorId : undefined}
                                 onChange={(e) => { setReason(e.target.value); if (error) setError(null); }}
-                                placeholder="Why you are taking or declining this job"
+                                placeholder="Enter or select a reason"
                             />
-                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Fill the reason">
+                            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reason presets">
                                 {FILLS.map((f) => (
                                     <button
                                         key={f}
@@ -131,7 +131,7 @@ export default function RequestCautionRail({ verdict, onAccept, onRefuse, busy, 
                             )}
                             {onRefuse && (
                                 <ActionButton variant="ghost" className={onAccept ? 'flex-[1_1_0%]' : 'w-full'} disabled={busy} data-testid="rail-decline" onClick={() => decide(onRefuse)} icon={<i className="fa-solid fa-ban" />}>
-                                    Decline and log why
+                                    Decline
                                 </ActionButton>
                             )}
                         </div>

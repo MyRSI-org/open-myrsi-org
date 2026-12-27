@@ -16,9 +16,9 @@ describe('ReadFailed: a read that failed is said, never a confident empty', () =
     it('names what could not be read in the kit\'s sentence, as one status', () => {
         render(<ReadFailed what="the treasury" />);
         const line = screen.getByRole('status');
-        expect(line).toHaveTextContent("Couldn't read the treasury.");
-        expect(readFailedWords('the treasury')).toBe("Couldn't read the treasury.");
-        expect(readFailedWords()).toBe("Couldn't read this.");
+        expect(line).toHaveTextContent("Couldn't load the treasury");
+        expect(readFailedWords('the treasury')).toBe("Couldn't load the treasury");
+        expect(readFailedWords()).toBe("Couldn't load this");
         // No Try again where the read cannot be asked again.
         expect(screen.queryByRole('button')).toBeNull();
     });
@@ -26,7 +26,7 @@ describe('ReadFailed: a read that failed is said, never a confident empty', () =
     it('takes the server\'s own words in place of the sentence', () => {
         render(<ReadFailed what="the Index" words="You can't open the Index." />);
         expect(screen.getByRole('status')).toHaveTextContent("You can't open the Index.");
-        expect(screen.getByRole('status')).not.toHaveTextContent("Couldn't read");
+        expect(screen.getByRole('status')).not.toHaveTextContent("Couldn't load");
     });
 
     it('Try again asks again; a promise holds it busy, so a second press asks nothing until it settles', async () => {

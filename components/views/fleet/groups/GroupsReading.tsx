@@ -195,9 +195,9 @@ export default function GroupsReading({ shell, read: given, hulls, booked, onRet
         else void run(planHullDrop(moves, d.drag, { kind: 'hull', groupId, assignmentId, position: pos }), 'Moved.');
     };
 
-    if (read.state.status === 'loading') return <BlockSkeleton rows={6} label="Loading the groups" className="rounded-xl border border-line bg-panel p-5" />;
+    if (read.state.status === 'loading') return <BlockSkeleton rows={6} label="Loading groups" className="rounded-xl border border-line bg-panel p-5" />;
     if (!view || !rows) {
-        return <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="groups-unavailable"><Unavailable what="the groups" onRetry={read.reload} /></div>;
+        return <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="groups-unavailable"><Unavailable what="groups" onRetry={read.reload} /></div>;
     }
 
     const roots = kids.get(null) ?? [];
@@ -212,8 +212,8 @@ export default function GroupsReading({ shell, read: given, hulls, booked, onRet
         const sibs = siblingsOf(moves, g.parentId !== null && byId.has(g.parentId) ? g.parentId : null);
         const at = sibs.findIndex((s) => s.id === g.id);
         return [
-            { key: 'place', label: 'Place hulls here…', onSelect: () => setDialog({ kind: 'place', group: g }) },
-            { key: 'sub', label: 'Add a group under', onSelect: () => setDialog({ kind: 'create', parentId: g.id }) },
+            { key: 'place', label: 'Place hulls…', onSelect: () => setDialog({ kind: 'place', group: g }) },
+            { key: 'sub', label: 'Add subgroup', onSelect: () => setDialog({ kind: 'create', parentId: g.id }) },
             { key: 'edit', label: 'Edit', onSelect: () => setDialog({ kind: 'edit', group: g }) },
             ...(at > 0 ? [{ key: 'up', label: 'Move up', onSelect: () => void run(planGroupStep(moves, g.id, 'up'), `${g.name} moved up.`) }] : []),
             ...(at >= 0 && at < sibs.length - 1 ? [{ key: 'down', label: 'Move down', onSelect: () => void run(planGroupStep(moves, g.id, 'down'), `${g.name} moved down.`) }] : []),
@@ -222,12 +222,12 @@ export default function GroupsReading({ shell, read: given, hulls, booked, onRet
                 key: 'delete', label: 'Delete', danger: true, onSelect: () => {
                     const children = kids.get(g.id)?.length ?? 0;
                     const own = g.hulls.length + g.withheld;
-                    // "Leave {group}": a hull may sit in another group as well, so it does not always leave the structure.
+                    // "Removed from it": a hull may sit in another group as well, so it does not always leave the structure.
                     const said = [
-                        own > 0 ? `${own} ${own === 1 ? 'hull leaves' : 'hulls leave'} ${g.name}.` : null,
-                        children > 0 ? `${children} ${children === 1 ? 'group moves' : 'groups move'} up a level.` : null,
+                        own > 0 ? `${own} ${own === 1 ? 'hull is' : 'hulls are'} removed from it.` : null,
+                        children > 0 ? `${children} ${children === 1 ? 'subgroup moves' : 'subgroups move'} up a level.` : null,
                     ].filter(Boolean).join(' ');
-                    void confirm({ title: `Delete ${g.name}?`, message: said || 'It holds nothing.', confirmText: 'Delete', variant: 'danger' })
+                    void confirm({ title: `Delete ${g.name}?`, message: said || 'This group is empty.', confirmText: 'Delete', variant: 'danger' })
                         .then((ok) => { if (ok) void run([{ action: 'fleet:delete_group', payload: { groupId: g.id } }], `${g.name} deleted.`); });
                 },
             },
@@ -260,7 +260,7 @@ export default function GroupsReading({ shell, read: given, hulls, booked, onRet
         const m = mark?.key === `g-${g.id}` ? mark.pos : null;
         const commander = g.commanderId
             ? <><MemberChip userId={g.commanderId} density="inline" link="none" /> commanding</>
-            : <span className="text-faint">No commander set</span>;
+            : <span className="text-faint">No commander</span>;
         const facts = [
             children.length > 0 ? `${t.groups} ${t.groups === 1 ? 'group' : 'groups'}` : null,
             t.hulls > 0 ? `${t.hulls} ${t.hulls === 1 ? 'hull' : 'hulls'}` : null,
@@ -376,7 +376,7 @@ export default function GroupsReading({ shell, read: given, hulls, booked, onRet
                 <div className="flex flex-col gap-3 min-w-0" data-testid="groups-tree">
                     {roots.length === 0 ? (
                         <div className="sf-enter rounded-xl border border-dashed border-line-strong bg-panel px-6 py-10" data-testid="groups-empty">
-                            <p className="flex items-center gap-2.5 text-[15px] font-semibold text-ink"><i className="fa-solid fa-sitemap text-[13px] text-accent" aria-hidden="true" />No groups yet.</p>
+                            <p className="flex items-center gap-2.5 text-[15px] font-semibold text-ink"><i className="fa-solid fa-sitemap text-[13px] text-accent" aria-hidden="true" />No groups</p>
                             {createButton && <div className="mt-4">{createButton}</div>}
                         </div>
                     ) : roots.map((g) => renderGroup(g, 0))}
@@ -560,17 +560,17 @@ function Loose({ count, hulls, staff, booked, onRetry, onOpen, onPlace, onPlaceA
                     <h3 id="loose-head" className="text-[14px] font-semibold text-ink">
                         Not in a group{n !== null && <span className="text-mute font-normal"> · {n} {n === 1 ? 'hull' : 'hulls'}</span>}
                     </h3>
-                    {n === null && <Unavailable what="the count" className="mt-1" />}
+                    {n === null && <Unavailable what="count" className="mt-1" />}
                 </div>
                 {staff && list.length > 0 && (
-                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11 shrink-0" onClick={onPlaceAll} data-testid="loose-place-all">Place them</ActionButton>
+                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11 shrink-0" onClick={onPlaceAll} data-testid="loose-place-all">Place hulls</ActionButton>
                 )}
             </div>
             {hulls !== null && <PageTop headRef={topRef} shown={paged.pages > 1} level={4}>{`Hulls not in a group, page ${paged.page}`}</PageTop>}
             {hulls === null ? (
-                n === 0 ? null : <div className="px-4 py-3" data-testid="loose-unavailable"><Unavailable what="the hulls" onRetry={onRetry} /></div>
+                n === 0 ? null : <div className="px-4 py-3" data-testid="loose-unavailable"><Unavailable what="hulls" onRetry={onRetry} /></div>
             ) : list.length === 0 ? (
-                (n === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">Every shared hull is in a group.</p> : null)
+                (n === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">All shared hulls are grouped</p> : null)
             ) : (
                 <ul aria-label="Hulls not in a group">
                     {shown.map((h) => {

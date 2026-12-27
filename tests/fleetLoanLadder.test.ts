@@ -63,7 +63,7 @@ describe('who may lend: only Loan out, or an org-owned hull', () => {
 
     it('a Visible, Pledge or Private hull is refused in words, its owner included; nothing is written', async () => {
         for (const id of [HULL.albatross, HULL.mercy, HULL.ghost]) {
-            expect(await refusalOf(lend(A.owner, id, M.peer))).toMatchObject({ code: 'NOT_LOANABLE', status: 409, words: 'Only ships at Loan out can be lent. Its owner can change that.' });
+            expect(await refusalOf(lend(A.owner, id, M.peer))).toMatchObject({ code: 'NOT_LOANABLE', status: 409, words: 'Only Loanable ships can be lent.' });
         }
         // Staff on a member's Visible hull: the same words (only its owner can raise the rung).
         expect((await refusalOf(lend(A.officer, HULL.albatross, M.peer))).code).toBe('NOT_LOANABLE');
@@ -74,7 +74,7 @@ describe('who may lend: only Loan out, or an org-owned hull', () => {
     it('fleet staff lend a member’s Loan out hull on its standing consent, and the owner is told; nobody else may', async () => {
         await lend(A.officer, HULL.workhorse, M.owner);
         expect(h.notified).toEqual(expect.arrayContaining([
-            expect.objectContaining({ to: { users: [M.peer] }, type: 'fleet_hull_changed', title: 'Fleet staff lent WORKHORSE' }),
+            expect.objectContaining({ to: { users: [M.peer] }, type: 'fleet_hull_changed', title: 'WORKHORSE: lent out' }),
             expect.objectContaining({ to: { users: [M.owner] }, type: 'fleet_loan_out' }),
         ]));
         // Another member lends neither someone else's Loan out hull nor an org-owned one.
@@ -90,7 +90,7 @@ describe('who may lend: only Loan out, or an org-owned hull', () => {
 
     it('a gone owner’s hull (moved to the Client role) is never lent, by fleet staff either: refused in words, nothing written or told', async () => {
         hull(HULL.clientShip).claim_level = 'loanable';
-        expect(await refusalOf(lend(A.officer, HULL.clientShip, L.borrower))).toMatchObject({ code: 'OWNER_GONE', status: 409, words: "Its owner has left, so it can't be lent." });
+        expect(await refusalOf(lend(A.officer, HULL.clientShip, L.borrower))).toMatchObject({ code: 'OWNER_GONE', status: 409, words: "The ship's owner has left the org." });
         expect(rpcCalls(h.db)).toBe(0);
         expect(h.notified).toEqual([]);
     });
@@ -121,7 +121,7 @@ describe('who may borrow', () => {
         const end = '2099-11-05T12:00:00.000Z';
         h.db.tables.member_suspensions.push({ id: 's1', organization_id: ORG, user_id: L.suspended, privilege: 'hull_loan', starts_at: isoIn(-DAY), ends_at: end, lifted_at: null });
         const r = await refusalOf(lend(A.peer, HULL.workhorse, L.suspended));
-        expect(r).toMatchObject({ code: 'BORROWER_SUSPENDED', status: 403, words: "They can't borrow ships until 5 November 2099." });
+        expect(r).toMatchObject({ code: 'BORROWER_SUSPENDED', status: 403, words: "This member can't borrow ships until 5 November 2099." });
         h.db.tables.member_suspensions = [
             { id: 's2', organization_id: ORG, user_id: L.suspended, privilege: 'kit', starts_at: isoIn(-DAY), ends_at: end, lifted_at: null },
             { id: 's3', organization_id: ORG, user_id: L.suspended, privilege: 'hull_loan', starts_at: isoIn(-DAY), ends_at: end, lifted_at: isoIn(-1000) },

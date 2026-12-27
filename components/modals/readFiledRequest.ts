@@ -18,4 +18,4 @@ export async function readFiledRequest(id: unknown): Promise<HydratedServiceRequ
 
 /** What a create says when its request was filed but its row could not be read back: the result is off this screen. */
 export const FILED_UNREAD_TITLE = 'Request sent';
-export const FILED_UNREAD_WORDS = 'It is in your requests.';
+export const FILED_UNREAD_WORDS = 'See it under Service requests.';

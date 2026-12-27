@@ -29,7 +29,7 @@ export const report = (id: string, subjectId: string | null, handle: string, lev
 });
 export const bulletin = (id: string, level: number, location: string | null): Row => ({
     id, organization_id: ORG_A, title: `bulletin ${id}`, body: 'Hostiles sighted', threat_level: 'High', location,
-    expires_at: FUTURE, classification_level: level, created_at: '2026-10-01T00:00:00.000Z', source_bulletin_id: null, source_organization_name: null,
+    expires_at: FUTURE, classification_level: level, created_at: '2026-10-01T00:00:00.000Z', source_bulletin_id: null, source_organization_name: null, shared_with_allies: true,
 });
 export const advisory = (id: string): Row => ({
     id, organization_id: ORG_A, target_rsi_handle: 'Raider', reason: 'Piracy', action: 'Detain', uec_reward: 0, status: 'Active',

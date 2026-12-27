@@ -33,7 +33,6 @@ export default function ProtocolsPage({ page, item }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="The questions an interview is run from. Every interviewer answers the same ones."
             barActions={item === null ? (
                 <ActionButton size="sm" onClick={() => setItem('new')} icon={<i className="fa-solid fa-plus text-[10px]" />} className="max-md:min-h-11">New protocol</ActionButton>
             ) : undefined}
@@ -52,9 +51,9 @@ function Protocols({ data, item, reload }: { data: PeopleSetup; item: string | n
     if (editing) return <ProtocolEditor key={`p${editing.id}:${editing.updatedAt}`} protocol={editing} reload={reload} onDone={() => setItem(null)} />;
     return (
         <div className="flex flex-col gap-3" data-testid="console-protocols">
-            {editingId !== null && <p role="status" className="text-[13px] text-mute">That protocol isn’t here any more.</p>}
+            {editingId !== null && <p role="status" className="text-[13px] text-mute">Protocol not found</p>}
             {data.protocols.length === 0 ? (
-                <p className="rounded-[13px] border border-dashed border-line-strong px-4 py-6 text-center text-[13px] text-mute">No protocols yet. Make the first with New protocol.</p>
+                <p className="rounded-[13px] border border-dashed border-line-strong px-4 py-6 text-center text-[13px] text-mute">No protocols</p>
             ) : (
                 <ul className="flex flex-col divide-y divide-line-2 rounded-[13px] border border-line bg-panel" aria-label="Interview protocols">
                     {data.protocols.map((p) => (
@@ -116,8 +115,8 @@ function ProtocolEditor({ protocol, reload, onDone }: { protocol: SetupProtocol 
     const keyOf = useCallback((q: QuestionDraft) => q.key, []);
     const { rowProps } = useReorder(keyOf, move, drop);
 
-    const problem = name.trim() === '' || name.trim().length > NAME_MAX ? `Give the protocol a name of up to ${NAME_MAX} characters.`
-        : questions.some((q) => q.text.trim() === '' || q.text.trim().length > QUESTION_MAX) ? `Write each question in up to ${QUESTION_MAX} characters.`
+    const problem = name.trim() === '' || name.trim().length > NAME_MAX ? `Name: 1 to ${NAME_MAX} characters.`
+        : questions.some((q) => q.text.trim() === '' || q.text.trim().length > QUESTION_MAX) ? `Questions: 1 to ${QUESTION_MAX} characters each.`
             : null;
 
     const refused = async (err: unknown, fallback: string) => {
@@ -151,14 +150,14 @@ function ProtocolEditor({ protocol, reload, onDone }: { protocol: SetupProtocol 
                 onDone(typeof id === 'number' && Number.isSafeInteger(id) ? id : null);
             }
         } catch (err) {
-            await refused(err, 'The protocol was not saved. Try again.');
+            await refused(err, 'Protocol not saved. Try again.');
         } finally {
             setBusy(null);
         }
     };
     const remove = async () => {
         if (!protocol) return;
-        const ok = await confirm({ title: `Delete ${protocol.name}?`, message: 'Its questions go with it. A protocol an interview uses stays.', confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: `Delete ${protocol.name}?`, message: 'Its questions are deleted too. A protocol used by an interview can’t be deleted.', confirmText: 'Delete', variant: 'danger' });
         if (!ok) return;
         setBusy('delete');
         setFailed(null);
@@ -169,7 +168,7 @@ function ProtocolEditor({ protocol, reload, onDone }: { protocol: SetupProtocol 
             onDone(null);
         } catch (err) {
             // 409 PROTOCOL_IN_USE: "Interviews use this protocol, so it stays. Make a new one instead."
-            await refused(err, 'The protocol was not deleted. Try again.');
+            await refused(err, 'Protocol not deleted. Try again.');
         } finally {
             setBusy(null);
         }
@@ -184,7 +183,7 @@ function ProtocolEditor({ protocol, reload, onDone }: { protocol: SetupProtocol 
                 <Field label="Description">
                     <TextArea value={description} maxLength={DESCRIPTION_MAX} rows={2} onChange={(e) => setDescription(e.target.value)} />
                 </Field>
-                <Field label="Questions" control={false} hint="A question with answers can’t be removed; a kept question keeps them.">
+                <Field label="Questions" control={false} hint="Questions with answers can’t be removed.">
                     <ol className="flex flex-col gap-2" aria-label="Questions">
                         {questions.map((q, i) => {
                             const props = rowProps(q, true);
@@ -222,7 +221,7 @@ function ProtocolEditor({ protocol, reload, onDone }: { protocol: SetupProtocol 
                             className="max-md:min-h-11"
                             onClick={() => { newQuestionSeq += 1; setQuestions((list) => [...list, { key: `new-${newQuestionSeq}`, id: null, text: '' }]); }}
                         >
-                            Add a question
+                            Add question
                         </ActionButton>
                     )}
                     {questions.length > 1 && <ReorderHint what="a question" />}

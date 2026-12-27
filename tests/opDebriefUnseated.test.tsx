@@ -153,7 +153,7 @@ describe('the order: the seatless first, then the seat log (on time, then late)'
         // The late joiner is on page 1 by the fold's rule (its last row, in the list's order), never left to page 2.
         expect(shown[24]).toBe('who-flew-5');
         expect(marks('Odis Vane')).toBeInTheDocument();
-        const pager = screen.getByRole('navigation', { name: 'Who flew pages' });
+        const pager = screen.getByRole('navigation', { name: 'Attendance pages' });
         expect(pager).toHaveTextContent('Page 1 of 2');
         expect(pager).toHaveTextContent('33 members');
         fireEvent.click(within(pager).getByRole('button', { name: /Next/ }));
@@ -187,7 +187,7 @@ describe('one-tap marks on the seatless (the staff, until the lock)', () => {
 
     it('Excused is in the full menu, one step away', async () => {
         render(<DebriefPhase operation={op()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'More marks for Ilse Marr' }));
+        fireEvent.click(screen.getByRole('button', { name: 'More options for Ilse Marr' }));
         await act(async () => { fireEvent.click(screen.getByRole('menuitemradio', { name: 'Excused' })); });
         expect(h.ops.updateOperationParticipant).toHaveBeenCalledWith('op-1', 8, { attendanceStatus: 'Excused' });
     });

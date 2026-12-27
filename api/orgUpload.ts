@@ -98,7 +98,7 @@ export default async function orgUploadHandler(req: Request, res: Response): Pro
     try {
         enforcement = await getOrgEnforcement(ctx.organizationId);
     } catch {
-        res.status(503).json({ success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: 'Unable to verify organization status. Please try again.' });
+        res.status(503).json({ success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: "Couldn't check org status. Try again." });
         return;
     }
     if (enforcement.locked) {

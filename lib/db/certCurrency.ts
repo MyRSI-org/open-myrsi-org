@@ -31,7 +31,7 @@ export async function readCertIntervals(organizationId: string, certificationIds
     for (const chunk of chunksOf([...new Set(certificationIds.filter(isId))])) {
         const { data, error } = await supabase.from('certifications').select('id, refresh_months, refresh_set_at')
             .eq('organization_id', organizationId).in('id', chunk).order('id', { ascending: true }).limit(chunk.length);
-        handleSupabaseError({ error, message: "Couldn't read the certificates' refresh intervals" });
+        handleSupabaseError({ error, message: "Couldn't load the certificates' refresh intervals" });
         for (const r of (data ?? []) as Array<{ id: number; refresh_months: number | null; refresh_set_at: string | null }>) {
             out.set(r.id, { refreshMonths: r.refresh_months ?? null, refreshSetAt: r.refresh_set_at ?? null });
         }

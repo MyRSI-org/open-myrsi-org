@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 //     read rule IN the query, so a page the reader may not read (a level above theirs, a caveat they do not hold) is not in the
 //     answer at all; another org's, another screen's and an unticked page neither. The Wiki off answers none (the read map's
 //     switch), a Client none (by the role id), and both are refused before any read.
-//   - The save path's check (`houseRuleFieldsOf`): Show this in Help needs a screen the app knows; the answers are that
+//   - The save path's check (`houseRuleFieldsOf`): Show in Help needs a screen the app knows; the answers are that
 //     screen's, at most five; nothing written unless one of the three was sent.
 //   - The panel's order (`placeHouseRules`): the platform's answer first, the org's rule under it; a rule naming no answer
 //     shown sits after the answers.
@@ -75,7 +75,7 @@ describe('help_house_rules: the pages pinned to a screen, through the Wiki read 
 });
 
 describe('the save path\'s check of the three wiki fields', () => {
-    it('nothing sent, nothing written; Show this in Help needs a known screen; answers are that screen\'s, at most five', () => {
+    it('nothing sent, nothing written; Show in Help needs a known screen; answers are that screen\'s, at most five', () => {
         expect(houseRuleFieldsOf({})).toBeNull();
         expect(houseRuleFieldsOf({ showInHelp: true, helpScreen: 'dispatch', helpAnswers: ['take-a-job-with-a-team'] }))
             .toEqual({ show_in_help: true, help_screen: 'dispatch', help_answers: ['take-a-job-with-a-team'] });

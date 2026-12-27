@@ -76,7 +76,7 @@ describe('New page', () => {
         render(<WikiNewPage start={{ parentId: null, words: null }} allPages={[]} onCreate={onCreate} onCancel={vi.fn()} />);
         await act(async () => { fireEvent.click(screen.getByText('Save')); });
         expect(onCreate).not.toHaveBeenCalled();
-        expect(screen.getByText('A page needs a title.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a title.')).toBeInTheDocument();
         fireEvent.change(screen.getByRole('textbox', { name: /Title/ }), { target: { value: 'Mine' } });
         await act(async () => { fireEvent.click(screen.getByText('Save')); });
         expect(screen.getByRole('alert')).toHaveTextContent('You cannot classify a page above your own clearance level.');

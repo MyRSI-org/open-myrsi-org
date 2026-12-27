@@ -9,7 +9,7 @@ export default function QueryRestated({ sentence }: { sentence: string | null })
     if (!sentence) return null;
     return (
         <div className="flex flex-col gap-[6px] border-l-2 border-accent bg-accent-soft px-[14px] py-3" data-testid="search-restated">
-            <span className="font-mono text-[8.5px] font-medium uppercase leading-none tracking-[0.14em] text-accent">What this is asking</span>
+            <span className="font-mono text-[8.5px] font-medium uppercase leading-none tracking-[0.14em] text-accent">Search scope</span>
             <p className="text-[12px] leading-[1.55] text-ink">{sentence}</p>
         </div>
     );

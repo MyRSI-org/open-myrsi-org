@@ -188,8 +188,8 @@ describe('bills', () => {
         await legislation.updateLegislation(10, { title: 'Renamed' }, ORG, SENATOR);
         expect(rowsWhere(h.db, 'government_legislation', { id: 10 })[0].title).toBe('Renamed');
         await expectDenied(() => legislation.updateLegislation(13, { title: 'Hijack' }, ORG, SENATOR), 'Only the author can edit this bill.');
-        await expect(legislation.updateLegislation(14, { title: 'Late' }, ORG, SENATOR)).rejects.toThrow(/Only a draft can be edited/);
-        await expect(legislation.updateLegislation(12, { title: 'Law rewrite' }, ORG, SENATOR)).rejects.toThrow(/Only a draft can be edited/);
+        await expect(legislation.updateLegislation(14, { title: 'Late' }, ORG, SENATOR)).rejects.toThrow(/Only drafts can be edited/);
+        await expect(legislation.updateLegislation(12, { title: 'Law rewrite' }, ORG, SENATOR)).rejects.toThrow(/Only drafts can be edited/);
         expect(rowsWhere(h.db, 'government_legislation', { id: 13 })[0].title).toBe('Bill 13');
         expect(rowsWhere(h.db, 'government_legislation', { id: 12 })[0].title).toBe('Bill 12');
     });

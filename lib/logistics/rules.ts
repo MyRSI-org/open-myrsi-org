@@ -51,7 +51,7 @@ export function reasonProblem(text: unknown, max: number): string | null {
     if (typeof text !== 'string') return 'Say why.';
     const t = text.trim();
     if (t.length === 0) return 'Say why.';
-    if ([...t].length > max) return `Keep the reason to ${max} characters.`;
+    if ([...t].length > max) return `The reason can be ${max} characters at most.`;
     if (t.includes(NUL)) return 'The reason holds a character that cannot be saved.';
     return null;
 }
@@ -83,7 +83,7 @@ export function notesProblem(text: unknown, max: number): string | null {
     if (text === undefined || text === null) return null;
     if (typeof text !== 'string') return 'Notes are text.';
     const t = text.trim();
-    if ([...t].length > max) return `Keep the notes to ${max} characters.`;
+    if ([...t].length > max) return `The notes can be ${max} characters at most.`;
     if (t.includes(NUL)) return 'The notes hold a character that cannot be saved.';
     return null;
 }
@@ -103,7 +103,7 @@ const DUE_BACK_MAX_MS = Date.UTC(2200, 0, 1);
  */
 export function dueBackOf(raw: unknown): { at: string | null } | { problem: string } {
     if (raw === undefined || raw === null || raw === '') return { at: null };
-    const words = 'Give the due-back date as a date.';
+    const words = 'Enter a valid due-back date.';
     if (typeof raw !== 'string' || raw.length > 40 || !/^\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(raw.trim())) return { problem: words };
     const ms = Date.parse(raw.trim());
     if (!Number.isFinite(ms) || ms < DUE_BACK_MIN_MS || ms >= DUE_BACK_MAX_MS) return { problem: words };
@@ -129,7 +129,7 @@ export const SUPPLY_OFFER_STATUSES = ['offered', 'received', 'declined', 'withdr
 export const SUPPLY_QUANTITY_MAX = 100_000_000;
 /** 075 private.stock_line_ceiling: the most units one warehouse or armoury line holds. A bigger add is refused, never cut. */
 export const STOCK_LINE_MAX = 1_000_000_000;
-export const STOCK_LINE_FULL_WORDS = `One line holds at most ${STOCK_LINE_MAX.toLocaleString('en-GB')} units, so nothing was added.`;
+export const STOCK_LINE_FULL_WORDS = `One line holds at most ${STOCK_LINE_MAX.toLocaleString('en-GB')} units. Nothing was added.`;
 /** 076: what the armoury's functions say, word for word, when an issue or a loss is more than is on hand (P0001, the line in DETAIL). */
 export const NOT_ENOUGH_ON_HAND = 'There is not enough of this on hand.';
 /** The open asks one `logistics_supply` read holds, its live offers, and how many of the viewer's own offers ride it. */
@@ -154,16 +154,16 @@ export function stockChangeProblem(delta: number): string | null {
 /** The lines of a unit's ask as sent, or why they are refused. Rebuilt literally: a stray key never reaches the writer. */
 export function unitAskLinesOf(raw: unknown): { lines: { inventoryId: number; quantityEach: number }[] } | { problem: string } {
     if (!Array.isArray(raw) || raw.length === 0) return { problem: 'Add at least one item.' };
-    if (raw.length > UNIT_ASK_LINES_MAX) return { problem: `An ask holds at most ${UNIT_ASK_LINES_MAX} items.` };
+    if (raw.length > UNIT_ASK_LINES_MAX) return { problem: `A request can hold ${UNIT_ASK_LINES_MAX} items at most.` };
     const seen = new Set<number>();
     const lines: { inventoryId: number; quantityEach: number }[] = [];
     for (const l of raw) {
         const r = (l ?? {}) as { inventoryId?: unknown; quantityEach?: unknown };
-        if (typeof r.inventoryId !== 'number' || !Number.isSafeInteger(r.inventoryId) || r.inventoryId <= 0) return { problem: 'Pick the item from the armoury.' };
+        if (typeof r.inventoryId !== 'number' || !Number.isSafeInteger(r.inventoryId) || r.inventoryId <= 0) return { problem: 'Select an item from the armoury.' };
         if (typeof r.quantityEach !== 'number' || !Number.isSafeInteger(r.quantityEach) || r.quantityEach < 1 || r.quantityEach > UNIT_ASK_QUANTITY_MAX) {
             return { problem: `Each member gets 1 to ${UNIT_ASK_QUANTITY_MAX.toLocaleString('en-GB')} of an item.` };
         }
-        if (seen.has(r.inventoryId)) return { problem: 'Each item goes on the ask once.' };
+        if (seen.has(r.inventoryId)) return { problem: 'Each item can be added once.' };
         seen.add(r.inventoryId);
         lines.push({ inventoryId: r.inventoryId, quantityEach: r.quantityEach });
     }
@@ -224,9 +224,9 @@ export const ERA_UNDO_DAYS = 7;
 
 /** Why an era's name is refused, or null (019 org_eras_name_shape, said in words first). */
 export function eraNameProblem(name: unknown): string | null {
-    if (typeof name !== 'string' || name.trim().length === 0) return 'Name the era.';
-    if (name !== name.trim()) return 'Take the space off the end of the name.';
-    if ([...name].length > ERA_NAME_MAX) return `Keep the name to ${ERA_NAME_MAX} characters.`;
+    if (typeof name !== 'string' || name.trim().length === 0) return 'Enter a name for the era.';
+    if (name !== name.trim()) return 'Remove the trailing space from the name.';
+    if ([...name].length > ERA_NAME_MAX) return `The name can be ${ERA_NAME_MAX} characters at most.`;
     if (hasControl(name) || name.includes(NUL)) return 'The name holds a character that cannot be saved.';
     return null;
 }

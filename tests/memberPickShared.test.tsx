@@ -77,7 +77,7 @@ describe('the shared member field', () => {
         expect(rows).toHaveLength(20);
         expect(rows[0].value).toBe('129');
         expect(rows[0]).toBeChecked();
-        expect(screen.getByText('Showing 20 of 30. Type more of a name to narrow it.')).toBeInTheDocument();
+        expect(screen.getByText('Showing 20 of 30. Refine your search.')).toBeInTheDocument();
     });
 
     it('A search that no longer matches the pick keeps the picked member in sight, checked and first', () => {
@@ -88,14 +88,14 @@ describe('the shared member field', () => {
         expect(rows[0]).toBeChecked();
         fireEvent.change(within(screen.getByTestId('who')).getByRole('searchbox'), { target: { value: 'zzz' } });
         expect(pickedMember('who')).toBe('11');
-        expect(screen.getByText('Nobody matches that.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
     });
 
     it('over a roster that did not land, an empty field says it could not read the members, never "nobody"', () => {
         h.roster.rosterState = 'missing';
         render(<Harness members={[]} unread />);
         expect(screen.getByTestId('who-unread')).toBeInTheDocument();
-        expect(screen.queryByText('There is nobody else to name.')).toBeNull();
+        expect(screen.queryByText('No other members')).toBeNull();
         fireEvent.click(within(screen.getByTestId('who')).getByRole('button', { name: /Try again/ }));
         expect(h.roster.refreshRoster).toHaveBeenCalled();
     });
@@ -103,7 +103,7 @@ describe('the shared member field', () => {
     it('over a roster that landed empty, it says there is nobody to name', () => {
         render(<Harness members={[]} />);
         expect(screen.queryByTestId('who-unread')).toBeNull();
-        expect(screen.getByText('There is nobody else to name.')).toBeInTheDocument();
+        expect(screen.getByText('No other members')).toBeInTheDocument();
     });
 });
 
@@ -131,13 +131,13 @@ describe("the access list's add on the shared field", () => {
         const offered = () => Array.from(screen.getByTestId('case-access-add-member').querySelectorAll<HTMLInputElement>('input[type="radio"]')).map((r) => r.value);
         expect(offered()).toEqual(['32', '33']);
         pickMember('case-access-add-member', 32);
-        fireEvent.change(screen.getByRole('textbox', { name: 'Why they need it' }), { target: { value: 'Second reader.' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Reason' }), { target: { value: 'Second reader.' } });
         fireEvent.click(screen.getByTestId('case-access-add-submit'));
         await waitFor(() => expect(offered()).toEqual(['33']));
     });
 });
 
-describe('Open a case on the shared field', () => {
+describe('Open case on the shared field', () => {
     it('the subject is found by handle, and Nobody as complainant sends no complainant', async () => {
         render(<OpenCaseSheet open onClose={vi.fn()} members={ROSTER} onOpened={vi.fn()} />);
         fireEvent.change(within(screen.getByTestId('people-open-case-subject')).getByRole('searchbox'), { target: { value: 'starling' } });
@@ -155,7 +155,7 @@ describe('Open a case on the shared field', () => {
     it('a roster window that may be cut says so under the field', () => {
         h.roster.usersMeta = { saturated: true };
         render(<OpenCaseSheet open onClose={vi.fn()} members={ROSTER} onOpened={vi.fn()} />);
-        expect(within(screen.getByTestId('people-open-case-subject')).getByText('This list may not include every member.')).toBeInTheDocument();
+        expect(within(screen.getByTestId('people-open-case-subject')).getByText('List may be incomplete.')).toBeInTheDocument();
     });
 });
 
@@ -169,7 +169,7 @@ describe('Enter in the name-or-handle search submits nothing', () => {
         if (submit && !submit.disabled) fireEvent.click(submit);
     };
 
-    it("the case composer's Statement by: the statement is not posted with nobody named", async () => {
+    it("case composer's Statement by: the statement is not posted with nobody named", async () => {
         const CASE = '0181aaaa-0000-4000-8000-000000000041';
         const read = landPeopleCase({
             peopleCase: {
@@ -196,13 +196,13 @@ describe('Enter in the name-or-handle search submits nothing', () => {
         pressEnter(search);
         expect(act).not.toHaveBeenCalledWith('hr:add_entry', expect.anything());
         expect(screen.getByTestId('case-composer-message')).toHaveValue('She saw it happen.');
-        // The pick is still a row's press, and then the press of Add to the log sends it.
+        // The pick is still a row's press, and then the press of Add entry sends it.
         pickMember('case-composer-by', 13);
         fireEvent.click(screen.getByTestId('case-composer-submit'));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:add_entry', expect.objectContaining({ caseId: CASE, statementByUserId: 13 })));
     });
 
-    it('Open a case: searching for a complainant does not open the case on the pick made before', () => {
+    it('Open case: searching for a complainant does not open case on the pick made before', () => {
         render(<OpenCaseSheet open onClose={vi.fn()} members={ROSTER} onOpened={vi.fn()} />);
         pickMember('people-open-case-subject', 11);
         fireEvent.change(screen.getByTestId('people-open-case-statement'), { target: { value: 'It happened.' } });

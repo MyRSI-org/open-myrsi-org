@@ -113,6 +113,6 @@ export function enrolmentStatusWords(status: string): string {
         case 'in_progress': return 'In progress';
         case 'completed': return 'Completed';
         case 'withdrawn': return 'Withdrawn';
-        default: return 'On the course';
+        default: return 'Enrolled';
     }
 }

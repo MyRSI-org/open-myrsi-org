@@ -68,6 +68,6 @@ export function useClientFacts(): ClientFacts {
 export function requestScopeNote(facts: Pick<ClientFacts, 'scope' | 'windowSize'>): string | null {
     if (facts.scope !== 'partial') return null;
     return facts.windowSize !== null
-        ? `Requests counted from the newest ${grouped(facts.windowSize)} you can see.`
-        : 'Requests counted from the newest you can see.';
+        ? `Based on the newest ${grouped(facts.windowSize)} requests you can see.`
+        : 'Based on the newest requests you can see.';
 }

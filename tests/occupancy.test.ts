@@ -156,8 +156,8 @@ describe('the words — the carrier named, no number, Kestrel\'s anchor kept', (
     it('unreadable settings offer no remedy: a re-save cannot fix a row that will not decrypt', () => {
         // The portal's save decrypts the stored row before it merges (lib/db/system.ts), so after a
         // key rotation it throws however the owner fills the form.
-        expect(unavailableSentence('livekit', 'settings_unreadable')).toBe("MyRSI couldn't read the saved LiveKit settings.");
-        expect(unavailableSentence('starcomms', 'settings_unreadable')).toBe("MyRSI couldn't read the saved Star Comms settings.");
+        expect(unavailableSentence('livekit', 'settings_unreadable')).toBe("MyRSI couldn't load the saved LiveKit settings.");
+        expect(unavailableSentence('starcomms', 'settings_unreadable')).toBe("MyRSI couldn't load the saved Star Comms settings.");
         for (const [carrier] of carriers) {
             expect(unavailableSentence(carrier, 'settings_unreadable')).not.toMatch(/re-?save|server settings|owner/i);
         }

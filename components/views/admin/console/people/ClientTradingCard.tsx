@@ -55,11 +55,11 @@ export default function ClientTradingCard({ clientId }: { clientId: number }) {
     return (
         <section aria-label="Trading record" className="rounded-[13px] border border-line bg-panel-2 px-4 py-3.5" data-testid="client-trading">
             <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Trading record</MonoLabel>
-            {load.state === 'loading' && <ConsoleSkeleton rows={2} label="Reading the trading record" delay={SKELETON_DELAY_MS} className="mt-2" />}
+            {load.state === 'loading' && <ConsoleSkeleton rows={2} label="Loading trading record" delay={SKELETON_DELAY_MS} className="mt-2" />}
             {load.state === 'failed' && (
                 <div role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="client-trading-unavailable">
                     <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                    <span className="text-[12.5px] text-mute">{"Couldn't read the trading record."}</span>
+                    <span className="text-[12.5px] text-mute">{"Couldn't load trading record"}</span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setNonce((v) => v + 1)}>Try again</ActionButton>
                 </div>
             )}

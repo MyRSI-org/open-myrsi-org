@@ -252,26 +252,26 @@ const selfWithOps = () => recordFor(ID, 'Ann Able', {
 });
 
 describe('review: what the record says when there is nothing, or not everything', () => {
-    it('Latest service: a peer\'s withheld requests read as withheld, never "Nothing on record yet."', async () => {
+    it('Latest service: a peer\'s withheld requests read as withheld, never "No entries"', async () => {
         await show(recordFor(ID, 'Ann Able', { certifications: [], commendations: [], counts: { requests: { state: 'ok', data: 4 }, certifications: 0, commendations: 0 } }));
-        expect(within(latestSection()).queryByText('Nothing on record yet.')).toBeNull();
+        expect(within(latestSection()).queryByText('No entries')).toBeNull();
         expect(within(latestSection()).getByRole('note')).toHaveTextContent(/4\s+of\s+4\s+entries are withheld/);
         cleanup();
         // Nothing withheld and nothing done: the empty line, as before.
         await show(recordFor(ID, 'Ann Able', { certifications: [], commendations: [], counts: { requests: { state: 'ok', data: 0 }, certifications: 0, commendations: 0 } }));
-        expect(within(latestSection()).getByText('Nothing on record yet.')).toBeInTheDocument();
+        expect(within(latestSection()).getByText('No entries')).toBeInTheDocument();
     });
 
-    it('changes that could not be read: no "Nothing on record yet." on Latest service or under the Changes filter, and no pager', async () => {
+    it('changes that could not be read: no "No entries" on Latest service or under the Changes filter, and no pager', async () => {
         const rec = recordFor(ID, 'Ann Able', { events: { state: 'unavailable' }, certifications: [], commendations: [], counts: { requests: { state: 'ok', data: 0 }, certifications: 0, commendations: 0 } });
         await show(rec);
-        expect(within(latestSection()).queryByText('Nothing on record yet.')).toBeNull();
-        expect(within(latestSection()).getByText("Some of this history couldn't load.")).toBeInTheDocument();
+        expect(within(latestSection()).queryByText('No entries')).toBeNull();
+        expect(within(latestSection()).getByText("History incomplete: some entries couldn't load.")).toBeInTheDocument();
         cleanup();
         await show(rec, { tab: 'service' });
         fireEvent.click(within(histSection()).getByRole('button', { name: /^Changes$/ }));
-        expect(within(histSection()).queryByText('Nothing on record yet.')).toBeNull();
-        expect(within(histSection()).getByText("Some of this history couldn't load.")).toBeInTheDocument();
+        expect(within(histSection()).queryByText('No entries')).toBeNull();
+        expect(within(histSection()).getByText("History incomplete: some entries couldn't load.")).toBeInTheDocument();
         // The Pager is the kit bar under the history card: ask the card's block.
         expect(within(histSection().parentElement as HTMLElement).queryByRole('navigation', { name: 'History pages' })).toBeNull();
     });

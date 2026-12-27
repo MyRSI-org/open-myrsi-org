@@ -134,7 +134,7 @@ describe('rule 1: a window over the page (a v15 WindowFrame portal to <body>)', 
     });
     const CASE = ['Suspected of leaking op times to Ninetails', 'Marlo Quist'];
 
-    it('an investigation opened from the application file is its case page, shapes like the case file', async () => {
+    it('an investigation opened from the application file is its case page, shapes like case file', async () => {
         render(
             <Shell>
                 <CaseFileView
@@ -167,7 +167,7 @@ describe('rule 1: a window over the page (a v15 WindowFrame portal to <body>)', 
         expect(p.copy).toContain('Page body');
     });
 
-    it('the bulletin in the Needs you rail draws its title marked; another item keeps its words', async () => {
+    it('the bulletin in the Action required rail draws its title marked; another item keeps its words', async () => {
         const item = (over: Partial<OwedItem>): OwedItem => ({
             key: 'c-x', kind: 'fyi', title: 'Hostile bulletin', at: new Date().toISOString(), unread: false, origin: 'computed', notificationIds: [], open: () => undefined, ...over,
         });
@@ -186,7 +186,7 @@ describe('rule 1: a window over the page (a v15 WindowFrame portal to <body>)', 
 describe('rule 1: search rows and the wiki tree', () => {
     const report: SearchHit = {
         id: 'r1', kind: 'report' as SearchHit['kind'], title: 'DeadeyeDrayton', sub: 'person · High', at: null, link: '/?view=intel',
-        rung: 1 as SearchHit['rung'], why: 'matched', mine: false, snippet: 'Interdicted us at the L1 marker with a Mantis',
+        rung: 1 as SearchHit['rung'], why: 'matched', mine: false, snippet: 'Interdiction at the L1 marker with a Mantis',
     };
     const wiki = (over: Partial<SearchHit>): SearchHit => ({
         id: 'w1', kind: 'wiki' as SearchHit['kind'], title: 'Black Box SOP', sub: 'Exfil', at: null, link: '/?view=wiki', rung: 1 as SearchHit['rung'],
@@ -200,9 +200,9 @@ describe('rule 1: search rows and the wiki tree', () => {
             <WikiRow hit={wiki({ id: 'w2', title: 'Fuel SOP', snippet: 'Refuel at Port Olisar', marks: undefined })} selected={false} onOpen={null} />
         </Shell>);
         await settle();
-        expect(document.body.textContent).toContain('Interdicted us at the L1 marker');
+        expect(document.body.textContent).toContain('Interdiction at the L1 marker');
         const p = await picture('search');
-        expectOut(p, ['DeadeyeDrayton', 'Interdicted us at the L1 marker with a Mantis', 'Black Box SOP', 'maintenance tunnels']);
+        expectOut(p, ['DeadeyeDrayton', 'Interdiction at the L1 marker with a Mantis', 'Black Box SOP', 'maintenance tunnels']);
         expect(p.copy).toContain('Fuel SOP');
         expect(p.copy).toContain('Refuel at Port Olisar');
     });

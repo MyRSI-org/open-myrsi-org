@@ -100,9 +100,9 @@ export default function OperationsWidget({ now }: HomeWidgetBodyProps) {
     const { shown, total } = capRows(visible);
 
     // A refresh that fails keeps the list on hand; with nothing on hand, the read is what is said.
-    if (total === 0 && read.state === 'unavailable') return <WidgetUnread words="Operations couldn't be read." onRetry={read.retry} />;
-    if (total === 0 && read.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Reading operations" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
-    if (total === 0) return <WidgetEmpty>No operation is scheduled or running.</WidgetEmpty>;
+    if (total === 0 && read.state === 'unavailable') return <WidgetUnread words="Couldn't load operations" onRetry={read.retry} />;
+    if (total === 0 && read.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading operations" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (total === 0) return <WidgetEmpty>No operations scheduled</WidgetEmpty>;
 
     return (
         <div className="flex flex-col">
@@ -117,8 +117,8 @@ export default function OperationsWidget({ now }: HomeWidgetBodyProps) {
                     : active
                         ? null
                         : start > 0
-                            ? (start > now ? `STARTS IN ${spanWord(start - now)}` : `START PASSED ${spanWord(now - start)} AGO`)
-                            : 'NOT YET SCHEDULED';
+                            ? (start > now ? `STARTS IN ${spanWord(start - now)}` : `LATE BY ${spanWord(now - start)}`)
+                            : 'NO START TIME';
                 const meta = [op.type ? String(op.type).toUpperCase() : null, where ? where.toUpperCase() : null, when].filter(Boolean).join(' · ');
                 const started = parse(op.activeStartTime);
                 const mine = (op.participants ?? []).find((p) => p.userId === me && !p.timeLeft);

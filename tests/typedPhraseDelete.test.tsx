@@ -139,7 +139,7 @@ describe('deleting your account: one dialog from the account page and from the w
         };
         render(<BanWall notice={notice} orgName="Jim's Rescue" timeZone="UTC" />);
         fireEvent.click(screen.getByRole('button', { name: /Delete my account/ }));
-        expect(screen.getByTestId('delete-account-words')).toHaveTextContent("This does not lift your ban from Jim's Rescue.");
+        expect(screen.getByTestId('delete-account-words')).toHaveTextContent("Your ban from Jim's Rescue stays on your Discord account.");
         const del = screen.getByRole('button', { name: 'Delete my account' });
         typeDelete('delete');
         expect(del).toBeDisabled();
@@ -154,7 +154,7 @@ describe('the other adopters, each on its own words and rule', () => {
     it('starting an era: the phrase, the space and the case ignored; the name too; it starts once per press', () => {
         const onStart = vi.fn();
         render(<EraConfirm next={4} phrase="START ERA 4" rows={[]} onStart={onStart} />);
-        fireEvent.change(screen.getByLabelText('Name the era'), { target: { value: 'Alpha 4.3' } });
+        fireEvent.change(screen.getByLabelText('Era name'), { target: { value: 'Alpha 4.3' } });
         const start = screen.getByRole('button', { name: 'Start era 4' });
         fireEvent.change(screen.getByLabelText('Type START ERA 4'), { target: { value: 'start era 3' } });
         expect(start).toBeDisabled();

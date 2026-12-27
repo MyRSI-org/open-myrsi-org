@@ -173,9 +173,9 @@ export function passageOf(e: ElectionRecordData, opts: { stood: number | null; t
         key: 'certify',
         label: 'Certify',
         note: e.certifiedAt ? `Certified ${when(e.certifiedAt)}`
-            : current === 'certify' ? 'Not certified yet'
-                : status === ElectionStatus.Void ? 'Void: nobody is seated'
-                    : status === ElectionStatus.Runoff ? 'Went to a runoff'
+            : current === 'certify' ? 'Not certified'
+                : status === ElectionStatus.Void ? 'Void'
+                    : status === ElectionStatus.Runoff ? 'Runoff'
                         : undefined,
     };
     return { steps: [nominations, voting, count, certify], current, done: [...done] };
@@ -213,18 +213,18 @@ export interface TurnoutView {
 export function turnoutView(t: GovTurnout): TurnoutView {
     const known = t.voters !== null && t.electorate !== null && t.electorate > 0;
     const quorumLabel = t.quorumPct === null ? null : `Quorum ${pct(t.quorumPct)}`;
-    const quorum = t.quorumPct === null ? null : `Quorum ${pct(t.quorumPct)} · ${t.reached === true ? 'reached' : t.reached === false ? 'not reached' : 'not known yet'}`;
+    const quorum = t.quorumPct === null ? null : `Quorum ${pct(t.quorumPct)} · ${t.reached === true ? 'reached' : t.reached === false ? 'not reached' : 'pending'}`;
     // A KNOWN electorate of nobody is not an unknown one: it is said as it is, and there is no percentage of nobody.
     if (t.electorate === 0) {
-        const who = t.voters === null ? "Couldn't count who has voted." : t.voters === 0 ? 'Nobody has voted.' : `${grouped(t.voters)} ${t.voters === 1 ? 'has' : 'have'} voted.`;
-        return { percent: null, line: `${who} Nobody can vote now, so there is no percentage.`, quorum, quorumLabel, bar: null, reached: null };
+        const who = t.voters === null ? "Couldn't load turnout." : t.voters === 0 ? 'No votes cast.' : `${grouped(t.voters)} voted.`;
+        return { percent: null, line: `${who} No eligible voters.`, quorum, quorumLabel, bar: null, reached: null };
     }
     if (!known) {
         return {
             percent: null,
             line: t.voters === null
-                ? "Couldn't count who has voted, so there is no turnout figure."
-                : `${grouped(t.voters)} ${t.voters === 1 ? 'has' : 'have'} voted. The electorate couldn't be counted, so there is no percentage.`,
+                ? "Couldn't load turnout"
+                : `${grouped(t.voters)} voted. Couldn't load the eligible voter count.`,
             quorum,
             quorumLabel,
             bar: null,
@@ -235,7 +235,7 @@ export function turnoutView(t: GovTurnout): TurnoutView {
     const electorate = t.electorate ?? 0;
     return {
         percent: t.percent === null ? null : pct(t.percent),
-        line: `${grouped(voters)} of ${grouped(electorate)}${t.electorateSource === 'live' ? ' who can vote now' : ''}`,
+        line: `${grouped(voters)} of ${grouped(electorate)}${t.electorateSource === 'live' ? ' eligible' : ''}`,
         quorum,
         quorumLabel,
         bar: { held: voters, level: electorate, marker: t.quorumPct === null ? null : (t.quorumPct / 100) * electorate },
@@ -270,13 +270,13 @@ export const SECRECY_LINE = "Nobody in the app can see how you voted. Whoever ru
 
 /** The rule line under the office ("One seat. Pick one. You can change your mind until polls close."). */
 export function ballotRule(electionType: string, seats: number): string {
-    const seatWords = seats === 1 ? 'One seat.' : `${seats} seats.`;
+    const seatWords = seats === 1 ? '1 seat.' : `${seats} seats.`;
     const pick = electionType === 'Preferential'
-        ? 'Rank as many as you like, first choice on top.'
+        ? 'Rank any number, first choice at the top.'
         : electionType === 'Approval'
-            ? 'Pick everyone you approve of.'
-            : 'Pick one.';
-    return `${seatWords} ${pick} You can change your mind until polls close.`;
+            ? 'Select every candidate you approve.'
+            : 'Select one.';
+    return `${seatWords} ${pick} You can change your vote until polls close.`;
 }
 
 // ── The officer's controls ──────────────────────────────────────────────────────────────────────────────────────
@@ -295,8 +295,8 @@ export interface OfficerView {
 
 const CANCELLABLE: ReadonlySet<string> = new Set(['Draft', 'Candidacy', 'Voting']);
 
-export const CANDIDATE_OFFICER_WORDS = "You're standing in this election, so another electoral officer must certify, void or cancel it.";
-export const CANDIDATES_UNREAD_WORDS = "Couldn't check whether you stand in this election, so certify, void and cancel wait until it can be read.";
+export const CANDIDATE_OFFICER_WORDS = "You're a candidate. Another electoral officer must certify, void or cancel this election.";
+export const CANDIDATES_UNREAD_WORDS = "Couldn't load the candidates. Certify, void and cancel are unavailable until they load.";
 
 /**
  * What an electoral officer may do here. A standing candidate who is an officer is never offered certify, void or cancel
@@ -338,7 +338,7 @@ export interface CountTest {
     word: string;
 }
 
-const VERDICT_WORD: Readonly<Record<TestVerdict, string>> = { passed: 'Passed', not_met: 'Not met', fired: 'Fired', unknown: "Couldn't check" };
+const VERDICT_WORD: Readonly<Record<TestVerdict, string>> = { passed: 'Passed', not_met: 'Not met', fired: 'Triggered', unknown: "Couldn't check" };
 
 /** Statuses whose count has landed: the tests and the first count are public to every gov:view holder. */
 export const COUNTED_STATUSES: ReadonlySet<string> = new Set(['Counted', 'Concluded', 'Void', 'Runoff']);
@@ -368,16 +368,16 @@ export function countTests(rec: GovElectionRecord): CountTest[] {
     // The count stops at the first test it fails (electionClock.ts decideCount): a test after that one never ran, so it
     // is not drawn with a verdict it never had.
     const stopped = () => tests.some((t) => t.verdict === 'not_met');
-    if (cands) say('stood', 'Enough candidates stood', `${cands.length} stood · ${e.minCandidates} required`, cands.length >= e.minCandidates ? 'passed' : 'not_met');
-    else say('stood', 'Enough candidates stood', `${e.minCandidates} required`, 'unknown');
+    if (cands) say('stood', 'Minimum candidates', `${cands.length} of ${e.minCandidates} required`, cands.length >= e.minCandidates ? 'passed' : 'not_met');
+    else say('stood', 'Minimum candidates', `${e.minCandidates} required`, 'unknown');
 
     if (e.minVoterTurnoutPct !== null && !stopped()) {
         const t = rec.turnout?.state === 'ok' ? rec.turnout.data : null;
         // The read's own verdict when it gave one; otherwise the two known figures against each other (never "not met" for a
         // verdict nobody gave).
         const reached = t?.reached ?? (t && t.percent !== null ? t.percent >= e.minVoterTurnoutPct : null);
-        if (t && t.percent !== null && reached !== null) say('quorum', 'Turnout reached quorum', `${pct(t.percent)} · ${pct(e.minVoterTurnoutPct)} required`, reached ? 'passed' : 'not_met');
-        else say('quorum', 'Turnout reached quorum', `${pct(e.minVoterTurnoutPct)} required`, 'unknown');
+        if (t && t.percent !== null && reached !== null) say('quorum', 'Quorum', `${pct(t.percent)} · ${pct(e.minVoterTurnoutPct)} required`, reached ? 'passed' : 'not_met');
+        else say('quorum', 'Quorum', `${pct(e.minVoterTurnoutPct)} required`, 'unknown');
     }
 
     if (e.minVoteThresholdPct !== null && e.countOutcome !== 'no_quorum' && e.countOutcome !== 'no_votes' && !stopped()) {
@@ -387,10 +387,10 @@ export function countTests(rec: GovElectionRecord): CountTest[] {
             // "No clear winner" with the threshold cleared: the count stopped before the threshold (it could not separate
             // the candidates), so the test is left out rather than drawn as passed.
             if (!(cleared && e.countOutcome === 'inconclusive')) {
-                say('threshold', 'Somebody cleared the winning threshold', `Top was ${pct(top)} · ${pct(e.minVoteThresholdPct)} needed`, cleared ? 'passed' : 'not_met');
+                say('threshold', 'Winning threshold', `Highest ${pct(top)} · ${pct(e.minVoteThresholdPct)} required`, cleared ? 'passed' : 'not_met');
             }
         } else {
-            say('threshold', 'Somebody cleared the winning threshold', `${pct(e.minVoteThresholdPct)} needed`, 'unknown');
+            say('threshold', 'Winning threshold', `${pct(e.minVoteThresholdPct)} required`, 'unknown');
         }
     }
 
@@ -410,22 +410,22 @@ function firedRule(rec: GovElectionRecord): CountTest | null {
         case 'runoff': {
             const field = runoffFieldOf(rec);
             return {
-                key: 'fired', label: `So the rule fires: runoff between the top ${field.length}`, figures: names(field), verdict: 'fired',
-                word: e.runoff ? 'Called' : 'Not called yet',
+                key: 'fired', label: `Runoff: top ${field.length}`, figures: names(field), verdict: 'fired',
+                word: e.runoff ? 'Called' : 'Not called',
             };
         }
         case 'tie':
-            return { key: 'fired', label: 'A tie for the last seat, so the result is void', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
+            return { key: 'fired', label: 'Tie for the last seat', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
         case 'no_quorum':
-            return { key: 'fired', label: 'Below quorum, so the result is void', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
+            return { key: 'fired', label: 'Below quorum', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
         case 'no_votes':
-            return { key: 'fired', label: 'No valid votes, so the result is void', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
+            return { key: 'fired', label: 'No valid votes', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
         case 'inconclusive':
-            return { key: 'fired', label: 'No clear winner, so the result is void', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
+            return { key: 'fired', label: 'No clear winner', figures: e.conclusionReason ?? '', verdict: 'fired', word: 'Void' };
         case 'elected': {
             const winners = cands.filter((c) => c.isWinner);
             return {
-                key: 'fired', label: winners.length > 1 ? 'So the count elects them' : 'So the count elects the winner', figures: winners.map((c) => nameOf(c.person)).join(', '),
+                key: 'fired', label: winners.length > 1 ? 'Winners' : 'Winner', figures: winners.map((c) => nameOf(c.person)).join(', '),
                 verdict: 'passed', word: e.status === ElectionStatus.Concluded ? 'Elected' : 'Counted',
             };
         }
@@ -446,12 +446,12 @@ function runoffFieldOf(rec: GovElectionRecord): GovElectionCandidate[] {
  */
 export function countSentence(rec: GovElectionRecord): string | null {
     const e = rec.election;
-    if (e.status === ElectionStatus.Void) return 'The result is void. Nobody is seated.';
+    if (e.status === ElectionStatus.Void) return 'Result void. No one is seated.';
     if (e.status === ElectionStatus.Runoff || e.countOutcome === 'runoff') {
         const field = runoffFieldOf(rec);
         return field.length > 1
-            ? `Nobody won outright, so it went to a runoff between ${joinWords(field.map((c) => nameOf(c.person)))}.`
-            : 'Nobody won outright, so it went to a runoff.';
+            ? `No outright winner. Runoff: ${joinWords(field.map((c) => nameOf(c.person)))}.`
+            : 'No outright winner. Runoff called.';
     }
     if (e.countOutcome !== 'elected' || rec.candidates.state !== 'ok') return null;
     const winners = rankedCandidates(rec.candidates.data).filter((c) => c.isWinner);
@@ -475,17 +475,17 @@ export function projectionSentence(p: GovElectionProjection, cands: readonly Gov
     const byId = new Map(cands.map((c) => [c.id, c]));
     const nameById = (id: number) => nameOf(byId.get(id)?.person);
     const pctOf = (id: number) => p.results.find((r) => r.candidateId === id)?.percent ?? null;
-    if (p.decision === 'flag') return "The count couldn't decide: no electorate is on record for the quorum rule.";
-    if (p.decision === 'Void') return p.reason ? `It would be void. ${p.reason}` : 'It would be void, and nobody would be seated.';
+    if (p.decision === 'flag') return "No result: the eligible voter count is missing, so quorum can't be checked.";
+    if (p.decision === 'Void') return p.reason ? `Void. ${p.reason}` : 'Void. No one is seated.';
     if (p.decision === 'Runoff') {
         const field = p.runoffSeeds.map(nameById);
-        return `${p.reason ?? 'The count would call a runoff.'} The runoff would be between ${joinWords(field)}.`;
+        return `${p.reason ?? 'No outright winner.'} Runoff: ${joinWords(field)}.`;
     }
     const winners = p.winners.map((id) => ({ name: nameById(id), pct: pctOf(id) }));
     if (winners.length === 1) {
         const w = winners[0];
         const share = w.pct === null ? '' : ` with ${pct(w.pct)}`;
-        const over = thresholdPct !== null && w.pct !== null ? `, above the ${pct(thresholdPct)} threshold, so no runoff is needed` : '';
+        const over = thresholdPct !== null && w.pct !== null ? `, above the ${pct(thresholdPct)} threshold` : '';
         return `${w.name} wins on the first count${share}${over}.`;
     }
     return `${joinWords(winners.map((w) => w.name))} win on the first count.`;

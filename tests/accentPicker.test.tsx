@@ -12,7 +12,7 @@ import { brandInk, INK_DARK, INK_LIGHT } from '../lib/orgTheme';
 const AccentPicker = (await import('../components/views/admin/appearance/AccentPicker')).default;
 
 const radios = () => within(screen.getByRole('radiogroup', { name: 'Accent' })).getAllByRole('radio');
-const hexField = () => screen.getByLabelText('Or your own') as HTMLInputElement;
+const hexField = () => screen.getByLabelText('Custom') as HTMLInputElement;
 
 /** jsdom serialises an inline hex as rgb(r, g, b); compare on that form. */
 const rgbOf = (hex: string): string => {
@@ -149,13 +149,13 @@ describe('AccentPicker — or your own', () => {
     it('the sans sentences — "Or your own —" and the hex hint — sit ON the law’s 12px prose floor, never under it', () => {
         render(<Host initial={ACCENT_PRESETS[0].hex} />);
         const classesOf = (el: Element) => el.className.split(/\s+/).filter(Boolean);
-        const label = screen.getByText('Or your own');
+        const label = screen.getByText('Custom');
         expect(label.tagName).toBe('LABEL');
         expect(classesOf(label)).toContain('text-[12px]');
         expect(classesOf(label).some((c) => /^text-\[(?:9|10|11)(?:\.\d+)?px\]$/.test(c))).toBe(false);
         fireEvent.change(hexField(), { target: { value: '#12' } });
         const hint = document.getElementById(hexField().getAttribute('aria-describedby') as string) as HTMLElement;
-        expect(hint).toHaveTextContent(`Six hex digits, like ${ACCENT_PRESETS[0].hex}`);
+        expect(hint).toHaveTextContent(`Six hex digits, e.g. ${ACCENT_PRESETS[0].hex}`);
         expect(classesOf(hint)).toContain('text-[12px]');
         expect(classesOf(hint).some((c) => /^text-\[(?:9|10|11)(?:\.\d+)?px\]$/.test(c))).toBe(false);
     });

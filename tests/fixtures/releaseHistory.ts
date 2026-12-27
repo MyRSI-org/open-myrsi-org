@@ -1,4 +1,4 @@
-// A long release history for the tests of the change log PAGE: a relaunch of 210 lines, ten small releases after it and an older
+// A long release history for the tests of the change log PAGE: a relaunch of 210 lines, ten small releases and a larger one after it and an older
 // history before it, so that every fold, node and filter has something to work on. What the app itself says is in
 // lib/changelog/releases.ts and is held by openChangelog.test.ts.
 import type { ChangeType, Release } from '../../lib/changelog/releases';
@@ -14,6 +14,21 @@ const release = (version: string, title: string, date: string | null, summary: s
 export const PREVIOUS_FROM = "15.6.0";
 
 export const RELEASES: readonly Release[] = [
+    release("16.1.0", "Connected", "2026-12-28", null, [
+        ["ally-with-self-hosted-orgs", "added", "alliances", "alliance:view", ["alliances", "Open Alliances"], "Ally with orgs that run MyRSI on their own server."],
+        ["self-hosted-invite-code", "added", "alliances", "alliance:sign", ["alliances", "Open Alliances"], "Invite a self-hosted org with a code."],
+        ["self-hosted-requests-switch", "added", "alliances", "alliance:manage", ["?view=alliances&page=face", "Open Org profile"], "Choose whether self-hosted orgs can send you alliance requests."],
+        ["self-hosted-orgs-in-the-directory", "added", "alliances", "alliance:view", ["?view=alliances&page=directory", "Open the Directory"], "Self-hosted orgs are in the Directory."],
+        ["move-to-your-own-server", "added", null, "admin:access", null, "Move your org to your own server."],
+        ["report-an-org", "added", "alliances", "alliance:view", ["?view=alliances&page=directory", "Open the Directory"], "Report an org for its name, logo or banner."],
+        ["marketplace-compact-rows", "added", "marketplace", "marketplace:view", ["marketplace", "Open the Marketplace"], "Marketplace listings have a compact view."],
+        ["shorter-wording", "changed", null, null, null, "Shorter wording across the app."],
+        ["wide-screens", "changed", null, null, null, "Pages make better use of wide screens."],
+        ["structure-saves-in-the-background", "changed", null, "admin:access", null, "Structure changes save in the background."],
+        ["bulletins-only-when-shared", "security", "intel", "intel:create", ["intel", "Open Intelligence"], "Bulletins leave your org only when posted with Share with allies."],
+        ["public-names-and-pictures-checked", "security", "alliances", "alliance:manage", ["?view=alliances&page=face", "Open Org profile"], "Org names, logos and banners are checked before other orgs see them."],
+        ["roster-shows-maybe-and-cant", "fixed", "operations", "operations:view", ["operations", "Open Operations"], "An operation's roster shows who said Maybe or Can't again."],
+    ]),
     release("16.0.10", "Tidied up", "2026-12-25", null, [
         ["starcomms-alert-types", "added", "starcomms", "comms:manage", null, "Star Comms alerts have a type."],
         ["alliance-takes-both-orgs", "changed", "alliances", "alliance:view", ["alliances", "Open Alliances"], "An alliance now needs both orgs to agree."],

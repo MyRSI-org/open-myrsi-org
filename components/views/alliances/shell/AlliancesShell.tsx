@@ -1,29 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { useData } from '../../../../contexts/DataContext';
+import { useNotification } from '../../../../contexts/NotificationContext';
 import { useNavigation } from '../../../../contexts/NavigationContext';
 import { useViewGateContext } from '../../../../hooks/useJumpTo';
 import { ALLIANCES_VIEW, ALLIANCE_RECORD_PAGE, formatAddress, type AlliancePage } from '../../../../lib/addressable';
 import { ALLIANCES_NAV, alliancePageOfDef, alliancesLanding, visibleSections, type AllianceAct } from '../../../../lib/moduleNav';
 import type { LinkPartnersAnswer } from '../../../../lib/link/types';
-import { ActionButton, ModuleHeader, PageBar, type ModuleSection } from '../../../shared/ui';
+import { ActionButton, ModuleHeader, PageBar, refusalWords, type ModuleSection } from '../../../shared/ui';
 import { MetaFacts } from '../../../shared/nav/TabModuleNav';
-import PageBody from '../../../shared/ui/surface/PageBody';
 import PartnersPage from '../partners/PartnersPage';
 import PartnerPage from '../partners/PartnerPage';
 import PairDialog from '../partners/PairDialog';
 import PartnerOperationsPage from '../operations/PartnerOperationsPage';
-import PartnerOperationView from '../operations/PartnerOperationView';
+import { PartnerOperationPage } from '../operations/PartnerOperationView';
 import OurCardPage from '../card/OurCardPage';
 import { useLinkRead } from '../shared/useLinkRead';
 import { many } from '../shared/linkWords';
 
 /**
- * Alliances: partners' servers paired with ours. Three pages with an address each, and two records. A page this viewer cannot open, or a
+ * Alliances: orgs on myrsi.org and on servers of their own. Three pages with an address each, and two records. A page this viewer cannot open, or a
  * word of an earlier version, is corrected in place.
  */
 const AlliancesShell: React.FC = () => {
     const { alliancePage, allianceRecord, allianceAct, openAlliances, replaceAlliances, clearAllianceAct } = useNavigation();
     const { hasPermission } = useAuth();
+    const { rpcAction } = useData();
+    const { addToast, confirm } = useNotification();
     const gate = useViewGateContext();
     const sections = useMemo(() => visibleSections(ALLIANCES_NAV, gate), [gate]);
     const pages = useMemo(() => sections.map((s) => alliancePageOfDef(s.pages[0])).filter((p): p is AlliancePage => p !== null), [sections]);
@@ -44,30 +47,38 @@ const AlliancesShell: React.FC = () => {
     useEffect(() => { if (allianceAct !== null) clearAllianceAct(); }, [allianceAct, clearAllianceAct]);
 
     const read = useLinkRead<LinkPartnersAnswer>(page === 'partners' || page === 'card' ? 'link_partners' : null, 'linkPartners');
+    const [resuming, setResuming] = useState(false);
+    const resumeAll = async () => {
+        if (!(await confirm({ title: 'Resume all alliances?', message: 'Each one shares again what it shared before.', confirmText: 'Resume all' }))) return;
+        setResuming(true);
+        try {
+            await rpcAction('alliance:resume_orgs', {});
+        } catch (e) {
+            addToast('Not resumed', null, '', { variant: 'error', description: refusalWords(e, 'Try again in a moment.') });
+        } finally {
+            setResuming(false);
+            read.reload();
+        }
+    };
     const paired = read.data ? (read.data.partners as ReadonlyArray<{ status: string }>).filter((p) => p.status === 'Active').length : null;
 
     if (page === null) {
         return (
             <div className="h-full flex flex-col bg-ground" data-testid="alliances-view">
                 <PageBar icon={ALLIANCES_NAV.icon} crumbs={[{ label: ALLIANCES_NAV.label }]} />
-                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="alliances-refused">{"You can't open Alliances."}</p>
+                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="alliances-refused">{"You don't have access to Alliances."}</p>
             </div>
         );
     }
     const dialog = signs && pairing !== null && (
-        <PairDialog open address={pairing.address} partnerId={pairing.partnerId} onClose={() => setPairing(null)} onAdded={(id) => { setPairing(null); read.reload(); openAlliances('partners', { record: { kind: 'partner', id } }); }} />
+        <PairDialog open desk={read.data?.managed ? read.data.desk : null} address={pairing.address} partnerId={pairing.partnerId} onClose={() => setPairing(null)} onAdded={(id) => { setPairing(null); read.reload(); openAlliances('partners', { record: { kind: 'partner', id } }); }} />
     );
     if (record !== null) {
         return (
             <div className="h-full flex flex-col overflow-hidden bg-ground" data-testid="alliances-view" data-alliance-page={page} data-alliance-record={record.kind}>
                 {record.kind === 'partner'
-                    ? <PartnerPage key={record.id} id={record.id} read={read} onPairAgain={(address) => setPairing({ address, partnerId: record.id })} />
-                    : (
-                        <>
-                            <PageBar icon={ALLIANCES_NAV.icon} pageGutter crumbs={[{ label: ALLIANCES_NAV.label, onClick: () => openAlliances('operations') }, { label: 'Partner operation' }]} />
-                            <div className="flex-1 min-h-0 overflow-y-auto"><PageBody className="py-5"><PartnerOperationView key={record.id} id={record.id} onGone={() => openAlliances('operations')} /></PageBody></div>
-                        </>
-                    )}
+                    ? <PartnerPage key={record.id} id={record.id} read={read} onPairAgain={(address) => setPairing({ address, partnerId: record.id })} onAskAgain={() => setPairing({ address: '' })} />
+                    : <PartnerOperationPage key={record.id} id={record.id} onBack={() => openAlliances('operations')} />}
                 {dialog}
             </div>
         );
@@ -77,7 +88,7 @@ const AlliancesShell: React.FC = () => {
         return { key: s.key, label: s.label, icon: s.icon, purpose: s.purpose, current: first === page, onSelect: () => openAlliances(first), href: formatAddress('/', { view: ALLIANCES_VIEW, alliancePage: first }) };
     });
     const pairButton = (
-        <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus text-[10px]" />} className="max-md:min-h-11" onClick={() => setPairing({ address: '' })} data-act="pair">Pair with an org</ActionButton>
+        <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus text-[10px]" />} className="max-md:min-h-11" onClick={() => setPairing({ address: '' })} data-act="pair">Add a partner</ActionButton>
     );
     return (
         <div className="h-full flex flex-col overflow-hidden bg-ground" data-testid="alliances-view" data-alliance-page={page}>
@@ -90,7 +101,7 @@ const AlliancesShell: React.FC = () => {
                 meta={<MetaFacts parts={[paired !== null && paired > 0 && many(paired, 'partner')]} />}
             />
             <div className="flex-1 min-h-0 min-w-0 flex flex-col">
-                {page === 'partners' && <PartnersPage read={read} onOpen={(id) => openAlliances('partners', { record: { kind: 'partner', id } })} pair={signs ? pairButton : undefined} />}
+                {page === 'partners' && <PartnersPage read={read} onOpen={(id) => openAlliances('partners', { record: { kind: 'partner', id } })} pair={signs ? pairButton : undefined} onResumeAll={signs ? () => { void resumeAll(); } : undefined} resuming={resuming} />}
                 {page === 'operations' && <PartnerOperationsPage onOpen={(id) => openAlliances('operations', { record: { kind: 'operation', id } })} />}
                 {page === 'card' && <OurCardPage read={read} />}
             </div>

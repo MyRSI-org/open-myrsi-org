@@ -75,23 +75,23 @@ export default function RegistryPage({ can, meId, chrome }: { can: BlueprintCan;
         }
     };
     const remove = async (bp: Blueprint) => {
-        const ok = await confirm({ title: `Remove ${bp.itemName}?`, message: 'Requests already raised for it stay.', confirmText: 'Remove', variant: 'warning' });
-        if (ok) await act(bp, () => rpcAction('blueprint:delete', { blueprintId: bp.id }), "Couldn't remove the blueprint");
+        const ok = await confirm({ title: `Remove ${bp.itemName}?`, message: 'Existing requests are kept.', confirmText: 'Remove', variant: 'warning' });
+        if (ok) await act(bp, () => rpcAction('blueprint:delete', { blueprintId: bp.id }), "Blueprint not removed");
     };
 
     return (
         <>
             {chrome.header(read.state.status === 'ok' && named === null ? `${rows.length.toLocaleString('en-GB')}${cut ? '+' : ''} registered` : undefined)}
             <LogisticsBody tabs={chrome.tabs}>
-                {(read.state.status === 'loading' || !settled) && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading the registry" /></div>}
-                {read.state.status === 'unavailable' && <PageUnavailable what="the registry" onRetry={read.reload} />}
+                {(read.state.status === 'loading' || !settled) && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading registry" /></div>}
+                {read.state.status === 'unavailable' && <PageUnavailable what="registry" onRetry={read.reload} />}
                 {read.state.status === 'ok' && settled && (
                     <>
                         <FilterBar
-                            label="Filter the registry"
-                            search={{ value: search, onChange: (v) => { if (named !== null) clearNamed(); setSearch(v); }, placeholder: 'Search blueprints', label: 'Search the registry' }}
+                            label="Filter registry"
+                            search={{ value: search, onChange: (v) => { if (named !== null) clearNamed(); setSearch(v); }, placeholder: 'Search blueprints', label: 'Search registry' }}
                             facets={namedBlueprint ? [{
-                                key: 'blueprint', name: 'Blueprint', icon: 'fa-scroll', anyLabel: 'Every blueprint', value: namedBlueprint.id,
+                                key: 'blueprint', name: 'Blueprint', icon: 'fa-scroll', anyLabel: 'All blueprints', value: namedBlueprint.id,
                                 options: [{ value: namedBlueprint.id, label: namedBlueprint.itemName }],
                                 onChange: (v: string | number | null) => { if (v === null) clearNamed(); },
                             }] : undefined}
@@ -107,7 +107,7 @@ export default function RegistryPage({ can, meId, chrome }: { can: BlueprintCan;
                             onClearAll={() => withViewTransition(() => { setSearch(''); setShow('all'); if (named !== null) nav.openStoreItem('blueprints-registry', null); })}
                         />
                         {shown.length === 0 ? (
-                            <p className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5 text-[13.5px] text-mute">{q || show !== 'all' ? 'Nothing matches.' : 'No blueprints registered yet.'}</p>
+                            <p className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5 text-[13.5px] text-mute">{q || show !== 'all' ? 'No results' : 'No blueprints'}</p>
                         ) : (
                             <div className="flex min-w-0 flex-col">
                             <section aria-label="Registered blueprints" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden">
@@ -129,8 +129,8 @@ export default function RegistryPage({ can, meId, chrome }: { can: BlueprintCan;
                                                 </div>
                                                 <div className="flex justify-end @max-[40rem]:empty:hidden">
                                                     {mine && can.register && (
-                                                        <ActionButton variant="ghost" size="sm" loading={busy === bp.id} onClick={() => { void act(bp, () => rpcAction('blueprint:update', { blueprintId: bp.id, offersCrafting: !bp.offersCrafting }), "Couldn't change the offer"); }} className={TOOL_BUTTON}>
-                                                            {bp.offersCrafting ? 'Stop offering' : 'Offer to craft'}
+                                                        <ActionButton variant="ghost" size="sm" loading={busy === bp.id} onClick={() => { void act(bp, () => rpcAction('blueprint:update', { blueprintId: bp.id, offersCrafting: !bp.offersCrafting }), "Offer not changed"); }} className={TOOL_BUTTON}>
+                                                            {bp.offersCrafting ? 'Withdraw offer' : 'Offer crafting'}
                                                         </ActionButton>
                                                     )}
                                                 </div>

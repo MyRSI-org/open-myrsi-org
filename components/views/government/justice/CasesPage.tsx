@@ -86,7 +86,7 @@ export function CasesPage({ onOpenCase }: { onOpenCase: (id: string) => void }) 
     const shown = counts ? (filter.stage === 'all' ? all : counts[filter.stage]) : null;
     const filtered = isCasesFiltered(filter);
     const clearAll = () => { setTyped(''); setFilter(NO_CASES_FILTER); };
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every case." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all cases." : null;
 
     const facets: BarFacet[] = [{
         key: 'kind', name: 'Kind', icon: 'fa-shapes', value: filter.kind,
@@ -105,7 +105,7 @@ export function CasesPage({ onOpenCase }: { onOpenCase: (id: string) => void }) 
                     </span>
                     <span className="truncate text-[11.5px] text-mute md:hidden" data-testid="case-row-line">
                         {/* The stage chip sits beside it in the phone pair, so the line says the bench only while it hears. */}
-                        {[KIND_WORDS[r.kind], r.stage === 'hearing' ? (r.bench.length > 0 ? 'bench set' : 'no bench yet') : null, stageWhen(r, now, fmt.date)].filter(Boolean).join(' · ')}
+                        {[KIND_WORDS[r.kind], r.stage === 'hearing' ? (r.bench.length > 0 ? 'bench set' : 'no bench') : null, stageWhen(r, now, fmt.date)].filter(Boolean).join(' · ')}
                     </span>
                 </span>
             ),
@@ -169,16 +169,16 @@ export function CasesPage({ onOpenCase }: { onOpenCase: (id: string) => void }) 
 
             {failedFirst && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="justice-cases-unavailable">
-                    <Unavailable what="the cases" words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what="cases" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <BlockSkeleton rows={6} label="Loading the cases" className="rounded-xl border border-line bg-panel p-5" />
+                <BlockSkeleton rows={6} label="Loading cases" className="rounded-xl border border-line bg-panel p-5" />
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="justice-cases-empty">
                     <i className="fa-solid fa-building-columns text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No cases match.' : 'No cases have been heard yet.'}
+                    {filtered ? 'No results' : 'No cases'}
                 </p>
             )}
 

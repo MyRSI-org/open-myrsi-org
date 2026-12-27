@@ -3,10 +3,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 
 // =============================================================================
-// A unit lead's transfer row on Needs you opens its case, beside Approve and Decline (since 12-11 every such row: the lead view answers its lead). The
-// server marks the row (`opensCase`, tests/needsYouTransferOpen.test.ts); the landing keeps the mark only as exactly true and only beside the transfer's
-// facts; the model turns it into the case to open; the page draws Open only for a marked row, hides it (never greys it) where the app cannot open that
-// case here, and a press opens that case. In the shell the press is the case file's address.
+// A unit lead's transfer row on Action required opens its case, beside Approve and Decline (since 12-11 every such row: the lead view answers its lead).
+// The server marks the row (`opensCase`, tests/needsYouTransferOpen.test.ts); the landing keeps the mark only as exactly true and only beside the
+// transfer's facts; the model turns it into the case to open; the page draws Open only for a marked row, hides it (never greys it) where the app cannot
+// open that case here, and a press opens that case. In the shell the press is the case file's address.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -100,8 +100,8 @@ describe('the page: Open beside the answer, only where it opens', () => {
         const answerTransfer = vi.fn(async () => undefined);
         render(<NeedsYouPage {...props(readOf(stageRow({ opensCase: true })), { onOpenCase, answerTransfer })} />);
         const row = document.querySelector('[data-transfer-answer]') as HTMLElement;
-        expect(within(row).getByRole('button', { name: 'Endorse the transfer: Ria Vance' })).toBeInTheDocument();
-        const open = within(row).getByRole('button', { name: 'Open the case: Ria Vance' });
+        expect(within(row).getByRole('button', { name: 'Endorse transfer: Ria Vance' })).toBeInTheDocument();
+        const open = within(row).getByRole('button', { name: 'View case: Ria Vance' });
         expect(open).toHaveTextContent('Open');
         expect(open).not.toBeDisabled();
         fireEvent.click(open);
@@ -127,7 +127,7 @@ describe('the page: Open beside the answer, only where it opens', () => {
         const tam = rows.find((r) => r.textContent?.includes('Tam Holt')) as HTMLElement;
         expect(ria.querySelector('[data-transfer-act="open"]')).toBeNull();
         expect(ria.querySelector('[data-transfer-act="endorse"]')).not.toBeNull();
-        expect(within(tam).getByRole('button', { name: 'Open the case: Tam Holt' })).not.toBeDisabled();
+        expect(within(tam).getByRole('button', { name: 'View case: Tam Holt' })).not.toBeDisabled();
         expect(canOpenCase).toHaveBeenCalledWith(CASE);
         expect(canOpenCase).toHaveBeenCalledWith(OTHER_CASE);
     });

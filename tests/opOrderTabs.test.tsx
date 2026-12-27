@@ -145,7 +145,7 @@ describe('S · Situation (#13, #14, #15, #22)', () => {
         expect(within(body).getByTestId('fact-roster')).toHaveTextContent("3 maybe · 1 can't");
         expect(within(body).getByTestId('fact-who')).toHaveTextContent('Clearance 1+');
         const allies = within(body).getByTestId('fact-allies');
-        expect(allies).toHaveTextContent('Crusader SecIn');
+        expect(allies).toHaveTextContent('Allied orgsCrusader SecAcceptedHurston DynInvited');
         expect(allies).toHaveTextContent('Hurston DynInvited');
         expect(within(body).getByTestId('fact-payout')).toHaveTextContent('Even split');
     });
@@ -156,26 +156,26 @@ describe('S · Situation (#13, #14, #15, #22)', () => {
                 { id: 2, operationId: 'op', accepted: true, invitedAt: '2026-09-14T10:00:00Z', withheld: true }],
         }));
         const rows = within(within(body).getByTestId('fact-allies')).getAllByRole('listitem').map((li) => li.textContent);
-        expect(rows).toEqual(['Crusader SecIn', 'Another orgIn']);
+        expect(rows).toEqual(['Crusader SecAccepted', 'Another orgAccepted']);
     });
 
     it('answers that could not be read are said so, never "0 maybe"; no room set is just the count', async () => {
         const body = await on('situation', lantern({ intents: undefined, intentsUnavailable: true }));
         expect(within(body).getByTestId('fact-roster')).toHaveTextContent('4 in');
-        expect(within(body).getByTestId('fact-roster')).toHaveTextContent("Couldn't read the answers.");
+        expect(within(body).getByTestId('fact-roster')).toHaveTextContent("Couldn't load RSVPs");
     });
 
     it('the staff edit the situation and the places before go-live (the places through the order\'s details); a member edits nothing', async () => {
         const op = lantern();
         const body = await on('situation', op);
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the situation' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit situation' }));
         const box = within(within(body).getByTestId('order-text-editor')).getByRole('textbox');
         fireEvent.change(box, { target: { value: 'Clear skies.' } });
         fireEvent.blur(box);
         await waitFor(() => expect(h.ops.updateOperationDetails).toHaveBeenCalledWith(op.id, { situation: 'Clear skies.' }));
         await waitFor(() => expect(refreshes).toContain(op.id));
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the places' }));
-        expect(await screen.findByTestId('order-details')).toHaveTextContent('The order · Name, time and place');
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit locations' }));
+        expect(await screen.findByTestId('order-details')).toHaveTextContent('Operation details');
         expect(screen.queryByRole('dialog')).toBeNull();
         cleanup();
         const member = await on('situation', lantern({ viewer: MEMBER }), 3);
@@ -189,7 +189,7 @@ describe('M · Mission (#12, #28, #29)', () => {
         const body = await on('mission', op);
         expect(within(body).getByTestId('mission-kind')).toHaveTextContent('Non-Combat');
         expect(within(body).getByTestId('plan-roe')).toHaveTextContent('Return fire only.');
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the mission line' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit mission' }));
         const box = within(within(body).getByTestId('order-text-editor')).getByRole('textbox');
         fireEvent.change(box, { target: { value: 'Find the beacon.' } });
         fireEvent.blur(box);
@@ -200,7 +200,7 @@ describe('M · Mission (#12, #28, #29)', () => {
     it('the staff see the notes and the pens; a member reads the order with no pen and no notes (the server sends none)', async () => {
         let body = await on('mission', lantern());
         expect(within(body).getByTestId('plan-notes')).toHaveTextContent('Pair the recruits with Mira.');
-        for (const name of ['Edit the mission line', 'Edit the rules of engagement', "Edit the commander's notes"]) {
+        for (const name of ['Edit mission', 'Edit rules of engagement', "Edit commander's notes"]) {
             expect(within(body).getByRole('button', { name })).toBeInTheDocument();
         }
         cleanup();
@@ -218,7 +218,7 @@ describe('M · Mission (#12, #28, #29)', () => {
         h.tab = 'mission';
         render(<OperationDetailView operation={row} onBack={vi.fn()} />);
         expect(screen.getByTestId('op-loading')).toBeInTheDocument();
-        expect(screen.queryByText('No rules of engagement written.')).toBeNull();
+        expect(screen.queryByText('No rules of engagement')).toBeNull();
         expect(screen.queryByTestId('plan-roe')).toBeNull();
         land(op);
         await waitFor(() => expect(screen.getByTestId('plan-roe')).toHaveTextContent('Return fire only.'));
@@ -259,14 +259,14 @@ describe('E · Execution (#16, #30–#33)', () => {
 describe('after go-live the order is frozen', () => {
     it('S, M and E open on "Frozen at go-live" with that tab\'s logged orders; no pen on the order; the notes stay the staff\'s', async () => {
         let body = await on('execution', thresher({ viewer: STAFF, commanderNotes: 'Watch the six.' }));
-        expect(within(body).getByTestId('order-frozen')).toHaveTextContent('Frozen at go-live · 1 logged order');
+        expect(within(body).getByTestId('order-frozen')).toHaveTextContent('Locked at go-live · 1 logged order');
         expect(within(body).getByTestId('logged-orders')).toHaveTextContent('Stay inside 2km, call contacts.');
         cleanup();
         body = await on('mission', thresher({ viewer: STAFF, commanderNotes: 'Watch the six.' }));
-        expect(within(body).getByTestId('order-frozen')).toHaveTextContent('Frozen at go-live · No logged orders');
+        expect(within(body).getByTestId('order-frozen')).toHaveTextContent('Locked at go-live · No logged orders');
         expect(within(body).queryByTestId('logged-orders')).toBeNull();
-        expect(within(body).queryByRole('button', { name: 'Edit the mission line' })).toBeNull();
-        expect(within(body).getByRole('button', { name: "Edit the commander's notes" })).toBeInTheDocument();
+        expect(within(body).queryByRole('button', { name: 'Edit mission' })).toBeNull();
+        expect(within(body).getByRole('button', { name: "Edit commander's notes" })).toBeInTheDocument();
         cleanup();
         body = await on('situation', thresher({ viewer: STAFF }));
         expect(within(body).getByTestId('order-frozen')).toBeInTheDocument();
@@ -279,16 +279,16 @@ describe('after go-live the order is frozen', () => {
     it('a deputy issues an order under the tab\'s own heading; a member reads the line and cannot', async () => {
         const op = thresher({ viewer: DEPUTY });
         let body = await on('situation', op, 2);
-        fireEvent.click(within(body).getByRole('button', { name: 'Issue an order' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Issue order' }));
         const form = within(body).getByTestId('issue-order');
         fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Pirates at the belt edge.' } });
-        fireEvent.click(within(form).getByRole('button', { name: 'Log the order' }));
+        fireEvent.click(within(form).getByRole('button', { name: 'Log order' }));
         await waitFor(() => expect(h.ops.issueOrder).toHaveBeenCalledWith(op.id, 'situation', 'Pirates at the belt edge.'));
         expect(await within(body).findByRole('status')).toHaveTextContent('Order logged.');
         cleanup();
         body = await on('situation', thresher({ viewer: MEMBER }), 3);
         expect(within(body).getByTestId('order-frozen')).toBeInTheDocument();
-        expect(within(body).queryByRole('button', { name: 'Issue an order' })).toBeNull();
+        expect(within(body).queryByRole('button', { name: 'Issue order' })).toBeNull();
     });
 
     it('A and C stay editable while live: no frozen line, only the way to log an order there, for the run staff', async () => {
@@ -297,9 +297,9 @@ describe('after go-live the order is frozen', () => {
         const bar = within(body).getByTestId('order-frozen');
         expect(bar).toHaveAttribute('data-editable');
         expect(bar).not.toHaveTextContent('Frozen');
-        fireEvent.click(within(bar).getByRole('button', { name: 'Issue an order' }));
-        fireEvent.change(within(body).getByRole('textbox', { name: /The order/ }), { target: { value: 'Two more medpens each.' } });
-        fireEvent.click(within(body).getByRole('button', { name: 'Log the order' }));
+        fireEvent.click(within(bar).getByRole('button', { name: 'Issue order' }));
+        fireEvent.change(within(body).getByRole('textbox', { name: /Order/ }), { target: { value: 'Two more medpens each.' } });
+        fireEvent.click(within(body).getByRole('button', { name: 'Log order' }));
         await waitFor(() => expect(h.ops.issueOrder).toHaveBeenCalledWith(op.id, 'admin', 'Two more medpens each.'));
         cleanup();
         body = await on('command', thresher({ viewer: MEMBER }), 3);
@@ -310,7 +310,7 @@ describe('after go-live the order is frozen', () => {
         for (const tab of ['situation', 'mission', 'execution']) {
             const body = await on(tab, closed({ viewer: STAFF, commanderNotes: 'Watch the six.' }));
             expect(within(body).queryAllByRole('button', { name: /^Edit / })).toEqual([]);
-            expect(within(body).queryByRole('button', { name: 'Issue an order' })).toBeNull();
+            expect(within(body).queryByRole('button', { name: 'Issue order' })).toBeNull();
             cleanup();
         }
     });
@@ -320,43 +320,43 @@ describe('A and C, mounted as they are until / (nothing goes missing)', () => {
     it('A: the staff see the roster, the adds and the needs; a member brings a need, someone off the roster does not', async () => {
         let body = await on('admin', lantern({ logistics: [medPens(1)] }));
         expect(within(body).getAllByTestId('roster-row')).toHaveLength(4);
-        expect(within(body).getByRole('button', { name: /Add a need/ })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: /Add item/ })).toBeInTheDocument();
         expect(within(body).getByRole('button', { name: 'Remove Med pens' })).toBeInTheDocument();
         cleanup();
         const op = lantern({ viewer: MEMBER, logistics: [medPens(7)] });
         body = await on('admin', op, 3);
-        fireEvent.click(within(body).getByRole('button', { name: "I'm bringing one: Med pens" }));
+        fireEvent.click(within(body).getByRole('button', { name: "Bring one: Med pens" }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:fulfill_logistics', { operationId: op.id, itemId: 7, quantity: 1 }));
         cleanup();
         body = await on('admin', lantern({ viewer: { staff: false, deputy: false, onRoster: false }, logistics: [medPens(7)] }), 11);
-        expect(within(body).queryByRole('button', { name: "I'm bringing one: Med pens" })).toBeNull();
+        expect(within(body).queryByRole('button', { name: "Bring one: Med pens" })).toBeNull();
     });
 
     it('A: the staff take someone off after a confirm (never the commander)', async () => {
         const op = lantern();
         const body = await on('admin', op);
-        expect(within(body).queryByRole('button', { name: 'Take Rhea Voss off' })).toBeNull();
-        fireEvent.click(within(body).getByRole('button', { name: 'Take Kael Drexler off' }));
+        expect(within(body).queryByRole('button', { name: 'Remove Rhea Voss' })).toBeNull();
+        fireEvent.click(within(body).getByRole('button', { name: 'Remove Kael Drexler' }));
         await waitFor(() => expect(h.ops.removeOperationParticipant).toHaveBeenCalledWith(op.id, 2));
     });
 
     it('C: the command list, the comms plan and the board, open at full width; the staff draw on it, a member reads it', async () => {
         let body = await on('command', lantern({ commsPlan: [] }));
         expect(within(body).getByTestId('op-command')).toHaveTextContent('Rhea Voss');
-        expect(within(body).getByRole('button', { name: 'Write the comms plan' })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: 'Add comms plan' })).toBeInTheDocument();
         // No "Open the board": the board is drawn, under the command and the signal, the tab's full width.
-        expect(within(body).queryByRole('button', { name: 'Open the board' })).toBeNull();
+        expect(within(body).queryByRole('button', { name: 'Open board' })).toBeNull();
         expect(await within(body.querySelector('[data-op-home="board-command"]') as HTMLElement).findByTestId('tactical-board')).toHaveAttribute('data-manage');
         cleanup();
         body = await on('command', lantern({ viewer: MEMBER, commsPlan: [] }), 3);
-        expect(within(body).getByText('No comms plan yet.')).toBeInTheDocument();
+        expect(within(body).getByText('No comms plan')).toBeInTheDocument();
         expect(await within(body.querySelector('[data-op-home="board-command"]') as HTMLElement).findByTestId('tactical-board')).not.toHaveAttribute('data-manage');
     });
 
     it('C:, OP COMMAND says it could not load the deputies rather than naming the commander alone', async () => {
         const body = await on('command', lantern({ runDeputies: [], runDeputiesUnavailable: true }));
         const card = within(body).getByTestId('op-command');
-        expect(within(card).getByText("Couldn't read the deputies.")).toBeInTheDocument();
+        expect(within(card).getByText("Couldn't load the deputies")).toBeInTheDocument();
     });
 });
 
@@ -364,29 +364,29 @@ describe('the order\'s details, in place: the other places (#14 returns)', () =>
     it('listed from the op, added and removed, the list sent whole once it changed (a removal at once)', async () => {
         const op = lantern({ locationText: 'Yela belt', additionalLocationTexts: ['Grim HEX'] });
         await on('situation', op);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect((within(panel).getByLabelText('Other place 1') as HTMLInputElement).value).toBe('Grim HEX');
-        fireEvent.click(within(panel).getByRole('button', { name: 'Add a place' }));
-        fireEvent.change(within(panel).getByLabelText('Other place 2'), { target: { value: 'Port Olisar' } });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Remove other place 1' }));
+        expect((within(panel).getByLabelText('Location 2') as HTMLInputElement).value).toBe('Grim HEX');
+        fireEvent.click(within(panel).getByRole('button', { name: 'Add location' }));
+        fireEvent.change(within(panel).getByLabelText('Location 3'), { target: { value: 'Port Olisar' } });
+        fireEvent.click(within(panel).getByRole('button', { name: 'Remove location 2' }));
         await waitFor(() => expect(h.ops.updateOperationDetails).toHaveBeenCalledWith(op.id, { additionalLocationTexts: ['Port Olisar'] }));
     });
 
     it('an unrelated edit sends that field alone: no places, no name', async () => {
         const op = lantern({ locationText: 'Yela belt', additionalLocationTexts: ['Grim HEX'] });
         await on('situation', op);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
-        fireEvent.change(within(panel).getByRole('combobox', { name: 'Kind' }), { target: { value: 'PvE' } });
+        fireEvent.change(within(panel).getByRole('combobox', { name: 'Type' }), { target: { value: 'PvE' } });
         await waitFor(() => expect(h.ops.updateOperationDetails).toHaveBeenCalledWith(op.id, { type: 'PvE' }));
     });
 
     it('the name saves on leaving it; emptied, it sends nothing and says so in place', async () => {
         const op = lantern();
         await on('situation', op);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
         const name = within(panel).getByRole('textbox', { name: /^Name/ });
         fireEvent.change(name, { target: { value: 'OP LANTERN II' } });
@@ -394,14 +394,14 @@ describe('the order\'s details, in place: the other places (#14 returns)', () =>
         await waitFor(() => expect(h.ops.updateOperationDetails).toHaveBeenCalledWith(op.id, { name: 'OP LANTERN II' }));
         fireEvent.change(name, { target: { value: '  ' } });
         fireEvent.blur(name);
-        expect(await within(panel).findByText(/Name the operation\./)).toBeInTheDocument();
+        expect(await within(panel).findByText(/Enter a name\./)).toBeInTheDocument();
         expect(h.ops.updateOperationDetails).toHaveBeenCalledTimes(1);
     });
 
     it('a new start keeps the window\'s length and goes as one value on leaving the box', async () => {
         const op = lantern();
         await on('situation', op);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
         const at = within(panel).getByRole('textbox', { name: 'At' });
         fireEvent.change(at, { target: { value: '2130' } });

@@ -5,8 +5,8 @@ import { render, screen, within, act, fireEvent } from '@testing-library/react';
 // =============================================================================
 // The outline beside what it proves. A drag or an arrow (the buttons, or the arrow keys on the handle) posts the WHOLE
 // intended order in one call, for modules, the lessons of a module and the competencies; the order shows at once and
-// goes back when the write fails. A competency nothing teaches says "nothing teaches this yet"; a lesson that teaches
-// nothing says "no competency". A lesson's links are its Prepares for chips. A new lesson is sent with what it prepares
+// goes back when the write fails. A competency nothing teaches says "No lesson covers this"; a lesson that teaches
+// nothing says "No competency". A lesson's links are its Prepares for chips. A new lesson is sent with what it prepares
 // for. Every control is drawn only while Build is editable.
 // =============================================================================
 
@@ -144,23 +144,23 @@ describe('the order: drag and arrows post the whole order', () => {
 });
 
 describe('what it proves, and the links', () => {
-    it('each competency says how many lessons cover it, "nothing teaches this yet" where none does; a lesson teaching nothing says so', () => {
+    it('each competency says how many lessons cover it, "No lesson covers this" where none does; a lesson teaching nothing says so', () => {
         draw();
         const cover = (id: number) => within(screen.getAllByTestId('competency').find((c) => c.getAttribute('data-competency') === String(id))!).getByTestId('coverage');
         expect(cover(31)).toHaveTextContent('2 lessons cover this');
         expect(cover(32)).toHaveTextContent('1 lesson covers this');
-        expect(cover(33)).toHaveTextContent('nothing teaches this yet');
+        expect(cover(33)).toHaveTextContent('No lesson covers this');
         const lesson13 = screen.getAllByTestId('outline-lesson').find((l) => l.getAttribute('data-lesson') === '13')!;
-        expect(within(lesson13).getByTestId('lesson-unlinked')).toHaveTextContent('no competency');
+        expect(within(lesson13).getByTestId('lesson-unlinked')).toHaveTextContent('No competency');
         const lesson12 = screen.getAllByTestId('outline-lesson').find((l) => l.getAttribute('data-lesson') === '12')!;
         expect(within(lesson12).getAllByTestId('prepares-chip').map((c) => c.textContent)).toEqual(['Stabilises a casualty unaided', 'Calls a correct evac decision']);
     });
 
-    it('a chip unlinks and "+ add" links, each one write', async () => {
+    it('a chip unlinks and "+ Add" links, each one write', async () => {
         draw();
-        await click(screen.getByRole('button', { name: 'Stop Reading the scene preparing for Stabilises a casualty unaided' }));
+        await click(screen.getByRole('button', { name: 'Unlink Reading the scene from Stabilises a casualty unaided' }));
         expect(h.rpc).toHaveBeenLastCalledWith('academy:link_lesson_outcome', { lessonId: 11, outcomeId: 31, linked: false });
-        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Add what When to stop treating prepares for' }), { target: { value: '33' } }); });
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Link a competency to When to stop treating' }), { target: { value: '33' } }); });
         expect(h.rpc).toHaveBeenLastCalledWith('academy:link_lesson_outcome', { lessonId: 13, outcomeId: 33, linked: true });
     });
 });
@@ -212,7 +212,7 @@ describe('the rows edit in place', () => {
         fireEvent.change(name, { target: { value: '   ' } });
         await act(async () => { fireEvent.keyDown(name, { key: 'Enter' }); });
         expect(h.rpc).not.toHaveBeenCalled();
-        expect(within(lineOf(name)).getByRole('alert')).toHaveTextContent('Not saved. Give the lesson a name.');
+        expect(within(lineOf(name)).getByRole('alert')).toHaveTextContent('Not saved. Enter a lesson name.');
     });
 
     it('a row with the cursor in its name does not drag; left, it drags again', () => {
@@ -258,7 +258,7 @@ describe('a lesson opened in its row', () => {
         fireEvent.change(minutes, { target: { value: '1.5' } });
         await act(async () => { fireEvent.blur(minutes); });
         expect(h.rpc).not.toHaveBeenCalled();
-        expect(lessonRow(11)).toHaveTextContent('A whole number of minutes from 1 to 1,440, or leave it empty.');
+        expect(lessonRow(11)).toHaveTextContent('Enter 1 to 1,440 minutes, or leave blank.');
         fireEvent.change(minutes, { target: { value: '' } });
         await act(async () => { fireEvent.blur(minutes); });
         expect(h.rpc).toHaveBeenLastCalledWith('academy:update_lesson', { lessonId: 11, estimatedMinutes: null });
@@ -268,7 +268,7 @@ describe('a lesson opened in its row', () => {
         h.subset.mockImplementation(async () => ({ academyLesson: { lessonId: 12, content: '<p>Not this one.</p>', videoUrl: null } }));
         draw();
         await openLesson('Reading the scene');
-        expect(await within(lessonRow(11)).findByTestId('lesson-body-unavailable')).toHaveTextContent('The lesson’s body and video are unavailable.');
+        expect(await within(lessonRow(11)).findByTestId('lesson-body-unavailable')).toHaveTextContent('Couldn’t load the lesson.');
         expect(screen.queryByTestId('body-editor')).toBeNull();
         expect(within(lessonRow(11)).queryByRole('textbox', { name: 'Video' })).toBeNull();
         const minutes = within(lessonRow(11)).getByTestId('lesson-minutes');
@@ -305,7 +305,7 @@ describe('a lesson opened in its row', () => {
         h.confirm.mockImplementationOnce(async () => false);
         await openLesson('Reading the scene');
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Discard your changes?' }));
+        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Discard changes?' }));
         expect(within(lessonRow(11)).getByTestId('lesson-details')).toBeInTheDocument();
         h.confirm.mockImplementationOnce(async () => false);
         await click(within(moduleRow(1)).getByRole('button', { name: 'Lessons in Triage under fire' }));
@@ -324,7 +324,7 @@ describe('a competency opened in its row', () => {
         draw();
         await click(screen.getByRole('button', { name: 'Details of Stabilises a casualty unaided' }));
         const row = competencyRow(31);
-        const judged = within(row).getByRole('textbox', { name: 'How it is judged' });
+        const judged = within(row).getByRole('textbox', { name: 'Assessment criteria' });
         expect(judged).toHaveValue('Judged on the practical night.');
         fireEvent.change(judged, { target: { value: '  On a live scene.  ' } });
         await act(async () => { fireEvent.blur(judged); });
@@ -365,7 +365,7 @@ describe('Add puts a blank row in place', () => {
 
     it('a new lesson is made in its module with what it prepares for, picked in the row before it exists', async () => {
         draw();
-        await click(screen.getByRole('button', { name: 'Add a lesson to Triage under fire' }));
+        await click(screen.getByRole('button', { name: 'Add lesson to Triage under fire' }));
         const input = screen.getByRole('textbox', { name: 'Name of the new lesson' });
         expect(input).toHaveFocus();
         fireEvent.change(input, { target: { value: 'Tourniquets' } });
@@ -379,7 +379,7 @@ describe('Add puts a blank row in place', () => {
 
     it('leaving a named new row makes it; an empty one left goes without a write; Esc drops a typed one', async () => {
         draw();
-        await click(screen.getByRole('button', { name: 'Add a lesson to Bleeding and pressure' }));
+        await click(screen.getByRole('button', { name: 'Add lesson to Bleeding and pressure' }));
         const lesson = screen.getByRole('textbox', { name: 'Name of the new lesson' });
         fireEvent.change(lesson, { target: { value: 'Pressure points' } });
         await act(async () => { fireEvent.blur(lesson); });
@@ -417,18 +417,18 @@ describe('Delete is asked in the row', () => {
     it('a module: Keep it puts the line back, a refusal is said in the ask, Yes deletes; never a dialog', async () => {
         draw();
         await click(within(moduleRow(2)).getByRole('button', { name: 'Delete this module' }));
-        const ask = within(moduleRow(2)).getByRole('group', { name: 'Delete it?' });
-        expect(ask).not.toHaveTextContent('Its lessons go too.');
-        await click(within(ask).getByRole('button', { name: 'Keep it' }));
-        expect(within(moduleRow(2)).queryByRole('group', { name: 'Delete it?' })).toBeNull();
+        const ask = within(moduleRow(2)).getByRole('group', { name: 'Delete?' });
+        expect(ask).not.toHaveTextContent('Its lessons are deleted too.');
+        await click(within(ask).getByRole('button', { name: 'Cancel' }));
+        expect(within(moduleRow(2)).queryByRole('group', { name: 'Delete?' })).toBeNull();
         expect(within(moduleRow(2)).getByRole('button', { name: 'Delete this module' })).toHaveFocus();
         await click(within(moduleRow(1)).getByRole('button', { name: 'Delete this module' }));
-        const ask1 = within(moduleRow(1)).getByRole('group', { name: 'Delete it?' });
-        expect(ask1).toHaveTextContent('Its lessons go too.');
+        const ask1 = within(moduleRow(1)).getByRole('group', { name: 'Delete?' });
+        expect(ask1).toHaveTextContent('Its lessons are deleted too.');
         h.rpc.mockImplementationOnce(async () => { throw new Error(ACADEMY_WORDS.COURSE_IN_REVIEW.words); });
-        await click(within(ask1).getByRole('button', { name: 'Yes' }));
+        await click(within(ask1).getByRole('button', { name: 'Delete' }));
         expect(within(ask1).getByRole('alert')).toHaveTextContent(ACADEMY_WORDS.COURSE_IN_REVIEW.words);
-        await click(within(ask1).getByRole('button', { name: 'Yes' }));
+        await click(within(ask1).getByRole('button', { name: 'Delete' }));
         expect(h.rpc).toHaveBeenLastCalledWith('academy:delete_module', { moduleId: 1 });
         expect(moduleRow(1)).toHaveAttribute('hidden');
         expect(h.confirm).not.toHaveBeenCalled();
@@ -440,13 +440,13 @@ describe('Delete is asked in the row', () => {
         draw();
         await openLesson('Reading the scene');
         await click(within(lessonRow(11)).getByRole('button', { name: 'Delete this lesson' }));
-        await click(within(within(lessonRow(11)).getByRole('group', { name: 'Delete it?' })).getByRole('button', { name: 'Yes' }));
+        await click(within(within(lessonRow(11)).getByRole('group', { name: 'Delete?' })).getByRole('button', { name: 'Delete' }));
         expect(h.rpc).toHaveBeenLastCalledWith('academy:delete_lesson', { lessonId: 11 });
         await click(screen.getByRole('button', { name: 'Details of Runs a two-medic scene' }));
         await click(within(competencyRow(33)).getByRole('button', { name: 'Delete this competency' }));
-        const ask = within(competencyRow(33)).getByRole('group', { name: 'Delete it?' });
-        expect(ask).toHaveTextContent('Its verdicts go too.');
-        await click(within(ask).getByRole('button', { name: 'Yes' }));
+        const ask = within(competencyRow(33)).getByRole('group', { name: 'Delete?' });
+        expect(ask).toHaveTextContent('Its verdicts are deleted too.');
+        await click(within(ask).getByRole('button', { name: 'Delete' }));
         expect(h.rpc).toHaveBeenLastCalledWith('academy:delete_outcome', { outcomeId: 33 });
         expect(h.confirm).not.toHaveBeenCalled();
     });
@@ -467,7 +467,7 @@ describe('the phase gate and the manager\'s part', () => {
         expect(screen.getAllByTestId('coverage')).toHaveLength(3);
     });
 
-    it('The rail sits above What it proves, beside the outline; no "Make this assessment-only" (How it runs is the one way)', () => {
+    it('The rail sits above Competencies, beside the outline; no "Make this assessment-only" (How it runs is the one way)', () => {
         draw({ rail: <div data-testid="the-rail" /> });
         const rail = screen.getByTestId('outline-rail');
         expect(rail.firstElementChild).toBe(screen.getByTestId('the-rail'));
@@ -478,7 +478,7 @@ describe('the phase gate and the manager\'s part', () => {
         expect(screen.queryByRole('button', { name: /assessment/i })).toBeNull();
     });
 
-    it('an assessment has no outline: What it proves alone, without lesson coverage', () => {
+    it('an assessment has no outline: Competencies alone, without lesson coverage', () => {
         draw({ more: { delivery: 'assessment', outline: [] } as Partial<WorkspaceRecord> });
         expect(screen.queryByTestId('outline-card')).toBeNull();
         expect(screen.getByTestId('proves-card')).toBeInTheDocument();
@@ -585,14 +585,14 @@ describe('(3/3): the links paint at once', () => {
         draw();
         const cover = (id: number) => within(competencyRow(id)).getByTestId('coverage');
         expect(cover(31)).toHaveTextContent('2 lessons cover this');
-        await click(within(lessonRow(12)).getByRole('button', { name: 'Stop Sorting four casualties preparing for Stabilises a casualty unaided' }));
+        await click(within(lessonRow(12)).getByRole('button', { name: 'Unlink Sorting four casualties from Stabilises a casualty unaided' }));
         expect(within(lessonRow(12)).getAllByTestId('prepares-chip').map((c) => c.textContent)).toEqual(['Calls a correct evac decision']);
         expect(cover(31)).toHaveTextContent('1 lesson covers this');
-        await click(within(lessonRow(12)).getByRole('button', { name: 'Stop Sorting four casualties preparing for Calls a correct evac decision' }));
+        await click(within(lessonRow(12)).getByRole('button', { name: 'Unlink Sorting four casualties from Calls a correct evac decision' }));
         expect(h.rpc).toHaveBeenCalledTimes(2);
         expect(h.rpc).toHaveBeenLastCalledWith('academy:link_lesson_outcome', { lessonId: 12, outcomeId: 32, linked: false });
-        expect(within(lessonRow(12)).getByTestId('lesson-unlinked')).toHaveTextContent('no competency');
-        expect(cover(32)).toHaveTextContent('nothing teaches this yet');
+        expect(within(lessonRow(12)).getByTestId('lesson-unlinked')).toHaveTextContent('No competency');
+        expect(cover(32)).toHaveTextContent('No lesson covers this');
         await act(async () => { releases.forEach((r) => r({})); });
         expect(reload).toHaveBeenCalled();
         expect(h.addToast).not.toHaveBeenCalled();
@@ -602,7 +602,7 @@ describe('(3/3): the links paint at once', () => {
         let refuse!: (e: Error) => void;
         h.rpc.mockImplementation(() => new Promise((_ok, no) => { refuse = no; }));
         draw();
-        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Add what When to stop treating prepares for' }), { target: { value: '33' } }); });
+        await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Link a competency to When to stop treating' }), { target: { value: '33' } }); });
         expect(within(lessonRow(13)).getAllByTestId('prepares-chip').map((c) => c.textContent)).toEqual(['Runs a two-medic scene']);
         expect(within(lessonRow(13)).queryByTestId('lesson-unlinked')).toBeNull();
         await act(async () => { refuse(new Error(ACADEMY_WORDS.COURSE_IN_REVIEW.words)); });

@@ -46,7 +46,7 @@ export default function OpHeader({ operation, status, facts, control, more, onBa
                         <span className="flex min-w-0 items-center gap-1.5">
                             <h1 className="min-w-0 truncate text-[24px] sm:text-[26px] font-bold leading-tight tracking-[-0.01em] text-ink" data-testid="op-title">{titleOf(operation.name)}</h1>
                             {onEditDetails && (
-                                <button type="button" onClick={onEditDetails} aria-label="Edit the name, time and place" title="Edit the name, time and place"
+                                <button type="button" onClick={onEditDetails} aria-label="Edit details" title="Edit details"
                                     className={cx('size-7 shrink-0 grid place-items-center rounded-md text-dim hover:text-ink hover:bg-ghost', FOCUS)}>
                                     <i className="fa-solid fa-pen-to-square text-[12px]" aria-hidden="true" />
                                 </button>

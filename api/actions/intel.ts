@@ -146,7 +146,9 @@ export const intelActions = {
     'intel:unwatch': (p: Base & { subjectId?: unknown }) => unwatchSubject(orgOf(p), actorOf(p), p),
 
     // ── Sources and partner feeds (intel:manage; the feeds moved here from admin: so the switch gates them) ──
-    'intel:set_source_tier': (p: Base & { partnerOrganizationId?: unknown; feedId?: unknown; tier?: unknown }) => setSourceTier(orgOf(p), actorOf(p), p),
+    'intel:set_source_tier': async (p: Base & { partnerOrganizationId?: unknown; feedId?: unknown; tier?: unknown }) => {
+        return setSourceTier(orgOf(p), actorOf(p), p);
+    },
     'intel:add_feed': async (p: Base & { label: string; url: string; apiKey: string }) => {
         const org = orgOf(p);
         await db.addTrustedFeed(p.label, p.url, p.apiKey, org);

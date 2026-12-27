@@ -104,11 +104,11 @@ function LogisticsPanel({ operation, abilities, onRoster }: { operation: Hydrate
                 {items.length > 0 && <MonoLabel size="sm" tone="faint" className="tracking-[0.08em]">{pct}% filled</MonoLabel>}
                 <span className="flex-1" aria-hidden="true" />
                 {canEdit && !adding && (
-                    <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setAdding(true)}>Add a need</ActionButton>
+                    <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setAdding(true)}>Add item</ActionButton>
                 )}
             </div>
             {items.length === 0 && !adding ? (
-                <p className="mt-3 text-[12.5px] text-dim">Nothing to bring is listed.</p>
+                <p className="mt-3 text-[12.5px] text-dim">No items</p>
             ) : (
                 <div className="mt-3 flex flex-col gap-4">
                     {groups.map((g) => (
@@ -149,7 +149,7 @@ function LogisticsRow({ item, canFill, canDelete, refusal, onFill, onEdit, onDel
     const bring = () => {
         const text = amount.trim();
         const n = /^\d+$/.test(text) ? Number(text) : 0;
-        if (n < 1 || n > left) { setBadAmount(`Enter a whole number from 1 to ${left.toLocaleString('en-GB')}.`); return; }
+        if (n < 1 || n > left) { setBadAmount(`Enter 1 to ${left.toLocaleString('en-GB')}.`); return; }
         setAmount('');
         setBadAmount(null);
         // Refused, it goes back in the box to be sent again, unless another was typed meanwhile.
@@ -171,15 +171,15 @@ function LogisticsRow({ item, canFill, canDelete, refusal, onFill, onEdit, onDel
                 <RowRefusal words={(canFill && left > 1 ? badAmount : null) ?? refusal} className="mt-1" />
             </div>
             {canFill && !done && (
-                <ActionButton variant="ok" size="sm" onClick={() => { setBadAmount(null); void onFill(1); }} aria-label={`I'm bringing one: ${item.itemName}`}>+1</ActionButton>
+                <ActionButton variant="ok" size="sm" onClick={() => { setBadAmount(null); void onFill(1); }} aria-label={`Bring one: ${item.itemName}`}>+1</ActionButton>
             )}
             {canFill && left > 1 && (
                 <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); bring(); }}>
                     <span className="block w-[72px]">
                         <TextInput type="text" inputMode="numeric" autoComplete="off" value={amount} maxLength={4} placeholder={`1-${left}`} aria-invalid={badAmount ? true : undefined}
-                            aria-label={`How many I'm bringing: ${item.itemName}`} onChange={(e) => { setAmount(e.target.value); setBadAmount(null); }} />
+                            aria-label={`Quantity to bring: ${item.itemName}`} onChange={(e) => { setAmount(e.target.value); setBadAmount(null); }} />
                     </span>
-                    <ActionButton type="submit" variant="ok" size="sm" aria-label={`Bring that many: ${item.itemName}`}>Bring</ActionButton>
+                    <ActionButton type="submit" variant="ok" size="sm" aria-label={`Bring: ${item.itemName}`}>Bring</ActionButton>
                 </form>
             )}
             {(onEdit || canDelete) && (
@@ -212,13 +212,13 @@ function NeedFields({ item, write, onDone }: { item: OperationLogisticsItem; wri
         <FieldSaveGroupContext value={row.report}>
             <div className="flex flex-col gap-3">
                 <div className="grid gap-3 grid-cols-[minmax(0,1fr)_144px]">
-                    <AutoField label="What" record={record} value={item.itemName} maxLength={NAME_MAX} required sendOn="leave"
-                        send={(text) => (text.trim() ? update({ itemName: text.trim() }) : Promise.reject(new Error('Name what is needed.')))} />
-                    <AutoField kind="number" integer min={Math.max(1, item.quantityFulfilled)} max={QUANTITY_MAX} label="How many" record={record} value={item.quantityNeeded} required
+                    <AutoField label="Item" record={record} value={item.itemName} maxLength={NAME_MAX} required sendOn="leave"
+                        send={(text) => (text.trim() ? update({ itemName: text.trim() }) : Promise.reject(new Error('Enter an item.')))} />
+                    <AutoField kind="number" integer min={Math.max(1, item.quantityFulfilled)} max={QUANTITY_MAX} label="Quantity" record={record} value={item.quantityNeeded} required
                         hint={item.quantityFulfilled > 0 ? `${item.quantityFulfilled} brought` : undefined} send={(quantityNeeded: number) => update({ quantityNeeded })} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <PickField label="Kind" record={record} value={item.category || LogisticsCategory.General} options={KIND_OPTIONS} send={(category) => update({ category })} />
+                    <PickField label="Type" record={record} value={item.category || LogisticsCategory.General} options={KIND_OPTIONS} send={(category) => update({ category })} />
                     <AutoField label="Notes" record={record} value={item.notes ?? ''} maxLength={NOTES_MAX} sendOn="leave" send={(text) => update({ notes: text.trim() || null })} />
                 </div>
                 <div className="flex justify-end">
@@ -243,7 +243,7 @@ export function NewNeedRow({ operationId, onClose }: { operationId: string; onCl
     const [busy, setBusy] = useState(false);
     const nameRef = useRef<HTMLInputElement>(null);
     const save = async () => {
-        if (!name.trim()) { setError('Name what is needed.'); nameRef.current?.focus(); return; }
+        if (!name.trim()) { setError('Enter an item.'); nameRef.current?.focus(); return; }
         setBusy(true);
         setError(null);
         try {
@@ -258,22 +258,22 @@ export function NewNeedRow({ operationId, onClose }: { operationId: string; onCl
     };
     return (
         <form
-            aria-label="A new need"
+            aria-label="New item"
             data-testid="new-need"
             className="mt-3 flex flex-col gap-3 rounded-[10px] border border-dashed border-accent-line bg-ground px-3.5 py-3"
             onSubmit={(e) => { e.preventDefault(); void save(); }}
             onKeyDown={(e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); onClose(); } }}
         >
             <div className="grid gap-3 grid-cols-[minmax(0,1fr)_96px]">
-                <Field label="What" required error={error}>
+                <Field label="Item" required error={error}>
                     <TextInput ref={nameRef} autoFocus value={name} onChange={(e) => { setName(e.target.value); setError(null); }} maxLength={NAME_MAX} placeholder="Medpens" autoComplete="off" />
                 </Field>
-                <Field label="How many">
+                <Field label="Quantity">
                     <TextInput type="number" min={1} max={QUANTITY_MAX} value={qty} onChange={(e) => setQty(e.target.value)} />
                 </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Kind">
+                <Field label="Type">
                     <Select value={category} onChange={(e) => setCategory(e.target.value)}>
                         {KIND_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </Select>

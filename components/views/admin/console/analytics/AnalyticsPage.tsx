@@ -195,12 +195,12 @@ export default function AnalyticsPage({ page }: ConsolePageRenderProps) {
 
                 <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4">
                     <ChartCard icon="fa-chart-simple" title="Request outcomes" testId="outcomes-chart" meta={scopeNote}>
-                        {r ? <OutcomeBar series={OUTCOME_SERIES} values={counts} total={outcomeTotal(r.outcomes)} noun={r.scope === 'org' ? 'requests' : 'requests you can see'} />
+                        {r ? <OutcomeBar series={OUTCOME_SERIES} values={counts} total={outcomeTotal(r.outcomes)} noun={r.scope === 'org' ? 'requests' : 'requests visible to you'} />
                             : <ConsoleUnavailable onRetry={retry} />}
                     </ChartCard>
                     <ChartCard
                         icon="fa-list-ol"
-                        title="What clients ask for"
+                        title="Requests by type"
                         testId="types-chart"
                         // The bars count the same requests as the rest of the block: a scoped viewer is told so here too.
                         meta={r && (totalTypes > 0 || scopeNote !== null) ? (
@@ -213,8 +213,8 @@ export default function AnalyticsPage({ page }: ConsolePageRenderProps) {
                         {r ? (
                             <div className="flex flex-col gap-4">
                                 {typeRows.length > 0
-                                    ? <HBars rows={typeRows} label="Requests by service type" />
-                                    : <p className="text-[13px] text-mute">No requests in this range.</p>}
+                                    ? <HBars rows={typeRows} label="Requests by type" />
+                                    : <p className="text-[13px] text-mute">No requests in this range</p>}
                                 {notAsked !== null && (
                                     <p className="border-t border-line-2 pt-3 text-[12.5px] text-mute">
                                         {notAsked}
@@ -234,7 +234,7 @@ export default function AnalyticsPage({ page }: ConsolePageRenderProps) {
 
                 <ChartCard
                     icon="fa-user-plus"
-                    title="Members who joined"
+                    title="New members"
                     testId="joins-chart"
                     meta={<MonoLabel size="xs" tone="faint">Last six months</MonoLabel>}
                     table={joins.state === 'ok' ? (
@@ -242,7 +242,7 @@ export default function AnalyticsPage({ page }: ConsolePageRenderProps) {
                     ) : undefined}
                 >
                     {joins.state === 'ok'
-                        ? <StackedColumns columns={joinColumns} series={JOIN_SERIES} label="Members who joined, by month" height={120} valueOnCap />
+                        ? <StackedColumns columns={joinColumns} series={JOIN_SERIES} label="New members by month" height={120} valueOnCap />
                         : <ConsoleUnavailable onRetry={retry} />}
                 </ChartCard>
             </div>
@@ -252,7 +252,6 @@ export default function AnalyticsPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="How the org has been doing."
             actions={segmented}
             footnoteVerb="see"
         >

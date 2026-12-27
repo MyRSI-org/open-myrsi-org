@@ -515,7 +515,7 @@ export async function deletePlatformShip(shipId: number) {
         .select('id', { count: 'exact', head: true })
         .eq('ship_id', shipId);
     // A count that could not be read is no count of none: the delete is refused, never run unchecked.
-    handleSupabaseError({ error: countError, message: "The ships using this entry couldn't be counted. Nothing was deleted." });
+    handleSupabaseError({ error: countError, message: "Couldn't count the ships using this entry. Nothing was deleted." });
 
     if (count && count > 0) {
         throw new Error(`Cannot delete: ${count} user ship(s) reference this entry. Use merge to reassign them first.`);
@@ -539,10 +539,10 @@ export async function mergePlatformShips(keepId: number, deleteId: number) {
     assertShipId(keepId);
     assertShipId(deleteId);
     if (String(keepId) === String(deleteId)) {
-        throw new PlatformRefusal('A ship cannot be merged into itself. Pick another ship to keep.', { httpStatus: 400, clientCode: 'MERGE_SAME_SHIP' });
+        throw new PlatformRefusal("A ship can't be merged into itself. Select another ship to keep.", { httpStatus: 400, clientCode: 'MERGE_SAME_SHIP' });
     }
     const { data: both, error: readError } = await supabase.from('platform_ships').select('id').in('id', [keepId, deleteId]).limit(2);
-    handleSupabaseError({ error: readError, message: "The ships couldn't be read. Nothing was merged." });
+    handleSupabaseError({ error: readError, message: "Couldn't load the ships. Nothing was merged." });
     if (!Array.isArray(both) || both.length !== 2) throw platformRecordGone();
 
     // Reassign all user_ships from deleteId to keepId
@@ -837,11 +837,11 @@ export async function deleteFleetGroup(id: number, organizationId: string) {
 }
 
 export const FLEET_GROUP_WORDS = Object.freeze({
-    privateHull: 'A private ship can\'t be placed in a group. Its owner can share it first.',
+    privateHull: 'Private ships can\'t be placed in a group.',
     retiredHull: 'A retired ship can\'t be placed in a group.',
     alreadyPlaced: 'That ship is already in this group.',
-    cycle: 'Cannot move a group beneath one of its descendants.',
-    self: 'A fleet group cannot be its own parent.',
+    cycle: "A group can't be moved into one of its own subgroups.",
+    self: "A group can't be its own parent.",
 });
 
 /**
@@ -963,7 +963,7 @@ async function assertNoCycle(groupId: number, newParentId: number, organizationI
         .limit(FLEET_GROUP_LIMIT);
     handleSupabaseError({ error, message: 'Failed to read the fleet groups' });
     const rows = (data || []) as Array<{ id: number; parent_id: number | null }>;
-    if (rows.length >= FLEET_GROUP_LIMIT) throw new Error('This org has too many fleet groups to move one safely.');
+    if (rows.length >= FLEET_GROUP_LIMIT) throw new Error('Too many fleet groups to move one.');
     const parentMap = new Map<number, number | null>(rows.map((g) => [g.id, g.parent_id]));
     let cursor: number | null | undefined = newParentId;
     for (let steps = 0; cursor !== null && cursor !== undefined; steps++) {

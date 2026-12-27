@@ -185,7 +185,7 @@ describe('a comms manager without Dispatch runs the board on OPERATE › Comms',
         await advance(1);
         fireEvent.click(chipOf(rowOf('Rescue 1'), 'Chen'));
         expect(screen.getByTestId('assign-strip')).toHaveTextContent('Moving Chen');
-        expect(screen.getByTestId('assign-strip')).toHaveTextContent('Pick a net to move them to');
+        expect(screen.getByTestId('assign-strip')).toHaveTextContent('CMoving ChenSelect a netEsc · Cancel');
         // Not their net already, and never an operation's.
         expect(within(rowOf('Rescue 1')).queryByTestId('move-here')).toBeNull();
         expect(within(rowOf('OP THRESHER')).queryByTestId('move-here')).toBeNull();
@@ -197,7 +197,7 @@ describe('a comms manager without Dispatch runs the board on OPERATE › Comms',
         await advance(1);
         expect(h.moveManyToNet.mock.calls).toEqual([[[7], 'radio-command']]);
         await advance(0);
-        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Moved Chen to Command. They're on duty.");
+        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Moved Chen to Command");
         expect(screen.queryByTestId('assigned-strip')).toBeNull();
     });
 
@@ -213,14 +213,14 @@ describe('a comms manager without Dispatch runs the board on OPERATE › Comms',
     });
 
     it('a refusal is said in place, in the server\'s words, and dismissed by its reader', async () => {
-        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can move people only onto a net you can join. (ref: r-1)'), {
-            code: 'MOVE_REFUSED', body: { message: 'You can move people only onto a net you can join.' },
+        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can only move members to a net you can join. (ref: r-1)'), {
+            code: 'MOVE_REFUSED', body: { message: 'You can only move members to a net you can join.' },
         }));
         render(<RadioControlView />);
         await advance(1);
         await moveChenToCommand();
         const strip = screen.getByTestId('outcome-strip');
-        expect(strip).toHaveTextContent('You can move people only onto a net you can join.');
+        expect(strip).toHaveTextContent('You can only move members to a net you can join.');
         expect(strip).not.toHaveTextContent('ref:');
         expect(h.addToast).not.toHaveBeenCalled();
         fireEvent.click(within(strip).getByRole('button', { name: 'Dismiss' }));
@@ -232,7 +232,7 @@ describe('a comms manager without Dispatch runs the board on OPERATE › Comms',
         render(<RadioControlView />);
         await advance(1);
         await moveChenToCommand();
-        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Chen can't join that net, so they were not moved.");
+        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Chen can't join that net. Not moved.");
         expect(screen.getByTestId('outcome-strip')).not.toHaveTextContent(/Moved Chen/);
     });
 
@@ -251,7 +251,7 @@ describe('a comms manager without Dispatch runs the board on OPERATE › Comms',
         fireEvent.click(within(rowOf('Command')).getByTestId('net-menu'));
         await act(async () => { fireEvent.click(within(screen.getByTestId('menu-hail')).getByText('Chen')); });
         expect(h.hailRpc.mock.calls).toEqual([['comms:hail', { targetUserId: 7, roomName: 'radio-command' }]]);
-        expect(h.addToast.mock.calls[0][0]).toBe('Chen knows you want them on Command');
+        expect(h.addToast.mock.calls[0][0]).toBe('Chen notified about Command');
     });
 
     it('Star Comms sits on the board with the module on, its provider chosen and its shard set up', async () => {

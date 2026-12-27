@@ -76,7 +76,7 @@ describe('admin:update_rank_mapping — a stored permission set stays with the p
         expect(row(DISCORD_ROLE)).toMatchObject({ rank_id: 31, role_id: ROLE.recruiters });
         expect(mappingWrites()).toEqual([]);
         // The Discord page's card says it in words (connectionsModel.mappingRefusal reads these exact words).
-        expect(mappingRefusal((refused as Error).message)).toBe('This role hands out a permission set now, so changing it needs admin:user:update_role.');
+        expect(mappingRefusal((refused as Error).message)).toBe('This role grants a permission set. Changing it requires admin:user:update_role.');
     });
 
     it('the same with no roleId in the payload at all (a hand-made request)', async () => {

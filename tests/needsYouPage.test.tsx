@@ -4,11 +4,11 @@ import { render, screen, fireEvent, within, cleanup, waitFor, act } from '@testi
 
 // WHY THIS TEST EXISTS
 // --------------------
-// Needs you at scale: the page grows with kinds, not items, on the ONE feed the bell and Home read and nothing else. Owed work
-// above the notices, each grouped by kind, each group its three most urgent and See all N, which opens it paged on the kit
-// Pager. A group's number only where the rows held are the whole. Filters over owed work (Kind, Age); rows chosen then Mark
-// read; Clear read on the notices alone; owed work never removed; a quiet All caught up. The states are the bell's; a Client
-// may open it; the bell's doors open it.
+// Action required at scale: the page grows with kinds, not items, on the ONE feed the bell and Home read and nothing else. Owed
+// work above the notices, each grouped by kind, each group its three most urgent and See all N, which opens it paged on the kit
+// Pager. A group's number only where the rows held are the whole. Filters over owed work (Kind, Age); rows chosen then Mark read;
+// Clear read on the notices alone; owed work never removed; a quiet No pending actions. The states are the bell's; a Client may
+// open it; the bell's doors open it.
 
 const { spine, nav, client, fmt } = vi.hoisted(() => ({
     spine: {
@@ -52,12 +52,12 @@ const item = (over: Partial<OwedItem> & { key: string }): OwedItem => ({
 /** Every kind of owed work the small page holds: a computed critical row, an urgent request, routine work by module. */
 const owedRows = (): OwedItem[] => [
     item({ key: 'deposit', title: 'Deposit pending review', category: 'work', source: 'finance', others: 3, at: ago(2 * DAY) }),
-    item({ key: 'report', title: 'A member report to answer', category: 'work', source: 'support_thread', others: 0, at: ago(DAY), unread: true }),
+    item({ key: 'report', title: 'Member report to answer', category: 'work', source: 'support_thread', others: 0, at: ago(DAY), unread: true }),
     item({ key: 'crew', title: 'You were asked to crew a request', category: 'ops_duty', source: 'request', others: 5, at: ago(3 * HOUR) }),
-    item({ key: 'people', title: '3 waiting on you in People Ops', category: 'work', source: 'hr', origin: 'computed', critical: true, at: ago(10 * HOUR), notificationIds: [] }),
+    item({ key: 'people', title: '3 pending in People Ops', category: 'work', source: 'hr', origin: 'computed', critical: true, at: ago(10 * HOUR), notificationIds: [] }),
     item({ key: 'count', title: 'A count is ready to certify', category: 'org_business', source: 'warehouse', others: 2, at: ago(5 * DAY) }),
     item({ key: 'withdrawal', title: 'Withdrawal request', category: 'work', source: 'finance', others: 2, at: ago(4 * DAY) }),
-    item({ key: 'vote', title: 'Cast your vote', category: 'org_business', source: 'government', origin: 'computed', at: '', notificationIds: [] }),
+    item({ key: 'vote', title: 'Cast vote', category: 'org_business', source: 'government', origin: 'computed', at: '', notificationIds: [] }),
 ];
 const happenedRows = (): OwedItem[] => [
     item({ key: 'sop', kind: 'fyi', title: 'Medical SOP v3 is in the wiki', source: 'wiki_page', category: 'org_business', at: ago(HOUR), remove: vi.fn() }),
@@ -117,7 +117,7 @@ describe('owed work above the notices, grouped by kind', () => {
         expect(within(group('owed:finances')).getByRole('heading', { level: 3 })).toHaveTextContent('Finances');
         // Oldest first inside a kind with nothing urgent in it.
         expect(titlesIn('owed:finances')).toEqual(['withdrawal', 'deposit']);
-        // Notices: the kinds holding something unread first; Done recently last, the latest only, naming who acted.
+        // Notices: the kinds holding something unread first; Done recently last, latest only, naming who acted.
         expect(groupKeys('notices')).toEqual(['notice:operations', 'notice:wiki', 'done']);
         expect(within(group('done')).getByText('Moss cleared it')).toBeInTheDocument();
         expect(within(group('done')).getByText('Latest only')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('owed work above the notices, grouped by kind', () => {
     it('owed rows carry their CTA (hot when critical) and opening one is the feed\'s own open', () => {
         const feed = feedOf();
         renderPage(feed);
-        expect(within(rowOf('3 waiting on you in People Ops')).getByText('REVIEW')).toHaveAttribute('data-cta', 'hot');
+        expect(within(rowOf('3 pending in People Ops')).getByText('REVIEW')).toHaveAttribute('data-cta', 'hot');
         expect(within(rowOf('You were asked to crew a request')).getByText('OPEN')).toHaveAttribute('data-cta', 'plain');
         fireEvent.click(within(rowOf('Withdrawal request')).getByRole('button', { name: /Withdrawal request/ }));
         expect(feed.needsYou.find((i) => i.key === 'withdrawal')?.open).toHaveBeenCalledTimes(1);
@@ -149,9 +149,9 @@ describe('owed work above the notices, grouped by kind', () => {
 
     it('the header says the count, what is unread and the oldest wait; the pointer line is under the list', () => {
         renderPage(feedOf());
-        expect(screen.getByRole('heading', { level: 1, name: 'Needs you' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Action required' })).toBeInTheDocument();
         expect(screen.getByTestId('needs-page-count')).toHaveTextContent('7');
-        expect(screen.getByText('7 waiting · 2 unread · Oldest waiting 5 days')).toBeInTheDocument();
+        expect(screen.getByText('7 pending · 2 unread · Oldest 5 days')).toBeInTheDocument();
         expect(screen.getByText(NOTIFICATION_POINTER_LINE)).toBeInTheDocument();
     });
 });
@@ -173,7 +173,7 @@ function scaleFeed(opts: { owedServer: number; owedHeld?: number }): { feed: Use
             needsYou.push(item({ key: `${source}-${i}`, title: `${source} owed ${i}`, source, category, others: i % 3, at: ago((i + 1) * 5 * HOUR), unread: i % 4 === 0 }));
         }
     }
-    needsYou.push(item({ key: 'people', title: '4 waiting on you in People Ops', source: 'hr', category: 'work', origin: 'computed', critical: true, at: ago(2 * DAY), notificationIds: [] }));
+    needsYou.push(item({ key: 'people', title: '4 pending in People Ops', source: 'hr', category: 'work', origin: 'computed', critical: true, at: ago(2 * DAY), notificationIds: [] }));
     const owedHeld = opts.owedHeld ?? needsYou.length;
     while (needsYou.length < owedHeld) {
         const i = needsYou.length;
@@ -205,10 +205,10 @@ describe('at scale: 1,200 items, counts only where the rows held are the whole',
         // The notices held are a page: no number on any notice kind, and its way on says no number either.
         expect(groupKeys('notices')).toEqual(['notice:requests', 'notice:operations', 'notice:events', 'notice:government']);
         expect(within(section('notices') as HTMLElement).queryAllByTestId('needs-group-count')).toHaveLength(0);
-        expect(within(group('notice:requests')).getByTestId('needs-group-all')).toHaveTextContent('See the rest');
+        expect(within(group('notice:requests')).getByTestId('needs-group-all')).toHaveTextContent('See all');
         expect(within(section('notices') as HTMLElement).queryByText(/unread$/)).toBeNull();
         // The week is a quiet strip, its days said in words for a screen reader.
-        expect(screen.getByRole('img', { name: /^Owed work raised this week, by day: / })).toBeInTheDocument();
+        expect(screen.getByRole('img', { name: /^Actions raised this week, by day: / })).toBeInTheDocument();
     });
 
     it('a small inbox the page did not fill is whole: its notice kinds are counted', () => {
@@ -216,7 +216,7 @@ describe('at scale: 1,200 items, counts only where the rows held are the whole',
         renderPage(feedOf());
         expect(within(group('notice:operations')).getByTestId('needs-group-count')).toHaveTextContent('1');
         expect(within(group('notice:operations')).getByText('1 unread')).toBeInTheDocument();
-        // Done recently is the latest only: never a number.
+        // Done recently is latest only: never a number.
         expect(within(group('done')).queryByTestId('needs-group-count')).toBeNull();
     });
 
@@ -226,10 +226,10 @@ describe('at scale: 1,200 items, counts only where the rows held are the whole',
         renderPage(feed);
         expect(screen.getByTestId('needs-page-cut')).toHaveTextContent('Showing the oldest 100 of 1,200.');
         expect(screen.queryAllByTestId('needs-group-count')).toHaveLength(0);
-        expect(within(group('owed:requests')).getByTestId('needs-group-all')).toHaveTextContent('See the rest');
+        expect(within(group('owed:requests')).getByTestId('needs-group-all')).toHaveTextContent('See all');
         expect(screen.queryByTestId('needs-page-week')).toBeNull();
         expect(screen.getByTestId('needs-page-count')).toHaveTextContent('1200');
-        // See the rest walks the 66 held on the kit Pager, which makes no total and no page count, and its last page cannot tell
+        // See all walks the 66 held on the kit Pager, which makes no total and no page count, and its last page cannot tell
         // whether more follow.
         fireEvent.click(within(group('owed:requests')).getByTestId('needs-group-all'));
         const pager = () => screen.getByRole('navigation', { name: 'Service requests pages' });
@@ -243,7 +243,7 @@ describe('at scale: 1,200 items, counts only where the rows held are the whole',
         expect(pager()).toHaveTextContent('Page 3');
         expect(pager()).not.toHaveTextContent(/ of \d/);
         expect(pager()).not.toHaveTextContent(/\d items?\b/);
-        expect(pager()).toHaveTextContent('Could not tell if there are more');
+        expect(pager()).toHaveTextContent('Unknown if there are more');
     });
 });
 
@@ -314,32 +314,32 @@ describe('filters over owed work: kind and age', () => {
         renderPage(feedOf());
         expect(screen.getByRole('button', { name: /^Kind/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /^Age/ })).toBeInTheDocument();
-        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Needs you/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Action required/ }));
         expect(section('notices')).toBeNull();
         expect(groupKeys('owed')).toHaveLength(6);
         fireEvent.click(screen.getByRole('button', { name: /^All/ }));
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search titles' }), { target: { value: 'withdrawal' } });
         expect(screen.getAllByRole('listitem')).toHaveLength(1);
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search titles' }), { target: { value: 'nothing like this' } });
-        expect(screen.getByTestId('needs-page-nothing-owed')).toHaveTextContent('No owed work matches these filters.');
+        expect(screen.getByTestId('needs-page-nothing-owed')).toHaveTextContent('No results');
     });
 });
 
 describe('choosing rows: Mark read; Clear read on the notices alone; owed work never removed', () => {
     it('chosen rows are marked read together (their unread notices), and the choice clears', async () => {
         renderPage(feedOf());
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose A member report to answer' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Member report to answer' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Hangar maintenance Saturday' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Medical SOP v3 is in the wiki' }));
-        const bar = screen.getByRole('region', { name: 'Chosen rows' });
-        expect(bar).toHaveTextContent('3 chosen');
+        const bar = screen.getByRole('region', { name: 'Selected rows' });
+        expect(bar).toHaveTextContent('3 selected');
         // The bar offers Mark read and Cancel, never Remove or Clear read.
         expect(within(bar).queryByRole('button', { name: /Remove|Clear read/ })).toBeNull();
         fireEvent.click(within(bar).getByRole('button', { name: 'Mark read' }));
         await waitFor(() => expect(spine.markRead).toHaveBeenCalledTimes(1));
         // Only the unread rows' notices: the read SOP notice is not sent again.
         expect(spine.markRead.mock.calls[0][0]).toHaveLength(2);
-        await waitFor(() => expect(screen.queryByRole('region', { name: 'Chosen rows' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected rows' })).toBeNull());
     });
 
     it('A chosen row a search then hides is not marked, and a notice the inbox holds as read is not sent again', async () => {
@@ -349,8 +349,8 @@ describe('choosing rows: Mark read; Clear read on the notices alone; owed work n
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose A second report' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Hangar maintenance Saturday' }));
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search titles' }), { target: { value: 'second report' } });
-        const bar = screen.getByRole('region', { name: 'Chosen rows' });
-        expect(bar).toHaveTextContent('1 chosen');
+        const bar = screen.getByRole('region', { name: 'Selected rows' });
+        expect(bar).toHaveTextContent('1 selected');
         fireEvent.click(within(bar).getByRole('button', { name: 'Mark read' }));
         await waitFor(() => expect(spine.markRead).toHaveBeenCalledTimes(1));
         expect(spine.markRead.mock.calls[0][0]).toEqual([901]);
@@ -359,21 +359,21 @@ describe('choosing rows: Mark read; Clear read on the notices alone; owed work n
 
     it('a computed row has no notice behind it, so it cannot be chosen; read rows alone offer no Mark read', () => {
         renderPage(feedOf());
-        expect(within(rowOf('3 waiting on you in People Ops')).queryByRole('checkbox')).toBeNull();
-        expect(within(rowOf('Cast your vote')).queryByRole('checkbox')).toBeNull();
+        expect(within(rowOf('3 pending in People Ops')).queryByRole('checkbox')).toBeNull();
+        expect(within(rowOf('Cast vote')).queryByRole('checkbox')).toBeNull();
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Withdrawal request' }));
-        const bar = screen.getByRole('region', { name: 'Chosen rows' });
+        const bar = screen.getByRole('region', { name: 'Selected rows' });
         expect(within(bar).queryByRole('button', { name: 'Mark read' })).toBeNull();
         fireEvent.click(within(bar).getByRole('button', { name: 'Cancel' }));
-        expect(screen.queryByRole('region', { name: 'Chosen rows' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Selected rows' })).toBeNull();
     });
 
     it('a refusal is said in the bar in the server\'s words, and the choice stands', async () => {
         spine.markRead.mockImplementation(async () => { throw new Error('You cannot do that right now.'); });
         renderPage(feedOf());
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose A member report to answer' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Member report to answer' }));
         fireEvent.click(screen.getByRole('button', { name: 'Mark read' }));
-        const bar = screen.getByRole('region', { name: 'Chosen rows' });
+        const bar = screen.getByRole('region', { name: 'Selected rows' });
         expect(await within(bar).findByRole('alert')).toHaveTextContent('You cannot do that right now.');
     });
 
@@ -388,7 +388,7 @@ describe('choosing rows: Mark read; Clear read on the notices alone; owed work n
         cleanup();
         // Owed work alone on screen: no Clear read anywhere.
         renderPage(feedOf());
-        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Needs you/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Action required/ }));
         expect(screen.queryByRole('button', { name: 'Clear read' })).toBeNull();
         cleanup();
         spine.clearableCount = 0;
@@ -399,7 +399,7 @@ describe('choosing rows: Mark read; Clear read on the notices alone; owed work n
     it('Remove is offered on a notice or done row and never on owed work; Mark all read while something is unread', () => {
         const feed = feedOf();
         renderPage(feed);
-        for (const title of ['Withdrawal request', 'A member report to answer', '3 waiting on you in People Ops', 'Cast your vote']) {
+        for (const title of ['Withdrawal request', 'Member report to answer', '3 pending in People Ops', 'Cast vote']) {
             expect(within(rowOf(title)).queryByRole('button', { name: 'Remove' })).toBeNull();
         }
         fireEvent.click(within(rowOf('Hangar maintenance Saturday')).getByRole('button', { name: 'Remove' }));
@@ -417,8 +417,8 @@ describe('a phone', () => {
         // No side index: the page is one column at every width.
         expect(screen.queryByRole('navigation', { name: 'Kinds' })).toBeNull();
         for (const box of document.querySelectorAll('[data-choose]')) expect(tokens(box)).toContain('w-11');
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose A member report to answer' }));
-        const bar = screen.getByRole('region', { name: 'Chosen rows' });
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Member report to answer' }));
+        const bar = screen.getByRole('region', { name: 'Selected rows' });
         expect(tokens(bar)).toEqual(expect.arrayContaining(['sticky', 'bottom-[max(0.75rem,var(--bar-inset-bottom))]']));
     });
 });
@@ -429,23 +429,23 @@ describe('honest states', () => {
         expect(screen.getAllByTestId('needs-page-waiting').length).toBeGreaterThan(0);
         expect(screen.queryByTestId('needs-page-count')).toBeNull();
         expect(screen.queryByTestId('needs-page-caught-up')).toBeNull();
-        expect(document.body.textContent).not.toMatch(/Nothing is waiting|[0-9]+ waiting|All caught up/);
+        expect(document.body.textContent).not.toMatch(/Nothing is waiting|[0-9]+ waiting|No pending actions/);
     });
 
     it('a first read that failed says so with Try again, which reads again', () => {
         const feed = feedOf({ needsYou: [], loaded: false, readFailed: true, openActionCount: 0 });
         renderPage(feed);
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't read what needs you.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load required actions");
         fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' }));
         expect(feed.readAgain).toHaveBeenCalledTimes(1);
-        expect(screen.getByText('Not counted')).toBeInTheDocument();
+        expect(screen.getByText('Count unavailable')).toBeInTheDocument();
     });
 
-    it('All caught up, quietly, once People Ops has answered too; while it is out, no "nothing"', () => {
+    it('No pending actions, quietly, once People Ops has answered too; while it is out, no "nothing"', () => {
         renderPage(feedOf({ needsYou: [], happened: [], openActionCount: 0, unreadCount: 0 }));
         const quiet = screen.getByTestId('needs-page-caught-up');
-        expect(quiet).toHaveTextContent('All caught up');
-        expect(quiet).toHaveTextContent('Nothing is waiting on you.');
+        expect(quiet).toHaveTextContent('No pending actions');
+        expect(quiet).toHaveTextContent('No pending actions');
         cleanup();
         renderPage(feedOf({ needsYou: [], happened: [], openActionCount: 0, unreadCount: 0, peopleNeedsState: 'reading' }));
         expect(screen.queryByTestId('needs-page-caught-up')).toBeNull();
@@ -453,19 +453,19 @@ describe('honest states', () => {
 
     it('People Ops could not be read while rows are held: its work is not listed, no kind is counted, the count a floor', () => {
         renderPage(feedOf({ peopleNeedsState: 'failed' }));
-        expect(screen.getByText("People Ops didn't answer, so its work isn't listed.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load People Ops actions")).toBeInTheDocument();
         expect(screen.getByTestId('needs-page-count')).toHaveTextContent('7+');
         expect(within(section('owed') as HTMLElement).queryAllByTestId('needs-group-count')).toHaveLength(0);
     });
 });
 
 describe('12-07: one source for unread', () => {
-    it('under Unread with no unread row held, the server\'s unread count is said, never "Nothing unread."', () => {
+    it('under Unread with no unread row held, the server\'s unread count is said, never "No unread notices"', () => {
         const allRead = (rows: OwedItem[]) => rows.map((i) => ({ ...i, unread: false }));
         renderPage(feedOf({ needsYou: allRead(owedRows()), happened: allRead(happenedRows()), unreadCount: 3 }));
         fireEvent.click(screen.getByRole('button', { name: /^Unread/ }));
-        expect(screen.getByTestId('needs-page-empty')).toHaveTextContent('3 unread past what this page holds.');
-        expect(screen.queryByText('Nothing unread.')).toBeNull();
+        expect(screen.getByTestId('needs-page-empty')).toHaveTextContent('3 more unread not shown.');
+        expect(screen.queryByText('No unread notices')).toBeNull();
     });
 });
 
@@ -478,14 +478,14 @@ describe('a Client\'s page, the address and the doors', () => {
         for (const v of ['week', 'status', 'roster', 'people-ops', 'government']) expect(canOpenView(v, gate(true))).toBe(false);
     });
 
-    it('a Client\'s rows and What reaches me go to their own settings page', () => {
+    it('a Client\'s rows and Notifications go to their own settings page', () => {
         client.is = true;
         renderPage(feedOf({
             needsYou: [item({ key: 'rate', title: 'Rate completed request', category: 'about_me', source: 'request', origin: 'computed', at: '', notificationIds: [] })],
             happened: [],
         }));
         expect(screen.getByText('Rate completed request')).toBeInTheDocument();
-        const link = screen.getByRole('link', { name: 'What reaches me' });
+        const link = screen.getByRole('link', { name: 'Notification settings' });
         expect(link).toHaveAttribute('href', '?view=profile');
         fireEvent.click(link);
         expect(nav.setActiveView).toHaveBeenCalledWith('profile');
@@ -496,52 +496,52 @@ describe('a Client\'s page, the address and the doors', () => {
     });
 });
 
-describe("the bell's panel (the AlertsDropdown board): three owed, three newest, the rest on Needs you", () => {
+describe("the bell's panel (the AlertsDropdown board): three owed, three newest, the rest on Action required", () => {
     const openBell = (feed: UseActionRequiredResult) => {
         render(<ActionRequiredContext value={feed}><HeaderNotificationsBell /></ActionRequiredContext>);
         fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }));
     };
     const panelSection = (name: string) => screen.getByRole('region', { name });
 
-    it('draws the three most urgent owed rows and says how many more wait on Needs you, which opens the page', () => {
+    it('draws the three most urgent owed rows and says how many more wait on Action required, which opens the page', () => {
         const { feed } = scaleFeed({ owedServer: 64 });
         openBell(feed);
-        const owed = within(panelSection('Needs you')).getAllByRole('listitem');
+        const owed = within(panelSection('Action required')).getAllByRole('listitem');
         expect(owed).toHaveLength(3);
         // Most urgent first, as Home's tiles: the critical People Ops row leads.
-        expect(owed[0]).toHaveTextContent('4 waiting on you in People Ops');
+        expect(owed[0]).toHaveTextContent('4 pending in People Ops');
         const more = screen.getByTestId('bell-needs-more');
-        expect(more).toHaveTextContent('61 more on Needs you');
+        expect(more).toHaveTextContent('View 61 more');
         expect(more).toHaveAttribute('href', '?view=needs-you');
         fireEvent.click(more);
         expect(nav.setActiveView).toHaveBeenCalledWith('needs-you');
     });
 
-    it('draws the three newest notices and the foot as merged (Open Needs you, Clear read while a read notice is held)', () => {
+    it('draws the three newest notices and the foot as merged (View all, Clear read while a read notice is held)', () => {
         spine.clearableCount = 1;
         const { feed } = scaleFeed({ owedServer: 64 });
         openBell(feed);
-        const notices = within(panelSection('Happened')).getAllByRole('listitem');
+        const notices = within(panelSection('Notices')).getAllByRole('listitem');
         expect(notices).toHaveLength(3);
         expect(notices[0]).toHaveTextContent('request notice 0');
-        expect(screen.getByText('HAPPENED · NEWEST FIRST')).toBeInTheDocument();
-        expect(screen.getByTestId('bell-needs-you')).toHaveTextContent('Open Needs you');
+        expect(screen.getByText('NOTICES · NEWEST FIRST')).toBeInTheDocument();
+        expect(screen.getByTestId('bell-needs-you')).toHaveTextContent('View all');
         expect(screen.getByRole('button', { name: 'Clear read' })).toBeInTheDocument();
     });
 
     it('the more line counts what the server counts, past the rows the inbox page carried', () => {
         openBell(feedOf({ openActionCount: 140 }));
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('137 more on Needs you');
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('View 137 more');
     });
 
     it("the header carries the more line's figure (3 drawn + N more), a floor marked as the more line marks it", () => {
         openBell(feedOf({ openActionCount: 1_200 }));
-        expect(within(panelSection('Needs you')).getByRole('heading', { level: 3 })).toHaveTextContent('NEEDS YOU · 1,200 · OLDEST WAITING 5 DAYS');
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('1,197 more on Needs you');
+        expect(within(panelSection('Action required')).getByRole('heading', { level: 3 })).toHaveTextContent('ACTION REQUIRED · 1,200 · OLDEST 5 DAYS');
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('View 1,197 more');
         cleanup();
         openBell(feedOf({ peopleNeedsState: 'failed' }));
-        expect(within(panelSection('Needs you')).getByRole('heading', { level: 3 })).toHaveTextContent('NEEDS YOU · 7+ · OLDEST WAITING 5 DAYS');
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('4+ more on Needs you');
+        expect(within(panelSection('Action required')).getByRole('heading', { level: 3 })).toHaveTextContent('ACTION REQUIRED · 7+ · OLDEST 5 DAYS');
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('View 4+ more');
     });
 
     it('no more line when three or fewer wait, and a floor while People Ops did not answer', () => {
@@ -549,61 +549,61 @@ describe("the bell's panel (the AlertsDropdown board): three owed, three newest,
         expect(screen.queryByTestId('bell-needs-more')).toBeNull();
         cleanup();
         openBell(feedOf({ peopleNeedsState: 'failed' }));
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('4+ more on Needs you');
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('View 4+ more');
     });
 
-    it("the Needs you tab carries the header's figure; All a number only while every row behind it is held", () => {
+    it("the Action required tab carries the header's figure; All a number only while every row behind it is held", () => {
         const tabText = (name: RegExp) => screen.getByRole('tab', { name }).textContent;
         // 1,200 owed, the oldest 100 held: the tab, the header and the more line say the server's figure; All says none.
         const cut = scaleFeed({ owedServer: 1_200, owedHeld: 100 });
         spine.notifications = Array.from({ length: cut.held });
         openBell(cut.feed);
-        expect(tabText(/^Needs you/)).toBe('Needs you1,200');
-        expect(within(panelSection('Needs you')).getByRole('heading', { level: 3 })).toHaveTextContent(/^NEEDS YOU · 1,200 · /);
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('1,197 more on Needs you');
+        expect(tabText(/^Action required/)).toBe('Action required1,200');
+        expect(within(panelSection('Action required')).getByRole('heading', { level: 3 })).toHaveTextContent(/^ACTION REQUIRED · 1,200 · /);
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent('View 1,197 more');
         expect(tabText(/^All/)).toBe('All');
         cleanup();
         // People Ops did not answer: a floor on the tab as on the header.
         openBell(feedOf({ peopleNeedsState: 'failed' }));
-        expect(tabText(/^Needs you/)).toBe('Needs you7+');
+        expect(tabText(/^Action required/)).toBe('Action required7+');
         expect(tabText(/^All/)).toBe('All');
         cleanup();
         // Owed work whole but the inbox page filled: the notices held are a page, so All says none.
         const page = scaleFeed({ owedServer: 64 });
         spine.notifications = Array.from({ length: INBOX_PAGE_ROWS });
         openBell(page.feed);
-        expect(tabText(/^Needs you/)).toBe('Needs you64');
+        expect(tabText(/^Action required/)).toBe('Action required64');
         expect(tabText(/^All/)).toBe('All');
         cleanup();
         // Everything held: All counts it.
         spine.notifications = Array.from({ length: 10 });
         openBell(feedOf());
-        expect(tabText(/^Needs you/)).toBe('Needs you7');
+        expect(tabText(/^Action required/)).toBe('Action required7');
         expect(tabText(/^All/)).toBe('All10');
     });
 
     it('under Unread the unread owed rows held are a figure only while every owed row is held; past the page, no number', () => {
-        const header = () => within(panelSection('Needs you')).getByRole('heading', { level: 3 }).textContent;
+        const header = () => within(panelSection('Action required')).getByRole('heading', { level: 3 }).textContent;
         // Whole: 20 of the 64 owed are unread.
         const whole = scaleFeed({ owedServer: 64 });
         openBell(whole.feed);
         fireEvent.click(screen.getByRole('tab', { name: /^Unread/ }));
-        expect(header()).toMatch(/^NEEDS YOU · 20 · OLDEST WAITING /);
-        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent(/^17 more on Needs you$/);
+        expect(header()).toMatch(/^ACTION REQUIRED · 20 · OLDEST /);
+        expect(screen.getByTestId('bell-needs-more')).toHaveTextContent(/^View 17 more$/);
         cleanup();
         // The oldest 100 of 1,200 held: the newer, likeliest unread, are not, so no figure and a more line with no number.
         const cut = scaleFeed({ owedServer: 1_200, owedHeld: 100 });
         spine.notifications = Array.from({ length: cut.held });
         openBell(cut.feed);
         fireEvent.click(screen.getByRole('tab', { name: /^Unread/ }));
-        expect(within(panelSection('Needs you')).getAllByRole('listitem')).toHaveLength(3);
-        expect(header()).toMatch(/^NEEDS YOU · OLDEST WAITING \d+ DAYS$/);
+        expect(within(panelSection('Action required')).getAllByRole('listitem')).toHaveLength(3);
+        expect(header()).toMatch(/^ACTION REQUIRED · OLDEST \d+ DAYS$/);
         const more = screen.getByTestId('bell-needs-more');
-        expect(more).toHaveTextContent(/^More on Needs you$/);
+        expect(more).toHaveTextContent(/^View all$/);
         expect(more).toHaveAttribute('href', '?view=needs-you');
     });
 
-    it("the bell's Open Needs you opens the page in place (the panel closed first); a modified click keeps the browser's", () => {
+    it("the bell's View all opens the page in place (the panel closed first); a modified click keeps the browser's", () => {
         openBell(feedOf());
         const door = screen.getByTestId('bell-needs-you');
         expect(door).toHaveAttribute('href', '?view=needs-you');
@@ -618,7 +618,7 @@ describe("the bell's panel (the AlertsDropdown board): three owed, three newest,
 describe('the groups as the header sections: a jump to each card', () => {
     it('one section per group drawn, owed kinds first with their number, a hairline before the notices; a choice focuses its card', async () => {
         renderPage(feedOf());
-        const navEl = screen.getByRole('navigation', { name: 'Needs you' });
+        const navEl = screen.getByRole('navigation', { name: 'Action required' });
         const tabs = within(navEl).getAllByRole('button').filter((b) => !b.hasAttribute('data-module-section-button'));
         const names = tabs.map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
         // The owed kinds as the page orders them, then the notices and Done recently.
@@ -633,14 +633,14 @@ describe('the groups as the header sections: a jump to each card', () => {
 
     it('no number on a kind while owed work is not whole; no sections before the feed has answered', () => {
         renderPage(feedOf({ openActionCount: 120 }));
-        expect(screen.getByRole('navigation', { name: 'Needs you' }).querySelector('[data-section-count]')).toBeNull();
+        expect(screen.getByRole('navigation', { name: 'Action required' }).querySelector('[data-section-count]')).toBeNull();
         cleanup();
         renderPage(feedOf({ loaded: false }));
-        expect(screen.queryByRole('navigation', { name: 'Needs you' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Action required' })).toBeNull();
     });
 });
 
-describe('a grouped notice expands on Needs you too', () => {
+describe('a grouped notice expands on Action required too', () => {
     it('Expand lists the rows folded under it, each opening its own record; the head opens the head', () => {
         const other = vi.fn();
         const head = item({
@@ -717,10 +717,10 @@ describe('review fixes: notices counted as notices, the keyboard kept, the notic
     it('Mark read and Cancel take the chosen bar away: the keyboard goes to the card the first chosen row was in', async () => {
         renderPage(feedOf());
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Hangar maintenance Saturday' }));
-        const mark = within(screen.getByRole('region', { name: 'Chosen rows' })).getByRole('button', { name: 'Mark read' });
+        const mark = within(screen.getByRole('region', { name: 'Selected rows' })).getByRole('button', { name: 'Mark read' });
         mark.focus();
         fireEvent.click(mark);
-        await waitFor(() => expect(screen.queryByRole('region', { name: 'Chosen rows' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Selected rows' })).toBeNull());
         // The bar goes in the render the settled Mark read starts outside act; the keyboard moves in that render's effect, which
         // React may run in a later task once the render has used its frame (a slow or busy CPU): wait for the keyboard's landing
         // itself, never only for the bar going. It still has to land on this card's heading and nowhere else.
@@ -728,10 +728,10 @@ describe('review fixes: notices counted as notices, the keyboard kept, the notic
         // Cancel: the first chosen row in the page's order (owed work above the notices) names the card.
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Medical SOP v3 is in the wiki' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Choose Withdrawal request' }));
-        const cancel = within(screen.getByRole('region', { name: 'Chosen rows' })).getByRole('button', { name: 'Cancel' });
+        const cancel = within(screen.getByRole('region', { name: 'Selected rows' })).getByRole('button', { name: 'Cancel' });
         cancel.focus();
         fireEvent.click(cancel);
-        expect(screen.queryByRole('region', { name: 'Chosen rows' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Selected rows' })).toBeNull();
         expect(document.activeElement).toBe(within(group('owed:finances')).getByRole('heading', { level: 3 }));
     });
 
@@ -749,7 +749,7 @@ describe('review fixes: notices counted as notices, the keyboard kept, the notic
         rerender(<ActionRequiredContext value={flipped}><NeedsYouPage /></ActionRequiredContext>);
         expect(screen.queryByRole('button', { name: 'Mark read' })).toBeNull();
         await act(async () => { refuse(new Error('You cannot do that right now.')); });
-        const said = within(screen.getByRole('region', { name: 'Chosen rows' })).getByRole('alert');
+        const said = within(screen.getByRole('region', { name: 'Selected rows' })).getByRole('alert');
         expect(said).toHaveTextContent('You cannot do that right now.');
         expect(document.activeElement).toBe(said);
     });
@@ -773,8 +773,8 @@ describe('review fixes: notices counted as notices, the keyboard kept, the notic
         expect(document.activeElement).toBe(said);
         expect(within(section('notices') as HTMLElement).getByRole('heading', { level: 2 })).toHaveTextContent('Notices');
         expect(screen.queryByRole('button', { name: 'Clear read' })).toBeNull();
-        // Needs you leaves the notices out, the line with them.
-        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Needs you/ }));
+        // Action required leaves the notices out, the line with them.
+        fireEvent.click(within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name: /^Action required/ }));
         expect(section('notices')).toBeNull();
     });
 });

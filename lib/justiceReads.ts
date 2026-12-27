@@ -156,11 +156,11 @@ export interface GovJudgmentsPage {
 
 /** What the draw ran for every judge it seats: said the same way for each, never who was set aside or why. */
 export const BENCH_CHECK_WORDS: readonly string[] = Object.freeze([
-    'Holds a seat that can judge cases',
-    'Not a party to the case, and did not bring it',
-    'Not the subject, the complainant or anyone named in a statement',
+    'Holds a judicial seat',
+    "Not a party and didn't bring the case",
+    'Not named in the case or a statement',
     "Not in the member's chain of command",
-    'Did not make the decision being challenged',
+    "Didn't make the challenged decision",
 ]);
 
 export interface GovCaseJudge {

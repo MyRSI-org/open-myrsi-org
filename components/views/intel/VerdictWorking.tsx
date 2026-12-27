@@ -40,8 +40,8 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
     const linesId = useId();
     if (assessment.state !== 'checked') {
         return (
-            <section aria-label="How the threat assessment was reached" data-verdict-working="not-checked" data-verdict-density={density} className={cx('rounded-[10px] border border-line bg-panel px-4 py-3.5', className)}>
-                <p className="text-[13px] text-ink-2">Not checked. This subject has no threat assessment on file yet.</p>
+            <section aria-label="Threat assessment breakdown" data-verdict-working="not-checked" data-verdict-density={density} className={cx('rounded-[10px] border border-line bg-panel px-4 py-3.5', className)}>
+                <p className="text-[13px] text-ink-2">Not checked</p>
                 {onOverride && <OverrideButton onClick={onOverride} className="mt-2.5" />}
             </section>
         );
@@ -59,7 +59,7 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
         <section aria-labelledby="verdict-working-head" data-verdict-working="" data-verdict-density={density} className={cx('min-w-0 overflow-hidden rounded-[10px] border border-line bg-panel', className)}>
             <header className={cx('flex items-center gap-2.5 px-3.5', aside ? 'flex-wrap pt-3' : 'border-b border-line-2 bg-panel-2 py-2.5')}>
                 <i className="fa-solid fa-calculator text-[10px] text-accent" aria-hidden="true" />
-                <h3 id="verdict-working-head" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">How the verdict was reached</h3>
+                <h3 id="verdict-working-head" className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Assessment breakdown</h3>
                 {computedAt && <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{`Recomputed ${clock(computedAt)}`}</span>}
             </header>
             {aside && (
@@ -67,13 +67,13 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
                     {total}
                     {long && (
                         <ActionButton size="sm" variant="link" aria-expanded={open} aria-controls={linesId} onClick={() => setOpen((o) => !o)} data-testid="verdict-working-toggle">
-                            {open ? 'Hide the working' : `Show the working (${lines.length} lines)`}
+                            {open ? 'Hide breakdown' : `Show breakdown (${lines.length})`}
                         </ActionButton>
                     )}
                 </div>
             )}
             {linesShown && (
-                <ol id={linesId} className={cx('flex flex-col px-3.5', aside ? 'pb-1' : 'pb-2 pt-1')} aria-label="The lines">
+                <ol id={linesId} className={cx('flex flex-col px-3.5', aside ? 'pb-1' : 'pb-2 pt-1')} aria-label="Factors">
                     {lines.map((line) => {
                         const w = lineWords(line, when);
                         return (
@@ -85,7 +85,7 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
                         );
                     })}
                     {lines.length === 0 && (
-                        <li className="py-2 text-[12.5px] text-mute">No line you can read moves this verdict.</li>
+                        <li className="py-2 text-[12.5px] text-mute">No factors available to you</li>
                     )}
                     {!aside && (
                         <li className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1 pt-2.5">
@@ -97,14 +97,14 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
             )}
             {!clearsAll && (
                 <p data-verdict-partial="" className="border-t border-line-2 px-3.5 py-2 text-[11.5px] leading-snug text-mute">
-                    Some of what this verdict rests on is above your clearance, so its score is not shown.
+                    Score hidden: some factors are above your clearance.
                 </p>
             )}
             {override && (
                 <div data-verdict-override="" className="border-t border-line-2 px-3.5 py-2.5">
                     {override.reason !== null && <p className="text-[12.5px] leading-snug text-ink-2">{override.reason}</p>}
                     {overrideBy && <SignedLine verb="Set by" name={overrideBy.name} when={when(override.at)} className="mt-1" />}
-                    <p className="mt-1 text-[11px] text-faint">An override stands until an officer clears it. The score keeps running underneath.</p>
+                    <p className="mt-1 text-[11px] text-faint">Applies until an officer clears it.</p>
                 </div>
             )}
             {aside && onOverride && (
@@ -119,7 +119,7 @@ export default function VerdictWorking({ assessment, overrideBy = null, when, cl
 function OverrideButton({ onClick, className = '' }: { onClick: () => void; className?: string }) {
     return (
         <ActionButton size="sm" variant="ghost" onClick={onClick} className={cx('max-md:min-h-11', className)} icon={<i className="fa-solid fa-pen text-[10px]" aria-hidden="true" />} data-testid="verdict-override">
-            Override with a reason
+            Override
         </ActionButton>
     );
 }

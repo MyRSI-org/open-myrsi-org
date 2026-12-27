@@ -15,6 +15,7 @@ import { runFirstStart, type FirstStartProgress } from './firstStart.js';
 import { discordKeys } from './who.js';
 import { answerSetup } from './door.js';
 import { startSafetyCopySweep } from './safetyCopy.js';
+import { startImportLook } from '../orgImport/run.js';
 import { warnIfOpenToVisitors } from '../openToVisitors.js';
 import { fetchEmptyLists } from '../catalogueLists.js';
 
@@ -97,7 +98,7 @@ export function look(): Promise<void> {
             next = await act();
         } catch (e) {
             log.error('the setup met something it did not expect and will look again', { err: e });
-            if (setup.phase === 'finishing') setup.stuck = 'The last part of the setup did not finish.';
+            if (setup.phase === 'finishing') setup.stuck = 'The last setup step failed.';
         } finally {
             looking = null;
             if (next !== null) lookIn(askedMeanwhile ? 0 : next);
@@ -171,7 +172,7 @@ async function finish(read: Reading): Promise<number | null> {
 
     const work = await runFirstStart(read.cameFrom, (p) => { setup.progress = p; });
     if (!work.open) {
-        setup.stuck = work.failed === null ? null : `This part did not finish: ${work.failed}.`;
+        setup.stuck = work.failed === null ? null : `Step failed: ${work.failed}.`;
         return work.busy ? 5_000 : AGAIN_MS;
     }
     setup.stuck = null;
@@ -215,7 +216,7 @@ export async function finishTheRest(): Promise<void> {
 
 // ── What the page asks for ─────────────────────────────────────────────────────────────────────────────────────────────
 
-const SILENT = 'The database stopped answering. Nothing was changed. Try again.';
+const SILENT = 'The database stopped responding. Nothing was changed. Try again.';
 const pause = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
 /** The file, sent again where the database does not have the whole of it, and run. A lost answer waits until the run has ended. */
@@ -296,6 +297,7 @@ export function startUp(): void {
     publicSalt();
     answerSetupWith(answerSetup);
     whenOpen(startSafetyCopySweep);
+    whenOpen(startImportLook);
     whenOpen(rememberSavedLiveKit);
     whenOpen(() => { void warnIfOpenToVisitors(); });
     whenOpen(() => { void fetchEmptyLists(finishTheRest).catch((e: unknown) => log.warn('the lists of the game were not looked at', { err: e })); });

@@ -143,7 +143,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
         try {
             await updatePublicPageConfig(switchPayload(patch));
         } catch (e) {
-            addToast('Save failed', <i className="fa-solid fa-xmark" />, TOAST_FAIL, { description: e instanceof Error && e.message ? e.message : 'The switch did not save.' });
+            addToast('Save failed', <i className="fa-solid fa-xmark" />, TOAST_FAIL, { description: e instanceof Error && e.message ? e.message : 'Not saved.' });
         }
     }, [updatePublicPageConfig, addToast]);
 
@@ -175,7 +175,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
             setTimeout(() => setCardState((prev) => (prev[card] === 'saved' ? { ...prev, [card]: 'idle' } : prev)), 2000);
         } catch (e) {
             setCard(card, 'idle');
-            addToast('Save failed', <i className="fa-solid fa-xmark" />, TOAST_FAIL, { description: e instanceof Error && e.message ? e.message : 'The card did not save.' });
+            addToast('Save failed', <i className="fa-solid fa-xmark" />, TOAST_FAIL, { description: e instanceof Error && e.message ? e.message : 'Not saved.' });
         }
     }, [draft, updatePublicPageConfig, addToast, setCard]);
 
@@ -193,7 +193,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
         <span data-testid="public-page-standing">
             {saved.enabled
                 ? <Chip tone="ok" size="sm">Published</Chip>
-                : <Chip tone="warn" size="sm">Draft · nobody can see this</Chip>}
+                : <Chip tone="warn" size="sm">Draft</Chip>}
         </span>
     );
 
@@ -223,7 +223,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
 
                     {/* On the web: the two switches first, what the admin came for; two decisions, neither moving the other. */}
                     <section aria-labelledby="public-page-web" className="flex flex-col gap-3">
-                    <MonoLabel as="h3" id="public-page-web" size="md" tone="accent">On the web</MonoLabel>
+                    <MonoLabel as="h3" id="public-page-web" size="md" tone="accent">Visibility</MonoLabel>
                     <Panel padding="rows">
                         <Setting
                             density="compact"
@@ -244,25 +244,25 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
                     <Panel
                         as="section"
                         aria-labelledby="public-page-purpose"
-                        header={<MonoLabel as="h3" id="public-page-purpose" size="md" tone="accent">What the page is for</MonoLabel>}
+                        header={<MonoLabel as="h3" id="public-page-purpose" size="md" tone="accent">Purpose</MonoLabel>}
                         footer={cardFoot('purpose')}
                     >
-                        <PurposePicker label="What is the page for?" value={draft.purpose} onChange={(p) => edit('purpose', p)} />
+                        <PurposePicker label="Purpose" value={draft.purpose} onChange={(p) => edit('purpose', p)} />
                     </Panel>
 
                     {/* Modules — which optional cards the page carries. Form fields; the card saves them. */}
                     <Panel
                         as="section"
                         aria-labelledby="public-page-modules"
-                        header={<MonoLabel as="h3" id="public-page-modules" size="md" tone="accent">Cards on the page</MonoLabel>}
+                        header={<MonoLabel as="h3" id="public-page-modules" size="md" tone="accent">Sections</MonoLabel>}
                         footer={cardFoot('modules')}
                     >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {([
-                                ['stats', 'At a glance'],
-                                ['testimonials', 'What clients say'],
+                                ['stats', 'Statistics'],
+                                ['testimonials', 'Testimonials'],
                                 ['services', 'Services'],
-                                ['links', 'Elsewhere'],
+                                ['links', 'Links'],
                             ] as const).map(([key, label]) => (
                                 <label key={key} className="flex items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 cursor-pointer select-none">
                                     <input
@@ -284,7 +284,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
                             header={(
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div>
-                                        <MonoLabel as="h3" id="public-page-testimonials" size="md" tone="accent">What clients say</MonoLabel>
+                                        <MonoLabel as="h3" id="public-page-testimonials" size="md" tone="accent">Testimonials</MonoLabel>
                                         <p className={`mt-1 ${NOTE} tabular-nums`} data-testid="public-page-featured-count">{draft.featuredTestimonialIds.length} of {MAX_TESTIMONIALS} featured</p>
                                     </div>
                                     <ActionButton
@@ -294,14 +294,14 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
                                         disabled={draft.featuredTestimonialIds.length >= MAX_TESTIMONIALS}
                                         onClick={() => setPickerOpen(true)}
                                     >
-                                        Add a testimonial
+                                        Add testimonial
                                     </ActionButton>
                                 </div>
                             )}
                             footer={cardFoot('testimonials')}
                         >
                             {draft.featuredTestimonialIds.length === 0 && (
-                                <p className={NOTE} data-testid="public-page-featured-none">None picked yet.</p>
+                                <p className={NOTE} data-testid="public-page-featured-none">None selected</p>
                             )}
                             <ul className="flex flex-col gap-2">
                                 {draft.featuredTestimonialIds.map((id, idx) => {
@@ -339,7 +339,7 @@ export default function PublicPagePage({ page }: ConsolePageRenderProps) {
 
                 {/* From the console's xl width the preview sits beside the controls; below it, behind Preview. */}
                 {!narrow && (
-                    <aside aria-label="What a visitor sees" className="min-w-0" data-testid="public-page-preview-aside">
+                    <aside aria-label="Visitor view" className="min-w-0" data-testid="public-page-preview-aside">
                         <Panel padding="md">{preview}</Panel>
                     </aside>
                 )}

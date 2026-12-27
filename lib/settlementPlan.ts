@@ -46,7 +46,7 @@ export const SETTLEMENT_BLOCKER_WORDS: Readonly<Record<SettlementBlocker, string
     nothing_to_settle: 'No earnings or costs are recorded on this operation.',
     cost_log_exceeds_total: "The cost log adds up to more than the operation's recorded costs.",
     nobody_paid: 'This split pays nobody.',
-    basis_unread: "The seat roles or hulls couldn't be read, so this split can't be worked out. Try again.",
+    basis_unread: "Couldn't load the seat roles or hulls, so this split can't be worked out. Try again.",
     hulls_over_cap: `A ship owner has more than ${HULLS_PER_OWNER_MAX} hulls on this operation, more than the hull allowance counts.`,
 };
 

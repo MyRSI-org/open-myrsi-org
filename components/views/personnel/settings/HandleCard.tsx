@@ -62,7 +62,7 @@ export default function HandleCard() {
             clearHandleChangeDismissal();
             setEditing(false);
         } catch (e) {
-            setRefusal(serverSentence(e, 'Your handle wasn’t changed. Try again.'));
+            setRefusal(serverSentence(e, 'Handle not changed. Try again.'));
         } finally {
             setSending(false);
         }
@@ -100,7 +100,7 @@ export default function HandleCard() {
                         <MonoLabel as="div" size="xs" tone="faint">Current</MonoLabel>
                         {hasHandle
                             ? <p className="mt-1 font-mono text-[14px] text-ink truncate">@{current}</p>
-                            : <p className="mt-1 text-[14px] text-mute" data-testid="settings-handle-none">No handle yet</p>}
+                            : <p className="mt-1 text-[14px] text-mute" data-testid="settings-handle-none">No handle</p>}
                     </div>
                     {!editing && (
                         <ActionButton variant="ghost" size="sm" onClick={open} ref={changeRef}>
@@ -114,7 +114,7 @@ export default function HandleCard() {
                         className="flex flex-col gap-3 border-t border-line-2 pt-4"
                         onSubmit={(e) => { e.preventDefault(); void submit(); }}
                     >
-                        <Field label={hasHandle ? 'New handle' : 'Your RSI handle'} error={refusal}>
+                        <Field label={hasHandle ? 'New handle' : 'RSI handle'} error={refusal}>
                             <TextInput
                                 value={draft}
                                 onChange={(e) => { setDraft(e.target.value); setRefusal(null); }}
@@ -127,8 +127,8 @@ export default function HandleCard() {
                             />
                         </Field>
                         <div className="flex flex-col gap-1 text-[12.5px] leading-[1.5] text-mute">
-                            {hasHandle && <p>Until you verify, your current handle stays.</p>}
-                            <p>Once verified, the new handle shows everywhere, past records included.</p>
+                            {hasHandle && <p>Your current handle stays until you verify the new one.</p>}
+                            <p>The new handle replaces the old one everywhere, past records included.</p>
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                             <ActionButton variant="ghost" size="sm" onClick={cancel} disabled={sending}>Cancel</ActionButton>

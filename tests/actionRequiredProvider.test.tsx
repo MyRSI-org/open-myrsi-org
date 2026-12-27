@@ -81,7 +81,9 @@ const goTo = (rerender: (ui: React.ReactElement) => void, view: string, widget =
     h.view = view;
     rerender(<App home={view === 'dashboard'} widget={widget} />);
 };
-const rail = () => screen.getByRole('region', { name: 'Needs you' });
+const rail = () => screen.getByRole('region', { name: 'Action required' });
+/** An ANSWER of nothing owed: the whole section is gone. A wait or a failed read keeps it (`rail()`). */
+const expectNothingOwed = () => expect(screen.queryByRole('region', { name: 'Action required' })).toBeNull();
 
 beforeEach(() => {
     vi.useFakeTimers({ now: T0 });
@@ -107,8 +109,8 @@ describe('one feed, read once', () => {
         expect(count('gov_citizen&part=changed')).toBe(1);
         expect(count('people_needs_you&view=home')).toBe(1);
         expect(screen.getByTestId('bell-badge')).toHaveTextContent('1');
-        expect(screen.getByText('2 waiting on you in People Ops')).toBeInTheDocument();
-        expect(screen.getByText('2 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('2 pending in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('2 pending')).toBeInTheDocument();
     });
 
     it('a seat recusal now refuses is never counted as waiting: the rail and the widget count only the work', async () => {
@@ -116,8 +118,8 @@ describe('one feed, read once', () => {
         h.needs = async () => ({ peopleNeedsYou: { ...waiting(0).peopleNeedsYou, interviews: band([interview('i0'), interview('i1'), seat]) } });
         render(<App home />);
         await settle();
-        expect(screen.getByText('2 waiting on you in People Ops')).toBeInTheDocument();
-        expect(screen.getByText('2 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('2 pending in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('2 pending')).toBeInTheDocument();
     });
 
     it('Home opened after the sign-in read: its widget takes that read while it is out, and a read that started as it opened', async () => {
@@ -130,9 +132,9 @@ describe('one feed, read once', () => {
         expect(count('people_needs_you&view=home')).toBe(1);
         // The wait is the kit's skeleton, drawn after its delay.
         await act(async () => { await vi.advanceTimersByTimeAsync(SKELETON_DELAY_MS); });
-        expect(screen.getByRole('status', { name: 'Fetching People Ops' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading People Ops' })).toBeInTheDocument();
         await act(async () => { answer(waiting(3)); await vi.advanceTimersByTimeAsync(5); });
-        expect(screen.getByText('3 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('3 pending')).toBeInTheDocument();
         expect(count('people_needs_you&view=home')).toBe(1);
     });
 
@@ -144,8 +146,8 @@ describe('one feed, read once', () => {
         rerender(<App home />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(screen.getByText('1 waiting on you')).toBeInTheDocument();
-        expect(screen.getByText('1 waiting on you in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('1 pending')).toBeInTheDocument();
+        expect(screen.getByText('1 pending in People Ops')).toBeInTheDocument();
     });
 
     it('a read that failed clears the bell\'s item and the widget\'s line, is handed to nobody, and Try again reads for both', async () => {
@@ -157,14 +159,14 @@ describe('one feed, read once', () => {
         rerender(<App home />);
         await settle();
         expect(screen.queryByTestId('bell-badge')).toBeNull();
-        expect(screen.queryByText(/[0-9] waiting on you/)).toBeNull();
-        expect(screen.getByText("Couldn't read People Ops. Try again.")).toBeInTheDocument();
+        expect(screen.queryByText(/[0-9] pending/)).toBeNull();
+        expect(screen.getByText("Couldn't load People Ops. Try again.")).toBeInTheDocument();
         h.needs = async () => waiting(4);
-        fireEvent.click(screen.getByText("Couldn't read People Ops. Try again."));
+        fireEvent.click(screen.getByText("Couldn't load People Ops. Try again."));
         await settle();
         expect(count('people_needs_you&view=home')).toBe(3);
-        expect(screen.getByText('4 waiting on you')).toBeInTheDocument();
-        expect(screen.getByText('4 waiting on you in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('4 pending')).toBeInTheDocument();
+        expect(screen.getByText('4 pending in People Ops')).toBeInTheDocument();
     });
 
     it('a sign-in read that failed is not handed to Home opening a moment later: it reads for itself, and the bell follows', async () => {
@@ -175,8 +177,8 @@ describe('one feed, read once', () => {
         rerender(<App home />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(screen.getByText('2 waiting on you')).toBeInTheDocument();
-        expect(screen.getByText('2 waiting on you in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('2 pending')).toBeInTheDocument();
+        expect(screen.getByText('2 pending in People Ops')).toBeInTheDocument();
     });
 
     it('a sign-in read still out is Home\'s answer however slow it is: nothing is asked twice while it is coming', async () => {
@@ -188,8 +190,8 @@ describe('one feed, read once', () => {
         await settle();
         expect(count('people_needs_you&view=home')).toBe(1);
         await act(async () => { answer(waiting(3)); await vi.advanceTimersByTimeAsync(5); });
-        expect(screen.getByText('3 waiting on you in People Ops')).toBeInTheDocument();
-        expect(screen.getByText('3 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('3 pending in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('3 pending')).toBeInTheDocument();
     });
 
     it('a widget added while Home is open takes the opening\'s answer while it is new, and later reads for the rail too', async () => {
@@ -198,15 +200,15 @@ describe('one feed, read once', () => {
         rerender(<App home />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(1);
-        expect(screen.getByText('2 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('2 pending')).toBeInTheDocument();
         rerender(<App home widget={false} />);
         h.needs = async () => waiting(5);
         await act(async () => { await vi.advanceTimersByTimeAsync(PEOPLE_NEEDS_SHARED_MS + 1000); });
         rerender(<App home />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(screen.getByText('5 waiting on you')).toBeInTheDocument();
-        expect(screen.getByText('5 waiting on you in People Ops')).toBeInTheDocument();
+        expect(screen.getByText('5 pending')).toBeInTheDocument();
+        expect(screen.getByText('5 pending in People Ops')).toBeInTheDocument();
     });
 
     it('a Client\'s bell reads neither, whatever their role holds, and a signed-out viewer reads neither', async () => {
@@ -230,7 +232,7 @@ describe('one feed, read once', () => {
         render(<App home widget={false} />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(0);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
+        expectNothingOwed();
     });
 
     it('another member signing in is never shown the last one\'s count', async () => {
@@ -256,7 +258,7 @@ describe('one feed, read once', () => {
         rerender(<App home widget={false} />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('4 waiting on you in People Ops');
+        expect(rail()).toHaveTextContent('4 pending in People Ops');
     });
 
     it('the inbox\'s own state rides the feed: not read, then a first read that failed, with its Try again', async () => {
@@ -284,10 +286,10 @@ describe('one feed, read once', () => {
     });
 });
 
-// Owed work recusal now keeps a holder from is never a case page that answers "That case wasn't found.", and never counted as
-// waiting on them when nothing of theirs moves it. Home's read judges each owed row (judgeOwedCases); the bell opens a row it
-// judged recused, or one routed to nobody, on People Ops' Needs you (the row there says why, and offers the Override where it
-// lifts it), where that page is theirs; otherwise never the case.
+// Owed work recusal now keeps a holder from is never a case page that answers "That case wasn't found.", and never counted as waiting
+// on them when nothing of theirs moves it. Home's read judges each owed row (judgeOwedCases); the bell opens a row it judged recused,
+// or one routed to nobody, on People Ops' Action required (the row there says why, and offers the Override where it lifts it), where
+// that page is theirs; otherwise never the case.
 describe('owed work recusal keeps them from: the bell never opens a dead case, and Home never counts it', () => {
     const CASE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     const CASE_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -327,13 +329,13 @@ describe('owed work recusal keeps them from: the bell never opens a dead case, a
         return h.opened;
     };
 
-    it('a People Ops reader: a row judged recused, or routed to nobody, opens Needs you; one they act on opens its case', async () => {
+    it('a People Ops reader: a row judged recused, or routed to nobody, opens Action required; one they act on opens its case', async () => {
         seed();
         render(<ActionRequiredProvider><Opener /><PeopleOpsWidget size="S" now={T0} /></ActionRequiredProvider>);
         await settle();
         expect(openEach()).toEqual([NEEDS_YOU, NEEDS_YOU, caseLink(CASE_C), NEEDS_YOU]);
         // Home counts what waits on them: the row they act on and the one their Override lifts, never the two they cannot move.
-        expect(screen.getByText('2 waiting on you')).toBeInTheDocument();
+        expect(screen.getByText('2 pending')).toBeInTheDocument();
     });
 
     it('a member who cannot open People Ops: a row routed to nobody opens nothing rather than a case that is not found', async () => {
@@ -349,8 +351,7 @@ describe('owed work recusal keeps them from: the bell never opens a dead case, a
 
 // Two reads stand behind "nothing waits on you". The inbox has answered, empty, in every case but one; People Ops has not.
 describe('an empty inbox is not "nothing waits" until People Ops has answered', () => {
-    const NOTHING = 'Nothing is waiting on you.';
-    const COULD_NOT = "Couldn't read what needs you.";
+    const COULD_NOT = "Couldn't load required actions";
     const open = async () => {
         const { rerender } = render(<App home widget={false} />);
         await settle();
@@ -365,17 +366,16 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
         await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
         expect(screen.getAllByTestId('needs-you-waiting')).toHaveLength(3);
         expect(screen.queryByTestId('needs-you-count')).toBeNull();
-        expect(rail()).not.toHaveTextContent(NOTHING);
+        expect(rail()).toBeInTheDocument();
         await act(async () => { answer(waiting(0)); await vi.advanceTimersByTimeAsync(5); });
-        expect(rail()).toHaveTextContent(NOTHING);
-        expect(screen.getByTestId('needs-you-count')).toHaveTextContent('0');
+        expectNothingOwed();
     });
 
     it('failed: the rail says so, and Try again asks People Ops alone, waiting meanwhile', async () => {
         h.needs = async () => { throw new Error('503'); };
         await open();
         expect(rail()).toHaveTextContent(COULD_NOT);
-        expect(rail()).not.toHaveTextContent(NOTHING);
+        expect(rail()).toBeInTheDocument();
         expect(screen.queryByTestId('needs-you-count')).toBeNull();
         let answer!: (v: unknown) => void;
         h.needs = () => new Promise((r) => { answer = r; });
@@ -386,7 +386,7 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
         expect(screen.getAllByTestId('needs-you-waiting')).toHaveLength(3);
         expect(screen.queryByText(COULD_NOT)).toBeNull();
         await act(async () => { answer(waiting(2)); await vi.advanceTimersByTimeAsync(5); });
-        expect(rail()).toHaveTextContent('2 waiting on you in People Ops');
+        expect(rail()).toHaveTextContent('2 pending in People Ops');
     });
 
     it('an answer that is not one is a failure too, and failing again says it again', async () => {
@@ -397,7 +397,7 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
         expect(rail()).toHaveTextContent(COULD_NOT);
-        expect(rail()).not.toHaveTextContent(NOTHING);
+        expect(rail()).toBeInTheDocument();
     });
 
     it('both reads failed: Try again asks both, and the inbox answering empty leaves the rail to People Ops', async () => {
@@ -413,7 +413,7 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
         h.spine = { ...h.spine, loaded: true, failed: false };
         rerender(<App home widget={false} />);
         expect(rail()).toHaveTextContent(COULD_NOT);
-        expect(rail()).not.toHaveTextContent(NOTHING);
+        expect(rail()).toBeInTheDocument();
     });
 
     it.each([['a member who may not open People Ops', 0], ['a reader whose People Ops has answered', 1]])('the inbox alone failed, %s: Try again asks the inbox alone', async (_name, asked) => {
@@ -446,18 +446,18 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
     it('Home opened again: the answer held stands while the new read is out, and a new read that fails says so', async () => {
         h.needs = async () => waiting(0);
         const rerender = await open();
-        expect(rail()).toHaveTextContent(NOTHING);
+        expectNothingOwed();
         goTo(rerender, 'hr', false);
         let fail!: (e: Error) => void;
         h.needs = () => new Promise((_, reject) => { fail = reject; });
         goTo(rerender, 'dashboard', false);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent(NOTHING);
+        expectNothingOwed();
         expect(screen.queryByTestId('needs-you-waiting')).toBeNull();
         await act(async () => { fail(new Error('503')); await vi.advanceTimersByTimeAsync(5); });
         expect(rail()).toHaveTextContent(COULD_NOT);
-        expect(rail()).not.toHaveTextContent(NOTHING);
+        expect(rail()).toBeInTheDocument();
     });
 
     it('a sign-in read that failed is not the next opening\'s failure: Home waits for its own', async () => {
@@ -472,22 +472,23 @@ describe('an empty inbox is not "nothing waits" until People Ops has answered', 
         expect(screen.getAllByTestId('needs-you-waiting')).toHaveLength(3);
         expect(screen.queryByText(COULD_NOT)).toBeNull();
         await act(async () => { answer(waiting(0)); await vi.advanceTimersByTimeAsync(5); });
-        expect(rail()).toHaveTextContent(NOTHING);
+        expectNothingOwed();
     });
 
     it.each([
-        ['"nothing"', NOTHING, async () => waiting(0)],
+        ['"nothing"', null, async () => waiting(0)],
         ['failure', COULD_NOT, async () => { throw new Error('503'); }],
-    ] as Array<[string, string, () => Promise<unknown>]>)('another member on the same Home: the last one\'s %s is not theirs', async (_name, said, needs) => {
+    ] as Array<[string, string | null, () => Promise<unknown>]>)('another member on the same Home: the last one\'s %s is not theirs', async (_name, said, needs) => {
         h.needs = needs;
         const rerender = await open();
-        expect(rail()).toHaveTextContent(said);
+        if (said === null) expectNothingOwed();
+        else expect(rail()).toHaveTextContent(said);
         h.needs = () => new Promise(() => undefined);
         h.user = { id: 6, role: 'Member', roleId: 4 };
         rerender(<App home widget={false} />);
         await settle();
         expect(screen.getAllByTestId('needs-you-waiting')).toHaveLength(3);
-        expect(rail()).not.toHaveTextContent(said);
+        if (said !== null) expect(rail()).not.toHaveTextContent(said);
     });
 });
 
@@ -503,28 +504,27 @@ describe('every opening of Home asks People Ops', () => {
 
     it('the work is done in People Ops and Home opened again, the widget off it: the row is gone', async () => {
         const rerender = await openHome(false);
-        expect(rail()).toHaveTextContent('2 waiting on you in People Ops');
+        expect(rail()).toHaveTextContent('2 pending in People Ops');
         goTo(rerender, 'hr', false);
         h.needs = async () => waiting(0);
         await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
         goTo(rerender, 'dashboard', false);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
+        expectNothingOwed();
         expect(screen.queryByTestId('bell-badge')).toBeNull();
     });
 
     it('owed work arrived meanwhile, in the same focused tab, the widget off it: Home does not say nothing waits', async () => {
         h.needs = async () => waiting(0);
         const rerender = await openHome(false);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
+        expectNothingOwed();
         goTo(rerender, 'fleet', false);
         h.needs = async () => waiting(2);
         await act(async () => { await vi.advanceTimersByTimeAsync(60 * 60_000); });
         goTo(rerender, 'dashboard', false);
         await settle();
-        expect(rail()).toHaveTextContent('2 waiting on you in People Ops');
-        expect(screen.queryByText('Nothing is waiting on you.')).toBeNull();
+        expect(rail()).toHaveTextContent('2 pending in People Ops');
         expect(screen.getByTestId('bell-badge')).toHaveTextContent('1');
     });
 
@@ -538,7 +538,7 @@ describe('every opening of Home asks People Ops', () => {
         goTo(rerender, 'dashboard', false);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('2 waiting on you in People Ops');
+        expect(rail()).toHaveTextContent('2 pending in People Ops');
     });
 
     it.each([['the widget on it', true], ['the widget off it', false]])('back within seconds of opening it, %s: nobody is handed the answer from before the act', async (_name, widget) => {
@@ -549,8 +549,8 @@ describe('every opening of Home asks People Ops', () => {
         goTo(rerender, 'dashboard', widget);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
-        expect(screen.queryByText(/[0-9] waiting on you/)).toBeNull();
+        expectNothingOwed();
+        expect(screen.queryByText(/[0-9] pending/)).toBeNull();
     });
 
     it('Home comes off with no change of page (a hold): its answer is spent all the same', async () => {
@@ -561,8 +561,8 @@ describe('every opening of Home asks People Ops', () => {
         rerender(<App home />);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(screen.getByText('1 waiting on you')).toBeInTheDocument();
-        expect(rail()).toHaveTextContent('1 waiting on you in People Ops');
+        expect(screen.getByText('1 pending')).toBeInTheDocument();
+        expect(rail()).toHaveTextContent('1 pending in People Ops');
     });
 
     it('left while the read was still out: the next opening asks, and the first answer landing late changes nothing', async () => {
@@ -576,8 +576,8 @@ describe('every opening of Home asks People Ops', () => {
         expect(answers).toHaveLength(2);
         await act(async () => { answers[1](waiting(1)); await vi.advanceTimersByTimeAsync(5); });
         await act(async () => { answers[0](waiting(9)); await vi.advanceTimersByTimeAsync(5); });
-        expect(screen.getByText('1 waiting on you')).toBeInTheDocument();
-        expect(rail()).toHaveTextContent('1 waiting on you in People Ops');
+        expect(screen.getByText('1 pending')).toBeInTheDocument();
+        expect(rail()).toHaveTextContent('1 pending in People Ops');
         expect(screen.queryByText(/^9 waiting/)).toBeNull();
     });
 
@@ -590,8 +590,8 @@ describe('every opening of Home asks People Ops', () => {
         goTo(rerender, 'dashboard');
         await settle();
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
-        expect(screen.queryByText(/[0-9] waiting on you/)).toBeNull();
+        expectNothingOwed();
+        expect(screen.queryByText(/[0-9] pending/)).toBeNull();
     });
 
     it('a read that never came back is not waited on for ever: coming back to the tab asks again', async () => {
@@ -601,7 +601,7 @@ describe('every opening of Home asks People Ops', () => {
         await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60_000); });
         await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(5); });
         expect(count('people_needs_you&view=home')).toBe(2);
-        expect(rail()).toHaveTextContent('3 waiting on you in People Ops');
+        expect(rail()).toHaveTextContent('3 pending in People Ops');
     });
 
     it('a refocus on another page, then Home within seconds: that read is not the answer either', async () => {
@@ -615,12 +615,12 @@ describe('every opening of Home asks People Ops', () => {
         goTo(rerender, 'dashboard', false);
         await settle();
         expect(count('people_needs_you&view=home')).toBe(3);
-        expect(rail()).toHaveTextContent('Nothing is waiting on you.');
+        expectNothingOwed();
     });
 });
 
 // A vote's close is read against a minute ticker, so "Cast your vote" goes at the close without a read.
-describe('Cast your vote', () => {
+describe('Cast vote', () => {
     it('an election closing a minute after the mount: the item is there, and gone once the clock passes the close', async () => {
         h.perms = new Set(['gov:view', 'gov:participate']);
         h.elections = [{ id: 'el-1', title: 'Fleet Admiral', status: 'Voting', hasVoted: false, votingStart: new Date(T0 - 3_600_000).toISOString(), votingEnd: new Date(T0 + 60_000).toISOString() }];
@@ -629,10 +629,10 @@ describe('Cast your vote', () => {
         render(<ActionRequiredProvider><Probe /></ActionRequiredProvider>);
         await settle();
         const titles = () => feed.needsYou.map((i) => (i as { title?: string }).title);
-        expect(titles()).toContain('Cast your vote');
+        expect(titles()).toContain('Cast vote');
         const reads = h.reads.length;
         await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
-        expect(titles()).not.toContain('Cast your vote');
+        expect(titles()).not.toContain('Cast vote');
         expect(h.reads.filter((r) => r.startsWith('gov')).length).toBe(h.reads.slice(0, reads).filter((r) => r.startsWith('gov')).length);
     });
 });

@@ -157,9 +157,9 @@ const IntelView: React.FC = () => {
         onMissing: (handle) => {
             setIndexFilter({ ...NO_INDEX_FILTER, q: handle });
             replaceIntel('index');
-            addToast('No file on that handle yet', <i className="fa-solid fa-folder-open" />, '', { variant: 'info', description: 'The Index is searched for it instead.' });
+            addToast('No file for that handle', <i className="fa-solid fa-folder-open" />, '', { variant: 'info', description: 'Searching the Index instead.' });
         },
-        onFailed: () => addToast("Couldn't look that handle up", <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: 'Search the Index for it.' }),
+        onFailed: () => addToast("Couldn't look up that handle", <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: 'Search the Index for it.' }),
     });
 
     // The flows the header offers, each on its own gate (INTEL_NAV.actions: hidden, never greyed).
@@ -196,7 +196,7 @@ const IntelView: React.FC = () => {
         return (
             <div className="h-full flex flex-col bg-ground" data-testid="intel-view" data-capture-view="classified">
                 <PageBar icon={INTEL_NAV.icon} crumbs={[{ label: INTEL_NAV.label }]} />
-                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="intel-refused">{"You can't open Intelligence."}</p>
+                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="intel-refused">{"You don't have access to Intelligence."}</p>
             </div>
         );
     }
@@ -408,8 +408,8 @@ function FilerPage({ onFile, files, moved }: { onFile: (() => void) | null; file
         <div className="h-full overflow-y-auto bg-ground" data-testid="intel-filer" data-capture-view="classified">
             <PageBody className="flex flex-col items-start gap-3 py-10">
                 <i className="fa-solid fa-file-shield text-[18px] text-faint" aria-hidden="true" />
-                <h2 className="text-[15px] font-semibold text-ink">File what you saw</h2>
-                <p className="max-w-[36rem] text-[13.5px] leading-relaxed text-mute">Say who, what happened, where and how sure you are. An intelligence officer takes it from there.</p>
+                <h2 className="text-[15px] font-semibold text-ink">File report</h2>
+                <p className="max-w-[36rem] text-[13.5px] leading-relaxed text-mute">Reviewed by an intelligence officer.</p>
                 {onFile && (
                     <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={onFile} icon={<i className="fa-solid fa-file-shield text-[11px]" aria-hidden="true" />} data-testid="intel-filer-file">
                         File report

@@ -24,9 +24,9 @@ export type RunAnswer = { ok: true } | { ok: false; why: 'refused'; words: strin
 const RUN_MS = 330_000;
 const BUSY = 'It is already running. Give it a minute.';
 
-const TOO_LONG = 'It took longer than five minutes, so the database stopped it. Nothing was changed. You can paste the file into the SQL editor yourself instead: the guide says how.';
-const IN_USE = 'Something else is using the database. Stop the old version of MyRSI and anything else that uses this database, then try again. Nothing was changed.';
-const UNEXPECTED = 'The database stopped with an error this page cannot explain. Nothing was changed. The reason is in the log of your server.';
+const TOO_LONG = 'The database timed out after five minutes. Nothing was changed. You can paste the file into the SQL Editor yourself: see the guide.';
+const IN_USE = 'Something else is using the database. Stop the old MyRSI version and anything else that uses it, then try again. Nothing was changed.';
+const UNEXPECTED = 'Unexpected database error. Nothing was changed. Details are in the server log.';
 
 /** Our own refusals are written for people and are shown as they are. Anything else is Postgres's, and goes to the log. */
 function wordsOf(error: RpcError, kind: SetupKind): string {

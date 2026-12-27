@@ -213,7 +213,7 @@ const LEGACY_NET_COLOR = 'var(--sf-accent)';
 const EMPTY_LEASE_KEY = leaseSetKey({ talk: null, monitors: [] });
 const MIC_CAPTURE = { echoCancellation: true, noiseSuppression: true, autoGainControl: true } as const;
 /** A capture let go because voice went off while the browser was asking: not the browser's refusal. */
-const MIC_RELEASED = 'Voice went off before the microphone arrived.';
+const MIC_RELEASED = 'Voice was turned off before the microphone was ready.';
 
 const readVolume = (): number => {
     const v = readStored(DOCK_VOLUME_STORE);
@@ -725,7 +725,7 @@ export const RadioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ? await rpcAction('radio:op_auth', { operationId: ref.id, listen })
                 : await rpcAction('radio:auth', { roomName: room, listen });
             const m = (minted ?? {}) as { livekitToken?: unknown; url?: unknown };
-            if (typeof m.livekitToken !== 'string' || typeof m.url !== 'string') throw new Error('The radio did not answer with a way in.');
+            if (typeof m.livekitToken !== 'string' || typeof m.url !== 'string') throw new Error("Couldn't connect to the radio.");
             token = m.livekitToken;
             url = m.url;
         } catch (e) {

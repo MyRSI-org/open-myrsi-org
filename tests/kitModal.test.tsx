@@ -182,7 +182,7 @@ describe('Modal — dirty asks through confirmDiscard', () => {
         expect(onClosed).not.toHaveBeenCalled();
     });
 
-    it('asks once: a second Esc while the question is pending is ignored', async () => {
+    it('requests once: a second Esc while the question is pending is ignored', async () => {
         let answer: ((v: boolean) => void) | null = null;
         const confirmDiscard = vi.fn(() => new Promise<boolean>((resolve) => { answer = resolve; }));
         const onClosed = vi.fn();

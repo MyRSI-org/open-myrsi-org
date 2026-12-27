@@ -135,7 +135,7 @@ describe('probe: where it stands when the losing unit has no live lead (People O
     });
 });
 
-describe('probe: Needs you marks Open only on rows the lead view answers', () => {
+describe('probe: Action required marks Open only on rows the lead view answers', () => {
     it('the losing lead\'s row opens to the lead view; Home marks nothing', async () => {
         const caseId = await request();
         W.db.tables.notifications.push({

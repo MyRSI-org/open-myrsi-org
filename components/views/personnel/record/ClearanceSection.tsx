@@ -69,7 +69,7 @@ export default function ClearanceSection({ clearance, prefs, loading, onRetry, e
                 <ReadFailed words={UNAVAILABLE_LINE} onRetry={onRetry} className="mt-3 pt-3 border-t border-line-2" data-clearance-history="unavailable" />
             ) : history && (
                 <div className="mt-3 pt-3 border-t border-line-2">
-                    <MonoLabel size="xs" tone="dim" as="p" className="mb-1.5">{`${history.length} ${history.length === 1 ? 'change' : 'changes'} on record`}</MonoLabel>
+                    <MonoLabel size="xs" tone="dim" as="p" className="mb-1.5">{`${history.length} ${history.length === 1 ? 'change' : 'changes'}`}</MonoLabel>
                     {history.length > 0 && (
                         <ul className="flex flex-col gap-1.5">
                             {history.map((h) => (

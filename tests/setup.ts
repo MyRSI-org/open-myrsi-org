@@ -21,7 +21,7 @@ vi.mock('../lib/db/commsCutSignal.js', async () => (await import('./helpers/comm
 // Every door asks the platform's Discord ban list on every request (lib/db/platformBanList.ts). Here it answers "nobody", so a
 // suite's own database needs no row for it; a suite about it unmocks it (tests/platformBanList.test.ts).
 vi.mock('../lib/db/platformBanList.js', () => ({ platformBanned: async () => false, forgetPlatformBans: () => undefined }));
-// The platform's Discord alerts: no alert leaves a test. lib/platformAlertBus.ts is replaced in every test file by the capture in
+// Platform's Discord alerts: no alert leaves a test. lib/platformAlertBus.ts is replaced in every test file by the capture in
 // tests/helpers/platformAlertCapture.ts: a writer runs for real and its alert is recorded, never handed to a sink (the real server's
 // boot registration sets nothing). A suite about the bus or the sink unmocks it (tests/platformAlertBus.test.ts).
 vi.mock('../lib/platformAlertBus.js', async (importOriginal) =>

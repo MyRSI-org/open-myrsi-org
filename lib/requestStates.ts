@@ -360,8 +360,8 @@ export function requestDoorLabel(door: RequestDoor | null | undefined): string {
 
 export function queuedReasonLabel(reason: QueuedReason | null | undefined): string | null {
     switch (reason) {
-        case 'no_units': return 'Queued · no units were on duty when this arrived';
-        case 'duty_off': return 'Queued · the org does not run shifts';
+        case 'no_units': return 'Queued · no units on duty at filing';
+        case 'duty_off': return 'Queued · shifts not in use';
         default: return null;
     }
 }

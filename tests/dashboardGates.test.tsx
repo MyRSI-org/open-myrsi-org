@@ -153,7 +153,7 @@ vi.mock('../contexts/UIContext', async () => (await import('./helpers/uiContextM
     isTriageModalOpen: h.triageOpen, setIsTriageModalOpen: setTriage,
     isCompleteModalOpen: false, isRateRequestModalOpen: false, isAddResponderModalOpen: false, isUpdateRequestModalOpen: false, isDispatchModalOpen: false,
     setIsCompleteModalOpen: noopSet, setIsRateRequestModalOpen: noopSet, setIsAddResponderModalOpen: noopSet, setIsUpdateRequestModalOpen: noopSet, setIsDispatchModalOpen: noopSet,
-    confirmState: { isOpen: h.confirmOpen, options: { title: 'Discard your changes?' }, resolve: h.confirmResolve }, closeConfirm: h.closeConfirm, confirm: vi.fn(),
+    confirmState: { isOpen: h.confirmOpen, options: { title: 'Discard changes?' }, resolve: h.confirmResolve }, closeConfirm: h.closeConfirm, confirm: vi.fn(),
     viewDossier: vi.fn(),
     selectedOperation: h.selectedOperation, selectedRequest: h.selectedRequest, selectedBulletin: null, viewingMember: null, isRadioOpen: false,
 })));
@@ -639,7 +639,7 @@ describe("the app's one question is drawn on every signed-in screen", () => {
         h.confirmOpen = true;
         mount();
         await surface(testid);
-        expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('Discard your changes?');
+        expect(screen.getByTestId('confirm-dialog')).toHaveTextContent('Discard changes?');
     });
 
     it.each([

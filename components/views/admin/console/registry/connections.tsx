@@ -9,8 +9,8 @@ import Ai from '../connections/AiPage';
 import WhatsWorking from '../connections/WhatsWorkingPage';
 
 /**
- * Connections. The index is the status board and the routing; Discord is its own page; Links members use came from the retired
- * Broadcast area. Feeds and keys is its own page: partner feeds and the keys partners read this org's feed with.
+ * Connections. The index is the status board and the routing; Discord is its own page; External links came from the retired Broadcast
+ * area. Feeds and keys is its own page: partner feeds and the keys partners read this org's feed with.
  */
 export function ConnectionsIndexPage(props: ConsolePageRenderProps) {
     return <ConnectionsIndex {...props} />;

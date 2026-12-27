@@ -1,6 +1,6 @@
 # Optional extras
 
-The Discord bot, voice, AI, and the game's lists of items and places. Your site works without any of them, and you can add one at any time.
+The Discord bot, voice, AI, and game data from UEX: items, commodities and places. Your site works without any of them, and you can add one at any time.
 
 **Set up the site first:** [`DEPLOYMENT_GUIDE.md`](../DEPLOYMENT_GUIDE.md).
 
@@ -45,4 +45,4 @@ Make a key in [Google AI Studio](https://aistudio.google.com), enter it under **
 
 ## UEX: items, commodities and places
 
-Get a free key at [uexcorp.space](https://uexcorp.space). Enter it under **Server, Data & maintenance** (in the settings: `UEX_API_KEY`), and press **Fetch the lists** on the same page. Fetch them again after a game patch.
+Get a free key at [uexcorp.space](https://uexcorp.space). Enter it under **Server, Data & maintenance** (in the settings: `UEX_API_KEY`), and press **Update** under **Game data** on the same page. Update again after each game patch.

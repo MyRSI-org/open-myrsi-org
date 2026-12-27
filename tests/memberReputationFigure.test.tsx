@@ -17,11 +17,11 @@ const cell = () => document.querySelector('[data-band-cell="reputation"]') as HT
 afterEach(cleanup);
 
 describe('the figure', () => {
-    it('your total, "Only you see this", the third figure after Operations and Requests', () => {
+    it('your total, "Visible only to you", the third figure after Operations and Requests', () => {
         band({ memberReputation: 1430, counts: { requests: { state: 'ok', data: 4 }, operations: { state: 'ok', data: 2 }, certifications: 1, commendations: 1 } });
         expect(within(cell()!).getByText('Member reputation')).toBeInTheDocument();
         expect(within(cell()!).getByText('1,430')).toBeInTheDocument();
-        expect(within(cell()!).getByText('Only you see this')).toBeInTheDocument();
+        expect(within(cell()!).getByText('Visible only to you')).toBeInTheDocument();
         const keys = Array.from(document.querySelectorAll('[data-band-cell]')).map((c) => c.getAttribute('data-band-cell'));
         expect(keys).toEqual(['operations', 'requests', 'reputation']);
     });
@@ -34,14 +34,14 @@ describe('the figure', () => {
 
     it('nothing awarded yet reads as every count here does, no zero on a person', () => {
         band({ memberReputation: 0 });
-        expect(within(cell()!).getByText('None yet')).toBeInTheDocument();
+        expect(within(cell()!).getByText('None')).toBeInTheDocument();
         expect(cell()!.textContent).not.toMatch(/\b0\b/);
     });
 
     it("someone else's record has no key, so no cell and no words about it", () => {
         band({});
         expect(cell()).toBeNull();
-        expect(screen.queryByText('Only you see this')).toBeNull();
+        expect(screen.queryByText('Visible only to you')).toBeNull();
         expect(screen.queryByText('Member reputation')).toBeNull();
     });
 });

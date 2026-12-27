@@ -4,14 +4,13 @@ import React from 'react';
 import UpliftNotice, { UpliftItemList, UpliftItem, UpliftNoticeProps, MAX_UPLIFT_ITEMS } from '../components/shared/ui/surface/UpliftNotice';
 
 // One shell for "what changed for you in this release". Pinned here on the rendered DOM.
-//   - the shape: the eyebrow "What changed for you · v{version}", the headline it is handed, the one
-//     sub-line, one card per item (glyph · title · body · the way in · the tag word), the footer's
-//     Got it and Read the full changelog;
+//   - the shape: the one heading "What changed for you · v{version}", one card per item (glyph · title · body · the way in · the tag word), the footer's
+//     Got it and Changelog;
 //   - never blocks: role="status" (which no caller can turn into an alert), no dialog, nothing
 //     focused on mount, no key bound (Escape is the emergency message's), onDismiss required, the ×
 //     and Got it both dismiss, the changelog button calls its own handler only;
 //   - max five: dev throws on a sixth; prod draws five and COUNTS the rest with what it was told is
-//     past the five ("And two more."), "See all" only when there is somewhere to go;
+//     past the five ("2 more"), "See all" only when there is somewhere to go;
 //   - the row shapes: "Also in your notices…" only on a row flagged so (warn-tinted, the triangle), a
 //     way in only when one is handed (a button, never a dead link), the first card the lead.
 
@@ -35,7 +34,6 @@ const FLEET: UpliftItem = {
 
 const base = (over: Partial<UpliftNoticeProps> = {}): UpliftNoticeProps => ({
     version: '16.0',
-    lead: "Two things changed that you'll notice.",
     items: [DUTY, FLEET],
     onDismiss: () => undefined,
     onChangelog: () => undefined,
@@ -51,11 +49,12 @@ afterEach(() => {
 });
 
 describe('UpliftNotice — the shell', () => {
-    it('draws the eyebrow, the headline, the one sub-line and one card per item with its tag word, title and body', () => {
+    it('draws the one heading and one card per item with its tag word, title and body', () => {
         render(<UpliftNotice {...base()} />);
         expect(status()).toHaveAccessibleName('What changed for you · v16.0');
-        expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent("Two things changed that you'll notice.");
-        expect(within(status()).getByText('Other changes are in the changelog.')).toBeInTheDocument();
+        // One heading and no line repeating it.
+        expect(within(status()).getAllByRole('heading')).toHaveLength(1);
+        expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('What changed for you · v16.0');
         const items = rows();
         expect(items).toHaveLength(2);
         expect(within(items[0]).getByText('Duty')).toBeInTheDocument();
@@ -66,10 +65,10 @@ describe('UpliftNotice — the shell', () => {
         expect(items[1]).toHaveTextContent(FLEET.body);
     });
 
-    it('the footer: Got it and Read the full changelog, as type="button" controls', () => {
+    it('the footer: Got it and Changelog, as type="button" controls', () => {
         render(<UpliftNotice {...base()} />);
         expect(screen.getByRole('button', { name: 'Got it' })).toHaveAttribute('type', 'button');
-        expect(screen.getByRole('button', { name: 'Read the full changelog' })).toHaveAttribute('type', 'button');
+        expect(screen.getByRole('button', { name: 'Changelog' })).toHaveAttribute('type', 'button');
     });
 
     it('the first card is the lead (accent), the rest are plain', () => {
@@ -113,10 +112,10 @@ describe('UpliftNotice — the shell', () => {
 });
 
 describe('UpliftNotice — row shapes', () => {
-    it('"Also in your notices until somebody deals with it." only on a row flagged so — warn-tinted, the triangle for its glyph', () => {
+    it('"Also in your notices" only on a row flagged so — warn-tinted, the triangle for its glyph', () => {
         render(<UpliftNotice {...base()} />);
         const [duty, fleet] = rows();
-        const line = within(fleet).getByText('Also in your notices until somebody deals with it.');
+        const line = within(fleet).getByText('Also in your notices');
         expect(line.className).toMatch(/text-\[12px\]/);
         expect(line.className).not.toMatch(/font-mono|uppercase/);
         expect(fleet.className).toMatch(/border-warn/);
@@ -146,7 +145,7 @@ describe('UpliftNotice — row shapes', () => {
         const items = screen.getAllByRole('listitem');
         expect(items).toHaveLength(2);
         expect(items[0].className).not.toMatch(/bg-accent-soft/);
-        expect(within(items[1]).getByText('Also in your notices until somebody deals with it.')).toBeInTheDocument();
+        expect(within(items[1]).getByText('Also in your notices')).toBeInTheDocument();
     });
 
     it('one accent: the lead\'s glyph wears it, every other glyph the info hue whatever its tag — never a colour per module', () => {
@@ -233,11 +232,11 @@ describe('UpliftNotice — never blocks', () => {
         expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('"Read the full changelog" calls onChangelog once — not onDismiss', () => {
+    it('"Changelog" calls onChangelog once — not onDismiss', () => {
         const onDismiss = vi.fn();
         const onChangelog = vi.fn();
         render(<UpliftNotice {...base({ onDismiss, onChangelog })} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Read the full changelog' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Changelog' }));
         expect(onChangelog).toHaveBeenCalledTimes(1);
         expect(onDismiss).not.toHaveBeenCalled();
     });
@@ -277,23 +276,23 @@ describe('UpliftNotice — max five, the rest counted', () => {
     it('five rows and nothing past them: no count line, no See all', () => {
         render(<UpliftNotice {...base({ items: many(MAX_UPLIFT_ITEMS), onMore: () => undefined })} />);
         expect(rows()).toHaveLength(5);
-        expect(screen.queryByText(/^And .* more\.$/)).toBeNull();
-        expect(screen.queryByRole('button', { name: 'See all' })).toBeNull();
+        expect(screen.queryByText(/^\d+ more$/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'View all' })).toBeNull();
     });
 
     it('rows past the five are counted in words, and See all calls onMore', () => {
         const onMore = vi.fn();
         render(<UpliftNotice {...base({ items: many(5), moreCount: 2, onMore })} />);
-        const line = within(status()).getByText('And two more.');
+        const line = within(status()).getByText('2 more');
         expect(line.closest('li')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+        fireEvent.click(screen.getByRole('button', { name: 'View all' }));
         expect(onMore).toHaveBeenCalledTimes(1);
     });
 
     it('without onMore the count is still said, and nothing is offered', () => {
         render(<UpliftNotice {...base({ items: many(5), moreCount: 12 })} />);
-        expect(screen.getByText('And 12 more.')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'See all' })).toBeNull();
+        expect(screen.getByText('12 more')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'View all' })).toBeNull();
     });
 
     it('throws in dev when handed a sixth item — more than five is a changelog', () => {
@@ -307,6 +306,6 @@ describe('UpliftNotice — max five, the rest counted', () => {
         render(<UpliftNotice {...base({ items: many(7), moreCount: 1 })} />);
         expect(rows()).toHaveLength(5);
         expect(screen.queryByText('Change 6')).toBeNull();
-        expect(screen.getByText('And three more.')).toBeInTheDocument();
+        expect(screen.getByText('3 more')).toBeInTheDocument();
     });
 });

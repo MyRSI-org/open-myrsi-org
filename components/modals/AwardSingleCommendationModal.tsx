@@ -31,7 +31,7 @@ const AwardSingleCommendationModal: React.FC<AwardSingleCommendationModalProps> 
             onClose();
         } catch (err) {
             console.error("Failed to award commendation:", err);
-            setRefusal(refusalWords(err, 'Could not award the commendation. Try again.'));
+            setRefusal(refusalWords(err, 'Commendation not awarded. Try again.'));
         } finally {
             setIsLoading(false);
         }
@@ -58,9 +58,9 @@ const AwardSingleCommendationModal: React.FC<AwardSingleCommendationModalProps> 
             )}
         >
             <div className="flex flex-col gap-4">
-                <Field label="Select commendation">
+                <Field label="Commendation">
                     <Select value={selectedCommendId} onChange={(e) => setSelectedCommendId(e.target.value)} disabled={isLoading}>
-                        <option value="">Choose a commendation</option>
+                        <option value="">Select commendation</option>
                         {commendations.filter((c) => c.catalogued !== false).map(c => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                         ))}

@@ -40,8 +40,8 @@ export function draftOf(type: ServiceTypeConfig | null): ServiceTypeDraft {
 export interface ServiceTypeProblems { name?: string; icon?: string; discordChannelId?: string }
 
 export const SERVICE_TYPE_WORDS = {
-    name: 'Give the type a name.',
-    icon: 'Give it an icon, such as fa-solid fa-truck.',
+    name: 'Name required.',
+    icon: 'Icon required, e.g. fa-solid fa-truck.',
     channel: 'A Discord channel ID is 17 to 19 digits.',
 } as const;
 

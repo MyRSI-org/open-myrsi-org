@@ -112,7 +112,7 @@ const LegislationTab: React.FC<LegislationTabProps> = ({ onViewLegislation, scop
     const rows = pages.rows;
     const filtered = isListFiltered(filter);
     const clearAll = () => { setTyped(''); setChosen(NO_LIST_FILTER); };
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? `These filters couldn't be used. Clear them to see every ${statute ? 'act' : 'bill'}.` : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? `Invalid filters. Clear them to see all ${statute ? 'acts' : 'bills'}.` : null;
     const date = (iso: string | null) => (iso ? fmt.date(iso) : '');
 
     return (
@@ -127,7 +127,7 @@ const LegislationTab: React.FC<LegislationTabProps> = ({ onViewLegislation, scop
                         maxLength: GOV_LIST_SEARCH_MAX, invalid: typedProblem !== null, describedBy: problemId,
                     }}
                     quick={{
-                        label: statute ? 'Filter by standing' : 'Filter by stage',
+                        label: statute ? 'Filter by status' : 'Filter by stage',
                         options: countedQuick(quickShown, counts),
                         value: filter.quick,
                         defaultValue: 'all',
@@ -142,16 +142,16 @@ const LegislationTab: React.FC<LegislationTabProps> = ({ onViewLegislation, scop
 
             {pages.status === 'error' && rows.length === 0 && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="legislation-unavailable">
-                    <Unavailable what={statute ? 'the statute book' : 'the bills'} words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what={statute ? 'statute book' : 'bills'} words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <BlockSkeleton rows={6} label={statute ? 'Loading the statute book' : 'Loading the bills'} className="rounded-xl border border-line bg-panel p-5" />
+                <BlockSkeleton rows={6} label={statute ? 'Loading statute book' : 'Loading bills'} className="rounded-xl border border-line bg-panel p-5" />
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="legislation-empty">
                     <i className={cx('fa-solid text-[16px] text-faint', statute ? 'fa-book' : 'fa-scroll')} aria-hidden="true" />
-                    {filtered ? `No ${noun} match.` : statute ? 'No act has passed yet.' : 'No bills yet.'}
+                    {filtered ? 'No results' : statute ? 'No acts' : 'No bills'}
                 </p>
             )}
 

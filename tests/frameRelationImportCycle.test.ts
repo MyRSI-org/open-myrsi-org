@@ -11,14 +11,14 @@ import { timeBudget } from './helpers/timeBudget';
 // reaches lib/db.ts, imported statically, closes a module cycle. A test that mocks a module on that cycle with importOriginal
 // then binds the real one: tests/academyLessonTime.test.ts went red when frameRelation imported academy/reads/course.ts
 // (course.ts -> wikiReading -> users -> ... -> lib/db.ts -> ... -> frameRelation). So a reader comes from a module that stays
-// off the cycle (academy/reads/courseGate.ts) or is loaded when asked (events.ts). frameOrgs.ts's edge predates the reader
-// kinds and is the one standing; any other edge that reaches back fails here. Parsed with the TypeScript parser: value
-// imports and re-exports only (a type-only one is erased; import() is not static).
+// off the cycle (academy/reads/courseGate.ts) or is loaded when asked (events.ts). No edge stands (frameOrgs.ts's, the last,
+// went in 16.1.0): any edge that reaches back fails here. Parsed with the TypeScript parser: value imports and re-exports
+// only (a type-only one is erased; import() is not static).
 // =============================================================================
 
 const ROOT = process.cwd();
 const FRAME_RELATION = path.join(ROOT, 'lib/db/support/frameRelation.ts');
-/** No edge back: the escalation that had one is not in this edition. */
+/** Standing edges back: none, and none is added. */
 const STANDING: string[] = [];
 
 const deps = new Map<string, string[]>();

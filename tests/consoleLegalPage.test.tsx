@@ -53,7 +53,7 @@ vi.mock('../components/views/admin/console/publicFace/TermsEditor', () => ({
 
 const { default: ClientsPage } = await import('../components/views/admin/console/publicFace/ClientsPage');
 const area = await import('../components/views/admin/console/registry/publicFace');
-const { DEFAULT_TOS_HTML, LEGAL_EXPLAINER } = await import('../components/views/admin/console/publicFace/legalModel');
+const { DEFAULT_TOS_HTML } = await import('../components/views/admin/console/publicFace/legalModel');
 const { clearKeptDrafts, useUnsavedPages } = await import('../components/views/admin/console/publicFace/draftStore');
 const { PAGE_DRESS } = await import('../components/views/admin/console/shell/consoleNav');
 
@@ -80,20 +80,20 @@ describe('the page', () => {
         render(<React.Suspense fallback={null}><area.ClientsPage page="public.legal" item={null} /></React.Suspense>);
         const frame = await screen.findByTestId('legal-page');
         expect(frame.closest('[data-console-page-stub]')).toHaveAttribute('data-chrome', 'page');
-        expect(screen.getByTestId('console-explainer')).toHaveTextContent(LEGAL_EXPLAINER);
+        expect(screen.getByTestId('console-explainer')).toBeEmptyDOMElement();
         expect(document.querySelector('[data-console-legacy-body]')).toBeNull();
         expect(screen.getByRole('heading', { name: 'Terms of Service' }).className).toMatch(/text-accent/);
     });
 
     it('is named for its audience, and holds no privacy notice (none is kept anywhere)', () => {
-        expect(PAGE_DRESS['public.legal'].sentence).toMatch(/^What clients see: your Terms of Service/);
+        expect(PAGE_DRESS['public.legal'].sentence).toMatch(/^Terms of Service/);
         expect(PAGE_DRESS['public.legal'].sentence).not.toMatch(/privacy/i);
     });
 
     it('opens on the saved terms with nothing unsaved and nothing to publish', () => {
         mount();
         expect(terms()).toHaveValue('<p>Saved terms.</p>');
-        expect(screen.getByTestId('section-status')).toHaveTextContent('Nothing unsaved.');
+        expect(screen.getByTestId('section-status')).toHaveTextContent('No changes');
         expect(publish()).toBeDisabled();
         expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
     });
@@ -116,7 +116,7 @@ describe('the write', () => {
         type('<p>Too long.</p>');
         fireEvent.click(publish());
         const banner = await screen.findByTestId('section-save-failed');
-        expect(banner).toHaveTextContent('The terms were not published.');
+        expect(banner).toHaveTextContent('Terms not published.');
         expect(banner).toHaveTextContent('The terms are longer than the org may save.');
         expect(banner).not.toHaveTextContent('ref:');
         expect(terms()).toHaveValue('<p>Too long.</p>');
@@ -128,16 +128,16 @@ describe('the write', () => {
         type('<p>Scratch.</p>');
         fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
         expect(terms()).toHaveValue('<p>Saved terms.</p>');
-        expect(screen.getByTestId('section-status')).toHaveTextContent('Nothing unsaved.');
+        expect(screen.getByTestId('section-status')).toHaveTextContent('No changes');
     });
 
     it('the template replaces the draft only after its confirm, and sends nothing', async () => {
         h.confirm.mockResolvedValueOnce(false);
         mount();
-        fireEvent.click(screen.getByRole('button', { name: 'Start from the template' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Use template' }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
         expect(terms()).toHaveValue('<p>Saved terms.</p>');
-        fireEvent.click(screen.getByRole('button', { name: 'Start from the template' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Use template' }));
         await waitFor(() => expect(terms()).toHaveValue(DEFAULT_TOS_HTML));
         expect(h.update).not.toHaveBeenCalled();
         expect(screen.getByTestId('section-status')).toHaveTextContent('1 unsaved change');

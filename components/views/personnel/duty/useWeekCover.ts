@@ -54,7 +54,7 @@ export function useWeekCover({ on, week, zone, now, selfId, onDuty }: WeekCoverI
     const take = async (slot: DutyCoverSlot, day: number) => {
         if (pressedAgain(slot.id)) return;
         const res = await watchActs.act({ key: slot.id, paint: 'taken', action: 'duty:claim_watch', payload: { watchId: slot.id }, reconcile: () => undefined });
-        if (res.ok) addToast(`${dayName(day)}’s watch is yours`, null, '', { variant: 'success' });
+        if (res.ok) addToast(`${dayName(day)}’s watch taken`, null, '', { variant: 'success' });
         else addToast('Not taken', null, '', { variant: 'error', description: res.words });
     };
     const drop = async (slot: DutyCoverSlot, day: number) => {

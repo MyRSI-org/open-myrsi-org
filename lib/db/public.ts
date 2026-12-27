@@ -283,6 +283,7 @@ export async function readOrgFace(organizationId: string): Promise<OrgFace> {
 
 async function buildPublicPage(org: { id: string; memberCount: number | null }, opts: { preview?: boolean }, settingsRead = getPublicSettings(org.id), seen?: PublicPageSeen): Promise<PublicPageResponse> {
     const settings = await settingsRead;
+    if (seen) seen.featured = featuredTestimonialIdsOf(settings.publicPageConfig);
     const cfg: PublicPageConfig = settings.publicPageConfig || { enabled: false, modules: { stats: false, testimonials: false, services: false, links: false }, links: [], featuredTestimonialIds: [] };
     if (seen) seen.featured = featuredTestimonialIdsOf(settings.publicPageConfig);
     const branding = settings.brandingConfig || {};

@@ -104,9 +104,9 @@ describe('the order\'s texts open in their section and save themselves', () => {
     it('the pen opens the mission line in place, no dialog; leaving it sends it and the detail is read again; no toast', async () => {
         const op = lantern();
         const body = await on('mission', op);
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the mission line' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit mission' }));
         expect(screen.queryByRole('dialog')).toBeNull();
-        const box = within(body).getByRole('textbox', { name: /Mission line/ });
+        const box = within(body).getByRole('textbox', { name: /Mission/ });
         expect(box).toHaveValue('Sweep the Yela belt for distress beacons.');
         fireEvent.change(box, { target: { value: 'Find the beacon. ' } });
         fireEvent.blur(box);
@@ -123,7 +123,7 @@ describe('the order\'s texts open in their section and save themselves', () => {
         const { rerender } = render(<OperationDetailView operation={op} onBack={vi.fn()} />);
         await waitFor(() => expect(screen.queryByTestId('op-loading')).toBeNull());
         const body = () => screen.getByTestId('op-tab-body-situation');
-        fireEvent.click(within(body()).getByRole('button', { name: 'Edit the situation' }));
+        fireEvent.click(within(body()).getByRole('button', { name: 'Edit situation' }));
         fireEvent.change(within(body()).getByRole('textbox', { name: /Situation/ }), { target: { value: 'Clear skies over the belt.' } });
         fireEvent.click(within(body()).getByRole('button', { name: 'Done' }));
         await waitFor(() => expect(within(body()).queryByTestId('order-text-editor')).toBeNull());
@@ -139,7 +139,7 @@ describe('the order\'s texts open in their section and save themselves', () => {
     it('Done closes it and the text shows as saved before the read brings it', async () => {
         const op = lantern();
         const body = await on('situation', op);
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the situation' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit situation' }));
         const box = within(body).getByRole('textbox', { name: /Situation/ });
         fireEvent.change(box, { target: { value: 'Clear skies over the belt.' } });
         fireEvent.click(within(body).getByRole('button', { name: 'Done' }));
@@ -152,7 +152,7 @@ describe('the order\'s texts open in their section and save themselves', () => {
     it('a refusal is said under the text in the server\'s words with Try again, and Done keeps it open', async () => {
         h.ops.updateOperationDetails.mockRejectedValue(refusal('The rules of engagement are too long.'));
         const body = await on('mission', lantern());
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the rules of engagement' }));
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit rules of engagement' }));
         const box = within(body).getByRole('textbox', { name: /Rules of engagement/ });
         fireEvent.change(box, { target: { value: 'Weapons free.' } });
         fireEvent.blur(box);
@@ -167,23 +167,23 @@ describe('the order\'s texts open in their section and save themselves', () => {
     it('while one text is open the other pens are hidden, so no open text is left without its Done', async () => {
         const op = lantern({ viewer: STAFF, commanderNotes: 'Watch the six.' });
         const body = await on('mission', op);
-        expect(within(body).getByRole('button', { name: 'Edit the rules of engagement' })).toBeInTheDocument();
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the mission line' }));
-        expect(within(body).queryByRole('button', { name: 'Edit the rules of engagement' })).toBeNull();
-        expect(within(body).queryByRole('button', { name: "Edit the commander's notes" })).toBeNull();
+        expect(within(body).getByRole('button', { name: 'Edit rules of engagement' })).toBeInTheDocument();
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit mission' }));
+        expect(within(body).queryByRole('button', { name: 'Edit rules of engagement' })).toBeNull();
+        expect(within(body).queryByRole('button', { name: "Edit commander's notes" })).toBeNull();
         fireEvent.click(within(body).getByRole('button', { name: 'Done' }));
         await waitFor(() => expect(within(body).queryByTestId('order-text-editor')).toBeNull());
-        expect(within(body).getByRole('button', { name: 'Edit the rules of engagement' })).toBeInTheDocument();
-        expect(within(body).getByRole('button', { name: "Edit the commander's notes" })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: 'Edit rules of engagement' })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: "Edit commander's notes" })).toBeInTheDocument();
     });
 
     it('an emptied mission line sends nothing and says so', async () => {
         const body = await on('mission', lantern());
-        fireEvent.click(within(body).getByRole('button', { name: 'Edit the mission line' }));
-        const box = within(body).getByRole('textbox', { name: /Mission line/ });
+        fireEvent.click(within(body).getByRole('button', { name: 'Edit mission' }));
+        const box = within(body).getByRole('textbox', { name: /Mission/ });
         fireEvent.change(box, { target: { value: '   ' } });
         fireEvent.blur(box);
-        expect(await within(body).findByText('Write the mission line first.')).toBeInTheDocument();
+        expect(await within(body).findByText('Enter the mission.')).toBeInTheDocument();
         await act(async () => { await new Promise((r) => setTimeout(r, 900)); });
         expect(h.ops.updateOperationDetails).not.toHaveBeenCalled();
     });
@@ -191,9 +191,9 @@ describe('the order\'s texts open in their section and save themselves', () => {
     it('after go-live the order has no pen (its Post files a logged order); the notes, a setting, still save as typed', async () => {
         const op = thresher({ viewer: STAFF, commanderNotes: 'Watch the six.' });
         const body = await on('mission', op);
-        expect(within(body).queryByRole('button', { name: 'Edit the mission line' })).toBeNull();
-        expect(within(body).getByRole('button', { name: 'Issue an order' })).toBeInTheDocument();
-        fireEvent.click(within(body).getByRole('button', { name: "Edit the commander's notes" }));
+        expect(within(body).queryByRole('button', { name: 'Edit mission' })).toBeNull();
+        expect(within(body).getByRole('button', { name: 'Issue order' })).toBeInTheDocument();
+        fireEvent.click(within(body).getByRole('button', { name: "Edit commander's notes" }));
         const box = within(body).getByRole('textbox', { name: /Notes/ });
         fireEvent.change(box, { target: { value: 'Watch the six and the belt.' } });
         fireEvent.blur(box);
@@ -206,14 +206,14 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         const op = lantern();
         const body = await on('execution', op);
         fireEvent.click(within(body).getByRole('button', { name: 'Form up at Grim HEX: phase actions' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit the phase' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit phase' }));
         expect(screen.queryByRole('dialog')).toBeNull();
         const open = within(body).getByTestId('phase-open');
         const name = within(open).getByRole('textbox', { name: /Name/ });
         fireEvent.change(name, { target: { value: 'Form up at Port Olisar' } });
         fireEvent.blur(name);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_phase', { operationId: op.id, phaseId: 1, data: { name: 'Form up at Port Olisar' } }));
-        fireEvent.change(within(open).getByRole('combobox', { name: 'Kind' }), { target: { value: 'contingency' } });
+        fireEvent.change(within(open).getByRole('combobox', { name: 'Type' }), { target: { value: 'contingency' } });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_phase', { operationId: op.id, phaseId: 1, data: { phaseType: 'contingency' } }));
     });
 
@@ -227,9 +227,9 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         expect(name).toHaveFocus();
         h.rpc.mockImplementationOnce(async () => { throw refusal('The order froze at go-live.'); });
         fireEvent.change(name, { target: { value: 'Extract' } });
-        fireEvent.click(within(row).getByRole('button', { name: 'Add the phase' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Add phase' }));
         expect(await within(row).findByText('The order froze at go-live.')).toBeInTheDocument();
-        fireEvent.click(within(row).getByRole('button', { name: 'Add the phase' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Add phase' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:add_phase', { operationId: op.id, data: { name: 'Extract', description: null, phaseType: 'sequential', sortOrder: 2 } }));
         await waitFor(() => expect(within(body).queryByTestId('new-phase')).toBeNull());
     });
@@ -239,7 +239,7 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         const body = await on('execution', op);
         fireEvent.click(within(body).getByRole('button', { name: 'Scan the belt' }));
         const open = within(body).getByTestId('task-open');
-        fireEvent.change(within(open).getByRole('combobox', { name: 'Given to' }), { target: { value: '3' } });
+        fireEvent.change(within(open).getByRole('combobox', { name: 'Assignee' }), { target: { value: '3' } });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_task', { operationId: op.id, taskId: 7, data: { assignedUserId: 3 } }), { timeout: 300 }); // a pick goes as chosen, never after a pause
     });
 
@@ -276,7 +276,7 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         const body = await on('execution', op);
         const w = hold('operation:update_phase');
         fireEvent.click(within(body).getByRole('button', { name: 'Form up at Grim HEX: phase actions' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit the phase' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit phase' }));
         const open = within(body).getByTestId('phase-open');
         fireEvent.change(within(open).getByRole('textbox', { name: /Name/ }), { target: { value: 'Form up at Port Olisar' } });
         fireEvent.click(within(open).getByRole('button', { name: 'Done' }));
@@ -291,7 +291,7 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         const body = await on('execution', op);
         const w = hold('operation:delete_phase');
         fireEvent.click(within(body).getByRole('button', { name: 'Form up at Grim HEX: phase actions' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Delete the phase' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Delete phase' }));
         expect(h.confirm).not.toHaveBeenCalled();
         const ask = within(body).getByTestId('inline-ask');
         fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
@@ -308,7 +308,7 @@ describe('Execution: phases, tasks and milestones as rows and painted acts', () 
         const body = await on('execution', op);
         hold('operation:update_phase');
         fireEvent.click(within(body).getByRole('button', { name: 'Form up at Grim HEX: phase actions' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Move later' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
         const names = within(body).getAllByTestId('exec-phase').map((li) => within(li).getByRole('heading', { level: 3 }).textContent);
         expect(names).toEqual(['Sweep grid west to east', 'Form up at Grim HEX']);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_phase', { operationId: op.id, phaseId: 2, data: { sortOrder: 0 } }));
@@ -323,10 +323,10 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
     it('Add a need puts a row in the list, no dialog; Add files it', async () => {
         const op = lantern();
         const body = await on('admin', op);
-        fireEvent.click(within(body).getByRole('button', { name: /Add a need/ }));
+        fireEvent.click(within(body).getByRole('button', { name: /Add item/ }));
         expect(screen.queryByRole('dialog')).toBeNull();
         const row = within(body).getByTestId('new-need');
-        fireEvent.change(within(row).getByRole('textbox', { name: /What/ }), { target: { value: 'Medpens' } });
+        fireEvent.change(within(row).getByRole('textbox', { name: /Item/ }), { target: { value: 'Medpens' } });
         fireEvent.click(within(row).getByRole('button', { name: 'Add' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:add_logistics', { operationId: op.id, data: { itemName: 'Medpens', quantityNeeded: 1, category: 'general', notes: undefined } }));
         await waitFor(() => expect(within(body).queryByTestId('new-need')).toBeNull());
@@ -336,7 +336,7 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
         const op = lantern({ logistics: [pens(7)] });
         const body = await on('admin', op);
         const w = hold('operation:fulfill_logistics');
-        fireEvent.click(within(body).getByRole('button', { name: "I'm bringing one: Med pens" }));
+        fireEvent.click(within(body).getByRole('button', { name: "Bring one: Med pens" }));
         expect(within(body).getByTestId('admin-logistics')).toHaveTextContent('2/4');
         await act(async () => { w.refuse(refusal('Only someone on the roster brings a need.')); });
         await waitFor(() => expect(within(body).getByTestId('admin-logistics')).toHaveTextContent('1/4'));
@@ -346,12 +346,12 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
     it('an amount is brought in one write, painted at once; past what is left it is said in the row and not sent', async () => {
         const op = lantern({ logistics: [{ ...pens(7), quantityNeeded: 60 }] });
         const body = await on('admin', op);
-        const box = within(body).getByRole('textbox', { name: "How many I'm bringing: Med pens" });
-        const bring = within(body).getByRole('button', { name: 'Bring that many: Med pens' });
+        const box = within(body).getByRole('textbox', { name: "Quantity to bring: Med pens" });
+        const bring = within(body).getByRole('button', { name: 'Bring: Med pens' });
         for (const bad of ['60', '0', '1.5', '']) {
             fireEvent.change(box, { target: { value: bad } });
             fireEvent.click(bring);
-            expect(within(body).getByText('Enter a whole number from 1 to 59.')).toBeInTheDocument();
+            expect(within(body).getByText('Enter 1 to 59.')).toBeInTheDocument();
         }
         expect(h.rpc).not.toHaveBeenCalledWith('operation:fulfill_logistics', expect.anything());
         hold('operation:fulfill_logistics');
@@ -365,8 +365,8 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
     it('a refused amount goes back in the box; the note on a bad one goes when +1 is pressed, so the refusal is what is read', async () => {
         const op = lantern({ logistics: [{ ...pens(7), quantityNeeded: 60 }] });
         const body = await on('admin', op);
-        const box = within(body).getByRole('textbox', { name: "How many I'm bringing: Med pens" });
-        const bring = within(body).getByRole('button', { name: 'Bring that many: Med pens' });
+        const box = within(body).getByRole('textbox', { name: "Quantity to bring: Med pens" });
+        const bring = within(body).getByRole('button', { name: 'Bring: Med pens' });
         const w = hold('operation:fulfill_logistics');
         fireEvent.change(box, { target: { value: '50' } });
         fireEvent.click(bring);
@@ -376,15 +376,15 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
         expect(within(body).getByText('Only 4 still needed.')).toBeInTheDocument();
         fireEvent.change(box, { target: { value: '99' } });
         fireEvent.click(bring);
-        expect(within(body).getByText('Enter a whole number from 1 to 59.')).toBeInTheDocument();
-        fireEvent.click(within(body).getByRole('button', { name: "I'm bringing one: Med pens" }));
+        expect(within(body).getByText('Enter 1 to 59.')).toBeInTheDocument();
+        fireEvent.click(within(body).getByRole('button', { name: "Bring one: Med pens" }));
         await waitFor(() => expect(within(body).getByText('Only 4 still needed.')).toBeInTheDocument());
-        expect(within(body).queryByText('Enter a whole number from 1 to 59.')).toBeNull();
+        expect(within(body).queryByText('Enter 1 to 59.')).toBeNull();
     });
 
     it('with one left there is only +1', async () => {
         const body = await on('admin', lantern({ logistics: [{ ...pens(7), quantityFulfilled: 3 }] }));
-        expect(within(body).getByRole('button', { name: "I'm bringing one: Med pens" })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: "Bring one: Med pens" })).toBeInTheDocument();
         expect(within(body).queryByRole('button', { name: /^Bring that many/ })).toBeNull();
     });
 
@@ -395,16 +395,16 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
         expect(within(body).queryByRole('button', { name: 'Remove Med pens' })).toBeNull();
         fireEvent.click(within(body).getByRole('button', { name: 'Edit Med pens' }));
         const row = within(body).getByTestId('need-open');
-        const many = within(row).getByRole('textbox', { name: /How many/ });
+        const many = within(row).getByRole('textbox', { name: /Quantity/ });
         fireEvent.change(many, { target: { value: '4' } });
         fireEvent.blur(many);
         expect(within(row).getByText('Enter a whole number from 5 to 9999')).toBeInTheDocument();
         fireEvent.change(many, { target: { value: '50' } });
         fireEvent.blur(many);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_logistics', { operationId: op.id, itemId: 7, data: { quantityNeeded: 50 } }));
-        fireEvent.change(within(row).getByRole('combobox', { name: /Kind/ }), { target: { value: 'fuel' } });
+        fireEvent.change(within(row).getByRole('combobox', { name: /Type/ }), { target: { value: 'fuel' } });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_logistics', { operationId: op.id, itemId: 7, data: { category: 'fuel' } }));
-        fireEvent.change(within(row).getByRole('textbox', { name: /What/ }), { target: { value: 'Medpens' } });
+        fireEvent.change(within(row).getByRole('textbox', { name: /Item/ }), { target: { value: 'Medpens' } });
         fireEvent.click(within(row).getByRole('button', { name: 'Done' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_logistics', { operationId: op.id, itemId: 7, data: { itemName: 'Medpens' } }));
         await waitFor(() => expect(within(body).queryByTestId('need-open')).toBeNull());
@@ -416,7 +416,7 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
         fireEvent.click(within(body).getByRole('button', { name: 'Edit Med pens' }));
         const row = within(body).getByTestId('need-open');
         h.detail = { ...op, logistics: [{ ...pens(7), category: LogisticsCategory.Fuel }] };
-        fireEvent.change(within(row).getByRole('combobox', { name: /Kind/ }), { target: { value: 'fuel' } });
+        fireEvent.change(within(row).getByRole('combobox', { name: /Type/ }), { target: { value: 'fuel' } });
         const notes = within(row).getByRole('textbox', { name: /Notes/ });
         notes.focus();
         fireEvent.change(notes, { target: { value: 'At the ga' } });
@@ -436,7 +436,7 @@ describe('Admin: a need as a new row, its fills and removals painted', () => {
 
     it('a member who does not run the operation has no Edit, nor has anyone once it concluded', async () => {
         const body = await on('admin', lantern({ viewer: { staff: false, deputy: false, onRoster: true }, logistics: [pens(7)] }));
-        expect(within(body).getByRole('button', { name: "I'm bringing one: Med pens" })).toBeInTheDocument();
+        expect(within(body).getByRole('button', { name: "Bring one: Med pens" })).toBeInTheDocument();
         expect(within(body).queryByRole('button', { name: 'Edit Med pens' })).toBeNull();
         cleanup();
         const done = await on('admin', lantern({ status: OperationStatus.Concluded, logistics: [pens(7)] }));
@@ -468,7 +468,7 @@ describe('Command: a role opens in the list before go-live; a reassignment while
         fireEvent.change(name, { target: { value: 'Medic 1' } });
         fireEvent.blur(name);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_command_node', { operationId: op.id, nodeId: 3, data: { label: 'Medic 1' } }));
-        fireEvent.change(within(open).getByRole('combobox', { name: 'Held by' }), { target: { value: '3' } });
+        fireEvent.change(within(open).getByRole('combobox', { name: 'Holder' }), { target: { value: '3' } });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_command_node', { operationId: op.id, nodeId: 3, data: { assignedUserId: 3 } }));
     });
 
@@ -584,7 +584,7 @@ describe('the comms plan edits in its section, each line saving itself', () => {
         fireEvent.click(within(body).getByRole('button', { name: 'Edit' }));
         const editor = within(body).getByTestId('comms-plan-editor');
         const before = within(editor).getAllByRole('textbox', { name: 'Purpose' }).length;
-        fireEvent.click(within(editor).getByRole('button', { name: 'Add a net' }));
+        fireEvent.click(within(editor).getByRole('button', { name: 'Add net' }));
         const purposes = within(editor).getAllByRole('textbox', { name: 'Purpose' });
         expect(purposes).toHaveLength(before + 1);
         expect(document.activeElement).toBe(purposes[before]);
@@ -606,7 +606,7 @@ describe('the order\'s details and Administer are two sections: opening one neve
         fireEvent.click(screen.getByTestId('op-gear'));
         const admin = await screen.findByTestId('administer');
         fireEvent.change(within(admin).getByLabelText(/Template name/), { target: { value: 'Night convoy' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         expect(screen.getByTestId('order-details')).toBeInTheDocument();
         expect(within(screen.getByTestId('administer')).getByLabelText(/Template name/)).toHaveValue('Night convoy');
         expect(h.confirm).not.toHaveBeenCalled();
@@ -628,7 +628,7 @@ describe('a milestone time that does not parse holds the row open (verify fix 20
         await act(async () => { fireEvent.click(within(open).getByRole('button', { name: 'Done' })); });
         await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
         expect(within(body).getByTestId('milestone-open')).toBeInTheDocument();
-        expect(within(open).getByText('Give the milestone a date and a 24-hour time, like 20:15.')).toBeInTheDocument();
+        expect(within(open).getByText('Enter a date and a 24-hour time, e.g. 20:15.')).toBeInTheDocument();
         expect(h.rpc.mock.calls.some((c) => c[0] === 'operation:update_schedule_entry')).toBe(false);
         fireEvent.change(at, { target: { value: '2130' } });
         fireEvent.blur(at);

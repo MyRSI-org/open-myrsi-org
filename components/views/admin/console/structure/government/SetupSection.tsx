@@ -62,7 +62,7 @@ export default function SetupSection({ server, onSaved, onOpenModules, unnamed =
         set('sections', sectionsOn([...set2]).join(','));
         setSaved(false);
     };
-    const nameProblem = draft.name.trim() === '' ? 'The government needs a name.' : null;
+    const nameProblem = draft.name.trim() === '' ? 'Name required.' : null;
     const count = changed.size;
 
     const save = async () => {
@@ -99,43 +99,43 @@ export default function SetupSection({ server, onSaved, onOpenModules, unnamed =
                 data-testid="gov-setup-switch"
             >
                 {onOpenModules
-                    ? 'Members who can see Government find it in the sidebar. It is switched on and off in Modules.'
-                    : 'Members who can see Government find it in the sidebar. It is switched on and off in Admin console › Modules.'}
+                    ? 'Turned on and off in Modules.'
+                    : 'Turned on and off in Admin console › Modules.'}
             </Banner>
 
             {unnamed && (
-                <Banner tone="warn" variant="boxed" title="The government has no name yet" data-testid="gov-setup-unnamed">
-                    Its offices stand as they are. Save a name and it is set up, with nothing else changed.
+                <Banner tone="warn" variant="boxed" title="No government name" data-testid="gov-setup-unnamed">
+                    Save a name to finish setup.
                 </Banner>
             )}
 
             <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate>
-                <section className="flex flex-col gap-4 rounded-xl border border-line bg-panel p-4 md:p-5" aria-label="The government">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">The government</MonoLabel>
+                <section className="flex flex-col gap-4 rounded-xl border border-line bg-panel p-4 md:p-5" aria-label="Government">
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Government</MonoLabel>
                     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
                         <Field label="Name" required error={changed.has('name') ? nameProblem : null}>
                             <TextInput value={draft.name} onChange={(e) => { set('name', e.target.value); setSaved(false); }} maxLength={NAME_MAX} placeholder="The Republic of the Verse" autoComplete="off" data-testid="gov-setup-name" />
                         </Field>
-                        <Field label="Type" hint="What members see beside the name.">
+                        <Field label="Type" hint="Shown beside the name.">
                             <Select value={draft.governmentType} onChange={(e) => { set('governmentType', e.target.value); setSaved(false); }} data-testid="gov-setup-type">
                                 {types.map((t) => <option key={t} value={t}>{governmentTypeLabel(t)}</option>)}
                             </Select>
                         </Field>
                     </div>
-                    <Field label="Description" hint="One or two sentences on the government's front page.">
+                    <Field label="Description" hint="Shown on the Government overview.">
                         <TextArea value={draft.description} onChange={(e) => { set('description', e.target.value); setSaved(false); }} maxLength={DESCRIPTION_MAX} rows={3} data-testid="gov-setup-description" />
                     </Field>
                 </section>
 
-                <section className="flex flex-col gap-1 rounded-xl border border-line bg-panel p-4 md:p-5" aria-label="Sections members see">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Sections members see</MonoLabel>
-                    <p className="mb-2 mt-1 text-[13px] leading-[1.55] text-ink-2">A section turned off leaves the menu for everyone. Nothing in it is deleted, and its records still open from a link, so a vote under way can still be cast.</p>
+                <section className="flex flex-col gap-1 rounded-xl border border-line bg-panel p-4 md:p-5" aria-label="Visible sections">
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Visible sections</MonoLabel>
+                    <p className="mb-2 mt-1 text-[13px] leading-[1.55] text-ink-2">Hidden sections leave the menu. Direct links to their records still work.</p>
                     <div className="divide-y divide-line-2" data-testid="gov-setup-sections">
                         {GOV_SECTIONS.map((s) => s.key === 'overview'
                             ? (
                                 <div key={s.key} className="flex items-center justify-between gap-3 py-3">
                                     <span className="text-[13.5px] font-medium text-ink">Overview</span>
-                                    <span className="text-[12px] text-mute">Always shown</span>
+                                    <span className="text-[12px] text-mute">Always on</span>
                                 </div>
                             )
                             : (
@@ -160,7 +160,7 @@ export default function SetupSection({ server, onSaved, onOpenModules, unnamed =
                         label="Save setup"
                         onSave={() => { void save(); }}
                         onDiscard={() => { discard(); setFailed(null); setSaved(false); }}
-                        failedTitle="The setup was not saved"
+                        failedTitle="Setup not saved"
                         failed={failed}
                     />
                 </div>

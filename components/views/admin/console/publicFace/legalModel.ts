@@ -76,9 +76,6 @@ export const DEFAULT_TOS_HTML = `
 </ul>
 `;
 
-/** What the page holds, on its explainer row. */
-export const LEGAL_EXPLAINER = 'What clients meet: your Terms of Service, shown when they file a request and on their dashboard, and the Discord invite they are sent to.';
-
 export interface LegalDraft {
     termsOfService: string;
 }

@@ -59,7 +59,7 @@ import {
 const NO_QUERY: FleetListQuery = Object.freeze({});
 
 const GROUP_BY: ReadonlyArray<{ value: FleetGroupBy; label: string }> = [
-    { value: 'none', label: 'Nothing' },
+    { value: 'none', label: 'None' },
     { value: 'capability', label: 'Capability' },
     { value: 'berth', label: 'Berth' },
     { value: 'owner', label: 'Owner' },
@@ -257,7 +257,7 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
         if (!opWin) return;
         const name = hullTitle(row.hull);
         void act<FleetBooking>(`req-${row.hull.id}`, 'fleet:request_booking', { userShipId: row.hull.id, operationId: opWin.id },
-            (res) => (res?.state === 'held' ? `${name} is booked for Op ${opWin.name}.` : `Requested ${name}. Its owner has been asked.`))
+            (res) => (res?.state === 'held' ? `${name} booked for Op ${opWin.name}.` : `${name} requested.`))
             .then((res) => {
                 if (!res) return;
                 setAskedOver((a) => ({ base: calData, map: new Map(a.base === calData ? a.map : []).set(row.hull.id, res.state === 'held' ? 'held' : 'requested') }));
@@ -265,7 +265,7 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                 if (res.state === 'held') readiness.reload();
             });
     };
-    const askPledge = (row: FleetReadinessRow) => { void act(`ask-${row.hull.id}`, 'fleet:ask_claim', { userShipId: row.hull.id }, `Asked. ${hullTitle(row.hull)}'s owner has been told.`); };
+    const askPledge = (row: FleetReadinessRow) => { void act(`ask-${row.hull.id}`, 'fleet:ask_claim', { userShipId: row.hull.id }, 'Requested.'); };
     const askOf = (it: HullItem) => (manage && it.readiness && (!opWin || opOpen) ? rowAsk(it.readiness, !!opWin) : null);
     // A staff write goes through the dispatcher on fleet:manage_own and the handler on fleet:manage (or the owner).
     const canMark = (h: FleetHull) => repair && h.condition !== 'flyable' && h.condition !== 'destroyed' && shell.has('fleet:manage_own') && (manage || h.mine)
@@ -281,7 +281,7 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
         ? pageItems.find((it) => { const a = askOf(it); return it.clear && (a === 'request' || a === 'book') && !forOp.has(it.hull.id); })?.hull.id ?? null
         : repair ? pageItems.find((it) => canMark(it.hull))?.hull.id ?? null : null;
 
-    if ((register.state.status === 'loading' && !chosen) || (unitScope !== null && unitRegister.state.status === 'loading')) return <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={8} label="Loading the hulls" /></div>;
+    if ((register.state.status === 'loading' && !chosen) || (unitScope !== null && unitRegister.state.status === 'loading')) return <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={8} label="Loading hulls" /></div>;
 
     const showTree = by === 'command' && tree;
     const backToList = (
@@ -297,7 +297,7 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                 {backToList}
                 <div style={{ viewTransitionName: 'fleet-hulls' } as React.CSSProperties}>
                     {remembered
-                        ? <BlockSkeleton rows={8} label="Loading the chain of command" className="rounded-xl border border-line bg-panel p-5" />
+                        ? <BlockSkeleton rows={8} label="Loading chain of command" className="rounded-xl border border-line bg-panel p-5" />
                         : <GroupsReading shell={shell} hulls={registerRows ? registerRows.filter((hl) => !hl.archived && (hl.orgOwned || hl.claimLevel !== 'private')) : null} booked={booked} onRetryHulls={listRead.reload} />}
                 </div>
             </div>
@@ -314,8 +314,8 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
             options: [
                 { value: 'next', label: 'Next 3 hours' },
                 ...ops.map((o) => ({ value: `op:${o.id}`, label: `Op ${o.name} · ${time.short(o.scheduledStart as string)}` })),
-                ...(q.op && !ops.some((o) => o.id === q.op) ? [{ value: `op:${q.op}`, label: 'An operation' }] : []),
-                { value: 'time', label: 'A picked time' },
+                ...(q.op && !ops.some((o) => o.id === q.op) ? [{ value: `op:${q.op}`, label: 'Operation' }] : []),
+                { value: 'time', label: 'Custom time' },
             ],
             onChange: (v) => setWindow(v === null ? null : String(v)),
         });
@@ -376,22 +376,22 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
     if (chosen && readiness.state.status === 'loading') {
         body = <BlockSkeleton rows={8} label="Working out readiness" className="rounded-xl border border-line bg-panel p-5" />;
     } else if (chosen && !rRows) {
-        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-window-unavailable"><Unavailable what="readiness for that window" onRetry={readiness.reload} /></div>;
+        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-window-unavailable"><Unavailable what="readiness" onRetry={readiness.reload} /></div>;
     } else if (!items || !shown || (!chosen && (!listView || listView.hulls.status !== 'ok'))) {
-        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-unavailable"><Unavailable what="the hulls" onRetry={listRead.reload} /></div>;
+        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-unavailable"><Unavailable what="hulls" onRetry={listRead.reload} /></div>;
     } else if (refreshing && shown.length === 0) {
         // Nothing to draw in a remembered answer is no answer: the read is on its way.
-        body = <BlockSkeleton rows={8} label="Loading the hulls" className="rounded-xl border border-line bg-panel p-5" />;
+        body = <BlockSkeleton rows={8} label="Loading hulls" className="rounded-xl border border-line bg-panel p-5" />;
     } else if (items.length === 0 && privateTotal === null && unitScope === null) {
         // Nothing listed and the private count unread: "none registered" would be a guess. Under a unit the private count
         // is the org's, never the unit's: an empty unit list is the filter's ("No hull matches"), below.
-        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-figures-unavailable"><Unavailable what="the fleet's figures" onRetry={register.reload} /></div>;
+        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-figures-unavailable"><Unavailable what="fleet totals" onRetry={register.reload} /></div>;
     } else if (items.length === 0 && privateTotal === 0 && unitScope === null) {
         // Signature touch 06: the kit empty with its drawing; Register a hull only for who may register one.
         body = (
             <EmptyNote
                 drawing="hangar"
-                words="No hulls registered yet."
+                words="No hulls registered"
                 data-testid="hulls-empty"
                 className="sf-enter rounded-xl border border-line bg-panel"
                 action={shell.has('fleet:manage_own') ? <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => shell.open('register')}>Register a hull</ActionButton> : undefined}
@@ -399,16 +399,16 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
         );
     } else if (!chosen && booked === null && asksBookings(q)) {
         // Clear and Booked hang on who is booked right now, which could not be read: never "No hull matches".
-        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-booked-unavailable"><Unavailable what="who is booked right now" onRetry={register.reload} /></div>;
+        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-booked-unavailable"><Unavailable what="current bookings" onRetry={register.reload} /></div>;
     } else if (commandFailed) {
-        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-command-unavailable"><Unavailable what="the command groups" onRetry={commandRead.reload} /></div>;
+        body = <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="hulls-command-unavailable"><Unavailable what="command groups" onRetry={commandRead.reload} /></div>;
     } else if (needsCommand && !command) {
-        body = <BlockSkeleton rows={8} label="Loading the command groups" className="rounded-xl border border-line bg-panel p-5" />;
+        body = <BlockSkeleton rows={8} label="Loading command groups" className="rounded-xl border border-line bg-panel p-5" />;
     } else if (shown.length === 0 && filtered) {
         body = (
             <p className="sf-enter flex flex-wrap items-center gap-x-3 rounded-xl border border-line bg-panel px-5 py-5 text-[13.5px] text-mute" data-testid="hulls-no-match">
-                No hull matches.
-                <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setQuery(clearFilters(q))}>Clear the filters</ActionButton>
+                No results
+                <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setQuery(clearFilters(q))}>Clear filters</ActionButton>
             </p>
         );
     } else {
@@ -440,16 +440,16 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
     const told = waiting ? null : funnel;
     const privateTold = waiting ? null : privateTotal;
     const foot = [
-        told ? `Hulls on record: ${grouped(told.onPaper)}` : null,
-        privateTold !== null && privateTold > 0 ? `${grouped(privateTold)} kept private, never listed` : null,
+        told ? `${grouped(told.onPaper)} registered` : null,
+        privateTold !== null && privateTold > 0 ? `${grouped(privateTold)} private` : null,
         told && told.exclusions.archived + told.exclusions.departedOrClient > 0
-            ? `${[told.exclusions.archived > 0 ? `${told.exclusions.archived} retired` : null, told.exclusions.departedOrClient > 0 ? `${told.exclusions.departedOrClient} departed` : null].filter(Boolean).join(' and ')} not counted`
+            ? `${[told.exclusions.archived > 0 ? `${told.exclusions.archived} retired` : null, told.exclusions.departedOrClient > 0 ? `${told.exclusions.departedOrClient} departed` : null].filter(Boolean).join(' and ')} excluded`
             : null,
     ].filter((x): x is string => !!x);
     const warnings = [
-        view && view.funnel.status !== 'ok' ? { key: 'funnel', text: "Couldn't read the fleet's figures.", testId: 'fleet-funnel-unavailable' } : null,
-        view && view.privateByCapability.status !== 'ok' ? { key: 'cap', text: "Couldn't count the private hulls by capability.", testId: undefined } : null,
-        listView && listView.hulls.status === 'ok' && listView.hulls.hullsMeta.saturated ? { key: 'cap-list', text: `The list shows its first ${grouped(listView.hulls.hullsMeta.returned)} hulls.`, testId: undefined } : null,
+        view && view.funnel.status !== 'ok' ? { key: 'funnel', text: "Couldn't load fleet totals", testId: 'fleet-funnel-unavailable' } : null,
+        view && view.privateByCapability.status !== 'ok' ? { key: 'cap', text: "Couldn't load private hulls by capability", testId: undefined } : null,
+        listView && listView.hulls.status === 'ok' && listView.hulls.hullsMeta.saturated ? { key: 'cap-list', text: `Showing the first ${grouped(listView.hulls.hullsMeta.returned)} hulls.`, testId: undefined } : null,
     ].filter((x): x is { key: string; text: string; testId: string | undefined } => !!x);
 
     return (
@@ -468,13 +468,13 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                     </Field>
                 </div>
             )}
-            {win === 'unknown-op' && upcoming.state === 'unavailable' && <Unavailable what="the operations" onRetry={upcoming.retry} />}
+            {win === 'unknown-op' && upcoming.state === 'unavailable' && <Unavailable what="operations" onRetry={upcoming.retry} />}
             {/* Withheld is not a failure: the viewer is sent no operations, so the address's operation is not read. */}
             {win === 'unknown-op' && upcoming.state === 'withheld' && (
-                <p className="text-[12.5px] text-mute" data-testid="hulls-op-withheld">{"You can't see the operations, so the list is read for now."}</p>
+                <p className="text-[12.5px] text-mute" data-testid="hulls-op-withheld">{"You don't have access to Operations. Showing readiness for now."}</p>
             )}
             {win === 'unknown-op' && upcoming.state === 'ok' && (
-                <p className="text-[12.5px] text-mute" data-testid="hulls-op-unknown">That operation is not coming up, so the list is read for now.</p>
+                <p className="text-[12.5px] text-mute" data-testid="hulls-op-unknown">That operation is not upcoming. Showing readiness for now.</p>
             )}
             {chosen && rView && rRows && (
                 <div className="sf-enter flex flex-col gap-1" data-testid="hulls-window">
@@ -483,8 +483,8 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                     </p>
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-mute">
                         <i className="fa-solid fa-clock text-[11px] text-accent" aria-hidden="true" />
-                        <span>{`Worked out for ${windowWords(chosen, time.short)}, ${time.span(rView.window.startsAt, rView.window.endsAt)}.`}</span>
-                        <button type="button" onClick={readiness.reload} className={cx('font-medium text-accent hover:underline rounded-sm max-md:min-h-11', KIT_FOCUS)}>Work it out again</button>
+                        <span>{time.span(rView.window.startsAt, rView.window.endsAt)}</span>
+                        <button type="button" onClick={readiness.reload} className={cx('font-medium text-accent hover:underline rounded-sm max-md:min-h-11', KIT_FOCUS)}>Refresh</button>
                     </p>
                     {crewLine(rRows.rows, crewWindowWords(chosen, time.short)) && (
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-mute" data-testid="hulls-crew-line">
@@ -499,11 +499,11 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                     <i className="fa-solid fa-sitemap text-[11px] text-accent" aria-hidden="true" />
                     <button type="button" onClick={() => (manage ? shell.open('setup', null, { tab: 'groups' }) : withViewTransition(() => setTree(true)))} data-testid="hulls-command-tree"
                         className={cx('font-medium text-accent hover:underline rounded-sm max-md:min-h-11', KIT_FOCUS)}>
-                        {manage ? 'Arrange the chain of command' : 'See the chain of command'}
+                        {manage ? 'Edit chain of command' : 'View chain of command'}
                     </button>
                 </p>
             )}
-            {marksUnavailable && <div data-testid="hulls-marks-unavailable"><Unavailable what="when each was marked" onRetry={maint.reload} /></div>}
+            {marksUnavailable && <div data-testid="hulls-marks-unavailable"><Unavailable what="repair dates" onRetry={maint.reload} /></div>}
             <div style={{ viewTransitionName: 'fleet-hulls' } as React.CSSProperties}>{body}</div>
             {(foot.length > 0 || warnings.length > 0) && (
                 <div aria-busy={waiting || undefined} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] text-faint" data-testid="hulls-foot">
@@ -511,13 +511,13 @@ export default function HullsPage({ shell }: { shell: FleetShellApi }) {
                     {foot.map((f, i) => <span key={f} className={cx(i < foot.length - 1 && "after:ml-3 after:text-trace after:content-['·']")}>{f}</span>)}
                     {warnings.map((w) => <span key={w.key} className="text-warn" data-testid={w.testId}>{w.text}</span>)}
                     {manage && privateTold !== null && privateTold > 0 && (
-                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setAsk(null)} data-action="ask-capability">Ask owners to share one</ActionButton>
+                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setAsk(null)} data-action="ask-capability">Request shared hulls</ActionButton>
                     )}
                 </div>
             )}
             {ask !== false && (
                 <AskHullDialog initial={q.cap ?? null} busy={busy === 'ask-cap'} onClose={() => setAsk(false)}
-                    onSend={(capability) => act('ask-cap', 'fleet:ask_claim', { capability }, (res: { sent?: number } | null) => `Asked ${res?.sent ?? 0} ${res?.sent === 1 ? 'owner' : 'owners'}.`).then((r) => r !== null)} />
+                    onSend={(capability) => act('ask-cap', 'fleet:ask_claim', { capability }, (res: { sent?: number } | null) => `Request sent to ${res?.sent ?? 0} ${res?.sent === 1 ? 'owner' : 'owners'}.`).then((r) => r !== null)} />
             )}
         </div>
     );
@@ -646,7 +646,7 @@ function HullRow({ item, index, showOwner, mctx, state, extra, onOpen }: { item:
                         <span className="font-bold tracking-[0.01em] text-ink">{t.name}</span>
                         {t.model && <span className="text-mute"> · {t.model}</span>}
                         {showOwner && <span className="text-dim"> · {t.owner}</span>}
-                        {r?.ownerGated && <i className="fa-solid fa-user-lock ml-1.5 text-[10px] text-mute" aria-label="Its owner answers" title="Its owner answers" />}
+                        {r?.ownerGated && <i className="fa-solid fa-user-lock ml-1.5 text-[10px] text-mute" aria-label="Needs owner approval" title="Needs owner approval" />}
                     </button>
                     <span className="mt-0.5 block text-[12px] text-dim">{rowSub(item.hull)}</span>
                     {hasPlace && <Place place={item.place} className="@3xl:hidden mt-0.5 block min-w-0 text-[12px]" />}
@@ -668,14 +668,14 @@ function RepairLine({ item, facts, loading, nowMs, time }: { item: HullItem; fac
     if (h.condition === 'flyable') return null;
     if (loading) return <SkeletonBar className="mt-1 h-3 w-40" />;
     const mark = facts?.mark ?? null;
-    if (!mark) return <span className="mt-0.5 block text-[12.5px] text-mute" data-mark-unread={facts?.unread || undefined}>{facts?.unread ? 'Date not read.' : 'No date on record.'}</span>;
+    if (!mark) return <span className="mt-0.5 block text-[12.5px] text-mute" data-mark-unread={facts?.unread || undefined}>{facts?.unread ? 'Date not loaded' : 'No date recorded'}</span>;
     const days = daysSince(mark.at, nowMs);
     return (
         <span className="mt-0.5 block" data-repair-line="">
             <span className="block text-[12.5px] leading-[1.45] text-mute">
                 {`${conditionWord(h.condition)} since ${time.day(mark.at)}`}
                 {mark.actorId !== null && <>, marked by <MemberChip userId={mark.actorId} density="inline" link="none" /></>}
-                {h.condition !== 'destroyed' && <span className={days >= 7 ? 'text-warn' : undefined}>{` · waiting ${ageText(days)}`}</span>}
+                {h.condition !== 'destroyed' && <span className={days >= 7 ? 'text-warn' : undefined}>{` · pending ${ageText(days)}`}</span>}
             </span>
             {h.condition !== 'destroyed' && <AgeStain days={days} className="mt-1.5 h-1.5 max-w-xs rounded-full" />}
         </span>
@@ -700,7 +700,7 @@ function StateCell({ item, forOp, requested, ask, lead, busy, onRequest, onAsk, 
                     {what === 'book' ? 'Book' : 'Request'}
                 </ActionButton>
             ) : r && what === 'ask' ? (
-                <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" loading={busy === `ask-${item.hull.id}`} onClick={() => onAsk(r)} data-row-action="ask">Ask to pledge</ActionButton>
+                <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" loading={busy === `ask-${item.hull.id}`} onClick={() => onAsk(r)} data-row-action="ask">Request pledge</ActionButton>
             ) : mark ? (
                 <ActionButton size="sm" variant={lead ? 'primary' : 'ghost'} className="max-md:min-h-11" loading={busy === `fly-${item.hull.id}`} onClick={mark} data-action="mark-flyable" data-lead={lead || undefined}>Mark flyable</ActionButton>
             ) : null}

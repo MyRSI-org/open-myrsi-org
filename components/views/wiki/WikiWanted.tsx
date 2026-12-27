@@ -7,10 +7,10 @@ import { useCursorPages, type CursorPage } from '../../shared/ui/surface/useCurs
 import { formatAddress } from '../../../lib/addressable';
 
 /**
- * Wanted: red words from pages the reader may read, most wanted first, each with how many of those pages hold them and
- * up to three of them named (`wiki_wanted`, the server's cursor, 20 a page), and Write it for a member who may add
- * pages. A failed read says so; nothing the reader may not read is counted. Each row leads with its count, then the
- * plain title and "Wanted by … and N more"; the most wanted row's Write it is the primary action.
+ * Wanted: red words from pages the reader may read, most wanted first, each with how many of those pages hold them and up
+ * to three of them named (`wiki_wanted`, the server's cursor, 20 a page), and Create page for a member who may add pages.
+ * A failed read says so; nothing the reader may not read is counted. Each row leads with its count, then the plain title
+ * and "Linked from … and N more"; the most wanted row's Create page is the primary action.
  */
 const FOCUS = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line';
 /** A named page is a real link (its address: a new tab, a copied link) that opens in place on a plain click. */
@@ -39,11 +39,11 @@ export default function WikiWanted({ onOpenPage, onWrite }: { onOpenPage: (id: s
     return (
         <section aria-labelledby="wiki-wanted-head" className="flex flex-col gap-3" data-wiki-wanted="">
             <h2 id="wiki-wanted-head" ref={headRef} tabIndex={-1} className="m-0 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-accent">
-                Most linked pages that do not exist
+                Links to pages that don't exist
             </h2>
             {paged.status === 'error' && paged.rows.length === 0 ? (
                 <div className="flex items-center gap-3 text-[13px] text-mute">
-                    <span>Wanted is unavailable.</span>
+                    <span>Couldn't load wanted pages</span>
                     <ActionButton variant="ghost" size="sm" onClick={paged.retry}>Try again</ActionButton>
                 </div>
             ) : paged.status === 'loading' && paged.rows.length === 0 ? (
@@ -52,7 +52,7 @@ export default function WikiWanted({ onOpenPage, onWrite }: { onOpenPage: (id: s
                     <div className="h-10 rounded-md bg-panel" />
                 </div>
             ) : paged.rows.length === 0 ? (
-                <p className="m-0 text-[13px] text-mute">Nothing is wanted.</p>
+                <p className="m-0 text-[13px] text-mute">No wanted pages</p>
             ) : (
                 <ul className="m-0 flex list-none flex-col divide-y divide-line-2 rounded-[10px] border border-line bg-panel p-0">
                     {paged.rows.map((w, i) => {
@@ -70,7 +70,7 @@ export default function WikiWanted({ onOpenPage, onWrite }: { onOpenPage: (id: s
                                     <span className="block text-[13.5px] font-semibold text-ink">{w.label}</span>
                                     {w.sources.length > 0 && (
                                         <span className="mt-0.5 block text-[12px] text-mute">
-                                            {'Wanted by '}
+                                            {'Linked from '}
                                             {w.sources.map((s, n) => (
                                                 <React.Fragment key={s.id}>
                                                     {n > 0 && ', '}
@@ -83,7 +83,7 @@ export default function WikiWanted({ onOpenPage, onWrite }: { onOpenPage: (id: s
                                 </span>
                                 {onWrite && (
                                     <ActionButton variant={rank === 0 ? 'primary' : 'ghost'} size="sm" className="flex-none max-md:min-h-11" onClick={() => onWrite(w.label)}>
-                                        Write it
+                                        Create page
                                     </ActionButton>
                                 )}
                             </li>
@@ -91,7 +91,7 @@ export default function WikiWanted({ onOpenPage, onWrite }: { onOpenPage: (id: s
                     })}
                 </ul>
             )}
-            {paged.status === 'error' && paged.rows.length > 0 && <p role="alert" className="m-0 text-[12px] text-risk">{"Couldn't read the next page of Wanted."}</p>}
+            {paged.status === 'error' && paged.rows.length > 0 && <p role="alert" className="m-0 text-[12px] text-risk">{"Couldn't load the next page"}</p>}
             {(paged.hasOlder || paged.hasNewer) && (
                 <Pager page={paged.page} pages={null} hasNext={paged.hasOlder} noun="wanted pages" nounOne="wanted page" onPage={(p) => (p > paged.page ? paged.older() : paged.newer())} busy={paged.status === 'loading'} focusRef={headRef} label="Wanted pages" />
             )}

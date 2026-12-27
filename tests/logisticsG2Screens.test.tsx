@@ -109,7 +109,7 @@ describe('NEEDS HAULING and ORG CAN CREW (21i)', () => {
         await screen.findByText('5 Hull-C runs');
         const card = screen.getByTestId('decision-card');
         const labels = [...card.querySelectorAll('dt')].map((d) => d.textContent);
-        expect(labels.slice(0, 4)).toEqual(['Leaves you with', 'Worth', 'Needs hauling', 'Org can crew']);
+        expect(labels.slice(0, 4)).toEqual(['Stock after', 'Value', 'Haulage', 'Crewable ships']);
         const facts = card.querySelector('dl') as HTMLElement;
         const approve = within(card).getByRole('button', { name: 'Approve' });
         expect(facts.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -128,7 +128,7 @@ describe('NEEDS HAULING and ORG CAN CREW (21i)', () => {
         answerHaul({ rows: HAUL.rows, haulClass: HAUL.haulClass });
         renderWithdrawals();
         expect(await screen.findByText('5 Hull-C runs')).toBeInTheDocument();
-        expect(screen.queryByText('Org can crew')).toBeNull();
+        expect(screen.queryByText('Crewable ships')).toBeNull();
         expect(screen.queryByTestId('decision-crew')).toBeNull();
     });
 
@@ -137,7 +137,7 @@ describe('NEEDS HAULING and ORG CAN CREW (21i)', () => {
         answerHaul({ rows: [{ requestId: 'r1', scu: 2000, runs: null }] });
         renderWithdrawals();
         expect(await screen.findByText('2,000 SCU')).toHaveAttribute('data-testid', 'decision-hauling');
-        expect(screen.queryByText('Org can crew')).toBeNull();
+        expect(screen.queryByText('Crewable ships')).toBeNull();
         expect(screen.getByTestId('decision-card').textContent).not.toMatch(/Hull|Fleet|flyable/);
     });
 
@@ -205,7 +205,7 @@ describe('NEEDS HAULING and ORG CAN CREW (21i)', () => {
         renderWithdrawals(false);
         await screen.findByTestId('withdrawals-head');
         expect(h.rpc.mock.calls.some(([a]) => a === 'warehouse:get_haul')).toBe(false);
-        expect(screen.queryByText('Needs hauling')).toBeNull();
+        expect(screen.queryByText('Haulage')).toBeNull();
     });
 });
 
@@ -226,7 +226,7 @@ function setShort(kit: unknown[], stock: unknown[], kitSupply: unknown = supply(
         'logistics_supply:kit': kitSupply, 'logistics_supply:commodity': stockSupply,
     };
 }
-const choice = (name: string) => screen.findByRole('radiogroup', { name: `${name}: buy it or ask members` });
+const choice = (name: string) => screen.findByRole('radiogroup', { name: `${name}: buy or request from members` });
 const checked = (group: HTMLElement) => within(group).getByRole('radio', { checked: true }).textContent;
 const MANAGER = ['qm:view', 'qm:manage', 'warehouse:view', 'warehouse:manage'];
 
@@ -236,7 +236,7 @@ describe('Buy | Ask members: managers only, each store on its own permission', (
     it('a line with an open ask reads Ask members, a line without reads Buy', async () => {
         setShort([kitLine()], [stockLine()], supply('kit', [kitAsk({ offers: [] })]));
         render(<ShortListPage />);
-        expect(checked(await choice('Cure pack'))).toBe('Ask members');
+        expect(checked(await choice('Cure pack'))).toBe('Request from members');
         expect(checked(await choice('Agricium'))).toBe('Buy');
     });
 
@@ -261,7 +261,7 @@ describe('Buy | Ask members: managers only, each store on its own permission', (
         h.perms = new Set(['qm:view', 'warehouse:view']);
         setShort([kitLine()], [stockLine()], supply('kit', [kitAsk({ offers: TWO_OFFERS })]));
         render(<ShortListPage />);
-        expect(await screen.findByText(/asked of members/)).toBeInTheDocument();
+        expect(await screen.findByText(/requested from members/)).toBeInTheDocument();
         expect(screen.queryAllByRole('radiogroup')).toEqual([]);
         expect(screen.queryByText('R. Voss')).toBeNull();
         expect(screen.queryByRole('button', { name: /^Received/ })).toBeNull();
@@ -274,12 +274,12 @@ describe('Buy | Ask members: managers only, each store on its own permission', (
         expect(screen.queryAllByRole('radiogroup')).toEqual([]);
     });
 
-    it('Ask members asks through the store of the line, for the gap in whole units', async () => {
+    it('Request from members asks through the store of the line, for the gap in whole units', async () => {
         setShort([kitLine()], [stockLine({ held: 800.5 })]);
         render(<ShortListPage />);
-        fireEvent.click(within(await choice('Cure pack')).getByRole('radio', { name: 'Ask members' }));
+        fireEvent.click(within(await choice('Cure pack')).getByRole('radio', { name: 'Request from members' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:ask_supply', { catalogId: 2, placeId: 1, quantity: 20 }));
-        fireEvent.click(within(await choice('Agricium')).getByRole('radio', { name: 'Ask members' }));
+        fireEvent.click(within(await choice('Agricium')).getByRole('radio', { name: 'Request from members' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('warehouse:ask_supply', { stockId: 21, quantity: 1200 }));
     });
 
@@ -290,18 +290,18 @@ describe('Buy | Ask members: managers only, each store on its own permission', (
             return { askId: 'k1' };
         });
         render(<ShortListPage />);
-        fireEvent.click(within(await choice('Cure pack')).getByRole('radio', { name: 'Ask members' }));
-        expect(await screen.findByText('No offers yet')).toBeInTheDocument();
-        expect(checked(await choice('Cure pack'))).toBe('Ask members');
+        fireEvent.click(within(await choice('Cure pack')).getByRole('radio', { name: 'Request from members' }));
+        expect(await screen.findByText('No offers')).toBeInTheDocument();
+        expect(checked(await choice('Cure pack'))).toBe('Request from members');
     });
 
     it('a press the server refuses goes back to Buy and says why', async () => {
         setShort([kitLine()], []);
-        h.rpc.mockImplementation(async () => { throw new Error('The org is already asking for this.'); });
+        h.rpc.mockImplementation(async () => { throw new Error('There is already an open request for this.'); });
         render(<ShortListPage />);
         const group = await choice('Cure pack');
-        fireEvent.click(within(group).getByRole('radio', { name: 'Ask members' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("That didn't go through", null, '', expect.objectContaining({ description: 'The org is already asking for this.' })));
+        fireEvent.click(within(group).getByRole('radio', { name: 'Request from members' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Supply request not sent", null, '', expect.objectContaining({ description: 'There is already an open request for this.' })));
         await waitFor(() => expect(checked(group)).toBe('Buy'));
     });
 
@@ -311,8 +311,8 @@ describe('Buy | Ask members: managers only, each store on its own permission', (
         render(<ShortListPage />);
         const group = await choice('Cure pack');
         fireEvent.click(within(group).getByRole('radio', { name: 'Buy' }));
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('2 offers end') })));
-        await waitFor(() => expect(checked(group)).toBe('Ask members'));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('2 offers are') })));
+        await waitFor(() => expect(checked(group)).toBe('Request from members'));
         expect(h.rpc.mock.calls.some(([a]) => a === 'qm:close_supply')).toBe(false);
         fireEvent.click(within(group).getByRole('radio', { name: 'Buy' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:close_supply', { askId: 'k1' }));
@@ -332,7 +332,7 @@ describe('a manager hears of an offer on the notice relay', () => {
         h.perms = new Set(MANAGER);
         setShort([], [stockLine()], supply('kit', []), supply('commodity', [stockAsk({ offers: [] })]));
         render(<ShortListPage />);
-        expect(await screen.findByText('No offers yet')).toBeInTheDocument();
+        expect(await screen.findByText('No offers')).toBeInTheDocument();
         h.subsets['logistics_supply:commodity'] = supply('commodity', [stockAsk({ offers: [{ ...offer('o7', 8, 'R. Voss', 40), askId: 'c1' }] })]);
         window.dispatchEvent(new Event('app:realtime:notification-update'));
         expect(await screen.findByTestId('supply-offer-o7', undefined, { timeout: timeBudget(3000) })).toBeInTheDocument();
@@ -351,7 +351,7 @@ describe('the buy list takes the Buy lines', () => {
         expect(body).toContain('Medium armour');
         expect(body).toContain('Agricium');
         expect(body).not.toContain('Cure pack');
-        expect(body).toContain('1 asked of members left out');
+        expect(body).toContain('1 already requested from members left out');
     });
 
     it('a custom-named level is on it: it can only be bought', async () => {
@@ -368,20 +368,20 @@ describe('the buy list takes the Buy lines', () => {
         expect(screen.queryByRole('button', { name: 'Buy list' })).toBeNull();
     });
 
-    it('asks that could not be read: Unavailable, no choice, and no buy list on a guess', async () => {
+    it('requests that could not be read: Unavailable, no choice, and no buy list on a guess', async () => {
         setShort([kitLine()], [stockLine()], new Error('down'), supply('commodity', []));
         render(<ShortListPage />);
         await screen.findByText('Cure pack');
-        expect(await screen.findByText(/what is asked of members/)).toBeInTheDocument();
-        expect(screen.getByText(/Couldn.t read what is asked of members/).closest('[role="status"]')).toHaveAttribute('data-read-failed');
+        expect(await screen.findByText(/supply requests/)).toBeInTheDocument();
+        expect(screen.getByText(/Couldn.t load supply requests/).closest('[role="status"]')).toHaveAttribute('data-read-failed');
         expect(screen.queryByRole('radiogroup', { name: /Cure pack/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Buy list' })).toBeNull();
     });
 
-    it('asks past the read\'s window say so', async () => {
+    it('requests past the read\'s window say so', async () => {
         setShort([kitLine()], [], supply('kit', [], { meta: meta(100, true) }));
         render(<ShortListPage />);
-        expect(await screen.findByText(/Only the oldest asks and offers are shown/)).toBeInTheDocument();
+        expect(await screen.findByText(/Showing the oldest supply requests only/)).toBeInTheDocument();
     });
 
     it('inside the era page the list carries the same choice and its own buy list', async () => {
@@ -403,10 +403,10 @@ describe('"2 offers" with Received and Decline in place', () => {
         render(<ShortListPage />);
         const block = await screen.findByTestId('supply-offers-k1');
         expect(within(block).getByText('2 offers')).toBeInTheDocument();
-        expect(block.textContent).toContain('asked for 20');
+        expect(block.textContent).toContain('requested 20');
         const first = await row('o1');
         expect(first.querySelector('[data-member-chip]')).toHaveTextContent('R. Voss');
-        expect(first.textContent).toContain('can bring 10');
+        expect(first.textContent).toContain('offered 10');
     });
 
     it('Received: through the store, once under two presses, and the page re-reads', async () => {
@@ -428,7 +428,7 @@ describe('"2 offers" with Received and Decline in place', () => {
         h.rpc.mockResolvedValue({ applied: false });
         render(<ShortListPage />);
         fireEvent.click(within(await row('o1')).getByRole('button', { name: /^Received/ }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Already answered', null, '', expect.objectContaining({ variant: 'info' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Already decided', null, '', expect.objectContaining({ variant: 'info' })));
         expect(h.addToast).not.toHaveBeenCalledWith('Received', null, '', expect.anything());
     });
 
@@ -436,7 +436,7 @@ describe('"2 offers" with Received and Decline in place', () => {
         h.rpc.mockRejectedValue(new Error('The stock could not be added.'));
         render(<ShortListPage />);
         fireEvent.click(within(await row('o1')).getByRole('button', { name: /^Received/ }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("That didn't go through", null, '', expect.objectContaining({ description: 'The stock could not be added.' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Not saved", null, '', expect.objectContaining({ description: 'The stock could not be added.' })));
         expect(within(await row('o1')).getByRole('button', { name: /^Received/ })).toBeInTheDocument();
     });
 
@@ -446,7 +446,7 @@ describe('"2 offers" with Received and Decline in place', () => {
         const r = await row('o2');
         fireEvent.click(within(r).getByRole('button', { name: /^Decline/ }));
         fireEvent.click(within(r).getByRole('button', { name: 'Decline' }));
-        expect(await within(r).findByText('Say why.')).toBeInTheDocument();
+        expect(await within(r).findByText('Enter a reason.')).toBeInTheDocument();
         expect(h.rpc.mock.calls.some(([a]) => a === 'qm:decline_supply_offer')).toBe(false);
         fireEvent.change(within(r).getByRole('textbox'), { target: { value: '  Enough of these already  ' } });
         fireEvent.click(within(r).getByRole('button', { name: 'Decline' }));
@@ -458,7 +458,7 @@ describe('"2 offers" with Received and Decline in place', () => {
         h.rpc.mockResolvedValue({ applied: true });
         render(<ShortListPage />);
         const r = await row('o5');
-        expect(r.textContent).toContain('can bring 40 SCU');
+        expect(r.textContent).toContain('offered 40 SCU');
         fireEvent.click(within(r).getByRole('button', { name: /^Received/ }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('warehouse:receive_supply', { offerId: 'o5' }));
     });
@@ -473,22 +473,22 @@ describe('"2 offers" with Received and Decline in place', () => {
 describe('an ask whose line has left the list', () => {
     beforeEach(() => { h.perms = new Set(MANAGER); });
 
-    it('stays answerable: its offers, Received and Stop asking, under a card head in the accent', async () => {
+    it('stays answerable: its offers, Received and Close request, under a card head in the accent', async () => {
         setShort([], [stockLine()], supply('kit', [kitAsk({ offers: TWO_OFFERS })]));
         render(<ShortListPage />);
-        const head = await screen.findByRole('heading', { name: 'Also asked of members' });
+        const head = await screen.findByRole('heading', { name: 'Supply requests' });
         expect(head.className).toMatch(/\btext-accent\b/);
         const ask = await screen.findByTestId('off-list-ask-k1');
         expect(within(ask).getByText('2 offers')).toBeInTheDocument();
         expect(within(ask).getAllByRole('button', { name: /^Received/ })).toHaveLength(2);
-        fireEvent.click(within(ask).getByRole('button', { name: /^Stop asking/ }));
+        fireEvent.click(within(ask).getByRole('button', { name: /^Close request/ }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:close_supply', { askId: 'k1' }));
     });
 
     it('stands even when every level is met', async () => {
         setShort([], [], supply('kit', [kitAsk({ offers: TWO_OFFERS })]));
         render(<ShortListPage />);
-        expect(await screen.findByText('Every level is met.')).toBeInTheDocument();
+        expect(await screen.findByText('All levels met.')).toBeInTheDocument();
         expect(await screen.findByTestId('off-list-ask-k1')).toBeInTheDocument();
     });
 
@@ -497,7 +497,7 @@ describe('an ask whose line has left the list', () => {
         setShort([], [stockLine()], supply('kit', [kitAsk()]));
         render(<ShortListPage />);
         await screen.findByText('Agricium');
-        expect(screen.queryByRole('heading', { name: 'Also asked of members' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Supply requests' })).toBeNull();
     });
 });
 
@@ -510,21 +510,21 @@ const own = (x: Record<string, unknown> = {}) => ({ id: 'd1', askId: 'x1', itemN
 function setHub(kit: unknown, stock: unknown) {
     h.subsets = { qm_mine: MINE, 'logistics_supply:kit': kit, 'logistics_supply:commodity': stock };
 }
-const panel = () => screen.findByRole('region', { name: 'The org is asking for' });
+const panel = () => screen.findByRole('region', { name: 'Supply requests' });
 
-describe('"The org is asking for" on the member hub', () => {
+describe('"Supply requests" on the member hub', () => {
     beforeEach(() => { h.perms = new Set(MEMBER); });
 
     it('lists what is asked, its card head in the accent', async () => {
         setHub(supply('kit', [kitAsk()]), supply('commodity', [stockAsk()]));
         render(<LogisticsView page="hub" />);
         const p = await panel();
-        expect(within(p).getByRole('heading', { name: 'The org is asking for' }).className).toMatch(/\btext-accent\b/);
+        expect(within(p).getByRole('heading', { name: 'Supply requests' }).className).toMatch(/\btext-accent\b/);
         expect((await screen.findByTestId('supply-ask-k1')).textContent).toContain('20 wanted');
         expect((await screen.findByTestId('supply-ask-c1')).textContent).toContain('1,200 SCU wanted');
     });
 
-    it('I can bring [n]: offered through the store of the ask, then re-read', async () => {
+    it('Quantity offered [n]: offered through the store of the ask, then re-read', async () => {
         setHub(supply('kit', [kitAsk()]), supply('commodity', [stockAsk()]));
         h.rpc.mockImplementation(async (a: string) => {
             if (a === 'qm:offer_supply') h.subsets['logistics_supply:kit'] = supply('kit', [kitAsk({ myOffer: { id: 'mine', quantity: 5 } })]);
@@ -532,12 +532,12 @@ describe('"The org is asking for" on the member hub', () => {
         });
         render(<LogisticsView page="hub" />);
         const kit = await screen.findByTestId('supply-ask-k1');
-        fireEvent.change(within(kit).getByRole('textbox', { name: 'I can bring, of Cure pack' }), { target: { value: '5' } });
+        fireEvent.change(within(kit).getByRole('textbox', { name: 'Quantity offered, Cure pack' }), { target: { value: '5' } });
         fireEvent.click(within(kit).getByRole('button', { name: 'Offer: Cure pack' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:offer_supply', { askId: 'k1', quantity: 5 }));
-        await waitFor(() => expect(screen.getByTestId('supply-ask-k1').textContent).toContain('Your offer: 5'));
+        await waitFor(() => expect(screen.getByTestId('supply-ask-k1').textContent).toContain('My offer: 5'));
         const stock = screen.getByTestId('supply-ask-c1');
-        fireEvent.change(within(stock).getByRole('textbox', { name: 'I can bring, of Agricium' }), { target: { value: '1,200' } });
+        fireEvent.change(within(stock).getByRole('textbox', { name: 'Quantity offered, Agricium' }), { target: { value: '1,200' } });
         fireEvent.click(within(stock).getByRole('button', { name: 'Offer: Agricium' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('warehouse:offer_supply', { askId: 'c1', quantity: 1200 }));
     });
@@ -565,7 +565,7 @@ describe('"The org is asking for" on the member hub', () => {
         const kit = await screen.findByTestId('supply-ask-k1');
         fireEvent.change(within(kit).getByRole('textbox'), { target: { value: '5' } });
         fireEvent.click(within(kit).getByRole('button', { name: 'Offer: Cure pack' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("That didn't go through", null, '', expect.objectContaining({ description: 'You are under a kit suspension.' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Offer not sent", null, '', expect.objectContaining({ description: 'You are under a kit suspension.' })));
         expect(within(screen.getByTestId('supply-ask-k1')).getByRole('textbox')).toBeInTheDocument();
     });
 
@@ -574,7 +574,7 @@ describe('"The org is asking for" on the member hub', () => {
         h.rpc.mockImplementation(async (a: string) => (a.endsWith('withdraw_supply_offer') ? { applied: true } : []));
         render(<LogisticsView page="hub" />);
         const kit = await screen.findByTestId('supply-ask-k1');
-        expect(kit.textContent).toContain('Your offer: 5');
+        expect(kit.textContent).toContain('My offer: 5');
         expect(within(kit).queryByRole('textbox')).toBeNull();
         fireEvent.click(within(kit).getByRole('button', { name: 'Withdraw: Cure pack' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:withdraw_supply_offer', { offerId: 'mine' }));
@@ -607,7 +607,7 @@ describe('"The org is asking for" on the member hub', () => {
         setHub(new Error('down'), new Error('down'));
         render(<LogisticsView page="hub" />);
         const p = await panel();
-        const line = await within(p).findByText(/Couldn.t read what the org is asking for/);
+        const line = await within(p).findByText(/Couldn.t load supply requests/);
         expect(line.closest('[role="status"]')).toHaveAttribute('data-read-failed');
     });
 
@@ -616,28 +616,28 @@ describe('"The org is asking for" on the member hub', () => {
         render(<LogisticsView page="hub" />);
         const p = await panel();
         await screen.findByTestId('supply-ask-c1');
-        await within(p).findByText(/Couldn.t read the kit the org is asking for/);
+        await within(p).findByText(/Couldn.t load kit requests/);
     });
 
     it('an answer in the wrong shape is a failed read: asks, then mine, each alone', async () => {
         setHub({ ...supply('kit', []), asks: 'nope' }, supply('commodity', []));
         const first = render(<LogisticsView page="hub" />);
-        await within(await panel()).findByText(/Couldn.t read the kit the org is asking for/);
+        await within(await panel()).findByText(/Couldn.t load kit requests/);
         first.unmount();
         setHub({ ...supply('kit', []), mine: null }, supply('commodity', []));
         render(<LogisticsView page="hub" />);
-        await within(await panel()).findByText(/Couldn.t read the kit the org is asking for/);
+        await within(await panel()).findByText(/Couldn.t load kit requests/);
     });
 
     it('nothing asked and nothing decided: no panel stands empty', async () => {
         setHub(supply('kit', []), supply('commodity', []));
         render(<LogisticsView page="hub" />);
         await waitFor(() => expect(h.asked.some((s) => s.includes('kind=commodity'))).toBe(true));
-        await screen.findByRole('heading', { name: 'Your kit' });
-        await waitFor(() => expect(screen.queryByRole('region', { name: 'The org is asking for' })).toBeNull());
+        await screen.findByRole('heading', { name: 'Kit record' });
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Supply requests' })).toBeNull());
     });
 
-    it('asks only of a store the member can offer to', async () => {
+    it('requests only of a store the member can offer to', async () => {
         h.perms = new Set(['qm:view', 'qm:request', 'warehouse:view']);
         setHub(supply('kit', [kitAsk()]), supply('commodity', [stockAsk()]));
         render(<LogisticsView page="hub" />);
@@ -650,15 +650,15 @@ describe('"The org is asking for" on the member hub', () => {
         h.perms = new Set(['qm:view', 'warehouse:view']);
         setHub(supply('kit', [kitAsk()]), supply('commodity', [stockAsk()]));
         render(<LogisticsView page="hub" />);
-        await screen.findByRole('heading', { name: 'Your kit' });
+        await screen.findByRole('heading', { name: 'Kit record' });
         expect(h.asked.some((s) => s.startsWith('logistics_supply'))).toBe(false);
-        expect(screen.queryByRole('region', { name: 'The org is asking for' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Supply requests' })).toBeNull();
     });
 
     it('an ask opening reaches them on the notice relay', async () => {
         setHub(supply('kit', []), supply('commodity', []));
         render(<LogisticsView page="hub" />);
-        await screen.findByRole('heading', { name: 'Your kit' });
+        await screen.findByRole('heading', { name: 'Kit record' });
         await waitFor(() => expect(h.asked.some((s) => s.includes('logistics_supply') && s.includes('kind=kit'))).toBe(true));
         h.subsets['logistics_supply:kit'] = supply('kit', [kitAsk()]);
         window.dispatchEvent(new Event('app:realtime:notification-update'));

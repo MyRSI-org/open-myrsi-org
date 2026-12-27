@@ -45,8 +45,8 @@ export default function OrgTradesPage() {
 
     return (
         <div className="flex flex-col gap-4" data-testid="marketplace-org-trades" data-org-band={band}>
-            <section aria-label="The org's queues" className="overflow-hidden rounded-[11px] border border-line bg-panel divide-y divide-line-2" data-testid="org-queues">
-                {counts === null && !failed ? <MarketSkeleton rows={3} label="Counting the org's trades" /> : queues.map((q) => {
+            <section aria-label="Org trades" className="overflow-hidden rounded-[11px] border border-line bg-panel divide-y divide-line-2" data-testid="org-queues">
+                {counts === null && !failed ? <MarketSkeleton rows={3} label="Loading totals" /> : queues.map((q) => {
                     const n = counts !== null ? bandCount(counts, q.band) : null;
                     const offers = q.band === 'offers';
                     const oldestAt = offers && oldest !== null ? oldest.at : null;
@@ -147,7 +147,7 @@ const contractWhat = (r: ContractRow, ownOrgName: string) => (
     </span>
 );
 const withColumn = <R extends ContractRow>(ownOrgName: string): Column<R> => ({
-    key: 'with', header: 'With', width: 'minmax(0,0.9fr)', hideBelow: 'md', inRegion: false,
+    key: 'with', header: 'Trader', width: 'minmax(0,0.9fr)', hideBelow: 'md', inRegion: false,
     render: (r) => <TraderMark face={r.counterparty} ownOrgName={ownOrgName} link="none" className="max-w-full" />,
 });
 const totalColumn = <R extends ContractRow>(): Column<R> => ({
@@ -175,7 +175,7 @@ function OffersBand({ now, onCounts, onOldest, onFailed }: { now: number; onCoun
         { key: 'what', header: 'Offer', width: 'minmax(0,1.4fr)', phone: true, inRegion: false, render: (r) => contractWhat(r, ownOrgName) },
         withColumn<OrgOffer>(ownOrgName),
         {
-            key: 'waiting', header: 'Waiting', width: 'minmax(0,1fr)', phone: true, inRegion: false,
+            key: 'waiting', header: 'Age', width: 'minmax(0,1fr)', phone: true, inRegion: false,
             render: (r) => {
                 const who = waitingOnWords(r);
                 return (
@@ -186,7 +186,7 @@ function OffersBand({ now, onCounts, onOldest, onFailed }: { now: number; onCoun
                 );
             },
         },
-        { key: 'blocks', header: 'What it blocks', width: 'minmax(0,1fr)', hideBelow: 'md', inRegion: false, render: (r) => <span className="truncate text-[12px] text-mute" data-testid="org-offer-blocks">{blocksWords(r)}</span> },
+        { key: 'blocks', header: 'Reserves', width: 'minmax(0,1fr)', hideBelow: 'md', inRegion: false, render: (r) => <span className="truncate text-[12px] text-mute" data-testid="org-offer-blocks">{blocksWords(r)}</span> },
         totalColumn<OrgOffer>(),
     ];
     return (
@@ -199,7 +199,7 @@ function OffersBand({ now, onCounts, onOldest, onFailed }: { now: number; onCoun
             total={total}
             size={size}
             onSize={setSize}
-            empty="No offers wait on the org."
+            empty="No open offers"
             onFailed={onFailed}
         />
     );
@@ -222,7 +222,7 @@ function InFlightBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
     const columns: Column<ContractRow>[] = [
         { key: 'what', header: 'Contract', width: 'minmax(0,1.4fr)', phone: true, inRegion: false, render: (r) => contractWhat(r, ownOrgName) },
         withColumn<ContractRow>(ownOrgName),
-        { key: 'rail', header: 'Where it stands', width: 'minmax(0,1.5fr)', phone: true, inRegion: false, render: (r) => <ContractRail rail={r.rail} compact className="w-full" /> },
+        { key: 'rail', header: 'Status', width: 'minmax(0,1.5fr)', phone: true, inRegion: false, render: (r) => <ContractRail rail={r.rail} compact className="w-full" /> },
         totalColumn<ContractRow>(),
     ];
     return (
@@ -235,7 +235,7 @@ function InFlightBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
             total={total}
             size={size}
             onSize={setSize}
-            empty="No contracts are in flight for the org."
+            empty="No active contracts"
             onFailed={onFailed}
         />
     );
@@ -282,8 +282,8 @@ function ListingsBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
                 );
             },
         },
-        { key: 'backed', header: 'Backed by', width: '108px', hideBelow: 'md', inRegion: false, render: (r) => <BackedBadge kind={r.backed} /> },
-        { key: 'left', header: 'Still offered', width: '120px', numeric: true, phone: true, inRegion: false, render: (r) => <span className={r.quantity === null ? 'text-[11.5px] text-dim' : 'text-ink-2'} data-testid="org-listing-left">{remainingWords(r)}</span> },
+        { key: 'backed', header: 'Source', width: '108px', hideBelow: 'md', inRegion: false, render: (r) => <BackedBadge kind={r.backed} /> },
+        { key: 'left', header: 'Remaining', width: '120px', numeric: true, phone: true, inRegion: false, render: (r) => <span className={r.quantity === null ? 'text-[11.5px] text-dim' : 'text-ink-2'} data-testid="org-listing-left">{remainingWords(r)}</span> },
         {
             key: 'price', header: 'Price', width: '132px', numeric: true, hideBelow: 'lg', inRegion: false,
             render: (r) => {
@@ -300,7 +300,7 @@ function ListingsBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
             key: 'by', header: 'Listed by', width: 'minmax(0,0.8fr)', hideBelow: 'xl', inRegion: false,
             render: (r) => (r.listedBy !== null
                 ? <MemberChip userId={r.listedBy} density="inline" link="none" className="max-w-full" />
-                : <span className="text-[11.5px] text-dim">A former member</span>),
+                : <span className="text-[11.5px] text-dim">Former member</span>),
         },
         {
             key: 'sale', header: <span className="sr-only">On sale</span>, width: '150px', align: 'end', hideBelow: 'md',
@@ -308,7 +308,7 @@ function ListingsBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
                 const r = rowOf(raw);
                 const can = rowSaleActs(r, orgSelling);
                 if (can.takeOff) return <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setSale({ row: r, read: raw, mode: 'off' })} data-testid="org-listing-take-off">Take off sale</ActionButton>;
-                if (can.putBack) return <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setSale({ row: r, read: raw, mode: 'on' })} data-testid="org-listing-put-back">Put back on sale</ActionButton>;
+                if (can.putBack) return <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setSale({ row: r, read: raw, mode: 'on' })} data-testid="org-listing-put-back">Relist</ActionButton>;
                 return null;
             },
         },
@@ -324,7 +324,7 @@ function ListingsBand({ onCounts, onFailed }: { onCounts: (c: OrgTradesCounts) =
             total={total}
             size={size}
             onSize={setSize}
-            empty="The org has listed nothing yet."
+            empty="No org listings"
             onFailed={onFailed}
         />
         {sale && (

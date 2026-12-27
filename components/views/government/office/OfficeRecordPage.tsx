@@ -47,7 +47,7 @@ export interface OfficeRecordPageProps {
 type Dialog = { kind: 'appoint' } | { kind: 'call'; electionKind: 'election' | 'by-election' } | null;
 
 const DAY_MS = 86_400_000;
-const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "That didn't go through. Try again.");
+const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "Not saved. Try again.");
 const pct = (n: number): string => `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
 const daysLeft = (iso: string | null, nowMs: number): number | null => {
     const at = iso ? Date.parse(iso) : Number.NaN;
@@ -82,15 +82,15 @@ export default function OfficeRecordPage({ officeId, crumbs, icon, onGone, onOpe
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading the office" className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading office" className="py-2" />}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="office-unavailable">
-                            <Unavailable words="This office couldn't be read." onRetry={() => { void reload(); }} />
+                            <Unavailable words="Couldn't load office" onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {record && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid="office-stale" icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={"Couldn't refresh this office. What you see may be out of date."}
+                            title={"Couldn't refresh. This may be out of date."}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {record && <OfficeRecord record={record} onChanged={after} onOpen={onOpen} />}
@@ -131,7 +131,7 @@ function OfficeRecord({ record, onChanged, onOpen }: { record: GovOffice; onChan
             await run();
             await onChanged();
         } catch (err) {
-            addToast('Nothing changed', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err) });
+            addToast('No changes made', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err) });
         } finally {
             setBusy(false);
         }
@@ -139,11 +139,11 @@ function OfficeRecord({ record, onChanged, onOpen }: { record: GovOffice; onChan
 
     const remove = useCallback(async (h: GovOfficeHolder) => {
         const name = h.person?.name || 'this member';
-        const ok = await confirm({ title: `Remove ${name} from ${o.name}?`, message: 'Their seat ends now. The history will read Removed.', confirmText: 'Remove', variant: 'danger' });
+        const ok = await confirm({ title: `Remove ${name} from ${o.name}?`, message: 'Effective immediately. Recorded in the office history.', confirmText: 'Remove', variant: 'danger' });
         if (ok) await act(() => rpcAction('gov:remove_holder', { holderId: h.holderId }));
     }, [confirm, act, rpcAction, o.name]);
     const resign = useCallback(async () => {
-        const ok = await confirm({ title: `Resign from ${o.name}?`, message: 'Your seat ends now and cannot be taken back. The history will read Resigned.', confirmText: 'Resign', variant: 'danger' });
+        const ok = await confirm({ title: `Resign from ${o.name}?`, message: "Effective immediately. This can't be undone.", confirmText: 'Resign', variant: 'danger' });
         if (ok) await act(() => rpcAction('gov:resign_office', { positionId: o.id }));
     }, [confirm, act, rpcAction, o.id, o.name]);
 
@@ -237,9 +237,9 @@ function OfficeRecord({ record, onChanged, onOpen }: { record: GovOffice; onChan
 }
 
 /**
- * In the chair: a single seat's holder as one card, several seats as compact rows (two across from xl) with what they
+ * Current holders: a single seat's holder as one card, several seats as compact rows (two across from xl) with what they
  * share said once over them; every empty chair with its own Appoint; the seat rule in one line; then the election call
- * and Edit the office. The lead verb is the primary.
+ * and Edit office. The lead verb is the primary.
  */
 function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCall, onEdit, onOpenElection, onRetry }: {
     record: GovOffice;
@@ -278,7 +278,7 @@ function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCa
     return (
         <section aria-labelledby="office-chair" className="flex flex-col gap-3" data-testid="office-chair">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-chair">In the chair</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-chair">Current holders</MonoLabel>
                 {shared && (
                     <span className="text-[12.5px] text-mute" data-testid="office-shared">
                         {shared.termEndsAt && (
@@ -296,7 +296,7 @@ function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCa
             </div>
 
             {record.holders.state !== 'ok' ? (
-                <Unavailable words="Who holds this office couldn't be read." onRetry={onRetry} />
+                <Unavailable words="Couldn't load holders" onRetry={onRetry} />
             ) : single ? (
                 <>
                     {record.holders.data.map((h) => (
@@ -305,7 +305,7 @@ function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCa
                     {chairs.map((c) => (
                         <div key={`seat-${c.seat}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line-strong bg-panel-2 px-4 py-3" data-testid="office-empty-chair">
                             {/* One seat: the days are the tile's, said once. */}
-                            <EmptyChair office={o.name} days={emptyDays(c.since, nowMs)} label="Empty seat" sub={c.since ? `Since ${day(c.since)}` : undefined} showDays={false} className="flex-1" />
+                            <EmptyChair office={o.name} days={emptyDays(c.since, nowMs)} label="Vacant seat" sub={c.since ? `Since ${day(c.since)}` : undefined} showDays={false} className="flex-1" />
                             {appointButton(true)}
                         </div>
                     ))}
@@ -326,7 +326,7 @@ function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCa
                 </ul>
             )}
             {record.holders.state === 'ok' && record.holders.data.length === 0 && chairs.length === 0 && (
-                <p className="text-[13px] text-mute">Nobody holds it.</p>
+                <p className="text-[13px] text-mute">Vacant</p>
             )}
 
             <p className="text-[12.5px] leading-[1.5] text-mute" data-testid="office-seat-rule">{seatRuleWords(o)}</p>
@@ -347,7 +347,7 @@ function Chair({ record, verbs, lead, nowMs, day, busy, seatAct, onAppoint, onCa
                     )}
                     {verbs.edit && (
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />} onClick={onEdit} data-testid="office-edit">
-                            Edit the office
+                            Edit office
                         </ActionButton>
                     )}
                 </div>
@@ -424,7 +424,7 @@ function HolderCard({ holder, mine, day, nowMs, onOpenElection, act }: {
                         <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => onOpenElection(m.electionId)}>{m.title}</button>
                     </>
                 ) : holder.appointedBy ? (
-                    `Appointed ${day(holder.startedAt)} by ${holder.appointedBy.name}. Serves at their pleasure.`
+                    `Appointed ${day(holder.startedAt)} by ${holder.appointedBy.name}. No fixed term.`
                 ) : (
                     `Since ${day(holder.startedAt)}`
                 )}
@@ -479,9 +479,9 @@ function Carries({ record, onChange }: { record: GovOffice; onChange?: () => voi
     const labels = record.carries.grantLabels?.state === 'ok' ? record.carries.grantLabels.data : {};
     return (
         <section aria-labelledby="office-carries" className="flex flex-col gap-2.5" data-testid="office-carries">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-carries">{record.office.state === 'abolished' ? 'What it carried' : 'What it carries'}</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-carries">{'Powers'}</MonoLabel>
             {powers.length === 0 && named.length === 0 ? (
-                <p className="text-[13px] text-mute">{record.office.state === 'abolished' ? 'It carried no powers.' : 'No powers. It is a title.'}</p>
+                <p className="text-[13px] text-mute">{record.office.state === 'abolished' ? 'No powers' : 'No powers (title only)'}</p>
             ) : (
                 <ul className="flex flex-col gap-2">
                     {powers.map((p) => (
@@ -514,14 +514,14 @@ function Carries({ record, onChange }: { record: GovOffice; onChange?: () => voi
                 </ul>
             )}
             {named.length > 0 && grants.state === 'ok' && !grants.data.on && (
-                <p className="text-[12.5px] text-mute" data-testid="grants-off">Office grants are off here, so these permissions give the holder nothing.</p>
+                <p className="text-[12.5px] text-mute" data-testid="grants-off">Office permissions are turned off for this org.</p>
             )}
             {named.length > 0 && grants.state !== 'ok' && (
-                <Unavailable words="Couldn't check whether these permissions are in force." data-testid="grants-unavailable" />
+                <Unavailable words="Couldn't load whether these are in force" data-testid="grants-unavailable" />
             )}
             {onChange && (
                 <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={onChange} trailing={<i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />} data-testid="office-change-carries">
-                    Change what it carries in the Admin console
+                    Edit powers in Admin
                 </ActionButton>
             )}
         </section>
@@ -531,11 +531,11 @@ function Carries({ record, onChange }: { record: GovOffice; onChange?: () => voi
 function History({ record, day, hasHolders }: { record: GovOffice; day: (iso: string | null | undefined) => string; hasHolders: boolean }) {
     return (
         <section aria-labelledby="office-history" className="flex flex-col gap-2.5" data-testid="office-history">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-history">Who held it before</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-history">Previous holders</MonoLabel>
             {record.history.state !== 'ok' ? (
-                <Unavailable words="The office's history couldn't be read." />
+                <Unavailable words="Couldn't load previous holders" />
             ) : record.history.data.rows.length === 0 ? (
-                <p className="text-[13px] text-mute">{hasHolders ? 'Nobody held it before.' : 'Nobody has held it yet.'}</p>
+                <p className="text-[13px] text-mute">{hasHolders ? 'No previous holders' : 'No previous holders'}</p>
             ) : (
                 <ol className="flex flex-col gap-3">
                     {record.history.data.rows.map((h) => (
@@ -561,9 +561,9 @@ function OrdersInForce({ record, day, onOpen }: { record: GovOffice; day: (iso: 
         <section aria-labelledby="office-orders" className="flex flex-col gap-2.5" data-testid="office-orders">
             <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="office-orders">Orders in force</MonoLabel>
             {orders.state !== 'ok' ? (
-                <Unavailable words="Its orders in force couldn't be read." />
+                <Unavailable words="Couldn't load orders" />
             ) : orders.data.rows.length === 0 ? (
-                <p className="text-[13px] text-mute">None in force from this office.</p>
+                <p className="text-[13px] text-mute">No orders in force</p>
             ) : (
                 <ul className="flex flex-col gap-1.5">
                     {orders.data.rows.map((r: GovOrderRow) => (
@@ -578,7 +578,7 @@ function OrdersInForce({ record, day, onOpen }: { record: GovOffice; day: (iso: 
                 </ul>
             )}
             {orders.state === 'ok' && orders.data.meta.saturated && (
-                <p className="text-[12px] text-mute">{`The latest ${orders.data.meta.returned} are shown. Orders lists them all.`}</p>
+                <p className="text-[12px] text-mute">{`Latest ${orders.data.meta.returned} shown. See Orders for the rest.`}</p>
             )}
         </section>
     );

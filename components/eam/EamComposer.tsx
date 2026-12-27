@@ -326,7 +326,7 @@ function ComposerDialog({ onClose, template, eamId, operationId }: Omit<EamCompo
                 {/* People are named, not linked, inside the dialog: a link would change the view behind it. */}
                 {sent.eamId
                     ? <EamDeliveryPanel eamId={sent.eamId} headingRef={headingRef} personLink="none" />
-                    : <p className="text-[13px] text-ink-2">Find it in Org › Broadcasts.</p>}
+                    : <p className="text-[13px] text-ink-2">View it in Org › Broadcasts.</p>}
             </Modal>
         );
     }
@@ -392,7 +392,7 @@ function ComposerDialog({ onClose, template, eamId, operationId }: Omit<EamCompo
                 </div>
 
                 <fieldset className="flex min-w-0 flex-col">
-                    <MonoLabel as="legend" size="xs" className="mb-2">Fill it in for me</MonoLabel>
+                    <MonoLabel as="legend" size="xs" className="mb-2">Templates</MonoLabel>
                     <div className="grid grid-cols-2 gap-2">
                         {EAM_TEMPLATES.filter((t) => t.key !== 'stand_down' || showStandDownChip).map((t) => {
                             const pressed = t.key === 'stand_down' ? mode === 'stand_down' : mode === 'send' && templateKeyOf(body) === t.key;
@@ -418,7 +418,7 @@ function ComposerDialog({ onClose, template, eamId, operationId }: Omit<EamCompo
                     <div className="flex flex-col gap-1.5">
                         <label htmlFor={targetSelectId} className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">Message to stand down</label>
                         <Select id={targetSelectId} value={target?.eamId ?? ''} onChange={(e) => setTargetId(e.target.value)}>
-                            {target === null && <option value="" disabled>Pick a live message</option>}
+                            {target === null && <option value="" disabled>Select a live message</option>}
                             {candidates.map((c) => {
                                 const tag = wingTagWord(c.reach);
                                 return <option key={c.eamId} value={c.eamId}>{`${hhmm(c.sentAt)} · ${c.headline}${tag ? ` · ${tag}` : ''}`}</option>;
@@ -444,7 +444,7 @@ function ComposerDialog({ onClose, template, eamId, operationId }: Omit<EamCompo
                     asked for) hands focus to it rather than dropping it out of the dialog. */}
                 <div ref={reachAreaRef} tabIndex={-1} className="outline-hidden" data-testid="eam-reach-area">
                 {plan.kind === 'stand_down_gone' ? (
-                    <p role="status" className="text-[12.5px] text-warn">That message is no longer live.</p>
+                    <p role="status" className="text-[12.5px] text-warn">Message no longer live.</p>
                 ) : plan.figure !== null ? (
                     <Reach
                         total={plan.figure}
@@ -464,14 +464,14 @@ function ComposerDialog({ onClose, template, eamId, operationId }: Omit<EamCompo
                         {plan.kind === 'send' && !wingGone && (reach.status === 'failed' || onWing) && (
                             <Banner
                                 tone="warn"
-                                title="Couldn't count who this reaches."
+                                title="Couldn't count recipients."
                                 action={<ActionButton variant="link" size="sm" onClick={countAgain}>Count again</ActionButton>}
                             >
-                                {onWing ? 'It still goes to everyone in your wing who gets emergency messages.' : 'It still goes to everyone who gets emergency messages.'}
+                                {onWing ? 'It will still go to every member of your wing who gets emergency messages.' : 'It will still go to every member who gets emergency messages.'}
                             </Banner>
                         )}
                         {plan.kind === 'send' && reach.status === 'loading' && (
-                            <SkeletonRows rows={2} ragged bar="h-5" label="Counting who this reaches" delay={SKELETON_DELAY_MS} />
+                            <SkeletonRows rows={2} ragged bar="h-5" label="Counting recipients" delay={SKELETON_DELAY_MS} />
                         )}
                         {noteBlock && <div className="text-[12px] text-mute">{noteBlock}</div>}
                         <div className="flex flex-wrap items-center gap-2">

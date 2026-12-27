@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 
 // =============================================================================
-// The tree rail's controls: Add child page only for wiki:add_page (hidden otherwise, never greyed; the real WikiView
-// decides it from the permission), Expand all and Collapse all for everyone, the amber dot on a page readers flagged out of
-// date, and the keyboard's reorder (Alt+Arrow Up or Down among siblings, for a member who may reorder; never a page listed
-// apart, never past either end).
+// The tree rail's controls: Add subpage only for wiki:add_page (hidden otherwise, never greyed; the real WikiView decides
+// it from the permission), Expand all and Collapse all for everyone, the amber dot on a page readers flagged out of date,
+// and the keyboard's reorder (Alt+Arrow Up or Down among siblings, for a member who may reorder; never a page listed apart,
+// never past either end).
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -53,14 +53,14 @@ beforeEach(() => {
     h.pages = TREE;
 });
 
-describe('Add child page is for wiki:add_page only (the real WikiView decides)', () => {
+describe('Add subpage is for wiki:add_page only (the real WikiView decides)', () => {
     const mountView = () => render(<NavigationProvider><WikiView /></NavigationProvider>);
 
     it('without wiki:add_page no row offers it, and nothing is drawn greyed in its place', async () => {
         mountView();
         await screen.findAllByText('Operations');
-        expect(screen.queryAllByRole('button', { name: /Add child page/ })).toHaveLength(0);
-        expect(screen.queryAllByTitle('Add child page')).toHaveLength(0);
+        expect(screen.queryAllByRole('button', { name: /Add subpage/ })).toHaveLength(0);
+        expect(screen.queryAllByTitle('Add subpage')).toHaveLength(0);
     });
 
     it('with wiki:add_page every row offers it, and it opens New page under that row', async () => {
@@ -68,10 +68,10 @@ describe('Add child page is for wiki:add_page only (the real WikiView decides)',
         mountView();
         await screen.findAllByText('Operations');
         const rail = screen.getByRole('complementary', { name: 'Pages' });
-        const adds = within(rail).getAllByRole('button', { name: /Add child page under/ });
+        const adds = within(rail).getAllByRole('button', { name: /Add subpage to/ });
         // The three top-level rows and the page listed apart (children are collapsed).
         expect(adds.map((b) => b.getAttribute('aria-label'))).toEqual([
-            'Add child page under Operations', 'Add child page under Our history', 'Add child page under Reference', 'Add child page under Annex',
+            'Add subpage to Operations', 'Add subpage to Our history', 'Add subpage to Reference', 'Add subpage to Annex',
         ]);
         await act(async () => { fireEvent.click(adds[0]); });
         // New page, under the row it was asked from.
@@ -98,14 +98,14 @@ describe('the rail reads comfortably', () => {
     });
 });
 
-describe('the tree draws Add child page only for a writer, whoever hands it the act', () => {
+describe('the tree draws Add subpage only for a writer, whoever hands it the act', () => {
     it('an act handed to a tree told its viewer may not add is not drawn', () => {
         const add = vi.fn();
         const { unmount } = render(<WikiPageTree pages={TREE} selectedPageId={null} onSelect={() => undefined} onAddChild={add} canEdit={false} />);
-        expect(screen.queryAllByRole('button', { name: /Add child page/ })).toHaveLength(0);
+        expect(screen.queryAllByRole('button', { name: /Add subpage/ })).toHaveLength(0);
         unmount();
         render(<WikiPageTree pages={TREE} selectedPageId={null} onSelect={() => undefined} onAddChild={add} canEdit />);
-        fireEvent.click(screen.getByRole('button', { name: 'Add child page under Reference' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add subpage to Reference' }));
         expect(add).toHaveBeenCalledWith('r3');
     });
 });

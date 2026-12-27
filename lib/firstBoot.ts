@@ -37,7 +37,7 @@ export async function adminExists(organizationId: string = THE_ORG_ID): Promise<
     return count > 0;
 }
 
-export const ADMIN_IS_HERE_WORDS = 'This organisation already has an admin, so the setup code does nothing any more. Ask them to give you a role.';
+export const ADMIN_IS_HERE_WORDS = 'This org already has an admin, so the setup code no longer works. Ask an admin for a role.';
 
 /** The setup code makes the first admin and no other. */
 export async function assertNoAdminYet(organizationId: string): Promise<void> {
@@ -46,7 +46,7 @@ export async function assertNoAdminYet(organizationId: string): Promise<void> {
         there = await adminExists(organizationId);
     } catch (e) {
         log.error('a claim could not check for an admin', { organizationId, code: (e as { code?: unknown })?.code ?? null });
-        throw new Error('The claim could not be checked, so your code has not been used. Try again in a moment.', { cause: e });
+        throw new Error("Couldn't check the claim. Your code is still valid. Try again in a moment.", { cause: e });
     }
     if (!there) return;
     // A code nobody needs any more is not left lying about.

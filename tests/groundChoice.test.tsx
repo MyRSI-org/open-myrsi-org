@@ -125,7 +125,7 @@ describe('the choice and its order', () => {
         expect(body().getAttribute(GROUND_ATTR)).toBe('light');
         expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
         expect(screen.getByRole('radio', { name: 'Org default' })).toBeChecked();
-        expect(screen.getByText('On this device.')).toBeInTheDocument();
+        expect(screen.getByText('This device only')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
         expect(window.localStorage.getItem(GROUND_STORE)).toBe('dark');

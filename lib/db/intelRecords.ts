@@ -129,7 +129,7 @@ async function addMarkers(reportId: string, add: readonly number[]): Promise<voi
 // lands wholly before it (this one is a 409 in words, nothing of it written) or wholly after it; nothing is put back
 // after the fact. The permission and ceiling checks stay here, before the call.
 
-const MOVED_WORDS = 'This report changed while you were saving it. Look again.';
+const MOVED_WORDS = 'This report changed while you were saving. Reload and try again.';
 const CAVEAT_WORDS = 'One or more caveats are not valid for this organisation.';
 
 /** The columns a classification change may write beside the level and the caveats (the function's allowlist). */
@@ -234,8 +234,8 @@ export interface FilePayload {
     requestId?: unknown;
 }
 
-const WHAT_WORDS = { missing: 'Say what happened.', tooLong: `What happened is ${INTEL_SUMMARY_MAX} characters at most.`, code: 'BAD_WHAT' };
-const PLACE_WORDS = { missing: '', tooLong: `A place is ${INTEL_PLACE_TEXT_MAX} characters at most.`, code: 'BAD_PLACE' };
+const WHAT_WORDS = { missing: 'Enter details.', tooLong: `Details can have up to ${INTEL_SUMMARY_MAX} characters.`, code: 'BAD_WHAT' };
+const PLACE_WORDS = { missing: '', tooLong: `Location can have up to ${INTEL_PLACE_TEXT_MAX} characters.`, code: 'BAD_PLACE' };
 const FUTURE_SLACK_MS = 5 * 60_000;
 const ORG_IN_ORG_WORDS = 'Only a person can be affiliated with an org.';
 
@@ -245,11 +245,11 @@ const affiliationOf = (raw: unknown): string | null =>
 
 function surenessOf(raw: unknown, required: boolean): IntelSureness | null {
     if (raw === undefined || raw === null || raw === '') {
-        if (required) throw intelRefusal('Say how sure you are: first hand, second hand or rumour.', 'BAD_SURENESS', 400);
+        if (required) throw intelRefusal('Choose a reliability: first hand, second hand or rumour.', 'BAD_SURENESS', 400);
         return null;
     }
     if (typeof raw === 'string' && (INTEL_SURENESS as readonly string[]).includes(raw)) return raw as IntelSureness;
-    throw intelRefusal('Say how sure you are: first hand, second hand or rumour.', 'BAD_SURENESS', 400);
+    throw intelRefusal('Choose a reliability: first hand, second hand or rumour.', 'BAD_SURENESS', 400);
 }
 
 /** A request named as a record's context: this org's, and one the filer can read (the board, its client or its lead). */
@@ -308,8 +308,8 @@ export async function fileRecord(
     await assertCanClassify(actor.id, organizationId, { level, markerIds }, { bypass: bypasses(actor), fnName: 'fileRecord' });
     const placeKey = await placeKeyOf(p.placeKey);
     const placeText = placeKey === null ? lineOf(p.placeText, INTEL_PLACE_TEXT_MAX, PLACE_WORDS, false) : null;
-    const occurredAt = instantOf(p.occurredAt, 'That time is not a time.', 'BAD_TIME');
-    if (occurredAt !== null && Date.parse(occurredAt) > Date.now() + FUTURE_SLACK_MS) throw intelRefusal('That time has not happened yet.', 'BAD_TIME', 400);
+    const occurredAt = instantOf(p.occurredAt, 'Invalid time.', 'BAD_TIME');
+    if (occurredAt !== null && Date.parse(occurredAt) > Date.now() + FUTURE_SLACK_MS) throw intelRefusal("The time can't be in the future.", 'BAD_TIME', 400);
     const affiliation = affiliationOf(p.affiliatedOrg);
     const requestId = await requestContext(organizationId, p.requestId, actor);
 
@@ -449,8 +449,8 @@ export async function updateReport(organizationId: string, actor: IntelActor, ra
     }
     if (u.placeText !== undefined && patch.platform_location_id == null) patch.place_text = lineOf(u.placeText, INTEL_PLACE_TEXT_MAX, PLACE_WORDS, false);
     if (u.occurredAt !== undefined) {
-        const t = instantOf(u.occurredAt, 'That time is not a time.', 'BAD_TIME');
-        if (t !== null && Date.parse(t) > Date.now() + FUTURE_SLACK_MS) throw intelRefusal('That time has not happened yet.', 'BAD_TIME', 400);
+        const t = instantOf(u.occurredAt, 'Invalid time.', 'BAD_TIME');
+        if (t !== null && Date.parse(t) > Date.now() + FUTURE_SLACK_MS) throw intelRefusal("The time can't be in the future.", 'BAD_TIME', 400);
         patch.occurred_at = t;
     }
     if (u.affiliatedOrg !== undefined) {
@@ -660,7 +660,7 @@ export async function previewAccept(organizationId: string, actor: IntelActor, p
 
 /** A decision is about the subject the officer's screen showed; a tab from before it was sent names none. */
 function assertStillOn(subjectId: string | null, shown: unknown): void {
-    if (shown !== undefined && shown !== subjectId) throw intelRefusal('This report changed while you were reviewing it. Look again.', 'REPORT_MOVED', 409);
+    if (shown !== undefined && shown !== subjectId) throw intelRefusal('This report changed while you were reviewing it. Reload and try again.', 'REPORT_MOVED', 409);
 }
 
 /**
@@ -721,7 +721,7 @@ export async function acceptReport(
 export async function rejectReport(organizationId: string, actor: IntelActor, p: { reportId?: unknown; fromSubjectId?: unknown; reason?: unknown }): Promise<{ id: string }> {
     const rec = await readableRecord(organizationId, p.reportId, actor);
     assertStillOn(rec.subject_id, p.fromSubjectId);
-    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Give the filer a reason.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
+    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Enter a reason.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
     const { data, error } = await supabase.from('intel_reports')
         .update({ review_state: 'rejected', rejected_at: new Date().toISOString(), rejected_by: actor.id, rejected_reason: reason })
         .eq('id', rec.id).eq('organization_id', organizationId).eq('review_state', 'unverified').select('id, subject_id');
@@ -754,7 +754,7 @@ export async function reopenReport(organizationId: string, actor: IntelActor, p:
         .eq('id', rec.id).eq('organization_id', organizationId).eq('review_state', rec.review_state).select('id, subject_id');
     if (error) throw error;
     const reopened = ((data ?? []) as Array<{ id: string; subject_id: string | null }>)[0];
-    if (!reopened) throw intelRefusal('This report changed while you were reopening it. Look again.', 'REPORT_MOVED', 409);
+    if (!reopened) throw intelRefusal('This report changed while you were reopening it. Reload and try again.', 'REPORT_MOVED', 409);
     const on = reopened.subject_id;
     await dropAiReadsAfterWrite(organizationId, [rec.subject_id, on]);
     if (rec.origin !== 'ext') {
@@ -797,9 +797,9 @@ export async function moveReport(
         throw intelRefusal('Only a report that is waiting or accepted can be moved.', 'NOT_MOVABLE', 409);
     }
     if (!readerClears(actor, { level: rec.classification_level, markers: rec.markers })) {
-        throw intelRefusal('You can read this report because you filed it. An officer cleared for it has to move it.', 'NOT_CLEARED', 403);
+        throw intelRefusal('Only an officer cleared for this report can move it.', 'NOT_CLEARED', 403);
     }
-    const crossed = () => intelRefusal('This report changed while you were moving it. Look again.', 'REPORT_MOVED', 409);
+    const crossed = () => intelRefusal('This report changed while you were moving it. Reload and try again.', 'REPORT_MOVED', 409);
     if ((p.fromSubjectId ?? null) !== rec.subject_id) throw crossed();
     const from = rec.subject_id ? await subjectInOrg(organizationId, rec.subject_id) : null;
     const same = () => intelRefusal('This report is already on that file.', 'SAME_SUBJECT', 409);
@@ -845,7 +845,7 @@ export async function askReport(organizationId: string, actor: IntelActor, p: { 
     const rec = await readableRecord(organizationId, p.reportId, actor);
     if (rec.review_state !== 'unverified') throw intelRefusal('This report was already reviewed.', 'REPORT_DECIDED', 409);
     if (rec.created_by_id === null) throw intelRefusal('Its filer is no longer a member: accept or reject it instead.', 'NO_FILER', 409);
-    const question = textOf(p.question, INTEL_QUESTION_MAX, { missing: 'Write the question.', tooLong: `A question is ${INTEL_QUESTION_MAX} characters at most.`, code: 'BAD_QUESTION' }) as string;
+    const question = textOf(p.question, INTEL_QUESTION_MAX, { missing: 'Enter a question.', tooLong: `A question is ${INTEL_QUESTION_MAX} characters at most.`, code: 'BAD_QUESTION' }) as string;
     const { data, error } = await supabase.from('intel_report_questions')
         .insert({ organization_id: organizationId, report_id: rec.id, asked_by: actor.id, question }).select('id').single();
     if (error) throw error;
@@ -872,7 +872,7 @@ export async function answerQuestion(organizationId: string, actor: IntelActor, 
     const row = data as unknown as { id: number; asked_by: number | null; report_id: string; answered_at: string | null; report: { created_by_id: number | null; subject_id: string | null } | null } | null;
     // Only the filer answers; to anyone else the question does not exist.
     if (!row || row.report?.created_by_id !== actor.id) throw intelGone('question', { organizationId });
-    const answer = textOf(p.answer, INTEL_ANSWER_MAX, { missing: 'Write your answer.', tooLong: `An answer is ${INTEL_ANSWER_MAX} characters at most.`, code: 'BAD_ANSWER' }) as string;
+    const answer = textOf(p.answer, INTEL_ANSWER_MAX, { missing: 'Enter an answer.', tooLong: `An answer is ${INTEL_ANSWER_MAX} characters at most.`, code: 'BAD_ANSWER' }) as string;
     const { data: done, error: upd } = await supabase.from('intel_report_questions')
         .update({ answer, answered_by: actor.id, answered_at: new Date().toISOString() })
         .eq('id', qid).eq('organization_id', organizationId).is('answered_at', null).select('id');
@@ -918,19 +918,19 @@ async function writeOverIfUnmoved(organizationId: string, s: { id: string; overr
 export async function overrideStanding(organizationId: string, actor: IntelActor, p: { subjectId?: unknown; word?: unknown; reason?: unknown; level?: unknown }): Promise<{ subjectId: string }> {
     const subject = await readableSubject(organizationId, p.subjectId, actor);
     if (typeof p.word !== 'string' || !(INTEL_WORDS as readonly string[]).includes(p.word)) {
-        throw intelRefusal('Choose the word: Hostile, Caution, Watch, Unknown, Clear or Trusted.', 'BAD_WORD', 400);
+        throw intelRefusal('Choose an assessment: Hostile, Caution, Watch, Unknown, Clear or Trusted.', 'BAD_WORD', 400);
     }
     const word = p.word as IntelWord;
-    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Say why: every reader at this level sees it.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
+    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Enter a reason. Shown to readers at this level.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
     const level = normalizeClassificationLevel(p.level);
     if (subject.overrideWord !== null && !clearsOverride(actor, subject.overrideLevel)) {
-        throw intelRefusal('An officer with higher clearance set this word. Only they or an intelligence lead can change it.', 'OVERRIDE_ABOVE_YOU', 403);
+        throw intelRefusal('Set by an officer with higher clearance. Only they or an intelligence lead can change it.', 'OVERRIDE_ABOVE_YOU', 403);
     }
     await assertCanClassify(actor.id, organizationId, { level, markerIds: [] }, { bypass: bypasses(actor), fnName: 'overrideStanding' });
     const wrote = await writeOverIfUnmoved(organizationId, subject, {
         override_word: word, override_reason: reason, override_level: level, override_by: actor.id, override_at: new Date().toISOString(),
     });
-    if (!wrote) throw intelRefusal("This file's word changed while you were setting it. Look again.", 'OVERRIDE_MOVED', 409);
+    if (!wrote) throw intelRefusal('The assessment changed while you were setting it. Reload and try again.', 'OVERRIDE_MOVED', 409);
     await recomputeSubject(organizationId, subject.id, { cause: 'override', by: actor.id, draws: { maxLevel: level, markers: [] } });
     return { subjectId: subject.id };
 }
@@ -946,7 +946,7 @@ export async function clearOverride(organizationId: string, actor: IntelActor, p
     const wrote = await writeOverIfUnmoved(organizationId, subject, {
         override_word: null, override_reason: null, override_level: null, override_by: null, override_at: null,
     });
-    if (!wrote) throw intelRefusal("This file's word changed while you were clearing it. Look again.", 'OVERRIDE_MOVED', 409);
+    if (!wrote) throw intelRefusal('The assessment changed while you were clearing it. Reload and try again.', 'OVERRIDE_MOVED', 409);
     await recomputeSubject(organizationId, subject.id, { cause: 'clear', by: actor.id, draws: { maxLevel: subject.overrideLevel ?? 0, markers: [] } });
     return { subjectId: subject.id };
 }

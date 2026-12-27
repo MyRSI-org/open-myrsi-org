@@ -147,14 +147,14 @@ export default function SearchPage() {
     const anyTruncated = shown.some((g) => g.truncated);
     const withHits = shown.filter((g) => g.hits.length > 0).length;
 
-    // The count, said once the page has its answer: how many, across how many types, and who did not answer. A query whose
+    // The count, said once the page has its answer: how many, across how many types, and what is unavailable. A query whose
     // tokens leave nothing to search asked nothing, so it says why, never a count.
     const outOfScope = view.scopeEmpty ? outOfScopeWords(view.query, member !== null) : null;
     const said = outOfScope !== null ? outOfScope : settled
         ? [
             `${resultWords(results, anyTruncated)} across ${typeWords(withHits)}.`,
-            failedLabels.length > 0 ? `${listWords(failedLabels)} did not answer.` : '',
-            view.blindFailed.length > 0 ? 'Part of the search did not answer.' : '',
+            failedLabels.length > 0 ? `${listWords(failedLabels)} unavailable.` : '',
+            view.blindFailed.length > 0 ? 'Some results unavailable.' : '',
         ].filter((s) => s !== '').join(' ')
         : '';
 
@@ -205,7 +205,7 @@ export default function SearchPage() {
                     <KitSearch
                         value={view.term}
                         onChange={(v) => view.setTerm(v)}
-                        placeholder="Names, handles, places or words"
+                        placeholder="Name, handle, place or keyword"
                         label="Search the org"
                         maxLength={SEARCH_Q_MAX}
                         autoFocus
@@ -237,7 +237,7 @@ export default function SearchPage() {
                     <div className="flex flex-wrap items-center gap-3">
                         {view.phase !== 'idle' && <DateChip term={view.term} zone={zone} onChange={view.setTerm} />}
                         {searching && view.groups.length > 0 && (
-                            <CountedFilter label="Show results from" options={options} value={pressed} onChange={setChip} size="bar" className="min-w-0 flex-1" />
+                            <CountedFilter label="Date" options={options} value={pressed} onChange={setChip} size="bar" className="min-w-0 flex-1" />
                         )}
                         {walk.length > 0 && <span aria-hidden="true" className="max-md:hidden font-mono text-[9px] uppercase tracking-[0.08em] text-dim">{'↑↓ navigate · Enter open'}</span>}
                     </div>
@@ -256,7 +256,7 @@ export default function SearchPage() {
             <PageBody className="py-4">
                 <div className="overflow-clip rounded-[12px] border border-line bg-panel" data-search-panel="">
                     {view.phase === 'idle' && (
-                        <p className="px-4 py-6 text-[13px] text-mute md:px-[18px]" data-testid="search-idle">Search people, requests, operations, Intelligence and the wiki by name, handle, place or the words in them.</p>
+                        <p className="px-4 py-6 text-[13px] text-mute md:px-[18px]" data-testid="search-idle">Search members, requests, operations, Intelligence and the wiki by name, handle, place or keyword.</p>
                     )}
                     {searching && !empty && (failedLabels.length > 0 || view.blindFailed.length > 0) && (
                         <EmptyKinds

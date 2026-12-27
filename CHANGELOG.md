@@ -2,6 +2,21 @@
 
 What your members will notice is in the app, under **Help, Changelog**. This file is for you: what a release needs from you, and what changed under the hood.
 
+## 16.1.0-open: Connected
+
+**Coming from 16.0.10:** make a backup, then paste [`update-16.1.sql`](./update-16.1.sql) into the SQL Editor of your Supabase project and run it once. See [Updating](./docs/looking-after-it.md#updating). A new server and one that comes from 15.x do not need it.
+
+### New
+
+- **A connection to myrsi.org**, to list your org there. Off until you set `MYRSI_LINK` to `on` and connect. See [`docs/myrsi-org.md`](./docs/myrsi-org.md).
+- **Alliances with orgs on myrsi.org.** Messages, joint operations and intelligence, for a server that is connected to myrsi.org. Off until an admin switches it on under **Admin console, Connections**. See [`docs/myrsi-org.md`](./docs/myrsi-org.md#alliances).
+- **An org can move here from myrsi.org.** Export it at manage.myrsi.org and import the file into a new server, under **Admin console, Server, Data & maintenance, Org import**. See [`docs/import.md`](./docs/import.md).
+
+### Changed
+
+- **A bulletin leaves your org only when it was posted with Share with allies.** Partners who read your feed with a key used to get every bulletin their level allows.
+- The wording of the whole app is shorter. **Needs you** is now **Action required**, and **We also use** is **External links**.
+
 ## 16.0.10-open: the v16 relaunch
 
 **Coming from 15.x:** follow [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md). Do not run `schema.sql`.
@@ -35,7 +50,7 @@ What your members will notice is in the app, under **Help, Changelog**. This fil
 
 ### Removed
 
-- **Importing an org.** It returns in the next release, for orgs exported from the hosted service as well.
+- **Importing an org.** It is back since 16.1.0, for orgs exported from myrsi.org.
 - **Reset to a Fresh Install and Wipe Everything**, and the file `reset_db.sql`. To start again from nothing, use a new Supabase project: see [Starting again from nothing](./docs/looking-after-it.md#starting-again-from-nothing).
 - The settings `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`, `MEDIA_SIGN_TTL_SECONDS`, `MEDIA_SIGN_TTL_EDITOR_SECONDS` and `SECURITY_EVENT_RETENTION_DAYS`. If they are still set, they do nothing.
 - **Resetting only the finances or only the quartermaster.** Money and stock records are kept for good in v16.

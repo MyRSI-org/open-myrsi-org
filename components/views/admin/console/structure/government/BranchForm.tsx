@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { useData } from '../../../../../../contexts/DataContext';
 import { useNotification } from '../../../../../../contexts/NotificationContext';
 import type { GovStructureBranch } from '../../../../../../lib/governmentReads';
 import { ActionButton, Banner, Field, Modal, TextArea, TextInput } from '../../../../../shared/ui';
 import { useDiscardQuestion } from '../../../../../shared/useDiscardQuestion';
 import ChoiceCard from '../../../../../shared/ui/surface/ChoiceCard';
 import { refusalWords } from '../structureModel';
+import { useMounted } from '../useStillHere';
+import type { GovWrite } from './governmentSaves';
 import { BRANCH_KINDS, NO_GLYPH, glyphChoices } from './governmentConsoleModel';
 
 /**
@@ -19,15 +20,16 @@ export type BranchFormTarget = { mode: 'create' } | { mode: 'edit'; branch: GovS
 interface BranchFormProps {
     target: BranchFormTarget;
     onClose: () => void;
-    onSaved: () => void | Promise<void>;
+    /** One write, in its turn behind the moves already on their way; throws a refusal. */
+    write: GovWrite;
+    onSaved: () => void;
 }
 
 type Kind = typeof BRANCH_KINDS[number]['value'];
 const NAME_MAX = 100;
 
-export default function BranchForm({ target, onClose, onSaved }: BranchFormProps) {
+export default function BranchForm({ target, onClose, write, onSaved }: BranchFormProps) {
     const discardQuestion = useDiscardQuestion();
-    const { rpcAction } = useData();
     const { addToast } = useNotification();
     const editing = target.mode === 'edit' ? target.branch : null;
     const start = useMemo(() => ({
@@ -36,12 +38,13 @@ export default function BranchForm({ target, onClose, onSaved }: BranchFormProps
         description: target.mode === 'edit' ? target.description ?? '' : '',
         icon: editing?.icon ?? '',
     }), [editing, target]);
+    const mounted = useMounted();
     const [d, setD] = useState(start);
     const [touchedDescription, setTouchedDescription] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [tried, setTried] = useState(false);
-    const nameProblem = d.name.trim() === '' ? 'A branch needs a name.' : null;
+    const nameProblem = d.name.trim() === '' ? 'Name required.' : null;
     const glyphs = glyphChoices(d.icon);
     const unknownDescription = target.mode === 'edit' && target.description === null;
 
@@ -58,15 +61,16 @@ export default function BranchForm({ target, onClose, onSaved }: BranchFormProps
                 if (all.branchType !== start.kind) updates.branchType = all.branchType;
                 if ((touchedDescription || !unknownDescription) && all.description !== start.description.trim()) updates.description = all.description;
                 if (all.icon !== start.icon) updates.icon = all.icon;
-                if (Object.keys(updates).length > 0) await rpcAction('gov:update_branch', { branchId: editing.id, updates });
+                if (Object.keys(updates).length > 0) await write(all.name, 'gov:update_branch', { branchId: editing.id, updates }, mounted);
                 addToast(`Saved ${all.name}`, null, '', { variant: 'success' });
             } else {
-                await rpcAction('gov:create_branch', { branchData: all });
+                await write(`Branch “${all.name}”`, 'gov:create_branch', { branchData: all }, mounted);
                 addToast(`Created ${all.name}`, null, '', { variant: 'success' });
             }
-            await onSaved();
+            // Closed meanwhile, there is nothing of this form's to close.
+            if (mounted()) onSaved();
         } catch (err) {
-            setError(refusalWords(err, 'The branch was not saved. Try again.'));
+            setError(refusalWords(err, 'Branch not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -85,7 +89,7 @@ export default function BranchForm({ target, onClose, onSaved }: BranchFormProps
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} className="max-md:min-h-11">Cancel</ActionButton>
-                    <ActionButton type="submit" loading={saving} className="max-md:min-h-11" data-testid="branch-form-save">{editing ? 'Save the branch' : 'Create the branch'}</ActionButton>
+                    <ActionButton type="submit" loading={saving} className="max-md:min-h-11" data-testid="branch-form-save">{editing ? 'Save' : 'Create'}</ActionButton>
                 </>
             )}
         >
@@ -104,7 +108,7 @@ export default function BranchForm({ target, onClose, onSaved }: BranchFormProps
                     onChange={(v) => setD((x) => ({ ...x, kind: v }))}
                 />
                 <p className="-mt-3 text-[12.5px] text-mute">{BRANCH_KINDS.find((k) => k.value === d.kind)?.hint}</p>
-                <Field label="Description" hint={unknownDescription && !touchedDescription ? 'Its description couldn\'t be read. Type one to replace it.' : undefined}>
+                <Field label="Description" hint={unknownDescription && !touchedDescription ? "Couldn't load the description. Enter one to replace it." : undefined}>
                     <TextArea value={d.description} onChange={(e) => { setTouchedDescription(true); setD((x) => ({ ...x, description: e.target.value })); }} rows={2} maxLength={1000} />
                 </Field>
                 <ChoiceCard

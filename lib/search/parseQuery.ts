@@ -12,12 +12,12 @@ export const SEARCH_Q_MAX = 80;
 /** Terms a search holds at most: a quoted phrase is one term; a token (`type:`, `@`, a date) is not a term. */
 export const SEARCH_TERMS_MAX = 6;
 
-export const SEARCH_Q_NOT_TEXT = 'Search with plain text.';
-export const SEARCH_Q_TOO_SHORT = `Type at least ${SEARCH_Q_MIN} characters.`;
-export const SEARCH_Q_TOO_LONG = `Keep the search to ${SEARCH_Q_MAX} characters.`;
-export const SEARCH_Q_TOO_MANY = `Search with at most ${SEARCH_TERMS_MAX} words.`;
+export const SEARCH_Q_NOT_TEXT = 'Use plain text only.';
+export const SEARCH_Q_TOO_SHORT = `Enter at least ${SEARCH_Q_MIN} characters.`;
+export const SEARCH_Q_TOO_LONG = `The search can be ${SEARCH_Q_MAX} characters at most.`;
+export const SEARCH_Q_TOO_MANY = `The search can have ${SEARCH_TERMS_MAX} words at most.`;
 /** Tokens alone: a search needs a word to look for. */
-export const SEARCH_Q_NEEDS_WORDS = 'Add a word to search for.';
+export const SEARCH_Q_NEEDS_WORDS = 'Enter a search term.';
 /** `since:` on or after `before:`: a window nothing can fall in. */
 export const SEARCH_Q_EMPTY_WINDOW = 'The since date must come before the before date.';
 

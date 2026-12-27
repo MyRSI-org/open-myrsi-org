@@ -203,7 +203,7 @@ describe('The retired Intelligence names answer their words', () => {
         expect(MARKETPLACE_RETIRED_WORDS).toBe('The Marketplace was updated. Reload to see it.');
         // The v15 Academy names, in the Academy's words.
         expect(NAMES.filter((n) => RETIRED_ACTION_WORDS[n] === ACADEMY_RETIRED_WORDS).sort()).toEqual([...RETIRED_ACADEMY].sort());
-        expect(ACADEMY_RETIRED_WORDS).toBe('The Academy was updated. Reload to see it.');
+        expect(ACADEMY_RETIRED_WORDS).toBe('The Academy has been updated. Reload the page.');
         // The health rating, in its own words (the reading replaces it).
         expect(NAMES.filter((n) => RETIRED_ACTION_WORDS[n] === ALLIANCE_RETIRED_WORDS)).toEqual(['alliance:set_health']);
         // The v15 Alliances reads and cancel, in Alliances' words (their screens read the v16 subsets).

@@ -107,7 +107,7 @@ describe('what is drawn', () => {
     it('a read that failed says so and is never "off"', async () => {
         h.readThrows = true;
         draw();
-        await screen.findByText(/read this/i);
+        await screen.findByText(/load this/i);
         expect(screen.queryByTestId('bot-switch')).toBeNull();
         noButton('Turn on');
     });
@@ -115,7 +115,7 @@ describe('what is drawn', () => {
     it('a body that is not the shape is a read that failed', async () => {
         h.bot = { enabled: 'yes' };
         draw();
-        await screen.findByText(/read this/i);
+        await screen.findByText(/load this/i);
         noButton('Turn on');
     });
 
@@ -125,7 +125,7 @@ describe('what is drawn', () => {
         button('Turn on');
         noButton('Turn off');
         noButton('Check again');
-        expect(screen.getByTestId('bot-mandate').textContent).toMatch(/never carries audio, never reads messages, never acts as a person and never reaches a second server/);
+        expect(screen.queryByTestId('bot-mandate')).toBeNull();
         for (const hidden of ['bot-checklist', 'bot-log-channel', 'bot-op-category', 'bot-keep-op-channels']) expect(screen.queryByTestId(hidden), hidden).toBeNull();
     });
 
@@ -137,7 +137,7 @@ describe('what is drawn', () => {
         button('Turn off');
         noButton('Turn on');
         for (const shown of ['bot-log-channel', 'bot-op-category', 'bot-keep-op-channels']) screen.getByTestId(shown);
-        expect(screen.getByRole('link', { name: /Re-invite the bot/ }).getAttribute('href')).toBe(ON.inviteHref);
+        expect(screen.getByRole('link', { name: /Re-invite bot/ }).getAttribute('href')).toBe(ON.inviteHref);
     });
 
     it('the checklist says yes or no for each of the five, in words', async () => {
@@ -159,7 +159,7 @@ describe('what is drawn', () => {
         expect(screen.getByTestId('bot-checklist').textContent).not.toMatch(/\bNo\b/);
     });
 
-    for (const [state, words] of [['url_lost', 'Check again puts it back'], ['token_rejected', 'Save a new one under Discord keys']] as const) {
+    for (const [state, words] of [['url_lost', 'Check again to restore it'], ['token_rejected', 'Save a new one under Discord keys']] as const) {
         it(`${state}: says what happened and the way back`, async () => {
             h.bot = { ...ON, state };
             draw();
@@ -244,7 +244,7 @@ describe('after a refusal', () => {
     const OFF_B = { ...OFF, state: 'connecting', updatedAt: 't', inviteHref: B_INVITE };
     const UNREADABLE = 'The bot could not be saved or read. Try again in a moment.';
     const switchReads = (word: string) => waitFor(() => expect(screen.getByTestId('bot-switch').textContent?.startsWith(word)).toBe(true));
-    const reinvite = () => screen.queryByRole('link', { name: /Re-invite the bot/ });
+    const reinvite = () => screen.queryByRole('link', { name: /Re-invite bot/ });
 
     it('a Check again that moved the row: read again, Off, Turn on where Check again was, and the link of the application the row now holds, under words that name that button', async () => {
         h.bot = ON_A;
@@ -309,7 +309,7 @@ describe('after a refusal', () => {
             h.rpcThrows = new Error(UNREADABLE);
             h.readThrows = true;
             fireEvent.click(press);
-            await screen.findByText(/read this/i);
+            await screen.findByText(/load this/i);
             expect(screen.queryByTestId('bot-switch')).toBeNull();
             noButton(name);
             expect(screen.getByTestId('bot-failed').textContent).toBe(UNREADABLE);
@@ -361,8 +361,8 @@ describe('after a refusal', () => {
         h.bot = ON_A;
         draw();
         await screen.findByTestId('bot-checklist');
-        expect(screen.getAllByRole('link', { name: /Re-invite the bot/ })).toHaveLength(1);
-        expect(within(screen.getByTestId('bot-checklist')).getByRole('link', { name: /Re-invite the bot/ }).getAttribute('href')).toBe(A_INVITE);
+        expect(screen.getAllByRole('link', { name: /Re-invite bot/ })).toHaveLength(1);
+        expect(within(screen.getByTestId('bot-checklist')).getByRole('link', { name: /Re-invite bot/ }).getAttribute('href')).toBe(A_INVITE);
         expect(screen.queryByTestId('bot-reinvite')).toBeNull();
     });
 
@@ -417,13 +417,13 @@ describe('the settings', () => {
         expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Not posted', '#comms-log']);
         fireEvent.change(select, { target: { value: '11' } });
         await waitFor(() => expect(onSave).toHaveBeenCalledWith('commsLogChannelId', '11'));
-        expect(screen.getByTestId('bot-log-channel').textContent).toContain('Everyone who can read that channel reads these lines.');
+        expect(screen.getByTestId('bot-log-channel').textContent).toContain('Visible to everyone who can read the channel.');
     });
 
     it('the op category: this one key, from the server\'s categories', async () => {
         draw();
         const select = await within(await screen.findByTestId('bot-op-category')).findByRole('combobox');
-        expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['No channels made', 'Operations']);
+        expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['No channels', 'Operations']);
         fireEvent.change(select, { target: { value: '21' } });
         await waitFor(() => expect(onSave).toHaveBeenCalledWith('opChannelCategoryId', '21'));
     });

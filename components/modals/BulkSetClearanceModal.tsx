@@ -96,7 +96,7 @@ const BulkSetClearanceModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
                 return { updated, skipped: Math.max(0, total - updated) };
             } catch (e) {
                 // After a send went through, the fallback must not say nothing was saved: the status line says what was.
-                setRefusal(refusalWords(e, sent === 0 ? 'Not saved. Try again.' : 'The next batch did not go through.'));
+                setRefusal(refusalWords(e, sent === 0 ? 'Not saved. Try again.' : 'Next batch failed.'));
                 throw e;
             }
         });
@@ -117,7 +117,7 @@ const BulkSetClearanceModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
     return (
         <BulkActionShell
             title="Set clearance"
-            subtitle="Each grant files a vetting case on the member's record."
+            subtitle="Each grant adds a vetting case to the member's record."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={() => { void onConfirm(); }}
@@ -148,7 +148,7 @@ const BulkSetClearanceModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
                         <fieldset className="min-w-0 flex flex-col gap-2">
                             <legend className="mb-1.5"><MonoLabel size="xs" tone="dim">Limiting markers</MonoLabel></legend>
                             <Segmented
-                                label="How the markers apply"
+                                label="Marker mode"
                                 size="sm"
                                 value={mode}
                                 onChange={(v) => { setMode(v as MarkerMode); setRefusal(null); }}

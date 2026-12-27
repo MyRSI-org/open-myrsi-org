@@ -207,7 +207,7 @@ describe('the week cap, in words', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Monday' }));
         fireEvent.click(screen.getByRole('button', { name: 'Tuesday' }));
         fireEvent.click(screen.getByRole('button', { name: 'Add watches' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent('A week holds at most 200 watches.');
+        expect(await screen.findByRole('alert')).toHaveTextContent('A week can hold 200 watches at most.');
         expect(p.onAdd).not.toHaveBeenCalled();
     });
 
@@ -259,7 +259,7 @@ describe('Remove', () => {
         const row = document.querySelector('[data-watch-id="soon"]') as HTMLElement;
         fireEvent.click(within(row).getByRole('button', { name: /^Remove/ }));
         await waitFor(() => expect(p.onRemove).toHaveBeenCalledWith(expect.objectContaining({ id: 'soon' })));
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove this watch?', message: expect.stringContaining('Its holder is told.') }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Remove this watch?', message: expect.stringContaining('Its holder is notified.') }));
         cleanup();
         rota(coverOf([slot('now', '2026-10-21T19:00:00Z', '2026-10-21T23:00:00Z')], '2026-10-19T00:00:00Z'), { offset: 0 });
         expect(within(document.querySelector('[data-watch-id="now"]') as HTMLElement).queryByRole('button', { name: /^Remove/ })).toBeNull();

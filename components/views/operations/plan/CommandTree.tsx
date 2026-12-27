@@ -38,7 +38,7 @@ export default function CommandTree({ nodes, onEdit }: {
         const filled = positions.filter((c) => c.node.assignedUser || c.node.assignedUnit).length;
         fill.set(b.node.id, `${filled} of ${positions.length} filled`);
     }
-    if (layout.boxes.length === 0) return <p className="text-[12.5px] text-dim">No command roles yet.</p>;
+    if (layout.boxes.length === 0) return <p className="text-[12.5px] text-dim">No command roles</p>;
     // Focusable so a keyboard can scroll a tree wider or taller than its box (a reader's tree has no buttons in it).
     return (
         <div tabIndex={0} role="region" aria-label="Command tree" className={cx('max-h-[70vh] overflow-auto rounded-[11px] border border-line bg-ground overscroll-contain', FOCUS)} data-testid="command-tree" data-placed={layout.placed}>
@@ -68,7 +68,7 @@ export default function CommandTree({ nodes, onEdit }: {
                                             : open ? <span className="text-[11.5px] italic text-dim">Open</span>
                                                 : fill.has(n.id) ? <span className="font-mono text-[10px] tabular-nums text-dim" data-testid="tree-fill">{fill.get(n.id)}</span> : null}
                                 </span>
-                                {b.parent && <span className="sr-only">, under {b.parent.label}</span>}
+                                {b.parent && <span className="sr-only">, reports to {b.parent.label}</span>}
                             </>
                         );
                         const box = cx(

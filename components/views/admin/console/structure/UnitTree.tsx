@@ -23,8 +23,10 @@ export interface UnitTreeProps {
     unassigned: number | null;
     selected: UnitSelection | null;
     onSelect: (s: UnitSelection) => void;
-    /** False while a write is out: no drag, no ⌥ arrows. */
-    canMove: boolean;
+    /** A row's key: it stays with a unit through its add (saveQueue.ts `keyOf`). */
+    rowKey: (id: number) => string;
+    /** The id a row just made has now: a drag may begin before it has one. */
+    realId: (id: number) => number;
     onReorder: (parentId: number | null, ids: number[], movedId: number) => void;
     onNest: (unitId: number, parentId: number) => void;
     /** The unit that just moved: it rises into its new place. */
@@ -34,14 +36,14 @@ export interface UnitTreeProps {
 const ROW_PAD = 10;
 const DEPTH_PAD = 12;
 
-export default function UnitTree({ units, unassigned, selected, onSelect, canMove, onReorder, onNest, movedId }: UnitTreeProps) {
+export default function UnitTree({ units, unassigned, selected, onSelect, rowKey, realId, onReorder, onNest, movedId }: UnitTreeProps) {
     const [query, setQuery] = useState('');
     const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set());
     const [dragId, setDragId] = useState<number | null>(null);
     const [drop, setDrop] = useState<Drop | null>(null);
     const rows = useMemo(() => unitTreeRows(units, { collapsed, query }), [units, collapsed, query]);
     const searching = query.trim() !== '';
-    const draggable = canMove && !searching;
+    const draggable = !searching;
 
     // After a keyboard move the focus stays on the unit that moved.
     const buttonsRef = useRef(new Map<number, HTMLButtonElement>());
@@ -73,8 +75,9 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
 
     /** The drop a pointer over `target` would make, or null where none is allowed. */
     const dropFor = (target: StructureUnitRow, e: React.DragEvent<HTMLElement>): Drop | null => {
-        if (dragId === null || dragId === target.id) return null;
-        const dragged = units.find((u) => u.id === dragId);
+        const from = dragId === null ? null : realId(dragId);
+        if (from === null || from === target.id) return null;
+        const dragged = units.find((u) => u.id === from);
         if (!dragged) return null;
         const rect = e.currentTarget.getBoundingClientRect();
         const y = e.clientY - rect.top;
@@ -97,7 +100,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
     const endDrag = () => { setDragId(null); setDrop(null); };
     const onDrop = (target: StructureUnitRow) => (e: React.DragEvent<HTMLElement>) => {
         const d = dropFor(target, e) ?? (drop?.id === target.id ? drop : null);
-        const from = dragId;
+        const from = dragId === null ? null : realId(dragId);
         endDrag();
         if (!d || from === null) return;
         e.preventDefault();
@@ -116,7 +119,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                 <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink">{plural(units.length, 'unit', 'units')}</h2>
                 <div className="relative mt-3">
                     <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-faint" aria-hidden="true" />
-                    <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a unit" aria-label="Find a unit" autoComplete="off" className="pl-8 py-[9px]" />
+                    <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search units" aria-label="Search units" autoComplete="off" className="pl-8 py-[9px]" />
                 </div>
             </div>
             <ul className="border-t border-line-2" aria-label="Units">
@@ -127,7 +130,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                     const dropHere = drop?.id === unit.id ? drop.zone : null;
                     return (
                         <li
-                            key={unit.id}
+                            key={rowKey(unit.id)}
                             data-unit-row={unit.id}
                             onDragOver={draggable ? onDragOver(unit) : undefined}
                             onDrop={draggable ? onDrop(unit) : undefined}
@@ -165,7 +168,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                                         type="button"
                                         onClick={() => toggle(unit.id)}
                                         aria-expanded={open}
-                                        aria-label={`${open ? 'Hide' : 'Show'} the units under ${unit.name}`}
+                                        aria-label={`${open ? 'Hide' : 'Show'} units under ${unit.name}`}
                                         className="flex size-5 flex-none items-center justify-center rounded text-dim hover:text-ink max-md:size-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line"
                                     >
                                         <i className={cx('fa-solid fa-chevron-down text-[9px] transition-[transform] duration-150', !open && '-rotate-90')} aria-hidden="true" />
@@ -176,12 +179,12 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                                     ref={(el) => { if (el) buttonsRef.current.set(unit.id, el); else buttonsRef.current.delete(unit.id); }}
                                     onClick={() => onSelect(unit.id)}
                                     onKeyDown={(e) => {
-                                        if (!canMove || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+                                        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
                                         e.preventDefault();
                                         moveByKey(unit, e.key === 'ArrowUp' ? -1 : 1);
                                     }}
                                     aria-current={isSelected ? 'true' : undefined}
-                                    aria-keyshortcuts={canMove ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+                                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                                     className="flex min-w-0 flex-1 items-center gap-2 py-[7px] text-left outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-line max-md:min-h-11"
                                 >
                                     <span className="min-w-0 flex-1">
@@ -198,7 +201,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                     );
                 })}
                 {rows.length === 0 && (
-                    <li className="px-4 py-6 text-[12.5px] text-mute">{searching ? 'No unit has that in its name.' : 'No units yet. Make one with New unit.'}</li>
+                    <li className="px-4 py-6 text-[12.5px] text-mute">{searching ? 'No results' : 'No units'}</li>
                 )}
                 {unassigned !== null && !searching && (
                     <li className={cx('border-b border-line-2 transition-[background-color] duration-150', selected === 'unassigned' ? 'bg-accent-soft' : unassigned > 0 ? 'bg-warn/6' : 'hover:bg-ghost')}>
@@ -213,7 +216,7 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
                             <i className={cx('fa-solid fa-user-slash w-5 text-center text-[12px]', unassigned > 0 ? 'text-warn' : 'text-faint')} aria-hidden="true" />
                             <span className="min-w-0 flex-1">
                                 <span className={cx('block text-[14px] font-semibold', unassigned > 0 ? 'text-warn' : 'text-ink-2')}>Unassigned</span>
-                                <span className="block font-mono text-[11px] text-faint">{`${unassigned === 0 ? 'nobody' : plural(unassigned, 'member', 'members')} · not a real unit`}</span>
+                                <span className="block font-mono text-[11px] text-faint">{plural(unassigned, 'member', 'members')}</span>
                             </span>
                         </button>
                     </li>
@@ -221,8 +224,8 @@ export default function UnitTree({ units, unassigned, selected, onSelect, canMov
             </ul>
             <p className="shrink-0 px-4 py-4 text-[12px] leading-[1.5] text-faint">
                 {searching
-                    ? 'Clear the search to drag units.'
-                    : 'Drag to reorder or nest, or use Move up, Move down and Move under on a unit.'}
+                    ? 'Clear the search to reorder.'
+                    : 'Drag to reorder or nest, or use a unit\'s Move up, Move down and Move under.'}
             </p>
         </div>
     );
@@ -239,11 +242,11 @@ export function UnitPicker({ units, unassigned, selected, onSelect }: Pick<UnitT
             onChange={(e) => {
                 const v = e.target.value;
                 if (v === 'unassigned') onSelect('unassigned');
-                else if (/^\d+$/.test(v)) onSelect(Number(v));
+                else if (/^-?\d+$/.test(v)) onSelect(Number(v));
             }}
             data-testid="unit-picker"
         >
-            {selected === null && <option value="">Choose a unit</option>}
+            {selected === null && <option value="">Select a unit</option>}
             {rows.map(({ unit, depth }) => (
                 <option key={unit.id} value={unit.id}>{`${EM_SPACE.repeat(depth)}${unit.name} · ${unit.members === 0 ? 'empty' : grouped(unit.members)}`}</option>
             ))}

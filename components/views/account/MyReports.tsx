@@ -61,7 +61,7 @@ function PictureOf({ row }: { row: MyReportRow }) {
     return (
         <div className="flex flex-col gap-2" data-my-report-picture={row.id}>
             <ActionButton variant="link" size="sm" className="self-start" aria-expanded={open} icon={<i className="fa-solid fa-image text-[10px]" aria-hidden="true" />} onClick={() => setOpen((o) => !o)}>
-                {open ? 'Hide the picture' : 'Picture'}
+                {open ? 'Hide picture' : 'Picture'}
             </ActionButton>
             {open && (read.status === 'loading' ? <div aria-busy="true" className="h-24 rounded-md bg-well" />
                 : read.status === 'error' ? (
@@ -107,7 +107,7 @@ function ReportWords({ row }: { row: MyReportRow }) {
             <span ref={lineRef} id={id} className={`block text-[12.5px] font-semibold leading-[1.35] text-ink ${open ? 'whitespace-pre-wrap wrap-break-word' : 'truncate'}`}>{row.words}</span>
             {(open || cut || row.words.trim().includes('\n')) && (
                 <ActionButton variant="link" size="sm" className="my-1 max-md:min-h-11" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-                    {open ? 'Show less' : 'Read it all'}
+                    {open ? 'Collapse' : 'Expand'}
                 </ActionButton>
             )}
         </>
@@ -170,9 +170,9 @@ export default function MyReports({ isClient, load = readMyReportsPage }: MyRepo
     }, [again]);
     const failedFirst = paged.status === 'error' && paged.rows.length === 0;
     return (
-        <SettingsCard title="Things I've reported" data-testid="my-reports">
+        <SettingsCard title="My reports" data-testid="my-reports">
             <div className="-mt-1 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h3 ref={headRef} tabIndex={-1} className="m-0 font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-faint outline-hidden">Sorted by last movement</h3>
+                <h3 ref={headRef} tabIndex={-1} className="m-0 font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-faint outline-hidden">Sorted by last update</h3>
                 {sheet && (
                     <span className="flex flex-wrap gap-2">
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-report-door="" icon={<i className="fa-solid fa-bug text-[10px]" aria-hidden="true" />} onClick={() => sheet.openReport('bug')}>Report a problem</ActionButton>
@@ -182,7 +182,7 @@ export default function MyReports({ isClient, load = readMyReportsPage }: MyRepo
             </div>
             {failedFirst ? (
                 <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-mute" data-my-reports-failed="">
-                    <span role="alert">{"Couldn't read your reports."}</span>
+                    <span role="alert">{"Couldn't load reports"}</span>
                     <ActionButton variant="ghost" size="sm" onClick={paged.retry}>Try again</ActionButton>
                 </div>
             ) : paged.status === 'loading' && paged.rows.length === 0 ? (
@@ -191,20 +191,20 @@ export default function MyReports({ isClient, load = readMyReportsPage }: MyRepo
                     <div className="h-14 rounded-md bg-well" />
                 </div>
             ) : paged.rows.length === 0 ? (
-                <p className="m-0 text-[12.5px] text-mute" data-my-reports-empty="">{"You haven't reported anything yet."}</p>
+                <p className="m-0 text-[12.5px] text-mute" data-my-reports-empty="">{"No reports"}</p>
             ) : (
-                <ul className="m-0 flex list-none flex-col divide-y divide-line-2 overflow-hidden rounded-[10px] border border-line p-0" aria-label="Things I've reported">
+                <ul className="m-0 flex list-none flex-col divide-y divide-line-2 overflow-hidden rounded-[10px] border border-line p-0" aria-label="My reports">
                     {paged.rows.map((row) => <ReportRow key={row.id} row={row} isClient={isClient} />)}
                 </ul>
             )}
             {paged.status === 'error' && paged.rows.length > 0 && (
                 <p role="alert" className="m-0 mt-2 flex items-center gap-3 text-[12px] text-risk">
-                    {"Couldn't read the next page."}
+                    {"Couldn't load next page"}
                     <ActionButton variant="ghost" size="sm" onClick={paged.retry}>Try again</ActionButton>
                 </p>
             )}
             {(paged.hasOlder || paged.hasNewer) && (
-                <Pager docked page={paged.page} pages={null} hasNext={paged.hasOlder} noun="reports" nounOne="report" words="time" onPage={(p) => (p > paged.page ? paged.older() : paged.newer())} busy={paged.status === 'loading'} focusRef={headRef} label="Your reports" />
+                <Pager docked page={paged.page} pages={null} hasNext={paged.hasOlder} noun="reports" nounOne="report" words="time" onPage={(p) => (p > paged.page ? paged.older() : paged.newer())} busy={paged.status === 'loading'} focusRef={headRef} label="Reports" />
             )}
         </SettingsCard>
     );

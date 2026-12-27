@@ -214,7 +214,7 @@ describe('the dispatcher', () => {
         h.user = person(1, 13, ['admin:broadcast:eam', 'user:receive:eam']);
         const res = await call(EAM_ACTIONS.send, { body: '' });
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe('Write the message first.');
+        expect(res.body.message).toBe('Enter a message.');
         expect(h.audits).toEqual([]);
     });
 

@@ -7,20 +7,20 @@ import { ActionButton, EmptyNote } from '../../shared/ui';
 
 /**
  * The tree rail. The reader's own tree (the server lists only pages they may read; a page under one they may not read is
- * listed apart, flat, under "Elsewhere in the wiki"). Each row carries an amber dot when readers flagged the page out of
- * date. Three controls: Expand all and Collapse all for everyone, Add child page only for wiki:add_page (hidden otherwise,
- * never greyed). A member who may reorder drags a row among its siblings, or moves it with Alt+Arrow Up or Down from the
- * keyboard; re-parenting stays in the page's settings.
+ * listed apart, flat, under "Other pages"). Each row carries an amber dot when readers flagged the page out of date. Three
+ * controls: Expand all and Collapse all for everyone, Add subpage only for wiki:add_page (hidden otherwise, never greyed).
+ * A member who may reorder drags a row among its siblings, or moves it with Alt+Arrow Up or Down from the keyboard;
+ * re-parenting stays in the page's settings.
  */
 interface WikiPageTreeProps {
     pages: WikiPage[];
     selectedPageId: string | null;
     onSelect: (page: WikiPage) => void;
-    /** Only for wiki:add_page: absent, no row offers Add child page. */
+    /** Only for wiki:add_page: absent, no row offers Add subpage. */
     onAddChild?: (parentId: string | null) => void;
     /** Only for wiki:edit_page: absent, nothing drags and Alt+Arrow moves nothing. */
     onReorder?: (updates: { id: string; sortOrder: number }[]) => void;
-    /** Kept for the v15 callers: Add child page needs `onAddChild` as well. */
+    /** Kept for the v15 callers: Add subpage needs `onAddChild` as well. */
     canEdit: boolean;
     /** The server's words for the last move it refused (the move already taken back), said at the top of the tree. */
     refusal?: string | null;
@@ -142,7 +142,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                     onKeyDown={onTitleKey}
                     aria-current={isSelected ? 'page' : undefined}
                     aria-keyshortcuts={canReorder ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
-                    title={canReorder ? 'Alt+Up or Alt+Down moves it among its siblings' : undefined}
+                    title={canReorder ? 'Alt+Up or Alt+Down to reorder' : undefined}
                     className={`flex min-w-0 flex-1 items-center gap-2 self-stretch py-1.5 text-left ${FOCUS}`}
                 >
                     <i className={`fa-solid ${icon} w-3.5 shrink-0 text-center text-[11px] ${isSelected ? 'text-accent' : 'text-dim'}`} aria-hidden="true" />
@@ -158,7 +158,7 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                 {/* Menu lock indicator (#16). Visual only; sibling reordering
                     is still permitted; only re-parenting is blocked. */}
                 {page.menuStructureLocked && (
-                    <i className="fa-solid fa-lock text-[9px] text-dim" title="Menu position locked" aria-label="Menu position locked" />
+                    <i className="fa-solid fa-lock text-[9px] text-dim" title="Position locked" aria-label="Position locked" />
                 )}
 
                 {page.classificationLevel > 0 && (
@@ -174,8 +174,8 @@ const TreeNode: React.FC<TreeNodeProps> = ({
                             e.stopPropagation();
                             onAddChild(page.id);
                         }}
-                        aria-label={`Add child page under ${page.title}`}
-                        title="Add child page"
+                        aria-label={`Add subpage to ${page.title}`}
+                        title="Add subpage"
                         className={`hidden h-5 w-5 shrink-0 items-center justify-center rounded-sm text-[10px] text-dim hover:text-accent group-hover:flex group-focus-within:flex max-md:flex max-md:h-8 max-md:w-8 ${FOCUS}`}
                     >
                         <i className="fa-solid fa-plus" aria-hidden="true" />
@@ -332,7 +332,7 @@ const WikiPageTree: React.FC<WikiPageTreeProps> = ({ pages, selectedPageId, onSe
         return (
             <EmptyNote
                 drawing="pages"
-                words="No pages yet."
+                words="No pages"
                 data-testid="wiki-tree-empty"
                 action={addChild ? <ActionButton variant="link" size="sm" onClick={() => addChild(null)}>New page</ActionButton> : undefined}
             />
@@ -359,13 +359,13 @@ const WikiPageTree: React.FC<WikiPageTreeProps> = ({ pages, selectedPageId, onSe
                     </button>
                 </div>
             )}
-            {refusal && <p role="alert" className="m-0 px-2.5 py-1.5 text-[12px] leading-[1.45] text-risk" data-wiki-tree-refusal="">Not moved. {refusal}</p>}
+            {refusal && <p role="alert" className="m-0 px-2.5 py-1.5 text-[12px] leading-[1.45] text-risk" data-wiki-tree-refusal="">Page not moved. {refusal}</p>}
             {rootPages.map((page) => (
                 <TreeNode key={page.id} page={page} canReorder={canReorder} depth={0} {...nodeProps} />
             ))}
             {elsewherePages.length > 0 && (
                 <div data-testid="wiki-tree-elsewhere" className="mt-1 border-t border-line-2 pt-2">
-                    <p className="m-0 px-2.5 pb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-dim">Elsewhere in the wiki</p>
+                    <p className="m-0 px-2.5 pb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-dim">Other pages</p>
                     {elsewherePages.map((page) => (
                         <TreeNode key={page.id} page={page} canReorder={false} depth={0} apart {...nodeProps} />
                     ))}

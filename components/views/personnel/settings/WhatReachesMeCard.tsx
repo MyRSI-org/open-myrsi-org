@@ -173,7 +173,7 @@ function QuietHours({ settings, api, browserZone }: { settings: NotificationSett
                 <>
                     <Switch
                         label="Quiet hours"
-                        hint="Push waits until they end; the bell still fills."
+                        hint="Push is held until they end. The bell is not affected."
                         checked={window !== null}
                         disabled={busy}
                         onChange={(on) => save(on ? { ...DEFAULT_QUIET_WINDOW } : null)}
@@ -223,7 +223,7 @@ function OrgControls({ settings }: { settings: NotificationSettings }) {
             {/* A sub-head under the card's accent title (29f draws it quiet). */}
             <MonoLabel as="h3" id={headId} size="sm" weight="bold" tone="mute" className="flex items-center gap-2">
                 <i className="fa-solid fa-user-shield text-[10px]" aria-hidden="true" />
-                What your org controls
+                Set by your org
             </MonoLabel>
             <p className="text-[12.5px] leading-[1.5] text-mute">{ORG_CONTROLS}</p>
             {typeof settings.discordFailedAt === 'string' && (
@@ -244,7 +244,7 @@ export default function WhatReachesMeCard() {
     const { state } = api;
 
     return (
-        <SettingsCard title="What reaches me" data-testid="settings-what-reaches-me">
+        <SettingsCard title="Notifications" data-testid="settings-what-reaches-me">
             {state.status === 'loading' && (
                 <div aria-busy="true" className="flex flex-col gap-2.5">
                     <SkeletonLine className="w-1/2" />

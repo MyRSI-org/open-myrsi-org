@@ -13,10 +13,10 @@ import PageBody from '../../shared/ui/surface/PageBody';
 
 /**
  * The Wiki home, rebuilt around what needs a person. The org's welcome words at the top, unchanged, with Start here (when
- * one is set) under them; then What people use (the most helped pages) beside Needs a person (pages flagged out of date, the
- * top of Wanted, reference pages unchecked); By what you came for (each template's pages, counted from the reader's tree,
- * which says when it was cut) beside the people who wrote it; Featured, kept. Every block is read over the pages this reader
- * may read (`wiki_home`, the gate in SQL), each fails alone in words, and an empty one says why in one line.
+ * one is set) under them; then Most helpful (the most helped pages) beside Needs attention (pages flagged out of date, the
+ * top of Wanted, reference pages unchecked); Page types (each template's pages, counted from the reader's tree, which says
+ * when it was cut) beside the people who wrote it; Featured, kept. Every block is read over the pages this reader may read
+ * (`wiki_home`, the gate in SQL), each fails alone in words, and an empty one says why in one line.
  */
 
 const EMPTY_CONTENT: Record<string, never> = {};
@@ -26,13 +26,13 @@ const marked = (classified: boolean | undefined) => (classified ? CLASSIFIED_MAR
 
 interface WikiHomePageProps {
     config: WikiHomeConfig;
-    /** The reader's tree (only pages they may read): By what you came for counts from it, and the featured picker lists it. */
+    /** The reader's tree (only pages they may read): Page types counts from it, and the featured picker lists it. */
     visiblePages: WikiPage[];
     /** The tree's read was cut (its meta saturated): the counts are a floor and say so. */
     pagesCut?: boolean;
-    /** The tree's state: By what you came for counts from it, so a failed read is "unavailable", never "no template". */
+    /** The tree's state: Page types counts from it, so a failed read is "unavailable", never "no template". */
     pagesStatus?: WikiReadStatus;
-    /** Read the tree again (By what you came for's Try again). */
+    /** Read the tree again (Page types's Try again). */
     onRetryPages?: () => void;
     /** Read the home config again (Edit home's Try again when its featured and Start here pages were not checked). */
     onRetryConfig?: () => void;
@@ -50,7 +50,7 @@ interface WikiHomePageProps {
 
 const FOCUS = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line';
 
-/** A home card's head: the accent; Needs a person keeps the warn tone it names. */
+/** A home card's head: the accent; Needs attention keeps the warn tone it names. */
 export function HomeCardHead({ icon, label, tone = 'accent', aside }: { icon: string; label: string; tone?: 'accent' | 'warn'; aside?: React.ReactNode }) {
     const colour = tone === 'warn' ? 'text-warn' : 'text-accent';
     return (
@@ -229,7 +229,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                         </button>
                         <h2 className="m-0 flex items-center gap-3 text-[20px] font-semibold text-ink">
                             <i className="fa-solid fa-house-chimney text-[16px] text-accent" aria-hidden="true" />
-                            Edit the home page
+                            Edit home page
                         </h2>
                     </div>
                 </div>
@@ -247,7 +247,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                         />
                     ) : (
                         <div data-wiki-home-edit-welcome={welcome.kind}>
-                            <NotReady state={welcome.kind === 'unavailable' ? 'unavailable' : 'loading'} words="Couldn't read the welcome words." retry={retryHome} />
+                            <NotReady state={welcome.kind === 'unavailable' ? 'unavailable' : 'loading'} words="Couldn't load the welcome message" retry={retryHome} />
                         </div>
                     )}
                 </div>
@@ -255,25 +255,25 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                 <div className="space-y-3 border-t border-line-2 pt-4" data-wiki-home-start-here="">
                     <EditHead icon="fa-route">Start here</EditHead>
                     {pagesUnknown ? (
-                        <NotReady state={pagesState} words="Couldn't read the pages." retry={retryEditPages} />
+                        <NotReady state={pagesState} words="Couldn't load pages" retry={retryEditPages} />
                     ) : onboardingPages.length > 0 || editStartHere ? (
                         <>
                             <Select
                                 value={editStartHere}
                                 {...marked(onboardingPages.some((p) => p.id === editStartHere && isClassifiedPage(p)))}
                                 onChange={(e) => setEditStartHere(e.target.value)}
-                                aria-label="The Start here page"
+                                aria-label="Start here page"
                             >
-                                <option value="">No Start here page</option>
+                                <option value="">None</option>
                                 {editStartHere && !onboardingPages.some((p) => p.id === editStartHere) && (
-                                    <option value={editStartHere}>The page set now</option>
+                                    <option value={editStartHere}>Current page</option>
                                 )}
                                 {onboardingPages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
                             </Select>
-                            <p className="m-0 text-xs text-mute">An onboarding page. New members also see it on their home for their first 14 days.</p>
+                            <p className="m-0 text-xs text-mute">Shown on Home for a new member's first 14 days.</p>
                         </>
                     ) : (
-                        <p className="m-0 text-xs text-mute">Write a page on the onboarding template to set one.</p>
+                        <p className="m-0 text-xs text-mute">Requires a page with the Onboarding template.</p>
                     )}
                 </div>
 
@@ -282,10 +282,10 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
 
                     {pagesUnknown ? (
                         <div data-wiki-home-edit-featured={configUnchecked ? 'unchecked' : pagesStatus}>
-                            <NotReady state={pagesState} words="Couldn't read the pages." retry={retryEditPages} />
+                            <NotReady state={pagesState} words="Couldn't load pages" retry={retryEditPages} />
                         </div>
                     ) : editFeaturedPages.length > 0 ? (
-                        <div className="space-y-2">
+                        <div className="max-w-[44rem] space-y-2">
                             {editFeaturedPages.map(page => (
                                 <div key={page.id} className="flex items-center justify-between rounded-lg border border-line bg-panel px-4 py-2.5">
                                     <span className="text-[13px] font-medium text-ink" {...marked(isClassifiedPage(page))}>{page.title}</span>
@@ -301,13 +301,13 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                             ))}
                         </div>
                     ) : (
-                        <p className="m-0 text-xs text-mute">No featured articles selected.</p>
+                        <p className="m-0 text-xs text-mute">No featured pages</p>
                     )}
 
                     {!pagesUnknown && atFeaturedCap && (
                         <p className="m-0 text-xs text-warn">
                             <i className="fa-solid fa-circle-info mr-1.5" />
-                            Maximum of {MAX_FEATURED_PAGES} featured articles reached. Remove one to add another.
+                            Maximum of {MAX_FEATURED_PAGES} featured pages reached.
                         </p>
                     )}
 
@@ -317,10 +317,10 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                                 value={addPageId}
                                 {...marked(availableToFeature.some((p) => p.id === addPageId && isClassifiedPage(p)))}
                                 onChange={e => setAddPageId(e.target.value)}
-                                aria-label="A page to feature"
+                                aria-label="Featured page"
                                 className="flex-1"
                             >
-                                <option value="">Choose a page to feature</option>
+                                <option value="">Select a page</option>
                                 {availableToFeature.map(p => (
                                     <option key={p.id} value={p.id}>{p.title}</option>
                                 ))}
@@ -331,7 +331,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
 
                     <div className="flex justify-end gap-3 pt-2">
                         <ActionButton variant="ghost" size="sm" onClick={handleCancel}>Cancel</ActionButton>
-                        {!pagesUnknown && <ActionButton size="sm" loading={isSaving} icon={<i className="fa-solid fa-floppy-disk" />} onClick={handleSaveFeatured}>Save Start here and Featured</ActionButton>}
+                        {!pagesUnknown && <ActionButton size="sm" loading={isSaving} icon={<i className="fa-solid fa-floppy-disk" />} onClick={handleSaveFeatured}>Save featured</ActionButton>}
                     </div>
                 </div>
             </PageBody>
@@ -367,14 +367,14 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                     <p className="m-0 font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-accent">Welcome</p>
                     {welcome.kind !== 'ok' ? (
                         <div className="-mx-3.5 -my-3" data-wiki-home-welcome-state={welcome.kind}>
-                            <NotReady state={welcome.kind} words="Couldn't read the welcome words." retry={retryHome} />
+                            <NotReady state={welcome.kind} words="Couldn't load the welcome message" retry={retryHome} />
                         </div>
                     ) : hasWelcome ? (
                         <div className="wk-welcome max-w-none text-ink-2">
                             <WikiEditor content={welcomeDoc} editable={false} />
                         </div>
                     ) : (
-                        <p className="m-0 text-[13px] text-ink-2">{canEdit ? 'No welcome words yet. Edit home to write them.' : 'Welcome to the wiki.'}</p>
+                        <p className="m-0 text-[13px] text-ink-2">{canEdit ? 'No welcome message' : 'Welcome to the wiki.'}</p>
                     )}
                     {startPage && (
                         <div className="pt-1">
@@ -387,12 +387,12 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
             </div>
 
             <div className="grid gap-3.5 @2xl:grid-cols-2">
-                <Card label="What people use">
-                    <HomeCardHead icon="fa-thumbs-up" label="What people use" />
+                <Card label="Most helpful">
+                    <HomeCardHead icon="fa-thumbs-up" label="Most helpful" />
                     {used.kind !== 'ok' ? (
-                        <NotReady state={used.kind} words="What people use is unavailable." retry={home.retry} />
+                        <NotReady state={used.kind} words="Couldn't load helpful pages" retry={home.retry} />
                     ) : used.data.length === 0 ? (
-                        <Line>Empty until readers tap This helped on the pages they use.</Line>
+                        <Line>No pages marked helpful</Line>
                     ) : (
                         <ol className="m-0 list-none p-0" data-wiki-home-used="">
                             {used.data.map((p) => (
@@ -408,17 +408,17 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                     )}
                 </Card>
 
-                <Card label="Needs a person" tone="warn">
+                <Card label="Needs attention" tone="warn">
                     <HomeCardHead
                         icon="fa-triangle-exclamation"
-                        label="Needs a person"
+                        label="Needs attention"
                         tone="warn"
                         aside={needs.kind === 'ok' && needsRows > 0 ? <span className="font-mono text-[9.5px] font-bold text-warn">{needsMore ? `${needsRows}+` : needsRows}</span> : undefined}
                     />
                     {needs.kind !== 'ok' ? (
-                        <NotReady state={needs.kind} words="Needs a person is unavailable." retry={home.retry} />
+                        <NotReady state={needs.kind} words="Couldn't load pages needing attention" retry={home.retry} />
                     ) : needsRows === 0 ? (
-                        <Line>Nothing needs a person right now.</Line>
+                        <Line>No pages need attention</Line>
                     ) : (
                         <ul className="m-0 list-none p-0" data-wiki-home-needs="">
                             {needs.data.flagged.map((p) => (
@@ -427,7 +427,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                                         <i className="fa-solid fa-clock-rotate-left w-3.5 flex-none text-[10px] text-warn" aria-hidden="true" />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-[12.5px] text-ink-2" {...marked(p.classified)}>{p.title}</span>
-                                            <span className="mt-0.5 block text-[10.5px] text-mute">{peopleWords(p.staleCount)} flagged it out of date</span>
+                                            <span className="mt-0.5 block text-[10.5px] text-mute">{peopleWords(p.staleCount)} flagged this out of date</span>
                                         </span>
                                     </button>
                                 </li>
@@ -438,7 +438,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                                         <i className="fa-solid fa-link-slash w-3.5 flex-none text-[10px] text-risk" aria-hidden="true" />
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-[12.5px] text-ink-2">{w.label}</span>
-                                            <span className="mt-0.5 block text-[10.5px] text-mute">{w.pageCount === 1 ? '1 page links to it' : `${w.pageCount} pages link to it`} · not written yet</span>
+                                            <span className="mt-0.5 block text-[10.5px] text-mute">{w.pageCount === 1 ? '1 link' : `${w.pageCount} links`} · missing page</span>
                                         </span>
                                     </button>
                                 </li>
@@ -458,20 +458,20 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                     )}
                     {needs.kind === 'ok' && needsMore && (
                         <div className="flex flex-wrap items-center gap-3 border-t border-line-2 px-3.5 py-2.5 text-[11.5px] text-mute">
-                            <span>More pages than these need a person.</span>
-                            {needs.data.wantedMore && <ActionButton variant="ghost" size="sm" onClick={onOpenWanted}>All of Wanted</ActionButton>}
+                            <span>More pages need attention.</span>
+                            {needs.data.wantedMore && <ActionButton variant="ghost" size="sm" onClick={onOpenWanted}>View wanted pages</ActionButton>}
                         </div>
                     )}
                 </Card>
             </div>
 
             <div className="grid gap-3.5 @2xl:grid-cols-[1.3fr_1fr]">
-                <Card label="By what you came for">
-                    <HomeCardHead icon="fa-compass" label="By what you came for" />
+                <Card label="Page types">
+                    <HomeCardHead icon="fa-compass" label="Page types" />
                     {pagesStatus !== 'ready' ? (
-                        <NotReady state={pagesStatus} words="By what you came for is unavailable." retry={onRetryPages} />
+                        <NotReady state={pagesStatus} words="Couldn't load page types" retry={onRetryPages} />
                     ) : !anyTemplate ? (
-                        <Line>No page has a template yet.</Line>
+                        <Line>No pages with a template</Line>
                     ) : (
                         <div className="@container flex flex-col gap-2.5 p-3.5">
                             <div className="grid grid-cols-1 gap-2.5 @sm:grid-cols-2" data-wiki-home-doors="">
@@ -482,7 +482,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                                             <i className={`fa-solid ${WIKI_TEMPLATE_ICONS[c.template]} text-[13px] text-accent`} aria-hidden="true" />
                                             <span className="min-w-0 flex-1">
                                                 <span className="block text-[12.5px] font-semibold text-ink">{WIKI_TEMPLATE_WORDS[c.template]}</span>
-                                                <span className="mt-0.5 block text-[10.5px] text-mute">{c.pages === 0 ? 'No pages yet' : words}</span>
+                                                <span className="mt-0.5 block text-[10.5px] text-mute">{c.pages === 0 ? 'No pages' : words}</span>
                                             </span>
                                         </>
                                     );
@@ -515,17 +515,17 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
                                     )}
                                 </ul>
                             )}
-                            {pagesCut && <p className="m-0 text-[11px] text-mute">Counted from the pages the list holds; the wiki has more.</p>}
+                            {pagesCut && <p className="m-0 text-[11px] text-mute">Partial count.</p>}
                         </div>
                     )}
                 </Card>
 
-                <Card label="The people who wrote it">
-                    <HomeCardHead icon="fa-pen-nib" label="The people who wrote it" />
+                <Card label="Contributors">
+                    <HomeCardHead icon="fa-pen-nib" label="Contributors" />
                     {writers.kind !== 'ok' ? (
-                        <NotReady state={writers.kind} words="The writers are unavailable." retry={home.retry} />
+                        <NotReady state={writers.kind} words="Couldn't load contributors" retry={home.retry} />
                     ) : writers.data.writers.length === 0 ? (
-                        <Line>Writers appear here from their first save after 16.0.</Line>
+                        <Line>No contributors</Line>
                     ) : (
                         <ul className="m-0 flex list-none flex-col gap-2.5 p-3.5" data-wiki-home-writers="">
                             {writers.data.writers.map((w) => (
@@ -556,7 +556,7 @@ const WikiHomePage: React.FC<WikiHomePageProps> = ({ config, visiblePages, pages
             {featured.kind === 'unavailable' && (config.featuredPageIds?.length ?? 0) > 0 && (
                 <Card label="Featured">
                     <HomeCardHead icon="fa-star" label="Featured" />
-                    <NotReady state="unavailable" words="Featured is unavailable." retry={home.retry} />
+                    <NotReady state="unavailable" words="Couldn't load featured pages" retry={home.retry} />
                 </Card>
             )}
         </PageBody>

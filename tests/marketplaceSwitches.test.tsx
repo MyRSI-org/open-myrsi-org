@@ -77,32 +77,32 @@ describe("Admin › Modules: the Marketplace's switches, each stating what it co
     it('draws the two switches in 1l\'s order, then Clients\' access; org selling says it commits org assets', () => {
         mountRow();
         expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
-            'Accept part-trade in goods', 'The org can trade as itself', 'Can clients use the marketplace?',
+            'Part-trade', 'Org trading', 'Client access',
         ]);
         expect(screen.getAllByRole('switch')).toHaveLength(3);
-        expect(within(screen.getByRole('region', { name: 'The org can trade as itself' })).getByText(/^This commits org assets\./)).toBeInTheDocument();
+        expect(within(screen.getByRole('region', { name: 'Org trading' })).getByText(/^Members with selling rights can list warehouse stock/)).toBeInTheDocument();
     });
 
     it('without Finances, org selling is offered (never greyed); turning it on asks the server, and its refusal is said in its words', async () => {
         h.updateOrgFeatures.mockRejectedValue(new Error(MARKETPLACE_WORDS.SELLING_NEEDS_FINANCES.words));
         mountRow();
-        const sw = switchOf('The org can trade as itself');
+        const sw = switchOf('Org trading');
         expect(sw).not.toBeDisabled();
         expect(sw).toHaveAttribute('aria-checked', 'false');
         fireEvent.click(sw);
         await confirmOn();
         expect(h.updateOrgFeatures).toHaveBeenCalledWith({ marketplace: { org_selling: true } });
         expect(await screen.findByTestId('switch-refusal-org_selling')).toHaveTextContent(MARKETPLACE_WORDS.SELLING_NEEDS_FINANCES.words);
-        expect(switchOf('The org can trade as itself')).toHaveAttribute('aria-checked', 'false');
+        expect(switchOf('Org trading')).toHaveAttribute('aria-checked', 'false');
     });
 
     it('without an account, the same: the server\'s words, and the row says no account is chosen to a viewer who cannot pick one', async () => {
         h.features = { marketplace: { enabled: true }, finances: { enabled: true } };
         h.updateOrgFeatures.mockRejectedValue(new Error(MARKETPLACE_WORDS.SELLING_NEEDS_ACCOUNT.words));
         mountRow();
-        expect(screen.getByTestId('sales-account-line')).toHaveTextContent("No treasury account is chosen for the org's sales.");
+        expect(screen.getByTestId('sales-account-line')).toHaveTextContent("No sales account set.");
         expect(screen.queryByTestId('sales-account-pick')).toBeNull();
-        fireEvent.click(switchOf('The org can trade as itself'));
+        fireEvent.click(switchOf('Org trading'));
         await confirmOn();
         expect(await screen.findByTestId('switch-refusal-org_selling')).toHaveTextContent(MARKETPLACE_WORDS.SELLING_NEEDS_ACCOUNT.words);
         expect(h.rpc).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe("Admin › Modules: the Marketplace's switches, each stating what it co
         h.updateOrgFeatures.mockResolvedValue(undefined);
         mountRow();
         const pick = await screen.findByTestId('sales-account-pick');
-        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose an account', 'Trade float']);
+        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Select account', 'Trade float']);
         await act(async () => { fireEvent.change(pick, { target: { value: '7' } }); });
         expect(h.updateOrgFeatures).toHaveBeenCalledWith({ marketplace: { default_account_id: 7 } });
     });
@@ -126,12 +126,12 @@ describe("Admin › Modules: the Marketplace's switches, each stating what it co
     it('org selling shows whether it is in effect: its flag kept while Finances is off reads off, and the row says why', () => {
         h.features = { marketplace: { enabled: true, org_selling: true, default_account_id: 7 } };
         const { unmount } = mountRow();
-        expect(switchOf('The org can trade as itself')).toHaveAttribute('aria-checked', 'false');
-        expect(screen.getByTestId('org-selling-held')).toHaveTextContent('Finances is off, so the org is not trading as itself.');
+        expect(switchOf('Org trading')).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByTestId('org-selling-held')).toHaveTextContent('Finances is off, so org trading is off.');
         unmount();
         h.features = { marketplace: { enabled: true, org_selling: true, default_account_id: 7 }, finances: { enabled: true } };
         mountRow();
-        expect(switchOf('The org can trade as itself')).toHaveAttribute('aria-checked', 'true');
+        expect(switchOf('Org trading')).toHaveAttribute('aria-checked', 'true');
         expect(screen.queryByTestId('org-selling-held')).toBeNull();
     });
 });
@@ -191,7 +191,7 @@ describe('Marketplace off: the navigation keeps My contracts and Reports, only w
         expect(offeredPages(ctxOf({ liveContracts: true, waitingReports: true }))).toEqual(['contracts']);
     });
 
-    it('asks only while off, on each read\'s own permission; a failed read says nothing rather than no', () => {
+    it('requests only while off, on each read\'s own permission; a failed read says nothing rather than no', () => {
         const has = (p: string) => OFFICER.includes(p);
         expect(liveWorkAsks({ off: false, isClient: false, has })).toEqual([]);
         expect(liveWorkAsks({ off: true, isClient: false, has }).map((a) => [a.action, a.payload])).toEqual([
@@ -264,7 +264,7 @@ describe('Marketplace off: the navigation keeps My contracts and Reports, only w
         h.rpc.mockImplementation(async () => { throw new Error('down'); });
         mountShell(false);
         const unavailable = await screen.findByTestId('marketplace-live-work-unavailable');
-        expect(unavailable).toHaveTextContent("Couldn't read your Marketplace work.");
+        expect(unavailable).toHaveTextContent("Couldn't load your Marketplace work");
         expect(screen.queryByTestId('marketplace-refused')).toBeNull();
         answer({ mine: 1, org: 0, reports: 0 });
         h.rpc.mockClear();

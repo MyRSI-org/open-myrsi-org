@@ -23,7 +23,7 @@
 import { supabase, handleSupabaseError, broadcastToOrg, isModuleOn } from './common.js';
 import { signalRoomCheck } from './commsCutSignal.js';
 import { roomForUnit } from '../commsNets.js';
-import { readExactly, countExactly, chunksOf } from './exactReads.js';
+import { readExactly, readExactlyAfter, countExactly, chunksOf } from './exactReads.js';
 import { readOpenHoldings, holdersOfPosition, closeHoldingsOf } from './positionHoldings.js';
 import { normalizeOrder, type OrderNoun } from './reorder.js';
 import {
@@ -61,6 +61,8 @@ export const STRUCTURE_LIST_CAP = 1_000;
 const REQUIREMENT_ROWS_CAP = 20_000;
 /** History rows read to tell "never filled" from "filled before": past that, `filledOnRecord` is unknown. */
 const HISTORY_ROWS_CAP = 5_000;
+/** How many levels' reports are counted at once. */
+const REPORT_COUNTS_AT_ONCE = 6;
 /** The most rank or unit ids one reorder takes. */
 export const STRUCTURE_REORDER_MAX = 500;
 /** What a ranks or units reorder refusal names, in the caller's words (lib/db/reorder.ts OrderNoun). */
@@ -104,6 +106,7 @@ const REQUIREMENT_COLS = 'id, position_id, kind, certification_id, specialisatio
 interface UntypedRead extends PromiseLike<{ data: unknown; error: { code?: string } | null; count: number | null }> {
     eq(col: string, val: unknown): UntypedRead;
     in(col: string, vals: readonly unknown[]): UntypedRead;
+    gt(col: string, val: unknown): UntypedRead;
     order(col: string, opts?: { ascending?: boolean }): UntypedRead;
     range(from: number, to: number): UntypedRead;
     limit(n: number): UntypedRead;
@@ -114,32 +117,37 @@ interface UntypedDelete extends PromiseLike<{ error: { code?: string } | null }>
     in(col: string, vals: readonly unknown[]): UntypedDelete;
 }
 interface UntypedTable {
-    select(c: string, o?: { count: 'exact'; head: true }): UntypedRead;
+    select(c: string, o?: { count: 'exact'; head?: true }): UntypedRead;
     delete(): UntypedDelete;
 }
 const untypedTable = (table: string): UntypedTable => (supabase as unknown as { from: (t: string) => UntypedTable }).from(table);
-const untypedSelect = (table: string, cols: string, opts?: { count: 'exact'; head: true }): UntypedRead => untypedTable(table).select(cols, opts);
+const untypedSelect = (table: string, cols: string, opts?: { count: 'exact'; head?: true }): UntypedRead => untypedTable(table).select(cols, opts);
 
-const readOrgList = <T>(what: string, table: 'ranks' | 'units' | 'personnel_positions', cols: string, organizationId: string): Promise<T[]> =>
-    readExactly<T>(what, STRUCTURE_LIST_CAP,
-        () => untypedSelect(table, 'id', { count: 'exact', head: true }).eq('organization_id', organizationId),
-        (from, to) => untypedSelect(table, cols).eq('organization_id', organizationId)
-            .order('id', { ascending: true }).range(from, to));
+/** One whole list of the org's, by a keyset on the id: its count rides the first page, so a list of a page is one statement. */
+const readOrgList = <T extends { id: number }>(what: string, table: 'ranks' | 'units' | 'personnel_positions' | 'security_clearances', cols: string, organizationId: string): Promise<T[]> =>
+    readExactlyAfter<T>(what, STRUCTURE_LIST_CAP, (r) => r.id,
+        (after, take) => {
+            const q = untypedSelect(table, cols, after === null ? { count: 'exact' } : undefined).eq('organization_id', organizationId)
+                .order('id', { ascending: true }).limit(take);
+            return after === null ? q : q.gt('id', after.id);
+        },
+        () => untypedSelect(table, 'id', { count: 'exact', head: true }).eq('organization_id', organizationId));
 
 export const readRanks = (organizationId: string) => readOrgList<RankRow>("the org's ranks", 'ranks', RANK_COLS, organizationId);
 const readUnits = (organizationId: string) => readOrgList<UnitRow>("the org's units", 'units', UNIT_COLS, organizationId);
 const readPositions = (organizationId: string) => readOrgList<PositionRow>("the org's positions", 'personnel_positions', POSITION_COLS, organizationId);
 
 const readRequirements = (organizationId: string, positionId?: number): Promise<RequirementRow[]> =>
-    readExactly<RequirementRow>("the positions' requirements", REQUIREMENT_ROWS_CAP,
-        () => {
-            const q = supabase.from('position_requirements').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId);
-            return positionId === undefined ? q : q.eq('position_id', positionId);
-        },
-        (from, to) => {
+    readExactlyAfter<RequirementRow>("the positions' requirements", REQUIREMENT_ROWS_CAP, (r) => r.id,
+        (after, take) => {
             // The page bound sits on the chain itself (a filter may follow it), so the cap is visible where the read starts.
-            const q = supabase.from('position_requirements').select(REQUIREMENT_COLS).eq('organization_id', organizationId)
-                .order('id', { ascending: true }).range(from, to);
+            let q = untypedSelect('position_requirements', REQUIREMENT_COLS, after === null ? { count: 'exact' } : undefined)
+                .eq('organization_id', organizationId).order('id', { ascending: true }).limit(take);
+            if (positionId !== undefined) q = q.eq('position_id', positionId);
+            return after === null ? q : q.gt('id', after.id);
+        },
+        () => {
+            const q = untypedSelect('position_requirements', 'id', { count: 'exact', head: true }).eq('organization_id', organizationId);
             return positionId === undefined ? q : q.eq('position_id', positionId);
         });
 
@@ -202,15 +210,21 @@ export interface StructureViewer { permissions?: readonly string[] | null }
  */
 export async function getStructure(organizationId: string, viewer: StructureViewer): Promise<StructureSubset> {
     if (!organizationId) throw new Error('getStructure: organizationId is required');
-    const showHr = permissionSatisfied(viewer?.permissions, 'hr:view') && await isModuleOn(organizationId, 'hr');
+    // Nothing here waits for a read it does not need: the clearance block follows the members alone.
+    const hrOn = permissionSatisfied(viewer?.permissions, 'hr:view') ? isModuleOn(organizationId, 'hr') : Promise.resolve(false);
+    const membersRead = settle('members', organizationId, readLiveMembers(organizationId));
+    const classification = holdsPagePermission(viewer?.permissions, 'structure.classification')
+        ? membersRead.then((m) => (m === FAILED ? UNAVAILABLE : classificationBlock(organizationId, viewer, m)))
+        : null;
 
-    const [members, ranks, units, positions, requirements, openings, holdings] = await Promise.all([
-        settle('members', organizationId, readLiveMembers(organizationId)),
+    const [showHr, members, ranks, units, positions, requirements, openings, holdings] = await Promise.all([
+        hrOn,
+        membersRead,
         settle('ranks', organizationId, readRanks(organizationId)),
         settle('units', organizationId, readUnits(organizationId)),
         settle('positions', organizationId, readPositions(organizationId)),
         settle('requirements', organizationId, readRequirements(organizationId)),
-        showHr ? settle('openings', organizationId, readOpenListings(organizationId)) : Promise.resolve(null),
+        hrOn.then((on) => (on ? settle('openings', organizationId, readOpenListings(organizationId)) : null)),
         settle('holdings', organizationId, readOpenHoldings(organizationId)),
     ]);
 
@@ -288,9 +302,7 @@ export async function getStructure(organizationId: string, viewer: StructureView
 
     const out: StructureSubset = { units: unitsBlock, ranks: ranksBlock, positions: positionsBlock, unassigned, hrListings: showHr ? 'shown' : 'withheld' };
     // 2e's "holders · live reports" per clearance level, for the people who open Classification & vetting.
-    if (holdsPagePermission(viewer?.permissions, 'structure.classification')) {
-        out.classification = members === FAILED ? UNAVAILABLE : await classificationBlock(organizationId, viewer, members);
-    }
+    if (classification) out.classification = await classification;
     return out;
 }
 
@@ -305,24 +317,25 @@ const readsEveryLevel = (perms: readonly string[] | null | undefined): boolean =
  */
 export async function classificationBlock(organizationId: string, viewer: StructureViewer, members: readonly MemberRow[]): Promise<ConsoleBlock<StructureClearanceRow[]>> {
     try {
-        const levels = await readExactly<{ id: number; level: number; name: string }>("the org's clearance levels", STRUCTURE_LIST_CAP,
-            () => untypedSelect('security_clearances', 'id', { count: 'exact', head: true }).eq('organization_id', organizationId),
-            (from, to) => untypedSelect('security_clearances', 'id, level, name').eq('organization_id', organizationId)
-                .order('level', { ascending: true }).order('id', { ascending: true }).range(from, to));
+        const [levels, withReports] = await Promise.all([
+            readOrgList<{ id: number; level: number; name: string }>("the org's clearance levels", 'security_clearances', 'id, level, name', organizationId)
+                .then((rows) => rows.sort((a, b) => a.level - b.level || a.id - b.id)),
+            readsEveryLevel(viewer?.permissions) ? isModuleOn(organizationId, 'intel') : false,
+        ]);
         const levelOf = new Map(levels.map((l) => [l.id, l.level]));
         // Each member's clearance as it READS.
         const effective = await effectiveClearanceLevels(organizationId, members.map((m) => ({
             level: m.clearance_level_id !== null ? levelOf.get(m.clearance_level_id) ?? 0 : 0, reviewedAt: m.clearance_reviewed_at ?? null,
         })));
-        const withReports = readsEveryLevel(viewer?.permissions) && await isModuleOn(organizationId, 'intel');
-        const rows: StructureClearanceRow[] = [];
-        for (const l of levels) {
-            const row: StructureClearanceRow = { id: l.id, level: l.level, name: l.name, holders: effective.filter((e) => e >= l.level).length };
-            if (withReports) {
-                row.reports = await countExactly('the reports at a level', () => untypedSelect('intel_reports', 'id', { count: 'exact', head: true })
-                    .eq('organization_id', organizationId).eq('classification_level', l.level));
+        const rows: StructureClearanceRow[] = levels.map((l) => ({ id: l.id, level: l.level, name: l.name, holders: effective.filter((e) => e >= l.level).length }));
+        // Counted together, a few at a time.
+        if (withReports) {
+            for (const some of chunksOf(rows, REPORT_COUNTS_AT_ONCE)) {
+                await Promise.all(some.map(async (row) => {
+                    row.reports = await countExactly('the reports at a level', () => untypedSelect('intel_reports', 'id', { count: 'exact', head: true })
+                        .eq('organization_id', organizationId).eq('classification_level', row.level));
+                }));
             }
-            rows.push(row);
         }
         return ok(rows);
     } catch (err) {
@@ -1154,15 +1167,18 @@ function staleOrder(organizationId: string, kind: 'ranks' | 'units'): Renderable
     });
 }
 
-/** Every id a reorder sends must be this org's. Nothing is written either way (017's function refuses the set too). */
-async function assertReorderIdsInOrg(organizationId: string, kind: 'ranks' | 'units', ids: readonly number[]): Promise<void> {
-    const { data, error } = await untypedSelect(kind, 'id').eq('organization_id', organizationId).in('id', [...ids])
+/**
+ * Every id a reorder sends must be this org's. Nothing is written either way (017's function refuses the set too).
+ * Answers each row's stored place.
+ */
+async function assertReorderIdsInOrg(organizationId: string, kind: 'ranks' | 'units', ids: readonly number[]): Promise<Map<number, number>> {
+    const { data, error } = await untypedSelect(kind, 'id, sort_order').eq('organization_id', organizationId).in('id', [...ids])
         .limit(STRUCTURE_REORDER_MAX);
     if (error) {
         log.warn('structure: a reorder in-org check failed', { organizationId, kind, code: error.code });
         throw new Error(STRUCTURE_UNREADABLE);
     }
-    const held = new Set(((data ?? []) as Array<{ id: number }>).map((r) => r.id));
+    const held = new Map(((data ?? []) as Array<{ id: number; sort_order: number | null }>).map((r) => [r.id, r.sort_order ?? 0]));
     const notHeld = ids.filter((id) => !held.has(id));
     if (notHeld.length > 0) {
         throw new RenderableDenial(STRUCTURE_STALE_WORDS, {
@@ -1172,10 +1188,30 @@ async function assertReorderIdsInOrg(organizationId: string, kind: 'ranks' | 'un
             fields: { organizationId, kind, [kind === 'ranks' ? 'rankId' : 'unitId']: notHeld[0], notInOrg: notHeld.length },
         });
     }
+    return held;
 }
 
-async function reorder(organizationId: string, kind: 'ranks' | 'units', ids: number[], parentId: number | null): Promise<{ count: number }> {
-    await assertReorderIdsInOrg(organizationId, kind, ids);
+/**
+ * Whether the order a move was made from (`base`) is still the stored one: the same rows, by their place, then as the page
+ * breaks a tie. Tied ranks go by id. Tied units go by name in the browser's own language, which the server cannot repeat, so
+ * they pass in any order: a reorder gives every row its own place, so a tie is never somebody's order.
+ */
+function isStoredOrder(kind: 'ranks' | 'units', base: readonly number[], ids: readonly number[], stored: ReadonlyMap<number, number>): boolean {
+    if (base.length !== ids.length || !base.every((id) => stored.has(id))) return false;
+    return base.every((id, i) => {
+        if (i === 0) return true;
+        const step = (stored.get(id) as number) - (stored.get(base[i - 1]) as number);
+        return step > 0 || (step === 0 && (kind === 'units' || id > base[i - 1]));
+    });
+}
+
+/** The order the page worked a move out on, as an order; absent (an older page) = not compared. */
+const baseOrderOf = (rawBase: unknown, noun: OrderNoun): number[] | null => (rawBase === undefined ? null : normalizeOrder(rawBase, noun, STRUCTURE_REORDER_MAX));
+
+async function reorder(organizationId: string, kind: 'ranks' | 'units', ids: number[], base: number[] | null, parentId: number | null): Promise<{ count: number }> {
+    const stored = await assertReorderIdsInOrg(organizationId, kind, ids);
+    // Another admin's reorder since: 017's function compares the set alone and would write this one over it.
+    if (base !== null && !isStoredOrder(kind, base, ids, stored)) throw staleOrder(organizationId, kind);
     const args: { p_org: string; p_kind: string; p_ids: number[]; p_parent?: number } = { p_org: organizationId, p_kind: kind, p_ids: ids };
     if (parentId !== null) args.p_parent = parentId;
     const { data, error } = await supabase.rpc('structure_reorder', args);
@@ -1187,19 +1223,20 @@ async function reorder(organizationId: string, kind: 'ranks' | 'units', ids: num
     return { count: typeof data === 'number' ? data : ids.length };
 }
 
-/** The whole ladder, most senior first: exactly the org's ranks, or 409 STALE_LIST. */
-export async function reorderRanks(organizationId: string, rawIds: unknown): Promise<{ count: number }> {
+/** The whole ladder, most senior first: exactly the org's ranks, still in the order of `rawBase` where it is sent, or 409 STALE_LIST. */
+export async function reorderRanks(organizationId: string, rawIds: unknown, rawBase?: unknown): Promise<{ count: number }> {
     if (!organizationId) throw new Error('reorderRanks: organizationId is required');
     const ids = normalizeOrder(rawIds, RANKS_NOUN, STRUCTURE_REORDER_MAX);
-    return reorder(organizationId, 'ranks', ids, null);
+    return reorder(organizationId, 'ranks', ids, baseOrderOf(rawBase, RANKS_NOUN), null);
 }
 
-/** One set of siblings, top first: exactly the units under `parentId` (null = the top), or 409 STALE_LIST. */
-export async function reorderUnits(organizationId: string, rawIds: unknown, rawParentId: unknown): Promise<{ count: number }> {
+/** One set of siblings, top first: exactly the units under `parentId` (null = the top), still in the order of `rawBase` where it is sent, or 409 STALE_LIST. */
+export async function reorderUnits(organizationId: string, rawIds: unknown, rawParentId: unknown, rawBase?: unknown): Promise<{ count: number }> {
     if (!organizationId) throw new Error('reorderUnits: organizationId is required');
     const ids = normalizeOrder(rawIds, UNITS_NOUN, STRUCTURE_REORDER_MAX);
+    const base = baseOrderOf(rawBase, UNITS_NOUN);
     const parentId = rawParentId === undefined || rawParentId === null ? null : await assertStructureUnitInOrg(organizationId, rawParentId);
-    return reorder(organizationId, 'units', ids, parentId);
+    return reorder(organizationId, 'units', ids, base, parentId);
 }
 
 // ── The requirement preview (what a changed bar advises, named before the save) ────────────────

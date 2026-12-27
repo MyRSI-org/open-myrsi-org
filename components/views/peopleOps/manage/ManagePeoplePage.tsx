@@ -117,7 +117,7 @@ export default function ManagePeoplePage({ filter, filters, onFilter, onKeyFilte
         : filter === 'onboarding' && onboarding.status !== 'ready'
             ? (onboarding.status === 'loading'
                 ? <ConsoleSkeleton rows={4} />
-                : <ReadFailed what="who is onboarding" onRetry={retryOnboarding} />)
+                : <ReadFailed what="onboarding" onRetry={retryOnboarding} />)
             : <MembersRoster state={roster} onOpen={open} scope={scope} />;
     return (
         <div className="flex flex-col gap-4" data-testid="manage-people" data-filter={filter}>

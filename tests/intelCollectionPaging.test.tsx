@@ -86,14 +86,14 @@ describe('Take and leave answer on the card past page 1', () => {
         await older('Task pages');
         const card = () => screen.getByTestId('intel-task');
         expect(card()).toHaveAttribute('data-task', 't2');
-        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "I'll take a look" })); });
+        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "Take task" })); });
         expect(h.act).toHaveBeenLastCalledWith('intel:take_task', { taskId: 't2' });
-        expect(within(card()).getByText("You're on it")).toBeInTheDocument();
+        expect(within(card()).getByText("Assigned to you")).toBeInTheDocument();
         expect(within(card()).getByTestId('intel-task-leave')).toBeInTheDocument();
-        expect(within(card()).queryByRole('button', { name: "I'll take a look" })).toBeNull();
+        expect(within(card()).queryByRole('button', { name: "Take task" })).toBeNull();
         await act(async () => { fireEvent.click(within(card()).getByTestId('intel-task-leave')); });
         expect(h.act).toHaveBeenLastCalledWith('intel:leave_task', { taskId: 't2' });
-        expect(within(card()).getByRole('button', { name: "I'll take a look" })).toBeInTheDocument();
+        expect(within(card()).getByRole('button', { name: "Take task" })).toBeInTheDocument();
         expect(within(card()).queryByTestId('intel-task-leave')).toBeNull();
     });
 
@@ -124,15 +124,15 @@ describe('Take and leave answer on the card past page 1', () => {
             await older('Task pages');
             expect(card()).toHaveAttribute('data-task', 't2');
         };
-        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "I'll take a look" })); });
+        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "Take task" })); });
         const taskReads = reads.filter((q) => q.startsWith('intel_tasks')).length;
         await away();
         expect(reads.filter((q) => q.startsWith('intel_tasks')).length).toBe(taskReads);
-        expect(within(card()).getByText("You're on it")).toBeInTheDocument();
+        expect(within(card()).getByText("Assigned to you")).toBeInTheDocument();
         expect(within(card()).getByTestId('intel-task-leave')).toBeInTheDocument();
         await act(async () => { fireEvent.click(within(card()).getByTestId('intel-task-leave')); });
         await away();
-        expect(within(card()).getByRole('button', { name: "I'll take a look" })).toBeInTheDocument();
+        expect(within(card()).getByRole('button', { name: "Take task" })).toBeInTheDocument();
         expect(within(card()).queryByTestId('intel-task-leave')).toBeNull();
     });
 
@@ -143,10 +143,10 @@ describe('Take and leave answer on the card past page 1', () => {
         const card = () => screen.getByTestId('intel-task');
         expect(card()).toHaveAttribute('data-task', 't1');
         // The server read after the take still says nobody is on it (a new row object): that, not the held answer, is drawn.
-        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "I'll take a look" })); });
+        await act(async () => { fireEvent.click(within(card()).getByRole('button', { name: "Take task" })); });
         await act(async () => undefined);
-        expect(within(card()).getByRole('button', { name: "I'll take a look" })).toBeInTheDocument();
-        expect(within(card()).queryByText("You're on it")).toBeNull();
+        expect(within(card()).getByRole('button', { name: "Take task" })).toBeInTheDocument();
+        expect(within(card()).queryByText("Assigned to you")).toBeNull();
     });
 });
 
@@ -165,17 +165,17 @@ describe('No Pager beside a failed read', () => {
         h.read = pagedReads({ eyes2Fail: true });
         render(<CollectionPage onFile={vi.fn()} onPostTask={vi.fn()} />);
         await act(async () => undefined);
-        expect(screen.getByRole('navigation', { name: 'Asks for eyes pages' })).toBeInTheDocument();
-        await older('Asks for eyes pages');
+        expect(screen.getByRole('navigation', { name: 'Sighting request pages' })).toBeInTheDocument();
+        await older('Sighting request pages');
         expect(within(screen.getByTestId('intel-eyes')).getByText(/the next page/)).toBeInTheDocument();
-        expect(screen.queryByRole('navigation', { name: 'Asks for eyes pages' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Sighting request pages' })).toBeNull();
     });
 });
 
 const fillCard = (handle = 'Pirate_Pete') => {
     const card = screen.getByTestId('intel-sighting-card');
     fireEvent.change(within(card).getByTestId('intel-sighting-card-subject-handle'), { target: { value: handle } });
-    fireEvent.click(within(card).getByRole('radio', { name: 'Just sighted' }));
+    fireEvent.click(within(card).getByRole('radio', { name: 'Sighting' }));
     return card;
 };
 
@@ -201,7 +201,7 @@ describe('The sighting form', () => {
         expect(again.defaultPrevented).toBe(true);
         // A text box keeps its new line.
         const line = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-        act(() => { screen.getByRole('textbox', { name: 'Add a line' }).dispatchEvent(line); });
+        act(() => { screen.getByRole('textbox', { name: 'Add note' }).dispatchEvent(line); });
         expect(line.defaultPrevented).toBe(false);
     });
 
@@ -219,7 +219,7 @@ describe('The sighting form', () => {
 
         let card = await mountPage();
         expect(within(card).getByTestId('intel-sighting-card-subject-handle')).toHaveValue('Half_Typed');
-        expect(within(card).getByRole('radio', { name: 'Just sighted' })).toBeChecked();
+        expect(within(card).getByRole('radio', { name: 'Sighting' })).toBeChecked();
         // Filed, nothing is kept.
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-card-submit')); });
         expect(h.act).toHaveBeenCalledWith('intel:log_encounter', expect.objectContaining({ handle: 'Half_Typed' }));
@@ -251,7 +251,7 @@ describe('The sighting form', () => {
         const card = fillCard();
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-card-submit')); });
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-undo')); });
-        expect(within(card).getByTestId('intel-sighting-undo-refused')).toHaveTextContent("It was not taken back. Try again, or withdraw it from the subject's file.");
+        expect(within(card).getByTestId('intel-sighting-undo-refused')).toHaveTextContent("Not withdrawn. Try again, or withdraw it from the subject's file.");
         expect(within(card).getByTestId('intel-sighting-undo')).toHaveTextContent('Try again');
         act(() => { vi.advanceTimersByTime(SIGHTING_RECEIPT_MS * 2); });
         expect(within(card).getByTestId('intel-sighting-receipt')).toBeInTheDocument();
@@ -272,6 +272,6 @@ describe('The sighting form', () => {
         const card = fillCard();
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-card-submit')); });
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-undo')); });
-        expect(within(card).getByTestId('intel-sighting-undo-refused').textContent).toBe('It was not taken back. Try again.');
+        expect(within(card).getByTestId('intel-sighting-undo-refused').textContent).toBe('Not withdrawn. Try again.');
     });
 });

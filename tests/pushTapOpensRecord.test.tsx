@@ -190,7 +190,7 @@ describe('Home while the boot address is followed', () => {
         expect(h.rpc).not.toHaveBeenCalled();
         expect(h.getOperation).not.toHaveBeenCalled();
         expect(member['operation-detail'].preload).not.toHaveBeenCalled();
-        expect(h.addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.anything());
+        expect(h.addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.anything());
     });
 
     it('a case or a judgment is held for by the rule it opens by, though the viewer may not open Government itself', async () => {
@@ -437,13 +437,13 @@ describe('an operation the address names', () => {
 // second request only where it could say something else. Each row: what the first read answers, who asks, and what is sent and drawn.
 describe('an operation the read does not give', () => {
     const url = `/?view=operation-detail&operation=${OP1}`;
-    const MISSING = 'It may no longer exist, or it is outside what you can see.';
-    const NO_ANSWER = 'The server did not answer. Try the link again.';
+    const MISSING = "Not found, or you don't have access.";
+    const NO_ANSWER = 'The server did not respond. Try again.';
     const refusal = (status: number, message: string, code?: string) => Object.assign(new Error(message), { status, ...(code ? { code, body: { message, code } } : {}) });
     const GONE = () => refusal(404, 'Operation not found or access denied.', 'OP_NOT_FOUND');
     const landedOnTheCentre = (words: string) => {
         expect([text('view'), text('held'), here()]).toEqual(['operations', 'none', '/?view=operations']);
-        expect(h.addToast.mock.calls).toEqual([['That operation could not be opened', expect.anything(), '', expect.objectContaining({ description: words })]]);
+        expect(h.addToast.mock.calls).toEqual([["Couldn't open operation", expect.anything(), '', expect.objectContaining({ description: words })]]);
         expect(h.homeMounts).toBe(0);
         expect(peekHandedRead(OP1)).toBeNull();
     };
@@ -672,7 +672,7 @@ describe('a request the address names', () => {
         render(<App />);
         await tick();
         expect(text('view')).toBe('requests');
-        expect(h.addToast).toHaveBeenCalledWith('That request could not be opened', expect.anything(), '', expect.objectContaining({ description: 'It may no longer exist, or it is outside what you can see.' }));
+        expect(h.addToast).toHaveBeenCalledWith("Couldn't open request", expect.anything(), '', expect.objectContaining({ description: "Not found, or you don't have access." }));
         cleanup();
 
         h.addToast.mockReset();
@@ -681,7 +681,7 @@ describe('a request the address names', () => {
         render(<App />);
         await tick();
         expect(text('view')).toBe('requests');
-        expect(h.addToast).toHaveBeenCalledWith('That request could not be opened', expect.anything(), '', expect.objectContaining({ description: 'The server did not answer. Try the link again.' }));
+        expect(h.addToast).toHaveBeenCalledWith("Couldn't open request", expect.anything(), '', expect.objectContaining({ description: 'The server did not respond. Try again.' }));
         cleanup();
 
         h.readEntityNow.mockResolvedValue({ id: SR });

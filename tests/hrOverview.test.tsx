@@ -5,11 +5,11 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/rea
 // =============================================================================
 // HR's overview is never a lone row in an empty frame
 // =============================================================================
-// What stayed, for a member without HR permissions, was ONE full-width "My record" row in the main
-// column and the quick options in a 320 px aside: a half-empty page. The avatar menu owns "My
-// record"; a plain member's Overview is the asks, full width. The overview is the v15 body People
-// Ops mounts at Needs you (an HR reader's), so it is rendered on its own here, and the hub's other
-// rules are held on People Ops (PeopleOpsView).
+// What stayed, for a member without HR permissions, was ONE full-width "My record" row in the main column
+// and the quick options in a 320 px aside: a half-empty page. The avatar menu owns "My record"; a plain
+// member's Overview is the asks, full width. The overview is the v15 body People Ops mounts at Action
+// required (an HR reader's), so it is rendered on its own here, and the hub's other rules are held on
+// People Ops (PeopleOpsView).
 
 const h = vi.hoisted(() => ({
     fmt: Object.assign((iso: string) => iso, { prefs: { timezone: 'UTC', dateFormat: 'iso_24h' } }),
@@ -46,7 +46,7 @@ vi.mock('../contexts/ModalRegistryContext', () => ({ useModalRegistry: () => ({ 
 // The tracker and the gazette are not under test here: stand-ins show which page People Ops opened.
 vi.mock('../components/views/peopleOps/onboarding/OnboardingPage', () => ({ default: () => <div data-testid="probation-tracker" /> }));
 vi.mock('../components/views/peopleOps/openings/OpeningsPage', () => ({ default: () => <div data-testid="gazette" /> }));
-// Needs you is its own page over people_needs_you (the v15 command centre came off the landing).
+// Action required is its own page over people_needs_you (the v15 command centre came off the landing).
 vi.mock('../components/views/peopleOps/needsYou/NeedsYouPage', () => ({ default: () => <div data-testid="needs-you" /> }));
 vi.mock('../components/views/peopleOps/peopleOpsClient', async (orig) => ({
     ...(await orig<typeof import('../components/views/peopleOps/peopleOpsClient')>()),
@@ -71,10 +71,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-// v15's HR Overview body (OverviewTab) is deleted: its command centre is Needs you, its asks the record's Requests tab
+// v15's HR Overview body (OverviewTab) is deleted: its command centre is Action required, its asks the record's Requests tab
 // (transfer, clearance, applications) and Openings (the gazette).
-describe('People Ops lands an HR reader on Needs you', () => {
-    it('an HR reader opens on Needs you', () => {
+describe('People Ops lands an HR reader on Action required', () => {
+    it('an HR reader opens on Action required', () => {
         h.permissions = new Set(['hr:view', 'hr:recruiter']);
         render(<PeopleOpsView />);
         expect(screen.getByTestId('needs-you')).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('People Ops lands an HR reader on Needs you', () => {
         h.tab = 'templates';
         render(<PeopleOpsView />);
         const moved = screen.getByTestId('protocols-moved');
-        expect(moved).toHaveTextContent('Interview protocols are set up in Admin console › People › Interview protocols.');
+        expect(moved).toHaveTextContent('Interview protocols are in Admin console › People › Interview protocols.');
         fireEvent.click(within(moved).getByRole('button', { name: 'Open Interview protocols' }));
         expect(h.openConsole).toHaveBeenCalledWith('people.protocols');
     });

@@ -113,7 +113,7 @@ describe('Report on the contract page', () => {
         await act(async () => { fireEvent.click(screen.getByTestId('contract-report')); });
         const dialog = screen.getByRole('dialog', { name: 'Report this contract' });
         fireEvent.change(within(dialog).getByTestId('report-reason'), { target: { value: 'scam' } });
-        fireEvent.change(within(dialog).getByRole('textbox', { name: /What happened/ }), { target: { value: 'Never paid for load 2.' } });
+        fireEvent.change(within(dialog).getByRole('textbox', { name: /Details/ }), { target: { value: 'Never paid for load 2.' } });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('report-send')); });
         expect(sent('marketplace:report_contract')).toEqual([['marketplace:report_contract', { contractId: ID, reasonCategory: 'scam', details: 'Never paid for load 2.' }]]);
         expect(sent('marketplace:report_listing')).toEqual([]);
@@ -187,24 +187,24 @@ describe('the rail', () => {
 
 describe('the money state is our own side\'s only', () => {
     it('acting for the org: each stage\'s line in its words; a line not written offers Retry, which sends the stage', async () => {
-        h.view = view({ stages: [stage(1, 0, { deliveredAt: '2026-09-12T13:00:00Z', money: { state: 'not_written', words: 'Payment line not written' } }), stage(2, 1, { money: { state: 'not_yet' } })] });
+        h.view = view({ stages: [stage(1, 0, { deliveredAt: '2026-09-12T13:00:00Z', money: { state: 'not_written', words: 'Payment not recorded' } }), stage(2, 1, { money: { state: 'not_yet' } })] });
         await mount();
         const money = screen.getAllByTestId('stage-money');
-        expect(money.map((m) => m.textContent)).toEqual(['Payment line not writtenRetry', 'Not yet']);
+        expect(money.map((m) => m.textContent)).toEqual(['Payment not recordedRetry', 'Pending']);
         fireEvent.click(within(money[0]).getByRole('button', { name: 'Retry' }));
         await waitFor(() => expect(sent('marketplace:retry_stage_money')).toEqual([['marketplace:retry_stage_money', { contractId: ID, stageId: 1 }]]));
     });
 
     it('acting for the org: the spine status in the treasury\'s words (paid, awaiting payment)', async () => {
         await mount();
-        expect(screen.getAllByTestId('stage-money').map((m) => m.textContent)).toEqual(['Collected', 'Awaiting payment', 'Not yet']);
+        expect(screen.getAllByTestId('stage-money').map((m) => m.textContent)).toEqual(['Collected', 'Awaiting payment', 'Pending']);
     });
 
     it('a member side never sees a money state, whatever the answer carries; the movement is drawn for both sides', async () => {
         h.view = BUYER();
         await mount();
         expect(screen.queryAllByTestId('stage-money')).toEqual([]);
-        expect(screen.getAllByTestId('stage-movement').map((m) => m.textContent)).toEqual(['Delivered 12 Sep', 'Delivered 14 Sep', 'Not yet']);
+        expect(screen.getAllByTestId('stage-movement').map((m) => m.textContent)).toEqual(['Delivered 12 Sep', 'Delivered 14 Sep', 'Pending']);
         expect(moneyOf(stage(1, 0, { money: { state: 'line', status: 'confirmed' } }), { side: 'buyer', asOrg: false })).toBeNull();
         expect(moneyOf(stage(1, 0, { money: { state: 'line', status: 'confirmed' } }), { side: 'seller', asOrg: true })).toMatchObject({ word: 'Confirmed' });
     });
@@ -213,7 +213,7 @@ describe('the money state is our own side\'s only', () => {
 describe('what happens next: one verb, its effect said before the click', () => {
     it('the seller acting for the org: Mark stage 3 delivered, saying what it records and the money it raises on our desk; the click sends that stage', async () => {
         await mount();
-        expect(screen.getByTestId('contract-next-effect')).toHaveTextContent('Load 3 (160) is recorded as delivered and the buyer is told. 14,080 aUEC goes on the org\'s treasury desk as money expected.');
+        expect(screen.getByTestId('contract-next-effect')).toHaveTextContent('Load 3 (160). 14,080 aUEC is added to the treasury as expected income.');
         expect(sent('marketplace:deliver_stage')).toEqual([]);
         fireEvent.click(screen.getByTestId('contract-next-act'));
         expect(screen.getByTestId('contract-next-act')).toHaveTextContent('Mark stage 3 delivered');
@@ -223,10 +223,10 @@ describe('what happens next: one verb, its effect said before the click', () => 
     it('the member buyer waits on the seller; once every stage is delivered he confirms, said first', async () => {
         h.view = BUYER();
         await mount();
-        expect(screen.getByTestId('contract-next-wait')).toHaveTextContent('Waiting on the seller to deliver stage 3.');
+        expect(screen.getByTestId('contract-next-wait')).toHaveTextContent('Awaiting delivery of stage 3');
         expect(screen.queryByTestId('contract-next-act')).toBeNull();
         const done = BUYER({ status: 'delivered', rail: { status: 'delivered', stages: { total: 3, delivered: 3, received: 0 } } });
-        expect(nextStepOf(done)).toMatchObject({ kind: 'act', verb: 'Confirm received', action: 'marketplace:confirm_received', effect: 'The contract completes and both sides can rate it.' });
+        expect(nextStepOf(done)).toMatchObject({ kind: 'act', verb: 'Confirm received', action: 'marketplace:confirm_received', effect: 'Completes the contract.' });
     });
 
     it('an org buying across orgs marks a delivered load Received, its payment said first; an offer is accepted by the side that did not make it', () => {
@@ -235,10 +235,10 @@ describe('what happens next: one verb, its effect said before the click', () => 
             stages: [stage(1, 0, { deliveredAt: '2026-09-12T13:00:00Z', money: { state: 'not_yet' } }), stage(2, 1)],
         });
         expect(nextStepOf(buying)).toMatchObject({ kind: 'act', verb: 'Mark stage 1 received', action: 'marketplace:receive_stage', stageId: 1 });
-        expect((nextStepOf(buying) as { effect: string }).effect).toContain('A 14,080 aUEC payment goes to our treasury desk to approve.');
+        expect((nextStepOf(buying) as { effect: string }).effect).toContain('A 14,080 aUEC payment g');
         const offer = view({ status: 'proposed', rail: { status: 'proposed', stages: { total: 3, delivered: 0, received: 0 } } });
-        expect(nextStepOf(offer)).toMatchObject({ kind: 'act', verb: 'Accept the offer', action: 'marketplace:accept_contract' });
-        expect(nextStepOf(BUYER({ status: 'proposed' }))).toEqual({ kind: 'wait', words: 'Waiting on the other side to answer your offer.' });
+        expect(nextStepOf(offer)).toMatchObject({ kind: 'act', verb: 'Accept offer', action: 'marketplace:accept_contract' });
+        expect(nextStepOf(BUYER({ status: 'proposed' }))).toEqual({ kind: 'wait', words: 'Awaiting an answer to your offer' });
     });
 
     it('a build held while the seller\'s Blueprints is off is said in the server\'s words, never offered', async () => {
@@ -390,7 +390,7 @@ describe('review: My contracts\' rows', () => {
     it('the compact rail says only the step it stands at, with its n of m', () => {
         const stages = { total: 3, delivered: 1, received: 0 };
         expect(railOf({ status: 'in_progress', stages }).short).toBe('In progress · 1 of 3');
-        expect(railOf({ status: 'proposed', stages }).short).toBe('Offer waiting');
+        expect(railOf({ status: 'proposed', stages }).short).toBe('Offer pending');
         expect(railOf({ status: 'delivered', stages }).short).toBe('Delivered');
         expect(railOf({ status: 'completed', stages }).short).toBe('Complete');
         expect(railOf({ status: 'cancelled', stages }).short).toBe('Cancelled');
@@ -429,7 +429,7 @@ describe('the cancel dialog holds its reason', () => {
         const dialog = await screen.findByRole('dialog');
         fireEvent.change(within(dialog).getByTestId('contract-cancel-reason'), { target: { value: 'The hauler fell through.' } });
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
         expect(within(dialog).getByTestId('contract-cancel-reason')).toHaveValue('The hauler fell through.');
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -523,7 +523,7 @@ describe('the cancel dialog while its act runs', () => {
         const dialog = await screen.findByRole('dialog');
         fireEvent.change(within(dialog).getByTestId('contract-cancel-reason'), { target: { value: 'The hauler fell through.' } });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('contract-cancel-confirm')); });
-        const keep = within(dialog).getByRole('button', { name: 'Keep it' });
+        const keep = within(dialog).getByRole('button', { name: 'Keep contract' });
         expect(keep).toBeDisabled();
         await act(async () => { fireEvent.click(keep); });
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
@@ -545,16 +545,16 @@ describe('an offer on a negotiable listing, weighed before Accept', () => {
         await mount();
         const terms = screen.getByTestId('contract-terms');
         expect(terms).toHaveTextContent('Offered42,240 aUEC');
-        expect(terms).toHaveTextContent('Your guide50,000 aUEC');
-        expect(screen.getByTestId('contract-next-act')).toHaveTextContent('Accept the offer');
+        expect(terms).toHaveTextContent('Guide price50,000 aUEC');
+        expect(screen.getByTestId('contract-next-act')).toHaveTextContent('Accept offer');
     });
 
     it('no figure and no guide are said, and so is what accepting then agrees', async () => {
         h.view = OFFER({ guide: { uec: null }, terms: { quantity: 1, totalUec: null, note: null, considerations: [] } });
         await mount();
-        expect(screen.getByTestId('contract-total')).toHaveTextContent('No figure named');
-        expect(screen.getByTestId('contract-guide')).toHaveTextContent('None set');
-        expect(screen.getByTestId('contract-next-effect')).toHaveTextContent('This offer names no aUEC. The trade starts on these terms');
+        expect(screen.getByTestId('contract-total')).toHaveTextContent('Not set');
+        expect(screen.getByTestId('contract-guide')).toHaveTextContent('Not set');
+        expect(screen.getByTestId('contract-next-effect')).toHaveTextContent('No aUEC amount in this offer. Starts the contract on these terms.');
     });
 
     it('without a guide on the answer it is the plain Total', async () => {

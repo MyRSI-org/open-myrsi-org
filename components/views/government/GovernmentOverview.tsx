@@ -3,7 +3,7 @@ import { useAuth, useFormatDate } from '../../../contexts/AuthContext';
 import { useGovernment } from '../../../contexts/GovernmentContext';
 import { useNavActions } from '../../../contexts/useNavActions';
 import { useNow } from '../../../hooks/useNow';
-import { governmentTypeLabel } from '../../../lib/governmentTemplates';
+import { shownGovernment } from '../../../lib/governmentTemplates';
 import type { GovBlock, GovDecided, GovOverview, GovOwedVote } from '../../../lib/governmentReads';
 import { ActionButton, FigureCard, MonoLabel } from '../../shared/ui';
 import { cx } from '../../shared/ui/surface/cx';
@@ -63,12 +63,12 @@ export default function GovernmentOverview({ onOpen, constitution }: GovernmentO
     const day = useCallback((iso: string) => fmt.date(iso), [fmt]);
 
     if (state.status === 'loading' || state.status === 'gone') {
-        return <BlockSkeleton rows={9} label="Loading the government" className="py-2" />;
+        return <BlockSkeleton rows={9} label="Loading government" className="py-2" />;
     }
     if (state.status === 'error') {
         return (
             <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="overview-unavailable">
-                <Unavailable words="The government couldn't be read." onRetry={() => { void reload(); }} />
+                <Unavailable words="Couldn't load government" onRetry={() => { void reload(); }} />
             </div>
         );
     }
@@ -116,14 +116,14 @@ export default function GovernmentOverview({ onOpen, constitution }: GovernmentO
                         />
                     </div>
                 </div>
-                <aside className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5" aria-label="On the floor and decided">
+                <aside className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5" aria-label="Activity">
                     <div className="order-2 min-w-0"><Floor overview={o} onOpen={onOpen} /></div>
                     <div className="order-4 min-w-0"><Decided decided={o.decided} day={day} onOpen={onOpen} /></div>
                     {opening && (
                         <section className="order-5 rounded-xl border border-line bg-panel px-4 py-4" data-testid="gov-founding">
-                            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">The founding document</MonoLabel>
+                            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Constitution</MonoLabel>
                             <p className="mt-2 font-serif text-[16px] leading-[1.45] text-ink">{`“${opening}”`}</p>
-                            <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={() => onOpen({ page: 'constitution', record: null })}>Read the constitution</ActionButton>
+                            <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={() => onOpen({ page: 'constitution', record: null })}>View constitution</ActionButton>
                         </section>
                     )}
                 </aside>
@@ -145,13 +145,14 @@ export default function GovernmentOverview({ onOpen, constitution }: GovernmentO
 }
 
 function Identity({ government: g, day }: { government: { name: string | null; description: string | null; type: string | null; foundedAt: string | null } | null; day: (iso: string) => string }) {
-    if (!g || (!g.name && !g.description && !g.foundedAt)) return null;
-    const facts = [g.type ? governmentTypeLabel(g.type) : null, g.foundedAt ? `Founded ${day(g.foundedAt)}` : null].filter(Boolean).join(' · ');
+    const own = shownGovernment(g);
+    if (!g || (!own.name && !own.type && !own.description && !g.foundedAt)) return null;
+    const facts = [own.type, g.foundedAt ? `Founded ${day(g.foundedAt)}` : null].filter(Boolean).join(' · ');
     return (
-        <div data-testid="government-identity">
-            {g.name && <h2 className="text-[19px] font-semibold leading-tight text-ink">{g.name}</h2>}
-            {facts && <p className="mt-1 text-[12.5px] text-mute">{facts}</p>}
-            {g.description && <p className="mt-1.5 max-w-2xl text-[13.5px] leading-[1.5] text-ink-2">{g.description}</p>}
+        <div className="flex flex-col gap-1" data-testid="government-identity">
+            {own.name && <h2 className="text-[19px] font-semibold leading-tight text-ink">{own.name}</h2>}
+            {facts && <p className="text-[12.5px] text-mute">{facts}</p>}
+            {own.description && <p className="max-w-2xl text-[13.5px] leading-[1.5] text-ink-2">{own.description}</p>}
         </div>
     );
 }
@@ -168,7 +169,7 @@ function Attention({ rows, unread, cut, onOpen, onAct }: {
         <section className="overflow-hidden rounded-xl border border-warn/35 bg-warn/5" aria-labelledby="gov-attention" data-testid="gov-attention">
             <h3 id="gov-attention" className="flex items-center gap-2 border-b border-warn/25 px-4 py-2.5 text-[13px] font-semibold text-warn">
                 <i className="fa-solid fa-hand text-[12px]" aria-hidden="true" />
-                <span>{"Needs the government's attention"}</span>
+                <span>Action required</span>
                 {rows.length > 0 && <span className="ml-auto rounded-full bg-warn/(--sf-second-wash) px-2 py-0.5 text-[11px] font-semibold tabular-nums" data-testid="gov-attention-count">{rows.length}</span>}
             </h3>
             {rows.length > 0 && (
@@ -200,8 +201,8 @@ function Attention({ rows, unread, cut, onOpen, onAct }: {
             )}
             {(unread.length > 0 || cut) && (
                 <div className="border-t border-warn/25 px-4 py-2.5">
-                    {unread.length > 0 && <Unavailable words={`Couldn't check the ${listWords(unread)}.`} data-testid="gov-attention-unread" />}
-                    {cut && <p className="text-[12px] text-mute">Only the first of each kind are listed. Some may be missing.</p>}
+                    {unread.length > 0 && <Unavailable words={`Couldn't load ${listWords(unread)}`} data-testid="gov-attention-unread" />}
+                    {cut && <p className="text-[12px] text-mute">List incomplete</p>}
                 </div>
             )}
         </section>
@@ -220,11 +221,11 @@ function YourVotes({ nowMs, onOpen }: { nowMs: number; onOpen: (t: GovTarget) =>
         <section className="overflow-hidden rounded-xl border border-line bg-panel" aria-labelledby="gov-your-votes" data-testid="gov-your-votes">
             <div className="flex items-baseline justify-between gap-3 border-b border-line-2 px-4 py-2.5">
                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-your-votes">Your votes</MonoLabel>
-                {votes && votes.length > 0 && <span className="text-[12px] text-mute tabular-nums" data-testid="gov-your-votes-count">{`${votes.length.toLocaleString('en-GB')} waiting`}</span>}
+                {votes && votes.length > 0 && <span className="text-[12px] text-mute tabular-nums" data-testid="gov-your-votes-count">{`${votes.length.toLocaleString('en-GB')} pending`}</span>}
             </div>
-            {state.status === 'loading' && <BlockSkeleton rows={2} label="Checking your votes" className="px-4 py-3" />}
-            {failed && <div className="px-4 py-3"><Unavailable words="Couldn't check your votes." onRetry={() => { void reload(); }} data-testid="gov-your-votes-unread" /></div>}
-            {votes && votes.length === 0 && <p className="px-4 py-3 text-[13px] text-mute" data-testid="gov-your-votes-none">Nothing is waiting for your vote.</p>}
+            {state.status === 'loading' && <BlockSkeleton rows={2} label="Loading votes" className="px-4 py-3" />}
+            {failed && <div className="px-4 py-3"><Unavailable words="Couldn't load votes" onRetry={() => { void reload(); }} data-testid="gov-your-votes-unread" /></div>}
+            {votes && votes.length === 0 && <p className="px-4 py-3 text-[13px] text-mute" data-testid="gov-your-votes-none">No pending votes</p>}
             {votes && votes.length > 0 && (
                 <ul className="divide-y divide-line-2">
                     {votes.map((v, i) => (
@@ -274,14 +275,14 @@ function Structure({ overview, nowMs, day, onOpenOffice, onSetUp }: {
     return (
         <section aria-labelledby="gov-structure" className="flex flex-col gap-3" data-testid="gov-structure">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-structure">The structure</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-structure">Offices</MonoLabel>
                 {s.state === 'ok' && <span className="text-[12px] text-mute" data-testid="gov-structure-facts">{structureFacts(s.data)}</span>}
             </div>
             {s.state !== 'ok' ? (
-                <div className="rounded-xl border border-line bg-panel px-4 py-3"><Unavailable words="Couldn't check the offices and who holds them." /></div>
+                <div className="rounded-xl border border-line bg-panel px-4 py-3"><Unavailable words="Couldn't load offices" /></div>
             ) : s.data.branches.length === 0 && s.data.unbranched.length === 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3" data-testid="gov-structure-empty">
-                    <p className="text-[13px] text-mute">No offices are set up.</p>
+                <div className="flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3" data-testid="gov-structure-empty">
+                    <p className="text-[13px] text-mute">No offices</p>
                     {onSetUp && (
                         <ActionButton variant="primary" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />} onClick={onSetUp} data-testid="gov-set-up">
                             Set up offices
@@ -310,18 +311,18 @@ function Floor({ overview, onOpen }: { overview: GovOverview; onOpen: (t: GovTar
     const figure = (b: GovBlock<number>, label: string, sub: string, target: GovTarget, testId: string, i: number, focal = false) => (
         b.state === 'ok'
             ? <FigureCard label={label} count={b.data} sub={sub} tone={focal && b.data > 0 ? 'accent' : 'neutral'} focal={focal} onSelect={() => onOpen(target)} className={compact} style={stagger(i)} data-testid={testId} />
-            : <FigureCard label={label} figure={<span className="text-[13px] font-semibold text-mute">{"Couldn't check"}</span>} sub={sub} onSelect={() => onOpen(target)} className={compact} style={stagger(i)} data-testid={testId} />
+            : <FigureCard label={label} figure={<span className="text-[13px] font-semibold text-mute">{"Not loaded"}</span>} sub={sub} onSelect={() => onOpen(target)} className={compact} style={stagger(i)} data-testid={testId} />
     );
     // The cases being heard that this viewer may read, only while Justice is on (a failed read says so, never 0).
     const cases = floorCasesOf(overview);
     return (
         <section aria-labelledby="gov-floor" className="flex flex-col gap-2.5" data-testid="gov-floor">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-floor">On the floor</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-floor">In progress</MonoLabel>
             <div className={cx('grid gap-2.5 xl:grid-cols-1', cases ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
-                {figure(overview.floor.bills, 'Bills', stalled ? `In passage · ${stalled} stalled` : 'In passage', { page: 'bills', record: null }, 'floor-bills', 0, true)}
-                {figure(overview.floor.motions, 'Motions', 'Raised or at the vote', { page: 'motions', record: null }, 'floor-motions', 1)}
+                {figure(overview.floor.bills, 'Bills', stalled ? `Open · ${stalled} stalled` : 'Open', { page: 'bills', record: null }, 'floor-bills', 0, true)}
+                {figure(overview.floor.motions, 'Motions', 'Open', { page: 'motions', record: null }, 'floor-motions', 1)}
                 {figure(overview.floor.orders, 'Orders', 'In force', { page: 'orders', record: null }, 'floor-orders', 2)}
-                {cases && figure(cases, 'Open cases', 'Being heard', { page: 'cases', record: null }, 'floor-cases', 3)}
+                {cases && figure(cases, 'Open cases', 'Hearing', { page: 'cases', record: null }, 'floor-cases', 3)}
             </div>
         </section>
     );
@@ -330,11 +331,11 @@ function Floor({ overview, onOpen }: { overview: GovOverview; onOpen: (t: GovTar
 function Decided({ decided, day, onOpen }: { decided: GovBlock<GovDecided[]>; day: (iso: string) => string; onOpen: (t: GovTarget) => void }) {
     return (
         <section aria-labelledby="gov-decided" className="flex flex-col gap-2" data-testid="gov-decided">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-decided">Recently decided</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id="gov-decided">Recent decisions</MonoLabel>
             {decided.state !== 'ok' ? (
-                <Unavailable words="Couldn't check what was decided." />
+                <Unavailable words="Couldn't load recent decisions" />
             ) : decided.data.length === 0 ? (
-                <p className="text-[13px] text-mute">Nothing has been decided yet.</p>
+                <p className="text-[13px] text-mute">No decisions</p>
             ) : (
                 <ul className="flex flex-col">
                     {decided.data.map((d, i) => {

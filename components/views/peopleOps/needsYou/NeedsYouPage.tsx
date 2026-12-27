@@ -107,7 +107,7 @@ function TransferRow({ item, t, answer, onOpen }: {
         const words = which === 'declined' ? reason.trim() : losing ? comments.trim() : undefined;
         answer(t.caseId, t.facts.stage, which, words)
             .then(() => { setDone(which); setForm(null); })
-            .catch((err: unknown) => setRefusal(wordsOf(err, "That answer wasn't sent. Try again.")))
+            .catch((err: unknown) => setRefusal(wordsOf(err, "Answer not sent. Try again.")))
             .finally(() => setBusy(null));
     };
     return (
@@ -146,7 +146,7 @@ function TransferRow({ item, t, answer, onOpen }: {
                         {/* The losing stage endorses with comments (a form, as Decline's); the gaining stage in one press. */}
                         <ActionButton size="sm" variant="primary" className="max-md:min-h-11" loading={busy === 'endorse'} disabled={busy !== null}
                             onClick={() => { if (losing) { setRefusal(null); setForm('endorse'); } else send('approved'); }}
-                            aria-label={`Endorse the transfer: ${item.subject}`} data-transfer-act="endorse">
+                            aria-label={`Endorse transfer: ${item.subject}`} data-transfer-act="endorse">
                             Endorse transfer
                         </ActionButton>
                         <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" disabled={busy !== null}
@@ -157,7 +157,7 @@ function TransferRow({ item, t, answer, onOpen }: {
                 )}
                 {form === null && t.open !== null && (
                     <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => onOpen(t.open as string)}
-                        aria-label={`Open the case: ${item.subject}`} data-transfer-act="open">
+                        aria-label={`View case: ${item.subject}`} data-transfer-act="open">
                         Open
                     </ActionButton>
                 )}
@@ -203,7 +203,7 @@ function SponsorRow({ item, s, acts, onOpen }: { item: NeedsYouItem; s: SponsorA
                     <SponsorAnswer caseId={s.caseId} act={acts.act} onToast={acts.onToast} onAnswered={acts.onAnswered} compact />
                     {s.open !== null && (
                         <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => onOpen(s.open as string)}
-                            aria-label={`Open the application: ${item.subject}`} data-sponsor-act="open">
+                            aria-label={`View application: ${item.subject}`} data-sponsor-act="open">
                             Open
                         </ActionButton>
                     )}
@@ -233,15 +233,15 @@ function ClearanceGrantRow({ item, c, acts, onVerb, busy }: { item: NeedsYouItem
                 const data = answerDataOf(answer) as { wrote?: unknown } | null;
                 const wrote = data?.wrote === 'held' ? 'held' : 'set';
                 setDone(wrote);
-                acts.onToast?.(wrote === 'held' ? 'Closed. They already hold it.' : 'Clearance set.', 'success');
+                acts.onToast?.(wrote === 'held' ? 'Closed. Already held.' : 'Clearance set.', 'success');
                 requestInboxRefresh();
                 acts.onAnswered();
             },
-            (err: unknown) => setRefusal(wordsOf(err, "That clearance wasn't set. Try again.")),
+            (err: unknown) => setRefusal(wordsOf(err, "Clearance not set. Try again.")),
         ).finally(() => setSending(false));
     };
     const line = g.level === null ? CLEARANCE_LEVEL_UNKNOWN
-        : `${g.held ? `They already hold ${g.level.name}.` : `Their vetting granted ${g.level.name}.`}${g.mayGrant ? '' : ` ${CLEARANCE_ABOVE_YOURS}`}`;
+        : `${g.held ? `Already holds ${g.level.name}.` : `Vetting granted ${g.level.name}.`}${g.mayGrant ? '' : ` ${CLEARANCE_ABOVE_YOURS}`}`;
     return (
         <li data-needs-you-row={item.key} data-kind={item.kind} data-clearance-grant="" className="border-b border-line-2 px-4 py-3 last:border-b-0">
             <div className="flex flex-wrap items-start gap-3">
@@ -397,8 +397,8 @@ export default function NeedsYouPage({ status, read, now, canClaim, officers, ca
         return { ...m, yours: m.yours.map(drop) };
     }, [read, now, canClaim, canGive, canOpenCase, canOpenInterviews, owedActs]);
 
-    if (status === 'error' && !model) return <ReadFailed what="what needs you" onRetry={onRetry} />;
-    if (!model) return <SkeletonRows rows={5} bar="h-14 rounded-lg" label="Reading what needs you" delay={SKELETON_DELAY_MS} className="py-10" data-needs-you-loading="" />;
+    if (status === 'error' && !model) return <ReadFailed what="required actions" onRetry={onRetry} />;
+    if (!model) return <SkeletonRows rows={5} bar="h-14 rounded-lg" label="Loading required actions" delay={SKELETON_DELAY_MS} className="py-10" data-needs-you-loading="" />;
 
     const kinds = kindCounts(model);
     const narrow = (items: readonly NeedsYouItem[]) => (kind === 'all' ? items : items.filter((i) => !i.withheld && i.kind === kind));
@@ -427,7 +427,7 @@ export default function NeedsYouPage({ status, read, now, canClaim, officers, ca
             <div className="flex min-w-0 flex-col gap-4">
                 {kinds.length > 1 && (
                     <FilterBar
-                        label="Filter what needs you"
+                        label="Filter required actions"
                         quick={{
                             label: 'Filter by kind',
                             options: [{ key: 'all', label: 'All', count: total }, ...kinds.map((k) => ({ key: k.kind, label: NEEDS_YOU_KIND_WORDS[k.kind], count: k.count }))],
@@ -439,9 +439,9 @@ export default function NeedsYouPage({ status, read, now, canClaim, officers, ca
                         onClearAll={() => setKind('all')}
                     />
                 )}
-                {status === 'error' && <ReadFailed what="the latest" words="Couldn't refresh. This is what was read last." onRetry={onRetry} />}
+                {status === 'error' && <ReadFailed what="latest" words="Couldn't refresh. Showing the last loaded data." onRetry={onRetry} />}
                 <Band id="yours" title="Yours" count={yours.length} floor={model.yoursFloor && kind === 'all'} unsure={model.yoursUnsure} note="Oldest first" items={yours}
-                    empty="Nothing waits on you." onVerb={onVerb} busyKey={busyKey} sizeKey="people-needs-you" tone="accent" answerTransfer={answerTransfer} owedActs={owedActs} onOpenCase={onOpenCase} />
+                    empty="No action required" onVerb={onVerb} busyKey={busyKey} sizeKey="people-needs-you" tone="accent" answerTransfer={answerTransfer} owedActs={owedActs} onOpenCase={onOpenCase} />
                 {unclaimed && (solo && !showUnclaimed ? (
                     <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel px-4 py-2.5" data-unclaimed-collapsed="">
                         <MonoLabel size="sm" tone="warn" weight="bold">{`Unclaimed · ${unclaimed.length.toLocaleString('en-GB')}${model.unclaimedFloor ? '+' : ''}`}</MonoLabel>
@@ -449,8 +449,8 @@ export default function NeedsYouPage({ status, read, now, canClaim, officers, ca
                     </div>
                 ) : (
                     <Band id="unclaimed" title="Unclaimed" count={unclaimed.length} floor={model.unclaimedFloor && kind === 'all'} unsure={model.unclaimedUnsure}
-                        note={canClaim ? 'Claim to take it on · red past the SLA' : 'Red past the SLA'} items={unclaimed}
-                        empty="Nothing unclaimed." onVerb={onVerb} busyKey={busyKey} sizeKey="people-unclaimed" tone="warn" onOpenCase={onOpenCase}
+                        note="Red: past the SLA" items={unclaimed}
+                        empty="No unclaimed work" onVerb={onVerb} busyKey={busyKey} sizeKey="people-unclaimed" tone="warn" onOpenCase={onOpenCase}
                         under={(it) => {
                             const v = it.verb;
                             if (!give || giving !== it.key || v?.kind !== 'give') return null;
@@ -469,7 +469,7 @@ export default function NeedsYouPage({ status, read, now, canClaim, officers, ca
             )}
             {read?.month && (
                 <aside aria-labelledby="needs-you-month" className="h-fit min-w-0 rounded-xl border border-line bg-panel px-4 py-3.5" data-needs-you-month="">
-                    <MonoLabel as="h3" id="needs-you-month" size="sm" tone="ink" weight="bold" className="mb-3">The org, this month</MonoLabel>
+                    <MonoLabel as="h3" id="needs-you-month" size="sm" tone="ink" weight="bold" className="mb-3">This month</MonoLabel>
                     <Tally items={[
                         { key: 'opened', label: 'Cases opened', value: read.month.opened },
                         { key: 'decided', label: 'Cases decided', value: read.month.decided },

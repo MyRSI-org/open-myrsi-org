@@ -72,7 +72,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 const meta = { cap: 50, returned: 0, saturated: false, oldestIncludedAt: null };
 
 const record = (over: Partial<IntelRecordRow> = {}): IntelRecordRow => ({
-    id: REC, subjectId: SUBJ, kind: 'report', origin: 'local', state: 'unverified', sureness: 'first_hand', level: 0, markers: [], summary: 'Interdicted us at the L1 marker.',
+    id: REC, subjectId: SUBJ, kind: 'report', origin: 'local', state: 'unverified', sureness: 'first_hand', level: 0, markers: [], summary: 'Interdiction at the L1 marker.',
     tags: [], evidenceUrls: [], place: null, occurredAt: iso(3_600_000), createdAt: iso(3_600_000), filer: { id: 7, name: 'Rin Calloway', avatarUrl: null },
     sourceLabel: null, own: true, acceptedAt: null, acceptedBy: null, acceptedByFiler: false, rejectedAt: null, rejectedReason: null, withdrawnAt: null, weightless: false,
     carriedThreat: null, taskId: null, requestId: null, bulletinId: null, endsAt: null, ...over,
@@ -112,12 +112,12 @@ describe('the filer answers an officer\'s question on their own waiting record',
         await settle();
         const entry = screen.getByTestId('record-questions');
         expect(entry).toHaveTextContent('Which pad were they holding?');
-        const send = within(entry).getByRole('button', { name: 'Send the answer' });
+        const send = within(entry).getByRole('button', { name: 'Send answer' });
         expect(send).toBeDisabled();
         fireEvent.change(within(entry).getByRole('textbox'), { target: { value: '  Pad 3, Port Olisar.  ' } });
         const before = h.calls.filter((q) => q.startsWith('intel_record&')).length;
         h.answers.intel_record = { intelRecord: { record: record(), questions: [question({ answer: 'Pad 3, Port Olisar.', answeredAt: iso(0) })] } };
-        fireEvent.click(within(entry).getByRole('button', { name: 'Send the answer' }));
+        fireEvent.click(within(entry).getByRole('button', { name: 'Send answer' }));
         await settle();
         window.removeEventListener(INBOX_REFRESH_EVENT, inbox);
         expect(h.rpc).toHaveBeenCalledWith('intel:answer_question', { questionId: 41, answer: 'Pad 3, Port Olisar.' });
@@ -134,21 +134,21 @@ describe('the filer answers an officer\'s question on their own waiting record',
         renderFile();
         await settle();
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Pad 3.' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Send the answer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
         await settle();
         window.removeEventListener(INBOX_REFRESH_EVENT, inbox);
         expect(inbox).not.toHaveBeenCalled();
         expect(screen.getByTestId('record-question-form')).toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveTextContent("Your answer wasn't sent. Try again.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Answer not sent. Try again.");
     });
 
     it('is hidden for anyone who is not its filer: the questions are not even read', async () => {
         h.answers.intel_subject_records = { intelSubjectRecords: [record({ own: false, filer: { id: 9, name: 'Someone Else', avatarUrl: null } })], intelSubjectRecordsNext: null };
         renderFile();
         await settle();
-        expect(screen.getByText('Interdicted us at the L1 marker.')).toBeInTheDocument();
+        expect(screen.getByText('Interdiction at the L1 marker.')).toBeInTheDocument();
         expect(screen.queryByTestId('record-questions')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Send the answer' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Send answer' })).toBeNull();
         expect(h.calls.some((q) => q.startsWith('intel_record&'))).toBe(false);
     });
 
@@ -162,7 +162,7 @@ describe('the filer answers an officer\'s question on their own waiting record',
 });
 
 describe('the filer who opens no file (intel:create alone) answers on the filer\'s page', () => {
-    const mine = (over: Record<string, unknown> = {}) => ({ ...question(), report: { id: REC, summary: 'Interdicted us at the L1 marker.', filedAt: iso(3_600_000) }, ...over });
+    const mine = (over: Record<string, unknown> = {}) => ({ ...question(), report: { id: REC, summary: 'Interdiction at the L1 marker.', filedAt: iso(3_600_000) }, ...over });
     const renderFiler = () => render(<FilerQuestions />);
 
     it('draws each waiting question under its report, sends the answer by the question\'s id, then reads the inbox and the questions again', async () => {
@@ -173,12 +173,12 @@ describe('the filer who opens no file (intel:create alone) answers on the filer\
         renderFiler();
         await settle();
         const list = screen.getByTestId('filer-questions');
-        expect(within(list).getByTestId('filer-question-report')).toHaveTextContent('Interdicted us at the L1 marker.');
+        expect(within(list).getByTestId('filer-question-report')).toHaveTextContent('Interdiction at the L1 marker.');
         expect(list).toHaveTextContent('Which pad were they holding?');
         expect(screen.queryByTestId('filer-questions-more')).toBeNull();
         fireEvent.change(within(list).getByRole('textbox'), { target: { value: ' Pad 3. ' } });
         h.answers.intel_my_questions = { intelMyQuestions: [], intelMyQuestionsCut: false };
-        fireEvent.click(within(list).getByRole('button', { name: 'Send the answer' }));
+        fireEvent.click(within(list).getByRole('button', { name: 'Send answer' }));
         await settle();
         window.removeEventListener(INBOX_REFRESH_EVENT, inbox);
         expect(h.rpc).toHaveBeenCalledWith('intel:answer_question', { questionId: 41, answer: 'Pad 3.' });
@@ -206,7 +206,7 @@ describe('the filer who opens no file (intel:create alone) answers on the filer\
         h.answers.intel_my_questions = { intelMyQuestions: [mine()], intelMyQuestionsCut: true };
         renderFiler();
         await settle();
-        expect(screen.getByTestId('filer-questions-more')).toHaveTextContent('More questions are waiting.');
+        expect(screen.getByTestId('filer-questions-more')).toHaveTextContent('More questions follow after these.');
     });
 });
 
@@ -219,7 +219,7 @@ describe('a long reason or answer is refused in words, never cut by the field (n
         const field = within(screen.getByTestId('record-questions')).getByRole('textbox');
         expect(field).not.toHaveAttribute('maxlength');
         fireEvent.change(field, { target: { value: long } });
-        fireEvent.click(screen.getByRole('button', { name: 'Send the answer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('intel:answer_question', { questionId: 41, answer: long });
         expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('one record deleted (intel:manage), behind the confirm', () => {
         h.confirm.mockResolvedValueOnce(false);
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         await settle();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete this record?', variant: 'danger', confirmText: 'Delete' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete record?', variant: 'danger', confirmText: 'Delete' }));
         expect(h.rpc).not.toHaveBeenCalled();
         h.confirm.mockResolvedValueOnce(true);
         h.rpc.mockResolvedValue({ id: REC });
@@ -272,7 +272,7 @@ describe('Not me after all takes the member\'s own name off an open task', () =>
         h.perms = new Set(['intel:view', 'intel:create']);
         h.act.mockResolvedValue({ id: TASK });
         await show(task());
-        expect(screen.getByText("You're on it")).toBeInTheDocument();
+        expect(screen.getByText("Assigned to you")).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('intel-task-leave'));
         await settle();
         expect(h.act).toHaveBeenCalledWith('intel:leave_task', { taskId: TASK });
@@ -306,7 +306,7 @@ describe('A verifier reaches every open ask for eyes, a page at a time', () => {
         const eyes = screen.getByTestId('intel-eyes');
         expect(eyes).toHaveTextContent('The newest ask');
         expect(eyes).not.toHaveTextContent('Showing the newest asks');
-        fireEvent.click(within(screen.getByRole('navigation', { name: 'Asks for eyes pages' })).getByRole('button', { name: /Older/ }));
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Sighting request pages' })).getByRole('button', { name: /Older/ }));
         await settle();
         expect(h.calls).toContain('intel_eyes&before=E1');
         expect(screen.getByTestId('intel-eyes')).toHaveTextContent('The older ask');
@@ -324,7 +324,7 @@ describe('A verifier reaches every open ask for eyes, a page at a time', () => {
         render(<CollectionPage onFile={vi.fn()} onPostTask={vi.fn()} />);
         await settle();
         expect(screen.getByTestId('intel-eyes')).toHaveTextContent('Only one');
-        expect(screen.queryByRole('navigation', { name: 'Asks for eyes pages' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Sighting request pages' })).toBeNull();
         cleanup();
         h.calls = [];
         h.perms = new Set(['intel:view', 'intel:create']);

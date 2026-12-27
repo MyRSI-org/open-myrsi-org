@@ -53,7 +53,7 @@ export function useNoticeActions(): NoticeActions {
         setRefusal(null);
         const current = (listRef.current ?? []).find((a) => a.id === taken.id);
         if (!current) {
-            setRefusal(`“${taken.title}” was deleted, so it cannot be put back up.`);
+            setRefusal(`“${taken.title}” was deleted and can't be reposted.`);
             return;
         }
         if (!hold(current.id)) return;
@@ -61,7 +61,7 @@ export function useNoticeActions(): NoticeActions {
         try {
             await updateAnnouncement({ ...current, expiryDate: taken.expiryDate ?? null });
         } catch (e) {
-            setRefusal(`“${current.title}” was not put back up. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`“${current.title}” not reposted. ${refusalText(e, 'Try again.')}`);
         } finally {
             release(current.id);
         }
@@ -74,7 +74,7 @@ export function useNoticeActions(): NoticeActions {
         try {
             await updateAnnouncement({ ...notice, expiryDate: new Date(at).toISOString() });
         } catch (e) {
-            setRefusal(`“${notice.title}” is still up. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`“${notice.title}” not taken down. ${refusalText(e, 'Try again.')}`);
             return;
         } finally {
             release(notice.id);
@@ -82,14 +82,14 @@ export function useNoticeActions(): NoticeActions {
         setMark(at);
         addToast('Notice taken down', null, '', {
             variant: 'success',
-            description: `“${notice.title}” is off every home and the sign-in screen.`,
+            description: `“${notice.title}” is no longer shown.`,
             action: { label: 'Undo', onClick: () => { void putBack(notice); } },
         });
     }, [updateAnnouncement, addToast, putBack, hold, release]);
 
     const remove = useCallback(async (notice: Announcement) => {
         if (busyRef.current.has(notice.id)) return;
-        if (!(await confirm({ title: 'Delete this notice?', message: `“${notice.title}” is deleted for good. Post again will no longer offer it.`, confirmText: 'Delete', variant: 'danger' }))) return;
+        if (!(await confirm({ title: 'Delete notice?', message: `“${notice.title}” will be permanently deleted.`, confirmText: 'Delete', variant: 'danger' }))) return;
         if (!hold(notice.id)) return;
         setRefusal(null);
         try {
@@ -97,7 +97,7 @@ export function useNoticeActions(): NoticeActions {
         } catch (e) {
             // The list drops the row before the server answers: a refusal puts it back and says why.
             setAnnouncements((prev) => (prev.some((a) => a.id === notice.id) ? prev : [...prev, notice]));
-            setRefusal(`“${notice.title}” was not deleted. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`“${notice.title}” not deleted. ${refusalText(e, 'Try again.')}`);
         } finally {
             release(notice.id);
         }

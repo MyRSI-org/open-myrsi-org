@@ -122,7 +122,7 @@ describe('each of the seven paths clears the owed row for every holder', () => {
         const id = await file();
         row(id).state = 'with_platform';
         row(id).escalated_at = new Date(T0).toISOString();
-        await expect(triageAnswer(ORG, ADMIN, id, 'Late')).rejects.toThrow('This report is no longer with your org now.');
+        await expect(triageAnswer(ORG, ADMIN, id, 'Late')).rejects.toThrow('Report is no longer with your org.');
         expect(owedOpen(id)).toEqual([]);
     });
 });

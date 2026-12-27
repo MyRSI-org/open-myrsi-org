@@ -152,9 +152,9 @@ export type EamBodyRefusal = 'empty' | 'too_long' | 'control';
 
 /** The words for each refusal, the server's 400 and the composer's alike. */
 export const EAM_BODY_REFUSALS: Readonly<Record<EamBodyRefusal, string>> = {
-    empty: 'Write the message first.',
-    too_long: `Keep it to ${EAM_BODY_MAX} characters.`,
-    control: 'It has a hidden character. Type it again.',
+    empty: 'Enter a message.',
+    too_long: `Use ${EAM_BODY_MAX} characters at most.`,
+    control: 'The message has a hidden character. Retype it.',
 };
 
 // eslint-disable-next-line no-control-regex -- control characters are exactly what this refuses
@@ -346,13 +346,13 @@ export const EAM_REASON_CODES = [
 export type EamReasonCode = typeof EAM_REASON_CODES[number];
 
 export const EAM_REASONS: Readonly<Record<EamReasonCode, string>> = {
-    seen: 'Saw it in an open tab. Not acknowledged.',
-    app_delivered: 'Their app got it. No sign they saw it.',
-    push_accepted: 'Push accepted. No sign they saw it.',
+    seen: 'Seen in an open tab.',
+    app_delivered: 'Delivered to the app, not seen.',
+    push_accepted: 'Push accepted, not seen.',
     no_device: 'No push device.',
-    gone: 'Their push device had expired. This send removed it.',
+    gone: 'Push device expired and removed.',
     push_failed: 'Push failed.',
-    push_unknown: "Couldn't check their push devices.",
+    push_unknown: "Couldn't check push devices.",
     push_pending: 'No push result.',
 };
 

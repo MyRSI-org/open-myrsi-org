@@ -39,7 +39,7 @@ const log = baseLog.child({ module: 'db.fleetMoney' });
 
 /** The spine source of every Fleet line. */
 const SOURCE = 'fleet' as const;
-const WHO_NAMES = 'Only fleet staff can name the account a repair is paid from.';
+const WHO_NAMES = "Only fleet staff can select a repair's account.";
 const WHO_SENDS = 'Only fleet staff can send a repair’s charge.';
 const ACCOUNT_NOT_FOUND = 'Treasury account does not belong to this organization.';
 /** Treasury accounts one read of the active list holds; past it the list is unavailable. */
@@ -67,7 +67,7 @@ async function assertChargeAccount(organizationId: string, raw: unknown, fields:
     if (isAccountId(raw)) {
         const { data, error } = await supabase.from('treasury_accounts').select('id, is_active')
             .eq('id', raw).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the account. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the account. Try again." });
         found = (data as { id: number; is_active: boolean | null } | null) ?? null;
     }
     if (!found) {
@@ -90,7 +90,7 @@ async function readChargeLines(organizationId: string, repairId: string): Promis
     const { data, error } = await supabase.from('treasury_ledger_entries').select(CHARGE_LINE_COLS)
         .eq('organization_id', organizationId).eq('source', SOURCE).eq('source_id', repairChargeSourceId(repairId))
         .order('created_at', { ascending: true }).limit(10);
-    handleSupabaseError({ error, message: "Couldn't read the repair's charge. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the repair's charge. Try again." });
     return (data ?? []) as unknown as ChargeLine[];
 }
 
@@ -246,9 +246,9 @@ export async function readRepairCharges(organizationId: string, repairIds: reado
         const { data, error } = await supabase.from('treasury_ledger_entries').select(CHARGE_LINE_COLS)
             .eq('organization_id', organizationId).eq('source', SOURCE).in('source_id', chunk)
             .order('created_at', { ascending: true }).limit(1000);
-        if (error) throw new Error("Couldn't read the repairs' charges.", { cause: error });
+        if (error) throw new Error("Couldn't load the repairs' charges.", { cause: error });
         const lines = (data ?? []) as unknown as ChargeLine[];
-        if (lines.length >= 1000) throw new Error("Couldn't read every repair's charge.");
+        if (lines.length >= 1000) throw new Error("Couldn't load every repair's charge.");
         for (const l of lines) byPair.set(l.source_id, [...(byPair.get(l.source_id) ?? []), l]);
     }
     const out = new Map<string, RepairChargeRead>();
@@ -270,7 +270,7 @@ export async function readAccountNames(organizationId: string, accountIds: reado
         // One row an id at most: the chunk bounds the answer.
         const { data, error } = await supabase.from('treasury_accounts').select('id, name, is_active')
             .eq('organization_id', organizationId).in('id', chunk).order('id', { ascending: true }).limit(IN_LIST_CHUNK);
-        if (error) throw new Error("Couldn't read the accounts.", { cause: error });
+        if (error) throw new Error("Couldn't load the accounts.", { cause: error });
         for (const a of (data ?? []) as Array<{ id: number; name: string; is_active: boolean | null }>) out.set(a.id, { name: a.name, active: a.is_active !== false });
     }
     return out;

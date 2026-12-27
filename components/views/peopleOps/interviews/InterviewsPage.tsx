@@ -47,7 +47,7 @@ const RECRUITER = 'hr:recruiter';
 /** The slot: a readable row's, or a withheld one's (its slot is all it keeps, so it reads as an open one). */
 function TimeCell({ row, now, timeZone }: { row: { scheduledAt: string | null; completedAt?: string | null }; now: number; timeZone?: string }) {
     const when = row.completedAt ?? row.scheduledAt;
-    if (!when) return <span className="font-mono text-[11px] text-mute">No slot yet</span>;
+    if (!when) return <span className="font-mono text-[11px] text-mute">Unscheduled</span>;
     // slotWords: "Tonight 20:30", "Sat 19:00", "12 Oct 19:00": the day, then the time.
     const words = slotWords(when, now, timeZone);
     const cut = words.lastIndexOf(' ');
@@ -189,20 +189,20 @@ export default function InterviewsPage(p: InterviewsPageProps) {
             {!empty && (
                 <FilterBar
                     label="Search interviews"
-                    search={{ value: query, onChange: setQuery, placeholder: 'Search this page: name, protocol or panel' }}
+                    search={{ value: query, onChange: setQuery, placeholder: 'Search this page' }}
                     count={{ shown: shownRows.length, total: pages.rows.length, noun: 'interviews', nounOne: 'interview', order: 'tonight first', narrowedOnly: true }}
                     onClearAll={() => setQuery('')}
                 />
             )}
             {pages.status === 'error' && empty ? (
-                <ReadFailed what="the interviews" onRetry={pages.retry} />
+                <ReadFailed what="interviews" onRetry={pages.retry} />
             ) : pages.status === 'loading' && empty ? (
-                <SkeletonRows rows={4} bar="h-14 rounded-lg" label="Reading the interviews" delay={SKELETON_DELAY_MS} className="py-8" />
+                <SkeletonRows rows={4} bar="h-14 rounded-lg" label="Loading interviews" delay={SKELETON_DELAY_MS} className="py-8" />
             ) : empty ? (
-                <p className="py-8 text-[13px] text-mute">{scope === 'mine' ? "You aren't on any interview." : 'No interviews yet.'}</p>
+                <p className="py-8 text-[13px] text-mute">{scope === 'mine' ? "No interviews assigned to you" : 'No interviews'}</p>
             ) : (
                 <>
-                    {shownRows.length === 0 && <p className="text-[13px] text-mute">No interview on this page matches.</p>}
+                    {shownRows.length === 0 && <p className="text-[13px] text-mute">No results on this page</p>}
                     <div className={cx('min-w-0 overflow-hidden rounded-[12px] border border-line bg-panel', shownRows.length === 0 && 'hidden')}>
                         {band('tonight', tonightWord(bands.tonight, timeZone), bands.tonight, true)}
                         {band('upcoming', 'Upcoming', bands.upcoming)}
@@ -221,7 +221,7 @@ export default function InterviewsPage(p: InterviewsPageProps) {
                                                         <span className="flex min-w-0 items-center gap-1.5 text-faint">
                                                             <i className="fa-solid fa-lock shrink-0 text-[10px] text-alert" aria-hidden="true" />
                                                             <span className="truncate text-[13px] font-medium" data-interview-seat-recused={w.withheld && w.seatRecused ? '' : undefined}>
-                                                                {w.withheld && w.seatRecused ? SEAT_RECUSED_WORDS : rec ? HIDDEN_WHILE_RECUSED : "An interview you can't read"}
+                                                                {w.withheld && w.seatRecused ? SEAT_RECUSED_WORDS : rec ? HIDDEN_WHILE_RECUSED : "Restricted interview"}
                                                             </span>
                                                         </span>
                                                         {rec && <span className="truncate text-[11.5px] text-mute" data-interview-why="" data-capture="classified">{recusalReasonWords(rec.why)}</span>}
@@ -235,7 +235,7 @@ export default function InterviewsPage(p: InterviewsPageProps) {
                         )}
                         {band('completed', 'Completed', bands.completed)}
                     </div>
-                    {pages.status === 'error' && <ReadFailed what="the next page" onRetry={pages.retry} />}
+                    {pages.status === 'error' && <ReadFailed what="next page" onRetry={pages.retry} />}
                     <Pager
                         page={pages.page}
                         pages={null}

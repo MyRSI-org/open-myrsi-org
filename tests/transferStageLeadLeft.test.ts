@@ -132,7 +132,7 @@ describe('a transfer stage owed to a lead who leaves', () => {
         expect(stageNotices()[0]).not.toHaveProperty('metadata');
     });
 
-    it('every manager recused: owed to the Override holder alone, marked, and the bell opens it on Needs you (its case reads withheld to them)', async () => {
+    it('every manager recused: owed to the Override holder alone, marked, and the bell opens it on Action required (its case reads withheld to them)', async () => {
         world.store.tables.hr_applications[0].sensitivity = 'routine';
         // Both managers are named on the case: recused (a named member, never a party, so the Override lifts it).
         world.store.tables.hr_application_logs = [{
@@ -145,7 +145,7 @@ describe('a transfer stage owed to a lead who leaves', () => {
         expect(stageNotices()).toEqual([expect.objectContaining({
             to: { users: [ADMIN] }, body: OWED_ROUTE_WORDS.override, link: caseLink, metadata: { owedTier: 'override' },
         })]);
-        // The case its own link opens reads withheld to them (the ONE 404 by raw id), so the bell and Home's rail open Needs you,
+        // The case its own link opens reads withheld to them (the ONE 404 by raw id), so the bell and Home's rail open Action required,
         // where the row is judged recused with the Override's handle (judgeOwedCases: the case link keeps it judged).
         const access = await readCaseAccess(ORG, CASE, { userId: ADMIN, permissions: ['hr:manager', 'hr:view', 'hr:case:override_recusal'] });
         expect(access?.access).toEqual({ level: 'withheld', canWrite: false, why: 'recused' });
@@ -157,8 +157,8 @@ describe('a transfer stage owed to a lead who leaves', () => {
     });
 
     // Nobody holds the Override, so the stage goes to every manager, told nobody can act yet. Its case reads withheld to each of
-    // them, so the row is marked: the bell opens Needs you where People Ops is theirs (the row there says they are recused), and
-    // never the case ("That case wasn't found.") where it is not.
+    // them, so the row is marked: the bell opens Action required where People Ops is theirs (the row there says they are recused),
+    // and never the case ("That case wasn't found.") where it is not.
     it('every manager recused and none holds the Override: all of them told nobody can yet, and the bell never opens the case', async () => {
         world.store.tables.hr_applications[0].sensitivity = 'routine';
         world.store.tables.hr_application_logs = [{

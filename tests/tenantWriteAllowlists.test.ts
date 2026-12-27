@@ -305,7 +305,7 @@ describe('updateRadioConfig: tenant callers cannot write LiveKit credentials', (
         for (const channelName of ['theirs', 'nowhere', 7]) {
             h.writes.length = 0;
             h.filters.length = 0;
-            await expect(updateRadioConfig({ channelName, enabled: true }, 'org1')).rejects.toThrow('That net isn\'t one of this org\'s nets.');
+            await expect(updateRadioConfig({ channelName, enabled: true }, 'org1')).rejects.toThrow('That net isn\'t in this org.');
             expect(h.writes, String(channelName)).toHaveLength(0);
         }
         expect(h.filters).not.toContainEqual({ table: 'radio_channels', col: 'id', val: 7 });
@@ -319,7 +319,7 @@ describe('updateRadioConfig: tenant callers cannot write LiveKit credentials', (
 
         h.rows.set('radio_channels', { id: 'unit-1', organization_id: 'org1' });
         h.writes.length = 0;
-        await expect(updateRadioConfig({ channelName: 'unit-1' }, 'org1')).rejects.toThrow('That net can\'t be used, so nobody can start on it. Pick another.');
+        await expect(updateRadioConfig({ channelName: 'unit-1' }, 'org1')).rejects.toThrow('That net is unusable. Select another start net.');
         expect(h.writes).toHaveLength(0);
 
         await updateRadioConfig({ channelName: '' }, 'org1');

@@ -7,19 +7,19 @@ import { useRecordAct } from '../record/useRecordAct';
 import type { RosterPages } from './useRosterPages';
 
 /**
- * The run's and people in flight's shared parts: the "Accepting new people" Switch (`academy:update_session {
- * enrollmentOpen }`) and the roster's pages on the reader's cursor (200 a page, the whole run's count the total). The
- * caller draws the Switch only for whoever passes the run's gate (runModel `mayRunSession`); hidden, never greyed.
+ * The run's and people in flight's shared parts: the "Enrolment open" Switch (`academy:update_session { enrollmentOpen }`)
+ * and the roster's pages on the reader's cursor (200 a page, the whole run's count the total). The caller draws the Switch
+ * only for whoever passes the run's gate (runModel `mayRunSession`); hidden, never greyed.
  */
 export function EnrolmentSwitch({ run, reload, className }: { run: Pick<AcademyRunRecord, 'id' | 'enrolmentOpen'>; reload: () => void; className?: string }) {
     const { busy, run: act } = useRecordAct(reload);
     return (
         <div className={cx('px-4 py-3', className)} data-testid="enrolment-switch">
             <Switch
-                label="Accepting new people"
+                label="Enrolment open"
                 checked={run.enrolmentOpen}
                 disabled={busy !== null}
-                onChange={(next) => void act('switch', 'academy:update_session', { sessionId: run.id, enrollmentOpen: next }, next ? 'Taking new people' : 'Not taking new people')}
+                onChange={(next) => void act('switch', 'academy:update_session', { sessionId: run.id, enrollmentOpen: next }, next ? 'Enrolment open' : 'Enrolment closed')}
             />
         </div>
     );

@@ -75,7 +75,7 @@ export default function OpsList({ rows, clock, overlaps, onOpen, onCta, given }:
         },
         {
             key: 'when',
-            header: 'When',
+            header: 'Start',
             // A late one's words are the widest the cell says: "00:00 · LATE · T+23H 59M" is 24 mono characters at 11px (6.6px
             // each, 158.4px), one late by 100 days or more 25 (165px). RowTable cuts a cell, so the track holds all of them.
             width: '168px',
@@ -93,7 +93,7 @@ export default function OpsList({ rows, clock, overlaps, onOpen, onCta, given }:
         },
         {
             key: 'act',
-            header: <span className="sr-only">Your answer</span>,
+            header: <span className="sr-only">RSVP</span>,
             width: '160px',
             align: 'end',
             inRegion: false,
@@ -184,7 +184,7 @@ function Flags({ lane, op, overlap }: { lane: LaneKey; op: HydratedOperation; ov
         return (
             <span className="flex min-w-0 items-center gap-2 text-[11.5px] italic text-dim max-md:hidden">
                 <i className="fa-solid fa-lock shrink-0 text-[10px] text-risk" aria-hidden="true" />
-                <span className="truncate">Details withheld until you enter the code</span>
+                <span className="truncate">Code required for details</span>
             </span>
         );
     }
@@ -212,8 +212,8 @@ function Expanded({ lane, op, overlap, onOpen, onCta }: { lane: LaneKey; op: Hyd
     if (isWithheld(op)) {
         return (
             <div className="flex flex-wrap items-center gap-3" data-testid="ops-list-expanded">
-                <p className="text-[13px] text-ink-2">Details withheld until you enter the code.</p>
-                <ActionButton size="sm" icon={<i className="fa-solid fa-key" />} onClick={() => onCta(op, { kind: 'code' })}>Enter the code</ActionButton>
+                <p className="text-[13px] text-ink-2">Code required for details</p>
+                <ActionButton size="sm" icon={<i className="fa-solid fa-key" />} onClick={() => onCta(op, { kind: 'code' })}>Enter code</ActionButton>
             </div>
         );
     }
@@ -223,7 +223,7 @@ function Expanded({ lane, op, overlap, onOpen, onCta }: { lane: LaneKey; op: Hyd
             <div className="min-w-0">
                 <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Briefing</MonoLabel>
                 <p className="mt-2 text-[13.5px] leading-relaxed text-ink-2 [text-wrap:pretty]" data-testid="ops-list-briefing">
-                    {op.description?.trim() ? <WikiText text={op.description.trim()} segments={op.textLinks?.description} unavailable={op.textLinksUnavailable} /> : 'No briefing yet.'}
+                    {op.description?.trim() ? <WikiText text={op.description.trim()} segments={op.textLinks?.description} unavailable={op.textLinksUnavailable} /> : 'No briefing'}
                 </p>
                 {/* On a phone the row has no room for its other flags: they are said here (the overlap is on the row). */}
                 <div className="mt-2 sm:hidden"><Flags lane={lane} op={op} overlap={null} /></div>
@@ -233,16 +233,16 @@ function Expanded({ lane, op, overlap, onOpen, onCta }: { lane: LaneKey; op: Hyd
                     </p>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                    <ActionButton size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onOpen(op)}>Open the operation</ActionButton>
+                    <ActionButton size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onOpen(op)}>View operation</ActionButton>
                 </div>
             </div>
             <dl className="flex min-w-0 flex-col gap-3">
                 <div>
                     <MonoLabel as="dt" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Commander</MonoLabel>
-                    <dd className="mt-1.5">{op.owner ? <MemberChip userId={op.owner.id} person={op.owner} density="row" /> : <span className="text-[12.5px] text-dim">Not named</span>}</dd>
+                    <dd className="mt-1.5">{op.owner ? <MemberChip userId={op.owner.id} person={op.owner} density="row" /> : <span className="text-[12.5px] text-dim">None</span>}</dd>
                 </div>
                 <div>
-                    <MonoLabel as="dt" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Kind</MonoLabel>
+                    <MonoLabel as="dt" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Type</MonoLabel>
                     <dd className="mt-1.5 font-mono text-[11px] text-ink-2">{typeLine(op)} · {opCode(op.id)}</dd>
                 </div>
             </dl>

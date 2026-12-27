@@ -206,7 +206,7 @@ describe('the class rules (assertClassAdmits)', () => {
             assertClassAdmits('plan', { id: OP, status: S.Active }, open, null);
             throw new Error('not refused');
         } catch (e) {
-            expect(e).toMatchObject({ httpStatus: 409, message: 'The order froze at go-live. Issue an order instead.' });
+            expect(e).toMatchObject({ httpStatus: 409, message: 'The order locked at go-live. Issue an order instead.' });
         }
     });
 });

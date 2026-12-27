@@ -20,14 +20,14 @@ const log = baseLog.child({ module: 'setup.door' });
 class No extends Error {
     constructor(readonly status: number, words: string) { super(words); }
 }
-const ASK_ADMIN = "Only an admin of this organisation can do this. Ask your org's admin.";
+const ASK_ADMIN = "Admins only. Ask your org's admin.";
 const SIGN_IN_FIRST = 'Sign in first.';
 const LICENCE_FIRST = 'Agree to the licence first.';
-const BACKUP_FIRST = 'Say that you have a backup first.';
+const BACKUP_FIRST = 'Confirm that you have a backup first.';
 const CHECK_FIRST = 'Check your data first.';
 const BUSY = 'It is already running. Give it a minute.';
-const TOO_MANY = 'Too many tries. Wait a minute.';
-const NOT_NOW = 'There is nothing to do here right now. Reload the page.';
+const TOO_MANY = 'Too many attempts. Try again in a minute.';
+const NOT_NOW = 'Nothing to do here. Reload the page.';
 
 // ── Who is asking, and how often ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -88,24 +88,24 @@ function ownOrigin(req: Request): string {
         && (site === undefined || site === 'same-origin')
         // A proxy that changes the Host is no reason to refuse where the browser itself says it, or APP_URL does.
         && (new URL(parsed).host === req.headers.host || site === 'same-origin' || parsed === originOf(publicAddress()));
-    if (!own) throw new No(403, 'This can only be asked from this site itself. Reload the page and try again.');
+    if (!own) throw new No(403, 'This request must come from this site. Reload the page and try again.');
     return parsed;
 }
 
 const BODY_LIMIT = 8_192;
 function readJson(req: Request): Promise<Record<string, unknown>> {
-    if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new No(415, 'This takes JSON only.');
+    if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new No(415, 'JSON only.');
     return new Promise((ok, no) => {
         const parts: Buffer[] = [];
         let size = 0;
-        req.on('data', (d: Buffer) => { size += d.length; if (size > BODY_LIMIT) { no(new No(413, 'That is too long.')); req.destroy(); } else parts.push(d); });
-        req.on('error', () => no(new No(400, 'That did not arrive whole.')));
+        req.on('data', (d: Buffer) => { size += d.length; if (size > BODY_LIMIT) { no(new No(413, 'Request too long.')); req.destroy(); } else parts.push(d); });
+        req.on('error', () => no(new No(400, 'Request incomplete. Try again.')));
         req.on('end', () => {
             try {
                 const v: unknown = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
                 if (v !== null && typeof v === 'object' && !Array.isArray(v)) return ok(v as Record<string, unknown>);
             } catch { /* said below */ }
-            no(new No(400, 'That did not arrive whole.'));
+            no(new No(400, 'Request incomplete. Try again.'));
         });
     });
 }
@@ -172,9 +172,9 @@ const ACTS: Readonly<Record<string, Act>> = {
     /** Back from Discord. */
     '/setup/signed-in': async (req, res, body) => {
         const redirect = endSignIn(req, res, body.state);
-        if (redirect === null) throw new No(400, 'That sign-in has run out. Start it again.');
+        if (redirect === null) throw new No(400, 'Sign-in expired. Start it again.');
         if (!wanted()) throw new No(409, NOT_NOW);
-        if (typeof body.code !== 'string' || body.code === '' || body.code.length > 512) throw new No(400, 'Discord did not finish the sign-in. Start it again.');
+        if (typeof body.code !== 'string' || body.code === '' || body.code.length > 512) throw new No(400, 'Discord sign-in failed. Start it again.');
         const admin = await activeAdmin({ discordId: await discordAccount(body.code, redirect) });
         if (!admin) {
             securityAudit({ event: 'setup.sign_in.not_admin', outcome: 'denied' });
@@ -191,7 +191,7 @@ const ACTS: Readonly<Record<string, Act>> = {
             if (wrongCodes(0) >= WRONG_CODES) throw new No(429, TOO_MANY);
             wrongCodes(1);
             securityAudit({ event: 'setup.code.miss', outcome: 'denied' });
-            throw new No(403, "That is not the code. It is in your server's console, and a restart of the server prints a new one.");
+            throw new No(403, "Wrong code. It is in your server's console. Restart the server to print a new one.");
         }
         codeWasUsed();
         log.info('the setup was opened with the console code');
@@ -200,7 +200,7 @@ const ACTS: Readonly<Record<string, Act>> = {
     '/setup/agree': async (req, res, body) => {
         const s = await holder(req);
         if (body.agree !== true) throw new No(400, LICENCE_FIRST);
-        if (body.text !== licenceText().sha256) throw new No(409, 'The licence on this page is not the one on this server any more. Reload the page and read it again.');
+        if (body.text !== licenceText().sha256) throw new No(409, 'The licence has changed. Reload the page and read it again.');
         const now = writeSession(res, { ...s, agreedAt: new Date().toISOString(), textSha256: licenceText().sha256 });
         if (setup.phase === 'finishing' && setup.asksLicence) await agreeNow(agreementOf(now));
         return view(now);
@@ -233,7 +233,7 @@ async function act(req: Request, res: Response): Promise<void> {
     try {
         const work = ACTS[req.path];
         // A page elsewhere is turned away before anything is counted, so it cannot use up a visitor's tries.
-        if (req.headers['x-myrsi-setup'] !== '1') throw new No(403, 'This can only be asked from this site itself. Reload the page and try again.');
+        if (req.headers['x-myrsi-setup'] !== '1') throw new No(403, 'This request must come from this site. Reload the page and try again.');
         const origin = ownOrigin(req);
         if (!mayAsk(req)) throw new No(429, TOO_MANY);
         const answer = await work(req, res, await readJson(req), origin);
@@ -243,7 +243,7 @@ async function act(req: Request, res: Response): Promise<void> {
         if (e instanceof No) { if (e.status === 429) res.setHeader('Retry-After', '60'); res.status(e.status).json({ message: e.message }); return; }
         if (e instanceof CouldNotTell) { res.status(503).json({ message: e.message }); return; }
         log.error('a setup act failed', { path: req.path, err: e });
-        res.status(500).json({ message: 'That did not work. Try again. If it happens again, look in the log of your server.' });
+        res.status(500).json({ message: 'Something went wrong. Try again. If it keeps failing, check the server log.' });
     }
 }
 

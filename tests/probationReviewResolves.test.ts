@@ -1,6 +1,6 @@
 /**
- * Every path that closes a probation resolves its owed "A probation needs a decision". Through the REAL dispatcher and
- * writer on the case world (tests/fixtures/peopleOpsCaseWorld.ts).
+ * Every path that closes a probation resolves its owed "Probation decision due". Through the REAL dispatcher and writer
+ * on the case world (tests/fixtures/peopleOpsCaseWorld.ts).
  *   - each verdict (Confirm, Extend, Part ways) resolves the track's review in the decider's name, signalling hr:manager's
  *     whole audience, never the rows it closed; a refused verdict resolves nothing;
  *   - the track ending with its member (left, deleted, moved to the Client role: endOwnTracksOf) resolves it too.

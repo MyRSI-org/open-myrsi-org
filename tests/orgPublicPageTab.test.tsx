@@ -28,7 +28,7 @@ import {
 //   - the preview is FETCHED from `public-preview` and drawn by the DoorShell with `preview`; an edit in the form never
 //     reaches it, and every write reads it back; the PREVIEW strip is drawn once (the shell's); the 390PX frame is a real
 //     width switch; the Identity tag over it opens Identity;
-//   - "On the web": Page is public and Listed on the open web, the kit's compact index rows. Two decisions: Listed is
+//   - "Visibility": Page is public and Listed on the open web, the kit's compact index rows. Two decisions: Listed is
 //     offered with the page off, each writes ONLY its switch, neither moves the other.
 //   - the Listed line, from `branding_face`: while Alliances is on and the card is not listed to other orgs, what it needs
 //     (a link to Our face for alliance:manage alone); "Listed there" once both hold, the page on or off;
@@ -124,7 +124,7 @@ vi.mock('../components/public/DoorShell', () => ({
         h.shell(props);
         return (
             <div data-testid="door-shell" data-preview={String(props.preview === true)} data-slug={props.slug ?? ''}>
-                {props.preview && <div data-testid="door-preview-strip">Preview · what a visitor sees</div>}
+                {props.preview && <div data-testid="door-preview-strip">Preview · visitor view</div>}
                 {props.payload.org.name} · {props.payload.motto} · {props.payload.purpose}
             </div>
         );
@@ -157,8 +157,8 @@ const cardSave = (card: string) => within(region(card)).getByRole('button', { na
 const cardStatus = (card: string) => within(region(card)).getByRole('status');
 
 const PAGE = 'Page is public';
-const PURPOSE = 'What the page is for';
-const MODULES = 'Cards on the page';
+const PURPOSE = 'Purpose';
+const MODULES = 'Sections';
 const WORDED_ON = `${PUBLISH_AUDIENCE.audience} gains ${PUBLISH_AUDIENCE.gains}.`;
 const NOBODY = 'No one gains or loses anything by this.';
 /** A switch's consequence, in its one sentence, as the confirm says it flipping on (gains) or off (loses). */
@@ -198,7 +198,7 @@ const lastPayload = (): Partial<PublicPageConfig> & Record<string, unknown> => {
 };
 
 const pickPurpose = (name: RegExp) => {
-    const group = screen.getByRole('radiogroup', { name: 'What is the page for?' });
+    const group = screen.getByRole('radiogroup', { name: 'Purpose' });
     fireEvent.click(within(group).getByRole('radio', { name }));
 };
 const cardOnPage = (name: RegExp) => screen.getByRole('checkbox', { name });
@@ -268,20 +268,20 @@ describe('the preview is the server’s projection', () => {
         await screen.findByTestId('door-shell');
         const preview = region('Preview');
         expect(within(preview).getByText('Draft')).toBeInTheDocument();
-        expect(within(preview).getByText('Nobody can see this')).toBeInTheDocument();
-        expect(screen.getByText('Draft · nobody can see this')).toBeInTheDocument();
+        expect(within(preview).getByText('Not published')).toBeInTheDocument();
+        expect(screen.getAllByText('Draft').length).toBeGreaterThan(1);
     });
 
     it('says when the server has nothing to project, and when the fetch failed — never a page built here', async () => {
         h.getPublicPreview.mockResolvedValueOnce(null as unknown as Record<string, never>);
         const { unmount } = renderTab();
-        expect(await screen.findByText('Nothing to project yet.')).toBeInTheDocument();
+        expect(await screen.findByText('No preview')).toBeInTheDocument();
         expect(screen.queryByTestId('door-shell')).toBeNull();
         unmount();
 
         h.getPublicPreview.mockRejectedValueOnce(new Error('403'));
         renderTab();
-        expect(await screen.findByText('The preview could not be fetched.')).toBeInTheDocument();
+        expect(await screen.findByText('Couldn’t load preview.')).toBeInTheDocument();
         expect(screen.queryByTestId('door-shell')).toBeNull();
     });
 
@@ -311,7 +311,7 @@ describe('the identity is Identity\'s: nothing of it is edited or sent from here
         await screen.findByTestId('door-shell');
         pickPurpose(/^BOTH/);
         await saveCard(PURPOSE);
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         await saveCard(MODULES);
         await flip(PAGE);
         const identityKeys = ['motto', 'blurb', 'heroImageUrl', 'profileImageUrl', 'tags', 'founded', 'links', 'discordUrl', 'rsiUrl', 'websiteUrl', 'recruiting'];
@@ -332,14 +332,14 @@ describe('the two switches: two decisions', () => {
         await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
         expect(lastPayload()).toEqual({ enabled: true });
         // The pending pick is still in the form and still counted — on its own card.
-        expect(within(screen.getByRole('radiogroup', { name: 'What is the page for?' })).getByRole('radio', { name: /RECRUITING/ })).toHaveAttribute('aria-checked', 'true');
+        expect(within(screen.getByRole('radiogroup', { name: 'Purpose' })).getByRole('radio', { name: /RECRUITING/ })).toHaveAttribute('aria-checked', 'true');
         expect(cardStatus(PURPOSE)).toHaveTextContent('1 unsaved change.');
         // The preview was read back, and the refreshed config lands on the switch, the strip and the header.
         await waitFor(() => expect(h.getPublicPreview).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(switchNamed(PAGE)).toHaveAttribute('aria-checked', 'true'));
         expect(screen.getByText('Published')).toBeInTheDocument();
         expect(within(region('Preview')).getByText('Live')).toBeInTheDocument();
-        expect(within(region('Preview')).queryByText('Nobody can see this')).toBeNull();
+        expect(within(region('Preview')).queryByText('Not published')).toBeNull();
     });
 
     // Mutant: `listed: false` back in switchPayload's page-off write.
@@ -407,7 +407,7 @@ describe('no page save bar: each card saves itself', () => {
         expect(screen.queryByText(/this saves the rest/)).toBeNull();
         for (const card of [PURPOSE, MODULES]) {
             expect(cardSave(card)).toBeDisabled();
-            expect(cardStatus(card)).toHaveTextContent('Nothing unsaved.');
+            expect(cardStatus(card)).toHaveTextContent('No changes');
         }
     });
 
@@ -415,7 +415,7 @@ describe('no page save bar: each card saves itself', () => {
         renderTab();
         await screen.findByTestId('door-shell');
 
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         pickPurpose(/RECRUITING/);
 
         expect(cardStatus(MODULES)).toHaveTextContent('1 unsaved change.');
@@ -425,19 +425,19 @@ describe('no page save bar: each card saves itself', () => {
         expect(h.update).toHaveBeenCalledTimes(1);
         expect(lastPayload()).toEqual({ modules: { stats: false, testimonials: false, services: true, links: false } });
 
-        expect(cardStatus(MODULES)).toHaveTextContent('Nothing unsaved.');
+        expect(cardStatus(MODULES)).toHaveTextContent('No changes');
         expect(cardStatus(PURPOSE)).toHaveTextContent('1 unsaved change.');
 
         await saveCard(PURPOSE);
         expect(h.update).toHaveBeenCalledTimes(2);
         expect(lastPayload()).toEqual({ purpose: 'recruiting' });
-        expect(cardStatus(PURPOSE)).toHaveTextContent('Nothing unsaved.');
+        expect(cardStatus(PURPOSE)).toHaveTextContent('No changes');
     });
 
     it('a failed server save keeps the card’s count and its Save', async () => {
         renderTab();
         await screen.findByTestId('door-shell');
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         h.update.mockRejectedValueOnce(new Error('refused'));
         fireEvent.click(cardSave(MODULES));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Save failed', expect.anything(), expect.any(String), expect.objectContaining({ description: 'refused' })));
@@ -448,7 +448,7 @@ describe('no page save bar: each card saves itself', () => {
     it('a saved card says so briefly, and a new edit brings Save back at once', async () => {
         renderTab();
         await screen.findByTestId('door-shell');
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         await saveCard(MODULES);
         expect(cardSave(MODULES)).toHaveTextContent('Saved');
         expect(cardSave(MODULES)).toBeDisabled();
@@ -495,7 +495,7 @@ describe('the server landing under a dirty form', () => {
     it('keeps a touched card when the server config changes, and takes the rest', async () => {
         const { rerender } = renderTab();
         await screen.findByTestId('door-shell');
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         expect(cardStatus(MODULES)).toHaveTextContent('1 unsaved change.');
 
         // Another admin turned the page on and picked recruiting: the switch and the purpose take the server's value; the
@@ -503,9 +503,9 @@ describe('the server landing under a dirty form', () => {
         h.config = { ...BASE, enabled: true, purpose: 'recruiting' } as PublicPageConfig;
         await act(async () => { rerender(<OrgPublicPageTab />); });
         expect(switchNamed(PAGE)).toHaveAttribute('aria-checked', 'true');
-        expect(within(screen.getByRole('radiogroup', { name: 'What is the page for?' })).getByRole('radio', { name: /RECRUITING/ })).toHaveAttribute('aria-checked', 'true');
-        expect(cardStatus(PURPOSE)).toHaveTextContent('Nothing unsaved.');
-        expect(cardOnPage(/At a glance/)).not.toBeChecked();
+        expect(within(screen.getByRole('radiogroup', { name: 'Purpose' })).getByRole('radio', { name: /RECRUITING/ })).toHaveAttribute('aria-checked', 'true');
+        expect(cardStatus(PURPOSE)).toHaveTextContent('No changes');
+        expect(cardOnPage(/Statistics/)).not.toBeChecked();
         expect(cardStatus(MODULES)).toHaveTextContent('1 unsaved change.');
     });
 
@@ -522,7 +522,7 @@ describe('the server landing under a dirty form', () => {
         await screen.findByTestId('door-shell');
         const frame = document.querySelector('[data-console-page-stub]') as HTMLElement;
         expect(frame).toHaveAttribute('data-chrome', 'page');
-        expect(within(screen.getByTestId('console-meta')).getByTestId('public-page-standing')).toHaveTextContent('Draft · nobody can see this');
+        expect(within(screen.getByTestId('console-meta')).getByTestId('public-page-standing')).toHaveTextContent('Draft');
         expect(frame.querySelector('.p-4, [class~="md:p-8"]')).toBeNull();
         cleanup();
         h.config = { ...BASE, enabled: true };
@@ -537,7 +537,7 @@ describe('the server landing under a dirty form', () => {
         renderTab();
         await screen.findByTestId('door-shell');
         const standing = () => within(screen.getByTestId('console-meta')).getByTestId('public-page-standing');
-        await waitFor(() => expect(standing()).toHaveTextContent('Draft · nobody can see this'));
+        await waitFor(() => expect(standing()).toHaveTextContent('Draft'));
         expect(standing()).not.toHaveTextContent('only your card is listed');
     });
 });
@@ -567,8 +567,8 @@ describe('the form substrate (pure)', () => {
     it('validates a card payload and counts the saved fields that differ', () => {
         const saved = normaliseConfig(BASE);
         expect(validateDraft(saved)).toBeNull();
-        expect(validateDraft({ purpose: 'x' as never })).toMatch(/purposes/);
-        expect(validateDraft({ featuredTestimonialIds: ['1', '2', '3', '4', '5', '6', '7'] })).toMatch(/At most 6/);
+        expect(validateDraft({ purpose: 'x' as never })).toBe('Select a purpose.');
+        expect(validateDraft({ featuredTestimonialIds: ['1', '2', '3', '4', '5', '6', '7'] })).toMatch(/Max 6/);
         expect(unsavedFields(saved, saved)).toEqual([]);
         expect(unsavedFields({ ...saved, purpose: 'both', founded: 2952, enabled: true }, saved)).toEqual(['purpose']);
     });
@@ -592,7 +592,7 @@ describe('the bare tab: labels, counts, errors and empty states, never an explai
         renderTab();
         await screen.findByTestId('door-shell');
         expect(screen.getByTestId('console-explainer')).toBeEmptyDOMElement();
-        expect(screen.getByTestId('public-page-featured-none')).toHaveTextContent('None picked yet.');
+        expect(screen.getByTestId('public-page-featured-none')).toHaveTextContent('None selected');
         expect(screen.getByTestId('public-page-featured-count')).toHaveTextContent('0 of 6 featured');
         expect(proseIn(screen.getByTestId('public-page-controls'))).toEqual([]);
         expect(proseIn(region('Preview'))).toEqual([]);
@@ -601,13 +601,13 @@ describe('the bare tab: labels, counts, errors and empty states, never an explai
         for (const name of [PAGE]) {
             const row = region(name);
             expect(row, name).toHaveAttribute('data-setting-summary');
-            expect(within(row).queryByText('What it is doing now'), name).toBeNull();
+            expect(within(row).queryByText('Current state'), name).toBeNull();
         }
         // A choice is its label alone.
-        for (const label of ['At a glance', 'What clients say', 'Services', 'Elsewhere']) {
+        for (const label of ['Statistics', 'Testimonials', 'Services', 'Links']) {
             expect(cardOnPage(new RegExp(`^${label}`)).closest('label')!.textContent).toBe(label);
         }
-        const radios = within(screen.getByRole('radiogroup', { name: 'What is the page for?' })).getAllByRole('radio');
+        const radios = within(screen.getByRole('radiogroup', { name: 'Purpose' })).getAllByRole('radio');
         expect(radios.map((r) => r.textContent)).toEqual(PURPOSE_CARDS.map((c) => c.label));
     });
 });
@@ -636,7 +636,7 @@ describe('the featured quotes\' previews', () => {
         h.listCandidates.mockClear();
         answering([quote('older')]);
         renderTab();
-        fireEvent.click(await screen.findByRole('button', { name: 'Add a testimonial' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Add testimonial' }));
         const dialog = await screen.findByRole('dialog');
         fireEvent.click(await within(dialog).findByRole('button', { name: 'Add' }));
         fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
@@ -688,7 +688,7 @@ describe('the controls first, the preview aside or behind Preview', () => {
         expect(h.getPublicPreview).toHaveBeenCalledTimes(1);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
         await waitFor(() => expect(screen.queryByTestId('door-shell')).toBeNull());
-        fireEvent.click(cardOnPage(/At a glance/));
+        fireEvent.click(cardOnPage(/Statistics/));
         await saveCard(MODULES);
         expect(lastPayload()).toEqual({ modules: { stats: false, testimonials: false, services: true, links: false } });
         await waitFor(() => expect(h.getPublicPreview).toHaveBeenCalledTimes(2));

@@ -226,7 +226,7 @@ describe('the board, portalled out of the shell, and the radio over it', () => {
                         if (withBar) expect(top - h, `the line over the bar, inset ${inset}`).toBeGreaterThanOrEqual(64 + inset + offset());
                         const foot = footRoom(body, inset);
                         expect(foot, `the mark's card, inset ${inset}, line ${h}px, bar ${withBar}`).toBeGreaterThanOrEqual(top);
-                        expect(foot + boxFoot, `Reset the view, inset ${inset}, line ${h}px, bar ${withBar}`).toBeGreaterThanOrEqual(top);
+                        expect(foot + boxFoot, `Reset view, inset ${inset}, line ${h}px, bar ${withBar}`).toBeGreaterThanOrEqual(top);
                     }
                 } finally {
                     bar?.remove();

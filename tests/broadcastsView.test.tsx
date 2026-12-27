@@ -260,8 +260,8 @@ describe('Now: the emergency message on a quiet day', () => {
         ];
         await show();
         const panel = screen.getByTestId('eam-now');
-        expect(panel).toHaveTextContent('Nothing live');
-        expect(panel).toHaveTextContent('The last one went out 3 days ago.');
+        expect(panel).toHaveTextContent('No active message');
+        expect(panel).toHaveTextContent('Last sent 3 days ago.');
         expect(within(panel).getByTestId('eam-now-last')).toHaveTextContent('Break off and RTB.');
         expect(within(panel).getByTestId('eam-now-last')).toHaveTextContent('Sent by Kael Drexler');
         expect(within(panel).getByTestId('eam-now-last').querySelector('[data-status]')?.getAttribute('data-status')).toBe('Stood down');
@@ -271,7 +271,7 @@ describe('Now: the emergency message on a quiet day', () => {
         expect(counts).toHaveTextContent('41Reached');
         expect(counts).toHaveTextContent('38Acknowledged');
         expect(counts).toHaveTextContent('3Not acknowledged');
-        fireEvent.click(within(panel).getByRole('button', { name: /Who didn.t get it/ }));
+        fireEvent.click(within(panel).getByRole('button', { name: /Not acknowledged/ }));
         await flush();
         expect(nav.current?.viewingEamId).toBe(uuid(72));
         expect(deliveryHeading()).toHaveTextContent('Break off and RTB.');
@@ -293,15 +293,15 @@ describe('Now: the emergency message on a quiet day', () => {
     it('an empty log says since when nothing was sent, or its 90 days', async () => {
         server.logSince = '2026-09-29T18:00:00.000Z';
         await show();
-        expect(screen.getByTestId('eam-now-empty')).toHaveTextContent('No emergency message has been sent since 2026-09-29.');
+        expect(screen.getByTestId('eam-now-empty')).toHaveTextContent('No emergency messages since 2026-09-29');
         // Said once: the log is one short line, no empty table and no second sentence.
-        expect(screen.getByTestId('eam-log-empty')).toHaveTextContent('None sent yet.');
+        expect(screen.getByTestId('eam-log-empty')).toHaveTextContent('No emergency messages');
         expect(screen.queryByRole('table', { name: 'Emergency messages, newest first' })).toBeNull();
-        expect(document.body.textContent).not.toContain('No emergency messages since');
+        expect(document.body.textContent?.split('No emergency messages since')).toHaveLength(2);
         cleanup();
         server.logSince = null;
         await show();
-        expect(screen.getByTestId('eam-now-empty')).toHaveTextContent('No emergency message has been sent in the last 90 days.');
+        expect(screen.getByTestId('eam-now-empty')).toHaveTextContent('No emergency messages in the last 90 days');
         expect(screen.getByTestId('eam-log-window')).toHaveTextContent(/^Last 90 days$/);
     });
 
@@ -309,7 +309,7 @@ describe('Now: the emergency message on a quiet day', () => {
         server.threads = [thread(1)];
         server.logFailures = [500];
         await show();
-        expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(expect.arrayContaining(["Couldn't load the last message.Try again", "Couldn't load the log.Try again"]));
+        expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(expect.arrayContaining(["Couldn't load last messageTry again", "Couldn't load logTry again"]));
         expect(screen.queryByTestId('eam-now-empty')).toBeNull();
         fireEvent.click(within(screen.getByTestId('eam-log')).getByRole('button', { name: 'Try again' }));
         await flush();
@@ -321,7 +321,7 @@ describe('Now: the emergency message on a quiet day', () => {
         server.threads = [thread(1)];
         server.logFailures = ['unreadable'];
         await show();
-        expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(expect.arrayContaining(["Couldn't load the log.Try again"]));
+        expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual(expect.arrayContaining(["Couldn't load logTry again"]));
         expect(screen.queryByTestId('eam-log-empty')).toBeNull();
         expect(screen.queryByTestId('eam-now-empty')).toBeNull();
     });
@@ -329,13 +329,13 @@ describe('Now: the emergency message on a quiet day', () => {
     it('a re-read that fails after one landed never says "Nothing live": it keeps the last message and says it could not check', async () => {
         server.threads = [thread(2)];
         await show();
-        expect(screen.getByTestId('eam-now-state')).toHaveTextContent('Nothing live');
+        expect(screen.getByTestId('eam-now-state')).toHaveTextContent('No active message');
         server.logFailures = [500];
         act(() => { window.dispatchEvent(new CustomEvent('app:realtime:eam-update', { detail: { eamId: uuid(1), rev: 1 } })); });
         await advance(1_000);
         const panel = screen.getByTestId('eam-now');
         expect(panel).toHaveAttribute('data-stale', 'true');
-        expect(panel).not.toHaveTextContent('Nothing live');
+        expect(panel).not.toHaveTextContent('No active message');
         expect(screen.getByTestId('eam-now-state')).toHaveTextContent('Not checked');
         expect(screen.getByTestId('eam-now-last')).toHaveTextContent('Message 2.');
         server.threads = [thread(1, { headline: 'Hostile contact at the pad.', live: true }), thread(2)];
@@ -349,7 +349,7 @@ describe('Now: the emergency message on a quiet day', () => {
         server.threads = [thread(1, {}, [person(1, 'acknowledged')])];
         await show();
         expect(screen.getByTestId('eam-now').className.split(/\s+/)).toEqual(expect.arrayContaining(['h-full', 'flex-col', '*:flex-1']));
-        expect(within(screen.getByTestId('eam-now')).getByRole('button', { name: /Who didn.t get it/ }).parentElement?.className).toContain('mt-auto');
+        expect(within(screen.getByTestId('eam-now')).getByRole('button', { name: /Not acknowledged/ }).parentElement?.className).toContain('mt-auto');
         fireEvent.click(screen.getByRole('tab', { name: 'Notices' }));
         await flush();
         // Each notice shows two lines, Read all for the rest.
@@ -434,7 +434,7 @@ describe('the log', () => {
         await advance(1_000);
         expect(headlines()[0]).toBe('Message 52.');
         expect(screen.getByTestId('eam-now-last')).toHaveTextContent('Hostile contact at the pad.');
-        fireEvent.click(within(screen.getByTestId('eam-log-changed')).getByRole('button', { name: 'Show the newest' }));
+        fireEvent.click(within(screen.getByTestId('eam-log-changed')).getByRole('button', { name: 'Show newest' }));
         await flush();
         expect(headlines()[0]).toBe('Hostile contact at the pad.');
         expect(screen.queryByTestId('eam-log-changed')).toBeNull();
@@ -529,7 +529,7 @@ describe('which message is open', () => {
         await show();
         expect(deliveryHeading()).toHaveTextContent('Regroup on me at the pad.');
         expect(screen.getByTestId('eam-now-open')).toHaveAttribute('data-live', 'true');
-        expect(screen.queryByRole('button', { name: 'Close this message' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close message' })).toBeNull();
         expect(nav.current?.viewingEamId).toBeNull();
         // Louder than quiet: one header bar, Live in risk with its dot, no second eyebrow.
         expect(screen.getByTestId('eam-now-live')).toHaveTextContent('Live');
@@ -541,7 +541,7 @@ describe('which message is open', () => {
         server.threads = [thread(1, { headline: 'Hostile contact at the pad.', live: true }, Array.from({ length: 12 }, (_, i) => person(i + 1, 'not_reached')))];
         await show();
         const panel = screen.getByTestId('eam-delivery');
-        const table = within(panel).getByRole('table', { name: 'Still out there' });
+        const table = within(panel).getByRole('table', { name: 'Not acknowledged' });
         expect(within(table).getAllByRole('row').slice(1)).toHaveLength(8);
         expect(panel).toHaveTextContent('8 of 12 shown.');
         fireEvent.click(within(panel).getByRole('button', { name: 'Show all 12' }));
@@ -552,7 +552,7 @@ describe('which message is open', () => {
     it('a Close that lands on a live message is spent: a later Back to no message leaves focus where it is', async () => {
         server.threads[0].entry = { ...server.threads[0].entry, live: true };
         await show(uuid(2));
-        fireEvent.click(screen.getByRole('button', { name: 'Close this message' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
         await flush();
         // The live one is open in its place, so focus did not go to a quiet heading.
         expect(deliveryHeading()).toHaveTextContent('Break off and RTB.');
@@ -583,7 +583,7 @@ describe('which message is open', () => {
         await show();
         fireEvent.click(logRows()[1]);
         await flush();
-        fireEvent.click(screen.getByRole('button', { name: 'Close this message' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
         await flush();
         expect(nav.current?.viewingEamId).toBeNull();
         expect(screen.queryByTestId('eam-delivery')).toBeNull();
@@ -664,13 +664,13 @@ describe('notices', () => {
     it('up now (newest posted first) with who sees it; the ones that came down under Past notices, the latest first', async () => {
         await show();
         const now = screen.getByTestId('notices-now');
-        expect(within(now).getByRole('heading', { level: 2, name: 'Notices up now' })).toBeInTheDocument();
+        expect(within(now).getByRole('heading', { level: 2, name: 'Live notices' })).toBeInTheDocument();
         expect(within(now).getAllByRole('heading', { level: 3 }).map((x) => x.textContent)).toEqual(['Storm season', 'New kits']);
-        expect(within(now).getAllByRole('list', { name: 'Who sees it' })[0]).toHaveTextContent('MembersClients');
+        expect(within(now).getAllByRole('list', { name: 'Audience' })[0]).toHaveTextContent('MembersClients');
         // The heading names the list, so the count beside it is the bare number; a notice with no end says so.
         expect(now.textContent).not.toContain('2 up now');
-        expect(now).toHaveTextContent(/^Notices up now2/);
-        expect(within(now).getAllByRole('article')[1].querySelector('[data-notice-until]')).toHaveTextContent('No end');
+        expect(now).toHaveTextContent(/^Live notices2/);
+        expect(within(now).getAllByRole('article')[1].querySelector('[data-notice-until]')).toHaveTextContent('No expiry');
         const past = screen.getByTestId('past-notices');
         const rows = within(past).getAllByRole('row').slice(1);
         expect(rows.map((r) => r.querySelector('[title]')?.getAttribute('title'))).toEqual(['Recruitment drive', 'Dispatch rota']);
@@ -699,7 +699,7 @@ describe('notices', () => {
         // Inside the card: the head's count says there are more ("2+"), its foot how many it shows.
         const now = screen.getByTestId('notices-now');
         expect(within(now).getByTestId('notices-up-cut')).toHaveTextContent(/^200 newest shown$/);
-        expect(now).toHaveTextContent(/^Notices up now2\+/);
+        expect(now).toHaveTextContent(/^Live notices2\+/);
         expect(within(screen.getByTestId('past-notices')).getByTestId('past-notices-cut')).toHaveTextContent('The last 100 to come down');
     });
 
@@ -718,7 +718,7 @@ describe('notices', () => {
     it('nothing up says so', async () => {
         h.announcements = [drive];
         await show();
-        expect(screen.getByTestId('notices-now-empty')).toHaveTextContent('No notice is up now.');
+        expect(screen.getByTestId('notices-now-empty')).toHaveTextContent('No live notices');
     });
 
     it('Edit opens the composer on that notice', async () => {
@@ -760,7 +760,7 @@ describe('notices', () => {
         act(() => { undo.onClick(); });
         await flush();
         expect(h.update).toHaveBeenCalledTimes(writes);
-        expect(screen.getByTestId('notice-refusal')).toHaveTextContent('“Storm season” was deleted, so it cannot be put back up.');
+        expect(screen.getByTestId('notice-refusal')).toHaveTextContent("“Storm season” was deleted and can't be reposted.");
     });
 
     it('two writes never clear each other\'s busy state, and a Delete already out is not asked or sent again', async () => {
@@ -791,7 +791,7 @@ describe('notices', () => {
         await show();
         fireEvent.click(screen.getByRole('button', { name: 'Take down Storm season' }));
         await flush();
-        expect(screen.getByTestId('notice-refusal')).toHaveTextContent('“Storm season” is still up. Forbidden: Insufficient permissions.');
+        expect(screen.getByTestId('notice-refusal')).toHaveTextContent('“Storm season” not taken down. Forbidden: Insufficient permissions.');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -813,7 +813,7 @@ describe('notices', () => {
         await flush();
         expect(h.remove).toHaveBeenCalledWith('past2');
         expect(h.setAnnouncements).toHaveBeenCalledTimes(1);
-        expect(screen.getByTestId('notice-refusal')).toHaveTextContent('“Dispatch rota” was not deleted.');
+        expect(screen.getByTestId('notice-refusal')).toHaveTextContent('“Dispatch rota” not deleted. Forbidden: Insufficient permissions.');
     });
 
     it('Past notices page with the kit Pager, 25 a page by default', async () => {

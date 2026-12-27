@@ -27,7 +27,7 @@ export interface ReasonDialogProps {
     testId?: string;
 }
 
-export default function ReasonDialog({ title, consequence, act, keep = 'Not now', required, label = 'Reason', children, held = false, tone = 'danger', onClose, onSubmit, testId }: ReasonDialogProps) {
+export default function ReasonDialog({ title, consequence, act, keep = 'Cancel', required, label = 'Reason', children, held = false, tone = 'danger', onClose, onSubmit, testId }: ReasonDialogProps) {
     const discardQuestion = useDiscardQuestion();
     const [reason, setReason] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -36,11 +36,11 @@ export default function ReasonDialog({ title, consequence, act, keep = 'Not now'
     const submit = async () => {
         const trimmed = reason.trim();
         if (required && !trimmed) {
-            setError('Give a reason.');
+            setError('Enter a reason.');
             return;
         }
         if (trimmed.length > GOV_REASON_MAX) {
-            setError(`Keep the reason to ${GOV_REASON_MAX} characters.`);
+            setError(`The reason can be ${GOV_REASON_MAX} characters at most.`);
             return;
         }
         setBusy(true);
@@ -48,7 +48,7 @@ export default function ReasonDialog({ title, consequence, act, keep = 'Not now'
             await onSubmit(trimmed);
             onClose();
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'Nothing changed. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Not saved. Try again.');
         } finally {
             setBusy(false);
         }

@@ -1,6 +1,6 @@
 import { INSURANCE_LINE_LABELS, LOAN_LINE_LABELS, REPAIR_LINE_LABELS, RETURN_LINE_LABELS } from '../../../lib/fleet/history';
 import type { FleetBookingView, FleetHull, FleetHullEventView, FleetHullModel, FleetLoanView } from '../../../types';
-import type { ClaimLevel } from '../../../lib/fleet/claim';
+import { storedVisibility, VISIBILITY_NAMES, type ClaimLevel } from '../../../lib/fleet/claim';
 import { CONDITION_WORDS, coverStateOn, daysUntil, type HullCondition } from '../../../lib/fleet/condition';
 import { overdueWords } from '../../shared/ui/surface/loanCardMeasure';
 
@@ -47,23 +47,13 @@ export function modelLine(ship: FleetHullModel | null | undefined, opts: { size?
     return parts.join(' · ');
 }
 
-/** The rungs as the member reads them. `orgMay` is the hangar's ORG MAY column. */
-export const RUNG: Readonly<Record<ClaimLevel, { label: string; orgMay: string; line: string; icon: string }>> = Object.freeze({
-    private: { label: 'Private', orgMay: 'Nothing', line: 'It is nobody’s business.', icon: 'fa-lock' },
-    visible: { label: 'Visible', orgMay: 'See it', line: 'Count it, but ask me.', icon: 'fa-eye' },
-    pledged: { label: 'Pledge', orgMay: 'Pledge', line: 'Book it when I am flying.', icon: 'fa-handshake' },
-    loanable: { label: 'Loan out', orgMay: 'Loan out', line: 'Take it without me.', icon: 'fa-key' },
+/** The visibility levels: the name, and one line on what it grants, the same wherever a level is chosen. */
+export const RUNG: Readonly<Record<ClaimLevel, { label: string; line: string; icon: string }>> = Object.freeze({
+    private: { label: VISIBILITY_NAMES.private, line: 'Hidden from the org. Counted in totals only.', icon: 'fa-lock' },
+    visible: { label: VISIBILITY_NAMES.visible, line: 'Listed in the org\'s fleet. Not bookable.', icon: 'fa-eye' },
+    pledged: { label: VISIBILITY_NAMES.pledged, line: 'Bookable with your approval, flown by you.', icon: 'fa-handshake' },
+    loanable: { label: VISIBILITY_NAMES.loanable, line: 'Bookable with your approval, and can be lent out. Loadout notes are shared.', icon: 'fa-key' },
 });
-
-/** What choosing a rung means for this hull, one or two short sentences (the register's and the record's callout). */
-export function rungSentence(level: ClaimLevel, name: string): string {
-    switch (level) {
-        case 'private': return `Only you see ${name}. The org counts it without a name.`;
-        case 'visible': return `The org sees ${name}. An officer can ask you to pledge it.`;
-        case 'pledged': return `The org may plan with ${name}. Every booking asks you first, and you fly it.`;
-        default: return `The org may book ${name} with your yes, and others may fly it. Your loadout notes show.`;
-    }
-}
 
 export const conditionWord = (c: HullCondition): string => CONDITION_WORDS[c];
 
@@ -103,7 +93,7 @@ export interface NextContext {
 }
 
 export const opName = (b: Pick<FleetBookingView, 'operation' | 'holderKind'>): string => {
-    if (b.holderKind === 'owner_reserved') return 'Reserved by the owner';
+    if (b.holderKind === 'owner_reserved') return 'Reserved by owner';
     // A loan's hold is the loan, never an operation (the reads leave it out; a row that carries one says so).
     if (b.holderKind === 'loan') return 'On loan';
     if (b.operation && b.operation.visible) return b.operation.name;
@@ -127,7 +117,7 @@ export function hullNext(h: FleetHull, ctx: NextContext): HullNext {
     const aheadOk = ctx.aheadOk !== false;
     const ahead = aheadOk ? ctx.ahead.filter((b) => b.userShipId === h.id) : [];
     const ask = ahead.find((b) => b.state === 'requested' && b.mineToAnswer);
-    if (ask) return { rank: 0, tone: 'warn', text: `Asked for ${opName(ask)} · ${ctx.when(ask.startsAt)}` };
+    if (ask) return { rank: 0, tone: 'warn', text: `Requested for ${opName(ask)} · ${ctx.when(ask.startsAt)}` };
     const cover = coverStateOn({ coverUntil: h.coverUntil, coverLti: h.coverLti }, ctx.todayIso);
     if (cover === 'lapsed' && h.coverUntil) return { rank: 1, tone: 'risk', text: `Cover lapsed ${coverDate(h.coverUntil, ctx.todayIso)}` };
     const days = cover === 'covered' && h.coverUntil ? daysUntil(h.coverUntil, ctx.todayIso) : null;
@@ -138,7 +128,7 @@ export function hullNext(h: FleetHull, ctx: NextContext): HullNext {
     // A hull out on loan comes next when it is due back ("Due back Thu 5 Nov · 2 days overdue"), never "Free" (1b).
     const loan = ctx.loans?.get(h.id);
     const back: Omit<HullNext, 'rank'> | null = !loan ? null
-        : !loan.dueAt ? { tone: 'ink', text: 'On loan, no due date recorded' }
+        : !loan.dueAt ? { tone: 'ink', text: 'On loan, no due date' }
             : loan.state === 'overdue' ? { tone: 'warn', text: `Due back ${(ctx.day ?? ctx.when)(loan.dueAt)} · ${overdueWords(loan.daysOverdue)}` }
                 : { tone: 'ink', text: `Due back ${(ctx.day ?? ctx.when)(loan.dueAt)}` };
     const booking: Omit<HullNext, 'rank'> = back ?? (!aheadOk ? { tone: 'mute', text: 'Not loaded' }
@@ -180,14 +170,14 @@ const LOAN_SENTENCE: Readonly<Record<string, string>> = {
     [LOAN_LINE_LABELS.lentOut]: 'Marked lent out',
     [LOAN_LINE_LABELS.borrowerRecorded]: 'Borrower recorded',
     [LOAN_LINE_LABELS.extended]: 'Loan extended',
-    [RETURN_LINE_LABELS.as_left]: 'Back from a loan',
-    [RETURN_LINE_LABELS.needs_work]: 'Back from a loan, needing work',
-    [RETURN_LINE_LABELS.did_not]: 'Did not come back from a loan',
-    [RETURN_LINE_LABELS.retired]: 'Loan ended by the retirement',
+    [RETURN_LINE_LABELS.as_left]: 'Returned from loan',
+    [RETURN_LINE_LABELS.needs_work]: 'Returned, needs work',
+    [RETURN_LINE_LABELS.did_not]: 'Not returned from loan',
+    [RETURN_LINE_LABELS.retired]: 'Loan ended: ship retired',
 };
 const REPAIR_SENTENCE: Readonly<Record<string, string>> = {
     [REPAIR_LINE_LABELS.raised]: 'Repair raised',
-    [REPAIR_LINE_LABELS.inHand]: 'Repair taken in hand',
+    [REPAIR_LINE_LABELS.inHand]: 'Repair started',
     [REPAIR_LINE_LABELS.closed]: 'Repaired',
     [REPAIR_LINE_LABELS.withdrawn]: 'Repair withdrawn',
 };
@@ -197,8 +187,6 @@ const CLAIM_SENTENCE: Readonly<Record<string, string>> = {
     [INSURANCE_LINE_LABELS.cleared]: 'Insurance claim cleared',
 };
 
-const CLAIM_VERB: Readonly<Record<string, string>> = { Private: 'Made private', Visible: 'Made visible', Pledge: 'Pledged', Pledged: 'Pledged', 'Loan out': 'Put on Loan out' };
-
 /** A history line's sentence, a verb first; the signer and the age sit beside it. */
 export function eventSentence(e: FleetHullEventView): string {
     const from = e.fromLabel ?? '';
@@ -206,17 +194,17 @@ export function eventSentence(e: FleetHullEventView): string {
     const op = e.operation ? (e.operation.visible ? `Op ${e.operation.name}` : 'another operation') : null;
     switch (e.kind) {
         case 'registered': return to ? `Registered as ${to}` : 'Registered';
-        case 'claim': return `${CLAIM_VERB[to] ?? (to ? `Set to ${to}` : 'Claim level changed')}${from ? ` (was ${from})` : ''}`;
+        case 'claim': return `${to ? `Visibility set to ${storedVisibility(to)}` : 'Visibility changed'}${from ? ` (was ${storedVisibility(from)})` : ''}`;
         case 'condition': return to ? `Marked ${to.toLowerCase()}` : 'Condition changed';
-        case 'berth': return `Moved to ${to || 'somewhere else'}`;
+        case 'berth': return !to || to === 'Somewhere else' ? 'Berth cleared' : `Moved to ${to}`;
         case 'cover': return to === 'Not recorded' ? 'Cover cleared' : `Cover set to ${to}`;
-        case 'lent': return to === 'Lent out' ? 'Marked lent out' : 'Back from a loan';
+        case 'lent': return to === 'Lent out' ? 'Marked lent out' : 'Returned from loan';
         case 'storage': return to === 'In storage' ? 'Put in storage' : 'Taken out of storage';
         case 'name': return to ? `Renamed ${to}` : 'Name cleared';
         case 'booked': return op ? `Booked for ${op}` : 'Booked';
         case 'released': return op ? `Released from ${op}` : 'Released';
         case 'flown': return op ? `Flew ${op}` : 'Flew an operation';
-        case 'retired': return `Retired: ${to || 'from the register'}`;
+        case 'retired': return to ? `Retired: ${to}` : 'Retired';
         case 'loan': return LOAN_SENTENCE[to] ?? 'Loan changed';
         case 'repair': return REPAIR_SENTENCE[to] ?? 'Repair changed';
         case 'insurance': return CLAIM_SENTENCE[to] ?? 'Insurance claim changed';

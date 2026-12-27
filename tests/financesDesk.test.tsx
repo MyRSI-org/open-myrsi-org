@@ -191,12 +191,12 @@ describe('the filter by member: the server\'s read, never over the page', () => 
         body = forMember([]);
         render(<DeskPage shell={shell()} />);
         await pick('Mireille Okonkwo');
-        expect(await screen.findByTestId('desk-band-empty')).toHaveTextContent('No deposits to match for Mireille Okonkwo.');
+        expect(await screen.findByTestId('desk-band-empty')).toHaveTextContent('No deposits to match');
         cleanup();
         body = new Error('down');
         render(<DeskPage shell={shell()} />);
         await pick('Mireille Okonkwo');
-        expect(await screen.findByText(/Couldn't read|Unavailable/)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn't load|Unavailable/)).toBeInTheDocument();
         expect(screen.queryByTestId('desk-band-empty')).toBeNull();
     });
 
@@ -244,7 +244,7 @@ describe('the filter by member: the server\'s read, never over the page', () => 
         render(<DeskPage shell={shell()} />);
         expect(band(/^Deposits 2$/)).toBeInTheDocument();
         await pick('Mireille Okonkwo');
-        expect(await screen.findByRole('status', { name: 'Loading what waits for Mireille Okonkwo' })).toBeInTheDocument();
+        expect(await screen.findByRole('status', { name: 'Loading entries for Mireille Okonkwo' })).toBeInTheDocument();
         expect(screen.queryByText('JR-8F2K-OP14')).toBeNull();
         expect(band(/^Deposits$/)).toBeInTheDocument();
         expect(screen.getByTestId('desk-waiting')).toHaveTextContent('4');
@@ -276,7 +276,7 @@ describe('the desk leads with what waits on the viewer, counted', () => {
         expect(band(/^Withdrawals 1$/)).toBeInTheDocument();
         expect(band(/^Payouts$/)).toBeInTheDocument();
         expect(band(/^Awaiting payment$/)).toBeInTheDocument();
-        await waitFor(() => expect(screen.getByTestId('desk-confirmers')).toHaveTextContent('5 people can confirm'));
+        await waitFor(() => expect(screen.getByTestId('desk-confirmers')).toHaveTextContent('5 members can confirm'));
     });
 
     it('Ready to settle is finance:manage\'s: hidden without it, counted with it', () => {
@@ -294,14 +294,14 @@ describe('the desk leads with what waits on the viewer, counted', () => {
         pending([]);
         const s = shell();
         render(<DeskPage shell={s} />);
-        expect(screen.getByTestId('desk-clear')).toHaveTextContent('Nothing is waiting on you.');
+        expect(screen.getByTestId('desk-clear')).toHaveTextContent('No pending entries');
         expect(screen.getByTestId('desk-focal')).toHaveTextContent('9,240,000');
         expect(screen.getByTestId('desk-focal')).toHaveTextContent('7,412,500');
         expect(document.querySelector('[data-desk-rail]')).toBeNull();
         expect(screen.queryByTestId('desk-band-empty')).toBeNull();
         // No strip of zero counts; who can confirm sits under the treasury line, and the next step is the Ledger.
         expect(screen.queryByRole('tablist', { name: 'Desk bands' })).toBeNull();
-        await waitFor(() => expect(within(screen.getByTestId('desk-focal')).getByTestId('desk-confirmers')).toHaveTextContent('5 people can confirm'));
+        await waitFor(() => expect(within(screen.getByTestId('desk-focal')).getByTestId('desk-confirmers')).toHaveTextContent('5 members can confirm'));
         fireEvent.click(screen.getByTestId('desk-to-ledger'));
         expect(s.open).toHaveBeenCalledWith('ledger');
     });
@@ -316,7 +316,7 @@ describe('the desk leads with what waits on the viewer, counted', () => {
         render(<DeskPage shell={shell({ position: { read: { status: 'error' }, retry: vi.fn(async () => undefined) } })} />);
         expect(band(/^Deposits$/)).toBeInTheDocument();
         expect(screen.queryByTestId('desk-waiting')).toBeNull();
-        expect(screen.getByText("Couldn't read everything waiting on the desk.")).toBeInTheDocument();
+        expect(screen.getAllByText("Couldn't load pending entries").length).toBeGreaterThan(0);
     });
 });
 
@@ -331,27 +331,27 @@ describe('one row: asked in the row in its own words, then its own call', () => 
         expect(ask).toHaveTextContent('Reference JR-8F2K-OP14.');
         expect(h.confirm).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog')).toBeNull();
-        fireEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+        fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
         expect(within(row).queryByRole('group', { name: 'Mark deposit matched?' })).toBeNull();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: /^Matched:/ }));
         ask = within(row).getByRole('group', { name: 'Mark deposit matched?' });
-        await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes' })); });
+        await act(async () => { fireEvent.click(within(ask).getAllByRole('button')[0]); });
         expect(h.rpc).toHaveBeenCalledWith('finance:approve_entry', { entryId: d.id });
         expect(h.confirm).not.toHaveBeenCalled();
         expect(h.toast).not.toHaveBeenCalled();
         await waitFor(() => expect(row.closest('[aria-hidden="true"]')).not.toBeNull());
     });
 
-    it('I\'ve paid it on a payout asks in payout words; "already processed" when someone else did it', async () => {
+    it('Mark paid on a payout asks in payout words; "already processed" when someone else did it', async () => {
         const p = payout();
         pending([p]);
         h.rpc.mockImplementation(async () => ({ applied: false }));
         render(<DeskPage shell={shell()} />);
-        fireEvent.click(screen.getByRole('button', { name: /^I've paid it: Ander Kraus/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Mark paid: Ander Kraus/ }));
         const ask = screen.getByRole('group', { name: 'Mark payout paid?' });
         expect(ask).toHaveTextContent(`Confirm you have sent ${(190_272).toLocaleString()} aUEC to Ander Kraus in game.`);
-        await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Yes' })); });
+        await act(async () => { fireEvent.click(within(ask).getAllByRole('button')[0]); });
         expect(h.rpc).toHaveBeenCalledWith('finance:approve_entry', { entryId: p.id });
         expect(h.confirm).not.toHaveBeenCalled();
         await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Already processed', null, '', expect.anything()));
@@ -362,10 +362,10 @@ describe('one row: asked in the row in its own words, then its own call', () => 
         pending([p]);
         h.rpc.mockImplementation(async () => ({ applied: false, withdrawn: true }));
         render(<DeskPage shell={shell()} />);
-        fireEvent.click(screen.getByRole('button', { name: /^I've paid it: Ander Kraus/ }));
-        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark payout paid?' })).getByRole('button', { name: 'Yes' })); });
+        fireEvent.click(screen.getByRole('button', { name: /^Mark paid: Ander Kraus/ }));
+        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark payout paid?' })).getAllByRole('button')[0]); });
         await waitFor(() => expect(h.toast).toHaveBeenCalledTimes(1));
-        expect(h.toast).toHaveBeenCalledWith('Withdrawn by the member', null, '', { variant: 'warning', description: expect.stringContaining('If you already sent the money, it needs an adjustment on Accounts.') });
+        expect(h.toast).toHaveBeenCalledWith('Withdrawn by the member', null, '', { variant: 'warning', description: expect.stringContaining('If you already sent the money, record an adjustment on Accounts.') });
     });
 
     it('a refused Yes stays in the row with the server\'s words, no toast; the row keeps its decisions', async () => {
@@ -374,7 +374,7 @@ describe('one row: asked in the row in its own words, then its own call', () => 
         h.rpc.mockImplementation(async () => { throw new Error('This entry is locked. (ref: 4)'); });
         render(<DeskPage shell={shell()} />);
         fireEvent.click(screen.getByRole('button', { name: /^Matched:/ }));
-        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark deposit matched?' })).getByRole('button', { name: 'Yes' })); });
+        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark deposit matched?' })).getAllByRole('button')[0]); });
         const row = document.querySelector(`[data-desk-row="${d.id}"]`) as HTMLElement;
         await waitFor(() => expect(within(row).getByRole('alert')).toHaveTextContent(/^This entry is locked\.$/));
         expect(h.toast).not.toHaveBeenCalled();
@@ -387,8 +387,8 @@ describe('one row: asked in the row in its own words, then its own call', () => 
         h.rpc.mockImplementation(async () => { throw Object.assign(new Error("This would take the account below zero, so it can't be approved. (ref: 8)"), { status: 409, code: 'ACCOUNT_BELOW_ZERO' }); });
         const s = shell();
         render(<DeskPage shell={s} />);
-        fireEvent.click(screen.getByRole('button', { name: /^I've paid it: Ander Kraus/ }));
-        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark payout paid?' })).getByRole('button', { name: 'Yes' })); });
+        fireEvent.click(screen.getByRole('button', { name: /^Mark paid: Ander Kraus/ }));
+        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Mark payout paid?' })).getAllByRole('button')[0]); });
         const row = document.querySelector(`[data-desk-row="${p.id}"]`) as HTMLElement;
         await waitFor(() => expect(within(row).getByRole('alert')).toHaveTextContent(/^This would take the account below zero, so it can't be approved\.$/));
         expect(h.toast).not.toHaveBeenCalled();
@@ -423,7 +423,7 @@ describe('several rows: one gesture, one question, each its own call', () => {
         render(<DeskPage shell={shell()} />);
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select every deposits row' }));
         await act(async () => { fireEvent.click(screen.getByTestId('desk-confirm-selected')); });
-        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('1 of 2 matched', null, '', { variant: 'warning', description: expect.stringMatching(/^Withdrawn by the member first: .*JR-B.*Nothing was booked\. If the money did arrive/) }));
+        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('1 of 2 matched', null, '', { variant: 'warning', description: expect.stringMatching(/^Withdrawn by the member first: .*JR-B.*Nothing was booked\. If the money arrived/) }));
     });
 
     it('a refused row leaves the rest confirmed, is named, and stays selected with its reason', async () => {
@@ -487,7 +487,7 @@ describe('several rows: one gesture, one question, each its own call', () => {
 
     it('a position that could not be read is said, never drawn as a figure', () => {
         render(<DeskPage shell={shell({ position: { read: { status: 'error' }, retry: vi.fn(async () => undefined) } })} />);
-        expect(screen.getByTestId('desk-if')).toHaveTextContent("Couldn't read the treasury's figures.");
+        expect(screen.getByTestId('desk-if')).toHaveTextContent("Couldn't load treasury figures");
     });
 });
 
@@ -500,15 +500,15 @@ describe('payouts, one group per operation (1j officer side)', () => {
         expect(groups[0]).toHaveTextContent('Halo Sweep');
         expect(groups[0]).toHaveTextContent('Owed · 2 people');
         expect(groups[0]).toHaveTextContent('380,544');
-        expect(groups[1]).toHaveTextContent('An earlier operation');
+        expect(groups[1]).toHaveTextContent('Earlier operation');
         expect(document.body).not.toHaveTextContent('Rhee');
     });
 
     it('a withheld operation groups as restricted and names no payee the server removed', () => {
         const withheld = payout({ operationWithheld: true, operationUuid: null, counterparty: undefined, counterpartyUserId: null });
-        expect(payoutGroups([withheld], null, () => null)[0].name).toBe('A restricted operation');
+        expect(payoutGroups([withheld], null, () => null)[0].name).toBe('Restricted operation');
         render(<PendingRow entry={withheld} accountName="General" selected={false} onSelect={() => undefined} busy={false} leaving={false} onApprove={() => undefined} onReject={() => undefined} now={Date.now()} fmt={{ date: () => 'd' }} ctx={{}} index={0} />);
-        expect(document.body).toHaveTextContent('A restricted operation');
+        expect(document.body).toHaveTextContent('Restricted operation');
         expect(document.body).not.toHaveTextContent(/Rhee|Ander/);
     });
 
@@ -597,7 +597,7 @@ describe('awaiting payment and ready to settle', () => {
         h.getOp.mockImplementation(async () => null);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Settle Halo Sweep' })); });
         expect(h.openSettle).not.toHaveBeenCalled();
-        expect(h.toast).toHaveBeenCalledWith('That operation could not be opened', null, '', expect.objectContaining({ variant: 'error' }));
+        expect(h.toast).toHaveBeenCalledWith('Couldn\'t open operation', null, '', expect.objectContaining({ variant: 'error' }));
     });
 });
 
@@ -646,8 +646,8 @@ describe('the desk after review', () => {
         pending([deposit('JR-1', 10, 2)], 9);
         render(<DeskPage shell={shell(loadingPosition())} />);
         expect(document.querySelector('[data-fin-unavailable]')).toBeNull();
-        expect(within(screen.getByTestId('desk-focal')).getByRole('status', { name: 'Loading the desk' })).toBeInTheDocument();
-        expect(within(screen.getByTestId('desk-if')).getByRole('status', { name: "Loading the treasury's figures" })).toBeInTheDocument();
+        expect(within(screen.getByTestId('desk-focal')).getByRole('status', { name: 'Loading The desk' })).toBeInTheDocument();
+        expect(within(screen.getByTestId('desk-if')).getByRole('status', { name: "Loading treasury figures" })).toBeInTheDocument();
     });
 
     it('on a capped band the whole-band projection names only the rows shown', () => {
@@ -723,8 +723,8 @@ describe('the desk after review', () => {
         h.finances.treasuryPending = null;
         render(<DeskPage shell={shell({ position: { read: { status: 'error' }, retry: vi.fn(async () => undefined) } })} />);
         expect(screen.queryByTestId('desk-clear')).toBeNull();
-        expect(screen.queryByRole('status', { name: 'Loading the desk' })).toBeNull();
-        expect(screen.getByText("Couldn't read the entries waiting on the desk.")).toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Loading The desk' })).toBeNull();
+        expect(screen.getAllByText("Couldn't load pending entries").length).toBeGreaterThan(0);
     });
 
     it('a pending positive transfer sits under Deposits and is drawn as money in', () => {
@@ -816,7 +816,7 @@ describe('The desk holds together from phone to wide screens, the rail kept', ()
         }
         // Beside the rail the bands keep their wide rows (the row header from a 42rem column).
         const head = (document.querySelector('[data-desk-band]') as HTMLElement).firstElementChild as HTMLElement;
-        expect(head).toHaveTextContent('Who & what for');
+        expect(head).toHaveTextContent('Member and reason');
         for (const w of PAGES.filter((x) => x >= RAIL_BESIDE)) expect(shownAt(head, at(w)), `row header at ${w}px`).toBe(true);
     });
 

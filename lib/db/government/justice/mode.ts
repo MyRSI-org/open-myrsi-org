@@ -65,7 +65,7 @@ async function judicialBranchId(organizationId: string): Promise<number> {
         .order('sort_order', { ascending: true })
         .order('id', { ascending: true })
         .limit(200);
-    handleSupabaseError({ error, message: "Couldn't read the government's branches." });
+    handleSupabaseError({ error, message: "Couldn't load the government's branches." });
     const rows = (data ?? []) as Array<{ id: number; branch_type: string | null; name: string | null }>;
     // Branch names are unique among live rows (022): a branch already called "Judiciary" is used, never duplicated.
     const found = rows.find((b) => b.branch_type === GovernmentBranchType.Judicial) ?? rows.find((b) => b.name === JUDICIAL_BRANCH_NAME);
@@ -84,7 +84,7 @@ async function createJudgingOffice(organizationId: string, actor: DelegationActo
         .eq('name', spec.name)
         .is('archived_at', null)
         .limit(1);
-    handleSupabaseError({ error, message: "Couldn't read the government's offices." });
+    handleSupabaseError({ error, message: "Couldn't load the government's offices." });
     if ((named ?? []).length > 0) throw justiceDenial('OFFICE_NAME_TAKEN', { organizationId, mode });
     const branchId = await judicialBranchId(organizationId);
     const office = await createGovernmentPosition({

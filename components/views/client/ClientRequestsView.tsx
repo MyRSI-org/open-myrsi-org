@@ -114,9 +114,8 @@ const ClientRequestsView: React.FC = () => {
                     {/* The reading over the table. */}
                     <MonoLabel as="p" size="sm" tone="dim" className="mb-4 tabular-nums" data-testid="open-count">{rows.open} open</MonoLabel>
                     {rows.all.length === 0 ? (
-                        <Panel as="section" padding="lg" aria-label="Nothing yet">
-                            <p className="text-[14px] font-semibold text-ink">Nothing yet.</p>
-                            <p className="mt-1.5 text-[12.5px] leading-[1.6] text-mute">Send one from Home.</p>
+                        <Panel as="section" padding="lg" aria-label="No requests">
+                            <p className="text-[14px] font-semibold text-ink">No requests</p>
                         </Panel>
                     ) : (
                         <>

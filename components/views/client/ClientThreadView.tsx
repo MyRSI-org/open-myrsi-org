@@ -131,9 +131,9 @@ const Bubble: React.FC<{ entry: ThreadEntry; stamp: string; avatarUrl?: string; 
 );
 
 /**
- * "Tell the crew something…": the card's footer row — the client's own face, one line to
- * type in, SEND. Their words on their own thread, always visible to them (the server writes
- * it `client_visible`), bounded where the server bounds it, and only while the request is
+ * "Message the crew": the card's footer row — the client's own face, one line to type in,
+ * SEND. Their words on their own thread, always visible to them (the server writes it
+ * `client_visible`), bounded where the server bounds it, and only while the request is
  * active — a closed thread takes no more, so the composer is not shown. The label is read,
  * not seen: the canvas shows the placeholder alone, and a placeholder is never the label.
  * The words show on the thread at once: `send` paints them as Sending and the box clears; a
@@ -184,16 +184,16 @@ const Composer: React.FC<{
         <form
             className="border-t border-line-2 bg-chrome px-4 py-3 md:px-5 flex flex-wrap items-center gap-3"
             onSubmit={(e) => { e.preventDefault(); void send(); }}
-            aria-label="Tell the crew something"
+            aria-label="New message"
         >
             <MemberAvatar person={{ name, avatarUrl }} size={28} />
-            <label htmlFor={id} className="sr-only">Tell the crew something…</label>
+            <label htmlFor={id} className="sr-only">Message the crew</label>
             <textarea
                 ref={boxRef}
                 id={id}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Tell the crew something…"
+                placeholder="Message the crew"
                 maxLength={NOTE_MAX}
                 rows={1}
                 readOnly={busy}
@@ -231,7 +231,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
     const notePaint = usePendingAct<ThreadEntry & { press: NotePress }>({
         slice: hydratedServiceRequests,
         send: (_action, p) => addClientNote(String(p.requestId), String(p.note)),
-        fallback: 'Your note was not sent. Try again.',
+        fallback: 'Message not sent. Try again.',
         settlesOn: 'read',
     });
     const { act: noteAct } = notePaint;
@@ -303,10 +303,10 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
 
     const standDown = async () => {
         const ok = await confirm({
-            title: 'Stand this request down?',
-            message: 'The crew turns around. This will cancel and close your request.',
-            confirmText: 'I no longer need this',
-            cancelText: 'Keep it',
+            title: 'Cancel request?',
+            message: "The crew will be recalled. This can't be undone.",
+            confirmText: 'Cancel request',
+            cancelText: 'Keep request',
             variant: 'danger',
         });
         if (!ok) return;
@@ -314,7 +314,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
         try {
             await cancelRequest(request.id);
         } catch (e) {
-            fail('The request was not stood down', e);
+            fail('Request not cancelled', e);
         } finally {
             setBusy(null);
         }
@@ -325,7 +325,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
         try {
             await dismissRatingAsk(request.id);
         } catch (e) {
-            fail('The rating ask was not dismissed', e);
+            fail('Not dismissed', e);
         } finally {
             setBusy(null);
         }
@@ -347,8 +347,8 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                 <PageBody className="flex-1 py-4 md:py-6 lg:py-8">
                     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
                         <div className="min-w-0 flex flex-col gap-4">
-                            {/* Where it stands: the service and the place, the headline, who is coming, and the four stops. */}
-                            <section aria-label="Where it stands" data-tone={tone} className={cx('rounded-[13px] border px-5 py-5 md:px-6 flex flex-col gap-4', STAND_BLOCK[tone])}>
+                            {/* Status: the service and the place, the headline, who is coming, and the four stops. */}
+                            <section aria-label="Status" data-tone={tone} className={cx('rounded-[13px] border px-5 py-5 md:px-6 flex flex-col gap-4', STAND_BLOCK[tone])}>
                                 {/* The headline, with who is coming beside it on a desk (ClientARequest) and under it on a phone. */}
                                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
                                     <div className="min-w-0 flex-1">
@@ -389,7 +389,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                                 {completed && request.rated && typeof request.clientRating === 'number' && request.clientRating > 0 && (
                                     <div className="flex flex-col gap-1.5" data-testid="you-rated">
                                         <p className="text-[12.5px] text-mute inline-flex items-center gap-2">
-                                            You rated this <Stars rating={request.clientRating} />
+                                            Your rating <Stars rating={request.clientRating} />
                                         </p>
                                         {/* Their own words with their rating: the server hands them to the
                                                request's own client alone.  */}
@@ -422,12 +422,11 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                                     </div>
                                     {/* "standing" here is the org's, by name. */}
                                     <p className="mt-3 text-[12.5px] leading-[1.6] text-mute text-pretty">
-                                        Ratings decide an org’s standing in the public directory.
+                                        Ratings count towards the org’s standing in the public directory.
                                     </p>
                                     <ActionButton className="mt-3 w-full" onClick={() => openRateRequestModal(request)} disabled={busy !== null}>
                                         Leave a rating
                                     </ActionButton>
-                                    <p className="mt-3 text-[12px] leading-[1.5] text-dim text-pretty">Asked once. Dismiss it and it will not come back for this job.</p>
                                 </Panel>
                             )}
 
@@ -443,7 +442,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                                 </div>
                                 <div className="px-4 py-5 md:px-6">
                                     {entries.length === 0 ? (
-                                        <p className="text-center text-note text-dim">Nothing has moved yet.</p>
+                                        <p className="text-center text-note text-dim">No updates</p>
                                     ) : (
                                         <ol className="flex flex-col gap-4" aria-label="Updates">
                                             {entries.map((e) => {
@@ -474,22 +473,22 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                                         avatarUrl={currentUser.avatarUrl || undefined}
                                         name={currentUser.name}
                                         send={sendNote}
-                                        onRefusedAfterClose={(words) => addToast('The note was not sent', null, '', { variant: 'error', description: words })}
+                                        onRefusedAfterClose={(words) => addToast('Message not sent', null, '', { variant: 'error', description: words })}
                                     />
                                 )}
                             </Panel>
 
-                            <section aria-label="What is not here" className="flex items-center justify-center gap-2 px-2 text-center">
+                            <section aria-label="Visibility" className="flex items-center justify-center gap-2 px-2 text-center">
                                 <i className="fa-solid fa-lock text-[11px] text-dim shrink-0" aria-hidden="true" />
-                                <p className="text-note text-mute text-pretty">You see what moves your job along and anything said to you.</p>
+                                <p className="text-note text-mute text-pretty">Internal org notes are not shown here.</p>
                             </section>
                         </div>
 
                         {/* The rail follows you down. */}
                         <div className="flex flex-col gap-4 lg:sticky lg:top-8">
-                            <Panel as="section" padding="none" aria-label="What you asked for">
+                            <Panel as="section" padding="none" aria-label="Request details">
                                 <div className="px-[17px] py-[13px] border-b border-line-2">
-                                    <Heading icon="fa-truck-ramp-box">WHAT YOU ASKED FOR</Heading>
+                                    <Heading icon="fa-truck-ramp-box">REQUEST DETAILS</Heading>
                                 </div>
                                 <div className="px-[17px] py-4 flex flex-col gap-3">
                                     <p className="whitespace-pre-wrap text-[13.5px] leading-[1.7] text-ink text-pretty" data-testid="verbatim">{request.description}</p>
@@ -500,11 +499,11 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                             </Panel>
 
                             {canStandDown && (
-                                <Panel as="section" padding="none" aria-label="If this is no longer needed">
+                                <Panel as="section" padding="none" aria-label="Cancel request">
                                     <div className="px-[17px] py-[15px] flex flex-col gap-2.5">
-                                        <MonoLabel as="h2" size="sm" tone="accent">IF THIS IS NO LONGER NEEDED</MonoLabel>
+                                        <MonoLabel as="h2" size="sm" tone="accent">CANCEL REQUEST</MonoLabel>
                                         <p className="text-[12.5px] leading-[1.6] text-mute text-pretty">
-                                            Stand it down and the crew turns around. This will cancel and close your request.
+                                            The crew is recalled and the request is closed.
                                         </p>
                                         <ActionButton
                                             variant="ghost"
@@ -513,7 +512,7 @@ const ClientThreadView: React.FC<ClientThreadViewProps> = ({ request: initialReq
                                             loading={busy === 'cancel'}
                                             disabled={busy === 'dismiss'}
                                         >
-                                            I no longer need this
+                                            Cancel request
                                         </ActionButton>
                                     </div>
                                 </Panel>

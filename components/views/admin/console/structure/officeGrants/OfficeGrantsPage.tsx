@@ -69,11 +69,10 @@ export default function OfficeGrantsPage({ page, item }: ConsolePageRenderProps)
         return (
             <ConsolePage
                 page={page}
-                crumbs={['Structure', 'What offices carry', office.name]}
+                crumbs={['Structure', 'Office permissions', office.name]}
                 onBack={() => setItem(null)}
                 title={office.name}
-                explainer="What holding this office lets someone do, on top of their role."
-                module={govOpen ? { label: 'the office record', onOpen: () => openGovernment('overview', { kind: 'office', id: String(office.id) }) } : null}
+                module={govOpen ? { label: 'office record', onOpen: () => openGovernment('overview', { kind: 'office', id: String(office.id) }) } : null}
                 refreshKey={office.named.join(',')}
                 // The office's list is gov:admin's: the page's footnote would name the policy's permission here.
                 footnote={false}
@@ -97,11 +96,11 @@ export default function OfficeGrantsPage({ page, item }: ConsolePageRenderProps)
                 {canOffices && (editor ? (
                     <OfficesBlock editor={editor} onOpen={(id) => setItem(String(id))} onSetUp={govOpen ? () => open('structure.government') : undefined} />
                 ) : (
-                    <Panel as="section" aria-label="What each office carries" padding="none" header={<SectionHead as="h3" size="sm" id="offices-pending" title="What each office carries" />} data-testid="offices-block">
+                    <Panel as="section" aria-label="Permissions by office" padding="none" header={<SectionHead as="h3" size="sm" id="offices-pending" title="Permissions by office" />} data-testid="offices-block">
                         <div className="px-4 py-4 md:px-6">
                             {editorRead.state.status === 'loading'
                                 ? <ConsoleSkeleton rows={4} />
-                                : <CouldNotCheck words="Couldn't read the offices." onRetry={() => { void editorRead.reload(); }} busy={editorRead.reloading} />}
+                                : <CouldNotCheck words="Couldn't load offices" onRetry={() => { void editorRead.reload(); }} busy={editorRead.reloading} />}
                         </div>
                     </Panel>
                 ))}

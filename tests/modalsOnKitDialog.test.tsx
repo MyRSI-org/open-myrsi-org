@@ -87,7 +87,7 @@ const CASES: ReadonlyArray<[string, string | RegExp, Draw, boolean?]> = [
     ['AwardSingleCommendationModal', 'Award commendation', (open, close) => <AwardSingleCommendationModal isOpen={open} onClose={close} user={user} />],
     ['CertificationModal', 'Create certification', (open, close) => <CertificationModal isOpen={open} onClose={close} />],
     ['CommendationModal', 'Create commendation', (open, close) => <CommendationModal isOpen={open} onClose={close} />],
-    ['CreateAdHocRequestModal', 'Log an ad hoc request', (open, close) => <CreateAdHocRequestModal isOpen={open} onClose={close} />],
+    ['CreateAdHocRequestModal', 'Log ad-hoc request', (open, close) => <CreateAdHocRequestModal isOpen={open} onClose={close} />],
     ['ManageSpecializationsModal', 'My specialisations', (open, close) => <ManageSpecializationsModal isOpen={open} onClose={close} />],
     ['SpecializationModal', 'Create tag', (open, close) => <SpecializationModal isOpen={open} onClose={close} />],
     ['SyncUsersModal', 'Sync members from Discord', (open, close) => <SyncUsersModal isOpen={open} onClose={close} />],

@@ -14,11 +14,11 @@ export const AWARDS_PANEL_ID = 'debrief-awards';
 export const AWARD_COPY = Object.freeze({
     unavailable: 'Unavailable',
     /** The awards' wait: the label of its skeleton, the one status a screen reader hears. */
-    reading: 'Reading the awards',
-    noNominations: 'Nobody was nominated.',
-    locked: 'The debrief has locked. These awards stand.',
-    noneIssued: 'No awards were issued from this operation.',
-    nobodyToOffer: 'None of your members flew on this operation.',
+    reading: 'Loading awards',
+    noNominations: 'No nominations',
+    locked: 'Debrief locked. Awards are final.',
+    noneIssued: 'No awards issued',
+    nobodyToOffer: 'None of your members attended',
 });
 
 /** One member the panel offers. */
@@ -131,7 +131,7 @@ export function citationOffered(read: Pick<OperationAwards, 'citationPrefill' | 
 /** The line above the button: "3 selected" and "+5 member rep each · 15 total". */
 export function runningLine(count: number, value: number | null): { selected: string; each: string } {
     const selected = `${grouped(count)} selected`;
-    if (value === null) return { selected, each: 'Member rep needs a number' };
+    if (value === null) return { selected, each: 'Enter a member rep value' };
     return { selected, each: `+${grouped(value)} member rep each · ${grouped(count * value)} total` };
 }
 
@@ -178,13 +178,13 @@ export function issuedWords(r: { awarded: number; already: number; skipped: numb
     const parts = [r.awarded === 1 ? 'Awarded to 1 member.' : `Awarded to ${grouped(r.awarded)} members.`];
     if (r.already > 0) parts.push(r.already === 1 ? '1 already held it.' : `${grouped(r.already)} already held it.`);
     if (r.skipped > 0) parts.push(r.skipped === 1 ? '1 could not be awarded.' : `${grouped(r.skipped)} could not be awarded.`);
-    if (r.nominationsLeftOpen) parts.push('Their nominations stayed open: drop them here.');
+    if (r.nominationsLeftOpen) parts.push('Their nominations remain open.');
     return parts.join(' ');
 }
 
 /** AWARDS PENDING's line: "THRESHER closed 4d ago and 2 crew were nominated." */
 export function pendingWords(row: Pick<AwardsPendingRow, 'name' | 'nominations' | 'closedAt'>, now: number): string {
     const ago = agoWords(row.closedAt, now);
-    const who = row.nominations === 1 ? '1 crew member was nominated' : `${grouped(row.nominations)} crew were nominated`;
-    return ago ? `${row.name} closed ${ago} and ${who}.` : `${row.name}: ${who}.`;
+    const who = row.nominations === 1 ? '1 nomination pending' : `${grouped(row.nominations)} nominations pending`;
+    return ago ? `${row.name} closed ${ago}. ${who}.` : `${row.name}: ${who}.`;
 }

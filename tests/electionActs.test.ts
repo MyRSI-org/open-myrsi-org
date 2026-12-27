@@ -235,7 +235,7 @@ describe('the manual advance: the clock\'s transitions, attributed to a person',
         h.db.beforeWrite = (call) => {
             if (call.patch?.status === 'Candidacy') Object.assign(election(), { status: 'Candidacy', candidacy_opened_by: 'system:government_windows' });
         };
-        await expect(advanceElection(42, ORG, OFFICER)).rejects.toThrow('This election has moved on. Reload to see where it is.');
+        await expect(advanceElection(42, ORG, OFFICER)).rejects.toThrow('This election has changed. Reload and try again.');
         expect(election().candidacy_opened_by).toBe('system:government_windows');
     });
 
@@ -497,8 +497,8 @@ describe('void and cancel take a reason and refuse a stale status', () => {
 
     it('void: a blank or overlong reason is refused before anything is read or written', async () => {
         seed({ government_elections: [electionRow({ status: 'Counted' })] });
-        await expect(voidElection(42, OFFICER, '   ', ORG)).rejects.toThrow('Give a reason.');
-        await expect(voidElection(42, OFFICER, 'x'.repeat(501), ORG)).rejects.toThrow('Keep the reason to 500 characters.');
+        await expect(voidElection(42, OFFICER, '   ', ORG)).rejects.toThrow('Enter a reason.');
+        await expect(voidElection(42, OFFICER, 'x'.repeat(501), ORG)).rejects.toThrow('The reason can be 500 characters at most.');
         expect(election().status).toBe('Counted');
     });
 
@@ -562,7 +562,7 @@ describe('void and cancel take a reason and refuse a stale status', () => {
 
     it('cancel: needs a reason; refuses a counted result; allows a stuck (flagged) count, not a running one', async () => {
         seed({ government_elections: [electionRow({ status: 'Voting' })] });
-        await expect(cancelElection(42, OFFICER, '', ORG)).rejects.toThrow('Give a reason.');
+        await expect(cancelElection(42, OFFICER, '', ORG)).rejects.toThrow('Enter a reason.');
         seed({ government_elections: [electionRow({ status: 'Counted' })] });
         await expect(cancelElection(42, OFFICER, 'r', ORG)).rejects.toThrow('This election can no longer be cancelled.');
         seed({ government_elections: [electionRow({ status: 'Counting', counting_started_at: iso(Date.now()) })] });
@@ -593,7 +593,7 @@ describe('the schedule: only the windows ahead, in the future, in order (1b)', (
     it('refuses a window already passed, one in the past, and one out of order', async () => {
         seed({ government_elections: [electionRow({ status: 'Voting', candidacy_end: iso(Date.now() - DAY), voting_end: iso(Date.now() + DAY) })] });
         await expect(updateElection(42, { candidacyEnd: iso(Date.now() + HOUR) }, ORG, OFFICER)).rejects.toThrow('Only the windows still ahead can be changed.');
-        await expect(updateElection(42, { votingEnd: iso(Date.now() - HOUR) }, ORG, OFFICER)).rejects.toThrow('A new time has to be in the future.');
+        await expect(updateElection(42, { votingEnd: iso(Date.now() - HOUR) }, ORG, OFFICER)).rejects.toThrow('Enter a future time.');
         seed({ government_elections: [electionRow({ status: 'Draft' })] });
         await expect(updateElection(42, { candidacyStart: iso(Date.now() + 2 * DAY), candidacyEnd: iso(Date.now() + DAY) }, ORG, OFFICER)).rejects.toThrow('Those times are out of order.');
         expect(election().candidacy_start).toBeNull();
@@ -611,7 +611,7 @@ describe('the schedule: only the windows ahead, in the future, in order (1b)', (
             }
         };
         await expect(updateElection(42, { candidacyEnd: iso(Date.now() + 3 * HOUR) }, ORG, OFFICER))
-            .rejects.toThrow('This election has moved on. Reload to see where it is.');
+            .rejects.toThrow('This election has changed. Reload and try again.');
         expect(election().candidacy_end).toBe(end);
     });
 
@@ -625,7 +625,7 @@ describe('the schedule: only the windows ahead, in the future, in order (1b)', (
             if (call.patch && 'candidacy_end' in call.patch) Object.assign(election(), { flag_reason: 'too_few_candidates', flagged_at: iso(Date.now()) });
         };
         await expect(updateElection(42, { candidacyEnd: iso(Date.now() + 3 * HOUR) }, ORG, OFFICER))
-            .rejects.toThrow('This election has moved on. Reload to see where it is.');
+            .rejects.toThrow('This election has changed. Reload and try again.');
         expect(election()).toMatchObject({ candidacy_end: end, flag_reason: 'too_few_candidates' });
         expect(h.resolves).toEqual([]);
     });
@@ -639,7 +639,7 @@ describe('the schedule: only the windows ahead, in the future, in order (1b)', (
 
     it('create checks the windows and that the seats fit the office', async () => {
         seed({ government_elections: [] });
-        await expect(createElection({ title: 'x', positionId: 7, userId: OFFICER, votingEnd: iso(Date.now() - HOUR) }, ORG, { id: OFFICER, permissions: ['gov:electoral_officer'] })).rejects.toThrow('A new time has to be in the future.');
+        await expect(createElection({ title: 'x', positionId: 7, userId: OFFICER, votingEnd: iso(Date.now() - HOUR) }, ORG, { id: OFFICER, permissions: ['gov:electoral_officer'] })).rejects.toThrow('Enter a future time.');
         await expect(createElection({ title: 'x', positionId: 7, userId: OFFICER, maxWinners: 2 }, ORG, { id: OFFICER, permissions: ['gov:electoral_officer'] })).rejects.toThrow('This office has 1 seat. An election cannot fill more.');
         await createElection({ title: 'x', positionId: 7, userId: OFFICER, candidacyStart: iso(Date.now() + HOUR), candidacyEnd: iso(Date.now() + DAY), votingEnd: iso(Date.now() + 2 * DAY) }, ORG, { id: OFFICER, permissions: ['gov:electoral_officer'] });
         expect(h.db.tables.government_elections).toHaveLength(1);
@@ -662,7 +662,7 @@ describe('candidacy and the ballot follow the stored windows', () => {
         seed({ government_elections: [electionRow({ status: 'Counting' })], government_election_candidates: [candidate(1, 101)] });
         await expect(withdrawCandidacy(42, 101, ORG)).rejects.toThrow('The polls have closed. You can no longer withdraw.');
         seed({ government_elections: [electionRow({ status: 'Voting' })], government_election_candidates: [candidate(1, 101)] });
-        await expect(withdrawCandidacy(42, 102, ORG)).rejects.toThrow('You are not standing in this election.');
+        await expect(withdrawCandidacy(42, 102, ORG)).rejects.toThrow("You aren't a candidate in this election.");
         await withdrawCandidacy(42, 101, ORG);
         expect(h.db.tables.government_election_candidates[0].withdrawn_at).not.toBeNull();
     });

@@ -404,7 +404,7 @@ describe('the words a member reads for an answer', () => {
         ['the plan lock, the app\'s words', { status: 403, body: { code: 'ORG_LOCKED', message: 'This organization is over its plan member limit.' } }, 'This organization is over its plan member limit.'],
         ['the pause, the app\'s words', { status: 403, body: { code: 'PLATFORM_PAUSED', message: 'Saving is paused.' } }, 'Saving is paused.'],
         ['a module off, the app\'s words', { status: 403, body: { message: 'Finances is not enabled for this organization.' } }, 'Finances is not enabled for this organization.'],
-        ['a BadRequest, the app\'s words', { status: 400, body: { success: false, message: 'Pick a net to move them to.' } }, 'Pick a net to move them to.'],
+        ['a BadRequest, the app\'s words', { status: 400, body: { success: false, message: 'Select a net.' } }, 'Select a net.'],
         ['a refused order, the app\'s words', { status: 409, body: { success: false, code: 'MOVE_REFUSED', message: 'They cannot join that net.' } }, 'They cannot join that net.'],
         ['a handler\'s own sentence', { status: 500, body: { success: false, message: 'This org does not run shifts.' } }, 'This org does not run shifts.'],
         ['the throttle', { status: 429, body: { message: 'Too many requests. Please slow down and try again shortly.' } }, 'Too many requests. Please slow down and try again shortly.'],

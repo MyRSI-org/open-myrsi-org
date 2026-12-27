@@ -349,7 +349,7 @@ export function cleanWindowDraft(raw: unknown, nowMs: number): WindowDraftResult
 // ── the operator's acts: their words, and the two inputs that are not a draft ─────────────
 
 export const WINDOW_ACTION_WORDS = {
-    unread: 'Platform settings could not be read, so the window cannot be changed. Try again once the read recovers.',
+    unread: 'Maintenance window not changed. Couldn\'t load platform settings. Try again.',
     stale: 'The window changed. Reload it.',
     none: 'There is no window.',
     exists: 'A window is already set. Edit it or cancel it first.',

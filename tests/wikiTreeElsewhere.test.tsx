@@ -13,7 +13,7 @@ const page = (id: string, title: string, sortOrder: number, extra: Partial<WikiP
 });
 
 describe('the v15 tree lists pages under a withheld parent apart', () => {
-    it('Elsewhere in the wiki: flat, in the server\'s order, never in the tree above or nested under a readable parent', () => {
+    it('Other pages: flat, in the server\'s order, never in the tree above or nested under a readable parent', () => {
         const pages = [
             page('a', 'Alpha root', 0),
             page('b', 'Bravo root', 1),
@@ -22,7 +22,7 @@ describe('the v15 tree lists pages under a withheld parent apart', () => {
         ];
         render(<WikiPageTree pages={pages} selectedPageId={null} onSelect={() => undefined} onReorder={() => undefined} canEdit />);
         const apart = screen.getByTestId('wiki-tree-elsewhere');
-        expect(within(apart).getByText('Elsewhere in the wiki')).toBeInTheDocument();
+        expect(within(apart).getByText('Other pages')).toBeInTheDocument();
         const titles = within(apart).getAllByText(/Annex|Zulu under annex/).map((n) => n.textContent);
         expect(titles).toEqual(['Annex', 'Zulu under annex']);
         // The page under a readable parent listed apart is shown once, in the flat list, and its row is not draggable.

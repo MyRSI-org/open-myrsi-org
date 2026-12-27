@@ -177,7 +177,7 @@ export default function HeaderNotificationsBell() {
     const state = filter === 'unread' ? inboxState : needsState;
     const empty = needsList.length === 0 && !showHappened;
 
-    const label = openActionCount > 0 ? `Notifications, ${openActionCount} need you` : 'Notifications';
+    const label = openActionCount > 0 ? `Notifications, ${openActionCount} pending ${openActionCount === 1 ? 'action' : 'actions'}` : 'Notifications';
     // The owed figure the Needs you tab, the header and "N more on Needs you" all stand on, so they always agree (3 drawn + N more
     // = the header = the tab): the server's owed count, past the rows the inbox page carried (a floor, "N+", while People Ops did
     // not answer). Under Unread the header and the more line count the unread owed rows held, and only while every owed row is
@@ -202,8 +202,8 @@ export default function HeaderNotificationsBell() {
     const oldest = oldestAt(needsList);
     const owedFigure = owedWhole === null ? null : `${owedWhole.toLocaleString('en-GB')}${moreFloor ? '+' : ''}`;
     const needsHeader = state !== 'read'
-        ? 'NEEDS YOU'
-        : ['NEEDS YOU', owedFigure, oldest === null ? null : `OLDEST WAITING ${waitingWord(Math.max(0, now - oldest))}`]
+        ? 'ACTION REQUIRED'
+        : ['ACTION REQUIRED', owedFigure, oldest === null ? null : `OLDEST ${waitingWord(Math.max(0, now - oldest))}`]
             .filter((part): part is string => part !== null)
             .join(' · ');
 
@@ -272,7 +272,7 @@ export default function HeaderNotificationsBell() {
                             else openMe('settings');
                         }}
                     >
-                        What reaches me
+                        Notification settings
                     </ActionButton>
                 </div>
             </div>
@@ -284,20 +284,20 @@ export default function HeaderNotificationsBell() {
                     onChange={(key) => setFilter(key as Filter)}
                     items={[
                         { key: 'all', label: 'All', badge: allWhole ? needsYou.length + happened.length : undefined },
-                        { key: 'needs', label: 'Needs you', badge: needsState === 'read' ? owedTabFigure : undefined, tone: owedServer > 0 ? 'accent' : undefined },
+                        { key: 'needs', label: 'Action required', badge: needsState === 'read' ? owedTabFigure : undefined, tone: owedServer > 0 ? 'accent' : undefined },
                         { key: 'unread', label: 'Unread', badge: inboxState === 'read' ? unreadCount : undefined },
                     ]}
                 />
             </div>
 
             {state === 'reading' && (
-                <div role="status" aria-label="Reading your notifications" className="border-t border-line-2 divide-y divide-line-2">
+                <div role="status" aria-label="Loading notifications" className="border-t border-line-2 divide-y divide-line-2">
                     {WAITING_ROWS.map((key) => <WaitingRow key={key} />)}
                 </div>
             )}
             {state === 'failed' && (
                 <div role="status" className="flex flex-wrap items-center gap-3 min-h-14 px-[18px] py-[10px] border-t border-line-2">
-                    <p className="text-[12.5px] leading-[1.5] text-ink-2">{"Couldn't read what needs you."}</p>
+                    <p className="text-[12.5px] leading-[1.5] text-ink-2">{"Couldn't load required actions"}</p>
                     <ActionButton variant="ghost" size="sm" onClick={readAgain}>Try again</ActionButton>
                 </div>
             )}
@@ -305,29 +305,29 @@ export default function HeaderNotificationsBell() {
             {inboxState === 'reading' ? null : empty ? state === 'read' && (mayBeWaiting ? (
                 <div className="px-[18px] py-8 text-center text-[13px] text-mute" data-testid="bell-may-be-waiting">
                     {mayOpenNeedsYou
-                        ? <ActionButton variant="link" size="sm" href={NEEDS_YOU_HREF} onClick={openNeedsYou}>More may be waiting on Needs you</ActionButton>
-                        : <p>More may be waiting than this list holds.</p>}
+                        ? <ActionButton variant="link" size="sm" href={NEEDS_YOU_HREF} onClick={openNeedsYou}>List incomplete. View all</ActionButton>
+                        : <p>List incomplete</p>}
                 </div>
             ) : (
-                <p className="px-[18px] py-8 text-center text-[13px] text-mute">{"You're all caught up."}</p>
+                <p className="px-[18px] py-8 text-center text-[13px] text-mute">No pending actions</p>
             )) : (
                 <>
                     {needsList.length > 0 && (
-                        <section aria-label="Needs you">
+                        <section aria-label="Action required">
                             <MonoLabel as="h3" size="sm" tone="faint" className="block px-[18px] pt-2 pb-1 border-t border-line-2">{needsHeader}</MonoLabel>
                             <div role="list" className="divide-y divide-line-2">{needsShown.map(renderRow)}</div>
                             {(owedMore > 0 || moreUntold) && (
                                 <div className="px-[18px] pb-2.5 pt-1">
                                     <ActionButton variant="link" size="sm" href={NEEDS_YOU_HREF} onClick={openNeedsYou} data-testid="bell-needs-more">
-                                        {moreUntold ? 'More on Needs you' : `${owedMore.toLocaleString('en-GB')}${moreFloor ? '+' : ''} more on Needs you`}
+                                        {moreUntold ? 'View all' : `View ${owedMore.toLocaleString('en-GB')}${moreFloor ? '+' : ''} more`}
                                     </ActionButton>
                                 </div>
                             )}
                         </section>
                     )}
                     {showHappened && (
-                        <section aria-label="Happened">
-                            <MonoLabel as="h3" size="sm" tone="faint" className="block px-[18px] pt-2 pb-1 border-t border-line-2">{capped ? 'HAPPENED · NEWEST FIRST' : inboxState === 'read' ? `HAPPENED · ${happenedList.length}` : 'HAPPENED'}</MonoLabel>
+                        <section aria-label="Notices">
+                            <MonoLabel as="h3" size="sm" tone="faint" className="block px-[18px] pt-2 pb-1 border-t border-line-2">{capped ? 'NOTICES · NEWEST FIRST' : inboxState === 'read' ? `NOTICES · ${happenedList.length}` : 'NOTICES'}</MonoLabel>
                             <div role="list" className="divide-y divide-line-2">{happenedShown.map(renderRow)}</div>
                         </section>
                     )}
@@ -337,7 +337,7 @@ export default function HeaderNotificationsBell() {
             {(mayOpenNeedsYou || clearableCount > 0) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-2.5 border-t border-line-2">
                     {mayOpenNeedsYou && (
-                        <ActionButton variant="link" size="sm" href={NEEDS_YOU_HREF} onClick={openNeedsYou} data-testid="bell-needs-you">Open Needs you</ActionButton>
+                        <ActionButton variant="link" size="sm" href={NEEDS_YOU_HREF} onClick={openNeedsYou} data-testid="bell-needs-you">View all</ActionButton>
                     )}
                     {/* Only while a read notice is held; owed work and done rows are never cleared. */}
                     {clearableCount > 0 && (

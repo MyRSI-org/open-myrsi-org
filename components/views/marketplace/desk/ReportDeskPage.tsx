@@ -77,9 +77,9 @@ export default function ReportDeskPage() {
     return (
         <div className="flex flex-col gap-4" data-testid="marketplace-report-desk" data-desk-filter={filter}>
             <FilterBar
-                label="Filter the reports"
+                label="Filter reports"
                 quick={{
-                    label: 'Which reports',
+                    label: 'Status',
                     options: (['waiting', 'decided'] as const).map((k) => ({ key: k, label: DESK_FILTER_WORDS[k], count: null })),
                     value: filter,
                     defaultValue: 'waiting',
@@ -91,16 +91,16 @@ export default function ReportDeskPage() {
 
             <MarketCard title="Reported listings" icon="fa-flag" aside="Oldest first" data-testid="report-desk">
                 <h2 ref={headRef} tabIndex={-1} className="sr-only">{`Reports, page ${pages.page}`}</h2>
-                {pages.status === 'error' && rows.length === 0 && <MarketUnavailable what="the reports" onRetry={pages.retry} data-testid="report-desk-unavailable" />}
-                {pages.status === 'loading' && rows.length === 0 && <MarketSkeleton rows={4} label="Loading the reports" />}
+                {pages.status === 'error' && rows.length === 0 && <MarketUnavailable what="reports" onRetry={pages.retry} data-testid="report-desk-unavailable" />}
+                {pages.status === 'loading' && rows.length === 0 && <MarketSkeleton rows={4} label="Loading reports" />}
                 {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
-                    <p className="px-4 py-5 text-[13.5px] text-mute" data-testid="report-desk-empty">{filter === 'waiting' ? 'No reports wait on the desk.' : 'No decided reports yet.'}</p>
+                    <p className="px-4 py-5 text-[13.5px] text-mute" data-testid="report-desk-empty">{filter === 'waiting' ? 'No open reports' : 'No decided reports'}</p>
                 )}
                 {rows.length > 0 && (
                     <div aria-hidden="true" className={cx('hidden gap-x-5 border-b border-line-2 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint lg:grid', DESK_GRID)} data-testid="report-desk-heads">
                         <span>Listing</span>
                         <span>Reason</span>
-                        <span className="text-right">{filter === 'decided' ? 'Decided' : 'Waiting'}</span>
+                        <span className="text-right">{filter === 'decided' ? 'Decided' : 'Age'}</span>
                         <span className="hidden text-right xl:block">Decision</span>
                     </div>
                 )}
@@ -233,10 +233,10 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                                 <span className="max-w-full truncate text-[13.5px] font-semibold text-ink" data-testid="report-listing">{r.listing.title}</span>
                             )}
                             <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-dim">
-                                {r.listing.byOrg ? <OrgActorMark name={ownOrgName} /> : r.listing.ownerId !== null ? <MemberChip userId={r.listing.ownerId} density="inline" /> : <span>A former member</span>}
+                                {r.listing.byOrg ? <OrgActorMark name={ownOrgName} /> : r.listing.ownerId !== null ? <MemberChip userId={r.listing.ownerId} density="inline" /> : <span>Former member</span>}
                                 <span className="font-mono uppercase tracking-[0.04em]">{`${kindWord(r.listing.kind)} · ${listingTypeWord(r.listing.listingType)}`}</span>
                                 {r.listing.waitingReports > 0 && <span className="font-mono tabular-nums text-ink-2" data-testid="report-count">{reportsWord(r.listing.waitingReports)}</span>}
-                                {r.listing.takenDown ? <span className="text-risk">Taken down</span> : r.listing.hidden ? <span className="text-warn">Hidden</span> : null}
+                                {r.listing.takenDown ? <span className="text-risk">Removed</span> : r.listing.hidden ? <span className="text-warn">Hidden</span> : null}
                             </span>
                         </>
                     ) : r.contract !== null ? (
@@ -244,11 +244,11 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                             <span className="truncate text-[13.5px] font-semibold text-ink" data-testid="report-contract">{r.contract.title}</span>
                             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-dim">
                                 <span className="font-mono uppercase tracking-[0.04em]">{`Contract ${r.contract.reference}`}</span>
-                                {waiting && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onRead} data-testid="report-read-contract">Read the contract</ActionButton>}
+                                {waiting && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onRead} data-testid="report-read-contract">View contract</ActionButton>}
                             </span>
                         </>
                     ) : (
-                        <span className="text-[13px] text-mute">The reported record is gone.</span>
+                        <span className="text-[13px] text-mute">Reported record deleted</span>
                     )}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
@@ -269,7 +269,7 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                 {acts.length > 0 && (
                     // 1k's Decision column from xl (under the row below it): the decisions as buttons, Take down in the
                     // risk tone; Under review and Send to the platform as links, kept together at the right.
-                    <div className="flex flex-wrap items-center gap-2 lg:col-span-3 xl:col-span-1 xl:content-start xl:justify-end" role="group" aria-label="Decide this report" data-testid="report-acts">
+                    <div className="flex flex-wrap items-center gap-2 lg:col-span-3 xl:col-span-1 xl:content-start xl:justify-end" role="group" aria-label="Decide report" data-testid="report-acts">
                         {acts.filter((a) => isDecision(a.act)).map((a) => actButton(a))}
                         <span className="ml-auto flex flex-wrap items-center justify-end gap-x-3 xl:basis-full">
                             {acts.filter((a) => !isDecision(a.act)).map((a) => actButton(a))}
@@ -286,7 +286,7 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                 <div className="flex flex-col gap-3 rounded-[11px] border border-line-2 bg-well/60 p-3.5" data-testid="report-decide" data-act={open.act}>
                     {says && <p className={"text-[12.5px] text-mute"} data-testid="report-act-says">{says}</p>}
                     {open.needsWords && (
-                        <Field label={'Words the reporter reads'} required aside={`${count(words.trim().length)} of ${count(DECISION_WORDS_MAX)}`}>
+                        <Field label="Reply to the reporter" required aside={`${count(words.trim().length)} of ${count(DECISION_WORDS_MAX)}`}>
                             <TextArea value={words} rows={3} maxLength={DECISION_WORDS_MAX} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setWords(e.target.value)} data-capture="classified" data-testid="report-words" />
                         </Field>
                     )}
@@ -296,7 +296,7 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                                 <MarketUnavailable what="the categories" onRetry={onRetryCategories} className="rounded-[9px] border border-line-2 bg-panel px-3 py-2.5" data-testid="report-category-unavailable" />
                             ) : (
                                 <Select value={categoryId === null ? '' : String(categoryId)} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setCategoryId(e.target.value === '' ? null : Number(e.target.value))} data-testid="report-category">
-                                    <option value="">Leave it as it is</option>
+                                    <option value="">No change</option>
                                     {categories.state === 'ready' && categories.list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </Select>
                             )}
@@ -307,7 +307,7 @@ function DeskRowView({ r, now, categories, categoryOffered, onNeedCategories, on
                         {/* The send renders only once the words are written: hidden, never greyed. */}
                         {problem === null && (
                             <ActionButton variant={open.tone === 'danger' ? 'danger' : 'primary'} size="md" className="max-md:min-h-11" loading={busy} onClick={() => { void send(open.act); }} data-testid="report-send">
-                                {open.act === 'review' ? 'Put under review' : open.label}
+                                {open.act === 'review' ? 'Start review' : open.label}
                             </ActionButton>
                         )}
                     </div>

@@ -1,5 +1,5 @@
 import { CAPABILITY_WORDS, type CapabilityGroup } from '../../../../lib/fleet/capability';
-import { CLAIM_WORDS } from '../../../../lib/fleet/claim';
+import { VISIBILITY_NAMES } from '../../../../lib/fleet/claim';
 import { CONDITION_WORDS } from '../../../../lib/fleet/condition';
 import { SIZE_WORDS, type HullSize } from '../../../../lib/fleet/sizes';
 import {
@@ -30,12 +30,12 @@ export const hullName = (t: HullTile): string => t.hull.name?.trim() || t.hull.s
 
 /** "RSI Carrack · Large" (the size said in words beside the tile's footprint). */
 export function hullModel(t: HullTile): string {
-    const model = t.hull.ship ? `${t.hull.ship.manufacturer ? `${t.hull.ship.manufacturer} ` : ''}${t.hull.ship.name}` : 'Model not known';
+    const model = t.hull.ship ? `${t.hull.ship.manufacturer ? `${t.hull.ship.manufacturer} ` : ''}${t.hull.ship.name}` : 'Unknown model';
     return t.hull.size ? `${model} · ${SIZE_WORDS[t.hull.size]}` : model;
 }
 
 /** The rung word (the claim): "Org-owned" for the org's own. */
-export const rungWord = (t: HullTile): string => (t.hull.orgOwned ? 'Org-owned' : CLAIM_WORDS[t.hull.claimLevel].label);
+export const rungWord = (t: HullTile): string => (t.hull.orgOwned ? 'Org-owned' : VISIBILITY_NAMES[t.hull.claimLevel]);
 
 /** A ship's state: a reason it stops the diagram, else Needs work, else On loan, else Ready. */
 export function hullState(t: HullTile): { word: string; tone: DiagramTone } {
@@ -179,8 +179,8 @@ export function inOrder(elements: readonly DiagramElementView[], nodes: readonly
 /** Book all's per-ship result in words: "Booked", "Asked of its owner", or the writer's own refusal. */
 export function bookResultWords(r: { outcome: string; words?: string }): string {
     if (r.outcome === 'booked') return 'Booked';
-    if (r.outcome === 'asked') return 'Asked of its owner';
-    return r.words && r.words.trim() ? r.words : 'This ship could not be booked.';
+    if (r.outcome === 'asked') return 'Requested';
+    return r.words && r.words.trim() ? r.words : 'Booking failed.';
 }
 
 /** Book all's answer, checked: per-ship results and the withheld count; null when the shape is not that. */
@@ -194,7 +194,7 @@ export function landBookAll(raw: unknown): { results: Array<{ nodeId: string; ou
 }
 
 /** "Book all 4 ships": the ships this reader sees on it. */
-export const bookAllLabel = (n: number): string => (n === 1 ? 'Book the ship' : `Book all ${n.toLocaleString('en-GB')} ships`);
+export const bookAllLabel = (n: number): string => (n === 1 ? 'Book ship' : `Book all ${n.toLocaleString('en-GB')} ships`);
 
 /** The relay's detail (the ids alone): this diagram's signal, or one that names no diagram (a hull, a group, a berth). */
 export const hearsDiagram = (diagramId: string) => (detail: unknown): boolean => {

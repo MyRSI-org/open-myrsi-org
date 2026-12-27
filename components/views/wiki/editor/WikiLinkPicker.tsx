@@ -31,7 +31,7 @@ interface Props {
     pagesOnly?: boolean;
     /** Whether the reader's tree is held (the picker's pages); `ready` when the host does not say. */
     pagesStatus?: 'ready' | 'loading' | 'unavailable';
-    /** Read the tree again (offered beside "The page list is unavailable."). */
+    /** Read the tree again (offered beside "Couldn't load pages."). */
     onRetryPages?: () => void;
 }
 
@@ -103,7 +103,7 @@ const WikiLinkPicker: React.FC<Props> = ({ pages, readTargets, query, initialQue
                         aria-controls={id}
                         aria-activedescendant={rows[active] ? `${id}-${active}` : undefined}
                         aria-label={pagesOnly ? 'Add required reading' : 'Link to'}
-                        placeholder={pagesOnly ? 'A wiki page…' : 'A page, a member, an operation…'}
+                        placeholder={pagesOnly ? 'Wiki page…' : 'Page, member, operation…'}
                         className="w-full bg-transparent text-[13px] text-ink outline-hidden placeholder:text-mute"
                     />
                 </div>
@@ -136,29 +136,29 @@ const WikiLinkPicker: React.FC<Props> = ({ pages, readTargets, query, initialQue
                 })}
             </div>
             {pages.length === 0 && pagesStatus === 'loading' && (
-                <SkeletonRows rows={3} bar="h-9" label="Reading the page list" delay={SKELETON_DELAY_MS} data-picker-pages="loading" className="px-3 py-2" />
+                <SkeletonRows rows={3} bar="h-9" label="Loading pages" delay={SKELETON_DELAY_MS} data-picker-pages="loading" className="px-3 py-2" />
             )}
             {pages.length === 0 && pagesStatus === 'unavailable' && (
                 <div className="flex items-center gap-2 px-3 py-2 text-[11.5px] text-mute" role="status" data-picker-pages="unavailable">
-                    <span className="min-w-0 flex-1">The page list is unavailable.</span>
+                    <span className="min-w-0 flex-1">Couldn't load pages</span>
                     {onRetryPages && <button type="button" className="font-semibold text-accent hover:text-accent-hover" onClick={onRetryPages}>Try again</button>}
                 </div>
             )}
             {pagesOnly && pagesStatus === 'ready' && rows.length === 0 && (
-                <p className="m-0 px-3 py-2 text-[11.5px] text-mute" role="status">No page you can read matches.</p>
+                <p className="m-0 px-3 py-2 text-[11.5px] text-mute" role="status">No results</p>
             )}
             {current?.status === 'loading' && (
-                <SkeletonRows rows={2} bar="h-9" label="Looking for members, operations and records" delay={SKELETON_DELAY_MS} className="px-3 py-2" />
+                <SkeletonRows rows={2} bar="h-9" label="Searching members, operations and records" delay={SKELETON_DELAY_MS} className="px-3 py-2" />
             )}
             {(current?.status === 'unavailable' || (current?.status === 'ready' && moreMayMatch(current.answer))) && (
                 <div className="flex items-center gap-2 px-3 py-2 text-[11.5px] text-mute" role="status">
                     {current.status === 'unavailable' && (
                         <>
-                            <span className="min-w-0 flex-1">Members, operations and records are unavailable.</span>
+                            <span className="min-w-0 flex-1">Couldn't load members, operations and records</span>
                             <button type="button" className="font-semibold text-accent hover:text-accent-hover" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
                         </>
                     )}
-                    {current.status === 'ready' && <span>Type more of the name to narrow.</span>}
+                    {current.status === 'ready' && <span>More results. Refine the search.</span>}
                 </div>
             )}
         </div>

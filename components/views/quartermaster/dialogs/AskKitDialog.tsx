@@ -23,7 +23,7 @@ const ME = 'me';
 interface AskLine { line: QmInventoryItem; name: string; qty: string }
 
 /**
- * Ask for kit: how many, and what it is for. The quartermasters see the ask with the asker's record beside it; the member
+ * Request kit: how many, and what it is for. The quartermasters see the ask with the asker's record beside it; the member
  * follows it on their Q-Record and the Overview. Replaces v15's two `window.prompt`s. The server checks the quantity and
  * that the line is this org's.
  *
@@ -90,7 +90,7 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                 await rpcAction('qm:request_issuance', { inventoryId: l.line.id, quantity: Number(l.qty.trim()), notes: note.trim() || undefined });
                 sent += 1;
             } catch (err) {
-                const words = err instanceof Error ? err.message : 'The ask was not sent.';
+                const words = err instanceof Error ? err.message : 'Request not sent.';
                 if (sent > 0) {
                     // What went stays gone, so a second press can't ask for it twice.
                     setLines((ls) => ls.slice(sent));
@@ -101,7 +101,7 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
             }
         }
         const only = lines.length === 1 ? lines[0] : null;
-        addToast('Asked', null, '', { variant: 'success', description: only ? quantityItem(Number(only.qty.trim()), only.name) : `${grouped(lines.length)} items` });
+        addToast('Kit requested', null, '', { variant: 'success', description: only ? quantityItem(Number(only.qty.trim()), only.name) : `${grouped(lines.length)} items` });
         onDone();
         onClose();
     };
@@ -112,11 +112,11 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                 lines: lines.map((l) => ({ inventoryId: l.line.id, quantityEach: Number(l.qty.trim()) })),
                 reason: note.trim(),
             });
-            addToast('Asked', null, '', { variant: 'success', description: `For ${forUnit.name}` });
+            addToast('Kit requested', null, '', { variant: 'success', description: `For ${forUnit.name}` });
             onDone();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'The ask was not sent.');
+            setError(err instanceof Error ? err.message : 'Request not sent.');
         }
     };
     const submit = async () => {
@@ -138,18 +138,18 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                 dirty={lines.length > 0 && !busy}
                 confirmDiscard={discardQuestion}
                 size="standard"
-                title={adding ? 'Add an item' : 'Ask for kit'}
+                title={adding ? 'Add an item' : 'Request kit'}
                 data-testid="ask-dialog"
                 footer={(
                     <div className="flex w-full justify-end gap-2">
-                        {adding && <ActionButton variant="link" size="sm" className="mr-auto" onClick={() => { setAdding(false); setSearch(''); }} data-testid="ask-back">Back to your ask</ActionButton>}
+                        {adding && <ActionButton variant="link" size="sm" className="mr-auto" onClick={() => { setAdding(false); setSearch(''); }} data-testid="ask-back">Back to request</ActionButton>}
                         <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
                     </div>
                 )}
             >
                 <LinePicker
-                    label="Kit you can ask for"
-                    searchLabel="Find an item"
+                    label="Available kit"
+                    searchLabel="Find item"
                     searchPlaceholder="Item name"
                     search={search}
                     onSearch={setSearch}
@@ -158,18 +158,18 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                         key: c.key,
                         title: c.name,
                         sub: [c.placeName ?? 'No place', conditionTitle(c.line.condition)].join(' · '),
-                        aside: `${grouped(c.onShelf)} on the shelf`,
+                        aside: `${grouped(c.onShelf)} in stock`,
                     }))}
                     cut={list.state.status === 'ok' && list.state.data.length >= ARMOURY_CAP}
                     cutEmptyWords={q
-                        ? `None of the newest ${grouped(ARMOURY_CAP)} lines that match has any on the shelf. Type more to narrow it.`
-                        : `None of the newest ${grouped(ARMOURY_CAP)} lines has any on the shelf. Type an item's name to find it.`}
+                        ? `No stock in the newest ${grouped(ARMOURY_CAP)} matches. Refine the search.`
+                        : `No stock in the newest ${grouped(ARMOURY_CAP)} lines. Search by item name.`}
                     onRetry={list.reload}
                     onPick={(key) => {
                         const c = choices.find((x) => x.key === key);
                         if (c) pickedAdd(c);
                     }}
-                    emptyWords={q ? 'Nothing on the shelf matches.' : 'Nothing on the shelf to ask for.'}
+                    emptyWords={q ? 'No results' : 'No kit available'}
                     testId="ask-picker"
                 />
             </Modal>
@@ -177,16 +177,16 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
     }
 
     const only = lines.length === 1 ? lines[0] : null;
-    const eachWords = unit ? 'How many each' : 'How many';
+    const eachWords = unit ? 'Quantity each' : 'Quantity';
     const noteLong = !unit && note.trim().length > NOTE_MAX;
     return (
         <Modal
             open
             onClose={onClose}
             size={picks || !only || led.length > 0 ? 'standard' : 'confirm'}
-            title={only ? `Ask for ${only.name}` : 'Ask for kit'}
+            title={only ? `Request ${only.name}` : 'Request kit'}
             eyebrow={only ? only.line.location?.name ?? undefined : undefined}
-            consequence={unit ? `Whoever is in ${unit.name} when it is issued gets this.` : undefined}
+            consequence={unit ? `Issued to the members of ${unit.name} at the time of issue.` : undefined}
             dirty={!only || only.line.id !== (line?.id ?? null) || only.qty !== '1' || note.trim() !== '' || unit !== null}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => {
@@ -206,21 +206,21 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                             onClick={backToPicker}
                             data-testid="ask-repick"
                         >
-                            Pick another
+                            Change
                         </ActionButton>
                     )}
                     <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Ask</ActionButton>
+                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Request</ActionButton>
                 </div>
             )}
         >
             <div className="flex flex-col gap-4">
                 {error && <Banner tone="risk" variant="boxed" title="Not sent" role="alert">{error}</Banner>}
                 {led.length > 0 && (
-                    <Field label="Ask for" control={led.length > 2} data-testid="ask-for">
+                    <Field label="Request for" control={led.length > 2} data-testid="ask-for">
                         {led.length <= 2 ? (
                             <Segmented
-                                label="Ask for"
+                                label="Request for"
                                 size="sm"
                                 className="self-start"
                                 value={target}
@@ -238,7 +238,7 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                     </Field>
                 )}
                 {only ? (
-                    <Field label={eachWords} error={tried && qtyProblem(only) ? qtyProblem(only) ?? undefined : undefined} hint={`${grouped(Math.max(0, only.line.quantityOnHand))} on the shelf`}>
+                    <Field label={eachWords} error={tried && qtyProblem(only) ? qtyProblem(only) ?? undefined : undefined} hint={`${grouped(Math.max(0, only.line.quantityOnHand))} in stock`}>
                         <TextInput inputMode="numeric" autoComplete="off" value={only.qty} onChange={(e) => setQty(only.line.id, e.target.value)} data-testid="ask-qty" autoFocus />
                     </Field>
                 ) : (
@@ -251,13 +251,13 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                                         <div className="flex items-center gap-3">
                                             <div className="min-w-0 flex-1">
                                                 <p className="truncate text-[13px] font-medium text-ink">{l.name}</p>
-                                                <p className="truncate text-[11.5px] text-dim">{[l.line.location?.name ?? 'No place', `${grouped(Math.max(0, l.line.quantityOnHand))} on the shelf`].join(' · ')}</p>
+                                                <p className="truncate text-[11.5px] text-dim">{[l.line.location?.name ?? 'No place', `${grouped(Math.max(0, l.line.quantityOnHand))} in stock`].join(' · ')}</p>
                                             </div>
                                             <div className="w-20 shrink-0">
                                                 <TextInput inputMode="numeric" autoComplete="off" value={l.qty} onChange={(e) => setQty(l.line.id, e.target.value)} aria-label={`${eachWords}: ${l.name}`}
                                                     aria-invalid={problem ? true : undefined} className="text-right tabular-nums" data-testid={`ask-qty-${l.line.id}`} />
                                             </div>
-                                            <ActionButton variant="ghost" size="sm" aria-label={`Take ${l.name} off the ask`} icon={<i className="fa-solid fa-xmark" aria-hidden="true" />}
+                                            <ActionButton variant="ghost" size="sm" aria-label={`Remove ${l.name}`} icon={<i className="fa-solid fa-xmark" aria-hidden="true" />}
                                                 className="max-md:min-h-11 max-md:min-w-11" onClick={() => setLines((ls) => ls.filter((x) => x.line.id !== l.line.id))} />
                                         </div>
                                         {problem && <p className="mt-1 text-[12px] text-risk">{problem}</p>}
@@ -269,16 +269,16 @@ export default function AskKitDialog({ line, name, onClose, onDone }: {
                 )}
                 {lines.length < UNIT_ASK_LINES_MAX ? (
                     <div>
-                        <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} onClick={() => { setAdding(true); setError(null); }} data-testid="ask-add">Add another item</ActionButton>
+                        <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} onClick={() => { setAdding(true); setError(null); }} data-testid="ask-add">Add item</ActionButton>
                     </div>
-                ) : <p className="text-[12px] text-dim" data-testid="ask-full">{`An ask holds at most ${UNIT_ASK_LINES_MAX} items.`}</p>}
+                ) : <p className="text-[12px] text-dim" data-testid="ask-full">{`${UNIT_ASK_LINES_MAX} items max.`}</p>}
                 <Field
-                    label="What it is for"
+                    label="Purpose"
                     required={unit !== null}
-                    error={tried && (reasonProblem || noteLong) ? reasonProblem ?? `Keep it to ${NOTE_MAX} characters.` : undefined}
+                    error={tried && (reasonProblem || noteLong) ? reasonProblem ?? `${NOTE_MAX} characters max.` : undefined}
                     hint={unit ? `${note.trim().length} of ${UNIT_ASK_REASON_MAX}` : undefined}
                 >
-                    <TextArea rows={2} maxLength={NOTE_MAX + 50} value={note} onChange={(e) => setNote(e.target.value)} placeholder="An operation, a role" data-testid="ask-note" />
+                    <TextArea rows={2} maxLength={NOTE_MAX + 50} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Operation or role" data-testid="ask-note" />
                 </Field>
             </div>
         </Modal>

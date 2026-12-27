@@ -17,10 +17,10 @@ import type { BlueprintsChrome } from './BlueprintsView';
 import CraftMaterials from './CraftMaterials';
 import { craftCardShown } from './craftCardModel';
 
-const SCOPE_LABEL: Record<RequestScope, string> = { craft: 'For me to craft', open: 'Open board', mine: 'My requests', all: 'All' };
+const SCOPE_LABEL: Record<RequestScope, string> = { craft: 'Claimed by me', open: 'Open board', mine: 'My requests', all: 'All' };
 
 /**
- * 1j — craft requests: what is being crafted and for whom. A crafter lands on their bench (For me to craft), then the open
+ * 1j — craft requests: what is being crafted and for whom. A crafter lands on their bench (Claimed by me), then the open
  * board; everyone has their own requests. The scope's figure leads; one divided panel below it, each row the item, its
  * state, who it is for and who is making it, the offer and the note, and only the acts this viewer has (blueprintsModel
  * craftActs). Only the oldest row with work to do carries the filled act; a ready row takes the ok rule. Live when the staff
@@ -69,8 +69,8 @@ export default function RequestsPage({ can, meId, isClient, live, chrome, onCraf
         <>
             {chrome.header(read.state.status === 'ok' ? <PanelFreshness live={live} at={at} /> : undefined)}
             <LogisticsBody tabs={chrome.tabs}>
-                {read.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading the craft requests" /></div>}
-                {read.state.status === 'unavailable' && <PageUnavailable what="the craft requests" onRetry={read.reload} />}
+                {read.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading craft requests" /></div>}
+                {read.state.status === 'unavailable' && <PageUnavailable what="craft requests" onRetry={read.reload} />}
                 {read.state.status === 'ok' && (
                     <>
                         <section aria-label={SCOPE_LABEL[scope]} className="lg-panel flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-[13px] border border-line bg-panel px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-55%">
@@ -81,9 +81,9 @@ export default function RequestsPage({ can, meId, isClient, live, chrome, onCraf
                         </section>
                         {(scopes.length > 1 || namedRow) && (
                             <FilterBar
-                                label="Filter the craft requests"
+                                label="Filter craft requests"
                                 facets={namedRow ? [{
-                                    key: 'request', name: 'Request', icon: 'fa-hammer', anyLabel: 'Every request', value: namedRow.id,
+                                    key: 'request', name: 'Request', icon: 'fa-hammer', anyLabel: 'All requests', value: namedRow.id,
                                     options: [{ value: namedRow.id, label: `${namedRow.quantity}× ${namedRow.itemName}` }],
                                     onChange: (v: string | number | null) => { if (v === null) withViewTransition(clearNamed); },
                                 }] : undefined}
@@ -97,9 +97,9 @@ export default function RequestsPage({ can, meId, isClient, live, chrome, onCraf
                         {cut && <p className="text-[12px] text-warn">The newest {LIST_CAP.toLocaleString('en-GB')} requests are shown.</p>}
                         {shown.length === 0 ? (
                             <section className="lg-panel flex flex-wrap items-center gap-3 rounded-[13px] border border-line bg-panel px-5 py-5">
-                                <p className="text-[13.5px] text-mute">{scope === 'craft' ? 'Nothing on your bench.' : scope === 'open' ? 'The board is clear.' : scope === 'mine' ? 'You have no craft requests.' : 'No craft requests yet.'}</p>
+                                <p className="text-[13.5px] text-mute">{scope === 'craft' ? 'No crafts claimed by you' : scope === 'open' ? 'No open requests' : scope === 'mine' ? 'No craft requests' : 'No craft requests'}</p>
                                 {scope === 'craft' && scopes.includes('open') && count('open') > 0 && <ActionButton variant="link" size="sm" onClick={() => pick('open')}>Open board</ActionButton>}
-                                {scope === 'mine' && can.request && onCraftable && <ActionButton variant="link" size="sm" onClick={onCraftable}>See what can be crafted</ActionButton>}
+                                {scope === 'mine' && can.request && onCraftable && <ActionButton variant="link" size="sm" onClick={onCraftable}>View craftable items</ActionButton>}
                             </section>
                         ) : (
                             <div className="flex min-w-0 flex-col">
@@ -138,7 +138,7 @@ function CraftRow({ req: r, index, meId, can, now, isClient, lead, onDone }: {
     const live = isLive(r);
     const run = async (act: CraftAct) => {
         if (act === 'cancel') {
-            const ok = await confirm({ title: 'Cancel this request?', message: `${r.quantity}× ${r.itemName} closes.`, confirmText: 'Cancel the request', variant: 'warning' });
+            const ok = await confirm({ title: 'Cancel this request?', message: `${r.quantity}× ${r.itemName} will be closed.`, confirmText: 'Cancel request', variant: 'warning' });
             if (!ok) return;
         }
         setBusy(act);
@@ -146,7 +146,7 @@ function CraftRow({ req: r, index, meId, can, now, isClient, lead, onDone }: {
             await rpcAction(ACT_RPC[act], { requestId: r.id });
             onDone();
         } catch (err) {
-            addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Not saved", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(null);
         }
@@ -171,7 +171,7 @@ function CraftRow({ req: r, index, meId, can, now, isClient, lead, onDone }: {
                 <div className="min-w-0 flex-1 basis-64">
                     <p className="text-[13px] text-ink-2">
                         For <span className="font-semibold text-ink">{forWhom}</span>
-                        {maker === 'you' ? null : maker ? <> · made by <span className="font-semibold text-ink">{maker}</span></> : !isClient ? <> · <span className="text-dim">nobody has claimed it</span></> : null}
+                        {maker === 'you' ? null : maker ? <> · made by <span className="font-semibold text-ink">{maker}</span></> : !isClient ? <> · <span className="text-dim">unclaimed</span></> : null}
                         {r.offerPriceUec != null && <> · offered <Money amount={r.offerPriceUec} size="inline" unit tone="ink" /></>}
                     </p>
                     {r.materialsNote && <p className="mt-1 text-[13px] italic text-ink-2">&ldquo;{r.materialsNote}&rdquo;</p>}

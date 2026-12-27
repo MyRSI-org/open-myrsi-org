@@ -8,9 +8,9 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 // Behaviour that must fail if a gate goes:
 //   - the live repair is drawn to anyone who may open the hull (its state, the report, what is wrong, the cost); Paid from
 //     only where the read carries the account; a repair that could not be read says so; none open draws no band;
-//   - Report damage (the owner, the open loan's borrower) or Raise a repair (fleet staff) only on `can.raiseRepair`, and it
+//   - Report damage (the owner, the open loan's borrower) or Raise repair (fleet staff) only on `can.raiseRepair`, and it
 //     sends fleet:raise_repair with what was written, nothing before something is;
-//   - Set the condition offers Flyable, and the claim dialog the Private rung, only on `can.markFlyable` and `can.setPrivate`
+//   - Set condition offers Flyable, and the claim dialog the Private rung, only on `can.markFlyable` and `can.setPrivate`
 //     (never over a live repair: REPAIR_OPEN), the current choice always drawn;
 //   - the repair history lines read in words.
 
@@ -89,7 +89,7 @@ async function show() {
     return view;
 }
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); }); };
-const rail = () => screen.queryByRole('complementary', { name: 'What you can do' });
+const rail = () => screen.queryByRole('complementary', { name: 'Actions' });
 const railKeys = () => { const r = rail(); return r ? within(r).getAllByRole('button').map((b) => b.getAttribute('data-action')) : []; };
 const openFromRail = async (key: string) => {
     fireEvent.click((rail() as HTMLElement).querySelector(`[data-action="${key}"]`) as HTMLElement);
@@ -163,20 +163,20 @@ describe('the repair band (anyone who may open the hull)', () => {
         cleanup();
         h.subsets.fleet_hull = record({ hull: { mine: false }, repair: { status: 'ok', repair: repairOf({ account: null }) } });
         await show();
-        expect(screen.getByTestId('hull-repair').querySelector('[data-repair-fact="account"]')).toHaveTextContent('Not named yet');
+        expect(screen.getByTestId('hull-repair').querySelector('[data-repair-fact="account"]')).toHaveTextContent('Not set');
     });
 
-    it('Withdraw the report on can.withdrawRepair alone: asked first, then fleet:withdraw_repair; a no sends nothing', async () => {
+    it('Withdraw on can.withdrawRepair alone: asked first, then fleet:withdraw_repair; a no sends nothing', async () => {
         h.subsets.fleet_hull = record({ can: { reportOrMove: true, withdrawRepair: true }, repair: { status: 'ok', repair: repairOf() } });
         h.rpc.mockResolvedValue({ version: 1 });
         await show();
         const press = async () => {
-            await act(async () => { fireEvent.click(within(screen.getByTestId('hull-repair')).getByRole('button', { name: 'Withdraw the report' })); });
+            await act(async () => { fireEvent.click(within(screen.getByTestId('hull-repair')).getByRole('button', { name: 'Withdraw' })); });
             await settle();
         };
         h.confirm.mockResolvedValueOnce(false);
         await press();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'The job ends and the ship is marked flyable.', confirmText: 'Withdraw' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'The ship is marked flyable.', confirmText: 'Withdraw' }));
         expect(h.rpc).not.toHaveBeenCalled();
         await press();
         expect(h.rpc).toHaveBeenCalledWith('fleet:withdraw_repair', { repairId: REPAIR_ID });
@@ -189,7 +189,7 @@ describe('the repair band (anyone who may open the hull)', () => {
     it('A repair that could not be read says so; none open draws no band', async () => {
         h.subsets.fleet_hull = record({ repair: { status: 'unavailable' } });
         await show();
-        expect(screen.getByTestId('hull-repair')).toHaveTextContent("Couldn't read its repair.");
+        expect(screen.getByTestId('hull-repair')).toHaveTextContent("Couldn't load its repair");
         cleanup();
         h.subsets.fleet_hull = record({ repair: { status: 'ok', repair: null } });
         await show();
@@ -197,7 +197,7 @@ describe('the repair band (anyone who may open the hull)', () => {
     });
 });
 
-describe('the rail: Report damage, Raise a repair (on can.raiseRepair)', () => {
+describe('the rail: Report damage, Raise repair (on can.raiseRepair)', () => {
     it('the owner reports damage: nothing is sent until something is written, then fleet:raise_repair with it', async () => {
         h.subsets.fleet_hull = record({ hull: { condition: 'flyable' }, can: { reportOrMove: true, raiseRepair: true, markFlyable: true } });
         h.rpc.mockResolvedValue({ repairId: REPAIR_ID });
@@ -205,7 +205,7 @@ describe('the rail: Report damage, Raise a repair (on can.raiseRepair)', () => {
         expect(railKeys()).toEqual(['repair', 'condition', 'berth']);
         const rail1 = rail() as HTMLElement;
         expect(rail1.querySelector('[data-action="repair"]')).toHaveTextContent('Report damage');
-        expect(rail1.querySelector('[data-action="condition"]')).toHaveTextContent('Set the condition');
+        expect(rail1.querySelector('[data-action="condition"]')).toHaveTextContent('Set condition');
         const dialog = await openFromRail('repair');
         expect(within(dialog).getByRole('heading', { name: 'Report damage' })).toBeInTheDocument();
         expect(screen.getByTestId('repair-raise')).toBeDisabled();
@@ -215,13 +215,13 @@ describe('the rail: Report damage, Raise a repair (on can.raiseRepair)', () => {
         expect(h.rpc).toHaveBeenCalledWith('fleet:raise_repair', { userShipId: HULL_ID, report: 'Scraped the left wing.' });
     });
 
-    it('fleet staff on a member’s hull read it as Raise a repair', async () => {
+    it('fleet staff on a member’s hull read it as Raise repair', async () => {
         asOfficer();
         h.subsets.fleet_hull = record({ hull: { mine: false, condition: 'flyable' }, can: { reportOrMove: true, raiseRepair: true, requestBooking: true } });
         await show();
-        expect((rail() as HTMLElement).querySelector('[data-action="repair"]')).toHaveTextContent('Raise a repair');
+        expect((rail() as HTMLElement).querySelector('[data-action="repair"]')).toHaveTextContent('Raise repair');
         const dialog = await openFromRail('repair');
-        expect(within(dialog).getByRole('heading', { name: 'Raise a repair' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('heading', { name: 'Raise repair' })).toBeInTheDocument();
     });
 
     it('the open loan’s borrower holds no owner’s control, yet reports damage on the hull they hold', async () => {
@@ -251,17 +251,16 @@ describe('the rail: Report damage, Raise a repair (on can.raiseRepair)', () => {
 });
 
 describe('Flyable and the Private rung over a live repair', () => {
-    it('Set the condition offers no Flyable while the repair stands, and says closing it does; with none, Flyable is offered', async () => {
+    it('Set condition offers no Flyable while the repair stands, and says why in the dialog; with none, Flyable is offered', async () => {
         h.subsets.fleet_hull = record({ can: { reportOrMove: true, markFlyable: false }, repair: { status: 'ok', repair: repairOf() } });
         await show();
-        expect((rail() as HTMLElement).querySelector('[data-action="condition"]')).toHaveTextContent('Closing its repair makes it flyable.');
         let dialog = await openFromRail('condition');
         expect(within(dialog).queryByRole('radio', { name: /^Flyable/ })).toBeNull();
         expect(within(dialog).getByRole('radio', { name: /^Needs work/ })).toBeChecked();
+        expect(within(dialog).getByTestId('condition-repair')).toHaveTextContent('Close the open repair to mark it flyable.');
         cleanup();
         h.subsets.fleet_hull = record({ can: { reportOrMove: true, markFlyable: true } });
         await show();
-        expect((rail() as HTMLElement).querySelector('[data-action="condition"]')).toHaveTextContent('Flyable puts it back in every count.');
         dialog = await openFromRail('condition');
         expect(within(dialog).getByRole('radio', { name: /^Flyable/ })).toBeInTheDocument();
     });
@@ -291,6 +290,6 @@ describe('the repair history lines, as writes them', () => {
         h.subsets.fleet_hull = record({ history: [line(1, 'Repair withdrawn'), line(2, 'Repaired'), line(3, 'Repair in hand'), line(4, 'Repair raised')] });
         await show();
         const items = within(screen.getByTestId('hull-history')).getAllByRole('listitem').map((li) => li.textContent ?? '');
-        expect(items.map((t) => ['Repair withdrawn', 'Repaired', 'Repair taken in hand', 'Repair raised'].find((s) => t.includes(s)))).toEqual(['Repair withdrawn', 'Repaired', 'Repair taken in hand', 'Repair raised']);
+        expect(items.map((t) => ['Repair withdrawn', 'Repaired', 'Repair started', 'Repair raised'].find((s) => t.includes(s)))).toEqual(['Repair withdrawn', 'Repaired', 'Repair started', 'Repair raised']);
     });
 });

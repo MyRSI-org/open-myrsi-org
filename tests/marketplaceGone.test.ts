@@ -40,7 +40,7 @@ const { ORG_A, ORG_B, L_ORG, A_HOLDER_1, A_HOLDER_2, A_MEMBER, A_NAMED_ADMIN, A_
 const { L_MEMBER_A } = K;
 const OFFER = 'marketplace_offer';
 const CONFIRM = 'marketplace_confirm';
-const LEFT = 'They left the org.';
+const LEFT = 'Member left the org.';
 
 const listing = (id: string) => h.db.tables.marketplace_listings.find((l) => l.id === id)!;
 const contract = (cid: string) => h.db.tables.marketplace_contracts.find((c) => c.id === cid)!;

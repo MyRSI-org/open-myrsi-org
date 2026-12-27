@@ -126,7 +126,7 @@ describe('refused, with nothing asked and nothing linked', () => {
     it('without warehouse:request (fleet:’s own gate is not the warehouse’s)', async () => {
         const repairId = await inHand();
         expect(await refusalOf(repairs.askRepairParts({ organizationId: ORG, actor: A.owner, repairId, stockId: STOCK, quantity: 1 })))
-            .toEqual({ kind: 'security', code: null, status: null, words: 'Your role cannot ask the warehouse for stock.' });
+            .toEqual({ kind: 'security', code: null, status: null, words: "You don't have permission to request warehouse stock." });
         expect(requests()).toEqual([]);
         expect(repairRow(repairId).parts_request_id).toBeNull();
     });
@@ -135,7 +135,7 @@ describe('refused, with nothing asked and nothing linked', () => {
         const repairId = await inHand();
         warehouseOn(false);
         expect(await refusalOf(repairs.askRepairParts({ organizationId: ORG, actor: OWNER, repairId, stockId: STOCK, quantity: 1 })))
-            .toMatchObject({ code: 'WAREHOUSE_OFF', words: 'Warehouse is switched off, so its stock cannot be asked for.' });
+            .toMatchObject({ code: 'WAREHOUSE_OFF', words: 'Warehouse is turned off.' });
         expect(requests()).toEqual([]);
         expect(h.owed).toEqual([]);
     });

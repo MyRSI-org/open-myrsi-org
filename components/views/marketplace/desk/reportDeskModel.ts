@@ -15,7 +15,7 @@ import { count, spanWords } from '../shared/marketWords';
  */
 
 export type DeskFilter = 'waiting' | 'decided';
-export const DESK_FILTER_WORDS: Readonly<Record<DeskFilter, string>> = Object.freeze({ waiting: 'Waiting', decided: 'Decided' });
+export const DESK_FILTER_WORDS: Readonly<Record<DeskFilter, string>> = Object.freeze({ waiting: 'Open', decided: 'Decided' });
 
 export interface DeskListing {
     id: string; title: string; kind: string; listingType: string; byOrg: boolean;
@@ -53,7 +53,7 @@ export const isWaiting = (status: string): boolean => (REPORT_WAITING_STATUSES a
 
 /** A report's state as the desk says it. */
 export const REPORT_STATUS_WORDS: Readonly<Record<string, string>> = Object.freeze({
-    open: 'Waiting', reviewing: 'Under review', actioned: 'Acted on', dismissed: 'Left up',
+    open: 'Open', reviewing: 'Under review', actioned: 'Action taken', dismissed: 'No action',
 });
 export const reportStatusWord = (status: string): string => REPORT_STATUS_WORDS[status] ?? 'Unknown';
 
@@ -79,12 +79,12 @@ export function actsFor(r: Pick<DeskReport, 'status' | 'listing' | 'contract'>, 
     if (!isWaiting(r.status)) return [];
     const out: DeskActChoice[] = [];
     if (r.contract !== null && r.listing === null) {
-        out.push({ act: 'leave_up', label: 'Close, no action', needsWords: true, tone: 'ghost' });
-        out.push({ act: 'fix', label: 'Close, acted on', needsWords: true, tone: 'primary' });
+        out.push({ act: 'leave_up', label: 'Close without action', needsWords: true, tone: 'ghost' });
+        out.push({ act: 'fix', label: 'Close as actioned', needsWords: true, tone: 'primary' });
     } else {
-        if (!own) out.push({ act: 'leave_up', label: 'Leave up', needsWords: true, tone: 'ghost' });
-        out.push({ act: 'take_down', label: 'Take down', needsWords: true, tone: 'danger' });
-        if (!own) out.push({ act: 'fix', label: 'Fix it', needsWords: true, tone: 'primary' });
+        if (!own) out.push({ act: 'leave_up', label: 'Keep listing', needsWords: true, tone: 'ghost' });
+        out.push({ act: 'take_down', label: 'Remove listing', needsWords: true, tone: 'danger' });
+        if (!own) out.push({ act: 'fix', label: 'Change category', needsWords: true, tone: 'primary' });
     }
     if (r.status === 'open') out.push({ act: 'review', label: 'Under review', needsWords: false, tone: 'ghost' });
     return out;
@@ -102,12 +102,12 @@ export const reasonTone = (reason: string): 'risk' | 'mute' => (RISK_REASONS.has
  * A fix says a category may be picked only where the picker is drawn (`categoryOffered`; not while the module is off).
  */
 export function actSays(act: DeskAct, contractReport: boolean, categoryOffered = true): string | null {
-    if (contractReport) return act === 'review' ? 'Marked under review while you decide.' : null;
+    if (contractReport) return act === 'review' ? 'Marks the report under review.' : null;
     switch (act) {
         case 'leave_up': return 'The listing is shown again.';
-        case 'take_down': return 'The listing closes. Its owner cannot reopen it.';
-        case 'fix': return categoryOffered ? 'The listing is shown again, in a new category if you pick one.' : 'The listing is shown again.';
-        case 'review': return 'The listing is hidden while you decide. Its live contracts carry on.';
+        case 'take_down': return "Closes the listing. Its owner can't reopen it.";
+        case 'fix': return categoryOffered ? 'Restores the listing, with the new category if set.' : 'The listing is shown again.';
+        case 'review': return 'Hides the listing during review. Live contracts continue.';
         default: return null;
     }
 }
@@ -115,7 +115,7 @@ export function actSays(act: DeskAct, contractReport: boolean, categoryOffered =
 /** Why the words cannot be sent yet; null when they can. Asked before anything is sent, as the server asks. */
 export function wordsProblem(words: string): string | null {
     const t = words.trim();
-    if (t.length === 0) return 'Write the words the reporter will read.';
+    if (t.length === 0) return 'Enter a reply for the reporter.';
     if (t.length > DECISION_WORDS_MAX) return `At most ${count(DECISION_WORDS_MAX)} characters.`;
     return null;
 }
@@ -172,6 +172,6 @@ export function landReportedContract(raw: unknown): ReportedContract | null {
 /** An act as the contract's record says it. */
 export const ACT_WORDS: Readonly<Record<string, string>> = Object.freeze({
     proposed: 'Proposed', accepted: 'Accepted', stage_delivered: 'Delivered a stage', stage_received: 'Received a stage',
-    received: 'Confirmed received', cancelled: 'Ended it early', rated: 'Rated',
+    received: 'Confirmed received', cancelled: 'Cancelled', rated: 'Rated',
 });
-export const actWord = (act: string): string => ACT_WORDS[act] ?? 'Acted';
+export const actWord = (act: string): string => ACT_WORDS[act] ?? 'Updated';

@@ -7,7 +7,7 @@ import { hullTitle } from '../fleetModel';
 
 /** The question before a repair is withdrawn: Maintenance › Repairs and the hull record ask it alike. */
 export const withdrawQuestion = (hull: FleetHull) => ({
-    title: `Withdraw the repair on ${hullTitle(hull)}?`, message: 'The job ends and the ship is marked flyable.', confirmText: 'Withdraw', variant: 'danger' as const,
+    title: `Withdraw repair on ${hullTitle(hull)}?`, message: 'The ship is marked flyable.', confirmText: 'Withdraw', variant: 'danger' as const,
 });
 
 /** Open repairs oldest first (the longest waiting leads), then by id, whatever order they arrived in. */
@@ -26,7 +26,7 @@ export function closedOrder(rows: readonly FleetRepairListRow[]): FleetRepairLis
  * conditions unread there is no fact at all. Claims that could not be read are said: never "Nothing needs work" over an
  * unknown claim count, only what the conditions did tell.
  */
-export const CLAIMS_NOT_COUNTED = "couldn't count the claims";
+export const CLAIMS_NOT_COUNTED = "claims not loaded";
 
 export function maintenanceFact(view: FleetMaintenanceView | null): string | null {
     if (!view || view.conditions.status !== 'ok') return null;
@@ -38,8 +38,8 @@ export function maintenanceFact(view: FleetMaintenanceView | null): string | nul
         inRepair > 0 ? `${inRepair.toLocaleString('en-GB')} in repair` : null,
         claims !== null && claims > 0 ? `${claims.toLocaleString('en-GB')} ${claims === 1 ? 'claim' : 'claims'} open` : null,
     ].filter(Boolean);
-    if (claimsUnread) return [parts.length > 0 ? parts.join(' · ') : 'No hull needs work', CLAIMS_NOT_COUNTED].join(' · ');
-    return parts.length > 0 ? parts.join(' · ') : 'Nothing needs work';
+    if (claimsUnread) return [parts.length > 0 ? parts.join(' · ') : 'No hulls need work', CLAIMS_NOT_COUNTED].join(' · ');
+    return parts.length > 0 ? parts.join(' · ') : 'No repairs needed';
 }
 
 /** The open card's mark: "Raised today", "Raised 1 day ago", "Raised 11 days ago". */
@@ -53,7 +53,7 @@ export function reportLead(op: FleetRepairListRow['operation']): string {
     return op && op.visible ? `Reported after Op ${op.name}:` : 'Reported:';
 }
 
-export const NOBODY_HAS_IT = 'Nobody has picked the job up.';
+export const NOBODY_HAS_IT = '· Unassigned';
 
 /** The model and whose it is: "Aegis Vulture · M. Sovik", "MISC Freelancer · org-owned". */
 export function repairModelLine(h: Pick<FleetHull, 'ship' | 'orgOwned' | 'owner' | 'mine'>): string | null {
@@ -62,10 +62,10 @@ export function repairModelLine(h: Pick<FleetHull, 'ship' | 'orgOwned' | 'owner'
     return [model, whose].filter(Boolean).join(' · ') || null;
 }
 
-/** "<name> has it" ("You have it" for the viewer); a name not held: "Someone has it". */
+/** "Assigned to <name>" ("Assigned to you" for the viewer); a name not held: "Assigned to a member". */
 export function hasItWords(assigneeId: number | null, meId: number | null, name: string | null): string {
-    if (assigneeId !== null && assigneeId === meId) return 'You have it';
-    return `${name ?? 'Someone'} has it`;
+    if (assigneeId !== null && assigneeId === meId) return 'Assigned to you';
+    return `Assigned to ${name ?? 'a member'}`;
 }
 
 /** An amount as the sentence says it: "240,000 aUEC". */
@@ -78,11 +78,11 @@ export const auecWords = (n: number): string => `${formatAuec(n) ?? String(n)} $
 export function partsWords(parts: FleetRepairListRow['parts']): { text: string; tone: 'ok' | 'warn' | 'risk' | 'mute' } | null {
     if (!parts) return null;
     switch (parts.status) {
-        case 'pending': return { text: 'Asked of Logistics', tone: 'warn' };
-        case 'approved': return { text: 'Approved by Logistics', tone: 'ok' };
-        case 'fulfilled': return { text: 'Drawn from Logistics', tone: 'ok' };
-        case 'denied': return { text: 'Refused by Logistics', tone: 'risk' };
-        case 'cancelled': return { text: 'Request cancelled', tone: 'mute' };
+        case 'pending': return { text: 'Requested', tone: 'warn' };
+        case 'approved': return { text: 'Approved', tone: 'ok' };
+        case 'fulfilled': return { text: 'Issued', tone: 'ok' };
+        case 'denied': return { text: 'Declined', tone: 'risk' };
+        case 'cancelled': return { text: 'Cancelled', tone: 'mute' };
         default: return { text: 'Unavailable', tone: 'mute' };
     }
 }
@@ -120,27 +120,27 @@ export const archivedWords = (a: { name: string | null }): string => (a.name ? `
  */
 /** `financesOn` null: not known to this viewer (the switch unread, or a closer who is not shown the money's set-up). */
 export function closeSentence(p: { cost: number | null; accountName: string | null; financesOn: boolean | null; archived?: boolean; askStaff?: boolean }): string {
-    if (p.cost === null || p.cost <= 0) return 'No cost is recorded, so closing it charges nothing.';
-    if (p.financesOn === false) return 'Finances is switched off, so closing it sends no charge.';
+    if (p.cost === null || p.cost <= 0) return 'No cost recorded, so nothing is charged.';
+    if (p.financesOn === false) return 'Finances is off, so nothing is charged.';
     if (p.financesOn === null) {
         return p.accountName
-            ? `Closing proposes ${auecWords(p.cost)} from ${p.accountName} if Finances is on. Finance approves it.`
-            : 'Closing sends a charge only if an account is named and Finances is on.';
+            ? `If Finances is on, ${auecWords(p.cost)} is charged to ${p.accountName}, pending approval.`
+            : 'Charged only if an account is set and Finances is on.';
     }
     if (p.archived) {
-        return `${p.accountName ?? 'The account named'} is archived, so it can’t be charged. ${p.askStaff ? 'Fleet staff can name another one.' : 'Name another account, or No account.'}`;
+        return `${p.accountName ?? 'This account'} is archived and can’t be charged. ${p.askStaff ? 'Fleet staff can change it.' : 'Select another account, or No account.'}`;
     }
-    if (!p.accountName) return 'No account is named, so closing it sends no charge.';
-    return `Closing proposes ${auecWords(p.cost)} from ${p.accountName}. Finance approves it.`;
+    if (!p.accountName) return 'No account set, so nothing is charged.';
+    return `${auecWords(p.cost)} will be charged to ${p.accountName}, pending approval.`;
 }
 
 /** The close's answer, said once it lands: what happened to the charge. */
 export function closedWords(charge: { state: string | null; reason?: string | null } | null | undefined, hull: string): string {
     const state = charge?.state ?? null;
-    if (state === 'waiting') return `${hull} is repaired. The charge is waiting for Finance.`;
-    if (state === 'not_sent') return `${hull} is repaired. Charge not sent.`;
-    if (state === 'approved' || state === 'rejected' || state === 'reversed') return `${hull} is repaired. ${REPAIR_CHARGE_WORDS[state]}.`;
-    return `${hull} is repaired.`;
+    if (state === 'waiting') return `${hull} repaired. Charge pending approval.`;
+    if (state === 'not_sent') return `${hull} repaired. Charge not sent.`;
+    if (state === 'approved' || state === 'rejected' || state === 'reversed') return `${hull} repaired. Charge ${REPAIR_CHARGE_WORDS[state].toLowerCase()}.`;
+    return `${hull} repaired.`;
 }
 
 /** A whole aUEC amount from a field ("240,000", "240000"); '' is null (cleared); anything else undefined (refused). */

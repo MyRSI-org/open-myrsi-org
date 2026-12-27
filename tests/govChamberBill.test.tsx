@@ -90,9 +90,9 @@ describe('the chamber on the bill page', () => {
         expect(screen.getByTestId('bill-tally').textContent).toContain('15 of 21seats have voted');
         const lines = [...screen.getByTestId('bill-outlook').querySelectorAll('li')].map((li) => li.textContent);
         expect(lines).toEqual([
-            'Passes if concluded nowMore for than against passes it.',
-            'Not settledThe 5 seats yet to vote could tie it, and a tie fails.',
-            'One more vote for settles it.',
+            'Passes if concluded nowSimple majority required.',
+            'Not settled5 votes outstanding, enough to tie. A tie fails.',
+            '1 more vote for settles it',
         ]);
         expect(screen.queryByTestId('bill-tally-former')).toBeNull();
     });
@@ -114,7 +114,7 @@ describe('the chamber on the bill page', () => {
 
     it('recolours every chamber by who sits and by office', () => {
         render(<ChamberDivision division={DIVISION} status="Voting" meId={7} />);
-        fireEvent.click(screen.getByRole('radio', { name: 'Who sits' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Seat holder' }));
         expect(screen.getByTestId('bill-chamber-11').getAttribute('data-colouring')).toBe('holder');
         expect(screen.getByTestId('bill-chamber-12').getAttribute('data-colouring')).toBe('holder');
         expect(screen.getByTestId('bill-chamber-11').querySelectorAll('[data-seat="vacant"]')).toHaveLength(1);

@@ -17,7 +17,7 @@ interface AddResponderModalProps {
 
 const EYEBROW = 'Service request';
 /** The one ask answer the row cannot show: the member already held an open ask (the row reads ASKED either way). */
-export const ALREADY_ASKED_WORDS = "Already asked. It's still in their rail.";
+export const ALREADY_ASKED_WORDS = 'Request already sent.';
 
 // outline-hidden zeroes --tw-outline-style, so the ring must restore it with outline-solid (the kit's own recipe).
 const CHIP_BUTTON = 'rounded-[5px] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line hover:brightness-110';
@@ -78,9 +78,9 @@ const AddResponderModal: React.FC<AddResponderModalProps> = ({ isOpen, onClose, 
             await (await bringOnDuty(memberId, null))?.board;
             return null;
         } catch (err) {
-            const words = refusalWords(err, "They weren't brought on. Try again.");
+            const words = refusalWords(err, 'Not brought on. Try again.');
             // Closed before the answer came: the row is gone with the dialog, so a toast says it.
-            if (!mountedRef.current) sayAfterClose(`${members.find((m) => m.id === memberId)?.name ?? 'The member'} was not brought on`, words);
+            if (!mountedRef.current) sayAfterClose(`${members.find((m) => m.id === memberId)?.name ?? 'Member'} not brought on`, words);
             return words;
         }
     }, [bringOnDuty, members, sayAfterClose]);
@@ -104,10 +104,10 @@ const AddResponderModal: React.FC<AddResponderModalProps> = ({ isOpen, onClose, 
             setAskedIds(prev => new Set(prev).add(memberId));
             if (!asked) setAskNote(ALREADY_ASKED_WORDS);
         } catch (err) {
-            const words = refusalWords(err, 'The ask did not go through. Try again.');
+            const words = refusalWords(err, 'Request not sent. Try again.');
             // Closed before the answer came: the dialog's alert is gone with it, so a toast says it.
             if (mountedRef.current) setAskRefusal(words);
-            else sayAfterClose('The ask did not go through', words);
+            else sayAfterClose('Request not sent', words);
         }
     }, [request.id, askResponder, sayAfterClose]);
 
@@ -136,9 +136,9 @@ const AddResponderModal: React.FC<AddResponderModalProps> = ({ isOpen, onClose, 
         >
             <div className="flex flex-col gap-4">
                 {showLead && (
-                    <Field label="Lead" hint="Whoever leads the crew.">
+                    <Field label="Lead">
                         <Select value={leadId ?? ''} onChange={handleLeadChange}>
-                            <option value="">No lead set</option>
+                            <option value="">No lead</option>
                             {crew.map(m => (
                                 <option key={m.id} value={m.id}>{m.name}</option>
                             ))}
@@ -146,7 +146,7 @@ const AddResponderModal: React.FC<AddResponderModalProps> = ({ isOpen, onClose, 
                     </Field>
                 )}
 
-                <section aria-label="On the crew">
+                <section aria-label="Crew">
                     <div className="mb-2 flex items-center justify-between gap-3">
                         <MonoLabel as="h3" size="sm" tone="mute" data-testid="crew-count">Crew · {crew.length}</MonoLabel>
                         {crew.some(m => canRemove(m.id)) && <MonoLabel size="xs" tone="faint">Click a chip to remove</MonoLabel>}
@@ -173,12 +173,12 @@ const AddResponderModal: React.FC<AddResponderModalProps> = ({ isOpen, onClose, 
                                         {chip}
                                     </button>
                                 ) : (
-                                    <span key={member.id} data-testid="crew-chip-self" title="Leave the crew from the request itself">{chip}</span>
+                                    <span key={member.id} data-testid="crew-chip-self" title="Leave from the request page">{chip}</span>
                                 );
                             })}
                         </div>
                     ) : (
-                        <p className="text-[12px] text-mute">No crew yet. Pick from the on-duty list below.</p>
+                        <p className="text-[12px] text-mute">No crew</p>
                     )}
                 </section>
 

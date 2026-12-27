@@ -50,11 +50,11 @@ export default function PostTaskModal({ open, onClose, eyes = null, onPosted }: 
                 level: clampLevel(level, levels),
                 ...(eyes ? { eyesId: eyes.id } : about.picked ? { subjectId: about.picked.id } : {}),
             });
-            addToast('Task posted', <i className="fa-solid fa-binoculars" />, '', { variant: 'success', description: eyes ? 'The ask for eyes is answered with it.' : undefined });
+            addToast('Task posted', <i className="fa-solid fa-binoculars" />, '', { variant: 'success', description: eyes ? 'The request is answered.' : undefined });
             onPosted?.();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, "The task wasn't posted. Try again."));
+            setProblem(wordsOf(err, 'Task not posted. Try again.'));
             setBusy(false);
         }
     };
@@ -63,30 +63,30 @@ export default function PostTaskModal({ open, onClose, eyes = null, onPosted }: 
         <Modal
             open={open}
             onClose={onClose}
-            title={eyes ? `Answer: eyes on ${eyes.subject.handle}` : 'Post a task'}
+            title={eyes ? `Answer request: ${eyes.subject.handle}` : 'New task'}
             dirty={question !== '' || detail !== (eyes?.note ?? '') || priority !== 'priority' || ends !== '' || about.picked !== null || about.handle !== '' || level !== 0}
             confirmDiscard={discardQuestion}
-            consequence="Ask the org for the intel you need. Answers are filed as ordinary reports against the task."
+            consequence="Responses are filed as reports on the task."
             size="standard"
             onSubmit={() => { void submit(); }}
             data-testid="intel-task-modal"
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="intel-task-submit">Post it</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="intel-task-submit">Post</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-5">
-                <Field label="The question">
+                <Field label="Question">
                     <TextInput value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={INTEL_TASK_QUESTION_MAX} data-testid="intel-task-question" />
                 </Field>
-                <Field label="What you need to know">
+                <Field label="Details">
                     <TextArea value={detail} onChange={(e) => setDetail(e.target.value)} rows={2} maxLength={INTEL_TASK_DETAIL_MAX} />
                 </Field>
                 <ChoiceCard
                     name={`${baseId}-priority`}
-                    legend="Kind"
+                    legend="Type"
                     legendStyle="label"
                     variant="chip"
                     options={[{ value: 'priority', title: 'Priority task' }, { value: 'standing', title: 'Standing question' }]}
@@ -94,12 +94,12 @@ export default function PostTaskModal({ open, onClose, eyes = null, onPosted }: 
                     onChange={(v) => setPriority(v as 'priority' | 'standing')}
                 />
                 {priority === 'priority' && (
-                    <Field label="Closes at" hint="Within 30 days.">
+                    <Field label="Closes at" hint="Up to 30 days">
                         <TextInput type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} data-testid="intel-task-ends" />
                     </Field>
                 )}
-                {!eyes && <SubjectPicker value={about} onChange={setAbout} readsIndex={can('intel:view')} typed={false} label="About a subject (optional)" showFileLine={false} testId="intel-task-subject" />}
-                <Field label="Who sees it">
+                {!eyes && <SubjectPicker value={about} onChange={setAbout} readsIndex={can('intel:view')} typed={false} label="Subject (optional)" showFileLine={false} testId="intel-task-subject" />}
+                <Field label="Visibility">
                     <Select value={String(clampLevel(level, levels))} onChange={(e) => setLevel(Number(e.target.value))}>
                         {levels.map((l) => <option key={l.level} value={l.level}>{l.name}</option>)}
                     </Select>

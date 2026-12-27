@@ -55,11 +55,11 @@ export function signerAtLimit(viewer: PageSigner | null | undefined, ceiling: nu
  * The words a signer reads when a page they named may not go in the term: one answer for a page that is missing, another
  * org's or one they may not read (they read the same, so no refusal tells a page above them exists).
  */
-export const SCOPE_PAGES_WORDS = "Name only your own org's pages, and only pages you may read at the term's limit.";
+export const SCOPE_PAGES_WORDS = "Select only your org's pages that you can read within the term's limit.";
 /** The term's limit above the signer's own clearance. */
 export const SCOPE_CEILING_WORDS = 'The classification limit cannot be above your own clearance.';
 /** A signer who cannot use our Wiki names no page. */
-export const SCOPE_WIKI_WORDS = 'Naming wiki pages in a term needs access to the Wiki.';
+export const SCOPE_WIKI_WORDS = 'Adding wiki pages requires access to the Wiki.';
 
 /**
  * Refuse a signer who may not grant wiki pages at `ceiling` at all: no wiki:view, or a limit above their own level. Reads

@@ -10,7 +10,7 @@ import type { WeekAdapter } from '../registry.js';
 import type { WeekRow, WeekScope } from '../../../week/kinds.js';
 
 /** The cover's own words. */
-export const WATCH_WEEK_WORDS = Object.freeze({ title: 'Watch', gap: 'Nobody yet' });
+export const WATCH_WEEK_WORDS = Object.freeze({ title: 'Watch', gap: 'Unassigned' });
 
 /** A week row of one slot, field by field. */
 export function watchWeekRow(w: WeekWatchRow, scope: WeekScope): WeekRow {

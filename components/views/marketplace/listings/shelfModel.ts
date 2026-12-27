@@ -13,14 +13,14 @@ import { LISTING_TYPE_WORDS } from '../shared/marketWords';
 export type SellerChoice = 'all' | ShelfSellerFilter;
 export const SELLER_CHOICES: readonly SellerChoice[] = ['all', 'org', 'members'];
 export const SELLER_WORDS: Readonly<Record<SellerChoice, string>> = Object.freeze({
-    all: 'All', org: 'From the org', members: 'Members', allied: 'Allied', platform: 'Platform',
+    all: 'All', org: 'Org', members: 'Members', allied: 'Allied', platform: 'Platform',
 });
 
 export const LISTING_TYPES = ['sell', 'buy', 'offer', 'request'] as const;
 export type ListingTypeChoice = typeof LISTING_TYPES[number];
 export const isListingType = (v: unknown): v is ListingTypeChoice => typeof v === 'string' && (LISTING_TYPES as readonly string[]).includes(v);
 export const isBacked = (v: unknown): v is ListingBacked => typeof v === 'string' && (LISTING_BACKED as readonly string[]).includes(v);
-export const BACKED_FACET_WORDS: Readonly<Record<ListingBacked, string>> = Object.freeze({ stock: 'Org stock', armoury: 'The armoury', build: 'Built to order' });
+export const BACKED_FACET_WORDS: Readonly<Record<ListingBacked, string>> = Object.freeze({ stock: 'Org stock', armoury: 'Armoury', build: 'Built to order' });
 
 export interface ShelfFilter {
     q: string;

@@ -76,7 +76,7 @@ describe('a declassify-and-redact while a v15 editor is open', () => {
         const data = (onSave.mock.calls[0] as unknown as [string, Record<string, unknown>])[1];
         expect(data).toMatchObject({ seenLevel: 1, seenMarkerIds: [MARK.noforn] });
         expect(await onSave.mock.results[0].value).toMatchObject({ conflict: { reclassified: true } });
-        expect(await screen.findByText("This page's classification changed while you were editing")).toBeInTheDocument();
+        expect(await screen.findByText("Classification changed while you were editing")).toBeInTheDocument();
         expect(pageRow()).toEqual(afterRedaction);
         expect(JSON.stringify((await getWikiPageDetail(org, PLAIN_READER(), P.open))?.content)).not.toContain(SECRET);
     });

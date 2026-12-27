@@ -357,7 +357,7 @@ describe('settle — refusals write nothing', () => {
         const before = snapshot();
         const e = await refusal(settleOperation(ORG, OP, ACCOUNT, planVersion, treasurer()));
         expect(e).toBeInstanceOf(RenderableDenial);
-        expect(e).toMatchObject({ clientCode: 'STALE_PREVIEW', httpStatus: 409, message: 'The numbers changed since you opened this. Review them again.' });
+        expect(e).toMatchObject({ clientCode: 'STALE_PREVIEW', httpStatus: 409, message: 'The figures changed. Review them again.' });
         expect(snapshot()).toBe(before);
         expect(h.db.rpcCalls()).toHaveLength(0);
         expect(h.notices).toEqual([]);
@@ -409,7 +409,7 @@ describe('settle — refusals write nothing', () => {
         const { planVersion } = await getSettlementPreview(ORG, OP, ACCOUNT, treasurer());
         h.db.beforeRpc = () => { h.db.tables.users = h.db.tables.users.filter((u) => u.id !== SETTLER); };   // the SQL's actor check fails
         const e = await refusal(settleOperation(ORG, OP, ACCOUNT, planVersion, treasurer()));
-        expect(e).toMatchObject({ clientCode: 'SETTLE_REFUSED', message: "The settlement couldn't be written. Nothing was recorded." });
+        expect(e).toMatchObject({ clientCode: 'SETTLE_REFUSED', message: "Not settled. Nothing was recorded." });
         expect(ledger()).toHaveLength(0);
         expect(h.notices).toEqual([]);
         expect(h.broadcasts).toEqual([]);

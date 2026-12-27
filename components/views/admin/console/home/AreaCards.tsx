@@ -53,23 +53,23 @@ function AreaBody({ area, block, nowMs, setup, onRetry }: {
     switch (area) {
         case 'people': {
             const figures = peopleFigures(block.data as ConsoleAreaFacts['people']);
-            return figures.length > 0 ? <div className="flex flex-col gap-1.5">{figures.map((f) => <FigureLine key={f.key} f={f} />)}</div> : <Quiet>Nothing here needs you.</Quiet>;
+            return figures.length > 0 ? <div className="flex flex-col gap-1.5">{figures.map((f) => <FigureLine key={f.key} f={f} />)}</div> : <Quiet>No action required</Quiet>;
         }
         case 'structure': {
             const figures = structureFigures(block.data as ConsoleAreaFacts['structure']);
-            return figures.length > 0 ? <div className="flex flex-col gap-1.5">{figures.map((f) => <FigureLine key={f.key} f={f} />)}</div> : <Quiet>Nothing here needs you.</Quiet>;
+            return figures.length > 0 ? <div className="flex flex-col gap-1.5">{figures.map((f) => <FigureLine key={f.key} f={f} />)}</div> : <Quiet>No action required</Quiet>;
         }
         case 'modules': {
             const figures = modulesFigures(block.data as ConsoleAreaFacts['modules']);
             const s = setup && setup.state === 'ok' ? setup.data : null;
             // A viewer here by gov:admin alone is sent no count and no set-up list.
-            if (figures.length === 0 && (s === null || s.total === 0)) return <Quiet>Nothing here needs you.</Quiet>;
+            if (figures.length === 0 && (s === null || s.total === 0)) return <Quiet>No action required</Quiet>;
             return (
                 <div className="flex flex-col gap-1.5">
                     {figures.map((f) => <FigureLine key={f.key} f={f} />)}
                     {s !== null && s.total > 0 && (
                         <p className="text-[12.5px] text-mute">
-                            {s.answered >= s.total ? 'Every set-up decision is answered.' : `Finish setting up: ${grouped(s.answered)} of ${grouped(s.total)} answered`}
+                            {s.answered >= s.total ? 'Setup complete' : `v16 setup: ${grouped(s.answered)} of ${grouped(s.total)} answered`}
                         </p>
                     )}
                 </div>
@@ -77,8 +77,8 @@ function AreaBody({ area, block, nowMs, setup, onRetry }: {
         }
         case 'connections': {
             const lines = connectionLines(block.data as ConsoleAreaFacts['connections']);
-            // A viewer whose Connections pages carry no service (the client invite, Links members use) is sent no line.
-            if (lines.length === 0) return <Quiet>Nothing here needs you.</Quiet>;
+            // A viewer whose Connections pages carry no service (the client invite, External links) is sent no line.
+            if (lines.length === 0) return <Quiet>No action required</Quiet>;
             return (
                 <ul className="flex flex-col gap-1.5">
                     {lines.map((l) => (
@@ -94,7 +94,7 @@ function AreaBody({ area, block, nowMs, setup, onRetry }: {
         case 'public': {
             const lines = publicLines(block.data as ConsoleAreaFacts['public']);
             // A Link preview holder alone is sent no line (the public page and the theme are other pages' facts).
-            if (lines.length === 0) return <Quiet>Nothing here needs you.</Quiet>;
+            if (lines.length === 0) return <Quiet>No action required</Quiet>;
             // 1b: the live page names its address, and a custom theme shows its accent — this console wears the org's.
             const host = typeof window === 'undefined' ? '' : window.location.host;
             return (
@@ -116,7 +116,7 @@ function AreaBody({ area, block, nowMs, setup, onRetry }: {
         }
         // The export date is no nag, so the Platform card has nothing that needs you (its pages are its links).
         case 'platform':
-            return <Quiet>Nothing here needs you.</Quiet>;
+            return <Quiet>No action required</Quiet>;
         default:
             return null;
     }

@@ -64,7 +64,7 @@ describe('every terminal state needs words, asked before anything is read', () =
         const before = h.db.writes.length;
         for (const words of [undefined, null, '', '    ', 42]) {
             await expect(mod.decideReport({ reportId: id, decision, words }, DESK)).rejects.toMatchObject({
-                clientCode: 'DECISION_NEEDS_WORDS', httpStatus: 400, message: 'Write what you decided. The reporter reads it.',
+                clientCode: 'DECISION_NEEDS_WORDS', httpStatus: 400, message: 'Enter a decision. The reporter sees it.',
             });
         }
         expect(h.db.writes.length).toBe(before);
@@ -156,7 +156,7 @@ describe('under review hides the listing; its live contracts continue', () => {
         expect(listing(L_MEMBER_A)).toMatchObject({ status: 'closed', moderation_closed_at: expect.any(String) });
         expect(contract(offer).status).toBe('proposed');
         await expect(mkt.acceptMarketplaceContract(offer, A_MEMBER, ORG_A)).rejects.toMatchObject({
-            clientCode: 'TAKEN_DOWN', httpStatus: 409, message: 'This listing was taken down, so nothing new starts on it.',
+            clientCode: 'TAKEN_DOWN', httpStatus: 409, message: 'This listing was removed. No new offers.',
         });
         expect(contract(offer).status).toBe('proposed');
     });

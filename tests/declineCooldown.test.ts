@@ -40,7 +40,7 @@ describe('a decline carries a reason, a shown line and the date', () => {
         expect(due - t0).toBeLessThan(30 * 86_400_000 + 60_000);
         expect(row.reapply_after).toBe(r.reapplyAfter);
         expect(W.resolves.map((x) => x.source)).toContain(SPONSOR_ASK_SOURCE);
-        expect(W.notices).toEqual([expect.objectContaining({ to: { users: [A.client] }, kind: 'fyi', signal: 'none', push: false, title: 'Your application was declined' })]);
+        expect(W.notices).toEqual([expect.objectContaining({ to: { users: [A.client] }, kind: 'fyi', signal: 'none', push: false, title: 'Application declined' })]);
         expect(JSON.stringify(W.notices)).not.toContain('Not a fit yet');
     });
 

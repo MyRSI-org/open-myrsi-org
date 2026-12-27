@@ -106,7 +106,7 @@ function page(load: RecruitmentPageProps['load']) {
     } as RecruitmentPageProps)} />);
 }
 
-describe('the board says so when everyone is held', () => {
+describe('board says so when everyone is held', () => {
     it('no card, one held: one line and a way to them (the List, held)', async () => {
         const load = vi.fn(async (f: RecruitmentFilter): Promise<RecruitmentRead> => ({ rows: [row(1, { outcome: 'on_hold' })], next: null, stages: STAGES }));
         const { container } = page(load);
@@ -120,7 +120,7 @@ describe('the board says so when everyone is held', () => {
         await waitFor(() => expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'list', state: 'held' }), expect.any(Number), null));
     });
 
-    it('a card on the board: no such line', async () => {
+    it('a card on board: no such line', async () => {
         const load = vi.fn(async (): Promise<RecruitmentRead> => ({ rows: [row(1), row(2, { outcome: 'on_hold' })], next: null, stages: STAGES }));
         const { container } = page(load);
         await waitFor(() => expect(container.querySelector('[data-stage-outcome="on_hold"]')).not.toBeNull());
@@ -130,16 +130,16 @@ describe('the board says so when everyone is held', () => {
 
 describe('the first read draws a skeleton, announced once', () => {
     beforeEach(() => { vi.useRealTimers(); });
-    it('the board: a status named Reading the board with bars while pending, gone when it lands', async () => {
+    it('board: a status named Loading board with bars while pending, gone when it lands', async () => {
         let land!: (r: RecruitmentRead) => void;
         const load = vi.fn(() => new Promise<RecruitmentRead>((res) => { land = res; }));
         const { container } = page(load);
-        expect(screen.getByRole('status', { name: 'Reading the board' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading board' })).toBeInTheDocument();
         expect(container.querySelector('[data-board-skeleton]')).not.toBeNull();
         await waitFor(() => expect(container.querySelector('[data-board-skeleton] [data-skeleton]')).not.toBeNull());
         land({ rows: [row(1)], next: null, stages: STAGES });
         await waitFor(() => expect(container.querySelector('[data-board-skeleton]')).toBeNull());
-        expect(screen.queryByRole('status', { name: 'Reading the board' })).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Loading board' })).toBeNull();
     });
 });
 

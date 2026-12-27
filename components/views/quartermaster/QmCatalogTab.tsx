@@ -87,7 +87,7 @@ export default function QmCatalogTab({ catalog, status, canAdmin, onRefresh, onR
             })
             .catch((err: unknown) => {
                 if (seq !== requestSeqRef.current) return;
-                setSearchError(err instanceof Error ? err.message : "The search didn't run.");
+                setSearchError(err instanceof Error ? err.message : "Search failed.");
                 setPlatformResults([]);
             })
             .finally(() => {
@@ -130,7 +130,7 @@ export default function QmCatalogTab({ catalog, status, canAdmin, onRefresh, onR
     const removeItem = async (item: QmCatalogItem) => {
         const ok = await confirm({
             title: `Delete ${item.name}?`,
-            message: 'Kit lines that use this item lose the link but keep their own name and history.',
+            message: 'Kit lines using it are unlinked but keep their name and history.',
             confirmText: 'Delete',
             variant: 'warning',
         });
@@ -170,36 +170,36 @@ export default function QmCatalogTab({ catalog, status, canAdmin, onRefresh, onR
                     <ImageField label="Picture" hint="Optional" feature="quartermaster" preview="square" value={newThumbnailUrl} onChange={setNewThumbnailUrl} />
                     <div className="flex flex-wrap justify-end gap-2">
                         <ActionButton variant="ghost" size="sm" onClick={() => onAdding(false)} className={TOOL_BUTTON}>Cancel</ActionButton>
-                        <ActionButton variant="primary" size="sm" loading={submitting} disabled={!newName.trim()} onClick={() => { void createItem(); }} className={TOOL_BUTTON}>Add the item</ActionButton>
+                        <ActionButton variant="primary" size="sm" loading={submitting} disabled={!newName.trim()} onClick={() => { void createItem(); }} className={TOOL_BUTTON}>Add item</ActionButton>
                     </div>
                 </section>
             )}
             <FilterBar
-                label="Filter the catalogue"
-                search={{ value: search, onChange: setSearch, placeholder: 'Search by name or type', label: 'Search the catalogue' }}
+                label="Filter catalogue"
+                search={{ value: search, onChange: setSearch, placeholder: 'Search by name or type', label: 'Search catalogue' }}
                 facets={[platformFacet(includePlatform, setIncludePlatform)]}
                 count={status === 'ready' && debouncedSearch && (paged.pages > 1 || shown.length !== catalog.length) ? { shown: shown.length, total: catalog.length, noun: 'items', nounOne: 'item' } : undefined}
                 onClearAll={clearAll}
             />
             <div className="flex min-w-0 flex-col">
-            <section aria-label="The org's items" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-table">
-                <h2 ref={listRef} tabIndex={-1} className="sr-only">The org&apos;s items</h2>
+            <section aria-label="Org items" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-table">
+                <h2 ref={listRef} tabIndex={-1} className="sr-only">Org items</h2>
                 <div aria-hidden="true" className={cx('hidden @min-[48rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', ROW_GRID)}>
                     <span>Item</span><span>Category</span><span>Type</span><span>Source</span><span />
                 </div>
                 {status === 'loading' ? (
-                    <PanelLoading label="Reading the org's items" />
+                    <PanelLoading label="Loading org items" />
                 ) : status === 'error' ? (
-                    <PanelUnavailable what="the org's items" onRetry={onRetry} />
+                    <PanelUnavailable what="org items" onRetry={onRetry} />
                 ) : catalog.length === 0 && !debouncedSearch ? (
                     <div className="flex flex-wrap items-center gap-3 px-5 py-5">
-                        <p className="text-[13px] text-mute">No items of the org&apos;s own yet.</p>
+                        <p className="text-[13px] text-mute">No org items</p>
                         {canAdmin && <ActionButton variant="link" size="sm" onClick={() => onAdding(true)}>Add an item</ActionButton>}
                     </div>
                 ) : shown.length === 0 ? (
                     <div className="flex flex-wrap items-center gap-3 px-5 py-5">
-                        <p className="text-[13px] text-mute">None of the org&apos;s items match.</p>
-                        {!includePlatform && <ActionButton variant="link" size="sm" onClick={() => withViewTransition(() => setIncludePlatform(true))}>Search the game catalogue too</ActionButton>}
+                        <p className="text-[13px] text-mute">No results</p>
+                        {!includePlatform && <ActionButton variant="link" size="sm" onClick={() => withViewTransition(() => setIncludePlatform(true))}>Include game items</ActionButton>}
                     </div>
                 ) : (
                     <ul className="divide-y divide-line-2">
@@ -218,14 +218,14 @@ export default function QmCatalogTab({ catalog, status, canAdmin, onRefresh, onR
             )}
             </div>
             {searching && (
-                <section aria-label="From the game catalogue" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-platform">
+                <section aria-label="Game items" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-platform">
                     <p className="flex items-center gap-2 border-b border-line-2 px-5 py-2.5 text-[12.5px] font-medium text-ink-2">
                         <i aria-hidden="true" className="fa-solid fa-globe text-[11px] text-dim" />
-                        From the game catalogue
+                        Game items
                         {searchLoading && <i aria-hidden="true" className="fa-solid fa-spinner animate-spin text-[11px] text-dim" />}
                     </p>
                     {searchError && <p role="alert" className="px-5 py-4 text-[13px] text-risk">{searchError}</p>}
-                    {!searchLoading && !searchError && platformResults.length === 0 && <p className="px-5 py-4 text-[13px] text-mute">Nothing in the game catalogue matches.</p>}
+                    {!searchLoading && !searchError && platformResults.length === 0 && <p className="px-5 py-4 text-[13px] text-mute">No game results</p>}
                     {platformResults.length > 0 && (
                         <ul className="divide-y divide-line-2">
                             {platformResults.map((item, i) => <ItemRow key={`platform-${item.id}`} item={item} index={i} source="platform" />)}
@@ -261,7 +261,7 @@ function ItemRow({ item, index, source, onDelete, onEdit, editing = false, edito
                         {maker}
                     </p>
                 )}
-                {wiki && <ActionButton variant="link" size="sm" href={wiki} target="_blank" aria-label={`Open the wiki for ${item.name}`}>Open the wiki</ActionButton>}
+                {wiki && <ActionButton variant="link" size="sm" href={wiki} target="_blank" aria-label={`Open wiki for ${item.name}`}>Open wiki</ActionButton>}
             </div>
             <span className="hidden @min-[48rem]:block text-[12.5px] text-ink-2">{categoryWord(item.category)}</span>
             <span className="hidden @min-[48rem]:block min-w-0 text-[12.5px] text-dim break-words">{item.subcategory || 'No type'}</span>

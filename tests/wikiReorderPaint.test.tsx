@@ -99,13 +99,13 @@ describe('a wiki reorder paints first and reconciles after', () => {
         mount();
         await waitFor(() => expect(order()).toEqual([A, B]));
         await settle();
-        const words = 'Pages can be reordered under a parent that holds at most 200 pages. This one holds more.';
+        const words = "Parents with more than 200 pages can't be reordered.";
         h.rpc = () => Promise.reject(new Error(words));
 
         await act(async () => { moveDown(A); });
         await settle();
         expect(order()).toEqual([A, B]);
-        expect(screen.getByRole('alert')).toHaveTextContent(`Not moved. ${words}`);
+        expect(screen.getByRole('alert')).toHaveTextContent(`Page not moved. ${words}`);
 
         // The next move clears the words.
         h.rpc = async () => ({});

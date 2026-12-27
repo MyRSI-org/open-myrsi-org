@@ -116,8 +116,8 @@ const watchWindowWords = (w: Pick<DutyMyWatch, 'startsAt' | 'endsAt'>, prefs?: F
 
 /**
  * The handover line, from the slots that join the viewer's watch on its line (the board's `myWatch`, read off the cover):
- * "From" the holder of the slot ending as it starts, "To" the holder of the one starting as it ends; Nobody yet where that
- * slot has no holder. A side no slot joins is not drawn; neither, and the line is not drawn.
+ * "From" the holder of the slot ending as it starts, "To" the holder of the one starting as it ends; None where that slot
+ * has no holder. A side no slot joins is not drawn; neither, and the line is not drawn.
  */
 const WatchHandover: React.FC<{ watch: Pick<DutyMyWatch, 'before' | 'after'>; now: number }> = ({ watch, now }) => {
     const side = (word: 'From' | 'To', joins: DutyWatchHandover | null) => {
@@ -127,7 +127,7 @@ const WatchHandover: React.FC<{ watch: Pick<DutyMyWatch, 'before' | 'after'>; no
             <span className="inline-flex min-w-0 items-center gap-1.5" data-testid={`duty-watch-${word.toLowerCase()}`}>
                 <span className="text-mute">{word}</span>
                 {holder === null
-                    ? <span className="font-semibold text-risk">Nobody yet</span>
+                    ? <span className="font-semibold text-risk">None</span>
                     : 'id' in holder
                         ? <MemberChip userId={holder.id} density="inline" link="none" peek={false} now={now} />
                         : <span className="text-ink-2">{holder.former}</span>}
@@ -144,7 +144,7 @@ const WatchHandover: React.FC<{ watch: Pick<DutyMyWatch, 'before' | 'after'>; no
 const WatchBranch: React.FC<{ watch: DutyMyWatch; prefs?: FormatPrefs; now: number; children?: React.ReactNode }> = ({ watch, prefs, now, children }) => (
     <div className="flex flex-col gap-2" data-testid="duty-watch">
         <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-ink">Your watch <span className="tabular-nums">{watchWindowWords(watch, prefs)}</span></p>
+            <p className="text-[13px] font-semibold text-ink">My watch <span className="tabular-nums">{watchWindowWords(watch, prefs)}</span></p>
             {watch.capability && (
                 <MonoLabel as="p" size="xs" tone="dim" weight="normal" className="mt-1 tracking-[0.04em]">{watch.capability}</MonoLabel>
             )}
@@ -189,14 +189,14 @@ const GoOnDuty: React.FC<GoOnDutyProps> = ({ capabilities, busy, onStart, watch 
     };
     const submit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        // "Just on" reads as null: no role named.
+        // "None" reads as null: no role named.
         start({ capability: capability || null });
     };
 
     return (
         <Popover
             placement="bottom-end"
-            label={watch ? 'Your watch' : 'Go on duty'}
+            label={watch ? 'My watch' : 'Go on duty'}
             open={open}
             onOpenChange={setOpen}
             className="w-72"
@@ -205,7 +205,7 @@ const GoOnDuty: React.FC<GoOnDutyProps> = ({ capabilities, busy, onStart, watch 
                     <i className={`fa-solid ${watch ? 'fa-clock' : 'fa-power-off'} ${PILL_ICON}`} aria-hidden="true" />
                     {changing ? <span className={PILL_LABEL} data-testid="duty-changing">{changing}</span> : watch ? (
                         <>
-                            <span className={PILL_LABEL}>Your watch</span>
+                            <span className={PILL_LABEL}>My watch</span>
                             <span className={`${PILL_SUB} tabular-nums`}>{watchWindowWords(watch, prefs)}</span>
                         </>
                     ) : <span className={PILL_LABEL}>Go on duty</span>}
@@ -222,11 +222,11 @@ const GoOnDuty: React.FC<GoOnDutyProps> = ({ capabilities, busy, onStart, watch 
                 </div>
             ) : (
                 <form onSubmit={submit} className="flex flex-col gap-3 p-1" data-testid="duty-start-form">
-                    {watchUnknown && <p className="text-[12px] leading-[1.5] text-mute" data-testid="duty-watch-unknown">Your watches couldn’t be read.</p>}
+                    {watchUnknown && <p className="text-[12px] leading-[1.5] text-mute" data-testid="duty-watch-unknown">Couldn’t load watches.</p>}
                     {capabilities.length > 0 && (
                         <Field label="Capability">
                             <Select value={capability} onChange={(e) => setCapability(e.target.value)}>
-                                <option value="">Just on</option>
+                                <option value="">None</option>
                                 {capabilities.map((name) => <option key={name} value={name}>{name}</option>)}
                             </Select>
                         </Field>
@@ -288,7 +288,7 @@ const ShiftCell: React.FC<ShiftCellProps> = ({ shift, now, busy, prefs, onTopUp,
             open={open}
             onOpenChange={setOpen}
             placement="bottom-end"
-            label="Your shift"
+            label="My shift"
             className="w-80"
             trigger={(p) => (
                 <button
@@ -455,7 +455,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView, toggleMobile
     // A refusal (mode switched off under them, an unknown capability) is a toast with the
     // server's words; the control itself stays where it was.
     const dutyFailed = (e: unknown) => {
-        addToast('Duty was not changed', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+        addToast('Duty not changed', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
     };
     // Never two at once: a press while one is out is that press again. Nor the same verb twice: an answer the board has not read
     // yet holds its own press (a second Go off would send a second duty:end), until the board lands.
@@ -519,7 +519,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView, toggleMobile
         if (brandingConfig.newRequestSoundUrl) {
             playSound(brandingConfig.newRequestSoundUrl);
         } else {
-            addToast('No sound configured', null, '', { variant: 'warning', description: 'No test sound has been configured by the administrator.' });
+            addToast('No sound configured', null, '', { variant: 'warning', description: 'An admin hasn\'t set a test sound.' });
         }
     };
 
@@ -633,7 +633,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView, toggleMobile
             {/* Duty that could not be read: said, with a way to ask again (an unknown board is an answer, so no retry is armed). */}
             {canHoldShift && dutyRuns && dutyUnknown && (
                 <span ref={DUTY_UNREAD_REF} className={PILL} data-tone="warn" role="status" data-testid="duty-unread">
-                    <span className={PILL_LABEL}>Duty couldn&apos;t be read</span>
+                    <span className={PILL_LABEL}>Couldn&apos;t load duty</span>
                     <button type="button" className={`shrink-0 text-[12px] font-semibold text-accent hover:underline ${TAP_REACH}`} onClick={() => { void refreshDuty(); }}>
                         Try again
                     </button>
@@ -714,7 +714,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView, toggleMobile
                     <button
                         type="button"
                         {...p}
-                        aria-label="Your account"
+                        aria-label="Account"
                         className={PILL_AVATAR}
                         data-testid="avatar-menu-trigger"
                         {...SHELL_AVATAR_MARK}

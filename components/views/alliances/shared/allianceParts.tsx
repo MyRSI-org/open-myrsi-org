@@ -71,7 +71,7 @@ export function DeclineLine({ onDecline, busy, className, compact = false }: {
     }
     return (
         <div className={cx('flex w-full min-w-0 flex-col gap-2', compact && 'max-w-[320px]', className)} data-decline="line">
-            <label htmlFor={id} className="text-[11.5px] font-medium text-ink-2">One line back to them</label>
+            <label htmlFor={id} className="text-[11.5px] font-medium text-ink-2">Note to them</label>
             <input
                 id={id}
                 type="text"
@@ -87,7 +87,7 @@ export function DeclineLine({ onDecline, busy, className, compact = false }: {
                 <ActionButton variant="danger" size="sm" loading={busy} className="max-md:min-h-11" onClick={() => onDecline(line.trim() === '' ? null : line.trim())} data-decline="send">
                     Decline
                 </ActionButton>
-                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { setOpen(false); setLine(''); }}>Keep it</ActionButton>
+                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { setOpen(false); setLine(''); }}>Cancel</ActionButton>
             </div>
         </div>
     );
@@ -99,7 +99,7 @@ export function ConfirmInPlace({ label, ask, onConfirm, busy, variant = 'ghost',
     ask: string;
     onConfirm: () => void;
     busy: boolean;
-    variant?: 'ghost' | 'danger';
+    variant?: 'ghost' | 'danger' | 'primary';
     className?: string;
 }) {
     const [asking, setAsking] = useState(false);
@@ -107,8 +107,8 @@ export function ConfirmInPlace({ label, ask, onConfirm, busy, variant = 'ghost',
     return (
         <span className={cx('inline-flex flex-wrap items-center gap-2', className)} data-confirm-in-place="">
             <span className="text-[11.5px] text-ink-2">{ask}</span>
-            <ActionButton variant="danger" size="sm" loading={busy} className="max-md:min-h-11" onClick={onConfirm}>{label}</ActionButton>
-            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setAsking(false)}>Keep it</ActionButton>
+            <ActionButton variant={variant === 'primary' ? 'primary' : 'danger'} size="sm" loading={busy} className="max-md:min-h-11" onClick={onConfirm}>{label}</ActionButton>
+            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setAsking(false)}>Cancel</ActionButton>
         </span>
     );
 }

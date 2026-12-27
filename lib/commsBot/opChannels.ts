@@ -49,7 +49,7 @@ export const OP_CHANNEL_WORDS = {
     kept: 'Keep op channels is on in Connections, so the channel stays.',
     countMoved: 'The number of people in the channel changed. Look again before removing it.',
     unseen: 'Discord isn\'t reporting right now, so the channel was not removed.',
-    unread: 'MyRSI couldn\'t read Discord just now. Try again.',
+    unread: "MyRSI couldn't load Discord just now. Try again.",
     notConcluded: 'An operation\'s channel is removed after it concludes.',
     renameFailed: 'The Discord channel couldn\'t be renamed. Check Connections.',
     renameBotOff: 'The Discord channel keeps its old name until the Discord bot is on.',

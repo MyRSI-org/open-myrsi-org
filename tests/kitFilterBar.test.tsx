@@ -236,7 +236,7 @@ describe('FacetMenu: the menu', () => {
         const many = Array.from({ length: FACET_FIND_AT + 1 }, (_, i) => ({ value: `u${i}`, label: i === 7 ? 'Rescue Three' : `Wing ${i}`, count: i }));
         const { unmount } = render(<FacetMenu name="Unit" value={null} onChange={() => undefined} options={many} />);
         fireEvent.click(screen.getByRole('button', { name: 'Unit Any' }));
-        const find = screen.getByRole('searchbox', { name: 'Find a unit' });
+        const find = screen.getByRole('searchbox', { name: 'Search unit' });
         expect(document.activeElement).toBe(find);
         fireEvent.change(find, { target: { value: 'rescue' } });
         expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual(['Any', 'Rescue Three7']);
@@ -461,7 +461,7 @@ describe('A facet that opens on a value of its own (the armoury\'s busiest place
     const PLACES = [{ value: 1, label: 'Bay 1' }, { value: 2, label: 'Bay 2' }];
     function Harness() {
         const [place, setPlace] = useState<number | null>(1);
-        const facets: BarFacet[] = [{ key: 'place', name: 'Place', anyLabel: 'Every place', value: place, defaultValue: 1, options: PLACES, onChange: (v) => setPlace(v === null ? null : Number(v)) }];
+        const facets: BarFacet[] = [{ key: 'place', name: 'Place', anyLabel: 'All places', value: place, defaultValue: 1, options: PLACES, onChange: (v) => setPlace(v === null ? null : Number(v)) }];
         return <FilterBar label="Filter" facets={facets} onClearAll={() => setPlace(1)} />;
     }
 
@@ -480,7 +480,7 @@ describe('A facet that opens on a value of its own (the armoury\'s busiest place
         expect(within(facet()).getByRole('button', { name: /Place/ })).toHaveTextContent('Bay 1');
         // The unset choice is a choice of its own, and set.
         fireEvent.click(within(facet()).getByRole('button', { name: /Place/ }));
-        fireEvent.click(screen.getByRole('menuitemradio', { name: /Every place/ }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: /All places/ }));
         expect(facet()).toHaveAttribute('data-set');
     });
 });

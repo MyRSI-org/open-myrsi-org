@@ -98,15 +98,15 @@ export default function OrderRecordPage({ orderId, crumbs, icon, bodyClassName, 
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={6} label="Loading the order" className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={6} label="Loading order" className="py-2" />}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="order-unavailable">
-                            <Unavailable words="This order couldn't be read." onRetry={() => { void reload(); }} />
+                            <Unavailable words="Couldn't load order" onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {record && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid="order-stale" icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={"Couldn't refresh this order. What you see may be out of date."}
+                            title={"Couldn't refresh. This may be out of date."}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {record && <OrderRecord record={record} onChanged={reload} onClosed={onClosed} onOpenBill={onOpenBill} onEdit={() => edit(true)} />}
@@ -145,20 +145,20 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
             if (offPage) addToast(offPage, <i className="fa-solid fa-check" />, '', { variant: 'success' });
             await after();
         } catch (err) {
-            addToast('Nothing changed', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
+            addToast('No changes made', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
         } finally {
             setBusy(false);
         }
     };
-    const issueWords = `It binds ${o.appliesToAll ? 'every member' : appliesToWords(o)} from now, and they are told.`;
+    const issueWords = `Applies to ${o.appliesToAll ? 'every member' : appliesToWords(o)} immediately. They are notified.`;
     const publish = async () => {
         if (under.length > 0) { setDialog('issue'); return; }
-        const yes = await confirm({ title: 'Put this order in force?', message: issueWords, confirmText: 'Put it in force', variant: 'info' });
-        if (yes) await run(() => rpcAction('gov:update_order', { orderId: o.id, patch: { status: 'active' } }), null, 'The order was not put in force. Try again.', onChanged);
+        const yes = await confirm({ title: 'Issue order?', message: issueWords, confirmText: 'Issue order', variant: 'info' });
+        if (yes) await run(() => rpcAction('gov:update_order', { orderId: o.id, patch: { status: 'active' } }), null, 'Order not issued. Try again.', onChanged);
     };
     const remove = async () => {
-        const yes = await confirm({ title: 'Delete this draft?', message: 'It is gone for good. Nobody else ever saw it.', confirmText: 'Delete draft', variant: 'danger' });
-        if (yes) await run(() => rpcAction('gov:delete_order', { orderId: o.id }), 'Draft deleted', 'The draft was not deleted. Try again.', onClosed);
+        const yes = await confirm({ title: 'Delete draft?', message: "This can't be undone.", confirmText: 'Delete draft', variant: 'danger' });
+        if (yes) await run(() => rpcAction('gov:delete_order', { orderId: o.id }), 'Draft deleted', 'Draft not deleted. Try again.', onClosed);
     };
 
     const facts: Array<{ k: string; label: string; value: string }> = [
@@ -178,11 +178,11 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
                     {o.number && <MonoLabel size="sm" tone="mute">{o.number}</MonoLabel>}
                     <p className={cx('font-serif text-[21px] font-semibold leading-snug sm:text-[23px]', revoked ? 'text-mute line-through decoration-1' : 'text-ink')} data-testid="order-record-title">{o.title}</p>
                     {o.preamble && <p className="border-l-2 border-line-strong pl-3 font-serif text-[15px] italic leading-[1.6] text-ink-2">{o.preamble}</p>}
-                    <p className="whitespace-pre-wrap font-serif text-[15.5px] leading-[1.7] text-ink" data-testid="order-body">{o.body}</p>
+                    <p className="max-w-[46rem] whitespace-pre-wrap font-serif text-[15.5px] leading-[1.7] text-ink" data-testid="order-body">{o.body}</p>
                     {o.rationale && (
                         <div className="rounded-lg border border-line-2 bg-well px-4 py-3">
-                            <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Why</MonoLabel>
-                            <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink-2">{o.rationale}</p>
+                            <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Reason</MonoLabel>
+                            <p className="mt-1.5 max-w-[46rem] whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink-2">{o.rationale}</p>
                         </div>
                     )}
                 </div>
@@ -190,7 +190,7 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
                     <div className="border-t border-line-2 px-4 py-4 sm:px-6" data-testid="order-revoke">
                         <SignedLine variant="framed" verb="Revoked by" name={`${o.revokedBy?.name ?? 'a former member'}${o.revokedByOffice ? `, ${o.revokedByOffice.name}` : ''}`} when={o.revokedAt ? date(o.revokedAt) : null} />
                         <p className={cx('mt-2 text-center font-serif text-[14.5px]', o.revokedReason ? 'italic text-ink-2' : 'text-mute')} data-testid="order-revoke-reason">
-                            {o.revokedReason ? `“${o.revokedReason}”` : 'No reason was recorded.'}
+                            {o.revokedReason ? `“${o.revokedReason}”` : 'No reason recorded'}
                         </p>
                     </div>
                 )}
@@ -219,7 +219,7 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
                     </dl>
                     {o.relatedBill && (
                         <p className="mt-4 text-[13px] text-ink-2" data-testid="order-related-bill">
-                            {'Carries out '}
+                            {'Implements '}
                             <button type="button" className="font-semibold text-accent underline-offset-2 hover:underline" onClick={() => onOpenBill(o.relatedBill?.id ?? 0)}>{o.relatedBill.title}</button>
                         </p>
                     )}
@@ -227,9 +227,9 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
 
                 {hasActs && (
                     <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="order-actions">
-                        <MonoLabel as="h3" size="sm" tone="accent" weight="bold">{o.status === 'draft' ? 'Your draft' : 'This order'}</MonoLabel>
+                        <MonoLabel as="h3" size="sm" tone="accent" weight="bold">{o.status === 'draft' ? 'Actions' : 'This order'}</MonoLabel>
                         <div className="mt-3 flex flex-wrap gap-2">
-                            {verbs.publish && <ActionButton size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void publish(); }} data-testid="order-publish">Put it in force</ActionButton>}
+                            {verbs.publish && <ActionButton size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void publish(); }} data-testid="order-publish">Issue order</ActionButton>}
                             {verbs.edit && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} onClick={onEdit} data-testid="order-edit">Edit draft</ActionButton>}
                         </div>
                         {(verbs.remove || verbs.revoke) && (
@@ -244,8 +244,8 @@ function OrderRecord({ record, onChanged, onClosed, onOpenBill, onEdit }: { reco
 
             {dialog === 'revoke' && (
                 <ReasonDialog
-                    title="Revoke this order"
-                    consequence="It stops binding now. It stays on the record, struck through, signed with your name and your reason."
+                    title="Revoke order"
+                    consequence="Ends immediately. The order stays on record with your name and reason."
                     act="Revoke"
                     required
                     testId="order-revoke-dialog"
@@ -289,7 +289,7 @@ export function IssueDialog({ consequence, under, several, onClose, onSubmit }: 
             await onSubmit(withUnder);
             onClose();
         } catch (err) {
-            setError(messageOf(err, 'The order was not put in force. Try again.'));
+            setError(messageOf(err, 'Order not issued. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -298,15 +298,15 @@ export function IssueDialog({ consequence, under, several, onClose, onSubmit }: 
         <Modal
             open
             onClose={() => { if (!busy) onClose(); }}
-            title="Put this order in force?"
+            title="Issue order?"
             dirty={withUnder}
             confirmDiscard={discardQuestion}
             consequence={consequence}
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
-                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Not now</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} data-testid="order-issue-submit">Put it in force</ActionButton>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} data-testid="order-issue-submit">Issue order</ActionButton>
                 </>
             )}
         >
@@ -316,7 +316,7 @@ export function IssueDialog({ consequence, under, several, onClose, onSubmit }: 
                     <span className="min-w-0">
                         <span className="block text-[13px] font-semibold text-ink">{several ? 'And the units under them' : 'And the units under it'}</span>
                         <span className="mt-0.5 block text-[12.5px] leading-[1.5] text-mute" data-testid="order-issue-under-names">
-                            {`It also binds ${andList(under.map((u) => u.name))}, each named on the order as you issue it.`}
+                            {`Also applies to ${andList(under.map((u) => u.name))}.`}
                         </span>
                     </span>
                 </label>

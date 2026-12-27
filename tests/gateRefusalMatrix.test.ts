@@ -198,13 +198,13 @@ const WORDS: Record<string, unknown> = {
     'ORG_BANNED (preview)': {code: 'ORG_BANNED', message: 'You are banned from this organization.'},
     // The sign-in check is not retried, and a member read that failed says so.
     'SESSION_UNREAD': {message: "MyRSI couldn't check your sign-in just now. Try again in a moment.", code: 'SESSION_UNREAD'},
-    'BAN_CHECK_UNAVAILABLE': {success: false, code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.'},
-    'BAN_CHECK_UNAVAILABLE (read)': {code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.'},
+    'BAN_CHECK_UNAVAILABLE': {success: false, code: 'BAN_CHECK_UNAVAILABLE', message: 'Couldn\'t check account status. Try again.'},
+    'BAN_CHECK_UNAVAILABLE (read)': {code: 'BAN_CHECK_UNAVAILABLE', message: 'Couldn\'t check account status. Try again.'},
     'ORG_SUSPENDED': {success: false, code: 'ORG_SUSPENDED', message: 'This organisation is closed. Ask whoever runs this server.'},
     'suspended read': {suspended: true, notice: 'This organisation is closed. Ask whoever runs this server.'},
     'ORG_LOCKED': {success: false, code: 'ORG_LOCKED', graceEndedAt: '2026-01-01T00:00:00Z', message: 'This organization is over its plan member limit and is read-only until an administrator reduces the member count or upgrades the plan.'},
     'Insufficient permissions': {message: 'Insufficient permissions'},
-    'ENFORCEMENT_CHECK_UNAVAILABLE': {success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: 'Unable to verify organization status. Please try again.'},
+    'ENFORCEMENT_CHECK_UNAVAILABLE': {success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: "Couldn't check org status. Try again."},
 };
 const PUBLIC_BOOT = ['config', 'organizationId', 'slug', 'brandingConfig', 'discordConfig', 'themeConfig', 'platformSettings'];
 const BOOT_KEYS: Record<string, string[]> = {

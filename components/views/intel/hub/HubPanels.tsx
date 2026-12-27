@@ -62,9 +62,9 @@ export function AdvisoriesInForce({ read, shown, now, levels, onAll, reviewsDue,
     const facts = read.count !== null && read.status === 'ready' ? `${grouped(read.count)} open` : null;
     return (
         <Panel as="section" padding="none" aria-labelledby="hub-advisories" data-hub-advisories="" className={HUB_CARD_FILL}>
-            <HubHead id="hub-advisories" title="Advisories in force" facts={facts} level="h4">
+            <HubHead id="hub-advisories" title="Active advisories" facts={facts} level="h4">
                 {reviewsDue === 'uncounted' && (
-                    <span className="text-[12px] text-mute" data-testid="hub-reviews-uncounted">Reviews due could not be counted</span>
+                    <span className="text-[12px] text-mute" data-testid="hub-reviews-uncounted">Reviews due unavailable</span>
                 )}
                 {typeof reviewsDue === 'number' && reviewsDue > 0 && onReviewsDue && (
                     <ActionButton variant="link" size="sm" onClick={onReviewsDue} data-testid="hub-reviews-due">{`${grouped(reviewsDue)} due for review`}</ActionButton>
@@ -74,16 +74,16 @@ export function AdvisoriesInForce({ read, shown, now, levels, onAll, reviewsDue,
                 )}
             </HubHead>
             <div className="flex flex-1 flex-col border-t border-line-2">
-                {read.status === 'loading' && !read.rows && <IntelSkeleton rows={2} label="Loading the advisories" className="p-3" />}
+                {read.status === 'loading' && !read.rows && <IntelSkeleton rows={2} label="Loading advisories" className="p-3" />}
                 {/* A failed read says so beside the rows it still holds, never leaving them as the current list. */}
                 {read.status === 'error' && <IntelUnavailable what="the advisories" onRetry={read.retry} className="px-4 py-3 md:px-5" testId="hub-advisories-unavailable" />}
                 {read.rows && read.status !== 'error' && shown.length === 0 && (
-                    <HubEmpty words="No advisory you can read is open." testId="hub-advisories-none" />
+                    <HubEmpty words="No open advisories available to you" testId="hub-advisories-none" />
                 )}
                 {shown.length > 0 && (
                     <ul className="divide-y divide-line-2" aria-label="Open advisories">
                         {shown.map((a) => {
-                            const who = a.foreign ? (a.sourceLabel ? `From ${a.sourceLabel}` : 'From a partner') : null;
+                            const who = a.foreign ? (a.sourceLabel ? `From ${a.sourceLabel}` : 'Partner') : null;
                             return (
                                 <li key={a.id} className="flex flex-col gap-1 px-4 py-3 md:px-5" data-hub-advisory={a.id}>
                                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -120,8 +120,8 @@ export function ThisWeek({ read, onIndex, onPlaces }: {
     const f = read.status === 'ready' ? read.figures : null;
     const rows: Array<{ key: string; label: string; dot: string; value: string; sub?: string; narrow: Partial<IndexFilter> }> = f ? [
         { key: 'hostile', label: 'Hostile', dot: 'bg-risk', value: grouped(f.hostile), narrow: { words: ['hostile'] } },
-        { key: 'watch', label: 'Under watch', dot: 'bg-warn', value: grouped(f.underWatch), sub: `of ${grouped(f.total)}`, narrow: { words: UNDER_WATCH } },
-        { key: 'stale', label: 'Going stale', dot: 'bg-info', value: grouped(f.goingStale), narrow: { decaying: true } },
+        { key: 'watch', label: 'Watch', dot: 'bg-warn', value: grouped(f.underWatch), sub: `of ${grouped(f.total)}`, narrow: { words: UNDER_WATCH } },
+        { key: 'stale', label: 'Stale', dot: 'bg-info', value: grouped(f.goingStale), narrow: { decaying: true } },
     ] : [];
     // Only who filed (never "By 0 members").
     const by = f ? [
@@ -132,9 +132,9 @@ export function ThisWeek({ read, onIndex, onPlaces }: {
         <Panel as="section" padding="none" aria-labelledby="hub-week" data-hub-week="" className={HUB_CARD_FILL}>
             <HubHead id="hub-week" title="This week" />
             <div className="flex-1 border-t border-line-2">
-                {read.status === 'loading' && <IntelSkeleton rows={3} label="Loading this week's figures" className="p-3" />}
+                {read.status === 'loading' && <IntelSkeleton rows={3} label="Loading figures" className="p-3" />}
                 {read.status !== 'loading' && !f && (
-                    <p className="px-4 py-3 text-[12.5px] text-mute md:px-5" data-testid="hub-week-unavailable">This week's figures could not be read.</p>
+                    <p className="px-4 py-3 text-[12.5px] text-mute md:px-5" data-testid="hub-week-unavailable">Couldn&apos;t load this week's figures</p>
                 )}
                 {f && (
                     <>
@@ -160,7 +160,7 @@ export function ThisWeek({ read, onIndex, onPlaces }: {
             </div>
             {onPlaces && (
                 <div className="border-t border-line-2 px-4 py-2 md:px-5">
-                    <ActionButton variant="link" size="sm" onClick={onPlaces} data-testid="hub-by-place">Where it's busiest, by place</ActionButton>
+                    <ActionButton variant="link" size="sm" onClick={onPlaces} data-testid="hub-by-place">Top locations</ActionButton>
                 </div>
             )}
         </Panel>
@@ -172,8 +172,8 @@ export function WaitingNote({ line, onQueue }: { line: WaitingLine; onQueue: () 
     return (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute" data-testid="hub-waiting">
             {line.kind === 'count'
-                ? <><span className="font-mono font-semibold text-ink tabular-nums">{grouped(line.n)}</span>{' '}<span>{line.n === 1 ? 'report waits for an officer.' : 'reports wait for an officer.'}</span></>
-                : <span>The reports waiting for an officer could not be counted.</span>}
+                ? <><span className="font-mono font-semibold text-ink tabular-nums">{grouped(line.n)}</span>{' '}<span>{line.n === 1 ? 'report pending' : 'reports pending'}</span></>
+                : <span>Couldn&apos;t count pending reports.</span>}
             <ActionButton variant="link" size="sm" onClick={onQueue}>Review queue</ActionButton>
         </p>
     );

@@ -44,7 +44,7 @@ export default function IntelSubjectChip({ subject, density, actions, onOpen, cl
             })
             .catch(() => {
                 askedRef.current = false;
-                setPeek({ verdict: "Couldn't read this file. Open the peek again to retry." });
+                setPeek({ verdict: "Couldn't load this file. Reopen to retry." });
             });
     }, [subject.id, rel, marking]);
     // The peek's word and confidence are the server's; the row's own are kept until it lands.

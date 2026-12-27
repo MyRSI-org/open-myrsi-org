@@ -7,7 +7,7 @@ import type { TriageLaneRow } from '../lib/support/triageLanes';
 // Member reports. Admin Console › Server › Member reports on support:triage: absent without it and for the system Client ROLE
 // ID. Three lanes; a row opens to its envelope and its acts; Answer and close and Not for us need words before they send; a
 // report passed up reads With the platform and has no acts, one way; the picture is offered only where one exists, unticked; a
-// failed read says Couldn't read with Try again and never draws a lane.
+// failed read says Couldn't load with Try again and never draws a lane.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -107,14 +107,14 @@ describe('Member reports', () => {
         render(<MemberReportsPage page="platform.support" item={null} />);
         await waitFor(() => expect(laneOf('ask')).toBeTruthy());
         expect(within(laneOf('ours')).getByRole('heading', { name: 'Ours to answer' })).toBeInTheDocument();
-        expect(within(laneOf('app')).getByRole('heading', { name: 'Looks like the app' })).toBeInTheDocument();
-        expect(within(laneOf('ask')).getByRole('heading', { name: 'Feature asks' })).toBeInTheDocument();
+        expect(within(laneOf('app')).getByRole('heading', { name: 'App faults' })).toBeInTheDocument();
+        expect(within(laneOf('ask')).getByRole('heading', { name: 'Feature requests' })).toBeInTheDocument();
         expect(within(laneOf('ours')).getByText('Refuse is greyed out')).toBeInTheDocument();
         expect(within(laneOf('app')).getByText('Ops calendar shows last week twice')).toBeInTheDocument();
         expect(within(laneOf('ask')).getByText('Minimum stock level per item')).toBeInTheDocument();
         expect(laneOf('app').querySelector('[data-lane-count]')?.textContent).toBe('2');
         expect(within(reportOf(ID(2))).getByText('+ 2 others')).toBeInTheDocument();
-        expect(within(reportOf(ID(3))).getByText('Help has an answer for this')).toBeInTheDocument();
+        expect(within(reportOf(ID(3))).getByText('Help article available')).toBeInTheDocument();
     });
 
     it('a lane with more behind it says so, never a complete count', async () => {
@@ -125,11 +125,11 @@ describe('Member reports', () => {
         expect(within(laneOf('ours')).getByRole('button', { name: 'Show more' })).toBeInTheDocument();
     });
 
-    it("a failed read says Couldn't read with Try again and draws no lane; Try again reads again", async () => {
+    it("a failed read says Couldn't load with Try again and draws no lane; Try again reads again", async () => {
         let fail = true;
         serve(() => { if (fail) throw Object.assign(new Error('Failed'), { status: 500 }); return read(); });
         render(<MemberReportsPage page="platform.support" item={null} />);
-        expect(await screen.findByText(/Couldn.t read this\./)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load this/)).toBeInTheDocument();
         expect(document.querySelector('[data-lane]')).toBeNull();
         expect(document.querySelector('[data-lane-empty]')).toBeNull();
         fail = false;
@@ -140,7 +140,7 @@ describe('Member reports', () => {
     it("a lane holding a row it cannot read is a failed read, never a shorter lane", async () => {
         serve(() => ({ supportTriage: { ours: lane([OURS, { ...ASK, lane: 'ours' }]), app: lane([]), ask: lane([]) } }));
         render(<MemberReportsPage page="platform.support" item={null} />);
-        expect(await screen.findByText(/Couldn.t read this\./)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load this/)).toBeInTheDocument();
         expect(document.querySelector('[data-lane]')).toBeNull();
     });
 
@@ -150,7 +150,7 @@ describe('Member reports', () => {
         await openRow(ID(1), 'Refuse is greyed out');
         const r = reportOf(ID(1));
         expect(within(r).getByText('403 request:triage permission not held')).toBeInTheDocument();
-        expect(within(r).getByText('Struck out by the reporter')).toBeInTheDocument();
+        expect(within(r).getByText('Redacted by the reporter')).toBeInTheDocument();
         expect(within(r).getByText('16.0.0')).toBeInTheDocument();
         await openRow(ID(2), 'Ops calendar shows last week twice');
         expect(within(reportOf(ID(2))).getByText('3 witnesses · 3 members')).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe('Member reports', () => {
         fireEvent.click(within(r).getByRole('button', { name: 'Answer and close' }));
         fireEvent.change(within(r).getByLabelText(/Your answer/), { target: { value: '   ' } });
         fireEvent.click(within(r).getByRole('button', { name: 'Send and close' }));
-        expect(await within(r).findByText('Say a few words to the reporter first.')).toBeInTheDocument();
+        expect(await within(r).findByText('Answer required.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         const before = triageReads();
         fireEvent.change(within(r).getByLabelText(/Your answer/), { target: { value: 'His role changed on Tuesday.' } });
@@ -196,12 +196,12 @@ describe('Member reports', () => {
         render(<MemberReportsPage page="platform.support" item={null} />);
         await openRow(ID(4), 'Minimum stock level per item');
         const r = reportOf(ID(4));
-        expect(within(r).queryByRole('button', { name: 'Send to the platform' })).toBeNull();
+        expect(within(r).queryByRole('button', { name: 'Send to platform' })).toBeNull();
         fireEvent.click(within(r).getByRole('button', { name: 'Not for us' }));
         fireEvent.click(within(r).getByRole('button', { name: 'Send' }));
-        expect(await within(r).findByText('Say a few words to the reporter first.')).toBeInTheDocument();
+        expect(await within(r).findByText('Answer required.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
-        fireEvent.change(within(r).getByLabelText(/Why not/), { target: { value: 'We run stock by hand.' } });
+        fireEvent.change(within(r).getByLabelText(/Reason/), { target: { value: 'We run stock by hand.' } });
         fireEvent.click(within(r).getByRole('button', { name: 'Send' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('support:triage_decline', { reportId: ID(4), words: 'We run stock by hand.' }));
     });
@@ -250,7 +250,7 @@ describe("a reporter off the roster is named from the report's own row", () => {
         const forged = row({ id: ID(1), reporterId: 77, witnessIds: [77], reporter: { id: 78, name: 'Someone else', avatarUrl: null } });
         serve(() => read({ ours: lane([forged]) }));
         render(<MemberReportsPage page="platform.support" item={null} />);
-        await waitFor(() => expect(screen.getByText(/Couldn.t read this\./)).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText(/Couldn.t load this/)).toBeInTheDocument());
         expect(document.body.textContent).not.toMatch(/Someone else/);
     });
 });

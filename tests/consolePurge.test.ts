@@ -93,10 +93,10 @@ const caught = async (p: Promise<unknown>): Promise<unknown> => { try { await p;
 
 describe('bounds — a target from the five and a window from the list, nothing else', () => {
     it('refuses an unknown target and every window off the list, in words', () => {
-        expect(() => purgeArgs('users', 90)).toThrow('Choose what to delete.');
-        expect(() => purgeArgs(undefined, 90)).toThrow('Choose what to delete.');
+        expect(() => purgeArgs('users', 90)).toThrow('Select what to delete.');
+        expect(() => purgeArgs(undefined, 90)).toThrow('Select what to delete.');
         for (const days of [0, -1, -30, 1, 29, 45, 731, 90.5, '90', null, undefined, Number.NaN, Infinity]) {
-            expect(() => purgeArgs('requests', days), String(days)).toThrow('Choose how old: 30, 90, 180, 365 or 730 days.');
+            expect(() => purgeArgs('requests', days), String(days)).toThrow('Select an age: 30, 90, 180, 365 or 730 days.');
         }
         for (const t of PURGE_TARGET_IDS) for (const d of PURGE_WINDOWS_DAYS) expect(purgeArgs(t, d)).toEqual({ target: t, olderThanDays: d });
     });
@@ -302,7 +302,7 @@ describe('the record: one audit line, the other holders told, one signal', () =>
         // What went, by target and window — never "to see what", which pointed at a page with no record.
         expect(h.notices).toEqual([expect.objectContaining({
             organizationId: ORG, to: { permission: 'admin:data:purge' }, kind: 'fyi', category: 'org_business',
-            title: 'Old records were deleted', body: 'Service requests older than 90 days.', link: 'admin', push: false, excludeUserIds: [ACTOR],
+            title: 'Old records deleted', body: 'Service requests older than 90 days.', link: 'admin', push: false, excludeUserIds: [ACTOR],
         })]);
     });
 

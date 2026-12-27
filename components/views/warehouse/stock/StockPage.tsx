@@ -104,13 +104,13 @@ export default function StockPage({ data, can, actions, places, waiting }: {
 
     const facets: BarFacet[] = [
         ...(itemId !== null && itemName !== null ? [{
-            key: 'item', name: 'Commodity', icon: 'fa-cube', anyLabel: 'Every commodity', value: itemId,
+            key: 'item', name: 'Commodity', icon: 'fa-cube', anyLabel: 'All commodities', value: itemId,
             anyCount: data.stock.filter((s) => passes(s, 'item')).length,
             options: [{ value: itemId, label: itemName, count: data.stock.filter((s) => s.catalogId === itemId && passes(s, 'item')).length }],
             onChange: (v: string | number | null) => { if (v === null) withViewTransition(() => nav.openStoreItem('warehouse', null)); },
         }] : []),
         ...(counts.size > 1 || place !== null ? [{
-            key: 'place', name: 'Place', icon: 'fa-location-dot', anyLabel: 'Every place', value: place,
+            key: 'place', name: 'Place', icon: 'fa-location-dot', anyLabel: 'All places', value: place,
             anyCount: data.stock.filter((s) => passes(s, 'place')).length,
             options: [...counts.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
                 .map(([id, c]) => ({ value: id, label: c.name, count: data.stock.filter((s) => s.locationId === id && passes(s, 'place')).length })),
@@ -137,7 +137,7 @@ export default function StockPage({ data, can, actions, places, waiting }: {
                     <>
                         {exporter.progress && (
                             <ActionButton variant="ghost" size="sm" onClick={exporter.cancel} icon={<i className="fa-solid fa-ban" />} className={TOOL_BUTTON}>
-                                Cancel the export{exporter.progress.total > 0 ? ` ${grouped(exporter.progress.fetched)} / ${grouped(exporter.progress.total)}` : ''}
+                                Cancel export{exporter.progress.total > 0 ? ` ${grouped(exporter.progress.fetched)} / ${grouped(exporter.progress.total)}` : ''}
                             </ActionButton>
                         )}
                         {can.manage && <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={actions.createStock} className={TOOL_BUTTON}>Add stock</ActionButton>}
@@ -145,14 +145,14 @@ export default function StockPage({ data, can, actions, places, waiting }: {
                 ) : undefined}
             />
             <LogisticsBody tabs={<StorePageTabs view="warehouse" counts={{ 'warehouse-withdrawals': { n: waiting, urgent: can.manage } }} />}>
-                {data.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading the stock" /></div>}
-                {data.status === 'unavailable' && <PageUnavailable what="the warehouse" onRetry={data.reload} />}
+                {data.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading stock" /></div>}
+                {data.status === 'unavailable' && <PageUnavailable what="warehouse" onRetry={data.reload} />}
                 {firstRun && <FirstRun can={can} actions={actions} />}
                 {data.status === 'ok' && !firstRun && (
                     <>
                         <Figures summary={summary} moved={moved.state} now={now} cut={data.stockCut} look={look} onLook={pickLook} />
                         <FilterBar
-                            label="Filter the stock"
+                            label="Filter stock"
                             search={{ value: search, onChange: setSearch, placeholder: 'Search commodities' }}
                             facets={facets}
                             count={paged.pages > 1 || shown.length !== data.stock.length ? { shown: shown.length, total: data.stock.length, noun: 'lines', nounOne: 'line', order: 'worst first' } : undefined}
@@ -162,17 +162,17 @@ export default function StockPage({ data, can, actions, places, waiting }: {
                         <section aria-label="Stock" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="stock-table">
                             <h2 ref={listRef} tabIndex={-1} className="sr-only">Stock</h2>
                             <div aria-hidden="true" className={cx('hidden @min-[48rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', ROW_GRID)}>
-                                <span>Commodity</span><span>Held</span><span>Where</span><span className={WIDE_ONLY}>From the catalogue</span><span className="text-right">Value</span><span />
+                                <span>Commodity</span><span>Held</span><span>Location</span><span className={WIDE_ONLY}>Game catalogue</span><span className="text-right">Value</span><span />
                             </div>
                             {data.stock.length === 0 ? (
-                                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5">
-                                    <p className="text-[13px] text-mute">No stock held yet.</p>
+                                <div className="flex flex-wrap items-center gap-3 px-5 py-5">
+                                    <p className="text-[13px] text-mute">No stock</p>
                                     {can.manage && <ActionButton variant="ghost" size="sm" onClick={actions.createStock}>Add stock</ActionButton>}
                                 </div>
                             ) : shown.length === 0 ? (
                                 <div className="flex flex-wrap items-center gap-3 px-5 py-5">
-                                    <p className="text-[13px] text-mute">Nothing matches.</p>
-                                    <ActionButton variant="link" size="sm" onClick={clearAll}>Show every line</ActionButton>
+                                    <p className="text-[13px] text-mute">No results</p>
+                                    <ActionButton variant="link" size="sm" onClick={clearAll}>Clear filters</ActionButton>
                                 </div>
                             ) : (
                                 <ul className="divide-y divide-line-2">
@@ -213,7 +213,7 @@ function Figures({ summary, moved, now, cut, look, onLook }: {
     const week = moved.status === 'ok' ? weekMoved(moved.data.rows, now, LEDGER_PAGE) : null;
     const value = `${formatAuec(summary.value) ?? ''}${floor} aUEC`;
     return (
-        <section aria-label="The stock in figures" data-testid="stock-figures" className="lg-panel grid grid-cols-2 @min-[44rem]:grid-cols-4 gap-px overflow-hidden rounded-[13px] border border-line bg-line">
+        <section aria-label="Stock totals" data-testid="stock-figures" className="lg-panel grid grid-cols-2 @min-[44rem]:grid-cols-4 gap-px overflow-hidden rounded-[13px] border border-line bg-line">
             <Fact
                 size="lg"
                 label="Held"
@@ -239,7 +239,7 @@ function Figures({ summary, moved, now, cut, look, onLook }: {
             <Fact
                 size="lg"
                 className={STOCK_FIGURE}
-                label="Moved this week"
+                label="Movements this week"
                 figure={moved.status === 'unavailable'
                     ? <StatusChip word="Unavailable" size="sm" />
                     : week === null ? <span aria-hidden="true" className="inline-block h-6 w-20 rounded bg-well animate-pulse" />
@@ -253,7 +253,7 @@ function Figures({ summary, moved, now, cut, look, onLook }: {
                     tone="risk"
                     label="Flagged"
                     value={`${grouped(summary.flagged)}${floor}`}
-                    sub={summary.flagged === 1 && !floor ? 'holding something the catalogue marks illegal' : 'holding what the catalogue marks illegal'}
+                    sub={summary.flagged === 1 && !floor ? 'holds goods marked illegal' : 'hold goods marked illegal'}
                 />
             ) : summary.levelled > 0 ? (
                 summary.belowLevel > 0 ? (
@@ -265,8 +265,8 @@ function Figures({ summary, moved, now, cut, look, onLook }: {
                         value={`${grouped(summary.belowLevel)}${floor}`}
                         sub={`of ${grouped(summary.levelled)}${floor} lines with a level`}
                     />
-                ) : <Fact size="lg" className={STOCK_FIGURE} label="Below level" figure={<span className="text-ok">0{floor}</span>} sub="Every level met" />
-            ) : <Fact size="lg" className={STOCK_FIGURE} label="Levels" figure={<span className="text-mute">None</span>} sub="No levels set yet" />}
+                ) : <Fact size="lg" className={STOCK_FIGURE} label="Below level" figure={<span className="text-ok">0{floor}</span>} sub="All levels met" />
+            ) : <Fact size="lg" className={STOCK_FIGURE} label="Levels" figure={<span className="text-mute">None</span>} sub="No levels set" />}
         </section>
     );
 }
@@ -357,7 +357,7 @@ function StockRow({ stock: s, index, path, can, actions, onSaved, requests }: {
                     {flagged && <i aria-hidden="true" className="fa-solid fa-triangle-exclamation text-[11px] text-risk" />}
                 </div>
                 {flagged
-                    ? <p className="text-[11.5px] font-medium text-risk">The catalogue marks this illegal.</p>
+                    ? <p className="text-[11.5px] font-medium text-risk">Marked illegal in the game catalogue.</p>
                     : sub && <p className="text-[11.5px] text-dim truncate">{sub}</p>}
                 {/* Between 48 and 64rem the catalogue's facts ride under the name. */}
                 <div className="hidden @min-[48rem]:block @min-[64rem]:hidden mt-1 text-[11.5px]">{catalogue}</div>
@@ -393,7 +393,7 @@ function StockRow({ stock: s, index, path, can, actions, onSaved, requests }: {
                 <div className="col-span-full">
                     <div className={ROW_EDITOR} role="group" aria-label={`Note on ${s.catalog?.name ?? 'this line'}`} data-testid="edit-note">
                         <AutoField kind="area" label="Note" record={s.id} value={s.notes ?? ''} rows={2} maxLength={STOCK_NOTES_MAX} send={saveNote}
-                            hint="Everyone who can see this stock can read it. Leave it empty for no note." />
+                            hint="Visible to everyone with stock access." />
                         <div><ActionButton variant="ghost" size="sm" onClick={() => withViewTransition(() => setNoteOpen(false))} className={TOOL_BUTTON}>Close</ActionButton></div>
                     </div>
                 </div>
@@ -402,13 +402,13 @@ function StockRow({ stock: s, index, path, can, actions, onSaved, requests }: {
                 <div className="col-span-full">
                     <RowNumberEditor
                         name={`Level of ${s.catalog?.name ?? 'this line'}`}
-                        label={`Keep at least (${unit})`}
+                        label={`Minimum level (${unit})`}
                         record={s.id}
                         value={s.minLevel ?? null}
                         format={grouped}
                         parse={levelInput}
-                        invalidWords="A whole number from 1 to 100,000,000."
-                        hint={`Holding ${grouped(s.quantityOnHand)} ${unit} now.`}
+                        invalidWords="Enter 1 to 100,000,000."
+                        hint={`In stock: ${grouped(s.quantityOnHand)} ${unit}.`}
                         placeholder="No level"
                         send={(minLevel) => rpcAction('warehouse:set_level', { stockId: s.id, minLevel })}
                         onSaved={onSaved}
@@ -449,8 +449,8 @@ function RowMenu({ stock: s, can, actions, onLevel, onNote, onCommodity }: { sto
         >
             {can.manage && <button type="button" role="menuitem" className={ITEM} onClick={go(() => actions.adjust(s))}><i aria-hidden="true" className="fa-solid fa-sliders w-3.5 text-[11px] text-dim" />Count or adjust</button>}
             {can.manage && s.quantityOnHand > 0 && <button type="button" role="menuitem" className={ITEM} onClick={go(() => actions.transfer(s))}><i aria-hidden="true" className="fa-solid fa-right-left w-3.5 text-[11px] text-dim" />Transfer</button>}
-            {can.manage && <button type="button" role="menuitem" className={ITEM} onClick={go(onLevel)}><i aria-hidden="true" className="fa-solid fa-gauge w-3.5 text-[11px] text-dim" />{s.minLevel != null ? 'Change the level' : 'Set a level'}</button>}
-            {can.manage && <button type="button" role="menuitem" className={ITEM} onClick={go(onNote)}><i aria-hidden="true" className="fa-solid fa-note-sticky w-3.5 text-[11px] text-dim" />{s.notes ? 'Edit note' : 'Add a note'}</button>}
+            {can.manage && <button type="button" role="menuitem" className={ITEM} onClick={go(onLevel)}><i aria-hidden="true" className="fa-solid fa-gauge w-3.5 text-[11px] text-dim" />{s.minLevel != null ? 'Edit level' : 'Set level'}</button>}
+            {can.manage && <button type="button" role="menuitem" className={ITEM} onClick={go(onNote)}><i aria-hidden="true" className="fa-solid fa-note-sticky w-3.5 text-[11px] text-dim" />{s.notes ? 'Edit note' : 'Add note'}</button>}
             {can.admin && s.catalog && <button type="button" role="menuitem" className={ITEM} onClick={go(onCommodity)}><i aria-hidden="true" className="fa-solid fa-pen w-3.5 text-[11px] text-dim" />Edit commodity</button>}
             {can.manage && empty && <button type="button" role="menuitem" className={cx(ITEM, 'text-risk hover:text-risk')} onClick={go(() => actions.deleteStock(s))}><i aria-hidden="true" className="fa-solid fa-trash w-3.5 text-[11px]" />Delete line</button>}
         </Popover>
@@ -459,13 +459,12 @@ function RowMenu({ stock: s, can, actions, onLevel, onNote, onCommodity }: { sto
 
 function FirstRun({ can, actions }: { can: WarehouseCan; actions: WarehouseActions }) {
     return (
-        <section aria-label="No stock yet" className="lg-panel rounded-[13px] border border-line bg-panel px-6 py-8 flex flex-wrap items-center gap-x-6 gap-y-4 bg-linear-150 from-accent-soft to-transparent to-60%">
+        <section aria-label="No stock" className="lg-panel rounded-[13px] border border-line bg-panel px-6 py-8 flex flex-wrap items-center gap-x-6 gap-y-4 bg-linear-150 from-accent-soft to-transparent to-60%">
             <i aria-hidden="true" className="fa-solid fa-boxes-stacked text-[28px] text-accent" />
             <div className="min-w-0 flex-1">
-                <p className="text-[17px] font-semibold text-ink">Nothing in the warehouse yet.</p>
-                {!can.admin && !can.manage && <p className="mt-1 text-[13px] text-mute">A warehouse manager adds the first line.</p>}
+                <p className="text-[17px] font-semibold text-ink">No warehouse stock</p>
             </div>
-            {can.admin && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-plus" />} onClick={actions.addCommodity}>Add a commodity</ActionButton>}
+            {can.admin && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-plus" />} onClick={actions.addCommodity}>Add commodity</ActionButton>}
             {!can.admin && can.manage && <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-plus" />} onClick={actions.createStock}>Add stock</ActionButton>}
         </section>
     );
@@ -498,7 +497,7 @@ function useStockExport(): { run: () => void; cancel: () => void; progress: { fe
                 offset = page.nextOffset;
             }
             if (cancelRef.current) {
-                addToast('Export cancelled', null, '', { variant: 'info', description: `${grouped(rows.length)} rows read before the cancel.` });
+                addToast('Export cancelled', null, '', { variant: 'info', description: `${grouped(rows.length)} rows read before cancelling.` });
                 return;
             }
             const blob = new Blob([stockExportCsv(rows)], { type: 'text/csv;charset=utf-8' });

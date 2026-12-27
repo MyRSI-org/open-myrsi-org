@@ -73,10 +73,10 @@ vi.mock('../components/ui/LocationInput', () => ({
 
 const CreateRequestModal = (await import('../components/modals/CreateRequestModal')).default;
 
-const OFF_TITLE = 'This org does not run shifts.';
-const OFF_BODY = 'You can still send this. It will wait for a member to see it, and it is possible nobody will be able to respond.';
-const NOBODY_TITLE = 'No units are on duty at Lyra Org right now.';
-const NOBODY_BODY = 'You can still send this. It will wait until a crew comes on shift, and it is possible nobody will be able to respond. If it is urgent, try another org.';
+const OFF_TITLE = 'This org does not use shifts.';
+const OFF_BODY = 'Your request stays open until a crew accepts it.';
+const NOBODY_TITLE = 'No units on duty at Lyra Org';
+const NOBODY_BODY = 'Your request will queue until a crew is on shift.';
 const V15_REFUSAL = /Service Unavailable|Services Unavailable|No Units Available|Contact Command/;
 
 const onClose = vi.fn();
@@ -102,7 +102,7 @@ describe('CreateRequestModal — nobody on duty is a warning, never a refusal', 
         h.dutyUnknown = true;
         renderModal();
         const banner = screen.getByTestId('duty-warning');
-        expect(banner).toHaveTextContent("Couldn't read who is on duty at Lyra Org.");
+        expect(banner).toHaveTextContent("Couldn't load duty status for Lyra Org");
         expect(document.body.textContent).not.toMatch(/No units are on duty|try another org/);
         expect(screen.getByRole('button', { name: 'Submit request' })).toBeInTheDocument();
         cleanup();
@@ -119,7 +119,7 @@ describe('CreateRequestModal — nobody on duty is a warning, never a refusal', 
         const dialog = document.querySelector('dialog');
         if (!(dialog instanceof HTMLDialogElement)) throw new Error('no <dialog> rendered');
         expect(dialog.open).toBe(true);
-        expect(screen.getByRole('heading', { name: 'Create a service request' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'New request' })).toBeInTheDocument();
         expect(dialog.querySelector('form')).not.toBeNull();
         expect(document.body.textContent).not.toMatch(V15_REFUSAL);
         expect(screen.queryByRole('link')).toBeNull();
@@ -136,7 +136,7 @@ describe('CreateRequestModal — nobody on duty is a warning, never a refusal', 
         // The kit Field names its group "Location" too (the widget owns its own input), so the
         // control is found by role rather than by label text.
         fireEvent.change(screen.getByRole('textbox', { name: 'Location' }), { target: { value: 'Port Olisar' } });
-        fireEvent.change(screen.getByPlaceholderText('Provide detailed briefing...'), { target: { value: 'Ship down, two aboard' } });
+        fireEvent.change(screen.getByPlaceholderText('Situation, hazards, requirements'), { target: { value: 'Ship down, two aboard' } });
         fireEvent.click(screen.getByRole('checkbox'));
         expect(send).toBeEnabled();
         fireEvent.click(send);
@@ -165,7 +165,7 @@ describe('CreateRequestModal — nobody on duty is a warning, never a refusal', 
         expect(within(banner).getByText(OFF_BODY)).toBeInTheDocument();
         expect(document.body.textContent).not.toContain('No units are on duty');
         expect(screen.getByRole('button', { name: 'Send anyway' })).toBeInTheDocument();
-        expect(screen.getByPlaceholderText('Provide detailed briefing...')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Situation, hazards, requirements')).toBeInTheDocument();
     });
 
     it('mode availability with nobody up says so — a warn alert, no referral link', () => {
@@ -249,7 +249,7 @@ describe('a refused request says the server’s words', () => {
         h.createRequest.mockReset().mockRejectedValue(new Error('This service type is not taking requests.'));
         renderModal();
         fireEvent.change(screen.getByRole('textbox', { name: 'Location' }), { target: { value: 'Port Olisar' } });
-        fireEvent.change(screen.getByPlaceholderText('Provide detailed briefing...'), { target: { value: 'Ship down' } });
+        fireEvent.change(screen.getByPlaceholderText('Situation, hazards, requirements'), { target: { value: 'Ship down' } });
         fireEvent.click(screen.getByRole('checkbox'));
         fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
         expect(await screen.findByText('This service type is not taking requests.')).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('closing with something typed asks the kit question', () => {
             if (!area) throw new Error('no text area');
             fireEvent.change(area, { target: { value: 'Ship down near Daymar' } });
             await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
-            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
             expect(onClose).not.toHaveBeenCalled();
             expect(area).toHaveValue('Ship down near Daymar');
             await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });

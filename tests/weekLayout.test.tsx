@@ -56,7 +56,7 @@ const row = (over: Partial<WeekRow> & Pick<WeekRow, 'kind' | 'id' | 'at'>): Week
     title: 'A thing', sub: 'One sentence.', endsAt: null, link: `?view=operation-detail&operation=${OP}`, mine: true, ...over,
 });
 /** Wednesday 25 November in Brisbane: the op at 20:00, a run 18:30 to 19:45 (Tight with it), the era at 09:00. */
-const OP_ROW = row({ kind: 'operation', id: OP, at: '2026-11-25T10:00:00.000Z', title: 'Op Rusted Crown', sub: 'Your seat: Albatross, pilot', status: 'Planned', classified: true, people: [11] });
+const OP_ROW = row({ kind: 'operation', id: OP, at: '2026-11-25T10:00:00.000Z', title: 'Op Rusted Crown', sub: 'Seat: Albatross, pilot', status: 'Planned', classified: true, people: [11] });
 const RUN_ROW = row({ kind: 'run', id: 'run-4', at: '2026-11-25T08:30:00.000Z', endsAt: '2026-11-25T09:45:00.000Z', title: 'Salvage Basics, run 4', link: '?view=academy' });
 const ERA_ROW = row({ kind: 'era', id: 'era-4', at: '2026-11-24T23:00:00.000Z', title: 'Era 4 began: Pyro', link: '?view=logistics-era', mine: false });
 const WATCH_ROW = row({ kind: 'watch', id: 'w-1', at: '2026-11-23T12:00:00.000Z', endsAt: '2026-11-24T02:00:00.000Z', title: 'Night watch', link: '?view=roster&tab=cover' });
@@ -133,6 +133,6 @@ describe('390 and 1440', () => {
         const op = document.querySelector('[data-week-row="operation"]') as HTMLElement;
         const second = [...op.querySelectorAll('span')].find((s) => has(s, 'row-start-2')) as HTMLElement;
         expect(has(second, 'col-span-4') && has(second, 'md:hidden')).toBe(true);
-        expect(second.textContent).toContain('Your seat: Albatross, pilot');
+        expect(second.textContent).toContain('Seat: Albatross, pilot');
     });
 });

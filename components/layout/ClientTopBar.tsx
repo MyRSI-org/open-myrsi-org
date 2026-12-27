@@ -109,7 +109,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
         if (brandingConfig.newRequestSoundUrl) {
             playSound(brandingConfig.newRequestSoundUrl);
         } else {
-            addToast('No sound configured', null, '', { variant: 'warning', description: 'No test sound has been configured by the administrator.' });
+            addToast('No sound configured', null, '', { variant: 'warning' });
         }
     };
     const countFor = (item: NavItem): number => (item.view === 'requests' ? requestCount : 0);
@@ -151,7 +151,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                 {phone && (
                     <Popover
                         placement="bottom-start"
-                        label="Your places"
+                        label="Sections"
                         open={placesOpen}
                         onOpenChange={setPlacesOpen}
                         className="w-64"
@@ -161,7 +161,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                             </button>
                         )}
                     >
-                        <nav aria-label="Your places" className="flex flex-col p-1">
+                        <nav aria-label="Sections" className="flex flex-col p-1">
                             {places.map((item) => placeButton(item, true))}
                         </nav>
                     </Popover>
@@ -180,7 +180,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                 </button>
 
                 {!phone && (
-                    <nav aria-label="Your places" className="ml-2 flex h-16 items-stretch gap-1">
+                    <nav aria-label="Sections" className="ml-2 flex h-16 items-stretch gap-1">
                         {places.map((item) => placeButton(item, false))}
                     </nav>
                 )}
@@ -189,16 +189,16 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                     {/* The build row's prompt, on the bar now: it stays until reloaded, never a toast. */}
                     {drifted && (
                         <>
-                            <span role="status" className="sr-only">A newer build is running on the server</span>
+                            <span role="status" className="sr-only">New version available</span>
                             <ActionButton
                                 variant="primary"
                                 size="sm"
                                 icon={<i className="fa-solid fa-rotate-right fa-fw" aria-hidden="true" />}
-                                aria-label="New build · reload"
+                                aria-label="New version · Reload"
                                 onClick={() => window.location.reload()}
                                 data-testid="client-new-build"
                             >
-                                {phone ? undefined : 'New build · reload'}
+                                {phone ? undefined : 'New version · Reload'}
                             </ActionButton>
                         </>
                     )}
@@ -240,7 +240,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                         onOpenChange={setMenuOpen}
                         className="w-64 max-md:max-h-[calc(100dvh-5rem)] max-md:overflow-y-auto"
                         trigger={(p) => (
-                            <button type="button" {...p} aria-label="Your account" className={PILL_AVATAR} data-testid="avatar-menu-trigger" {...SHELL_AVATAR_MARK}>
+                            <button type="button" {...p} aria-label="Account" className={PILL_AVATAR} data-testid="avatar-menu-trigger" {...SHELL_AVATAR_MARK}>
                                 <MemberAvatar person={currentUser} size={30} />
                             </button>
                         )}
@@ -286,7 +286,7 @@ export default function ClientTopBar({ activeView, setActiveView, gate }: Client
                                         Install app
                                     </button>
                                 )}
-                                <button type="button" onClick={() => go('changelog')} className={MENU_ROW} title="What changed in this build">
+                                <button type="button" onClick={() => go('changelog')} className={MENU_ROW} title="Changelog">
                                     <i className="fa-solid fa-code-branch w-5 text-center text-faint" aria-hidden="true" />
                                     <span className="flex-1">What&apos;s new</span>
                                     <MonoLabel size="xs" tone="faint">{APP_VERSION_LABEL}</MonoLabel>

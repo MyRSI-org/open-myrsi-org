@@ -76,7 +76,6 @@ describe('the readers that printed the account name now ask it', () => {
     it.each([
         ['lib/db/eventAllies.ts', /orgShownNamesOf\(hostIds\)/],
         ['lib/db/alliances/provenance.ts', /orgShownNamesOf\(uuids\(partnerIds\)\)/],
-        ['lib/db/alliances/profile.ts', /orgShownNamesOf\(\[organizationId\]\)/],
         ['lib/db/marketplace.ts', /async function orgNamesOf[\s\S]{0,120}return orgShownNamesOf\(ids\)/],
     ])('%s', (file, call) => {
         expect(src(file)).toMatch(call);

@@ -6,11 +6,11 @@ import { render, screen, cleanup, fireEvent, waitFor, within, act as rtlAct } fr
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
 
 // =============================================================================
-// The case file, rendered over a landed `people_case` answer. Verbs the viewer may not use are hidden (never greyed);
-// each Decision says its consequence before the click; an entry past its 15 minutes offers no Edit; a case the court has
+// Case file, rendered over a landed `people_case` answer. Verbs the viewer may not use are hidden (never greyed); each
+// Decision says its consequence before the click; an entry past its 15 minutes offers no Edit; a case the court has
 // says so in its header and offers no finding; a re-read that fails keeps the record and says "Couldn't refresh"; the
-// ONE 404 is said in its words. Decisions go through their writers: a vetting grant (written or owed, said first), a ban
-// appeal (declined needs the reason the wall shows).
+// ONE 404 is said in its words. Decisions go through their writers: a vetting grant (written or owed, said first), a
+// ban appeal (declined needs the reason the wall shows).
 // =============================================================================
 
 vi.mock('../services/apiService', () => ({ default: { rpc: vi.fn(), getStateSubset: vi.fn() } }));
@@ -67,7 +67,7 @@ function show(read: CaseRead | (() => Promise<CaseRead>), held: string[], over: 
     render(<CaseFileView {...props} />);
     return { load, act };
 }
-// The procedure draws each act on the step it moves (no one Decisions rail), so the acts are read wherever they sit, in page order.
+// Procedure draws each act on the step it moves (no one Decisions rail), so the acts are read wherever they sit, in page order.
 const decisionEls = () => Array.from(document.querySelectorAll('[data-decision]'));
 const decisions = () => decisionEls().map((b) => b.getAttribute('data-decision'));
 
@@ -127,16 +127,16 @@ describe('consequences before the click', () => {
             expect(said?.textContent?.length ?? 0).toBeGreaterThan(10);
             expect(b.getAttribute('aria-describedby')).toBe(said?.id);
         }
-        expect(screen.getByText('Needs a reason. Nothing is written to their record.')).toBeInTheDocument();
+        expect(screen.getByText('Needs a reason. No entry on their record.')).toBeInTheDocument();
     });
 
     it('a vetting grant says, before the click, whether it writes the clearance or leaves it owed', async () => {
         const vetting = land(fullRaw({ kind: 'vetting', ladderStage: 'sign_off' }));
         show(vetting, ['hr:recruiter']);
-        expect(await screen.findByText("You don't write clearances: the grant is recorded and the clearance is owed to those who do.")).toBeInTheDocument();
+        expect(await screen.findByText("Records the grant. Someone with clearance permission must set the level.")).toBeInTheDocument();
         cleanup();
         show(vetting, ['hr:recruiter', 'admin:user:manage_clearance']);
-        expect(await screen.findByText('Their clearance is written now, at the level you choose.')).toBeInTheDocument();
+        expect(await screen.findByText('Sets their clearance now, at the level you select.')).toBeInTheDocument();
     });
 });
 
@@ -163,7 +163,7 @@ describe('the locked entry', () => {
     it('the log filters to what the subject is shown and to internal entries', async () => {
         show(land(fullRaw({}, { entries: [entry('a'), entry('b', { internal: false, kind: 'statement', statementBy: 21 })] })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
-        fireEvent.click(screen.getByRole('radio', { name: 'Shown to the subject' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Visible to the subject' }));
         expect(screen.getByText('Entry b')).toBeInTheDocument();
         expect(screen.queryByText('Entry a')).toBeNull();
         expect(screen.getByText('Name withheld from the subject')).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('the with_court state', () => {
         await screen.findByTestId('case-header');
         expect(screen.getByTestId('case-header-facts')).toHaveTextContent('With the court · case 2026-04');
         expect(decisionEls()).toHaveLength(0);
-        expect(screen.queryByRole('button', { name: /Record a finding/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Record finding/ })).toBeNull();
         expect(screen.getByTestId('case-with-court')).toBeInTheDocument();
     });
 });
@@ -188,7 +188,7 @@ describe("Couldn't refresh, and the ONE 404", () => {
         show(() => (++calls === 1 ? Promise.resolve(read) : Promise.reject(new Error('boom'))), ['hr:recruiter']);
         await screen.findByTestId('case-header');
         rtlAct(() => { window.dispatchEvent(new CustomEvent(PEOPLE_OPS_UPDATE_EVENT, { detail: { kind: 'case' } })); });
-        expect(await screen.findByText("Couldn't refresh. This is what was read last.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't refresh. Showing the last loaded data.")).toBeInTheDocument();
         expect(screen.getByTestId('case-allegation')).toHaveTextContent('Pressured a probationary member');
     });
 
@@ -202,7 +202,7 @@ describe("Couldn't refresh, and the ONE 404", () => {
 describe('decisions through the file', () => {
     it('a vetting grant goes to hr:decide_vetting (the level asked, unless one is chosen); a refusal needs its reason', async () => {
         const { act, load } = show(land(fullRaw({ kind: 'vetting', ladderStage: 'sign_off' })), ['hr:recruiter']);
-        fireEvent.click(await screen.findByRole('button', { name: /Grant the clearance/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Grant clearance/ }));
         fireEvent.click(screen.getByTestId('case-vetting-submit'));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:decide_vetting', { caseId: CASE_ID, decision: 'granted' }));
         await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
@@ -216,7 +216,7 @@ describe('decisions through the file', () => {
     it("a ban appeal's decline needs the reason the wall shows, and goes to ban:decide_appeal by the appeal's id", async () => {
         const { act } = show(land(fullRaw({ kind: 'ban_appeal', ladderStage: 'in_review', subjectUserId: null }, { appealId: 7 })), ['admin:user:ban']);
         fireEvent.click(await screen.findByRole('button', { name: /^Decline/ }));
-        expect(screen.getByText('The ban stands. Their ban notice shows the reason you give here.')).toBeInTheDocument();
+        expect(screen.getByText('The ban stands. This reason is shown on their ban notice.')).toBeInTheDocument();
         expect(screen.getByTestId('case-appeal-submit')).toBeDisabled();
         fireEvent.change(screen.getByTestId('case-appeal-reason'), { target: { value: 'The record shows it happened.' } });
         fireEvent.click(screen.getByTestId('case-appeal-submit'));
@@ -239,7 +239,7 @@ describe('decisions through the file', () => {
         await waitFor(() => expect(act).toHaveBeenLastCalledWith('hr:move_case_stage', { caseId: CASE_ID, from: 'references_out', to: 'requested' }));
     });
 
-    it('A move dialog sends the move pressed, though a colleague moves the case under it; it stays open at the last stage', async () => {
+    it('A move dialog sends the move pressed, though a colleague moves case under it; it stays open at the last stage', async () => {
         let stage = 'requested';
         const { act, load } = show(async () => land(fullRaw({ kind: 'vetting', ladderStage: stage, sensitivity: 'restricted' })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
@@ -252,7 +252,7 @@ describe('decisions through the file', () => {
         await waitFor(() => expect(screen.queryByRole('button', { name: /^Move to / })).toBeNull());
         expect(screen.getByTestId('case-reason-stage_next-reason')).toHaveValue('Referees asked.');
         fireEvent.click(screen.getByTestId('case-reason-stage_next-submit'));
-        // What was pressed, never a step on from where the case now stands: the writer refuses it as changed (409).
+        // What was pressed, never a step on from where case now stands: the writer refuses it as changed (409).
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:move_case_stage', { caseId: CASE_ID, from: 'requested', to: 'references_out', note: 'Referees asked.' }));
     });
 
@@ -271,11 +271,11 @@ describe('decisions through the file', () => {
         expect(decisions()).toEqual(['close']);
     });
 
-    it('A finding sends the stage the decider saw as they pressed Record a finding, though a colleague moves the case under it', async () => {
+    it('A finding sends the stage the decider saw as they pressed Record finding, though a colleague moves case under it', async () => {
         let stage = 'reported';
         const { act, load } = show(async () => land(fullRaw({ ladderStage: stage, sensitivity: 'restricted', complainantUserId: null, complainantWithheld: false })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
-        fireEvent.click(screen.getByRole('button', { name: /^Record a finding/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Record finding/ }));
         fireEvent.change(screen.getByTestId('case-finding-reason'), { target: { value: 'Seen at Reported.' } });
         // A colleague moves it on to Statement taken; the id-only relay re-reads the file under the open dialog.
         stage = 'statement_taken';
@@ -309,7 +309,7 @@ describe('decisions through the file', () => {
         show(read, ['hr:recruiter'], { onOpenLink });
         expect(await screen.findByText('Related, sealed')).toBeInTheDocument();
         expect(screen.getAllByText('Linked evidence · Case')).toHaveLength(2);
-        const opens = screen.getAllByRole('button', { name: 'Open the record' });
+        const opens = screen.getAllByRole('button', { name: 'View record' });
         expect(opens).toHaveLength(1);
         fireEvent.click(opens[0]);
         expect(onOpenLink).toHaveBeenCalledWith({ source: 'hr_case', id: other });
@@ -329,7 +329,7 @@ describe('one h1', () => {
 
     it('a withheld file draws no title of its own, so the bar keeps the one h1', async () => {
         show(land({ peopleCase: { view: 'withheld', caseRow: { handle: HANDLE, withheld: true, sensitivity: 'sealed', createdAt: ago(9 * 24 * 60 * MIN), kind: 'conduct' } } }), ['hr:recruiter']);
-        await screen.findByText('A case exists · sealed · day 9');
+        await screen.findByText('Case · sealed · day 9');
         expect(document.querySelectorAll('h1')).toHaveLength(1);
         expect(screen.getByRole('heading', { level: 1 }).closest('[data-page-bar]')).not.toBeNull();
     });
@@ -339,7 +339,7 @@ describe('read as a row, withheld, or as the subject', () => {
     it('withheld: its place and age only; break glass only for a holder, its reason counted to 20', async () => {
         const withheld = land({ peopleCase: { view: 'withheld', caseRow: { handle: HANDLE, withheld: true, sensitivity: 'sealed', createdAt: ago(9 * 24 * 60 * MIN), kind: 'conduct' } } });
         show(withheld, ['hr:recruiter']);
-        expect(await screen.findByText('A case exists · sealed · day 9')).toBeInTheDocument();
+        expect(await screen.findByText('Case · sealed · day 9')).toBeInTheDocument();
         expect(screen.queryByTestId('case-break-glass')).toBeNull();
         cleanup();
         const { act } = show(withheld, ['hr:case:break_glass']);
@@ -350,7 +350,7 @@ describe('read as a row, withheld, or as the subject', () => {
         expect(screen.getByText('2 more characters needed')).toBeInTheDocument();
         fireEvent.change(screen.getByTestId('case-glass-reason'), { target: { value: 'Owner away 14 days now' } });
         fireEvent.click(submit);
-        // Break glass names the case by the handle the read carried (the server opens it), never an id.
+        // Break glass names case by the handle the read carried (the server opens it), never an id.
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:break_glass', { caseId: HANDLE, reason: 'Owner away 14 days now' }));
     });
 
@@ -412,7 +412,7 @@ describe('read as a row, withheld, or as the subject', () => {
             const read = land(raw(r));
             expect(read.view === 'withheld' && 'recusal' in read).toBe(false);
             show(read, ['hr:recruiter', 'hr:case:override_recusal'], { caseId: HANDLE });
-            expect(await screen.findByText('A case exists · restricted · day 9')).toBeInTheDocument();
+            expect(await screen.findByText('Case · restricted · day 9')).toBeInTheDocument();
             expect(screen.queryByTestId('case-withheld-recusal')).toBeNull();
             expect(document.body.textContent).not.toMatch(/recused:|Conduct|Hidden Name/);
             cleanup();
@@ -431,26 +431,26 @@ describe('read as a row, withheld, or as the subject', () => {
         expect(withheldFileOffersAct(() => false)).toBe(false);
     });
 
-    it('a withheld answer without a handle is not one (it throws to "Couldn\'t read"); a stray id on it is never landed', () => {
+    it('a withheld answer without a handle is not one (it throws to "Couldn\'t load"); a stray id on it is never landed', () => {
         expect(() => land({ peopleCase: { view: 'withheld', caseRow: { id: CASE_ID, withheld: true, sensitivity: 'sealed', createdAt: ago(MIN) } } })).toThrow();
         const landed = land({ peopleCase: { view: 'withheld', caseRow: { handle: HANDLE, id: CASE_ID, withheld: true, sensitivity: 'sealed', createdAt: ago(MIN) } } });
         expect(JSON.stringify(landed)).not.toContain(CASE_ID);
     });
 
     it("the subject's own view: what they are shown and their one response; never the access list or a decision", async () => {
-        const subject = land({ peopleCase: { view: 'subject', caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'What it says', createdAt: ago(MIN), stageDueAt: null, decidedAt: null }, responseState: 'asked', entries: [], entriesNext: null } });
+        const subject = land({ peopleCase: { view: 'subject', caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'Allegation', createdAt: ago(MIN), stageDueAt: null, decidedAt: null }, responseState: 'asked', entries: [], entriesNext: null } });
         const { act } = show(subject, []);
         expect(await screen.findByText('A case about you')).toBeInTheDocument();
         expect(screen.queryByTestId('case-manage-access')).toBeNull();
         expect(decisionEls()).toHaveLength(0);
         fireEvent.change(within(screen.getByTestId('case-respond')).getByRole('textbox'), { target: { value: 'My side' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Send your response' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send response' }));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:respond_to_case', { caseId: CASE_ID, message: 'My side' }));
     });
 });
 
 describe('the address, and where the v15 vetting and transfer files went', () => {
-    it('?view=people-ops&case=<uuid> is the case (a notice link, Back and Forward), written back as itself', async () => {
+    it('?view=people-ops&case=<uuid> is case (a notice link, Back and Forward), written back as itself', async () => {
         const { parseAddress, formatAddress, linkTargetView } = await import('../lib/addressable');
         const a = parseAddress(`?view=people-ops&case=${CASE_ID.toUpperCase()}`);
         expect(a.entity).toEqual({ kind: 'case', id: CASE_ID });
@@ -464,7 +464,7 @@ describe('the address, and where the v15 vetting and transfer files went', () =>
         expect(parseAddress('?view=people-ops&case=h1_short').entity).toBeUndefined();
     });
 
-    it("v15's security-vetting and internal-transfer views open the case file in place", async () => {
+    it("v15's security-vetting and internal-transfer views open case file in place", async () => {
         const replacePeopleOps = vi.fn();
         // The context's hook, stood in by name for this one render.
         // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
@@ -483,7 +483,7 @@ describe('the address, and where the v15 vetting and transfer files went', () =>
 describe('review fixes', () => {
     const subjectRaw = (file: Record<string, unknown>, responseState: string) => ({ peopleCase: {
         view: 'subject', responseState, entries: [], entriesNext: null,
-        caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'What it says', createdAt: ago(MIN), stageDueAt: null, decidedAt: null, ...file },
+        caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'Allegation', createdAt: ago(MIN), stageDueAt: null, decidedAt: null, ...file },
     } });
 
     it("a case referred to command offers its command holder Close, with its consequence; the finding stays the caseworkers'", async () => {
@@ -491,11 +491,11 @@ describe('review fixes', () => {
         const { act } = show(referred, ['hr:case:break_glass']);
         await screen.findByTestId('case-header');
         expect(decisions()).toEqual(['close']);
-        expect(screen.getByText("Command's decision on the referral. Needs a reason. Nothing is written to their record.")).toBeInTheDocument();
+        expect(screen.getByText("Command's decision. Needs a reason. No entry on their record.")).toBeInTheDocument();
         fireEvent.click(decisionEls()[0]);
         const dialog = await screen.findByTestId('case-reason-close');
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Command closes it' } });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Close the case' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Close case' }));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:close_case', { caseId: CASE_ID, reason: 'Command closes it' }));
         cleanup();
         show(referred, ['hr:recruiter']);
@@ -515,11 +515,11 @@ describe('review fixes', () => {
         expect(await screen.findByTestId('case-respond-by')).toHaveTextContent('Your response is 4 days overdue');
         cleanup();
         show(land(subjectRaw({}, 'proceeded')), []);
-        expect(await screen.findByTestId('case-subject-proceeded')).toHaveTextContent('The case went ahead without your response.');
+        expect(await screen.findByTestId('case-subject-proceeded')).toHaveTextContent('The case proceeded without your response.');
         expect(screen.queryByTestId('case-respond')).toBeNull();
         cleanup();
         show(land(subjectRaw({ ladderStage: 'with_court' }, 'asked')), []);
-        expect(await screen.findByTestId('case-subject-court')).toHaveTextContent('The court has this case.');
+        expect(await screen.findByTestId('case-subject-court')).toHaveTextContent('With the court. No response is needed here.');
         expect(screen.queryByTestId('case-respond')).toBeNull();
     });
 
@@ -542,7 +542,7 @@ describe('review fixes', () => {
         expect(screen.getAllByText(caseRefOf(CASE_ID), { exact: false }).length).toBeGreaterThan(0);
     });
 
-    it("the Restricted row view names the owner (or Unclaimed) and the case's age", async () => {
+    it("the Restricted row view names the owner (or Unclaimed) and case's age", async () => {
         const row = (ownerId: number | null) => land({ peopleCase: { view: 'row', caseRow: { id: CASE_ID, kind: 'conduct', tier: 'restricted', subject: { name: 'Ilya Brandt' }, ladderStage: 'reported', ownerId, outcome: null, createdAt: '2026-10-08T12:00:00Z' } } });
         show(row(10), ['hr:recruiter']);
         expect(await screen.findByTestId('case-row-facts')).toHaveTextContent('Opened 08 Oct · Day 11');
@@ -556,7 +556,7 @@ describe('review fixes', () => {
         show(land({ peopleCase: { view: 'row', caseRow: { id: CASE_ID, kind: 'conduct', tier: 'restricted', subject: { name: 'Ilya Brandt' }, ladderStage: 'reported', ownerId: null, outcome: null, createdAt: '2026-10-08T12:00:00Z' } } }), ['hr:recruiter', 'hr:manager']);
         const view = await screen.findByTestId('case-row-view');
         expect(within(view).getByText(ROW_UNOWNED_WORDS)).toBeInTheDocument();
-        expect(within(view).getByText('This case is restricted to the people on it.')).toBeInTheDocument();
+        expect(within(view).getByText('Restricted to the case\'s access list.')).toBeInTheDocument();
         expect(within(view).queryByTestId('case-claim')).toBeNull();
         expect(within(view).queryByRole('button', { name: 'Claim' })).toBeNull();
     });
@@ -616,7 +616,7 @@ describe('review fixes', () => {
         const tiers = within(screen.getByTestId('case-access-tiers')).getAllByRole('listitem');
         expect(tiers.map((t) => t.getAttribute('data-tier'))).toEqual(['routine', 'restricted', 'sealed']);
         expect(tiers.filter((t) => t.hasAttribute('data-current')).map((t) => t.getAttribute('data-tier'))).toEqual(['sealed']);
-        expect(screen.getByTestId('case-access-rules')).toHaveTextContent('You are the subject.');
+        expect(screen.getByTestId('case-access-rules')).toHaveTextContent('The subject.');
         expect(screen.queryByTestId('case-access-raise-tier')).toBeNull();
         cleanup();
         show(land(fullRaw({ sensitivity: 'routine' })), ['hr:recruiter']);

@@ -70,16 +70,16 @@ export default function WatchList({ first, onOpen, head, headId }: { first: Inte
                 {head}
                 {rows.length === 0 && pages.page === 1 && !paged && (
                     <div className={cx('flex flex-1 flex-col', head != null && 'border-t border-line-2')}>
-                        <HubEmpty words="You are not watching anyone. Watch a subject from its file to keep it here." testId="watchlist-empty" />
+                        <HubEmpty words="No watched subjects" testId="watchlist-empty" />
                     </div>
                 )}
                 {rows.length === 0 && (pages.page > 1 || paged) && pages.status !== 'error' && (
                     <div className={cx('flex flex-1 flex-col', head != null && 'border-t border-line-2')}>
-                        <HubEmpty words="No pin on this page is one you can still open." testId="watchlist-page-empty" />
+                        <HubEmpty words="No available subjects on this page" testId="watchlist-page-empty" />
                     </div>
                 )}
                 {rows.length > 0 && (
-                    <ul key={pages.page} aria-label="Subjects you watch" className={cx('sf-stagger flex flex-col', head != null && 'border-t border-line-2')} data-testid="watchlist">
+                    <ul key={pages.page} aria-label="Watched subjects" className={cx('sf-stagger flex flex-col', head != null && 'border-t border-line-2')} data-testid="watchlist">
                         {rows.map((r) => <WatchRow key={r.id} row={r} onOpen={onOpen} />)}
                     </ul>
                 )}
@@ -93,7 +93,7 @@ export default function WatchList({ first, onOpen, head, headId }: { first: Inte
                     busy={pages.status === 'loading'}
                     noun="pins"
                     nounOne="pin"
-                    order="newest first"
+                    order="Newest first"
                     words="time"
                     onPage={(p) => (p > pages.page ? pages.older() : pages.newer())}
                     label="Watchlist pages"

@@ -39,14 +39,14 @@ export default function AiPage({ page }: ConsolePageRenderProps) {
         try {
             await updateAIConfig(field);
         } catch (e) {
-            setRefusal(refusalText(e, 'That was not saved. Try again in a moment.'));
+            setRefusal(refusalText(e, 'Not saved. Try again.'));
         } finally {
             setPending({});
         }
     };
 
     return (
-        <ConsolePage page={page} width="narrow" explainer="Gemini, on the org’s own key: dossier summaries in Intelligence and after-action drafts in debriefs.">
+        <ConsolePage page={page} width="narrow">
             <div className="flex flex-col gap-5" data-testid="ai-page">
                 {keyFact === 'own_key' && (
                     <Banner tone="ok" variant="boxed" title={AI_KEY_WORDS.own_key.title} data-testid="ai-key-saved">{AI_KEY_WORDS.own_key.body}</Banner>
@@ -68,7 +68,7 @@ export default function AiPage({ page }: ConsolePageRenderProps) {
                         checked={enabled}
                         disabled={saving}
                         onChange={(next) => { void write({ enabled: next }); }}
-                        consequence={enabled ? 'On. Turning it off stops new summaries and drafts at once.' : 'Off. Turning it on starts them at once.'}
+                        consequence={enabled ? 'On' : 'Off'}
                         data-testid="ai-enabled"
                     />
                 </Panel>
@@ -85,7 +85,7 @@ export default function AiPage({ page }: ConsolePageRenderProps) {
                     />
                     {savedUnknown && (
                         <p className="mt-3 text-[12.5px] leading-[1.55] text-mute" data-testid="ai-model-unknown">
-                            {'Saved now: '}<span className="font-mono text-ink-2">{savedUnknown}</span>{'. Pick one of these to replace it.'}
+                            {'Saved now: '}<span className="font-mono text-ink-2">{savedUnknown}</span>{'. Pick a replacement.'}
                         </p>
                     )}
                 </Panel>

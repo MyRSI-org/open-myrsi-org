@@ -3,17 +3,12 @@ import { useNow } from '../../shared/ui/surface/useNow';
 import { useAuth, useFormatDate } from '../../../contexts/AuthContext';
 import { useConfig } from '../../../contexts/ConfigContext';
 import { useData } from '../../../contexts/DataContext';
-import { useOperations } from '../../../contexts/OperationsContext';
-import { useNavActions } from '../../../contexts/useNavActions';
-import { useOperationsRead } from '../../../hooks/useOperationsRead';
 import { useActionRequired } from '../../../hooks/useActionRequired';
 import { HOME_ARRANGE_EVENT, takeHomeArrange } from '../../../lib/homeArrange';
 import { noticeAudienceTag, noticesForReader } from '../../../lib/orgNotices';
 import { roleGrantsOf } from '../../../lib/officeGrants';
 import { ActionButton, OrgNoticeGroup } from '../../shared/ui';
 import { cx } from '../../shared/ui/surface/cx';
-import { CLASSIFIED_MARK } from '../../../lib/capture/marks';
-import { isClassifiedOperation } from '../../../lib/operations/classified';
 import { NEEDS_YOU_HREF, useNeedsYouDoor } from '../needsYou/needsYouDoor';
 import CrewStrip from './CrewStrip';
 import HomeStrip from './HomeStrip';
@@ -23,17 +18,21 @@ import ReleaseBriefing from './ReleaseBriefing';
 import StartHereLine from './StartHereLine';
 import { TonightVoteContext, type TonightVoteSource } from './tonightVote';
 import { useHomeLayout } from './useHomeLayout';
-import { nextOperation } from './bridgeModel';
 import WidgetGrid from './WidgetGrid';
 import WidgetTray from './WidgetTray';
 
 /**
- * The member home, the Bridge. One full-width column, top to bottom: the band (the org's banner or accent, its mark, the
- * greeting, the live line, the viewer's duty state); the release briefing while the viewer has one unread; the Wiki's one
- * Start here line in a member's first 14 days; Needs you, capped at three tiles with its door to the Needs-you page; On
- * duty now; the org's notices, one quiet line each; then the member's widgets under Edit layout: in edit mode the layout
- * tray, and the widget grid (twelve columns, each widget wide or narrow by its spec). No right column — the radio's door
- * is the header chip (the shell's rule). At phone width everything is one column.
+ * The member home, the Bridge. One column, top to bottom: the band (the org's banner or accent, its mark, the greeting,
+ * the live line, the viewer's duty state); the release briefing while the viewer has one unread; the Wiki's one Start here
+ * line in a member's first 14 days; Needs you, capped at three tiles with its door to the Needs-you page; On duty now; the
+ * org's notices, one quiet line each; then the member's widgets under Edit layout: in edit mode the layout tray, and the
+ * widget grid (twelve columns, each widget wide or narrow by its spec). At phone width everything is one column.
+ *
+ * **On a wide screen** (the page's own width, `@container/home`, from 100rem: a 1920px window with the sidebar open) the fixed
+ * sections (the briefing, Start here, Needs you, On duty, the notices) stand in a side column on the LEFT of the widgets, so the
+ * eye, the keyboard and the DOM read in one order; with none of them to draw the column is gone (`empty:hidden`: each draws null)
+ * and the widgets take the room. The widgets pack into two, three or four columns by the room left (WidgetGrid). The page stops
+ * at 180rem, so nothing stretches past a readable width on an ultrawide.
  *
  * The band, Needs you, On duty now and the notices are fixed; the widgets are the member's (`useHomeLayout`). The page
  * holds ONE clock (`now`, on a 30-second timer; react-hooks/purity forbids reading it in render) and takes the one feed
@@ -104,81 +103,65 @@ export default function MemberHome() {
     const openNeedsYou = useNeedsYouDoor();
     const needsDoor = useMemo(() => ({ href: NEEDS_YOU_HREF, onOpen: openNeedsYou }), [openNeedsYou]);
 
-    // Signature touch 06: Needs you's empty says what comes next, the band's own next operation (the same landed read, never
-    // one of its own); without one the line is left out.
-    const { operations } = useOperations();
-    const opsRead = useOperationsRead().state;
-    const { viewOperationDetails } = useNavActions();
-    const myOrgId = currentUser?.organizationId ?? null;
-    const nextOp = useMemo(() => (opsRead === 'ok' ? nextOperation(operations, now, myOrgId) : null), [opsRead, operations, now, myOrgId]);
-    const nextUp = nextOp && nextOp.scheduledStart ? (
-        // The next operation's name is a classified operation's name when it is one: drawn as a block in a report's picture.
-        <span data-testid="needs-you-next" {...(isClassifiedOperation(nextOp) ? CLASSIFIED_MARK : {})}>
-            {'Next up: '}
-            <button
-                type="button"
-                onClick={() => viewOperationDetails(nextOp)}
-                className="rounded-sm font-semibold text-accent hover:underline outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line"
-            >
-                {nextOp.name}
-            </button>
-            {' at '}
-            <span className="font-mono text-ink tabular-nums">{fmt.time(nextOp.scheduledStart)}</span>.
-        </span>
-    ) : null;
-
     if (!currentUser) return null;
 
     return (
         <TonightVoteContext value={setTonightVote}>
-        <div className="flex flex-col gap-6 pb-8" data-testid="member-home">
+        <div className="@container/home mx-auto flex w-full max-w-[180rem] flex-col gap-6 pb-8" data-testid="member-home">
             <HomeStrip now={now} headingRef={stripHeadingRef} vote={tonightVote} />
-            <ReleaseBriefing onDismissed={focusStrip} />
-            <StartHereLine now={now} />
-            <NeedsYouRailView
-                items={needsYou}
-                state={needsStateOf(feed, needsYou.length)}
-                onRetry={readAgain}
-                cap={NEEDS_YOU_CAP}
-                door={needsDoor}
-                count={feed.openActionCount}
-                floor={needsFloorOf(feed, needsYou.length)}
-                nextUp={nextUp}
-            />
-            <CrewStrip now={now} />
-            <OrgNoticeGroup
-                lines
-                notices={visibleAnnouncements}
-                orgName={brandingConfig?.name || 'your org'}
-                orgIconUrl={brandingConfig?.iconUrl || undefined}
-                prefs={fmt.prefs}
-                now={now}
-                rowTag={tags ? (n) => tags.get(n.id) ?? null : undefined}
-                data-testid="home-notices"
-            />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h2 className="text-[19px] font-semibold leading-[1.3] tracking-[-0.01em] text-accent">Your widgets</h2>
-                <span className="flex-1" />
-                <ActionButton
-                    variant={arranging ? 'primary' : 'ghost'}
-                    size="sm"
-                    aria-pressed={arranging}
-                    onClick={toggleArrange}
-                    icon={<i aria-hidden="true" className={cx('fa-solid text-[11px]', arranging ? 'fa-check' : 'fa-sliders')} />}
-                >
-                    {arranging ? 'Done' : 'Edit layout'}
-                </ActionButton>
+            <div className="flex flex-col gap-6 @min-[100rem]/home:flex-row @min-[100rem]/home:items-start">
+                {/* The fixed sections. Each draws null when it has nothing, so an empty column leaves no gap and no width. */}
+                <div data-testid="home-fixed" className="flex min-w-0 flex-col gap-6 empty:hidden @min-[100rem]/home:w-[25rem] @min-[100rem]/home:flex-none">
+                    <ReleaseBriefing onDismissed={focusStrip} />
+                    <StartHereLine now={now} />
+                    <NeedsYouRailView
+                        items={needsYou}
+                        state={needsStateOf(feed, needsYou.length)}
+                        onRetry={readAgain}
+                        cap={NEEDS_YOU_CAP}
+                        door={needsDoor}
+                        count={feed.openActionCount}
+                        floor={needsFloorOf(feed, needsYou.length)}
+                    />
+                    {/* The On duty now widget names the same people: one list of them on the page. */}
+                    {!home.placed.some((w) => w.key === 'on_duty_now') && <CrewStrip now={now} />}
+                    <OrgNoticeGroup
+                        lines
+                        notices={visibleAnnouncements}
+                        orgName={brandingConfig?.name || 'your org'}
+                        orgIconUrl={brandingConfig?.iconUrl || undefined}
+                        prefs={fmt.prefs}
+                        now={now}
+                        rowTag={tags ? (n) => tags.get(n.id) ?? null : undefined}
+                        data-testid="home-notices"
+                    />
+                </div>
+                <div data-testid="home-widgets" className="@container/widgets flex min-w-0 flex-col gap-6 @min-[100rem]/home:flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <h2 className="text-[19px] font-semibold leading-[1.3] tracking-[-0.01em] text-accent">Your widgets</h2>
+                        <span className="flex-1" />
+                        <ActionButton
+                            variant={arranging ? 'primary' : 'ghost'}
+                            size="sm"
+                            aria-pressed={arranging}
+                            onClick={toggleArrange}
+                            icon={<i aria-hidden="true" className={cx('fa-solid text-[11px]', arranging ? 'fa-check' : 'fa-sliders')} />}
+                        >
+                            {arranging ? 'Done' : 'Edit layout'}
+                        </ActionButton>
+                    </div>
+                    {arranging && <WidgetTray groups={home.tray} onAdd={home.add} now={now} />}
+                    <WidgetGrid
+                        placed={home.placed}
+                        now={now}
+                        arranging={arranging}
+                        onMoveUp={home.moveUp}
+                        onMoveDown={home.moveDown}
+                        onMoveTo={home.moveTo}
+                        onHide={home.hide}
+                    />
+                </div>
             </div>
-            {arranging && <WidgetTray groups={home.tray} onAdd={home.add} now={now} />}
-            <WidgetGrid
-                placed={home.placed}
-                now={now}
-                arranging={arranging}
-                onMoveUp={home.moveUp}
-                onMoveDown={home.moveDown}
-                onMoveTo={home.moveTo}
-                onHide={home.hide}
-            />
         </div>
         </TonightVoteContext>
     );

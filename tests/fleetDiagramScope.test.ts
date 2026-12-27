@@ -63,7 +63,7 @@ describe('place_node and the hull the actor may see', () => {
     it('a member’s Private hull is never placed, its owner’s own on a staff seat included (in words): no want of it is stored', async () => {
         const ownerStaff = { ...A.owner, permissions: [...A.owner.permissions, 'fleet:manage'] };
         const id = await blank(ownerStaff);
-        const PRIVATE = { code: 'DIAGRAM_PRIVATE', words: "This ship is Private, so it can't be drawn." };
+        const PRIVATE = { code: 'DIAGRAM_PRIVATE', words: "This ship is Private." };
         expect(await refusalOf(D.placeNode({ organizationId: ORG, actor: ownerStaff, diagramId: id, userShipId: HULL.ghost, col: 0, row: 0 }))).toMatchObject(PRIVATE);
         const { nodeId } = await D.placeNode({ organizationId: ORG, actor: ownerStaff, diagramId: id, col: 0, row: 0, wantSize: 'small' });
         expect(await refusalOf(D.placeNode({ organizationId: ORG, actor: ownerStaff, nodeId, userShipId: HULL.ghost }))).toMatchObject(PRIVATE);

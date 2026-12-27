@@ -144,7 +144,7 @@ export function rowLine(track: TrackView, now: number, sponsorName: string | nul
     const parts: string[] = [];
     const day = dayOf(track, now);
     if (day !== null) parts.push(`Day ${day}`);
-    parts.push(track.sponsorUserId === null ? 'no sponsor assigned' : `sponsor ${sponsorName ?? 'a member'}`);
+    parts.push(track.sponsorUserId === null ? 'no sponsor assigned' : `sponsor ${sponsorName ?? 'member'}`);
     if (checklist.length > 0) parts.push(`checklist ${ticksOf(track, checklist)} of ${checklist.length}`);
     return parts;
 }
@@ -156,9 +156,9 @@ export type Verdict = 'confirm' | 'extend' | 'part_ways';
 
 /** Each verdict's button and what it does, said before the click. */
 export const VERDICT_WORDS: Readonly<Record<Verdict, { label: string; title: string; consequence: string }>> = Object.freeze({
-    confirm: { label: 'Confirm as full member', title: 'Confirm them', consequence: 'Probation ends and they are a full member. They and their sponsor are told.' },
-    extend: { label: 'Extend once', title: 'Extend probation', consequence: "Probation runs on by the org's probation length. It is extended once only: the next verdict is confirm or part ways." },
-    part_ways: { label: 'Part ways', title: 'Part ways', consequence: 'They leave the org and their record stays.' },
+    confirm: { label: 'Confirm full member', title: 'Confirm them', consequence: 'Ends probation. The member and their sponsor are notified.' },
+    extend: { label: 'Extend once', title: 'Extend probation', consequence: "Extends probation by the org's probation length. Can be extended once." },
+    part_ways: { label: 'Part ways', title: 'Part ways', consequence: 'Ends their membership. Their record is kept.' },
 });
 
 /** Who runs onboarding: every act on the page (start, sponsor, verdicts) is People Ops' manager rung's. */

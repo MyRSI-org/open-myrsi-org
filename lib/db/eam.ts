@@ -77,26 +77,26 @@ const log = baseLog.child({ module: 'db.eam' });
 
 export const EAM_WORDS = {
     /** The receive set could not be read: nothing was written. */
-    audienceUnavailable: "Couldn't work out who gets it. Nothing was sent.",
+    audienceUnavailable: "Couldn't load the recipients. Nothing was sent.",
     /** EA003: nobody but the sender holds the receive grant. */
-    noAudience: 'Nobody else gets emergency messages. Nothing was sent.',
+    noAudience: 'No one else can receive emergency messages. Nothing was sent.',
     /** The one 404: missing, another org's, not yours, or past its 90 days. */
-    notAvailable: 'That message is no longer available.',
-    notLive: 'That message is no longer live.',
-    alreadyStoodDown: 'It was already stood down.',
+    notAvailable: 'Message no longer available.',
+    notLive: 'Message no longer live.',
+    alreadyStoodDown: 'Already stood down.',
     /** A send or stand-down that failed for a reason the sender cannot fix by editing it. */
     notSent: 'Not sent. Try again.',
     /** A retry whose first try could not be checked (054): it may or may not have gone out. Sent again, it never rings twice. */
-    notConfirmed: "Couldn't confirm it went out. Try again.",
+    notConfirmed: "Couldn't confirm the send. Try again.",
     /** The read behind a thread could not be completed. */
-    readFailed: "Couldn't load the message. Try again.",
+    readFailed: "Couldn't load message. Try again.",
     reachLimited: 'Too many checks in a minute. Try again shortly.',
     /** A wing send (EA003) that would reach nobody but its sender. */
-    noWingAudience: 'Nobody else in your wing gets emergency messages. Nothing was sent.',
+    noWingAudience: 'No one else in your wing can receive emergency messages. Nothing was sent.',
     /** A wing send from a sender who sits in no unit. */
-    noWing: "You're not in a unit, so there's no wing to send to. Nothing was sent.",
+    noWing: "You're not in a unit, so you have no wing to message. Nothing was sent.",
     /** An operation's copy lands on a log the whole op reads. */
-    wingFromOperation: 'A message from an operation goes to everyone.',
+    wingFromOperation: 'A message sent from an operation goes to every member.',
 } as const;
 
 /** A person the app can no longer name: the spine's word (lib/db/notifications.ts). */

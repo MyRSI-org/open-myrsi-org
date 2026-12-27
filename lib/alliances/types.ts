@@ -6,11 +6,7 @@
 // `npm run typecheck`). Snake case: these are rows, not the wire. Type-only, import-free but for type imports: browser
 // code may read it.
 
-import type {
-    AllianceCloseReason, AllianceReading, AllianceStanding, PullOutcome, SharingState, ShareOutcome, ShareReason,
-    ShareRecordKind, TermKind, TermState,
-} from '../alliances.js';
-import type { IntelWord } from '../intelVocab.js';
+import type { AllianceCloseReason, AllianceStanding, TermKind, TermState } from '../alliances.js';
 
 export interface OrgAllianceRow {
     id: string;
@@ -39,56 +35,6 @@ export interface OrgAllianceRow {
     ally_asked_by_user_id: number | null;
 }
 
-/** diplomatic_health_ratings: our private reading of another org and its review date; `rating` is v15's word, kept. */
-export interface AllianceReadingRow {
-    id: string;
-    organization_id: string;
-    target_org_id: string;
-    rating: string | null;
-    reading: AllianceReading | null;
-    review_at: string | null;
-    review_flagged_at: string | null;
-    set_by_user_id: number;
-    created_at: string;
-    updated_at: string;
-}
-
-/** alliance_sharing: what our feed sends one partner. */
-export interface AllianceSharingRow {
-    id: string;
-    organization_id: string;
-    alliance_id: string | null;
-    partner_org_id: string;
-    send_advisories: boolean;
-    send_reports: boolean;
-    send_bulletins: boolean;
-    send_places: boolean;
-    report_words: IntelWord[];
-    ceiling: number;
-    state: SharingState;
-    inherited: boolean;
-    signed_by: number | null;
-    signed_at: string | null;
-    withdrawn_at: string | null;
-    created_at: string;
-    updated_at: string;
-}
-
-/** alliance_share_ledger: one record our feed sent a partner or withheld from it (append-only). */
-export interface AllianceShareLedgerRow {
-    id: number;
-    organization_id: string;
-    partner_org_id: string;
-    alliance_id: string | null;
-    api_key_id: string | null;
-    record_kind: ShareRecordKind;
-    record_id: string;
-    level: number;
-    outcome: ShareOutcome;
-    reason: ShareReason | null;
-    at: string;
-}
-
 /** alliance_terms: a term our org (the grantor and proposer) gives a partner. */
 export interface AllianceTermRow {
     id: string;
@@ -105,80 +51,4 @@ export interface AllianceTermRow {
     decided_at: string | null;
     dropped_by_org: string | null;
     dropped_at: string | null;
-}
-
-/** alliance_term_pages: a wiki page a wiki-pages term shares (the grantor's own). */
-export interface AllianceTermPageRow {
-    organization_id: string;
-    term_id: string;
-    page_id: string;
-    created_at: string;
-}
-
-/** alliance_term_stockrooms: a stockroom a kit term names (the grantor's own). */
-export interface AllianceTermStockroomRow {
-    organization_id: string;
-    term_id: string;
-    location_id: number;
-    created_at: string;
-}
-
-/** alliance_member_lines: the one sentence our members read about a partner. */
-export interface AllianceMemberLineRow {
-    organization_id: string;
-    partner_org_id: string;
-    alliance_id: string | null;
-    line: string;
-    set_by: number | null;
-    set_at: string;
-}
-
-/** diplomatic_conversation_claims: who answers a conversation. */
-export interface DiplomaticConversationClaimRow {
-    organization_id: string;
-    conversation_id: string;
-    claimed_by: number;
-    claimed_at: string;
-}
-
-/** diplomatic_reads: one member's last read of a conversation. */
-export interface DiplomaticReadRow {
-    organization_id: string;
-    conversation_id: string;
-    user_id: number;
-    read_at: string;
-}
-
-/** alliance_shared_certifications: one of our certificates allowed to show on an ally's guest seat. */
-export interface AllianceSharedCertificationRow {
-    organization_id: string;
-    certification_id: number;
-    created_at: string;
-}
-
-/** operation_guest_certifications: the host's pick, per operation, from an ally's allowed list. */
-export interface OperationGuestCertificationRow {
-    organization_id: string;
-    operation_id: string;
-    ally_org_id: string;
-    certification_id: number;
-    created_at: string;
-}
-
-/** alliance_partner_clients: a client of ours a dispatcher marked as flying for a partner. */
-export interface AlliancePartnerClientRow {
-    organization_id: string;
-    user_id: number;
-    partner_org_id: string;
-    marked_by: number | null;
-    marked_at: string;
-}
-
-/** trusted_intel_feeds: the scheduled pull's columns, as the pull reads them. */
-export interface FeedPullRow {
-    id: string;
-    organization_id: string;
-    pull_claimed_at: string | null;
-    last_pull_at: string | null;
-    last_pull_outcome: PullOutcome | null;
 }

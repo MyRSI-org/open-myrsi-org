@@ -69,7 +69,7 @@ describe('createPlace', () => {
     });
 
     it.each([
-        [{ name: '   ' }, /Give the place a name/],
+        [{ name: '   ' }, /Enter a name/],
         [{ name: 'x'.repeat(81) }, /80 characters/],
         [{ name: 'Bad\u0000name' }, /can't be saved/],
         [{ name: 'Two\nlines' }, /can't be saved/],
@@ -102,7 +102,7 @@ describe('createPlace', () => {
         seed('quartermaster_locations', [place(7, { name: 'Old Hangar', archived_at: T })]);
         const err = await places.createPlace(ORG, { name: 'Child', parentId: 7 }).catch(e => e);
         expect(err).not.toBeInstanceOf(SecurityDenial);
-        expect(err.message).toBe('Old Hangar is archived. Pick another parent.');
+        expect(err.message).toBe('Old Hangar is archived. Select another parent.');
         expect(h.db.writes()).toEqual([]);
     });
 
@@ -114,7 +114,7 @@ describe('createPlace', () => {
     });
 
     it.each([501, 502, 999])('refuses a pin to catalogue location %i (internal, hidden or missing)', async (pin) => {
-        await expect(places.createPlace(ORG, { name: 'Pinned', platformLocationId: pin })).rejects.toThrow('Pick a location from the list.');
+        await expect(places.createPlace(ORG, { name: 'Pinned', platformLocationId: pin })).rejects.toThrow('Select a location from the list.');
         expect(h.db.writes()).toEqual([]);
     });
 
@@ -170,12 +170,12 @@ describe('updatePlace', () => {
     });
 
     it('refuses a move that would make a loop (a place under its own child)', async () => {
-        await expect(places.updatePlace(ORG, { placeId: 1, parentId: 2 })).rejects.toThrow('That would put the place inside itself.');
+        await expect(places.updatePlace(ORG, { placeId: 1, parentId: 2 })).rejects.toThrow("A place can't be inside itself.");
         expect(h.db.writes()).toEqual([]);
     });
 
     it('refuses a move under an archived place', async () => {
-        await expect(places.updatePlace(ORG, { placeId: 1, parentId: 3 })).rejects.toThrow('Gone is archived. Pick another parent.');
+        await expect(places.updatePlace(ORG, { placeId: 1, parentId: 3 })).rejects.toThrow('Gone is archived. Select another parent.');
         expect(h.db.writes()).toEqual([]);
     });
 
@@ -194,7 +194,7 @@ describe('updatePlace', () => {
     });
 
     it('refuses a new pin to a hidden catalogue location', async () => {
-        await expect(places.updatePlace(ORG, { placeId: 1, platformLocationId: 502 })).rejects.toThrow('Pick a location from the list.');
+        await expect(places.updatePlace(ORG, { placeId: 1, platformLocationId: 502 })).rejects.toThrow('Select a location from the list.');
         expect(h.db.writes()).toEqual([]);
     });
 

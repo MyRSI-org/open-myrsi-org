@@ -19,7 +19,7 @@ import { parseOpChannelRead, removeOfferWords, removeOutcome, showsMake, showsRe
 
 type ReadState = { status: 'loading' } | { status: 'ok'; read: OpDiscordChannelRead } | { status: 'failed' };
 
-const READ_FAILED = 'MyRSI couldn\'t read the Discord channel just now.';
+const READ_FAILED = "Couldn't load the Discord channel";
 const TAP = 'min-h-[44px] inline-flex items-center';
 
 /**
@@ -100,9 +100,9 @@ export function OpChannelPeople({ operation, look = 'panel' }: {
     const members = people === null ? [] : people.userIds.flatMap((id) => { const u = memberById.get(id); return u ? [u] : []; });
     const unseen = people === null ? 0 : people.userIds.length - members.length;
     const body = people === null || channel.inChannel === null ? (
-        <p className="mt-2 text-[12.5px] text-mute" data-testid="op-channel-unseen">Discord isn&apos;t reporting right now.</p>
+        <p className="mt-2 text-[12.5px] text-mute" data-testid="op-channel-unseen">Discord unavailable</p>
     ) : channel.inChannel === 0 ? (
-        <p className="mt-2 text-[12.5px] text-mute" data-testid="op-channel-empty">Nobody in it</p>
+        <p className="mt-2 text-[12.5px] text-mute" data-testid="op-channel-empty">Empty</p>
     ) : (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="op-channel-members">
             {members.map((u) => (
@@ -117,7 +117,7 @@ export function OpChannelPeople({ operation, look = 'panel' }: {
     if (look === 'chip') {
         return (
             <Popover
-                label="On the Discord channel"
+                label="Discord channel"
                 placement="top-end"
                 className="w-[min(320px,calc(100vw-32px))]"
                 trigger={(p) => (
@@ -125,12 +125,12 @@ export function OpChannelPeople({ operation, look = 'panel' }: {
                         className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-ground px-3 text-[12px] font-semibold text-ink-2 hover:border-line-strong hover:text-ink max-md:min-h-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line">
                         <i className="fa-brands fa-discord text-[12px] text-dim" aria-hidden="true" />
                         Discord
-                        <span className="tabular-nums text-dim" data-testid="op-channel-count">· {channel.inChannel === null ? 'not reporting' : `${channel.inChannel} in it`}</span>
+                        <span className="tabular-nums text-dim" data-testid="op-channel-count">· {channel.inChannel === null ? 'unavailable' : `${channel.inChannel} connected`}</span>
                     </button>
                 )}
             >
                 <div className="flex flex-col p-1" data-testid="op-channel-people">
-                    <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">On the Discord channel</MonoLabel>
+                    <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">Discord channel</MonoLabel>
                     {body}
                     <OpenInDiscord href={channel.joinHref} />
                 </div>
@@ -140,7 +140,7 @@ export function OpChannelPeople({ operation, look = 'panel' }: {
     return (
         <Panel padding="md" data-testid="op-channel-people">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <MonoLabel as="h3" size="sm" tone="accent">On the Discord channel</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent">Discord channel</MonoLabel>
                 <MonoLabel size="xs" tone="faint" className="tabular-nums" data-testid="op-channel-count">
                     {channel.inChannel === null ? '-' : channel.inChannel}
                 </MonoLabel>
@@ -188,9 +188,9 @@ export function OpChannelLine({ operation }: { operation: HydratedOperation }) {
         return (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-line bg-ground px-3.5 py-1.5" data-testid="op-channel-line">
                 <i className="fa-brands fa-discord text-[12px] text-dim" aria-hidden="true" />
-                <span className="text-[12.5px] text-ink-2">The operation&apos;s Discord channel</span>
+                <span className="text-[12.5px] text-ink-2">Discord channel</span>
                 {channel.inChannel !== null && (
-                    <MonoLabel size="xs" tone="faint" className="tabular-nums">{`${channel.inChannel} in it`}</MonoLabel>
+                    <MonoLabel size="xs" tone="faint" className="tabular-nums">{`${channel.inChannel} connected`}</MonoLabel>
                 )}
                 <span className="flex-1" aria-hidden="true" />
                 <OpenInDiscord href={channel.joinHref} />
@@ -200,7 +200,7 @@ export function OpChannelLine({ operation }: { operation: HydratedOperation }) {
     if (!showsMake(state.read, mayManage)) return null;
     return (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-line bg-ground px-3.5 py-1.5" data-testid="op-channel-make">
-            <span className="text-[12.5px] text-ink-2">No Discord channel was made for this operation.</span>
+            <span className="text-[12.5px] text-ink-2">No Discord channel</span>
             <span className="flex-1" aria-hidden="true" />
             <ActionButton variant="ghost" size="sm" className={TAP} loading={busy} onClick={() => { void make(); }}>Retry</ActionButton>
             {refusal && <p role="alert" className="basis-full pb-1 text-[12px] text-risk" data-testid="op-channel-refusal">{refusal}</p>}
@@ -251,7 +251,7 @@ export function OpChannelRemoveOffer({ operation }: { operation: HydratedOperati
                 <p className="min-w-0 flex-1 text-[13px] text-ink-2" data-testid="op-channel-remove-words">{removeOfferWords(shown)}</p>
                 <ActionButton variant="danger" size="sm" className={TAP} loading={busy} onClick={() => { void remove(); }}>Remove</ActionButton>
             </div>
-            <p className="mt-1 text-[12px] text-mute">Removing it deletes the channel in Discord. It can&apos;t be undone.</p>
+            <p className="mt-1 text-[12px] text-mute">Permanently deletes the channel in Discord.</p>
             {refusal && <p role="alert" className="mt-1 text-[12px] text-risk" data-testid="op-channel-remove-refusal">{refusal}</p>}
         </Panel>
     );

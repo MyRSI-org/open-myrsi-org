@@ -54,8 +54,8 @@ describe('what is offered', () => {
             { kind: 'page', id: PAGE_TARGET, words: 'the standing orders' },
             { kind: 'unit', id: '42', words: 'the unit' },
         ]);
-        expect(conversionWords(3)).toBe('3 links here point at records. Convert them?');
-        expect(conversionWords(1)).toBe('1 link here points at a record. Convert it?');
+        expect(conversionWords(3)).toBe('3 links point to records. Convert them?');
+        expect(conversionWords(1)).toBe('1 link points to a record. Convert it?');
     });
 
     it('a conversion makes each one a link node with its words, and leaves the rest as they were', () => {
@@ -80,7 +80,7 @@ describe('in the page editor: offered, never automatic', () => {
     it('the offer counts the links; a save without Convert sends the web links unchanged', async () => {
         const onSave = vi.fn(async () => ({ id: PAGE.id, updatedAt: '2026-10-02T00:00:00.000Z' }));
         render(<WikiPageEditor page={PAGE} opened={OPENED} allPages={[]} onSave={onSave} onSaved={vi.fn()} onCancel={vi.fn()} />);
-        expect(await screen.findByText('3 links here point at records. Convert them?')).toBeInTheDocument();
+        expect(await screen.findByText('3 links point to records. Convert them?')).toBeInTheDocument();
         await act(async () => { fireEvent.click(screen.getByText('Save')); });
         const data = (onSave.mock.calls[0] as unknown as [string, Record<string, unknown>])[1];
         expect(sentLinks(data)).not.toContain('wikilink');
@@ -100,7 +100,7 @@ describe('in the page editor: offered, never automatic', () => {
 
     it('Not now keeps the web links and puts the offer away', async () => {
         render(<WikiPageEditor page={PAGE} opened={OPENED} allPages={[]} onSave={vi.fn()} onSaved={vi.fn()} onCancel={vi.fn()} />);
-        fireEvent.click(await screen.findByText('Not now'));
+        fireEvent.click(await screen.findByText('Dismiss'));
         expect(screen.queryByText(/point at records/)).toBeNull();
     });
 });

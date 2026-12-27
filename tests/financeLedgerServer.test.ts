@@ -273,11 +273,11 @@ describe('hand-written entries: category, and no operation link', () => {
     });
 
     it.each([
-        ['a deposit with an out-category', () => dep({ category: 'payout' }), 'Pick a category for money coming in.'],
-        ['a deposit marked CORRECTION', () => dep({ category: 'correction' }), 'Pick a category for money coming in.'],
-        ['a withdrawal with an in-category', () => wd({ category: 'op_earnings' }), 'Pick a category for money going out.'],
-        ['a withdrawal marked CORRECTION', () => wd({ category: 'correction' }), 'Pick a category for money going out.'],
-        ['an unknown category', () => dep({ category: 'loot' }), 'Pick a category for money coming in.'],
+        ['a deposit with an out-category', () => dep({ category: 'payout' }), 'Select an incoming category.'],
+        ['a deposit marked CORRECTION', () => dep({ category: 'correction' }), 'Select an incoming category.'],
+        ['a withdrawal with an in-category', () => wd({ category: 'op_earnings' }), 'Select an outgoing category.'],
+        ['a withdrawal marked CORRECTION', () => wd({ category: 'correction' }), 'Select an outgoing category.'],
+        ['an unknown category', () => dep({ category: 'loot' }), 'Select an incoming category.'],
     ])('%s is refused in words, nothing written', async (_l, run, words) => {
         await expect(run()).rejects.toThrow(words);
         expect(h.db.writes()).toEqual([]);

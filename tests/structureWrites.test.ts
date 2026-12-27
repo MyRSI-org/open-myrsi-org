@@ -582,6 +582,38 @@ describe('reorders — exactly the set, in one statement', () => {
         expect(e).toMatchObject({ clientCode: 'STALE_LIST' });
     });
 
+    it('a move made from an order somebody else has changed since is 409 STALE_LIST, and theirs stands', async () => {
+        const places = (table: string) => h.db.rows(table).filter((r) => r.organization_id === ORG).map((r) => [r.id, r.sort_order]);
+        await reorderRanks(ORG, [23, 21, 22]);
+        await reorderUnits(ORG, [33, 32], 31);
+        const [ranks, units] = [places('ranks'), places('units')];
+        const called = h.db.rpcs('structure_reorder').length;
+        for (const e of [await caught(reorderRanks(ORG, [22, 21, 23], [21, 22, 23])), await caught(reorderUnits(ORG, [32, 33], 31, [32, 33]))]) {
+            expect(e).toBeInstanceOf(RenderableDenial);
+            expect(e).toMatchObject({ clientCode: 'STALE_LIST', httpStatus: 409, auditEvent: 'structure.reorder.stale_refused' });
+            expect((e as Error).message).toBe(STRUCTURE_STALE_WORDS);
+        }
+        // A base that is not the set being ordered is no better.
+        expect(await caught(reorderRanks(ORG, [22, 21, 23], [23, 21]))).toMatchObject({ clientCode: 'STALE_LIST' });
+        expect(await caught(reorderRanks(ORG, [22, 21, 23], [23, 21, 29]))).toMatchObject({ clientCode: 'STALE_LIST' });
+        expect(h.db.rpcs('structure_reorder')).toHaveLength(called);
+        expect([places('ranks'), places('units')]).toEqual([ranks, units]);
+        // Made from the order as it is now, they go; an older page's, with no base, as before.
+        await reorderRanks(ORG, [22, 23, 21], [23, 21, 22]);
+        await reorderUnits(ORG, [32, 33], 31, [33, 32]);
+        await reorderRanks(ORG, [21, 22, 23]);
+        expect(h.db.rpcs('structure_reorder')).toHaveLength(called + 3);
+    });
+
+    it('rows never put in order share a place: tied ranks go by id, tied units in whichever order the browser\'s language gave them', async () => {
+        for (const r of [...h.db.rows('ranks'), ...h.db.rows('units')]) r.sort_order = r.id === 22 ? null : 0;
+        expect(await caught(reorderRanks(ORG, [23, 21, 22], [22, 21, 23]))).toMatchObject({ clientCode: 'STALE_LIST' });
+        await reorderRanks(ORG, [23, 21, 22], [21, 22, 23]);
+        await reorderUnits(ORG, [33, 32], 31, [33, 32]);
+        for (const r of h.db.rows('units')) r.sort_order = 0;
+        await reorderUnits(ORG, [33, 32], 31, [32, 33]);
+    });
+
     it('a malformed list is refused in words before the function is called', async () => {
         // Plain words, never a label and a colon: `Ranks: ...` reads as one of our own names and answers the generic words.
         const cases: Array<[unknown, string]> = [
@@ -756,6 +788,15 @@ describe('the structure subset — a failed read is unavailable, never empty', (
         expect(s.ranks).toEqual({ state: 'unavailable' });
         expect(s.positions).toEqual({ state: 'unavailable' });
         expect(s.unassigned).toEqual({ state: 'unavailable' });
+    });
+
+    it('each whole list is one statement, its count on the page (a save reads this chart again: it was two, one after the other)', async () => {
+        h.db.calls.length = 0;
+        const s = await getStructure(ORG, { permissions: ['admin:config:clearance', 'intel:manage'] });
+        expect([s.units.state, s.ranks.state, s.positions.state, s.classification?.state]).toEqual(['ok', 'ok', 'ok', 'ok']);
+        const statements = (table: string) => h.db.calls.filter((c) => c.table === table).length;
+        expect(Object.fromEntries(['units', 'ranks', 'personnel_positions', 'position_requirements', 'security_clearances', 'users'].map((t) => [t, statements(t)])))
+            .toEqual({ units: 1, ranks: 1, personnel_positions: 1, position_requirements: 1, security_clearances: 1, users: 1 });
     });
 
     it('the requirements read failing takes the positions block only', async () => {

@@ -168,7 +168,7 @@ export function lostChannelWords(views: readonly RouteView[]): { title: string; 
     const title = channels === 1
         ? `The channel for ${joinWords(routes.map((r) => r.toLowerCase()))} isn’t in the bot’s list`
         : `${grouped(channels)} channels aren’t in the bot’s list`;
-    const what = channels === 1 ? 'It was deleted, or the bot lost access to it.' : 'They were deleted, or the bot lost access to them.';
+    const what = 'Deleted, or the bot lost access.';
     return {
         title,
         body: `${what} ${joinWords(silenced)} ${one ? 'isn’t' : 'aren’t'} being posted to Discord until ${one ? 'it points' : 'they point'} at a channel that works; the app still tells the people who act on ${one ? 'it' : 'them'}.`,
@@ -192,14 +192,14 @@ const channelsWord = (n: number): string => (n === 1 ? 'channel' : 'channels');
 /** Discord: the bot's answer, the routes it can and cannot post to. */
 export function discordHealth(result: ListGuildChannelsResult, cfg: Partial<DiscordConfig>): Health {
     if (botNotSetUp(result)) {
-        return { word: 'Not set up', line: `No bot in your server yet. An admin connects one in ${PORTAL_WORDS}.`, fix: 'portal' };
+        return { word: 'Not set up', line: `No bot in your server. An admin connects one in ${PORTAL_WORDS}.`, fix: 'portal' };
     }
     if (result.error !== null) return { word: 'Unavailable', line: result.error };
     const views = routeViews(cfg, result);
     const saved = new Set(views.filter((v) => v.own !== '').map((v) => v.own));
     const lost = new Set(missingRoutes(views).map((v) => v.own));
     const where = result.guildName ? `Connected to ${result.guildName}` : 'Connected';
-    if (saved.size === 0) return { word: 'Healthy', line: `${where}. Nothing posts to a channel yet.` };
+    if (saved.size === 0) return { word: 'Healthy', line: `${where}. No channels set.` };
     const reachable = saved.size - lost.size;
     const counted = `${grouped(reachable)} of ${grouped(saved.size)} ${channelsWord(saved.size)} reachable`;
     if (lost.size === 0) return { word: 'Healthy', line: `${where} · ${counted}.` };
@@ -224,8 +224,8 @@ export function radioHealth(read: VoiceRead): Health {
     const set = voiceCarriers(read).filter((c) => c.read.configured);
     if (set.length === 0) {
         // The org set Star Comms up and switched its module off: its own choice, said as such — never "no voice server".
-        if (read.starCommsOff === true) return { word: 'Off', line: 'Star Comms is set up, but its module is switched off in Modules. There is no LiveKit server.' };
-        return { word: 'Not set up', line: `No voice server yet: nobody can join a voice net until an admin sets one up in ${PORTAL_WORDS}.`, fix: 'portal' };
+        if (read.starCommsOff === true) return { word: 'Off', line: 'Star Comms is set up but its module is off. No LiveKit server.' };
+        return { word: 'Not set up', line: `No voice server, so voice nets are unavailable. An admin sets one up in ${PORTAL_WORDS}.`, fix: 'portal' };
     }
     const down: string[] = [];
     const up: string[] = [];
@@ -240,17 +240,17 @@ export function radioHealth(read: VoiceRead): Health {
 
 /** AI: from the org's config (no live check): whether the org's own key is saved, and the AI page's own switch. */
 export function aiHealth(fact: 'own_key' | 'not_set_up', enabled: boolean): Health {
-    if (fact === 'not_set_up') return { word: 'Not set up', line: `No AI key. An admin adds one in ${PORTAL_WORDS}.`, fix: 'portal' };
+    if (fact === 'not_set_up') return { word: 'Not set up', line: `No API key. An admin adds one in ${PORTAL_WORDS}.`, fix: 'portal' };
     return enabled
-        ? { word: 'Active', line: 'Your own key, billed to you. AI features are on.' }
-        : { word: 'Off', line: 'Your own key is saved. AI features are switched off on the AI page.' };
+        ? { word: 'Active', line: 'API key saved. AI features on.' }
+        : { word: 'Off', line: 'API key saved. AI features off.' };
 }
 
 /** Intel feeds: how many the org trusts. */
 export function intelHealth(feeds: number): Health {
     return feeds > 0
         ? { word: 'Trusted', line: `${grouped(feeds)} trusted ${feeds === 1 ? 'feed' : 'feeds'}.` }
-        : { word: 'Not set up', line: 'No feeds trusted yet.' };
+        : { word: 'Not set up', line: 'No trusted feeds' };
 }
 
 // ── The portal rail ──────────────────────────────────────────────
@@ -275,7 +275,7 @@ export const SERVICE_NAME: Readonly<Record<ServiceKey, string>> = Object.freeze(
 export function discordPortalLine(check: LiveCheck<ListGuildChannelsResult>): string | null {
     if (check.status !== 'ok') return check.status === 'error' ? 'Couldn’t check the bot.' : null;
     if (botNotSetUp(check.data)) return 'Not connected';
-    if (check.data.error !== null) return 'Set, but the bot didn’t answer';
+    if (check.data.error !== null) return 'Set, no answer from the bot';
     return check.data.guildName ? `Connected to ${check.data.guildName}` : 'Connected';
 }
 
@@ -319,11 +319,11 @@ export function mappedCount(roles: readonly DiscordRole[], rankMappings: Record<
  * same refusals as assigning a set by hand).
  */
 export function mappingRefusal(words: string): string {
-    if (/higher privileges than your own/i.test(words)) return 'You can’t map a Discord role to a permission set above your own.';
-    if (/only Admins can assign the Admin role/i.test(words)) return 'Only someone on the Admin set can hand out the Admin set.';
-    if (/missing admin:user:update_role/i.test(words)) return 'Mapping a permission set needs admin:user:update_role.';
+    if (/higher privileges than your own/i.test(words)) return 'You can’t map a role to a permission set above your own.';
+    if (/only Admins can assign the Admin role/i.test(words)) return 'Only Admins can grant the Admin set.';
+    if (/missing admin:user:update_role/i.test(words)) return 'Requires admin:user:update_role.';
     // The server's refusal of a write that would take a stored set away (a card that predates another admin's set
     // mapping, api/actions/admin.ts admin:update_rank_mapping); the refresh after it shows the set.
-    if (/hands out a permission set/i.test(words)) return 'This role hands out a permission set now, so changing it needs admin:user:update_role.';
+    if (/hands out a permission set/i.test(words)) return 'This role grants a permission set. Changing it requires admin:user:update_role.';
     return words;
 }

@@ -15,7 +15,7 @@ import { profilePatchPayload, profileRefusal } from '../hooks/useProfileActions'
 //     transport's "(ref: …)";
 //   - over-length and a bad callsign are refused in words before any request, and the typed
 //     value is never cut short;
-//   - "See it as others do" draws only what a peer receives: never a hidden field's stored words,
+//   - "Preview" draws only what a peer receives: never a hidden field's stored words,
 //     never the offset while its switch is off.
 // The RPC is the dispatcher boundary (`rpcAction`), so what is asserted is the payload the server
 // would receive.
@@ -108,7 +108,7 @@ describe('each field saves only its own key (a PATCH), with no Save', () => {
 
     it('Enter on a line sends it at once', async () => {
         renderTab(ownOf());
-        const input = card('intro').getByLabelText('About you');
+        const input = card('intro').getByLabelText('About');
         typeInto(input, 'I fly salvage.');
         await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
         expect(lastPayload()).toStrictEqual({ intro: 'I fly salvage.' });
@@ -127,7 +127,7 @@ describe('each field saves only its own key (a PATCH), with no Save', () => {
 
     it('an emptied field is cleared with null, and "Remove" clears the callsign', async () => {
         renderTab(ownOf({ callsign: 'Magpie', intro: 'Hello there.' }));
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, '   ');
         await leave(intro);
         expect(lastPayload()).toStrictEqual({ intro: null });
@@ -287,7 +287,7 @@ describe('refused in words before any request; never cut short', () => {
 
     it('161 characters of intro and 41 of note are refused with their counts, and kept', async () => {
         renderTab(ownOf());
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'x'.repeat(161));
         expect(intro).toHaveValue('x'.repeat(161));
         expect(card('intro').getByRole('alert')).toHaveTextContent('161 of 160 characters.');
@@ -305,11 +305,11 @@ describe('refused in words before any request; never cut short', () => {
     });
 });
 
-describe('"See it as others do" draws only what a peer receives', () => {
+describe('"Preview" draws only what a peer receives', () => {
     it('a hidden intro and a hidden offset stay out of the preview; shown ones appear', async () => {
         const { rerender, onSaved } = renderTab(ownOf({ callsign: 'Magpie', intro: 'secret words', intro_shown: false, tz_shown: false }));
-        fireEvent.click(screen.getByRole('button', { name: 'See it as others do' }));
-        expect(screen.getByRole('button', { name: 'See it as others do' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+        expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true');
         const preview = screen.getByTestId('member-profile');
         expect(preview).not.toHaveTextContent('secret words');
         expect(preview).not.toHaveTextContent(/UTC/);
@@ -346,7 +346,7 @@ describe('the org half and the way to Settings', () => {
         const onOpenSettings = vi.fn();
         renderTab(ownOf({}, null), { onOpenSettings });
         // One sentence, not a sentence and then a second control that says it again.
-        expect(card('tz').getByTestId('profile-tz-missing')).toHaveTextContent(/^Set your app timezone in Settings\.$/);
+        expect(card('tz').getByTestId('profile-tz-missing')).toHaveTextContent(/^Change your time zone in Settings\.$/);
         expect(card('tz').queryByRole('button', { name: /open settings/i })).toBeNull();
         fireEvent.click(card('tz').getByRole('button', { name: 'Settings' }));
         expect(onOpenSettings).toHaveBeenCalledTimes(1);
@@ -363,7 +363,7 @@ describe('the org half and the way to Settings', () => {
 describe('the self profile that did not load', () => {
     it('says so and retries through the record refetch — never an empty editor', () => {
         const { onSaved } = renderTab(null);
-        expect(screen.getByTestId('profile-unavailable')).toHaveTextContent("Couldn't read this section.");
+        expect(screen.getByTestId('profile-unavailable')).toHaveTextContent("Couldn't load section");
         expect(screen.queryByTestId('profile-editor')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(onSaved).toHaveBeenCalledTimes(1);
@@ -410,12 +410,12 @@ describe('Languages and craft', () => {
 
     it('others see them only while shown', () => {
         const v = renderTab(ownOf({ languages: ['English', 'German'], craft: 'Salvage pilot' }));
-        fireEvent.click(screen.getByRole('button', { name: 'See it as others do' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
         expect(screen.queryByTestId('profile-languages')).toBeNull();
         expect(screen.queryByTestId('profile-craft')).toBeNull();
         v.unmount();
         renderTab(ownOf({ languages: ['English', 'German'], languages_shown: true, craft: 'Salvage pilot', craft_shown: true }));
-        fireEvent.click(screen.getByRole('button', { name: 'See it as others do' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
         expect(within(screen.getByTestId('profile-languages')).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['English', 'German']);
         expect(screen.getByTestId('profile-craft')).toHaveTextContent('Salvage pilot');
     });
@@ -462,7 +462,7 @@ describe('a save landing while the box holds words refused here (browser schedul
         const write = pending();
         renderTab(ownOf());
         await tick();
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'Hello');
         await tick();
         fireEvent.blur(intro);
@@ -480,7 +480,7 @@ describe('a save landing while the box holds words refused here (browser schedul
         const write = pending();
         const { rerender } = renderTab(ownOf());
         await tick();
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'Hello');
         await tick();
         fireEvent.blur(intro);
@@ -518,7 +518,7 @@ describe('one profile write at a time', () => {
         let settle: (v: unknown) => void = () => {};
         h.rpcAction.mockImplementationOnce(() => new Promise((resolve) => { settle = resolve; }));
         renderTab(ownOf());
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'I fly salvage.');
         await leave(intro);
         await act(async () => { fireEvent.click(card('intro').getByRole('switch', { name: 'Show on my profile' })); });
@@ -566,7 +566,7 @@ describe('a record read landing between two chained writes', () => {
         const w1 = held();
         const w2 = held();
         render(<RereadHarness initial={ownOf()} />);
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'I fly salvage.');
         await leave(intro);
         await act(async () => { fireEvent.click(card('intro').getByRole('switch', { name: 'Show on my profile' })); });
@@ -601,7 +601,7 @@ describe('a record read landing between two chained writes', () => {
         const cs = card('callsign').getByLabelText('Callsign');
         typeInto(cs, 'Magpie');
         await leave(cs);
-        const intro = card('intro').getByLabelText('About you');
+        const intro = card('intro').getByLabelText('About');
         typeInto(intro, 'I fly salvage.');
         await leave(intro);
         await act(async () => { w1.settle(ownOf({ callsign: 'Magpie' })); });
@@ -627,7 +627,7 @@ describe('a read started before a save and landing after it (the record source n
 
     it('never puts the old words back: each save holds until the read it asked for lands, and a later read shows', async () => {
         render(<NumberedHarness initial={ownOf()} />);
-        const intro = card('intro').getByLabelText('About you') as HTMLInputElement;
+        const intro = card('intro').getByLabelText('About') as HTMLInputElement;
         h.rpcAction.mockResolvedValueOnce(ownOf({ intro: 'I fly salvage.' }));
         typeInto(intro, 'I fly salvage.');
         await leave(intro);

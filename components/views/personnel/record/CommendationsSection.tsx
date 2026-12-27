@@ -34,7 +34,7 @@ export default function CommendationsSection({ rows, prefs, loading, enterIndex 
             enterIndex={enterIndex}
         >
             {sorted.length === 0 ? (
-                <EmptyLine>None yet.</EmptyLine>
+                <EmptyLine>None</EmptyLine>
             ) : (
                 <ul className="grid grid-cols-1 @2xl/record:grid-cols-2 gap-x-8 gap-y-4" aria-label="Citations">
                     {sorted.map((c) => (

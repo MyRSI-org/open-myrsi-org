@@ -121,8 +121,8 @@ describe('starting a change from Settings', () => {
         expect(within(card).getByText('@MiraVaunt')).toBeInTheDocument();
         fireEvent.click(within(card).getByRole('button', { name: 'Change' }));
         // The two true lines ride with the field (never "you will be logged out").
-        expect(card).toHaveTextContent('Until you verify, your current handle stays.');
-        expect(card).toHaveTextContent('Once verified, the new handle shows everywhere, past records included.');
+        expect(card).toHaveTextContent('Your current handle stays until you verify the new one.');
+        expect(card).toHaveTextContent('The new handle replaces the old one everywhere, past records included.');
         expect(screen.queryByText(/logged out/)).toBeNull();
         const input = within(card).getByLabelText('New handle');
         // Continue waits for a handle that is new.
@@ -177,7 +177,7 @@ describe('a member with no handle', () => {
         render(<SettingsTab standalone />);
         const card = handleCard();
         const none = within(card).getByTestId('settings-handle-none');
-        expect(none).toHaveTextContent('No handle yet');
+        expect(none).toHaveTextContent('No handle');
         // Plain words, not a monospaced handle.
         expect(none.className).not.toMatch(/font-mono/);
         expect(within(card).queryByText('@')).toBeNull();
@@ -192,9 +192,9 @@ describe('a member with no handle', () => {
         const card = handleCard();
         fireEvent.click(within(card).getByRole('button', { name: 'Add' }));
         expect(within(card).queryByLabelText('New handle')).toBeNull();
-        const input = within(card).getByLabelText('Your RSI handle');
-        expect(card).not.toHaveTextContent('Until you verify, your current handle stays.');
-        expect(card).toHaveTextContent('Once verified, the new handle shows everywhere, past records included.');
+        const input = within(card).getByLabelText('RSI handle');
+        expect(card).not.toHaveTextContent('Your current handle stays until you verify the new one.');
+        expect(card).toHaveTextContent('The new handle replaces the old one everywhere, past records included.');
         fireEvent.change(input, { target: { value: ' MiraV ' } });
         await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Continue' })); });
         expect(h.initiateRsiHandleUpdate).toHaveBeenCalledWith('MiraV');
@@ -211,7 +211,7 @@ describe('a member with no handle', () => {
     it('a handle of spaces is no handle', () => {
         h.currentUser = viewer({ rsiHandle: '   ' });
         render(<SettingsTab standalone />);
-        expect(within(handleCard()).getByText('No handle yet')).toBeInTheDocument();
+        expect(within(handleCard()).getByText('No handle')).toBeInTheDocument();
     });
 
     it('a member WITH a handle keeps today\'s card', () => {

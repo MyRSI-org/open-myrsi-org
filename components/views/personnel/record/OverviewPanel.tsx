@@ -77,7 +77,7 @@ function AwardsGlance({ record, prefs, onOpen, enterIndex }: { record: Personnel
             ) : undefined}
         >
             {count === 0 ? (
-                <EmptyLine>None yet.</EmptyLine>
+                <EmptyLine>None</EmptyLine>
             ) : (
                 <div className="flex flex-col gap-4">
                     {latest && (
@@ -143,7 +143,7 @@ function LatestService({ history, more, prefs, openers, shown, serviceCount, onO
             ) : undefined}
         >
             {rows.length === 0 && !failed && withheld === 0 ? (
-                <EmptyLine>Nothing on record yet.</EmptyLine>
+                <EmptyLine>No entries</EmptyLine>
             ) : rows.length > 0 && (
                 <Timeline label="Latest service entries">
                     {rows.map((r) => <HistoryEntry key={r.key} row={r} prefs={prefs} openers={openers} />)}
@@ -154,7 +154,7 @@ function LatestService({ history, more, prefs, openers, shown, serviceCount, onO
                     withheld={withheld}
                     total={withheld}
                     what="entries"
-                    reasons={[{ count: withheld, mechanism: 'Outside your access', how: REQUESTS_WITHHELD_HOW }]}
+                    reasons={[{ count: withheld, mechanism: 'No access.', how: REQUESTS_WITHHELD_HOW }]}
                 />
             )}
             {failed && (
@@ -197,7 +197,7 @@ function PostsHeld({ record, prefs, enterIndex, openers, govRead }: { record: Pe
     return (
         <RecordSection id="record-posts" title="Posts held" owner="people" count={seatsReading ? undefined : posts.length + seats.length} enterIndex={enterIndex}>
             {posts.length === 0 && seats.length === 0 && !rankName && !seatsFailed ? (
-                seatsReading ? <span className="block h-5" aria-busy="true" data-testid="posts-gov-reading" /> : <EmptyLine>None yet.</EmptyLine>
+                seatsReading ? <span className="block h-5" aria-busy="true" data-testid="posts-gov-reading" /> : <EmptyLine>None</EmptyLine>
             ) : (
                 <ul className="flex flex-col gap-2.5">
                     {posts.map((p) => {
@@ -237,7 +237,7 @@ function PostsHeld({ record, prefs, enterIndex, openers, govRead }: { record: Pe
                     ))}
                     {seatsFailed && (
                         <li className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="posts-gov-unavailable">
-                            <span>{"Government posts couldn't be read."}</span>
+                            <span>{"Couldn't load offices held"}</span>
                             <ActionButton variant="link" size="sm" onClick={() => { void govRead.reload(); }}>{TRY_AGAIN}</ActionButton>
                         </li>
                     )}

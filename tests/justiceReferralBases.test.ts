@@ -276,7 +276,7 @@ describe('seat: a live seat with a power, never a title-only seat', () => {
         expect(on.kinds).toEqual(['order_or_election', 'office_removal']);
         const party = await previewCase(ORG, member(M.filer), { basis: 'party', targetUserId: M.accused }, new Date(NOW));
         expect(party).toMatchObject({ kind: 'member_dispute', kinds: ['member_dispute'], benchSize: 3, eligibleCount: 5, refusal: null,
-            forecast: '5 judges can sit; a bench of 3 will be drawn at random.' });
+            forecast: '5 judges eligible. 3 drawn at random.' });
         nothingWritten();
     });
 

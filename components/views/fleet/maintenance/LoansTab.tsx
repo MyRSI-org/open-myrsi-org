@@ -25,7 +25,7 @@ import SectionHead from '../../../shared/ui/surface/SectionHead';
 type Dialog = { kind: 'return' | 'extend' | 'name'; row: { hull: FleetHull; loan: FleetLoanView } };
 type ReturnedRow = Extract<FleetLoansView['returned'], { status: 'ok' }>['rows'][number];
 
-const OUTCOME_WORD: Readonly<Record<string, string>> = { as_left: 'As it left', needs_work: 'Needs work', did_not: 'Did not come back', retired: 'Retired' };
+const OUTCOME_WORD: Readonly<Record<string, string>> = { as_left: 'As it left', needs_work: 'Needs work', did_not: 'Not returned', retired: 'Retired' };
 
 export default function LoansTab({ shell }: { shell: FleetShellApi }) {
     const read = useFleetRead('fleet_loans', landLoans);
@@ -44,8 +44,8 @@ export default function LoansTab({ shell }: { shell: FleetShellApi }) {
         return res !== null;
     };
 
-    if (read.state.status === 'loading') return <BlockSkeleton rows={5} label="Loading the loans" />;
-    if (!view) return <Unavailable what="the loans" onRetry={read.reload} />;
+    if (read.state.status === 'loading') return <BlockSkeleton rows={5} label="Loading loans" />;
+    if (!view) return <Unavailable what="loans" onRetry={read.reload} />;
 
     const tends = shell.has('fleet:manage_own');
     return (
@@ -72,7 +72,7 @@ function OpenLoans({ view, tends, busy, run, onDialog, onOpen, onRetry }: {
         return (
             <section aria-labelledby="loans-open-head">
                 <SectionHead rule title="On loan" id="loans-open-head" />
-                <Unavailable what="the loans out" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="loans out" onRetry={onRetry} className="mt-3" />
             </section>
         );
     }
@@ -80,7 +80,7 @@ function OpenLoans({ view, tends, busy, run, onDialog, onOpen, onRetry }: {
     return (
         <section aria-labelledby="loans-open-head" data-testid="loans-open">
             <SectionHead rule title="On loan" id="loans-open-head" />
-            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute" data-testid="loans-none">Nothing is out on loan.</p> : (
+            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute" data-testid="loans-none">No active loans</p> : (
                 <ul ref={headRef} tabIndex={-1} className="mt-3 flex flex-col gap-3 outline-hidden" aria-label={paged.pages > 1 ? `Loans out, page ${paged.page} of ${paged.pages}` : 'Loans out'}>
                     {paged.rows.map((r) => (
                         <li key={r.loan.id} className="sf-enter">
@@ -92,7 +92,7 @@ function OpenLoans({ view, tends, busy, run, onDialog, onOpen, onRetry }: {
             )}
             {withheld > 0 && (
                 <p className="mt-3 text-[12.5px] text-mute" data-testid="loans-withheld">
-                    {withheld === 1 ? '1 more loan is on a hull you can’t open.' : `${withheld} more loans are on hulls you can’t open.`}
+                    {withheld === 1 ? '1 more on a hidden hull' : `${withheld} more on hidden hulls`}
                 </p>
             )}
             {paged.total > PAGE_SIZES[0] && (
@@ -113,7 +113,7 @@ function ReturnedLoans({ view, onOpen, onRetry }: { view: FleetLoansView; onOpen
         return (
             <section aria-labelledby="loans-back-head">
                 <SectionHead rule title="Returned in the last 30 days" id="loans-back-head" />
-                <Unavailable what="the loans returned" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="loans returned" onRetry={onRetry} className="mt-3" />
             </section>
         );
     }
@@ -121,7 +121,7 @@ function ReturnedLoans({ view, onOpen, onRetry }: { view: FleetLoansView; onOpen
     return (
         <section aria-labelledby="loans-back-head" data-testid="loans-returned">
             <SectionHead rule title="Returned in the last 30 days" id="loans-back-head" />
-            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute">None came back in the last 30 days.</p> : (
+            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute">No returns</p> : (
                 <ul ref={headRef} tabIndex={-1} className="mt-2 flex flex-col outline-hidden" aria-label="Loans returned">
                     {paged.rows.map((r) => (
                         <li key={r.loan.id} className="sf-enter flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line-2 py-2.5 last:border-b-0" data-testid={`returned-${r.loan.id}`}>
@@ -136,7 +136,7 @@ function ReturnedLoans({ view, onOpen, onRetry }: { view: FleetLoansView; onOpen
                 </ul>
             )}
             {withheld > 0 && (
-                <p className="mt-3 text-[12.5px] text-mute">{withheld === 1 ? '1 more came back to a hull you can’t open.' : `${withheld} more came back to hulls you can’t open.`}</p>
+                <p className="mt-3 text-[12.5px] text-mute">{withheld === 1 ? '1 more on a hidden hull' : `${withheld} more on hidden hulls`}</p>
             )}
             {paged.total > PAGE_SIZES[0] && (
                 <Pager page={paged.page} pages={paged.pages} total={paged.total} noun="loans" nounOne="loan" onPage={(n) => withViewTransition(() => paged.setPage(n))}

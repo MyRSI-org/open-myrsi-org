@@ -347,6 +347,8 @@ import { consoleActions, CONSOLE_ACTION_NAMES } from './actions/console.js';
 import { upkeepActions, UPKEEP_ACTION_NAMES } from './actions/upkeep.js';
 import { claimsWithNoAdmin } from '../lib/noAdmin.js';
 import { connectionKeyActions, CONNECTION_KEY_ACTION_NAMES } from './actions/connectionKeys.js';
+import { myrsiLinkActions, MYRSI_LINK_ACTION_NAMES } from './actions/myrsiLink.js';
+import { orgImportActions, ORG_IMPORT_ACTION_NAMES } from './actions/orgImport.js';
 import { savedKeyActions, SAVED_KEY_ACTION_NAMES } from './actions/savedKeys.js';
 import { openActions, OPEN_ACTION_NAMES } from './actions/open.js';
 import { officeGrantActions } from './actions/officeGrants.js';
@@ -796,6 +798,8 @@ export const CLIENT_DENIED_ACTIONS: ReadonlySet<string> = new Set([
     ...CONSOLE_ACTION_NAMES,
     ...UPKEEP_ACTION_NAMES,
     ...CONNECTION_KEY_ACTION_NAMES,
+    ...MYRSI_LINK_ACTION_NAMES,
+    ...ORG_IMPORT_ACTION_NAMES,
     ...SAVED_KEY_ACTION_NAMES,
     // This edition's own (api/actions/open.ts): the lists of the game and the notes of the upgrade.
     ...OPEN_ACTION_NAMES,
@@ -1974,6 +1978,16 @@ export const fullPermissionMap: Record<string, string> = {
     'alliance:forget_partner': 'alliance:sign',
     'alliance:save_card': 'alliance:manage',
     'alliance:sync_partner': 'alliance:manage',
+    // Orgs on myrsi.org (lib/myrsiAlly)
+    'alliance:find_orgs': 'alliance:sign',
+    'alliance:ask_org': 'alliance:sign',
+    'alliance:answer_org': 'alliance:sign',
+    'alliance:resume_org': 'alliance:sign',
+    'alliance:resume_orgs': 'alliance:sign',
+    'alliance:say_to_org': 'alliance:manage',
+    'alliance:read_messages': 'alliance:manage',
+    'alliance:add_ally_note': 'alliance:manage',
+    'alliance:drop_ally_note': 'alliance:manage',
     // A partner's operation: one's own answer is any member's who may see it. Yes or no for the org takes operations:manage
     // or alliance:manage besides, which lib/link/guest.ts asks for.
     'alliance:accept_operation': 'operations:view',
@@ -2091,6 +2105,19 @@ export const fullPermissionMap: Record<string, string> = {
     'admin:sign_everyone_out': 'admin:config:roles',
     'admin:drifted_accounts': 'admin:config:roles',
     'admin:repair_balance': 'admin:config:roles',
+    // The Admin role is asked for again in lib/orgImport/run.ts.
+    'admin:import_state': 'admin:config:roles',
+    'admin:import_part': 'admin:config:roles',
+    'admin:import_check': 'admin:config:roles',
+    'admin:import_run': 'admin:config:roles',
+    'admin:import_start_over': 'admin:config:roles',
+    'admin:import_close': 'admin:config:roles',
+    // The Admin role is asked for again in lib/myrsiLink/index.ts.
+    'admin:myrsi_link': 'admin:config:roles',
+    'admin:connect_myrsi': 'admin:config:roles',
+    'admin:switch_myrsi': 'admin:config:roles',
+    'admin:send_myrsi': 'admin:config:roles',
+    'admin:disconnect_myrsi': 'admin:config:roles',
     // The Admin role is asked for again in lib/connectionKeys.ts.
     'admin:connection_keys': 'admin:config:roles',
     'admin:save_connection_keys': 'admin:config:roles',
@@ -2163,6 +2190,8 @@ export const actions: Record<string, ActionHandler> = {
     ...consoleActions,
     ...upkeepActions,
     ...connectionKeyActions,
+    ...myrsiLinkActions,
+    ...orgImportActions,
     ...savedKeyActions,
     ...openActions,
     ...officeGrantActions,

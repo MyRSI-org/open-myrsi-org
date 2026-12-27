@@ -152,9 +152,9 @@ const QM_CATALOG_CATEGORIES: readonly QmCatalogCategory[] = ['weapon', 'armor', 
 /** A kit item's name, landed once: required, trimmed, at most QM_ITEM_NAME_MAX characters, refused in words (400) otherwise. */
 function itemNameOf(raw: unknown): string {
     const name = typeof raw === 'string' ? raw.trim() : '';
-    if (!name) throw refusedDenial('Name the item.', { auditEvent: 'quartermaster.catalog.name_refused', httpStatus: 400, clientCode: 'ITEM_NAME' });
+    if (!name) throw refusedDenial('Enter a name.', { auditEvent: 'quartermaster.catalog.name_refused', httpStatus: 400, clientCode: 'ITEM_NAME' });
     if (name.length > QM_ITEM_NAME_MAX) {
-        throw refusedDenial(`An item's name is ${QM_ITEM_NAME_MAX} characters at most.`, { auditEvent: 'quartermaster.catalog.name_refused', httpStatus: 400, clientCode: 'ITEM_NAME' });
+        throw refusedDenial(`The name can be ${QM_ITEM_NAME_MAX} characters at most.`, { auditEvent: 'quartermaster.catalog.name_refused', httpStatus: 400, clientCode: 'ITEM_NAME' });
     }
     return name;
 }
@@ -165,7 +165,7 @@ export async function createCatalogItem(organizationId: string, input: CatalogIn
     // below, and the org is the session's. Refused in words before anything is written.
     const name = itemNameOf(input.name);
     if (!(QM_CATALOG_CATEGORIES as readonly unknown[]).includes(input.category)) {
-        throw refusedDenial('Choose a category.', { auditEvent: 'quartermaster.catalog.category_refused', httpStatus: 400, clientCode: 'ITEM_CATEGORY' });
+        throw refusedDenial('Select a category.', { auditEvent: 'quartermaster.catalog.category_refused', httpStatus: 400, clientCode: 'ITEM_CATEGORY' });
     }
     const { data, error } = await supabase.from('quartermaster_catalog')
         .insert({
@@ -865,9 +865,9 @@ interface InventoryIdentity {
 }
 
 /** Said when another write of the same line held it past the wait. Nothing was written. */
-export const LINE_BUSY_WORDS = 'That line is being changed just now. Try again.';
+export const LINE_BUSY_WORDS = 'Another change is saving. Try again.';
 /** Said when the turn could not be asked for at all (the lease could not be read). Nothing was written. */
-export const LINE_UNCHECKED_WORDS = 'That stock could not be saved just now. Try again.';
+export const LINE_UNCHECKED_WORDS = 'Stock not saved. Try again.';
 
 /**
  * The app's writers that look for a live line of an identity (item, place, condition) and then write one (Add stock, a
@@ -1116,7 +1116,7 @@ function lineNotesOf(raw: unknown): string | null | undefined {
     if (typeof raw !== 'string') throw refusedDenial('Notes are text.', { auditEvent: 'quartermaster.inventory.notes_refused', httpStatus: 400, clientCode: 'LINE_NOTES' });
     const notes = raw.trim();
     if (notes.length > QM_LINE_NOTES_MAX) {
-        throw refusedDenial(`Notes are ${QM_LINE_NOTES_MAX} characters at most.`, { auditEvent: 'quartermaster.inventory.notes_refused', httpStatus: 400, clientCode: 'LINE_NOTES' });
+        throw refusedDenial(`The notes can be ${QM_LINE_NOTES_MAX} characters at most.`, { auditEvent: 'quartermaster.inventory.notes_refused', httpStatus: 400, clientCode: 'LINE_NOTES' });
     }
     return notes || null;
 }
@@ -1152,7 +1152,7 @@ export async function updateInventoryItem(organizationId: string, input: UpdateI
             if (typed) throw refusedDenial("A catalogue item's line takes the item's name.", { auditEvent: 'quartermaster.inventory.name_refused', httpStatus: 400, clientCode: 'LINE_NAME' });
             customName = undefined;
         } else {
-            if (!typed) throw refusedDenial('Name the line.', { auditEvent: 'quartermaster.inventory.name_refused', httpStatus: 400, clientCode: 'LINE_NAME' });
+            if (!typed) throw refusedDenial('Enter a name.', { auditEvent: 'quartermaster.inventory.name_refused', httpStatus: 400, clientCode: 'LINE_NAME' });
             if (typed.length > QM_ITEM_NAME_MAX) {
                 throw refusedDenial(`A line's name is ${QM_ITEM_NAME_MAX} characters at most.`, { auditEvent: 'quartermaster.inventory.name_refused', httpStatus: 400, clientCode: 'LINE_NAME' });
             }
@@ -1209,7 +1209,7 @@ export async function updateInventoryItem(organizationId: string, input: UpdateI
         const to = landsOn;
         await asOnlyLineWriter(organizationId, to, async () => {
             if (await findIdenticalInventoryRow(organizationId, to, input.id) !== null) {
-                throw refusedDenial('That place already has a line of this item in that condition. Count the stock into that line, then remove this one.', {
+                throw refusedDenial('That place already has a line of this item in that condition. Move the stock to it, then remove this line.', {
                     auditEvent: 'quartermaster.inventory.line_exists', httpStatus: 409, clientCode: 'LINE_EXISTS', fields: { organizationId, inventoryId: auditId(input.id) },
                 });
             }
@@ -1265,7 +1265,7 @@ async function dropLevelLeftBehind(
     }
 }
 
-const LEVEL_EXISTS_WORDS = "That name already has a level kept at this place. Clear this item's level, then rename the line.";
+const LEVEL_EXISTS_WORDS = "That name already has a level at this place. Clear this item's level first.";
 
 /**
  * A kit level is kept of an item at a place. A live custom line renamed while no other live line of its old name stays at
@@ -1394,7 +1394,7 @@ export async function removeInventoryItem(
     }
     // Nor below zero: its shortfall would come off its twin's units.
     if (onHand < 0) {
-        throw refusedDenial('This line is below zero. Count it first.', {
+        throw refusedDenial('This line is below zero. Correct the count first.', {
             auditEvent: 'qm.archive.below_zero', clientCode: 'BELOW_ZERO', httpStatus: 409, fields: { organizationId, inventoryId },
         });
     }
@@ -1464,7 +1464,7 @@ export async function adjustInventoryStock(
     });
     throwIfLineFull(organizationId, error, { inventoryId: input.inventoryId });
     if (notOnHand(error)) {
-        throw refusedDenial('Fewer are on hand now than this shows. Close this and open the line again.', {
+        throw refusedDenial('Stock has changed. Reopen the line and try again.', {
             auditEvent: 'qm.adjust.not_on_hand', clientCode: 'NOT_ENOUGH_ON_HAND', httpStatus: 409, fields: { organizationId, inventoryId: input.inventoryId },
         });
     }
@@ -1474,16 +1474,16 @@ export async function adjustInventoryStock(
 
 /** What moving part of a line refuses with, in words. */
 export const TRANSFER_WORDS = Object.freeze({
-    quantity: 'Move a whole number, at least 1.',
-    place: 'Choose where they go.',
-    condition: 'Choose a condition.',
-    sameLine: 'Choose another place or condition. Nothing would move.',
+    quantity: 'Enter a whole number, 1 or more.',
+    place: 'Select a place.',
+    condition: 'Select a condition.',
+    sameLine: 'Select a different place or condition.',
     keepOne: (onHand: number) => (onHand <= 1
-        ? 'One on hand stays on the line, so none can be moved. To move the line, use Edit line.'
+        ? 'At least one must stay on the line. To move the line, use Edit line.'
         : `Up to ${onHand - 1} can be moved. To move all ${onHand}, use Edit line.`),
-    placeArchived: 'That place is archived. Choose a live place.',
+    placeArchived: 'That place is archived. Select another.',
     /** Two moves the opposite way between the same two lines at one moment: Postgres ends one (40P01); nothing of it was written. */
-    collided: 'Another change to these lines landed at the same moment. Nothing moved. Try again.',
+    collided: 'Another change was saving. Nothing moved. Try again.',
 });
 
 export interface TransferInventoryInput {
@@ -1752,8 +1752,8 @@ export async function assertQmOperationInOrg(organizationId: string, operationId
 
 /** The words an issuance's free fields and a member's kit asks are refused in. */
 export const QM_ISSUANCE_WORDS = Object.freeze({
-    tooMany: `You have ${QM_OPEN_ASKS_MAX} kit asks waiting. Wait for some to be decided, or withdraw one, before asking again.`,
-    unchecked: "We couldn't check your open asks just now. Try again.",
+    tooMany: `You have ${QM_OPEN_ASKS_MAX} pending kit requests, the maximum. Withdraw one first.`,
+    unchecked: "Couldn't check your open requests. Try again.",
 });
 
 /**
@@ -1865,8 +1865,8 @@ export async function issueRefusal(organizationId: string, error: unknown, field
     const name = inventoryId === null ? null : await lineNameOf(organizationId, inventoryId);
     if (held && !name) return held;
     return new RenderableDenial(held
-        ? `Some of the ${name} is sold and held for a buyer.`
-        : `There is not enough ${name ?? 'of this'} on hand. Restock the line or count it first.`, {
+        ? `Some of the ${name} is reserved for a buyer.`
+        : `Not enough ${name ?? 'stock'} on hand. Restock it or correct the count first.`, {
         auditEvent: held ? 'qm.issue.held_for_buyer' : 'qm.issue.not_on_hand',
         clientCode: held ? 'HELD_FOR_BUYER' : 'NOT_ENOUGH_ON_HAND',
         httpStatus: 409,
@@ -1980,8 +1980,8 @@ const BULK_LINE_WORDS = {
         tooMany: (n: number) => `A kit takes at most ${QM_BULK_LINE_MAX} lines. This one has ${n}.`,
     },
     return: {
-        none: "Choose at least one issuance to close.",
-        tooMany: (n: number) => `Close at most ${QM_BULK_LINE_MAX} issuances at once. ${n} are chosen.`,
+        none: "Select at least one issuance.",
+        tooMany: (n: number) => `Close at most ${QM_BULK_LINE_MAX} issuances at once. ${n} are selected.`,
     },
 } as const;
 
@@ -2314,7 +2314,7 @@ export async function listOverdueIssuances(organizationId?: string): Promise<QmO
 export type QmIssuanceMove = { applied: true; issuedToUserId: number } | { applied: false };
 
 /** A kit request's id that is not a whole positive number: refused in words, 400, before any read or write. */
-const kitRequestRefused = () => refusedDenial('Choose a kit request.', { auditEvent: 'quartermaster.issuance.id_refused', httpStatus: 400, clientCode: 'ISSUANCE_ID' });
+const kitRequestRefused = () => refusedDenial('Select a kit request.', { auditEvent: 'quartermaster.issuance.id_refused', httpStatus: 400, clientCode: 'ISSUANCE_ID' });
 
 /**
  * A kit request's id as a client sent it, landed ONCE as a safe positive integer (a JSON number only: "12" and 12.5 are
@@ -2402,7 +2402,7 @@ export async function chaseIssuance(
     intervalHours: number,
 ): Promise<QmIssuanceMove> {
     if (!organizationId) throw new Error('chaseIssuance: organizationId is required');
-    if (!Number.isSafeInteger(issuanceId) || issuanceId <= 0) throw new Error('Choose the kit to chase.');
+    if (!Number.isSafeInteger(issuanceId) || issuanceId <= 0) throw new Error('Select the kit.');
     const { data: row, error: readErr } = await supabase.from('quartermaster_issuances')
         .select('id, status, due_back_at, chase_count, last_chased_at')
         .eq('id', issuanceId)
@@ -2412,9 +2412,9 @@ export async function chaseIssuance(
     if (!row) throw new Error('That kit is no longer on issue.');
     const now = Date.now();
     if (row.status !== 'active') throw new Error('That kit is no longer on issue.');
-    if (!row.due_back_at || Date.parse(row.due_back_at) >= now) throw new Error('That kit is not overdue yet.');
+    if (!row.due_back_at || Date.parse(row.due_back_at) >= now) throw new Error('That kit is not overdue.');
     const floor = new Date(now - intervalHours * 3_600_000).toISOString();
-    if (row.last_chased_at && row.last_chased_at > floor) throw new Error('That kit was chased in the last day. Try again tomorrow.');
+    if (row.last_chased_at && row.last_chased_at > floor) throw new Error('A reminder was already sent in the last 24 hours.');
     const nowIso = new Date(now).toISOString();
     let q = supabase.from('quartermaster_issuances')
         .update({ chase_count: Number(row.chase_count ?? 0) + 1, last_chased_at: nowIso, updated_at: nowIso })
@@ -2802,7 +2802,7 @@ export async function syncPlatformItemCatalog(
             // Our words, never the catalogue service's (or the network's): the status our own helper put in its words, if any.
             const status = e instanceof Error ? Number(/^UEX API \S+ returned (\d{3})\.$/.exec(e.message)?.[1] ?? NaN) : NaN;
             const code = typeof (e as { code?: unknown } | null)?.code === 'string' ? (e as { code: string }).code : (e instanceof Error ? e.name : null);
-            const message = `The catalogue service did not answer for this category.${Number.isFinite(status) ? ` Status ${status}.` : ''}`;
+            const message = `No response from the catalogue service for this category.${Number.isFinite(status) ? ` Status ${status}.` : ''}`;
             fetchErrors.push({ categoryId: cat.id, categoryName: cat.name, message });
             log.warn('item category fetch failed', { categoryId: cat.id, status: Number.isFinite(status) ? status : null, code });
         }
@@ -2910,7 +2910,7 @@ export async function syncPlatformItemAttributes(
             // Our words, never the catalogue service's (or the network's): the status our own helper put in its words, if any.
             const status = e instanceof Error ? Number(/^UEX API \S+ returned (\d{3})\.$/.exec(e.message)?.[1] ?? NaN) : NaN;
             const code = typeof (e as { code?: unknown } | null)?.code === 'string' ? (e as { code: string }).code : (e instanceof Error ? e.name : null);
-            const message = `The catalogue service did not answer for this category.${Number.isFinite(status) ? ` Status ${status}.` : ''}`;
+            const message = `No response from the catalogue service for this category.${Number.isFinite(status) ? ` Status ${status}.` : ''}`;
             fetchErrors.push({ categoryId: cat.id, categoryName: cat.name, message });
             log.warn('item attributes category fetch failed', { categoryId: cat.id, status: Number.isFinite(status) ? status : null, code });
             continue;

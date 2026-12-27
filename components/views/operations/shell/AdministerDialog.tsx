@@ -63,12 +63,11 @@ export default function AdministerDialog({ operation, abilities, onClose, onDele
             <div className="mb-4 flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1">
                     <h2 id="administer-title" ref={headRef} tabIndex={-1} className="scroll-mt-28 text-[15px] font-semibold text-accent outline-hidden">Administer</h2>
-                    <p className="mt-1 text-[12.5px] text-dim">Settings the staff hold while the operation is open.</p>
                 </div>
                 {!asking && <ActionButton variant="ghost" size="sm" onClick={done}>Done</ActionButton>}
             </div>
             {asking && (
-                <InlineAsk className="mb-4" tone="warn" question="Discard your changes?" consequence="What you typed or picked here and did not save goes."
+                <InlineAsk className="mb-4" tone="warn" question="Discard changes?" consequence="Unsaved changes will be lost."
                     confirmLabel="Discard" keepLabel="Keep editing" onConfirm={onClose} onKeep={() => setAsking(false)} />
             )}
             <HeldInputContext value={held.report}>
@@ -100,7 +99,7 @@ function VisibilitySettings({ operation }: { operation: HydratedOperation }) {
     useHoldsInput(!busy && (special !== !!operation.isSpecial || (special && code !== (operation.joinCode ?? '')) || level !== String(operation.clearanceLevel ?? 0)
         || startNotice !== !!operation.discordStartNotice || markers.size !== openedMarkers.length || openedMarkers.some((id) => !markers.has(id))));
     const save = async () => {
-        if (special && !code.trim()) { setNote({ tone: 'risk', text: 'Set the code members enter.' }); return; }
+        if (special && !code.trim()) { setNote({ tone: 'risk', text: 'Set a join code.' }); return; }
         const weak = special && code.trim() !== (operation.joinCode ?? '') ? joinCodeProblem(code) : null;
         if (weak) { setNote({ tone: 'risk', text: weak }); return; }
         setBusy(true);
@@ -127,16 +126,16 @@ function VisibilitySettings({ operation }: { operation: HydratedOperation }) {
     };
     return (
         <section aria-labelledby="admin-visibility" className={SECTION}>
-            <Heading id="admin-visibility">Who can see it</Heading>
+            <Heading id="admin-visibility">Visibility</Heading>
             {reach && <p className="text-[12.5px] leading-snug text-mute" data-testid="admin-visibility-reach">{reach}</p>}
-            <Switch label="Code required" hint="Members off the roster see when it runs and nothing else until they enter the code." checked={special} onChange={setSpecial} />
+            <Switch label="Code required" hint="Without the code, only the time is visible." checked={special} onChange={setSpecial} />
             {special && (
                 <Field label="Code" className="max-w-xs">
                     <TextInput value={code} onChange={(e) => setCode(e.target.value)} maxLength={64} autoComplete="off" className="font-mono tracking-[0.2em]" />
                 </Field>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Cleared to">
+                <Field label="Clearance">
                     <Select value={level} onChange={(e) => setLevel(e.target.value)}>
                         <option value="0">Everyone</option>
                         {securityClearances.filter((c) => c.level > 0).map((c) => <option key={c.id} value={c.level}>Level {c.level} · {c.name}</option>)}
@@ -154,9 +153,9 @@ function VisibilitySettings({ operation }: { operation: HydratedOperation }) {
                     </fieldset>
                 )}
             </div>
-            <Switch label="Start notice in Discord" hint="A reminder 15 minutes before the start, once it is published." checked={startNotice} onChange={setStartNotice} />
+            <Switch label="Discord start reminder" hint="Posted 15 minutes before the start" checked={startNotice} onChange={setStartNotice} />
             <div className="flex items-center gap-3">
-                <ActionButton size="sm" loading={busy} onClick={() => { void save(); }}>Save who can see it</ActionButton>
+                <ActionButton size="sm" loading={busy} onClick={() => { void save(); }}>Save visibility</ActionButton>
                 {note && <p role={note.tone === 'risk' ? 'alert' : 'status'} className={cx('text-[12px]', note.tone === 'risk' ? 'text-risk' : note.tone === 'warn' ? 'text-warn' : 'text-ok')} data-testid="admin-visibility-note">{note.text}</p>}
             </div>
         </section>
@@ -168,7 +167,7 @@ function visibilitySavedNote(answer: unknown, occurrences: number): { tone: 'ok'
     const a = answer as Partial<UpdateSeriesAnswer> | null;
     if (!a || !Array.isArray(a.reached) || !Array.isArray(a.failed)) return { tone: 'ok', text: 'Saved.' };
     const line = seriesSaveLine({ reached: a.reached, failed: a.failed, takenOver: a.takenOver === true }, occurrences);
-    return line.failed.length > 0 ? { tone: 'risk', text: `${line.said} Not saved on ${line.failed.join('; ')}` } : { tone: 'ok', text: line.said };
+    return line.failed.length > 0 ? { tone: 'risk', text: `${line.said} Not saved on: ${line.failed.join('; ')}` } : { tone: 'ok', text: line.said };
 }
 
 function Deputies({ operation }: { operation: HydratedOperation }) {
@@ -199,8 +198,8 @@ function Deputies({ operation }: { operation: HydratedOperation }) {
     };
     return (
         <section aria-labelledby="admin-deputies-h" className={SECTION} id="admin-deputies">
-            <Heading id="admin-deputies-h">RUN deputies</Heading>
-            <p className="text-[12px] leading-relaxed text-dim">A deputy can take the operation live, run it and close it, without the plan or the ledger. At most {OPERATION_TEXT_LIMITS.runDeputies}.</p>
+            <Heading id="admin-deputies-h">Deputies</Heading>
+            <p className="text-[12px] leading-relaxed text-dim">Can go live, run and close the operation. No access to the plan or ledger. Maximum {OPERATION_TEXT_LIMITS.runDeputies}.</p>
             {/* Deputies the detail could not read are said; nothing is listed, removed or added over an unknown list. */}
             {operation.runDeputiesUnavailable && <CouldntLoad what="the deputies" operationId={operation.id} />}
             {!operation.runDeputiesUnavailable && deputies.length > 0 && (
@@ -217,17 +216,17 @@ function Deputies({ operation }: { operation: HydratedOperation }) {
                 <Popover
                     open={open}
                     onOpenChange={(next) => { setOpen(next); if (next) eligible.ask(); }}
-                    label="Add a deputy"
+                    label="Add deputy"
                     role="dialog"
                     placement="bottom-start"
                     className="w-64"
-                    trigger={(t) => <ActionButton {...t} variant="ghost" size="sm" icon={<i className="fa-solid fa-user-plus" />} className="self-start">Add a deputy</ActionButton>}
+                    trigger={(t) => <ActionButton {...t} variant="ghost" size="sm" icon={<i className="fa-solid fa-user-plus" />} className="self-start">Add deputy</ActionButton>}
                 >
                     <div className="flex flex-col gap-2 p-1">
-                        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a member" aria-label="Find a member" autoComplete="off" className="py-2" />
+                        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" aria-label="Search members" autoComplete="off" className="py-2" />
                         <ul className="max-h-56 overflow-y-auto flex flex-col">
-                            <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Checking who can be a deputy" failed="Couldn't check who can be a deputy." />
-                            {allowed !== null && choices.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'Nobody matches.' : 'Nobody else can be a deputy.'} />}
+                            <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Loading eligible members" failed="Couldn't load eligible members" />
+                            {allowed !== null && choices.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'No results' : 'No eligible members'} />}
                             {choices.map((m) => (
                                 <li key={m.id}>
                                     <button type="button" onClick={() => { setOpen(false); void run(() => grantRun(operation.id, m.id)); }} className={cx('w-full rounded-md px-2 py-1.5 text-left hover:bg-panel-2', FOCUS)}>
@@ -279,11 +278,11 @@ function Allies({ operation }: { operation: HydratedOperation }) {
                     {allies.map((a) => (
                         <li key={a.id} className="flex flex-col gap-2 rounded-[10px] border border-line bg-ground px-3 py-2" data-testid="admin-ally">
                             <div className="flex items-center gap-3">
-                                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{a.withheld ? PARTNER_WITHHELD_LABEL : a.profile?.displayName ?? 'An allied org'}</span>
+                                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{a.withheld ? PARTNER_WITHHELD_LABEL : a.profile?.displayName ?? 'Allied org'}</span>
                                 <MonoLabel size="xs" tone={a.accepted ? 'ok' : 'warn'}>{a.accepted ? 'Accepted' : 'Invited'}</MonoLabel>
                                 {/* An ally withheld from this reader comes with no id: drawn as another org, nothing to act on. */}
                                 {a.organizationId && <ActionButton variant="link" size="sm" onClick={() => {
-                                    void confirm({ title: 'Remove this allied org?', message: 'Their members come off the operation.', confirmText: 'Remove', variant: 'danger' })
+                                    void confirm({ title: 'Remove this allied org?', message: 'Their members are removed from the operation.', confirmText: 'Remove', variant: 'danger' })
                                         .then((ok) => { if (ok) void run('operation:remove_ally', { allyOrgId: a.organizationId }); });
                                 }}>Remove</ActionButton>}
                             </div>
@@ -294,9 +293,9 @@ function Allies({ operation }: { operation: HydratedOperation }) {
             {unchecked && <p className="text-[12px] text-mute" data-testid="admin-allies-unchecked">{ALLIES_UNCHECKED}</p>}
             {options.length > 0 && (
                 <div className="flex flex-wrap items-end gap-2">
-                    <Field label="Invite an allied org" className="min-w-[220px] flex-1">
+                    <Field label="Invite allied org" className="min-w-[220px] flex-1">
                         <Select value={pick} onChange={(e) => setPick(e.target.value)}>
-                            <option value="">Pick an ally</option>
+                            <option value="">Select an org</option>
                             {options.map((o) => <option key={o.orgId} value={o.orgId}>{o.name}</option>)}
                         </Select>
                     </Field>
@@ -328,12 +327,12 @@ function DiscordPost({ operation }: { operation: HydratedOperation }) {
         }
     };
     const post = async () => {
-        if (!channel) { setNote({ tone: 'risk', text: 'Pick a channel first.' }); return; }
+        if (!channel) { setNote({ tone: 'risk', text: 'Select a channel.' }); return; }
         setBusy(true);
         setNote(null);
         try {
             const r = await rpcAction('operation:repost_announcement', { operationId: operation.id, channelId: channel }) as { ok?: boolean; mode?: string; error?: string } | null;
-            setNote(r?.ok ? { tone: 'ok', text: r.mode === 'edited' ? 'The post was updated in place.' : 'Posted to Discord.' } : { tone: 'risk', text: r?.error ?? 'Discord did not take the post.' });
+            setNote(r?.ok ? { tone: 'ok', text: r.mode === 'edited' ? 'Post updated.' : 'Posted to Discord.' } : { tone: 'risk', text: r?.error ?? 'Discord rejected the post.' });
             announceDetailChanged(operation.id);
         } catch (e) {
             setNote({ tone: 'risk', text: opRefusalOf(e).message });
@@ -345,13 +344,13 @@ function DiscordPost({ operation }: { operation: HydratedOperation }) {
         <section aria-labelledby="admin-discord" className={SECTION}>
             <Heading id="admin-discord">Discord post</Heading>
             {draft ? (
-                <p className="text-[12.5px] text-dim">A draft posts nothing. Publishing sends the post the operation asked for.</p>
+                <p className="text-[12.5px] text-dim">Drafts aren&apos;t posted until published.</p>
             ) : (
                 <div className="flex flex-wrap items-end gap-2">
                     <Field label="Channel" className="min-w-[220px] flex-1">
                         <Select value={channel} onFocus={() => { if (channels.length === 0) void load(); }} onChange={(e) => setChannel(e.target.value)}>
-                            {!channel && <option value="">Pick a channel</option>}
-                            {channel && !channels.some((c) => c.id === channel) && <option value={channel}>The current channel</option>}
+                            {!channel && <option value="">Select a channel</option>}
+                            {channel && !channels.some((c) => c.id === channel) && <option value={channel}>Current channel</option>}
                             {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
                         </Select>
                     </Field>
@@ -374,13 +373,13 @@ function SaveAsTemplate({ operation }: { operation: HydratedOperation }) {
     useHoldsInput(!busy && name !== operation.name && note?.tone !== 'ok');
     if (!hasPermission('operations:create')) return null;
     const save = async () => {
-        if (!name.trim()) { setNote({ tone: 'risk', text: 'Name the template.' }); return; }
+        if (!name.trim()) { setNote({ tone: 'risk', text: 'Enter a name.' }); return; }
         setBusy(true);
         setNote(null);
         try {
             const payload = await extractTemplateFromOperation(operation.id);
             await createOperationTemplate({ name: name.trim(), payload });
-            setNote({ tone: 'ok', text: 'Saved as a template.' });
+            setNote({ tone: 'ok', text: 'Template saved.' });
         } catch (e) {
             setNote({ tone: 'risk', text: opRefusalOf(e).message });
         } finally {
@@ -389,13 +388,13 @@ function SaveAsTemplate({ operation }: { operation: HydratedOperation }) {
     };
     return (
         <section aria-labelledby="admin-template" className={SECTION}>
-            <Heading id="admin-template">Save as a template</Heading>
-            <p className="text-[12px] leading-relaxed text-dim">The phases, the rules of engagement, the comms plan and the elements with their seats. Not the people, the hulls or the log.</p>
+            <Heading id="admin-template">Save as template</Heading>
+            <p className="text-[12px] leading-relaxed text-dim">Includes phases, rules of engagement, comms plan, elements and seats.</p>
             <div className="flex flex-wrap items-end gap-2">
                 <Field label="Template name" className="min-w-[220px] flex-1">
                     <TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" />
                 </Field>
-                <ActionButton variant="ghost" size="sm" loading={busy} icon={<i className="fa-solid fa-bookmark" />} onClick={() => { void save(); }}>Save the template</ActionButton>
+                <ActionButton variant="ghost" size="sm" loading={busy} icon={<i className="fa-solid fa-bookmark" />} onClick={() => { void save(); }}>Save template</ActionButton>
             </div>
             {note && <p role={note.tone === 'risk' ? 'alert' : 'status'} className={cx('text-[12px]', note.tone === 'risk' ? 'text-risk' : 'text-ok')}>{note.text}</p>}
         </section>
@@ -409,7 +408,7 @@ function Lifecycle({ operation, abilities, onDeleted }: { operation: HydratedOpe
     const [busy, setBusy] = useState<'delete' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const remove = async () => {
-        const ok = await confirm({ title: `Delete ${operation.name}?`, message: 'The draft, its order and its seats go. This cannot be undone.', confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: `Delete ${operation.name}?`, message: 'The draft, its order and its seats are permanently deleted.', confirmText: 'Delete', variant: 'danger' });
         if (!ok) return;
         setBusy('delete');
         setError(null);
@@ -423,11 +422,11 @@ function Lifecycle({ operation, abilities, onDeleted }: { operation: HydratedOpe
     };
     return (
         <section aria-labelledby="admin-lifecycle" className={SECTION}>
-            <Heading id="admin-lifecycle">The record</Heading>
+            <Heading id="admin-lifecycle">Delete</Heading>
             {abilities.prelive ? (
                 <div className="flex flex-wrap items-center gap-3">
-                    <p className="min-w-0 flex-1 text-[12.5px] text-ink-2">An operation that never ran can be deleted.</p>
-                    <ActionButton variant="danger" size="sm" loading={busy === 'delete'} onClick={() => { void remove(); }}>Delete the operation</ActionButton>
+                    <p className="min-w-0 flex-1 text-[12.5px] text-ink-2">Only operations that never ran can be deleted.</p>
+                    <ActionButton variant="danger" size="sm" loading={busy === 'delete'} onClick={() => { void remove(); }}>Delete operation</ActionButton>
                 </div>
             ) : (
                 <p className="text-[12.5px] text-dim">{OPERATION_PHASE_WORDS.ran}</p>

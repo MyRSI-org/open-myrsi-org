@@ -193,7 +193,7 @@ const DutyRosterView: React.FC = () => {
         try {
             await (await leaveCrew())?.board;
         } catch (e: unknown) {
-            addToast('You did not leave the crew', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+            addToast('Crew not left', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
         } finally {
             setCrewBusy(false);
         }
@@ -202,7 +202,7 @@ const DutyRosterView: React.FC = () => {
         if (crewBusy || !myCrew) return;
         const ok = await confirm({
             title: `Stand down ${myCrew.callsign ?? 'the crew'}?`,
-            message: as === 'lead' ? 'Everyone in it stays on duty.' : 'Everyone in it stays on duty and is told.',
+            message: as === 'lead' ? 'Members stay on duty.' : 'Members stay on duty and are notified.',
             confirmText: 'Stand down',
             variant: 'danger',
         });
@@ -211,7 +211,7 @@ const DutyRosterView: React.FC = () => {
         try {
             await (await (as === 'lead' ? standDownCrew(myCrew.id) : standDownCrewAsOfficer(myCrew.id)))?.board;
         } catch (e: unknown) {
-            addToast('The crew did not stand down', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+            addToast('Crew not stood down', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
         } finally {
             setCrewBusy(false);
         }
@@ -243,8 +243,8 @@ const DutyRosterView: React.FC = () => {
     const handleClearDuty = async (member: User) => {
         if (clearingId !== null) return;
         const ok = await confirm({
-            title: 'Clear their duty?',
-            message: `${member.name} will be taken off duty and told.`,
+            title: 'Clear duty?',
+            message: `${member.name} is taken off duty and notified.`,
             confirmText: 'Clear duty',
         });
         if (!ok) return;
@@ -252,7 +252,7 @@ const DutyRosterView: React.FC = () => {
         try {
             await (await clearDuty(member.id))?.board;
         } catch (e: unknown) {
-            addToast('Duty was not cleared', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+            addToast('Duty not cleared', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
         } finally {
             setClearingId(null);
         }
@@ -604,7 +604,7 @@ const DutyRosterView: React.FC = () => {
                 <header className="space-y-3">
                     {rosterMissing && (
                         <p role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-risk">
-                            <span>The roster didn&apos;t load.</span>
+                            <span>Couldn&apos;t load roster</span>
                             <ActionButton variant="link" size="sm" onClick={() => { void refreshRoster(); }}>Try again</ActionButton>
                         </p>
                     )}
@@ -613,14 +613,14 @@ const DutyRosterView: React.FC = () => {
                     )}
                     {shiftsOn && dutyUnknown && (
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-mute" data-testid="duty-unknown">
-                            <span>Couldn&apos;t read duty.</span>
+                            <span>Couldn&apos;t load duty</span>
                             <ActionButton variant="link" size="sm" onClick={() => { void refreshDuty(); }}>Try again</ActionButton>
                         </p>
                     )}
                     {shiftsOn && !dutyUnknown && shiftsWithheld && (
-                        <p className="text-[12.5px] text-mute" data-testid="shifts-withheld">You can&apos;t see shifts.</p>
+                        <p className="text-[12.5px] text-mute" data-testid="shifts-withheld">You don&apos;t have access to shifts.</p>
                     )}
-                    {!shiftsOn && <p className="text-[12.5px] text-mute">This org does not run shifts.</p>}
+                    {!shiftsOn && <p className="text-[12.5px] text-mute">Duty shifts are off.</p>}
 
                     <FilterBar
                         label="Filter personnel"
@@ -665,7 +665,7 @@ const DutyRosterView: React.FC = () => {
                     />
                     {loading ? (
                         <div role="status" className="divide-y divide-line-2">
-                            <span className="sr-only">Loading personnel…</span>
+                            <span className="sr-only">Loading roster</span>
                             {[0, 1, 2, 3, 4, 5].map((i) => (
                                 <div key={i} className="flex h-[50px] items-center gap-3 px-4" aria-hidden="true">
                                     <span className="size-[26px] shrink-0 animate-pulse rounded-full bg-well" />
@@ -677,7 +677,7 @@ const DutyRosterView: React.FC = () => {
                         // A roster that did not load has said so above; its empty list claims nothing.
                         rosterMissing && !filtersActive ? null : (
                             <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-                                <p className="text-[13px] text-ink-2">{filtersActive ? 'No one matches these filters.' : 'No members yet.'}</p>
+                                <p className="text-[13px] text-ink-2">{filtersActive ? 'No results' : 'No members'}</p>
                                 {filtersActive && <ActionButton variant="link" size="sm" onClick={clearFilters}>Clear filters</ActionButton>}
                             </div>
                         )

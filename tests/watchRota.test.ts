@@ -150,7 +150,7 @@ describe('duty:remove_watch', () => {
         await expect(watches.removeWatch({ organizationId: ORG, removedBy: M.officer, watchId: w.id })).resolves.toEqual({ removed: true });
         expect(all()).toHaveLength(0);
         const told = h.spine.notified.find((n) => n.type === 'duty_watch_removed')!;
-        expect(told).toMatchObject({ kind: 'fyi', to: { users: [M.lead] }, title: 'A watch you held was removed' });
+        expect(told).toMatchObject({ kind: 'fyi', to: { users: [M.lead] }, title: 'Your watch was removed' });
         expect(isNotificationLink(told.link)).toBe(true);
     });
 

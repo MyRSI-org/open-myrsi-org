@@ -27,7 +27,7 @@ const AddConductEntryModal: React.FC<AddConductEntryModalProps> = ({ isOpen, onC
                 onClose();
             } catch (err) {
                 console.error("Failed to add conduct entry:", err);
-                setRefusal(refusalWords(err, 'Could not add the entry. Try again.'));
+                setRefusal(refusalWords(err, 'Entry not added. Try again.'));
             } finally {
                 setIsLoading(false);
             }
@@ -47,7 +47,7 @@ const AddConductEntryModal: React.FC<AddConductEntryModalProps> = ({ isOpen, onC
             refusal={refusal}
             eyebrow={user.name}
             title="Add conduct entry"
-            consequence="Goes on their personnel file."
+            consequence="Added to their personnel file."
             onSubmit={() => { void handleSubmit(); }}
             footer={(
                 <>
@@ -67,7 +67,7 @@ const AddConductEntryModal: React.FC<AddConductEntryModalProps> = ({ isOpen, onC
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
                         rows={4}
-                        placeholder="What was seen, or why this entry is made"
+                        placeholder="Observation or reason"
                         className="resize-none"
                         disabled={isLoading}
                     />

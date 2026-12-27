@@ -202,7 +202,7 @@ export function listingActs(l: ListingView, viewer: ListingViewer): ListingActs 
 export const STATUS_WORDS: Readonly<Record<string, string>> = Object.freeze({
     draft: 'Draft', paused: 'Paused', closed: 'Closed', expired: 'Expired',
 });
-export const statusWord = (status: string): string | null => (status === 'active' ? null : STATUS_WORDS[status] ?? 'Not on sale');
+export const statusWord = (status: string): string | null => (status === 'active' ? null : STATUS_WORDS[status] ?? 'Off sale');
 
 /**
  * A new end date on an expired listing puts it back on sale, through the server's own Put back on sale checks
@@ -210,5 +210,5 @@ export const statusWord = (status: string): string | null => (status === 'active
  * greyed, for anyone else).
  */
 export function endsHintOf(status: string, putBack: boolean): string | null {
-    return status === 'expired' && putBack ? 'A new end date puts it back on sale.' : null;
+    return status === 'expired' && putBack ? 'A new end date relists it.' : null;
 }

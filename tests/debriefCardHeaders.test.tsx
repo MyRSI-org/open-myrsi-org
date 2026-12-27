@@ -16,7 +16,7 @@ describe('Debrief card headers', () => {
     });
 
     it('the icon beside it is the accent too', () => {
-        const { container } = render(<DebriefPanel icon="fa-flag" title="What to fix" />);
+        const { container } = render(<DebriefPanel icon="fa-flag" title="To improve" />);
         expect(container.querySelector('i.fa-flag')?.className).toMatch(/\btext-accent\b/);
     });
 });

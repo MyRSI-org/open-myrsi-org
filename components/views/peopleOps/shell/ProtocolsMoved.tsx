@@ -16,7 +16,7 @@ export default function ProtocolsMoved() {
     const opens = canOpenConsolePage('people.protocols', gate);
     return (
         <div className="flex flex-col items-start gap-3 rounded-[13px] border border-line bg-panel p-5" data-testid="protocols-moved">
-            <p className="text-[14px] leading-[1.55] text-ink-2">{`Interview protocols are set up in ${placeOf('people.protocols')}.`}</p>
+            <p className="text-[14px] leading-[1.55] text-ink-2">{`Interview protocols are in ${placeOf('people.protocols')}.`}</p>
             {opens && <ActionButton size="sm" onClick={() => openConsole('people.protocols')} className="max-md:min-h-11">Open Interview protocols</ActionButton>}
         </div>
     );

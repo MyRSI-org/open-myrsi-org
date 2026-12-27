@@ -15,6 +15,9 @@ const CANNOT_EMBED: ReadonlySet<string> = new Set(['PGRST200', 'PGRST201', 'PGRS
 export const refusedEmbed = (error: unknown): boolean =>
     typeof error === 'object' && error !== null && CANNOT_EMBED.has(String((error as { code?: unknown }).code ?? ''));
 
+/** Whether this is a UUID in its usual form. */
+export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
+
 /** Return a UUID if it matches the canonical shape, otherwise throw. */
 export function requireUuid(value: unknown, field = 'id'): string {
     if (typeof value !== 'string' || !UUID_RE.test(value)) {
@@ -162,3 +165,33 @@ export function escapeRegexLiteral(raw: string): string {
 export function containsForOr(raw: string): string {
     return quoteFilterValue(escapeRegexLiteral(raw));
 }
+
+/** Encoded characters one read's filter terms may come to: they ride in its address, which PostgREST repeats in a header no longer than 16 kB. */
+export const FILTER_CHARS = 6_000;
+/**
+ * Things to ask about in filter terms, as many to a read as its address holds. `termsOf` gives a thing's own terms; one longer than the
+ * whole budget still goes, alone.
+ */
+export function chunkedByFilter<T>(things: readonly T[], termsOf: (t: T) => readonly string[], most: number): T[][] {
+    const out: T[][] = [];
+    let used = 0;
+    for (const t of things) {
+        const size = termsOf(t).reduce((n, term) => n + encodeURIComponent(term).length + 3, 0);
+        if (out.length === 0 || used + size > FILTER_CHARS || out[out.length - 1].length >= most) { out.push([]); used = 0; }
+        out[out.length - 1].push(t);
+        used += size;
+    }
+    return out;
+}
+
+/** One character as a database's own case folding may pair it: its lower case, and the lower case of its upper case. */
+const caseless = (c: string): string => {
+    const low = Array.from(c.toLowerCase())[0];
+    const up = Array.from(low.toUpperCase());
+    return up.length === 1 ? Array.from(up[0].toLowerCase())[0] : low;
+};
+/**
+ * Text compared as a case-blind match of the database's might: at least as loosely, so a row it matched is always placed. Postgres and
+ * toLowerCase() differ on the dotted and the dotless i, the long s, the Kelvin sign and the final sigma.
+ */
+export const caselessText = (s: string): string => Array.from(s).map(caseless).join('');

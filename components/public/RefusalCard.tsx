@@ -32,7 +32,7 @@ export interface RefusalCardProps {
 export default function RefusalCard({ kind, children }: RefusalCardProps) {
     const copy = REFUSALS[kind];
     const tone = TONE[kind];
-    const rows: Array<[string, string]> = [['What happened', copy.what], ['What you can do', copy.do], ['Who can fix it', copy.who]];
+    const rows: Array<[string, string]> = [['Status', copy.what], ['Options', copy.do], ['Contact', copy.who]];
     return (
         <section
             aria-labelledby="door-refusal-heading"

@@ -22,7 +22,7 @@ export default function WithdrawDialog({ open, courseTitle, busy, onCancel, onCo
             title={`Withdraw from ${courseTitle}?`}
             footer={(
                 <>
-                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onCancel}>Stay on it</ActionButton>
+                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onCancel}>Cancel</ActionButton>
                     <ActionButton variant="danger" size="md" className="max-md:min-h-11" loading={busy} onClick={onConfirm} data-testid="withdraw-confirm">Withdraw</ActionButton>
                 </>
             )}

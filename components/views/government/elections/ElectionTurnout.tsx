@@ -40,9 +40,9 @@ type Reveal =
 
 // Whoever reads the running count no longer decides the election (COUNT_SEEN,
 // lib/db/government/elections.ts): the reveal says so in its words and on its button.
-const PROJECTION_DECIDE_WARNING = 'Reading the running count means you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator will have to.';
-const PROJECTION_REVEAL_LABEL = 'Read it and stop deciding this election';
-const PROJECTION_REVEAL_SEAL_LABEL = 'Seal my ballot, read it and stop deciding';
+const PROJECTION_DECIDE_WARNING = 'Once you view the running count, you can no longer close, reschedule, cancel, void or certify this election. Another electoral officer or a government administrator must.';
+const PROJECTION_REVEAL_LABEL = 'View running count';
+const PROJECTION_REVEAL_SEAL_LABEL = 'Seal my ballot and view';
 
 const statusOf = (err: unknown): number | null => {
     const s = (err as { status?: unknown } | null)?.status;
@@ -72,7 +72,7 @@ export default function ElectionTurnout({
         try {
             const p = landProjection(await apiService.getStateSubset(`gov_election_projection&id=${electionId}`), electionId);
             if (!p) {
-                setReveal({ state: 'refused', words: "Couldn't read the running count. Try again." });
+                setReveal({ state: 'refused', words: "Couldn't load the running count. Try again." });
                 return;
             }
             sealedNow = p.sealed;
@@ -83,8 +83,8 @@ export default function ElectionTurnout({
             setReveal({
                 state: 'refused',
                 words: status === 429 ? GOV_PROJECTION_RATE_LIMITED
-                    : status === 404 ? "The running count isn't open to you now. It shows only while the polls are open, to an electoral officer who is not standing."
-                        : "Couldn't read the running count. Try again.",
+                    : status === 404 ? "Running count unavailable. Only electoral officers who aren't candidates can view it, while polls are open."
+                        : "Couldn't load the running count. Try again.",
             });
             onProjection(null);
         } finally {
@@ -100,7 +100,7 @@ export default function ElectionTurnout({
                 {!t && (
                     <p className="text-[13px] text-mute" data-testid="turnout-unavailable">
                         <i className="fa-solid fa-circle-exclamation mr-1.5 text-warn" aria-hidden="true" />
-                        {"Couldn't check the turnout."}
+                        {"Couldn't load turnout"}
                     </p>
                 )}
                 {t && (
@@ -129,13 +129,13 @@ export default function ElectionTurnout({
 
             {mayProject && (
                 <div className="min-w-0 md:border-l md:border-line-2 md:pl-8" data-testid="projection">
-                    <MonoLabel as="h3" size="sm" tone="accent" weight="bold">If it closed now</MonoLabel>
+                    <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Running count</MonoLabel>
                     {reveal.state !== 'shown' && (
                         <>
                             <p className="mt-2 text-[13px] leading-[1.5] text-ink-2" data-testid="projection-warning">
                                 {willSeal
-                                    ? "Reading the running count seals your own ballot. You won't be able to change your vote after."
-                                    : "Voters and candidates don't see it until the polls close."}
+                                    ? "Viewing it also seals your own ballot. You can't change your vote afterwards."
+                                    : "Hidden from voters and candidates until polls close."}
                             </p>
                             {/* The mark bars the reader from deciding this election (COUNT_SEEN), so the reveal says so before the read. */}
                             <p className="mt-1.5 text-[13px] leading-[1.5] text-warn" data-testid="projection-decide-warning">
@@ -161,9 +161,9 @@ export default function ElectionTurnout({
                                 {projectionSentence(reveal.projection, candidates, thresholdPct)}
                             </p>
                             <p className="mt-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">
-                                {`Computed from the same rules the count will use · as of ${clock(reveal.projection.asOf)}`}
+                                {`Projected result · as of ${clock(reveal.projection.asOf)}`}
                             </p>
-                            <ActionButton variant="link" size="sm" className="mt-2" onClick={() => { void read(); }}>Read it again</ActionButton>
+                            <ActionButton variant="link" size="sm" className="mt-2" onClick={() => { void read(); }}>Refresh</ActionButton>
                         </>
                     )}
                 </div>

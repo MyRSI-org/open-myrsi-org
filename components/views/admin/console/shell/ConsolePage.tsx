@@ -120,7 +120,7 @@ function Footnote({ page, verb, refreshKey }: { page: ConsolePageId; verb: 'chan
         <footer className="mt-8 border-t border-line-2 pt-[14px] flex items-start gap-2.5 text-[12px] leading-[1.5] text-faint" data-testid="console-footnote">
             <i className="fa-solid fa-user-shield text-[11px] text-faint mt-[3px]" aria-hidden="true" />
             <p>
-                {`You can ${verb} this because you hold `}
+                {`${verb === 'see' ? 'View' : 'Edit'} permission: `}
                 <code className="font-mono font-medium text-[11.5px] text-mute" title={meta?.label ?? undefined}>{shown}</code>
                 {'.'}
                 {others !== null && ` ${others}`}

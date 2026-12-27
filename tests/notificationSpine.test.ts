@@ -23,8 +23,8 @@ import { asSent, routeRealtimeSignals } from './helpers/realtimeCapture';
 //            first; push is last — proven at the transport's CALL time, not by counting
 //            afterwards). getOpenActions is EVERY open action owed to (org, user), oldest
 //            first, past the inbox page; so the oldest owed work never vanishes from
-//            Needs you. Fail closed — a permission lookup that errors tells nobody (never
-//            a shrunken audience).
+//            Action required. Fail closed — a permission lookup that errors tells nobody
+//            (never a shrunken audience).
 
 const h = vi.hoisted(() => {
     type Row = Record<string, unknown>;
@@ -787,7 +787,7 @@ describe('getOpenActions — every open action owed to (org, user), OLDEST first
     it('an open action older than the newest-50 page is ABSENT from the page and PRESENT here — the gap the merge closes', async () => {
         seedOwedWork();
         // Sixty newer fyi rows for the same member — a request, an alert, a reminder each —
-        // push every action past the page. The badge counted 3 and Needs you showed none.
+        // push every action past the page. The badge counted 3 and Action required showed none.
         for (let i = 0; i < 60; i++) {
             h.state.rows.notifications.push(openRow(100 + i, 1, ORG, day(20 + (i % 9)), { kind: 'fyi', category: 'work', source: 'request', source_id: `r-${i}`, metadata: {} }));
         }

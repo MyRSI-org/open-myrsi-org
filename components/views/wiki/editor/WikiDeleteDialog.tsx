@@ -66,11 +66,11 @@ export default function WikiDeleteDialog({ open, pageId, title, classified, onCl
     };
 
     let facts: React.ReactNode;
-    if (preview === undefined) facts = <SkeletonRows rows={2} ragged label="Checking what links here" delay={SKELETON_DELAY_MS} />;
+    if (preview === undefined) facts = <SkeletonRows rows={2} ragged label="Loading linked pages" delay={SKELETON_DELAY_MS} />;
     else if (preview === 'bad') {
         facts = (
             <div className="flex flex-wrap items-center gap-2 text-mute">
-                <span>Couldn&apos;t check what links here.</span>
+                <span>Couldn&apos;t load linked pages</span>
                 <ActionButton variant="ghost" size="sm" onClick={() => setNonce((n) => n + 1)}>Try again</ActionButton>
             </div>
         );
@@ -90,7 +90,7 @@ export default function WikiDeleteDialog({ open, pageId, title, classified, onCl
                     </div>
                 )}
                 {preview.withheld > 0 && <p className="m-0 text-mute" data-wiki-delete-withheld="">{withheldLinkWords(preview.withheld)}{preview.cut ? ', at least' : ''}.</p>}
-                {notes.state === 'unavailable' && <p className="m-0 text-mute" data-wiki-delete-staff-notes="unavailable">Couldn&apos;t check the staff notes linking here.</p>}
+                {notes.state === 'unavailable' && <p className="m-0 text-mute" data-wiki-delete-staff-notes="unavailable">Couldn&apos;t load linked staff notes</p>}
                 {notes.state === 'ok' && (notes.items.length > 0 || notes.cut) && (
                     <div data-wiki-delete-staff-notes="ok">
                         <p className="m-0 mb-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">Staff notes</p>
@@ -103,14 +103,14 @@ export default function WikiDeleteDialog({ open, pageId, title, classified, onCl
                             ))}
                         </ul>
                         {notes.more > 0 && <p className="m-0 mt-1 text-mute">and {notes.more.toLocaleString('en-GB')} more</p>}
-                        {notes.cut && <p className="m-0 mt-1 text-mute">Couldn&apos;t read every staff note linking here.</p>}
+                        {notes.cut && <p className="m-0 mt-1 text-mute">Couldn&apos;t load every staff note linking here</p>}
                     </div>
                 )}
-                {linked === 0 && !preview.cut && <p className="m-0 text-mute">No page links here.</p>}
+                {linked === 0 && !preview.cut && <p className="m-0 text-mute">No page links here</p>}
                 {linked > 0 && (
                     <p className="m-0">{classified
-                        ? 'Links to it will read as removed.'
-                        : 'Links to it turn red and the page joins Wanted, so its title and the demand for it stay.'}</p>
+                        ? 'Links to it will show as removed.'
+                        : 'Links to it turn red and the title is added to Wanted pages.'}</p>
                 )}
                 {preview.hasChildren && <p role="alert" className="m-0 text-risk" data-wiki-delete-children="">{WIKI_DELETE_HAS_CHILDREN_WORDS}</p>}
             </div>
@@ -125,7 +125,7 @@ export default function WikiDeleteDialog({ open, pageId, title, classified, onCl
             tone="danger"
             eyebrow="Cannot be undone"
             title={`Delete "${title}"?`}
-            consequence="The page's words are gone for good: the wiki keeps no earlier versions."
+            consequence="The wiki keeps no earlier versions."
             footer={(
                 <>
                     <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onClose}>Cancel</ActionButton>

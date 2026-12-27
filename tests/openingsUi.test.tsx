@@ -66,7 +66,7 @@ describe('the card: each requirement by name, its remedy, and the count', () => 
         expect(reqs).toHaveTextContent('SAR Basic certification');
         const short = reqs.querySelector('[data-requirement="short"]') as HTMLElement;
         expect(short).toHaveTextContent('Instructor Cert');
-        expect(short).toHaveTextContent('Earned through the Academy.');
+        expect(short).toHaveTextContent('Awarded in the Academy.');
         const free = [...reqs.querySelectorAll('[data-requirement="unchecked"]')];
         expect(free).toHaveLength(1);
         expect(free[0]).toHaveTextContent('Patient with new pilots');
@@ -79,7 +79,7 @@ describe('the card: each requirement by name, its remedy, and the count', () => 
         rows = [opening('a', { inheritedRequirements: { state: 'unavailable' }, viewerMatch: undefined }), opening('b', { inheritedRequirements: undefined, viewerMatch: undefined, requirements: [] })];
         renderPage();
         const [a, b] = await screen.findAllByTestId('opening-card');
-        expect(within(a).getByTestId('opening-bar-unreadable')).toHaveTextContent("Couldn't read this opening's requirements.");
+        expect(within(a).getByTestId('opening-bar-unreadable')).toHaveTextContent("Couldn't load requirements");
         expect(within(a).queryByTestId('opening-meet')).toBeNull();
         expect(within(b).queryByTestId('opening-requirements')).toBeNull();
         expect(b.textContent).not.toMatch(/0 of 0/);
@@ -93,9 +93,9 @@ describe('the card: each requirement by name, its remedy, and the count', () => 
         });
         const { lines } = requirementLines(o, NAMES, NOW);
         expect(lines.map((l) => [l.label, l.state])).toEqual([['Training Wing', 'short'], ["1 month's service", 'short']]);
-        expect(lines[0].remedy).toBe('It sits in Training Wing. Ask for a transfer.');
+        expect(lines[0].remedy).toBe('It sits in Training Wing. Request a transfer.');
         // en-GB's short month is "Sep" or "Sept" by ICU version; the day and the year are the rule.
-        expect(lines[1].remedy).toMatch(/^You reach it on 20 Sept? 2026.$/);
+        expect(lines[1].remedy).toMatch(/^Eligible from 20 Sept? 2026.$/);
     });
 });
 
@@ -104,9 +104,9 @@ describe('Apply never refuses', () => {
         renderPage();
         fireEvent.click(await screen.findByTestId('opening-apply'));
         const submit = screen.getByTestId('apply-submit');
-        expect(submit).toHaveTextContent('Send it anyway');
+        expect(submit).toHaveTextContent('Send anyway');
         expect(submit).not.toBeDisabled();
-        expect(screen.getByTestId('apply-sheet')).toHaveTextContent('You meet 3 of 4. Instructor Cert is flagged on your application, not hidden');
+        expect(screen.getByTestId('apply-sheet')).toHaveTextContent("Apply: Flight Instructor aYou meet 3 of 4. Instructor Cert is flagged on your application.Why you're suited0 / 4,000CancelSend anyway");
         fireEvent.click(submit);
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:apply', { vacancyId: 'a', statement: undefined }));
         await waitFor(() => expect(onToast).toHaveBeenCalledWith('Application sent.', 'success'));
@@ -138,7 +138,7 @@ describe('what stands in Apply\'s place', () => {
         renderPage();
         const card = await screen.findByTestId('opening-card');
         expect(within(card).queryByTestId('opening-apply')).toBeNull();
-        expect(within(card).getByTestId('opening-footnote')).toHaveTextContent('Nominated by command. Not open to application.');
+        expect(within(card).getByTestId('opening-footnote')).toHaveTextContent('By nomination only.');
     });
 
     it('applied: their stage by the org\'s name and Withdraw, which sends hr:withdraw_request for their own case', async () => {
@@ -166,7 +166,7 @@ describe('an org that takes general applications only', () => {
         load.mockResolvedValueOnce({ audience: 'member', rows, meta: null, policy: { general: true, named: false, sponsorship: 'not_required' } });
         renderPage();
         const card = await screen.findByTestId('opening-card');
-        await waitFor(() => expect(within(card).getByTestId('opening-footnote')).toHaveTextContent('This org takes general applications only, not to an opening.'));
+        await waitFor(() => expect(within(card).getByTestId('opening-footnote')).toHaveTextContent('This org takes general applications only.'));
         expect(screen.queryByTestId('opening-apply')).toBeNull();
         expect(cardStateOf({ id: 'a', mode: 'open' }, NONE_MINE, NOW, { general: true, named: false, sponsorship: 'not_required' })).toEqual({ kind: 'general' });
     });
@@ -237,7 +237,7 @@ describe('every verb hidden without its permission', () => {
 });
 
 // An opening by nomination only takes no application, and hr:nominate had no control anywhere.
-describe('Nominate a member (hr:nominate, hr:recruiter)', () => {
+describe('Nominate member (hr:nominate, hr:recruiter)', () => {
     const NOMINEES = [{ id: 11, name: 'Alpha' }, { id: 12, name: 'Bravo' }];
     const renderFor = (perms: string[]) => render(
         <OpeningsPage load={load} loadMine={loadMine} act={act} now={NOW} names={NAMES} can={(p) => perms.includes(p)} nominees={NOMINEES} onToast={onToast} confirm={confirm} />,
@@ -247,7 +247,7 @@ describe('Nominate a member (hr:nominate, hr:recruiter)', () => {
         rows = [opening('n', { mode: 'nomination' })];
         renderFor(['hr:recruiter']);
         fireEvent.click(await screen.findByTestId('opening-nominate'));
-        expect(screen.getByRole('dialog', { name: 'Nominate a member for Flight Instructor n' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Nominate member: Flight Instructor n' })).toBeInTheDocument();
         expect(screen.getByTestId('nominate-submit')).toBeDisabled();
         pickMember('nominate-member', 12);
         fireEvent.change(screen.getByTestId('nominate-statement'), { target: { value: '  Ready for it.  ' } });
@@ -301,7 +301,7 @@ describe('many, few, and a failed read', () => {
     it('a failed read says so with Try again, never "No openings"', async () => {
         load.mockRejectedValueOnce(new Error('down'));
         renderPage();
-        expect(await screen.findByText("Couldn't read the openings.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load openings")).toBeInTheDocument();
         expect(screen.queryByTestId('openings-none')).toBeNull();
     });
 
@@ -333,13 +333,13 @@ describe('a held certificate that needs review', () => {
         const o = wire({ kind: 'certification', certificationId: 12, stale: true });
         expect(o.viewerMatch?.gaps).toEqual([{ kind: 'certification', certificationId: 12, stale: true }]);
         const { lines } = requirementLines(o, NAMES, NOW);
-        expect(lines).toEqual([expect.objectContaining({ label: 'Instructor Cert', state: 'short', remedy: 'Needs review: an awarder can confirm you still hold it.' })]);
+        expect(lines).toEqual([expect.objectContaining({ label: 'Instructor Cert', state: 'short', remedy: 'Needs review: ask an awarder to renew it.' })]);
     });
 
     it('a certificate not held keeps the Academy remedy; `stale` is only ever true', () => {
         const o = wire({ kind: 'certification', certificationId: 12, stale: 'yes' });
         expect(o.viewerMatch?.gaps).toEqual([{ kind: 'certification', certificationId: 12 }]);
-        expect(requirementLines(o, NAMES, NOW).lines[0].remedy).toBe('Earned through the Academy.');
+        expect(requirementLines(o, NAMES, NOW).lines[0].remedy).toBe('Awarded in the Academy.');
     });
 
     it('the card says it, and Apply is still offered', async () => {
@@ -364,17 +364,17 @@ describe('the advertising prompt (owner, 2026-11-22): once, to whoever may set a
         withPrompt(3);
         mount(go);
         const prompt = await screen.findByTestId('openings-advertise-prompt');
-        expect(prompt).toHaveTextContent("3 positions aren't advertised");
-        expect(prompt).toHaveTextContent("Members can't see their vacancies or apply for them until you choose where each is advertised.");
+        expect(prompt).toHaveTextContent("3 positions not advertised");
+        expect(prompt).toHaveTextContent("Their vacancies are hidden from members until you set where each is advertised.");
         fireEvent.click(within(prompt).getByTestId('openings-advertise-set'));
         expect(go).toHaveBeenCalledTimes(1);
     });
 
-    it('Keep as it is keeps the set-up answer and the prompt goes; a refusal says so and the prompt stays', async () => {
+    it('Keep hidden keeps the set-up answer and the prompt goes; a refusal says so and the prompt stays', async () => {
         withPrompt(1);
         mount(vi.fn());
         const prompt = await screen.findByTestId('openings-advertise-prompt');
-        expect(prompt).toHaveTextContent("A position isn't advertised");
+        expect(prompt).toHaveTextContent("1 position not advertised");
         act.mockRejectedValueOnce(new Error('Keeping this needs the permission it is about.'));
         fireEvent.click(within(prompt).getByTestId('openings-advertise-keep'));
         await waitFor(() => expect(onToast).toHaveBeenCalledWith('Keeping this needs the permission it is about.', 'error'));

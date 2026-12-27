@@ -185,7 +185,7 @@ describe('A request\'s owed row is never left open', () => {
         const b = await req.requestBooking({ organizationId: ORG, userShipId: HULL.mercy, operationId: OP, actor: A.officer });
         Object.assign(rows('fleet_bookings').find((x) => x.id === b.id) as Row, { state: 'lapsed', ended_reason: 'lapsed' });
         expect(openActions(b.id)).toHaveLength(1);
-        await expect(req.answerBooking({ organizationId: ORG, bookingId: b.id, approve: true, actor: A.owner })).rejects.toThrow('That request has already been answered or has lapsed.');
+        await expect(req.answerBooking({ organizationId: ORG, bookingId: b.id, approve: true, actor: A.owner })).rejects.toThrow('That request has already been decided or has expired.');
         expect(openActions(b.id)).toEqual([]);
     });
 });

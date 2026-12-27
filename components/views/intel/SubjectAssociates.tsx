@@ -45,21 +45,21 @@ export default function SubjectAssociates({ id, kind, onAdd = null }: { id: stri
                     <span className="ml-auto flex items-center gap-3">
                         {counts !== null && counts.total > 0 && (
                             <MonoLabel size="sm" tone="faint" className="tracking-[0.08em]" data-testid="associates-total">
-                                {`${counts.total.toLocaleString('en-GB')} you can open`}
+                                {`${counts.total.toLocaleString('en-GB')} available`}
                             </MonoLabel>
                         )}
                         {onAdd && (
                             <ActionButton size="sm" variant="ghost" onClick={onAdd} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="associates-add">
-                                {kind === 'org' ? 'Add a member' : 'Add an affiliation'}
+                                {kind === 'org' ? 'Add member' : 'Add affiliation'}
                             </ActionButton>
                         )}
                     </span>
                 </div>
-                {pages.status === 'loading' && pages.rows.length === 0 && <IntelSkeleton rows={3} label="Reading the associates" className="mt-2" />}
+                {pages.status === 'loading' && pages.rows.length === 0 && <IntelSkeleton rows={3} label="Loading associates" className="mt-2" />}
                 {pages.status === 'error' && <IntelUnavailable what={pages.rows.length > 0 ? 'the next page' : 'the associates'} onRetry={pages.retry} className="mt-2" testId="associates-unavailable" />}
                 {pages.status === 'ready' && pages.rows.length === 0 && pages.page === 1 && withheld === 0 && named.length === 0 && (
                     <p className="mt-2 text-[12.5px] text-mute" data-testid="associates-empty">
-                        {kind === 'org' ? 'No accepted record you can read names a member of this org.' : 'No accepted record you can read names an org they belong to.'}
+                        {kind === 'org' ? 'No known members available to you' : 'No affiliations available to you'}
                     </p>
                 )}
                 {pages.rows.length > 0 && (
@@ -76,8 +76,8 @@ export default function SubjectAssociates({ id, kind, onAdd = null }: { id: stri
                 )}
                 {named.length > 0 && pages.status !== 'error' && (
                     <div className={pages.rows.length > 0 ? 'mt-2 border-t border-line-2 pt-2' : 'mt-2'} data-testid="associates-named">
-                        <p className="text-[11.5px] text-mute">Named on their records, with no file you can open</p>
-                        <ul aria-label="Orgs named on their records" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <p className="text-[11.5px] text-mute">Named on records, no file available</p>
+                        <ul aria-label="Orgs named on records" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
                             {named.map((n) => (
                                 <li key={n.handle} className="flex items-center gap-2">
                                     <SubjectChip subject={{ id: null, handle: n.handle, kind: 'org' }} density="inline" peek={false} />
@@ -91,8 +91,8 @@ export default function SubjectAssociates({ id, kind, onAdd = null }: { id: stri
                 {withheld > 0 && (
                     <p className={none ? 'mt-2 text-[12.5px] text-mute' : 'mt-2 border-t border-line-2 pt-2 text-[11.5px] text-mute'} data-testid="associates-withheld">
                         {none
-                            ? `${withheld.toLocaleString('en-GB')} ${withheld === 1 ? 'associate is' : 'associates are'} withheld from you.`
-                            : `${withheld.toLocaleString('en-GB')} more ${withheld === 1 ? 'is' : 'are'} withheld from you.`}
+                            ? `${withheld.toLocaleString('en-GB')} withheld`
+                            : `${withheld.toLocaleString('en-GB')} more withheld`}
                     </p>
                 )}
             </Panel>

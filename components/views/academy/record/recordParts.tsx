@@ -9,7 +9,7 @@ import { AcademySkeleton, AcademyUnavailable } from '../learning/learningParts';
  */
 /** A read again after a change failed: the page on screen stays, and says it may be out of date. */
 export function AgainFailedLine() {
-    return <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="record-again-failed">{"Couldn't read this page again. What you see may be out of date."}</p>;
+    return <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="record-again-failed">{"Couldn't refresh. This may be out of date."}</p>;
 }
 
 export function RecordFrame({ crumbs, meta, children, 'data-testid': testId, busy, againFailed = false }: { crumbs: readonly PageCrumb[]; meta?: React.ReactNode; children: React.ReactNode; 'data-testid'?: string; busy?: boolean; againFailed?: boolean }) {

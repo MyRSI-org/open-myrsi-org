@@ -11,7 +11,7 @@ import EventFields, { type EventDraft } from './EventFields';
 import { AUDIENCE_WORDS, discordWords, errWords } from './eventsModel';
 
 /** The words a field left empty is refused with, before anything is sent. */
-export const CREATE_MISSING = 'Say what it is, when and where.';
+export const CREATE_MISSING = 'Enter a name, time and location.';
 
 /**
  * v16 Events EB: New event (`?view=event-new`, behind operations:create where DashboardApp renders it). What, when, where
@@ -48,7 +48,7 @@ export default function EventCreate() {
         const title = draft.title.trim();
         const placeLabel = draft.place.trim();
         if (!title || !placeLabel || !startsAt || (chosen === 'unit' && unitId === null)) {
-            setRefusal(chosen === 'unit' && unitId === null && title && placeLabel && startsAt ? 'Choose the unit.' : CREATE_MISSING);
+            setRefusal(chosen === 'unit' && unitId === null && title && placeLabel && startsAt ? 'Select a unit.' : CREATE_MISSING);
             return;
         }
         setBusy(true);
@@ -65,7 +65,7 @@ export default function EventCreate() {
         } catch (err) {
             // It landed: leave the form (a second press would post it twice) for the Events tab, which reads it again.
             if (err instanceof EventPostedUnread) {
-                addToast('Event posted.', null, '', { variant: 'warning', description: "Its page couldn't be opened. It is on the Events tab." });
+                addToast('Event posted.', null, '', { variant: 'warning', description: 'Open it from the Events tab.' });
                 openOperations('events');
                 return;
             }
@@ -88,7 +88,7 @@ export default function EventCreate() {
                 <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[560px] flex-col gap-4 px-4 py-6 md:px-0" aria-label="New event">
                     <EventFields draft={draft} onDraft={setDraft} canPickPlace={hasPermission('org:places:view')} showPublic={showPublic} minWhen={minWhen} />
                     <fieldset className="flex flex-col gap-2" data-testid="event-audience">
-                        <legend className="mb-1 text-[12.5px] font-medium text-ink-2">Who is it for</legend>
+                        <legend className="mb-1 text-[12.5px] font-medium text-ink-2">Audience</legend>
                         <div className="flex flex-wrap gap-2">
                             {audiences.map((a) => (
                                 <label key={a} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[13px] md:min-h-9 ${chosen === a ? 'border-accent-line bg-accent-soft text-ink' : 'border-line text-ink-2 hover:border-line-strong'}`}>
@@ -98,15 +98,15 @@ export default function EventCreate() {
                             ))}
                         </div>
                         {chosen === 'unit' && (
-                            <Select aria-label="The unit" value={unitId ?? ''} onChange={(e) => setUnitId(e.target.value ? Number(e.target.value) : null)} data-testid="event-unit">
-                                <option value="">Choose the unit</option>
+                            <Select aria-label="Unit" value={unitId ?? ''} onChange={(e) => setUnitId(e.target.value ? Number(e.target.value) : null)} data-testid="event-unit">
+                                <option value="">Select a unit</option>
                                 {sortedUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                             </Select>
                         )}
                     </fieldset>
                     {refusal && <p role="alert" className="text-[12.5px] text-risk" data-testid="event-refusal">{refusal}</p>}
                     <div className="flex items-center gap-3 pt-1">
-                        <ActionButton type="submit" loading={busy} data-testid="event-post">Post it</ActionButton>
+                        <ActionButton type="submit" loading={busy} data-testid="event-post">Post event</ActionButton>
                     </div>
                 </form>
             </div>

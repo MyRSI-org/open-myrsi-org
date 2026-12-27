@@ -48,7 +48,7 @@ const AwardCertificationModal: React.FC<AwardCertificationModalProps> = ({ isOpe
             onClose();
         } catch (err) {
             console.error("Failed to bulk award certifications:", err);
-            setRefusal(refusalWords(err, 'Could not award the certification. Try again.'));
+            setRefusal(refusalWords(err, 'Certification not awarded. Try again.'));
         } finally {
             setIsLoading(false);
         }
@@ -67,7 +67,7 @@ const AwardCertificationModal: React.FC<AwardCertificationModalProps> = ({ isOpe
             refusal={refusal}
             eyebrow="Certification"
             title={`Award ${certification.name}`}
-            consequence="Members who already hold it are not listed."
+            consequence="Current holders are not listed."
             footer={(
                 <>
                     <p className="mr-auto self-center font-mono text-[11px] uppercase tracking-[0.12em] text-mute" aria-live="polite">
@@ -81,7 +81,7 @@ const AwardCertificationModal: React.FC<AwardCertificationModalProps> = ({ isOpe
             {membersWithoutCert.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line py-8 text-center">
                     <i className="fa-solid fa-check-double text-2xl text-dim" aria-hidden="true" />
-                    <p className="text-[12.5px] text-mute">Every member already holds this certification.</p>
+                    <p className="text-[12.5px] text-mute">All members already hold this certification.</p>
                 </div>
             ) : (
                 <ul className="flex flex-col overflow-hidden rounded-lg border border-line" aria-label="Members">

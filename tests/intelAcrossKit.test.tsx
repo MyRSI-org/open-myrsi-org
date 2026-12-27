@@ -119,7 +119,7 @@ describe('StandingScale', () => {
         expect(standingScale(Number.NaN, { watch: 2, caution: 4, hostile: 6 }).scorePct).toBeNull();
         const { container } = render(<StandingScale score={null} />);
         expect(container.querySelector('[data-scale-score]')).toBeNull();
-        expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Score not read/);
+        expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Score unavailable/);
     });
 });
 
@@ -141,19 +141,19 @@ describe('the peek: what it carries when handed it', () => {
             />,
         );
         await act(async () => { screen.getByRole('link').focus(); });
-        const peek = screen.getByRole('group', { name: 'VANTAREACH at a glance' });
-        expect(peek.querySelector('[data-peek-marking]')?.textContent).toBe('Reading atSECRET (MED)');
+        const peek = screen.getByRole('group', { name: 'VANTAREACH summary' });
+        expect(peek.querySelector('[data-peek-marking]')?.textContent).toBe('ClearanceSECRET (MED)');
         expect([...peek.querySelectorAll('[data-peek-record-by]')].map((e) => e.textContent)).toEqual(['Arden', 'Tal']);
         // Only the record that waits says so.
         expect(peek.querySelectorAll('[data-peek-record-waiting]')).toHaveLength(1);
-        expect(within(peek).getByText('Waiting for an officer')).toBeInTheDocument();
+        expect(within(peek).getByText('Pending review')).toBeInTheDocument();
         expect(within(peek).getByText((_c, el) => el?.getAttribute('data-subject-line') === '' && el.textContent === 'Organisation · On your watchlist')).toBeInTheDocument();
     });
 
     it('no marking handed, no band; no `watching`, no watchlist line', async () => {
         withGate(<SubjectChip density="inline" subject={subject} peek={{ recent: [{ key: 'a', text: 'One.', meta: 'Sighting · 1 h ago' }] }} />);
         await act(async () => { screen.getByRole('link').focus(); });
-        const peek = screen.getByRole('group', { name: 'VANTAREACH at a glance' });
+        const peek = screen.getByRole('group', { name: 'VANTAREACH summary' });
         expect(peek.querySelector('[data-peek-marking]')).toBeNull();
         expect(peek.querySelector('[data-peek-record-waiting]')).toBeNull();
         expect(peek.textContent).not.toMatch(/watchlist/i);
@@ -185,7 +185,7 @@ describe('the peek model (the one peek read)', () => {
         expect(v.advisory?.tone).toBe('caution');
         expect(v.advisory?.instruction).toBe('Travel in pairs near Yela.');
         expect(v.marking).toBe('SECRET (MED)');
-        expect(v.more).toBe('25 more in the file');
+        expect(v.more).toBe('25 more on file');
         expect('marking' in subjectPeekView(base, () => '', null)).toBe(false);
     });
 

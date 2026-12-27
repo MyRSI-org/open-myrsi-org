@@ -20,7 +20,7 @@ beforeEach(() => menus.clear());
 describe('the menus over the words', () => {
     it('keep clear of the toolbar wherever it stands', () => {
         const { getByRole } = render(<WikiEditor profile="blog" toolbar={EditorToolbar} content={{}} editable />);
-        const box = getByRole('toolbar', { name: 'Writing tools' }).parentElement!;
+        const box = getByRole('toolbar', { name: 'Formatting' }).parentElement!;
         for (const foot of [340, 190]) {
             box.getBoundingClientRect = () => new DOMRect(0, foot - 76, 700, 76);
             for (const k of KEYS) expect((menus.get(k)!.options.flip as () => unknown)(), k).toEqual({ padding: { top: foot } });

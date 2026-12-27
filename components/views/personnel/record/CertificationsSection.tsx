@@ -33,7 +33,7 @@ export default function CertificationsSection({ rows, prefs, loading, enterIndex
             enterIndex={enterIndex}
         >
             {sorted.length === 0 ? (
-                <EmptyLine>None yet.</EmptyLine>
+                <EmptyLine>None</EmptyLine>
             ) : (
                 <ul className="grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2" aria-label="Certification badges">
                     {sorted.map((c) => (

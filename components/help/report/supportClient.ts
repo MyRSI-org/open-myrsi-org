@@ -67,9 +67,9 @@ export const readMyReportsPage: MyReportsLoader = async (after) => landMyReports
 /** The picture of one of the member's reports (`support_report`, read when it is opened), or null. Throws when it does not land. */
 export async function readReportFrame(reportId: string): Promise<ReportFrameView | null> {
     const raw = await apiService.getStateSubset(`support_report&id=${encodeURIComponent(reportId)}`) as { frame?: unknown } | null;
-    if (!raw || typeof raw !== 'object') throw new Error('The report could not be read.');
+    if (!raw || typeof raw !== 'object') throw new Error("Couldn't load the report.");
     const frame = landReportFrame(raw.frame);
-    if (frame === undefined) throw new Error('The picture could not be read.');
+    if (frame === undefined) throw new Error("Couldn't load the picture.");
     return frame;
 }
 

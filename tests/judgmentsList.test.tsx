@@ -107,7 +107,7 @@ describe('honest states', () => {
     it('a read that failed is Unavailable with Try again, never "none"', async () => {
         h.answer = () => { throw Object.assign(new Error('down'), { status: 503 }); };
         mount();
-        expect(await screen.findByTestId('justice-judgments-unavailable')).toHaveTextContent("Couldn't read the judgments.");
+        expect(await screen.findByTestId('justice-judgments-unavailable')).toHaveTextContent("Couldn't load judgments");
         expect(screen.queryByTestId('justice-judgments-empty')).toBeNull();
         h.answer = () => page([row(1)]);
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -124,9 +124,9 @@ describe('honest states', () => {
     it('"none" only on a read that succeeded: none entered yet, or none that match', async () => {
         h.answer = () => page([], null, { not_proven: 0, proven: 0, proven_no_sanction: 0, lapsed: 0 });
         mount();
-        expect(await screen.findByTestId('justice-judgments-empty')).toHaveTextContent('No judgments have been entered yet.');
+        expect(await screen.findByTestId('justice-judgments-empty')).toHaveTextContent('No judgments');
         fireEvent.click(within(screen.getByRole('group', { name: 'Filter by finding' })).getByText('Proven'));
         await waitFor(() => expect(lastParams().get('finding')).toBe('proven'));
-        expect(await screen.findByText('No judgments match.')).toBeInTheDocument();
+        expect(await screen.findByText('No results')).toBeInTheDocument();
     });
 });

@@ -7,7 +7,7 @@ import { makeGovDb, type Row } from './fixtures/govClockDb';
 // Over the row-store fake, the real readers: every count is `{ count: 'exact', head: true }` (never a row read, never a
 // safeFetch), each under the list's own filter (a Draft only its author's; another member's draft never counted), and a
 // count that could not be read is null (Unavailable), never 0, without emptying anything else. The figures: each list's
-// quick-row counts, the Orders tabs and header totals, "3 of 7 seats have voted" on a stalled bill (the division's rule),
+// quick-row counts, the Orders tabs and header totals, "3 of 7 seats voted" on a stalled bill (the division's rule),
 // and a holder's seating turnout.
 
 const h = vi.hoisted(() => ({ db: null as unknown as import('./fixtures/govClockDb').GovDb }));
@@ -163,7 +163,7 @@ describe('the quick-row counts', () => {
     });
 });
 
-describe('"3 of 7 seats have voted" on a stalled bill, the division\'s rule', () => {
+describe('"3 of 7 seats voted" on a stalled bill, the division\'s rule', () => {
     const chamber = () => {
         h.db.tables.government_positions = [
             { id: 10, organization_id: ORG, name: 'Senate', can_vote_legislation: true, archived_at: null, max_holders: 3, sort_order: 1 },

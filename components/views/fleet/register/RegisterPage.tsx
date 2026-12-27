@@ -6,7 +6,7 @@ import { cx } from '../../../shared/ui/surface/cx';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useFleetRead } from '../useFleetRead';
 import { berthLabel, landBerths, landCatalog } from '../fleetReads';
-import { modelLine, RUNG, rungSentence, shortName } from '../fleetModel';
+import { modelLine, RUNG, shortName } from '../fleetModel';
 import { useFleetAct } from '../useFleetAct';
 import { BlockSkeleton, HullImage, Unavailable } from '../shell/states';
 import ClaimLadder from '../ladder/ClaimLadder';
@@ -14,10 +14,10 @@ import type { FleetShellApi } from '../shell/FleetShell';
 import { FLEET_BODY } from '../shell/fleetPages';
 
 /**
- *   1 · Which model MyRSI's catalogue: search, Manufacturer / Size / Role, "{shown} of {all}". 2 · What do you call
- *   it optional; an unnamed hull reads as its model (and owner, to others). 3 · Where does it live the org's berths
- *   as chips, "Somewhere else" dashed. 4 · What may the org do the four rungs as cards with the chosen rung's
- *   sentence; Visible to start (no org default.
+ *   1 · Model MyRSI's catalogue: search, Manufacturer / Size / Role, "{shown} of {all}". 2 · What do you call it
+ *   optional; an unnamed hull reads as its model (and owner, to others). 3 · Berth the org's berths as chips,
+ *   "Unassigned" dashed. 4 · Visibility the four levels as cards with the chosen level's line; Visible to start
+ *   (no org default.
  *                            Fleet staff may register an org-owned hull instead: fixed
  *                            at Loan out.
  *
@@ -63,7 +63,6 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
         });
     }, [models, search, maker, size, role]);
     const chosen = models.find((m) => m.id === shipId) ?? null;
-    const label = name.trim() || chosen?.name || 'it';
     const unnamedAs = chosen ? `${chosen.name} (${shortName(currentUser?.name)})` : null;
 
     const berthRows = berths.state.status === 'ok' && berths.state.data.berths.status === 'ok' ? berths.state.data.berths.rows : null;
@@ -71,7 +70,7 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!chosen) {
-            setError('Pick a model from the catalogue.');
+            setError('Select a model.');
             return;
         }
         setError(null);
@@ -87,10 +86,10 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
     return (
         <form onSubmit={(e) => { void submit(e); }} className="flex-1 min-h-0 flex flex-col" data-testid="register-page" noValidate>
             <div className={`flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${FLEET_BODY}`} data-fleet-body="">
-                {/* 1 · Which model */}
+                {/* 1 · Model */}
                 <section aria-labelledby="reg-model" className="flex flex-col min-h-0 lg:border-r border-line-2">
                     <div className="px-4 pt-5 pb-3 md:px-6 flex flex-col gap-3 border-b border-line-2">
-                        <MonoLabel as="h2" id="reg-model" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">1 · Which model</MonoLabel>
+                        <MonoLabel as="h2" id="reg-model" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">1 · Model</MonoLabel>
                         {!noCatalogue && <>
                         <div className="relative">
                             <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-faint" aria-hidden="true" />
@@ -119,13 +118,13 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
                     </div>
                     <div className="flex-1 min-h-0 lg:overflow-y-auto max-lg:max-h-[46vh] max-lg:overflow-y-auto">
                         {catalog.state.status === 'loading' ? (
-                            <BlockSkeleton rows={5} label="Loading the catalogue" className="p-6" />
+                            <BlockSkeleton rows={5} label="Loading catalogue" className="p-6" />
                         ) : catalog.state.status !== 'ok' || catalog.state.data.status !== 'ok' ? (
-                            <Unavailable what="the catalogue" onRetry={catalog.reload} className="px-6 py-4" />
+                            <Unavailable what="catalogue" onRetry={catalog.reload} className="px-6 py-4" />
                         ) : models.length === 0 ? (
-                            <p className="px-6 py-6 text-[13px] text-mute" data-testid="catalog-empty">Ask an admin to sync the ship catalogue.</p>
+                            <p className="px-6 py-6 text-[13px] text-mute" data-testid="catalog-empty">Ship catalogue not synced. Ask an admin.</p>
                         ) : matches.length === 0 ? (
-                            <p className="px-6 py-6 text-[13px] text-mute">No model matches.</p>
+                            <p className="px-6 py-6 text-[13px] text-mute">No results</p>
                         ) : (
                             <ul aria-label="Models" className="flex flex-col">
                                 {matches.slice(0, SHOW_MAX).map((m) => {
@@ -155,31 +154,31 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
                                     );
                                 })}
                                 {matches.length > SHOW_MAX && (
-                                    <li className="px-6 py-3 text-[12.5px] text-mute">{matches.length - SHOW_MAX} more match. Narrow the search.</li>
+                                    <li className="px-6 py-3 text-[12.5px] text-mute">{matches.length - SHOW_MAX} more results. Narrow the search.</li>
                                 )}
                             </ul>
                         )}
-                        {saturated && catalogMeta && <p className="px-6 py-3 text-[12px] text-mute" data-testid="catalog-capped">The catalogue shows its first {catalogMeta.cap.toLocaleString('en-GB')} models.</p>}
+                        {saturated && catalogMeta && <p className="px-6 py-3 text-[12px] text-mute" data-testid="catalog-capped">Showing the first {catalogMeta.cap.toLocaleString('en-GB')} models.</p>}
                     </div>
                 </section>
 
                 {/* 2 – 4 */}
                 <div className="lg:overflow-y-auto flex flex-col">
                     <section aria-labelledby="reg-name" className="px-4 py-5 md:px-6 border-b border-line-2">
-                        <label htmlFor="reg-name-input" id="reg-name" className="block mb-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-faint">2 · What do you call it</label>
-                        <TextInput id="reg-name-input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={chosen?.name ?? 'Its name'} className="text-[16px] font-bold" aria-describedby="reg-name-hint" />
-                        <p id="reg-name-hint" className="mt-2 text-[12.5px] text-mute">Optional.{unnamedAs && <> Unnamed, it shows as <span className="italic">{unnamedAs}</span>.</>}</p>
+                        <label htmlFor="reg-name-input" id="reg-name" className="block mb-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-faint">2 · Name</label>
+                        <TextInput id="reg-name-input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={chosen?.name ?? 'Name'} className="text-[16px] font-bold" aria-describedby="reg-name-hint" />
+                        <p id="reg-name-hint" className="mt-2 text-[12.5px] text-mute">Optional{unnamedAs && <> · Defaults to <span className="italic">{unnamedAs}</span></>}</p>
                     </section>
                     <section className="px-4 py-5 md:px-6 border-b border-line-2">
-                        {berths.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading the berths" /> : berthRows === null ? (
+                        {berths.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading berths" /> : berthRows === null ? (
                             <>
-                                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">3 · Where does it live</MonoLabel>
-                                <Unavailable what="the berths" onRetry={berths.reload} className="mt-2" />
+                                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">3 · Berth</MonoLabel>
+                                <Unavailable what="berths" onRetry={berths.reload} className="mt-2" />
                             </>
                         ) : (
                             <ChoiceCard
                                 name="register-berth"
-                                legend="3 · Where does it live"
+                                legend="3 · Berth"
                                 legendStyle="label"
                                 variant="chip"
                                 chipCase="sentence"
@@ -187,7 +186,7 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
                                 onChange={setBerth}
                                 options={[
                                     ...berthRows.map((b) => ({ value: String(b.id), title: berthLabel(b) })),
-                                    { value: NONE, title: 'Somewhere else', dashed: true },
+                                    { value: NONE, title: 'Unassigned', dashed: true },
                                 ]}
                             />
                         )}
@@ -200,7 +199,7 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
                             <>
                                 <ChoiceCard
                                     name="register-claim"
-                                    legend="4 · What may the org do with it"
+                                    legend="4 · Visibility"
                                     legendStyle="label"
                                     columns={4}
                                     density="compact"
@@ -209,10 +208,10 @@ export default function RegisterPage({ shell }: { shell: FleetShellApi }) {
                                     options={(['private', 'visible', 'pledged', 'loanable'] as const).map((l) => ({ value: l, title: RUNG[l].label, icon: RUNG[l].icon }))}
                                 />
                                 <p className="rounded-lg border-l-2 border-accent bg-accent-soft px-4 py-3 text-[13px] leading-[1.55] text-ink" data-testid="register-claim-line" aria-live="polite">
-                                    <span key={claim} className="sf-enter block"><span className="font-semibold">{RUNG[claim].label}.</span> {rungSentence(claim, label)}</span>
+                                    <span key={claim} className="sf-enter block"><span className="font-semibold">{RUNG[claim].label}.</span> {RUNG[claim].line}</span>
                                 </p>
                                 <button type="button" onClick={() => setLadder(true)} className="self-start text-[12.5px] font-medium text-accent hover:underline rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line max-md:min-h-11">
-                                    What each claim level means
+                                    Compare levels
                                 </button>
                             </>
                         )}

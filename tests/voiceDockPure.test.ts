@@ -324,15 +324,15 @@ describe('the words', () => {
         // Pass 1D's header ("3 OF 4 USED") and its add row's room left, without "on this plan".
         expect(DOCK_WORDS.netsCount(3)).toBe('3 of 4 used');
         expect(DOCK_WORDS.netsLeft(1)).toBe('1 left');
-        expect(DOCK_WORDS.full).toBe('Your radio holds 4 nets. Stop listening to one to add another.');
-        expect(DOCK_WORDS.otherCarrier('Discord')).toBe('Discord carries this net, so it can\'t be mixed in here.');
-        expect(DOCK_WORDS.answerHint('V', 'Command')).toBe('Hold V and press a net\'s number to answer it without leaving Command.');
+        expect(DOCK_WORDS.full).toBe('4 nets at most. Stop listening to one to add another.');
+        expect(DOCK_WORDS.otherCarrier('Discord')).toBe('Open this net in Discord.');
+        expect(DOCK_WORDS.answerHint('V', 'Command')).toBe('Hold V and a net\'s number to answer it while staying on Command.');
         expect(DOCK_WORDS.answerHintModifier('Right Ctrl')).toBe('Use Hold to answer. Right Ctrl with a number switches browser tabs.');
-        expect(DOCK_WORDS.browserOnly('Right Ctrl')).toBe('This browser only. Your org\'s default is Right Ctrl.');
+        expect(DOCK_WORDS.browserOnly('Right Ctrl')).toBe('This browser only. Org default: Right Ctrl.');
         expect(DOCK_WORDS.moved('Okafor', 'Rescue 1')).toBe('Okafor moved you to Rescue 1.');
         expect(DOCK_WORDS.movedOn('Rescue 1', 'Command')).toBe('On Rescue 1. Command is still in your nets.');
-        expect(DOCK_WORDS.movedLeft('Rescue 1', 'Command')).toBe('On Rescue 1. Command was left: your radio holds 4 nets.');
-        expect(DOCK_WORDS.asked('Okafor', 'Rescue 1')).toBe('Okafor asks you to join Rescue 1.');
+        expect(DOCK_WORDS.movedLeft('Rescue 1', 'Command')).toBe('On Rescue 1. Left Command: 4 nets at most.');
+        expect(DOCK_WORDS.asked('Okafor', 'Rescue 1')).toBe('Okafor requests that you join Rescue 1.');
         expect(DOCK_WORDS.invited('Okafor', 'Rescue 1')).toBe('Okafor invited you to Rescue 1.');
         expect(DOCK_WORDS.call('Okafor', '21:12')).toBe('All stations · Okafor · 21:12');
         expect(DOCK_WORDS.livekitRefused).toBe('LiveKit refused the connection. Your org\'s LiveKit account may be at its limit; an admin can check it.');

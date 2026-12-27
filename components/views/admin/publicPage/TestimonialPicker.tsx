@@ -47,7 +47,7 @@ const TestimonialPicker: React.FC<{
         } catch (e) {
             setItems([]);
             setTotal(0);
-            setLoadError(e instanceof Error && e.message ? e.message : 'Failed to load testimonials.');
+            setLoadError(e instanceof Error && e.message ? e.message : 'Couldn’t load testimonials.');
         } finally {
             setLoading(false);
         }
@@ -72,9 +72,9 @@ const TestimonialPicker: React.FC<{
             open
             onClose={onClose}
             size="wide"
-            eyebrow="What clients say"
+            eyebrow="Testimonials"
             title="Pick testimonials"
-            consequence={`${remaining} of ${MAX_TESTIMONIALS} slots remaining · previews are what visitors will see, with no client names.`}
+            consequence={`${remaining} of ${MAX_TESTIMONIALS} slots remaining · shown without client names`}
             footer={(
                 <>
                     <span className="text-[12px] text-mute mr-auto">{total} candidates</span>
@@ -90,7 +90,7 @@ const TestimonialPicker: React.FC<{
                     inputMode="search"
                     autoComplete="off"
                     aria-label="Search feedback text"
-                    placeholder="Search feedback text…"
+                    placeholder="Search feedback…"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                 />
@@ -100,7 +100,7 @@ const TestimonialPicker: React.FC<{
                 {loading && items.length === 0 && <SkeletonRows rows={3} bar="h-20 rounded-lg" label="Loading testimonials" delay={SKELETON_DELAY_MS} className="py-6" />}
                 {!loading && loadError && <p role="alert" className="text-risk text-[13px] text-center py-6">{loadError}</p>}
                 {!loading && !loadError && items.length === 0 && (
-                    <p className="text-mute text-[13px] text-center py-6">No rated service requests with written feedback yet.</p>
+                    <p className="text-mute text-[13px] text-center py-6">No written feedback</p>
                 )}
                 {items.map((t) => {
                     const isSelected = current.has(t.id);

@@ -65,7 +65,7 @@ describe('the sponsor view: its own keys, each checked', () => {
     });
 });
 
-describe('the sponsor answers from the case file', () => {
+describe('the sponsor answers from case file', () => {
     it('the applicant, what they applied to, and Accept sends the answer; the line then says it', async () => {
         const answered = vi.fn();
         window.addEventListener(INBOX_REFRESH_EVENT, answered);
@@ -115,7 +115,7 @@ describe('the sponsor answers from the case file', () => {
     });
 });
 
-describe('the case-only frame and the bell row', () => {
+describe('case-only frame and the bell row', () => {
     const gate = (o: Partial<ViewGateContext> = {}): ViewGateContext => ({
         hasPermission: () => false, isClient: false, features: { hr: { enabled: true } }, governmentsEnabled: false, ...o,
     });
@@ -134,7 +134,7 @@ describe('the case-only frame and the bell row', () => {
         expect(owedRowLink({ source: 'hr_sponsor', sourceId: 'not-a-case', link: needs })).toBe(needs);
         expect(owedRowLink({ source: 'hr_sponsor', sourceId: CASE_ID, link: '?view=me' })).toBe('?view=me');
     });
-    it("a People Ops row owed to a holder who must override a recusal first opens Needs you, where the Override is", () => {
+    it("a People Ops row owed to a holder who must override a recusal first opens Action required, where the Override is", () => {
         const needs = '?view=people-ops&page=needs-you';
         const caseLink = `?view=people-ops&case=${CASE_ID}`;
         const mark = { owedTier: 'override', recipients: 1 };
@@ -155,7 +155,7 @@ describe('the case-only frame and the bell row', () => {
     });
 });
 
-describe("People Ops' Needs you: the sponsor's ask and the owed grant answered on their rows", () => {
+describe("People Ops' Action required: the sponsor's ask and the owed grant answered on their rows", () => {
     const band = (rows: unknown[]) => ({ rows, meta: null, more: false });
     const readOf = (...owed: unknown[]) => landNeedsYou({ peopleNeedsYou: { owed: band(owed), interviews: band([]), owned: null, unclaimed: null, month: null } });
     const at = new Date(NOW - 86_400_000).toISOString();
@@ -181,7 +181,7 @@ describe("People Ops' Needs you: the sponsor's ask and the owed grant answered o
         expect(readOf({ ...grantRow(), source: 'hr_sponsor_needed' }).owed.rows[0]).not.toHaveProperty('clearanceGrant');
     });
 
-    it('a sponsor answers on the row (Accept sends the answer, then Needs you reads again), and Open opens the application', async () => {
+    it('a sponsor answers on the row (Accept sends the answer, then Action required reads again), and Open opens the application', async () => {
         const a = acts();
         const onOpenCase = vi.fn();
         page(readOf(sponsorRow()), { owedActs: a, onOpenCase });
@@ -195,7 +195,7 @@ describe("People Ops' Needs you: the sponsor's ask and the owed grant answered o
         await waitFor(() => expect(a.onAnswered).toHaveBeenCalled());
     });
 
-    it('no Open where the case does not open for them', () => {
+    it('no Open where case does not open for them', () => {
         page(readOf(sponsorRow()), { owedActs: acts(), canOpenCase: () => false });
         expect(document.querySelector('[data-sponsor-act="open"]')).toBeNull();
         expect(document.querySelector('[data-sponsor-act="accept"]')).not.toBeNull();
@@ -215,7 +215,7 @@ describe("People Ops' Needs you: the sponsor's ask and the owed grant answered o
 
     it('already held: the row says so and offers Close; no level found: no Set, and the words say why', () => {
         page(readOf(grantRow({ held: true })), { owedActs: acts() });
-        expect(document.querySelector('[data-clearance-line]')?.textContent).toContain('They already hold L5 · Top Secret.');
+        expect(document.querySelector('[data-clearance-line]')?.textContent).toContain('Already holds L5 · Top Secret.');
         expect(document.querySelector('[data-clearance-act="close"]')).not.toBeNull();
         cleanup();
         page(readOf(grantRow({ level: null })), { owedActs: acts() });
@@ -226,7 +226,7 @@ describe("People Ops' Needs you: the sponsor's ask and the owed grant answered o
     it('a level above the viewer\'s own clearance (mayGrant false): no Set and no Close, the words say why, Review stays', () => {
         page(readOf(grantRow({ mayGrant: false })), { owedActs: acts() });
         const row = document.querySelector('[data-clearance-grant]') as HTMLElement;
-        expect(row.querySelector('[data-clearance-line]')?.textContent).toContain(`Their vetting granted L5 · Top Secret. ${CLEARANCE_ABOVE_YOURS}`);
+        expect(row.querySelector('[data-clearance-line]')?.textContent).toContain(`Vetting granted L5 · Top Secret. ${CLEARANCE_ABOVE_YOURS}`);
         expect(row.querySelector('[data-clearance-act]')).toBeNull();
         expect(row.querySelector('[data-verb="link"]')).not.toBeNull();
         cleanup();

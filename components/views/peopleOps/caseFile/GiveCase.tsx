@@ -4,7 +4,7 @@ import { SKELETON_DELAY_MS } from '../../../shared/ui/surface/useShownAfter';
 import { wordsOf } from '../peopleOpsClient';
 
 /** Said once a case is given (hr:reassign_case). */
-export const CASE_GIVEN_WORDS = 'Given. They own it now.';
+export const CASE_GIVEN_WORDS = 'Case assigned.';
 
 export interface GiveCaseProps {
     /** The viewer: never on the list (giving a case to oneself is a take, which needs full access). */
@@ -48,7 +48,7 @@ export default function GiveCase({ selfId, readOfficers, give, onDone, onCancel,
             await give(to);
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "That case wasn't given. Try again."));
+            setRefusal(wordsOf(err, "Case not assigned. Try again."));
             setBusy(false);
         }
     };
@@ -57,16 +57,16 @@ export default function GiveCase({ selfId, readOfficers, give, onDone, onCancel,
         <div className="flex flex-col gap-2" data-testid={testId}>
             <div className="flex flex-wrap items-end gap-2">
                 {failed ? (
-                    <p role="alert" className="text-[12.5px] text-risk">Who can take it couldn&apos;t be read. Try again.</p>
+                    <p role="alert" className="text-[12.5px] text-risk">Couldn&apos;t load caseworkers. Try again.</p>
                 ) : people === null ? (
-                    <SkeletonRows rows={1} bar="h-9 rounded-[8px]" label="Reading who can take it" delay={SKELETON_DELAY_MS} className="w-56 max-w-full" />
+                    <SkeletonRows rows={1} bar="h-9 rounded-[8px]" label="Loading caseworkers" delay={SKELETON_DELAY_MS} className="w-56 max-w-full" />
                 ) : people.length === 0 ? (
-                    <p className="text-[12.5px] text-mute">Nobody else here does casework.</p>
+                    <p className="text-[12.5px] text-mute">No other caseworkers.</p>
                 ) : (
                     <>
-                        <Field label="Give it to">
+                        <Field label="Assign to">
                             <Select value={choice} onChange={(e) => setChoice(e.target.value)} disabled={busy} data-testid={`${testId}-to`}>
-                                <option value="">Choose who owns it</option>
+                                <option value="">Select owner</option>
                                 {people.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                             </Select>
                         </Field>

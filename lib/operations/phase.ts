@@ -222,8 +222,7 @@ export const OPERATION_ACTION_RULES: Readonly<Record<string, OperationActionRule
  * permission's alone, whatever operation the payload names.
  */
 export const OWNER_DOOR_ACTIONS: ReadonlySet<string> = new Set(
-    Object.keys(OPERATION_ACTION_RULES).filter((action) =>
-        !action.startsWith('operation:template:')),
+    Object.keys(OPERATION_ACTION_RULES).filter((action) => !action.startsWith('operation:template:')),
 );
 
 /**
@@ -335,21 +334,21 @@ export function debriefLock(op: DebriefLockSource, nowMs: number = Date.now()): 
 
 /** The refusals, in the member's words. One place, so the server and the client say the same thing. */
 export const OPERATION_PHASE_WORDS = Object.freeze({
-    orderFrozen: 'The order froze at go-live. Issue an order instead.',
+    orderFrozen: 'The order locked at go-live. Issue an order instead.',
     concluded: 'That operation has concluded.',
     /** The words the 010 trigger's refusal and every roster / split guard give (lib/db/ops.ts re-exports). */
-    settled: 'This operation is settled. Its money is on the treasury desk.',
-    ran: 'An operation that ran stays on the record.',
+    settled: 'This operation is settled. Payouts are with the treasury.',
+    ran: "Operations that ran can't be deleted.",
     debriefNotOpen: 'The debrief opens when the operation closes.',
     debriefLockedNoDate: 'The debrief is locked.',
     hostOnly: 'Only the host org can change that.',
     staffOnly: "You can't change that on this operation.",
     changed: 'This operation changed while you were saving. Try again.',
-    lastPhase: "That was the last phase. Close the operation when you're done.",
-    notLive: 'That works only while the operation is live.',
-    deputyMove: 'A deputy can go live and close, nothing else.',
+    lastPhase: 'That was the last phase.',
+    notLive: 'Only available while the operation is live.',
+    deputyMove: 'Deputies can only go live and close.',
     /** An accepted ally's officer acting on someone outside their own org. */
-    allyOwn: "You can do that only for your own org's members.",
+    allyOwn: "Only available for your own org's members.",
 });
 
 /** "The debrief locked on 17 Oct 2026." — `date` is already formatted for the reader. */

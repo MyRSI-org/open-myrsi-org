@@ -41,7 +41,7 @@ describe("How it works: duty entry", () => {
         expect(items[1]).toContain('Go on duty');
         expect(items[1]).toContain('three hours');
         expect(items[2]).toMatch(/^Elements: Availability, plus crews\./);
-        expect(items[2]).toContain('Form a crew');
+        expect(items[2]).toContain('Form crew');
         expect(items[3]).toMatch(/^Watches: Elements, plus a weekly rota\./);
         expect(items[3]).toContain('Cover');
         expect(items[3]).toContain('Rota');

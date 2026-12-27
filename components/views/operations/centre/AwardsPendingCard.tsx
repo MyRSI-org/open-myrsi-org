@@ -88,13 +88,13 @@ export default function AwardsPendingCard({ onReview }: { onReview: (operationId
                                     className={cx('mt-1.5 rounded-sm font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent hover:text-accent-hover max-sm:min-h-11', FOCUS)}
                                     aria-label={`Review nominations: ${row.name}`}
                                 >
-                                    Review nominations →
+                                    Review
                                 </button>
                             </li>
                         ))}
                     </ul>
                     <p className="mt-3 text-[11.5px] leading-[1.55] text-mute text-pretty">
-                        {read.more ? 'More are waiting. ' : ''}Issue or drop them before the debrief locks.
+                        {read.more ? 'More pending. ' : ''}Issue or drop them before the debrief locks.
                     </p>
                 </>
             )}

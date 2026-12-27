@@ -64,7 +64,7 @@ describe('StageBoard', () => {
         expect(column('applied').querySelector('[data-stage-count]')?.textContent).toBe('2');
         expect(column('applied').querySelector('[data-stage-alert]')?.textContent).toBe('1 over 7d');
         expect(column('screening').querySelector('[data-stage-count]')?.textContent).toBe('0');
-        expect(within(column('screening')).getByText('None here')).toBeInTheDocument();
+        expect(within(column('screening')).getByText('None')).toBeInTheDocument();
         expect(within(column('hired')).getByRole('article', { name: 'Applicant three' })).toBeInTheDocument();
         // A card's wait: the stain and the days in words.
         expect(card('c1').querySelector('[data-stage-age]')).toHaveAttribute('data-stage-age', '9');
@@ -154,7 +154,7 @@ describe('StageBoard', () => {
     it('outcomes are counted in the footer, not drawn as columns', () => {
         render(<StageBoard label="Board" stages={STAGES} cards={CARDS} outcomes={[{ key: 'rejected', label: 'Rejected', count: 12, tone: 'risk' }, { key: 'held', label: 'On hold', count: 2 }]} outcomesNote="A decline asks for a reason." />);
         const footer = document.querySelector('[data-stage-outcomes]') as HTMLElement;
-        expect(within(footer).getByText('Outcomes, not columns')).toBeInTheDocument();
+        expect(within(footer).getByText('Outcomes')).toBeInTheDocument();
         expect(within(footer).getByText('Rejected 12')).toBeInTheDocument();
         expect(within(footer).getByText('On hold 2')).toBeInTheDocument();
         expect(document.querySelector('[data-stage="rejected"]')).toBeNull();

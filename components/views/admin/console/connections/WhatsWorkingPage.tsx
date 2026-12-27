@@ -53,13 +53,13 @@ export default function WhatsWorkingPage({ page, read, now: pinnedNow }: WhatsWo
             <div data-remedy="" className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 {words !== null && (
                     <p className="text-[12.5px] leading-[1.5] text-ink break-words">
-                        <span className="font-semibold">What to do: </span>
+                        <span className="font-semibold">Workaround: </span>
                         {words}
                     </p>
                 )}
                 {incident !== null && (
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" data-incident-link="" onClick={() => showIncident(incident.id)}>
-                        See the incident
+                        View incident
                     </ActionButton>
                 )}
             </div>
@@ -67,7 +67,7 @@ export default function WhatsWorkingPage({ page, read, now: pinnedNow }: WhatsWo
     }, [open, showIncident]);
 
     return (
-        <ConsolePage page={page} explainer="Each part of MyRSI as your members meet it, and what to do while one is down." footnoteVerb="see">
+        <ConsolePage page={page} footnoteVerb="see">
             <div className="space-y-6">
                 {open.length > 0 && (
                     <section ref={openRef} aria-labelledby={headingId} data-testid="open-incidents" className="space-y-3">

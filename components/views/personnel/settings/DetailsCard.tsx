@@ -80,12 +80,12 @@ function DetailsFields({ memberId }: { memberId: number }) {
     if (!currentUser) return null;
 
     return (
-        <SettingsCard title="Your details" data-testid="settings-details">
+        <SettingsCard title="Details" data-testid="settings-details">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
                 <AutoField
                     label="Display name"
                     record={memberId}
-                    hint="Shown instead of your Discord name."
+                    hint="Replaces your Discord name."
                     className="md:col-span-2"
                     value={saved.displayName ?? ''}
                     maxLength={DISPLAY_NAME_MAX}
@@ -95,7 +95,7 @@ function DetailsFields({ memberId }: { memberId: number }) {
                 />
 
                 <div className="flex flex-col gap-1.5 min-w-0">
-                    <Field label="App timezone" hint="Every time in the app uses this.">
+                    <Field label="App timezone" hint="Used for all times in the app.">
                         <Select value={tz} onChange={(e) => pickTz(e.target.value)}>
                             {!knownZone && <option value={tz}>{tz}</option>}
                             <optgroup label="Common">
@@ -113,7 +113,7 @@ function DetailsFields({ memberId }: { memberId: number }) {
                     </Field>
                     {tz !== browserTz && (
                         <ActionButton variant="link" onClick={() => pickTz(browserTz)} className="self-start">
-                            Use this browser’s zone
+                            Use browser time zone
                         </ActionButton>
                     )}
                 </div>

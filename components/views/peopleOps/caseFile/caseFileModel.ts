@@ -318,7 +318,7 @@ export const withheldFileOffersAct = (can: (permission: string) => boolean): boo
     can('hr:case:break_glass') || can('hr:case:override_recusal');
 
 /** The override's name, on the withheld file's button and the register row's (its dialog's title too). */
-export const OVERRIDE_RECUSAL_LABEL = 'Override your recusal';
+export const OVERRIDE_RECUSAL_LABEL = 'Override recusal';
 
 /** The case id an act answered (its handler's answer, inside the dispatcher's reply), when it named one. */
 export const answeredCaseId = (answer: unknown): string | null => {
@@ -369,8 +369,8 @@ export function ladderOf(kind: CaseKind, ladderStage: string | null): string[] {
 
 export const LOG_FILTERS = [
     { value: 'all', label: 'Everything' },
-    { value: 'shown', label: 'Shown to the subject' },
-    { value: 'internal', label: 'Internal only' },
+    { value: 'shown', label: 'Visible to the subject' },
+    { value: 'internal', label: 'Internal' },
 ] as const;
 export type LogFilter = typeof LOG_FILTERS[number]['value'];
 export const filterEntries = (entries: readonly CaseEntryView[], f: LogFilter): CaseEntryView[] =>
@@ -437,21 +437,21 @@ export function respondByWords(dueIso: string | null, now: number): { text: stri
 
 /** Each recusal reason as 1h says it. */
 export const RECUSAL_WORDS: Readonly<Record<string, string>> = Object.freeze({
-    subject: 'Is the subject.',
-    complainant: 'Is the complainant.',
-    statement_author: 'Gave a statement on the case.',
-    named: 'Is named in a statement.',
-    commands_subject: "In the subject's chain of command: they lead the subject's unit or one above it.",
-    commanded_by_subject: "The subject is in their chain of command.",
-    appealed_decider: 'Placed the ban this appeal is against.',
-    extra: 'Recused for a reason the court gave.',
+    subject: 'Subject',
+    complainant: 'Complainant',
+    statement_author: 'Gave a statement',
+    named: 'Named in a statement',
+    commands_subject: "Leads the subject's unit or one above it",
+    commanded_by_subject: "The subject leads their unit or one above it",
+    appealed_decider: 'Placed the ban under appeal',
+    extra: 'Recused by the court',
 });
 
 /**
  * People Ops' Decline the move, as it is sent (lib/db/transfers.ts tellDeclined): the member and each unit's live lead but the
  * decider get a generic notice, never the reason; the reason stays on the case.
  */
-export const TRANSFER_DECLINE_CONSEQUENCE = 'They stay where they are. The member and the leads are told it was declined, not why.';
+export const TRANSFER_DECLINE_CONSEQUENCE = 'The member stays in their unit. They and both leads are told it was declined, without the reason.';
 /**
  * A court's transfer (origin `judgment`), declined by People Ops (hr:answer_transfer_for_lead, at a stage or the post): People
  * Ops' reason also refuses the judgment's sanction row, and the judgment's record shows it and who refused to whoever reads the
@@ -459,7 +459,7 @@ export const TRANSFER_DECLINE_CONSEQUENCE = 'They stay where they are. The membe
  * (lib/db/transfers.ts TRANSFER_DECLINED_BY_UNIT).
  */
 export const TRANSFER_DECLINE_CONSEQUENCE_JUDGMENT =
-    "They stay where they are. The judgment's record shows your reason and your name to everyone who can read it. The member and the leads are told it was declined.";
+    "The member stays in their unit. They and both leads are told it was declined. Your name and reason are on the judgment's record for everyone who can read it.";
 /** The words Decline the move says over this transfer. */
 export const transferDeclineConsequence = (file: Pick<CaseFileView, 'byJudgment'>): string =>
     (file.byJudgment ? TRANSFER_DECLINE_CONSEQUENCE_JUDGMENT : TRANSFER_DECLINE_CONSEQUENCE);
@@ -530,9 +530,9 @@ export function transferLeadDecisions(stage: TransferLeadStage): Decision[] {
     return [
         {
             key: 'transfer_lead_endorse', label: 'Endorse transfer', tone: 'primary',
-            consequence: stage === 'losing' ? "Add your comments for the lead of the unit they're joining, then endorse." : 'Endorses the move for your unit. People Ops posts it next.',
+            consequence: stage === 'losing' ? "Add comments for the joining unit's lead, then endorse." : 'People Ops then posts the move.',
         },
-        { key: 'transfer_lead_decline', label: 'Decline', tone: 'risk', consequence: 'Ends the transfer. You give a reason.' },
+        { key: 'transfer_lead_decline', label: 'Decline', tone: 'risk', consequence: 'Ends the transfer. Needs a reason.' },
     ];
 }
 
@@ -551,8 +551,8 @@ export function stageMoveDecisions(d: Pick<DecisionInput, 'kind' | 'outcome' | '
     const { next, previous } = stageMovesOf(d.kind, d.ladderStage);
     const words = (stage: string) => caseStageWords({ kind: d.kind, ladderStage: stage, outcome: null });
     const out: Decision[] = [];
-    if (next) out.push({ key: 'stage_next', label: `Move to ${words(next)}`, tone: 'default', consequence: 'Moves the case on a stage, on the log with your name.' });
-    if (previous) out.push({ key: 'stage_back', label: `Back to ${words(previous)}`, tone: 'default', consequence: 'Takes the case back a stage, on the log with your name.' });
+    if (next) out.push({ key: 'stage_next', label: `Move to ${words(next)}`, tone: 'default', consequence: 'Moves the case forward one stage.' });
+    if (previous) out.push({ key: 'stage_back', label: `Back to ${words(previous)}`, tone: 'default', consequence: 'Moves the case back one stage.' });
     return out;
 }
 
@@ -568,14 +568,14 @@ export const invitesToInterview = (d: Pick<Decision, 'key' | 'label'>): boolean 
  * form follows where it can open), the last stage is where it is decided, and any other stage is a move to it by name.
  */
 function forwardAct(next: { name: string; stageType?: string }, nextFinal: boolean, canSchedule: boolean): Decision {
-    if (nextFinal) return { key: 'application_next', label: 'Ready to decide', tone: 'primary', consequence: `Moves it to ${next.name}, where you accept or decline.` };
+    if (nextFinal) return { key: 'application_next', label: 'Ready to decide', tone: 'primary', consequence: `Moves it to ${next.name}.` };
     if (next.stageType === 'conversation') {
         return {
             key: 'application_next', label: INVITE_WORDS, tone: 'primary',
-            consequence: canSchedule ? `Moves them to ${next.name} and opens the booking form.` : `Moves them to ${next.name}, where the interview is booked and held.`,
+            consequence: canSchedule ? `Moves them to ${next.name} and opens the booking form.` : `Moves them to ${next.name}.`,
         };
     }
-    return { key: 'application_next', label: `Move to ${next.name}`, tone: 'primary', consequence: 'Moves the application on a stage, on the log with your name.' };
+    return { key: 'application_next', label: `Move to ${next.name}`, tone: 'primary', consequence: 'Moves the application forward one stage.' };
 }
 
 export function decisionsFor(d: DecisionInput): Decision[] {
@@ -595,19 +595,19 @@ export function decisionsFor(d: DecisionInput): Decision[] {
             const out: Decision[] = [];
             if (caseworker) {
                 out.push({
-                    key: 'finding', label: 'Record a finding', tone: 'primary',
+                    key: 'finding', label: 'Record finding', tone: 'primary',
                     consequence: d.can('hr:manager')
-                        ? 'Upheld or not, with reasons. An upheld finding writes to their conduct record; sanctions are chosen with it.'
-                        : 'Upheld or not, with reasons. An upheld finding writes to their conduct record.',
+                        ? 'An upheld finding is added to their conduct record, with any sanctions.'
+                        : 'An upheld finding is added to their conduct record.',
                 });
                 out.push(...stageMoveDecisions(d));
             }
             if (caseworker && d.outcome !== 'referred_command') {
-                out.push({ key: 'refer_command', label: 'Refer to command', tone: 'default', consequence: "Beyond People Ops' authority: hands the file to those who hold the command permission." });
+                out.push({ key: 'refer_command', label: 'Refer to command', tone: 'default', consequence: "Hands the case to holders of the command permission." });
             }
             out.push({
                 key: 'close', label: 'Close, no further action', tone: caseworker ? 'default' : 'primary',
-                consequence: caseworker ? 'Needs a reason. Nothing is written to their record.' : "Command's decision on the referral. Needs a reason. Nothing is written to their record.",
+                consequence: caseworker ? 'Needs a reason. No entry on their record.' : "Command's decision. Needs a reason. No entry on their record.",
             });
             return out;
         }
@@ -615,25 +615,25 @@ export function decisionsFor(d: DecisionInput): Decision[] {
             if (!caseworker) return [];
             return [
                 {
-                    key: 'vetting_grant', label: 'Grant the clearance', tone: 'primary',
+                    key: 'vetting_grant', label: 'Grant clearance', tone: 'primary',
                     consequence: d.can('admin:user:manage_clearance')
-                        ? 'Their clearance is written now, at the level you choose.'
-                        : "You don't write clearances: the grant is recorded and the clearance is owed to those who do.",
+                        ? 'Sets their clearance now, at the level you select.'
+                        : "Records the grant. Someone with clearance permission must set the level.",
                 },
-                { key: 'vetting_refuse', label: 'Refuse', tone: 'risk', consequence: 'Needs a reason. Their clearance stays as it is.' },
+                { key: 'vetting_refuse', label: 'Refuse', tone: 'risk', consequence: 'Needs a reason. Their clearance doesn\'t change.' },
                 ...stageMoveDecisions(d),
                 // Closed with no decision either way (hr:close_case; a member's own request is told it was decided).
-                { key: 'close', label: 'Close, no further action', tone: 'default', consequence: 'Needs a reason. Their clearance stays as it is, and they may ask again.' },
+                { key: 'close', label: 'Close, no further action', tone: 'default', consequence: 'Needs a reason. Their clearance doesn\'t change, and they can request again.' },
             ];
         case 'ban_appeal':
             if (d.can('admin:user:ban')) {
                 return [
-                    { key: 'appeal_uphold', label: 'Uphold the appeal', tone: 'primary', consequence: 'The ban is lifted now, and they may come back.' },
-                    { key: 'appeal_decline', label: 'Decline', tone: 'risk', consequence: 'Needs the reason their ban notice will show. The ban stands.' },
+                    { key: 'appeal_uphold', label: 'Uphold appeal', tone: 'primary', consequence: 'Lifts the ban now. They can rejoin.' },
+                    { key: 'appeal_decline', label: 'Decline', tone: 'risk', consequence: 'The ban stands. Your reason is shown on their ban notice.' },
                 ];
             }
             if (caseworker && d.ladderStage === 'submitted' && d.outcome === null) {
-                return [{ key: 'appeal_refer', label: 'Review and refer', tone: 'primary', consequence: 'Your review goes on the file as an internal note, and the appeal goes to those who decide bans.' }];
+                return [{ key: 'appeal_refer', label: 'Review and refer', tone: 'primary', consequence: 'Your review is saved as an internal note, and the appeal goes to members who decide bans.' }];
             }
             return [];
         case 'transfer': {
@@ -641,9 +641,9 @@ export function decisionsFor(d: DecisionInput): Decision[] {
             if (d.can('hr:manager') && d.outcome === null) {
                 // Both leads answered: only the post, or a decline, is left (the server answers a stage there with "waiting on People Ops").
                 const may = d.transfer ?? { post: false, answer: true };
-                if (may.answer) out.push({ key: 'transfer_approve', label: 'Endorse transfer', tone: 'primary', consequence: "Approves it for the unit it's waiting on. Say why if their lead hasn't answered." });
-                if (may.post) out.push({ key: 'transfer_post', label: 'Post the move', tone: 'primary', consequence: 'Moves them to the new unit now, once the stages are answered.' });
-                out.push({ key: 'transfer_decline', label: 'Decline the move', tone: 'risk', consequence: 'Needs a reason. They stay where they are.' });
+                if (may.answer) out.push({ key: 'transfer_approve', label: 'Endorse transfer', tone: 'primary', consequence: "Approves for the pending unit. Give a reason if its lead hasn't answered." });
+                if (may.post) out.push({ key: 'transfer_post', label: 'Post move', tone: 'primary', consequence: 'Moves them to the new unit now.' });
+                out.push({ key: 'transfer_decline', label: 'Decline move', tone: 'risk', consequence: 'Needs a reason. They stay in their unit.' });
             }
             if (caseworker) out.push({ key: 'close', label: 'Close', tone: 'default', consequence: 'Needs a reason. The request is cancelled.' });
             return out;
@@ -656,18 +656,18 @@ export function decisionsFor(d: DecisionInput): Decision[] {
             // With command, the Recruitment writers refuse each as decided, so none is offered.
             const card = d.outcome === 'referred_command' ? null : d.application;
             let invites = false;
-            if (d.outcome === 'on_hold') out.push({ key: 'application_resume', label: 'Resume', tone: 'primary', consequence: 'Takes the application off hold, back on its stage.' });
-            else if (card?.final) out.push({ key: 'application_accept', label: 'Accept', tone: 'primary', consequence: 'They join as a member and the application closes as accepted.' });
+            if (d.outcome === 'on_hold') out.push({ key: 'application_resume', label: 'Resume', tone: 'primary', consequence: 'Returns it to its stage.' });
+            else if (card?.final) out.push({ key: 'application_accept', label: 'Accept', tone: 'primary', consequence: 'They join as a member. The application closes as accepted.' });
             else if (card?.next) {
                 const forward = forwardAct(card.next, card.nextFinal === true, d.canSchedule === true);
                 invites = invitesToInterview(forward);
                 out.push(forward);
             }
             // Decline, Accept and a move send the stage the decider saw: not offered while the card's stage is unread.
-            if (card) out.push({ key: 'application_decline', label: 'Decline', tone: 'risk', consequence: 'The application closes. The reason stays with staff; they read only the line you choose.' });
+            if (card) out.push({ key: 'application_decline', label: 'Decline', tone: 'risk', consequence: 'Closes the application. The reason is staff only; the applicant sees only the line you select.' });
             // One act books the interview: before a conversation, the invitation moves it and opens the booking form, so
             // Schedule is not offered beside it (scheduling lives with the interviews' list).
-            if (d.canSchedule && !invites) out.push({ key: 'application_schedule', label: 'Schedule an interview', tone: 'default', consequence: 'Opens the interview form for this applicant.' });
+            if (d.canSchedule && !invites) out.push({ key: 'application_schedule', label: 'Schedule interview', tone: 'default', consequence: 'Opens the interview form for this applicant.' });
             return out;
         }
         default:

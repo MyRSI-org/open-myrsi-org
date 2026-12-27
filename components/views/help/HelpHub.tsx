@@ -216,7 +216,7 @@ function AnswerCard({ answer, aside, link, onOpen, showWho, headingRef }: {
     headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
     const headingId = useId();
-    // A step's number is its key: the same words can be two steps of one card (Lend it., twice).
+    // A step's number is its key: the same words can be two steps of one card (Press Lend., twice).
     const numbered = useMemo(() => answer.steps.map((text, i) => ({ text, num: i + 1 })), [answer.steps]);
     return (
         <article aria-labelledby={headingId} data-help-shown={answer.id} className="rounded-xl border border-line bg-panel p-4 md:p-6">

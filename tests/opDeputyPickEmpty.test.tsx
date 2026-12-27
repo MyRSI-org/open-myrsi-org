@@ -54,11 +54,11 @@ afterEach(() => cleanup());
 
 async function openCreatePicker(): Promise<HTMLElement> {
     await act(async () => { render(<CreateOperationView />); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /From scratch/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Blank/ })); });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'OP LANTERN' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Next/ })); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '+ Deputy' })); });
-    return screen.findByRole('dialog', { name: 'Add a deputy' });
+    return screen.findByRole('dialog', { name: 'Add deputy' });
 }
 
 const OP = {
@@ -68,8 +68,8 @@ const ABILITIES = { host: true, concluded: false, editSettings: true, staff: tru
 
 async function openAdministerPicker(): Promise<HTMLElement> {
     await act(async () => { render(<AdministerDialog operation={OP} abilities={ABILITIES} onClose={() => undefined} onDeleted={() => undefined} />); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add a deputy' })); });
-    return screen.findByRole('dialog', { name: 'Add a deputy' });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add deputy' })); });
+    return screen.findByRole('dialog', { name: 'Add deputy' });
 }
 
 describe.each([
@@ -79,14 +79,14 @@ describe.each([
     it('a roster still on its way reads as loading, never "Nobody matches."', async () => {
         h.rosterState = 'pending';
         const picker = await open();
-        expect(await within(picker).findByRole('status', { name: 'Loading the members' })).toHaveAttribute('data-testid', 'member-pick-loading');
+        expect(await within(picker).findByRole('status', { name: 'Loading members' })).toHaveAttribute('data-testid', 'member-pick-loading');
         expect(within(picker).queryByText(/Nobody/)).toBeNull();
     });
 
     it('a roster that could not be read says so, never "Nobody matches."', async () => {
         h.rosterState = 'missing';
         const picker = await open();
-        expect(await within(picker).findByRole('alert')).toHaveTextContent("Couldn't read the members.");
+        expect(await within(picker).findByRole('alert')).toHaveTextContent("Couldn't load members");
         expect(within(picker).queryByText(/Nobody/)).toBeNull();
     });
 
@@ -95,21 +95,21 @@ describe.each([
         const picker = await open();
         expect(await within(picker).findByRole('button', { name: /Kael Drexler/ })).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Ivo Marsh/ })).toBeNull();
-        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'zzz' } });
-        expect(within(picker).getByTestId('member-pick-none')).toHaveTextContent('Nobody matches.');
+        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'zzz' } });
+        expect(within(picker).getByTestId('member-pick-none')).toHaveTextContent('No results');
     });
 
     it('a read roster with nobody eligible names it plainly', async () => {
         h.members = [{ id: 5, name: 'Rhea Voss' }, { id: 7, name: 'Ivo Marsh' }];
         const picker = await open();
-        expect(await within(picker).findByTestId('member-pick-none')).toHaveTextContent('Nobody else can be a deputy.');
+        expect(await within(picker).findByTestId('member-pick-none')).toHaveTextContent('No eligible members');
     });
 });
 
 describe('Administer, Who can see it: what Discord could not be kept in step with (review fix 2026-11-21)', () => {
     const saveVisibility = async () => {
         await act(async () => { render(<AdministerDialog operation={OP} abilities={ABILITIES} onClose={() => undefined} onDeleted={() => undefined} />); });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save who can see it' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save visibility' })); });
         return screen.findByTestId('admin-visibility-note');
     };
 

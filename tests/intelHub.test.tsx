@@ -119,9 +119,9 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
         // When, as the kit's rail says it: the time within a day, else the date (a long window never reads as a bare time).
         const dark = railWhen(Date.parse(at(45 * MIN + 20_000)), Date.now());
         expect(dark).toMatch(/^\d\d:\d\d$/);
-        expect(hero).toHaveTextContent(`Goes dark ${dark}`);
-        expect(within(hero).getByRole('group', { name: `Goes dark in 45m, at ${dark}` })).toBeInTheDocument();
-        fireEvent.click(within(hero).getByRole('button', { name: 'Open the file' }));
+        expect(hero).toHaveTextContent(`Ends ${dark}`);
+        expect(within(hero).getByRole('group', { name: `Ends in 45m, at ${dark}` })).toBeInTheDocument();
+        fireEvent.click(within(hero).getByRole('button', { name: 'Open file' }));
         expect(onOpen).toHaveBeenCalledWith(SUBJ);
         const also = document.querySelector('[data-hub-also-live]') as HTMLElement;
         expect([...also.querySelectorAll('[data-bulletin]')].map((e) => e.getAttribute('data-bulletin'))).toEqual(['hB', 'c1', 'w1']);
@@ -139,8 +139,8 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
         const hero = document.querySelector('[data-hub-hero]') as HTMLElement;
         const now = Date.now();
         expect(railWhen(Date.parse(raised), now)).not.toMatch(/^\d\d:\d\d$/);
-        expect(hero).toHaveTextContent(`Raised ${railWhen(Date.parse(raised), now)} by`);
-        expect(hero).toHaveTextContent(`Goes dark ${railWhen(Date.parse(ends), now)}`);
+        expect(hero).toHaveTextContent(`Posted ${railWhen(Date.parse(raised), now)} by`);
+        expect(hero).toHaveTextContent(`Ends ${railWhen(Date.parse(ends), now)}`);
         expect(hero.querySelector('[data-hub-left]')).toHaveTextContent('5d');
     });
 
@@ -159,7 +159,7 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
     it('no live bulletin says so, never an empty hero; a failed read says so with Try again', async () => {
         render(hub());
         await settle();
-        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('No bulletin is live.');
+        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('No live bulletins');
         expect(document.querySelector('[data-hub-hero]')).toBeNull();
         cleanup();
         h.fail.intel_bulletins = 500;
@@ -180,7 +180,7 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
         act(() => { window.dispatchEvent(new CustomEvent(BULLETIN_UPDATE_EVENT)); });
         await settle();
         expect(moving().querySelector('[data-hub-hero]')).toHaveAttribute('data-hub-hero', 'hX');
-        expect(within(moving()).getByTestId('hub-bulletins-unavailable')).toHaveTextContent("Couldn't read the live bulletins.");
+        expect(within(moving()).getByTestId('hub-bulletins-unavailable')).toHaveTextContent("Couldn't load the live bulletins");
         // Asked again and answered: the words go, the answer is drawn.
         h.fail = {};
         h.answers.intel_bulletins = { intelBulletinsNext: null, intelBulletins: [] };
@@ -188,7 +188,7 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
         await settle();
         expect(screen.queryByTestId('hub-bulletins-unavailable')).toBeNull();
         expect(moving().querySelector('[data-hub-hero]')).toBeNull();
-        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('No bulletin is live.');
+        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('No live bulletins');
         // Holding none, a failed re-read says it failed, never "No bulletin is live." as if it were known.
         h.fail.intel_bulletins = 500;
         act(() => { window.dispatchEvent(new CustomEvent(BULLETIN_UPDATE_EVENT)); });
@@ -219,7 +219,7 @@ describe('the hero: the worst live bulletin this reader was sent, its window run
         // The title has its own line; the time sits on the line under it, never squeezed beside it.
         const title = within(w3).getByText('Grey Tide at Ruin Station');
         const time = w3.querySelector('[data-hub-also-left]') as HTMLElement;
-        expect(time).toHaveTextContent(/left, dark/);
+        expect(time).toHaveTextContent(/left, ends/);
         expect(time.parentElement?.contains(title)).toBe(false);
         expect(title.className).not.toMatch(/\btruncate\b/);
         expect(within(w3).getByRole('button')).toHaveClass('flex-col');
@@ -306,7 +306,7 @@ describe('nothing withheld is named or counted', () => {
         await settle();
         expect(head()).not.toHaveTextContent('6 open');
         expect(head().querySelector('[data-hub-advisory="a0"]')).not.toBeNull();
-        expect(within(head()).getByTestId('hub-advisories-unavailable')).toHaveTextContent("Couldn't read the advisories.");
+        expect(within(head()).getByTestId('hub-advisories-unavailable')).toHaveTextContent("Couldn't load the advisories");
         cleanup();
         h.fail = {};
         h.answers.intel_advisories = { intelAdvisories: [], intelAdvisoriesNext: null, intelAdvisoriesCount: 0 };
@@ -339,18 +339,18 @@ describe('nothing withheld is named or counted', () => {
         render(hub({ onBulletins: vi.fn() }));
         await settle();
         expect(screen.getByText('6+ live')).toBeInTheDocument();
-        expect(screen.getByTestId('hub-also-more')).toHaveTextContent('2+ more on Bulletins');
+        expect(screen.getByTestId('hub-also-more')).toHaveTextContent('2+ more');
         cleanup();
         h.answers.intel_bulletins = { intelBulletinsNext: null, intelBulletins: rows(6) };
         render(hub({ onBulletins: vi.fn() }));
         await settle();
-        expect(screen.getByTestId('hub-also-more')).toHaveTextContent(/^2 more on Bulletins$/);
+        expect(screen.getByTestId('hub-also-more')).toHaveTextContent(/^2 more$/);
         cleanup();
         // Cut with none beyond the three shown: there are more, uncounted.
         h.answers.intel_bulletins = { intelBulletinsNext: 'more', intelBulletins: rows(4) };
         render(hub({ onBulletins: vi.fn() }));
         await settle();
-        expect(screen.getByTestId('hub-also-more')).toHaveTextContent(/^More on Bulletins$/);
+        expect(screen.getByTestId('hub-also-more')).toHaveTextContent(/^More$/);
         cleanup();
         h.answers.intel_bulletins = { intelBulletinsNext: null, intelBulletins: rows(4) };
         render(hub({ onBulletins: vi.fn() }));
@@ -366,7 +366,7 @@ describe('owed work is the Review queue\'s: one line on the hub, for an officer 
         render(hub({ verifier: true, onQueue }));
         await settle();
         const line = screen.getByTestId('hub-waiting');
-        expect(line).toHaveTextContent('4 reports wait for an officer.');
+        expect(line).toHaveTextContent('4 reports pending');
         fireEvent.click(within(line).getByRole('button', { name: 'Review queue' }));
         expect(onQueue).toHaveBeenCalledTimes(1);
         for (const desk of ['intel_queue', 'intel_tasks', 'intel_eyes', 'intel_my_questions']) expect(h.calls.some((c) => c.split('&')[0] === desk), desk).toBe(false);
@@ -376,7 +376,7 @@ describe('owed work is the Review queue\'s: one line on the hub, for an officer 
         h.answers.intel_watch_board = board({ awaiting: null, reviewsDue: null });
         render(hub({ verifier: true, onQueue: vi.fn() }));
         await settle();
-        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('could not be counted');
+        expect(screen.getByTestId('hub-waiting')).toHaveTextContent("Couldn't count pending reports.Review queue");
         expect(screen.getByTestId('hub-waiting').textContent).not.toMatch(/\b0\b/);
         cleanup();
         h.answers.intel_watch_board = board({ awaiting: 0, reviewsDue: null });
@@ -401,7 +401,7 @@ describe('owed work is the Review queue\'s: one line on the hub, for an officer 
         render(hub({ verifier: false, reviewer: true, onQueue: null, onAdvisories: vi.fn() }));
         await settle();
         const head = document.querySelector('[data-hub-advisories]') as HTMLElement;
-        expect(within(head).getByTestId('hub-reviews-uncounted')).toHaveTextContent('Reviews due could not be counted');
+        expect(within(head).getByTestId('hub-reviews-uncounted')).toHaveTextContent('Reviews due unavailable');
         expect(screen.queryByTestId('hub-reviews-due')).toBeNull();
         cleanup();
         // None due: nothing said. Not a reviewer: the same null is not theirs and says nothing.
@@ -423,12 +423,12 @@ describe('owed work is the Review queue\'s: one line on the hub, for an officer 
         render(hub({ verifier: true, reviewer: true, onQueue, onAdvisories: vi.fn() }));
         await settle();
         const line = screen.getByTestId('hub-waiting');
-        expect(line).toHaveTextContent('The reports waiting for an officer could not be counted.');
+        expect(line).toHaveTextContent("Couldn't count pending reports.");
         expect(line.textContent).not.toMatch(/\b0\b/);
         fireEvent.click(within(line).getByRole('button', { name: 'Review queue' }));
         expect(onQueue).toHaveBeenCalledTimes(1);
         const head = document.querySelector('[data-hub-advisories]') as HTMLElement;
-        expect(within(head).getByTestId('hub-reviews-uncounted')).toHaveTextContent('Reviews due could not be counted');
+        expect(within(head).getByTestId('hub-reviews-uncounted')).toHaveTextContent('Reviews due unavailable');
         expect(screen.queryByTestId('hub-reviews-due')).toBeNull();
         expect(screen.getByTestId('watch-board-unavailable')).toBeInTheDocument();
         cleanup();
@@ -451,19 +451,19 @@ describe('the board re-read failing', () => {
         h.answers.intel_watch_board = board({ awaiting: 4, reviewsDue: null });
         render(hub({ verifier: true, onQueue: vi.fn() }));
         await settle();
-        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('4 reports wait for an officer.');
+        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('4 reports pending');
         h.fail.intel_watch_board = 500;
         act(() => { window.dispatchEvent(new CustomEvent(INTEL_UPDATE_EVENT)); });
         await settle();
         const watchlist = document.querySelector('[data-hub-watchlist]') as HTMLElement;
         expect(watchlist).toHaveTextContent('VANTAREACH');
         expect(within(watchlist).getByTestId('watch-board-unavailable')).toBeInTheDocument();
-        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('The reports waiting for an officer could not be counted.');
+        expect(screen.getByTestId('hub-waiting')).toHaveTextContent("Couldn't count pending reports.");
         h.fail = {};
         fireEvent.click(within(screen.getByTestId('watch-board-unavailable')).getByRole('button', { name: 'Try again' }));
         await settle();
         expect(screen.queryByTestId('watch-board-unavailable')).toBeNull();
-        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('4 reports wait for an officer.');
+        expect(screen.getByTestId('hub-waiting')).toHaveTextContent('4 reports pending');
     });
 });
 
@@ -475,7 +475,7 @@ describe('the hub counts say only what they counted', () => {
         await settle();
         const moving = document.querySelector('[data-hub-moving]') as HTMLElement;
         expect(moving.textContent).not.toMatch(/live\b.*live|\d\+? live/);
-        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('None of the bulletins read is live now, and more were not read.');
+        expect(screen.getByTestId('bulletins-none')).toHaveTextContent('No live bulletins loaded. The list is incomplete.');
     });
 
     it('records filed by partner sources alone never say By 0 members', async () => {
@@ -496,7 +496,7 @@ describe('This week, from the Index\'s own figures', () => {
         const week = document.querySelector('[data-hub-week]') as HTMLElement;
         expect(week.querySelector('[data-hub-filed]')).toHaveTextContent('27');
         expect(week).toHaveTextContent('By 9 members · 2 partner sources');
-        expect(week).toHaveTextContent('Under watch51of 380');
+        expect(week).toHaveTextContent('Watch51of 380');
         fireEvent.click(week.querySelector('[data-hub-figure="hostile"]') as HTMLElement);
         expect(onIndex).toHaveBeenLastCalledWith({ words: ['hostile'] });
         fireEvent.click(week.querySelector('[data-hub-figure="stale"]') as HTMLElement);
@@ -509,7 +509,7 @@ describe('This week, from the Index\'s own figures', () => {
         render(hub({ figures: { status: 'error', figures: null }, onIndex: vi.fn(), onPlaces: null }));
         await settle();
         const week = document.querySelector('[data-hub-week]') as HTMLElement;
-        expect(week).toHaveTextContent('could not be read');
+        expect(week).toHaveTextContent("Couldn't load");
         expect(week.querySelector('[data-hub-filed]')).toBeNull();
         expect(week.textContent).not.toMatch(/\d/);
         expect(screen.queryByTestId('hub-by-place')).toBeNull();
@@ -574,7 +574,7 @@ describe('the board\'s cards are equal in a row', () => {
             expect(note).toHaveAttribute('data-empty-note', 'line');
             expect(note.closest('.my-auto')).not.toBeNull();
         }
-        expect(screen.getByTestId('watchlist-empty')).toHaveTextContent('You are not watching anyone. Watch a subject from its file to keep it here.');
+        expect(screen.getByTestId('watchlist-empty')).toHaveTextContent('No watched subjects');
     });
 
     it('a live hero fills its column too, beside the advisories', async () => {

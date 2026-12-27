@@ -102,7 +102,7 @@ export default function EamLogTable({ entries, selectedId, onSelect, prefs, sinc
             selectedTone="accent"
             rowClassName={(e) => (e.id === selectedId ? 'shadow-[inset_3px_0_0_var(--color-accent)]' : undefined)}
             onRowClick={onSelect}
-            emptyState={sinceDay ? `No emergency messages since ${sinceDay}.` : 'No emergency messages in the last 90 days.'}
+            emptyState={sinceDay ? `No emergency messages since ${sinceDay}` : 'No emergency messages in the last 90 days'}
         />
     );
 }

@@ -74,9 +74,9 @@ export default function CatalogueSearch({ label, onPick, autoFocus = false, onTy
             </div>
             <div aria-live="polite">
                 {search.status === 'failed' && <p className="text-[12px] text-warn px-1">Couldn&apos;t search the catalogue.</p>}
-                {search.status === 'ok' && search.rows.length === 0 && <p className="text-[12.5px] text-mute px-1">Nothing in the catalogue matches.</p>}
+                {search.status === 'ok' && search.rows.length === 0 && <p className="text-[12.5px] text-mute px-1">No results</p>}
             </div>
-            {search.status === 'searching' && <SkeletonRows rows={3} bar="h-12 rounded-[8px]" label="Searching the catalogue" delay={SKELETON_DELAY_MS} />}
+            {search.status === 'searching' && <SkeletonRows rows={3} bar="h-12 rounded-[8px]" label="Searching catalogue" delay={SKELETON_DELAY_MS} />}
             {search.status === 'ok' && search.rows.length > 0 && (
                 <ul className="rounded-[11px] border border-line bg-panel divide-y divide-line-2 overflow-hidden">
                     {search.rows.map((loc, i) => (
@@ -99,7 +99,7 @@ export default function CatalogueSearch({ label, onPick, autoFocus = false, onTy
             )}
             {onTypedName && trimmed.length >= MIN_QUERY && (search.status === 'ok' || search.status === 'failed') && (
                 <button type="button" onClick={() => onTypedName(trimmed)} className="self-start px-1 text-[12.5px] text-ink-2 hover:text-ink underline decoration-line-strong underline-offset-4">
-                    Not in the catalogue? Name it yourself
+                    Add custom place
                 </button>
             )}
         </div>

@@ -81,7 +81,7 @@ export default function HandleSearch({ value, onChange, onSubmit, reads, label, 
             onSubmit={(e) => { e.preventDefault(); setOpen(false); if (typed) onSubmit(typed); }}
             className={cx('flex items-start gap-2', className)}
             role="search"
-            aria-label="Look up a handle"
+            aria-label="Look up handle"
             data-testid={testId}
         >
             <div className="relative min-w-0 flex-1">

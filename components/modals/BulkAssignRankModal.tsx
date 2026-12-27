@@ -55,8 +55,7 @@ const BulkAssignRankModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
 
     return (
         <BulkActionShell
-            title="Assign a rank"
-            subtitle="All selected members will be set to the chosen rank."
+            title="Assign rank"
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -71,7 +70,7 @@ const BulkAssignRankModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
                         value={rankId ?? ''}
                         onChange={(e) => setRankId(e.target.value ? Number(e.target.value) : null)}
                     >
-                        <option value="">Select a rank</option>
+                        <option value="">Select rank</option>
                         {sortedRanks.map((r) => (
                             <option key={r.id} value={r.id}>{r.name}</option>
                         ))}
@@ -80,7 +79,7 @@ const BulkAssignRankModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
             )}
             {!isRunning && !isFinished && rankId != null && (
                 <Field
-                    label="Reason for the rank change"
+                    label="Reason"
                     required={reasonRequired}
                     aside={(
                         <span className="font-mono tabular-nums" data-testid="bulk-rank-reason-count">

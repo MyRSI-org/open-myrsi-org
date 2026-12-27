@@ -107,9 +107,9 @@ const CASES: ReadonlyArray<Case> = [
     ['RecordDepositDialog', /./, (close) => <RecordDepositDialog onClose={close} onDone={noop} />],
     ['RequestWithdrawalDialog', /./, (close) => <RequestWithdrawalDialog available={5000} onClose={close} onDone={noop} />],
     ['ReverseDialog', /./, (close) => <ReverseDialog entry={{ id: 'e1', amount: 100, kind: 'deposit', createdAt: '2026-11-01T00:00:00Z', accountId: 1, sourceType: null, memo: null } as never} ctx={{} as never} onClose={close} onDone={noop} />],
-    ['StatementSheet (file)', /File a statement/, (close) => <StatementSheet mode="file" alt={alt as never} onClose={close} onFiled={noop} onReread={async () => undefined} onOpenDesk={noop} onOpenAccounts={noop} />],
+    ['StatementSheet (file)', /File statement/, (close) => <StatementSheet mode="file" alt={alt as never} onClose={close} onFiled={noop} onReread={async () => undefined} onOpenDesk={noop} onOpenAccounts={noop} />],
     ['StatementSheet (review)', /Statement/, (close) => <StatementSheet mode="review" statementId="s1" canClose accounts={[]} refreshKey={0} onClose={close} onClosed={noop} onOpenEntry={noop} />],
-    ['RaiseRepairDialog', /Raise a repair/, (close) => <RaiseRepairDialog hull={hull as never} standing={0} busy={false} onClose={close} run={async () => true} staff />],
+    ['RaiseRepairDialog', /Raise repair/, (close) => <RaiseRepairDialog hull={hull as never} standing={0} busy={false} onClose={close} run={async () => true} staff />],
     ['LendDialog', /Lend/, (close) => <LendDialog hull={hull as never} busy={false} onClose={close} run={async () => true} />,
         async (d) => {
             const note = within(d).getByRole('textbox', { name: /Note/i });
@@ -117,7 +117,7 @@ const CASES: ReadonlyArray<Case> = [
             return () => expect(note).toHaveValue('Back by Friday');
         }],
     ['BroadcastDialog', /./, (close) => <BroadcastDialog operation={{ id: 'op1', name: 'Convoy', participants: [], status: 'active' } as never} onClose={close} />],
-    ['AskKitDialog', /Ask for Medpen/, (close) => <AskKitDialog line={qmLine as never} name="Medpen" onClose={close} onDone={noop} />,
+    ['AskKitDialog', /Request Medpen/, (close) => <AskKitDialog line={qmLine as never} name="Medpen" onClose={close} onDone={noop} />,
         async (d) => {
             const note = within(d).getByTestId('ask-note');
             fireEvent.change(note, { target: { value: 'For the medic run' } });
@@ -180,7 +180,7 @@ describe('the discard sweep, shapes A and G: a dialog holding input asks before 
         h.confirm.mockImplementationOnce(async () => false);
         await esc(dialog);
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
         expect(onClose).not.toHaveBeenCalled();
         expect(dialog).toBeInTheDocument();
         stillThere();
@@ -230,7 +230,7 @@ describe('the discard sweep: a pick counts as input', () => {
 // holds (the lines asked for, the words typed for the last stock) is asked about first.
 describe('a picker that stands over held input asks before Esc drops it', () => {
     const cancelOn = async (d: HTMLElement) => { await act(async () => { fireEvent(d, new Event('cancel', { cancelable: true })); }); };
-    it('Ask for kit: adding another item while one is asked for, Esc asks and Keep holds the ask', async () => {
+    it('Request kit: adding another item while one is asked for, Esc asks and Keep holds the ask', async () => {
         const onClose = vi.fn();
         render(<AskKitDialog line={qmLine as never} name="Medpen" onClose={onClose} onDone={noop} />);
         fireEvent.click(await screen.findByTestId('ask-add'));

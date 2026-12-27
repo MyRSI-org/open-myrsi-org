@@ -117,7 +117,7 @@ export default function VerdictCell({ verdict, note = null, label, onVerdict, cl
             {shownNote && !writing && <Note note={shownNote} verdict={verdict} />}
             {writing && (
                 <div className="flex min-w-0 flex-col gap-1.5" data-verdict-writing="">
-                    <label htmlFor={noteId} className="text-[11.5px] font-semibold text-ink-2">What it was based on</label>
+                    <label htmlFor={noteId} className="text-[11.5px] font-semibold text-ink-2">Evidence</label>
                     <TextArea
                         id={noteId}
                         required

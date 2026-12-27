@@ -61,7 +61,7 @@ beforeEach(() => {
 // A SecurityDenial answers 500 with its own words and one audit record (the dispatcher's catch-all; tests/logisticsSupply.test.ts).
 const denied = (res: { statusCode: number; body: unknown }, event: string) => {
     expect(res.statusCode).toBe(500);
-    expect(JSON.stringify(res.body)).toContain('Pick a hull from the register.');
+    expect(JSON.stringify(res.body)).toContain('Select a hull from the register.');
     expect(world.audits.filter((a) => a.event === event)).toHaveLength(1);
     expect(writes()).toHaveLength(0);
 };
@@ -101,7 +101,7 @@ describe('the write', () => {
     it('only a ship place names a hull', async () => {
         const res = await as(ID.qm, 'org:places:update', { placeId: PLACE.hangar, userShipId: HULL.magpie });
         expect(res.statusCode).not.toBe(200);
-        expect(JSON.stringify(res.body)).toContain('Only a ship place can name a hull.');
+        expect(JSON.stringify(res.body)).toContain('Only a ship place can have a hull.');
         const made = await as(ID.qm, 'org:places:create', { name: 'X', type: 'hangar', userShipId: HULL.magpie });
         expect(made.statusCode).not.toBe(200);
         expect(writes()).toHaveLength(0);
@@ -312,7 +312,7 @@ describe('Fleet\'s switch and fleet:view on the server', () => {
             for (const id of [HULL.magpie, HULL.secret, HULL.theirs]) {
                 const res = await as(ID.qm, 'org:places:update', { placeId: PLACE.ship, userShipId: id });
                 expect(res.statusCode).not.toBe(200);
-                expect((res.body as { message?: string }).message).toBe('Fleet could not be read just now. Try again.');
+                expect((res.body as { message?: string }).message).toBe("Couldn't load Fleet. Try again.");
             }
             expect(writes()).toHaveLength(0);
             expect(hullReads()).toHaveLength(0);

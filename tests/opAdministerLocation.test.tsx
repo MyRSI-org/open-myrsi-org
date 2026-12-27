@@ -66,7 +66,7 @@ const typeLocation = async (value: string) => {
 const pause = () => act(async () => { await vi.advanceTimersByTimeAsync(900); });
 /** An unrelated edit: the kind, as picked. */
 const pickKind = async () => {
-    fireEvent.change(screen.getByRole('combobox', { name: 'Kind' }), { target: { value: OperationType.Mixed } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type' }), { target: { value: OperationType.Mixed } });
     await settle();
 };
 const sentUpdates = () => h.onSave.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -94,8 +94,8 @@ describe('leaving a place sends it; Add a place puts the cursor in the new row',
 
     it('Add a place: the cursor is in the new row; leaving it sends the list before the pause', async () => {
         await openDialog(makeOp());
-        fireEvent.click(screen.getByRole('button', { name: 'Add a place' }));
-        const place = screen.getByLabelText('Other place 1') as HTMLInputElement;
+        fireEvent.click(screen.getByRole('button', { name: 'Add location' }));
+        const place = screen.getByLabelText('Location 2') as HTMLInputElement;
         expect(document.activeElement).toBe(place);
         fireEvent.change(place, { target: { value: 'Port Tressler' } });
         await settle();
@@ -251,7 +251,7 @@ describe("the name goes once per edit: each save renames the op's Discord channe
 });
 
 describe('a start time that does not parse holds Done open with its words (verify fix 2026-11-23)', () => {
-    const TIME_WORDS = 'Give a start date and a 24-hour time, like 20:00.';
+    const TIME_WORDS = 'Enter a start date and a 24-hour time, e.g. 20:00.';
     const timed = () => makeOp({ scheduledStart: '2026-12-01T20:00:00.000Z', scheduledEnd: '2026-12-01T22:00:00.000Z' } as Partial<HydratedOperation>);
     const at = () => screen.getByRole('textbox', { name: 'At' }) as HTMLInputElement;
 
@@ -277,7 +277,7 @@ describe('a start time that does not parse holds Done open with its words (verif
     it('a length picked while the time does not parse waits with it: nothing is sent, Done stays open, and the length goes with the time once it parses', async () => {
         await openDialog(timed());
         fireEvent.change(at(), { target: { value: '21' } });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Runs for' }), { target: { value: '180' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Duration' }), { target: { value: '180' } });
         fireEvent.click(screen.getByRole('button', { name: 'Done' }));
         await settle();
         expect(screen.getByText(TIME_WORDS)).toBeInTheDocument();

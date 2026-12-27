@@ -113,7 +113,7 @@ function AnswersLoading() {
         return () => { live = false; clearTimeout(timer); };
     }, [loaded]);
     if (loaded) return null;
-    return <SkeletonRows rows={3} bar="h-10 rounded-[8px]" label="Loading the answers" delay={SKELETON_DELAY_MS} data-help-answers-loading="" />;
+    return <SkeletonRows rows={3} bar="h-10 rounded-[8px]" label="Loading answers" delay={SKELETON_DELAY_MS} data-help-answers-loading="" />;
 }
 
 /** The frame: the screen's name, the close, the report door and the way to every answer, drawn whatever the answers' code does. */

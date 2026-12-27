@@ -59,7 +59,7 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
                     .map((p) => ({ name: p.name, label: p.description?.trim() || null, category: p.category?.trim() || null }));
                 setCatalogue({ status: 'ok', data: { all, roleGrants: new Set(d.role.permissions) } });
             } catch (e) {
-                if (!cancelled) setCatalogue({ status: 'error', words: refusalWords(e, 'Couldn’t read the permission catalogue.') });
+                if (!cancelled) setCatalogue({ status: 'error', words: refusalWords(e, 'Couldn’t load permissions.') });
             }
         })();
         return () => { cancelled = true; };
@@ -98,9 +98,9 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
                 setPreview({ key, load: { status: 'loading' } });
                 try {
                     const data = landPolicyPreview(await rpcAction('admin:preview_office_grant_policy', body));
-                    if (!cancelled) setPreview({ key, load: data ? { status: 'ok', data } : { status: 'error', words: 'Couldn’t work out what this changes.' } });
+                    if (!cancelled) setPreview({ key, load: data ? { status: 'ok', data } : { status: 'error', words: 'Couldn’t load the impact.' } });
                 } catch (e) {
-                    if (!cancelled) setPreview({ key, load: { status: 'error', words: refusalWords(e, 'Couldn’t work out what this changes.') } });
+                    if (!cancelled) setPreview({ key, load: { status: 'error', words: refusalWords(e, 'Couldn’t load the impact.') } });
                 }
             })();
         }, 300);
@@ -147,7 +147,7 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
         setRefusal(null);
         try {
             await rpcAction('admin:update_office_grant_policy', { grantsEnabled: draft.grantsEnabled, released: [...draft.released], baseVersion: p.baseVersion });
-            addToast('Office policy saved', null, '', { variant: 'success', description: 'It takes effect at once.' });
+            addToast('Office policy saved', null, '', { variant: 'success', description: 'Takes effect immediately.' });
             setStaleNote(false);
             setPreview(null);
             await retry();
@@ -180,7 +180,7 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
             as="h3"
             size="sm"
             id={`${id}-policy`}
-            title="What offices may give"
+            title="Office policy"
             // What is saved, said only while the switch below shows a change (the switch says it otherwise).
             chip={stored && draft && draft.grantsEnabled !== stored.grantsEnabled
                 ? <Chip size="sm" tone="neutral" data-testid="policy-state">{stored.grantsEnabled ? 'On now' : 'Off now'}</Chip>
@@ -194,7 +194,7 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
     if (read.status === 'error' || !stored || !draft) {
         return (
             <Panel as="section" aria-labelledby={`${id}-policy`} header={head} padding="md" data-testid="policy-block">
-                <CouldNotCheck words="Couldn't read the office policy." onRetry={() => { void retry(); }} />
+                <CouldNotCheck words="Couldn't load office policy" onRetry={() => { void retry(); }} />
             </Panel>
         );
     }
@@ -232,12 +232,11 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
             changed={changedCount}
             changes={(
                 <>
-                    {switchMoved && <ChangeLine kind="switch">{draft.grantsEnabled ? 'Offices will grant permissions' : 'Offices will stop granting permissions'}</ChangeLine>}
+                    {switchMoved && <ChangeLine kind="switch">{draft.grantsEnabled ? 'Office permissions turn on' : 'Office permissions turn off'}</ChangeLine>}
                     {diff.added.map((n) => <ChangeLine key={`+${n}`} kind="added">{wordOf(n)}</ChangeLine>)}
                     {diff.removed.map((n) => <ChangeLine key={`-${n}`} kind="removed">{wordOf(n)}</ChangeLine>)}
                 </>
             )}
-            emptyHint="Switch offices on or off, or change the list. Who it changes shows here before you save."
             preview={previewState}
             affected={affected}
             refusal={refusal}
@@ -245,41 +244,40 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
             saving={saving}
             onSave={() => { void save(); }}
             onDiscard={discard}
-            footnote="A save takes effect at once for every office."
+            footnote="Takes effect immediately for every office."
         >
             {staleNote && <StateLine icon="fa-rotate" tone="warn" testId="policy-stale">{STALE_POLICY_WORDS}</StateLine>}
-            {p && !p.governmentOn && <StateLine icon="fa-landmark" testId="policy-preview-government-off">Government is off, so this changes nothing for anyone now. It applies once Government is back on.</StateLine>}
-            {p && p.governmentOn && people.length === 0 && <StateLine icon="fa-circle-check" testId="policy-preview-nobody">Nobody gains or loses anything.</StateLine>}
+            {p && !p.governmentOn && <StateLine icon="fa-landmark" testId="policy-preview-government-off">Government is off, so no one is affected until it is on.</StateLine>}
+            {p && p.governmentOn && people.length === 0 && <StateLine icon="fa-circle-check" testId="policy-preview-nobody">No members affected</StateLine>}
             {p && people.length > 0 && <PeopleDiff people={people} testId="policy-preview-people" />}
-            {p && keeping > 0 && people.length > 0 && <p className="text-[12px] text-mute">{keeping === 1 ? '1 other member keeps what their offices give them now.' : `${keeping} other members keep what their offices give them now.`}</p>}
-            {p && p.saturated && <StateLine icon="fa-triangle-exclamation" tone="warn" testId="policy-preview-saturated">Some members may be missing here: there are more offices or seats than one preview reads.</StateLine>}
+            {p && keeping > 0 && people.length > 0 && <p className="text-[12px] text-mute">{keeping === 1 ? '1 other member unchanged.' : `${keeping} other members unchanged.`}</p>}
+            {p && p.saturated && <StateLine icon="fa-triangle-exclamation" tone="warn" testId="policy-preview-saturated">List may be incomplete.</StateLine>}
         </ChangeRail>
     );
 
     return (
-        <RailLayout rail={rail} changed={changedCount} affected={affected} sheetTitle="What offices may give · your changes" prefix="policy">
+        <RailLayout rail={rail} changed={changedCount} affected={affected} sheetTitle="Office policy · changes" prefix="policy">
             <Panel as="section" aria-labelledby={`${id}-policy`} header={head} padding="none" data-testid="policy-block">
                 <div className="flex flex-col divide-y divide-line-2">
                     <div className="px-4 py-4 md:px-6">
                         <Switch
                             layout="title"
                             label="Offices grant permissions"
-                            consequence={switchMoved ? 'Takes effect when you save.' : undefined}
                             checked={draft.grantsEnabled}
                             onChange={(next) => { setRefusal(null); setStaleNote(false); setDraft({ ...draft, grantsEnabled: next }); }}
                         />
                         {!stored.governmentOn && (
-                            <div className="mt-3"><StateLine icon="fa-landmark" tone="warn" testId="policy-government-off">Government is off, so offices give nothing right now, whatever this says.</StateLine></div>
+                            <div className="mt-3"><StateLine icon="fa-landmark" tone="warn" testId="policy-government-off">Government is off, so office permissions don’t apply.</StateLine></div>
                         )}
                     </div>
 
                     <div className="px-4 py-4 md:px-6" data-testid="policy-released">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                            <h4 className="text-[13.5px] font-semibold text-ink">Permissions offices may give</h4>
+                            <h4 className="text-[13.5px] font-semibold text-ink">Available permissions</h4>
                             <span className="text-[12px] tabular-nums text-mute" data-testid="policy-count">{countWords(draft.released.length, OFFICE_POLICY_RELEASED_MAX, ON_THE_LIST)}</span>
                         </div>
                         {shownNames.length === 0 ? (
-                            <p className="mt-2 text-[13px] text-mute">Nothing yet. Offices give nothing until a permission is on this list.</p>
+                            <p className="mt-2 text-[13px] text-mute">No permissions</p>
                         ) : (
                             <ul className="mt-3 overflow-hidden divide-y divide-line-2 border-y border-line bg-well/40 max-md:-mx-4 md:rounded-[11px] md:border">
                                 {shownNames.map((n) => {
@@ -292,7 +290,7 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
                                             change={removed ? 'removed' : diff.added.includes(n) ? 'added' : null}
                                             onRemove={() => toggle(n)}
                                             restore={removed}
-                                            removeLabel={removed ? `Put ${wordOf(n)} back` : `Take ${wordOf(n)} off the list`}
+                                            removeLabel={removed ? `Put ${wordOf(n)} back` : `Remove ${wordOf(n)}`}
                                         />
                                     );
                                 })}
@@ -310,8 +308,8 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
                             <div className="mt-3">
                                 <StateLine icon="fa-hand" tone="warn" testId="policy-turn-on-refused">
                                     {roleUnknown
-                                        ? `Couldn't check what your role has, so you can't let offices give ${wordsList(refusedOnTurnOn.map(wordOf))} yet.`
-                                        : `Your role doesn't have ${wordsList(refusedOnTurnOn.map(wordOf))}, so you can't let offices give it. Take it off the list, or ask someone whose role has it.`}
+                                        ? `Couldn't check your permissions, so you can't make these available to offices: ${wordsList(refusedOnTurnOn.map(wordOf))}.`
+                                        : `Your role doesn't have ${wordsList(refusedOnTurnOn.map(wordOf))}. Remove it, or ask someone whose role has it.`}
                                 </StateLine>
                             </div>
                         )}
@@ -321,8 +319,8 @@ export default function PolicyBlock({ onSaved }: { onSaved?: () => void }) {
                 {picker && catalogue.status === 'ok' && (
                     <PermissionPicker
                         open
-                        title="Permissions offices may give"
-                        consequence="Only what is on this list can be named on an office. Nothing changes until you save."
+                        title="Available permissions"
+                        consequence="Offices can only use permissions listed here."
                         options={offer}
                         chosen={new Set(draft.released)}
                         max={OFFICE_POLICY_RELEASED_MAX}

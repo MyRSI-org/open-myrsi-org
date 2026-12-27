@@ -44,7 +44,7 @@ describe('a refused board write is said in words', () => {
         });
         render(<TacticalBoard operation={op} canManage onRefresh={() => undefined} />);
         fireEvent.click(screen.getByTestId('el-7'));
-        fireEvent.click(await screen.findByRole('button', { name: /Delete the mark/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Delete mark/ }));
         expect(await screen.findByRole('alert')).toHaveTextContent('The operation has closed.');
         rpcAction.mockImplementation(async () => ({}));
         fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Rally 2' } });
@@ -57,7 +57,7 @@ describe('a refused board write is said in words', () => {
         fireEvent.click(screen.getByTestId('el-7'));
         expect(screen.getByTestId('board-card-label')).toHaveTextContent('Rally');
         expect(screen.queryByRole('alert')).toBeNull();
-        expect(screen.queryByRole('button', { name: /Delete the mark/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Delete mark/ })).toBeNull();
     });
 });
 
@@ -70,7 +70,7 @@ describe('A write that matched no mark says so and re-reads the board', () => {
         const onRefresh = vi.fn();
         render(<TacticalBoard operation={op} canManage onRefresh={onRefresh} />);
         fireEvent.click(screen.getByTestId('el-7'));
-        fireEvent.click(await screen.findByRole('button', { name: /Delete the mark/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Delete mark/ }));
         expect(await screen.findByRole('alert')).toHaveTextContent('That mark is no longer on the board. Nothing was changed.');
         expect(onRefresh).toHaveBeenCalled();
     });
@@ -83,7 +83,7 @@ describe('A write that matched no mark says so and re-reads the board', () => {
         const onRefresh = vi.fn();
         render(<TacticalBoard operation={op} canManage onRefresh={onRefresh} />);
         fireEvent.click(screen.getByTestId('el-7'));
-        fireEvent.click(await screen.findByRole('button', { name: /Delete the mark/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /Delete mark/ }));
         expect(await screen.findByRole('alert')).toHaveTextContent('The operation has closed.');
         expect(onRefresh).not.toHaveBeenCalled();
     });

@@ -451,6 +451,11 @@ function logicItem(item: string, json = false): (r: Row) => boolean {
             pred = (r) => r[col] !== null && r[col] !== undefined && list.some((x) => compareTo(r[col], x) === 0);
             break;
         }
+        case 'imatch': {
+            const re = new RegExp(/^".*"$/s.test(rest.join('.')) ? value.replace(/\\([\\"])/g, '$1') : value, 'i');
+            pred = (r) => r[col] !== null && r[col] !== undefined && re.test(String(r[col]));
+            break;
+        }
         case 'ilike':
         case 'like': {
             // facesOf's shared-RSI probe: a LIKE pattern, case-insensitive for ilike (a quoted value's own backslashes undone first).

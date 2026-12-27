@@ -45,7 +45,7 @@ const record = (over: { case?: Record<string, unknown>; may?: Partial<typeof MAY
             endedAt: null, endReason: null, appealOfJudgmentId: null, ...c,
         },
         bench: [{ person: person(9, 'Lt Raghunathan'), office: { id: 3, name: 'Judge' }, termEndsAt: null, seatedAt: '2026-09-10T10:00:00Z' }],
-        benchChecks: ['Holds a seat that can judge cases'],
+        benchChecks: ['Holds a judicial seat'],
         draws: [{ drawNo: 1, reason: 'opening', eligibleCount: 5, drawn: [person(9, 'Lt Raghunathan')], drawnAt: '2026-09-10T10:00:00Z' }],
         statements: [{ id: 's1', role: 'case', turn: 1, author: person(7, 'CPO Okonkwo'), body: 'The order is unambiguous.', createdAt: '2026-09-12T10:00:00Z', editedAt: null }],
         plan: [{ turn: 1, holder: 'putter' }, { turn: 2, holder: 'accused' }, { turn: 3, holder: 'putter' }, { turn: 4, holder: 'bench' }],
@@ -212,7 +212,7 @@ describe('a statement changed in its window', () => {
     it('the composer says a statement can be changed for 15 minutes', async () => {
         h.answer = () => record({ may: { speak: true } });
         mount();
-        expect(await screen.findByTestId('case-composer')).toHaveTextContent('It ends your turn. You can change it for 15 minutes.');
+        expect(await screen.findByTestId('case-composer')).toHaveTextContent('Ends your turn. Editable for 15 minutes.');
     });
 
     it('Edit only on the viewer own statement; it opens the text pre-filled, Save sends it for the statement and the record reads again', async () => {
@@ -224,7 +224,7 @@ describe('a statement changed in its window', () => {
         const text = screen.getByTestId('case-statement-edit-text') as HTMLTextAreaElement;
         expect(text.value).toBe('I was already there.');
         expect(text.maxLength).toBe(8000);
-        expect(screen.getByTestId('case-statement-editor')).toHaveTextContent('Your statement');
+        expect(screen.getByTestId('case-statement-editor')).toHaveTextContent('Statement');
         fireEvent.change(text, { target: { value: 'I was already at the marker.' } });
         fireEvent.click(screen.getByTestId('case-statement-edit-save'));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:edit_statement', { caseId: CASE, statementId: 's2', body: 'I was already at the marker.' }));
@@ -279,7 +279,7 @@ describe('a statement changed in its window', () => {
         mount();
         fireEvent.click(await screen.findByTestId('case-statement-edit'));
         expect((screen.getByTestId('case-statement-edit-text') as HTMLTextAreaElement).maxLength).toBe(500);
-        expect(screen.getByTestId('case-statement-editor')).toHaveTextContent('Your reason');
+        expect(screen.getByTestId('case-statement-editor')).toHaveTextContent('Reason');
     });
 
     it('a refusal is said in place in the server words, the text kept', async () => {
@@ -326,13 +326,13 @@ describe('the member\'s rights, by mode', () => {
         const a = mount();
         const court = await screen.findByTestId('case-rights');
         expect(within(court).getAllByRole('listitem')).toHaveLength(4);
-        expect(court).toHaveTextContent('To call one member to speak, and to ask a member to speak for them as their Advocate');
+        expect(court).toHaveTextContent('Call one member to speak, and name an Advocate');
         a.unmount();
         h.answer = () => record({ case: { mode: 'tribunal' } });
         mount();
         const tribunal = await screen.findByTestId('case-rights');
         expect(within(tribunal).getAllByRole('listitem')).toHaveLength(4);
-        expect(tribunal).toHaveTextContent('To call one member to speak');
+        expect(tribunal).toHaveTextContent('Call one member to speak');
         expect(tribunal).not.toHaveTextContent('Advocate');
     });
 
@@ -361,7 +361,7 @@ describe('who can watch', () => {
         mount();
         await screen.findByTestId('case-watch');
         expect(screen.queryByRole('switch')).toBeNull();
-        expect(screen.getByTestId('case-watch-words')).toHaveTextContent("Closed at the member's request: only those in the case can read it.");
+        expect(screen.getByTestId('case-watch-words')).toHaveTextContent("Closed at the member's request. Visible to those in the case only.");
     });
 
     // Only the accused may close a hearing (the read's may.setHearingClosed), so a challenge, which accuses no member,
@@ -375,14 +375,14 @@ describe('who can watch', () => {
         mount();
         await screen.findByTestId('case-watch');
         expect(screen.queryByTestId('case-watch-switch')).toBeNull();
-        expect(screen.getByTestId('case-watch-words')).toHaveTextContent(/^Open to anyone who can open Government\.$/);
+        expect(screen.getByTestId('case-watch-words')).toHaveTextContent(/^Open to everyone with Government access\.$/);
     });
 
     it('an open hearing with a member accused says only the member can close it', async () => {
         h.me = 99;
         h.answer = () => record({ involved: false });
         mount();
-        expect(await screen.findByTestId('case-watch-words')).toHaveTextContent('Open to anyone who can open Government. Only the member can close it.');
+        expect(await screen.findByTestId('case-watch-words')).toHaveTextContent('Open to everyone with Government access. Only the member can close it.');
     });
 });
 
@@ -437,7 +437,7 @@ describe('the read', () => {
         await screen.findByTestId('case-record');
         h.answer = () => { throw Object.assign(new Error('down'), { status: 503 }); };
         await relay({ kind: 'case', id: CASE });
-        expect(await screen.findByTestId('case-stale')).toHaveTextContent("Couldn't refresh this case.");
+        expect(await screen.findByTestId('case-stale')).toHaveTextContent("Couldn't refresh. This may be out of date.");
         expect(screen.getByTestId('case-record')).toBeInTheDocument();
         expect(screen.getByText('The order is unambiguous.')).toBeInTheDocument();
     });
@@ -450,7 +450,7 @@ describe('the read', () => {
         expect(screen.queryByTestId('case-record')).toBeNull();
         a.unmount();
         mount();
-        expect(await screen.findByTestId('case-gone')).toHaveTextContent('That case could not be opened.');
+        expect(await screen.findByTestId('case-gone')).toHaveTextContent("Couldn't open case");
     });
 
     // A party without gov:view never hears government_update (a staff signal); the open case re-reads on their own
@@ -521,7 +521,7 @@ describe('the read', () => {
         h.answer = () => { throw Object.assign(new Error('That case is no longer available.'), { status: 404 }); };
         await relay({ kind: 'case' });
         await waitFor(() => expect(recordReads()).toBe(2));
-        expect(await screen.findByTestId('case-gone')).toHaveTextContent('That case could not be opened.');
+        expect(await screen.findByTestId('case-gone')).toHaveTextContent("Couldn't open case");
         expect(screen.queryByTestId('case-allegation')).toBeNull();
         expect(screen.queryByText('The order is unambiguous.')).toBeNull();
         expect(onGone).not.toHaveBeenCalled();
@@ -550,7 +550,7 @@ describe('the states and the acts', () => {
         const onOpen = vi.fn();
         h.answer = () => record({ case: { stage: 'lapsed', state: 'lapsed' }, turn: null, judgmentId: '1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5' });
         render(<CaseRecordPage id={CASE} icon="fa-landmark" crumbs={crumbs} bodyClassName="" onOpenJudgment={onOpen} />);
-        expect(await screen.findByTestId('case-ended')).toHaveTextContent('Lapsed after 30 days with no judgment.');
+        expect(await screen.findByTestId('case-ended')).toHaveTextContent('Lapsed after 30 days without a judgment.');
         expect(screen.getByTestId('government-record-status')).toHaveTextContent('Lapsed');
         fireEvent.click(screen.getByTestId('case-judgment-link'));
         expect(onOpen).toHaveBeenCalledWith('1d2e3f40-5a6b-4c7d-8e9f-a0b1c2d3e4f5');
@@ -559,7 +559,7 @@ describe('the states and the acts', () => {
     it('a short bench says it could not draw a new judge', async () => {
         h.answer = () => record({ case: { mode: 'tribunal' } });
         mount();
-        expect(await screen.findByTestId('case-bench-short')).toHaveTextContent("Couldn't draw a new judge.");
+        expect(await screen.findByTestId('case-bench-short')).toHaveTextContent("No eligible judge available.");
     });
 
     it('the draw\'s eligible names only when the read carries the audit (a gov:admin outside the case)', async () => {
@@ -570,11 +570,11 @@ describe('the states and the acts', () => {
         h.answer = () => record({ drawAudit: [{ drawNo: 1, eligible: [person(9, 'Lt Raghunathan'), person(12, 'Cdr Ilsley')], recusedCount: 2 }] });
         mount();
         const audit = await screen.findByTestId('case-draw-audit');
-        expect(audit).toHaveTextContent('Draw 1 · 2 could sit · 2 set aside');
+        expect(audit).toHaveTextContent('Draw 1 · 2 eligible · 2 recused');
         expect(audit).toHaveTextContent('Cdr Ilsley');
     });
 
-    it('Proceed past this turn only for the bench the read names, with a reason', async () => {
+    it('Skip turn only for the bench the read names, with a reason', async () => {
         const a = mount();
         await screen.findByTestId('case-record');
         expect(screen.queryByTestId('case-proceed')).toBeNull();
@@ -596,7 +596,7 @@ describe('the states and the acts', () => {
         fireEvent.change(screen.getByTestId('case-reason'), { target: { value: 'Three days passed with no answer.' } });
         fireEvent.click(screen.getByTestId('case-reason-send'));
         const rows = screen.getByTestId('case-statements');
-        expect(within(rows).getByText('The bench proceeded')).toBeInTheDocument();
+        expect(within(rows).getByText('Turn skipped')).toBeInTheDocument();
         expect(within(rows).getByText('Three days passed with no answer.')).toBeInTheDocument();
         expect(screen.getByText('Awaiting: the one putting the case')).toBeInTheDocument();
         expect(screen.queryByTestId('case-proceed')).toBeNull();
@@ -605,7 +605,7 @@ describe('the states and the acts', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(1));
         await act(async () => { answer(null); });
         await waitFor(() => expect(screen.queryByTestId('case-reason-dialog')).toBeNull());
-        expect(within(screen.getByTestId('case-statements')).getByText('The bench proceeded')).toBeInTheDocument();
+        expect(within(screen.getByTestId('case-statements')).getByText('Turn skipped')).toBeInTheDocument();
     });
 
     it('a turn passed and refused keeps the dialog, the reason and the server\'s words; the paint goes', async () => {
@@ -617,7 +617,7 @@ describe('the states and the acts', () => {
         fireEvent.click(screen.getByTestId('case-reason-send'));
         expect(await screen.findByTestId('case-reason-error')).toHaveTextContent("This turn's time has not passed yet.");
         expect(screen.getByTestId('case-reason')).toHaveValue('Too soon.');
-        expect(within(screen.getByTestId('case-statements')).queryByText('The bench proceeded')).toBeNull();
+        expect(within(screen.getByTestId('case-statements')).queryByText('Turn skipped')).toBeNull();
         expect(screen.getByTestId('case-proceed')).toBeInTheDocument();
     });
 

@@ -269,7 +269,7 @@ describe('RUN: the wall\'s readiness, worst first', () => {
         expect(rows.find((r) => r.name === 'Lena Brandt')).toMatchObject({ seatWords: 'Nightjar · Seat 1 · Pilot', sub: null });
         // Tam has no seat: his row carries no seat words (the wall says "No seat" there), and he is not ready like anyone.
         expect(rows.find((r) => r.name === 'Tam Corrin')).toMatchObject({ seatWords: null, word: 'Not ready' });
-        expect(rows.find((r) => r.word === 'Lapsed')?.sub).toBe('Shift ran out 6 min ago · seat held');
+        expect(rows.find((r) => r.word === 'Lapsed')?.sub).toBe('Shift ended 6 min ago · seat held');
         expect(rows.filter((r) => r.nudgeable).map((r) => r.word)).toEqual(['Not ready', 'Not ready', 'Lapsed']);
         expect(readinessSummary(rows)).toEqual({ ready: 3, total: 6, pct: 50, notReady: 3 });
     });

@@ -103,7 +103,7 @@ function cleanupAnd(fn: () => void) {
     fn();
 }
 
-describe('the operations centre draws the kit strip, never its own bars', () => {
+describe('operations centre draws the kit strip, never its own bars', () => {
     it('a near lane row: the strip with the viewer\'s seat marked; a far row keeps its words', () => {
         const o = op({ seatSummary: { total: 8, claimed: 6, mine: { slotId: 1, label: 'Medic', element: 'Cutlass Red' } } });
         const { unmount } = render(<LaneRow op={o} lane="tonight" now={Date.parse('2026-09-15T18:00:00Z')} onOpen={() => {}} onCta={() => {}} />);
@@ -138,6 +138,6 @@ describe('the operations centre draws the kit strip, never its own bars', () => 
         expect(within(strip).getByRole('img', { name: '7 of 8 seats crewed, one of them yours' })).toBeInTheDocument();
         expect(strip.querySelector('[data-seat-open="urgent"]')).toHaveTextContent('1 open');
         expect(strip.querySelector('[data-seat-mine-line]')).toBeNull();
-        expect(screen.getByTestId('pinned-live')).toHaveTextContent('Your seat: Cutlass Red · Medic');
+        expect(screen.getByTestId('pinned-live')).toHaveTextContent('Seat: Cutlass Red · Medic');
     });
 });

@@ -10,6 +10,7 @@ import { daysAgo, daysSince } from '../shell/consoleNav';
 import type { ConsolePageRenderProps } from '../registry/types';
 import PurgePanel from './PurgePanel';
 import SavedKeys from '../../../../open/SavedKeys';
+import ImportOrg from '../../../../open/ImportOrg';
 import Upkeep from '../../../../open/Upkeep';
 import ConnectionKeys from '../../../../open/ConnectionKeys';
 import { landAdminData } from './purgeModel';
@@ -34,7 +35,7 @@ function WikiToolsDoor({ pages, onOpen }: { pages: number | null; onOpen: () => 
                 <p className="text-[14px] font-semibold text-ink">Wiki</p>
                 <p className="mt-0.5 text-[12.5px] leading-[1.5] text-mute">
                     {pages === null ? '' : `${grouped(pages)} ${pages === 1 ? 'page' : 'pages'}. `}
-                    Its export and import are on the Wiki&apos;s Tools page.
+                    Export and import are on the Wiki&apos;s Tools page.
                 </p>
             </div>
             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onOpen} trailing={<i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />}>
@@ -64,7 +65,7 @@ export default function DataPage({ page }: ConsolePageRenderProps) {
     })();
 
     return (
-        <ConsolePage page={page} explainer="Your org's records: take a copy, fetch the lists of the game, or delete old records." width="narrow">
+        <ConsolePage page={page} width="narrow">
             {read.status === 'error' ? (
                 <ConsoleUnavailable onRetry={retry} />
             ) : data === null ? (
@@ -72,15 +73,15 @@ export default function DataPage({ page }: ConsolePageRenderProps) {
             ) : (
                 <div className="flex flex-col gap-6">
                     <UpgradeNotes />
-                    <section aria-label="Take a copy" className="flex flex-col gap-3">
-                        <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Take a copy</MonoLabel>
+                    <section aria-label="Export" className="flex flex-col gap-3">
+                        <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Export</MonoLabel>
                         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[11px] border border-line bg-panel px-5 py-4" data-testid="full-export">
                             <i className="fa-solid fa-box-archive text-[15px] text-ok" aria-hidden="true" />
                             <div className="min-w-0 flex-1 basis-[260px]">
-                                <p className="text-[14px] font-semibold text-ink">Full copy</p>
+                                <p className="text-[14px] font-semibold text-ink">Full backup</p>
                                 {/* A block, not a <p>: the date that could not be read is "Couldn't read this." + Try again. */}
                                 <div className="mt-0.5 text-[12.5px] leading-[1.5] text-mute">
-                                    Every record is in your own Supabase project. Take a copy there, under Database, then Backups. {exportLine}
+                                    The whole database. Taken in your Supabase project, under Database › Backups. {exportLine}
                                 </div>
                             </div>
                         </div>
@@ -91,21 +92,13 @@ export default function DataPage({ page }: ConsolePageRenderProps) {
                                 ? <WikiToolsDoor pages={data.wiki.data.pages} onOpen={() => openWiki('tools')} />
                                 : <ConsoleUnavailable onRetry={retry} />
                         )}
-                        {/* Said where people look for it: 15.x had an import here. */}
-                        <div className="flex items-start gap-3 px-5 py-1" data-testid="import-not-yet">
-                            <i className="fa-solid fa-file-import mt-0.5 text-[15px] text-mute" aria-hidden="true" />
-                            <div className="min-w-0 flex-1">
-                                <p className="text-[13.5px] font-semibold text-ink">Import an org</p>
-                                <p className="mt-0.5 text-[12.5px] leading-[1.5] text-mute">
-                                    Not supported yet. An org exported from myrsi.org, or from another server, cannot be read by this version. It comes in the next release.
-                                </p>
-                            </div>
-                        </div>
                     </section>
 
                     <GameLists />
 
                     <ConnectionKeys services={['uex']} />
+
+                    <ImportOrg />
 
                     <SavedKeys />
 
@@ -123,7 +116,7 @@ export default function DataPage({ page }: ConsolePageRenderProps) {
                                         Permanent deletion
                                     </MonoLabel>
                                     <p className="mt-2 text-[13px] leading-[1.55] text-ink-2">
-                                        Purging removes rows from the database. There is no undo and no recycle bin, so take a copy first.
+                                        Purged records can’t be restored. Back up first.
                                     </p>
                                 </div>
                                 <PurgePanel />

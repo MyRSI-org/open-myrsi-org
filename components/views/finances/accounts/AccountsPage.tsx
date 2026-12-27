@@ -77,20 +77,20 @@ export default function AccountsPage({ shell }: FinancePageProps) {
             // out of an account that holds some, and into one that sits below zero.
             const below = a.balanceCached < 0;
             if (active.length < 2) {
-                addToast('Not archived', null, '', { variant: 'info', description: below ? 'Bring it back to zero first.' : 'Move its balance out first.' });
+                addToast('Not archived', null, '', { variant: 'info', description: below ? 'Bring the balance to zero first.' : 'Move the balance out first.' });
                 return;
             }
             const figure = formatAuec(Math.abs(a.balanceCached)) ?? '';
             const move = await confirm({
                 title: below ? `${a.name} is ${figure} aUEC below zero` : `${a.name} holds ${figure} aUEC`,
-                message: below ? 'Move funds into it first.' : 'Move its balance out first.',
+                message: below ? 'Move funds into it first.' : 'Move the balance out first.',
                 confirmText: 'Move funds',
                 variant: 'info',
             });
             if (move) setDialog(below ? { kind: 'move', to: a.id } : { kind: 'move', from: a.id });
             return;
         }
-        const ok = await confirm({ title: `Archive ${a.name}?`, message: 'Its history stays on the ledger.', confirmText: 'Archive', variant: 'warning' });
+        const ok = await confirm({ title: `Archive ${a.name}?`, message: 'Its history is kept on the ledger.', confirmText: 'Archive', variant: 'warning' });
         if (!ok) return;
         setArchiving(a.id);
         try {
@@ -133,7 +133,7 @@ export default function AccountsPage({ shell }: FinancePageProps) {
                                     ? <SkeletonBar className="h-12 w-64 max-w-full" />
                                     : held !== null
                                         ? <Money amount={held} size="hero" tone="ink" />
-                                        : <Unavailable what="what the treasury holds" onRetry={position.retry} />}
+                                        : <Unavailable what="treasury balance" onRetry={position.retry} />}
                             </div>
                         </div>
                     </div>
@@ -223,7 +223,7 @@ function AccountActions({ active, onAdjust, onNew, onMove }: { active: number; o
         <>
             {active > 0 && (
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onAdjust} icon={<i className="fa-solid fa-scale-unbalanced text-[10px]" aria-hidden="true" />} data-testid="adjust-open">
-                    Record an adjustment
+                    Record adjustment
                 </ActionButton>
             )}
             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onNew} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="account-new">
@@ -357,10 +357,10 @@ function Alt({ account, onName, wide = false }: { account: TreasuryAccount; onNa
             </span>
         );
     }
-    if (!account.isActive) return <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">No alt named</span>;
+    if (!account.isActive) return <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">No alt set</span>;
     return (
         <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onName} icon={<i className="fa-solid fa-user-astronaut text-[10px]" aria-hidden="true" />} data-testid={wide ? 'account-name-alt-wide' : 'account-name-alt'}>
-            Name the alt
+            Set alt
         </ActionButton>
     );
 }

@@ -149,7 +149,7 @@ function ownRows(key: string, tiles: readonly DiagramTileView[], extraWithheld: 
         }
         const { state, word } = glanceStateOf(t);
         if (!hulls.has(t.hull.id)) hulls.set(t.hull.id, { state, size: t.hull.size ?? 'unknown', capability: t.hull.capability });
-        const name = t.hull.ship?.name ?? 'Model not known';
+        const name = t.hull.ship?.name ?? 'Unknown model';
         const k = `${key}|m|${t.hull.ship ? `s${t.hull.ship.id}` : 'x'}|${t.hull.size ?? ''}`;
         let row = models.get(k);
         if (!row) { row = { kind: 'model', key: k, name, size: t.hull.size, hulls: [], states: zeroStates() }; models.set(k, row); }

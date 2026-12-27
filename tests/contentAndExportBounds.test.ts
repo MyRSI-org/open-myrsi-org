@@ -194,6 +194,14 @@ describe('the secret-key failsafe is shared, not forked', () => {
         for (const k of names) expect(SECRET_KEY_NAME_RE.test(k), k).toBe(true);
     });
 
+    it('drops the key an export is sealed with, by its name', () => {
+        const o: any = { nest: {}, sealedAt: 'kept' };
+        const names = ['EXPORT_SEAL_PRIVATE_KEY', 'exportSealPrivateKey', 'exportSealKey', 'export_seal_key', 'sealKey', 'seal-key'];
+        for (const k of names) { o[k] = 'MC4CAQAw'; o.nest[k] = 'MC4CAQAw'; }
+        scrubSecretishKeys(o);
+        expect(o).toEqual({ nest: {}, sealedAt: 'kept' });
+    });
+
     it('drops a string that IS a Supabase key, whatever it is stored under; inside an array it is blanked, so a row keeps its shape', () => {
         const o: any = {
             note: 'sb_publishable_abcdefghijklmnopqrstuvwxyz0123', deep: { link: ' sb_secret_abcdefghijklmnopqrstuvwxyz0123', title: 'About sb_secret_ keys' },

@@ -21,10 +21,10 @@ export default function InstrumentChooser({ may, onPick, onClose }: {
         <Modal
             open
             onClose={onClose}
-            title="Which one do I use?"
+            title="New proposal"
             footer={<ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>}
         >
-            <ul className="flex flex-col gap-3" data-testid="instrument-chooser" aria-label="Start a motion, a bill or an order">
+            <ul className="flex flex-col gap-3" data-testid="instrument-chooser" aria-label="New motion, bill or order">
                 {offered.map((k, i) => {
                     const c = CARDS[k];
                     return (

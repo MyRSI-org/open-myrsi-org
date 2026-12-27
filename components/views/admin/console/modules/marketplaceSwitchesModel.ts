@@ -7,7 +7,7 @@ import type { SettingConsequence } from '../../../../shared/ui';
 type Features = Parameters<typeof moduleOn>[0];
 
 /** "Marketplace is on" (1l): the module's own row, in place of the registry's `does` on this page alone. */
-export const MARKETPLACE_ON_WORDS = 'Members can list and contract with each other. Nothing touches org assets or org money.';
+export const MARKETPLACE_ON_WORDS = 'Member listings and contracts. Org assets and money are not involved.';
 
 export interface MarketplaceSwitchWords {
     flag: 'barter_enabled' | 'org_selling';
@@ -20,18 +20,18 @@ export interface MarketplaceSwitchWords {
 export const MARKETPLACE_SWITCH_WORDS: readonly MarketplaceSwitchWords[] = Object.freeze([
     {
         flag: 'barter_enabled',
-        name: 'Accept part-trade in goods',
-        explainer: 'Listings can ask for items as well as aUEC. Those items are on trust, and badged as such.',
-        consequence: { audience: 'Everyone who can list or offer', gains: 'part-trade in goods' },
+        name: 'Part-trade',
+        explainer: 'Listings can ask for items as well as aUEC. Items are on trust and badged.',
+        consequence: { audience: 'Members who can list or offer', gains: 'part-trade' },
     },
     {
         flag: 'org_selling',
-        name: 'The org can trade as itself',
-        explainer: 'This commits org assets. Members whose role may sell for the org can put warehouse stock, armoury surplus and workshop output on the market, and money from those sales lands in the treasury.',
+        name: 'Org trading',
+        explainer: 'Members with selling rights can list warehouse stock, armoury surplus and workshop output. Proceeds go to the treasury.',
         consequence: {
-            audience: 'Anyone whose role may sell for the org',
-            gains: "the org's stock and builds on the market",
-            alsoTrue: 'It needs Finances on and a treasury account for the sales. Contracts under way finish whichever way it is set.',
+            audience: 'Members who can sell for the org',
+            gains: "org listings",
+            alsoTrue: 'Requires Finances and a treasury account. Contracts under way still finish.',
         },
     },
 ]);
@@ -46,7 +46,7 @@ export const switchShown = (features: Features, flag: MarketplaceSwitchWords['fl
 /** Org selling stored on but read off because Finances is off: the line under the switch. */
 export function heldOffBy(features: Features): string | null {
     const stored = (features?.marketplace as Record<string, unknown> | undefined)?.org_selling === true;
-    return stored && !moduleOn(features, 'finances') ? 'Finances is off, so the org is not trading as itself.' : null;
+    return stored && !moduleOn(features, 'finances') ? 'Finances is off, so org trading is off.' : null;
 }
 
 /** The default account for the org's sales, as stored (an id), or null. */
@@ -61,4 +61,4 @@ export function defaultAccountOf(features: Features): number | null {
  */
 export const accountPickerShown = (has: (perm: string) => boolean, features: Features): boolean => has('finance:view') && moduleOn(features, 'finances');
 
-export const accountLine = (chosen: number | null): string => (chosen === null ? 'No treasury account is chosen for the org\'s sales.' : 'Sales are paid into the account chosen for them.');
+export const accountLine = (chosen: number | null): string => (chosen === null ? 'No sales account set.' : 'Sales account set.');

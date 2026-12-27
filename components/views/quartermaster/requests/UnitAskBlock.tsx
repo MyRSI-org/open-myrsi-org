@@ -34,7 +34,7 @@ const unitOf = (ask: QmUnitAskRow) => ask.unitName ?? 'A unit';
 
 /**
  * 21g, 1g: a unit's kit ask, on a block of its own above Needs you (its own read, `qm_unit_asks`, qm:manage, never rows
- * mixed into the queue's pages). The members now, what the press takes, the reason, "Unit request, no single record",
+ * mixed into the queue's pages). The members now, what the press takes, the reason, "Unit request",
  * "Enough for all 4" or the short line, ISSUE ALL or DECLINE. The figures are the read's; the press checks them all again in
  * one transaction, so what a stale row promises can only be refused, in the server's words. A failed read says Unavailable
  * and an answer with nothing open draws no block: an empty card here would read as the queue's own "nothing".
@@ -64,7 +64,7 @@ export default function UnitAskBlock({ state, now, onRetry, onChanged }: {
             const left = res?.skipped ?? 0;
             addToast('Issued', null, '', {
                 variant: 'success',
-                description: [`${unitOf(ask)} · ${issued === 1 ? '1 member' : `${grouped(issued)} members`}`, left > 0 ? `${grouped(left)} suspended left out` : null].filter(Boolean).join(', '),
+                description: [`${unitOf(ask)} · ${issued === 1 ? '1 member' : `${grouped(issued)} members`}`, left > 0 ? `${grouped(left)} suspended, not issued` : null].filter(Boolean).join(', '),
             });
             withViewTransition(onChanged);
         } catch (err) {
@@ -73,7 +73,7 @@ export default function UnitAskBlock({ state, now, onRetry, onChanged }: {
                 setSuspended({ ask, members: named });
             } else {
                 setSuspended(null);
-                addToast("Couldn't issue it", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+                addToast("Not issued", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
                 // The row was out of date (short now, unit changed, someone decided first): read what is true.
                 onChanged();
             }
@@ -86,7 +86,7 @@ export default function UnitAskBlock({ state, now, onRetry, onChanged }: {
     if (state.status === 'unavailable') {
         return (
             <RecordBlock title="Unit requests" testId="unit-asks">
-                <PanelUnavailable what="the unit requests" onRetry={onRetry} />
+                <PanelUnavailable what="unit requests" onRetry={onRetry} />
             </RecordBlock>
         );
     }
@@ -97,10 +97,10 @@ export default function UnitAskBlock({ state, now, onRetry, onChanged }: {
             title="Unit requests"
             testId="unit-asks"
             className="@container"
-            right={<MonoLabel size="xs" tone="faint" className="tabular-nums">{meta.saturated ? `Oldest ${grouped(rows.length)}` : `${grouped(rows.length)} waiting`}</MonoLabel>}
+            right={<MonoLabel size="xs" tone="faint" className="tabular-nums">{meta.saturated ? `Oldest ${grouped(rows.length)}` : `${grouped(rows.length)} pending`}</MonoLabel>}
         >
             <div aria-hidden="true" className={cx('hidden @min-[56rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', NEEDS_GRID)}>
-                <span>Who and what</span><span>Why</span><span>Their record</span><span>Available</span><span className="text-right">Decide</span>
+                <span>Request</span><span>Reason</span><span>Record</span><span>Available</span><span className="text-right">Decision</span>
             </div>
             <ul className="divide-y divide-line-2">
                 {rows.map((ask, i) => (
@@ -146,15 +146,15 @@ function UnitAskRow({ ask, index, now, busy, leaving, onIssue, onDecline }: {
                 {ask.operationWithheld && <p className="text-[12px] text-mute">A restricted operation</p>}
                 {asker && (
                     <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12px] text-dim">
-                        Asked by <MemberChip userId={asker.id} person={asker} density="inline" className="text-[12px]" />
+                        Requested by <MemberChip userId={asker.id} person={asker} density="inline" className="text-[12px]" />
                     </p>
                 )}
             </div>
-            <p className="min-w-0 text-[12px] leading-snug text-dim">Unit request, no single record</p>
+            <p className="min-w-0 text-[12px] leading-snug text-dim">Unit request</p>
             <div className="min-w-0 text-[13px]" data-testid="unit-ask-available">
                 {avail.words !== null
                     ? <p className={cx(avail.tone === 'risk' ? 'text-risk' : avail.tone === 'mute' ? 'text-mute' : 'text-ink')}>{avail.words}</p>
-                    : <p className="flex items-center gap-2 text-[12px] text-mute"><StatusChip word="Unavailable" size="sm" />Shelf</p>}
+                    : <p className="flex items-center gap-2 text-[12px] text-mute"><StatusChip word="Unavailable" size="sm" />Stock</p>}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 @min-[56rem]:justify-end col-span-2 @min-[56rem]:col-span-1 @max-[30rem]:[&>*]:flex-1">
                 {avail.canIssue && (
@@ -181,14 +181,14 @@ function SuspendedDialog({ ask, members, busy, onRest, onClose }: {
             onClose={onClose}
             size="confirm"
             tone="warn"
-            title="Issue to the rest?"
+            title="Issue to the remaining members?"
             eyebrow={unitOf(ask)}
-            consequence={members.length === 1 ? 'This member is under a kit suspension and gets nothing.' : 'These members are under a kit suspension and get nothing.'}
+            consequence={members.length === 1 ? 'This member is under kit suspension and will be skipped.' : 'These members are under kit suspension and will be skipped.'}
             data-testid="unit-ask-suspended"
             footer={(
                 <div className="flex w-full flex-wrap items-center justify-end gap-2">
                     <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="sm" onClick={onRest} loading={busy}>Issue to the rest</ActionButton>
+                    <ActionButton variant="primary" size="sm" onClick={onRest} loading={busy}>Issue to remaining</ActionButton>
                 </div>
             )}
         >
@@ -215,7 +215,7 @@ export function DeclineUnitAskDialog({ ask, onClose, onDone }: { ask: QmUnitAskR
     const [error, setError] = useState<string | null>(null);
     const problem = declineProblem(reason);
     const unit = unitOf(ask);
-    const asker = ask.requestedBy?.name ?? 'Whoever asked';
+    const asker = ask.requestedBy?.name ?? 'The requester';
 
     const submit = async () => {
         setBusy(true);
@@ -240,7 +240,7 @@ export function DeclineUnitAskDialog({ ask, onClose, onDone }: { ask: QmUnitAskR
             size="confirm"
             title="Decline this request"
             eyebrow={unit}
-            consequence={`${asker} reads the reason.`}
+            consequence={`${asker} can see the reason.`}
             dirty={reason.trim() !== ''}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => {

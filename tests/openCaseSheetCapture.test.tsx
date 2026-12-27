@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest
 import { render, cleanup, screen, fireEvent } from '@testing-library/react';
 
 // =============================================================================
-// Open a case's classified words are left out of Alt+B's picture. The conduct case's first statement, the vetting case's
+// Open case's classified words are left out of Alt+B's picture. The conduct case's first statement, the vetting case's
 // level and reason, and the transfer's reason are typed into the sheet; each is marked data-capture="classified", so the
 // real takeSnapshot + prepareFrame + frameSvg draw none of them, while the sheet's own labels stay words (the control).
 // =============================================================================
@@ -42,7 +42,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 const sheet = () => render(<Shell><OpenCaseSheet open onClose={vi.fn()} members={MEMBERS} onOpened={vi.fn()} levels={LEVELS} units={UNITS} /></Shell>);
 
-describe("Open a case in the report's picture", () => {
+describe("Open case in the report's picture", () => {
     it("conduct: the first statement is left out; the sheet's labels stay", async () => {
         sheet();
         pickMember('people-open-case-subject', 11);

@@ -184,7 +184,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                 'bg-ok/10 text-ok border-ok/30',
                 { description: `${collected.length} commodit${collected.length === 1 ? 'y' : 'ies'} written to ${defaultName}.` });
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not export the catalogue. Try again.'));
+            setRefusal(refusalWords(err, 'Export failed. Try again.'));
         } finally {
             setExporting(false);
         }
@@ -200,7 +200,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
             const result: PreviewResult = await rpcAction('warehouse:preview_import_catalog', { items: parsedItems });
             setPreview(result);
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not preview the import.'));
+            setRefusal(refusalWords(err, "Couldn't preview the import."));
             setPreview(null);
         } finally {
             setLoadingPreview(false);
@@ -227,7 +227,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                 loadPreview(parsed.items);
             } catch (err: any) {
                 // A parse failure is said in our words, never the engine's ("Unexpected token ... is not valid JSON").
-                setRefusal(err instanceof SyntaxError ? 'Could not read the file as JSON.' : refusalWords(err, 'Could not read the file as JSON.'));
+                setRefusal(err instanceof SyntaxError ? "Couldn't read the file as JSON." : refusalWords(err, "Couldn't read the file as JSON."));
                 setItems(null);
                 setPreview(null);
             }
@@ -309,7 +309,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
             size="wide"
             eyebrow="Warehouse catalogue"
             title="Import and export"
-            consequence="Commodities only. Stock and movements are not included."
+            consequence="Commodities only, without stock or movements."
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
@@ -379,13 +379,13 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                                 disabled={importing}
                                 icon={<i className="fa-solid fa-folder-open" aria-hidden="true" />}
                             >
-                                Pick JSON file
+                                Select JSON file
                             </ActionButton>
                             {fileName && <span className="truncate text-[12px] text-mute">{fileName}</span>}
                         </div>
 
                         {loadingPreview && (
-                            <SkeletonRows rows={2} bar="h-12 rounded-lg" label="Working out the changes" delay={SKELETON_DELAY_MS} />
+                            <SkeletonRows rows={2} bar="h-12 rounded-lg" label="Checking changes" delay={SKELETON_DELAY_MS} />
                         )}
 
                         {preview && !loadingPreview && (

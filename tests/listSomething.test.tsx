@@ -73,8 +73,8 @@ describe('the org\'s choices are hidden without the permission', () => {
         await mount();
         const form = screen.getByTestId('list-something');
         expect(form).not.toHaveTextContent(ORG_WORDS);
-        expect(screen.getByRole('radio', { name: /Just describe it/ })).toBeInTheDocument();
-        expect(screen.getByRole('radio', { name: /A service/ })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: /Other goods/ })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: /Service/ })).toBeInTheDocument();
         expect(screen.getByTestId('list-backed').querySelector('[data-backed="word"]')).not.toBeNull();
     });
 
@@ -167,8 +167,8 @@ const sellAsOrg = async () => {
 describe('List something as the org, for sell_as_org while the org trades as itself', () => {
     it('the warehouse line as the server bounds it: free is on hand less held less the level; nothing free is Blocked, naming the level', () => {
         expect(warehouseLineOf(STOCK[0] as never)).toMatchObject({ onHand: 600, held: 120, free: 480, blocked: null });
-        expect(warehouseLineOf(STOCK[1] as never)).toMatchObject({ onHand: 40, held: 0, free: 0, blocked: "Below the org's own level of 50" });
-        expect(warehouseLineOf({ ...STOCK[0], quantityReserved: 600 } as never).blocked).toBe('Nothing free to list');
+        expect(warehouseLineOf(STOCK[1] as never)).toMatchObject({ onHand: 40, held: 0, free: 0, blocked: "Below the org's reserve level of 50" });
+        expect(warehouseLineOf({ ...STOCK[0], quantityReserved: 600 } as never).blocked).toBe('None available');
     });
 
     it('a holder sees Who is selling; as the org, only the sources its writers would take from them (the warehouse here, no armoury, no build)', async () => {
@@ -178,27 +178,27 @@ describe('List something as the org, for sell_as_org while the org trades as its
         // The org's seller card names the org, never "The org".
         expect(screen.getByRole('radio', { name: /Jim's Rescue/ })).toBeChecked();
         expect(screen.queryByRole('radio', { name: /^The org/ })).toBeNull();
-        expect(screen.getByRole('radio', { name: /From the warehouse/ })).toBeInTheDocument();
+        expect(screen.getByRole('radio', { name: /Warehouse stock/ })).toBeInTheDocument();
         expect(screen.queryByRole('radio', { name: /From the armoury/ })).toBeNull();
-        expect(screen.queryByRole('radio', { name: /Something we build/ })).toBeNull();
-        expect(screen.getByRole('radio', { name: /A service/ })).toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: /Built to order/ })).toBeNull();
+        expect(screen.getByRole('radio', { name: /Service/ })).toBeInTheDocument();
     });
 
     it('A build is titled like a thing made to order, never a refined commodity', async () => {
         asOrgHolder(['blueprint:manage']);
         h.features = { ...h.features, blueprints: { enabled: true } };
         await sellAsOrg();
-        await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /Something we build/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /Built to order/ })); });
         expect(screen.getByTestId('list-title')).toHaveAttribute('placeholder', 'Arclight pistol, built to order');
-        await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /Just describe it/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /Other goods/ })); });
         expect(screen.getByTestId('list-title')).toHaveAttribute('placeholder', 'Quantanium, refined');
     });
 
     it('without warehouse:manage the warehouse is never offered, though the org side is', async () => {
         asOrgHolder();
         await sellAsOrg();
-        expect(screen.queryByRole('radio', { name: /From the warehouse/ })).toBeNull();
-        expect(screen.getByRole('radio', { name: /Just describe it/ })).toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: /Warehouse stock/ })).toBeNull();
+        expect(screen.getByRole('radio', { name: /Other goods/ })).toBeInTheDocument();
     });
 
     it('pick the stock: on hand, held and free; a line below its level is Blocked with no control; publishing sends create_org_listing by name on the default account', async () => {
@@ -210,10 +210,10 @@ describe('List something as the org, for sell_as_org while the org trades as its
         expect(quant).toHaveTextContent('120 held');
         expect(quant).toHaveTextContent('480 free');
         expect(meds).toHaveAttribute('data-blocked', 'yes');
-        expect(meds).toHaveTextContent("Below the org's own level of 50");
+        expect(meds).toHaveTextContent("Below the org's reserve level of 50");
         expect(meds).toHaveTextContent('Blocked');
         expect(meds.querySelector('input')).toBeNull();
-        expect(screen.getByTestId('org-account-default')).toHaveTextContent("the org's default account");
+        expect(screen.getByTestId('org-account-default')).toHaveTextContent('Default account');
         await act(async () => { fireEvent.click(quant.querySelector('input')!); });
         expect(screen.getByTestId('list-quantity')).toHaveValue(480);
         expect(screen.getByTestId('list-title')).toHaveValue('Quantanium (refined)');
@@ -237,7 +237,7 @@ describe('List something as the org, for sell_as_org while the org trades as its
         fireEvent.change(screen.getByTestId('list-category'), { target: { value: '2' } });
         fireEvent.change(screen.getByTestId('list-price'), { target: { value: '88' } });
         await act(async () => { fireEvent.click(screen.getByTestId('list-publish')); });
-        expect(screen.getByTestId('list-problem')).toHaveTextContent('At most 480 can be listed from that line.');
+        expect(screen.getByTestId('list-problem')).toHaveTextContent('Only 480 available on that line.');
         expect(h.rpc).not.toHaveBeenCalledWith('marketplace:create_org_listing', expect.anything());
     });
 
@@ -248,7 +248,7 @@ describe('List something as the org, for sell_as_org while the org trades as its
         expect(pick).toHaveValue('5');
         expect(Array.from(pick.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Trade account (the default)', 'Operations']);
         fireEvent.change(pick, { target: { value: '6' } });
-        fireEvent.click(screen.getByRole('radio', { name: /A service/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /Service/ }));
         fireEvent.change(screen.getByTestId('list-category'), { target: { value: '3' } });
         fireEvent.change(screen.getByTestId('list-title'), { target: { value: 'Escort by the hour' } });
         fireEvent.change(screen.getByTestId('list-price'), { target: { value: '500' } });
@@ -285,7 +285,7 @@ describe('closing with something typed or picked asks the kit question', () => {
         await waitFor(() => expect(screen.getByTestId('list-category').querySelectorAll('option').length).toBeGreaterThan(1));
         change();
         await esc();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?' }));
         expect(onClose).not.toHaveBeenCalled();
     });
 });

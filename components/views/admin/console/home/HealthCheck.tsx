@@ -63,8 +63,8 @@ export default function HealthCheck({ onClose }: { onClose: () => void }) {
 
     const repair = async () => {
         const ok = await confirm({
-            title: 'Repair these records?',
-            message: 'Members with no permission set get one, and the Admin set gets any permission it is missing. Nothing is deleted.',
+            title: 'Repair records?',
+            message: 'Members with no permission set get one, and the Admin set gets any missing permission.',
             confirmText: 'Repair',
             variant: 'warning',
         });
@@ -78,18 +78,18 @@ export default function HealthCheck({ onClose }: { onClose: () => void }) {
             // The dialog stays open (the check runs again), so anything short of a clean repair is said in it: a toast would sit
             // under its backdrop. A Repair that stopped (a re-seed that failed) did not go through, and is never titled as repaired.
             const short = res?.success === false ? null
-                : res?.clientRoleUnplaced === true ? 'Repaired, but the Client set is not identified'
-                : res?.adminUnchecked === true ? 'Repaired, but the Admin check did not run'
-                    : res?.noAdmin === true ? 'Repaired, but nobody holds the Admin role'
-                        : res?.setsUnchecked === true ? 'Repaired, but the permission sets were not checked'
-                            : res?.leftForAdmin === true ? 'Repaired, but some fixes need an Admin'
-                                : res?.stepsFailed === true ? 'Repaired, but some fixes did not go through' : null;
-            if (res?.success === false) setRefusal(words !== null ? `Repair stopped. ${words}` : 'Repair stopped. Run Repair again.');
+                : res?.clientRoleUnplaced === true ? 'Repaired. Client set not identified.'
+                : res?.adminUnchecked === true ? 'Repaired. Admin check did not run.'
+                    : res?.noAdmin === true ? 'Repaired. No member holds the Admin role.'
+                        : res?.setsUnchecked === true ? 'Repaired. Permission sets not checked.'
+                            : res?.leftForAdmin === true ? 'Repaired in part. Some fixes need an Admin.'
+                                : res?.stepsFailed === true ? 'Repaired in part. Some fixes failed.' : null;
+            if (res?.success === false) setRefusal(words !== null ? `Repair stopped. ${words}` : 'Repair stopped. Try again.');
             else if (short !== null) setLeft({ title: short, words });
             else addToast('Repaired', null, '', { variant: 'success', description: words ?? undefined });
             again();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The repair did not run. Try again.'));
+            setRefusal(refusalWords(err, 'Repair failed. Try again.'));
         } finally {
             setRepairing(false);
         }
@@ -100,7 +100,6 @@ export default function HealthCheck({ onClose }: { onClose: () => void }) {
             open
             onClose={onClose}
             title="Health check"
-            consequence="What this org's records look like right now."
             busy={repairing}
             refusal={refusal}
             footer={(
@@ -115,7 +114,7 @@ export default function HealthCheck({ onClose }: { onClose: () => void }) {
             )}
             {failed ? (
                 <div role="status" className="flex flex-wrap items-center gap-3 text-[13px] text-mute">
-                    The check did not run.
+                    Check failed.
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={again}>Try again</ActionButton>
                 </div>
             ) : rows === null || summary === null ? (

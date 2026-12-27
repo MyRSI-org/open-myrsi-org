@@ -202,7 +202,7 @@ function UnitFeed({ unitId, composerId, initial, mayPost, mayModerate, enterInde
     };
 
     const handleDelete = async (row: UnitPost) => {
-        const ok = await confirm({ title: 'Delete this post?', message: "This can't be undone.", confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: 'Delete post?', message: "This can't be undone.", confirmText: 'Delete', variant: 'danger' });
         if (!ok) return;
         const res = await deletes.act({ key: row.id, paint: 'gone', action: 'unit:delete_post', payload: { postId: row.id, unitId }, reconcile: fetchFeed });
         if (!res.ok) addToast('Post not deleted', null, '', { variant: 'error', description: res.words });
@@ -236,11 +236,11 @@ function UnitFeed({ unitId, composerId, initial, mayPost, mayModerate, enterInde
                 )}
                 {failed && (
                     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-[13px] text-mute">{posts === null ? "Couldn't read the posts." : "Couldn't refresh the posts."}</span>
+                        <span className="text-[13px] text-mute">{posts === null ? "Couldn't load posts" : "Couldn't refresh posts."}</span>
                         <ActionButton variant="link" size="sm" onClick={() => { void fetchFeed(); }}>{TRY_AGAIN}</ActionButton>
                     </div>
                 )}
-                {posts !== null && posts.length === 0 && post.sent.length === 0 && <EmptyLine>No posts yet.</EmptyLine>}
+                {posts !== null && posts.length === 0 && post.sent.length === 0 && <EmptyLine>No posts</EmptyLine>}
                 {(sending.length > 0 || paged.rows.length > 0) && (
                     <div ref={listRef} tabIndex={-1} className="flex flex-col gap-3 outline-hidden" data-testid="unit-feed-posts">
                         {sending.map((p) => (
@@ -411,7 +411,7 @@ function UnitMembersTab({ page, now, onRetry }: { page: UnitPageData; now: numbe
                 actions={page.memberCount.state === 'ok' ? <MonoLabel size="xs" tone="mute" className="tabular-nums" data-testid="unit-members-meta">{membersWord(page.memberCount.data)}</MonoLabel> : undefined}
             >
                 {rows.length === 0 ? (
-                    <EmptyLine>No members in this unit.</EmptyLine>
+                    <EmptyLine>No members</EmptyLine>
                 ) : (
                     <div className="flex flex-col gap-3">
                         <FilterBar
@@ -437,7 +437,7 @@ function UnitMembersTab({ page, now, onRetry }: { page: UnitPageData; now: numbe
                             onClearAll={() => { setQuery(''); setStanding('all'); setRank(null); setSeat(null); }}
                         />
                         {shown.length === 0
-                            ? <EmptyLine>{query.trim() !== '' ? (cut !== null ? `No member by that name among the first ${cut.toLocaleString('en-GB')} listed.` : 'No member by that name.') : rank || seat ? 'No member matches.' : 'Nobody stands that way now.'}</EmptyLine>
+                            ? <EmptyLine>{query.trim() !== '' ? (cut !== null ? `No results among the first ${cut.toLocaleString('en-GB')} listed.` : 'No results') : 'No results'}</EmptyLine>
                             : (
                                 <div ref={tableRef} tabIndex={-1} className="outline-hidden">
                                     <RowTable
@@ -471,8 +471,8 @@ function UnitMembersTab({ page, now, onRetry }: { page: UnitPageData; now: numbe
                         )}
                     </div>
                 )}
-                {page.availability?.unknown && <p role="status" className="mt-2 text-[12.5px] text-mute">Couldn&apos;t read the duty board, so nobody is shown as on.</p>}
-                {cut !== null && <p className="mt-2 text-[12.5px] text-mute" data-testid="unit-members-cut">{`Only the first ${cut.toLocaleString('en-GB')} members are listed.`}</p>}
+                {page.availability?.unknown && <p role="status" className="mt-2 text-[12.5px] text-mute">Couldn&apos;t load duty status</p>}
+                {cut !== null && <p className="mt-2 text-[12.5px] text-mute" data-testid="unit-members-cut">{`First ${cut.toLocaleString('en-GB')} members listed.`}</p>}
             </RecordSection>
             {page.owes && <UnitOwes unitId={page.unit.id} read={page.owes} onRetry={onRetry} />}
         </div>
@@ -486,7 +486,7 @@ function listCut(page: UnitPageData): number | null {
 
 /** An Overview card's foot under a cut member list: whose figures these are. */
 function CutLine({ cut, testId }: { cut: number; testId: string }) {
-    return <p className="text-[12px] text-mute" data-testid={testId}>{`Among the first ${cut.toLocaleString('en-GB')} members only.`}</p>;
+    return <p className="text-[12px] text-mute" data-testid={testId}>{`First ${cut.toLocaleString('en-GB')} members only.`}</p>;
 }
 
 /**
@@ -526,9 +526,9 @@ function OnDutyCard({ page, now, onRetry, onMembers }: { page: UnitPageData; now
             )}
         >
             {rows.length === 0
-                ? <EmptyLine>No members in this unit.</EmptyLine>
+                ? <EmptyLine>No members</EmptyLine>
                 : readable && on.length === 0
-                    ? <EmptyLine>Nobody is on duty now.</EmptyLine>
+                    ? <EmptyLine>None on duty</EmptyLine>
                     : (
                         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="unit-on-tiles">
                             {tiles.map((r) => (
@@ -539,7 +539,7 @@ function OnDutyCard({ page, now, onRetry, onMembers }: { page: UnitPageData; now
                             ))}
                         </ul>
                     )}
-            {page.availability?.unknown && <p role="status" className="mt-2 text-[12.5px] text-mute">Couldn&apos;t read the duty board, so nobody is shown as on.</p>}
+            {page.availability?.unknown && <p role="status" className="mt-2 text-[12.5px] text-mute">Couldn&apos;t load duty status</p>}
         </RecordSection>
     );
 }
@@ -596,7 +596,7 @@ function FeedCard({ page, onActivity }: { page: UnitPageData; onActivity: () => 
             footer={<ActionButton variant="link" size="sm" onClick={onActivity} data-testid="unit-to-activity">{page.may?.post ? 'Post to the unit' : 'All posts'}</ActionButton>}
         >
             {latest.length === 0
-                ? <EmptyLine>No posts yet.</EmptyLine>
+                ? <EmptyLine>No posts</EmptyLine>
                 : (
                     <ul className="flex flex-col gap-3" data-testid="unit-latest-posts">
                         {latest.map((p) => (
@@ -645,7 +645,7 @@ const SHEET_BESIDE_PX = 1280;
  * A ship kept private is never a row here, and never counted per unit (a unit of one would name its owner): the tab says so in
  * words, with no figure, so a list missing them never reads as all there is.
  */
-const UNIT_PRIVATE_WORDS = "Other members' private ships are not listed.";
+const UNIT_PRIVATE_WORDS = "Private ships are not listed.";
 
 /** "18 hulls · 16 flyable". */
 const modelCountWords = (group: HullGroup): string => {
@@ -752,10 +752,10 @@ function FleetGlance({ unitId, hulls, models, cut, role, onRole }: {
     return (
         <RecordSection
             id={`unit-${unitId}-glance`}
-            title="At a glance"
+            title="Summary"
             owner="fleet"
             icon="fa-solid fa-chart-simple"
-            footer={cut !== null ? <p className="text-[12px] text-mute" data-testid="unit-hulls-cut">{`Only the hulls of the first ${cut.toLocaleString('en-GB')} members.`}</p> : undefined}
+            footer={cut !== null ? <p className="text-[12px] text-mute" data-testid="unit-hulls-cut">{`Hulls of the first ${cut.toLocaleString('en-GB')} members only.`}</p> : undefined}
         >
             <div className="flex flex-col gap-3" data-testid="unit-fleet-glance">
                 <p className="text-[13px] text-ink-2">
@@ -768,7 +768,7 @@ function FleetGlance({ unitId, hulls, models, cut, role, onRole }: {
                 <div className="flex flex-col gap-1.5">
                     <MonoLabel as="h4" size="xs" tone="faint" weight="bold">By role</MonoLabel>
                     <CountedFilter
-                        label="Show a role"
+                        label="Role"
                         options={[{ key: 'all', label: 'All', count: hulls.length }, ...roles.map((r) => ({ key: r.key, label: CAPABILITY_WORDS[r.key], count: r.count }))]}
                         value={role ?? 'all'}
                         onChange={(k) => onRole(isCapabilityGroup(k) && k !== role ? k : null)}
@@ -840,7 +840,7 @@ function UnitFleetTab({ unitId, read, groups, cut, onRetry, onHull }: {
             {glance && <FleetGlance unitId={unitId} hulls={read.data} models={groups.length} cut={cut} role={role} onRole={setRole} />}
             <RecordSection
                 id={`unit-${unitId}-hulls`}
-                title="Hulls its members fly"
+                title="Member hulls"
                 owner="fleet"
                 icon="fa-solid fa-shuttle-space"
                 state={read.state}
@@ -850,13 +850,13 @@ function UnitFleetTab({ unitId, read, groups, cut, onRetry, onHull }: {
                 className={glance ? undefined : 'lg:col-span-2'}
                 footer={read.state === 'ok' ? (
                     <div className="flex flex-col gap-1">
-                        {!glance && cut !== null && <p className="text-[12px] text-mute" data-testid="unit-hulls-cut">{`Only the hulls of the first ${cut.toLocaleString('en-GB')} members.`}</p>}
+                        {!glance && cut !== null && <p className="text-[12px] text-mute" data-testid="unit-hulls-cut">{`Hulls of the first ${cut.toLocaleString('en-GB')} members only.`}</p>}
                         <p className="text-[12px] text-mute" data-testid="unit-hulls-private">{UNIT_PRIVATE_WORDS}</p>
                     </div>
                 ) : undefined}
             >
                 {read.state === 'ok' && (read.data.length === 0
-                    ? <EmptyLine>{cut !== null ? `None among the first ${cut.toLocaleString('en-GB')} members.` : 'None of its members has a hull on the register.'}</EmptyLine>
+                    ? <EmptyLine>{cut !== null ? `None among the first ${cut.toLocaleString('en-GB')} members.` : 'No registered hulls'}</EmptyLine>
                     : (
                         <div className="flex flex-col gap-2">
                             <ul ref={listRef} tabIndex={-1} className="flex flex-col divide-y divide-line-2 outline-hidden" data-testid="unit-hulls">
@@ -898,14 +898,14 @@ function HullsCard({ unitId, read, groups, cut, onFleet }: {
     return (
         <RecordSection
             id={`unit-${unitId}-hulls-glance`}
-            title="Hulls its members fly"
+            title="Member hulls"
             owner="fleet"
             icon="fa-solid fa-shuttle-space"
             state={read.state}
             count={read.state === 'ok' && cut === null ? read.data.length : undefined}
             footer={read.state === 'ok' && read.data.length > 0 ? (
                 <div className="flex flex-col gap-1">
-                    {cut !== null && <p className="text-[12px] text-mute" data-testid="unit-hulls-glance-cut">{`Only the hulls of the first ${cut.toLocaleString('en-GB')} members.`}</p>}
+                    {cut !== null && <p className="text-[12px] text-mute" data-testid="unit-hulls-glance-cut">{`Hulls of the first ${cut.toLocaleString('en-GB')} members only.`}</p>}
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         {top && <MonoLabel size="xs" tone="mute">{`Most flown: ${top.model}, ${top.hulls.length.toLocaleString('en-GB')}`}</MonoLabel>}
                         <ActionButton variant="link" size="sm" onClick={onFleet} data-testid="unit-to-fleet">Fleet</ActionButton>
@@ -914,7 +914,7 @@ function HullsCard({ unitId, read, groups, cut, onFleet }: {
             ) : undefined}
         >
             {read.state === 'ok' && (read.data.length === 0
-                ? <EmptyLine>None of its members has a hull on the register.</EmptyLine>
+                ? <EmptyLine>No registered hulls</EmptyLine>
                 : (
                     <ul className="flex flex-col gap-1.5" data-testid="unit-hulls-top">
                         {groups.slice(0, OVERVIEW_MODELS).map((g) => (
@@ -952,14 +952,14 @@ function UnitOperations({ unitId, read, onRetry, enterIndex, limit }: {
     return (
         <RecordSection
             id={`unit-${unitId}-operations`}
-            title="What it has done"
+            title="Operations"
             owner="operations"
             icon="fa-solid fa-crosshairs"
             state={history}
             onRetry={onRetry}
             footer={moreInActivity && limit
                 ? <ActionButton variant="link" size="sm" onClick={limit.onMore} data-testid="unit-ops-more">Activity</ActionButton>
-                : read.state === 'ok' && read.data.more ? <p className="text-[12px] text-mute">Older operations are not listed here.</p> : undefined}
+                : read.state === 'ok' && read.data.more ? <p className="text-[12px] text-mute">Older operations not listed.</p> : undefined}
             enterIndex={enterIndex}
         >
             {history === 'ok' && (
@@ -985,7 +985,7 @@ function UnitOperations({ unitId, read, onRetry, enterIndex, limit }: {
                         </div>
                     )}
                     {read.state === 'ok' && (doneShown.length === 0
-                        ? <EmptyLine>No concluded operations yet.</EmptyLine>
+                        ? <EmptyLine>No concluded operations</EmptyLine>
                         : (
                             <ul className="flex flex-col divide-y divide-line-2" data-testid="unit-operations">
                                 {doneShown.map((op) => (
@@ -1006,16 +1006,16 @@ function UnitOwes({ unitId, read, onRetry, enterIndex }: { unitId: number; read:
     return (
         <RecordSection
             id={`unit-${unitId}-owes`}
-            title="What it owes"
+            title="Requirement gaps"
             owner="personnel"
             icon="fa-solid fa-list-check"
-            audience="Lead and unit managers"
+            audience="Visible to the lead and unit managers"
             state={read.state}
             onRetry={onRetry}
             enterIndex={enterIndex}
         >
             {read.state === 'ok' && (read.data.length === 0
-                ? <EmptyLine>Everyone meets the bar of the seats they hold.</EmptyLine>
+                ? <EmptyLine>No gaps</EmptyLine>
                 : (
                     <ul className="flex flex-col divide-y divide-line-2" data-testid="unit-owes">
                         {read.data.map((o) => (
@@ -1025,7 +1025,7 @@ function UnitOwes({ unitId, read, onRetry, enterIndex }: { unitId: number; read:
                                     <span className="text-[12.5px] text-ink-2">{o.position.name}</span>
                                     <MonoLabel size="xs" tone="warn" className="tabular-nums">{`${o.met} of ${o.of}`}</MonoLabel>
                                 </span>
-                                {o.gaps.length > 0 && <span className="text-[12px] text-mute">{`Short of: ${o.gaps.map(gapWords).join(', ')}`}</span>}
+                                {o.gaps.length > 0 && <span className="text-[12px] text-mute">{`Gaps: ${o.gaps.map(gapWords).join(', ')}`}</span>}
                             </li>
                         ))}
                     </ul>
@@ -1066,7 +1066,7 @@ function UnitFigures({ page, onDuty, models, cut, under }: {
                 />
             )}
             {hulls && <FigureCard label="Hulls flown" count={hullCount} sub={hullSub} data-testid="unit-figure-hulls" />}
-            <FigureCard label="Units under it" count={under} data-testid="unit-figure-units" />
+            <FigureCard label="Sub-units" count={under} data-testid="unit-figure-units" />
         </div>
     );
 }
@@ -1127,7 +1127,7 @@ function UnitHead({ page, parentName, childNames, edit, figures, tabs }: {
                                 <MemberChip userId={lead.data.id} person={lead.data} density="inline" />
                             </span>
                         )}
-                        {lead.state === 'unavailable' && <span role="status" className="text-[12px] text-mute">Couldn&apos;t read the lead.</span>}
+                        {lead.state === 'unavailable' && <span role="status" className="text-[12px] text-mute">Couldn&apos;t load lead</span>}
                         {edit}
                     </div>
                 </div>
@@ -1181,9 +1181,9 @@ function RestrictedPanel({ page, onBack }: { page: UnitPageData; onBack?: () => 
             {motto !== '' && <p className="font-serif text-[15px] italic text-accent">{`"${motto}"`}</p>}
             {count !== null
                 ? <MonoLabel size="xs" tone="mute" className="tabular-nums" data-testid="unit-lock-count">{membersWord(count)}</MonoLabel>
-                : <p role="status" className="text-[12.5px] text-mute">Couldn&apos;t count its members.</p>}
+                : <p role="status" className="text-[12.5px] text-mute">Couldn&apos;t count members.</p>}
             <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[13px] leading-relaxed text-ink-2">
-                <span>Restricted to its members.</span>
+                <span>Restricted to members of this unit.</span>
                 {lead ? (
                     <>
                         <span>Ask</span>
@@ -1306,7 +1306,7 @@ export default function UnitPage({ unitId, onBack, embedded = false, tab, onTab,
     if (status === 'loading') {
         body = (
             <div role="status" aria-busy="true" className="flex flex-col gap-3 rounded-[13px] border border-line bg-panel p-5">
-                <span className="sr-only">Loading the unit…</span>
+                <span className="sr-only">Loading unit</span>
                 <SkeletonLine className="w-1/3" />
                 <SkeletonLine className="w-1/2" />
                 <SkeletonLine className="w-2/5" />
@@ -1316,11 +1316,11 @@ export default function UnitPage({ unitId, onBack, embedded = false, tab, onTab,
         body = status === 'error'
             ? (
                 <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[13px] border border-line bg-panel p-5">
-                    <span className="text-[13px] text-mute">Couldn&apos;t read this unit.</span>
+                    <span className="text-[13px] text-mute">Couldn&apos;t load unit</span>
                     <ActionButton variant="link" size="sm" onClick={retry}>{TRY_AGAIN}</ActionButton>
                 </div>
             )
-            : <p className="rounded-[13px] border border-line bg-panel p-5 text-[13px] text-mute">This unit isn&apos;t on the org chart.</p>;
+            : <p className="rounded-[13px] border border-line bg-panel p-5 text-[13px] text-mute">Unit not found.</p>;
     } else if (page.access === 'outsider') {
         body = <RestrictedPanel page={page} onBack={onBack} />;
     } else {
@@ -1366,7 +1366,7 @@ export default function UnitPage({ unitId, onBack, embedded = false, tab, onTab,
                 onClick={() => openFleet('hulls', null, { unit: unitId })}
                 data-testid="unit-see-fleet"
             >
-                See all in Fleet
+                View in Fleet
             </ActionButton>
         ) : null;
         const strip = (prefix: string | undefined) => (
@@ -1463,10 +1463,10 @@ export function OwnUnitPage() {
     if (typeof unitId !== 'number') {
         return (
             <div className="flex flex-col items-center gap-3 py-16 text-center" data-testid="own-unit-none">
-                <p className="text-[13px] text-mute">You&apos;re not in a unit yet.</p>
+                <p className="text-[13px] text-mute">You&apos;re not in a unit.</p>
                 {/* Only where there is one to ask for: Me › Requests opens on the transfer sheet, the one request flow. */}
                 {(units ?? []).length > 0 && (
-                    <ActionButton size="sm" className="max-md:min-h-11" onClick={() => openMeRequest('transfer')} data-testid="own-unit-ask">Request to join a unit</ActionButton>
+                    <ActionButton size="sm" className="max-md:min-h-11" onClick={() => openMeRequest('transfer')} data-testid="own-unit-ask">Request to join unit</ActionButton>
                 )}
             </div>
         );

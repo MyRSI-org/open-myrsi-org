@@ -15,7 +15,7 @@ const checkName: Check = (t) => ({ value: t.trim(), problem: nameProblem(t) });
 const checkAlt: Check = (t) => { const a = altInput(t); return { value: a.value ?? '', problem: a.problem }; };
 const checkDescription: Check = (t) => ({
     value: t.trim(),
-    problem: t.trim().length > TREASURY_ACCOUNT_DESCRIPTION_MAX ? `Keep it to ${TREASURY_ACCOUNT_DESCRIPTION_MAX} characters.` : null,
+    problem: t.trim().length > TREASURY_ACCOUNT_DESCRIPTION_MAX ? `${TREASURY_ACCOUNT_DESCRIPTION_MAX} characters max.` : null,
 });
 
 /**
@@ -62,12 +62,12 @@ export default function AccountFields({ account: a, focusAlt, onSaved, onClose }
                 />
                 <CheckedTextField
                     id={ids.alt}
-                    label="Which alt holds it"
+                    label="In-game alt"
                     record={a.id}
                     value={a.gameHandle ?? ''}
                     check={checkAlt}
                     send={(gameHandle) => write({ gameHandle })}
-                    hint={() => 'Members see it when they record a deposit.'}
+                    hint={() => 'Shown to members when they record a deposit.'}
                     placeholder="ORG_BANK"
                     mono
                 />
@@ -75,7 +75,7 @@ export default function AccountFields({ account: a, focusAlt, onSaved, onClose }
             <div>
                 <ChoiceCard
                     name={`account-type-${a.id}`}
-                    legend="What is it for?"
+                    legend="Description"
                     legendStyle="label"
                     columns={2}
                     value={kind}

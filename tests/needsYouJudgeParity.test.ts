@@ -40,7 +40,7 @@ const VIEWERS: ReadonlyArray<readonly [string, number, readonly string[]]> = [
 
 const allCaseIds = (): string[] => h.fake.tables.hr_applications.map((r) => String(r.id));
 
-describe('Needs you: the bulk reads equal the reads one at a time', () => {
+describe('Action required: the bulk reads equal the reads one at a time', () => {
     beforeAll(() => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(W.NOW);

@@ -83,7 +83,7 @@ describe('Event page: the tiles and the names', () => {
         await screen.findByTestId('event-tiles');
         expect(tile('event-going')).toBe('Going3');
         expect(tile('event-maybe')).toBe('Maybe1');
-        expect(tile('event-noreply')).toBe('No replyNot counted');
+        expect(tile('event-noreply')).toBe('No replyUnknown');
         const names = within(screen.getByTestId('event-going-names'));
         expect(names.getByText('Rhea Voss')).toBeTruthy();
         expect(names.getByText('Kael Dorn')).toBeTruthy();
@@ -102,11 +102,11 @@ describe('Event page: the tiles and the names', () => {
         detailA = evDetail({ goingIds: null });
         mount();
         const unavailable = await screen.findByTestId('event-names-unavailable');
-        expect(unavailable.textContent).toContain("Couldn't read the names going.");
+        expect(unavailable.textContent).toContain("Couldn't load the names going");
         expect(screen.queryByTestId('event-names-none')).toBeNull();
         detailA = evDetail({ goingIds: [] });
         fireEvent.click(within(unavailable).getByRole('button', { name: 'Try again' }));
-        expect((await screen.findByTestId('event-names-none')).textContent).toBe('Nobody yet.');
+        expect((await screen.findByTestId('event-names-none')).textContent).toBe('None');
     });
 
     it('the names going page on the kit Pager: Next reads the page after the last id, Previous steps back with no read', async () => {
@@ -114,7 +114,7 @@ describe('Event page: the tiles and the names', () => {
         mount();
         const names = await screen.findByTestId('event-going-names');
         expect(within(names).queryByText('Show more')).toBeNull();
-        const pager = within(names).getByRole('navigation', { name: 'Pages of names going' });
+        const pager = within(names).getByRole('navigation', { name: 'Attendee pages' });
         expect(within(names).getAllByRole('listitem')).toHaveLength(2);
         fireEvent.click(within(pager).getByRole('button', { name: 'Next' }));
         await waitFor(() => expect(h.reads).toContain(`event_detail&id=${EV_A}&after=8`));
@@ -124,7 +124,7 @@ describe('Event page: the tiles and the names', () => {
         // The last page: Next is hidden, never greyed.
         expect(pager.querySelector('[data-move="fwd"]')).toHaveAttribute('aria-hidden', 'true');
         // The new page takes the focus at its heading, never left on the Pager at the foot of names not yet read.
-        await waitFor(() => expect(document.activeElement).toBe(within(names).getByRole('heading', { name: 'Who is going' })), { timeout: timeBudget(3_000) });
+        await waitFor(() => expect(document.activeElement).toBe(within(names).getByRole('heading', { name: 'Attendees' })), { timeout: timeBudget(3_000) });
         const reads = h.reads.length;
         fireEvent.click(within(pager).getByRole('button', { name: 'Previous' }));
         await waitFor(() => expect(pager).toHaveTextContent('Page 1'));
@@ -137,12 +137,12 @@ describe('Event page: the tiles and the names', () => {
         h.fail.set(`event_detail&id=${EV_A}&after=8`, 500);
         mount();
         const names = await screen.findByTestId('event-going-names');
-        fireEvent.click(within(within(names).getByRole('navigation', { name: 'Pages of names going' })).getByRole('button', { name: 'Next' }));
+        fireEvent.click(within(within(names).getByRole('navigation', { name: 'Attendee pages' })).getByRole('button', { name: 'Next' }));
         const unread = await screen.findByTestId('event-names-more-unavailable');
-        expect(within(names).queryByRole('navigation', { name: 'Pages of names going' })).toBeNull();
+        expect(within(names).queryByRole('navigation', { name: 'Attendee pages' })).toBeNull();
         h.fail.clear();
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
-        await waitFor(() => expect(within(names).getByRole('navigation', { name: 'Pages of names going' })).toHaveTextContent('Page 2'));
+        await waitFor(() => expect(within(names).getByRole('navigation', { name: 'Attendee pages' })).toHaveTextContent('Page 2'));
         expect(h.reads.filter((r) => r === `event_detail&id=${EV_A}&after=8`)).toHaveLength(2);
     });
 });
@@ -172,7 +172,7 @@ describe('Event page: answering', () => {
     it('no answer buttons once answers close; the viewer\'s own answer is said', async () => {
         detailA = evDetail({ answersOpen: false }, { myAnswer: 'maybe' });
         mount();
-        expect((await screen.findByTestId('event-answers-closed')).textContent).toBe('Answers are closed. You said Maybe.');
+        expect((await screen.findByTestId('event-answers-closed')).textContent).toBe('RSVPs closed. You replied Maybe.');
         expect(screen.queryByTestId('event-answers')).toBeNull();
     });
 
@@ -286,7 +286,7 @@ describe('Event page: the read and the route', () => {
         h.fail.set('event_detail&', 500);
         mount();
         const failed = await screen.findByTestId('event-unavailable');
-        expect(failed.textContent).toContain("Couldn't read the event.");
+        expect(failed.textContent).toContain("Couldn't load the event");
         h.fail.clear();
         fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByTestId('event-tiles')).toBeTruthy();

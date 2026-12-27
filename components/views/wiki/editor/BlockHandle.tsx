@@ -91,7 +91,7 @@ const BlockHandle: React.FC<Props> = ({ editor, frame }) => {
                 onDragStart={(e) => { startBlockDrag(editor.view, place.index, e.dataTransfer); }}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => setMenu((v) => !v)}
-                aria-label="Move this block"
+                aria-label="Move block"
                 aria-haspopup="menu"
                 aria-expanded={menu}
                 className="flex h-6 w-5 cursor-grab items-center justify-center rounded text-faint hover:bg-ghost hover:text-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line active:cursor-grabbing"
@@ -102,7 +102,7 @@ const BlockHandle: React.FC<Props> = ({ editor, frame }) => {
                 <div
                     ref={menuRef}
                     role="menu"
-                    aria-label="This block"
+                    aria-label="Block actions"
                     onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setMenu(false); editor.commands.focus(); } }}
                     className="absolute left-6 top-0 z-20 flex min-w-[148px] flex-col rounded-lg border border-line bg-panel p-1 shadow-lift"
                 >

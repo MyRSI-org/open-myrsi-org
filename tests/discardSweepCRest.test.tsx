@@ -47,13 +47,13 @@ const dates = (n: number) => (d: HTMLElement) => d.querySelectorAll<HTMLElement>
 
 const CASES: ReadonlyArray<DiscardCase> = [
     ['SetDetailsDialog', 'New permission set', (close) => <SetDetailsDialog set={null} onClose={close} />],
-    ['RankForm', 'New rank', (close) => <RankForm onClose={close} onCreate={async () => undefined} />],
-    ['UnitForm', 'New unit', (close) => <UnitForm mode="create" initial={unitFormValues(null, null)} units={[]} members={[]} radioChannels={[]} onClose={close} onSave={async () => undefined} />],
+    ['RankForm', 'New rank', (close) => <RankForm report={null} onClose={close} onCreate={async () => undefined} />],
+    ['UnitForm', 'New unit', (close) => <UnitForm mode="create" initial={unitFormValues(null, null)} units={[]} members={[]} radioChannels={[]} onClose={close} onSave={() => true} />],
     ['DeclineDialog (Finances desk)', 'Decline the claim', (close) => <DeclineDialog title="Decline the claim" subtitle="A claim" amount={100} placeholder="Why" action="Decline" onClose={close} onSubmit={async () => true} />],
-    ['SponsorDialog', 'Assign a sponsor for Ann', (close) => <SponsorDialog trackId="t1" memberName="Ann" current={null} candidates={[{ id: 5, name: 'Bo' }]} onClose={close} onDone={() => undefined} />, pickAnother],
+    ['SponsorDialog', 'Assign sponsor: Ann', (close) => <SponsorDialog trackId="t1" memberName="Ann" current={null} candidates={[{ id: 5, name: 'Bo' }]} onClose={close} onDone={() => undefined} />, pickAnother],
     ['AcceptDialog, the position left', 'Accept Ann?', (close) => <AcceptDialog open applicant={applicant} memberCount={null} memberLimit={null} act={async () => ({})} onDone={() => undefined} onClose={close} />, pickSelect()],
     ['AwayDialog', 'Set away', (close) => <AwayDialog current={null} onClose={close} onChanged={() => undefined} />, setField(dates(1), '2030-01-02')],
-    ['DepartureDialog', "Record Ann's departure", (close) => <DepartureDialog memberId={9} memberName="Ann" onClose={close} onDone={() => undefined} />, typeFirst, 'x'],
+    ['DepartureDialog', "Record departure: Ann", (close) => <DepartureDialog memberId={9} memberName="Ann" onClose={close} onDone={() => undefined} />, typeFirst, 'x'],
 ];
 
 beforeEach(() => {

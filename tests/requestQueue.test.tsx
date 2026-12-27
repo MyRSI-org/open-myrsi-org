@@ -275,10 +275,10 @@ describe('the page: the kit module header, the bar, the list and its footer', ()
         // The v15 hero is gone for good.
         expect(screen.queryByText(/MODULE ·/)).toBeNull();
         cleanup();
-        // Nothing waiting past pickup: the fact says so, calm.
+        // Nothing waiting past pickup: no fact.
         h.rows = fixture().filter((r) => r.id !== 'SR-AAAAAA');
         renderQueue();
-        expect(within(screen.getByTestId('queue-headline')).getByText('Nothing past pickup')).toHaveAttribute('data-fact-tone', 'ok');
+        expect(screen.queryByTestId('queue-headline')).toBeNull();
         cleanup();
         // Over a cut window the oldest waiting requests may be the ones it did not read: no figure at all.
         h.rows = fixture();
@@ -321,7 +321,7 @@ describe('the page: the kit module header, the bar, the list and its footer', ()
         renderQueue();
         const b = bar();
         const s = within(b).getByRole('searchbox', { name: 'Search requests' });
-        expect(s).toHaveAttribute('placeholder', 'Handle, ref, place or details');
+        expect(s).toHaveAttribute('placeholder', 'Handle, ref, location, details');
         const urgency = within(b).getByRole('button', { name: 'Urgency Any' });
         const service = within(b).getByRole('button', { name: 'Service Any' });
         const clients = within(b).getByRole('button', { name: 'Assessment Any' });
@@ -698,7 +698,7 @@ describe('the bar: search, the facets, the count and Clear all', () => {
         expect(within(screen.getByRole('menu', { name: 'Service' })).getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual(['Any4', 'Rescue4', 'Refuel0']);
         fireEvent.click(screen.getByRole('menuitemradio', { name: /^Refuel/ }));
         expect(refs()).toEqual([]);
-        expect(screen.getByText('Nothing matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Clear Service' }));
         fireEvent.change(search(), { target: { value: 'hurry' } });
         fireEvent.click(screen.getByRole('button', { name: 'Urgency Any' }));
@@ -832,7 +832,7 @@ describe('realtime never moves the reader off a later page', () => {
         expect(refs()).toEqual(held);
         expect(screen.queryByText('REF-NEW001')).toBeNull();
         const line = screen.getByTestId('queue-new');
-        expect(line).toHaveTextContent('New requests arrived.');
+        expect(line).toHaveTextContent('New requests');
         fireEvent.click(within(line).getByRole('button', { name: 'Back to page 1' }));
         expect(footer()).toHaveTextContent('Page 1 of 3');
         expect(refs()[0]).toBe('REF-NEW001');
@@ -851,7 +851,7 @@ describe('realtime never moves the reader off a later page', () => {
         // The total is the live list's: neither row is under Needs triage now (the deleted one's copy is not counted).
         expect(footer()).toHaveTextContent('58 requests');
         expect(within(rowOf('REF-P00030')).getByText('Triaged')).toBeInTheDocument();
-        expect(screen.getByTestId('queue-new')).toHaveTextContent('The list has changed since you opened this page.');
+        expect(screen.getByTestId('queue-new')).toHaveTextContent('List updated');
         // Back on page 1 the live list stands: neither row is under Needs triage now.
         fireEvent.click(within(screen.getByTestId('queue-new')).getByRole('button', { name: 'Back to page 1' }));
         fireEvent.click(within(pager()).getByRole('button', { name: /Older/ }));
@@ -1150,7 +1150,7 @@ describe('ALL reads past the window through the footer\'s Older', () => {
         expect(document.querySelector('[data-provenance]')).toBeNull();
         // A search that matches nothing may now say so plainly — the read is not bounded.
         fireEvent.change(search(), { target: { value: 'zzz-no-such-row' } });
-        expect(screen.getByText('Nothing matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         expect(screen.queryByText(/Nothing found in what we looked at/)).toBeNull();
     });
 
@@ -1195,7 +1195,7 @@ describe('ALL reads past the window through the footer\'s Older', () => {
         fireEvent.click(tab('All 9'));
         await clickOlder();
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast.mock.calls[0][0]).toBe('Older requests did not load');
+        expect(h.addToast.mock.calls[0][0]).toBe("Couldn't load older requests");
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Failed to fetch requests page' });
         // Nothing was lost and nothing is stuck.
         expect(screen.getByText('REF-GGGGGG')).toBeInTheDocument();
@@ -1271,7 +1271,7 @@ describe('ALL reads past the window through the footer\'s Older', () => {
         fireEvent.click(tab('All 7'));
         await clickOlder();
         fireEvent.change(search(), { target: { value: 'zzz-no-such-row' } });
-        expect(screen.getByText('Nothing matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         expect(screen.queryByText(/Nothing found in what we looked at/)).toBeNull();
     });
 
@@ -1384,7 +1384,7 @@ describe('Older keeps what it reads and opens only what was asked for', () => {
         expect(refs()).toEqual(['REF-AAAAAA']);
         await clickOlder();
         expect(h.getRequestsPage).toHaveBeenCalledTimes(4);
-        expect(screen.getByTestId('older-note')).toHaveTextContent('None of the next 4 older requests match.');
+        expect(screen.getByTestId('older-note')).toHaveTextContent('No matches in the next 4 older requests.');
         expect(screen.getByTestId('older-note')).toHaveAttribute('role', 'status');
         fireEvent.change(search(), { target: { value: '' } });
         expect(screen.queryByTestId('older-note')).toBeNull();
@@ -1418,11 +1418,11 @@ describe('honest counts over a cut window, and the empty list\'s words', () => {
         h.rows = fixture().filter((r) => r.id !== 'SR-CCCCCC');
         renderQueue();
         fireEvent.click(tab('Accepted 0'));
-        expect(screen.getByText('No accepted requests right now.')).toBeInTheDocument();
+        expect(screen.getByText('No accepted requests')).toBeInTheDocument();
         expect(screen.queryByText(/New requests land here/)).toBeNull();
         fireEvent.click(tab('Queued 1'));
         fireEvent.change(search(), { target: { value: 'zzz-no-such-row' } });
-        expect(screen.getByText('Nothing matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
         // The search comes off, the state stays, and the reader starts again at the search.
         expect(search()).toHaveValue('');
@@ -1555,7 +1555,7 @@ describe('QUEUED is a facet of FILED', () => {
         renderQueue();
         expect(within(rowOf('REF-BBBBBB')).getByText('Queued')).toBeInTheDocument();
         expand('REF-BBBBBB');
-        expect(region()).toHaveTextContent('Queued · no units were on duty when this arrived');
+        expect(region()).toHaveTextContent('Queued · no units on duty at filing');
     });
 
     it('a filed row with no reason carries no queued line', () => {
@@ -1568,15 +1568,15 @@ describe('QUEUED is a facet of FILED', () => {
 describe('the expanded region', () => {
     it('shows what the client said, verbatim, in place under the row', () => {
         renderQueue();
-        expect(screen.queryByText(/what they said/i)).toBeNull();
+        expect(screen.queryByText(/Description/)).toBeNull();
         expand('REF-AAAAAA');
         const r = region();
-        expect(r).toHaveTextContent(/what they said/i);
+        expect(r).toHaveTextContent(/Description/);
         // Double space and the dash preserved — nothing trimmed or rewritten (3d). Raw textContent,
         // because testing-library's default matcher would collapse the very whitespace under test.
         const said = within(r).getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Ship down.  Two aboard — please hurry.');
         expect(said).toBeInTheDocument();
-        expect(r).toHaveTextContent(/last movement/i);
+        expect(r).toHaveTextContent(/last status change/i);
         expect(r).toHaveTextContent('Ghost Light');
     });
 
@@ -1588,20 +1588,20 @@ describe('the expanded region', () => {
         expect(region()).toBeNull();
     });
 
-    // The canvas's two columns: what they said + the four actions on the left; LAST MOVEMENT as
+    // The canvas's two columns: what they said + the four actions on the left; LAST STATUS CHANGE as
     // "text · when" lines and the caution box on the right.
-    it('reads LAST MOVEMENT as "who did what · when", with the waiting line under a row nobody has taken', () => {
+    it('reads LAST STATUS CHANGE as "who did what · when", with the waiting line under a row nobody has taken', () => {
         renderQueue();
         expand('REF-AAAAAA');
         const r = region();
         const items = within(r).getAllByRole('listitem').map((li) => li.textContent);
-        expect(items).toEqual(['Ghost Light filed the request · 1h 10m ago', 'Nobody has triaged it · still waiting']);
+        expect(items).toEqual(['Ghost Light filed · 1h 10m ago', 'Not triaged · waiting']);
         // The actions follow the brief, Open request first.
-        const said = within(r).getByText(/what they said/i);
+        const said = within(r).getByText(/Description/);
         const open = within(r).getByRole('button', { name: 'Open request' });
         const accept = within(r).getByRole('button', { name: 'Accept' });
         expect(before(said, open) && before(open, accept)).toBe(true);
-        expect(before(accept, within(r).getByText(/last movement/i))).toBe(true);
+        expect(before(accept, within(r).getByText(/last status change/i))).toBe(true);
     });
 
     it('a queued row\'s waiting line is the stored reason, and a taken row has no waiting line', () => {
@@ -1609,17 +1609,17 @@ describe('the expanded region', () => {
         // B carries no history in the fixture: the first line says so, the second is the reason.
         expand('REF-BBBBBB');
         expect(within(region()).getAllByRole('listitem').map((li) => li.textContent))
-            .toEqual(['No movement recorded.', 'Queued · no units were on duty when this arrived · still waiting']);
+            .toEqual(['None recorded', 'Queued · no units on duty at filing · waiting']);
         expand('REF-CCCCCC');
         const items = within(region()).getAllByRole('listitem').map((li) => li.textContent);
         expect(items).toHaveLength(1);
-        expect(items[0]).toBe('No movement recorded.');
+        expect(items[0]).toBe('None recorded');
     });
 
     // A note is filed at the CURRENT status (lib/db/requests addRequestNote), so the newest
     // history row is not the last movement. The who, the verb and the when all come from the
     // newest row whose status differs from the row before it — never from the note.
-    it('LAST MOVEMENT is the newest movement, not the newest note: a note after the accept does not rename or re-time it', () => {
+    it('LAST STATUS CHANGE is the newest movement, not the newest note: a note after the accept does not rename or re-time it', () => {
         const dee = { id: 31, name: 'Dispatcher Dee', rsiHandle: 'dee', reputation: 70, avatarUrl: '' };
         h.rows = [...fixture(), row({ id: 'SR-NOTEDD', status: 'Accepted', createdAt: at(-40 * MIN), acceptedAt: at(-35 * MIN), leadResponderId: pilot.id, leadResponder: pilot, assignedMembers: [pilot], assignedMemberIds: [pilot.id], statusHistory: [
             // Arrives out of order on purpose: the order the slice arrives in is not a contract.
@@ -1630,7 +1630,7 @@ describe('the expanded region', () => {
         renderQueue();
         expand('REF-NOTEDD');
         const items = within(region()).getAllByRole('listitem').map((li) => li.textContent);
-        expect(items).toEqual(['Pilot One accepted it · 35m ago']);
+        expect(items).toEqual(['Pilot One accepted · 35m ago']);
         expect(region()).not.toHaveTextContent('Dispatcher Dee');
         expect(region()).not.toHaveTextContent('2m ago');
     });
@@ -1651,7 +1651,7 @@ describe('the expanded region', () => {
         }
     });
 
-    it('a movement to a stop with no verb of its own reads "moved it to" + the registry word', () => {
+    it('a movement to a stop with no verb of its own reads "moved to" + the registry word', () => {
         h.rows = [...fixture(), row({ id: 'SR-GGGGGG', status: 'In-Progress', createdAt: at(-40 * MIN), acceptedAt: at(-35 * MIN), statusHistory: [
             { status: 'Accepted', updatedAt: at(-35 * MIN), updatedBy: pilot, clientVisible: true },
             { status: 'In-Progress', updatedAt: at(-5 * MIN), updatedBy: pilot, clientVisible: true },
@@ -1660,7 +1660,7 @@ describe('the expanded region', () => {
         expand('REF-GGGGGG');
         const item = within(region()).getAllByRole('listitem')[0];
         // The word is the kit's dot chip (its "●" sits in the text), never the stored "In-Progress".
-        expect(item).toHaveTextContent(/^Pilot One moved it to .?En route · 5m ago$/);
+        expect(item).toHaveTextContent(/^Pilot One moved to .?En route · 5m ago$/);
         expect(item.querySelector('[data-status="En route"]')).not.toBeNull();
         expect(item).not.toHaveTextContent('In-Progress');
     });
@@ -1669,7 +1669,7 @@ describe('the expanded region', () => {
         renderQueue();
         expand('REF-AAAAAA');
         const alert = within(region()).getByRole('alert');
-        expect(alert).toHaveTextContent('Intelligence has this client at HOSTILE');
+        expect(alert).toHaveTextContent('Intelligence standing: HOSTILE');
         // The word is a block in a report's picture.
         expect(alert.closest('[data-capture="classified"]')).not.toBeNull();
         expand('REF-BBBBBB');
@@ -1779,7 +1779,7 @@ describe('the client cell', () => {
         expect(rowOf('REF-AAAAAA').querySelector('[data-assessment="hostile"]')).toHaveTextContent('Hostile');
         expect(rowOf('REF-BBBBBB').querySelector('[data-assessment]')).toBeNull();
         expand('REF-AAAAAA');
-        expect(region()).toHaveTextContent('Intelligence has this client at HOSTILE');
+        expect(region()).toHaveTextContent('Intelligence standing: HOSTILE');
     });
 
     it('marks nothing below WATCH, and says "Not checked" for a check that did not run (never left to read as clean)', () => {
@@ -1886,7 +1886,7 @@ describe('the buttons follow their gates', () => {
             fireEvent.click(within(region()).getByRole('button', { name: 'Accept' }));
         });
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast.mock.calls[0][0]).toBe('The request was not accepted');
+        expect(h.addToast.mock.calls[0][0]).toBe('Request not accepted');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Someone has already taken this request.' });
         expect(h.viewRequestDetails).not.toHaveBeenCalled();
     });
@@ -2025,7 +2025,7 @@ describe('a viewer without board perms', () => {
         expect(line).not.toHaveTextContent(/ceiling/);
         fireEvent.change(search(), { target: { value: 'zzz-no-such-row' } });
         expect(screen.getByText(/Nothing found in what we looked at/)).toBeInTheDocument();
-        expect(screen.queryByText('Nothing matches these filters.')).toBeNull();
+        expect(screen.queryByText('No results')).toBeNull();
     });
 });
 

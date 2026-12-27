@@ -367,9 +367,9 @@ export const NAV_GROUPS: readonly NavGroup[] = Object.freeze([
         icon: 'fa-building-flag',
         items: Object.freeze([
             item({ view: 'wiki', label: 'Wiki', keywords: ['Org Wiki'], icon: 'fa-book', gate: ctx => ctx.hasPermission('wiki:view') && moduleOn(ctx.features, 'wiki') }),
-            // External tools is every member's, so its row sits under the Wiki; never a Client's, and gone when the module
+            // External links is every member's, so its row sits under the Wiki; never a Client's, and gone when the module
             // is off. Its read names no permission (the server's `external_tools`).
-            item({ view: 'external-tools', label: 'External tools', keywords: ['External Tools', 'Tools', 'Links'], icon: 'fa-toolbox', gate: ctx => !ctx.isClient && onUnlessOff(ctx, 'externalTools') }),
+            item({ view: 'external-tools', label: 'External links', keywords: ['External Tools', 'Tools', 'Links'], icon: 'fa-toolbox', gate: ctx => !ctx.isClient && onUnlessOff(ctx, 'externalTools') }),
             item({ view: 'government', label: 'Government', icon: 'fa-landmark', gate: ctx => ctx.hasPermission('gov:view') && ctx.governmentsEnabled }),
             // Broadcasts is the org's one voice: the emergency message and its log for a sender (`admin:broadcast:eam`),
             // the notices up now and the ones that came down for a notices holder (`admin:config:notices`); either opens
@@ -539,7 +539,7 @@ export const NON_PLACE_LABELS: Readonly<Record<string, string>> = Object.freeze(
     // (the server decides which lines), a Client never (not in CLIENT_EXTRA_VIEWS).
     'comms-log': 'Comms log',
     // The bell's feed on a page of its own, reached from the bell's See all and Home's count.
-    'needs-you': 'Needs you',
+    'needs-you': 'Action required',
 });
 
 /**

@@ -55,7 +55,7 @@ export function RetireSeveralDialog({ hulls, busy, onClose, send, refusal }: {
                         return (
                             <li key={r.userShipId} data-result={r.retired ? 'retired' : 'refused'} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-lg border border-line bg-panel-2 px-3 py-2 text-[13px]">
                                 <span className="font-semibold text-ink">{title ?? 'A ship'}</span>
-                                <span className={r.retired ? 'text-ok' : 'text-risk'}>{r.retired ? 'Retired' : r.words ?? 'Not retired.'}</span>
+                                <span className={r.retired ? 'text-ok' : 'text-risk'}>{r.retired ? 'Retired' : r.words ?? 'Not retired'}</span>
                             </li>
                         );
                     })}
@@ -66,7 +66,7 @@ export function RetireSeveralDialog({ hulls, busy, onClose, send, refusal }: {
 
     return (
         <Modal open onClose={onClose} refusal={refusal} title="Retire several" eyebrow="Irreversible" tone="danger" persistent size="wide" dirty={count > 0 || reason !== null} confirmDiscard={discardQuestion}
-            consequence="Each leaves every count and keeps its history. Loans end, repairs are withdrawn and bookings are cancelled, their bookers told."
+            consequence="Removed from all counts. History is kept. Loans, repairs and bookings end, and bookers are notified."
             onSubmit={() => {
                 if (!ready || !reason) return;
                 const titles = new Map(hulls.map((h) => [h.id, hullTitle(h)] as const));
@@ -84,10 +84,10 @@ export function RetireSeveralDialog({ hulls, busy, onClose, send, refusal }: {
                 </>
             )}>
             <div className="flex flex-col gap-4">
-                <CheckCards name="retire-several-hulls" legend="Which ships" legendStyle="label" density="row" value={live} onToggle={toggle}
+                <CheckCards name="retire-several-hulls" legend="Ships" legendStyle="label" density="row" value={live} onToggle={toggle}
                     options={hulls.map((h) => ({ value: String(h.id), title: hullTitle(h), sentence: modelLine(h.ship) }))} />
-                {full && <p className="text-[12.5px] text-mute" data-testid="retire-several-full">{`At most ${RETIRE_SEVERAL_MAX} at a time.`}</p>}
-                <ChoiceCard name="retire-several-reason" legend="Why" legendStyle="label" variant="chip" value={reason} onChange={setReason} required
+                {full && <p className="text-[12.5px] text-mute" data-testid="retire-several-full">{`${RETIRE_SEVERAL_MAX} at a time.`}</p>}
+                <ChoiceCard name="retire-several-reason" legend="Reason" legendStyle="label" variant="chip" value={reason} onChange={setReason} required
                     options={[{ value: 'sold', title: 'Sold' }, { value: 'destroyed', title: 'Destroyed' }]} />
                 {count > 0 && (
                     <TypedPhraseField state={phrase} label={`Type ${count} to confirm`} required inputTestId="retire-several-confirm" />

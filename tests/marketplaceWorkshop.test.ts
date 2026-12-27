@@ -105,7 +105,7 @@ describe('a blueprint is listed by the org, behind blueprint:manage, while it is
     });
 
     it('not a sale of an item, not offered for crafting, Blueprints off, or past one build\'s size: refused in words', async () => {
-        await expect(createOrgListing(build({ listingType: 'buy' }), holder)).rejects.toThrow('A build is made to order and sold. A listing that buys cannot name a blueprint.');
+        await expect(createOrgListing(build({ listingType: 'buy' }), holder)).rejects.toThrow('Only listings for sale can use a blueprint.');
         await expect(createOrgListing(build({ kind: 'service', quantity: null }), holder)).rejects.toThrow('A build is an item listing.');
         await expect(createOrgListing(build({ blueprintId: BP_HELD }), holder)).rejects.toThrow('That blueprint is not offered for crafting. Its owner offers it in Blueprints.');
         await expect(createOrgListing(build({ quantity: 10001 }), holder)).rejects.toThrow('A build is listed at most 10000 at a time.');
@@ -118,7 +118,7 @@ describe('a blueprint is listed by the org, behind blueprint:manage, while it is
         await expect(createOrgListing(build({ leadTimeDays: undefined }), holder)).rejects.toThrow('A build states its lead time: 1 to 90 days.');
         await expect(createOrgListing(build({ leadTimeDays: 91 }), holder)).rejects.toThrow('A build states its lead time: 1 to 90 days.');
         await expect(createOrgListing(build({ buildCapacity: 21 }), holder)).rejects.toThrow('A build states how many it can make at once: 1 to 20.');
-        await expect(createOrgListing(build({ buyerSuppliesNote: 'x'.repeat(201) }), holder)).rejects.toThrow('What the buyer supplies is at most 200 characters.');
+        await expect(createOrgListing(build({ buyerSuppliesNote: 'x'.repeat(201) }), holder)).rejects.toThrow('Buyer supplies: at most 200 characters.');
         await expect(createOrgListing(build({ blueprintId: undefined }), holder)).rejects.toThrow('Lead time, capacity and what the buyer supplies belong to a build. Choose its blueprint.');
         expect(listingsWritten()).toEqual([]);
     });
@@ -157,7 +157,7 @@ describe('a blueprint is listed by the org, behind blueprint:manage, while it is
 
     it('an edit: one source (a stock-linked listing names no blueprint), and a quantity past one build\'s size is refused', async () => {
         listing(L_ORG).warehouse_stock_id = K.STOCK_A;
-        await expect(updateOrgListing(L_ORG, { blueprintId: BP, leadTimeDays: 5, buildCapacity: 3 }, holder)).rejects.toThrow('A listing sells from one source');
+        await expect(updateOrgListing(L_ORG, { blueprintId: BP, leadTimeDays: 5, buildCapacity: 3 }, holder)).rejects.toThrow('A listing has one source');
         Object.assign(listing(L_ORG), { warehouse_stock_id: null, blueprint_id: BP, lead_time_days: 5, build_capacity: 3 });
         await expect(updateOrgListing(L_ORG, { quantity: 10001 }, holder)).rejects.toThrow('A build is listed at most 10000 at a time.');
         expect(listingsWritten()).toEqual([]);
@@ -416,7 +416,7 @@ describe('a build\'s handover delivers its stage, and the money follows', () => 
         const [s1, s2] = stages(cid);
         const e = await bp.claimBlueprintRequest(buildOf(s1.id).id as number, A_NAMED_ADMIN, ORG_A).catch((x: unknown) => x);
         expect(e).toBeInstanceOf(SecurityDenial);
-        expect(e).toMatchObject({ auditEvent: 'authz.ownership.denied', message: 'You are buying this order, so you cannot build it.' });
+        expect(e).toMatchObject({ auditEvent: 'authz.ownership.denied', message: "You can't build an order you are buying." });
         expect(buildOf(s1.id)).toMatchObject({ status: 'open', crafter_id: null });
         // Any other member may take it.
         await expect(bp.claimBlueprintRequest(buildOf(s2.id).id as number, A_HOLDER_2, ORG_A)).resolves.toMatchObject({ status: 'claimed' });

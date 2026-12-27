@@ -50,7 +50,7 @@ export default function OrgHub({ reach, reads, now }: { reach: LogisticsReach; r
     if (reach.builds) {
         left.push(<BuildPanel key="build" state={crafts.state} board={reach.craftBoard ? board.state : null} now={now} index={nextIndex()} retry={() => { crafts.reload(); if (reach.craftBoard) board.reload(); }} />);
     }
-    // Who's doing the work runs the full width under the two columns, so neither column is left short beside it.
+    // Contributors runs the full width under the two columns, so neither column is left short beside it.
     const wide = reach.work ? <WorkPanel key="work" state={work.state} index={nextIndex()} retry={work.reload} className="lg-hub-wide" /> : null;
 
     const single = left.length === 0 || right.length === 0;
@@ -70,7 +70,7 @@ export default function OrgHub({ reach, reads, now }: { reach: LogisticsReach; r
     );
 }
 
-// ── What's short ─────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Below level ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 function ShortPanel({ kit, stock, canRestock, index, retry }: {
     kit: ReadState<LogisticsShortList> | null;
@@ -100,7 +100,7 @@ function ShortPanel({ kit, stock, canRestock, index, retry }: {
 
     return (
         <HubPanel
-            title="What's short"
+            title="Below level"
             icon="fa-arrow-trend-down"
             index={index}
             area={2}
@@ -120,16 +120,16 @@ function ShortPanel({ kit, stock, canRestock, index, retry }: {
                 </button>
             ) : undefined}
         >
-            {loading && <PanelLoading label="Loading what's short" />}
-            {!loading && allFailed && <PanelUnavailable what="the short list" onRetry={retry} />}
+            {loading && <PanelLoading label="Loading stock levels" />}
+            {!loading && allFailed && <PanelUnavailable what="stock levels" onRetry={retry} />}
             {!loading && !allFailed && (
                 <>
                     {clear && (
                         <p className="flex items-center gap-2.5 px-4 py-4 text-[13px] text-ink-2">
-                            <i aria-hidden="true" className="fa-solid fa-circle-check text-ok" /> Every level is met.
+                            <i aria-hidden="true" className="fa-solid fa-circle-check text-ok" /> All levels met.
                         </p>
                     )}
-                    {!partial && total === 0 && levelled === 0 && <p className="px-4 py-4 text-[13px] text-mute">No levels set yet.</p>}
+                    {!partial && total === 0 && levelled === 0 && <p className="px-4 py-4 text-[13px] text-mute">No levels set</p>}
                     {shown.length > 0 && (
                         <ul className="divide-y divide-line-2">
                             {shown.map((line, n) => (
@@ -166,7 +166,7 @@ function ShortRow({ line, worst, canRestock, onAct }: { line: ShortLine; worst: 
     );
 }
 
-// ── What's moving ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Movements ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function MovingPanel({ state, kitRelay, index, retry, now }: { state: ReadState<LogisticsMovementsPage>; kitRelay: boolean; index: number; retry: () => void; now: number }) {
     const fmt = useFormatDate();
@@ -199,20 +199,20 @@ function MovingPanel({ state, kitRelay, index, retry, now }: { state: ReadState<
     const today = new Date(now).toDateString();
     return (
         <HubPanel
-            title="What's moving"
+            title="Movements"
             icon="fa-right-left"
             index={index}
             area={4}
             right={state.status === 'ok' ? <PanelFreshness live={live} at={state.at} prefs={fmt.prefs} /> : null}
             footer={state.status === 'ok' && canOpenView('logistics-movements', gate) ? (
                 <button type="button" onClick={() => setActiveView('logistics-movements')} className="group inline-flex items-center gap-2 text-ink-2 hover:text-ink font-medium">
-                    Every movement <i aria-hidden="true" className="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-0.5" />
+                    View all <i aria-hidden="true" className="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-0.5" />
                 </button>
             ) : undefined}
         >
-            {state.status === 'loading' && <PanelLoading rows={4} label="Loading what's moving" />}
-            {state.status === 'unavailable' && <PanelUnavailable what="the movements" onRetry={retry} />}
-            {state.status === 'ok' && rows.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">Nothing moved in the last 30 days.</p>}
+            {state.status === 'loading' && <PanelLoading rows={4} label="Loading movements" />}
+            {state.status === 'unavailable' && <PanelUnavailable what="movements" onRetry={retry} />}
+            {state.status === 'ok' && rows.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">No movements in the last 30 days</p>}
             {state.status === 'ok' && rows.length > 0 && (
                 <ul className="divide-y divide-line-2">
                     {rows.map((r) => {
@@ -247,7 +247,7 @@ function MovingPanel({ state, kitRelay, index, retry, now }: { state: ReadState<
     );
 }
 
-// ── What's being built ───────────────────────────────────────────────────────────────────────────────────────────
+// ── Crafting ───────────────────────────────────────────────────────────────────────────────────────────
 
 // One word per craft state across Logistics.
 
@@ -268,9 +268,9 @@ function BuildPanel({ state, board, now, index, retry }: {
     const boardOk = board?.status === 'ok' ? board.data : null;
     const open = boardOk ? craftBoardMeta(boardOk.rows, now) : null;
     return (
-        <HubPanel title="What's being built" icon="fa-hammer" index={index} area={3} right={state.status === 'ok' ? <PanelFreshness live={false} at={state.at} prefs={fmt.prefs} /> : null}>
-            {state.status === 'loading' && <PanelLoading rows={2} label="Loading what's being built" />}
-            {state.status === 'unavailable' && <PanelUnavailable what="the crafts" onRetry={retry} />}
+        <HubPanel title="Crafting" icon="fa-hammer" index={index} area={3} right={state.status === 'ok' ? <PanelFreshness live={false} at={state.at} prefs={fmt.prefs} /> : null}>
+            {state.status === 'loading' && <PanelLoading rows={2} label="Loading crafts" />}
+            {state.status === 'unavailable' && <PanelUnavailable what="crafts" onRetry={retry} />}
             {state.status === 'ok' && (
                 <ul className="divide-y divide-line-2">
                     {under.map((r) => (
@@ -279,7 +279,7 @@ function BuildPanel({ state, board, now, index, retry }: {
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-[13.5px] font-semibold text-ink truncate">{quantityItem(r.quantity, r.itemName)}</span>
                                     <span className="block text-[11.5px] text-dim truncate">
-                                        {r.crafter?.name ?? 'A crafter'}{r.status === 'ready' ? ' · ready to collect' : r.status === 'delivered' ? ' · waiting on the requester' : ''}
+                                        {r.crafter?.name ?? 'A crafter'}{r.status === 'ready' ? ' · ready to collect' : r.status === 'delivered' ? ' · awaiting confirmation' : ''}
                                     </span>
                                 </span>
                                 <StatusChip word={CRAFT_WORD[r.status]} size="sm" />
@@ -296,25 +296,25 @@ function BuildPanel({ state, board, now, index, retry }: {
                         </li>
                     )}
                     {under.length === 0 && (!open || open.count === 0) && board?.status !== 'unavailable' && board?.status !== 'loading' && (
-                        <li className="px-4 py-4 text-[13px] text-mute">No crafts under way.</li>
+                        <li className="px-4 py-4 text-[13px] text-mute">No active crafts</li>
                     )}
                 </ul>
             )}
-            {state.status === 'ok' && board?.status === 'unavailable' && <PanelUnavailable what="the craft board" onRetry={retry} />}
+            {state.status === 'ok' && board?.status === 'unavailable' && <PanelUnavailable what="craft board" onRetry={retry} />}
         </HubPanel>
     );
 }
 
-// ── Who's doing the work ─────────────────────────────────────────────────────────────────────────────────────────
+// ── Contributors ─────────────────────────────────────────────────────────────────────────────────────────
 
 function WorkPanel({ state, index, retry, className }: { state: ReadState<{ rows: LogisticsWorkRow[] }>; index: number; retry: () => void; className?: string }) {
     // Listed by name, never ranked: each person's own counts, and no bar that would read as a ranking.
     const rows = state.status === 'ok' ? state.data.rows.filter((r) => workWords(r) !== '').sort((a, b) => a.name.localeCompare(b.name)) : [];
     return (
-        <HubPanel title="Who's doing the work" icon="fa-people-carry-box" index={index} area={5} className={className} right={<MonoLabel size="xs" tone="faint">30 days</MonoLabel>}>
-            {state.status === 'loading' && <PanelLoading rows={3} label="Loading who's doing the work" />}
-            {state.status === 'unavailable' && <PanelUnavailable what="the work" onRetry={retry} />}
-            {state.status === 'ok' && rows.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">No signed work in 30 days.</p>}
+        <HubPanel title="Contributors" icon="fa-people-carry-box" index={index} area={5} className={className} right={<MonoLabel size="xs" tone="faint">30 days</MonoLabel>}>
+            {state.status === 'loading' && <PanelLoading rows={3} label="Loading contributors" />}
+            {state.status === 'unavailable' && <PanelUnavailable what="contributors" onRetry={retry} />}
+            {state.status === 'ok' && rows.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">No activity in the last 30 days</p>}
             {state.status === 'ok' && rows.length > 0 && (
                 <ul className="grid @min-[30rem]:grid-cols-2 py-1.5">
                     {rows.map((r) => (

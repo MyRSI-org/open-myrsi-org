@@ -77,7 +77,7 @@ export function DecideBox(p: DecideBoxProps) {
             const sponsorName = facts?.sponsor && facts.sponsor.userId === answer.sponsorUserId ? facts.sponsor.name : null;
             p.onAccepted({ answer, names: placementNames(offered, sent, p.perms), sponsorName });
         } catch (err) {
-            setRefusal(wordsOf(err, codeOf(err) === 'HIRE_AT_CAP' ? 'The organisation is at its member limit.' : "That wasn't accepted. Try again."));
+            setRefusal(wordsOf(err, codeOf(err) === 'HIRE_AT_CAP' ? 'The org is at its member limit.' : "Not accepted. Try again."));
         } finally {
             setBusy(false);
         }
@@ -90,7 +90,7 @@ export function DecideBox(p: DecideBoxProps) {
             const res = answerDataOf(await p.act('hr:decline_application', declinePayloadOf(p.subject, reason, shown)));
             p.onDeclined(declineToastWords(res));
         } catch (err) {
-            setRefusal(wordsOf(err, "That wasn't declined. Try again."));
+            setRefusal(wordsOf(err, "Not declined. Try again."));
         } finally {
             setBusy(false);
         }
@@ -98,7 +98,7 @@ export function DecideBox(p: DecideBoxProps) {
 
     return (
         <section aria-labelledby="case-decide-title" className="flex min-w-0 flex-col gap-3 rounded-xl border border-accent-line bg-panel-2 p-4" data-testid="case-decide">
-            <MonoLabel as="h4" id="case-decide-title" size="md" tone="accent" weight="semibold">Your decision</MonoLabel>
+            <MonoLabel as="h4" id="case-decide-title" size="md" tone="accent" weight="semibold">Decision</MonoLabel>
             <div ref={groupRef}>
                 <DecideChoiceGroup ids="case-decide" value={choice} onChange={choose} labelledBy="case-decide-title" internal={p.subject.internal} />
             </div>
@@ -186,16 +186,16 @@ export function DecidedOutcome({ headingRef, ...p }: DecidedOutcomeProps) {
             {accepted && p.made && <AcceptOutcome ids="case-decide" answer={p.made.answer} names={p.made.names} sponsorName={p.made.sponsorName} />}
             {accepted && backfill && (
                 <div className="flex flex-col gap-2 rounded-lg bg-well px-3.5 py-3" data-testid="case-decide-backfill">
-                    <p className="text-[13px] font-semibold text-ink">{`${backfill.positionName ?? 'The position they left'} is vacant now`}</p>
-                    <p className="text-[12.5px] text-mute">Nothing has been advertised. Post a vacancy if you want it filled.</p>
-                    {p.onAdvertise && <div><ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={p.onAdvertise} data-testid="case-decide-advertise">Post a vacancy</ActionButton></div>}
+                    <p className="text-[13px] font-semibold text-ink">{`${backfill.positionName ?? 'Their former position'} is now vacant`}</p>
+                    <p className="text-[12.5px] text-mute">Not advertised.</p>
+                    {p.onAdvertise && <div><ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={p.onAdvertise} data-testid="case-decide-advertise">Post vacancy</ActionButton></div>}
                 </div>
             )}
             {declined && (
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-[12.5px] sm:grid-cols-[auto_minmax(0,1fr)]">
-                    {f.outcomeReason && <><dt className="text-mute">Reason, staff only</dt><dd className="text-ink" data-testid="case-decided-reason">{f.outcomeReason}</dd></>}
-                    <dt className="text-mute">The line they read</dt>
-                    <dd className="text-ink" data-testid="case-decided-shown">{f.outcomeShown ? `"${f.outcomeShown}"` : 'Only that it was declined.'}</dd>
+                    {f.outcomeReason && <><dt className="text-mute">Reason (staff only)</dt><dd className="text-ink" data-testid="case-decided-reason">{f.outcomeReason}</dd></>}
+                    <dt className="text-mute">Line to the applicant</dt>
+                    <dd className="text-ink" data-testid="case-decided-shown">{f.outcomeShown ? `"${f.outcomeShown}"` : 'None'}</dd>
                 </dl>
             )}
             {!accepted && !declined && (

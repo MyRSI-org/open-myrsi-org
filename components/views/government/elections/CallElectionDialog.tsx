@@ -34,7 +34,7 @@ export default function CallElectionDialog({ kind = 'election', positionId, onCl
         const opens = electionData.candidacyStart;
         addToast(chosen === 'by-election' ? 'By-election called' : 'Election called', <i className="fa-solid fa-check" />, '', {
             variant: 'success',
-            description: opens ? `${WINDOW_LABELS.candidacyStart} ${zonedTime(opens, fmt.prefs)}.` : 'It starts in Draft.',
+            description: opens ? `${WINDOW_LABELS.candidacyStart} ${zonedTime(opens, fmt.prefs)}.` : 'Saved as a draft.',
         });
         onCalled?.();
         await Promise.resolve(refreshGovernment()).catch(() => undefined);

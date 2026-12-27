@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 //   - A full run is 409 RUN_FULL in words on all three seat takers, never a plain Error (500).
 //   - A claim that fails part way still tells whoever this press put on and settles their ask, then refuses; a
 //     second press tells nobody twice.
-//   - Take a seat settles the member's own pending ask to join that run (taken, or already on it); full leaves it.
+//   - Enrol settles the member's own pending ask to join that run (taken, or already on it); full leaves it.
 vi.mock('../lib/supabaseServer.js', async () => (await import('./fixtures/academyWorld')).supabaseServerMock());
 vi.mock('../lib/db/common', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../lib/db/common')>()),
@@ -85,7 +85,7 @@ describe('Add members puts a newcomer on through the seat claim, so the run hold
         run().capacity = 1;
         t().academy_enrollments.push(enrolment('e3', U.manager2));
         const err = await refusal(academy.assignStudents(ORG, S1, [U.student2], U.manager, true));
-        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'That run is full. Free a place first.' });
+        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'This run is full.' });
         expect(statusOf(U.student2)).toEqual([]);
         expect(world.notifies).toEqual([]);
     });
@@ -108,7 +108,7 @@ describe('Add members puts a newcomer on through the seat claim, so the run hold
 });
 
 describe('A teacher check that could not read answers "could not check", never a cross-org refusal', () => {
-    const UNAVAILABLE = { code: 'TEACH_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check who can teach." };
+    const UNAVAILABLE = { code: 'TEACH_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check instructor permissions. Try again." };
     const failOn = (table: string) => {
         world.store.fail = (call) => (call.table === table && call.verb === 'select' ? { code: 'XX000', message: 'down' } : null);
     };
@@ -195,7 +195,7 @@ describe('A full run is 409 RUN_FULL in words on every seat taker', () => {
         t().academy_enrollments.push(enrolment('e3', U.manager2));
     };
 
-    it('Take a seat: "This run is full." (409)', async () => {
+    it('Enrol: "This run is full." (409)', async () => {
         course().access = 'open';
         fullRun();
         const err = await refusal(academy.selfEnroll(ORG, S1, U.student));
@@ -203,11 +203,11 @@ describe('A full run is 409 RUN_FULL in words on every seat taker', () => {
         expect(statusOf(U.student)).toEqual([]);
     });
 
-    it('Give a place: refused in words (409), the ask left to decide', async () => {
+    it('Approve: refused in words (409), the ask left to decide', async () => {
         fullRun();
         const id = await ask(U.student2);
         const err = await refusal(academy.decideEnrollmentRequest(ORG, id, true, U.instructor, false));
-        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'That run is full. Free a place first.' });
+        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'This run is full.' });
         expect(askRow(id)?.status).toBe('pending');
         expect(openOwed('academy_request', id).map((r) => r.user_id)).toEqual([U.instructor]);
     });
@@ -232,7 +232,7 @@ describe('A claim that fails part way still tells whoever this press put on', ()
     });
 });
 
-describe("Take a seat settles the member's own ask to join that run", () => {
+describe("Enrol settles the member's own ask to join that run", () => {
     beforeEach(() => { course().access = 'open'; });
 
     it('taken: their pending ask is approved by them, its owed rows resolved, nobody told; a later Decline is refused', async () => {
@@ -250,7 +250,7 @@ describe("Take a seat settles the member's own ask to join that run", () => {
     it('already enrolled: still "already enrolled", and their pending ask is settled all the same', async () => {
         const id = await ask(U.student);
         t().academy_enrollments.push(enrolment('e1', U.student));
-        await expect(academy.selfEnroll(ORG, S1, U.student)).rejects.toThrow('You are already enrolled in this session.');
+        await expect(academy.selfEnroll(ORG, S1, U.student)).rejects.toThrow("You're already enrolled in this run.");
         expect(askRow(id)?.status).toBe('approved');
         expect(openOwed('academy_request', id)).toEqual([]);
         expect(noticesTo(U.student)).toEqual([]);

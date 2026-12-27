@@ -84,7 +84,7 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
             addToast(added(n), null, '', { variant: 'success' });
             setDays([]);
         } catch (err: unknown) {
-            setProblem(err instanceof Error && err.message ? err.message : 'The watches were not added. Try again.');
+            setProblem(err instanceof Error && err.message ? err.message : 'Watches not added. Try again.');
         } finally {
             setBusy(null);
         }
@@ -99,7 +99,7 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
             const n = await onRepeat(last.days[0].day, zone);
             addToast(added(n), null, '', { variant: 'success' });
         } catch (err: unknown) {
-            addToast('Last week was not repeated', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+            addToast('Last week not repeated', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
         } finally {
             setBusy(null);
         }
@@ -110,7 +110,7 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
         const day = grid ? dayIndexOf(slot.startsAt, grid) : -1;
         const ok = await confirm({
             title: 'Remove this watch?',
-            message: `${day >= 0 ? `${WEEKDAY[day]}, ` : ''}${lineLabel(slot.capability)} ${time(slot.startsAt)} to ${time(slot.endsAt)}.${slot.holder ? ' Its holder is told.' : ''}`,
+            message: `${day >= 0 ? `${WEEKDAY[day]}, ` : ''}${lineLabel(slot.capability)} ${time(slot.startsAt)} to ${time(slot.endsAt)}.${slot.holder ? ' Its holder is notified.' : ''}`,
             confirmText: 'Remove',
             variant: 'danger',
         });
@@ -119,7 +119,7 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
         try {
             await onRemove(slot);
         } catch (err: unknown) {
-            addToast('The watch was not removed', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+            addToast('Watch not removed', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
         } finally {
             setBusy(null);
         }
@@ -202,17 +202,17 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
                     <p className={EYEBROW}>Watches</p>
                     {loading && !ready ? (
                         <div role="status" className="mt-2 flex flex-col gap-1.5">
-                            <span className="sr-only">Reading the rota</span>
+                            <span className="sr-only">Loading rota</span>
                             {[0, 1, 2].map((i) => <span key={i} aria-hidden="true" className="h-10 animate-pulse rounded-[8px] bg-well" />)}
                         </div>
                     ) : !ready ? (
                         <p role="status" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-mute" data-testid="rota-unavailable">
                             <StatusChip word="Unavailable" size="sm" />
-                            <span>The rota couldn’t be read.</span>
+                            <span>Couldn’t load rota.</span>
                             <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                         </p>
                     ) : slots.length === 0 ? (
-                        <p className="mt-2 text-[12.5px] text-mute">No watches this week.</p>
+                        <p className="mt-2 text-[12.5px] text-mute">No watches</p>
                     ) : (
                         <ul className="mt-2 flex flex-col gap-1.5" data-testid="rota-slots">
                             {slots.map((slot) => {
@@ -231,7 +231,7 @@ export default function RotaTab({ offset, zone, now, prefs, read, capabilities, 
                                             {slot.holder && 'id' in slot.holder
                                                 ? <MemberChip userId={slot.holder.id} density="inline" now={now} />
                                                 : slot.holder ? <span className="text-mute">{slot.holder.former}</span>
-                                                    : <MonoLabel size="xs" tone="risk" weight="bold" className="tracking-[0.04em]">Nobody yet</MonoLabel>}
+                                                    : <MonoLabel size="xs" tone="risk" weight="bold" className="tracking-[0.04em]">Open</MonoLabel>}
                                         </span>
                                         {removable && (
                                             <ActionButton variant="link" size="sm" onClick={() => { void remove(slot); }} disabled={busy !== null} aria-label={`Remove ${day >= 0 ? WEEKDAY[day] : ''} ${lineLabel(slot.capability)} ${time(slot.startsAt)}`}>

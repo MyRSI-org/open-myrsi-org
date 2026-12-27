@@ -72,18 +72,18 @@ const VOTE_SUBJECT: Readonly<Record<VoteKind, (id: number) => string>> = Object.
 // ── The words (generic: nothing about which record, whose, or why) ─────────────────────────────────
 
 export const GOV_NOTICE_WORDS = Object.freeze({
-    electionCalled: { title: 'An election was called', body: 'Open it to see when you can stand and vote.' },
-    byElectionCalled: { title: 'A by-election was called', body: 'Open it to see when you can stand and vote.' },
-    electionCancelled: { title: 'An election was cancelled', body: 'Nobody will be seated from it.' },
-    candidacyOpen: { title: 'Candidacy is open', body: 'You can stand in an election.' },
-    electionVotingOpen: { title: 'Voting is open', body: 'Cast your vote in an election.' },
-    certified: { title: 'A result was certified', body: 'Open it to see who was seated.' },
-    countVoid: { title: 'An election ended with no result', body: 'Nobody will be seated from it.' },
-    orderIssued: { title: 'An order applies to you', body: 'It is in force. Open it to read it.' },
-    billProposed: { title: 'A bill was proposed', body: 'It is on the floor of your chamber.' },
-    billVoteOpen: { title: 'A bill is open for your vote', body: "Cast your seat's vote." },
-    billVetoed: { title: 'A bill was vetoed', body: 'Open it to read the record.' },
-    motionVoteOpen: { title: 'A motion is open for your vote', body: 'Cast your vote before it closes.' },
+    electionCalled: { title: 'Election called', body: 'See the election for dates.' },
+    byElectionCalled: { title: 'By-election called', body: 'See the election for dates.' },
+    electionCancelled: { title: 'Election cancelled', body: 'No one is seated.' },
+    candidacyOpen: { title: 'Nominations open', body: 'You can stand for election.' },
+    electionVotingOpen: { title: 'Voting open', body: 'Cast your vote in an election.' },
+    certified: { title: 'Election result certified', body: 'See the election for the result.' },
+    countVoid: { title: 'Election ended without a result', body: 'No one is seated.' },
+    orderIssued: { title: 'Order issued', body: 'An order that applies to you is in force.' },
+    billProposed: { title: 'Bill proposed', body: 'A bill was proposed in your chamber.' },
+    billVoteOpen: { title: 'Bill open for voting', body: "Your seat has a vote." },
+    billVetoed: { title: 'Bill vetoed', body: 'See the bill for details.' },
+    motionVoteOpen: { title: 'Motion open for voting', body: 'Cast your vote before it closes.' },
 });
 
 /** Above these an exact read refuses (lib/db/exactReads.ts); below them it pages past the row cap. */
@@ -197,7 +197,7 @@ export function noticeElectionCalled(organizationId: string, electionId: number,
     }, 'election called', { electionId });
 }
 
-/** An election was cancelled: a bell row, no push. */
+/** Election cancelled: a bell row, no push. */
 export function noticeElectionCancelled(organizationId: string, electionId: number, actorId?: number | null): Promise<number> {
     return send({
         organizationId, to: { permission: 'gov:participate' }, kind: 'fyi', category: 'org_business',
@@ -233,7 +233,7 @@ export async function noticeElectionVotingOpen(organizationId: string, electionI
     return told;
 }
 
-/** A result was certified: once, to everyone who can see Government, pushed. */
+/** Election result certified: once, to everyone who can see Government, pushed. */
 export function noticeCertified(organizationId: string, electionId: number, actorId?: number | null): Promise<number> {
     return send({
         organizationId, to: { permission: 'gov:view' }, kind: 'fyi', category: 'org_business',
@@ -647,16 +647,16 @@ export const CASE_NOTICE_TYPES = Object.freeze({
 const TURN_ROW_TYPES: readonly string[] = [CASE_NOTICE_TYPES.turn, CASE_NOTICE_TYPES.answerDue, CASE_NOTICE_TYPES.proceedDue];
 
 export const CASE_NOTICE_WORDS = Object.freeze({
-    opened: { title: 'A case names you', body: 'Open it to read the case and your rights in it.' },
-    answerDue: { title: 'Your answer is due', body: 'Open the case to answer it.' },
-    turn: { title: "It's your turn in a case", body: 'Open the case to add your statement.' },
-    advocateAsked: { title: 'You were asked to be an advocate', body: 'Open the case to accept or decline.' },
-    proceedDue: { title: "A turn's time has passed", body: 'Open the case to move on or wait.' },
-    judgmentDue: { title: 'A judgment is due', body: 'Every turn has been heard. Open the case.' },
-    signDue: { title: 'A judgment needs your signature', body: 'Open the case to sign it or record a dissent.' },
-    entered: { title: 'A judgment was entered', body: 'Open it to read the judgment.' },
-    appealed: { title: 'A judgment was appealed', body: 'Open the judgment to read the appeal.' },
-    lapsed: { title: 'A case lapsed', body: 'It was not decided in time. Open the judgment to read what that means.' },
+    opened: { title: 'You are named in a case', body: 'See the case for details and your rights.' },
+    answerDue: { title: 'Answer due', body: 'Submit your answer in the case.' },
+    turn: { title: "Statement due", body: 'Submit your statement in the case.' },
+    advocateAsked: { title: 'Advocate request', body: 'Accept or decline in the case.' },
+    proceedDue: { title: "Case turn overdue", body: 'Skip the turn or wait.' },
+    judgmentDue: { title: 'Judgment due', body: 'All statements are in.' },
+    signDue: { title: 'Judgment signature required', body: 'Sign or dissent in the case.' },
+    entered: { title: 'Judgment entered', body: 'See the judgment for details.' },
+    appealed: { title: 'Judgment appealed', body: 'See the judgment for the appeal.' },
+    lapsed: { title: 'Case lapsed', body: 'Not decided in time. See the judgment for the outcome.' },
 });
 
 type CaseNotice = keyof typeof CASE_NOTICE_WORDS;
@@ -698,15 +698,15 @@ export const noticeJudgmentDue = (organizationId: string, caseId: string, benchI
 /** A Tribunal's draft was saved and signed: the rest of the panel owes a sign or a dissent on it (owed; bell). */
 export const noticeSignDue = (organizationId: string, caseId: string, judgeIds: readonly number[]): Promise<number> =>
     toCaseMembers(organizationId, caseId, judgeIds, 'signDue', { kind: 'action', category: 'work', push: false });
-/** A judgment was entered: the parties and whoever brought the case (pushed), never the judge who entered it. */
+/** Judgment entered: the parties and whoever brought the case (pushed), never the judge who entered it. */
 export const noticeJudgmentEntered = (organizationId: string, caseId: string, judgmentId: string, users: readonly number[], actorId: number): Promise<number> =>
     toCaseMembers(organizationId, caseId, users, 'entered', { kind: 'fyi', category: 'about_me', push: true }, actorId, judgmentLink(judgmentId));
-/** A judgment was appealed (the appeal's case): the first bench and the other side, never the appellant; it links the judgment. */
+/** Judgment appealed (the appeal's case): the first bench and the other side, never the appellant; it links the judgment. */
 export const noticeCaseAppealed = (organizationId: string, appealCaseId: string, appealedJudgmentId: string, users: readonly number[], actorId: number): Promise<number> =>
     toCaseMembers(organizationId, appealCaseId, users, 'appealed', { kind: 'fyi', category: 'work', push: false }, actorId, judgmentLink(appealedJudgmentId));
 
 /**
- * A case lapsed: the parties hear it about them, the bench as work (fyi, bell). It links the lapsed judgment. Nobody
+ * Case lapsed: the parties hear it about them, the bench as work (fyi, bell). It links the lapsed judgment. Nobody
  * acted, so nobody is left out.
  */
 export async function noticeCaseLapsed(organizationId: string, caseId: string, judgmentId: string, parties: readonly number[], bench: readonly number[]): Promise<number> {
@@ -749,7 +749,7 @@ export const resolveJudgeLeft = (organizationId: string, caseId: string, judgeId
 /** The case ended (withdrawn, or the member left): every owed row about it closes. */
 export const resolveCaseEnded = (organizationId: string, caseId: string, reason: 'withdrawn' | 'closed'): Promise<void> =>
     resolveCase(organizationId, caseId, 'case ended', { resolvedBy: { by: 'system', reason }, scope: 'group' });
-/** A judgment was entered: every owed row about the case closes (the judgment due, the signs, a turn's), by the entering judge. */
+/** Judgment entered: every owed row about the case closes (the judgment due, the signs, a turn's), by the entering judge. */
 export const resolveJudgmentEntered = (organizationId: string, caseId: string, byUserId: number): Promise<void> =>
     resolveCase(organizationId, caseId, 'judgment entered', { resolvedBy: { by: 'user', userId: byUserId }, scope: 'group' });
 /** A judge signed or dissented: their own sign row closes. */

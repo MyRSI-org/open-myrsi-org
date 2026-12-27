@@ -119,7 +119,7 @@ beforeEach(() => {
 
 describe("v15's milestone writers reach plain milestones only, never a stage", () => {
     // A stage is refused in words, STAGES_ARE_DELIVERED (409), not "not found".
-    const STAGES_ARE_DELIVERED = { clientCode: 'STAGES_ARE_DELIVERED', httpStatus: 409, message: 'Stages are delivered, not ticked.' };
+    const STAGES_ARE_DELIVERED = { clientCode: 'STAGES_ARE_DELIVERED', httpStatus: 409, message: 'Stages are completed by delivery.' };
 
     it('the buyer cannot delete the stage: refused, and the stage (the hold) stays', async () => {
         await expect(deleteContractMilestone(STAGE, K1, BUYER, B)).rejects.toMatchObject(STAGES_ARE_DELIVERED);

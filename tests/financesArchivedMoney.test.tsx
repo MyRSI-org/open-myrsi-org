@@ -6,9 +6,9 @@ import { archivedHeldOf, ARCHIVED_MONEY_WORDS } from '../components/views/financ
 
 // =============================================================================
 // On Accounts & rules an archived account that still holds money is drawn on its own with its two ways out for
-// finance:manage (Move the balance, Write it off; each the existing call, each one signed entry), an archived account at
-// zero is kept under Archived; the Treasury says how much sits in archived accounts while any does (counted until moved)
-// and offers a treasurer the way there.
+// finance:manage (Move balance, Write off; each the existing call, each one signed entry), an archived account at zero
+// is kept under Archived; the Treasury says how much sits in archived accounts while any does (counted until moved) and
+// offers a treasurer the way there.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -81,14 +81,14 @@ describe('what sits in archived accounts (pure)', () => {
     });
     it('the words: the account and the figure it is in, signed; Move offered only when something above zero can move', () => {
         const one = { total: 840_000, count: 1, name: 'Old ops float', canMove: true };
-        expect(ARCHIVED_MONEY_WORDS.treasuryLine(one)).toBe('840,000 aUEC of what is held sits in Old ops float (archived).');
-        expect(ARCHIVED_MONEY_WORDS.treasuryAction(one)).toBe('Move or write it off');
+        expect(ARCHIVED_MONEY_WORDS.treasuryLine(one)).toBe('840,000 aUEC of the balance is in Old ops float (archived).');
+        expect(ARCHIVED_MONEY_WORDS.treasuryAction(one)).toBe('Move or write off');
         const short = { total: -45_000, count: 1, name: 'Old ops float', canMove: false };
-        expect(ARCHIVED_MONEY_WORDS.treasuryLine(short)).toBe('Old ops float (archived) is 45,000 aUEC short.');
-        expect(ARCHIVED_MONEY_WORDS.treasuryAction(short)).toBe('Write it off');
-        expect(ARCHIVED_MONEY_WORDS.treasuryLine({ total: -5, count: 2, name: null, canMove: true })).toBe('2 archived accounts are 5 aUEC short between them.');
-        expect(ARCHIVED_MONEY_WORDS.panelLead([840_000])).toBe('Archived with 840,000 aUEC still in it. It is part of what is held.');
-        expect(ARCHIVED_MONEY_WORDS.panelLead([-45_000])).toBe('Archived 45,000 aUEC short. The shortfall comes off what is held.');
+        expect(ARCHIVED_MONEY_WORDS.treasuryLine(short)).toBe('Old ops float (archived) is 45,000 aUEC below zero.');
+        expect(ARCHIVED_MONEY_WORDS.treasuryAction(short)).toBe('Write off');
+        expect(ARCHIVED_MONEY_WORDS.treasuryLine({ total: -5, count: 2, name: null, canMove: true })).toBe('2 archived accounts are 5 aUEC below zero in total.');
+        expect(ARCHIVED_MONEY_WORDS.panelLead([840_000])).toBe('Archived with 840,000 aUEC. Counts toward the treasury balance.');
+        expect(ARCHIVED_MONEY_WORDS.panelLead([-45_000])).toBe('Archived 45,000 aUEC below zero. Deducted from the treasury balance.');
         expect(ARCHIVED_MONEY_WORDS.heldAcross(2, 1)).toBe('Held across 2 accounts and 1 archived');
         expect(ARCHIVED_MONEY_WORDS.heldAcross(1, 1)).toBe('Held across 1 account and 1 archived');
         expect(ARCHIVED_MONEY_WORDS.heldAcross(0, 2)).toBe('Held in 2 archived accounts');
@@ -118,7 +118,7 @@ describe('Accounts & rules', () => {
         expect(screen.getByText('Held across 2 accounts and 2 archived')).toBeInTheDocument();
     });
 
-    it('Move the balance is the existing transfer, all of it, into an active account', async () => {
+    it('Move balance is the existing transfer, all of it, into an active account', async () => {
         await page();
         fireEvent.click(within(screen.getAllByTestId('archived-holding-row')[0]).getByTestId('archived-move'));
         await screen.findByTestId('move-funds');
@@ -132,7 +132,7 @@ describe('Accounts & rules', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('finance:transfer', expect.objectContaining({ fromAccountId: 3, toAccountId: 1, amount: 840_000, reason: 'Closing the old float' })));
     });
 
-    it('Write it off is the existing adjustment: exactly −balance, with a reason', async () => {
+    it('Write off is the existing adjustment: exactly −balance, with a reason', async () => {
         await page();
         fireEvent.click(within(screen.getAllByTestId('archived-holding-row')[1]).getByTestId('archived-write-off'));
         await screen.findByTestId('write-off-dialog');
@@ -143,7 +143,7 @@ describe('Accounts & rules', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('finance:record_adjustment', { accountId: 5, amount: 1_200, reason: 'Never existed in game', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
     });
 
-    it('Write it off below zero keeps the sign, says what held becomes, and confirms in the danger tone', async () => {
+    it('Write off below zero keeps the sign, says what held becomes, and confirms in the danger tone', async () => {
         await page();
         fireEvent.click(within(screen.getAllByTestId('archived-holding-row')[1]).getByTestId('archived-write-off'));
         const dialog = await screen.findByTestId('write-off-dialog');
@@ -160,7 +160,7 @@ describe('Accounts & rules', () => {
         await page();
         const row = screen.getAllByTestId('archived-holding-row')[0];
         expect(within(row).getByTestId('account-edit')).toBeInTheDocument();
-        expect(within(row).getByText('No alt named')).toBeInTheDocument();
+        expect(within(row).getByText('No alt set')).toBeInTheDocument();
         fireEvent.click(within(row).getByTestId('account-edit'));
         expect(await screen.findByDisplayValue('Old ops float')).toBeInTheDocument();
     });
@@ -183,7 +183,7 @@ describe('the Treasury', () => {
     it('says how much sits in archived accounts (counted in held), and a treasurer is offered the way there', async () => {
         await treasury();
         const line = await screen.findByTestId('held-archived');
-        expect(line).toHaveTextContent('838,800 aUEC of what is held sits in 2 archived accounts.');
+        expect(line).toHaveTextContent('838,800 aUEC of the balance is in 2 archived accounts.Move or write off');
         fireEvent.click(within(line).getByTestId('held-archived-open'));
         expect(h.open).toHaveBeenCalledWith('accounts', null);
     });
@@ -195,12 +195,12 @@ describe('the Treasury', () => {
         expect(screen.queryByTestId('held-archived-open')).toBeNull();
     });
 
-    it('one archived account short of zero: named, signed as short, and only Write it off is offered', async () => {
+    it('one archived account short of zero: named, signed as short, and only Write off is offered', async () => {
         setWorld([ACCOUNTS[0], ACCOUNTS[3], ACCOUNTS[4]]);
         await treasury();
         const line = await screen.findByTestId('held-archived');
-        expect(line).toHaveTextContent('Overdrawn (archived) is 1,200 aUEC short.');
-        expect(within(line).getByTestId('held-archived-open')).toHaveTextContent('Write it off');
+        expect(line).toHaveTextContent('Overdrawn (archived) is 1,200 aUEC below zero.Write off');
+        expect(within(line).getByTestId('held-archived-open')).toHaveTextContent('Write off');
     });
 
     it('nothing in archived accounts: nothing said, and an archived account at zero is left out of the breakdown', async () => {

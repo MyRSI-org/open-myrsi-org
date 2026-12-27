@@ -44,7 +44,7 @@ function Expansion({ row, onOpen, when, clock, override = null }: Pick<SubjectRo
     return (
         <div data-subject-expansion={row.id} className="animate-rise flex flex-col gap-3 border-t border-line-2 bg-panel-2 px-3 py-3.5 md:flex-row md:gap-4 md:pl-10 md:pr-4">
             <div className="min-w-0 flex-1">
-                {state.status === 'loading' && <IntelSkeleton rows={3} label={`Reading the file on ${row.handle}`} />}
+                {state.status === 'loading' && <IntelSkeleton rows={3} label={`Loading ${row.handle}`} />}
                 {state.status === 'error' && (
                     <IntelUnavailable what="this file" words={gone ? INTEL_GONE_WORDS.subject : null} onRetry={gone ? undefined : read.retry} />
                 )}
@@ -56,13 +56,13 @@ function Expansion({ row, onOpen, when, clock, override = null }: Pick<SubjectRo
             <div className="flex w-full flex-col gap-2.5 md:w-[18rem] md:flex-none">
                 {lead && (
                     <div data-row-advisory="" className={cx('rounded-[10px] border px-3 py-2.5', ADVISORY_BOX[tone])}>
-                        <p className={cx('font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em]', ADVISORY_WORD[tone])}>{`Standing advisory · ${SEVERITY_WORD[lead.severity]}`}</p>
+                        <p className={cx('font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em]', ADVISORY_WORD[tone])}>{`Advisory · ${SEVERITY_WORD[lead.severity]}`}</p>
                         <p className="mt-1.5 text-[12.5px] leading-snug text-ink">{lead.instruction ?? lead.reason}</p>
                         {lead.reviewDueAt && <p className="mt-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-mute">{`Review due ${when(lead.reviewDueAt)}`}</p>}
                     </div>
                 )}
                 <ActionButton variant="primary" size="sm" className="w-full justify-center max-md:min-h-11" icon={<i className="fa-solid fa-folder-open text-[11px]" aria-hidden="true" />} onClick={() => onOpen(row.id)}>
-                    Open the full file
+                    Open file
                 </ActionButton>
             </div>
         </div>
@@ -126,7 +126,7 @@ export default function SubjectRow({ row, expanded, onToggle, onOpen, now, rel, 
 /** The next step in words: a date, held, withheld or none due (each said, never a blank). */
 function NextStepWords({ step, when }: { step: NextStep; when: (iso: string) => string }) {
     switch (step.kind) {
-        case 'at': return <span className="text-ink-2">{`Steps down ${when(step.at)}`}</span>;
+        case 'at': return <span className="text-ink-2">{`Drops ${when(step.at)}`}</span>;
         case 'held': return <span className="text-ink-2">Held</span>;
         case 'withheld': return <span className="text-faint">Withheld</span>;
         default: return <span className="text-faint">None due</span>;

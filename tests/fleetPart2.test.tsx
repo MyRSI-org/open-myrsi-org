@@ -8,14 +8,14 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 // =============================================================================
 // "Views become massive scrolls for users with large fleets ... I'm not entirely sure what I'm doing or where I'm going
 // for what in fleet." Part 2's rules, each with a test that fails if it is undone.
-//   - Bookings opens on the hulls with something in the shown week; "Show every hull" draws the rest; each state count
+//   - Bookings opens on the hulls with something in the shown week; "All hulls" draws the rest; each state count
 //     is the rows it draws; the waiting card stays above the bar; a 300-hull org draws 25 rows a page;
 //   - Hulls filters to one command group (`group=`), or none; with the groups unread a set filter says so, and the
 //     facet is not drawn; a private hull is never a row;
 //   - Setup's tab and the Hulls group filter ride the address, each only on its own page; the old aliases still land;
 //   - My hangar: "Org may" is a button opening the claim dialog, and the row's menu (condition, berth, lent out and
 //     back, retire) comes from the read's per-row `can` only: each control is absent without its flag; past 25 hulls
-//     the kit Pager; the section head's "Find in the org's fleet" opens Hulls (one search field on the page).
+//     the kit Pager; the section head's 'View org fleet' opens Hulls (one search field on the page).
 //   - review: Bookings' filters ride the address (has=); next week's bookings in the second calendar read are never this
 //     week's; the week is said once, on the stepper over the grid, and a phone can step weeks with no grid; the waiting
 //     card folds under md; a lent hull is a thin lane under its bookings; the row's condition and berth open their
@@ -131,7 +131,7 @@ const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => {
 const asOfficer = () => { h.viewer = { id: 1, name: 'Tom Halloran', organizationId: 'org-1', roleId: 2 }; h.perms = new Set(['fleet:manage_own', 'fleet:view', 'fleet:manage']); };
 const asMember = () => { h.viewer = { id: 3, name: 'Mira Sovik', organizationId: 'org-1', roleId: 4 }; h.perms = new Set(['fleet:manage_own', 'fleet:view']); };
 const gridRows = () => [...within(screen.getByRole('grid')).getAllByRole('rowheader')].map((r) => r.textContent ?? '');
-const stateRow = () => within(screen.getByRole('group', { name: 'What the hull has this week' }));
+const stateRow = () => within(screen.getByRole('group', { name: 'Status' }));
 const pill = (name: RegExp) => stateRow().getByRole('button', { name });
 
 beforeEach(() => {
@@ -157,7 +157,7 @@ describe('Bookings: the filter bar over the week', () => {
         await show();
         const busy = new Set([...BOOKINGS.map((b) => b.userShipId), HULLS[32].id]);
         expect(gridRows()).toHaveLength(busy.size);
-        expect(pill(/Busy this week/)).toHaveAttribute('aria-pressed', 'true');
+        expect(pill(/This week/)).toHaveAttribute('aria-pressed', 'true');
         expect(document.querySelector('[data-filter-count]')).toHaveTextContent(`${busy.size} of ${SHARED.length}`);
         expect(screen.queryByRole('navigation', { name: 'Hull pages' })).toBeNull();
         // The answer that waits is the focal point, above the bar.
@@ -166,9 +166,9 @@ describe('Bookings: the filter bar over the week', () => {
         expect(waiting.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('"Show every hull" draws all 266, 25 a page with the kit Pager; a 300-hull org is never one long scroll', async () => {
+    it('"All hulls" draws all 266, 25 a page with the kit Pager; a 300-hull org is never one long scroll', async () => {
         await show();
-        await act(async () => { fireEvent.click(pill(/^Every hull/)); });
+        await act(async () => { fireEvent.click(pill(/^All hulls/)); });
         await settle();
         expect(gridRows()).toHaveLength(25);
         expect(screen.getByRole('navigation', { name: 'Hull pages' })).toHaveTextContent(`Page 1 of 11 · ${SHARED.length} hulls`);
@@ -182,8 +182,8 @@ describe('Bookings: the filter bar over the week', () => {
             await settle();
             expect(gridRows(), String(name)).toHaveLength(n);
         }
-        await act(async () => { fireEvent.click(pill(/^Every hull/)); });
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find a hull, owner or maker' }), { target: { value: 'HULL 012' } });
+        await act(async () => { fireEvent.click(pill(/^All hulls/)); });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search hulls, owners, makers' }), { target: { value: 'HULL 012' } });
         await settle();
         expect(gridRows()).toEqual([expect.stringContaining('HULL 012')]);
     });
@@ -191,9 +191,9 @@ describe('Bookings: the filter bar over the week', () => {
     it('a quiet week says so and offers every hull, never an empty grid', async () => {
         h.subsets.fleet_calendar = { ...CALENDAR([]), hulls: { status: 'ok', rows: SHARED.map((x) => ({ ...x, lentOut: false })) } };
         await show();
-        expect(screen.getByTestId('bookings-quiet')).toHaveTextContent('Nothing is booked, requested or lent this week.');
+        expect(screen.getByTestId('bookings-quiet')).toHaveTextContent('No bookings this week');
         expect(screen.queryByRole('grid')).toBeNull();
-        await act(async () => { fireEvent.click(within(screen.getByTestId('bookings-quiet')).getByRole('button', { name: 'Show every hull' })); });
+        await act(async () => { fireEvent.click(within(screen.getByTestId('bookings-quiet')).getByRole('button', { name: 'All hulls' })); });
         await settle();
         expect(gridRows()).toHaveLength(25);
     });
@@ -204,7 +204,7 @@ describe('Bookings: the filter bar over the week', () => {
         const f = { ...bm.NO_BOOKING_FILTERS, state: 'all' as const };
         const c = bm.bookingCounts(SHARED as never, f, states, new Map([[7, 'Area18 · Hangar A']]));
         expect(c.cap.reduce((n, x) => n + x.count, 0)).toBe(SHARED.length);
-        expect(c.berth?.map((b) => b.label)).toEqual(['Area18 · Hangar A', 'Somewhere else']);
+        expect(c.berth?.map((b) => b.label)).toEqual(['Area18 · Hangar A', 'Unassigned']);
         expect(c.state.find((s) => s.key === 'week')?.count).toBe(states.size);
         expect(bm.bookingCounts(SHARED as never, f, states, null).berth).toBeNull();
         const medical = bm.bookingCounts(SHARED as never, { ...f, cap: 'medical' }, states, null);
@@ -224,8 +224,8 @@ describe('Bookings: the review', () => {
         await show();
         expect(pill(/^Booked/)).toHaveAttribute('aria-pressed', 'true');
         expect(gridRows()).toHaveLength(3);
-        // Every hull comes first, as Hulls' Any does, in the same accent.
-        expect(stateRow().getAllByRole('button')[0]).toHaveTextContent(/^Every hull/);
+        // All hulls comes first, as Hulls' Any does, in the same accent.
+        expect(stateRow().getAllByRole('button')[0]).toHaveTextContent(/^All hulls/);
     });
 
     it('next week\'s bookings in the second calendar read are never this week\'s blocks, states or counts', () => {
@@ -269,7 +269,7 @@ describe('Bookings: the review', () => {
         expect(items).toHaveLength(2);
         expect(items[0]).not.toHaveClass('max-md:hidden');
         expect(items[1]).toHaveClass('max-md:hidden');
-        const more = within(card).getByRole('button', { name: '1 more waiting' });
+        const more = within(card).getByRole('button', { name: '1 more' });
         expect(more).toHaveClass('md:hidden');
         await act(async () => { fireEvent.click(more); });
         expect(card.querySelectorAll('[data-waiting]')[1]).not.toHaveClass('max-md:hidden');
@@ -348,9 +348,9 @@ describe('Setup and the Overview: the chain of command', () => {
     it('the Overview offers the chain of command apart from the berths', async () => {
         h.page = 'overview';
         await show();
-        fireEvent.click(screen.getByRole('button', { name: /Arrange command groups/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Manage command groups/ }));
         expect(h.openFleet).toHaveBeenCalledWith('setup', null, { tab: 'groups' });
-        fireEvent.click(screen.getByRole('button', { name: /^Set up berths/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Manage berths/ }));
         expect(h.openFleet).toHaveBeenCalledWith('setup', null);
     });
 });
@@ -374,11 +374,11 @@ describe('Hulls: the Command group filter', () => {
         expect(listed().some((id) => SHARED.slice(0, 10).some((x) => x.id === id))).toBe(false);
     });
 
-    it('with the groups unread: a set filter says so (never "No hull matches"), and with none set the facet is not drawn', async () => {
+    it('with the groups unread: a set filter says so (never "No results"), and with none set the facet is not drawn', async () => {
         h.subsets.fleet_groups = 500;
         h.query = { group: '1' };
         await show();
-        expect(screen.getByTestId('hulls-command-unavailable')).toHaveTextContent("Couldn't read the command groups.");
+        expect(screen.getByTestId('hulls-command-unavailable')).toHaveTextContent("Couldn't load command groups");
         expect(screen.queryByTestId('hulls-no-match')).toBeNull();
         cleanup();
         h.query = {};
@@ -427,12 +427,12 @@ describe('My hangar: each row\'s controls one step away, from the read\'s can on
     beforeEach(() => { h.page = 'hangar'; });
     const row = (id: number) => document.querySelector(`[data-hull-row="${id}"]`) as HTMLElement;
 
-    it('"Org may" is a button that opens the claim dialog for that hull; the row itself still opens the record', async () => {
+    it('Visibility is a button that opens its dialog for that hull; the row itself still opens the record', async () => {
         await show();
         const r = row(9000);
-        fireEvent.click(within(r).getByRole('button', { name: /^Org may: Pledge\. Change the claim level of OWN 00/ }));
+        fireEvent.click(within(r).getByRole('button', { name: /^Visibility: Pledged\. Change for OWN 00/ }));
         await settle();
-        expect(within(screen.getByRole('dialog')).getByText('Change claim level')).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: /^Visibility/ })).toBeInTheDocument();
         fireEvent.click(r.querySelector('[data-row-open]') as HTMLElement);
         expect(h.openFleet).toHaveBeenCalledWith(null, 9000);
     });
@@ -442,7 +442,7 @@ describe('My hangar: each row\'s controls one step away, from the read\'s can on
         const r = row(9002);
         fireEvent.click(within(r).getByRole('button', { name: 'More for OWN 02' }));
         await settle();
-        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Report damage', 'Move berth', 'Retire from the register']);
+        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Report damage', 'Move berth', 'Retire ship']);
         expect(h.rpc.mock.calls.filter((c) => c[0] === 'fleet:set_markers')).toHaveLength(0);
     });
 
@@ -453,26 +453,26 @@ describe('My hangar: each row\'s controls one step away, from the read\'s can on
             h.subsets.fleet_hangar = hangar(rows, Object.fromEntries(rows.map((r) => [String(r.id), { ...ALL, [flag]: false }])));
             await show();
             const r = row(9000);
-            const claim = within(r).queryByRole('button', { name: /^Org may/ });
+            const claim = within(r).queryByRole('button', { name: /^Visibility:/ });
             if (flag === 'setClaim') expect(claim).toBeNull(); else expect(claim).not.toBeNull();
             fireEvent.click(within(r).getByRole('button', { name: 'More for OWN 00' }));
             await settle();
             const items = screen.getAllByRole('menuitem').map((m) => m.textContent);
             expect(items.includes('Report damage'), flag).toBe(flag !== 'reportOrMove');
             expect(items.includes('Move berth'), flag).toBe(flag !== 'reportOrMove');
-            expect(items.some((i) => /lent out|It’s back/.test(i ?? '')), flag).toBe(false);
-            expect(items.includes('Retire from the register'), flag).toBe(flag !== 'retire');
+            expect(items.some((i) => /lent out|Mark returned/.test(i ?? '')), flag).toBe(false);
+            expect(items.includes('Retire ship'), flag).toBe(flag !== 'retire');
             expect(r.querySelectorAll('[disabled],[aria-disabled="true"]')).toHaveLength(0);
         }
         cleanup();
         h.subsets.fleet_hangar = hangar(rows, null);
         await show();
-        expect(within(row(9000)).queryByRole('button', { name: /^Org may/ })).toBeNull();
+        expect(within(row(9000)).queryByRole('button', { name: /^Visibility:/ })).toBeNull();
         expect(within(row(9000)).queryByRole('button', { name: /^More for/ })).toBeNull();
         expect(row(9000)).toHaveTextContent('Pledge');
         expect(rowMenu({ condition: 'flyable', archived: null }, null)).toEqual([]);
         expect(rowMenu({ condition: 'flyable', archived: { at: null, reason: 'sold' } }, ALL)).toEqual([]);
-        expect(rowMenu({ condition: 'needs_work', archived: null }, ALL).map((m) => m.label)).toEqual(['Set the condition', 'Move berth', 'Retire from the register']);
+        expect(rowMenu({ condition: 'needs_work', archived: null }, ALL).map((m) => m.label)).toEqual(['Set condition', 'Move berth', 'Retire ship']);
     });
 
     it('past 25 hulls the kit Pager, 25 a page; at 25 or fewer, none', async () => {
@@ -492,12 +492,12 @@ describe('My hangar: each row\'s controls one step away, from the read\'s can on
         await show();
         expect(screen.getAllByRole('searchbox')).toHaveLength(1);
         expect(screen.getByRole('searchbox', { name: 'Search your hangar' })).toBeInTheDocument();
-        fireEvent.click(within(screen.getByTestId('hangar-hulls')).getByRole('button', { name: "Find in the org's fleet" }));
+        fireEvent.click(within(screen.getByTestId('hangar-hulls')).getByRole('button', { name: 'View org fleet' }));
         expect(h.openFleet).toHaveBeenCalledWith('hulls', null);
         cleanup();
         h.perms = new Set(['fleet:manage_own']);
         await show();
-        expect(screen.queryByRole('button', { name: "Find in the org's fleet" })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'View org fleet' })).toBeNull();
     });
 
     it('the condition chip and the berth open their dialogs, and every dialog sends its own write for that row', async () => {
@@ -513,13 +513,13 @@ describe('My hangar: each row\'s controls one step away, from the read\'s can on
         await settle();
         await save('berth-save');
         expect(h.rpc).toHaveBeenCalledWith('fleet:move_berth', { userShipId: 9002, berthId: 7 });
-        fireEvent.click(within(r()).getByRole('button', { name: /^Org may: .*Change the claim level of OWN 02/ }));
+        fireEvent.click(within(r()).getByRole('button', { name: /^Visibility: .*Change for OWN 02/ }));
         await settle();
         await save('claim-save');
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_claim_level', { userShipId: 9002, level: 'pledged' });
         fireEvent.click(within(r()).getByRole('button', { name: 'More for OWN 02' }));
         await settle();
-        await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Retire from the register' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Retire ship' })); });
         await settle();
         const dialog = screen.getByRole('dialog');
         fireEvent.click(within(dialog).getByText('Sold'));

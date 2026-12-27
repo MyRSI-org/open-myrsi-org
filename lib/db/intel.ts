@@ -17,7 +17,7 @@ import { verifyApiKey, getPublicFeedData, getIntelSharingConfig } from './system
 import { applyMarkerGate, unheldMarkerEmbed, type MarkerGate } from './markerGate.js';
 import { decryptSecret, encryptSecret } from '../crypto.js';
 import { log as baseLog } from '../log.js';
-import { madeHere } from '../link/numbers.js';
+import { madeHere } from '../bulletinIds.js';
 import { isSamePlatformFeedHost } from '../linkUrl.js';
 import { safeShardFetch } from '../ssrfGuard.js';
 import type { Tables } from './rows.js';
@@ -230,7 +230,7 @@ export async function bulkUpdateIntelAffiliation(reportIds: string[], affiliated
 export const BULK_TAG_WORDS = Object.freeze({
     records: 'Choose the records to tag.',
     tags: 'Name the tags to add.',
-    tagText: 'A tag is text.',
+    tagText: 'Tags must be text.',
     full: `A record carries ${TAGS_MAX} tags at most. Remove some before adding more.`,
 });
 
@@ -710,20 +710,24 @@ function failureOf(e: unknown): { code: string | null; name?: string } {
     return e instanceof Error ? { code, name: e.name } : { code };
 }
 
-/** What came in with a partner's answer: `held` counts the records a caveat of theirs kept out. */
-export interface PartnerImport extends FeedSyncOutcome { held: number }
+/** What came in with an ally's records: `held` counts the records a caveat of theirs kept out. */
+export interface PartnerImport extends FeedSyncOutcome { held: number; /** Who were told that a record names one of our members. */ told: number }
 /**
- * What a partner's server answered (lib/link/intelIn.ts), imported as an outside feed's records are. The caller fetched it and keeps
- * the cursor. An advisory names no issuer: nobody here wrote it. The number a bulletin is stored under is made from the
- * partner's own (bulletinId), so that it can be ended when the partner ends it. A record is known by its number; by its words only
- * against a copy without one, and then it is told of (alreadyHere).
+ * What a self-hosted ally's server sent, imported as an outside feed's records are. The caller fetched it and keeps the cursor. An
+ * advisory names no issuer: nobody here wrote it. The number a bulletin is stored under is made from the ally's own (bulletinId), so that
+ * it can be ended when the ally ends it. A record is known by its number; by its words only against a copy without one, and then it is
+ * told of (alreadyHere). `tells` false: nobody is told that a record names our member.
  */
-export async function importPartnerAnswer(feed: FeedSyncRow, data: { reports: unknown[]; warrants: unknown[]; bulletins: unknown[] }, readFrom: string, deadlineMs: number, bulletinId: (theirs: unknown) => string | undefined, alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void): Promise<PartnerImport> {
+export async function importPartnerAnswer(feed: FeedSyncRow, data: { reports: unknown[]; warrants: unknown[]; bulletins: unknown[] }, readFrom: string, deadlineMs: number, bulletinId: (theirs: unknown) => string | undefined, alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void, tells = true): Promise<PartnerImport> {
     if (!feed.organization_id) throw new Error('importPartnerAnswer: organizationId is required');
-    const given = { data: data as unknown as FeedSyncData, readFrom, held: 0, bulletinId, alreadyHere };
+    const given = { data: data as unknown as FeedSyncData, readFrom, held: 0, told: 0, tells, bulletinId, alreadyHere };
     const out = await syncOneFeed(feed, undefined, false, deadlineMs, FEED_FETCH_BUDGET, true, undefined, given);
-    return { ...out, held: given.held };
+    return { ...out, held: given.held, told: given.told };
 }
+
+/** Whether a copy with the same words may stand for a partner's record: one with no number, of this partner or of nobody, or this very number of nobody's. */
+const mayStandFor = (feed: Pick<FeedSyncRow, 'id'>, copy: { external_id: string | null; source_feed_id: string | null }, id: string | null): boolean =>
+    copy.external_id === null ? copy.source_feed_id === null || copy.source_feed_id === feed.id : copy.source_feed_id === null && copy.external_id === id;
 
 /**
  * One feed, pulled and imported (the body syncTrustedFeeds ran per feed, extracted for the scheduled pull). Never throws: an
@@ -737,10 +741,6 @@ export async function importPartnerAnswer(feed: FeedSyncRow, data: { reports: un
  * written while the pull ran is offered again by the next pull (a duplicate then), never skipped. With `cursorToCaller` it is
  * answered, not written.
  */
-/** Whether a copy with the same words may stand for a partner's record: one with no number, of this partner or of nobody, or this very number of nobody's. */
-const mayStandFor = (feed: Pick<FeedSyncRow, 'id'>, copy: { external_id: string | null; source_feed_id: string | null }, id: string | null): boolean =>
-    copy.external_id === null ? copy.source_feed_id === null || copy.source_feed_id === feed.id : copy.source_feed_id === null && copy.external_id === id;
-
 async function syncOneFeed(
     feed: FeedSyncRow,
     adminId: number | undefined,
@@ -749,7 +749,7 @@ async function syncOneFeed(
     fetchBudget: FeedFetchBudget = FEED_FETCH_BUDGET,
     cursorToCaller = false,
     facts?: FeedPullFacts,
-    given?: { data: FeedSyncData; readFrom: string; held: number; bulletinId: (theirs: unknown) => string | undefined; alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void },
+    given?: { data: FeedSyncData; readFrom: string; held: number; told: number; tells: boolean; bulletinId: (theirs: unknown) => string | undefined; alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void },
 ): Promise<FeedSyncOutcome> {
     const feedResults: FeedSyncLine[] = [];
     const tally = { reports: 0, warrants: 0, bulletins: 0 };
@@ -788,200 +788,199 @@ async function syncOneFeed(
                 data = given.data;
                 readFrom = given.readFrom;
             } else {
-            // Partner key is encrypted at rest (addTrustedFeed). decryptSecret passes
-            // legacy plaintext through; a decrypt failure (wrong key) is caught
-            // per-feed by this try so one bad feed can't abort the whole sync.
-            const feedApiKey = feed.api_key ? decryptSecret(feed.api_key) : feed.api_key;
-            // Opportunistic at-rest backfill: mirror verifyApiKey's "migrate on first
-            // use". Legacy rows hold plaintext; re-store encrypted once a key exists.
-            // No standalone migration script needed — feeds backfill on next sync.
-            // The write goes only onto the key as read (065 trusted_intel_feed_key_replace_if_unchanged, the plaintext compared in
-            // the database, never in a filter), as the rotation's does: an officer's key saved since the read is kept, never
-            // reverted to the old one encrypted.
-            if (feed.api_key && !String(feed.api_key).startsWith('enc:')) {
-                const encrypted = encryptSecret(feedApiKey);
-                if (encrypted.startsWith('enc:')) {
-                    try {
-                        const wrote = await supabase.rpc('trusted_intel_feed_key_replace_if_unchanged', {
-                            p_org: feed.organization_id, p_feed: feed.id, p_expected: String(feed.api_key), p_next: encrypted,
-                        });
-                        if (!wrote.error && wrote.data === true) feedLog.push('Migrated partner key to encrypted-at-rest storage.');
-                    } catch { /* non-fatal — sync proceeds with the in-memory key */ }
+                // Partner key is encrypted at rest (addTrustedFeed). decryptSecret passes
+                // legacy plaintext through; a decrypt failure (wrong key) is caught
+                // per-feed by this try so one bad feed can't abort the whole sync.
+                const feedApiKey = feed.api_key ? decryptSecret(feed.api_key) : feed.api_key;
+                // Opportunistic at-rest backfill: mirror verifyApiKey's "migrate on first
+                // use". Legacy rows hold plaintext; re-store encrypted once a key exists.
+                // No standalone migration script needed — feeds backfill on next sync.
+                // The write goes only onto the key as read (065 trusted_intel_feed_key_replace_if_unchanged, the plaintext compared in
+                // the database, never in a filter), as the rotation's does: an officer's key saved since the read is kept, never
+                // reverted to the old one encrypted.
+                if (feed.api_key && !String(feed.api_key).startsWith('enc:')) {
+                    const encrypted = encryptSecret(feedApiKey);
+                    if (encrypted.startsWith('enc:')) {
+                        try {
+                            const wrote = await supabase.rpc('trusted_intel_feed_key_replace_if_unchanged', {
+                                p_org: feed.organization_id, p_feed: feed.id, p_expected: String(feed.api_key), p_next: encrypted,
+                            });
+                            if (!wrote.error && wrote.data === true) feedLog.push('Migrated partner key to encrypted-at-rest storage.');
+                        } catch { /* non-fatal — sync proceeds with the in-memory key */ }
+                    }
                 }
-            }
 
-            // 1. Build feed URL
-            let url = feed.url.replace(/\/$/, '');
-            const isQueryFeed = url.includes('/api/query?target=feed');
-            if (!isQueryFeed && !url.endsWith('/api/intel/feed')) {
-                url += '/api/intel/feed';
-            }
+                // 1. Build feed URL
+                let url = feed.url.replace(/\/$/, '');
+                const isQueryFeed = url.includes('/api/query?target=feed');
+                if (!isQueryFeed && !url.endsWith('/api/intel/feed')) {
+                    url += '/api/intel/feed';
+                }
 
-            if (!force && feed.last_synced_at) {
-                url += `${isQueryFeed ? '&' : '?'}since=${encodeURIComponent(feed.last_synced_at)}`;
-            }
+                if (!force && feed.last_synced_at) {
+                    url += `${isQueryFeed ? '&' : '?'}since=${encodeURIComponent(feed.last_synced_at)}`;
+                }
 
-            // 2. Determine if this is a local (same-platform) feed or external
-            //    Local feeds on *.myrsi.org can be resolved directly via DB query,
-            //    bypassing HTTP which can fail in containerized deployments (DNS/TLS loopback issues).
-            // Hostname-based (not substring) so an external URL can't pose as same-platform.
-            const isLocalPlatformFeed = isSamePlatformFeedHost(url);
+                // 2. Determine if this is a local (same-platform) feed or external
+                //    Local feeds on *.myrsi.org can be resolved directly via DB query,
+                //    bypassing HTTP which can fail in containerized deployments (DNS/TLS loopback issues).
+                // Hostname-based (not substring) so an external URL can't pose as same-platform.
+                const isLocalPlatformFeed = isSamePlatformFeedHost(url);
 
-            if (isLocalPlatformFeed) {
-                feedLog.push(`Local platform feed detected · resolving via direct DB query`);
-                try {
-                    // Verify the API key and get the source org. A lookup that could not be done is `failed` in its own
-                    // words, never the refusal a revoked or unknown key is.
-                    let keyData: Awaited<ReturnType<typeof verifyApiKey>>;
+                if (isLocalPlatformFeed) {
+                    feedLog.push(`Local platform feed detected · resolving via direct DB query`);
                     try {
-                        keyData = await verifyApiKey(feedApiKey, 'feed');
-                    } catch (keyErr) {
-                        if (!(keyErr instanceof ApiKeyLookupFailed)) throw keyErr;
-                        log.warn('feed import: the partner key could not be checked', { feedId: feed.id });
-                        return feedStopped(feed, 'failed', 'error', FEED_KEY_UNCHECKED_WORDS);
-                    }
-                    if (!keyData) {
-                        return feedStopped(feed, 'refused', 'error', 'API key verification failed. The key may have been revoked or is invalid.');
-                    }
+                        // Verify the API key and get the source org. A lookup that could not be done is `failed` in its own
+                        // words, never the refusal a revoked or unknown key is.
+                        let keyData: Awaited<ReturnType<typeof verifyApiKey>>;
+                        try {
+                            keyData = await verifyApiKey(feedApiKey, 'feed');
+                        } catch (keyErr) {
+                            if (!(keyErr instanceof ApiKeyLookupFailed)) throw keyErr;
+                            log.warn('feed import: the partner key could not be checked', { feedId: feed.id });
+                            return feedStopped(feed, 'failed', 'error', FEED_KEY_UNCHECKED_WORDS);
+                        }
+                        if (!keyData) {
+                            return feedStopped(feed, 'refused', 'error', 'API key verification failed. The key may have been revoked or is invalid.');
+                        }
 
-                    // ONE SERVE PATH, shared with the HTTP handler.
-                    //
-                    // This branch resolves feed data by direct DB query — deliberately,
-                    // to survive container DNS/TLS loopback problems — and therefore
-                    // reached NONE of the controls that live on the HTTP handler. Three
-                    // of them mattered:
-                    //
-                    //   * the org kill switch, so a suspended org stopped serving the
-                    //     outside world while continuing to federate to its allies on
-                    //     the same platform, which is the exact case it was written for;
-                    //   * the per-KEY throttle, so nothing bounded the source-side
-                    //     cost of the platform's most expensive read.
-                    //   * the `_meta` allowlist rebuild. The diagnostic that
-                    //     printed those numbers into feedLog is deleted with it:
-                    //     the partner admin reads that log.
-                    //
-                    // 'unavailable' (a transient read failure) is a SKIP, not a block: a
-                    // database blip must not look like a suspension and tear down a
-                    // federation relationship. Nothing here advances last_synced_at.
-                    //
-                    // Cast: the generic SupabaseClient makes TS attempt an excessively
-                    // deep structural comparison against FeedGateClient (TS2589). The shape
-                    // is checked at the api/query.ts call site, which compiles without it.
-                    const since = (!force && feed.last_synced_at) ? feed.last_synced_at : undefined;
-                    // The verified key row (its alliance stamp with it), so the scope does not read the key again; revocation,
-                    // expiry and scopes were read on this pull by verifyApiKey.
-                    const out = await serveFeed(keyData, keyData.organization_id, since, {
-                        client: supabase as unknown as FeedGateClient,
-                        // 16.0.6 perf: the scheduled pull's gate facts (none on an officer's Sync).
-                        ...(facts ? { facts: facts.gate } : {}),
-                        getFeedData: async (s2, org, scope) => {
-                            // 16.0.6 perf: the scheduled pull's probes said nothing in any list is newer than this cursor:
-                            // an empty window, the cursor moving to the instant the probes were taken (before they ran),
-                            // so a record written since is offered by the next pull. Asked here, after every gate.
-                            const idleAt = facts ? await facts.idleWindow(org, s2) : null;
-                            if (idleAt !== null) {
-                                readFrom = idleAt;
-                                return idleFeedWindow(scope);
-                            }
+                        // ONE SERVE PATH, shared with the HTTP handler.
+                        //
+                        // This branch resolves feed data by direct DB query — deliberately,
+                        // to survive container DNS/TLS loopback problems — and therefore
+                        // reached NONE of the controls that live on the HTTP handler. Three
+                        // of them mattered:
+                        //
+                        //   * the org kill switch, so a suspended org stopped serving the
+                        //     outside world while continuing to federate to its allies on
+                        //     the same platform, which is the exact case it was written for;
+                        //   * the per-KEY throttle, so nothing bounded the source-side
+                        //     cost of the platform's most expensive read.
+                        //   * the `_meta` allowlist rebuild. The diagnostic that
+                        //     printed those numbers into feedLog is deleted with it:
+                        //     the partner admin reads that log.
+                        //
+                        // 'unavailable' (a transient read failure) is a SKIP, not a block: a
+                        // database blip must not look like a suspension and tear down a
+                        // federation relationship. Nothing here advances last_synced_at.
+                        //
+                        // Cast: the generic SupabaseClient makes TS attempt an excessively
+                        // deep structural comparison against FeedGateClient (TS2589). The shape
+                        // is checked at the api/query.ts call site, which compiles without it.
+                        const since = (!force && feed.last_synced_at) ? feed.last_synced_at : undefined;
+                        // The verified key row (its alliance stamp with it), so the scope does not read the key again; revocation,
+                        // expiry and scopes were read on this pull by verifyApiKey.
+                        const out = await serveFeed(keyData, keyData.organization_id, since, {
+                            client: supabase as unknown as FeedGateClient,
+                            // 16.0.6 perf: the scheduled pull's gate facts (none on an officer's Sync).
+                            ...(facts ? { facts: facts.gate } : {}),
+                            getFeedData: async (s2, org, scope) => {
+                                // 16.0.6 perf: the scheduled pull's probes said nothing in any list is newer than this cursor:
+                                // an empty window, the cursor moving to the instant the probes were taken (before they ran),
+                                // so a record written since is offered by the next pull. Asked here, after every gate.
+                                const idleAt = facts ? await facts.idleWindow(org, s2) : null;
+                                if (idleAt !== null) {
+                                    readFrom = idleAt;
+                                    return idleFeedWindow(scope);
+                                }
+                                readFrom = new Date().toISOString();
+                                return getPublicFeedData(s2, org, scope);
+                            },
+                            // THE SOURCE-SIDE ALARM, and this is the branch that actually
+                            // runs it in production. lib/linkUrl.ts routes every
+                            // *.myrsi.org feed URL down here, and lib/db/alliances.ts
+                            // provisions alliance feeds with exactly those URLs — so the
+                            // HTTP handler in api/query.ts (which did pass this hook) is
+                            // used only by off-platform partners, and the one caller that
+                            // runs for same-platform allies did not. The warning that
+                            // saturation happened — the whole reason onTruncated exists —
+                            // never fired for the normal case.
+                            onTruncated: ({ organizationId: srcOrg, rowCap }) => log.warn(
+                                'feed response truncated at the row cap — older rows in this window were dropped; a partner that advances its cursor on this response will skip them permanently',
+                                { organizationId: srcOrg, rowCap },
+                            ),
+                        });
+                        if (!out.ok) {
+                            return feedStopped(feed,
+                                // The partner saying no (a blocked org, no live agreement) is `refused`; a blip or the
+                                // throttle is `failed` (the next pull may succeed).
+                                out.reason === 'blocked' || out.reason === 'no_agreement' || out.reason === 'module_off' ? 'refused' : 'failed',
+                                // rate_limited is a WARNING, not an error: the partner is
+                                // fine, we simply pulled too often, and the next run will
+                                // succeed. Surfaced rather than logged quietly so an admin
+                                // watching a feed that never advances can see why.
+                                out.reason === 'rate_limited' ? 'warning' : 'error',
+                                out.reason === 'blocked' ? 'This feed is not active.'
+                                    : out.reason === 'unavailable' ? 'Feed temporarily unavailable.'
+                                        // The partner's agreement with us is not live (none, unsigned, withdrawn).
+                                        : out.reason === 'no_agreement' ? NO_SHARING_AGREEMENT_WORDS
+                                            // The partner switched off the module this feed shares under.
+                                            : out.reason === 'module_off' ? MODULE_OFF_FEED_WORDS
+                                            : 'Too many feed pulls for this partner key; skipped this run.',
+                            );
+                        }
+                        data = out.payload as unknown as FeedSyncData;
+                        feedLog.push(`Direct query returned: ${data.countReports} reports, ${data.countWarrants} warrants, ${data.countBulletins} bulletins`);
+                    } catch (localErr) {
+                        // Our words and the code: the read's own message may be the database's. The cursor stays.
+                        log.error('feed import: the partner\'s records could not be read', { feedId: feed.id, ...failureOf(localErr) });
+                        return feedStopped(feed, 'failed', 'error', FEED_PARTNER_UNREAD_WORDS);
+                    }
+                } else {
+                    // External feed — SSRF-safe HTTPS fetch (DNS-pinned, no redirects).
+                    feedLog.push(`Fetching external feed: ${url}`);
+
+                    // A string check is NOT enough when WE fetch the URL: a public hostname can resolve to — or 302-redirect to —
+                    // loopback/private/cloud-metadata space, and the origin holds the service-role key. safeShardFetch re-validates
+                    // the URL, resolves+PINS a public address (anti-rebind), refuses 3xx, and bounds time + size. allowAnyHttpsPort:
+                    // partner feeds (unlike Star Comms shards) may run on a non-443 https port — DNS pinning, not the port, is the
+                    // load-bearing guard. Local *.myrsi.org feeds never reach this branch (resolved via direct DB query above). A
+                    // place among the outside fetches in flight (feedFetchGate), waited for no longer than this fetch's own time, and
+                    // the whole fetch inside `fetchBudget` and the pull's deadline; the answer's shape bounded before it is parsed
+                    // (feedJsonWithinBounds), so an answer built to swell in the heap is refused unparsed.
+                    const fetchUntil = Math.min(Date.now() + fetchBudget.totalMs, deadlineMs ?? Number.POSITIVE_INFINITY);
+                    const release = await feedFetchGate.acquire(fetchUntil, feed.organization_id);
+                    if (!release) return feedStopped(feed, 'failed', 'error', FEED_FETCH_BUSY_WORDS);
+                    try {
+                        const leftMs = fetchUntil - Date.now();
+                        if (leftMs <= 0) return feedStopped(feed, 'failed', 'error', FEED_FETCH_FAILURE_WORDS.timedOut);
+                        let resp: { status: number; body: string };
+                        try {
                             readFrom = new Date().toISOString();
-                            return getPublicFeedData(s2, org, scope);
-                        },
-                        // THE SOURCE-SIDE ALARM, and this is the branch that actually
-                        // runs it in production. lib/linkUrl.ts routes every
-                        // *.myrsi.org feed URL down here, and lib/db/alliances.ts
-                        // provisions alliance feeds with exactly those URLs — so the
-                        // HTTP handler in api/query.ts (which did pass this hook) is
-                        // used only by off-platform partners, and the one caller that
-                        // runs for same-platform allies did not. The warning that
-                        // saturation happened — the whole reason onTruncated exists —
-                        // never fired for the normal case.
-                        onTruncated: ({ organizationId: srcOrg, rowCap }) => log.warn(
-                            'feed response truncated at the row cap — older rows in this window were dropped; a partner that advances its cursor on this response will skip them permanently',
-                            { organizationId: srcOrg, rowCap },
-                        ),
-                    });
-                    if (!out.ok) {
-                        return feedStopped(feed,
-                            // The partner saying no (a blocked org, no live agreement) is `refused`; a blip or the
-                            // throttle is `failed` (the next pull may succeed).
-                            out.reason === 'blocked' || out.reason === 'no_agreement' || out.reason === 'module_off' ? 'refused' : 'failed',
-                            // rate_limited is a WARNING, not an error: the partner is
-                            // fine, we simply pulled too often, and the next run will
-                            // succeed. Surfaced rather than logged quietly so an admin
-                            // watching a feed that never advances can see why.
-                            out.reason === 'rate_limited' ? 'warning' : 'error',
-                            out.reason === 'blocked' ? 'This feed is not active.'
-                                : out.reason === 'unavailable' ? 'Feed temporarily unavailable.'
-                                    // The partner's agreement with us is not live (none, unsigned, withdrawn).
-                                    : out.reason === 'no_agreement' ? NO_SHARING_AGREEMENT_WORDS
-                                        // The partner switched off the module this feed shares under.
-                                        : out.reason === 'module_off' ? MODULE_OFF_FEED_WORDS
-                                        : 'Too many feed pulls for this partner key; skipped this run.',
-                        );
+                            resp = await safeShardFetch(url, {
+                                method: 'GET',
+                                headers: { 'x-api-key': feedApiKey },
+                                timeoutMs: Math.min(fetchBudget.idleMs, leftMs),
+                                deadlineMs: leftMs,
+                                maxBytes: FEED_FETCH_MAX_BYTES,
+                                allowAnyHttpsPort: true,
+                            });
+                        } catch (fetchErr) {
+                            // One fixed line, never the error's message nor the upstream body: a Node, DNS or TLS message names
+                            // hosts, addresses, ports and certificate names as the platform sees them, and remote bytes once turned
+                            // a blind SSRF into a read primitive. The log carries the code alone.
+                            log.warn('feed import: an outside feed could not be fetched', { feedId: feed.id, ...failureOf(fetchErr) });
+                            return feedStopped(feed, 'failed', 'error', feedFetchFailureWords(fetchErr));
+                        }
+
+                        if (resp.status < 200 || resp.status >= 300) {
+                            // The status only, never the body. 401 and 403 are the partner refusing our key.
+                            return feedStopped(feed, resp.status === 401 || resp.status === 403 ? 'refused' : 'failed', 'error', `Feed returned HTTP ${resp.status}.`);
+                        }
+
+                        if (!feedJsonWithinBounds(resp.body)) {
+                            log.warn('feed import: an outside feed answered past the parse bound; nothing imported', { feedId: feed.id, bytes: resp.body.length });
+                            return feedStopped(feed, 'failed', 'error', FEED_TOO_LARGE_WORDS);
+                        }
+                        try {
+                            data = JSON.parse(resp.body);
+                        } catch {
+                            return feedStopped(feed, 'failed', 'error', 'Feed did not return valid JSON. Verify the URL points at the feed API endpoint.');
+                        }
+                    } finally {
+                        release();
                     }
-                    data = out.payload as unknown as FeedSyncData;
-                    feedLog.push(`Direct query returned: ${data.countReports} reports, ${data.countWarrants} warrants, ${data.countBulletins} bulletins`);
-                } catch (localErr) {
-                    // Our words and the code: the read's own message may be the database's. The cursor stays.
-                    log.error('feed import: the partner\'s records could not be read', { feedId: feed.id, ...failureOf(localErr) });
-                    return feedStopped(feed, 'failed', 'error', FEED_PARTNER_UNREAD_WORDS);
                 }
-            } else {
-                // External feed — SSRF-safe HTTPS fetch (DNS-pinned, no redirects).
-                feedLog.push(`Fetching external feed: ${url}`);
-
-                // A string check is NOT enough when WE fetch the URL: a public hostname can resolve to — or 302-redirect to —
-                // loopback/private/cloud-metadata space, and the origin holds the service-role key. safeShardFetch re-validates
-                // the URL, resolves+PINS a public address (anti-rebind), refuses 3xx, and bounds time + size. allowAnyHttpsPort:
-                // partner feeds (unlike Star Comms shards) may run on a non-443 https port — DNS pinning, not the port, is the
-                // load-bearing guard. Local *.myrsi.org feeds never reach this branch (resolved via direct DB query above). A
-                // place among the outside fetches in flight (feedFetchGate), waited for no longer than this fetch's own time, and
-                // the whole fetch inside `fetchBudget` and the pull's deadline; the answer's shape bounded before it is parsed
-                // (feedJsonWithinBounds), so an answer built to swell in the heap is refused unparsed.
-                const fetchUntil = Math.min(Date.now() + fetchBudget.totalMs, deadlineMs ?? Number.POSITIVE_INFINITY);
-                const release = await feedFetchGate.acquire(fetchUntil, feed.organization_id);
-                if (!release) return feedStopped(feed, 'failed', 'error', FEED_FETCH_BUSY_WORDS);
-                try {
-                    const leftMs = fetchUntil - Date.now();
-                    if (leftMs <= 0) return feedStopped(feed, 'failed', 'error', FEED_FETCH_FAILURE_WORDS.timedOut);
-                    let resp: { status: number; body: string };
-                    try {
-                        readFrom = new Date().toISOString();
-                        resp = await safeShardFetch(url, {
-                            method: 'GET',
-                            headers: { 'x-api-key': feedApiKey },
-                            timeoutMs: Math.min(fetchBudget.idleMs, leftMs),
-                            deadlineMs: leftMs,
-                            maxBytes: FEED_FETCH_MAX_BYTES,
-                            allowAnyHttpsPort: true,
-                        });
-                    } catch (fetchErr) {
-                        // One fixed line, never the error's message nor the upstream body: a Node, DNS or TLS message names
-                        // hosts, addresses, ports and certificate names as the platform sees them, and remote bytes once turned
-                        // a blind SSRF into a read primitive. The log carries the code alone.
-                        log.warn('feed import: an outside feed could not be fetched', { feedId: feed.id, ...failureOf(fetchErr) });
-                        return feedStopped(feed, 'failed', 'error', feedFetchFailureWords(fetchErr));
-                    }
-
-                    if (resp.status < 200 || resp.status >= 300) {
-                        // The status only, never the body. 401 and 403 are the partner refusing our key.
-                        return feedStopped(feed, resp.status === 401 || resp.status === 403 ? 'refused' : 'failed', 'error', `Feed returned HTTP ${resp.status}.`);
-                    }
-
-                    if (!feedJsonWithinBounds(resp.body)) {
-                        log.warn('feed import: an outside feed answered past the parse bound; nothing imported', { feedId: feed.id, bytes: resp.body.length });
-                        return feedStopped(feed, 'failed', 'error', FEED_TOO_LARGE_WORDS);
-                    }
-                    try {
-                        data = JSON.parse(resp.body);
-                    } catch {
-                        return feedStopped(feed, 'failed', 'error', 'Feed did not return valid JSON. Verify the URL points at the feed API endpoint.');
-                    }
-                } finally {
-                    release();
-                }
-            }
-
             }
 
             const remoteReportCount = data.countReports ?? (data.reports?.length || 0);
@@ -1588,7 +1587,10 @@ async function syncOneFeed(
 
             // A record this pull brought in that names our live member tells the intel:manage holders who clear it,
             // generic, never the record's words. Best-effort: it never fails the pull.
-            if (pulled.length > 0) await noticePulledNamesOurPeople(feed.organization_id, pulled);
+            if (pulled.length > 0 && given?.tells !== false) {
+                const told = await noticePulledNamesOurPeople(feed.organization_id, pulled);
+                if (given) given.told = told;
+            }
 
         } catch (err) {
             log.error('error syncing feed', { feedId: feed.id, ...failureOf(err) });
@@ -1654,14 +1656,13 @@ type ShareBulletinRow = Pick<Tables<'intel_bulletins'>, 'id' | 'organization_id'
     | 'duration_minutes' | 'expires_at' | 'classification_level' | 'subject_id' | 'subject_kind' | 'subject_handle'>;
 
 /**
- * Copy one of our bulletins to our allies. Per partner we hold an Active Alliance with, OUR agreement with them decides it
- * (lib/db/feedScope.ts decideRecord, the feed's own rules): no live agreement is `unsigned`; bulletins off is `kind_off`; any caveat is
- * `caveat` (the copy is written without our markers, so a caveated bulletin is never copied); above the LOWER of the agreement's ceiling
- * and the org's is `ceiling`; places off sends the copy with its location cut (`places_stripped`); a bulletin about our live member or
- * Client is never copied (a failed read of it shares nothing). EVERY partner's outcome is ledgered (sent, or withheld with its reason),
- * once per outcome and reason. A copy whose ledger line cannot be written is taken back (never a share the ledger does not know); a
- * partner whose agreement cannot be read is skipped (logged), never sent on a guess. Never throws (the bulletin is raised; its caller
- * logs).
+ * Copy one of our bulletins, raised with "Share with allies", to our allies; any other goes to nobody. Per partner we hold an Active Alliance with, OUR
+ * agreement with them decides it (lib/db/feedScope.ts decideRecord, the feed's own rules): no live agreement is `unsigned`; bulletins off is `kind_off`;
+ * any caveat is `caveat` (the copy is written without our markers, so a caveated bulletin is never copied); above the LOWER of the agreement's ceiling and
+ * the org's is `ceiling`; places off sends the copy with its location cut (`places_stripped`); a bulletin about our live member or Client is never copied
+ * (a failed read of it shares nothing). EVERY partner's outcome is ledgered (sent, or withheld with its reason), once per outcome and reason. A copy whose
+ * ledger line cannot be written is taken back (never a share the ledger does not know); a partner whose agreement cannot be read is skipped (logged), never
+ * sent on a guess. Never throws (the bulletin is raised; its caller logs).
  */
 export async function shareBulletinWithAllies(bulletinId: string, sourceOrgId: string) {
     if (!sourceOrgId) throw new Error('shareBulletinWithAllies: sourceOrgId is required');
@@ -1672,6 +1673,7 @@ export async function shareBulletinWithAllies(bulletinId: string, sourceOrgId: s
         .select('id, organization_id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, subject_id, subject_kind, subject_handle')
         .eq('id', bulletinId)
         .eq('organization_id', srcOrgId)
+        .eq('shared_with_allies', true)
         .maybeSingle();
     const bulletin = found as ShareBulletinRow | null;
     if (fetchErr || !bulletin) {

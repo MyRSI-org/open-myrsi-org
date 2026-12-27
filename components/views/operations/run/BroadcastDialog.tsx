@@ -25,7 +25,7 @@ export default function BroadcastDialog({ operation, onClose }: { operation: Hyd
     const total = alertAudience(operation);
     const send = async () => {
         const message = text.trim();
-        if (!message) { setError('Write the message first.'); fieldRef.current?.focus(); return; }
+        if (!message) { setError('Enter a message.'); fieldRef.current?.focus(); return; }
         setBusy(true);
         setError(null);
         try {
@@ -43,8 +43,8 @@ export default function BroadcastDialog({ operation, onClose }: { operation: Hyd
             open
             onClose={onClose}
             eyebrow={operation.name}
-            title="Broadcast to the op"
-            consequence="Everyone on the roster gets it now, in the app and by push."
+            title="Broadcast"
+            consequence="Sent to the full roster in the app and by push."
             initialFocusRef={fieldRef}
             dirty={text.trim().length > 0}
             confirmDiscard={discardQuestion}
@@ -56,10 +56,10 @@ export default function BroadcastDialog({ operation, onClose }: { operation: Hyd
                 </Field>
                 <Reach
                     total={total}
-                    audience="Everyone on the roster who hasn’t declined"
-                    channels={[{ key: 'app', label: 'In the app', count: total }]}
+                    audience="Roster, excluding declined"
+                    channels={[{ key: 'app', label: 'In-app', count: total }]}
                     unreachable={{ count: 0 }}
-                    note="On a restricted operation the push carries no words: they read it here."
+                    note="On a restricted operation, push notifications hide the text."
                     send={{ label: `Send to ${total}`, onSend: () => { void send(); }, disabled: text.trim().length === 0 }}
                     busy={busy}
                 />

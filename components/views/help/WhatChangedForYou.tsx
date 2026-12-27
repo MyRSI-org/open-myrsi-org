@@ -158,7 +158,7 @@ function WhatChangedForYouList({ land = NO_LANDING, id, className, onState }: Wh
                     )}
                 </>
             ) : failedEmpty ? (
-                <ReadFailed density="band" words="Couldn't load what changed for you." onRetry={retry} />
+                <ReadFailed density="band" words="Couldn't load what changed for you" onRetry={retry} />
             ) : (
                 <SkeletonRows rows={3} label="What changed for you" />
             )}

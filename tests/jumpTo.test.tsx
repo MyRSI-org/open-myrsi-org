@@ -193,10 +193,10 @@ describe('JumpTo — what it lists (only what the viewer can open)', () => {
             'Dashboard',
             'Service requests',
             'Operations',
-            // Option A: Wiki is ORG's, External tools under it; Help and the console are the foot row's, after the
+            // Option A: Wiki is ORG's, External links under it; Help and the console are the foot row's, after the
             // groups, with no group word.
             'Wiki, Org',
-            'External tools, Org',
+            'External links, Org',
             'Help',
             'Admin console',
         ]);
@@ -207,23 +207,23 @@ describe('JumpTo — what it lists (only what the viewer can open)', () => {
         expect(screen.queryByText(/locked/i)).toBeNull();
     });
 
-    it("a viewer with no permissions sees Dashboard, Service requests, External tools and Help only", () => {
+    it("a viewer with no permissions sees Dashboard, Service requests, External links and Help only", () => {
         render(<Authed />);
         pressCtrlK();
-        expect(optionLabels()).toEqual(['Dashboard', 'Service requests', 'External tools, Org', 'Help']);
+        expect(optionLabels()).toEqual(['Dashboard', 'Service requests', 'External links, Org', 'Help']);
     });
 
-    it('External tools is a row under the Wiki: listed for a member holding nothing, found by its word, and it opens', () => {
+    it('External links is a row under the Wiki: listed for a member holding nothing, found by its word, and it opens', () => {
         render(<Authed />);
         pressCtrlK();
-        expect(optionLabels()).toContain('External tools, Org');
+        expect(optionLabels()).toContain('External links, Org');
         fireEvent.change(combobox(), { target: { value: 'external' } });
-        expect(optionLabels()[0]).toBe('External tools, Org');
+        expect(optionLabels()[0]).toBe('External links, Org');
         fireEvent.keyDown(combobox(), { key: 'Enter' });
         expect(view()).toBe('external-tools');
     });
 
-    it('External tools stays out with its module off, typed or not', () => {
+    it('External links stays out with its module off, typed or not', () => {
         gate.features = { externalTools: { enabled: false } };
         render(<Authed />);
         pressCtrlK();
@@ -258,7 +258,7 @@ describe('JumpTo — what it lists (only what the viewer can open)', () => {
         pressCtrlK();
         expect(optionLabels().some(l => /search everything/i.test(l ?? ''))).toBe(false);
         fireEvent.change(combobox(), { target: { value: '/onlycitizens' } });
-        expect(optionLabels()).toEqual(['Open the OnlyCitizens feed']);
+        expect(optionLabels()).toEqual(['Open OnlyCitizens']);
         fireEvent.keyDown(combobox(), { key: 'Enter' });
         expect(screen.getByTestId('onlycitizens')).toHaveTextContent('open');
         expect(view()).toBe('dashboard');
@@ -298,7 +298,7 @@ describe('JumpTo — filtering and navigating', () => {
         expect(dialog()).toBeNull();
         pressCtrlK();
         expect((combobox() as HTMLInputElement).value).toBe('');
-        expect(optionLabels().length).toBe(6); // Dashboard · Service Requests · Operations · External tools · Admin · Help
+        expect(optionLabels().length).toBe(6); // Dashboard · Service Requests · Operations · External links · Admin · Help
     });
 
     it('a renamed destination is still found by its old name: "radio" finds Comms (once Radio Control)', () => {

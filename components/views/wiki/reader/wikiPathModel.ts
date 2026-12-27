@@ -27,14 +27,14 @@ export function pathDial(path: WikiPathView): { value: number; max: number; labe
 export function pathHeadline(path: WikiPathView): string {
     const total = path.steps.length;
     if (path.complete) return 'Path complete.';
-    if (total === 0) return 'There are no steps on this path for you yet.';
+    if (total === 0) return 'No steps';
     const done = path.steps.filter((s) => s.done).length;
     const next = nextStepOf(path);
-    if (!next) return 'Every step done. Mark the path complete when you are ready.';
+    if (!next) return 'All steps done.';
     const cost = `takes ${minutesWords(next.minutes)}`;
-    if (done === 0) return `Start with the first step. It ${cost}.`;
-    if (done * 2 === total) return `Halfway. Next up ${cost}.`;
-    return `${done} of ${total} done. Next up ${cost}.`;
+    if (done === 0) return `First step ${cost}.`;
+    if (done * 2 === total) return `Halfway. Next step ${cost}.`;
+    return `${done} of ${total} done. Next step ${cost}.`;
 }
 
 /** The foot's total: every step's minutes, done or not ("15 minutes, total."). */

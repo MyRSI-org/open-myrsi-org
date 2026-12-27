@@ -72,7 +72,7 @@ const offeredOf = (input: HTMLElement) => {
 };
 const openAddSeat = async () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add seat/ })); });
-    return screen.findByRole('dialog', { name: 'Add a seat to Nightjar' });
+    return screen.findByRole('dialog', { name: 'Add seat to Nightjar' });
 };
 
 beforeEach(() => {
@@ -159,12 +159,12 @@ describe('the create page\'s Elements and seats', () => {
     it('the wizard hands the org\'s list to its seats', async () => {
         render(<CreateOperationView />);
         const click = async (name: RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
-        await click(/From scratch/);
+        await click(/Blank/);
         fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'OP LANTERN' } });
         await click(/^Next/);
         await click(/^Next/);
-        await click(/Add an element/);
-        await click(/^Add a seat$/);
+        await click(/Add element/);
+        await click(/^Add seat$/);
         expect(offeredOf(screen.getByRole('combobox', { name: 'Role of seat 1' }))).toEqual(['Pilot ×1.5', 'Gunner ×1', 'Medic ×1.2']);
     });
 });

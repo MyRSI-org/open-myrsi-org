@@ -41,10 +41,10 @@ describe('Help here', () => {
         render(<App view="dispatch" />);
         fireEvent.keyDown(window, { key: '?' });
         expect(screen.getByRole('heading', { name: /^Help · Dispatch/ })).toBeInTheDocument();
-        expect(await screen.findByRole('status', { name: 'Loading the answers' }, { timeout: timeBudget(3_000) })).toBeInTheDocument();
+        expect(await screen.findByRole('status', { name: 'Loading answers' }, { timeout: timeBudget(3_000) })).toBeInTheDocument();
         expect(screen.queryByTestId('answers')).toBeNull();
         h.release();
         expect(await screen.findByTestId('answers', {}, { timeout: timeBudget(3_000) })).toHaveTextContent('The answers for dispatch');
-        await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the answers' })).toBeNull(), { timeout: timeBudget(3_000) });
+        await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading answers' })).toBeNull(), { timeout: timeBudget(3_000) });
     });
 });

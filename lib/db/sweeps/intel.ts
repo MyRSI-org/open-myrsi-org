@@ -36,6 +36,7 @@ import { recordSweepActions } from './log.js';
 import { recomputeSubject } from '../intelStandingStore.js';
 import { noticeAdvisoryReviewDue, noticeBulletinFlagged, noticeSourceDrifted, resolveBulletinOwedBySystem } from '../intelNotices.js';
 import { markSourceSubjectsStale } from '../intelSources.js';
+import { bulletinFromAnotherOrg } from '../intelCommon.js';
 import { bulletinFromBlockedSource, quotedInstant, readBlockedFeedLabels, readBlockedSources } from '../intel/reads/common.js';
 import { passedSteps } from '../../intelStanding.js';
 import { isAdvisoryOpen, type IntelAdvisorySeverity, type IntelSourceTier, type IntelWord } from '../../intelVocab.js';
@@ -389,6 +390,7 @@ async function flagBulletins(orgs: readonly string[], nowMs: number, nowIso: str
                 lines.add(w.organization_id, 'intel_bulletins', 'flagged');
                 const told = await noticeBulletinFlagged(w.organization_id, {
                     bulletinId: w.id, level: b.classification_level ?? 0, markers: (b.intel_bulletin_limiting_markers ?? []).map((m) => m.marker_id),
+                    fromAnotherOrg: bulletinFromAnotherOrg(b),
                 });
                 result.told += told;
                 if (told > 0) lines.add(w.organization_id, 'intel_bulletins', 'told', told);

@@ -71,7 +71,7 @@ vi.mock('../contexts/PushNotificationContext', () => ({
 vi.mock('../contexts/DataContext', () => ({ useData: () => ({ rpcAction: h.rpcAction, orgMeta: { clientRoleId: CLIENT_ROLE_ID } }) }));
 vi.mock('../contexts/NotificationContext', () => ({ useNotification: () => ({ addToast: h.addToast, confirm: vi.fn() }) }));
 vi.mock('../contexts/ModalRegistryContext', () => ({ useModalRegistry: () => ({ openDeleteAccountModal: h.openDeleteAccountModal }) }));
-// What reaches me reads its own subset (tests/whatReachesMeCard.test.tsx holds the card); here it answers nothing stored.
+// Notifications reads its own subset (tests/whatReachesMeCard.test.tsx holds the card); here it answers nothing stored.
 vi.mock('../services/apiService', () => ({ default: { getStateSubset: h.readSettings } }));
 
 const SettingsTab = (await import('../components/views/personnel/SettingsTab')).default;
@@ -130,18 +130,18 @@ afterEach(() => {
 });
 
 describe('the page', () => {
-    it("standalone: the Settings page with its nine cards, in order (What reaches me after Alerts; Theme then Motion beside them: the two per-browser display choices together)", () => {
+    it("standalone: the Settings page with its nine cards, in order (Theme then Motion beside them: the two per-browser display choices together)", () => {
         render(<SettingsTab standalone />);
         expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
         const names = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby') && within(r).getByRole('heading', { level: 2 }).textContent);
-        expect(names).toEqual(['Your details', 'RSI handle', "Things I've reported", 'Alerts', 'What reaches me', 'Theme', 'Motion', 'Sessions', 'Delete your account']);
+        expect(names).toEqual(['Details', 'RSI handle', "My reports", 'Alerts', 'Notifications', 'Theme', 'Motion', 'Sessions', 'Delete account']);
     });
 
     it('were the switch false (held), there is no Theme card: the dashboard would be dark for everyone', () => {
         h.dashboardLight = false;
         render(<SettingsTab standalone />);
         const names = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby') && within(r).getByRole('heading', { level: 2 }).textContent);
-        expect(names).toEqual(['Your details', 'RSI handle', "Things I've reported", 'Alerts', 'What reaches me', 'Motion', 'Sessions', 'Delete your account']);
+        expect(names).toEqual(['Details', 'RSI handle', "My reports", 'Alerts', 'Notifications', 'Motion', 'Sessions', 'Delete account']);
     });
 
     it('standalone: the kit header, flush across the page, over the one full-width scroll', () => {
@@ -162,7 +162,7 @@ describe('the page', () => {
         render(<SettingsTab />);
         expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
         expect(document.querySelector('[data-module-header]')).toBeNull();
-        expect(card('Your details')).toBeInTheDocument();
+        expect(card('Details')).toBeInTheDocument();
     });
 
     it("as My record's tab it keeps two columns from xl: the record is not at the reading width (only the Settings page is one column)", () => {
@@ -185,9 +185,9 @@ describe('the page', () => {
         render(<SettingsTab standalone />);
         expect(card('Discord roles')).toBeInTheDocument();
         // A Client's reports are on their My account (ClientAccountView), never a second copy here.
-        expect(screen.queryByRole('region', { name: "Things I've reported" })).toBeNull();
+        expect(screen.queryByRole('region', { name: "My reports" })).toBeNull();
         // A Client chooses what reaches them too (a member's own record).
-        expect(card('What reaches me')).toBeInTheDocument();
+        expect(card('Notifications')).toBeInTheDocument();
     });
 
     it('nothing renders without a session', () => {
@@ -201,7 +201,7 @@ describe('the page', () => {
 describe('Your details: each field saves itself, and only its own key', () => {
     it('there is no Save, and a name only focused and left sends nothing', async () => {
         render(<SettingsTab />);
-        expect(within(card('Your details')).queryByRole('button', { name: 'Save' })).toBeNull();
+        expect(within(card('Details')).queryByRole('button', { name: 'Save' })).toBeNull();
         const input = screen.getByLabelText('Display name');
         fireEvent.focus(input);
         await act(async () => { fireEvent.blur(input); });
@@ -221,7 +221,7 @@ describe('Your details: each field saves itself, and only its own key', () => {
         expect(h.updateDisplayName).toHaveBeenCalledTimes(1);
         expect(h.updateDisplayName).toHaveBeenCalledWith('Magpie');
         expect(h.updateUserPreferences).not.toHaveBeenCalled();
-        expect(card('Your details')).toHaveTextContent('Saved just now');
+        expect(card('Details')).toHaveTextContent('Saved just now');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -331,9 +331,9 @@ describe('Your details: each field saves itself, and only its own key', () => {
         const input = screen.getByLabelText('Display name');
         fireEvent.change(input, { target: { value: 'Magpie' } });
         await act(async () => { fireEvent.blur(input); });
-        expect(within(card('Your details')).getByRole('alert')).toHaveTextContent('Not saved. Display name must be 32 characters or fewer.');
+        expect(within(card('Details')).getByRole('alert')).toHaveTextContent('Not saved. Display name must be 32 characters or fewer.');
         expect(input).toHaveValue('Magpie');
-        await act(async () => { fireEvent.click(within(card('Your details')).getByRole('button', { name: 'Try again' })); });
+        await act(async () => { fireEvent.click(within(card('Details')).getByRole('button', { name: 'Try again' })); });
         expect(h.updateDisplayName).toHaveBeenCalledTimes(2);
         expect(h.updateDisplayName).toHaveBeenLastCalledWith('Magpie');
     });
@@ -342,7 +342,7 @@ describe('Your details: each field saves itself, and only its own key', () => {
         h.updateUserPreferences.mockRejectedValueOnce(refused('Invalid timezone.'));
         render(<SettingsTab />);
         await act(async () => { fireEvent.change(screen.getByLabelText('App timezone'), { target: { value: 'Asia/Tokyo' } }); });
-        expect(within(card('Your details')).getByRole('alert')).toHaveTextContent('Not saved. Invalid timezone.');
+        expect(within(card('Details')).getByRole('alert')).toHaveTextContent('Not saved. Invalid timezone.');
         expect(screen.getByLabelText('App timezone')).toHaveValue('Asia/Tokyo');
     });
 });
@@ -397,7 +397,7 @@ describe('Alerts: my other devices', () => {
         let fail = true;
         answering(() => { if (fail) throw new Error('down'); return { devices: DEVICES }; });
         await act(async () => { render(<SettingsTab />); });
-        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('Your other devices could not be loaded.');
+        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('Couldn\'t load your other devices');
         expect(others()).toHaveLength(0);
         fail = false;
         await act(async () => { fireEvent.click(within(card('Alerts')).getByRole('button', { name: 'Try again' })); });
@@ -412,7 +412,7 @@ describe('Alerts on this device', () => {
         const alerts = card('Alerts');
         expect(within(alerts).getByTestId('alerts-device-state')).toHaveTextContent(/^Off$/);
         expect(within(alerts).getByRole('button', { name: 'Turn on' })).toBeInTheDocument();
-        expect(within(alerts).queryByRole('button', { name: 'Send a test' })).toBeNull();
+        expect(within(alerts).queryByRole('button', { name: 'Send test' })).toBeNull();
         expect(alerts).not.toHaveTextContent(/Online|Offline/);
     });
 
@@ -421,7 +421,7 @@ describe('Alerts on this device', () => {
         render(<SettingsTab />);
         const alerts = card('Alerts');
         expect(within(alerts).getByTestId('alerts-device-state')).toHaveTextContent(/^On$/);
-        await act(async () => { fireEvent.click(within(alerts).getByRole('button', { name: 'Send a test' })); });
+        await act(async () => { fireEvent.click(within(alerts).getByRole('button', { name: 'Send test' })); });
         expect(h.rpcAction).toHaveBeenCalledWith('user:test_push', {});
         expect(h.addToast).toHaveBeenCalledWith('Test sent', null, '', expect.objectContaining({ variant: 'success' }));
     });
@@ -429,7 +429,7 @@ describe('Alerts on this device', () => {
     it('a browser with no push machinery: says so and never tries to subscribe', async () => {
         render(<SettingsTab />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Turn on' })); });
-        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('This browser can’t receive alerts.');
+        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('This browser doesn’t support alerts.');
         expect(h.subscribeToPush).not.toHaveBeenCalled();
     });
 
@@ -437,7 +437,7 @@ describe('Alerts on this device', () => {
         installPush('denied');
         render(<SettingsTab />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Turn on' })); });
-        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('Alerts are blocked in this browser’s settings.');
+        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('Alerts are blocked in your browser settings.');
         expect(h.subscribeToPush).not.toHaveBeenCalled();
     });
 
@@ -449,7 +449,7 @@ describe('Alerts on this device', () => {
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Turn on' })); });
         expect(h.subscribeToPush).toHaveBeenCalledTimes(1);
         expect(h.checkPushSubscription).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('Alerts are on for this device', null, '', expect.objectContaining({ variant: 'success' }));
+        expect(h.addToast).toHaveBeenCalledWith('Alerts on for this device', null, '', expect.objectContaining({ variant: 'success' }));
         expect(within(card('Alerts')).queryByRole('alert')).toBeNull();
     });
 
@@ -462,7 +462,7 @@ describe('Alerts on this device', () => {
         turnOn.focus();
         await act(async () => { fireEvent.click(turnOn); });
         expect(within(card('Alerts')).getByTestId('alerts-device-state')).toHaveTextContent(/^On$/);
-        expect(document.activeElement).toBe(within(card('Alerts')).getByRole('button', { name: 'Send a test' }));
+        expect(document.activeElement).toBe(within(card('Alerts')).getByRole('button', { name: 'Send test' }));
     });
 
     it('subscribed here with no row on the server (signed out everywhere by a manager): Off, and Turn on sets it up again', async () => {
@@ -480,7 +480,7 @@ describe('Alerts on this device', () => {
         await act(async () => { fireEvent.click(within(card('Alerts')).getByRole('button', { name: 'Turn on' })); });
         expect(h.subscribeToPush).toHaveBeenCalledTimes(1);
         expect(within(card('Alerts')).getByTestId('alerts-device-state')).toHaveTextContent(/^On$/);
-        expect(document.activeElement).toBe(within(card('Alerts')).getByRole('button', { name: 'Send a test' }));
+        expect(document.activeElement).toBe(within(card('Alerts')).getByRole('button', { name: 'Send test' }));
     });
 
     describe('Turn off (16.0.7)', () => {
@@ -512,7 +512,7 @@ describe('Alerts on this device', () => {
             await act(async () => { release(true); });
             expect(order).toEqual(['unsubscribed', 'user:remove_push_device', 'checked', 'user:list_push_devices']);
             expect(h.rpcAction).toHaveBeenCalledWith('user:remove_push_device', { deviceId: THIS.id });
-            expect(h.addToast).toHaveBeenCalledWith('Alerts are off for this device', null, '', expect.objectContaining({ variant: 'success' }));
+            expect(h.addToast).toHaveBeenCalledWith('Alerts off for this device', null, '', expect.objectContaining({ variant: 'success' }));
             expect(alertsPromptSnoozed(Date.now())).toBe(true);
             expect(within(card('Alerts')).getByTestId('alerts-device-state')).toHaveTextContent(/^Off$/);
             expect(document.activeElement).toBe(within(card('Alerts')).getByRole('button', { name: 'Turn on' }));
@@ -527,7 +527,7 @@ describe('Alerts on this device', () => {
             await press();
             expect(unsubscribe).toHaveBeenCalledTimes(1);
             expect(h.rpcAction.mock.calls.some(([a]) => a === 'user:remove_push_device')).toBe(false);
-            expect(h.addToast).toHaveBeenCalledWith('Alerts are off for this device', null, '', expect.objectContaining({ variant: 'success' }));
+            expect(h.addToast).toHaveBeenCalledWith('Alerts off for this device', null, '', expect.objectContaining({ variant: 'success' }));
         });
 
         it('a browser that would not unsubscribe says so, the row stays and it still reads On', async () => {
@@ -548,7 +548,7 @@ describe('Alerts on this device', () => {
         h.checkPushSubscription.mockResolvedValue(false);
         render(<SettingsTab />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Turn on' })); });
-        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('This device couldn’t be set up. Try again.');
+        expect(within(card('Alerts')).getByRole('alert')).toHaveTextContent('Couldn’t set up this device. Try again.');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -559,9 +559,9 @@ describe('Alerts on this device', () => {
         cleanup();
         h.currentUser = member({ permissions: ['user:receive:eam'] });
         render(<SettingsTab />);
-        expect(within(card('Alerts')).getByTestId('alerts-emergency')).toHaveTextContent('You receive these because of a permission you hold.');
+        expect(within(card('Alerts')).getByTestId('alerts-emergency')).toHaveTextContent('Sent to you because of a permission you hold.');
         // The tone ignores the app's volume, and the card says so.
-        expect(within(card('Alerts')).getByTestId('alerts-emergency')).toHaveTextContent('They ring at full volume and can’t be muted.');
+        expect(within(card('Alerts')).getByTestId('alerts-emergency')).toHaveTextContent('Play at full volume and can’t be muted.');
         cleanup();
         h.currentUser = member({ permissions: ['hr:view'] });
         render(<SettingsTab />);
@@ -581,7 +581,7 @@ describe('Sessions and Delete', () => {
     it('Sign out everywhere is the session logout (user:logout stamps every device)', () => {
         render(<SettingsTab />);
         const sessions = card('Sessions');
-        expect(sessions).toHaveTextContent('Ends every session on every device, this one included.');
+        expect(sessions).toHaveTextContent('Ends all sessions, including this one.');
         fireEvent.click(within(sessions).getByRole('button', { name: 'Sign out everywhere' }));
         expect(h.logout).toHaveBeenCalledTimes(1);
     });
@@ -590,7 +590,7 @@ describe('Sessions and Delete', () => {
         // The old page greyed this for the derived "Admin" tier; the server decides now.
         h.currentUser = member({ role: 'Admin', permissions: ['admin:access', 'admin:config:roles'] });
         render(<SettingsTab />);
-        const button = within(card('Delete your account')).getByRole('button', { name: 'Delete my account' });
+        const button = within(card('Delete account')).getByRole('button', { name: 'Delete my account' });
         expect(button).toBeEnabled();
         fireEvent.click(button);
         expect(h.openDeleteAccountModal).toHaveBeenCalledTimes(1);
@@ -603,19 +603,19 @@ describe('Discord roles (the Client’s card)', () => {
         h.syncCurrentUserRoles.mockResolvedValue({ success: true });
         render(<SettingsTab />);
         const roles = card('Discord roles');
-        await act(async () => { fireEvent.click(within(roles).getByRole('button', { name: 'Pull my roles' })); });
+        await act(async () => { fireEvent.click(within(roles).getByRole('button', { name: 'Sync roles' })); });
         expect(h.syncCurrentUserRoles).toHaveBeenCalledTimes(1);
         expect(h.addToast).toHaveBeenCalledWith('Roles pulled', null, '', expect.objectContaining({ variant: 'success' }));
-        expect(within(roles).getByRole('button', { name: 'Pull my roles' })).toBeDisabled();
-        expect(roles).toHaveTextContent('You can pull again in 60m 0s.');
+        expect(within(roles).getByRole('button', { name: 'Sync roles' })).toBeDisabled();
+        expect(roles).toHaveTextContent('Next sync in 60m 0s.');
     });
 
     it('the server’s cooldown is shown as the time left', async () => {
         h.currentUser = client();
         h.syncCurrentUserRoles.mockResolvedValue('SYNC_COOLDOWN:12');
         render(<SettingsTab />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pull my roles' })); });
-        expect(card('Discord roles')).toHaveTextContent('You can pull again in 12m 0s.');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sync roles' })); });
+        expect(card('Discord roles')).toHaveTextContent('Next sync in 12m 0s.');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -623,22 +623,22 @@ describe('Discord roles (the Client’s card)', () => {
         h.currentUser = client();
         h.syncCurrentUserRoles.mockResolvedValueOnce('SYNC_CAP_EXCEEDED');
         render(<SettingsTab />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pull my roles' })); });
-        expect(within(card('Discord roles')).getByRole('status')).toHaveTextContent('The org is at its member limit, so your role didn’t change.');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sync roles' })); });
+        expect(within(card('Discord roles')).getByRole('status')).toHaveTextContent('Role unchanged: the org is at its member limit.');
         expect(h.addToast).not.toHaveBeenCalled();
         cleanup();
         h.syncCurrentUserRoles.mockResolvedValueOnce('User not in Discord server');
         render(<SettingsTab />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pull my roles' })); });
-        expect(within(card('Discord roles')).getByRole('status')).toHaveTextContent('You’re not in the org’s Discord server.');
-        expect(within(card('Discord roles')).getByRole('button', { name: 'Pull my roles' })).toBeEnabled();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sync roles' })); });
+        expect(within(card('Discord roles')).getByRole('status')).toHaveTextContent('Not in the org’s Discord server.');
+        expect(within(card('Discord roles')).getByRole('button', { name: 'Sync roles' })).toBeEnabled();
     });
 });
 
 describe('the typed confirm (DeleteAccountModal)', () => {
     const renderModal = (onClose = vi.fn()) => {
         render(<DeleteAccountModal isOpen onClose={onClose} />);
-        return { onClose, dialog: screen.getByRole('dialog', { name: 'Delete your account' }) };
+        return { onClose, dialog: screen.getByRole('dialog', { name: 'Delete account' }) };
     };
     const typeWord = (value: string) => fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), { target: { value } });
     const deleteButton = () => screen.getByRole('button', { name: 'Delete my account' });
@@ -646,9 +646,9 @@ describe('the typed confirm (DeleteAccountModal)', () => {
     it('says what deleting does, for a member: the RSI handle goes too', () => {
         renderModal();
         expect(screen.getByTestId('delete-account-words').textContent).toBe(
-            'Your name, RSI handle, picture and profile are removed and you leave every roster.'
-            + 'The org keeps its records of what you did.'
-            + 'If you sign in again, you come back as a client with your records. Your rank, unit, positions and clearance do not come back, and your profile and RSI handle start empty.',
+            'Removes your name, RSI handle, picture and profile, and takes you off every roster.'
+            + 'The org keeps its records of your activity.'
+            + 'Signing in again restores your records, as a client. Your rank, unit, positions, clearance, profile and RSI handle are not restored.',
         );
         expect(screen.queryByText(/anonymi[sz]e|reputation|Permanent/i)).toBeNull();
     });
@@ -657,7 +657,7 @@ describe('the typed confirm (DeleteAccountModal)', () => {
         h.currentUser = client();
         renderModal();
         const words = screen.getByTestId('delete-account-words').textContent ?? '';
-        expect(words).toBe('Your name, RSI handle and picture are removed.The org keeps its records of your requests.If you sign in again, your account comes back with its records. Your RSI handle starts empty.');
+        expect(words).toBe('Removes your name, RSI handle and picture.The org keeps its records of your requests.Signing in again restores your account and its records, without your RSI handle.');
     });
 
     it('the button waits for the exact word', () => {
@@ -694,9 +694,9 @@ describe('the typed confirm (DeleteAccountModal)', () => {
         typeWord('DELETE');
         await act(async () => { fireEvent.click(deleteButton()); });
         const refusal = screen.getByTestId('delete-account-refusal');
-        expect(refusal).toHaveTextContent('Your account wasn’t deleted.');
+        expect(refusal).toHaveTextContent('Account not deleted.');
         expect(refusal).not.toHaveTextContent('manage roles');
-        expect(screen.getByRole('dialog', { name: 'Delete your account' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Delete account' })).toBeInTheDocument();
         expect(screen.getByLabelText('Type DELETE to confirm')).toHaveValue('DELETE');
     });
 
@@ -705,7 +705,7 @@ describe('the typed confirm (DeleteAccountModal)', () => {
         renderModal();
         typeWord('DELETE');
         await act(async () => { fireEvent.click(deleteButton()); });
-        expect(screen.getByTestId('delete-account-refusal')).toHaveTextContent('Your account wasn’t deleted.');
+        expect(screen.getByTestId('delete-account-refusal')).toHaveTextContent('Account not deleted.');
         expect(screen.getByTestId('delete-account-refusal')).not.toHaveTextContent('manage roles');
     });
 
@@ -740,8 +740,8 @@ describe('the roles warning: the last person who can manage roles may leave, war
         await settle();
         const banner = warning();
         expect(banner).not.toBeNull();
-        expect(banner).toHaveTextContent('You’re the last person with the Admin role.');
-        expect(banner).toHaveTextContent('After you leave, nobody can give anyone that access from inside the app. Give it to someone else first.');
+        expect(banner).toHaveTextContent('You are the last person with the Admin role.');
+        expect(banner).toHaveTextContent('After you leave, no one can assign that access in the app. Assign it to someone else first.');
         expect(within(banner as HTMLElement).queryByRole('link')).toBeNull();
         // Above the typed field, and nothing typed yet.
         const field = screen.getByLabelText('Type DELETE to confirm');
@@ -758,8 +758,8 @@ describe('the roles warning: the last person who can manage roles may leave, war
         h.checkDeleteSelf.mockResolvedValue({ rolesAdmin: 'unknown' });
         render(<DeleteAccountModal isOpen onClose={vi.fn()} />);
         await settle();
-        expect(warning()).toHaveTextContent('We couldn’t check whether anyone else can manage roles.');
-        expect(warning()).toHaveTextContent('If nobody can after you leave, it cannot be put right from inside the app. Make sure someone else has that access first.');
+        expect(warning()).toHaveTextContent('Couldn’t check whether anyone else can manage roles.');
+        expect(warning()).toHaveTextContent('If no one can, that access is lost when you leave. Assign it to someone else first.');
         typeWord('DELETE');
         expect(deleteButton()).toBeEnabled();
     });
@@ -774,7 +774,7 @@ describe('the roles warning: the last person who can manage roles may leave, war
         arrange();
         render(<DeleteAccountModal isOpen onClose={vi.fn()} />);
         await settle();
-        expect(warning()).toHaveTextContent('We couldn’t check whether anyone else can manage roles.');
+        expect(warning()).toHaveTextContent('Couldn’t check whether anyone else can manage roles.');
         typeWord('DELETE');
         expect(deleteButton()).toBeEnabled();
     });
@@ -800,7 +800,7 @@ describe('the roles warning: the last person who can manage roles may leave, war
         expect(h.deleteCurrentUser).not.toHaveBeenCalled();
         await act(async () => { answer({ rolesAdmin: 'last' }); });
         await settle();
-        expect(warning()).toHaveTextContent('You’re the last person with the Admin role.');
+        expect(warning()).toHaveTextContent('You are the last person with the Admin role.');
         expect(deleteButton()).toBeEnabled();
     });
 
@@ -813,7 +813,7 @@ describe('the roles warning: the last person who can manage roles may leave, war
         expect(deleteButton()).toBeDisabled();
         expect(warning()).toBeNull();
         await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-        expect(warning()).toHaveTextContent('We couldn’t check whether anyone else can manage roles.');
+        expect(warning()).toHaveTextContent('Couldn’t check whether anyone else can manage roles.');
         expect(deleteButton()).toBeEnabled();
         expect(DeleteAccountModalModule.ROLES_CHECK_WAIT_MS).toBe(8_000);
     });

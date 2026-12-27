@@ -17,7 +17,7 @@ const FOCUS = 'outline-hidden focus-visible:outline-solid focus-visible:outline-
 const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 /** The words under every card: what "live" means here (1q). */
-export const READING_CARD_NOT_COPIED = 'Not copied. The title, status and reading time are read live, so a page renamed or flagged since shows here as it is now.';
+export const READING_CARD_NOT_COPIED = 'Title, status and reading time update with the page.';
 
 export function WikiReadingCard({ attrs }: { attrs: Record<string, unknown> | null | undefined }) {
     const { openPage, pageHref } = use(WikiReaderEnvContext);
@@ -34,7 +34,7 @@ export function WikiReadingCard({ attrs }: { attrs: Record<string, unknown> | nu
                 <i className="fa-solid fa-book-open text-[10px] text-accent" aria-hidden="true" />
                 {/* Not an h3 or a p: the body's own heading and paragraph rules (index.css .wiki-editor-content) would restyle it. */}
                 <div role="heading" aria-level={3} className="m-0 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Required reading</div>
-                <span className="ml-auto font-mono text-[9.5px] uppercase tracking-[0.12em] text-dim">Live from the wiki</span>
+                <span className="ml-auto font-mono text-[9.5px] uppercase tracking-[0.12em] text-dim">Live</span>
             </header>
             {s.shape === 'live' && facts ? (
                 <div className="flex items-center gap-3 px-3.5 py-3">

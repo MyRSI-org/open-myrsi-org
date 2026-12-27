@@ -122,9 +122,9 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
 
     const qtyNum = initialQty.trim() ? parseInt(initialQty, 10) : 0;
     let validationError: string | null = null;
-    if (!selectedCommodity) validationError = 'Pick a commodity.';
-    else if (!locationId) validationError = 'Pick a place.';
-    else if (initialQty.trim() && (!Number.isFinite(qtyNum) || qtyNum < 0)) validationError = 'Initial quantity must be zero or positive.';
+    if (!selectedCommodity) validationError = 'Select a commodity.';
+    else if (!locationId) validationError = 'Select a place.';
+    else if (initialQty.trim() && (!Number.isFinite(qtyNum) || qtyNum < 0)) validationError = 'Quantity must be 0 or more.';
 
     const handleSubmit = async () => {
         if (validationError || !selectedCommodity) return;
@@ -144,7 +144,7 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
             if (qtyNum > 0 && tried && tried.id === stock?.id && tried.before !== stock.quantityOnHand) {
                 // Moved since the try that got no answer: never added a second time.
                 addToast(`That line now holds ${Number(stock.quantityOnHand).toLocaleString('en-GB')}`, null, '', {
-                    variant: 'warning', description: `Your first try may have gone through, so nothing more was added. Check the line.${noteLost ? ' Your note was not saved.' : ''}`,
+                    variant: 'warning', description: `An earlier attempt may have succeeded, so nothing was added. Check the line.${noteLost ? ' Your note was not saved.' : ''}`,
                 });
                 onSubmitted();
                 onClose();
@@ -157,10 +157,10 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
                     : { stockId: stock.id, delta: qtyNum, reason: 'initial', notes: 'Initial stock seed' });
             }
             if (stock?.consolidated) {
-                addToast(qtyNum > 0 ? 'Added to the line already there' : 'That line is already there', null, '', {
+                addToast(qtyNum > 0 ? 'Added to existing line' : 'Line already exists', null, '', {
                     variant: qtyNum > 0 && !noteLost ? 'success' : 'warning',
                     description: [
-                        qtyNum > 0 ? null : 'This place already keeps that commodity. Nothing was added.',
+                        qtyNum > 0 ? null : 'This commodity is already stocked here. Nothing was added.',
                         noteLost ? 'Your note was not saved.' : null,
                     ].filter(Boolean).join(' ') || undefined,
                 });
@@ -172,7 +172,7 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
             onSubmitted();
             onClose();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not create the stock. Try again.'));
+            setRefusal(refusalWords(err, 'Stock not created. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -189,7 +189,7 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
             dirty={dirty}
             confirmDiscard={confirmDiscard}
             refusal={refusal}
-            eyebrow="New stock row"
+            eyebrow="New stock line"
             title="Add stock at a place"
             footer={(
                 <>
@@ -211,10 +211,10 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
                         onChange={setSelectedCommodity}
                         initialScope="both"
                         showScopeToggle
-                        placeholder="Search the org's and the game's commodities"
-                        helpText="Your org's commodities show first; type to search the game's too. A commodity of the game you pick joins your catalogue."
+                        placeholder="Search org and game commodities"
+                        helpText="Selecting a game commodity adds it to the org catalogue."
                         defaultItems={customCatalogDefaults}
-                        defaultItemsLabel="Your org commodities"
+                        defaultItemsLabel="Org commodities"
                         openOnFocus={false}
                     />
                 </Field>
@@ -222,10 +222,10 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
                 <Field
                     label="Quality label"
                     hint={qualityLocked
-                        ? 'Set by this commodity in the catalogue. Change it with Edit commodity on the stock card.'
+                        ? 'Set in the catalogue.'
                         : selectedCommodity
                             ? 'Free text. Use the banding your org uses.'
-                            : 'Pick a commodity first to set its quality.'}
+                            : 'Select a commodity first.'}
                 >
                     <TextInput
                         list="wh-stock-quality-suggestions"
@@ -253,7 +253,7 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
                 </Field>
                 {locationsFailed ? (
                     <div role="alert" className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-risk">
-                        <span>Places didn't load.</span>
+                        <span>Couldn't load places</span>
                         {onRetryLocations && (
                             <ActionButton size="sm" variant="link" onClick={() => { void retryLocations(); }} disabled={retryingLocations}>
                                 {retryingLocations ? 'Loading…' : 'Try again'}
@@ -261,10 +261,10 @@ export default function WhStockCreateDialog({ isOpen, locations: allLocations, c
                         )}
                     </div>
                 ) : canViewPlaces && !locationsLoading && locations.length === 0 && (
-                    <p className="-mt-2 text-[12px] text-warn">No places yet. Add one in Logistics › Places.</p>
+                    <p className="-mt-2 text-[12px] text-warn">No places. Add one in Logistics › Places.</p>
                 )}
 
-                <Field label="Initial quantity" hint="Recorded as an initial movement.">
+                <Field label="Initial quantity">
                     <TextInput
                         type="number"
                         min={0}

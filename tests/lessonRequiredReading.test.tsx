@@ -102,7 +102,7 @@ describe('Add required reading: pages alone, from the author\'s own tree', () =>
         expect(h.targets).not.toHaveBeenCalled();
         expect(p.textContent).not.toMatch(/Rescue casualty reports|Rescue Wing|Create "/);
         fireEvent.change(within(p).getByRole('combobox'), { target: { value: 'zzz' } });
-        expect(within(p).getByText('No page you can read matches.')).toBeInTheDocument();
+        expect(within(p).getByText('No results')).toBeInTheDocument();
     });
 
     it('a pick puts a reading card at the top of the body, naming the page and no nid; the text stays', async () => {
@@ -122,8 +122,8 @@ describe('Add required reading: pages alone, from the author\'s own tree', () =>
         await mount();
         expect(h.refreshWiki).toHaveBeenCalledTimes(1);
         const p = await openReading();
-        expect(within(p).getByText('The page list is unavailable.')).toBeInTheDocument();
-        expect(within(p).queryByText('No page you can read matches.')).toBeNull();
+        expect(within(p).getByText("Couldn't load pages")).toBeInTheDocument();
+        expect(within(p).queryByText('No results')).toBeNull();
         fireEvent.click(within(p).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(h.refreshWiki).toHaveBeenCalledTimes(2));
     });
@@ -144,7 +144,7 @@ describe('the warning line: a count, never a block, never a guessed 0', () => {
         h.check.mockResolvedValue({ wikiReadingCheck: { enrolled: 34, cannotRead: 0 } });
         await mount();
         await addReading('Rescue loadout');
-        expect(await screen.findByText('All 34 enrolled students can read this page.')).toBeInTheDocument();
+        expect(await screen.findByText('All 34 enrolled learners can read this page.')).toBeInTheDocument();
     });
 
     // Sweep: the count leaves out Clients and members gone, so a 0 names who was counted, never "No one is enrolled".
@@ -152,7 +152,7 @@ describe('the warning line: a count, never a block, never a guessed 0', () => {
         h.check.mockResolvedValue({ wikiReadingCheck: { enrolled: 0, cannotRead: 0 } });
         await mount();
         await addReading('Rescue loadout');
-        expect(await screen.findByText('No current member is enrolled on this course.')).toBeInTheDocument();
+        expect(await screen.findByText('No learners enrolled.')).toBeInTheDocument();
         expect(screen.queryByText(/No one is enrolled/)).toBeNull();
     });
 
@@ -160,11 +160,11 @@ describe('the warning line: a count, never a block, never a guessed 0', () => {
         h.check.mockRejectedValueOnce(new Error('down'));
         await mount();
         await addReading('Rescue loadout');
-        expect(await screen.findByText('Who on the course can read it is unavailable.')).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't check learner access.")).toBeInTheDocument();
         expect(checkLines()[0].textContent).not.toMatch(/\b0\b/);
         h.check.mockResolvedValueOnce({ wikiReadingCheck: { enrolled: null, cannotRead: null, reason: 'cut' } });
         fireEvent.click(within(checkLines()[0]).getByRole('button', { name: 'Try again' }));
-        expect(await screen.findByText("Couldn't count every enrolled student.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't count all enrolled learners.")).toBeInTheDocument();
         expect(checkLines()[0].textContent).not.toMatch(/\b0\b/);
     });
 
@@ -172,7 +172,7 @@ describe('the warning line: a count, never a block, never a guessed 0', () => {
         h.check.mockResolvedValue({ wikiReadingCheck: { enrolled: 3, cannotRead: 9 } });
         await mount();
         await addReading('Rescue loadout');
-        expect(await screen.findByText('Who on the course can read it is unavailable.')).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't check learner access.")).toBeInTheDocument();
     });
 
     it('the one 404 says nothing; the line goes when its card is taken out', async () => {

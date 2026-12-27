@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import apiService from '../../../../services/apiService';
 import { GOVERNMENT_UPDATE_EVENT, type GovernmentUpdateDetail } from '../../../../lib/governmentRealtime';
 import { createHandover } from '../../../../lib/handover';
+import { readOrder } from '../../../../lib/readRetry';
 
 /**
  *   loading nothing has landed yet; gone the server's ONE 404 (missing, another org's, or never there): the page leaves
@@ -53,11 +54,20 @@ export function primeGovRead(subset: string, started?: Promise<unknown>): () => 
     return drop;
 }
 
+/** The mark taken just before each answer's read went out (lib/readRetry.ts `readOrder`), by the answer. */
+const begunOf = new WeakMap<object, number>();
+/** When the read that answered `data` began, for a page that draws its own saves over it; 0 for one started elsewhere. */
+export const govReadBegun = (data: unknown): number => (typeof data === 'object' && data !== null ? begunOf.get(data) ?? 0 : 0);
+
 /** One read, as the state it lands (never throws). `started`: the same read, already sent (a primed one). */
 export async function fetchGovRead<T>(subset: string, land: (raw: unknown) => T | null, started?: Promise<unknown>): Promise<GovReadState<T>> {
     try {
+        // A read started elsewhere has no mark of its own.
+        const begun = started ? undefined : readOrder();
         const landed = land(await (started ?? apiService.getStateSubset(subset)));
-        return landed === null ? { status: 'error' } : { status: 'ok', data: landed };
+        if (landed === null) return { status: 'error' };
+        if (begun !== undefined && typeof landed === 'object') begunOf.set(landed, begun);
+        return { status: 'ok', data: landed };
     } catch (err) {
         return statusOf(err) === 404 ? { status: 'gone' } : { status: 'error' };
     }

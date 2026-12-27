@@ -47,7 +47,7 @@ async function group(kind: SearchKind, term: string, opts: { ended?: boolean; vi
 const ids = (g: { hits: Array<{ id: string }> }) => g.hits.map((x) => x.id).sort();
 
 describe('standing orders', () => {
-    it('in force by default; "Show ended orders too" brings the revoked and the expired; another member\'s draft never', async () => {
+    it('in force by default; "Include ended orders" brings the revoked and the expired; another member\'s draft never', async () => {
         expect(ids(await group('order', TERM))).toEqual([uuid(601)]);
         expect(ids(await group('order', TERM, { ended: true }))).toEqual([uuid(601), uuid(602), uuid(603)].sort());
     });

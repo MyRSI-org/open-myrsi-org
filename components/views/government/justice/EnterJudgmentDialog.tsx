@@ -23,13 +23,13 @@ import {
  * Enter judgment, opened from the case record by its live bench only (the record's `may.enterJudgment`; the server checks
  * the bench again, recusal included, at every read and act). A page of the case with its own address with its commit band
  * at the foot: the finding as a Segmented (Not proven · Proven · Proven, no sanction) with the "no sanction" sentence (an
- * appeal first says whether it upholds or replaces); Proven draws the kit SanctionList in two columns, "The app does
- * these" and "These are recommendations", with only what `gov:preview_judgment` offers (no fine while Finances is off, its
- * accounts listed; a suspension only for a module that is on); each chosen line says what it will do in the SERVER's words
- * before the click; the judgment text in the serif (required); the band says what the app will do and what goes to which
- * desk. A Court enters in one act. A Tribunal's judge signs: two signatures on the same text enter it; the others read the
- * draft and Sign or Dissent, and a new version voids every signature on the old one (said before saving it). Every refusal
- * is the server's own words. The page decides nothing.
+ * appeal first says whether it upholds or replaces); Proven draws the kit SanctionList in two columns, "Automatic" and
+ * "These are recommendations", with only what `gov:preview_judgment` offers (no fine while Finances is off, its accounts
+ * listed; a suspension only for a module that is on); each chosen line says what it will do in the SERVER's words before
+ * the click; the judgment text in the serif (required); the band says what the app will do and what goes to which desk. A
+ * Court enters in one act. A Tribunal's judge signs: two signatures on the same text enter it; the others read the draft
+ * and Sign or Dissent, and a new version voids every signature on the old one (said before saving it). Every refusal is
+ * the server's own words. The page decides nothing.
  */
 
 export interface EnterJudgmentDialogProps {
@@ -51,7 +51,7 @@ type PreviewState =
     | { key: string; status: 'refused'; words: string };
 
 const PREVIEW_DELAY_MS = 250;
-const UNREAD = "Couldn't read what this judgment would do. Try again.";
+const UNREAD = "Couldn't load the judgment's effects. Try again.";
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error && err.message ? err.message : fallback);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const count = (n: number, max: number) => <span className="font-mono text-[11px] text-faint">{`${n} / ${max}`}</span>;
@@ -77,9 +77,9 @@ function LinesSaid({ lines, testId }: { lines: readonly PreviewLine[]; testId: s
     const grid = (
         <div className="grid min-w-0 gap-x-6 gap-y-2 md:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1">
-                <MonoLabel as="h4" size="xs" tone="ok" weight="bold">The app will do</MonoLabel>
+                <MonoLabel as="h4" size="xs" tone="ok" weight="bold">Automatic</MonoLabel>
                 {now.length === 0
-                    ? <p className="text-[12.5px] text-dim">Nothing.</p>
+                    ? <p className="text-[12.5px] text-dim">None</p>
                     : (
                         <ul className="flex flex-col gap-0.5">
                             {keyed(now).map(({ l, key }) => <li key={key} className="text-[12.5px] leading-snug text-ink-2" data-said-line={l.kind}><span className="font-semibold text-ink">{labelOf(l.kind)}</span>{`: ${l.words}.`}</li>)}
@@ -87,9 +87,9 @@ function LinesSaid({ lines, testId }: { lines: readonly PreviewLine[]; testId: s
                     )}
             </div>
             <div className="flex min-w-0 flex-col gap-1">
-                <MonoLabel as="h4" size="xs" tone="warn" weight="bold">Goes to a desk</MonoLabel>
+                <MonoLabel as="h4" size="xs" tone="warn" weight="bold">Pending action</MonoLabel>
                 {desks.length === 0
-                    ? <p className="text-[12.5px] text-dim">Nothing.</p>
+                    ? <p className="text-[12.5px] text-dim">None</p>
                     : (
                         <ul className="flex flex-col gap-0.5">
                             {keyed(desks).map(({ l, key }) => (
@@ -103,7 +103,7 @@ function LinesSaid({ lines, testId }: { lines: readonly PreviewLine[]; testId: s
         </div>
     );
     // Under md the band folds to one line (the sheet stays the form's), the lines a tap away; from md they are drawn.
-    const said = `The app will do ${now.length === 0 ? 'nothing' : now.length === 1 ? '1 thing' : `${now.length} things`}. ${desks.length === 0 ? 'Nothing goes' : desks.length === 1 ? '1 goes' : `${desks.length} go`} to a desk.`;
+    const said = `Automatic: ${now.length} · Pending action: ${desks.length}`;
     return (
         <>
             <details className="md:hidden" data-testid={`${testId}-phone`}>
@@ -279,7 +279,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
         const kept = !unticked.has(r.sanctionId);
         return {
             key: r.sanctionId, kind: r.kind, split: base?.split ?? 'applies', label: labelOf(r.kind), icon: base?.icon,
-            consequence: kept ? 'Stays as People Ops decided.' : `${saidOf(r.kind)?.words ?? 'Undone by this judgment'}.`,
+            consequence: kept ? 'Kept.' : `${saidOf(r.kind)?.words ?? 'Reversed by this judgment'}.`,
         };
     });
 
@@ -287,7 +287,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
     const trimmed = body.trim();
     const ready = complete && trimmed.length > 0 && current.status === 'ok' && !busy;
     const dirty = !reviewing && (body !== '' || finding !== null || outcome !== null) && !busy;
-    const askDiscard = useCallback(() => confirm({ title: 'Discard this judgment?', message: 'What you wrote is not kept.', confirmText: 'Discard' }), [confirm]);
+    const askDiscard = useCallback(() => confirm({ title: 'Discard judgment?', message: 'Your text will be lost.', confirmText: 'Discard' }), [confirm]);
     const leave = useLeaveForm(dirty, askDiscard, onClose);
     const voids = draft ? draft.signed.length + draft.dissented.length : 0;
     // A draft line a switch has turned off since it was drafted (a fine, a suspension): the server refuses a sign of that
@@ -301,7 +301,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
             done(await act());
             onDone();
         } catch (err) {
-            setRefusal(messageOf(err, "That wasn't done. Try again."));
+            setRefusal(messageOf(err, "Not saved. Try again."));
             setNonce((n) => n + 1);
         } finally {
             setBusy(false);
@@ -311,7 +311,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
         const entered = isObj(answer) && answer.entered === true;
         addToast(entered ? `${caseTitle(c.ref)}: judgment entered` : 'Signed', <i className="fa-solid fa-gavel" />, '', {
             variant: 'success',
-            description: entered ? 'What it does is carried out now, and the rest is on its desks.' : 'It takes effect once another judge signs the same text.',
+            description: entered ? 'Automatic actions are applied. The rest are assigned.' : 'Takes effect when another judge signs the same text.',
         });
     };
     const enter = () => {
@@ -325,7 +325,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
     const sendDissent = () => {
         if (!draft || busy || dissent.trim() === '') return;
         void run(() => rpcAction('gov:dissent_judgment', { caseId: c.id, version: draft.version, text: dissent.trim() }), () => {
-            addToast('Dissent recorded', <i className="fa-solid fa-gavel" />, '', { variant: 'success', description: 'It is published with the judgment.' });
+            addToast('Dissent recorded', <i className="fa-solid fa-gavel" />, '', { variant: 'success', description: 'Published with the judgment.' });
         });
     };
     const newVersion = () => {
@@ -346,12 +346,12 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                 {!firstRead && reviewing && blocked && <p role="alert" className="text-[12.5px] leading-snug text-risk" data-testid="judgment-draft-refused">{blocked}</p>}
                 {!firstRead && reviewing && draft && <LinesSaid lines={draft.lines.filter((l) => l.refused === undefined)} testId="judgment-summary" />}
                 {!firstRead && !reviewing && current.status === 'ok' && (complete || current.view.lines.length > 0) && <LinesSaid lines={current.view.lines} testId="judgment-summary" />}
-                {!firstRead && !reviewing && current.status === 'loading' && <BlockSkeleton rows={2} label="Checking what this judgment does" delay={SKELETON_DELAY_MS} />}
+                {!firstRead && !reviewing && current.status === 'loading' && <BlockSkeleton rows={2} label="Loading effects" delay={SKELETON_DELAY_MS} />}
                 {!firstRead && !reviewing && current.status === 'refused' && !refusal && <p role="alert" className="text-[12.5px] leading-snug text-risk" data-testid="judgment-preview-refusal">{current.words}</p>}
                 {!firstRead && tribunal && (
                     <p className="text-[12px] leading-snug text-mute" data-testid="judgment-signing">
-                        {`It takes effect once ${SIGNATURES_TO_ENTER.tribunal} of the three judges have signed the same text.`}
-                        {composing && draft && voids > 0 ? ` A new version voids the ${voids} ${voids === 1 ? 'signature' : 'signatures'} on version ${draft.version}.` : ''}
+                        {`Takes effect when ${SIGNATURES_TO_ENTER.tribunal} of the 3 judges have signed the same text.`}
+                        {composing && draft && voids > 0 ? ` ${voids} ${voids === 1 ? 'signature' : 'signatures'} on version ${draft.version} will be voided.` : ''}
                     </p>
                 )}
             </div>
@@ -359,12 +359,12 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                 {firstRead || (reviewing && mine) ? <ActionButton variant="ghost" onClick={() => { void leave(); }}>Close</ActionButton> : null}
                 {!firstRead && reviewing && !mine && !dissenting && (
                     <>
-                        <ActionButton variant={blocked ? 'primary' : 'ghost'} onClick={newVersion} data-testid="judgment-new-version">Write a new version</ActionButton>
+                        <ActionButton variant={blocked ? 'primary' : 'ghost'} onClick={newVersion} data-testid="judgment-new-version">New version</ActionButton>
                         <ActionButton variant="ghost" onClick={() => setDissenting(true)} data-testid="judgment-dissent-open">Dissent</ActionButton>
                         {!blocked && <ActionButton variant="primary" loading={busy} onClick={sign} data-testid="judgment-sign">Sign</ActionButton>}
                     </>
                 )}
-                {!firstRead && reviewing && mine && <ActionButton variant="primary" onClick={newVersion} data-testid="judgment-new-version">Write a new version</ActionButton>}
+                {!firstRead && reviewing && mine && <ActionButton variant="primary" onClick={newVersion} data-testid="judgment-new-version">New version</ActionButton>}
                 {!firstRead && reviewing && dissenting && (
                     <>
                         <ActionButton variant="ghost" onClick={() => setDissenting(false)}>Back</ActionButton>
@@ -375,7 +375,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                     <>
                         <ActionButton variant="ghost" onClick={() => { void leave(); }} data-testid="judgment-cancel">Cancel</ActionButton>
                         <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="judgment-enter">
-                            {tribunal ? (draft ? 'Sign the new version' : 'Sign') : 'Enter judgment'}
+                            {tribunal ? (draft ? 'Sign new version' : 'Sign') : 'Enter judgment'}
                         </ActionButton>
                     </>
                 )}
@@ -390,13 +390,13 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
             bodyClassName={bodyClassName}
             eyebrow={caseTitle(c.ref)}
             title="Enter judgment"
-            consequence="Once entered it stands. Only an appeal can replace it, and the first is never deleted."
+            consequence="Final once entered. Only an appeal can replace it."
             leave={leave}
             onSubmit={() => { enter(); }}
             footer={band}
             data-testid="enter-judgment"
         >
-            {firstRead && current.status !== 'refused' && <BlockSkeleton rows={5} label="Reading the case" />}
+            {firstRead && current.status !== 'refused' && <BlockSkeleton rows={5} label="Loading case" />}
             {firstRead && current.status === 'refused' && (
                 <Banner tone="risk" variant="boxed" title={current.words} data-testid="judgment-unavailable" />
             )}
@@ -404,7 +404,7 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
             {!firstRead && reviewing && draft && (
                 <div className="flex flex-col gap-4" data-testid="judgment-draft">
                     <div className="flex flex-wrap items-center gap-2">
-                        <MonoLabel as="h3" size="xs" tone="accent" weight="bold">{`The draft · version ${draft.version}`}</MonoLabel>
+                        <MonoLabel as="h3" size="xs" tone="accent" weight="bold">{`Draft · version ${draft.version}`}</MonoLabel>
                         <Chip tone="neutral" size="sm">{FINDING_WORDS[draft.finding]}</Chip>
                         {draft.appealOutcome && <Chip tone="neutral" size="sm">{draft.appealOutcome === 'upheld' ? 'Upholds the judgment' : 'Replaces the judgment'}</Chip>}
                     </div>
@@ -412,11 +412,11 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                         <p className="whitespace-pre-wrap break-words font-serif text-[16px] leading-[1.65] text-ink" data-testid="judgment-draft-text">{draft.body}</p>
                     </div>
                     <p className="text-[12.5px] text-ink-2" data-testid="judgment-draft-signatures">
-                        {draft.signed.length > 0 ? `Signed by ${namesOf(draft.signed, record, meId)}.` : 'Nobody has signed it yet.'}
+                        {draft.signed.length > 0 ? `Signed by ${namesOf(draft.signed, record, meId)}.` : 'No signatures'}
                         {draft.dissented.length > 0 ? ` Dissent from ${namesOf(draft.dissented, record, meId)}.` : ''}
                     </p>
                     {dissenting && (
-                        <Field label="Your dissent" required hint="Published with the judgment, under your name." aside={count(dissent.length, DISSENT_MAX)}>
+                        <Field label="Dissent" required hint="Published with the judgment under your name." aside={count(dissent.length, DISSENT_MAX)}>
                             <TextArea rows={5} value={dissent} maxLength={DISSENT_MAX} onChange={(e) => setDissent(e.target.value)} className="font-serif text-[15px] leading-[1.6]" data-capture="classified" data-testid="judgment-dissent-text" />
                         </Field>
                     )}
@@ -445,13 +445,13 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                             courtLines={courtLines}
                             chosen={chosen}
                             onToggle={(k, next) => setChosen((s) => { const n = new Set(s); if (next) n.add(k); else n.delete(k); return n; })}
-                            label="What follows from the finding"
-                            appliesTitle="The app does these"
-                            recommendsTitle="These are recommendations"
+                            label="Sanctions"
+                            appliesTitle="Automatic"
+                            recommendsTitle="Recommendations"
                         />
                     )}
                     {findingShown && finding === 'proven' && !isDispute && seatPick && seats === 'unread' && (
-                        <p className="text-[12px] text-mute" data-testid="judgment-seats-unread">{"Their seats couldn't be read, so removal from an office isn't offered here."}</p>
+                        <p className="text-[12px] text-mute" data-testid="judgment-seats-unread">{"Couldn't load their seats. Removal from office is unavailable."}</p>
                     )}
                     {finding === 'proven' && isDispute && peopleOpsLines.length > 0 && (
                         <SanctionList
@@ -459,15 +459,15 @@ export default function EnterJudgmentDialog({ record, meId, onClose, onDone, cru
                             chosen={new Set(peopleOpsLines.filter((l) => !unticked.has(l.key)).map((l) => l.key))}
                             onToggle={(k, keep) => setUnticked((s) => { const n = new Set(s); if (keep) n.delete(k); else n.add(k); return n; })}
                             label="People Ops' sanctions"
-                            appliesTitle="People Ops applied these"
-                            recommendsTitle="People Ops recommended these"
+                            appliesTitle="Applied by People Ops"
+                            recommendsTitle="Recommended by People Ops"
                             recommendsNote={null}
                         />
                     )}
                     <Field
-                        label="The judgment"
+                        label="Judgment"
                         required
-                        hint={composing && draft ? 'The new version. Each judge signs this text again.' : 'Published as written, under the names of those who sign it.'}
+                        hint={composing && draft ? 'Every judge must sign the new version.' : 'Published under the names of those who sign it.'}
                         aside={count(body.length, JUDGMENT_BODY_MAX)}
                     >
                         <TextArea

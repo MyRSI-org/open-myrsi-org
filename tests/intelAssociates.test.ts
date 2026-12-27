@@ -21,6 +21,7 @@ vi.mock('../lib/db/common', async (importOriginal) => {
 
 import { clearedAffiliationsOf, readSubjectAssociates } from '../lib/db/intel/reads/associates';
 import * as sight from '../lib/db/alliances/reads/intelSight';
+import { readBlockedSources } from '../lib/db/intel/reads/common';
 import { intelReaderOf } from '../lib/intelReader';
 import { decodeAssociatesCursor, encodeAssociatesCursor } from '../lib/intelReads';
 import { makeIntelReadsFake, subject, record, standing, user, ORG, OTHER_ORG, NOW, type Row } from './fixtures/intelReadsFake';
@@ -401,6 +402,24 @@ describe('the moved Alliances readers', () => {
 
     it('the old path still answers both by name', () => {
         expect(sight.flyingForSubjects).toBeTypeOf('function');
+    });
+
+    it('asks about orgs with long names in reads no address is too short for, and places each', async () => {
+        const orgs = Array.from({ length: 25 }, (_, i) => ({ orgId: `o${i}`, name: `${'\u00E9'.repeat(76)} ${i}`, code: '' }));
+        const people = [0, 12, 24].map((i) => ({ i, who: subject({ handle: `P${i}`, handle_key: `p${i}` }) }));
+        install({ intel_subjects: people.map((p) => p.who), intel_reports: people.map((p) => record(p.who.id as string, { affiliated_org: orgs[p.i].name })) });
+        const ors: string[] = [];
+        const fake = h.fake as NonNullable<typeof h.fake>;
+        h.fake = { ...fake, from: (t: string) => {
+            const b = fake.from(t) as { or: (tree: string) => unknown };
+            const or = b.or.bind(b);
+            b.or = (tree) => { ors.push(tree); return or(tree); };
+            return b;
+        } };
+        const found = await sight.flyingForSubjects(ORG, reader(), await readBlockedSources(ORG), orgs);
+        expect(found).toEqual(new Map(people.map((p) => [`o${p.i}`, [p.who.id]])));
+        expect(ors.length).toBeGreaterThan(1);
+        expect(Math.max(...ors.map((o) => encodeURIComponent(o).length))).toBeLessThan(8_000);
         expect(sight.clearedAffiliationsOf).toBe(clearedAffiliationsOf);
     });
 });

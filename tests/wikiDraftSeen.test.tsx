@@ -85,7 +85,7 @@ async function openThenBSaves(declassify: boolean) {
     await act(async () => { fireEvent.click(screen.getByText('Save')); });
     await screen.findByRole('dialog');
     expect(pageText(row().content).excerpt).toBe(theirs);
-    await act(async () => { fireEvent.click(screen.getByText('Keep mine as a draft')); });
+    await act(async () => { fireEvent.click(screen.getByText('Save as draft')); });
     await waitFor(() => expect(h.world.tables.wiki_page_drafts?.length ?? 0).toBe(1));
     const draftBase = String(h.world.tables.wiki_page_drafts![0].base_updated_at);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }));
@@ -96,7 +96,7 @@ async function openThenBSaves(declassify: boolean) {
         r.rerender(view(tree()));
         fireEvent.click(await screen.findByText('Edit'));
         await screen.findByText(theirs);
-        fireEvent.click(await screen.findByText('Open it'));
+        fireEvent.click(await screen.findByText('Open draft'));
         await screen.findByText(MINE);
         await act(async () => { fireEvent.click(screen.getByText('Save')); });
         return screen.findByRole('dialog');
@@ -114,7 +114,7 @@ describe('an opened draft saves against its own version and classification', () 
     it('kept from a reclassified conflict: refused as reclassified, and the level-1 words never reach the page at 0', async () => {
         const w = await openThenBSaves(true);
         const dialog = await w.reopenDraftAndSave();
-        expect(dialog).toHaveTextContent("This page's classification changed while you were editing");
+        expect(dialog).toHaveTextContent("Classification changed while you were editing");
         expect(within(dialog).queryByText('Overwrite anyway')).toBeNull();
         const last = w.saves[w.saves.length - 1];
         expect(last).toMatchObject({ seenLevel: 1, seenMarkerIds: [] });
@@ -146,7 +146,7 @@ describe('an opened draft saves against its own version and classification', () 
         const w = await openThenBSaves(true);
         Object.assign(h.world.tables.wiki_page_drafts![0], { seen_level: null, seen_caveats: null });
         const dialog = await w.reopenDraftAndSave();
-        await act(async () => { fireEvent.click(within(dialog).getByText('Keep mine as a draft')); });
+        await act(async () => { fireEvent.click(within(dialog).getByText('Save as draft')); });
         await waitFor(() => expect(h.world.tables.wiki_page_drafts![0].saved_at).toBeTruthy());
         expect(h.world.tables.wiki_page_drafts).toHaveLength(1);
         expect(h.world.tables.wiki_page_drafts![0]).toMatchObject({ seen_level: null, seen_caveats: null });
@@ -158,7 +158,7 @@ describe('an opened draft saves against its own version and classification', () 
         const dialog = await w.reopenDraftAndSave();
         expect(dialog).toHaveTextContent('saved this page while you were editing');
         expect(within(dialog).queryByText('Overwrite anyway')).toBeNull();
-        expect(dialog).toHaveTextContent('Your draft was kept from an earlier version of the page, so it cannot replace this one.');
+        expect(dialog).toHaveTextContent("Your draft is from an earlier version, so it can't replace this one.");
         expect(w.saves.some((s) => s.overwrite === true)).toBe(false);
         expect(pageText(w.row().content).excerpt).toBe('Public summary only');
         expect(Number(w.row().classification_level)).toBe(0);

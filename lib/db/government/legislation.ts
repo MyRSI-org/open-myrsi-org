@@ -87,7 +87,7 @@ const isVoteKeyClash = (error: { code?: string } | null | undefined): boolean =>
 
 /** What a conclusion or a veto says when the act it names could not be marked: nothing was decided. */
 export const ACT_WORDS = Object.freeze({
-    notMarked: 'The act this bill names could not be updated, so nothing was decided. Try again.',
+    notMarked: "Couldn't update the act this bill names. No decision was recorded. Try again.",
 });
 
 // ---------------------------------------------------------------------------
@@ -260,7 +260,7 @@ export async function updateLegislation(legislationId: number, updates: Partial<
     if (leg.author_id !== userId) {
         throw seatDenial('Only the author can edit this bill.', 'NOT_AUTHOR', { organizationId, userId, legislationId }, 'authz.ownership.denied');
     }
-    if (leg.status !== 'Draft') throw new Error('Only a draft can be edited. Once a bill is proposed it stays as it was put.');
+    if (leg.status !== 'Draft') throw new Error('Only drafts can be edited.');
 
     // null stays a legal "clear the sponsor"; a supplied id is validated and the
     // VALIDATED value is what gets written below.
@@ -301,7 +301,7 @@ export async function updateLegislation(legislationId: number, updates: Partial<
  */
 async function parentActionFor(organizationId: string, parentId: number | null | undefined, raw: unknown): Promise<ParentAction | null> {
     if (parentId == null) {
-        if (raw !== undefined && raw !== null) throw billRefusal('Choose the act this bill amends or repeals.', 'PARENT_REQUIRED', { organizationId });
+        if (raw !== undefined && raw !== null) throw billRefusal('Select the act this bill amends or repeals.', 'PARENT_REQUIRED', { organizationId });
         return null;
     }
     if (raw !== undefined && raw !== null && !(PARENT_ACTIONS as readonly unknown[]).includes(raw)) {
@@ -361,7 +361,7 @@ export async function proposeLegislation(legislationId: number, organizationId: 
 /** What discarding a draft bill refuses with, in words. */
 export const DISCARD_WORDS = Object.freeze({
     gone: 'That bill is no longer available.',
-    notDraft: 'Only a draft can be discarded. Once a bill is proposed it stays on the record.',
+    notDraft: 'Only drafts can be discarded.',
 });
 
 /**
@@ -405,7 +405,7 @@ export async function discardLegislation(legislationId: unknown, organizationId:
 /** What withdrawing a proposed bill refuses with, in words. */
 export const WITHDRAW_BILL_WORDS = Object.freeze({
     gone: 'That bill is no longer available.',
-    notProposed: 'Only a proposed bill can be withdrawn. Once its debate or vote has opened it stays with the chamber.',
+    notProposed: 'A bill can only be withdrawn before debate opens.',
 });
 
 /**
@@ -672,8 +672,8 @@ async function undoParentAct(organizationId: string, legislationId: number, nowI
 
 /** What a veto refuses with, in words. */
 export const VETO_WORDS = Object.freeze({
-    reason: 'Give a reason for vetoing it.',
-    reasonTooLong: `Keep the reason to ${GOV_REASON_MAX} characters.`,
+    reason: 'Enter a reason for the veto.',
+    reasonTooLong: `The reason can be ${GOV_REASON_MAX} characters at most.`,
 });
 
 /** The veto's reason: required, trimmed, refused (never cut) past GOV_REASON_MAX. */
@@ -728,8 +728,8 @@ export async function vetoLegislation(legislationId: number, userId: number, rea
 
 /** What a direct repeal refuses with, in words. */
 export const REPEAL_WORDS = Object.freeze({
-    reason: 'Give a reason for repealing it.',
-    reasonTooLong: `Keep the reason to ${GOV_REASON_MAX} characters.`,
+    reason: 'Enter a reason for the repeal.',
+    reasonTooLong: `The reason can be ${GOV_REASON_MAX} characters at most.`,
     notInForce: 'Only an act in force can be repealed.',
     repealerNotInForce: 'The repealing act must be an act in force.',
     self: 'An act cannot repeal itself.',
@@ -1134,7 +1134,7 @@ export async function closeMotion(
 
 /** What withdrawing a motion refuses with, in words (a motion that is not the caller's is the ONE 404, recordGoneDenial). */
 export const WITHDRAW_MOTION_WORDS = Object.freeze({
-    notOpen: 'A motion can only be withdrawn before voting opens. This one has moved on.',
+    notOpen: 'A motion can only be withdrawn before voting opens.',
 });
 
 /**

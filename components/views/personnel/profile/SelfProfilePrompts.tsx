@@ -11,9 +11,9 @@ import { unansweredPrompts, type ProfilePromptKey } from './profileModel';
  */
 
 const PROMPT: Record<ProfilePromptKey, { label: string; icon: string }> = {
-    callsign: { label: 'Add a callsign', icon: 'fa-solid fa-id-badge' },
-    intro: { label: 'Add a line about you', icon: 'fa-solid fa-pen' },
-    week: { label: 'Mark your usual days', icon: 'fa-solid fa-calendar-week' },
+    callsign: { label: 'Add callsign', icon: 'fa-solid fa-id-badge' },
+    intro: { label: 'Add about', icon: 'fa-solid fa-pen' },
+    week: { label: 'Set usual days', icon: 'fa-solid fa-calendar-week' },
 };
 
 export interface SelfProfilePromptsProps {

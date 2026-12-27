@@ -426,7 +426,7 @@ export const quartermasterActions = {
         // someone else (a member could otherwise file kit in another member's name that the asker cannot see).
         if (issuedToUserId !== undefined && issuedToUserId !== null && issuedToUserId !== userId
             && !permissionSatisfied(user?.permissions, 'qm:manage')) {
-            throw new RenderableDenial('You can ask for kit for yourself only.', {
+            throw new RenderableDenial('You can only request kit for yourself.', {
                 auditEvent: 'authz.denied',
                 clientCode: 'KIT_FOR_SELF',
                 httpStatus: 403,
@@ -569,7 +569,7 @@ export const quartermasterActions = {
     // foreign id moves nothing and resolves nothing (the action row and its resolve path together).
     'qm:decline_issuance': async ({ organizationId, userId, issuanceId, reason }: DeclineIssuancePayload) => {
         const problem = reasonProblem(reason, DECLINE_REASON_MAX);
-        if (problem) throw new Error(problem === 'Say why.' ? 'Say why the request is declined.' : problem);
+        if (problem) throw new Error(problem === 'Say why.' ? 'Enter a reason for declining.' : problem);
         // The id landed once (a whole number, else 400) and used for the write and the owed row alike.
         const id = kitRequestIdOf(issuanceId);
         const moved = await db.declineIssuance(organizationId, userId, id, String(reason).trim());
@@ -580,7 +580,7 @@ export const quartermasterActions = {
         }).catch((err) => log.warn('decline resolve failed', { organizationId, issuanceId: id, err }));
         if (moved.issuedToUserId !== userId) {
             await tellMembers(organizationId, [moved.issuedToUserId], {
-                type: 'qm_issuance', title: 'Kit request declined', body: 'Your kit request was declined. Open it to read why.',
+                type: 'qm_issuance', title: 'Kit request declined', body: 'Your kit request was declined. View it for the reason.',
                 link: 'quartermaster-record', source: 'qm', sourceId: String(id),
             });
         }
@@ -606,7 +606,7 @@ export const quartermasterActions = {
         if (!moved.applied) return { applied: false };
         if (moved.issuedToUserId !== userId) {
             await tellMembers(organizationId, [moved.issuedToUserId], {
-                type: 'qm_issuance', title: 'Kit is due back', body: 'Kit is due back.',
+                type: 'qm_issuance', title: 'Kit is due back', body: 'Kit issued to you is due back.',
                 link: 'quartermaster-record', source: 'qm', sourceId: String(issuanceId),
             });
         }
@@ -638,20 +638,20 @@ export const quartermasterActions = {
         const ask = await askForPress(organizationId, askId);
         const members = await readUnitMembers(organizationId, ask.unitId);
         if (members === null) {
-            throw new RenderableDenial(`A unit of more than ${UNIT_ASK_MEMBERS_MAX} members can't be issued at once. Issue to them by hand.`, {
+            throw new RenderableDenial(`Units over ${UNIT_ASK_MEMBERS_MAX} members can't be issued at once. Issue individually.`, {
                 auditEvent: 'qm.unit_ask.too_many', clientCode: 'UNIT_TOO_LARGE', httpStatus: 409, outcome: 'refused', fields: { organizationId, askId: ask.askId },
             });
         }
         const suspended = await liveSuspensionsAmong(organizationId, members.map((m) => m.id), 'kit');
         if (suspended.size > 0 && excludeSuspended !== true) {
-            throw new RenderableDenial('Some of this unit are under a kit suspension. Issue to the rest?', {
+            throw new RenderableDenial('Some members are under kit suspension. Issue to the remaining members?', {
                 auditEvent: 'qm.unit_ask.suspended', clientCode: 'MEMBERS_SUSPENDED', httpStatus: 409, outcome: 'refused', fields: { organizationId, askId: ask.askId },
                 data: { suspended: members.filter((m) => suspended.has(m.id)).map((m) => ({ memberId: m.id, name: m.name, endsAt: suspended.get(m.id) })) },
             });
         }
         const to = members.filter((m) => !suspended.has(m.id)).map((m) => m.id);
         if (to.length === 0) {
-            throw new RenderableDenial('Nobody in this unit can be issued kit now.', {
+            throw new RenderableDenial('No members of this unit can be issued kit.', {
                 auditEvent: 'qm.unit_ask.nobody', clientCode: 'NOBODY_TO_ISSUE', httpStatus: 409, outcome: 'refused', fields: { organizationId, askId: ask.askId },
             });
         }
@@ -670,7 +670,7 @@ export const quartermasterActions = {
         if (!moved.applied) return { applied: false };
         if (moved.requesterId !== null && moved.requesterId !== userId) {
             await tellMembers(organizationId, [moved.requesterId], {
-                type: 'qm_unit_ask_declined', title: 'Unit kit ask declined', body: 'A unit kit ask of yours was declined. Open it to read why.',
+                type: 'qm_unit_ask_declined', title: 'Unit kit request declined', body: 'Your unit kit request was declined. View it for the reason.',
                 link: 'quartermaster-record', source: 'qm_unit_ask', sourceId: String(askId),
             });
         }

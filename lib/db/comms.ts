@@ -73,7 +73,7 @@ export const COMMS_ACCESS_RULES_MAX = 50;
 const RULES_READ_PER_NET = 4 * COMMS_ACCESS_RULES_MAX;
 
 /** Said when a list changed since its editor loaded it (409 STALE_LIST). */
-export const STALE_LIST_WORDS = 'Someone changed this list while you had it open. Reload it and try again.';
+export const STALE_LIST_WORDS = 'Someone else changed this list. Reload and try again.';
 
 /** Every session satisfies it, so no rule names it. */
 const ANY_SESSION_PERMISSION = 'user:manage:self';
@@ -140,8 +140,8 @@ function asRecord(raw: unknown, message: string): Record<string, unknown> {
 
 function cleanNetName(raw: unknown): string {
     const name = typeof raw === 'string' ? raw.trim() : '';
-    if (!name) throw new Error('Give the net a name.');
-    if (codePoints(name) > COMMS_NET_LIMITS.nameMax) throw new Error(`Keep the name to ${COMMS_NET_LIMITS.nameMax} characters.`);
+    if (!name) throw new Error('Enter a name for the net.');
+    if (codePoints(name) > COMMS_NET_LIMITS.nameMax) throw new Error(`The name can be ${COMMS_NET_LIMITS.nameMax} characters at most.`);
     if (CONTROL_CHARS.test(name)) throw new Error('The name has a character that can\'t be saved.');
     return name;
 }
@@ -153,7 +153,7 @@ function optionalText(raw: unknown, max: number, what: string): string | null | 
     if (typeof raw !== 'string') throw new Error(`The ${what} must be text.`);
     const text = raw.trim();
     if (!text) return null;
-    if (codePoints(text) > max) throw new Error(`Keep the ${what} to ${max} characters.`);
+    if (codePoints(text) > max) throw new Error(`The ${what} can be ${max} characters at most.`);
     if (CONTROL_CHARS.test(text)) throw new Error(`The ${what} has a character that can't be saved.`);
     return text;
 }
@@ -244,8 +244,8 @@ const hasFields = (f: OverlayFields): boolean => Object.keys(f).length > 0;
 
 /** A net's carrier and scope are what it IS: no patch may carry either. */
 function refuseIdentityChange(patch: Record<string, unknown>): void {
-    if (hasOwn(patch, 'carrier')) throw new Error('A net\'s carrier can\'t be changed. Make a new net on the other carrier instead.');
-    if (hasOwn(patch, 'scope')) throw new Error('A net can\'t move to another scope. Make a new net instead.');
+    if (hasOwn(patch, 'carrier')) throw new Error('A net\'s carrier can\'t be changed. Create a new net on the other carrier.');
+    if (hasOwn(patch, 'scope')) throw new Error('A net can\'t move to another scope. Create a new net.');
 }
 
 function actorOf(actorId: unknown): number | null {
@@ -270,8 +270,8 @@ function parseLegacyChannelKey(rawKey: unknown): { kind: 'channel'; slug: string
 /** Why an unusable legacy channel can only be deleted. */
 function unusableNetWords(slug: string): string {
     return slug.startsWith(UNIT_ROOM_TAG) || slug.startsWith(REQUEST_ROOM_TAG)
-        ? 'This net can only be deleted: its id reads as a unit or request room. Make a new net instead.'
-        : 'This net can only be deleted: its id has a character a net can\'t use. Make a new net instead.';
+        ? 'This net can only be deleted: its id reads as a unit or request room. Create a new net.'
+        : 'This net can only be deleted: its id has a character a net can\'t use. Create a new net.';
 }
 
 /** A key the overlay writers (edit, lists) act on: a net that can carry an overlay. */
@@ -333,7 +333,7 @@ async function resolveEditableNet(organizationId: string, ref: CommsNetRef, fn: 
             handleSupabaseError({ error, message: 'Failed to read the net' });
             if (!data) throw netNotFound(organizationId, fn, ref);
             if (data.has_radio_channel === false) {
-                throw new Error('This unit\'s net is switched off. Turn it on in the unit editor first.');
+                throw new Error('This unit\'s net is turned off. Turn it on in the unit editor first.');
             }
             return { kind: 'unit', unitId: ref.unitId, key: netKeyOf(ref) };
         }
@@ -442,7 +442,7 @@ async function readStartChannel(organizationId: string): Promise<string | null> 
 }
 
 /** Said when a start net names no channel of this org. */
-export const NOT_ORG_NET_WORDS = 'That net isn\'t one of this org\'s nets.';
+export const NOT_ORG_NET_WORDS = 'That net isn\'t in this org.';
 
 /**
  * admin:update_radio_config's `channelName` (the net people start on), checked before it is stored:
@@ -467,7 +467,7 @@ export async function checkStartNet(organizationId: string, raw: unknown): Promi
         .maybeSingle();
     handleSupabaseError({ error, message: 'Failed to read the net' });
     if (!data) notOurs();
-    if (!isSafeSlug(raw)) throw new Error('That net can\'t be used, so nobody can start on it. Pick another.');
+    if (!isSafeSlug(raw)) throw new Error('That net is unusable. Select another start net.');
     return raw;
 }
 
@@ -774,7 +774,7 @@ async function insertChannel(organizationId: string, name: string, sortOrder: nu
         if (error.code !== '23505') handleSupabaseError({ error, message: 'Failed to create the net' });
         used.push(slug);
     }
-    throw new Error('Two nets with that name were made at once. Try again.');
+    throw new Error('Another net with that name was just created. Try again.');
 }
 
 /**
@@ -790,9 +790,9 @@ export async function createStandingNet(
     input: CommsNetInput,
 ): Promise<{ key: CommsNetKey; channelSlug: string | null; detailsSaved: boolean }> {
     if (!organizationId) throw new Error('createStandingNet: organizationId is required');
-    const raw = asRecord(input, 'Give the net a name.');
+    const raw = asRecord(input, 'Enter a name for the net.');
     const name = cleanNetName(raw.name);
-    if (!isCommsCarrier(raw.carrier)) throw new Error('Pick the carrier the net runs on.');
+    if (!isCommsCarrier(raw.carrier)) throw new Error('Select a carrier.');
     const carrier: CommsCarrier = raw.carrier;
     const fields = cleanFields(raw, carrier === 'livekit' ? 'livekit' : 'written');
     await guardBinding(organizationId, fields, carrier, null);
@@ -861,13 +861,13 @@ export async function updateNet(
 ): Promise<{ key: CommsNetKey }> {
     if (!organizationId) throw new Error('updateNet: organizationId is required');
     const ref = requireNetRef(rawKey);
-    const patch = asRecord(rawPatch, 'Nothing to change.');
+    const patch = asRecord(rawPatch, 'No changes to save.');
     refuseIdentityChange(patch);
     const actor = actorOf(actorId);
     const net = await resolveEditableNet(organizationId, ref, 'updateNet');
 
     if (net.kind === 'unit') {
-        if (patch.name !== undefined) throw new Error('A unit net takes its unit\'s name. Rename the unit to rename its net.');
+        if (patch.name !== undefined) throw new Error('A unit net uses its unit\'s name. Rename the unit to rename its net.');
         const fields = cleanFields(patch, 'livekit');
         if (!hasFields(fields)) return { key: net.key };
         await guardBinding(organizationId, fields, 'livekit', await findOverlayId(organizationId, net));
@@ -930,7 +930,7 @@ type StandingRef = Exclude<CommsNetRef, { kind: 'unit' }>;
  */
 export async function reorderStandingNets(organizationId: string, rawKeys: unknown): Promise<{ count: number }> {
     if (!organizationId) throw new Error('reorderStandingNets: organizationId is required');
-    if (!Array.isArray(rawKeys) || rawKeys.length === 0) throw new Error('Nothing to reorder.');
+    if (!Array.isArray(rawKeys) || rawKeys.length === 0) throw new Error('No nets to reorder.');
     if (rawKeys.length > NET_READ_CAP) throw new Error('Too many nets to reorder at once.');
     const refs: StandingRef[] = [];
     const seen = new Set<string>();
@@ -995,7 +995,7 @@ export async function reorderStandingNets(organizationId: string, rawKeys: unkno
  * they give the way out anyone can follow: the server does not know who is reading, and a unit's link
  * is changed only on the console's Units page (UNITS_PLACE: named through placeOf, as the console renders it).
  */
-export const START_NET_IN_USE_WORDS = 'People start on this net. Make another LiveKit net the start net first.';
+export const START_NET_IN_USE_WORDS = 'This is the start net. Set another LiveKit net as the start net first.';
 
 /** The console page a unit's link is changed on, in the words the console renders. */
 const UNITS_PLACE = placeOf('structure.units');
@@ -1004,9 +1004,9 @@ function netInUseMessage(startNet: boolean, linkedUnits: number): string {
     const lines: string[] = [];
     if (startNet) lines.push(START_NET_IN_USE_WORDS);
     if (linkedUnits === 1) {
-        lines.push(`A unit uses this as its unit net. Someone who manages units can unlink it in ${UNITS_PLACE}.`);
+        lines.push(`A unit uses this as its unit net. A unit manager can unlink it in ${UNITS_PLACE}.`);
     } else if (linkedUnits > 1) {
-        lines.push(`${linkedUnits} units use this as their unit net. Someone who manages units can unlink them in ${UNITS_PLACE}.`);
+        lines.push(`${linkedUnits} units use this as their unit net. A unit manager can unlink them in ${UNITS_PLACE}.`);
     }
     return lines.join(' ');
 }
@@ -1021,7 +1021,7 @@ function netInUseMessage(startNet: boolean, linkedUnits: number): string {
 export async function deleteStandingNet(organizationId: string, rawKey: unknown): Promise<{ key: CommsNetKey }> {
     if (!organizationId) throw new Error('deleteStandingNet: organizationId is required');
     const ref = requireRowRef(rawKey);
-    if (ref.kind === 'unit') throw new Error('A unit\'s net is switched off in the unit editor, not deleted here.');
+    if (ref.kind === 'unit') throw new Error('A unit\'s net can\'t be deleted. Turn it off in the unit editor.');
     const net = await resolveEditableNet(organizationId, ref, 'deleteStandingNet');
 
     if (net.kind === 'channel') {
@@ -1117,7 +1117,7 @@ async function assertRuleSubjects(organizationId: string, rules: readonly CommsA
         const known = new Set(((data ?? []) as Array<{ name: string }>).map(r => r.name));
         for (const p of perms) {
             if (!known.has(p) || !isRulePermission(p)) {
-                throw new SecurityDenial('Pick a permission a role can hold.', {
+                throw new SecurityDenial('Select a permission a role can hold.', {
                     auditEvent: 'authz.comms.permission_refused',
                     fields: { fn: 'setNetAccess', organizationId },
                 });
@@ -1208,10 +1208,10 @@ export async function setNetAccess(
 ): Promise<{ key: CommsNetKey; count: number }> {
     if (!organizationId) throw new Error('setNetAccess: organizationId is required');
     const ref = requireNetRef(rawKey);
-    if (!isCommsAccessMode(rawMode)) throw new Error('Pick hear or speak.');
+    if (!isCommsAccessMode(rawMode)) throw new Error('Select hear or speak.');
     const mode = rawMode;
     if (!Array.isArray(rawRules)) throw new Error('Send the list as a list of rules.');
-    if (rawRules.length > COMMS_ACCESS_RULES_MAX) throw new Error(`Keep a list to ${COMMS_ACCESS_RULES_MAX} rules.`);
+    if (rawRules.length > COMMS_ACCESS_RULES_MAX) throw new Error(`A list can hold ${COMMS_ACCESS_RULES_MAX} rules at most.`);
     const wanted = new Map<string, CommsAccessRule>();
     for (const raw of rawRules) {
         const rule = accessRuleOf(raw);

@@ -29,16 +29,16 @@ export default function ReverseDialog({ entry, ctx, onClose, onDone }: {
 
     const submit = async () => {
         if (busy) return;
-        if (!trimmed) { setError('Say why it is being reversed.'); return; }
+        if (!trimmed) { setError('Reason required.'); return; }
         if (tooLong) return;
         setBusy(true);
         setError(null);
         try {
             await rpcAction('finance:reverse_entry', { entryId: entry.id, reason: trimmed });
-            addToast('Reversed', null, '', { variant: 'success', description: 'The correction is on the ledger beside it.' });
+            addToast('Reversed', null, '', { variant: 'success', description: 'Correction added to the ledger.' });
             onDone();
         } catch (err) {
-            setError(err instanceof Error && err.message ? err.message : 'The reversal did not go through.');
+            setError(err instanceof Error && err.message ? err.message : 'Not reversed. Try again.');
         } finally {
             setBusy(false);
         }
@@ -59,7 +59,7 @@ export default function ReverseDialog({ entry, ctx, onClose, onDone }: {
             footer={(
                 <>
                     <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="danger" size="sm" type="submit" loading={busy}>Reverse it</ActionButton>
+                    <ActionButton variant="danger" size="sm" type="submit" loading={busy}>Reverse entry</ActionButton>
                 </>
             )}
         >
@@ -67,7 +67,7 @@ export default function ReverseDialog({ entry, ctx, onClose, onDone }: {
                 label="Why"
                 required
                 hint={`${trimmed.length} / ${LEDGER_NOTE_MAX}`}
-                error={tooLong ? `Keep it to ${LEDGER_NOTE_MAX} characters.` : error ?? undefined}
+                error={tooLong ? `${LEDGER_NOTE_MAX} characters max.` : error ?? undefined}
             >
                 <TextArea rows={3} value={reason} onChange={(e) => { setReason(e.target.value); setError(null); }} placeholder="Counted twice after a retry" />
             </Field>

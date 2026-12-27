@@ -21,7 +21,7 @@ import { useFieldSend } from './outlineHooks';
  * row (`InlineAsk`). A refusal is the server's words in the row, never a toast.
  */
 
-const FALLBACK = "That didn't go through. Try again.";
+const FALLBACK = "Not saved. Try again.";
 
 const NAME_INPUT = cx('-mx-1.5 w-[calc(100%+0.75rem)] min-w-0 rounded-[5px] border border-transparent bg-transparent px-1.5 py-0.5 text-ink',
     'placeholder:text-mute hover:border-line focus:border-accent-line focus:bg-well focus:outline-hidden focus:ring-3 focus:ring-accent-soft read-only:hover:border-transparent');
@@ -64,7 +64,7 @@ const DRAFT_PLACEHOLDER: Readonly<Record<OutlineKind, string>> = { module: 'Modu
 
 /**
  * A new row, in place, with the cursor in it. It is created on its first name: Enter, or the cursor leaving the row (a new
- * lesson's Prepares for chips are in the row, so picking one first never creates it early). A row left empty goes without a
+ * lesson's Competencies chips are in the row, so picking one first never creates it early). A row left empty goes without a
  * write; Esc drops it. While it is created it stands as typed, and it gives way to the real row with the next read. A
  * refusal stays in the row in the server's words, with Try again.
  */
@@ -105,7 +105,7 @@ export function DraftRow({ kind, record, create, onDone, competencies = [], clas
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
                 )}
             {kind === 'lesson' && competencies.length > 0 && !made && (
-                <span role="group" aria-label="Prepares for" className="flex flex-wrap items-center gap-1.5" data-testid="draft-prepares">
+                <span role="group" aria-label="Competencies" className="flex flex-wrap items-center gap-1.5" data-testid="draft-prepares">
                     {competencies.map((c) => {
                         const on = prepares.includes(c.id);
                         return (
@@ -221,12 +221,12 @@ export function LessonDetails({ courseId, lesson, reload, onDirty, del }: {
                 {/* The cell holds column 1 for the whole wait (the bars come after the delay), so Minutes never moves. */}
                 {body.state === 'loading' && (
                     <div className="min-w-0 self-center">
-                        <SkeletonRows rows={2} bar="h-3.5" ragged label="Reading the lesson" delay={SKELETON_DELAY_MS} />
+                        <SkeletonRows rows={2} bar="h-3.5" ragged label="Loading lesson" delay={SKELETON_DELAY_MS} />
                     </div>
                 )}
                 {body.state === 'unavailable' && (
                     <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 self-center text-[12.5px] text-mute" data-testid="lesson-body-unavailable">
-                        The lesson&rsquo;s body and video are unavailable.
+                        Couldn&rsquo;t load the lesson.
                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setAttempt((n) => n + 1)}>Try again</ActionButton>
                     </p>
                 )}
@@ -240,7 +240,7 @@ export function LessonDetails({ courseId, lesson, reload, onDirty, del }: {
                         {(dirty || bodySave.state.status === 'saving') && (
                             <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={bodySave.state.status === 'saving'} data-testid="lesson-body-save"
                                 onClick={() => { if (content !== null) bodySave.commit(content); }}>
-                                Save the body
+                                Save
                             </ActionButton>
                         )}
                         <SaveLine state={bodySave.state} onRetry={bodySave.retry} />
@@ -265,7 +265,7 @@ export function CompetencyDetails({ competency, required, onRequired, refusal, r
     const fieldSend = useFieldSend();
     return (
         <div className="flex flex-col gap-3 pt-1" data-testid="competency-details">
-            <AutoField kind="area" label="How it is judged" record={competency.id} value={competency.description ?? ''} rows={2} maxLength={COMPETENCY_DESCRIPTION_MAX}
+            <AutoField kind="area" label="Assessment criteria" record={competency.id} value={competency.description ?? ''} rows={2} maxLength={COMPETENCY_DESCRIPTION_MAX}
                 send={(v) => fieldSend('competency', competency.id, 'description', v).then(reload)} />
             <div className="flex flex-col gap-1">
                 <Switch label="Required to pass" checked={required} onChange={onRequired} />

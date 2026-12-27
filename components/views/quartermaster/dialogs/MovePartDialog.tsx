@@ -13,8 +13,8 @@ function movePartProblem(raw: string, onHand: number, samePlace: boolean, sameCo
     const n = Number(raw.trim());
     const most = onHand - 1;
     let quantity: string | null = null;
-    if (raw.trim() === '' || !Number.isSafeInteger(n) || n < 1) quantity = 'Move a whole number, at least 1.';
-    else if (n > most) quantity = most < 1 ? 'One stays on the line, so none can be moved.' : `Up to ${most} can be moved. To move all ${onHand}, use Edit line.`;
+    if (raw.trim() === '' || !Number.isSafeInteger(n) || n < 1) quantity = 'Enter a whole number, 1 or more.';
+    else if (n > most) quantity = most < 1 ? 'At least one must stay on the line.' : `Up to ${most} can be moved. To move all ${onHand}, use Edit line.`;
     return { quantity, where: samePlace && sameCondition ? 'Choose another place or condition.' : null };
 }
 
@@ -77,7 +77,7 @@ export default function MovePartDialog({ line, name, places, placesStatus, onClo
             onDone();
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'Could not move the stock. Try again.'));
+            setRefusal(refusalWords(err, 'Stock not moved. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -108,7 +108,7 @@ export default function MovePartDialog({ line, name, places, placesStatus, onClo
                     {` · ${line.quantityOnHand} on hand`}
                     {line.location ? ` at ${line.location.name}` : ''}
                 </p>
-                <Field label="How many" required hint={line.quantityOnHand > 1 ? `Up to ${line.quantityOnHand - 1}` : undefined} error={tried && problem.quantity ? problem.quantity : undefined}>
+                <Field label="Quantity" required hint={line.quantityOnHand > 1 ? `Up to ${line.quantityOnHand - 1}` : undefined} error={tried && problem.quantity ? problem.quantity : undefined}>
                     <TextInput value={quantity} onChange={(e) => setQuantity(e.target.value)} inputMode="numeric" autoFocus />
                 </Field>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

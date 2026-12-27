@@ -10,7 +10,7 @@ import WikiPageTree from '../components/views/wiki/WikiPageTree';
 describe('EmptyNote: a drawing and a next-up line', () => {
     it('every drawing is hidden from a screen reader and carries exactly one light mark', () => {
         for (const name of EMPTY_DRAWINGS) {
-            const { container, unmount } = render(<EmptyNote drawing={name} words="Nothing here." />);
+            const { container, unmount } = render(<EmptyNote drawing={name} words="No items" />);
             const svg = container.querySelector(`svg[data-empty-drawing="${name}"]`);
             expect(svg).not.toBeNull();
             expect(svg).toHaveAttribute('aria-hidden', 'true');
@@ -44,7 +44,7 @@ describe('the Wiki\'s page tree: an empty wiki says where to go', () => {
         const onAddChild = vi.fn();
         const { unmount } = render(<WikiPageTree pages={[]} selectedPageId={null} onSelect={() => {}} onAddChild={onAddChild} canEdit />);
         const empty = screen.getByTestId('wiki-tree-empty');
-        expect(empty).toHaveTextContent('No pages yet.');
+        expect(empty).toHaveTextContent('No pages');
         expect(empty.querySelector('[data-empty-drawing="pages"]')).not.toBeNull();
         fireEvent.click(within(empty).getByRole('button', { name: 'New page' }));
         expect(onAddChild).toHaveBeenCalledWith(null);

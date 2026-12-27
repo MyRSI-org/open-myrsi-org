@@ -66,7 +66,7 @@ const SlashMenu: React.FC<Props> = ({ items, query, onChoose, onClose, keyRef })
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     </div>
                 ))}
-                {shown.length === 0 && <p className="px-3 py-2.5 text-[12.5px] text-mute">Nothing to insert by that name.</p>}
+                {shown.length === 0 && <p className="px-3 py-2.5 text-[12.5px] text-mute">No results</p>}
             </div>
         </div>
     );

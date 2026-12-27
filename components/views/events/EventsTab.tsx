@@ -65,7 +65,7 @@ export default function EventsTab() {
 
     const columns: Column<OrgEventRow>[] = [
         {
-            key: 'when', header: 'When', width: '190px', phone: true,
+            key: 'when', header: 'Start', width: '190px', phone: true,
             render: (r) => <span className="font-mono text-[12px] tabular-nums text-ink-2">{when(r.startsAt)}</span>,
         },
         {
@@ -77,10 +77,10 @@ export default function EventsTab() {
                 </a>
             ),
         },
-        { key: 'where', header: 'Where', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="truncate text-[12.5px] text-ink-2">{r.placeLabel ?? ''}</span> },
-        { key: 'for', header: 'Who for', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="truncate text-[12.5px] text-ink-2" data-testid="event-row-for">{whoFor(r)}</span> },
+        { key: 'where', header: 'Location', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="truncate text-[12.5px] text-ink-2">{r.placeLabel ?? ''}</span> },
+        { key: 'for', header: 'Audience', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="truncate text-[12.5px] text-ink-2" data-testid="event-row-for">{whoFor(r)}</span> },
         {
-            key: 'mine', header: 'My answer', width: '110px', phone: true,
+            key: 'mine', header: 'RSVP', width: '110px', phone: true,
             render: (r) => (
                 <span className={r.myAnswer ? 'text-[12.5px] font-medium text-ink' : 'text-[12.5px] text-mute'} data-testid="event-row-answer">
                     {r.myAnswer ? ANSWER_WORDS[r.myAnswer] : NO_ANSWER}
@@ -92,7 +92,7 @@ export default function EventsTab() {
     return (
         <div className="flex flex-col gap-4" data-testid="events-tab">
             <FilterBar
-                label="Filter the events"
+                label="Filter events"
                 quick={{
                     label: 'Events',
                     options: EVENT_LIST_FILTERS.map((f) => ({ key: f, label: FILTER_WORDS[f], count: null })),
@@ -112,7 +112,7 @@ export default function EventsTab() {
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <SkeletonRows rows={5} bar="h-9" label="Loading the events" delay={SKELETON_DELAY_MS} className="rounded-[11px] border border-line bg-panel px-5 py-6" data-testid="events-loading" />
+                <SkeletonRows rows={5} bar="h-9" label="Loading events" delay={SKELETON_DELAY_MS} className="rounded-[11px] border border-line bg-panel px-5 py-6" data-testid="events-loading" />
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="events-empty">
@@ -157,11 +157,11 @@ export default function EventsTab() {
 function FromAllies({ rows, when }: { rows: AlliedEventRow[] | null; when: (iso: string) => string }) {
     return (
         <section aria-labelledby="events-allies-head" className="rounded-[11px] border border-line bg-panel" data-testid="events-allies">
-            <h2 id="events-allies-head" className="border-b border-line-2 px-5 py-3 text-[13px] font-semibold text-accent">From allies</h2>
+            <h2 id="events-allies-head" className="border-b border-line-2 px-5 py-3 text-[13px] font-semibold text-accent">Allied events</h2>
             {rows === null ? (
                 <p role="status" className="flex items-center gap-2.5 px-5 py-4 text-[12.5px] text-ink-2" data-testid="events-allies-unavailable">
                     <i className="fa-solid fa-triangle-exclamation text-[11px] text-warn" aria-hidden="true" />
-                    {"Events from allies couldn't be loaded."}
+                    {"Couldn't load allied events"}
                 </p>
             ) : (
                 <ul className="divide-y divide-line-2">

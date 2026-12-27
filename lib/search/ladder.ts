@@ -23,10 +23,10 @@ export interface LadderFields {
 
 export const LADDER_WHY: Readonly<Record<LadderRung, string>> = Object.freeze({
     1: 'Exact match',
-    2: 'Starts the name',
-    3: 'In the name',
-    4: 'In the text',
-    5: "In an attachment's name",
+    2: 'Name starts with',
+    3: 'In name',
+    4: 'In text',
+    5: "In attachment name",
 });
 export const LADDER_MINE_WHY = 'yours, changed in the last 30 days';
 

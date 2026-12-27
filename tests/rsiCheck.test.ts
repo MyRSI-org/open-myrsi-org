@@ -151,7 +151,7 @@ describe('the code counts only in the citizen\'s own bio, on their own page', ()
         ["in the page's head", { head: `<meta name="description" content="${CODE}">` }],
         ['outside a page with no bio at all', { bio: null, orgName: CODE }],
     ])('absent when the code is only %s', async (_where, parts) => {
-        respondWith(200, citizenPage({ bio: 'Nothing here.', ...parts }));
+        respondWith(200, citizenPage({ bio: 'No items', ...parts }));
         await expect(checkRsiHandle(HANDLE, CODE)).resolves.toEqual({ status: 'code_absent' });
         await expect(verifyRsiHandle(HANDLE, CODE)).resolves.toBe(false);
     });

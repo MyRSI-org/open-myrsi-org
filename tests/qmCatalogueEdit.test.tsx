@@ -44,7 +44,7 @@ describe('Quartermaster › Catalogue: Edit in the row', () => {
         const { rerender } = render(tab());
         expect(screen.getByRole('button', { name: 'Edit P4-AR' })).toBeInTheDocument();
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Platform' } });
-        fireEvent.click(await screen.findByRole('button', { name: 'Search the game catalogue too' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Include game items' }));
         const platform = await screen.findByTestId('qm-catalogue-platform');
         expect(await within(platform).findByText('Platform rifle')).toBeInTheDocument();
         expect(within(platform).queryByRole('button', { name: /^Edit/ })).toBeNull();
@@ -54,20 +54,20 @@ describe('Quartermaster › Catalogue: Edit in the row', () => {
         expect(screen.queryByRole('button', { name: 'Edit P4-AR' })).toBeNull();
     });
 
-    it('Open the wiki where the item carries a safe link, on an org row for any reader and on a platform row; none otherwise', async () => {
+    it('Open wiki where the item carries a safe link, on an org row for any reader and on a platform row; none otherwise', async () => {
         const wikiUrl = 'https://starcitizen.tools/P4-AR';
         h.rpc.mockImplementation(async () => [item(600, 'Platform rifle', { organizationId: null, source: 'platform', wikiUrl: 'https://starcitizen.tools/Rifle' })]);
         render(tab(false, [item(500, 'P4-AR', { wikiUrl }), item(501, 'Bare'), item(502, 'Unsafe', { wikiUrl: 'javascript:alert(1)' })]));
         const links = screen.getAllByRole('link');
         expect(links).toHaveLength(1);
-        expect(links[0]).toHaveAccessibleName('Open the wiki for P4-AR');
-        expect(links[0]).toHaveTextContent('Open the wiki');
+        expect(links[0]).toHaveAccessibleName('Open wiki for P4-AR');
+        expect(links[0]).toHaveTextContent('Open wiki');
         expect(links[0]).toHaveAttribute('href', wikiUrl);
         expect(links[0]).toHaveAttribute('target', '_blank');
         expect(links[0].getAttribute('rel')).toContain('noopener');
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Platform' } });
-        fireEvent.click(await screen.findByRole('button', { name: 'Search the game catalogue too' }));
-        expect(await screen.findByRole('link', { name: 'Open the wiki for Platform rifle' })).toHaveAttribute('href', 'https://starcitizen.tools/Rifle');
+        fireEvent.click(await screen.findByRole('button', { name: 'Include game items' }));
+        expect(await screen.findByRole('link', { name: 'Open wiki for Platform rifle' })).toHaveAttribute('href', 'https://starcitizen.tools/Rifle');
     });
 
     it('each change writes only its own column, then reads the list again', async () => {
@@ -100,7 +100,7 @@ describe('Quartermaster › Catalogue: Edit in the row', () => {
         const name = within(editor).getByDisplayValue('P4-AR');
         fireEvent.change(name, { target: { value: '   ' } });
         await act(async () => { fireEvent.blur(name); });
-        expect(within(editor).getByText('Name the item.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter a name.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalledWith('qm:update_catalog_item', expect.anything());
 
         h.rpc.mockImplementation(async () => { throw new Error('That is no longer available.'); });

@@ -42,8 +42,8 @@ const BulkAssignPositionModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
 
     return (
         <BulkActionShell
-            title="Assign a position"
-            subtitle="Each selected member takes up this position. Their other positions stay."
+            title="Assign position"
+            subtitle="Members keep their other positions."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -58,7 +58,7 @@ const BulkAssignPositionModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
                         value={positionId ?? ''}
                         onChange={(e) => setPositionId(e.target.value ? Number(e.target.value) : null)}
                     >
-                        <option value="">Select a position</option>
+                        <option value="">Select position</option>
                         {(hrPositions || []).map((p) => (
                             <option key={p.id} value={p.id}>{p.name}</option>
                         ))}

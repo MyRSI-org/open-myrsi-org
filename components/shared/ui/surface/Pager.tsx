@@ -213,7 +213,7 @@ export default function Pager({
                 <span key={where} className="sf-count-tick">{where}</span>
                 {what && <span className="text-faint">{` · ${what}`}</span>}
                 {order && <span className="text-faint">{` · ${order}`}</span>}
-                {untold && <span className="text-ink-2" data-pager-unsure="">{' · Could not tell if there are more'}</span>}
+                {untold && <span className="text-ink-2" data-pager-unsure="">{' · Unknown if there are more'}</span>}
                 {busy && <span className="text-ink-2">{reading ? ' · Loading' : ' · Refreshing'}</span>}
             </p>
             {(showSize || (!onePage && !(untold && !hasBack))) && (

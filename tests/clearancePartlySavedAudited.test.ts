@@ -118,9 +118,9 @@ describe('a clearance save that wrote and then failed still files its console li
     });
 });
 
-// An owed clearance grant is set from its Needs you row (admin:write_owed_clearance, lib/db/users.ts writeOwedClearance).
-// Through the real dispatcher: only a holder of admin:user:manage_clearance reaches it (a caseworker who decided the vetting
-// does not), the officer is who acts, and the console is handed the act for its line.
+// An owed clearance grant is set from its Action required row (admin:write_owed_clearance, lib/db/users.ts
+// writeOwedClearance). Through the real dispatcher: only a holder of admin:user:manage_clearance reaches it (a caseworker who
+// decided the vetting does not), the officer is who acts, and the console is handed the act for its line.
 describe('the owed grant set from its row', () => {
     const OWED = 'admin:write_owed_clearance';
     async function setOwed() {

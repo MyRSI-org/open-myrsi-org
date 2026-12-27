@@ -51,14 +51,14 @@ describe('the badge counts the owed rows', () => {
     it('an offer and a confirmation owed are counted once each, from the spine; a resolved one is not', async () => {
         h.rows = [
             row(1),
-            row(2, { type: 'marketplace_confirm', title: 'Confirm what arrived' }),
+            row(2, { type: 'marketplace_confirm', title: 'Confirm receipt' }),
             row(3, { resolvedAt: '2026-10-26T11:00:00Z', resolvedBy: { by: 'system', reason: 'system:expired' } }),
         ];
         const { result } = renderHook(() => useActionRequired(), { wrapper: ActionRequiredProvider });
         await waitFor(() => expect(result.current.loaded).toBe(true));
         expect(result.current.openActionCount).toBe(2);
         expect(result.current.needsYou.filter((i) => i.origin === 'spine' && i.kind === 'action').map((i) => i.title))
-            .toEqual(['An offer is waiting', 'Confirm what arrived']);
+            .toEqual(['An offer is waiting', 'Confirm receipt']);
     });
 
     it('no computed Marketplace item, and v15\'s my_contracts is never asked: an offer is never counted twice', async () => {

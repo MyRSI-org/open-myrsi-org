@@ -93,7 +93,7 @@ export function seatBoardModel(op: Pick<HydratedOperation, 'shipSlots' | 'partic
     }
     const holderOf = (userId: number, slot: OperationShipSlot): SeatHolder => {
         const a = slot.assignments.find((x) => x.userId === userId);
-        return people.get(userId) ?? { userId, name: a?.applicant?.name ?? 'A member', avatarUrl: a?.applicant?.avatarUrl };
+        return people.get(userId) ?? { userId, name: a?.applicant?.name ?? 'Member', avatarUrl: a?.applicant?.avatarUrl };
     };
     const allAsks: SeatAsk[] = [];
     const askedAt = new Map<number, string>();
@@ -143,7 +143,7 @@ export function seatBoardModel(op: Pick<HydratedOperation, 'shipSlots' | 'partic
     const hole = elements.reduce<ElementCard | null>((best, e) => (e.short > 0 && (!best || e.short > best.short) ? e : best), null);
     const inNoSeat = (op.participants ?? [])
         .filter((p) => !p.timeLeft && !seated.has(p.userId))
-        .map((p) => people.get(p.userId) ?? { userId: p.userId, name: 'A member' });
+        .map((p) => people.get(p.userId) ?? { userId: p.userId, name: 'Member' });
     const asks = allAsks.sort((a, b) => (askedAt.get(a.askId) ?? '').localeCompare(askedAt.get(b.askId) ?? '') || a.askId - b.askId);
     return {
         elements,
@@ -195,7 +195,7 @@ export function rankFill(people: readonly SeatHolder[], wanted: ReadonlyArray<{ 
 /** "Nightjar is 3 short" — the hole that matters, in words. */
 export function holeWords(hole: ElementCard | null): string | null {
     if (!hole) return null;
-    return `${hole.element.label} is ${hole.short} short`;
+    return `${hole.element.label}: ${hole.short} open`;
 }
 
 /** Who is acting on the seats and the roster: the server's flags, and the viewer's own org. */

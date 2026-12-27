@@ -73,8 +73,8 @@ const ROSTER_SCOPE_SENTENCE = "The saved Star Comms Owner API Key can't read who
 const isDropped = (e: unknown): boolean => e instanceof Error && isTransportFailure(e.message);
 /** It may have been done, whether the shard or MyRSI went quiet: never told as "it did not happen". */
 const isUnconfirmed = (e: unknown): boolean => isDropped(e) || (e as { code?: unknown } | null)?.code === STARCOMMS_UNCONFIRMED;
-const noAnswerTitle = (e: unknown): string => (isDropped(e) ? 'MyRSI did not answer' : 'Star Comms did not answer');
-const failureWords = (e: unknown): string => refusalWords(e, isDropped(e) ? 'It may have gone through. Check the board before you try again.' : 'Try again.');
+const noAnswerTitle = (e: unknown): string => (isDropped(e) ? 'No response' : 'No response from Star Comms');
+const failureWords = (e: unknown): string => refusalWords(e, isDropped(e) ? 'It may have gone through. Check the board before trying again.' : 'Try again.');
 
 /** The roster already has them on this net, by its uid or its slot. */
 const isOnNet = (op: StarCommsOperator, net: StarCommsNet): boolean => op.nets.includes(net.uid) || (net.slot !== null && op.slots.includes(net.slot));
@@ -104,7 +104,7 @@ const OperatorChip: React.FC<{
     // Hide, don't disable: an operator nobody here may move is a name, not a greyed button.
     if (!movable) {
         return (
-            <span className={look} title={op.service ? 'A bot, not a person' : canManage ? 'Not a member of this org, so not movable from here' : undefined} data-testid="starcomms-operator">
+            <span className={look} title={op.service ? 'Bot' : canManage ? "Not a member of this org. Can't be moved from here." : undefined} data-testid="starcomms-operator">
                 {op.service && <i className="fa-solid fa-robot text-[8px]" role="img" aria-label="Bot" />}
                 {op.transmitting && <i className="fa-solid fa-microphone text-[8px]" aria-hidden="true" />}
                 {op.name}
@@ -222,7 +222,7 @@ const StarCommsNetsPanel: React.FC = () => {
         const open = !status.operationOpen;
         const ok = await confirm({
             title: open ? 'Open Operation' : 'Close Operation',
-            message: open ? 'Open the Star Comms operation so operators can join nets?' : 'Close the Star Comms operation? Operators may be disconnected from nets.',
+            message: open ? "Operators can join nets while it's open." : 'Operators may be disconnected from nets.',
             confirmText: open ? 'Open' : 'Close',
             variant: open ? 'info' : 'warning',
         });
@@ -252,7 +252,7 @@ const StarCommsNetsPanel: React.FC = () => {
             addToast('ACARS sent', null, '', { variant: 'success' });
         } catch (e: unknown) {
             setAcarsRefusal(refusalWords(e, isDropped(e)
-                ? 'MyRSI did not answer, so the alert may already be out. Check with someone on the shard before you send it again.'
+                ? 'No response. The alert may already be out: check with someone on the shard before sending it again.'
                 : 'ACARS was not sent. Try again.'));
         } finally {
             setActing(false);
@@ -394,7 +394,7 @@ const StarCommsNetsPanel: React.FC = () => {
             {panel.kind !== 'unavailable' && (
                 <div>
                     {panel.kind === 'loading' ? (
-                        <SkeletonRows rows={2} bar="h-14 rounded-[11px]" label="Checking Star Comms" delay={SKELETON_DELAY_MS} className="px-1 py-3" />
+                        <SkeletonRows rows={2} bar="h-14 rounded-[11px]" label="Loading Star Comms" delay={SKELETON_DELAY_MS} className="px-1 py-3" />
                     ) : panel.kind === 'unconfigured' ? (
                         <p className="px-1 text-[12px] leading-[1.55] text-mute">
                             Star Comms isn't set up. An admin can add the Shard Base URL and Owner API Key in the Admin console, under Connections.

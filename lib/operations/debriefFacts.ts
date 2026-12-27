@@ -68,7 +68,7 @@ export function debriefFacts(input: DebriefFactsInput): DebriefFacts {
 }
 
 const ranSentence = (f: Pick<DebriefFacts, 'ranMinutes'>): string =>
-    (f.ranMinutes === null ? 'The operation ran; how long was not recorded.' : `The operation ran for ${durationWords(f.ranMinutes)}.`);
+    (f.ranMinutes === null ? 'Run time not recorded.' : `The operation ran for ${durationWords(f.ranMinutes)}.`);
 const phasesSentence = (f: Pick<DebriefFacts, 'phasesDone' | 'phasesTotal'>): string | null =>
     (f.phasesTotal > 0 ? `${f.phasesDone} of ${f.phasesTotal} phases were completed.` : null);
 
@@ -76,9 +76,9 @@ const phasesSentence = (f: Pick<DebriefFacts, 'phasesDone' | 'phasesTotal'>): st
 export function whatHappened(f: Omit<DebriefFacts, 'paragraph'>): string {
     const lines: string[] = [];
     lines.push(ranSentence(f));
-    if (f.tookASeat === 0) lines.push('Nobody took a seat.');
+    if (f.tookASeat === 0) lines.push('No seats were claimed.');
     else lines.push(`${people(f.tookASeat)} took a seat${f.late > 0 ? `, ${f.late} of them more than ten minutes after it went live` : ''}.`);
-    if (f.neverSeated > 0) lines.push(`${people(f.neverSeated)} on the roster never took a seat.`);
+    if (f.neverSeated > 0) lines.push(`${people(f.neverSeated)} on the roster had no seat.`);
     const phases = phasesSentence(f);
     if (phases) lines.push(phases);
     return lines.join(' ');
@@ -95,4 +95,4 @@ export function whatHappenedWithoutSeats(f: Pick<DebriefFacts, 'ranMinutes' | 'p
 }
 
 /** The line the debrief shows (and the AI draft is told) when the seat log cannot vouch for the seats. */
-export const SEATS_NOT_LOGGED = "Seats weren't logged before v16.";
+export const SEATS_NOT_LOGGED = 'No seat log before v16.';

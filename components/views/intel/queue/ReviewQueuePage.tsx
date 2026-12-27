@@ -152,7 +152,7 @@ function ReviewQueue({ onCounted, onRaiseBulletin, onCollection = null, wrote, o
                 ...l, rows: [...l.rows, ...(d.intelQueue ?? [])], next: d.intelQueueNext ?? null,
                 subjects: new Map([...l.subjects, ...(d.intelQueueSubjects ?? []).map((s) => [s.id, s] as const)]),
             } : l));
-        }, () => addToast("Couldn't read the next reports", null, '', { variant: 'error' }));
+        }, () => addToast("Couldn't load the next reports", null, '', { variant: 'error' }));
     }, [load, addToast]);
 
     const done = (id: string) => {
@@ -162,7 +162,7 @@ function ReviewQueue({ onCounted, onRaiseBulletin, onCollection = null, wrote, o
     };
 
     if (load.status === 'loading') {
-        return <BlockSkeleton rows={6} label="Loading the review queue" className="rounded-xl border border-line bg-panel p-5" />;
+        return <BlockSkeleton rows={6} label="Loading review queue" className="rounded-xl border border-line bg-panel p-5" />;
     }
     if (load.status === 'error') {
         return (
@@ -176,7 +176,7 @@ function ReviewQueue({ onCounted, onRaiseBulletin, onCollection = null, wrote, o
             <div className="flex flex-col gap-3">
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="intel-queue-empty">
                     <i className="fa-solid fa-inbox text-[16px] text-faint" aria-hidden="true" />
-                    Nothing is waiting for you to review.
+                    No reports to review
                 </p>
                 <div className="overflow-hidden rounded-xl border border-line bg-panel empty:hidden [&>div]:border-b-0">
                     <QueueDesk can={can} ladder={ladder} onCollection={onCollection} />
@@ -190,7 +190,7 @@ function ReviewQueue({ onCounted, onRaiseBulletin, onCollection = null, wrote, o
         <section aria-labelledby={`${baseId}-head`} className="overflow-hidden rounded-xl border border-line bg-panel" data-testid="intel-queue">
             <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-2 px-4 py-3 md:px-5">
                 <h2 id={`${baseId}-head`} className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
-                    {count === null ? 'Review queue' : `Review queue · ${count.toLocaleString('en-GB')} waiting`}
+                    {count === null ? 'Review queue' : `Review queue · ${count.toLocaleString('en-GB')}`}
                 </h2>
                 {rows[0] && <MonoLabel size="xs" tone="faint" data-testid="intel-queue-age">{`Oldest filed ${formatRelativeTime(rows[0].createdAt)}`}</MonoLabel>}
                 <span className="ml-auto flex items-center gap-1.5">
@@ -203,7 +203,7 @@ function ReviewQueue({ onCounted, onRaiseBulletin, onCollection = null, wrote, o
             </header>
             {load.stale && (
                 <p role="status" className="flex flex-wrap items-center gap-x-3 border-b border-line-2 px-4 py-2 text-[12.5px] text-warn md:px-5" data-testid="intel-queue-stale">
-                    {"Couldn't read the queue again. This may be out of date."}
+                    {"Couldn't refresh. This may be out of date."}
                     <ActionButton variant="link" size="sm" onClick={reload}>Try again</ActionButton>
                 </p>
             )}
@@ -309,12 +309,12 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
             const unnamed = raise && landed === null;
             addToast(`Accepted at ${classification}`, <i className="fa-solid fa-check" />, '', {
                 variant: 'success',
-                description: unnamed ? "Its subject couldn't be read, so no bulletin was opened. Raise one from Bulletins."
-                    : res.acceptedByFiler ? 'Accepted by its filer: the record says so.' : undefined,
+                description: unnamed ? "Couldn't load its subject. Create the bulletin from Bulletins."
+                    : res.acceptedByFiler ? 'Recorded as accepted by its filer.' : undefined,
             });
             onDone(raise ? 'bulletin' : 'accept', landed ?? undefined, { level, markerIds: [...caveats] });
         } catch (err) {
-            addToast(wordsOf(err, "It wasn't accepted. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not accepted. Try again.'), null, '', { variant: 'error' });
             setBusy(false);
             // Moved or changed since this screen read it: the queue is read again, so the officer decides on what it is now.
             if ((err as { code?: unknown } | null)?.code === 'REPORT_MOVED') onMoved();
@@ -328,21 +328,21 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
         try {
             if (mode === 'ask') {
                 await intelAct('intel:ask_report', { reportId: row.id, question: text });
-                addToast('Question sent', <i className="fa-solid fa-reply" />, '', { variant: 'success', description: 'The report waits here for the answer.' });
+                addToast('Question sent', <i className="fa-solid fa-reply" />, '', { variant: 'success', description: 'The report stays in the queue.' });
                 setMode('none'); setWords(''); setBusy(false); setAsked((n) => n + 1);
             } else {
                 await intelAct('intel:reject_report', { reportId: row.id, fromSubjectId: row.subjectId, reason: text });
-                addToast('Rejected', null, '', { variant: 'info', description: 'It stays on the file marked rejected, with your reason.' });
+                addToast('Rejected', null, '', { variant: 'info', description: 'Kept on the file with your reason.' });
                 onDone('reject');
             }
         } catch (err) {
-            addToast(wordsOf(err, "That wasn't sent. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not sent. Try again.'), null, '', { variant: 'error' });
             setBusy(false);
             if ((err as { code?: unknown } | null)?.code === 'REPORT_MOVED') onMoved();
         }
     };
 
-    const filer = row.filer?.name ?? row.sourceLabel ?? 'a partner';
+    const filer = row.filer?.name ?? row.sourceLabel ?? 'partner';
     const cardHead = 'font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent';
     return (
         // Two columns at lg (the owner, 1 Dec: two, not the three drawn): the report, the classification and the acts at the
@@ -368,8 +368,8 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                     )}
                     {row.place && <MonoLabel size="xs" tone="mute"><i className="fa-solid fa-location-dot mr-1 text-faint" aria-hidden="true" />{row.place.path ?? row.place.name ?? row.place.text}</MonoLabel>}
                     {row.occurredAt && <MonoLabel size="xs" tone="faint">{formatUserDateTime(row.occurredAt)}</MonoLabel>}
-                    {row.taskId && <MonoLabel size="xs" tone="mute">Answers a task</MonoLabel>}
-                    {row.own && <MonoLabel size="xs" tone="mute">Your own filing</MonoLabel>}
+                    {row.taskId && <MonoLabel size="xs" tone="mute">Task response</MonoLabel>}
+                    {row.own && <MonoLabel size="xs" tone="mute">Your report</MonoLabel>}
                 </div>
                 <EvidenceLinks urls={row.evidenceUrls} className="mt-2" />
                 <AskedQuestions recordId={row.id} asked={asked} />
@@ -378,12 +378,12 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
             <section aria-label="Classification" className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-well p-4 lg:col-start-1 lg:row-start-2" data-testid="intel-queue-classify">
                 <div data-testid="intel-queue-levels">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <p aria-hidden="true" className={cardHead}>You set the classification</p>
+                        <p aria-hidden="true" className={cardHead}>Classification</p>
                         {suggested && <p className="text-[12px] text-mute" data-testid="intel-queue-suggested">{suggested}</p>}
                     </div>
                     <ChoiceCard
                         name={`${baseId}-level`}
-                        legend="You set the classification"
+                        legend="Classification"
                         hideLegend
                         columns={1}
                         density="row"
@@ -407,9 +407,9 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                 )}
                 <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-line-2 pt-3">
                     <div className="flex flex-col gap-1.5">
-                        <MonoLabel size="xs" tone="faint" className="tracking-[0.14em]">Subject kind</MonoLabel>
+                        <MonoLabel size="xs" tone="faint" className="tracking-[0.14em]">Subject type</MonoLabel>
                         <Segmented
-                            label="Subject kind"
+                            label="Subject type"
                             size="sm"
                             options={[{ value: 'person', label: 'Person' }, { value: 'org', label: 'Org' }]}
                             value={kind}
@@ -417,7 +417,7 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                         />
                     </div>
                     <div className="min-w-0">
-                        <MonoLabel size="xs" tone="faint" className="tracking-[0.14em]">Will read as</MonoLabel>
+                        <MonoLabel size="xs" tone="faint" className="tracking-[0.14em]">Final classification</MonoLabel>
                         <p className="mt-1 font-mono text-[14px] font-bold text-ink" data-testid="intel-queue-reads-as">{classification}</p>
                     </div>
                 </div>
@@ -426,9 +426,9 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
 
             <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-3 lg:row-start-1" data-testid="intel-queue-side">
                 <section aria-labelledby={`${baseId}-will`} className="rounded-xl border border-line bg-well p-4" data-testid="intel-queue-will">
-                    <h3 id={`${baseId}-will`} className={cardHead}>Accepting this will</h3>
-                    {preview === null && <BlockSkeleton rows={2} label="Working out what accepting will do" className="mt-3" />}
-                    {preview === 'failed' && <Unavailable className="mt-2" words="Couldn't work out what accepting will do. You can still decide." />}
+                    <h3 id={`${baseId}-will`} className={cardHead}>On acceptance</h3>
+                    {preview === null && <BlockSkeleton rows={2} label="Loading preview" className="mt-3" />}
+                    {preview === 'failed' && <Unavailable className="mt-2" words="Couldn't load the preview. You can still decide." />}
                     {preview !== null && preview !== 'failed' && (
                         <div className="mt-3 flex flex-col divide-y divide-line-2">
                             <div className="pb-2">
@@ -439,7 +439,7 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                                         after: <StandingMark standing={preview.after.word} size="sm" />,
                                         moved: preview.before.word !== preview.after.word,
                                         spoken: preview.before.word === preview.after.word
-                                            ? `Threat assessment stays ${standingWord(preview.before.word)}`
+                                            ? `Threat assessment unchanged: ${standingWord(preview.before.word)}`
                                             : `Threat assessment, ${standingWord(preview.before.word)} to ${standingWord(preview.after.word)}`,
                                     }}
                                 />
@@ -458,10 +458,10 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                                 />
                             )}
                             {preview.patternTripped && (
-                                <p className="flex items-center gap-2 py-2 text-[13px] text-ink"><i className="fa-solid fa-wave-square text-[12px] text-warn" aria-hidden="true" />Trips a pattern: the third sighting at one place this week.</p>
+                                <p className="flex items-center gap-2 py-2 text-[13px] text-ink"><i className="fa-solid fa-wave-square text-[12px] text-warn" aria-hidden="true" />Triggers a pattern: third sighting at one location this week.</p>
                             )}
                             {preview.acceptedByFiler && (
-                                <p className="flex items-center gap-2 py-2 text-[13px] text-mute"><i className="fa-solid fa-user-check text-[12px] text-faint" aria-hidden="true" />You filed this one: the record will say it was accepted by its filer.</p>
+                                <p className="flex items-center gap-2 py-2 text-[13px] text-mute"><i className="fa-solid fa-user-check text-[12px] text-faint" aria-hidden="true" />Your own report. Recorded as accepted by its filer.</p>
                             )}
                         </div>
                     )}
@@ -476,7 +476,7 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                                     <p className="line-clamp-3 text-[13px] leading-[1.5] text-ink">{w.summary}</p>
                                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                         <MonoLabel size="xs" tone="faint">{`Filed ${formatRelativeTime(w.createdAt)}${w.filer ? ` by ${w.filer.name}` : ''}${w.sureness ? ` · ${SURENESS_WORDS[w.sureness]}` : ''}`}</MonoLabel>
-                                        <ActionButton variant="link" size="sm" className="ml-auto" onClick={() => onOpen(w.id)}>Review this one</ActionButton>
+                                        <ActionButton variant="link" size="sm" className="ml-auto" onClick={() => onOpen(w.id)}>Review</ActionButton>
                                     </span>
                                 </li>
                             ))}
@@ -490,22 +490,22 @@ function ReviewOne({ row, subject, waiting, waitingMore, onOpen, claimFocus, rea
                     <ActionButton variant="ok" loading={busy} onClick={() => { void accept(false); }} icon={<i className="fa-solid fa-check text-[11px]" aria-hidden="true" />} data-testid="intel-queue-accept">
                         {`Accept at ${levelName(level, ladder)}`}
                     </ActionButton>
-                    {raises && <ActionButton variant="ghost" disabled={busy} onClick={() => { void accept(true); }} icon={<i className="fa-solid fa-tower-broadcast text-[11px]" aria-hidden="true" />} data-testid="intel-queue-accept-raise">Accept and raise a bulletin</ActionButton>}
+                    {raises && <ActionButton variant="ghost" disabled={busy} onClick={() => { void accept(true); }} icon={<i className="fa-solid fa-tower-broadcast text-[11px]" aria-hidden="true" />} data-testid="intel-queue-accept-raise">Accept and post bulletin</ActionButton>}
                     <ActionButton variant="ghost" disabled={busy} aria-expanded={mode === 'ask'} onClick={() => { setMode(mode === 'ask' ? 'none' : 'ask'); setWords(''); }} icon={<i className="fa-solid fa-reply text-[11px]" aria-hidden="true" />}>
                         {row.filer ? `Ask ${row.filer.name.split(' ')[0]} a question` : 'Ask the filer a question'}
                     </ActionButton>
-                    {onEdit && <ActionButton variant="ghost" disabled={busy} onClick={onEdit} icon={<i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />} data-testid="intel-queue-edit">{row.kind === 'encounter' ? 'Edit this encounter' : 'Edit this report'}</ActionButton>}
+                    {onEdit && <ActionButton variant="ghost" disabled={busy} onClick={onEdit} icon={<i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />} data-testid="intel-queue-edit">{row.kind === 'encounter' ? 'Edit encounter' : 'Edit report'}</ActionButton>}
                     <ActionButton variant="ghost" disabled={busy} onClick={() => setMoving(true)} icon={<i className="fa-solid fa-arrow-right-arrow-left text-[11px]" aria-hidden="true" />} data-testid="intel-queue-move">Move to another subject</ActionButton>
-                    <ActionButton variant="danger" disabled={busy} aria-expanded={mode === 'reject'} onClick={() => { setMode(mode === 'reject' ? 'none' : 'reject'); setWords(''); }} icon={<i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />}>Reject with a reason</ActionButton>
+                    <ActionButton variant="danger" disabled={busy} aria-expanded={mode === 'reject'} onClick={() => { setMode(mode === 'reject' ? 'none' : 'reject'); setWords(''); }} icon={<i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />}>Reject</ActionButton>
                 </div>
                 {moving && <MoveReportModal record={row} from={subject} readsIndex={readsIndex} onClose={() => setMoving(false)} onMoved={onMoved} />}
                 {(mode === 'ask' || mode === 'reject') && (
                     <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }} data-testid={`intel-queue-${mode}`}>
-                        <Field label={mode === 'ask' ? 'Your question' : 'Why it is rejected'} hint={mode === 'reject' ? 'The filer and everyone who can read this report see the reason. It stays on the file marked rejected, so the same rumour is not filed again.' : undefined}>
+                        <Field label={mode === 'ask' ? 'Question' : 'Reason'} hint={mode === 'reject' ? 'Shown to the filer and everyone who can read this report. Kept on the file as rejected.' : undefined}>
                             <TextArea value={words} onChange={(e) => setWords(e.target.value)} rows={2} maxLength={mode === 'ask' ? INTEL_QUESTION_MAX : INTEL_REASON_MAX} />
                         </Field>
                         <div className="flex gap-2">
-                            <ActionButton type="submit" variant={mode === 'ask' ? 'primary' : 'danger'} size="sm" loading={busy} disabled={words.trim() === ''}>{mode === 'ask' ? 'Send the question' : 'Reject it'}</ActionButton>
+                            <ActionButton type="submit" variant={mode === 'ask' ? 'primary' : 'danger'} size="sm" loading={busy} disabled={words.trim() === ''}>{mode === 'ask' ? 'Send question' : 'Reject report'}</ActionButton>
                             <ActionButton variant="ghost" size="sm" onClick={() => setMode('none')}>Cancel</ActionButton>
                         </div>
                     </form>

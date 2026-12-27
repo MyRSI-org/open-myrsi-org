@@ -124,7 +124,7 @@ export function visibilityWords(op: Pick<HydratedOperation, 'clearanceLevel' | '
     if (op.clearanceLevel > 0) out.push(`Clearance ${op.clearanceLevel}+`);
     for (const m of op.limitingMarkers ?? []) out.push(m.code || m.name);
     if (op.isSpecial) out.push('Code required');
-    for (const a of op.alliedOrgs ?? []) if (a.accepted) out.push(a.profile?.displayName || 'An allied org');
+    for (const a of op.alliedOrgs ?? []) if (a.accepted) out.push(a.profile?.displayName || 'Allied org');
     return out;
 }
 

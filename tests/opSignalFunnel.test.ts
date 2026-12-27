@@ -185,7 +185,7 @@ describe('a verdict cannot be forged or carried to another operation', () => {
 });
 
 describe('the waves (measured)', () => {
-    it('one signal: the row and the markers count in ONE wave, two statements, host or joint', async () => {
+    it('one signal: the row, the markers count and the copies in ONE wave, two statements, host or joint', async () => {
         seed((f) => { f.tables.operations[0].is_joint = false; f.tables.operation_allied_orgs = []; });
         const host = await inWaves(() => broadcastOpChange(OP, HOST));
         expect(host.waves).toEqual([['operation_limiting_markers', 'operations']]);

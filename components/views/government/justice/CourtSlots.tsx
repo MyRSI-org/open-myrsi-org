@@ -11,7 +11,7 @@ import {
 } from './courtSlotsModel';
 
 /**
- *   - Refer to the court (`caseRailActions`): for a caseworker who may write an open conduct case at a stage the court
+ *   - Refer to court (`caseRailActions`): for a caseworker who may write an open conduct case at a stage the court
  *     takes it from. The rail asks `gov:preview_case { basis: 'hr' }` once and offers the verb ONLY on its forecast (a
  *     refusal in a hearing's words, CASE_OPEN or NO_BENCH, is said in place; any thrown refusal hides it). The dialog: the
  *     forecast, what the court hears (written for it: People Ops' file stays here), the attestation, `gov:refer_case`.
@@ -42,7 +42,7 @@ function useForecast(ask: boolean, basis: 'hr' | 'subject', hrCaseId: string | n
     return ask && answer?.key === key ? answer.forecast : null;
 }
 
-// ── Refer to the court ────────────────────────────────────────────────────────
+// ── Refer to court ────────────────────────────────────────────────────────
 
 export interface ReferToCourtSlotProps {
     file: { id: string; kind: string; outcome: string | null; ladderStage: string | null };
@@ -60,7 +60,7 @@ export function ReferToCourtSlot({ file, canWrite, can, gate, onOpened }: ReferT
     if (!forecast) return null;
     return (
         <section aria-labelledby="case-court" className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3" data-testid="case-refer-court">
-            <h2 id="case-court" className={H2}>The court</h2>
+            <h2 id="case-court" className={H2}>Court</h2>
             {forecast.status === 'refused'
                 ? <p className="text-[12.5px] leading-[1.45] text-mute" data-testid="case-refer-refusal">{forecast.words}</p>
                 : (
@@ -68,7 +68,7 @@ export function ReferToCourtSlot({ file, canWrite, can, gate, onOpened }: ReferT
                         <p className="text-[12.5px] leading-[1.45] text-mute" data-testid="case-refer-forecast">{forecast.words}</p>
                         <div>
                             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-scale-balanced text-[11px]" aria-hidden="true" />} onClick={() => setOpen(true)} data-testid="case-refer-verb">
-                                Refer to the court
+                                Refer to court
                             </ActionButton>
                         </div>
                     </>
@@ -95,10 +95,10 @@ function ReferDialog({ hrCaseId, forecast, onClose, onOpened }: { hrCaseId: stri
         try {
             const opened = landReferResult(await rpc('gov:refer_case', { basis: 'hr', hrCaseId, allegation: text, inGame: true }));
             if (!opened) throw new Error('The case may not have opened. Check Cases before referring it again.');
-            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: 'The bench is drawn and the member is told.' });
+            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: 'Bench drawn. The member is notified.' });
             onOpened(opened.caseId);
         } catch (err) {
-            setRefusal(messageOf(err, "That didn't go through. Try again."));
+            setRefusal(messageOf(err, "Not saved. Try again."));
         } finally {
             setBusy(false);
         }
@@ -107,15 +107,15 @@ function ReferDialog({ hrCaseId, forecast, onClose, onOpened }: { hrCaseId: stri
         <Modal
             open
             onClose={onClose}
-            title="Refer to the court"
-            consequence="The bench is drawn when you refer it, and the case waits with the court until its judgment."
+            title="Refer to court"
+            consequence="The bench is drawn on referral. The case stays with the court until judgment."
             dirty={text !== ''}
-            confirmDiscard={() => confirm({ title: 'Discard this referral?', message: 'What you wrote is not kept.', confirmText: 'Discard' })}
+            confirmDiscard={() => confirm({ title: 'Discard referral?', message: 'Your text will be lost.', confirmText: 'Discard' })}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="refer-court-submit">{busy ? 'Referring' : 'Refer to the court'}</ActionButton>
+                    <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="refer-court-submit">{busy ? 'Referring' : 'Refer to court'}</ActionButton>
                 </>
             )}
             data-testid="refer-court-dialog"
@@ -125,7 +125,7 @@ function ReferDialog({ hrCaseId, forecast, onClose, onOpened }: { hrCaseId: stri
                     <i className="fa-solid fa-shuffle text-[11px] text-faint" aria-hidden="true" />
                     {forecast}
                 </p>
-                <Field label="What the court hears" required hint={`Written for the court, in up to ${ALLEGATION_MAX} characters. The bench and the member read it as written; this file stays with People Ops.`}>
+                <Field label="Allegation" required hint={`Up to ${ALLEGATION_MAX} characters. Shown to the bench and the member. The People Ops file is not shared.`}>
                     <TextArea value={allegation} onChange={(e) => setAllegation(e.target.value)} rows={5} maxLength={ALLEGATION_MAX} className="font-serif text-[15px] leading-[1.6]" data-capture="classified" data-testid="refer-court-allegation" />
                 </Field>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-panel-2 px-4 py-3 max-md:min-h-11">
@@ -156,13 +156,13 @@ export function DisputeSlot({ finding, nowMs, gate, onOpened }: DisputeSlotProps
     if (!forecast || closes === null) return null;
     return (
         <section aria-labelledby="case-dispute" className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-4" data-testid="case-dispute">
-            <h2 id="case-dispute" className={H2}>Dispute this finding</h2>
+            <h2 id="case-dispute" className={H2}>Dispute finding</h2>
             {forecast.status === 'refused'
                 ? <p className="text-[12.5px] leading-[1.45] text-mute" data-testid="case-dispute-refusal">{forecast.words}</p>
                 : (
                     <>
                         <p className="text-[13px] leading-[1.5] text-ink-2">
-                            {`The court can hear it, outside People Ops. You can dispute it until ${fmt.date(new Date(closes).toISOString())} · ${disputeLeftWords(closes, nowMs)}.`}
+                            {`Heard by the court, outside People Ops. Open until ${fmt.date(new Date(closes).toISOString())} · ${disputeLeftWords(closes, nowMs)}.`}
                         </p>
                         <div>
                             <ActionButton variant="primary" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-scale-balanced text-[11px]" aria-hidden="true" />} onClick={() => setOpen(true)} data-testid="case-dispute-verb">
@@ -203,8 +203,8 @@ export function RecordDisputeSlot({ entry, nowMs, gate, onOpened }: RecordDisput
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="record-dispute">
             <span className="text-[12px] leading-[1.45] text-mute">
                 {closes !== undefined
-                    ? `The court can hear it, outside People Ops. You can dispute it until ${fmt.date(new Date(closes).toISOString())} · ${disputeLeftWords(closes, nowMs)}.`
-                    : 'The court can hear it, outside People Ops.'}
+                    ? `Heard by the court, outside People Ops. Open until ${fmt.date(new Date(closes).toISOString())} · ${disputeLeftWords(closes, nowMs)}.`
+                    : 'Heard by the court, outside People Ops.'}
             </span>
             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-scale-balanced text-[11px]" aria-hidden="true" />} onClick={() => setOpen(true)} data-testid="record-dispute-verb">
                 Dispute
@@ -233,10 +233,10 @@ export function DisputeDialog({ named, forecast, onClose, onOpened }: { named: D
         try {
             const opened = landReferResult(await rpc('gov:refer_case', { basis: 'subject', ...named, inGame: true }));
             if (!opened) throw new Error('The dispute may not have opened. Check your cases before disputing it again.');
-            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: 'The bench is drawn. The court tells you when it needs you.' });
+            addToast(`Case ${opened.ref} opened`, <i className="fa-solid fa-building-columns" />, '', { variant: 'success', description: "Bench drawn. You'll be notified when action is required." });
             onOpened(opened.caseId);
         } catch (err) {
-            setRefusal(messageOf(err, "That didn't go through. Try again."));
+            setRefusal(messageOf(err, "Not saved. Try again."));
         } finally {
             setBusy(false);
         }
@@ -245,15 +245,15 @@ export function DisputeDialog({ named, forecast, onClose, onOpened }: { named: D
         <Modal
             open
             onClose={onClose}
-            title="Dispute this finding"
+            title="Dispute finding"
             dirty={inGame}
             confirmDiscard={discardQuestion}
-            consequence="The court hears the finding as it is written on your record, before a bench with no part in it."
+            consequence="The court reviews the finding on your record. Nobody involved in it can sit on the bench."
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="dispute-submit">{busy ? 'Disputing' : 'Dispute the finding'}</ActionButton>
+                    <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="dispute-submit">{busy ? 'Disputing' : 'Dispute finding'}</ActionButton>
                 </>
             )}
             data-testid="dispute-dialog"

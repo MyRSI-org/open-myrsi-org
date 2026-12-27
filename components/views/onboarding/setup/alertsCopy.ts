@@ -18,19 +18,19 @@ import { placeOf } from '../../../../lib/adminConsole/pages';
 const DISCORD_PLACE = placeOf('connections.discord');
 
 export const ALERTS_COPY = {
-    title: 'Where should alerts land?',
-    lede: 'Point each kind of message at a channel in your server. Leave any of them empty and that alert simply won’t post. It still reaches the people who can act on it inside the app, and you can wire it up later.',
+    title: 'Discord alerts',
+    lede: 'Select a Discord channel for each message type. Alerts with no channel are in-app only.',
 
     // The bot strip — three states.
     connected: 'CONNECTED',
     /** The strip's title when the guild's name did not come back with the list. */
-    unnamedGuild: 'Your Discord server',
+    unnamedGuild: 'Discord server',
     /** The strip's wait: the label of its skeleton. */
-    reading: 'Reading your server',
-    notConfiguredTitle: 'The bot isn’t connected yet.',
+    reading: 'Loading server',
+    notConfiguredTitle: 'Bot not connected.',
     notConfiguredBody: `Add its token and your server’s ID later, in ${DISCORD_PLACE}.`,
-    unavailableTitle: 'The channel list didn’t come back.',
-    unavailableBody: `You can still paste a channel ID into each row, or leave them and wire alerts up later in ${DISCORD_PLACE}.`,
+    unavailableTitle: 'Couldn’t load channels.',
+    unavailableBody: `Paste a channel ID into each row, or set alerts later in ${DISCORD_PLACE}.`,
     retry: 'Try again',
 
     // The rows.
@@ -41,18 +41,18 @@ export const ALERTS_COPY = {
     channelIdPlaceholder: 'Channel ID',
 
     // Under the rows.
-    foot: 'The bot posts directly. No webhooks. If a channel is missing from the list, the bot can’t see it: check its permissions in Discord and reopen this step.',
+    foot: 'If a channel is missing, check the bot’s permissions in Discord and reopen this step.',
     /** Every step says where it is changeable later — and names the two Discord settings this step does not carry. */
-    later: `Everything here is changeable later in ${DISCORD_PLACE}, along with the ping roles; a service type’s own channel is set in ${placeOf('platform.servicetypes')}.`,
+    later: `Ping roles are in ${DISCORD_PLACE}. Channels per service type are in ${placeOf('platform.servicetypes')}.`,
 
     // The footer.
     back: 'Back',
     save: 'Save and continue',
-    saveFailed: 'The alert routes did not save.',
+    saveFailed: 'Alert channels not saved.',
 
     // The viewer holds the wizard's permission but not Discord's.
-    noPermissionTitle: 'Routing alerts needs the Discord permission.',
-    noPermissionBody: `An admin who holds it does this in ${DISCORD_PLACE}. Nothing here is lost by continuing.`,
+    noPermissionTitle: 'Discord permission required.',
+    noPermissionBody: `An admin with it can set alerts in ${DISCORD_PLACE}.`,
     continueWord: 'Continue',
 } as const;
 

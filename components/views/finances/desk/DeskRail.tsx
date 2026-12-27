@@ -41,29 +41,29 @@ function steps(band: DeskBand, alts: string[], canWriteOff: boolean): Step[] {
             return [
                 step('s1', <>Open {alt} in game and read the transaction list.</>),
                 step('s2', <>Find the reference. The amount must match <span className="font-semibold text-ink">exactly</span>.</>),
-                step('s3', <>A different amount? Mark it not there and say why.</>),
+                step('s3', <>If the amount differs, mark it Not there with a reason.</>),
             ];
         case 'withdrawals':
             return [
                 step('s4', <>Send the amount from {alt} in game.</>),
-                step('s5', <>Mark it paid once it has gone.</>),
-                step('s6', <>{"Can't pay it? Decline and say why."}</>),
+                step('s5', <>Mark it paid once sent.</>),
+                step('s6', <>{"If it can't be paid, decline it with a reason."}</>),
             ];
         case 'payouts':
             return [
                 step('s7', <>Send each share from {alt} in game.</>),
-                step('s8', <>Tick the people you paid and mark them paid.</>),
-                step('s9', <>{"Can't pay someone? Decline and say why."}</>),
+                step('s8', <>Select the members you paid and mark them paid.</>),
+                step('s9', <>{"If a share can't be paid, decline it with a reason."}</>),
             ];
         case 'receivables':
             return [
                 step('s10', <>Look for the payment on {alt} in game.</>),
-                step('s11', <>Mark it paid. It then waits under Deposits.</>),
-                ...(canWriteOff ? [step('w', <>Not coming? Write it off with a reason.</>)] : []),
+                step('s11', <>Mark it paid. It then moves to Deposits.</>),
+                ...(canWriteOff ? [step('w', <>If it won&apos;t be paid, write it off with a reason.</>)] : []),
             ];
         default:
             return [
-                step('s12', <>Open the operation and check its take, costs and crew against the game.</>),
+                step('s12', <>Open the operation and check its take, costs and crew.</>),
             ];
     }
 }
@@ -95,7 +95,7 @@ export default function DeskRail({ band, alts, canWriteOff, scope, scopeAll, sco
     return (
         <div className={cx(RAIL_LAYOUT, className)} data-desk-rail="">
             <section aria-labelledby="desk-check" className="px-5 py-5">
-                <SectionHead id="desk-check" title="What to check" />
+                <SectionHead id="desk-check" title="Checklist" />
                 <ol className="mt-3.5 flex flex-col gap-3 rounded-[12px] border border-line bg-panel-2 px-4 py-3.5" data-testid="desk-check">
                     {steps(band, alts, canWriteOff).map((s, i) => (
                         <li key={s.key} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2.5 text-[12.5px] leading-[1.5] text-ink-2">
@@ -116,12 +116,12 @@ export default function DeskRail({ band, alts, canWriteOff, scope, scopeAll, sco
                             {told > 0 && <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-faint">{told === 1 ? '1 member is told' : `${told} members are told`}</p>}
                         </div>
                     ) : (
-                        positionLoading ? <BlockSkeleton rows={2} label="Loading the treasury's figures" className="mt-3.5" /> : <Unavailable what="the treasury's figures" onRetry={onRetry} className="mt-2" />
+                        positionLoading ? <BlockSkeleton rows={2} label="Loading treasury figures" className="mt-3.5" /> : <Unavailable what="treasury figures" onRetry={onRetry} className="mt-2" />
                     )}
                 </section>
             ) : (
                 <section aria-labelledby="desk-now" className="px-5 py-5" data-testid="desk-now">
-                    <SectionHead id="desk-now" title="The treasury now" />
+                    <SectionHead id="desk-now" title="Treasury" />
                     {held !== null && available !== null ? (
                         <dl className="mt-3.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-2.5">
                             <dt className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-mute">Held</dt>
@@ -130,7 +130,7 @@ export default function DeskRail({ band, alts, canWriteOff, scope, scopeAll, sco
                             <dd className="text-right"><Money amount={available} size="row" tone={available < 0 ? 'risk' : 'ok'} /></dd>
                         </dl>
                     ) : (
-                        positionLoading ? <BlockSkeleton rows={2} label="Loading the treasury's figures" className="mt-3.5" /> : <Unavailable what="the treasury's figures" onRetry={onRetry} className="mt-2" />
+                        positionLoading ? <BlockSkeleton rows={2} label="Loading treasury figures" className="mt-3.5" /> : <Unavailable what="treasury figures" onRetry={onRetry} className="mt-2" />
                     )}
                 </section>
             )}
@@ -138,7 +138,7 @@ export default function DeskRail({ band, alts, canWriteOff, scope, scopeAll, sco
             {ageing && ageing.some((b) => b.count > 0) && (
                 <section aria-labelledby="desk-ageing" className="px-5 py-5">
                     <SectionHead id="desk-ageing" title="Ageing" />
-                    <AgeingBars buckets={ageing} className="mt-3.5" aria-label="How long these have waited" />
+                    <AgeingBars buckets={ageing} className="mt-3.5" aria-label="Waiting time" />
                 </section>
             )}
         </div>

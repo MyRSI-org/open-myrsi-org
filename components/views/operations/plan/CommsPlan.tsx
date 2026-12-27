@@ -43,7 +43,7 @@ const PROVIDER_OPTIONS: ReadonlyArray<{ value: CommsProvider; label: string }> =
     { value: 'mumble', label: 'Mumble' },
     { value: 'simple_radio', label: 'SimpleRadio (in-game)' },
     { value: 'dcs_srs', label: 'DCS-SRS (in-game)' },
-    { value: 'external', label: 'A link' },
+    { value: 'external', label: 'Link' },
     { value: 'other', label: 'Other / notes' },
 ];
 
@@ -128,12 +128,12 @@ export function CommsPlan({ operation, canEdit }: { operation: HydratedOperation
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h3 id="comms-heading" className="text-[14px] font-semibold text-accent">Comms plan</h3>
                 <MonoLabel size="sm" tone={lines.length === 0 && !mirror ? 'risk' : 'faint'} className="tracking-[0.08em]">
-                    {mirror ? (lines.length === 0 ? 'The host’s' : 'The operation net') : lines.length === 0 ? 'Not set' : `${lines.length} net${lines.length === 1 ? '' : 's'}`}
+                    {mirror ? (lines.length === 0 ? 'Host' : 'The operation net') : lines.length === 0 ? 'Not set' : `${lines.length} net${lines.length === 1 ? '' : 's'}`}
                 </MonoLabel>
                 <span className="flex-1" aria-hidden="true" />
                 {canEdit && !editing && (
                     <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-pen-to-square" />} onClick={() => { setEditing(true); void loadGuild(); }}>
-                        {lines.length === 0 ? 'Write the comms plan' : 'Edit'}
+                        {lines.length === 0 ? 'Add comms plan' : 'Edit'}
                     </ActionButton>
                 )}
             </div>
@@ -141,10 +141,10 @@ export function CommsPlan({ operation, canEdit }: { operation: HydratedOperation
                 <CommsPlanEditor operation={operation} channels={channels} guildError={guildError} guildLoading={guildLoading} onRefreshGuild={() => { void loadGuild(true); }}
                     onDone={(saved) => { setPainted(saved ? { lines: saved, over: operation.commsPlan } : null); setEditing(false); }} />
             ) : lines.length === 0 && mirror ? (
-                <p className="mt-3 rounded-[11px] border border-line bg-ground px-4 py-3 text-[12.5px] leading-relaxed text-dim">The host keeps the comms plan.</p>
+                <p className="mt-3 rounded-[11px] border border-line bg-ground px-4 py-3 text-[12.5px] leading-relaxed text-dim">Managed by the host org</p>
             ) : lines.length === 0 ? (
                 <p className={cx('mt-3 rounded-[11px] border px-4 py-3 text-[12.5px] leading-relaxed', canEdit ? 'border-risk/30 bg-risk/5 text-ink-2' : 'border-line bg-ground text-dim')}>
-                    {canEdit ? 'No comms plan yet: members won’t know where to talk, and the operation can’t publish without one.' : 'No comms plan yet.'}
+                    {canEdit ? 'No comms plan. Required to publish.' : 'No comms plan'}
                 </p>
             ) : (
                 <ul className="mt-3 flex flex-wrap gap-2.5" data-testid="comms-lines">
@@ -160,7 +160,7 @@ function CommsLine({ entry, reference, guildId }: { entry: CommsPlanEntry; refer
     const [copied, setCopied] = useState(false);
     if (!entry.provider) {
         // A v1 line: its old words, as written.
-        const title = entry.purpose || entry.channel || 'A net';
+        const title = entry.purpose || entry.channel || 'Net';
         const sub = [entry.frequency ? `Freq ${entry.frequency}` : null, entry.callsign ? `Callsign ${entry.callsign}` : null].filter(Boolean).join(' · ');
         return (
             <li className="flex items-start gap-2.5 rounded-[10px] border border-line bg-ground px-3.5 py-2.5 min-w-0 max-w-full">
@@ -208,7 +208,7 @@ function CommsLine({ entry, reference, guildId }: { entry: CommsPlanEntry; refer
                 </button>
             )}
             {link.copyText && (
-                <button type="button" onClick={() => { void copy(link.copyText as string); }} aria-label={`Copy the address of ${entry.purpose || meta.word}`}
+                <button type="button" onClick={() => { void copy(link.copyText as string); }} aria-label={`Copy address: ${entry.purpose || meta.word}`}
                     className={cx('shrink-0 size-7 grid place-items-center rounded-md text-dim hover:text-ink hover:bg-ghost', FOCUS)}>
                     <i className={cx('fa-solid text-[11px]', copied ? 'fa-check text-ok' : 'fa-copy')} aria-hidden="true" />
                 </button>
@@ -321,9 +321,9 @@ export function CommsPlanEditor({ operation, channels, guildError, guildLoading,
                                 guildError ? (
                                     <p className="text-[12px] text-warn">{guildError} <button type="button" onClick={onRefreshGuild} className={cx('underline rounded-sm', FOCUS)}>Try again</button></p>
                                 ) : (
-                                    <Field label="Discord channel" hint={guildLoading ? 'Reading the server’s channels…' : pickable.length === 0 ? 'No matching channels in the server.' : undefined}>
+                                    <Field label="Discord channel" hint={guildLoading ? 'Loading channels…' : pickable.length === 0 ? 'No matching channels' : undefined}>
                                         <Select value={row.discordChannelId ?? ''} onChange={(e) => update(i, { discordChannelId: e.target.value || undefined, label: pickable.find((c) => c.id === e.target.value)?.name }, true)}>
-                                            <option value="">Pick a channel</option>
+                                            <option value="">Select a channel</option>
                                             {pickable.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
                                         </Select>
                                     </Field>
@@ -353,13 +353,13 @@ export function CommsPlanEditor({ operation, channels, guildError, guildLoading,
                 })}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={addNet}>
-                    Add a net
+                    Add net
                 </ActionButton>
                 <SaveLine state={save.state} onRetry={save.retry} />
                 <span className="flex-1" aria-hidden="true" />
                 <ActionButton variant="ghost" size="sm" onClick={() => { save.flush(); setClosing(true); }}>Done</ActionButton>
             </div>
-            <p className="text-[12px] text-dim">{note ?? 'Where members talk during the operation. The first net is the one their HUD shows.'}</p>
+            <p className="text-[12px] text-dim">{note ?? 'The first net shows in the live view.'}</p>
         </div>
     );
 }

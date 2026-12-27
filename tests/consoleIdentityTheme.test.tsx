@@ -237,7 +237,7 @@ describe('Sounds: one Save, sending only its own changed fields', () => {
         const mic = () => screen.getByLabelText('Radio mic click') as HTMLInputElement;
         fireEvent.change(mic(), { target: { value: 'https://cdn.example.org/mic2.mp3' } });
         fireEvent.change(mic(), { target: { value: 'https://cdn.example.org/mic.mp3' } });
-        expect(screen.getByTestId('section-status')).toHaveTextContent('Nothing unsaved.');
+        expect(screen.getByTestId('section-status')).toHaveTextContent('No changes');
         fireEvent.change(screen.getByLabelText('Radio squelch'), { target: { value: 'https://cdn.example.org/squelch.mp3' } });
         h.branding = { ...h.branding, radioMicCueUrl: 'https://cdn.example.org/mic-new.mp3' };
         v.rerender(<SoundsPage page="public.sounds" item={null} />);
@@ -258,7 +258,7 @@ describe('Sounds: one Save, sending only its own changed fields', () => {
         h.updateOpenGraphConfig.mockRejectedValueOnce(new Error('Forbidden: Insufficient permissions. (ref: 77aa)'));
         fireEvent.click(screen.getByRole('button', { name: 'Save link preview' }));
         const failed = await screen.findByTestId('section-save-failed');
-        expect(failed).toHaveTextContent('The link preview did not save.');
+        expect(failed).toHaveTextContent('Link preview not saved.');
         expect(failed).toHaveTextContent(/Forbidden: Insufficient permissions\.$/);
         expect(h.updateBrandingConfig).not.toHaveBeenCalled();
         expect(within(tab(/^Sounds/)).getByText('Unsaved')).toBeInTheDocument();
@@ -281,15 +281,15 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
         h.branding = { ...h.branding, eamSoundUrl: SEEDED_EAM };
         show('public.sounds');
         expect(choice('None')).toHaveAttribute('aria-checked', 'true');
-        expect(note()).toHaveTextContent('No sound. The message still takes over the screen.');
+        expect(note()).toHaveTextContent('No sound. The message still shows full screen.');
         expect(fileField()).toBeNull();
         expect(document.body.textContent).not.toContain('myinstants');
     });
 
-    it('an org from before the choice that set its own https file reads Your own file; a stored choice wins over the URL', () => {
+    it('an org from before the choice that set its own https file reads Custom; a stored choice wins over the URL', () => {
         h.branding = { ...h.branding, eamSoundUrl: 'https://cdn.example.org/eam.mp3' };
         const v = show('public.sounds');
-        expect(choice('Your own file')).toHaveAttribute('aria-checked', 'true');
+        expect(choice('Custom')).toHaveAttribute('aria-checked', 'true');
         expect(fileField()?.value).toBe('https://cdn.example.org/eam.mp3');
         v.unmount();
         h.branding = { ...h.branding, eamSoundUrl: 'https://cdn.example.org/eam.mp3', eamTone: 'none' };
@@ -298,11 +298,11 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
         expect(fileField()).toBeNull();
     });
 
-    it('a link saved under Your own file reads back after the save, never a blank field', async () => {
+    it('a link saved under Custom reads back after the save, never a blank field', async () => {
         // The server merges the keys sent; the landing merges them into the slice.
         h.updateBrandingConfig.mockImplementation(async (c) => { h.branding = { ...h.branding, ...(c as Record<string, unknown>) }; });
         const v = show('public.sounds');
-        fireEvent.click(choice('Your own file'));
+        fireEvent.click(choice('Custom'));
         fireEvent.change(fileField() as HTMLInputElement, { target: { value: SEEDED_EAM } });
         fireEvent.click(screen.getByRole('button', { name: 'Save sounds' }));
         await waitFor(() => expect(h.updateBrandingConfig).toHaveBeenCalledTimes(1));
@@ -317,7 +317,7 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
     it('choosing the built-in tone saves the choice itself, and nothing else', async () => {
         show('public.sounds');
         fireEvent.click(choice('Built-in tone'));
-        expect(note()).toHaveTextContent('A short two-tone alarm, played once.');
+        expect(note()).toHaveTextContent('Short two-tone alarm');
         fireEvent.click(screen.getByRole('button', { name: 'Save sounds' }));
         await waitFor(() => expect(h.updateBrandingConfig).toHaveBeenCalledTimes(1));
         expect(h.updateBrandingConfig).toHaveBeenCalledWith({ eamTone: 'builtin' });
@@ -325,11 +325,11 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
 
     it('its own file needs a file: an empty or non-https link is said and Save waits; a good one saves both keys', async () => {
         show('public.sounds');
-        fireEvent.click(choice('Your own file'));
-        expect(screen.getByText('Add an https link to an .mp3 file.')).toBeInTheDocument();
+        fireEvent.click(choice('Custom'));
+        expect(screen.getByText('Enter an https .mp3 link.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save sounds' })).toBeDisabled();
         fireEvent.change(fileField() as HTMLInputElement, { target: { value: 'http://cdn.example.org/eam.mp3' } });
-        expect(screen.getByText('Use an https link to an .mp3 file.')).toBeInTheDocument();
+        expect(screen.getByText('Must be an https .mp3 link.')).toBeInTheDocument();
         fireEvent.change(fileField() as HTMLInputElement, { target: { value: 'https://cdn.example.org/eam.mp3' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save sounds' }));
         await waitFor(() => expect(h.updateBrandingConfig).toHaveBeenCalledTimes(1));
@@ -340,7 +340,7 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
         h.branding = { ...h.branding, bootSoundUrl: 'http://legacy.example.org/boot.mp3' };
         show('public.sounds');
         fireEvent.change(screen.getByLabelText('New request sound'), { target: { value: 'http://cdn.example.org/new.mp3' } });
-        expect(screen.getByText('Use an https link to an .mp3 file.')).toBeInTheDocument();
+        expect(screen.getByText('Must be an https .mp3 link.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Save sounds' })).toBeDisabled();
         fireEvent.change(screen.getByLabelText('New request sound'), { target: { value: 'https://cdn.example.org/new.mp3' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save sounds' }));
@@ -352,7 +352,7 @@ describe("Sounds · all six, the emergency message's first: none, the built-in t
 describe('Link preview: the fallbacks said, and the one chain drawn', () => {
     it('says what its Fix is about, at the picture; the browser colour reads None while empty', () => {
         show('public.preview');
-        expect(screen.getByTestId('preview-image-fix')).toHaveTextContent('No picture yet: a shared link shows the words alone.');
+        expect(screen.getByTestId('preview-image-fix')).toHaveTextContent('No image. Links show text only.');
         expect(screen.getByLabelText('Browser colour')).toHaveAttribute('placeholder', 'None');
         cleanup();
         h.og = { ...h.og, imageUrl: 'https://cdn.example.org/card.png' };
@@ -362,9 +362,9 @@ describe('Link preview: the fallbacks said, and the one chain drawn', () => {
 
     it('each empty field says its fallback: your name, the About or the tagline, the banner', () => {
         show('public.preview');
-        expect(screen.getByLabelText('Page title')).toHaveAttribute('placeholder', 'Your name');
-        expect(document.body.textContent).toContain('Empty: the start of your About while the page is public, else your tagline.');
-        expect(document.body.textContent).toContain('Empty: your banner while the page is public.');
+        expect(screen.getByLabelText('Page title')).toHaveAttribute('placeholder', 'Org name');
+        expect(document.body.textContent).toContain('Defaults to your About if the page is public, otherwise your tagline.');
+        expect(document.body.textContent).toContain('Defaults to your banner if the page is public.');
     });
 
     it('the card draws the fallback chain: an empty title is the name, an empty description the tagline while the page is off', () => {
@@ -388,7 +388,7 @@ describe('Link preview: the fallbacks said, and the one chain drawn', () => {
         const card = screen.getByTestId('preview-card');
         fireEvent.error(card.querySelector('img') as HTMLImageElement);
         expect(card.querySelector('img')).toBeNull();
-        expect(within(card).getByTestId('preview-card-broken')).toHaveTextContent('The picture did not load from its address.');
+        expect(within(card).getByTestId('preview-card-broken')).toHaveTextContent('Couldn’t load image. Replace or remove it.');
     });
 
     it('writes the server\'s blob with the draft on top: the keywords and card size it no longer shows are kept', async () => {
@@ -406,14 +406,14 @@ describe('Identity\'s colour band (was the Colour page)', () => {
     it('the switch takes effect at once: on writes the colour in the picker; off keeps it for next time', async () => {
         const v = show('public.name');
         fireEvent.click(accentRadios()[0]);
-        fireEvent.click(screen.getByRole('switch', { name: 'Use our own accent' }));
+        fireEvent.click(screen.getByRole('switch', { name: 'Custom accent' }));
         await waitFor(() => expect(h.updateThemeConfig).toHaveBeenCalledWith({ enabled: true, accent: ACCENT_PRESETS[0].hex, surface: 'dark' }));
         v.unmount();
         clearKeptDrafts();
         h.theme = { enabled: true, accent: '#f0b429', surface: 'light' };
         h.updateThemeConfig.mockClear();
         show('public.name');
-        fireEvent.click(screen.getByRole('switch', { name: 'Use our own accent' }));
+        fireEvent.click(screen.getByRole('switch', { name: 'Custom accent' }));
         await waitFor(() => expect(h.updateThemeConfig).toHaveBeenCalledWith({ enabled: false, accent: '#f0b429', surface: 'light' }));
         expect(h.updateBrandingIdentity).not.toHaveBeenCalled();
     });
@@ -432,9 +432,9 @@ describe('Identity\'s colour band (was the Colour page)', () => {
     it('A low-contrast navy is not refused — the measure says the text was lightened, and Save sends the colour alone', async () => {
         h.theme = { enabled: true, accent: '#f0b429', surface: 'dark' };
         show('public.name');
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: NAVY } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: NAVY } });
         expect(fitAccentForGround(NAVY, 'dark')?.adjusted).toBe(true);
-        expect(screen.getByTestId('theme-fit-note')).toHaveTextContent(/lightened until it clears 4\.5:1/);
+        expect(screen.getByTestId('theme-fit-note')).toHaveTextContent(/lightened to meet 4\.5:1/);
         expect(screen.getByTestId('measure-text')).toHaveTextContent(/AA$/);
         const save = screen.getByTestId('identity-save');
         expect(save).not.toBeDisabled();
@@ -443,7 +443,7 @@ describe('Identity\'s colour band (was the Colour page)', () => {
         expect(h.updateBrandingIdentity).not.toHaveBeenCalled();
     });
 
-    it('Reset to the default puts the console cyan in the picker; the generated ramp is seven stops', () => {
+    it('Reset to default puts the console cyan in the picker; the generated ramp is seven stops', () => {
         h.theme = { enabled: true, accent: '#f0b429', surface: 'dark' };
         show('public.name');
         expect(screen.getByTestId('theme-ramp').children).toHaveLength(7);
@@ -454,8 +454,8 @@ describe('Identity\'s colour band (was the Colour page)', () => {
     it('a refused switch says so in words beside it and changes nothing else', async () => {
         h.updateThemeConfig.mockRejectedValueOnce(new Error('Forbidden: Insufficient permissions.'));
         show('public.name');
-        fireEvent.click(screen.getByRole('switch', { name: 'Use our own accent' }));
-        expect(await screen.findByTestId('theme-switch-failed')).toHaveTextContent('Your accent was not switched on.');
+        fireEvent.click(screen.getByRole('switch', { name: 'Custom accent' }));
+        expect(await screen.findByTestId('theme-switch-failed')).toHaveTextContent('Accent not turned on.');
         expect(screen.getByTestId('theme-switch-failed')).toHaveTextContent('Forbidden: Insufficient permissions.');
         expect(h.updateBrandingIdentity).not.toHaveBeenCalled();
     });

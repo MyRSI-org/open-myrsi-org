@@ -153,7 +153,7 @@ function assertNoTermsWithoutBuild(input: OrgListingInput): void {
     }
 }
 /** 036 marketplace_listings_one_source: at most one of the stock, the armoury line and the build. */
-const ONE_SOURCE = 'A listing sells from one source: the stock, the armoury or a build. Drop the other first.';
+const ONE_SOURCE = 'A listing has one source: stock, armoury or build. Remove the other first.';
 
 function assertActorShape(actor: OrgListingActor, fn: string): void {
     if (!actor?.organizationId) throw new Error(`${fn}: organizationId is required`);
@@ -178,11 +178,11 @@ export async function createOrgListing(input: OrgListingInput, actor: OrgListing
     const listingType = oneOf(LISTING_TYPES, input.listingType);
     if (!listingType) throw new Error('A listing is selling, buying, offering or requesting.');
     const title = clampText(input.title, MAX_TITLE_LEN);
-    if (!title) throw new Error('A listing needs a title.');
+    if (!title) throw new Error('Enter a title.');
     const quantity = quantityFor(kind, input.quantity);
     const priceUec = normalizeUecAmount(input.priceUec == null ? null : input.priceUec as number);
     const priceType = input.priceType === undefined || input.priceType === null ? 'fixed' : oneOf(PRICE_TYPES, input.priceType);
-    if (!priceType) throw new Error('That is not a price type.');
+    if (!priceType) throw new Error('Invalid price type.');
     const categoryId = idOrNull(input.categoryId, 'The category');
     const expiresAt = expiryOf(input.expiresAt);
 
@@ -322,7 +322,7 @@ export async function updateOrgListing(listingId: string, patch: OrgListingInput
     const kind = current.kind === 'service' ? 'service' : 'item';
     if (patch.title !== undefined) {
         const title = clampText(patch.title, MAX_TITLE_LEN);
-        if (!title) throw new Error('A listing needs a title.');
+        if (!title) throw new Error('Enter a title.');
         updates.title = title;
     }
     if (patch.description !== undefined) updates.description = clampText(patch.description, MAX_DESC_LEN);
@@ -331,7 +331,7 @@ export async function updateOrgListing(listingId: string, patch: OrgListingInput
     if (patch.priceUec !== undefined) updates.price_uec = normalizeUecAmount(patch.priceUec == null ? null : patch.priceUec as number);
     if (patch.priceType !== undefined) {
         const priceType = oneOf(PRICE_TYPES, patch.priceType);
-        if (!priceType) throw new Error('That is not a price type.');
+        if (!priceType) throw new Error('Invalid price type.');
         updates.price_type = priceType;
     }
     if (patch.tags !== undefined) updates.tags = clampTags(patch.tags);

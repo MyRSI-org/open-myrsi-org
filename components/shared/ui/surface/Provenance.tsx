@@ -28,8 +28,8 @@ export interface ProvenanceProps extends ProvenanceInput, Omit<React.HTMLAttribu
     className?: string;
 }
 
-const SERVER_LINK = 'Search the server instead';
-const NARROW_LINK = 'Narrow the range';
+const SERVER_LINK = 'Search all records';
+const NARROW_LINK = 'Narrow range';
 
 /**
  * The line that says what was actually searched, counted or exported. It renders NOTHING for a

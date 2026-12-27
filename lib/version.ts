@@ -7,7 +7,7 @@
 // this constant instead. Bump it at release; the `-dev` suffix marks a v16 branch build.
 //
 // Shared by server (api/index.ts SSR splash) and client (Sidebar, BootSplash, DashboardApp).
-export const APP_VERSION = '16.0.10';
+export const APP_VERSION = '16.1.0';
 
 /** The label users see: "v16.0.0". */
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
@@ -26,15 +26,11 @@ export function releaseLineOf(version: string): string | null {
 }
 
 /**
- * The release line THIS build writes and reads: `release_notices.version` and
- * `users.release_seen_version` both hold it. A build whose APP_VERSION does not parse fails at
- * import — a malformed constant must never key a release silently.
+ * The release line whose briefing and set-up list this build shows: `release_notices.version` and `users.release_seen_version` hold it.
+ * It is the last line that HAS a briefing, and not the line of APP_VERSION: a server that goes from 15.x straight to this version
+ * still gets the one of 16.0, and nobody who has read it gets it again.
  */
-export const RELEASE_KEY: string = (() => {
-    const line = releaseLineOf(APP_VERSION);
-    if (!line) throw new Error(`lib/version.ts: APP_VERSION "${APP_VERSION}" is not major.minor.patch[-suffix]`);
-    return line;
-})();
+export const RELEASE_KEY = '16.0';
 
 /**
  * Build drift: the server answered with a build other than the one this bundle IS. False when

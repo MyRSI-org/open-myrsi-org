@@ -480,7 +480,7 @@ describe('gone\'s and the org sweep\'s resolve paths', () => {
     it('the owner member gone: the offer on their listing is withdrawn ("They left the org."), its row closed, the proposer told, never them', async () => {
         const mine = await offerOnMemberListing();
         await marketplaceMemberGone(ORG_A, A_MEMBER);
-        expect(contract(mine)).toMatchObject({ status: 'cancelled', cancel_reason: 'They left the org.' });
+        expect(contract(mine)).toMatchObject({ status: 'cancelled', cancel_reason: 'Member left the org.' });
         expect(resolvedBy(OFFER, ORG_A, mine)).toEqual(['system:withdrawn']);
         expect(N.toldIn(h.db, 'marketplace_cancelled', ORG_A, mine)).toEqual([A_NAMED_ADMIN]);
     });

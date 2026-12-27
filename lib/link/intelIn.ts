@@ -8,7 +8,7 @@ import { channelsOf } from './partners.js';
 import { nameOf } from './names.js';
 import { followChanges } from './followed.js';
 import { closeWithdrawn } from './withdrawn.js';
-import { bulletinIdFor } from './numbers.js';
+import { bulletinIdFor } from '../bulletinIds.js';
 import { KINDS, deletedHere, heldAmong, heldFrom, knownOf, lacking, numberOf, sift, type Lists } from './held.js';
 
 export const SKIPPED_WORDS = (n: number): string => `${n === 1 ? 'One record' : `${n} records`} of this partner could not be taken in: a marker on them is not one of ours.`;

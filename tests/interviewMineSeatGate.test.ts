@@ -1,8 +1,8 @@
 // @vitest-environment node
-// Mine (`people_interviews?scope=mine`, and the Needs you band on it) reads each interview through the sheet's seat gate
-// (authorizeInterview, seat branch): a recused seat, the case's subject seated on it and a candidate seated on their own
-// panel read nothing of it there either, and the page fills past them. Every row says whether its reader passes the
-// casework writers' gate on it (`mayWrite`), equal to that gate on Mine and the case's own read (All's:
+// Mine (`people_interviews?scope=mine`, and the Action required band on it) reads each interview through the sheet's seat gate
+// (authorizeInterview, seat branch): a recused seat, the case's subject seated on it and a candidate seated on their own panel
+// read nothing of it there either, and the page fills past them. Every row says whether its reader passes the casework
+// writers' gate on it (`mayWrite`), equal to that gate on Mine and the case's own read (All's:
 // tests/peopleInterviewsPaged.test.ts).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -32,7 +32,7 @@ describe('Mine: the sheet\'s seat gate', () => {
         ['a recused squad lead seated on the routine hearing', U.lead, IV.routine, true],
         ['the routine hearing\'s subject seated on it', U.subject, IV.routine, true],
         ['the candidate seated on their own interview', P.candidate, IV.app, false],
-    ] as const)('%s: the sheet refuses; Mine and Needs you list nothing of it', async (_who, userId, interviewId, seatThem) => {
+    ] as const)('%s: the sheet refuses; Mine and Action required list nothing of it', async (_who, userId, interviewId, seatThem) => {
         if (seatThem) seat(interviewId, userId);
         expect((await refusal(readInterviewSheet(ORG, as(userId), interviewId))).httpStatus).toBeGreaterThanOrEqual(403);
         const mine = await readMyInterviewRows(ORG, as(userId), {});
@@ -108,7 +108,7 @@ describe('mayWrite: the casework writers\' gate on each row', () => {
 });
 
 describe('a seat recusal now refuses: visible where it is decided, and to the seat itself', () => {
-    it('Mine and Needs you keep the seat as its slot and a sealed handle, never its case or candidate, and offer nothing', async () => {
+    it('Mine and Action required keep the seat as its slot and a sealed handle, never its case or candidate, and offer nothing', async () => {
         seat(IV.routine, U.lead);
         // Asked without `recusedSeats` (no product reader does), the read keeps it out as before.
         expect((await readMyInterviewRows(ORG, as(U.lead), {})).rows.map((r) => r.id)).not.toContain(IV.routine);

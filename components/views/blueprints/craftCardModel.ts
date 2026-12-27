@@ -43,7 +43,7 @@ const STORE_OFF: Readonly<Record<'warehouse' | 'armoury', string>> = { warehouse
  * viewer may see that store), else the verdict alone. A store that is off or could not be read is said, never a 0.
  */
 export function lineFigure(l: CraftMaterialLine, stores: CraftMaterials['stores']): { words: string; tone: 'ok' | 'risk' | 'mute' } {
-    if (l.state === 'asked') return { words: 'Asked for', tone: 'mute' };
+    if (l.state === 'asked') return { words: 'Requested', tone: 'mute' };
     const store = storeOf(l);
     const read: StoreRead = stores[store];
     if (l.state === 'unknown') return { words: read === 'off' ? STORE_OFF[store] : 'Unavailable', tone: 'mute' };
@@ -73,11 +73,11 @@ const BILL_HELD_STATUSES: ReadonlySet<BlueprintRequestStatus> = new Set<Blueprin
  * not had back, while it is not finished. Null when nothing holds it.
  */
 export function billFrozenLine(m: CraftMaterials, status: BlueprintRequestStatus): string | null {
-    return BILL_HELD_STATUSES.has(status) && m.lines.some((l) => l.asked > 0) ? 'The bill is frozen while these materials are asked for.' : null;
+    return BILL_HELD_STATUSES.has(status) && m.lines.some((l) => l.asked > 0) ? 'Locked while the materials are on request.' : null;
 }
 
-/** "Request the Titanium" for one line (1j), "Request the materials" for several. */
-export const requestLabel = (lines: readonly Pick<CraftMaterialLine, 'name'>[]): string => (lines.length === 1 ? `Request the ${lines[0].name}` : 'Request the materials');
+/** "Request the Titanium" for one line (1j), "Request materials" for several. */
+export const requestLabel = (lines: readonly Pick<CraftMaterialLine, 'name'>[]): string => (lines.length === 1 ? `Request ${lines[0].name}` : 'Request materials');
 
 /**
  * Claim the materials: only while the claim would be taken, as the read answers it from the claim's own checks: a build

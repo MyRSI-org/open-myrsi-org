@@ -59,7 +59,7 @@ function lineOf(item: LedgerRegisterItem, ctx: LedgerSourceContext, accounts: Re
                 glyph: { icon: 'fa-rotate-left', tone: 'mute', label: 'Reversal' },
                 title: o ? `${ledgerEntryTitle(o, ctx)}, reversed` : 'Correction',
                 meta: o ? 'Paired' : 'Correction',
-                who: `${surname(c.createdBy?.name, 'An officer')} · Reversal`,
+                who: `${surname(c.createdBy?.name, 'Officer')} · Reversal`,
                 amount: o ? <Money amount={0} paired /> : <Money amount={c.amount} sign="signed" />,
                 status: 'Reversed',
                 pending: false,
@@ -71,9 +71,9 @@ function lineOf(item: LedgerRegisterItem, ctx: LedgerSourceContext, accounts: Re
             return {
                 id: out.id,
                 glyph: { icon: 'fa-right-left', tone: 'mute', label: 'Between accounts' },
-                title: `${accounts.get(out.accountId)?.name ?? 'An account'} → ${accounts.get(inn.accountId)?.name ?? 'An account'}`,
+                title: `${accounts.get(out.accountId)?.name ?? 'Account'} → ${accounts.get(inn.accountId)?.name ?? 'Account'}`,
                 meta: 'Two legs',
-                who: `${surname(out.createdBy?.name, 'An officer')} · Transfer`,
+                who: `${surname(out.createdBy?.name, 'Officer')} · Transfer`,
                 amount: <Money amount={0} paired />,
                 status: statusWord(out),
                 pending: false,
@@ -83,7 +83,7 @@ function lineOf(item: LedgerRegisterItem, ctx: LedgerSourceContext, accounts: Re
             const es = item.entries;
             const pending = es.some((e) => e.status === 'pending');
             const payouts = es.every((e) => e.entryType === 'payout');
-            const op = describeLedgerSource(es[0], ctx) ?? 'An operation';
+            const op = describeLedgerSource(es[0], ctx) ?? 'Operation';
             return {
                 id: es[0].id,
                 glyph: { icon: 'fa-users', tone: pending ? 'warn' : 'mute', label: 'Settlement' },
@@ -119,14 +119,14 @@ export default function RecentEntries({ entries, ctx, accounts, altName, canConf
                 right={<ActionButton variant="link" size="sm" onClick={onOpenLedger} className="uppercase tracking-[0.12em] font-mono text-[11px] max-md:min-h-11" trailing={<i className="fa-solid fa-arrow-right text-[9px]" aria-hidden="true" />}>Full ledger</ActionButton>}
             />
             {entries === null ? (
-                <Unavailable what="the recent entries" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="recent entries" onRetry={onRetry} className="mt-3" />
             ) : items.length === 0 ? (
                 <p className="mt-3 max-w-[560px] text-[13px] leading-[1.55] text-ink-2">
                     {altName
                         ? canConfirm
-                            ? <>Nothing recorded yet. When a member sends aUEC to <span className="font-mono font-semibold text-accent">{altName}</span> and records it here, it appears for you to confirm.</>
-                            : <>Nothing recorded yet. Deposits go to <span className="font-mono font-semibold text-accent">{altName}</span>.</>
-                        : 'Nothing recorded yet. When a member records a deposit, it appears here.'}
+                            ? <>No entries. Deposits to <span className="font-mono font-semibold text-accent">{altName}</span> appear here once recorded.</>
+                            : <>No entries. Deposits go to <span className="font-mono font-semibold text-accent">{altName}</span>.</>
+                        : 'No entries'}
                 </p>
             ) : (
                 <ul className="mt-2">

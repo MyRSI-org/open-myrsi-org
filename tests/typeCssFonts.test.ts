@@ -257,7 +257,7 @@ describe('The header pill and avatar take a 44px tap on a touch screen', () => {
     });
 
     it('a pill that holds a control (duty\'s Try again) takes no reach, so the control inside keeps its own tap', () => {
-        page(`<header class="shell-bar"><div id="trail"><span id="unread" class="${PILL}" role="status"><span class="${PILL_LABEL}">Duty couldn't be read</span><button id="retry" type="button">Try again</button></span></div></header>`);
+        page(`<header class="shell-bar"><div id="trail"><span id="unread" class="${PILL}" role="status"><span class="${PILL_LABEL}">Couldn't load duty</span><button id="retry" type="button">Try again</button></span></div></header>`);
         for (let el: Element | null = document.getElementById('retry')?.parentElement ?? null; el; el = el.parentElement) {
             expect(cascaded(el, 'position', { coarse: true }, '::before'), el.outerHTML.slice(0, 60)).toBeNull();
         }

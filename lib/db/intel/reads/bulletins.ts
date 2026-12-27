@@ -14,6 +14,7 @@ import {
     rowsOf, selectFrom,
 } from './common.js';
 import { readSubjectRefs } from './advisories.js';
+import { bulletinFromAnotherOrg } from '../../intelCommon.js';
 
 export const BULLETIN_COLS = 'id, title, body, threat_level, location, classification_level, created_by_id, duration_minutes, expires_at, '
     + 'filed_at, renewals, renewals_unsighted, last_renewed_at, subject_id, shared_with_allies, source_organization_id, source_organization_name, created_at, '
@@ -78,8 +79,7 @@ async function hydrateBulletins(organizationId: string, reader: IntelReader, row
     return rows.map((r): IntelBulletinRow => {
         const ids = markerIdsOf(r.intel_bulletin_limiting_markers);
         if (!clearsOwned(reader, { level: r.classification_level, markers: ids, ownerId: r.created_by_id })) throw new IntelReadError('a bulletin the reader does not clear');
-        // From a partner: an ally's copy (its source org), or a feed's import (no author, its feed's label).
-        const fromAlly = r.source_organization_id !== null || (r.created_by_id === null && r.source_organization_name !== null);
+        const fromAlly = bulletinFromAnotherOrg(r);
         return {
             id: r.id,
             title: r.title,

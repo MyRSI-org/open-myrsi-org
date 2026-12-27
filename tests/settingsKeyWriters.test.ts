@@ -19,7 +19,8 @@ const WRITERS: Record<string, Writer> = {
     'api/actions/auth.ts': { sites: 4, keys: ['admin_setup_code'] },
     // This edition's own: the first start, the licence page, and the keys an admin saves.
     'lib/firstBoot.ts': { sites: 2, keys: ['admin_setup_code'], dynamic: 'the setup code, by its constant' },
-    'lib/savedKeys.ts': { sites: 1, keys: ['allianceLocalPairingCode'], dynamic: 'the pairing code, sealed again under a changed key, in place' },
+    'lib/savedKeys.ts': { sites: 1, keys: ['allianceLocalPairingCode', 'myrsiLinkKey'], dynamic: 'the pairing code and the key for myrsi.org, sealed again under a changed key, in place' },
+    'lib/myrsiLink/store.ts': { sites: 3, keys: ['myrsiLinkKey', 'myrsiLink'], dynamic: 'the connection to myrsi.org and its key, by their constants' },
     'lib/setup/firstStart.ts': { sites: 1, keys: ['first_start'] },
     'lib/upgradeNotes.ts': { sites: 1, keys: ['upgrade_notes_seen'] },
     'lib/setup/licence.ts': { sites: 2, keys: ['licence_accepted'], dynamic: 'the licence answer, by its constant' },

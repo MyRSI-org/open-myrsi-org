@@ -5,7 +5,7 @@ import { render, screen, act, fireEvent, within, waitFor } from '@testing-librar
 // =============================================================================
 // The craft's materials checked against the warehouse and the armoury (`blueprint:craft_materials`), Blocked with what is short
 // in the read's words, Request the Titanium for the lines the shelves cover (`blueprint:request_materials`; a withdrawal or kit
-// request carrying the craft) while the craft is claimed and through a store the crafter may ask, and Claim the materials only
+// request carrying the craft) while the craft is claimed and through a store the crafter may ask, and Claim material costs only
 // on a build the org sells. The server's refusals in its words; a read that failed is Unavailable with Try again, never a
 // confident Ready.
 // =============================================================================
@@ -72,7 +72,7 @@ describe('the craft card: the materials checked against both stores, now', () =>
         expect(within(card).getByText('Blocked')).toHaveAttribute('data-status', 'Blocked');
     });
 
-    it('asks only for the lines the shelves cover, through a store the crafter may ask, never the short one', async () => {
+    it('requests only for the lines the shelves cover, through a store the crafter may ask, never the short one', async () => {
         h.rpc.mockImplementation(async (action: string, p: { lineIds?: number[] }) => {
             if (action === 'blueprint:craft_materials') return answer();
             if (action === 'blueprint:request_materials') return { requestId: 41, asks: (p.lineIds ?? []).map((id) => ({ store: 'warehouse', id: `w-${id}`, lineId: id, quantity: 1 })) };
@@ -81,7 +81,7 @@ describe('the craft card: the materials checked against both stores, now', () =>
         const { unmount } = mount();
         const ask = await screen.findByTestId('craft-request-materials');
         // The armoury line needs qm:request, which this crafter lacks: only the Agricium.
-        expect(ask).toHaveTextContent('Request the Agricium');
+        expect(ask).toHaveTextContent('Request Agricium');
         await act(async () => { fireEvent.click(ask); });
         expect(h.rpc).toHaveBeenCalledWith('blueprint:request_materials', { requestId: 41, lineIds: [2] });
         unmount();
@@ -96,12 +96,12 @@ describe('the craft card: the materials checked against both stores, now', () =>
     it('says the server\'s refusal in its words, and asks nothing once the craft is past claimed', async () => {
         h.rpc.mockImplementation(async (action: string) => {
             if (action === 'blueprint:craft_materials') return answer();
-            throw new Error('Warehouse is switched off, so its stock cannot be asked for.');
+            throw new Error('Warehouse is turned off.');
         });
         const { unmount } = mount();
         const ask = await screen.findByTestId('craft-request-materials');
         await act(async () => { fireEvent.click(ask); });
-        expect(await screen.findByTestId('craft-materials-refusal')).toHaveTextContent('Warehouse is switched off, so its stock cannot be asked for.');
+        expect(await screen.findByTestId('craft-materials-refusal')).toHaveTextContent('Warehouse is turned off.');
         unmount();
         mount(craft({ status: 'ready' }));
         await screen.findByTestId('craft-materials-41');
@@ -117,7 +117,7 @@ describe('the craft card: the materials checked against both stores, now', () =>
         mount();
         const ask = await screen.findByTestId('craft-request-materials');
         await act(async () => { fireEvent.click(ask); });
-        expect(await screen.findByTestId('craft-materials-refusal')).toHaveTextContent('The bill changed. Look again.');
+        expect(await screen.findByTestId('craft-materials-refusal')).toHaveTextContent('The bill of materials has changed. Review it and try again.');
         await waitFor(() => expect(screen.getAllByTestId('craft-material')).toHaveLength(1));
         expect(reads).toBe(2);
         expect(h.addToast).not.toHaveBeenCalled();
@@ -132,14 +132,14 @@ describe('the craft card: the materials checked against both stores, now', () =>
         const ask = await screen.findByTestId('craft-request-materials');
         await act(async () => { fireEvent.click(ask); });
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast.mock.calls[0][0]).toBe('Materials asked for');
+        expect(h.addToast.mock.calls[0][0]).toBe('Materials requested');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'success' });
     });
 
     it('says the bill is frozen while the craft holds materials and is not finished; nothing asked for, or delivered, says nothing', async () => {
         answer = () => view({ lines: [{ ...AGRICIUM, asked: 40 }, HOUSING] });
         const { unmount } = mount();
-        expect(await screen.findByTestId('craft-bill-frozen')).toHaveTextContent('The bill is frozen while these materials are asked for.');
+        expect(await screen.findByTestId('craft-bill-frozen')).toHaveTextContent('Locked while the materials are on request.');
         unmount();
         const ready = mount(craft({ status: 'ready' }));
         expect(await screen.findByTestId('craft-bill-frozen')).toBeInTheDocument();
@@ -164,14 +164,14 @@ describe('the craft card: the materials checked against both stores, now', () =>
         unmount();
         answer = () => { throw new Error('down'); };
         mount();
-        expect(await screen.findByTestId('craft-materials-41-unavailable')).toHaveTextContent("Couldn't check the materials.");
+        expect(await screen.findByTestId('craft-materials-41-unavailable')).toHaveTextContent("Couldn't check materials.");
         answer = () => view({ state: 'ready', blockedLine: null, lines: [AGRICIUM] });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(await screen.findByTestId('craft-materials-41')).toHaveAttribute('data-materials-state', 'ready');
     });
 });
 
-describe('Claim the materials: only on a build the org sells', () => {
+describe('Claim material costs: only on a build the org sells', () => {
     it('is not offered on a member\'s own craft', async () => {
         answer = () => view({ orgBuild: false });
         mount(craft({ status: 'ready' }));
@@ -198,7 +198,7 @@ describe('Claim the materials: only on a build the org sells', () => {
         fireEvent.click(await screen.findByTestId('craft-claim-materials'));
         const dialog = screen.getByTestId('claim-materials');
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '5000' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send the claim' })); });
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send claim' })); });
         expect(screen.queryByTestId('claim-materials')).toBeNull();
         await screen.findByTestId('craft-materials-41');
         expect(h.rpc.mock.calls.filter(([a]) => a === 'blueprint:craft_materials')).toHaveLength(2);
@@ -220,12 +220,12 @@ describe('Claim the materials: only on a build the org sells', () => {
         fireEvent.click(await screen.findByTestId('craft-claim-materials'));
         const dialog = screen.getByTestId('claim-materials');
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '0' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send the claim' })); });
-        expect(within(dialog).getByText('Whole aUEC, from 1 to 100,000,000.')).toBeInTheDocument();
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send claim' })); });
+        expect(within(dialog).getByText('Whole aUEC, 1 to 100,000,000.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalledWith('blueprint:claim_materials', expect.anything());
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '340,000' } });
         refuse = true;
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send the claim' })); });
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Send claim' })); });
         expect(h.rpc).toHaveBeenCalledWith('blueprint:claim_materials', { requestId: 41, amountUec: 340_000 });
         expect(await within(dialog).findByRole('alert')).toHaveTextContent(CLAIM_WORDS.ALREADY);
         // Closed after the refusal, the card is read again (it now answers what the writer would say).

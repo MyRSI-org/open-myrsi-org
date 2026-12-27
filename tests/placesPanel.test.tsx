@@ -125,21 +125,21 @@ describe('Places panel — the list', () => {
         h.status = 'ready';
         h.places = [];
         const empty = render(<PlacesPanel module="warehouse" accent="cyan" />);
-        expect(screen.getByText('No places yet')).toBeInTheDocument();
-        expect(screen.getByText('Add one to hold stock.')).toBeInTheDocument();
+        expect(screen.getByText('No places')).toBeInTheDocument();
+        expect(screen.getByText('Add a place to store stock.')).toBeInTheDocument();
         empty.unmount();
 
         // Every place archived: not "no places yet", for a manager (rows present) or a viewer (count only).
         h.places = [place(3, 'Old Depot', { archivedAt: '2026-09-10T00:00:00Z' })];
         const allArchived = render(<PlacesPanel module="warehouse" accent="cyan" />);
-        expect(screen.getByText('Every place is archived')).toBeInTheDocument();
-        expect(screen.queryByText('No places yet')).not.toBeInTheDocument();
+        expect(screen.getByText('All places are archived')).toBeInTheDocument();
+        expect(screen.queryByText('No places')).not.toBeInTheDocument();
         allArchived.unmount();
         h.perms = new Set(['org:places:view']);
         h.places = [];
         h.archivedCount = 2;
         const viewer = render(<PlacesPanel module="warehouse" accent="cyan" />);
-        expect(screen.getByText('Every place is archived')).toBeInTheDocument();
+        expect(screen.getByText('All places are archived')).toBeInTheDocument();
         viewer.unmount();
         h.perms = new Set(MANAGE);
         h.archivedCount = 0;
@@ -147,7 +147,7 @@ describe('Places panel — the list', () => {
         h.status = 'error';
         h.places = [];
         render(<PlacesPanel module="warehouse" accent="cyan" />);
-        expect(screen.getByRole('alert')).toHaveTextContent("Places didn't load.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load places");
         h.refreshPlaces.mockClear();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(h.refreshPlaces).toHaveBeenCalledWith(READ);
@@ -354,7 +354,7 @@ describe('Places panel — create and edit', () => {
     });
 
     it('a failed save keeps the form open and shows the server message', async () => {
-        h.rpcAction.mockImplementation(async () => { throw new Error('Pick a parent place from the list.'); });
+        h.rpcAction.mockImplementation(async () => { throw new Error('Select a parent place from the list.'); });
         h.places = [place(3, 'Hangar 3')];
         render(<PlacesPanel module="warehouse" accent="cyan" />);
         fireEvent.click(within(row(3)).getByRole('button', { name: 'Edit Hangar 3' }));
@@ -363,7 +363,7 @@ describe('Places panel — create and edit', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
         expect(h.addToast.mock.calls[0][0]).toBe("Couldn't save the place");
-        expect(h.addToast.mock.calls[0][3]).toEqual({ description: 'Pick a parent place from the list.' });
+        expect(h.addToast.mock.calls[0][3]).toEqual({ description: 'Select a parent place from the list.' });
         expect(screen.getByRole('form', { name: 'Edit place' })).toBeInTheDocument();
     });
 });
@@ -389,11 +389,11 @@ describe('Places panel — what the other module holds', () => {
         h.places = [place(1, 'Hangar 2', { usage: { ...EMPTY, openKitAsks: 2, openStockAsks: 1 } })];
         const { unmount } = render(<PlacesPanel module="warehouse" accent="cyan" />);
         const lines = () => within(within(row(1)).getByTestId('place-usage')).getAllByRole('paragraph').map(p => p.textContent);
-        expect(lines()).toEqual(['In use: 1 supply ask', 'In use in Quartermaster: 2 supply asks']);
+        expect(lines()).toEqual(['In use: 1 supply request', 'In use in Quartermaster: 2 supply requests']);
         expect(within(row(1)).queryByRole('button', { name: 'Archive Hangar 2' })).not.toBeInTheDocument();
         unmount();
         render(<PlacesPanel module="quartermaster" accent="orange" />);
-        expect(lines()).toEqual(['In use: 2 supply asks', 'In use in Warehouse: 1 supply ask']);
+        expect(lines()).toEqual(['In use: 2 supply requests', 'In use in Warehouse: 1 supply request']);
     });
 
     it('a place both modules hold lists this module first, then the other, named', () => {
@@ -455,7 +455,7 @@ describe('Places panel — counts not loaded', () => {
         h.places = [place(1, 'Hangar 3', { usage: undefined })];
         render(<PlacesPanel module="warehouse" accent="cyan" />);
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent("Couldn't check what each place holds.");
+        expect(alert).toHaveTextContent("Couldn't load place contents");
         h.refreshPlaces.mockClear();
         fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
         expect(h.refreshPlaces).toHaveBeenCalledWith(READ);

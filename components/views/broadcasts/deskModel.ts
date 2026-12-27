@@ -50,4 +50,4 @@ export function quietCounts(e: Pick<EamLogEntry, 'recipients' | 'acknowledged'>)
 
 /** The quiet panel with no message to show: since the log began, or its 90 days. */
 export const noEamWords = (sinceDay: string | null): string =>
-    sinceDay ? `No emergency message has been sent since ${sinceDay}.` : 'No emergency message has been sent in the last 90 days.';
+    sinceDay ? `No emergency messages since ${sinceDay}` : 'No emergency messages in the last 90 days';

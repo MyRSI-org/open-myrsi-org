@@ -35,7 +35,7 @@ describe('On the net', () => {
             rec(2, { kind: 'joined', subjectId: 5 }),
             rec(3, { kind: 'all_stations', actorId: 7, subjectId: null, words: 'Push to the wreck', reached: 6 }),
         ])} />);
-        expect(screen.getByText('On the net')).toBeInTheDocument();
+        expect(screen.getByText('Comms log')).toBeInTheDocument();
         expect(screen.getAllByTestId('comms-log-sentence').map((p) => p.textContent)).toEqual([
             'Op Night Owl opened by member 7',
             'member 5 joined Op Night Owl',
@@ -45,13 +45,13 @@ describe('On the net', () => {
 
     it('a record that could not be read is said, never drawn as an empty one', () => {
         render(<OnTheNet concluded operation={op(null)} />);
-        expect(screen.getByText('Couldn\'t read what happened on its nets.')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing was logged on its nets.')).toBeNull();
+        expect(screen.getByText("Couldn't load the comms log")).toBeInTheDocument();
+        expect(screen.queryByText('No entries')).toBeNull();
     });
 
     it('an empty record says nothing was logged', () => {
         render(<OnTheNet concluded operation={op([])} />);
-        expect(screen.getByText('Nothing was logged on its nets.')).toBeInTheDocument();
+        expect(screen.getByText('No entries')).toBeInTheDocument();
     });
 
     it('an ally\'s reader (no record sent) sees no card at all', () => {
@@ -78,7 +78,7 @@ describe('On the net', () => {
         const lines = Array.from({ length: 3 }, (_, i) => rec(i));
         const cut = { id: 'op-1', debrief: { facts: null, whoFlew: [], neverSeated: [], onTheNet: lines, onTheNetCut: true } } as unknown as HydratedOperation;
         render(<OnTheNet concluded operation={cut} />);
-        expect(screen.getByTestId('debrief-on-the-net-cut')).toHaveTextContent('The record runs longer: these are its first 2,000 lines.');
+        expect(screen.getByTestId('debrief-on-the-net-cut')).toHaveTextContent('Incomplete. Showing the first 2,000 lines.');
         cleanup();
         render(<OnTheNet concluded operation={op(lines)} />);
         expect(screen.queryByTestId('debrief-on-the-net-cut')).toBeNull();

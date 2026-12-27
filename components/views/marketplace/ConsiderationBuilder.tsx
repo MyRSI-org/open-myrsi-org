@@ -28,13 +28,12 @@ const ConsiderationBuilder: React.FC<{
         <div>
             <div className="flex items-center justify-between mb-2">
                 <span className="text-[12.5px] font-medium text-ink-2">
-                    {tone === 'ask' ? 'Items or commodities wanted (optional)' : 'Items or commodities offered (optional)'}
+                    {tone === 'ask' ? 'Goods wanted (optional)' : 'Goods offered (optional)'}
                 </span>
                 <span className="font-mono text-[10.5px] text-dim">{drafts.length}/{max}</span>
             </div>
             <p className="m-0 mb-3 text-[12px] leading-relaxed text-mute">
-                Trade in-game goods alongside (or instead of) aUEC. These are documented terms. The goods
-                are handed over in-game, not moved through the warehouse.
+                Handed over in-game. Warehouse stock isn&apos;t moved.
             </p>
             <div className="space-y-2">
                 {drafts.map((d, i) => (
@@ -42,7 +41,7 @@ const ConsiderationBuilder: React.FC<{
                         <div className="flex flex-wrap items-center gap-2">
                             <Segmented
                                 size="sm"
-                                label="What it is"
+                                label="Type"
                                 options={[{ value: 'item', label: 'Item' }, { value: 'commodity', label: 'Commodity' }]}
                                 value={d.componentType}
                                 onChange={(v) => update(i, { componentType: v === 'commodity' ? 'commodity' : 'item' })}
@@ -61,12 +60,12 @@ const ConsiderationBuilder: React.FC<{
                             </button>
                         </div>
                         <TextInput type="text" value={d.notes} onChange={e => update(i, { notes: e.target.value.slice(0, MAX_NOTES_LEN) })}
-                            placeholder="Optional notes (e.g. quality, condition)"
+                            placeholder="Quality, condition"
                             aria-label="Notes" />
                     </div>
                 ))}
                 {drafts.length < max && (
-                    <ActionButton variant="ghost" size="sm" className="w-full border-dashed" icon={<i className="fa-solid fa-plus" />} onClick={add}>Add an item or commodity</ActionButton>
+                    <ActionButton variant="ghost" size="sm" className="w-full border-dashed" icon={<i className="fa-solid fa-plus" />} onClick={add}>Add goods</ActionButton>
                 )}
             </div>
         </div>

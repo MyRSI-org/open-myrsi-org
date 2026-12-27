@@ -52,7 +52,7 @@ export default function LevelBar({
     const isShare = share && !hasMarker;
     const tone: LevelTone = hasMarker ? (reached ? 'ok' : 'warn') : isShare ? 'neutral' : levelTone(held, level);
     const base = levelWords(held, level, unit);
-    const sentence = hasMarker ? `${base} · ${markerLabel ?? 'The line'} ${reached ? 'reached' : 'not reached'}` : base;
+    const sentence = hasMarker ? `${base} · ${markerLabel ?? 'Minimum'} ${reached ? 'reached' : 'not reached'}` : base;
     const hasLevel = isShare ? level !== null && Number.isFinite(level) && level > 0 : tone !== 'neutral';
     const pct = hasLevel && level ? Math.min(100, Math.max(0, (held / level) * 100)) : 0;
     const track = (

@@ -81,7 +81,7 @@ describe('the claim clock', () => {
         expect(hull(HULL.albatross)).toMatchObject({ condition: 'flyable', status: 'Active', insurance_opened_at: null, insurance_due_at: null });
         expect(claimLines(HULL.albatross, 'Claim settled')).toHaveLength(1);
         expect(h.sent.filter((n) => n.type === 'fleet_claim_settled')).toEqual([expect.objectContaining({
-            to: { users: [M.owner] }, title: 'The claim on ALBATROSS settled', kind: 'fyi', category: 'about_me', push: false,
+            to: { users: [M.owner] }, title: 'ALBATROSS: claim settled', kind: 'fyi', category: 'about_me', push: false,
         })]);
     });
 
@@ -142,7 +142,7 @@ describe('by hand', () => {
 
     it('a timer that cannot be read refuses Destroyed with nothing written', async () => {
         h.db.failNext.push({ table: 'settings', verb: 'select' });
-        await expect(reg.setCondition({ organizationId: ORG, actor: A.owner, userShipId: HULL.albatross, condition: 'destroyed' })).rejects.toThrow("Couldn't read the claim timer. Try again.");
+        await expect(reg.setCondition({ organizationId: ORG, actor: A.owner, userShipId: HULL.albatross, condition: 'destroyed' })).rejects.toThrow("Couldn't load the claim timer. Try again.");
         expect(hull(HULL.albatross).condition).not.toBe('destroyed');
         expect(h.db.writes('user_ships')).toEqual([]);
     });
@@ -153,7 +153,7 @@ describe('by hand', () => {
         expect(hull(HULL.albatross).condition).toBe('destroyed');
         await ins.settleClaim({ organizationId: ORG, actor: A.officer, userShipId: HULL.albatross });
         expect(hull(HULL.albatross)).toMatchObject({ condition: 'flyable', status: 'Active', insurance_opened_at: null });
-        expect(h.sent).toEqual([expect.objectContaining({ to: { users: [M.owner] }, type: 'fleet_hull_changed', title: 'Fleet staff settled the claim on ALBATROSS' })]);
+        expect(h.sent).toEqual([expect.objectContaining({ to: { users: [M.owner] }, type: 'fleet_hull_changed', title: 'ALBATROSS: claim settled' })]);
         expect(await refusalOf(ins.settleClaim({ organizationId: ORG, actor: A.owner, userShipId: HULL.albatross }))).toMatchObject({ code: 'NO_CLAIM', status: 409 });
         expect(claimLines(HULL.albatross, 'Claim settled')).toHaveLength(1);
     });

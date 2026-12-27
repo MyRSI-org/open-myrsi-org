@@ -180,7 +180,7 @@ describe('the sheet once it is open, through the real provider', () => {
             const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
             typeIn(sheet, 'The board froze');
             fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' })));
+            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' })));
             expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument();
             expect(within(sheet).getByRole('textbox', { name: /What went wrong\?/ })).toHaveValue('The board froze');
             fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
@@ -251,15 +251,15 @@ describe('the sheet once it is open, through the real provider', () => {
             .mockResolvedValueOnce({ rows: [], next: null })
             .mockResolvedValue({ rows: [filed], next: null });
         render(<ReportSheetProvider><MyReports isClient={false} load={load} /></ReportSheetProvider>);
-        expect(await screen.findByText("You haven't reported anything yet.")).toBeInTheDocument();
+        expect(await screen.findByText("No reports")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }));
         const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
         typeIn(sheet, 'The board froze');
         fireEvent.click(within(sheet).getByRole('button', { name: 'Send it' }));
-        const list = await screen.findByRole('list', { name: "Things I've reported" });
+        const list = await screen.findByRole('list', { name: "My reports" });
         expect(within(list).getByText('The board froze')).toBeInTheDocument();
         expect(load).toHaveBeenCalledTimes(2);
-        expect(screen.queryByText("You haven't reported anything yet.")).toBeNull();
+        expect(screen.queryByText("No reports")).toBeNull();
         expect(h.addToast).toHaveBeenCalledWith("Sent to your org's admins", null, '', { variant: 'success' });
     });
 });

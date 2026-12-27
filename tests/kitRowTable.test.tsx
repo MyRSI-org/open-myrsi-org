@@ -434,7 +434,7 @@ describe('RowTable — tail', () => {
 
     it('a narrowing that leaves nothing on screen still counts what was loaded', () => {
         const { getByText, getByRole } = render(
-            <RowTable columns={COLUMNS} rows={[]} rowKey={rowKey} caption="Fleet" total={94} loaded={50} onLoadMore={() => undefined} emptyState="Nothing matches." />,
+            <RowTable columns={COLUMNS} rows={[]} rowKey={rowKey} caption="Fleet" total={94} loaded={50} onLoadMore={() => undefined} emptyState="No results" />,
         );
         expect(getByText('0 shown · 50 of 94 loaded')).toBeInTheDocument();
         expect(getByRole('button', { name: 'Load more' })).toBeInTheDocument();

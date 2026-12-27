@@ -258,7 +258,7 @@ describe('the writers', () => {
 
     it('a refused order rejects to the caller with the server\'s error, and re-reads nothing', async () => {
         boot();
-        const refusal = Object.assign(new Error("Members join an operation's net from the operation, so they were not moved."), { code: 'MOVE_REFUSED' });
+        const refusal = Object.assign(new Error("Not moved: members join an operation's net from the operation."), { code: 'MOVE_REFUSED' });
         core.rpcAction.mockRejectedValueOnce(refusal);
         let caught: unknown = null;
         await act(async () => { await comms.moveManyToNet([7], 'radio-ch2').catch((e: unknown) => { caught = e; }); });
@@ -313,7 +313,7 @@ describe('the writers', () => {
 
     it('a list refused STALE_LIST re-reads the nets BEFORE the refusal reaches the caller, and still rejects with it', async () => {
         boot();
-        const words = 'Someone changed this list while you had it open. Reload it and try again.';
+        const words = 'Someone else changed this list. Reload and try again.';
         const stale = Object.assign(new Error(`${words} (ref: r-1)`), { code: 'STALE_LIST', body: { message: words } });
         core.rpcAction.mockRejectedValueOnce(stale);
         let caught: unknown = null;

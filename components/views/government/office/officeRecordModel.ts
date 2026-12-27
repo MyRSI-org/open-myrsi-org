@@ -11,7 +11,7 @@ import { isGovBlock } from '../shell/useGovRead';
  *     power (the server's `apex`, the apex ceiling); Appoint never where the delegation rule refuses this viewer (the
  *     server's `mayHandSeat`: the office gives a released permission their role lacks), Remove whatever it gives;
  *   - Resign: the holder, of their own seat only (gov:resign_office ends the caller's own live seat);
- *   - Call a by-election (an elected office with an empty seat) or Schedule the next election (an elected office that is
+ *   - Call by-election (an elected office with an empty seat) or Schedule election (an elected office that is
  *     full): an electoral officer, or a live seat in an office that can call elections;
  *   - Edit the office: gov:admin (it opens the console's Government page).
  * An abolished office is a record and nothing more: no verb at all.
@@ -53,7 +53,7 @@ export function officeFactParts(o: GovOffice['office']): string[] {
     if (o.branch) parts.push(o.branch.name);
     parts.push(FILL_METHODS[fillMethodOf(o.fillMethod)].word);
     if (typeof o.termLengthDays === 'number' && o.termLengthDays > 0) parts.push(termLengthWords(o.termLengthDays));
-    parts.push(o.maxHolders === 1 ? 'One seat' : `${o.maxHolders} seats`);
+    parts.push(o.maxHolders === 1 ? '1 seat' : `${o.maxHolders} seats`);
     return parts;
 }
 
@@ -62,9 +62,9 @@ export const officeFacts = (o: GovOffice['office']): string => officeFactParts(o
 
 /** The office's own rule (022): how many may hold it, and one seat per chamber in a legislative branch. */
 export function seatRuleWords(o: GovOffice['office']): string {
-    const many = o.maxHolders === 1 ? 'One holder at a time.' : `Up to ${o.maxHolders} holders at a time.`;
+    const many = o.maxHolders === 1 ? '1 holder.' : `Up to ${o.maxHolders} holders.`;
     return o.branch && o.branch.branchType === 'Legislative' && !o.branch.abolished
-        ? `${many} A member holds one seat in ${o.branch.name} at most.`
+        ? `${many} One seat per member in ${o.branch.name}.`
         : many;
 }
 
@@ -93,14 +93,14 @@ export function officeVerbs(r: GovOffice, can: OverviewCan, meId: number | null 
     const remove = new Set<number>(unseat && holders ? holders.filter((h) => h.holderId !== mine?.holderId).map((h) => h.holderId) : []);
     const elected = fillMethodOf(r.office.fillMethod) === 'Elected';
     const call = elected && can.call && holders !== null
-        ? empty > 0 ? { kind: 'by-election' as const, label: 'Call a by-election' } : { kind: 'election' as const, label: 'Schedule the next election' }
+        ? empty > 0 ? { kind: 'by-election' as const, label: 'Call by-election' } : { kind: 'election' as const, label: 'Schedule election' }
         : null;
     return { appoint: seat && empty > 0, remove, resign: mine, call, edit: can.admin };
 }
 
 /**
  * The record's one lead verb, drawn as the primary (the Overview row that sent the viewer here fills the same one): an
- * empty seat is filled (Call a by-election, else Appoint), and a term ending in 14 days or fewer is Schedule the next
+ * empty seat is filled (Call by-election, else Appoint), and a term ending in 14 days or fewer is Schedule the next
  * election. Anything else leads with nothing.
  */
 export function leadVerb(r: GovOffice, verbs: OfficeVerbs, nowMs: number): 'call' | 'appoint' | null {

@@ -13,12 +13,12 @@ import { AUDIENCES, BRAND_WORDS, FIELD_AUDIENCES, IDENTITY_BOUNDS, type Audience
 //     their reach;
 //   - Save: the identity's changed keys first, then the colour, then the app's address after a name or logo, stopping at
 //     the first refusal with words that say what saved;
-//   - the copy-behind line and its Update their copy; Recruiting pressed again goes back to not said; the server's refusal
+//   - the copy-behind line and its Update; Recruiting pressed again goes back to not said; the server's refusal
 //     words at the field; a save the server began and could not finish said as unfinished, never "nothing saved"; the
 //     address's own Try again; a failed `branding_face` said, never an empty;
 //   - the old editors' ways kept: a tag added on a comma and on leaving the field, a picture's link pasted, the logo
 //     removed to the seeded mark, the more links moved up and down and given an icon;
-//   - the wall paints the default and marks no colour change while "Use our own accent" is off; Discord's colour is fixed.
+//   - the wall paints the default and marks no colour change while "Custom accent" is off; Discord's colour is fixed.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -141,7 +141,7 @@ describe('each drawn part', () => {
         expect(screen.getByTestId('identity-tagline')).toHaveValue('Nobody stays stranded');
         expect(screen.getByTestId('identity-founded')).toHaveValue('2952');
         expect(await screen.findByTestId('identity-members')).toHaveTextContent('64');
-        expect(screen.getByTestId('identity-members')).toHaveTextContent('From the roster');
+        expect(screen.getByTestId('identity-members')).toHaveTextContent('Roster count');
     });
 
     it('a member count the read cannot give is not drawn, never a 0', async () => {
@@ -309,12 +309,12 @@ describe('the surface says when your own Theme stands over it', () => {
     it('on your own Light or Dark: the line names it and where to change it', () => {
         setGroundChoice('light');
         const v = show();
-        expect(screen.getByTestId('surface-own-choice')).toHaveTextContent('Your own Theme on this device is Light, so you keep seeing Light whatever you pick here.');
+        expect(screen.getByTestId('surface-own-choice')).toHaveTextContent('Your Theme on this device is Light. You will keep seeing Light until you set Theme to Org default in Settings.');
         expect(screen.getByTestId('surface-own-choice')).toHaveTextContent('set Theme to Org default in Settings');
         v.unmount();
         setGroundChoice('dark');
         show();
-        expect(screen.getByTestId('surface-own-choice')).toHaveTextContent('Your own Theme on this device is Dark');
+        expect(screen.getByTestId('surface-own-choice')).toHaveTextContent('Your Theme on this device is Dark');
     });
 });
 
@@ -348,7 +348,7 @@ describe('who sees what (hide, never grey)', () => {
     it('the wall\'s Open goes to each audience\'s tab, drawn only where the viewer may open it', () => {
         h.perms = new Set(['admin:config:branding']);
         show();
-        fireEvent.click(within(tile('clients')).getByRole('button', { name: 'Open the Clients tab' }));
+        fireEvent.click(within(tile('clients')).getByRole('button', { name: 'Clients tab' }));
         expect(h.opened).toEqual(['public.legal']);
         // Link preview is admin:config:metadata's, Discord admin:config:discord's: neither held here.
         expect(within(tile('preview')).queryByRole('button')).toBeNull();
@@ -360,7 +360,7 @@ describe('Seen by: the marks and the counts come from FIELD_AUDIENCES', () => {
     it('nothing changed marks nothing', () => {
         show();
         expect(changing()).toEqual([]);
-        expect(unsaved()).toHaveTextContent('Nothing unsaved.');
+        expect(unsaved()).toHaveTextContent('No changes');
         expect(screen.queryByTestId('seen-by-focus')).toBeNull();
     });
 
@@ -368,11 +368,11 @@ describe('Seen by: the marks and the counts come from FIELD_AUDIENCES', () => {
         h.page = { ...h.page, blurb: 'We fly.' };
         show();
         fireEvent.click(screen.getByTestId('editor-redraw'));
-        expect(unsaved()).toHaveTextContent('Nothing unsaved.');
+        expect(unsaved()).toHaveTextContent('No changes');
         fireEvent.change(screen.getByLabelText('About text'), { target: { value: 'We fly far.' } });
         expect(unsaved()).toHaveTextContent('1 unsaved');
         fireEvent.change(screen.getByLabelText('About text'), { target: { value: 'Drawn by the editor' } });
-        expect(unsaved()).toHaveTextContent('Nothing unsaved.');
+        expect(unsaved()).toHaveTextContent('No changes');
     });
 
     it.each<[BrandField, (s: typeof screen) => void]>([
@@ -390,10 +390,10 @@ describe('Seen by: the marks and the counts come from FIELD_AUDIENCES', () => {
         expect(unsaved()).toHaveTextContent('1 unsaved');
     });
 
-    it('"Use our own accent" off: the wall paints the default and a colour change marks no tile; Discord\'s colour never follows', () => {
+    it('"Custom accent" off: the wall paints the default and a colour change marks no tile; Discord\'s colour never follows', () => {
         h.theme = { enabled: false, accent: '#f0b429', surface: 'dark' };
         show();
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         expect(unsaved()).toHaveTextContent('1 unsaved');
         expect(changing()).toEqual([]);
         expect(screen.queryByTestId('seen-by-focus')).toBeNull();
@@ -407,7 +407,7 @@ describe('Seen by: the marks and the counts come from FIELD_AUDIENCES', () => {
         fireEvent.change(screen.getByTestId('link-website'), { target: { value: 'https://example.org' } });
         expectReach(['founded', 'website']);
         expect(unsaved()).toHaveTextContent('2 unsaved');
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         expectReach(['founded', 'website', 'colour']);
         expect(unsaved()).toHaveTextContent('3 unsaved');
     });
@@ -420,7 +420,7 @@ describe('Seen by: the marks and the counts come from FIELD_AUDIENCES', () => {
         fireEvent.change(screen.getByTestId('identity-name'), { target: { value: 'Scratch' } });
         fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
         expect(screen.getByTestId('identity-name')).toHaveValue('Jim’s Rescue');
-        expect(unsaved()).toHaveTextContent('Nothing unsaved.');
+        expect(unsaved()).toHaveTextContent('No changes');
     });
 });
 
@@ -429,7 +429,7 @@ describe('Save: the identity, then the colour, then the address; stops at the fi
         show();
         fireEvent.change(screen.getByTestId('identity-name'), { target: { value: '  Jim’s Rescue Wing  ' } });
         fireEvent.change(screen.getByTestId('identity-founded'), { target: { value: '2950' } });
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         fireEvent.click(save());
         await waitFor(() => expect(h.order).toEqual(['identity', 'theme', 'address']));
         expect(h.updateBrandingIdentity).toHaveBeenCalledWith({ name: 'Jim’s Rescue Wing', founded: 2950 });
@@ -450,10 +450,10 @@ describe('Save: the identity, then the colour, then the address; stops at the fi
         h.updateBrandingIdentity.mockRejectedValueOnce(new Error('That is not a Discord invite.'));
         show();
         fireEvent.change(screen.getByTestId('identity-tagline'), { target: { value: 'Always on' } });
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         fireEvent.click(save());
         const banner = await screen.findByTestId('identity-save-failed');
-        expect(banner).toHaveTextContent('Nothing saved. The identity was refused, so the colour was not sent.');
+        expect(banner).toHaveTextContent('Identity and colour not saved.');
         expect(banner).toHaveTextContent('That is not a Discord invite.');
         expect(h.updateThemeConfig).not.toHaveBeenCalled();
         expect(screen.getByTestId('identity-tagline')).toHaveValue('Always on');
@@ -465,31 +465,31 @@ describe('Save: the identity, then the colour, then the address; stops at the fi
         show();
         fireEvent.change(screen.getByTestId('identity-tagline'), { target: { value: 'Always on' } });
         fireEvent.click(save());
-        expect(await screen.findByTestId('identity-save-failed')).toHaveTextContent('The identity did not save.');
+        expect(await screen.findByTestId('identity-save-failed')).toHaveTextContent('Identity not saved.');
     });
 
     it('the colour refused after the identity saved says so, and the address is not written', async () => {
         h.updateThemeConfig.mockRejectedValueOnce(new Error('No colour.'));
         show();
         fireEvent.change(screen.getByTestId('identity-name'), { target: { value: 'Jim’s Rescue Wing' } });
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         fireEvent.click(save());
-        expect(await screen.findByTestId('identity-save-failed')).toHaveTextContent('The identity saved. The colour did not.');
+        expect(await screen.findByTestId('identity-save-failed')).toHaveTextContent('Identity saved. Colour not saved.');
         expect(h.order).toEqual(['identity']);
         expect(h.updateThemeConfig).toHaveBeenCalledTimes(1);
         expect(h.updateSystemConfig).not.toHaveBeenCalled();
     });
 
     it('the identity saved but other orgs\' copy did not: "did not finish" in the server\'s words, the colour still sent, the notice re-read', async () => {
-        h.updateBrandingIdentity.mockRejectedValueOnce(Object.assign(new Error('Saved. Partner orgs still see the old card. Update their copy on Identity. (ref: r1)'), { code: 'BRANDING_COPY_BEHIND' }));
+        h.updateBrandingIdentity.mockRejectedValueOnce(Object.assign(new Error('Saved. Partner orgs still see the old card. Update on Identity. (ref: r1)'), { code: 'BRANDING_COPY_BEHIND' }));
         show();
         await waitFor(() => expect(h.reads.filter((q) => q.startsWith('branding_face'))).toHaveLength(1));
         fireEvent.change(screen.getByTestId('identity-tagline'), { target: { value: 'Always on' } });
-        fireEvent.change(screen.getByLabelText('Or your own'), { target: { value: '#1a2a6c' } });
+        fireEvent.change(screen.getByLabelText('Custom'), { target: { value: '#1a2a6c' } });
         fireEvent.click(save());
         const banner = await screen.findByTestId('identity-save-failed');
-        expect(banner).toHaveTextContent('The save did not finish.');
-        expect(banner).toHaveTextContent('Saved. Partner orgs still see the old card. Update their copy on Identity.');
+        expect(banner).toHaveTextContent('Partly saved');
+        expect(banner).toHaveTextContent('Saved. Partner orgs still see the old card. Update on Identity.');
         expect(banner).not.toHaveTextContent('Nothing saved');
         expect(banner).not.toHaveTextContent('did not save');
         expect(h.updateThemeConfig).toHaveBeenCalledTimes(1);
@@ -503,7 +503,7 @@ describe('Save: the identity, then the colour, then the address; stops at the fi
         fireEvent.change(screen.getByTestId('identity-tagline'), { target: { value: 'Always on' } });
         fireEvent.click(save());
         const banner = await screen.findByTestId('identity-save-failed');
-        expect(banner).toHaveTextContent('The save did not finish.');
+        expect(banner).toHaveTextContent('Partly saved');
         expect(banner).toHaveTextContent('The page saved, the name and logo did not. Save again.');
         expect(screen.getByTestId('identity-name')).toHaveValue('Jim’s Rescue Wing');
         expect(save()).not.toBeDisabled();
@@ -516,7 +516,7 @@ describe('Save: the identity, then the colour, then the address; stops at the fi
         fireEvent.change(screen.getByTestId('identity-name'), { target: { value: 'Jim’s Rescue Wing' } });
         fireEvent.click(save());
         const banner = await screen.findByTestId('identity-save-failed');
-        expect(banner).toHaveTextContent('Saved, but the app’s address was not recorded.');
+        expect(banner).toHaveTextContent('Saved, but the app address was not recorded.');
         fireEvent.click(within(banner).getByTestId('address-retry'));
         await waitFor(() => expect(unsaved()).toHaveTextContent('Saved.'));
         expect(h.updateSystemConfig).toHaveBeenCalledTimes(2);

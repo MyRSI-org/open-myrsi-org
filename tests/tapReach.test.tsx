@@ -31,7 +31,7 @@ describe('the touch floor for small controls', () => {
         expect(classes(screen.getByRole('button', { name: 'Save' }))).not.toContain('pointer-coarse:before:h-11');
     });
 
-    it("Home's Open Needs you, the duty pill's Try again and the crash card's Details carry it", () => {
+    it("Home's View all, the duty pill's Try again and the crash card's Details carry it", () => {
         const src = (rel: string) => readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
         expect(src('components/views/home/NeedsYouRail.tsx')).toMatch(/const LINK = `[^`]*\$\{TAP_REACH\}`;/);
         expect(src('components/layout/Header.tsx')).toMatch(/className=\{`[^`]*\$\{TAP_REACH\}`\} onClick=\{\(\) => \{ void refreshDuty\(\); \}\}/);

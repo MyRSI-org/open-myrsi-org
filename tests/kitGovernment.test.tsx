@@ -74,7 +74,7 @@ describe('StepRail variant="passage"', () => {
     });
 
     it('a decided rail (no current step) folds its finished run into one note, never beside a finished word; the last keeps its words', () => {
-        const ELECTION = [{ key: 'nominations', label: 'Nominations' }, { key: 'voting', label: 'Voting' }, { key: 'count', label: 'Count' }, { key: 'certify', label: 'Certify', note: 'Void: nobody is seated' }];
+        const ELECTION = [{ key: 'nominations', label: 'Nominations' }, { key: 'voting', label: 'Voting' }, { key: 'count', label: 'Count' }, { key: 'certify', label: 'Certify', note: 'Void' }];
         render(<StepRail variant="passage" steps={ELECTION} current="none" done={['nominations', 'voting', 'count']} label="Void" />);
         const items = within(screen.getByRole('list', { name: 'Void' })).getAllByRole('listitem');
         const words = items.map((li) => li.querySelector('[data-passage-words]') as HTMLElement);
@@ -178,7 +178,7 @@ describe('DivisionGrid: every seat, empty ones included', () => {
         expect(cells.map((c) => c.getAttribute('data-cell'))).toEqual(['for', 'for', 'against', 'not_voted', 'vacant']);
         expect(cells[3]).toHaveTextContent('Not voted');
         expect(cells[4]).toHaveTextContent('Vacant');
-        expect(cells[4]).toHaveTextContent('Nobody in the seat');
+        expect(cells[4]).toHaveTextContent('Vacant');
         expect(screen.getByTestId('division-summary')).toHaveTextContent('2 for · 1 against · 1 has not voted · 1 vacant');
         // Only the seats that have not voted are amber; the rest of the tally is quiet.
         const summary = screen.getByTestId('division-summary');

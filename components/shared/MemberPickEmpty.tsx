@@ -10,7 +10,7 @@ import { AcademySkeleton, AcademyUnavailable } from '../views/academy/learning/l
  */
 export default function MemberPickEmpty({ testId }: { testId?: string }) {
     const { rosterState, refreshRoster, usersMeta } = useMembers();
-    if (rosterState === 'loaded') return <p className="text-[12.5px] text-mute" data-testid={testId}>{usersMeta?.saturated === true ? 'Nobody listed here matches.' : 'Nobody matches.'}</p>;
-    if (rosterState === 'pending') return <AcademySkeleton rows={2} label="Reading the members" className="px-0 py-1" />;
-    return <AcademyUnavailable what="the members" onRetry={() => { void refreshRoster(); }} className="px-0 py-1" data-testid={testId} />;
+    if (rosterState === 'loaded') return <p className="text-[12.5px] text-mute" data-testid={testId}>{usersMeta?.saturated === true ? 'No results in this list' : 'No results'}</p>;
+    if (rosterState === 'pending') return <AcademySkeleton rows={2} label="Loading members" className="px-0 py-1" />;
+    return <AcademyUnavailable what="members" onRetry={() => { void refreshRoster(); }} className="px-0 py-1" data-testid={testId} />;
 }

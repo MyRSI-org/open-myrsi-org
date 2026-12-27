@@ -5,6 +5,8 @@ import { answered, didNotAnswer, isSlow, markSlow, readPace, setAlert } from './
 import { channelsOf, partnerIdOf, readTheirDirectory } from './partners.js';
 import { REFUSED_STATE, owesAnswers, reconcile, sendAnswersAgain, unsentTo } from './guest.js';
 import { pullIntel } from './intelIn.js';
+import { isMyrsi } from '../myrsiAlly/store.js';
+import { NOT_HERE_WORDS } from './partners.js';
 
 /** Nothing starts after this much of a round. One call takes 25 seconds at the most, and the round's lease is 50. */
 const ROUND_MS = 24_000;
@@ -30,9 +32,9 @@ export function offsetOf(partnerId: string, every: number): number {
     return h % every;
 }
 
-interface Row { id: string; channels: unknown; pairing_state: string; sync_health: string; sync_failures: number; sync_next_attempt_at: string | null; sync_alert: string | null; outbound_key_enc: string | null }
+interface Row { id: string; base_url: string; channels: unknown; pairing_state: string; sync_health: string; sync_failures: number; sync_next_attempt_at: string | null; sync_alert: string | null; outbound_key_enc: string | null }
 interface Due { ops: boolean; intel: boolean; directory: boolean }
-const COLS = 'id, channels, pairing_state, sync_health, sync_failures, sync_next_attempt_at, sync_alert, outbound_key_enc';
+const COLS = 'id, base_url, channels, pairing_state, sync_health, sync_failures, sync_next_attempt_at, sync_alert, outbound_key_enc';
 const takesIntel = (channels: unknown): boolean => { const c = channelsOf(channels); return c.reports === true || c.warrants === true || c.bulletins === true; };
 
 export const REFUSED_WORDS = 'This partner\'s server refuses us. They may have ended the partnership or switched Alliances off. Ask them.';
@@ -114,17 +116,19 @@ async function visit(p: Row, due: Due, until: number): Promise<void> {
 
 /** One round over every partner. Nothing runs while Alliances is switched off. */
 export async function linkRound(): Promise<void> {
-    const { data, error } = await supabase.from('alliance_peers').select(COLS).eq('organization_id', ORG).eq('status', 'Active').order('id', { ascending: true }).limit(200);
+    const { data, error } = await supabase.from('alliance_peers').select(COLS).eq('organization_id', ORG).eq('status', 'Active').order('id', { ascending: true }).limit(400);
     handleSupabaseError({ error, message: 'The partners could not be read' });
+    // An org on myrsi.org has no server to ask: its line is lib/myrsiAlly/round.ts
+    const paired = ((data ?? []) as Row[]).filter((p) => !isMyrsi(p));
     // First, so that a server with no partner asks for nothing else
-    if ((data ?? []).length === 0) return;
+    if (paired.length === 0) return;
     const pace = await readPace();
     if (!pace.enabled || await moduleSwitchOf(ORG, 'alliances') === false) return;
     const now = Date.now();
     const until = now + ROUND_MS;
     const every = { ops: pace.opsPollMinutes * 60_000, intel: pace.intelPollMinutes * 60_000, directory: pace.directoryHours * 3_600_000 };
     const queue: Array<{ p: Row; due: Due }> = [];
-    for (const p of (data ?? []) as Row[]) {
+    for (const p of paired) {
         const down = p.sync_health === 'down';
         if (down && p.sync_next_attempt_at && Date.parse(p.sync_next_attempt_at) > now) continue;
         let ran = last.get(p.id);
@@ -151,6 +155,7 @@ export async function syncNow(rawId: unknown): Promise<void> {
     const { data, error } = await supabase.from('alliance_peers').select(COLS).eq('organization_id', ORG).eq('id', partnerId).eq('status', 'Active').maybeSingle();
     handleSupabaseError({ error, message: 'The partner could not be read' });
     if (!data) throw refuse('This partner is not connected.', 'link.refused', { partnerId }, 409);
+    if (isMyrsi(data)) throw refuse(NOT_HERE_WORDS, 'link.refused', { partnerId }, 409);
     asked.set(partnerId, Date.now());
     await readPace();
     const p = data as Row;

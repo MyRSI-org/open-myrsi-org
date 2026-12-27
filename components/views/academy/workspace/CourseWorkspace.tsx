@@ -94,14 +94,14 @@ function WorkspaceBody({ record, staff, phase, reload }: { record: WorkspaceReco
                         <span aria-hidden="true" className="text-faint">·</span>
                         <span>{accessWords(record.access)}</span>
                         <span aria-hidden="true" className="text-faint">·</span>
-                        <span>{award.state === 'unavailable' ? 'What it awards is unavailable' : award.data ? `Awards ${award.data.certificate.name}` : 'No certificate'}</span>
+                        <span>{award.state === 'unavailable' ? 'Certificate unavailable' : award.data ? `Awards ${award.data.certificate.name}` : 'No certificate'}</span>
                         <span aria-hidden="true" className="text-faint">·</span>
                         <span>{durationWords(record.duration)}</span>
                     </p>
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-mute" data-testid="workspace-teachers">
-                        <span>Taught by</span>
+                        <span>Instructors</span>
                         {instructors.length === 0
-                            ? <span className="text-ink-2">nobody yet</span>
+                            ? <span className="text-ink-2">none</span>
                             : instructors.map((p) => <PersonChip key={p.id} person={p} />)}
                     </p>
                 </div>
@@ -122,7 +122,7 @@ function WorkspaceBody({ record, staff, phase, reload }: { record: WorkspaceReco
             <div id="course-phase-panel" role="tabpanel" aria-labelledby={`course-phase-tab-${phase}`} key={phase} className="animate-rise">
                 {phase === 'build' && <BuildPhase record={record} staff={staff} editable={buildEditable(record.status)} canManage={canManage} reload={reload} />}
                 {phase === 'run' && (locked
-                    ? <p className="rounded-[11px] border border-line bg-panel px-4 py-5 text-[13.5px] text-ink-2" data-testid="run-locked">Locked until this course is published.</p>
+                    ? <p className="rounded-[11px] border border-line bg-panel px-4 py-5 text-[13.5px] text-ink-2" data-testid="run-locked">Available once the course is published.</p>
                     : <RunPhase record={record} staff={staff} canManage={canManage} reload={reload} />)}
                 {phase === 'record' && <RecordPhase record={record} staff={staff} />}
             </div>

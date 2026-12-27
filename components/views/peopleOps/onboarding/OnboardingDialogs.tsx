@@ -43,7 +43,7 @@ export function VerdictDialog({ verdict, trackId, memberName, mayRecordDeparture
             const departure = res?.departure === 'recorded' || res?.departure === 'owed' ? res.departure : undefined;
             onDone({ verdict, ...(departure ? { departure } : {}) });
         } catch (err) {
-            setRefusal(wordsOf(err, 'The verdict was not recorded. Try again.'));
+            setRefusal(wordsOf(err, 'Verdict not recorded. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -83,7 +83,7 @@ export function VerdictDialog({ verdict, trackId, memberName, mayRecordDeparture
                         )}
                     </div>
                 )}
-                <Field label="Reason" required hint="Staff read it. The member is told the verdict, not the reason." aside={`${reason.length} / ${VERDICT_REASON_LIMIT}`}>
+                <Field label="Reason" required hint="Staff only. The member sees the verdict, without the reason." aside={`${reason.length} / ${VERDICT_REASON_LIMIT}`}>
                     <TextArea rows={4} value={reason} maxLength={VERDICT_REASON_LIMIT} onChange={(e) => setReason(e.target.value)} data-testid="onboarding-verdict-reason" />
                 </Field>
                 {refusal && <p role="alert" className="text-[12.5px] text-risk">{refusal}</p>}
@@ -118,7 +118,7 @@ export function SponsorDialog({ trackId, memberName, current, candidates, onClos
             await peopleOpsAct('hr:assign_sponsor', { trackId, sponsorUserId: Number(pick) });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, 'The sponsor was not assigned. Try again.'));
+            setRefusal(wordsOf(err, 'Sponsor not assigned. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -128,10 +128,10 @@ export function SponsorDialog({ trackId, memberName, current, candidates, onClos
         <Modal
             open
             onClose={onClose}
-            title={current === null ? `Assign a sponsor for ${memberName}` : `Change ${memberName}'s sponsor`}
+            title={current === null ? `Assign sponsor: ${memberName}` : `Change sponsor: ${memberName}`}
             dirty={pick !== ''}
             confirmDiscard={discardQuestion}
-            consequence="A named member who answers their questions. They and the sponsor are told."
+            consequence="The member and the sponsor are notified."
             size="confirm"
             onSubmit={() => { void submit(); }}
             data-testid="onboarding-sponsor"

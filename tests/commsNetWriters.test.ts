@@ -145,7 +145,7 @@ describe('createStandingNet — LiveKit: the channel first, under a slug the ser
         h.db.failNext.push({ table: 'radio_channels', verb: 'insert', error: { code: '23505', message: 'dup' } });
         h.db.failNext.push({ table: 'radio_channels', verb: 'insert', error: { code: '23505', message: 'dup' } });
         const e = await refusal(createStandingNet(ORG, ACTOR, { name: 'Tac 2', carrier: 'livekit' }));
-        expect(e.message).toBe('Two nets with that name were made at once. Try again.');
+        expect(e.message).toBe('Another net with that name was just created. Try again.');
         expect(rows('radio_channels').map(r => r.id)).not.toContain('tac-2');
     });
 
@@ -190,13 +190,13 @@ describe('createStandingNet — a written carrier is one overlay row', () => {
     });
 
     it.each([
-        [{ name: '' }, 'Give the net a name.'],
-        [{ name: 'x'.repeat(61) }, 'Keep the name to 60 characters.'],
+        [{ name: '' }, 'Enter a name for the net.'],
+        [{ name: 'x'.repeat(61) }, 'The name can be 60 characters at most.'],
         [{ name: 'bad\u0007name' }, 'The name has a character that can\'t be saved.'],
-        [{ carrier: 'carrier_pigeon' }, 'Pick the carrier the net runs on.'],
-        [{ carrier: undefined }, 'Pick the carrier the net runs on.'],
-        [{ purpose: 'p'.repeat(141) }, 'Keep the purpose to 140 characters.'],
-        [{ frequency: 'f'.repeat(33) }, 'Keep the frequency to 32 characters.'],
+        [{ carrier: 'carrier_pigeon' }, 'Select a carrier.'],
+        [{ carrier: undefined }, 'Select a carrier.'],
+        [{ purpose: 'p'.repeat(141) }, 'The purpose can be 140 characters at most.'],
+        [{ frequency: 'f'.repeat(33) }, 'The frequency can be 32 characters at most.'],
         [{ port: 70000 }, 'The port must be a whole number from 1 to 65535.'],
         [{ port: 1.5 }, 'The port must be a whole number from 1 to 65535.'],
         [{ url: 'http://example.com' }, 'The link must be a public https:// or discord:// address.'],
@@ -251,9 +251,9 @@ describe('updateNet — one owner per fact, the carrier fixed, every key in the 
     });
 
     it.each([
-        [{ carrier: 'teamspeak' }, 'A net\'s carrier can\'t be changed. Make a new net on the other carrier instead.'],
-        [{ carrier: 'livekit', purpose: 'x' }, 'A net\'s carrier can\'t be changed. Make a new net on the other carrier instead.'],
-        [{ scope: 'unit' }, 'A net can\'t move to another scope. Make a new net instead.'],
+        [{ carrier: 'teamspeak' }, 'A net\'s carrier can\'t be changed. Create a new net on the other carrier.'],
+        [{ carrier: 'livekit', purpose: 'x' }, 'A net\'s carrier can\'t be changed. Create a new net on the other carrier.'],
+        [{ scope: 'unit' }, 'A net can\'t move to another scope. Create a new net.'],
     ])('refuses %j — nothing is written', async (patch, message) => {
         const e = await refusal(updateNet(ORG, ACTOR, 'channel:tac-1', patch));
         expect(e.message).toBe(message);
@@ -274,13 +274,13 @@ describe('updateNet — one owner per fact, the carrier fixed, every key in the 
         await updateNet(ORG, ACTOR, 'unit:3', { purpose: 'Squad chatter' });
         expect(rows('comms_nets').find(r => r.unit_id === 3)).toMatchObject({ scope: 'unit', carrier: 'livekit', purpose: 'Squad chatter', channel_slug: null });
         const e = await refusal(updateNet(ORG, ACTOR, 'unit:3', { name: 'Renamed' }));
-        expect(e.message).toBe('A unit net takes its unit\'s name. Rename the unit to rename its net.');
+        expect(e.message).toBe('A unit net uses its unit\'s name. Rename the unit to rename its net.');
         expect(h.db.tables.units.find(r => r.id === 3)?.name).toBe('2nd Squad');
     });
 
     it('a unit whose net is switched off is refused in words', async () => {
         const e = await refusal(updateNet(ORG, ACTOR, 'unit:4', { purpose: 'x' }));
-        expect(e.message).toBe('This unit\'s net is switched off. Turn it on in the unit editor first.');
+        expect(e.message).toBe('This unit\'s net is turned off. Turn it on in the unit editor first.');
         expect(writes()).toEqual([]);
     });
 
@@ -335,8 +335,8 @@ describe('reorderStandingNets — the order persists, in each net\'s own store',
     });
 
     it.each([
-        [[], 'Nothing to reorder.'],
-        ['channel:tac-1', 'Nothing to reorder.'],
+        [[], 'No nets to reorder.'],
+        ['channel:tac-1', 'No nets to reorder.'],
         [['unit:3'], 'Unit nets follow the unit order. Reorder them in the unit editor.'],
         [['channel:tac-1', 'channel:tac-1'], 'A net appears twice in the new order.'],
         [['channel:tac-1', 'nonsense'], 'That net was not found.'],
@@ -355,7 +355,7 @@ describe('deleteStandingNet — refused while in use, otherwise the channel and 
         expect(d.clientCode).toBe('NET_IN_USE');
         // The counts the editor words its reader's way out from (the 409 body spreads them).
         expect(d.clientData).toEqual({ startNet: true, linkedUnits: 0 });
-        expect(d.message).toBe('People start on this net. Make another LiveKit net the start net first.');
+        expect(d.message).toBe('This is the start net. Set another LiveKit net as the start net first.');
         expect(d.message).toBe(START_NET_IN_USE_WORDS);
         expect(d.auditFields).toEqual({ organizationId: ORG, startNet: true, linkedUnits: 0 });
         expect(writes()).toEqual([]);
@@ -370,12 +370,12 @@ describe('deleteStandingNet — refused while in use, otherwise the channel and 
         );
         const e = await refusal(deleteStandingNet(ORG, 'channel:tac-1'));
         expect((e as RenderableDenial).clientData).toEqual({ startNet: false, linkedUnits: 2 });
-        expect(e.message).toBe('2 units use this as their unit net. Someone who manages units can unlink them in Admin console › Structure › Units.');
+        expect(e.message).toBe('2 units use this as their unit net. A unit manager can unlink them in Admin console › Structure › Units.');
 
         h.db.tables.units.push({ id: 8, organization_id: ORG, name: 'Wolfpack Delta', sort_order: 5, has_radio_channel: true, linked_channel_id: 'dispatch' });
         const both = await refusal(deleteStandingNet(ORG, 'channel:dispatch'));
         expect((both as RenderableDenial).clientData).toEqual({ startNet: true, linkedUnits: 1 });
-        expect(both.message).toBe('People start on this net. Make another LiveKit net the start net first. A unit uses this as its unit net. Someone who manages units can unlink it in Admin console › Structure › Units.');
+        expect(both.message).toBe('This is the start net. Set another LiveKit net as the start net first. A unit uses this as its unit net. A unit manager can unlink it in Admin console › Structure › Units.');
         // No unit's name rides on the refusal: the counts are all it carries.
         expect(JSON.stringify([(both as RenderableDenial).clientData, both.message])).not.toContain('Wolfpack');
         expect(writes()).toEqual([]);
@@ -407,7 +407,7 @@ describe('deleteStandingNet — refused while in use, otherwise the channel and 
         h.db.calls = [];
         expect(await refusal(deleteStandingNet(ORG, `net:${OTHER_NET}`))).toBeInstanceOf(SecurityDenial);
         expect(await refusal(deleteStandingNet(ORG, 'channel:secret'))).toBeInstanceOf(SecurityDenial);
-        await expect(deleteStandingNet(ORG, 'unit:3')).rejects.toThrow('A unit\'s net is switched off in the unit editor, not deleted here.');
+        await expect(deleteStandingNet(ORG, 'unit:3')).rejects.toThrow('A unit\'s net can\'t be deleted. Turn it off in the unit editor.');
         expect(writes()).toEqual([]);
         expect(rows('comms_nets', OTHER)).toHaveLength(2);
     });
@@ -430,8 +430,8 @@ describe('setNetAccess — advisory lists, every subject checked before any writ
     it.each([
         [[{ preset: 'unit', unitId: 9 }], SecurityDenial, 'A unit in that list is not in this organization.'],
         [[{ preset: 'role', roleId: 12 }], SecurityDenial, 'A role in that list is not in this organization.'],
-        [[{ preset: 'permission', permission: 'made:up' }], SecurityDenial, 'Pick a permission a role can hold.'],
-        [[{ preset: 'permission', permission: 'user:manage:self' }], SecurityDenial, 'Pick a permission a role can hold.'],
+        [[{ preset: 'permission', permission: 'made:up' }], SecurityDenial, 'Select a permission a role can hold.'],
+        [[{ preset: 'permission', permission: 'user:manage:self' }], SecurityDenial, 'Select a permission a role can hold.'],
     ])('refuses %j before ANY write — not even the adoption', async (rules, cls, message) => {
         const e = await refusal(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'hear', rules, []));
         expect(e).toBeInstanceOf(cls);
@@ -451,10 +451,10 @@ describe('setNetAccess — advisory lists, every subject checked before any writ
     });
 
     it('refuses a bad mode, a non-list and an over-long list', async () => {
-        await expect(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'shout', [], [])).rejects.toThrow('Pick hear or speak.');
+        await expect(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'shout', [], [])).rejects.toThrow('Select hear or speak.');
         await expect(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'hear', { preset: 'everyone' }, [])).rejects.toThrow('Send the list as a list of rules.');
         const many = Array.from({ length: COMMS_ACCESS_RULES_MAX + 1 }, () => ({ preset: 'everyone' }));
-        await expect(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'hear', many, [])).rejects.toThrow(`Keep a list to ${COMMS_ACCESS_RULES_MAX} rules.`);
+        await expect(setNetAccess(ORG, ACTOR, 'channel:tac-1', 'hear', many, [])).rejects.toThrow(`A list can hold ${COMMS_ACCESS_RULES_MAX} rules at most.`);
         expect(writes()).toEqual([]);
     });
 
@@ -548,7 +548,7 @@ describe('setNetAccess — a save names the list it loaded; a stale one is refus
         expect(e).toBeInstanceOf(RenderableDenial);
         const d = e as RenderableDenial;
         expect([d.httpStatus, d.clientCode, d.message]).toEqual([409, 'STALE_LIST', STALE_LIST_WORDS]);
-        expect(STALE_LIST_WORDS).toBe('Someone changed this list while you had it open. Reload it and try again.');
+        expect(STALE_LIST_WORDS).toBe('Someone else changed this list. Reload and try again.');
         expect(d.auditFields).toEqual({ organizationId: ORG });
         expect(writes()).toEqual([]);
         expect(h.db.emits).toEqual([]);
@@ -801,7 +801,7 @@ describe('an unusable legacy channel (unit-… / req-…): listed, flagged, dele
         expect([(start as RenderableDenial).clientCode, (start as RenderableDenial).clientData]).toEqual(['NET_IN_USE', { startNet: true, linkedUnits: 0 }]);
         const linked = await refusal(deleteStandingNet(ORG, 'channel:req-desk'));
         expect([(linked as RenderableDenial).clientCode, (linked as RenderableDenial).clientData]).toEqual(['NET_IN_USE', { startNet: false, linkedUnits: 1 }]);
-        expect(linked.message).toBe('A unit uses this as its unit net. Someone who manages units can unlink it in Admin console › Structure › Units.');
+        expect(linked.message).toBe('A unit uses this as its unit net. A unit manager can unlink it in Admin console › Structure › Units.');
         expect(writes()).toEqual([]);
     });
 
@@ -819,10 +819,10 @@ describe('an unusable legacy channel (unit-… / req-…): listed, flagged, dele
     });
 
     it('takes no edit and no list, in words, with nothing written', async () => {
-        await expect(updateNet(ORG, ACTOR, 'channel:unit-1', { name: 'Renamed' })).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Make a new net instead.');
-        await expect(updateNet(ORG, ACTOR, 'channel:req-desk', { purpose: 'x' })).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Make a new net instead.');
-        await expect(setNetAccess(ORG, ACTOR, 'channel:unit-1', 'hear', [everyone], [])).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Make a new net instead.');
-        await expect(updateNet(ORG, ACTOR, 'channel:bad"quote', { purpose: 'x' })).rejects.toThrow('This net can only be deleted: its id has a character a net can\'t use. Make a new net instead.');
+        await expect(updateNet(ORG, ACTOR, 'channel:unit-1', { name: 'Renamed' })).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Create a new net.');
+        await expect(updateNet(ORG, ACTOR, 'channel:req-desk', { purpose: 'x' })).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Create a new net.');
+        await expect(setNetAccess(ORG, ACTOR, 'channel:unit-1', 'hear', [everyone], [])).rejects.toThrow('This net can only be deleted: its id reads as a unit or request room. Create a new net.');
+        await expect(updateNet(ORG, ACTOR, 'channel:bad"quote', { purpose: 'x' })).rejects.toThrow('This net can only be deleted: its id has a character a net can\'t use. Create a new net.');
         expect(writes()).toEqual([]);
     });
 });
@@ -844,13 +844,13 @@ describe('checkStartNet — admin:update_radio_config\'s start net is one of thi
         const e = await refusal(checkStartNet(ORG, value));
         expect(e).toBeInstanceOf(SecurityDenial);
         expect(e.message).toBe(NOT_ORG_NET_WORDS);
-        expect(NOT_ORG_NET_WORDS).toBe('That net isn\'t one of this org\'s nets.');
+        expect(NOT_ORG_NET_WORDS).toBe('That net isn\'t in this org.');
         expect((e as SecurityDenial).auditFields).toEqual({ fn: 'checkStartNet', organizationId: ORG });
     });
 
     it('this org\'s unusable legacy channel is refused in its own words', async () => {
         h.db.tables.radio_channels.push({ id: 'unit-1', organization_id: ORG, name: 'Unit 1', type: 'public', color: '#38bdf8', sort_order: 30 });
-        await expect(checkStartNet(ORG, 'unit-1')).rejects.toThrow('That net can\'t be used, so nobody can start on it. Pick another.');
+        await expect(checkStartNet(ORG, 'unit-1')).rejects.toThrow('That net is unusable. Select another start net.');
     });
 
     it('fails closed with no org', async () => {

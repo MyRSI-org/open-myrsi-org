@@ -82,7 +82,7 @@ describe('generateOrgText', () => {
         h.settingsError = { message: 'boom' };
         const f = await failure(generateOrgText(ORG, 'p'));
         expect(f.kind).toBe('config');
-        expect(f.message).toBe('The AI settings could not be read. Try again.');
+        expect(f.message).toBe("Couldn't load the AI settings. Try again.");
     });
 
     it('no key: "no_key" in words, and no call', async () => {

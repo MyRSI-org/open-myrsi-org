@@ -33,8 +33,8 @@ export interface SourceActor {
 
 /** The refusals in words for an armoury link that is not a sale from a live line. */
 export const ARMOURY_LINK_WORDS = {
-    NOT_A_SALE: 'The armoury sells its kit. A listing that buys cannot name an armoury line.',
-    ARCHIVED: 'That armoury line is archived. Restore it to sell from it.',
+    NOT_A_SALE: 'Only listings for sale can use an armoury line.',
+    ARCHIVED: 'That armoury line is archived. Restore it first.',
 } as const;
 
 /**
@@ -81,12 +81,12 @@ export async function assertArmouryLinkable(actor: SourceActor, inventoryId: num
 
 /** The refusals in words for a blueprint link that is not a build the org can sell. */
 export const WORKSHOP_LINK_WORDS = {
-    NOT_A_SALE: 'A build is made to order and sold. A listing that buys cannot name a blueprint.',
+    NOT_A_SALE: 'Only listings for sale can use a blueprint.',
     NOT_AN_ITEM: 'A build is an item listing.',
     NOT_OFFERED: 'That blueprint is not offered for crafting. Its owner offers it in Blueprints.',
     LEAD_TIME: `A build states its lead time: ${LEAD_TIME_DAYS_MIN} to ${LEAD_TIME_DAYS_MAX} days.`,
     CAPACITY: `A build states how many it can make at once: ${BUILD_CAPACITY_MIN} to ${BUILD_CAPACITY_MAX}.`,
-    SUPPLIES_NOTE: `What the buyer supplies is at most ${BUYER_SUPPLIES_NOTE_MAX} characters.`,
+    SUPPLIES_NOTE: `Buyer supplies: at most ${BUYER_SUPPLIES_NOTE_MAX} characters.`,
     TERMS_NEED_A_BUILD: 'Lead time, capacity and what the buyer supplies belong to a build. Choose its blueprint.',
     TOO_MANY: `A build is listed at most ${BUILD_QUANTITY_MAX} at a time.`,
 } as const;

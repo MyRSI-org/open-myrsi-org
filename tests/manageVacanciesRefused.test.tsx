@@ -34,7 +34,7 @@ describe('Manage vacancies says a refusal', () => {
         h.rpc.mockRejectedValueOnce(new Error('Failed to fetch'));
         render(<AdminJobsTab />);
         fireEvent.change(screen.getByRole('combobox', { name: 'Status of Loadmaster' }), { target: { value: JobPostingStatus.Closed } });
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("That vacancy's status wasn't changed. Try again.", null, '', { variant: 'error' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Status not changed. Try again.", null, '', { variant: 'error' }));
         expect(h.setHrJobs).not.toHaveBeenCalled();
     });
 

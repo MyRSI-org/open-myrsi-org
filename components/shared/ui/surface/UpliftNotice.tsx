@@ -4,7 +4,7 @@
 import React, { useId } from 'react';
 import { cx } from './cx';
 import MonoLabel from './MonoLabel';
-import { BRIEFING_ALSO_IN_NOTICES, BRIEFING_SUB_LINE, briefingMoreLine } from '../../../../lib/releaseBriefing';
+import { BRIEFING_ALSO_IN_NOTICES, briefingMoreLine } from '../../../../lib/releaseBriefing';
 import { releaseBodyRuns } from '../../../../lib/releaseNotices';
 
 /**
@@ -49,20 +49,18 @@ export interface UpliftItem {
 export interface UpliftNoticeProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title' | 'children' | 'role'> {
     /** The release line the changes belong to: "16.0" (drawn as "v16.0"). */
     version: string;
-    /** The headline ("Four things changed that you'll notice." — lib/releaseBriefing.ts briefingLead). */
-    lead: string;
     /** At most five. Dev throws on a sixth; prod draws five and counts the rest. */
     items: UpliftItem[];
-    /** Rows past these five ("And two more."). Never silent: rows prod had to clamp are added to it. */
+    /** Rows past these five ("2 more"). Never silent: rows prod had to clamp are added to it. */
     moreCount?: number;
-    /** Where "See all" goes. Without it the count is said and nothing is offered. */
+    /** Where "View all" goes. Without it the count is said and nothing is offered. */
     onMore?: () => void;
     /**
      * The notice never blocks; it is dismissible, always, from Got it and from the ×. There is no
      * optional form of this prop because a notice with no way out is a modal.
      */
     onDismiss: () => void;
-    /** "Read the full changelog". */
+    /** "Changelog". */
     onChangelog: () => void;
     className?: string;
 }
@@ -115,8 +113,8 @@ function UpliftItemCard({ item, lead, rise }: { item: UpliftItem; lead: boolean;
             data-uplift-item={item.key}
             style={rise === null ? undefined : riseDelay(rise)}
             className={cx(
-                // The tag sits on the right from `sm`; at phone width it drops under the title.
-                'grid grid-cols-[16px_minmax(0,1fr)] sm:grid-cols-[16px_minmax(0,1fr)_auto] gap-x-[13px] items-start',
+                // The tag sits on the right where the list is wide enough; in a narrow one it drops under the title.
+                'grid grid-cols-[16px_minmax(0,1fr)] @min-[30rem]/uplift:grid-cols-[16px_minmax(0,1fr)_auto] gap-x-[13px] items-start',
                 'rounded-[10px] border px-[15px] py-[14px]',
                 // Pass 1i's row edge is #223651, between line and line-strong: line-strong at 80% over the panel.
                 also ? 'border-warn/40 bg-warn/8' : lead ? 'border-accent-line bg-accent-soft' : 'border-line-strong/80 bg-panel',
@@ -138,20 +136,20 @@ function UpliftItemCard({ item, lead, rise }: { item: UpliftItem; lead: boolean;
                 size="sm"
                 tone="dim"
                 // Pass 1i draws the tag word untracked (10px, 500, dim), not the label's default .16em.
-                className="col-start-2 row-start-2 mt-1.5 sm:col-start-3 sm:row-start-1 sm:mt-0 sm:text-right whitespace-nowrap tracking-normal"
+                className="col-start-2 row-start-2 mt-1.5 @min-[30rem]/uplift:col-start-3 @min-[30rem]/uplift:row-start-1 @min-[30rem]/uplift:mt-0 @min-[30rem]/uplift:text-right whitespace-nowrap tracking-normal"
             >
                 {item.tag}
             </MonoLabel>
-            <p className="col-start-2 row-start-3 sm:row-start-2 mt-1.5 text-[12px] leading-[1.6] text-mute text-pretty break-words">
+            <p className="col-start-2 row-start-3 @min-[30rem]/uplift:row-start-2 mt-1.5 text-[12px] leading-[1.6] text-mute text-pretty break-words">
                 <UpliftBody body={item.body} />
             </p>
             {also && (
                 /* A sentence, so prose at the 12px floor — never a mono microlabel. */
-                <p className="col-start-2 row-start-4 sm:row-start-3 mt-1.5 text-[12px] leading-[1.5] text-ink-2">{BRIEFING_ALSO_IN_NOTICES}</p>
+                <p className="col-start-2 row-start-4 @min-[30rem]/uplift:row-start-3 mt-1.5 text-[12px] leading-[1.5] text-ink-2">{BRIEFING_ALSO_IN_NOTICES}</p>
             )}
             {item.action && (
                 /* 10px under the body, the row's own padding below. */
-                <div className="col-start-2 row-start-5 sm:row-start-4 -mt-1.5 -mb-4">
+                <div className="col-start-2 row-start-5 @min-[30rem]/uplift:row-start-4 -mt-1.5 -mb-4">
                     <button
                         type="button"
                         onClick={item.action.onClick}
@@ -178,7 +176,7 @@ export function UpliftItemList({ items, accentFirst = false, entrance = false, c
     className?: string;
 }) {
     return (
-        <ul className={cx('flex flex-col gap-2.5', className)}>
+        <ul className={cx('@container/uplift flex flex-col gap-2.5', className)}>
             {items.map((item, i) => <UpliftItemCard key={item.key} item={item} lead={accentFirst && i === 0} rise={entrance ? i : null} />)}
         </ul>
     );
@@ -201,7 +199,7 @@ export function UpliftItemList({ items, accentFirst = false, entrance = false, c
  * Renders nothing with zero items: an empty notice would claim a change that did not happen.
  */
 export default function UpliftNotice({
-    version, lead, items, moreCount = 0, onMore, onDismiss, onChangelog, className = '', ...rest
+    version, items, moreCount = 0, onMore, onDismiss, onChangelog, className = '', ...rest
 }: UpliftNoticeProps) {
     const headId = useId();
     if (items.length === 0) return null;
@@ -219,7 +217,7 @@ export default function UpliftNotice({
         >
             <div className="min-h-11 flex items-center gap-2.5 border-b border-line-2 bg-panel pl-4 pr-1">
                 <i aria-hidden="true" className="fa-solid fa-rocket text-[11px] text-accent flex-none" />
-                <MonoLabel as="p" id={headId} size="sm" tone="mute" weight="bold" className="tracking-[0.16em] min-w-0 truncate">
+                <MonoLabel as="h2" id={headId} size="sm" tone="accent" weight="bold" className="tracking-[0.16em] min-w-0 truncate">
                     {`What changed for you · v${version}`}
                 </MonoLabel>
                 <span className="flex-1" />
@@ -234,10 +232,6 @@ export default function UpliftNotice({
             </div>
             {/* Pass 1i's body ground is #060b13: the ground token, a step above the page's deepest. */}
             <div className="bg-ground p-4 sm:p-5 flex flex-col gap-[17px]">
-                <div>
-                    <h2 className="text-[21px] font-bold leading-[1.25] text-ink text-balance">{lead}</h2>
-                    <p className="mt-[9px] text-[12.5px] leading-[1.6] text-mute text-pretty">{BRIEFING_SUB_LINE}</p>
-                </div>
                 <UpliftItemList items={rows} accentFirst entrance />
                 {more > 0 && (
                     /* Outside the list: it is not a sixth row, it is the count of the rows not drawn here. */
@@ -249,7 +243,7 @@ export default function UpliftNotice({
                                 onClick={onMore}
                                 className={cx('inline-flex items-center justify-center min-h-11 min-w-11 text-[12px] font-semibold text-accent hover:text-accent-hover rounded-md', FOCUS)}
                             >
-                                See all
+                                View all
                             </button>
                         )}
                     </div>
@@ -275,7 +269,7 @@ export default function UpliftNotice({
                             FOCUS,
                         )}
                     >
-                        Read the full changelog
+                        Changelog
                     </button>
                 </div>
             </div>

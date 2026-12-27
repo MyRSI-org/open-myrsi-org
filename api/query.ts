@@ -132,6 +132,7 @@ import { readBulletinsPage } from '../lib/db/intel/reads/bulletins.js';
 import { countOpenTasks, readTasksPage, readOpenEyes } from '../lib/db/intel/reads/tasks.js';
 import { readSubjectRefs } from '../lib/db/intel/reads/advisories.js';
 import { readSources, readFeeds } from '../lib/db/intel/reads/sources.js';
+import { readBulletinKeyCeiling } from '../lib/db/intel/reads/bulletinKey.js';
 import { readWatchBoard } from '../lib/db/intel/reads/watch.js';
 import { readSubjectAssociates } from '../lib/db/intel/reads/associates.js';
 import { readPlaceCounts } from '../lib/db/intel/reads/places.js';
@@ -493,7 +494,7 @@ const PERSONNEL_RECORD_ID_RE = /^[1-9][0-9]{0,9}$/;
  * it once, after every read gate and before the switch, so no reader ever compares a malformed value with its column:
  * Postgres refused one with a cast error (22P02, 22003) that surfaced as a 500 and an error log. A malformed id names
  * no record of any org, so its 400 tells nothing about one. `event_detail` checks its own id in its reader (a malformed
- * one is the event's ONE 404). A new `*_detail` case joins this map (tests/detailSubsetIdShape.test.ts).
+ * one is the event's ONE 404). A new `*_detail` case joins this map.
  */
 export type DetailIdShape = 'uuid' | 'int4' | 'int8' | 'request';
 export const DETAIL_SUBSET_ID: Readonly<Record<string, DetailIdShape>> = Object.freeze({
@@ -686,6 +687,7 @@ export const SUBSET_REQUIRED_PERMISSION: Record<string, string> = {
     // Partners (lib/link/reads.ts): who they are and what they show us; their operations on our calendar.
     link_partners: 'alliance:view',
     link_partner_shares: 'alliance:view',
+    link_partner_talk: 'alliance:manage',
     link_operations: 'operations:view',
     link_operation: 'operations:view',
     // Finances was historically RPC-only (finance:* actions); these subsets are
@@ -841,6 +843,8 @@ export const SUBSET_REQUIRED_PERMISSION: Record<string, string> = {
     intel_my_questions: 'intel:create',
     // The same filer's own filed reports and what came of each (their rows alone, nothing of the file).
     intel_my_reports: 'intel:create',
+    // Whether a partner reads our bulletins by a plain feed key, for whoever raises one (the level alone, never a key).
+    intel_bulletin_key: 'intel:create',
     // A subject's Associates and a verifier's open asks for eyes, paged (they rode the first open page of intel_tasks,
     // on the same intel:verify).
     intel_subject_associates: 'intel:view',
@@ -895,6 +899,7 @@ export const INTEL_SUBSETS: readonly string[] = Object.freeze([
     'intel_index', 'intel_subject', 'intel_subject_records', 'intel_record', 'intel_peek', 'intel_advisories',
     'intel_advisory_notes', 'intel_bulletins', 'intel_tasks', 'intel_watch_board', 'intel_queue', 'intel_queue_count',
     'intel_sources', 'intel_feeds', 'intel_my_questions', 'intel_my_reports', 'intel_subject_associates', 'intel_eyes', 'intel_places',
+    'intel_bulletin_key',
 ]);
 
 /** The query values the Intelligence reads take (each a single string, or absent). */
@@ -1055,6 +1060,7 @@ export const SUBSET_DENIED_TO_CLIENTS: readonly string[] = [
     'intel_index', 'intel_subject', 'intel_subject_records', 'intel_record', 'intel_peek', 'intel_advisories',
     'intel_advisory_notes', 'intel_bulletins', 'intel_tasks', 'intel_watch_board', 'intel_queue', 'intel_queue_count',
     'intel_sources', 'intel_feeds', 'intel_my_questions', 'intel_my_reports', 'intel_subject_associates', 'intel_eyes', 'intel_places',
+    'intel_bulletin_key',
     // Every People Ops read but `people_openings` (the read half of the dispatcher's `hr:` denial: an applicant reads their
     // openings, the reader forcing external, and their own application through hr:my_application), and the three core ban
     // reads.
@@ -1092,7 +1098,7 @@ export const SUBSET_DENIED_TO_CLIENTS: readonly string[] = [
     // The partners read (a Client involves no partner in anything); its gate is the reader's.
     'alliance_partners',
     // Partners and their operations.
-    'link_partners', 'link_partner_shares', 'link_operations', 'link_operation',
+    'link_partners', 'link_partner_shares', 'link_partner_talk', 'link_operations', 'link_operation',
     // A Client files reports and never triages them, by the role id whatever it holds.
     'support_triage',
     // The org's audit log (058): a console read; a Client reads it nowhere, by the role id whatever the role holds.
@@ -1217,6 +1223,7 @@ export const SUBSET_REQUIRED_FEATURE: Record<string, string> = {
     alliance_partners: 'alliances',
     link_partners: 'alliances',
     link_partner_shares: 'alliances',
+    link_partner_talk: 'alliances',
     // Alliances on as well: the reader asks.
     link_operations: 'operations',
     link_operation: 'operations',
@@ -1258,6 +1265,7 @@ export const SUBSET_REQUIRED_FEATURE: Record<string, string> = {
     intel_feeds: 'intel',
     intel_my_questions: 'intel',
     intel_my_reports: 'intel',
+    intel_bulletin_key: 'intel',
     intel_subject_associates: 'intel',
     intel_eyes: 'intel',
     intel_places: 'intel',
@@ -2726,7 +2734,7 @@ async function platformBanRefusal(discordId: string | null | undefined): Promise
     try {
         if (!(await platformBanned(discordId))) return null;
     } catch {
-        return { status: 503, body: { code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.' } };
+        return { status: 503, body: { code: 'BAN_CHECK_UNAVAILABLE', message: "Couldn't check account status. Try again." } };
     }
     return { status: 401, body: { message: 'Session expired. Please log in again.', force_logout: true } };
 }
@@ -2800,7 +2808,7 @@ async function handleState(req: Request, res: Response, startedSession?: Started
             try {
                 activeBan = await banRead;
             } catch {
-                return res.status(503).json({ code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.' });
+                return res.status(503).json({ code: 'BAN_CHECK_UNAVAILABLE', message: "Couldn't check account status. Try again." });
             }
             if (activeBan) {
                 return res.status(403).json({
@@ -3771,6 +3779,7 @@ async function handleState(req: Request, res: Response, startedSession?: Started
             case 'intel_feeds':
             case 'intel_my_questions':
             case 'intel_my_reports':
+            case 'intel_bulletin_key':
             case 'intel_subject_associates':
             case 'intel_eyes':
             case 'intel_places': {
@@ -3793,6 +3802,7 @@ async function handleState(req: Request, res: Response, startedSession?: Started
                     const mine = await readMyWaitingQuestions(oid, reader);
                     return res.status(200).json({ intelMyQuestions: mine.questions, intelMyQuestionsCut: mine.cut });
                 }
+                if (subset === 'intel_bulletin_key') return res.status(200).json({ intelBulletinKey: { ceiling: await readBulletinKeyCeiling(oid) } });
                 if (subset === 'intel_index') {
                     const filters = parseIndexFilters((n) => queryParam(req, n), reader.board);
                     if ('problem' in filters) return res.status(400).json({ message: filters.problem });
@@ -3937,6 +3947,7 @@ async function handleState(req: Request, res: Response, startedSession?: Started
             }
             case 'link_partners':
             case 'link_partner_shares':
+            case 'link_partner_talk':
             case 'link_operations':
             case 'link_operation': {
                 // The permission, the switch and the Client role are judged above; whose operation it is, the reader's own rule.
@@ -5367,7 +5378,7 @@ async function handlePublicPreview(req: Request, res: Response) {
         try {
             activeBan = await db.findActiveBan(ctx.organizationId, { userId: currentUser.id, discordId: currentUser.discordId });
         } catch {
-            return res.status(503).json({ code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.' });
+            return res.status(503).json({ code: 'BAN_CHECK_UNAVAILABLE', message: "Couldn't check account status. Try again." });
         }
         if (activeBan) {
             return res.status(403).json({ code: 'ORG_BANNED', message: 'You are banned from this organization.' });

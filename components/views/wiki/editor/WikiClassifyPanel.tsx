@@ -46,15 +46,15 @@ export default function WikiClassifyPanel({ level, caveatIds, read }: WikiClassi
     const state: ClassifyState = settled && settled.key === key ? settled.state : { status: 'loading' };
 
     let body: React.ReactNode;
-    if (state.status === 'loading') body = <SkeletonRows rows={2} ragged label="Counting who can read it" delay={SKELETON_DELAY_MS} />;
+    if (state.status === 'loading') body = <SkeletonRows rows={2} ragged label="Loading access" delay={SKELETON_DELAY_MS} />;
     else if (state.status === 'unavailable') {
         body = (
             <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-mute">
-                <span>Unavailable. Who can read it could not be checked.</span>
+                <span>Couldn't load access</span>
                 <ActionButton variant="ghost" size="sm" onClick={() => setNonce((n) => n + 1)}>Try again</ActionButton>
             </div>
         );
-    } else if (state.status === 'cut') body = <p className="m-0 text-[12.5px] text-mute">Couldn&apos;t count all members.</p>;
+    } else if (state.status === 'cut') body = <p className="m-0 text-[12.5px] text-mute">Partial count.</p>;
     else if (state.status === 'count') body = <p className="m-0 text-[13px] text-ink-2" data-wiki-classify-count="">{readersWords(state.readers)}.</p>;
     else {
         const shown = state.memberIds.slice(0, NAMES_SHOWN);
@@ -73,10 +73,10 @@ export default function WikiClassifyPanel({ level, caveatIds, read }: WikiClassi
     }
 
     return (
-        <section className="rounded-lg border border-line-2 bg-well px-3 py-2.5" aria-label="Who can read it" aria-live="polite" data-wiki-classify={state.status}>
-            <p className="m-0 mb-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">Who can read it</p>
+        <section className="rounded-lg border border-line-2 bg-well px-3 py-2.5" aria-label="Access" aria-live="polite" data-wiki-classify={state.status}>
+            <p className="m-0 mb-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">Access</p>
             {body}
-            <p className="m-0 mt-1.5 text-[11.5px] text-dim">The level and every caveat: holding the level alone is not enough.</p>
+            <p className="m-0 mt-1.5 text-[11.5px] text-dim">Readers need the level and every caveat.</p>
         </section>
     );
 }

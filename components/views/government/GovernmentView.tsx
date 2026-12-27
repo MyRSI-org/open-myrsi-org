@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { governmentTypeLabel } from '../../../lib/governmentTemplates';
+import { shownGovernment } from '../../../lib/governmentTemplates';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useData } from '../../../contexts/DataContext';
 import { useIsFetching } from '../../../contexts/useIsFetching';
@@ -57,11 +57,11 @@ import ReferCaseDialog from './justice/ReferCaseDialog';
  *
  * Every page and record has an address (`?view=government&page=…&election=…`, lib/addressable.ts); a page this viewer cannot open, an old tab word
  * and a record that is not there are corrected in place (replaced, never pushed): a record answers its own ONE 404, and its list (an office: the
- * Overview) opens with the notice. The bodies are mounted with the shell's props: each page's one verb (Call an election, New on Legislation's two
- * pages, Raise a motion, Issue an order, Edit the constitution) is the header's primary on its own gate, and the body's own title row is left out.
- * A Client never reaches Government; the nav, the address gate and this view all refuse one (by the Client ROLE ID).
+ * Overview) opens with the notice. The bodies are mounted with the shell's props: each page's one verb (Call election, New on Legislation's two
+ * pages, Raise motion, Issue order, Edit the constitution) is the header's primary on its own gate, and the body's own title row is left out. A
+ * Client never reaches Government; the nav, the address gate and this view all refuse one (by the Client ROLE ID).
  *
- * A form that holds a page's worth is a page with its own address (`form=`, lib/addressable.ts GOVERNMENT_FORMS); Refer a
+ * A form that holds a page's worth is a page with its own address (`form=`, lib/addressable.ts GOVERNMENT_FORMS); Refer
  * case (`page=cases&form=refer`), Restructure (`form=restructure`), Enter judgment on a case (`case=<id>&form=judgment`),
  * and a draft bill's or order's editor (`bill=<id>&form=edit`, `order=<id>&form=edit`). Each opens only for a viewer who
  * may use it; one who may not (or a form the address names where it does not fit) has it taken off the address in place,
@@ -74,7 +74,7 @@ import ReferCaseDialog from './justice/ReferCaseDialog';
  */
 
 const ORDER_FILTER: Readonly<Partial<Record<GovernmentPage, OrdersFilter>>> = Object.freeze({ orders: 'active', 'all-orders': 'all', 'my-drafts': 'drafts' });
-const MISSING_WORDS = 'It may no longer exist, or it is outside what you can see.';
+const MISSING_WORDS = "Not found, or you don't have access.";
 
 /** The pages whose body owns a create verb, each under the verb it shares (the three order lists share one). */
 type VerbGroup = 'elections' | 'bills' | 'motions' | 'orders';
@@ -82,12 +82,12 @@ const VERB_GROUP: Readonly<Partial<Record<GovernmentPage, VerbGroup>>> = Object.
     elections: 'elections', bills: 'bills', statute: 'bills', motions: 'motions', orders: 'orders', 'all-orders': 'orders', 'my-drafts': 'orders',
 });
 const VERBS: Readonly<Record<VerbGroup, { label: string; icon: string }>> = Object.freeze({
-    elections: { label: 'Call an election', icon: 'fa-check-to-slot' },
+    elections: { label: 'Call election', icon: 'fa-check-to-slot' },
     // Legislation's verb names what this viewer may start (built below): one instrument opens its own form, several the
     // chooser, each only for whoever may start it.
     bills: { label: 'New', icon: 'fa-plus' },
-    motions: { label: 'Raise a motion', icon: 'fa-hand' },
-    orders: { label: 'Issue an order', icon: 'fa-gavel' },
+    motions: { label: 'Raise motion', icon: 'fa-hand' },
+    orders: { label: 'Issue order', icon: 'fa-gavel' },
 });
 /** Whether the strict read found a government ('none' only from a structure read that succeeded), else unknown. */
 const landGovernmentExists = (raw: unknown): 'exists' | 'none' | 'unknown' | null => {
@@ -241,10 +241,10 @@ const GovernmentView: React.FC = () => {
     const onJudgmentGone = useCallback(() => onJusticeGone('judgment'), [onJusticeGone]);
     const openCase = useCallback((id: string) => go('cases', { kind: 'case', id }), [go]);
     const openJudgment = useCallback((id: string) => go('judgments', { kind: 'judgment', id }), [go]);
-    // Refer a case, the Cases page's one verb and a ⌘K row (lib/moduleNav.ts: mayRefer). ⌘K names the flow (`govAct`) with
+    // Refer case, the Cases page's one verb and a ⌘K row (lib/moduleNav.ts: mayRefer). ⌘K names the flow (`govAct`) with
     // the page: opened as the render notices the new name (never an effect's setState), so it runs once per naming.
     const referOffered = useMemo(() => visibleActions(GOVERNMENT_NAV, ctx).some((a) => a.key === 'refer'), [ctx]);
-    // ⌘K's Refer a case lands on Cases and then on the form's own address (replaced: Back returns to where ⌘K was opened).
+    // ⌘K's Refer case lands on Cases and then on the form's own address (replaced: Back returns to where ⌘K was opened).
     useEffect(() => {
         if (govAct === null) return;
         clearGovAct();
@@ -274,10 +274,10 @@ const GovernmentView: React.FC = () => {
         if (!loaded || isClient || !formRefused) return;
         replaceGovernment(govPage, govRecord, null);
     }, [loaded, isClient, formRefused, govPage, govRecord, replaceGovernment]);
-    // The bundle reads through safeFetch, so its "no government" may be a read that failed. Only the strict read decides:
-    // the founding wizard (or "No government yet.") opens only when a read that succeeded found none. It is asked only
-    // once the bundle's read has settled (never on the first render, before it starts) and only by a viewer who may open
-    // Government (never behind "You can't open Government.").
+    // The bundle reads through safeFetch, so its "no government" may be a read that failed. Only the strict read
+    // decides: the founding wizard (or "No government") opens only when a read that succeeded found none. It is asked
+    // only once the bundle's read has settled (never on the first render, before it starts) and only by a viewer who may
+    // open Government (never behind "You can't open Government.").
     const bundleSettled = loaded || bundleRead;
     const bundleSaysNone = !hasGovernment && bundleSettled;
     const noneCheck = useGovRead(bundleSaysNone && !isClient && sections.length > 0 ? 'gov_overview' : null, landGovernmentExists, () => false);
@@ -307,7 +307,7 @@ const GovernmentView: React.FC = () => {
                         <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl border border-line bg-panel-2 text-faint" aria-hidden="true">
                             <i className="fa-solid fa-lock text-[18px]" />
                         </span>
-                        <p className="text-[16px] font-semibold text-ink" data-testid="government-refused">{"You can't open Government."}</p>
+                        <p className="text-[16px] font-semibold text-ink" data-testid="government-refused">{"You don't have access to Government."}</p>
                     </div>
                 </div>
             </div>
@@ -324,7 +324,7 @@ const GovernmentView: React.FC = () => {
                 <PageBar icon={GOVERNMENT_NAV.icon} crumbs={[{ label: GOVERNMENT_NAV.label }]} />
                 <div className={`${GOVERNMENT_BODY} px-4 py-10 md:px-8`}>
                     {failed
-                        ? <Unavailable words="Government couldn't be read." onRetry={() => { void noneCheck.reload(); void Promise.resolve(refreshGovernment()).catch(() => undefined); }} data-testid="government-unreadable" />
+                        ? <Unavailable words="Couldn't load government" onRetry={() => { void noneCheck.reload(); void Promise.resolve(refreshGovernment()).catch(() => undefined); }} data-testid="government-unreadable" />
                         : (
                             <BlockSkeleton rows={9} className="py-2" />
                         )}
@@ -348,8 +348,8 @@ const GovernmentView: React.FC = () => {
                                     <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl border border-line bg-panel-2 text-faint" aria-hidden="true">
                                         <i className="fa-solid fa-landmark text-[18px]" />
                                     </span>
-                                    <p className="text-[16px] font-semibold text-ink">No government yet.</p>
-                                    <p className="mt-1.5 text-[13.5px] leading-[1.55] text-mute">A government administrator sets it up. Its offices, elections and laws appear here once it is founded.</p>
+                                    <p className="text-[16px] font-semibold text-ink">No government</p>
+                                    <p className="mt-1.5 text-[13.5px] leading-[1.55] text-mute">A government administrator sets it up. </p>
                                 </div>
                             )}
                     </div>
@@ -410,7 +410,7 @@ const GovernmentView: React.FC = () => {
         return <OrderRecordPage key={govRecord.id} {...common} {...edit} orderId={govRecord.id} onGone={() => onRecordGone('order', listPage)} onClosed={() => go(listPage)} onOpenBill={(id) => go('statute', { kind: 'bill', id: String(id) })} />;
     }
 
-    // Refer a case and Restructure, each a page of its own (crumbs back, the commit band at the foot).
+    // Refer case and Restructure, each a page of its own (crumbs back, the commit band at the foot).
     if (govForm === 'refer' && page === 'cases' && referOffered && !isLoading) {
         return (
             <ReferCaseDialog
@@ -483,13 +483,13 @@ const GovernmentView: React.FC = () => {
             ? { label: INSTRUMENT_VERB[offered[0]], icon: offered[0] === 'bill' ? 'fa-pen-nib' : offered[0] === 'motion' ? VERBS.motions.icon : VERBS.orders.icon }
             : { label: newInstrumentWords(offered), icon: VERBS.bills.icon };
     const verb = page === 'cases'
-        ? (referOffered ? { label: 'Refer a case', icon: 'fa-file-signature' } : null)
+        ? (referOffered ? { label: 'Refer case', icon: 'fa-file-signature' } : null)
         : group === 'bills'
         ? legislationVerb
         : group && verbGate?.group === group && verbGate.can
         ? VERBS[group]
         : page === 'constitution' && canAdmin
-            ? { label: hasConstitution ? 'Edit the constitution' : 'Draft the constitution', icon: 'fa-pen' }
+            ? { label: hasConstitution ? 'Edit constitution' : 'Draft constitution', icon: 'fa-pen' }
             : null;
     const shell = { embedded: true, createOpen, onCreateClose, onCanCreate };
 
@@ -507,7 +507,7 @@ const GovernmentView: React.FC = () => {
                     <MetaFacts parts={[
                         hasGovernment && page !== 'overview' && plural(officials, 'official', 'officials'),
                         hasGovernment && page !== 'overview' && vacant > 0 && { text: plural(vacant, 'vacant seat', 'vacant seats'), tone: 'warn' as const },
-                        page !== 'overview' && governmentConfig?.governmentType ? formatGovernmentType(governmentConfig.governmentType) : null,
+                        page !== 'overview' && shownGovernment({ type: governmentConfig?.governmentType }).type,
                         isSyncing && 'Syncing',
                     ]} />
                 )}
@@ -569,8 +569,5 @@ const GovernmentView: React.FC = () => {
         </div>
     );
 };
-
-// One list of type words (lib/governmentTemplates.ts), every v15 word kept.
-const formatGovernmentType = governmentTypeLabel;
 
 export default GovernmentView;

@@ -80,7 +80,7 @@ describe('the Private lock: a raise and a Private at once, at least one sees the
 
     it('the re-read after the Private write fails: the rung goes back, the read’s words answer, no claim line; a retry writes it', async () => {
         before('user_ships', 'update', () => { h.db.failNext.push({ table: 'fleet_repairs', verb: 'select' }); });
-        await expect(goPrivate()).rejects.toThrow("Couldn't read the ship's repairs. Try again.");
+        await expect(goPrivate()).rejects.toThrow("Couldn't load the ship's repairs. Try again.");
         expect(hull(HULL.mercy).claim_level).toBe('pledged');
         expect((h.db.tables.fleet_hull_events ?? []).filter((e) => e.kind === 'claim')).toEqual([]);
         await goPrivate();

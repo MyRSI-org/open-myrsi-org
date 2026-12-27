@@ -30,7 +30,7 @@ describe('the draft line', () => {
         const { onOpen } = mount(read);
         expect(await screen.findByText('You have a draft from 2 days ago.')).toBeInTheDocument();
         expect(read).toHaveBeenCalledWith(PAGE, expect.anything());
-        fireEvent.click(screen.getByText('Open it'));
+        fireEvent.click(screen.getByText('Open draft'));
         expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1', content: draftBody }));
         expect(screen.queryByText(/You have a draft/)).toBeNull();
     });
@@ -69,7 +69,7 @@ describe('the draft line', () => {
     it('a failed read says so, never "no draft", and Try again asks again', async () => {
         const read = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(answer(DRAFT));
         mount(read);
-        expect(await screen.findByText("Couldn't check for a draft of yours.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load your draft")).toBeInTheDocument();
         await act(async () => { fireEvent.click(screen.getByText('Try again')); });
         expect(await screen.findByText(/You have a draft/)).toBeInTheDocument();
     });

@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { HomeWidgetKey } from '../../../lib/homeLayout';
 import type { PlacedWidget } from './useHomeLayout';
 import WidgetFrame, { type HomeWidgetSpan, type WidgetFrameDrag } from './WidgetFrame';
+import { cx } from '../../shared/ui/surface/cx';
 import { proseTitle } from './widgetTitle';
 
 /**
@@ -20,6 +21,11 @@ import { proseTitle } from './widgetTitle';
  * else lives in the grid: adding a widget is the tray's job (rendered above the grid in edit
  * mode). A member with nothing placed and nothing to arrange sees one honest line rather than
  * an empty grid.
+ *
+ * On a wide page (MemberHome, from 100rem) the spans give way to equal columns, two, three or four by the room
+ * (`.home-widget-grid`, styles/surfaces.css): the first widgets across the top in the member's order, the next under them,
+ * each at its own height and never stretched to a neighbour's. A widget's height is measured into `--widget-rows`, the
+ * rows it takes; its column is its place in the order, so a widget that fills in late never changes column.
  *
  * In edit mode the grid holds the drag (which widget is moving, which one it is over): a widget
  * dropped on another takes its place (`onMoveTo`, the session's `moveToPlaceOf`). Only a widget's
@@ -67,8 +73,27 @@ function packSpans(placed: readonly PlacedWidget[]): HomeWidgetSpan[] {
     return spans;
 }
 
+/** The wide grid's row unit and the gap under a widget (styles/surfaces.css `.home-widget-grid`). */
+const ROW_PX = 4;
+const GAP_PX = 16;
+
+/** Each widget's height as rows of the wide grid, kept as it loads, folds or grows. Read only by the wide grid. */
+function useWidgetRows(gridRef: React.RefObject<HTMLDivElement | null>, order: string) {
+    useLayoutEffect(() => {
+        const frames = Array.from(gridRef.current?.querySelectorAll<HTMLElement>(':scope > [data-widget]') ?? []);
+        const measure = (el: HTMLElement) => el.style.setProperty('--widget-rows', String(Math.ceil((el.offsetHeight + GAP_PX) / ROW_PX)));
+        frames.forEach(measure);
+        if (typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver((entries) => entries.forEach((e) => measure(e.target as HTMLElement)));
+        frames.forEach((el) => observer.observe(el));
+        return () => observer.disconnect();
+    }, [gridRef, order]);
+}
+
 export default function WidgetGrid({ placed, now, arranging, onMoveUp, onMoveDown, onMoveTo, onHide }: WidgetGridProps) {
     const spans = useMemo(() => packSpans(placed), [placed]);
+    const gridRef = useRef<HTMLDivElement>(null);
+    useWidgetRows(gridRef, placed.map((w) => w.key).join(' '));
     const [dragKey, setDragKey] = useState<HomeWidgetKey | null>(null);
     const [overKey, setOverKey] = useState<HomeWidgetKey | null>(null);
     const endDrag = useCallback(() => {
@@ -116,7 +141,8 @@ export default function WidgetGrid({ placed, now, arranging, onMoveUp, onMoveDow
 
     return (
         <div
-            className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+            ref={gridRef}
+            className={cx('grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch', placed.length > 0 && 'home-widget-grid')}
             data-testid="widget-grid"
             onDragOver={arranging ? onGridDragOver : undefined}
             onDragLeave={arranging ? onGridDragLeave : undefined}
@@ -139,7 +165,7 @@ export default function WidgetGrid({ placed, now, arranging, onMoveUp, onMoveDow
             ))}
             {placed.length === 0 && !arranging && (
                 <p className="col-span-1 lg:col-span-12 text-[12.5px] leading-[1.5] text-mute px-1">
-                    Nothing is on your home yet. Edit the layout to add some.
+                    No widgets added
                 </p>
             )}
         </div>

@@ -56,8 +56,8 @@ const STATE_OF: Readonly<Record<string, string>> = { needs_work: 'needs_work', i
 const DOT: Readonly<Record<string, string>> = { ok: 'bg-ok', warn: 'bg-warn', info: 'bg-info', risk: 'bg-risk' };
 // "4 more needing work": what a folded kind holds, after its count.
 const MORE_WORDS: Readonly<Record<NeedKind, string>> = {
-    answer: 'to answer', waiting: 'requests waiting on an owner', loan: 'loans overdue', claim: 'insurance claims open',
-    repair: 'needing work or in repair', lapsed: 'with cover lapsed', lapsing: 'with cover lapsing soon',
+    answer: 'requests to answer', waiting: 'requests pending', loan: 'loans overdue', claim: 'insurance claims open',
+    repair: 'needing work or in repair', lapsed: 'with lapsed cover', lapsing: 'with cover lapsing soon',
 };
 
 const localValue = (ms: number) => {
@@ -78,7 +78,6 @@ export default function OverviewPage({ shell, weekAhead }: { shell: FleetShellAp
     const loans = useFleetRead('fleet_loans', landLoans);
     const week = weekAhead.state.status === 'ok' ? weekAhead.state.data : null;
     const weekBookings = week && week.bookings.status === 'ok' ? week.bookings.rows : null;
-    const sharedCount = week && week.hulls.status === 'ok' ? week.hulls.rows.length : null;
 
     return (
         <div className="px-4 py-5 md:px-6 md:py-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start" data-testid="fleet-page-overview">
@@ -90,11 +89,11 @@ export default function OverviewPage({ shell, weekAhead }: { shell: FleetShellAp
                 {/* A viewer sent no operations has no such block: none held is not "none coming up". */}
                 {upcoming.state !== 'withheld' && <OpsComing ops={ops} read={upcoming.state} onRetry={upcoming.retry} bookings={weekBookings} window={week?.window ?? null} weekFailed={weekAhead.state.status === 'unavailable' || (week !== null && week.bookings.status !== 'ok')} nowMs={nowMs} time={time}
                     onPlan={(id) => shell.open('hulls', null, { op: id })} />}
-                <WhatYouCanDo shell={shell} ops={ops} sharedCount={sharedCount} onAsk={() => setAsk(true)} />
+                <WhatYouCanDo shell={shell} ops={ops} onAsk={() => setAsk(true)} />
             </div>
             {ask && (
                 <AskHullDialog initial={null} busy={busy === 'ask-cap'} onClose={() => setAsk(false)}
-                    onSend={(capability) => act('ask-cap', 'fleet:ask_claim', { capability }, (res: { sent?: number } | null) => `Asked ${res?.sent ?? 0} ${res?.sent === 1 ? 'owner' : 'owners'}.`).then((r) => r !== null)} />
+                    onSend={(capability) => act('ask-cap', 'fleet:ask_claim', { capability }, (res: { sent?: number } | null) => `Request sent to ${res?.sent ?? 0} ${res?.sent === 1 ? 'owner' : 'owners'}.`).then((r) => r !== null)} />
             )}
         </div>
     );
@@ -162,7 +161,7 @@ function NeedsYou({ shell, weekAhead, maintenance, loans, nowMs, time, act, busy
     // The loan and claim acts, each on its row's server flag (a loan's also on fleet:manage_own, the act's key).
     const tends = shell.has('fleet:manage_own');
     const nudge = (loanId: string, name: string | null) => {
-        void act(`nudge-${loanId}`, 'fleet:nudge_loan', { loanId }, name ? `${name} was nudged.` : 'Nudged.').then((r) => { if (r !== null) loans.reload(); });
+        void act(`nudge-${loanId}`, 'fleet:nudge_loan', { loanId }, name ? `${name} reminded.` : 'Reminder sent.').then((r) => { if (r !== null) loans.reload(); });
     };
     const settle = (h: FleetHull) => {
         void act(`settle-${h.id}`, 'fleet:settle_claim', { userShipId: h.id }, `Claim settled. ${hullTitle(h)} is flyable.`).then((r) => { if (r !== null) leave(`c-${h.id}`, maintenance.reload); });
@@ -171,27 +170,27 @@ function NeedsYou({ shell, weekAhead, maintenance, loans, nowMs, time, act, busy
     // The total is said once, here, and only while every part was read: a part that failed would make it a guess.
     const right = !loading && items.length > 0 && !weekFailed && !maintFailed && !loansFailed ? (
         <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-faint tabular-nums" data-testid="needs-you-count">
-            {`${items.length} to do`}
+            {`${items.length} open`}
         </span>
     ) : undefined;
     const conditions = maint ? conditionCells(maint.conditions) : null;
 
     return (
-        <Block icon="fa-inbox" title="Needs you" right={right} testId="overview-needs-you">
-            {loading ? <BlockSkeleton rows={5} label="Loading what needs you" className="p-5" /> : (
+        <Block icon="fa-inbox" title="Action required" right={right} testId="overview-needs-you">
+            {loading ? <BlockSkeleton rows={5} label="Loading required actions" className="p-5" /> : (
                 <>
                     {(weekFailed || maintFailed || loansFailed) && (
                         <div className="flex flex-col gap-1 border-b border-line-2 px-4 py-2 md:px-5" data-testid="needs-you-unavailable">
-                            {weekFailed && <Unavailable what="the requests" onRetry={weekAhead.reload} />}
+                            {weekFailed && <Unavailable what="requests" onRetry={weekAhead.reload} />}
                             {maintFailed && <Unavailable what="repairs, cover and claims" onRetry={maintenance.reload} />}
-                            {loansFailed && <Unavailable what="the loans" onRetry={loans.reload} />}
+                            {loansFailed && <Unavailable what="loans" onRetry={loans.reload} />}
                         </div>
                     )}
                     {items.length === 0 ? (
                         !weekFailed && !maintFailed && !loansFailed && (
                             <p className="flex items-center gap-3 px-4 py-5 md:px-5 text-[13.5px] text-ink-2" data-testid="needs-you-none">
                                 <i className="fa-solid fa-circle-check text-[13px] text-ok" aria-hidden="true" />
-                                Nothing needs you.
+                                All clear
                             </p>
                         )
                     ) : (
@@ -204,7 +203,7 @@ function NeedsYou({ shell, weekAhead, maintenance, loans, nowMs, time, act, busy
                                             <i className="fa-solid fa-ellipsis text-[13px]" />
                                         </span>
                                         <span className="min-w-0 flex-1">{`${it.n} more ${MORE_WORDS[it.of]}`}</span>
-                                        <span className="shrink-0 font-medium text-accent">Show them</span>
+                                        <span className="shrink-0 font-medium text-accent">Show</span>
                                     </button>
                                 </li>
                             ) : (
@@ -219,12 +218,12 @@ function NeedsYou({ shell, weekAhead, maintenance, loans, nowMs, time, act, busy
                         </ul>
                     )}
                     {lines.length > PER && (
-                        <Pager docked page={paged.page} pages={paged.pages} total={null} noun="lines" nounOne="line" onPage={(n) => withViewTransition(() => paged.setPage(n))} label="Needs you pages" />
+                        <Pager docked page={paged.page} pages={paged.pages} total={null} noun="lines" nounOne="line" onPage={(n) => withViewTransition(() => paged.setPage(n))} label="Action required pages" />
                     )}
                     {conditions && (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-line-2 px-4 py-3 md:px-5" data-testid="needs-you-conditions">
                             <span className="mr-1 text-[12px] text-dim">Condition</span>
-                            {maint && maint.conditions.status !== 'ok' ? <Unavailable what="the condition counts" onRetry={maintenance.reload} /> : conditions.map((c) => {
+                            {maint && maint.conditions.status !== 'ok' ? <Unavailable what="condition counts" onRetry={maintenance.reload} /> : conditions.map((c) => {
                                 const state = STATE_OF[c.key];
                                 const n = c.value ?? 0;
                                 const inner = (
@@ -288,8 +287,8 @@ function NeedRow({ item, index, leaving, hull, time, nowMs, todayIso, busy, canW
         line = (
             <>
                 {`For ${opLabel(b)}, ${time.span(b.startsAt, b.endsAt)}`}
-                {b.requestedUntil && <span className={soon ? 'text-warn' : undefined}>{` · ${item.kind === 'answer' ? 'answer by' : 'lapses'} ${time.short(b.requestedUntil)}`}</span>}
-                {item.kind === 'answer' ? ' · asked of you, as its owner' : hull?.owner ? ` · ${shortName(hull.owner.name)} answers` : ''}
+                {b.requestedUntil && <span className={soon ? 'text-warn' : undefined}>{` · ${item.kind === 'answer' ? 'due' : 'expires'} ${time.short(b.requestedUntil)}`}</span>}
+                {item.kind === 'waiting' && hull?.owner ? ` · pending ${shortName(hull.owner.name)}` : ''}
             </>
         );
         actions = item.kind === 'answer' ? (
@@ -310,15 +309,15 @@ function NeedRow({ item, index, leaving, hull, time, nowMs, todayIso, busy, canW
         );
         actions = tends && can.nudgeLoan ? (
             <ActionButton variant={index === 0 ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" loading={busy === `nudge-${loan.id}`} onClick={() => onNudge(loan.id, borrowerName)} data-action="nudge">
-                {borrowerName ? `Nudge ${borrowerName}` : 'Nudge the borrower'}
+                {borrowerName ? `Remind ${borrowerName}` : 'Remind borrower'}
             </ActionButton>
         ) : null;
     } else if (item.kind === 'claim') {
         const c = item.claim;
         chip = 'Destroyed';
-        line = `Insurance claim open${c.daysLeft !== null ? ` · ${claimLeftWords(c.daysLeft).toLowerCase()}` : ' · settled by hand'}`;
+        line = `Insurance claim open${c.daysLeft !== null ? ` · ${claimLeftWords(c.daysLeft).toLowerCase()}` : ' · settled manually'}`;
         actions = c.can.settle ? (
-            <ActionButton variant={index === 0 ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" loading={busy === `settle-${c.hull.id}`} onClick={() => onSettle(c.hull)} data-action="settle">Settle now</ActionButton>
+            <ActionButton variant={index === 0 ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" loading={busy === `settle-${c.hull.id}`} onClick={() => onSettle(c.hull)} data-action="settle">Settle</ActionButton>
         ) : null;
     } else if (item.kind === 'repair') {
         const h = item.hull;
@@ -329,9 +328,9 @@ function NeedRow({ item, index, leaving, hull, time, nowMs, todayIso, busy, canW
             <>
                 {`${conditionWord(h.condition)} since ${time.day(item.mark.at)}`}
                 {item.mark.actorId !== null && <>, marked by <MemberChip userId={item.mark.actorId} density="inline" /></>}
-                {days !== null && <span className={days >= 7 ? 'text-warn' : undefined}>{` · waiting ${ageText(days)}`}</span>}
+                {days !== null && <span className={days >= 7 ? 'text-warn' : undefined}>{` · pending ${ageText(days)}`}</span>}
             </>
-        ) : item.unread ? <span data-mark-unread="">Date not read.</span> : 'No date on record.';
+        ) : item.unread ? <span data-mark-unread="">Date not loaded</span> : 'No date recorded';
         actions = canMark ? <ActionButton variant={index === 0 ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" loading={busy === `fly-${h.id}`} onClick={() => onMark(h)} data-action="mark-flyable">Mark flyable</ActionButton> : null;
     } else if (item.kind === 'lapsed') {
         chip = 'Cover lapsed';
@@ -397,8 +396,8 @@ function ReadyToFly({ shell, ops, nowMs, time, onAsk }: { shell: FleetShellApi; 
         if (m === 'op' && ops[0]) pickOp(ops[0].id);
     };
     const options: SegmentedOptions = ops.length > 0 || mode === 'op'
-        ? [{ value: 'next', label: 'Next 3 hours' }, { value: 'op', label: 'An operation' }, { value: 'time', label: 'Pick a time' }]
-        : [{ value: 'next', label: 'Next 3 hours' }, { value: 'time', label: 'Pick a time' }];
+        ? [{ value: 'next', label: 'Next 3 hours' }, { value: 'op', label: 'Operation' }, { value: 'time', label: 'Custom' }]
+        : [{ value: 'next', label: 'Next 3 hours' }, { value: 'time', label: 'Custom' }];
     const empty = rows !== null && rows.assessed === 0;
 
     return (
@@ -434,13 +433,13 @@ function ReadyToFly({ shell, ops, nowMs, time, onAsk }: { shell: FleetShellApi; 
                     <div data-testid="ready-unavailable"><Unavailable what="readiness" onRetry={read.reload} /></div>
                 ) : empty ? (
                     <OfficerEmpty icon="fa-rocket" testId="ready-empty"
-                        line={rows.privateCount > 0 ? `${rows.privateCount} ${rows.privateCount === 1 ? 'hull is' : 'hulls are'} kept private. None is shared yet.` : 'No hull is registered yet.'}
-                        action={rows.privateCount > 0 ? { label: 'Ask owners to share one', onClick: onAsk }
+                        line={rows.privateCount > 0 ? `No shared hulls · ${rows.privateCount} private` : 'No hulls registered'}
+                        action={rows.privateCount > 0 ? { label: 'Request shared hulls', onClick: onAsk }
                             : shell.has('fleet:manage_own') ? { label: 'Register a hull', onClick: () => shell.open('register') } : null} />
                 ) : (
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                         <Dial key={query} value={rows.clear} max={rows.assessed} size={96} tone="accent" className="shrink-0 self-center"
-                            label={`${rows.clear} of ${rows.assessed} shared hulls clear`} data-testid="ready-dial">
+                            label={`${rows.clear} of ${rows.assessed} shared hulls ready`} data-testid="ready-dial">
                             <span className="flex flex-col items-center">
                                 <span>{rows.clear}</span>
                                 <span className="mt-1 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-faint">of {rows.assessed}</span>
@@ -450,7 +449,7 @@ function ReadyToFly({ shell, ops, nowMs, time, onAsk }: { shell: FleetShellApi; 
                             <p className="text-[19px] md:text-[22px] font-bold leading-[1.3] tracking-[-0.01em] text-ink" data-testid="ready-headline">
                                 {readinessHeadline(rows.clear, rows.assessed, windowText)}
                             </p>
-                            <ul className="mt-3.5 flex flex-wrap gap-2" aria-label="What the rest are short of">
+                            <ul className="mt-3.5 flex flex-wrap gap-2" aria-label="Not ready">
                                 {FAILURE_ORDER.filter((f) => (counts.get(f) ?? 0) > 0).map((f) => (
                                     <li key={f}>
                                         <button type="button" onClick={() => shell.open('hulls', null, shortfallQuery(win, f))} data-shortfall={f}
@@ -463,11 +462,11 @@ function ReadyToFly({ shell, ops, nowMs, time, onAsk }: { shell: FleetShellApi; 
                                 ))}
                             </ul>
                             <p className="mt-3 text-[12px] text-faint" data-testid="ready-foot">
-                                {rows.privateCount > 0 && `${rows.privateCount} private ${rows.privateCount === 1 ? 'hull is' : 'hulls are'} not assessed.`}
-                                {win.kind === 'next' && view && ` Worked out at ${time.short(view.window.startsAt).split(', ').pop()}.`}
+                                {rows.privateCount > 0 && `${rows.privateCount} private not included.`}
+                                {win.kind === 'next' && view && ` Updated ${time.short(view.window.startsAt).split(', ').pop()}.`}
                                 {` ${crewLine(rows.rows, crewWindowWords(win, time.short)) ?? ''}`}
                                 {' '}
-                                <button type="button" onClick={read.reload} className={cx('font-medium text-accent hover:underline rounded-sm max-md:min-h-11', KIT_FOCUS)}>Work it out again</button>
+                                <button type="button" onClick={read.reload} className={cx('font-medium text-accent hover:underline rounded-sm max-md:min-h-11', KIT_FOCUS)}>Refresh</button>
                             </p>
                         </div>
                     </div>
@@ -480,17 +479,17 @@ function ReadyToFly({ shell, ops, nowMs, time, onAsk }: { shell: FleetShellApi; 
 
 /** The four tests; the fourth is worked out only for an operation's window. Folded until asked for. */
 const TESTS = [
-    { word: 'Shared', line: 'Visible or better.' },
-    { word: 'Sound', line: 'Flyable, and cover has not lapsed.' },
-    { word: 'Free', line: 'Not booked, lent or in storage for the window.' },
-    { word: 'Crewable', line: 'Every seat held, and the certificates each seat asks for. From the operation and the Academy.' },
+    { word: 'Shared', line: 'Visible, Pledged or Loanable.' },
+    { word: 'Serviceable', line: 'Flyable, cover not lapsed.' },
+    { word: 'Available', line: 'Not booked, lent or in storage.' },
+    { word: 'Crewed', line: 'Every seat filled and certified. Operations only.' },
 ] as const;
 
 function TestsExplainer({ crewAssessed }: { crewAssessed: boolean }) {
     return (
         <details className="group/tests rounded-lg border border-line-2 bg-panel/60 px-4 py-2.5" data-testid="ready-tests">
             <summary className={cx('flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm max-md:min-h-11 [&::-webkit-details-marker]:hidden', KIT_FOCUS)}>
-                <MonoLabel as="span" size="xs" tone="faint" weight="semibold" className="tracking-[0.16em]">What the test is</MonoLabel>
+                <MonoLabel as="span" size="xs" tone="faint" weight="semibold" className="tracking-[0.16em]">Readiness criteria</MonoLabel>
                 <i aria-hidden="true" className="fa-solid fa-chevron-down text-[10px] text-faint transition-transform duration-150 group-open/tests:rotate-180" />
             </summary>
             <ol className="mt-3 mb-1 grid gap-3 sm:grid-cols-2">
@@ -513,14 +512,14 @@ function OpsComing({ ops, read, onRetry, bookings, window, weekFailed, nowMs, ti
 }) {
     const shown = ops.slice(0, 5);
     return (
-        <Block icon="fa-crosshairs" title="Operations coming up" testId="overview-ops">
-            {read === 'unavailable' && shown.length === 0 ? <Unavailable what="the operations" onRetry={onRetry} className="px-4 py-4 md:px-5" />
-                : shown.length === 0 && read === 'loading' ? <BlockSkeleton rows={2} label="Loading the operations" className="px-4 py-4 md:px-5" />
-                : shown.length === 0 ? <p className="px-4 py-4 md:px-5 text-[13px] text-mute">No operation is coming up.</p> : (
+        <Block icon="fa-crosshairs" title="Upcoming operations" testId="overview-ops">
+            {read === 'unavailable' && shown.length === 0 ? <Unavailable what="operations" onRetry={onRetry} className="px-4 py-4 md:px-5" />
+                : shown.length === 0 && read === 'loading' ? <BlockSkeleton rows={2} label="Loading operations" className="px-4 py-4 md:px-5" />
+                : shown.length === 0 ? <p className="px-4 py-4 md:px-5 text-[13px] text-mute">No upcoming operations</p> : (
                 <ul className="flex flex-col">
                     {shown.map((o) => {
                         const tally = opTally(bookings, window, o, nowMs);
-                        const words = tally ? [`${tally.booked} booked`, tally.asked > 0 ? `${tally.asked} asked` : 'none asked'].join(' · ') : null;
+                        const words = tally ? [`${tally.booked} booked`, tally.asked > 0 ? `${tally.asked} requested` : null].filter(Boolean).join(' · ') : null;
                         return (
                             <li key={o.id} className="flex items-center gap-3 border-t border-line-2 first:border-t-0 px-4 py-3 md:px-5" data-op={o.id}>
                                 <span className="min-w-0 flex-1">
@@ -540,33 +539,32 @@ function OpsComing({ ops, read, onRetry, bookings, window, weekFailed, nowMs, ti
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onRetry}>Try again</ActionButton>
                 </div>
             )}
-            {read !== 'unavailable' && shown.length > 0 && weekFailed && <p className="border-t border-line-2 px-4 py-2 md:px-5 text-[12px] text-warn" data-testid="ops-tally-unavailable">{"Couldn't read what each one holds."}</p>}
+            {read !== 'unavailable' && shown.length > 0 && weekFailed && <p className="border-t border-line-2 px-4 py-2 md:px-5 text-[12px] text-warn" data-testid="ops-tally-unavailable">{"Couldn't load booked hulls"}</p>}
         </Block>
     );
 }
 
-function WhatYouCanDo({ shell, ops, sharedCount, onAsk }: { shell: FleetShellApi; ops: readonly UpcomingOperation[]; sharedCount: number | null; onAsk: () => void }) {
-    const cards: Array<{ key: string; icon: string; label: string; line: string; onClick: () => void; lead?: boolean }> = [];
-    if (ops[0]) cards.push({ key: 'plan', icon: 'fa-crosshairs', label: 'Plan hulls for an operation', line: 'See what is clear in its window, and ask owners', onClick: () => shell.open('hulls', null, { op: ops[0].id }), lead: true });
-    cards.push({ key: 'find', icon: 'fa-magnifying-glass', label: 'Find a hull', line: sharedCount !== null ? `Search all ${sharedCount.toLocaleString('en-GB')} shared hulls` : 'Search every hull you can see', onClick: () => shell.open('hulls') });
+function WhatYouCanDo({ shell, ops, onAsk }: { shell: FleetShellApi; ops: readonly UpcomingOperation[]; onAsk: () => void }) {
+    const cards: Array<{ key: string; icon: string; label: string; onClick: () => void; lead?: boolean }> = [];
+    if (ops[0]) cards.push({ key: 'plan', icon: 'fa-crosshairs', label: 'Plan operation hulls', onClick: () => shell.open('hulls', null, { op: ops[0].id }), lead: true });
+    cards.push({ key: 'find', icon: 'fa-magnifying-glass', label: 'Find a hull', onClick: () => shell.open('hulls') });
     if (shell.has('fleet:manage')) {
-        cards.push({ key: 'book', icon: 'fa-calendar-days', label: 'Book a hull on the calendar', line: 'The week, hull by hull', onClick: () => shell.open('bookings') });
-        cards.push({ key: 'setup', icon: 'fa-warehouse', label: 'Set up berths', line: 'Where hulls live, and how many each place holds', onClick: () => shell.open('setup') });
-        if (shell.has('fleet:view')) cards.push({ key: 'groups', icon: 'fa-sitemap', label: 'Arrange command groups', line: 'Who leads which hulls', onClick: () => shell.open('setup', null, { tab: 'groups' }) });
-        cards.push({ key: 'ask', icon: 'fa-hand', label: 'Ask owners to share a hull', line: 'Owners of one capability are asked to pledge', onClick: onAsk });
+        cards.push({ key: 'book', icon: 'fa-calendar-days', label: 'Bookings calendar', onClick: () => shell.open('bookings') });
+        cards.push({ key: 'setup', icon: 'fa-warehouse', label: 'Manage berths', onClick: () => shell.open('setup') });
+        if (shell.has('fleet:view')) cards.push({ key: 'groups', icon: 'fa-sitemap', label: 'Manage command groups', onClick: () => shell.open('setup', null, { tab: 'groups' }) });
+        cards.push({ key: 'ask', icon: 'fa-hand', label: 'Request shared hulls', onClick: onAsk });
     }
     return (
-        <Block icon="fa-bolt" title="What you can do" testId="overview-can-do">
+        <Block icon="fa-bolt" title="Actions" testId="overview-can-do">
             <ul className="flex flex-col gap-2 p-3">
                 {cards.map((c) => (
                     <li key={c.key}>
                         <button type="button" onClick={c.onClick} data-action={c.key}
-                            className={cx('group/act flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99]', KIT_FOCUS,
+                            className={cx('group/act flex w-full items-center gap-3 rounded-xl border px-3.5 min-h-10 max-md:min-h-11 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99]', KIT_FOCUS,
                                 c.lead ? 'border-accent-line bg-accent-soft hover:border-accent' : 'border-line bg-panel-2 hover:border-line-strong')}>
                             <i aria-hidden="true" className={cx('fa-solid w-5 text-center text-[14px] text-accent', c.icon)} />
                             <span className="min-w-0 flex-1">
                                 <span className="block text-[13.5px] font-semibold text-ink">{c.label}</span>
-                                <span className="mt-0.5 block text-[12px] leading-[1.4] text-mute">{c.line}</span>
                             </span>
                             <i aria-hidden="true" className="fa-solid fa-chevron-right text-[9px] text-trace transition-transform duration-150 group-hover/act:translate-x-0.5" />
                         </button>

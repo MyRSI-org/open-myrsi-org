@@ -254,12 +254,12 @@ describe('WithheldSummary — explains the mechanism, never the content', () => 
             '1 above your clearance. Your clearance is set by an officer in Admin › Vetting',
             '1 client-identifying marker. Set by whoever filed the entry; no clearance overrides it',
         ]);
-        expect(screen.getByText('This panel never says what they are, who filed them, or who they concern.')).toBeInTheDocument();
+        expect(screen.getByText('Details are not shown.')).toBeInTheDocument();
     });
 
     it('the closing promise is a sentence at the 12px prose floor, not a mono microlabel', () => {
         render(<WithheldSummary withheld={2} total={6} what="entries" reasons={REASONS} />);
-        const line = screen.getByText('This panel never says what they are, who filed them, or who they concern.');
+        const line = screen.getByText('Details are not shown.');
         expect(line.tagName).toBe('P');
         expect(line.className).toContain('text-[12px]');
         expect(line.className).not.toContain('font-mono');
@@ -282,7 +282,7 @@ describe('WithheldSummary — explains the mechanism, never the content', () => 
         expect(summary).not.toBeNull();
         if (details === null || summary === null) return;
 
-        expect(summary).toHaveTextContent('Why am I seeing this?');
+        expect(summary).toHaveTextContent('Details');
         // Closed by default: the reasons are inside the details, not on screen.
         expect(details).not.toHaveAttribute('open');
         expect(within(details).getAllByRole('listitem')[0]).not.toBeVisible();

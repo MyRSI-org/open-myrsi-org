@@ -116,7 +116,7 @@ describe('Star Comms unavailable', () => {
 
     it.each([
         ['address_refused', /MyRSI can't use the saved Star Comms Shard Base URL\. An admin can change it in the Admin console, under Connections\.$/],
-        ['settings_unreadable', /MyRSI couldn't read the saved Star Comms settings\.$/],
+        ['settings_unreadable', /MyRSI couldn't load the saved Star Comms settings\.$/],
         ['refused', /Star Comms rejected the saved Owner API Key\. An admin can update it in the Admin console, under Connections\.$/],
     ] as [CarrierFailure, RegExp][])('%s ⇒ its own words', async (reason, words) => {
         answer('starcomms:status', down(reason));
@@ -229,12 +229,12 @@ describe('a reading', () => {
         expect(screen.getByTestId('starcomms-freshness')).toHaveTextContent('0 operators');
     });
 
-    it('before both answers: the Checking Star Comms wait, no nets, no controls', async () => {
+    it('before both answers: the Loading Star Comms wait, no nets, no controls', async () => {
         answer('starcomms:status', statusLive([net('n1', 'Command', 1)]));
         answer('starcomms:roster', () => new Promise(() => {}));
         render(<StarCommsNetsPanel />);
         await advance(SKELETON_DELAY_MS);
-        expect(screen.getByRole('status', { name: 'Checking Star Comms' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading Star Comms' })).toBeInTheDocument();
         expectNoReadingClaims();
     });
 
@@ -427,9 +427,9 @@ describe('from the shard\'s own answer to the screen', () => {
         expect((await move({ success: true, oldNet: 'unconfirmed' }))[3].description).toContain('did not confirm taking them off Command');
         expect((await move(new Error('Star Comms refused this.')))[0]).toBe('Ann was not moved');
         // It may have landed: never "was not moved".
-        expect((await move(Object.assign(new Error('It may have gone through.'), { code: 'STARCOMMS_UNCONFIRMED' })))[0]).toBe('Star Comms did not answer');
+        expect((await move(Object.assign(new Error('It may have gone through.'), { code: 'STARCOMMS_UNCONFIRMED' })))[0]).toBe('No response from Star Comms');
         const dropped = await move(new Error('Failed to fetch'));
-        expect(dropped[0]).toBe('MyRSI did not answer');
+        expect(dropped[0]).toBe('No response');
         expect(dropped[3].description).toContain('may have gone through');
     });
 
@@ -531,8 +531,8 @@ describe('opening and closing the operation', () => {
     it.each([
         [{ success: true }, 'Operation closed'],
         [new Error('Star Comms refused this.'), 'The operation was not closed'],
-        [Object.assign(new Error('It may have gone through.'), { code: 'STARCOMMS_UNCONFIRMED' }), 'Star Comms did not answer'],
-        [new Error('Failed to fetch'), 'MyRSI did not answer'],
+        [Object.assign(new Error('It may have gone through.'), { code: 'STARCOMMS_UNCONFIRMED' }), 'No response from Star Comms'],
+        [new Error('Failed to fetch'), 'No response'],
     ])('%s reads "%s"', async (result, title) => {
         h.confirmed = true;
         answer('starcomms:status', statusLive([net('n1', 'Command', 1)]));

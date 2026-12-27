@@ -49,12 +49,12 @@ describe('SettingFamily', () => {
 describe('Setting confirmNote', () => {
     it('is said in the confirm, under the people, and nowhere on the row', () => {
         render(
-            <Setting density="compact" name="Logistics" explainer="x" now="" consequence={{ count: 3, who: 'everyone holding a', what: 'it' }} lands={[]} checked onChange={() => undefined} confirmNote="A is hidden with it." />,
+            <Setting density="compact" name="Logistics" explainer="x" now="" consequence={{ count: 3, who: 'everyone holding a', what: 'it' }} lands={[]} checked onChange={() => undefined} confirmNote="A is hidden too." />,
         );
-        expect(document.body).not.toHaveTextContent('A is hidden with it.');
+        expect(document.body).not.toHaveTextContent('A is hidden too.');
         fireEvent.click(screen.getByRole('switch', { name: 'Logistics' }));
         const dialog = document.querySelector('dialog') as HTMLDialogElement;
-        expect(dialog.querySelector('[data-setting-confirm-note]')).toHaveTextContent('A is hidden with it.');
+        expect(dialog.querySelector('[data-setting-confirm-note]')).toHaveTextContent('A is hidden too.');
     });
 });
 
@@ -114,10 +114,10 @@ describe('the family model', () => {
     });
 
     it("the parent's confirm line: singular and plural, and none when there is nothing to name", () => {
-        expect(parentConfirmNote({ logistics: { enabled: true }, warehouse: { enabled: true } }, logistics, kids)).toBe('Warehouse goes with it.');
+        expect(parentConfirmNote({ logistics: { enabled: true }, warehouse: { enabled: true } }, logistics, kids)).toBe('Warehouse turns off too.');
         expect(parentConfirmNote({ logistics: { enabled: true } }, logistics, kids)).toBeUndefined();
         expect(parentConfirmNote({ logistics: { enabled: false }, warehouse: { enabled: true }, quartermaster: { enabled: true } }, logistics, kids))
-            .toBe('Quartermaster and Warehouse come back with it.');
+            .toBe('Quartermaster and Warehouse turn on too.');
         expect(parentConfirmNote({ logistics: { enabled: false } }, logistics, kids)).toBeUndefined();
     });
 
@@ -130,7 +130,7 @@ describe('the family model', () => {
 
     it("the parent's line names its features only while it is off (their rows are hidden then)", () => {
         expect(parentExplainer(logistics, kids, true)).toBe(logistics.does);
-        expect(parentExplainer(logistics, kids, false)).toBe(`${logistics.does} Holds Quartermaster, Warehouse and Blueprints.`);
+        expect(parentExplainer(logistics, kids, false)).toBe(`${logistics.does} Includes Quartermaster, Warehouse and Blueprints.`);
     });
 
     it("the parent reaches nobody while none of its features' own switches is on; otherwise the server's figure", () => {
@@ -142,7 +142,7 @@ describe('the family model', () => {
 
     it("a feature's confirm says the parent goes when it is the last one on and the parent has no switch of its own", () => {
         const wh = moduleSpec('warehouse')!;
-        expect(childConfirmNote({ warehouse: { enabled: true } }, wh, logistics, kids)).toBe('Logistics goes off with it.');
+        expect(childConfirmNote({ warehouse: { enabled: true } }, wh, logistics, kids)).toBe('Logistics turns off too.');
         expect(childConfirmNote({ warehouse: { enabled: true }, quartermaster: { enabled: true } }, wh, logistics, kids)).toBeUndefined();
         expect(childConfirmNote({ logistics: { enabled: true }, warehouse: { enabled: true } }, wh, logistics, kids)).toBeUndefined();
         expect(childConfirmNote({ logistics: { enabled: true } }, wh, logistics, kids)).toBeUndefined();

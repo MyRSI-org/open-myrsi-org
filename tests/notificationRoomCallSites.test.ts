@@ -60,7 +60,6 @@ vi.mock('../lib/db/notifications', async (importOriginal) => {
 const { roomPostOf, absoluteNoticeLink, ROOM_THROTTLE_MS } = await import('../lib/db/notificationRooms');
 const { tellApprovers } = await import('../lib/db/ledgerSpine');
 const { oweWithdrawal } = await import('../lib/db/warehouseOwed');
-const alliances = await import('../lib/db/alliances/notices');
 const { tellWatchGap } = await import('../lib/db/dutyWatches');
 const gov = await import('../lib/db/government/notices');
 const market = await import('../lib/db/marketplace/notices');
@@ -164,14 +163,6 @@ describe('Work', () => {
         postedOnce(org, 'work', support.SUPPORT_NOTICE_WORDS.owed.title, support.SUPPORT_TRIAGE_LINK);
         expect(declared('support_report_owed')).toEqual(['support:triage', 'support:triage']);
     });
-
-    it('an alliance request, in the target org, drawn from alliance:sign', async () => {
-        const org = freshOrg();
-        await alliances.oweRequest(org.id, { allianceId: 'al-1', fromOrgId: '0a0a0000-0000-4000-8000-0000000000a1' });
-        await settle();
-        postedOnce(org, 'work', alliances.ALLIANCE_NOTICE_WORDS.alliance_request.title, alliances.ALLIANCES_LINK);
-        expect(declared('alliance_request')).toEqual(['alliance:sign']);
-    });
 });
 
 describe('Operations and duty', () => {
@@ -181,7 +172,7 @@ describe('Operations and duty', () => {
         await tellWatchGap(org.id, { id: 'w-1', starts_at: startsAt });
         await tellWatchGap(org.id, { id: 'w-2', starts_at: startsAt });
         await settle();
-        postedOnce(org, 'ops_duty', 'A watch needs cover', coverLink(startsAt));
+        postedOnce(org, 'ops_duty', 'Watch needs cover', coverLink(startsAt));
         expect(declared('duty_watch_gap')).toEqual(['request:dispatch', 'request:dispatch']);
     });
 });
@@ -225,28 +216,6 @@ describe('Org business', () => {
         postedOnce(b, 'org_business', gov.GOV_NOTICE_WORDS.orderIssued.title, orderLink('o-1'));
         expect(declared('election_certified')).toEqual(['gov:view']);
         expect(declared('order_issued')).toEqual(['gov:view']);
-    });
-
-    it("Alliances: answered, standing changed, sharing withdrawn (each org in its own channel), drawn from alliance:sign", async () => {
-        const a = freshOrg();
-        await alliances.tellRequestAnswered(a.id, { allianceId: 'al-2', outcome: 'declined', sentByUserId: null });
-        await settle();
-        postedOnce(a, 'org_business', alliances.ALLIANCE_NOTICE_WORDS.alliance_request_answered.declined.title, alliances.ALLIANCES_LINK);
-        const b = freshOrg();
-        await alliances.sendAllianceNotice(b.id, [1, 2, 3], {
-            type: 'alliance_standing_changed', ...alliances.ALLIANCE_NOTICE_WORDS.alliance_standing_changed, sourceId: 'al-3', metadata: { allianceId: 'al-3' }, vetted: true,
-        });
-        await settle();
-        postedOnce(b, 'org_business', alliances.ALLIANCE_NOTICE_WORDS.alliance_standing_changed.title, alliances.ALLIANCES_LINK);
-        const ours = freshOrg();
-        const theirs = freshOrg();
-        await alliances.tellSharingWithdrawn(ours.id, { allianceId: 'al-4', partnerOrgId: theirs.id, actorUserId: 1 });
-        await settle();
-        postedOnce(ours, 'org_business', alliances.ALLIANCE_NOTICE_WORDS.alliance_sharing_withdrawn.title, alliances.ALLIANCES_LINK);
-        postedOnce(theirs, 'org_business', alliances.ALLIANCE_NOTICE_WORDS.alliance_sharing_withdrawn.title, alliances.ALLIANCES_LINK);
-        for (const t of ['alliance_request_answered', 'alliance_standing_changed', 'alliance_sharing_withdrawn']) {
-            expect(new Set(declared(t))).toEqual(new Set(['alliance:sign']));
-        }
     });
 });
 
@@ -309,14 +278,6 @@ describe('what never posts', () => {
         expect(rows.find((r) => r.type === gov.BILL_VOTE_TYPE)?.link).toBe(billLink(80));
         expect(declared(gov.MOTION_VOTE_TYPE)).toEqual([null]);
         expect(declared(gov.BILL_VOTE_TYPE)).toEqual([null]);
-        expect(sentTo(org.id)).toEqual([]);
-    });
-
-    it("a bell-only Alliances notice to the signers", async () => {
-        const org = freshOrg();
-        await alliances.tellRequestNudged(org.id, { allianceId: 'al-5' });
-        await settle();
-        expect(h.db.rows('notifications')).toHaveLength(3);
         expect(sentTo(org.id)).toEqual([]);
     });
 

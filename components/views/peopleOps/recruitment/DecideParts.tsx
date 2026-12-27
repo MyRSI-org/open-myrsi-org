@@ -34,8 +34,8 @@ const FOCUS_WITHIN = 'has-[:focus-visible]:outline-solid has-[:focus-visible]:ou
 
 export type DecideChoice = 'accept' | 'decline';
 const CHOICES: ReadonlyArray<{ value: DecideChoice; title: string; line: string; icon: string }> = [
-    { value: 'accept', title: 'Accept', line: 'They join as a member.', icon: 'fa-user-check' },
-    { value: 'decline', title: 'Decline', line: 'It closes. You write the line they read.', icon: 'fa-user-xmark' },
+    { value: 'accept', title: 'Accept', line: 'Joins as a member.', icon: 'fa-user-check' },
+    { value: 'decline', title: 'Decline', line: 'Closes the application, with a line to the applicant.', icon: 'fa-user-xmark' },
 ];
 
 /** Accept or Decline: a native radio group (arrows move the choice), each a card with an icon and one plain line. */
@@ -45,7 +45,7 @@ export function DecideChoiceGroup({ value, onChange, labelledBy, ids, internal }
         <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid={`${ids}-choice`}>
             {CHOICES.map((c) => {
                 const checked = value === c.value;
-                const line = c.value === 'accept' && internal ? 'They move into the opening.' : c.line;
+                const line = c.value === 'accept' && internal ? 'Takes the opening.' : c.line;
                 return (
                     <label
                         key={c.value}
@@ -113,14 +113,14 @@ export function AcceptFields(p: AcceptFieldsProps) {
             {subject.internal && (
                 <div className="flex flex-col gap-1.5" data-testid={`${ids}-backfill`}>
                     {p.positions.length > 0 ? (
-                        <Field label="The position they leave" hint="It falls vacant. You are asked next whether to advertise it; nothing is published for you.">
+                        <Field label="Position to leave" hint="It becomes vacant. You can advertise it next.">
                             <Select value={p.vacate} onChange={(e) => p.onVacate(e.target.value)} data-testid={`${ids}-vacate`}>
-                                <option value="">They keep every position</option>
+                                <option value="">Keeps all positions</option>
                                 {p.positions.map((x) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
                             </Select>
                         </Field>
                     ) : (
-                        <p className="text-[12.5px] text-mute">They hold no position, so none falls vacant and there is no backfill to ask about.</p>
+                        <p className="text-[12.5px] text-mute">No position held.</p>
                     )}
                 </div>
             )}
@@ -132,7 +132,7 @@ export function AcceptFields(p: AcceptFieldsProps) {
                         {placeUnitRank && (
                             <Field label="Unit">
                                 <Select value={placement.unitId} onChange={set('unitId')} data-testid={`${ids}-unit`}>
-                                    <option value="">Not yet</option>
+                                    <option value="">Later</option>
                                     {lists.units.map((x) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
                                 </Select>
                             </Field>
@@ -140,7 +140,7 @@ export function AcceptFields(p: AcceptFieldsProps) {
                         {placeUnitRank && (
                             <Field label="Rank">
                                 <Select value={placement.rankId} onChange={set('rankId')} data-testid={`${ids}-rank`}>
-                                    <option value="">Not yet</option>
+                                    <option value="">Later</option>
                                     {lists.ranks.map((x) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
                                 </Select>
                             </Field>
@@ -148,13 +148,13 @@ export function AcceptFields(p: AcceptFieldsProps) {
                         {placeClearance && (
                             <Field label="Clearance">
                                 <Select value={placement.clearanceId} onChange={set('clearanceId')} data-testid={`${ids}-clearance`}>
-                                    <option value="">Not yet</option>
+                                    <option value="">Later</option>
                                     {lists.clearances.map((x) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
                                 </Select>
                             </Field>
                         )}
                     </div>
-                    <p className="text-[12px] text-mute">Leave any blank to set it later on their record.</p>
+                    <p className="text-[12px] text-mute">Optional. Can be set later on their record.</p>
                 </fieldset>
             )}
 
@@ -178,7 +178,7 @@ export function AcceptFields(p: AcceptFieldsProps) {
 
 /** The org's onboarding, read-only: the probation length and the checklist; "Change the org's onboarding" for hr:admin. */
 function OnboardingFacts({ ids, decide, onRetry, onChange }: { ids: string; decide: DecideRead; onRetry?: () => void; onChange?: () => void }) {
-    if (decide.status === 'loading') return <SkeletonRows rows={2} bar="h-5 rounded" label="Reading their onboarding" delay={SKELETON_DELAY_MS} />;
+    if (decide.status === 'loading') return <SkeletonRows rows={2} bar="h-5 rounded" label="Loading onboarding" delay={SKELETON_DELAY_MS} />;
     if (decide.status === 'failed') return <ReadFailed what="their onboarding" onRetry={onRetry} density="line" />;
     const f = decide.facts;
     if (!f || !f.opensTrack) return null;
@@ -186,15 +186,15 @@ function OnboardingFacts({ ids, decide, onRetry, onChange }: { ids: string; deci
         <section aria-labelledby={`${ids}-onboarding-title`} className="flex flex-col gap-2" data-testid={`${ids}-onboarding`}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <MonoLabel as="h4" id={`${ids}-onboarding-title`} size="sm" tone="dim" weight="semibold">Their onboarding</MonoLabel>
-                <span className="text-[12px] text-mute">Set by the org</span>
-                {onChange && <ActionButton variant="link" size="sm" className="ml-auto max-md:min-h-11" onClick={onChange} data-testid={`${ids}-change-onboarding`}>Change the org's onboarding</ActionButton>}
+                <span className="text-[12px] text-mute">Set by org</span>
+                {onChange && <ActionButton variant="link" size="sm" className="ml-auto max-md:min-h-11" onClick={onChange} data-testid={`${ids}-change-onboarding`}>Edit onboarding settings</ActionButton>}
             </div>
             <dl className="grid grid-cols-1 gap-2 text-[12.5px] sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6">
                 <dt className="text-mute">Probation</dt>
                 <dd className="font-semibold text-ink" data-testid={`${ids}-probation`}>{f.probationDays !== null ? `${f.probationDays.toLocaleString('en-GB')} ${f.probationDays === 1 ? 'day' : 'days'}` : 'Not set'}</dd>
                 <dt className="text-mute">{`Checklist · ${f.checklist.length.toLocaleString('en-GB')}`}</dt>
                 <dd className="min-w-0">
-                    {f.checklist.length === 0 ? <span className="text-mute">No checklist set.</span> : (
+                    {f.checklist.length === 0 ? <span className="text-mute">No checklist</span> : (
                         <ul className="flex flex-col gap-1" data-testid={`${ids}-checklist`}>
                             {keyedLabels(f.checklist).map((x) => <li key={x.key} className="text-ink-2">{x.label}</li>)}
                         </ul>
@@ -214,9 +214,9 @@ export function SponsorLine({ ids, facts }: { ids: string; facts: CaseDecideFact
             {s ? (
                 <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink">
                     <MemberChip userId={s.userId} person={{ id: s.userId, name: s.name }} density="inline" shift={null} />
-                    <span className="text-mute">· named when they applied</span>
+                    <span className="text-mute">· from the application</span>
                 </span>
-            ) : <span className="text-[13px] text-mute">No sponsor named.</span>}
+            ) : <span className="text-[13px] text-mute">No sponsor named</span>}
             {s && !s.carried && s.notCarried && <span className="text-[12.5px] text-warn">{SPONSOR_NOT_CARRIED_WORDS[s.notCarried]}</span>}
         </div>
     );
@@ -237,10 +237,10 @@ export interface DeclineFieldsProps {
 export function DeclineFields({ ids, reason, onReason, shown, onShown, cooldown }: DeclineFieldsProps) {
     return (
         <div className="flex flex-col gap-3">
-            <Field label="Reason, staff only" required aside={count(reason.length, OUTCOME_REASON_MAX)}>
+            <Field label="Reason (staff only)" required aside={count(reason.length, OUTCOME_REASON_MAX)}>
                 <TextArea rows={3} value={reason} maxLength={OUTCOME_REASON_MAX} onChange={(e) => onReason(e.target.value)} data-testid={`${ids}-reason`} />
             </Field>
-            <Field label="The line they read" hint="Optional. Without one they read only that it was declined." aside={count(shown.length, OUTCOME_SHOWN_MAX)}>
+            <Field label="Line to the applicant" hint="Optional. Without one, the applicant sees only that it was declined." aside={count(shown.length, OUTCOME_SHOWN_MAX)}>
                 <TextArea rows={2} value={shown} maxLength={OUTCOME_SHOWN_MAX} onChange={(e) => onShown(e.target.value)} data-testid={`${ids}-shown`} />
             </Field>
             <p className="text-[12.5px] text-ink-2" data-testid={`${ids}-cooldown`}>{cooldown}</p>
@@ -264,12 +264,12 @@ export function AcceptOutcome({ ids, answer, names, sponsorName }: {
             {answer.sponsorUserId !== null && (
                 <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink" data-testid={`${ids}-result-sponsor`}>
                     <MemberChip userId={answer.sponsorUserId} person={sponsorName ? { id: answer.sponsorUserId, name: sponsorName } : null} density="inline" shift={null} />
-                    <span>is their sponsor. They have been told.</span>
+                    <span>is their sponsor and was notified.</span>
                 </p>
             )}
             {missed.length > 0 && (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-warn/40 bg-warn/7 px-3.5 py-3" role="status" data-testid={`${ids}-not-applied`}>
-                    <span className="text-[13px] font-semibold text-ink">Not done. Do these by hand:</span>
+                    <span className="text-[13px] font-semibold text-ink">Not done, to complete by hand:</span>
                     <ul className="flex list-disc flex-col gap-1 pl-5 text-[12.5px] text-ink-2">
                         {missed.map((w) => <li key={w}>{w}</li>)}
                     </ul>

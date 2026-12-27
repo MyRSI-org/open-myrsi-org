@@ -3,7 +3,7 @@ import { useMembers } from '../../../../../contexts/MembersContext';
 import type { ConsolePageId } from '../../../../../lib/adminConsole/pages';
 import { canOpenConsolePage } from '../../../../../lib/navManifest';
 import { useViewGateContext } from '../../../../../hooks/useJumpTo';
-import { blockData, landStructure, useStructureRefreshKey } from '../../../../../hooks/useStructure';
+import { blockData, useStructureChart } from '../../../../../hooks/useStructure';
 import { cx } from '../../../../shared/ui/surface/cx';
 import ConsolePage from '../shell/ConsolePage';
 import ConsoleUnavailable from '../shell/ConsoleUnavailable';
@@ -11,6 +11,8 @@ import { SkeletonBar } from '../shell/ConsoleSkeleton';
 import { PAGE_DRESS } from '../shell/consoleNav';
 import { useConsoleAddress } from '../shell/useConsoleAddress';
 import { useConsoleRead } from '../shell/useConsoleRead';
+import { Refusals, SaveStatus, StaleChart } from './SaveReport';
+import { structureSaves } from './structureSaves';
 import type { ConsolePageRenderProps } from '../registry/types';
 import type { ConsoleBlock } from '../../../../../types';
 import { grouped, plural } from './structureModel';
@@ -65,7 +67,7 @@ function landGrantsFigure(raw: unknown): { grantsEnabled: boolean; governmentOn:
 function grantsFigure(d: { grantsEnabled: boolean; governmentOn: boolean; released: number }): Figure {
     if (!d.grantsEnabled) return { value: 'Off' };
     if (!d.governmentOn) return { value: 'On', note: 'Government is off' };
-    return { value: 'On', note: `${grouped(d.released)} may be given` };
+    return { value: 'On', note: `${grouped(d.released)} available` };
 }
 
 export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
@@ -77,10 +79,9 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     // Only the rows that need the org chart read it (minimal hydration): a Credentials-only viewer reads nothing.
     const wantsStructure = (['structure.units', 'structure.ranks', 'structure.positions', 'structure.classification'] as const).some(canOpen);
     // Re-read when realtime refreshes the chart's slices or the roster (people unassigned and holders are about members).
-    const refreshKey = useStructureRefreshKey();
-    const { read, retry } = useConsoleRead(wantsStructure ? 'structure' : null, landStructure, refreshKey);
-    const subset = wantsStructure && read.status === 'ok' ? read.data : null;
-    const failed = wantsStructure && read.status === 'error';
+    const { read, retry, chart, stale, saves } = useStructureChart(wantsStructure);
+    const subset = wantsStructure ? chart : null;
+    const failed = wantsStructure && read.status === 'error' && chart === null;
     // What offices carry's figure, from the one read this viewer has of it (the policy for its owner, else the
     // offices' read for a government administrator while Government is on).
     const grantsQuery = !canOpen('structure.office_grants') ? null
@@ -109,12 +110,12 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
             const value = plural(list.length, 'unit', 'units');
             const empty = list.filter((u) => u.members === 0).length;
             if (unassigned > 0) figure = { value, note: `${plural(unassigned, 'person', 'people')} unassigned`, fault: true };
-            else if (empty > 0) figure = { value, note: `${grouped(empty)} with nobody in ${empty === 1 ? 'it' : 'them'}`, fault: true };
+            else if (empty > 0) figure = { value, note: `${grouped(empty)} empty`, fault: true };
             else figure = { value };
         }
         rows.push({
             id: 'units', page: 'structure.units', title: 'Units', icon: PAGE_DRESS['structure.units'].icon,
-            sentence: 'Where people sit.',
+            sentence: 'Unit tree and postings',
             go: 'structure.units',
             figure,
         });
@@ -122,7 +123,7 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     if (canOpen('structure.ranks')) {
         rows.push({
             id: 'ranks', page: 'structure.ranks', title: 'Ranks', icon: PAGE_DRESS['structure.ranks'].icon,
-            sentence: 'How senior someone is, as one ordered ladder.',
+            sentence: 'Rank ladder',
             go: 'structure.ranks',
             figure: fromBlock<Array<{ holders: number }>>((list) => ({
                 value: plural(list.length, 'rank', 'ranks'),
@@ -133,12 +134,12 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     if (canOpen('structure.positions')) {
         rows.push({
             id: 'positions', page: 'structure.positions', title: 'Positions', icon: PAGE_DRESS['structure.positions'].icon,
-            sentence: 'The job someone does. Binds a unit, a minimum rank and any certifications the job asks for.',
+            sentence: 'Unit, minimum rank and certifications',
             go: 'structure.positions',
             figure: fromBlock<Array<{ filledOnRecord: boolean | null }>>((list) => {
                 const value = plural(list.length, 'position', 'positions');
                 // A history that could not be read is never counted as "never filled".
-                if (list.some((p) => p.filledOnRecord === null)) return { value, note: 'Never-filled not checked' };
+                if (list.some((p) => p.filledOnRecord === null)) return { value, note: 'Vacancies not checked' };
                 const never = list.filter((p) => p.filledOnRecord === false).length;
                 return never > 0 ? { value, note: `${grouped(never)} never filled`, fault: true } : { value };
             }, subset?.positions),
@@ -149,7 +150,7 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
         const count = levels ? levels.length : securityClearances.length;
         rows.push({
             id: 'classification', page: 'structure.classification', title: 'Classification & vetting', icon: PAGE_DRESS['structure.classification'].icon,
-            sentence: 'Your names for the six clearance levels, and the markers that limit who a report can reach.',
+            sentence: 'Clearance levels and limiting markers',
             go: 'structure.classification',
             figure: count > 0 ? { value: plural(count, 'level', 'levels'), note: plural(limitingMarkers.length, 'marker', 'markers') } : null,
         });
@@ -158,7 +159,7 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
         const items = certifications.length + commendations.filter((c) => c.catalogued !== false).length + specializationTags.length;
         rows.push({
             id: 'credentials', page: 'structure.credentials', title: 'Credentials', icon: PAGE_DRESS['structure.credentials'].icon,
-            sentence: 'Certifications, commendations and specialisations.',
+            sentence: 'Certifications, commendations and specialisations',
             go: 'structure.credentials',
             figure: { value: plural(items, 'item', 'items') },
         });
@@ -166,7 +167,7 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     if (canOpen('structure.government')) {
         rows.push({
             id: 'government', page: 'structure.government', title: 'Government', icon: PAGE_DRESS['structure.government'].icon,
-            sentence: 'Branches, elected positions, legislation.',
+            sentence: 'Branches, offices and elections',
             go: 'structure.government',
             figure: null,
         });
@@ -175,7 +176,7 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     // What offices carry (its own page: the owner's policy, each office's named permissions).
     if (canOpen('structure.office_grants')) {
         rows.push({
-            id: 'office_grants', page: 'structure.office_grants', title: 'What offices carry', icon: PAGE_DRESS['structure.office_grants'].icon,
+            id: 'office_grants', page: 'structure.office_grants', title: 'Office permissions', icon: PAGE_DRESS['structure.office_grants'].icon,
             sentence: PAGE_DRESS['structure.office_grants'].sentence,
             go: 'structure.office_grants',
             figure: grantsQuery === null ? null
@@ -190,9 +191,11 @@ export default function StructureIndexPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="Where people sit, how senior they are and the jobs they do."
             footnote={false}
+            barActions={<SaveStatus saves={saves} />}
         >
+            <Refusals refusals={saves.refusals} onDismiss={structureSaves.dismiss} className="mb-3" />
+            <StaleChart stale={stale} onRetry={retry} className="mb-3" />
             {anyUnavailable && <ConsoleUnavailable onRetry={retry} className="-mt-3 mb-2" />}
             {/* One framed list at the page's inset, as the console's other lists are (Members, Clients). */}
             <ul className="overflow-hidden rounded-[13px] border border-line bg-panel divide-y divide-line-2" data-testid="structure-index">

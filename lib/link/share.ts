@@ -106,10 +106,17 @@ export interface SharedIntel {
     _meta: { maxShareableLevel: number; fetchedAt: string; more?: true };
 }
 
-export async function intelFor(partner: CallingPartner, since?: string): Promise<SharedIntel> {
+/** The records asked for by number; each is judged as any other is. */
+export interface Asked { reports: readonly string[]; warrants: readonly string[]; bulletins: readonly string[] }
+/** Whoever is given something: only what decides it. */
+export type Given = Pick<CallingPartner, 'id' | 'channels' | 'outboundMaxClearance'>;
+
+export async function intelFor(partner: Given, since?: string, only?: Asked): Promise<SharedIntel> {
     // Before the reads: what is written while they run is offered next time
     const readAt = nowIso();
-    const { reports: wantReports, warrants: wantWarrants, bulletins: wantBulletins } = partner.channels;
+    const wanted = (kind: keyof Asked): boolean => partner.channels[kind] === true && (!only || only[kind].length > 0);
+    const [wantReports, wantWarrants, wantBulletins] = [wanted('reports'), wanted('warrants'), wanted('bulletins')];
+    const among = <Q>(q: Q, kind: keyof Asked): Q => (only ? (q as { in(column: 'id', ids: string[]): Q }).in('id', [...only[kind]]) : q);
     const [ceiling, markers] = await Promise.all([
         ceilingFor(partner),
         supabase.from('security_limiting_markers').select('id, code, sync_restricted').eq('organization_id', ORG).order('id', { ascending: true }).limit(MARKERS_MAX),
@@ -119,16 +126,16 @@ export async function intelFor(partner: CallingPartner, since?: string): Promise
 
     const reportCols = 'id, target_id, subject_id, subject_type, threat_level, tags, summary, created_at, accepted_at, affiliated_org, classification_level';
     // The level in the read itself: pages of what stays home would keep what goes out waiting
-    const reports = () => applyFederableReports(supabase.from('intel_reports').select(reportCols)).eq('organization_id', ORG).lte('classification_level', ceiling);
-    const warrants = () => applyFederableWarrants(supabase.from('warrants').select('id, target_rsi_handle, reason, action, uec_reward, status, created_at')).eq('organization_id', ORG);
-    const bulletins = () => applyFederableBulletins(supabase.from('intel_bulletins').select('id, title, body, threat_level, location, expires_at, classification_level, created_at, subject_id, subject_kind, subject_handle'), readAt)
-        .eq('organization_id', ORG).eq('shared_with_allies', true).lte('classification_level', ceiling);
+    const reports = () => among(applyFederableReports(supabase.from('intel_reports').select(reportCols)).eq('organization_id', ORG).lte('classification_level', ceiling), 'reports');
+    const warrants = () => among(applyFederableWarrants(supabase.from('warrants').select('id, target_rsi_handle, reason, action, uec_reward, status, created_at')).eq('organization_id', ORG), 'warrants');
+    const bulletins = () => among(applyFederableBulletins(supabase.from('intel_bulletins').select('id, title, body, threat_level, location, expires_at, classification_level, created_at, subject_id, subject_kind, subject_handle'), readAt)
+        .eq('organization_id', ORG).eq('shared_with_allies', true).lte('classification_level', ceiling), 'bulletins');
     // A report leaves once it is accepted, which may be long after it was written
-    const accepted = await pageOf('reports accepted since', wantReports === true && !!since, 'accepted_at', () => reports().gt('accepted_at', since!).lte('created_at', since!), SHARE_PAGE);
+    const accepted = await pageOf('reports accepted since', wantReports && !!since, 'accepted_at', () => reports().gt('accepted_at', since!).lte('created_at', since!), SHARE_PAGE);
     const [written, advisories, notes] = await Promise.all([
-        pageOf('reports', wantReports === true, 'created_at', () => (since ? reports().gt('created_at', since) : reports()), MOMENT_MAX - accepted.rows.length),
-        pageOf('advisories', wantWarrants === true, 'created_at', () => (since ? warrants().gt('created_at', since) : warrants())),
-        pageOf('bulletins', wantBulletins === true, 'created_at', () => (since ? bulletins().gt('created_at', since) : bulletins())),
+        pageOf('reports', wantReports, 'created_at', () => (since ? reports().gt('created_at', since) : reports()), MOMENT_MAX - accepted.rows.length),
+        pageOf('advisories', wantWarrants, 'created_at', () => (since ? warrants().gt('created_at', since) : warrants())),
+        pageOf('bulletins', wantBulletins, 'created_at', () => (since ? bulletins().gt('created_at', since) : bulletins())),
     ]);
 
     const client = supabase as unknown as FeedClient;
@@ -260,32 +267,46 @@ function begin(partner: CallingPartner, ceiling: number, under: string): Listing
  * or put out of its reach since. A kind that is switched off is an empty list. One that cannot be read whole is left out, and says nothing.
  */
 async function listFor(partner: CallingPartner, ceiling: number): Promise<CurrentIntel> {
+    const { reports, warrants, bulletins } = await standing(partner, ceiling, (what, err) => { log.warn('a partner is not told what still stands', { what, kind: err instanceof Error ? err.name : typeof err }); return undefined; });
+    const ids = (list: Kept[] | undefined): string[] | undefined => list?.map((k) => k.mark[0]);
+    return { reports: ids(reports), warrants: ids(warrants), bulletins: ids(bulletins), marks: { reports: reports?.map((k) => k.mark).filter(([, level, codes]) => level > 0 || codes.length > 0), bulletins: bulletins?.map((k) => k.mark) } };
+}
+/** A record that stands, with the time it was written. */
+export interface Kept { mark: Mark; made: string }
+/** All of it or nothing: a kind that cannot be read whole throws. */
+export const standingFor = async (partner: Given): Promise<{ reports: Kept[]; warrants: Kept[]; bulletins: Kept[] }> => {
+    const { reports, warrants, bulletins } = await standing(partner, await ceilingFor(partner), (_what, err) => { throw err; }, STANDING_MAX);
+    if (!reports || !warrants || !bulletins) throw new Error(SHARE_UNAVAILABLE);
+    return { reports, warrants, bulletins };
+};
+/** More records of one kind than any org has. */
+const STANDING_MAX = 50_000;
+
+async function standing(partner: Given, ceiling: number, unread: (what: string, err: unknown) => undefined, most = CURRENT_MAX): Promise<{ reports?: Kept[]; warrants?: Kept[]; bulletins?: Kept[] }> {
     const client = supabase as unknown as FeedClient;
     const { data: marks, error: marksError } = await supabase.from('security_limiting_markers').select('id, code, sync_restricted').eq('organization_id', ORG).order('id', { ascending: true }).limit(MARKERS_MAX);
     if (marksError || !marks || marks.length >= MARKERS_MAX) stop('markers', marksError);
     const codeOf = new Map(marks.filter((m) => m.sync_restricted === false).map((m) => [Number(m.id), String(m.code)]));
     /** Which of these stand, and how they are kept. `any`: every marker keeps an advisory at home, since it has no place for one on its way. */
-    const kind = async (on: boolean, what: string, query: () => unknown, links: [string, string, 'any' | 'closed'], person: (rows: Row[]) => Promise<ReportPerson[]>): Promise<Mark[] | undefined> => {
+    const kind = async (on: boolean, what: string, query: () => unknown, links: [string, string, 'any' | 'closed'], person: (rows: Row[]) => Promise<ReportPerson[]>): Promise<Kept[] | undefined> => {
         if (!on) return [];
         try {
-            const rows = await everyId(what, CURRENT_MAX, query);
-            if (!rows) { log.warn('a partner is not told what still stands: there is too much of it', { what }); return undefined; }
+            const rows = await everyId(what, most, query);
+            if (!rows) throw new Error('There is too much of it.');
             const carried = marks.length > 0 ? await markersOn(links[0], links[1], rows.map((r) => r.id)) : new Map<string, number[]>();
             const held = (r: Row): boolean => (carried.get(r.id) ?? []).some((m) => links[2] === 'any' || !codeOf.has(m));
             const named = await reportsNamingOurPeople(client, ORG, await person(rows), clientRole);
-            return rows.filter((r) => !held(r) && !named.has(r.id)).map((r): Mark => [r.id, Number(r.classification_level ?? 0), (carried.get(r.id) ?? []).map((m) => codeOf.get(m)!), (r.expires_at as string | undefined) ?? null]);
+            return rows.filter((r) => !held(r) && !named.has(r.id)).map((r): Kept => ({ mark: [r.id, Number(r.classification_level ?? 0), (carried.get(r.id) ?? []).map((m) => codeOf.get(m)!), (r.expires_at as string | undefined) ?? null], made: r.created_at }));
         } catch (err) {
-            log.warn('a partner is not told what still stands', { what, kind: err instanceof Error ? err.name : typeof err });
-            return undefined;
+            return unread(what, err);
         }
     };
     const now = nowIso();
-    const ids = (list: Mark[] | undefined): string[] | undefined => list?.map(([id]) => id);
-    const reports = await kind(partner.channels.reports === true, 'reports', () => applyFederableReports(supabase.from('intel_reports').select('id, target_id, subject_id, subject_type, classification_level')).eq('organization_id', ORG).lte('classification_level', ceiling),
+    const reports = await kind(partner.channels.reports === true, 'reports', () => applyFederableReports(supabase.from('intel_reports').select('id, target_id, subject_id, subject_type, classification_level, created_at')).eq('organization_id', ORG).lte('classification_level', ceiling),
         ['intel_report_limiting_markers', 'report_id', 'closed'], async (rows) => { const on = await subjectsNow(client, ORG, rows.map((r) => r.subject_id as string | null)); return rows.map((r) => reportPerson(r, on)); });
-    const warrants = await kind(partner.channels.warrants === true, 'advisories', () => applyFederableWarrants(supabase.from('warrants').select('id, target_rsi_handle')).eq('organization_id', ORG),
+    const warrants = await kind(partner.channels.warrants === true, 'advisories', () => applyFederableWarrants(supabase.from('warrants').select('id, target_rsi_handle, created_at')).eq('organization_id', ORG),
         ['warrant_limiting_markers', 'warrant_id', 'any'], async (rows) => rows.map((w) => advisoryPerson(w as { id: string })));
-    const bulletins = await kind(partner.channels.bulletins === true, 'bulletins', () => applyFederableBulletins(supabase.from('intel_bulletins').select('id, subject_id, subject_kind, subject_handle, classification_level, expires_at'), now).eq('organization_id', ORG).eq('shared_with_allies', true).lte('classification_level', ceiling),
+    const bulletins = await kind(partner.channels.bulletins === true, 'bulletins', () => applyFederableBulletins(supabase.from('intel_bulletins').select('id, subject_id, subject_kind, subject_handle, classification_level, expires_at, created_at'), now).eq('organization_id', ORG).eq('shared_with_allies', true).lte('classification_level', ceiling),
         ['intel_bulletin_limiting_markers', 'bulletin_id', 'closed'], async (rows) => rows.map((b) => bulletinPerson(b as { id: string })));
-    return { reports: ids(reports), warrants: ids(warrants), bulletins: ids(bulletins), marks: { reports: reports?.filter(([, level, codes]) => level > 0 || codes.length > 0), bulletins } };
+    return { reports, warrants, bulletins };
 }

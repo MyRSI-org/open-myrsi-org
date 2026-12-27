@@ -272,9 +272,9 @@ export const bandWord = (band: ReputationBand): string => band.charAt(0) + band.
  */
 export const REQUEST_FLOOR = REQUEST_LOCK_FLOOR;
 export function standingSentence(score: number, band: ReputationBand): string {
-    if (score <= REQUEST_FLOOR) return `At ${REQUEST_FLOOR} or below, they can't send a new request until it rises.`;
-    if (band === 'NEW') return 'Dispatch sees NEW beside what they file until one of their requests closes.';
-    return `Dispatch sees ${band} beside every request they file.`;
+    if (score <= REQUEST_FLOOR) return `At ${REQUEST_FLOOR} or below, new requests are blocked.`;
+    if (band === 'NEW') return 'Shown to dispatch as NEW until a request closes.';
+    return `Shown to dispatch as ${band} on each request.`;
 }
 
 /** Lowest reputation first (the ones most likely to need a decision), a client with no score last, then by name. */
@@ -427,19 +427,19 @@ export const firstWord = (name: string): string => name.trim().split(/\s+/)[0] |
  * Past the spare seats the server promotes as many as fit and leaves the rest clients.
  */
 export function seatWords(count: number, spare: number): string {
-    if (spare === 0) return 'No spare seats. Free one before promoting';
-    if (count <= spare) return `Promoting uses ${grouped(count)} of your ${grouped(spare)} spare ${spare === 1 ? 'seat' : 'seats'}`;
-    return `Promoting needs ${grouped(count)} seats. You have ${grouped(spare)} spare`;
+    if (spare === 0) return 'No free seats';
+    if (count <= spare) return `Uses ${grouped(count)} of your ${grouped(spare)} free ${spare === 1 ? 'seat' : 'seats'}`;
+    return `Needs ${grouped(count)} seats, ${grouped(spare)} free`;
 }
 
 /** What promoting does, said before the click. */
 export function promoteConsequence(client: Pick<User, 'name'>, spare: number | null): string {
     const seat = spare === null
-        ? 'They take a member seat.'
+        ? 'Uses a member seat.'
         : spare === 0
-            ? 'You have no spare seats, so it is refused until one frees up.'
-            : `They take one of your ${grouped(spare)} spare seats.`;
-    return `${client.name} moves to the Member permission set and gets a service record. ${seat} Their requests stay attached.`;
+            ? 'No free seats: free one first.'
+            : `Uses 1 of ${grouped(spare)} free seats.`;
+    return `${client.name} gets the Member permission set and a service record. ${seat}`;
 }
 
 /** "after save" / "was yes" / "never" / "kept" — the test's one word beside each answer (1h). */
@@ -457,7 +457,7 @@ export function testWords(before: boolean, after: boolean): string {
 export function officeTestWords(before: boolean, after = false): string {
     // The set gives what an office already gives: nothing is gained, so never "after save" (sweep, gov-readings).
     if (after) return 'already from an office';
-    return before ? 'an office keeps it' : 'from an office';
+    return before ? 'kept by an office' : 'from an office';
 }
 
 /** "Granted by office Quartermaster-General until 12 Mar 2027": each office that gives the permission now, and until when. */

@@ -239,7 +239,7 @@ describe('The era notices to kit holders open their Q-Record', () => {
         await dispatch('logistics:start_era', { name: 'Wipe', phrase: 'START ERA 2', expected: {} });
         await dispatch('logistics:undo_era', { eraId: 11, phrase: 'UNDO ERA 2' });
         const kit = h.notifies.filter((n) => n.to?.users?.includes(7));
-        expect(kit.map((n) => [n.title, n.link])).toEqual([['Kit closed by the wipe', 'quartermaster-record'], ['Kit is back on your record', 'quartermaster-record']]);
+        expect(kit.map((n) => [n.title, n.link])).toEqual([['Kit closed by wipe', 'quartermaster-record'], ['Kit restored to your record', 'quartermaster-record']]);
     });
 });
 
@@ -251,7 +251,7 @@ describe('A decline resolves the owed row only when a row moved, and tells the r
         expect(h.calls[0]).toEqual(['declineIssuance', [ORG, 6, 31, 'Not for this op']]);
         expect(h.resolves).toEqual([expect.objectContaining({ organizationId: ORG, source: 'qm', sourceId: '31', scope: 'group', resolvedBy: { by: 'user', userId: 6 } })]);
         // The notice opens the member's own Q-Record, where the reason is (a member may hold no qm:view).
-        expect(h.notifies).toEqual([expect.objectContaining({ to: { users: [7] }, kind: 'fyi', push: false, body: 'Your kit request was declined. Open it to read why.', link: 'quartermaster-record' })]);
+        expect(h.notifies).toEqual([expect.objectContaining({ to: { users: [7] }, kind: 'fyi', push: false, body: 'Your kit request was declined. View it for the reason.', link: 'quartermaster-record' })]);
         expect(JSON.stringify(h.notifies)).not.toContain('Not for this op');
     });
 
@@ -268,7 +268,7 @@ describe('A decline resolves the owed row only when a row moved, and tells the r
         h.user = member(['qm:manage']);
         const res = await dispatch('qm:decline_issuance', { issuanceId: 31, reason: '   ' });
         expect(res.statusCode).not.toBe(200);
-        expect(JSON.stringify(res.body)).toContain('Say why the request is declined.');
+        expect(JSON.stringify(res.body)).toContain('Enter a reason for declining.');
         expect(h.calls).toEqual([]);
     });
 });
@@ -285,7 +285,7 @@ describe('the review', () => {
         const refused = await dispatch('qm:request_issuance', { inventoryId: 80, quantity: 1, issuedToUserId: 99 });
         expect(refused.statusCode, JSON.stringify(refused.body)).toBe(403);
         expect(refused.body.code).toBe('KIT_FOR_SELF');
-        expect(refused.body.message).toBe('You can ask for kit for yourself only.');
+        expect(refused.body.message).toBe('You can only request kit for yourself.');
         expect(h.calls).toEqual([]);
         expect((await dispatch('qm:request_issuance', { inventoryId: 80, quantity: 1 })).statusCode).toBe(200);
         expect((await dispatch('qm:request_issuance', { inventoryId: 80, quantity: 1, issuedToUserId: 6 })).statusCode).toBe(200);
@@ -313,7 +313,7 @@ describe('Every withdrawal decision tells the requester (bell only, generic)', (
         expect(h.calls[0]).toEqual(['approveWithdrawalRequest', [ORG, 'wr-1', 6, { approvedQuantity: 25, reason: 'Keeping some' }]]);
         await dispatch('warehouse:deny_withdrawal', { requestId: 'wr-1', denialReason: 'No' });
         expect(h.resolves).toHaveLength(2);
-        expect(h.notifies.map((n) => [n.title, n.push])).toEqual([['Withdrawal approved in part', false], ['Withdrawal denied', false]]);
+        expect(h.notifies.map((n) => [n.title, n.push])).toEqual([['Withdrawal partially approved', false], ['Withdrawal denied', false]]);
         expect(JSON.stringify(h.notifies)).not.toContain('Keeping some');
     });
 });

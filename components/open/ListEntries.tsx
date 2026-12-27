@@ -10,20 +10,20 @@ interface Page { fields: EntryField[]; rows: Entry[]; more: boolean; canAdd: boo
 type Call = (action: string, payload: Record<string, unknown>) => Promise<unknown>;
 
 const LISTS = [
-    ['ships', 'Ships'], ['items', 'Items'], ['commodities', 'Commodities'], ['places', 'Places'], ['item_groups', 'Groups of items'],
-    ['commodity_groups', 'Groups of commodities'], ['market', 'Marketplace categories'],
+    ['ships', 'Ships'], ['items', 'Items'], ['commodities', 'Commodities'], ['places', 'Places'], ['item_groups', 'Item groups'],
+    ['commodity_groups', 'Commodity groups'], ['market', 'Marketplace categories'],
 ] as const;
 const SEARCH_MS = 300;
 /** What goes with an entry that is deleted. */
 const deleteWords = (list: string, entry: Entry): string => {
-    if (list === 'market') return entry.values.parent_id === null ? 'Every category under it goes too. Listings in any of them are left without a category.' : 'Its listings are left without a category.';
-    return `It can no longer be picked.${list === 'places' ? ' A star system takes every place in it along.' : ''} A fetch may bring it back.`;
+    if (list === 'market') return entry.values.parent_id === null ? 'Its subcategories are deleted too. Affected listings lose their category.' : 'Its listings lose their category.';
+    return `It can no longer be selected.${list === 'places' ? ' Deleting a star system deletes every place in it.' : ''} The next update may restore it.`;
 };
 /** What names the one that goes and is moved, and what is not. */
 const JOIN_WORDS: Readonly<Record<string, string>> = {
-    ships: 'Hulls, operations and operation templates change over. Links to it on wiki pages stop working.',
-    items: 'Stock, blueprints and trades change over. Open requests for it are closed, and links to it on wiki pages stop working.',
-    commodities: 'Stock, blueprints and trades change over.',
+    ships: 'Hulls, operations and operation templates move to the kept entry. Wiki links to it stop working.',
+    items: 'Stock, blueprints and trades move to the kept entry. Open requests for it are closed. Wiki links to it stop working.',
+    commodities: 'Stock, blueprints and trades move to the kept entry.',
 };
 
 /** The entries of the lists of the game, one list at a time: search, change, delete, and join two that are the same. */
@@ -56,31 +56,31 @@ export default function ListEntries() {
     const page = read !== null && read.list === list ? read.page : null;
     const again = () => setReadNo((n) => n + 1);
     const repair = async () => {
-        if (!(await confirm({ title: 'Join ships listed twice', message: 'The one in use is kept, and every hull and seat moves to it.', confirmText: 'Join them' }))) return;
+        if (!(await confirm({ title: 'Merge duplicate ships?', message: 'Keeps the one in use and moves every hull and seat to it.', confirmText: 'Merge' }))) return;
         setRepairing(true);
         try {
             const r = await call('admin:repair_ships', {}) as { merged: number; failed: number };
-            addToast(r.failed > 0 ? `${r.merged} joined, ${r.failed} could not be` : r.merged === 0 ? 'No ship is listed twice' : `${r.merged} joined`, null, '', { variant: r.failed > 0 ? 'error' : 'success' });
+            addToast(r.failed > 0 ? `${r.merged} merged, ${r.failed} failed` : r.merged === 0 ? 'No duplicates found' : `${r.merged} merged`, null, '', { variant: r.failed > 0 ? 'error' : 'success' });
             again();
         } catch (e) {
-            addToast(refusalWords(e, 'The ships were not joined. Try again.'), null, '', { variant: 'error' });
+            addToast(refusalWords(e, 'Ships not merged. Try again.'), null, '', { variant: 'error' });
         } finally { setRepairing(false); }
     };
     const restore = async () => {
-        if (!(await confirm({ title: 'Put back the starting categories', message: 'The ones that are missing come back. Nothing else changes.', confirmText: 'Put them back' }))) return;
+        if (!(await confirm({ title: 'Restore default categories?', message: 'Adds back missing default categories. Nothing else changes.', confirmText: 'Restore' }))) return;
         setRestoring(true);
         try {
             const { added } = await call('admin:restore_market_categories', {}) as { added: number };
-            addToast(added === 0 ? 'None was missing' : `${added} put back`, null, '', { variant: 'success' });
+            addToast(added === 0 ? 'No categories missing' : `${added} restored`, null, '', { variant: 'success' });
             again();
         } catch (e) {
-            addToast(refusalWords(e, 'The categories were not put back. Try again.'), null, '', { variant: 'error' });
+            addToast(refusalWords(e, 'Categories not restored. Try again.'), null, '', { variant: 'error' });
         } finally { setRestoring(false); }
     };
     return (
         <div className="flex flex-col gap-3 border-t border-line-2 pt-3" data-testid="list-entries">
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Change an entry of">
+                <Field label="Edit entries">
                     <Select value={list} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setList(e.target.value); setSearch(''); setFrom(0); }}>
                         <option value="">Choose a list</option>
                         {LISTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -92,11 +92,11 @@ export default function ListEntries() {
                     </Field>
                 )}
             </div>
-            {list !== '' && failed && <p role="alert" className="flex items-center gap-3 text-[12.5px] text-risk">The list could not be read. <ActionButton variant="link" size="sm" onClick={again}>Try again</ActionButton></p>}
+            {list !== '' && failed && <p role="alert" className="flex items-center gap-3 text-[12.5px] text-risk">Couldn&apos;t load the entries. <ActionButton variant="link" size="sm" onClick={again}>Try again</ActionButton></p>}
             {list !== '' && page === null && !failed && <p className="text-[12.5px] text-mute">Loading</p>}
             {page !== null && (
                 <>
-                    {page.rows.length === 0 ? <p className="text-[12.5px] text-mute">{search.trim() === '' ? 'Nothing in this list yet.' : 'Nothing found.'}</p> : (
+                    {page.rows.length === 0 ? <p className="text-[12.5px] text-mute">{search.trim() === '' ? 'No entries' : 'No results'}</p> : (
                         <ul className="flex flex-col">
                             {page.rows.map((row) => (
                                 <li key={row.id} className="flex items-center gap-3 border-b border-line-2 py-1.5 last:border-b-0">
@@ -104,7 +104,7 @@ export default function ListEntries() {
                                         <span className="block truncate text-[13px] font-semibold text-ink">{row.name}</span>
                                         {row.note !== null && <span className="block truncate text-[12px] text-mute">{row.note}</span>}
                                     </span>
-                                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" aria-label={`Change ${row.name}`} onClick={() => setOpen(row)}>Change</ActionButton>
+                                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" aria-label={`Edit ${row.name}`} onClick={() => setOpen(row)}>Edit</ActionButton>
                                 </li>
                             ))}
                         </ul>
@@ -112,9 +112,9 @@ export default function ListEntries() {
                     <div className="flex flex-wrap gap-2.5">
                         {from > 0 && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setFrom(Math.max(0, from - 25))}>Previous</ActionButton>}
                         {page.more && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setFrom(from + 25)}>Next</ActionButton>}
-                        {page.canAdd && <ActionButton size="sm" className="max-md:min-h-11" onClick={() => setOpen('new')}>Add one</ActionButton>}
-                        {list === 'ships' && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={repairing} onClick={() => { void repair(); }}>Join ships listed twice</ActionButton>}
-                        {list === 'market' && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={restoring} onClick={() => { void restore(); }}>Put back the starting ones</ActionButton>}
+                        {page.canAdd && <ActionButton size="sm" className="max-md:min-h-11" onClick={() => setOpen('new')}>Add category</ActionButton>}
+                        {list === 'ships' && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={repairing} onClick={() => { void repair(); }}>Merge duplicate ships</ActionButton>}
+                        {list === 'market' && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={restoring} onClick={() => { void restore(); }}>Restore default categories</ActionButton>}
                     </div>
                 </>
             )}
@@ -152,21 +152,21 @@ function EntryDialog({ list, page, entry, call, onClose, onDone }: { list: strin
             const v = values[f.key];
             sent[f.key] = f.kind === 'flag' ? v : v === '' ? null : f.kind === 'number' ? Number(v) : v;
         }
-        void act('admin:save_list_entry', { ...(entry === null ? {} : { id: entry.id }), values: sent }, 'Saved', 'It was not saved. Try again.');
+        void act('admin:save_list_entry', { ...(entry === null ? {} : { id: entry.id }), values: sent }, 'Saved', 'Not saved. Try again.');
     };
     const remove = async () => {
-        if (entry !== null && await confirm({ title: `Delete ${entry.name}`, message: deleteWords(list, entry), confirmText: 'Delete', variant: 'danger' })) await act('admin:delete_list_entry', { id: entry.id }, 'Deleted', 'It was not deleted. Try again.');
+        if (entry !== null && await confirm({ title: `Delete ${entry.name}?`, message: deleteWords(list, entry), confirmText: 'Delete', variant: 'danger' })) await act('admin:delete_list_entry', { id: entry.id }, 'Deleted', 'Not deleted. Try again.');
     };
     const look = async () => {
-        try { setFound(((await call('admin:list_entries', { list, search: other })) as Page).rows.filter((r) => r.id !== entry?.id)); setRefusal(null); } catch (e) { setRefusal(refusalWords(e, 'The list could not be read. Try again.')); }
+        try { setFound(((await call('admin:list_entries', { list, search: other })) as Page).rows.filter((r) => r.id !== entry?.id)); setRefusal(null); } catch (e) { setRefusal(refusalWords(e, 'Search failed. Try again.')); }
     };
     const join = async (keep: Entry) => {
-        if (entry !== null && await confirm({ title: `Keep ${keep.name}`, message: `${entry.name} goes. ${JOIN_WORDS[list] ?? ''}`, confirmText: 'Join them', variant: 'danger' })) await act('admin:merge_list_entries', { id: entry.id, keepId: keep.id }, 'Joined', 'They were not joined. Try again.');
+        if (entry !== null && await confirm({ title: `Merge into ${keep.name}?`, message: `${entry.name} is deleted. ${JOIN_WORDS[list] ?? ''}`, confirmText: 'Merge', variant: 'danger' })) await act('admin:merge_list_entries', { id: entry.id, keepId: keep.id }, 'Merged', 'Not merged. Try again.');
     };
     return (
         <Modal
-            open onClose={onClose} busy={busy} dirty={changed.length > 0} refusal={refusal} title={entry?.name ?? 'Add one'}
-            confirmDiscard={() => confirm({ title: 'Discard your changes?', message: 'What you typed is not saved.', confirmText: 'Discard', variant: 'danger' })}
+            open onClose={onClose} busy={busy} dirty={changed.length > 0} refusal={refusal} title={entry?.name ?? 'Add category'}
+            confirmDiscard={() => confirm({ title: 'Discard changes?', message: 'Your changes will be lost.', confirmText: 'Discard', variant: 'danger' })}
             onSubmit={save}
             footer={(
                 <>
@@ -196,16 +196,16 @@ function EntryDialog({ list, page, entry, call, onClose, onDone }: { list: strin
             </div>
             {entry !== null && page.canMerge && (
                 <div className="mt-5 flex flex-col gap-2.5 border-t border-line-2 pt-4">
-                    <Field label="The same as another entry?" hint="Find the one to keep.">
+                    <Field label="Merge into another entry" hint="Search for the entry to keep.">
                         <div className="flex gap-2.5">
-                            <TextInput value={other} maxLength={80} aria-label="Find the one to keep" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOther(e.target.value)} />
-                            <ActionButton variant="ghost" disabled={busy || other.trim() === ''} onClick={() => { void look(); }}>Find</ActionButton>
+                            <TextInput value={other} maxLength={80} aria-label="Entry to keep" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOther(e.target.value)} />
+                            <ActionButton variant="ghost" disabled={busy || other.trim() === ''} onClick={() => { void look(); }}>Search</ActionButton>
                         </div>
                     </Field>
                     {found.slice(0, 8).map((r) => (
                         <div key={r.id} className="flex items-center gap-3">
                             <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-2">{r.name}{r.note === null ? '' : ` · ${r.note}`}</span>
-                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void join(r); }}>{`Keep ${r.name}`}</ActionButton>
+                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void join(r); }}>{`Merge into ${r.name}`}</ActionButton>
                         </div>
                     ))}
                 </div>

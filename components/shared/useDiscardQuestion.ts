@@ -7,5 +7,5 @@ import { useNotification } from '../../contexts/NotificationContext';
  */
 export function useDiscardQuestion(): () => Promise<boolean> {
     const { confirm } = useNotification();
-    return useCallback(() => confirm({ title: 'Discard your changes?', message: 'What you wrote is not kept.', confirmText: 'Discard' }), [confirm]);
+    return useCallback(() => confirm({ title: 'Discard changes?', message: 'Unsaved changes will be lost.', confirmText: 'Discard' }), [confirm]);
 }

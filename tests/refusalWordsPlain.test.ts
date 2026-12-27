@@ -8,11 +8,10 @@ import * as ops from '../lib/db/ops';
 import { RECORD_GONE_WORDS } from '../lib/db/recordGone';
 
 // =============================================================================
-// A SOURCE SCAN (labelled as one; the behaviour is held by tests/secStage1Dispatcher.test.ts and
-// tests/secStage1RefusalWords.test.ts): no SecurityDenial, RenderableDenial or refusedDenial in api/ or lib/, and no
-// assertIdsInOrg message, has words that start with an identifier and a colon ("deleteUnitPost: ...", "Forbidden: ...").
-// Such words name our code, and the dispatcher now answers them with the generic words anyway (isOpaqueServerError), so the
-// caller would see nothing useful. The frozen list only shrinks.
+// A SOURCE SCAN: no SecurityDenial, RenderableDenial or refusedDenial in api/ or lib/, and no assertIdsInOrg message, has
+// words that start with an identifier and a colon ("deleteUnitPost: ...", "Forbidden: ..."). Such words name our code, and
+// the dispatcher now answers them with the generic words anyway (isOpaqueServerError), so the caller would see nothing
+// useful. The frozen list only shrinks.
 // =============================================================================
 
 const ROOT = join(__dirname, '..');
@@ -48,6 +47,18 @@ function namedRefusals(): string[] {
     }
     return found;
 }
+
+describe('a limit is said as a sentence, never "Label: ..." (16.1.0: nine were reworded into it, and nobody could read them)', () => {
+    // Any quoted words of lib/ and api/ that name a limit, wherever they are thrown from: a constant is not seen by the scan below.
+    const LIMIT = /(['"`])([A-Z][A-Za-z]*: (?:\\.|(?!\1)[^\n])*?(?:characters|whole number|at most|maximum|\bmax\b)(?:\\.|(?!\1)[^\n])*)\1/g;
+    it('no words of a limit start with a label and a colon', () => {
+        expect('x: `Role: ${N} characters maximum.`'.match(LIMIT), 'vacuity: the scan sees the shape').toHaveLength(1);
+        const found = [...sources(join(ROOT, 'api')), ...sources(join(ROOT, 'lib'))]
+            .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LIMIT)].filter((m) => startsWithIdentifier(m[2])).map((m) => `${relative(ROOT, file).split(sep).join('/')}: ${m[2]}`));
+        expect(found).toEqual([]);
+        for (const words of Object.values(ops.OPERATION_UPDATE_WORDS)) expect(startsWithIdentifier(words), words).toBe(false);
+    });
+});
 
 describe('LOW 9: no refusal starts with an identifier and a colon (source scan)', () => {
     const found = namedRefusals();

@@ -10,13 +10,13 @@ import type { DiscordChannelChoice, DiscordChannelsRead } from '../../../lib/com
  */
 
 /** A failed picker read, said as such. */
-export const CHANNELS_UNREAD = 'MyRSI couldn\'t read your Discord server just now.';
+export const CHANNELS_UNREAD = "Couldn't load the Discord server";
 
 /** While the bot is off the channel is only a way in: MyRSI does not watch it. On, the picker's own rule. Unknown says neither. */
 export function channelHint(carrier: CommsCarrier, botOn: boolean | null): string | undefined {
-    if (botOn === false) return 'A join link only. MyRSI doesn\'t watch the channel.';
-    if (botOn === true && carrier === 'discord_voice') return 'Listed by the bot. One channel per net, one net per channel.';
-    if (botOn === true) return 'Listed by the bot. One channel per net.';
+    if (botOn === false) return 'Join link only. Presence isn\'t tracked.';
+    if (botOn === true && carrier === 'discord_voice') return 'One channel per net, one net per channel.';
+    if (botOn === true) return 'One channel per net.';
     return undefined;
 }
 

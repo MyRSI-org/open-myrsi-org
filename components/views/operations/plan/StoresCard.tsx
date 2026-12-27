@@ -55,10 +55,10 @@ export function StoresCard({ operation, abilities }: { operation: HydratedOperat
             <div className="flex flex-col gap-3.5 text-[13.5px] leading-[1.55]">
                 {askKit && <Unequipped operationId={operation.id} state={kit.state} onRetry={kit.reload} />}
                 {(askKitHeld || askStockHeld) && (held === null ? (
-                    <SkeletonRows rows={1} ragged bar="h-3" label="Loading what is held here" delay={SKELETON_DELAY_MS} data-testid="stores-held" />
+                    <SkeletonRows rows={1} ragged bar="h-3" label="Loading stock" delay={SKELETON_DELAY_MS} data-testid="stores-held" />
                 ) : (
                     <p className="min-w-0 break-words text-ink-2" data-testid="stores-held">
-                        <span className="font-semibold text-ink">Held here: </span>
+                        <span className="font-semibold text-ink">In stock: </span>
                         {held.words}
                         {held.failed && <ActionButton variant="link" size="sm" className="ml-2 max-md:min-h-11" onClick={() => { kitHeld.reload(); stockHeld.reload(); }}>Try again</ActionButton>}
                     </p>
@@ -77,12 +77,12 @@ function Unequipped({ operationId, state, onRetry }: { operationId: string; stat
     const namesRef = useRef<HTMLHeadingElement | null>(null);
     if (state.status === 'loading') {
         // The count and the names wait in the kit skeleton (the line and the names under it), never a "Loading" in their place.
-        return <SkeletonRows rows={2} ragged bar="h-3" label="Loading who is still unequipped" delay={SKELETON_DELAY_MS} data-testid="stores-unequipped" />;
+        return <SkeletonRows rows={2} ragged bar="h-3" label="Loading unequipped members" delay={SKELETON_DELAY_MS} data-testid="stores-unequipped" />;
     }
     if (state.status !== 'ok') {
         return (
             <p className="text-ink-2" data-testid="stores-unequipped">
-                <span className="font-semibold text-ink">Still unequipped: </span>Unavailable
+                <span className="font-semibold text-ink">Unequipped: </span>Unavailable
                 <ActionButton variant="link" size="sm" className="ml-2 max-md:min-h-11" onClick={onRetry}>Try again</ActionButton>
             </p>
         );
@@ -97,10 +97,10 @@ function Unequipped({ operationId, state, onRetry }: { operationId: string; stat
     return (
         <div className="min-w-0" data-testid="stores-unequipped">
             <p className="text-ink-2">
-                <span className="font-semibold text-ink">Still unequipped: </span>
-                {data.total === 0 ? 'Nobody on the roster yet' : <span className="font-mono text-[12.5px] tabular-nums">{grouped(data.unequipped)} of {grouped(data.total)}</span>}
+                <span className="font-semibold text-ink">Unequipped: </span>
+                {data.total === 0 ? 'No members on the roster' : <span className="font-mono text-[12.5px] tabular-nums">{grouped(data.unequipped)} of {grouped(data.total)}</span>}
             </p>
-            <PageTop headRef={namesRef} shown={cursorPaged(paged)}>{`Still unequipped, page ${paged.page}`}</PageTop>
+            <PageTop headRef={namesRef} shown={cursorPaged(paged)}>{`Unequipped, page ${paged.page}`}</PageTop>
             {named.length > 0 && (
                 <ul key={pages.page} className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5" data-testid="stores-unequipped-names">
                     {named.map((m) => (
@@ -110,11 +110,11 @@ function Unequipped({ operationId, state, onRetry }: { operationId: string; stat
             )}
             {pages.status === 'error' && (
                 <p className="mt-1.5 text-ink-2" data-testid="stores-unequipped-more-unavailable">
-                    Couldn&apos;t read more names.
+                    Couldn&apos;t load more.
                     <ActionButton variant="link" size="sm" className="ml-2 max-md:min-h-11" onClick={pages.retry}>Try again</ActionButton>
                 </p>
             )}
-            <CursorPager pages={paged} noun="names" nounOne="name" words="pages" label="Pages of names still unequipped" focusRef={namesRef} className="mt-2" />
+            <CursorPager pages={paged} noun="names" nounOne="name" words="pages" label="Unequipped pages" focusRef={namesRef} className="mt-2" />
         </div>
     );
 }

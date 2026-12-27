@@ -38,7 +38,7 @@ export interface RecordSectionProps {
 export type RecordSectionTone = 'default' | 'gold' | 'ok' | 'risk' | 'info' | 'accent';
 
 /** readFailedWords('this section'), written out so the file exports a constant. */
-export const UNAVAILABLE_LINE = "Couldn't read this section.";
+export const UNAVAILABLE_LINE = "Couldn't load section";
 export const TRY_AGAIN = 'Try again';
 
 /** A skeleton line: the kit's bar at the record's line height. */

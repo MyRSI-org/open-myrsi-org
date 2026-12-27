@@ -1,9 +1,9 @@
-// And "A declined transfer tells nobody ... We should give notice perhaps a simple notification." A lead answers on their
-// own People Ops › Needs you row: people_needs_you's owed band carries the facts (readTransferStageFacts) on the lead's OWN
-// open `hr_transfer_stage` rows, only while the viewer is the LIVE lead of the unit the transfer waits on, in their org,
-// never a Client. The answer is hr:answer_transfer_stage with the stage the row showed (a compare-and-set). Every decline
-// tells the member and the live leads of both units but the decider (fyi, bell only, generic words: no reason, no name),
-// through notify() alone. Driven over the row store (the real query chain), as tests/transferLeadStages.test.ts.
+// And "A declined transfer tells nobody ... We should give notice perhaps a simple notification." A lead answers on their own
+// People Ops › Action required row: people_needs_you's owed band carries the facts (readTransferStageFacts) on the lead's OWN open
+// `hr_transfer_stage` rows, only while the viewer is the LIVE lead of the unit the transfer waits on, in their org, never a
+// Client. The answer is hr:answer_transfer_stage with the stage the row showed (a compare-and-set). Every decline tells the member
+// and the live leads of both units but the decider (fyi, bell only, generic words: no reason, no name), through notify() alone.
+// Driven over the row store (the real query chain), as tests/transferLeadStages.test.ts.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 
@@ -470,7 +470,7 @@ describe('the losing unit\'s comments: required of its lead, read by the gaining
         expect(rows('hr_application_logs').map((l) => String(l.message)).filter((m) => /approved/i.test(m))).toEqual([]);
     });
 
-    it('the gaining lead reads the losing lead\'s comments on their facts (and their Needs you row); nobody else does', async () => {
+    it('the gaining lead reads the losing lead\'s comments on their facts (and their Action required row); nobody else does', async () => {
         const { caseId } = await request();
         expect((await facts(U.lead, caseId))?.losingComments).toBeNull();
         await T.answerTransferStage(ORG, me(U.lead), { caseId, answer: 'approved', stage: 'losing', reason: COMMENTS });
@@ -478,7 +478,7 @@ describe('the losing unit\'s comments: required of its lead, read by the gaining
         // The losing lead (no longer their stage), the member, any other member, People Ops: no facts at all.
         for (const viewer of [U.lead, U.subject, U.worker, U.owner, U.glass]) expect(await facts(viewer, caseId), String(viewer)).toBeNull();
         expect(await facts(U.other, caseId, OTHER_ORG)).toBeNull();
-        // On the gaining lead's own Needs you row, and on nobody else's.
+        // On the gaining lead's own Action required row, and on nobody else's.
         const owe = (userId: number, id: number) => W.db.tables.notifications.push({
             id, organization_id: ORG, user_id: userId, kind: 'action', resolved_at: null, source: T.TRANSFER_STAGE_SOURCE, source_id: caseId,
             type: 'hr_transfer_stage', title: 'A transfer needs your answer', link: '?view=people-ops&page=needs-you', created_at: '2026-12-01T00:00:00.000Z',

@@ -63,18 +63,18 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
                         <div key={k} className="rounded-xl border border-line bg-panel-2 px-4 py-4"><SkeletonBar className="h-3 w-24" /><SkeletonBar className="mt-3 h-7 w-32" /></div>
                     ))}
                 </div>
-                <BlockSkeleton rows={4} label="Loading the entries" />
+                <BlockSkeleton rows={4} label="Loading entries" />
             </div>
         );
     }
     if (state.status !== 'ok') {
-        return <div><Unavailable what="the money" onRetry={read.retry} /></div>;
+        return <div><Unavailable what="entries" onRetry={read.retry} /></div>;
     }
 
     const data = state.data;
     const date = (iso: string) => fmt.date(iso);
     // Before the record has named them, the officer's words fall back to "this member", never an empty gap.
-    const who = subjectName.trim() ? firstName(subjectName) : 'this member';
+    const who = subjectName.trim() ? firstName(subjectName) : 'member';
     const owed = okOf(data.owedToMe);
     const paidIn = okOf(data.paidIn);
     const waiting = okOf(data.waiting);
@@ -86,7 +86,7 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
     const canWithdraw = self && hasPermission('finance:withdraw_request');
     const canPay = !self && hasPermission('finance:approve');
     const waitingCount = waiting ? waiting.claims.entries + waiting.requests.entries : 0;
-    const emptyLine = self ? 'Nothing with your name on it yet.' : `Nothing names ${who} yet.`;
+    const emptyLine = self ? 'No entries' : `No entries for ${who}`;
 
     // Nothing owed, paid in or waiting, and no entry: one line and the way to start, never three cards of 0.
     const nothing = owed !== null && paidIn !== null && waiting !== null && entries !== null
@@ -103,12 +103,12 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
                     </p>
                     {canWithdraw && (
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('withdraw')} icon={<i className="fa-solid fa-arrow-up text-[10px]" aria-hidden="true" />} data-testid="money-request-withdrawal">
-                            Request a withdrawal
+                            Request withdrawal
                         </ActionButton>
                     )}
                     {canDeposit && (
                         <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => setDialog('deposit')} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="money-record-deposit">
-                            Record a deposit
+                            Record deposit
                         </ActionButton>
                     )}
                     {dialog === 'deposit' && <RecordDepositDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); void read.retry(); }} />}
@@ -129,12 +129,12 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
                 <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:order-3 max-sm:ml-0 max-sm:basis-full max-sm:justify-start" data-money-actions="">
                     {canWithdraw && (
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setDialog('withdraw')} icon={<i className="fa-solid fa-arrow-up text-[10px]" aria-hidden="true" />} data-testid="money-request-withdrawal">
-                            Request a withdrawal
+                            Request withdrawal
                         </ActionButton>
                     )}
                     {canDeposit && (
                         <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => setDialog('deposit')} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="money-record-deposit">
-                            Record a deposit
+                            Record deposit
                         </ActionButton>
                     )}
                 </div>
@@ -144,19 +144,19 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
                 <FigureCard
                     focal
                     tone={owed && owed.amount > 0 ? 'ok' : 'neutral'}
-                    label={self ? MONEY_PANEL_WORDS.owedToMe : `The org owes ${who}`}
+                    label={self ? MONEY_PANEL_WORDS.owedToMe : `Owed to ${who}`}
                     className="@xl/money:col-span-2 @3xl/money:col-span-1"
                     figure={owed ? <Money amount={owed.amount} size="hero" sign={owed.amount > 0 ? 'signed' : 'none'} tone={owed.amount > 0 ? 'ok' : 'ink'} data-testid="money-owed" /> : <Unavailable onRetry={read.retry} />}
                     sub={owed ? owedSub(owed, date) : undefined}
                     action={canPay && owed && owed.amount > 0 ? (
                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openFinances('desk')} data-testid="money-pay-everyone">
-                            Pay everyone owed
+                            Pay all
                         </ActionButton>
                     ) : undefined}
                     data-testid="money-owed-card"
                 />
                 <FigureCard
-                    label={self ? MONEY_PANEL_WORDS.paidIn : `${who === 'this member' ? 'They have' : `${who} has`} paid in`}
+                    label={self ? MONEY_PANEL_WORDS.paidIn : `${who === 'member' ? 'They have' : `${who} has`} paid in`}
                     figure={paidIn ? <Money amount={paidIn.amount} size="lg" data-testid="money-paid-in" /> : <Unavailable onRetry={read.retry} />}
                     sub={paidIn ? paidInSub(paidIn) : undefined}
                 />
@@ -179,7 +179,7 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
                     ) : undefined}
                     action={canPay && waitingCount > 0 ? (
                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openFinances('desk')} data-testid="money-open-desk">
-                            On the desk
+                            On The desk
                         </ActionButton>
                     ) : undefined}
                     data-testid="money-waiting-card"
@@ -188,10 +188,10 @@ export default function MoneySection({ read, self, subjectName, lead }: MoneySec
 
             <section aria-labelledby="money-entries-title" className="min-w-0 basis-full max-sm:order-4">
                 <MonoLabel as="h4" id="money-entries-title" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">
-                    {self ? MONEY_PANEL_WORDS.entries : `Every entry naming ${who}`}
+                    {self ? MONEY_PANEL_WORDS.entries : `Entries for ${who}`}
                 </MonoLabel>
                 {!entries ? (
-                    <Unavailable what="the entries" onRetry={read.retry} className="mt-2" />
+                    <Unavailable what="entries" onRetry={read.retry} className="mt-2" />
                 ) : entries.rows.length === 0 ? (
                     <p className="mt-2.5 text-[13px] text-mute" data-testid="money-empty">{emptyLine}</p>
                 ) : (
@@ -309,7 +309,7 @@ function MoneyLine({ item, index, date, ctx, self, withdraw, pay, paying, refuse
                 )}
                 {pay && (
                     <ActionButton variant="ok" size="sm" className="mt-2 max-md:min-h-11" onClick={pay} loading={paying} data-testid="money-pay" icon={<i className="fa-solid fa-check text-[10px]" aria-hidden="true" />}>
-                        {"I've paid it"}
+                        {"Mark paid"}
                     </ActionButton>
                 )}
                 {withdraw && (

@@ -167,8 +167,8 @@ function ComposerDialog({ net, onClose }: { net: AllStationsNet; onClose: () => 
                 {
                     variant: 'success',
                     description: result.reached > 0
-                        ? 'It stays pinned on the net for 2 hours.'
-                        : 'Nobody was on it when it went. It stays pinned on the net for 2 hours.',
+                        ? 'Pinned to the net for 2 hours.'
+                        : 'The net was empty. Pinned for 2 hours.',
                 },
             );
             onClose();
@@ -237,7 +237,7 @@ function ComposerDialog({ net, onClose }: { net: AllStationsNet; onClose: () => 
                         channels={[]}
                         unreachable={{ count: 0 }}
                         // What a send does — said only when there is a send (nobody on it: no button, nothing to explain).
-                        note={reach.onNet > 0 ? `It stays pinned on ${net.name} for 2 hours.` : undefined}
+                        note={reach.onNet > 0 ? `Pinned to ${net.name} for 2 hours.` : undefined}
                         send={{ onSend: () => { void send(); }, disabled: !norm.ok }}
                         busy={busy}
                         data-testid="all-stations-reach"
@@ -245,13 +245,13 @@ function ComposerDialog({ net, onClose }: { net: AllStationsNet; onClose: () => 
                 ) : reach.status === 'failed' ? (
                     <Banner
                         tone="warn"
-                        title={`Couldn't count who's on ${net.name}.`}
+                        title={`Couldn't count members on ${net.name}.`}
                         action={<ActionButton variant="link" size="sm" onClick={() => { setReach({ status: 'loading' }); count(); }}>Count again</ActionButton>}
                     >
-                        It sends once the count is in.
+                        Sending is available after the count.
                     </Banner>
                 ) : (
-                    <SkeletonRows rows={2} ragged bar="h-5" label={`Counting who's on ${net.name}`} delay={SKELETON_DELAY_MS} />
+                    <SkeletonRows rows={2} ragged bar="h-5" label={`Counting members on ${net.name}`} delay={SKELETON_DELAY_MS} />
                 )}
 
                 {sendError && (

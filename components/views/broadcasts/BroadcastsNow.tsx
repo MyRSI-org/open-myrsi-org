@@ -58,18 +58,18 @@ export default function EamQuietPanel({ status, stale = false, newest, sinceDay,
                     <MonoLabel size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Emergency message</MonoLabel>
                 </h2>
                 {/* Never "Nothing live" on a read that failed: it may be wrong. */}
-                {status === 'ready' && !stale && <MonoLabel size="xs" tone="faint" data-testid="eam-now-state">Nothing live</MonoLabel>}
+                {status === 'ready' && !stale && <MonoLabel size="xs" tone="faint" data-testid="eam-now-state">No active message</MonoLabel>}
                 {status === 'ready' && stale && <MonoLabel size="xs" tone="warn" data-testid="eam-now-state">Not checked</MonoLabel>}
             </div>
             <div className="flex flex-1 flex-col gap-4 px-[18px] py-4">
                 {status === 'ready' && stale && (
                     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-warn" data-testid="eam-now-stale">
-                        <span>Couldn&apos;t check for a newer message.</span>
+                        <span>Couldn&apos;t refresh. This may be out of date.</span>
                         <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                     </div>
                 )}
                 {status === 'loading' && (
-                    <div aria-busy="true" aria-label="Loading the last message" className="flex flex-col gap-3">
+                    <div aria-busy="true" aria-label="Loading last message" className="flex flex-col gap-3">
                         <span className={`${SKELETON_LINE} w-1/3`} aria-hidden="true" />
                         <span className={`${SKELETON_LINE} w-2/3`} aria-hidden="true" />
                         <span className={`${SKELETON_LINE} w-1/2`} aria-hidden="true" />
@@ -77,7 +77,7 @@ export default function EamQuietPanel({ status, stale = false, newest, sinceDay,
                 )}
                 {status === 'error' && (
                     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-risk">
-                        <span>Couldn&apos;t load the last message.</span>
+                        <span>Couldn&apos;t load last message</span>
                         <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                     </div>
                 )}
@@ -87,7 +87,7 @@ export default function EamQuietPanel({ status, stale = false, newest, sinceDay,
                 {status === 'ready' && newest && word && (
                     <>
                         <p className="text-[13.5px] text-ink-2">
-                            {'The last one went out '}<strong className="font-semibold text-ink">{agoWords(newest.sentAt, now)}</strong>.
+                            {'Last sent '}<strong className="font-semibold text-ink">{agoWords(newest.sentAt, now)}</strong>.
                         </p>
                         <article className="animate-rise rounded-[11px] border border-line-2 bg-panel-2 px-4 py-3" data-testid="eam-now-last">
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -108,7 +108,7 @@ export default function EamQuietPanel({ status, stale = false, newest, sinceDay,
                                 className="max-md:min-h-11"
                                 trailing={<i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />}
                             >
-                                Who didn&apos;t get it
+                                Not acknowledged
                             </ActionButton>
                         </div>
                     </>

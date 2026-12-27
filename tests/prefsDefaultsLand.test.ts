@@ -4,15 +4,14 @@ import { CATEGORY_DEFAULTS, MUTABLE_CATEGORIES, effectivePush } from '../lib/not
 import { pushOn, type StoredPrefs } from '../lib/db/notificationPrefs';
 import { UPLIFT_STEPS } from '../lib/db/uplift/registry';
 import { guardDb } from '../lib/db/uplift/context';
-import { RELEASE_KEY } from '../lib/version';
 import { meTabOpening, parseAddress } from '../lib/addressable';
 import { makeRowStore } from './fixtures/upliftRowStore';
 
 // =============================================================================
 // The vision rule: the quieter defaults, the screen that turns them back on and the line that says so land in ONE merge. A
 // switch left NULL reads 29f's drawn default on every path that decides a push (the pure words and the server's pushOn),
-// and while any kind reads off by default, this release's uplift carries the line to every member that opens What reaches
-// me. Undo the defaults, or drop the line, and this turns red.
+// and while any kind reads off by default, 16.0's uplift carries the line to every member that opens What reaches me. Undo
+// the defaults, or drop the line, and this turns red.
 // =============================================================================
 
 const unset = (userId: number): StoredPrefs => ({
@@ -42,10 +41,10 @@ describe('NULL reads the drawn defaults', () => {
 });
 
 describe('the line lands in the same tree as the defaults', () => {
-    it('while any kind is quiet by default, this release carries one line to every member that opens What reaches me', async () => {
+    it('while any kind is quiet by default, the release that quietened them carries one line to every member that opens What reaches me', async () => {
         const quiet = MUTABLE_CATEGORIES.filter((c) => !CATEGORY_DEFAULTS[c].push);
         expect(quiet.length, 'vacuity: the drawn defaults are quieter for some kind').toBeGreaterThan(0);
-        const steps = UPLIFT_STEPS.filter((s) => s.release === RELEASE_KEY && s.id === 'notification_settings.v16');
+        const steps = UPLIFT_STEPS.filter((s) => s.release === '16.0' && s.id === 'notification_settings.v16');
         expect(steps).toHaveLength(1);
         const store = makeRowStore({});
         const out = await steps[0].plan({

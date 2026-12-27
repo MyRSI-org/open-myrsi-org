@@ -7,10 +7,10 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 //   - Cover's three figures are the read's exact counts (on LTI, lapsing within 30 days, lapsed), the soonest lapse and
 //     who was told under the second, the lapsed hull's reason ("out of readiness"); a block that failed is Unavailable
 //     in words, never 0;
-//   - each open claim: destroyed how long ago, the timer it opened with or "settled by hand", its days left; Settle now
+//   - each open claim: destroyed how long ago, the timer it opened with or "settled by hand", its days left; Settle
 //     ONLY where the row's `can.settle` says the server takes it, and it writes settle_claim; a claim on a hull the
 //     viewer may not open is counted, never named;
-//   - Setup says "Insurance claims take N days" (or settled by hand) from the org's fleetConfig, and writes
+//   - Setup says "Settled after N days" (or settled by hand) from the org's fleetConfig, and writes
 //     set_claim_timer { days } or { days: null }; the timer is drawn for fleet:manage only.
 // =============================================================================
 
@@ -113,11 +113,11 @@ describe('Maintenance › Cover (1k)', () => {
         expect(fig('lti')).toHaveTextContent('On LTI');
         expect(fig('lti')).toHaveTextContent('14');
         expect(fig('lapsing')).toHaveTextContent('1');
-        expect(fig('lapsing')).toHaveTextContent('PROSPECTOR in 9 days · Owner told once');
-        expect(fig('lapsed')).toHaveTextContent('Out of readiness: its cover lapsed');
-        expect(screen.getByTestId('cover-lapsed').querySelector('[data-cover-hull="22"]')).toHaveTextContent('out of readiness');
+        expect(fig('lapsing')).toHaveTextContent('PROSPECTOR in 9 days · Owner notified');
+        expect(fig('lapsed')).toHaveTextContent('Not ready while lapsed');
+        expect(screen.getByTestId('cover-lapsed').querySelector('[data-cover-hull="22"]')).toHaveTextContent('not ready');
         expect(screen.getByTestId('cover-lapsing').querySelector('[data-cover-hull="21"]')).toHaveTextContent('in 9 days');
-        expect(screen.getByTestId('cover-not-recorded')).toHaveTextContent('3 hulls have no cover recorded.');
+        expect(screen.getByTestId('cover-not-recorded')).toHaveTextContent('3 hulls with no cover recorded');
         fireEvent.click(within(screen.getByTestId('cover-lapsing')).getByRole('button', { name: 'PROSPECTOR' }));
         expect(h.openFleet).toHaveBeenCalledWith(null, 21);
     });
@@ -125,21 +125,21 @@ describe('Maintenance › Cover (1k)', () => {
     it('each open claim: destroyed how long ago, its timer or settled by hand, its days left; one more counted, never named', async () => {
         await show();
         expect(claim(23)).toHaveTextContent('Destroyed 4 days ago.');
-        expect(claim(23)).toHaveTextContent('Claim timer set by the org at 7 days.');
+        expect(claim(23)).toHaveTextContent('7-day claim timer.');
         expect(claim(23)).toHaveTextContent('3 days left');
-        expect(claim(24)).toHaveTextContent('No claim timer: settled by hand.');
+        expect(claim(24)).toHaveTextContent('Settled manually.');
         expect(claim(24).querySelector('[data-claim-left]')).toBeNull();
-        expect(screen.getByTestId('claims-withheld')).toHaveTextContent('1 more claim is on a hull you can’t open.');
+        expect(screen.getByTestId('claims-withheld')).toHaveTextContent('1 more on a hidden hull');
     });
 
-    it('A claim opened before the newest live era says so beside Settle now; one opened since, or no era read, does not', async () => {
+    it('A claim opened before the newest live era says so beside Settle; one opened since, or no era read, does not', async () => {
         const base = maintenance();
         const withEra = (era: unknown) => ({ ...base, claims: { ...(base.claims as Record<string, unknown>), ...(era === undefined ? {} : { era }) } });
         // DRIFT opened 4 days ago, WRECK yesterday: the era began 2 days ago.
         h.subsets.fleet_maintenance = withEra({ number: 2, name: 'Patch 4.1', startedAt: at(now - 2 * DAY) });
         await show();
         expect(claim(23).querySelector('[data-claim-era]')).toHaveTextContent('Opened before Patch 4.1');
-        expect(within(claim(23)).getByRole('button', { name: 'Settle now' })).toBeInTheDocument();
+        expect(within(claim(23)).getByRole('button', { name: 'Settle' })).toBeInTheDocument();
         expect(claim(24).querySelector('[data-claim-era]')).toBeNull();
         expect(h.rpc).not.toHaveBeenCalled();
         for (const era of [null, undefined]) {
@@ -150,11 +150,11 @@ describe('Maintenance › Cover (1k)', () => {
         }
     });
 
-    it('Settle now only where the row says the server takes it, and it writes settle_claim, then re-reads', async () => {
+    it('Settle only where the row says the server takes it, and it writes settle_claim, then re-reads', async () => {
         await show();
-        expect(within(claim(24)).queryByRole('button', { name: 'Settle now' })).toBeNull();
+        expect(within(claim(24)).queryByRole('button', { name: 'Settle' })).toBeNull();
         const reads = h.reads.length;
-        await act(async () => { fireEvent.click(within(claim(23)).getByRole('button', { name: 'Settle now' })); });
+        await act(async () => { fireEvent.click(within(claim(23)).getByRole('button', { name: 'Settle' })); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:settle_claim', { userShipId: 23 });
         expect(h.reads.slice(reads).some((q) => q.startsWith('fleet_maintenance'))).toBe(true);
@@ -164,18 +164,18 @@ describe('Maintenance › Cover (1k)', () => {
         h.subsets.fleet_maintenance = maintenance({ cover: { status: 'unavailable' }, claims: { status: 'unavailable' } });
         await show();
         const tab = screen.getByTestId('fleet-cover');
-        expect(tab).toHaveTextContent("Couldn't read the cover.");
-        expect(tab).toHaveTextContent("Couldn't read the claims.");
+        expect(tab).toHaveTextContent("Couldn't load cover");
+        expect(tab).toHaveTextContent("Couldn't load claims");
         expect(tab.querySelector('[data-cover-figure]')).toBeNull();
         expect(screen.queryByTestId('claims-none')).toBeNull();
         cleanup();
         h.subsets.fleet_maintenance = maintenance({ claims: { status: 'ok', rows: [], withheld: 0 } });
         await show();
-        expect(screen.getByTestId('claims-none')).toHaveTextContent('No claim is open.');
+        expect(screen.getByTestId('claims-none')).toHaveTextContent('No open claims');
         cleanup();
         h.subsets.fleet_maintenance = 500;
         await show();
-        expect(screen.getByText("Couldn't read the cover.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load cover")).toBeInTheDocument();
     });
 });
 
@@ -185,30 +185,30 @@ describe('Setup › the claim timer', () => {
     it('says the org’s timer from fleetConfig, and writes set_claim_timer with the days, or none', async () => {
         await show();
         const card = screen.getByTestId('claim-timer');
-        expect(card).toHaveTextContent('Insurance claims take 7 days.');
-        fireEvent.click(within(card).getByRole('button', { name: 'Change' }));
+        expect(card).toHaveTextContent('Settled after 7 days');
+        fireEvent.click(within(card).getByRole('button', { name: 'Edit' }));
         await settle();
         fireEvent.change(screen.getByTestId('claim-timer-days'), { target: { value: '14' } });
         await act(async () => { fireEvent.click(screen.getByTestId('claim-timer-save')); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_claim_timer', { days: 14 });
-        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Insurance claims take 14 days.');
-        fireEvent.click(within(screen.getByTestId('claim-timer')).getByRole('button', { name: 'Change' }));
+        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Settled after 14 days');
+        fireEvent.click(within(screen.getByTestId('claim-timer')).getByRole('button', { name: 'Edit' }));
         await settle();
-        fireEvent.click(screen.getByRole('radio', { name: 'By hand' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Manual' }));
         await act(async () => { fireEvent.click(screen.getByTestId('claim-timer-save')); });
         await settle();
         expect(h.rpc).toHaveBeenLastCalledWith('fleet:set_claim_timer', { days: null });
-        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Insurance claims are settled by hand.');
+        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Settled manually');
     });
 
-    it('a day count outside 1 to 90 cannot be sent; no timer reads as settled by hand', async () => {
+    it('a day count outside 1 to 90 cannot be sent; no timer reads as settled manually', async () => {
         h.fleetConfig = { claimDays: null };
         await show();
-        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Insurance claims are settled by hand.');
-        fireEvent.click(within(screen.getByTestId('claim-timer')).getByRole('button', { name: 'Change' }));
+        expect(screen.getByTestId('claim-timer')).toHaveTextContent('Settled manually');
+        fireEvent.click(within(screen.getByTestId('claim-timer')).getByRole('button', { name: 'Edit' }));
         await settle();
-        fireEvent.click(screen.getByRole('radio', { name: 'On a timer' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Automatic' }));
         fireEvent.change(screen.getByTestId('claim-timer-days'), { target: { value: '91' } });
         expect(screen.getByTestId('claim-timer-save')).toBeDisabled();
         expect(h.rpc).not.toHaveBeenCalled();

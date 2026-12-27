@@ -164,7 +164,7 @@ export default function EamBand({
                 {ackState === 'failed' && (
                     <p role="alert" className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-warn" data-testid="eam-band-ack-failed">
                         <i className="fa-solid fa-triangle-exclamation text-[11px]" aria-hidden="true" />
-                        <span>Your acknowledgement didn’t reach the server.</span>
+                        <span>Not acknowledged. Check your connection.</span>
                         <button type="button" onClick={retryAck} className={cx('font-semibold underline underline-offset-2 rounded-sm', FOCUS)}>
                             Try again
                         </button>
@@ -174,7 +174,7 @@ export default function EamBand({
                 {holder && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <button type="button" onClick={onWhoDidntGetIt} className={LINK} data-testid="eam-band-delivery">
-                            Who didn’t get it
+                            Delivery
                             <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
                         </button>
                         {!eam.stoodDown && (

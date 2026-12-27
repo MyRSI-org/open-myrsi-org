@@ -76,9 +76,9 @@ describe('admin:data:era alone: hidden, never greyed, and nothing read', () => {
         const figures = await screen.findByTestId('patch-day-figures');
         await waitFor(() => expect(figures).toHaveTextContent('312 items'));
         expect(figures).toHaveTextContent('11,480 SCU');
-        expect(figures).toHaveTextContent('Open issuances, closed as wiped3');
-        expect(figures).toHaveTextContent('Open withdrawals, denied2');
-        expect(figures).toHaveTextContent('Stock-linked listings, paused7');
+        expect(figures).toHaveTextContent('Open issuances (closed as wiped)3');
+        expect(figures).toHaveTextContent('Open withdrawals (denied)2');
+        expect(figures).toHaveTextContent('Stock-linked listings (paused)7');
     });
 
     it('without admin:data:era: no card, no read (an office or a tier never stands in for it)', async () => {
@@ -182,7 +182,7 @@ describe('Not this patch', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('logistics:patch_decline', { eventId: OFFER.eventId }));
         expect(h.rpc).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(screen.queryByTestId('patch-day-card')).toBeNull());
-        expect(h.addToast.mock.calls[0][0]).toBe("Not this patch. You won't be asked again for Alpha 4.2.");
+        expect(h.addToast.mock.calls[0][0]).toBe('Skipped Alpha 4.2.');
         expect(h.reads.filter((q) => q === 'patch_offer')).toHaveLength(2);
     });
 
@@ -199,7 +199,7 @@ describe('A failed read is said, never "no offer" or a zero', () => {
     it('the offer read failing says so with Try again', async () => {
         h.offer = () => Promise.reject(new Error('500'));
         render(<PatchDayCard />);
-        expect(await screen.findByTestId('patch-day-failed')).toHaveTextContent("Couldn't check for a patch offer.");
+        expect(await screen.findByTestId('patch-day-failed')).toHaveTextContent("Couldn't check for a new patch.");
         h.offer = () => Promise.resolve({ offer: OFFER });
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByTestId('patch-day-card')).toBeInTheDocument();
@@ -214,13 +214,13 @@ describe('A failed read is said, never "no offer" or a zero', () => {
     it('figures the era read could not take are Unavailable, never zeros; the decision is still offered', async () => {
         h.era = () => Promise.resolve(eraRead({ state: 'unavailable' }));
         render(<PatchDayCard />);
-        expect(await screen.findByTestId('patch-day-figures-failed')).toHaveTextContent("Couldn't read today's figures.");
+        expect(await screen.findByTestId('patch-day-figures-failed')).toHaveTextContent("Couldn't load affected records");
         expect(screen.getByTestId('patch-day-figures')).not.toHaveTextContent('0');
         expect(screen.getByTestId('patch-day-start')).toBeInTheDocument();
         expect(screen.getByTestId('patch-day-decline')).toBeInTheDocument();
     });
 
     it('patchFigureRows: units of stock when nothing is held by SCU', () => {
-        expect(patchFigureRows({ ...FIGURES, scu: 0, stock_units: 1 })[1]).toEqual({ what: 'Stock in the stores', figure: '1 unit' });
+        expect(patchFigureRows({ ...FIGURES, scu: 0, stock_units: 1 })[1]).toEqual({ what: 'Warehouse stock', figure: '1 unit' });
     });
 });

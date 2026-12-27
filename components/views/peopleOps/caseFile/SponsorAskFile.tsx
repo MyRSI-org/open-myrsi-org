@@ -18,7 +18,7 @@ import { caseRef, type SponsorCaseRead } from './caseFileModel';
 
 const CAPTURE = { 'data-capture': 'classified' } as const;
 /** A sponsor view whose re-read no longer answers them: the ask was answered, withdrawn or the application decided. */
-export const SPONSOR_ENDED_WORDS = 'This sponsorship is no longer waiting on you.';
+export const SPONSOR_ENDED_WORDS = 'This sponsorship request is closed.';
 
 export interface SponsorAskFileProps {
     read: SponsorCaseRead;
@@ -36,7 +36,7 @@ export default function SponsorAskFile({ read, act, onToast, ended = false }: Sp
     if (ended && !byYou) {
         return <p className="py-8 text-[15px] font-semibold text-ink" role="status" data-testid="case-sponsor-ended">{SPONSOR_ENDED_WORDS}</p>;
     }
-    const name = v.applicant.name || v.applicant.handle || 'An applicant';
+    const name = v.applicant.name || v.applicant.handle || 'Applicant';
     const appliedTo = sponsorAppliedTo(v);
     return (
         <article className="flex min-w-0 flex-col gap-4" data-testid="case-sponsor-view" data-case-kind="application">
@@ -61,7 +61,7 @@ export default function SponsorAskFile({ read, act, onToast, ended = false }: Sp
                 </Panel>
             </header>
             <Panel as="section" padding="sm" aria-labelledby="case-sponsor-ask-title" data-testid="case-sponsor-ask">
-                <MonoLabel as="h2" id="case-sponsor-ask-title" size="md" tone="accent" weight="semibold" tracking="narrow" className="mb-2">Your sponsorship</MonoLabel>
+                <MonoLabel as="h2" id="case-sponsor-ask-title" size="md" tone="accent" weight="semibold" tracking="narrow" className="mb-2">Sponsorship</MonoLabel>
                 <dl className="mb-3 text-[13px]">
                     <div className="flex flex-wrap items-baseline gap-x-3" data-testid="case-sponsor-applied-to">
                         <dt className="text-mute">Applied to</dt>

@@ -53,10 +53,10 @@ function EyesRequested({ rel, onOpenSubject }: { rel: (iso: string) => string; o
     const count = rows ? `${rows.length.toLocaleString('en-GB')}${read.data?.more ? '+' : ''}` : null;
     return (
         <section aria-labelledby="rail-eyes" className="flex flex-col gap-2" data-testid="rail-eyes">
-            <RailHead icon="fa-binoculars" title="Eyes requested" count={count} id="rail-eyes" />
-            {read.status === 'loading' && !rows && <IntelSkeleton rows={2} label="Loading the asks for eyes" />}
-            {read.status === 'error' && !rows && <IntelUnavailable what="the asks for eyes" onRetry={read.retry} className="text-[12px]" />}
-            {rows && rows.length === 0 && <p className="text-[12px] text-mute">No open asks for eyes.</p>}
+            <RailHead icon="fa-binoculars" title="Sighting requests" count={count} id="rail-eyes" />
+            {read.status === 'loading' && !rows && <IntelSkeleton rows={2} label="Loading sighting requests" />}
+            {read.status === 'error' && !rows && <IntelUnavailable what="sighting requests" onRetry={read.retry} className="text-[12px]" />}
+            {rows && rows.length === 0 && <p className="text-[12px] text-mute">No open requests</p>}
             {rows && rows.slice(0, TASKS_SHOWN).map((t) => <TaskCard key={t.id} task={t} rel={rel} onOpenSubject={onOpenSubject} />)}
             {rows && rows.length > TASKS_SHOWN && <p className="text-[11.5px] text-faint">{`${(rows.length - TASKS_SHOWN).toLocaleString('en-GB')}${read.data?.more ? '+' : ''} more open`}</p>}
         </section>
@@ -64,7 +64,7 @@ function EyesRequested({ rel, onOpenSubject }: { rel: (iso: string) => string; o
 }
 
 function sourceName(s: IntelSourceRow): string {
-    return s.partnerName ?? s.feed?.label ?? 'A partner no longer here';
+    return s.partnerName ?? s.feed?.label ?? 'Former partner';
 }
 
 function SourcesFeeding() {
@@ -72,10 +72,10 @@ function SourcesFeeding() {
     const rows = read.data ? feedingSources(read.data) : null;
     return (
         <section aria-labelledby="rail-sources" className="flex flex-col gap-2" data-testid="rail-sources">
-            <RailHead icon="fa-satellite-dish" title="Sources feeding us" id="rail-sources" />
-            {read.status === 'loading' && !rows && <IntelSkeleton rows={3} label="Loading the sources" />}
+            <RailHead icon="fa-satellite-dish" title="Sources" id="rail-sources" />
+            {read.status === 'loading' && !rows && <IntelSkeleton rows={3} label="Loading sources" />}
             {read.status === 'error' && !rows && <IntelUnavailable what="the sources" onRetry={read.retry} className="text-[12px]" />}
-            {rows && rows.length === 0 && <p className="text-[12px] text-mute">No partner feeds the file.</p>}
+            {rows && rows.length === 0 && <p className="text-[12px] text-mute">No partner sources</p>}
             {rows && rows.length > 0 && (
                 <ul className="flex flex-col">
                     {rows.map((s) => {
@@ -91,7 +91,7 @@ function SourcesFeeding() {
                 </ul>
             )}
             {rows && rows.some((s) => s.tier === 'review') && (
-                <p className="text-[11px] leading-snug text-faint">A source on review shows on files but moves no threat assessment.</p>
+                <p className="text-[11px] leading-snug text-faint">Sources on review don&apos;t affect threat assessments.</p>
             )}
         </section>
     );

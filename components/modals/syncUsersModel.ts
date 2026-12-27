@@ -38,9 +38,9 @@ export const MEMBER_SYNC_STATE_WORDS: Readonly<Record<MemberSyncView['state'], s
     idle: 'Ready to start.',
     running: 'Updating names, avatars and ranks',
     // A run this server does not hold (another server, or one a restart left); its counts are not here.
-    elsewhere: 'A sync is already running. You can start one when it has finished.',
+    elsewhere: 'A sync is already running.',
     finished: 'Finished.',
     stopped: 'Stopped.',
-    lost: 'The sync stopped part way. Start it again to finish.',
-    failed: 'The sync could not finish. Try again.',
+    lost: 'Sync incomplete. Start it again to finish.',
+    failed: 'Sync failed. Try again.',
 };

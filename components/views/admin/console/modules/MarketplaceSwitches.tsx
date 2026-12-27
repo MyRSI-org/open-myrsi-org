@@ -34,7 +34,7 @@ export default function MarketplaceSwitches({ features, canChange }: { features:
             await updateOrgFeatures({ marketplace: { [flag]: next } });
         } catch (err) {
             // The server's words under the switch (never a toast that leaves): it stays where it was.
-            setRefusals((r) => ({ ...r, [flag]: errWords(err) ?? 'This was not changed.' }));
+            setRefusals((r) => ({ ...r, [flag]: errWords(err) ?? 'Not changed.' }));
             throw err;
         }
     };
@@ -63,8 +63,8 @@ export default function MarketplaceSwitches({ features, canChange }: { features:
             <Setting
                 density="compact"
                 data-switch="client_visible"
-                name="Can clients use the marketplace?"
-                explainer="When it is off, only members see the marketplace. A client still finishes a contract under way."
+                name="Client access"
+                explainer="When off, clients can only finish contracts already under way."
                 now=""
                 consequence={{ audience: 'Every client', gains: 'the marketplace' }}
                 lands={[]}
@@ -106,17 +106,17 @@ function SalesAccount({ features, canChange }: { features: Features; canChange: 
 
     const accounts: Accounts = got?.nonce === nonce ? got.accounts : { state: 'loading' };
     if (!picker) return <p className="text-[12px] text-mute" data-testid="sales-account-line">{accountLine(chosen)}</p>;
-    if (accounts.state === 'loading') return <SkeletonRows rows={1} bar="h-9 rounded-[8px]" ragged label="Reading the accounts" delay={SKELETON_DELAY_MS} />;
+    if (accounts.state === 'loading') return <SkeletonRows rows={1} bar="h-9 rounded-[8px]" ragged label="Loading accounts" delay={SKELETON_DELAY_MS} />;
     if (accounts.state === 'failed') {
         return (
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="sales-account-unavailable">
                 <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                <span className="text-[12px] text-mute">{"Couldn't read the accounts."}</span>
+                <span className="text-[12px] text-mute">{"Couldn't load accounts"}</span>
                 <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setNonce((v) => v + 1)}>Try again</ActionButton>
             </div>
         );
     }
-    if (accounts.rows.length === 0) return <p className="text-[12px] text-mute" data-testid="sales-account-none">The treasury has no active account to pay the sales into.</p>;
+    if (accounts.rows.length === 0) return <p className="text-[12px] text-mute" data-testid="sales-account-none">No active treasury account</p>;
 
     const choose = async (id: number) => {
         if (id === chosen || saving) return;
@@ -126,7 +126,7 @@ function SalesAccount({ features, canChange }: { features: Features; canChange: 
             await updateOrgFeatures({ marketplace: { default_account_id: id } });
             addToast('Sales account saved', null, '', { variant: 'success', description: accounts.rows.find((a) => a.id === id)?.name });
         } catch (err) {
-            setRefusal(errWords(err) ?? 'The account was not changed.');
+            setRefusal(errWords(err) ?? 'Account not changed.');
         } finally {
             setSaving(false);
         }
@@ -135,10 +135,10 @@ function SalesAccount({ features, canChange }: { features: Features; canChange: 
     return (
         <div className="flex flex-col gap-1.5" data-testid="sales-account">
             <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <span className="text-[12px] font-semibold text-ink-2">Sales are paid into</span>
+                <span className="text-[12px] font-semibold text-ink-2">Sales account</span>
                 <span className="min-w-[220px] max-w-[320px] flex-1">
                     <Select value={known ? String(chosen) : ''} disabled={saving} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { const id = Number(e.target.value); if (id > 0) void choose(id); }} data-testid="sales-account-pick">
-                        {!known && <option value="">Choose an account</option>}
+                        {!known && <option value="">Select account</option>}
                         {accounts.rows.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </Select>
                 </span>

@@ -15,6 +15,7 @@ import { gzipSync } from 'node:zlib';
 //   officer, Even:           18 statements in 7 waves -> 18 in 4 (an Active operation: 15 in 4)
 //   member, Even:            21 statements in 9 waves -> 21 in 6 (an Active operation: 18 in 6)
 //   officer, By role weight: 23 statements in 11 waves -> 23 in 4
+// 16.1.0 reads who of the self-hosted allies is on it beside the children: one more statement each, in the same waves.
 // The same statements, so the same bytes (48,554 B json for the officer's Even answer, before and after). The answer is
 // the one the parts give read one after another, and each part failing alone fails as it did.
 // Mutation-proved: the seat log, the comms record or the split's settings read after the children, or the split's seat

@@ -19,7 +19,6 @@ vi.mock('../lib/audit', () => ({ securityAudit: () => undefined, registerSecurit
 
 const { resetFaceWorld, face, rows, seedOrg, seedProfile, seedSetting, seedPair, orgId, US } = await import('./fixtures/faceWorld');
 const { saveBrandIdentity, undoBrandingMove, dismissBrandingMove } = await import('../lib/db/brandIdentity');
-const { saveOurFace } = await import('../lib/db/alliances/profile');
 const system = await import('../lib/db/system');
 const caches = await import('../lib/db/publicCaches');
 const { cache } = await import('../lib/cache');
@@ -92,7 +91,6 @@ describe('every Branding writer drops the caches and tells members', () => {
         ['legal', () => system.updateBrandingConfig({ termsOfService: '<p>Rules.</p>' }, US)],
         ['the client invite', () => system.updateHeroCardConfig({ discordUrl: 'https://discord.gg/clients' }, US)],
         ['the public page', () => system.updatePublicPageConfig({ purpose: 'presence' }, US)],
-        ['accept approaches', () => saveOurFace({ acceptsDiplomaticMessages: true }, US)],
         ['done', () => dismissBrandingMove(US)],
     ];
     for (const [name, write] of writers) {
@@ -118,13 +116,6 @@ describe('partners hear only when what they read changed', () => {
         expect(rows('org_directory_profiles').find((p) => p.organization_id === US)).toMatchObject({ display_name: 'Old Crimson' });
         expectDropped();
         expectPartnersTold();
-    });
-
-    it('the listing switch', async () => {
-        await saveOurFace({ isListed: true }, US);
-        expectDropped();
-        expectPartnersTold();
-        expectNoPayloadNamesAnOrg();
     });
 
     it('a failed partner read never fails the save', async () => {

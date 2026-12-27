@@ -176,7 +176,7 @@ export function RowCtaButton({ op, cta, onCta, sending = false }: { op: Hydrated
         case 'code':
             return (
                 <button type="button" onClick={click} className={cx(CHIP, 'shrink-0 text-risk border-risk/30 bg-risk/8 hover:bg-risk/15', FOCUS)}>
-                    <i className="fa-solid fa-key" aria-hidden="true" /> Enter the code
+                    <i className="fa-solid fa-key" aria-hidden="true" /> Enter code
                 </button>
             );
         case 'mine':
@@ -190,13 +190,13 @@ export function RowCtaButton({ op, cta, onCta, sending = false }: { op: Hydrated
         case 'in':
             return (
                 // Being sent: said at once, and not yet a way in, so the second tap of a double tap never opens the operation.
-            <button type="button" onClick={click} disabled={sending} aria-label="You're in, no seat yet" className={cx(CHIP, 'shrink-0 text-ok border-ok/30 bg-ok/8 hover:bg-ok/15', FOCUS)}>
+            <button type="button" onClick={click} disabled={sending} aria-label="You're in · no seat" className={cx(CHIP, 'shrink-0 text-ok border-ok/30 bg-ok/8 hover:bg-ok/15', FOCUS)}>
                     <i className="fa-solid fa-check" aria-hidden="true" /> You&apos;re in
                 </button>
             );
         case 'answer':
             return (
-                <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`Your answer for ${op.name}`}>
+                <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`RSVP: ${op.name}`}>
                     <button
                         type="button"
                         onClick={() => onCta(op, cta, 'in')}
@@ -266,7 +266,7 @@ function StubRow({ op, lane, timeZone, onOpen, onCta }: Pick<LaneRowProps, 'op' 
             <span className="flex-1 min-w-0 @max-[40rem]:hidden" aria-hidden="true" />
             <span className="hidden @min-[48rem]:flex items-center gap-2 text-[11px] italic text-dim min-w-0 shrink">
                 <Glyph icon="fa-solid fa-lock text-[10px]" className="text-risk" />
-                <span className="truncate">Details withheld until you enter the code</span>
+                <span className="truncate">Code required for details</span>
             </span>
             <RowCtaButton op={op} cta={{ kind: 'code' }} onCta={onCta} />
             <Glyph icon="fa-solid fa-key text-[10px]" className="text-trace @max-[40rem]:hidden" />

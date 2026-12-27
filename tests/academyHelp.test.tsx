@@ -44,7 +44,7 @@ describe("How it works: Academy entry", () => {
         expect(t).toContain('every lesson must be linked to what it teaches');
         expect(t).toContain('While it waits for review nobody can change it');
         expect(t).toContain(placeOf('structure.credentials'));
-        expect(t).toContain('Ask to join');
+        expect(t).toContain('Request to join');
     });
 
     it('British, no em dash, and no v15 place (the hub, its tabs)', () => {

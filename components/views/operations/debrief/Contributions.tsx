@@ -42,11 +42,11 @@ export default function Contributions({ operation, abilities, readOnly }: {
 
     const items = observationsOf(operation);
     const viewerId = currentUser?.id ?? null;
-    const nameOf = (e: AAREntry): string => memberById.get(e.authorId)?.name ?? e.author?.name ?? 'A former member';
+    const nameOf = (e: AAREntry): string => memberById.get(e.authorId)?.name ?? e.author?.name ?? 'Former member';
 
     const lead = abilities.locked
-        ? 'The debrief is locked: no more can be added.'
-        : 'Any participant can add an observation until the debrief locks.';
+        ? 'Debrief locked.'
+        : 'Open to all participants until the debrief locks.';
     const count = contributedWords(items.length);
 
     const add = async (e: React.FormEvent) => {
@@ -97,7 +97,7 @@ export default function Contributions({ operation, abilities, readOnly }: {
                                         type="button"
                                         onClick={() => { void remove(e); }}
                                         disabled={busy === e.id}
-                                        aria-label={`Remove the observation: ${e.content}`}
+                                        aria-label={`Remove observation: ${e.content}`}
                                         title="Remove"
                                         className="-my-1 grid size-6 place-items-center rounded-md text-faint hover:bg-ghost hover:text-ink disabled:opacity-60 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line"
                                     >
@@ -111,7 +111,7 @@ export default function Contributions({ operation, abilities, readOnly }: {
             )}
             {abilities.contribute && (writing ? (
                 <form onSubmit={add} className="mt-[13px] flex flex-col gap-2 motion-safe:transition-opacity duration-150 starting:opacity-0" data-testid="contribution-form">
-                    <Field label="Your observation" hint={`${text.length} / ${OPERATION_TEXT_LIMITS.contribution}`} error={error ?? undefined}>
+                    <Field label="Observation" hint={`${text.length} / ${OPERATION_TEXT_LIMITS.contribution}`} error={error ?? undefined}>
                         <TextArea value={text} onChange={(ev) => setText(ev.target.value)} maxLength={OPERATION_TEXT_LIMITS.contribution} rows={3} autoFocus />
                     </Field>
                     <div className="flex justify-end gap-2">
@@ -121,7 +121,7 @@ export default function Contributions({ operation, abilities, readOnly }: {
                 </form>
             ) : (
                 <ActionButton variant="link" className="mt-[13px]" icon={<i className="fa-solid fa-plus" />} onClick={() => setWriting(true)}>
-                    Add an observation
+                    Add observation
                 </ActionButton>
             ))}
         </DebriefPanel>

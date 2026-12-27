@@ -10,8 +10,8 @@ import { useFinanceRead } from '../useFinanceRead';
  * the first run keeps its plain sentence, My money says nothing. Only a read that vouches for an empty list says nobody.
  */
 const WORDS = {
-    setsUp: { unknown: 'A treasurer sets it up.', nobody: 'Nobody here holds the treasury yet.', one: 'sets it up.', many: 'set it up.' },
-    keeps: { unknown: null, nobody: null, one: 'keeps the treasury.', many: 'keep the treasury.' },
+    setsUp: { unknown: 'A treasurer can set it up.', nobody: 'No treasurer yet.', one: 'can set it up.', many: 'can set it up.' },
+    keeps: { unknown: null, nobody: null, one: 'is treasurer.', many: 'are treasurers.' },
 } as const;
 
 export default function TreasurersLine({ say, className }: { say: keyof typeof WORDS; className?: string }) {

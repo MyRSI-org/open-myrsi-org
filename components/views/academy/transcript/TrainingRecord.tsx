@@ -27,10 +27,10 @@ import { awardKey, useLandingKey } from './certificateLands';
 
 /** The record as it lands: Loading, the ONE 404's words, Unavailable with Try again, or the document. */
 export function TrainingRecordBody({ read, reload, own = false, againFailed = false }: { read: AcademyRecordRead<AcademyTranscript>; reload: () => void; own?: boolean; againFailed?: boolean }) {
-    if (read.status !== 'ready') return <RecordState state={read.status} what="the training record" onRetry={reload} />;
+    if (read.status !== 'ready') return <RecordState state={read.status} what="training record" onRetry={reload} />;
     return (
         <>
-            {againFailed && <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="record-again-failed">{"Couldn't read this page again. What you see may be out of date."}</p>}
+            {againFailed && <p role="status" className="mb-3 text-[12.5px] text-warn" data-testid="record-again-failed">{"Couldn't refresh. This may be out of date."}</p>}
             <TrainingRecordDocument record={read.record} own={own} reload={reload} />
         </>
     );
@@ -68,7 +68,7 @@ export default function TrainingRecordPage({ id }: { id: string }) {
  * AwardSeal's moment, once (certificateLands.ts decides which and marks it shown as it lands). Announce it is offered only
  * where the reader sent the line's `announcedAt` (the member may announce), as on the line itself; else no act. Not printed.
  * The member's file lands it too (its Awards tab, from the training record read it already makes), with `onOpenRecord`:
- * Open your training record, passed only where the viewer can open it. Either screen marks it, so it lands once.
+ * View your training record, passed only where the viewer can open it. Either screen marks it, so it lands once.
  */
 export function CertificateLands({ record, landingKey, reload, onOpenRecord }: { record: AcademyTranscript; landingKey: string | null; reload?: () => void; onOpenRecord?: () => void }) {
     const fmt = useFormatDate();
@@ -78,7 +78,7 @@ export function CertificateLands({ record, landingKey, reload, onOpenRecord }: {
         ? <AnnounceCertificate certificationId={landing.certificate.id} name={landing.certificate.name} announcedAt={landing.announcedAt} onAnnounced={reload} />
         : null;
     const open = onOpenRecord
-        ? <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onOpenRecord} data-testid="certificate-lands-open">Open your training record</ActionButton>
+        ? <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onOpenRecord} data-testid="certificate-lands-open">View your training record</ActionButton>
         : null;
     return (
         <div data-testid="certificate-lands" data-print-hide="" className="rounded-[11px] border border-accent/30 bg-accent/5 px-4 py-5">
@@ -125,7 +125,7 @@ export function TrainingRecordDocument({ record, own = false, reload, landingKey
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <PersonChip person={record.member} className="text-[15px] font-semibold" />
                     {!record.attendanceEverywhere && (
-                        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-mute" data-testid="training-record-attendance-scope">Attendance on your runs only</span>
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-mute" data-testid="training-record-attendance-scope">Attendance: your runs only</span>
                     )}
                 </div>
 
@@ -133,7 +133,7 @@ export function TrainingRecordDocument({ record, own = false, reload, landingKey
                 <section className="flex flex-col gap-2" data-testid="training-record-certificates">
                     <SectionHead as="h3" rule title="Certificates" count={record.certificates.length} />
                     {record.certificates.length === 0
-                        ? <p className="text-[12.5px] text-mute">No certificates held.</p>
+                        ? <p className="text-[12.5px] text-mute">No certificates held</p>
                         : (
                             <ul className="flex flex-col divide-y divide-line-2">
                                 {record.certificates.map((c) => {
@@ -181,7 +181,7 @@ export function TrainingRecordDocument({ record, own = false, reload, landingKey
                 <section className="flex flex-col gap-3" data-testid="training-record-enrolments">
                     <SectionHead as="h3" rule title="Courses" count={record.enrolments.length} />
                     {record.enrolments.length === 0
-                        ? <p className="text-[12.5px] text-mute">No courses taken.</p>
+                        ? <p className="text-[12.5px] text-mute">No courses taken</p>
                         : record.enrolments.map((e) => <EnrolmentBlock key={e.enrollmentId} e={e} own={own} />)}
                 </section>
             </div>
@@ -220,7 +220,7 @@ function EnrolmentBlock({ e, own }: { e: AcademyTranscriptEnrolment; own: boolea
                 </ol>
             )}
             {open.length > 0 && (
-                <p className="mt-2 text-[12px] text-mute" data-testid="training-record-not-assessed">{`Not assessed yet: ${open.map((v) => v.title).join(', ')}`}</p>
+                <p className="mt-2 text-[12px] text-mute" data-testid="training-record-not-assessed">{`Not assessed: ${open.map((v) => v.title).join(', ')}`}</p>
             )}
         </div>
     );
@@ -236,7 +236,7 @@ function Line({ l }: { l: RecordLine }) {
                 {l.by && <PersonChip person={l.by} />}
             </span>
             {l.note && <q data-capture="classified" className="text-[12px] italic leading-relaxed text-ink-2 wrap-break-word">{l.note}</q>}
-            {l.beforeNotes && <span className="text-[11.5px] text-faint">Assessed before notes were kept.</span>}
+            {l.beforeNotes && <span className="text-[11.5px] text-faint">No note recorded</span>}
         </li>
     );
 }

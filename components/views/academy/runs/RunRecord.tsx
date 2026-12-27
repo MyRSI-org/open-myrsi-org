@@ -34,8 +34,8 @@ import {
  * instructors, a Learning Manager; the ONE 404 for anyone else). Over it the phase strip (Scheduled · Running · Finished) and its moves: Start, then Finish, the one-way door, wearing the
  * warn tape with its sentence under way and in its dialog; Edit run (its name, times, place and seats, `EditRunDialog`); Cancel run. The four FigureCards are this run's own counts
  * (seats, confirmed with the silent, present with the late and excused, verdicts of total). Roster · Grid are its tabs (`&tab=grid`). The roster: each learner's answer, their attendance
- * saved on each tap (Present · Late · Absent · Excused), their lessons; Mark everyone present, Add members (off the Client role by its ROLE ID), Message the roster (the nudge to the
- * silent), Withdraw selected; and the "Accepting new people" Switch; its own instructors. No count from any other run. Every control is for whoever passes the run's gate (runModel
+ * saved on each tap (Present · Late · Absent · Excused), their lessons; Mark all present, Add members (off the Client role by its ROLE ID), Message the roster (the nudge to the silent),
+ * Withdraw selected; and the "Accepting new people" Switch; its own instructors. No count from any other run. Every control is for whoever passes the run's gate (runModel
  * `mayRunSession`), hidden otherwise; an instructor's own attendance reads back, someone else's to mark (lib/academy.ts `isHeldOwn`; a Learning Manager is not held). The Grid tab is the
  * verdict grid (`VerdictGrid`, Academy 1g).
  *
@@ -96,9 +96,9 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                     <p className="flex flex-wrap gap-x-2 gap-y-1 text-[12.5px] text-ink-2" data-testid="run-facts">
                         <a href={courseHref} onClick={placeClick(openCourse)} className="font-semibold text-accent hover:underline">{run.courseTitle}</a>
                         <span aria-hidden="true" className="text-faint">·</span>
-                        <span className="font-mono tabular-nums">{run.startsAt ? `${fmt(run.startsAt)}${run.endsAt ? ` to ${fmt.time(run.endsAt)}` : ''}` : 'No date yet'}</span>
+                        <span className="font-mono tabular-nums">{run.startsAt ? `${fmt(run.startsAt)}${run.endsAt ? ` to ${fmt.time(run.endsAt)}` : ''}` : 'No date'}</span>
                         <span aria-hidden="true" className="text-faint">·</span>
-                        <span>{run.location ?? 'No place set'}</span>
+                        <span>{run.location ?? 'No location'}</span>
                     </p>
                 </div>
                 {phase !== null && phase !== 'cancelled' && (
@@ -106,7 +106,7 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                         steps={PHASE_STEPS}
                         current={phase}
                         done={phase === 'finished' ? PHASE_STEPS.map((s) => s.key) : undefined}
-                        label="Where the run is"
+                        label="Status"
                         size="sm"
                         className="lg:w-[360px]"
                         data-testid="run-phases"
@@ -124,10 +124,10 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                             ? <p className="min-w-0 flex-1 basis-full text-[12.5px] text-ink-2 sm:basis-0" data-testid="finish-words">{FINISH_WORDS}</p>
                             : <span className="flex-1" />}
                         {moves.includes('start') && (
-                            <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === 'in_progress'} data-testid="run-start" onClick={() => move('in_progress', 'Run started')}>Start the run</ActionButton>
+                            <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === 'in_progress'} data-testid="run-start" onClick={() => move('in_progress', 'Run started')}>Start run</ActionButton>
                         )}
                         {moves.includes('finish') && (
-                            <ActionButton variant="primary" size="sm" className="max-md:min-h-11" data-testid="run-finish" onClick={() => setAsking('finish')}>Finish the run</ActionButton>
+                            <ActionButton variant="primary" size="sm" className="max-md:min-h-11" data-testid="run-finish" onClick={() => setAsking('finish')}>Finish run</ActionButton>
                         )}
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="run-edit" onClick={() => setAsking('edit')}>Edit run</ActionButton>
                         {moves.includes('cancel') && (
@@ -139,10 +139,10 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="run-figures">
                 <FigureCard label="Seats" figure={seatsFigure(run)} sub={run.capacity === null ? 'No seat limit' : `${Math.max(0, run.capacity - c.taken).toLocaleString('en-GB')} left`} />
-                <FigureCard label="Confirmed" count={c.confirmed} sub={`${c.silent.toLocaleString('en-GB')} not answered${c.declined > 0 ? ` · ${c.declined.toLocaleString('en-GB')} can't make it` : ''}`} data-testid="figure-confirmed" />
+                <FigureCard label="Confirmed" count={c.confirmed} sub={`${c.silent.toLocaleString('en-GB')} no response${c.declined > 0 ? ` · ${c.declined.toLocaleString('en-GB')} not attending` : ''}`} data-testid="figure-confirmed" />
                 <FigureCard label="Present" count={c.present} sub={`${c.late.toLocaleString('en-GB')} late · ${c.excused.toLocaleString('en-GB')} excused`} data-testid="figure-present" />
                 <FigureCard label="Verdicts" figure={`${c.verdictsRecorded.toLocaleString('en-GB')} / ${c.verdictsTotal.toLocaleString('en-GB')}`}
-                    sub={required === 0 ? 'Nothing to judge' : `${required.toLocaleString('en-GB')} for each learner`} />
+                    sub={required === 0 ? 'No competencies' : `${required.toLocaleString('en-GB')} per learner`} />
             </div>
 
             {mayRun && takesPeople(run.status) && (
@@ -156,7 +156,7 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                 value={tab}
                 onChange={go}
                 idPrefix="run-tab"
-                aria-label="The run's tabs"
+                aria-label="Run tabs"
             />
             <div id="run-tab-panel" role="tabpanel" aria-labelledby={`run-tab-tab-${tab}`} key={tab} className="animate-rise">
                 {tab === 'roster'
@@ -175,15 +175,15 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                     onSubmit={(e) => { e.preventDefault(); move('completed', 'Run finished'); }}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setAsking(null)}>Not yet</ActionButton>
-                            <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'completed'} data-testid="run-finish-confirm">Finish it</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setAsking(null)}>Cancel</ActionButton>
+                            <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'completed'} data-testid="run-finish-confirm">Finish run</ActionButton>
                         </>
                     )}>
                     <div aria-hidden="true" className="sf-tape sf-tape-warn -mx-5 -mt-1 mb-3 h-1.5" data-testid="finish-dialog-tape" />
                     <p className="text-[13px] leading-relaxed text-ink-2">{FINISH_WORDS}</p>
                     {c.verdictsTotal > c.verdictsRecorded && (
                         <p className="mt-2 text-[13px] font-semibold text-ink" data-testid="finish-open-verdicts">
-                            {`${(c.verdictsTotal - c.verdictsRecorded).toLocaleString('en-GB')} verdicts are still to give.`}
+                            {`${(c.verdictsTotal - c.verdictsRecorded).toLocaleString('en-GB')} verdicts missing.`}
                         </p>
                     )}
                 </Modal>
@@ -193,11 +193,11 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
                     onSubmit={(e) => { e.preventDefault(); move('cancelled', 'Run cancelled'); }}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setAsking(null)}>Keep it</ActionButton>
-                            <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'cancelled'} data-testid="run-cancel-confirm">Cancel the run</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setAsking(null)}>Back</ActionButton>
+                            <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'cancelled'} data-testid="run-cancel-confirm">Cancel run</ActionButton>
                         </>
                     )}>
-                    <p className="text-[13px] leading-relaxed text-ink-2">A cancelled run cannot be started again, and its asks to join close. Everyone on it is told.</p>
+                    <p className="text-[13px] leading-relaxed text-ink-2">A cancelled run can't be restarted. Pending join requests are closed and learners are notified.</p>
                 </Modal>
             )}
         </div>
@@ -208,11 +208,11 @@ function RunBody({ run, tab, pages, reload }: { run: AcademyRunRecord; tab: Acad
 
 /**
  * The run's OWN instructors (its course's teachers hold it too, from Build's Who teaches it), for whoever may work the run;
- * each through MemberChip with Remove (academy:remove_session_instructor), and Add an instructor opening the members off the
+ * each through MemberChip with Remove (academy:remove_session_instructor), and Add instructor opening the members off the
  * Client role by its ROLE ID in place (academy:add_session_instructor). A pick or a Remove shows at once and holds until the
  * run is read again; a refusal puts the list back, its words under the line, never a toast. Remove on the viewer's own line is
  * asked in place first unless they are a Learning Manager: an instructor who holds the run only as its own loses it. As a row
- * goes, the focus takes the next row's Remove, else Add an instructor (or the open add list's search).
+ * goes, the focus takes the next row's Remove, else Add instructor (or the open add list's search).
  */
 function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canManage: boolean; reload: () => void }) {
     const { currentUser } = useAuth();
@@ -221,7 +221,7 @@ function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canMan
     const [adding, setAdding] = useState(false);
     const [askingSelf, setAskingSelf] = useState(false);
     const removeButtonsRef = useRef(new Map<number, HTMLButtonElement>());
-    // Keep me on: the focus goes back to the viewer's own Remove as it returns.
+    // Cancel: the focus goes back to the viewer's own Remove as it returns.
     const backToRef = useRef<number | null>(null);
     const addRef = useRef<HTMLButtonElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -229,7 +229,7 @@ function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canMan
     const isMe = (p: AcademyPerson) => typeof currentUser?.id === 'number' && p.id === currentUser.id;
     const add = (p: AcademyPerson) => { void acts.run('instructors', [...shown, p], 'academy:add_session_instructor', { sessionId: run.id, targetUserId: p.id }); };
     const remove = (p: AcademyPerson) => {
-        // The row goes at once: the focus takes the next row's Remove, else Add an instructor, else the add list's search.
+        // The row goes at once: the focus takes the next row's Remove, else Add instructor, else the add list's search.
         const after = shown.slice(shown.findIndex((x) => x.id === p.id) + 1).map((x) => removeButtonsRef.current.get(x.id)).find(Boolean);
         (after ?? addRef.current ?? searchRef.current)?.focus();
         setAskingSelf(false);
@@ -238,7 +238,7 @@ function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canMan
     return (
         <AcademyCard title="Instructors" icon="fa-chalkboard-user" aside={shown.length > 0 ? shown.length.toLocaleString('en-GB') : null} data-testid="run-instructors">
             {shown.length === 0
-                ? <p className="px-4 pt-3 text-[12.5px] text-mute" data-testid="run-instructors-none">{"None of its own. Its course's teachers run it."}</p>
+                ? <p className="px-4 pt-3 text-[12.5px] text-mute" data-testid="run-instructors-none">{"Course instructors"}</p>
                 : (
                     <ul className="flex flex-col divide-y divide-line-2" aria-label="Instructors">
                         {shown.map((p) => {
@@ -260,9 +260,9 @@ function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canMan
                                     {asks && askingSelf && (
                                         <InlineAsk
                                             question="Remove yourself?"
-                                            consequence="Unless you teach its course, you can no longer open this run."
-                                            confirmLabel="Remove me"
-                                            keepLabel="Keep me on"
+                                            consequence="You lose access to this run unless you also teach the course."
+                                            confirmLabel="Remove"
+                                            keepLabel="Cancel"
                                             className="basis-full"
                                             onConfirm={() => remove(p)}
                                             onKeep={() => { backToRef.current = p.id; setAskingSelf(false); }}
@@ -283,13 +283,13 @@ function Instructors({ run, canManage, reload }: { run: AcademyRunRecord; canMan
                 {adding
                     ? (
                         <div className="flex flex-col gap-3" data-testid="instructor-picker">
-                            <MemberAddList label="Add an instructor" exclude={new Set(shown.map((p) => p.id))} onAdd={add} prefix="instructor" searchRef={searchRef} canTeach={teachableSet(run.teachable)} />
+                            <MemberAddList label="Add instructor" exclude={new Set(shown.map((p) => p.id))} onAdd={add} prefix="instructor" searchRef={searchRef} canTeach={teachableSet(run.teachable)} />
                             <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={() => setAdding(false)}>Done</ActionButton>
                         </div>
                     )
                     : (
                         <ActionButton ref={addRef} variant="ghost" size="sm" className="max-md:min-h-11" data-testid="run-instructors-add" onClick={() => setAdding(true)}>
-                            <i className="fa-solid fa-user-plus mr-1.5 text-[10px]" aria-hidden="true" />Add an instructor
+                            <i className="fa-solid fa-user-plus mr-1.5 text-[10px]" aria-hidden="true" />Add instructor
                         </ActionButton>
                     )}
             </div>
@@ -332,7 +332,7 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                     )}
                     {mayNudge(run, now) && (
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === 'nudge'} data-testid="roster-nudge"
-                            onClick={() => void act('nudge', 'academy:nudge_unconfirmed', { sessionId: run.id }, 'Asked the ones who have not answered')}>
+                            onClick={() => void act('nudge', 'academy:nudge_unconfirmed', { sessionId: run.id }, 'Reminder sent')}>
                             <i className="fa-solid fa-paper-plane mr-1.5 text-[10px]" aria-hidden="true" />Message the roster
                         </ActionButton>
                     )}
@@ -340,7 +340,7 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                     {marking && unmarked.length > 0 && (
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === 'present'} data-testid="roster-all-present"
                             onClick={() => void act('present', 'academy:set_attendance', { sessionId: run.id, entries: unmarked }, (answer) => `${unmarked.length.toLocaleString('en-GB')} marked present${ownLeftWords(ownUnmarked, answer)}`)}>
-                            Mark everyone present
+                            Mark all present
                         </ActionButton>
                     )}
                     {picked.size > 0 && (
@@ -351,7 +351,7 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                 </div>
             )}
             {rows.length === 0 && pages.page === 1
-                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="roster-none">Nobody is on it yet.</p>
+                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="roster-none">No learners</p>
                 : (
                     <>
                         <div aria-hidden="true" className={`hidden gap-x-4 border-b border-line-2 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-faint md:grid ${ROSTER_COLS}`}>
@@ -359,7 +359,7 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                             <span />
                             <span>Member</span>
                             <span>Answer</span>
-                            <span>{marking ? 'On the night' : 'Attendance'}</span>
+                            <span>{marking ? 'Attendance' : 'Attendance'}</span>
                             <span>Lessons</span>
                         </div>
                         <ul className="divide-y divide-line-2 sf-stagger" data-testid="roster-list">
@@ -393,7 +393,7 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                     onClose={() => setDialog(null)} />
             )}
             {dialog === 'withdraw' && (
-                <Modal open onClose={() => setDialog(null)} size="confirm" tone="danger" title={`Withdraw ${picked.size.toLocaleString('en-GB')} from the run`}
+                <Modal open onClose={() => setDialog(null)} size="confirm" tone="danger" title={`Withdraw ${picked.size.toLocaleString('en-GB')} from run`}
                     onSubmit={(e) => {
                         e.preventDefault();
                         void act('withdraw', 'academy:withdraw_enrollments_bulk', { sessionId: run.id, enrollmentIds: [...picked] }, `${picked.size.toLocaleString('en-GB')} withdrawn`)
@@ -401,11 +401,11 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
                     }}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setDialog(null)}>Keep them</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={() => setDialog(null)}>Cancel</ActionButton>
                             <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'withdraw'} data-testid="roster-withdraw-confirm">Withdraw</ActionButton>
                         </>
                     )}>
-                    <p className="text-[13px] leading-relaxed text-ink-2">They leave the run. If they rejoin, their ticks, their record and their verdicts stay.</p>
+                    <p className="text-[13px] leading-relaxed text-ink-2">Their progress and verdicts are kept if they rejoin.</p>
                 </Modal>
             )}
         </AcademyCard>
@@ -413,8 +413,8 @@ function Roster({ run, mayRun, canManage, pages, reload }: { run: AcademyRunReco
 }
 
 /**
- * Add members: tick members off the Client role by its ROLE ID (none without it: fail closed), not on this page of the roster, the ticks kept across searches; Add N sends them in ONE academy:assign_students (at most
- * ASSIGN_MAX, the server's cap), says the server's count back against the ticks sent ("N added", "N of M added", or "Already on the run" when it put nobody on; one withdrawn from the run is offered and put back),
+ * Add members: tick members off the Client role by its ROLE ID (none without it: fail closed), not on this page of the roster, the ticks kept across searches; Add N sends them in ONE academy:assign_students (at
+ * most ASSIGN_MAX, the server's cap), says the server's count back against the ticks sent ("N added", "N of M added", or "Already on the run" when it put nobody on; one withdrawn from run is offered and put back),
  * reads the run once and drops the ticks it sent, the focus on the search; a tick made while it was out stays. A refusal keeps them all.
  */
 function AddMembersDialog({ onRoster, busy, onAdd, onClose }: {
@@ -445,7 +445,7 @@ function AddMembersDialog({ onRoster, busy, onAdd, onClose }: {
                 </>
             )}>
             <div data-testid="member-picker">
-                <MemberTickList label="Find a member" exclude={onRoster} ticks={ticks} max={ASSIGN_MAX} prefix="member" searchRef={searchRef} />
+                <MemberTickList label="Find member" exclude={onRoster} ticks={ticks} max={ASSIGN_MAX} prefix="member" searchRef={searchRef} />
             </div>
         </Modal>
     );

@@ -81,8 +81,8 @@ export default function RepairsTab({ shell }: { shell: FleetShellApi }) {
     return (
         <div className="flex flex-col gap-8" data-testid="fleet-repairs">
             <ConditionCards maint={maint} view={maintView} />
-            {read.state.status === 'loading' ? <BlockSkeleton rows={4} label="Loading the repairs" />
-                : read.state.status !== 'ok' ? <Unavailable what="the repairs" onRetry={read.reload} />
+            {read.state.status === 'loading' ? <BlockSkeleton rows={4} label="Loading repairs" />
+                : read.state.status !== 'ok' ? <Unavailable what="repairs" onRetry={read.reload} />
                     : (
                         <>
                             <Band band="open" block={read.state.data.open} inHand={read.state.data.inHand} ctx={ctx} onRetry={read.reload} />
@@ -102,8 +102,8 @@ export default function RepairsTab({ shell }: { shell: FleetShellApi }) {
 // ── The four condition cards ─────────────────────────────────────────────────────────────────────────────────
 
 function ConditionCards({ maint, view }: { maint: FleetRead<FleetMaintenanceView>; view: FleetMaintenanceView | null }) {
-    if (maint.state.status === 'loading') return <BlockSkeleton rows={1} label="Loading the condition counts" />;
-    if (!view || view.conditions.status !== 'ok') return <Unavailable what="the condition counts" onRetry={maint.reload} />;
+    if (maint.state.status === 'loading') return <BlockSkeleton rows={1} label="Loading condition counts" />;
+    if (!view || view.conditions.status !== 'ok') return <Unavailable what="condition counts" onRetry={maint.reload} />;
     return (
         <section aria-label="Condition" className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="repairs-conditions">
             {conditionCells(view.conditions).map((c) => (
@@ -125,14 +125,14 @@ type Kind = 'open' | 'in_hand' | 'closed';
 
 /** Each block's words: unread, and a repair on a hull the viewer may not open (counted, never named). */
 const PART: Readonly<Record<Kind, { unread: string; one: string; many: (n: number) => string }>> = {
-    open: { unread: 'the open repairs', one: '1 more repair is open on a hull you can’t open.', many: (n) => `${n} more repairs are open on hulls you can’t open.` },
-    in_hand: { unread: 'the repairs in hand', one: '1 more repair is in hand on a hull you can’t open.', many: (n) => `${n} more repairs are in hand on hulls you can’t open.` },
-    closed: { unread: 'the closed repairs', one: '1 more was closed on a hull you can’t open.', many: (n) => `${n} more were closed on hulls you can’t open.` },
+    open: { unread: 'open repairs', one: '1 more on a hidden hull', many: (n) => `${n} more on hidden hulls` },
+    in_hand: { unread: 'repairs in hand', one: '1 more on a hidden hull', many: (n) => `${n} more on hidden hulls` },
+    closed: { unread: 'closed repairs', one: '1 more on a hidden hull', many: (n) => `${n} more on hidden hulls` },
 };
 
 const BAND: Readonly<Record<'open' | 'closed', { title: string; none: string; pageKey: string; noun: string }>> = {
-    open: { title: 'Open repairs', none: 'No repair is open.', pageKey: 'fleet.repairs.open', noun: 'repairs' },
-    closed: { title: 'Closed in the last 30 days', none: 'None closed in the last 30 days.', pageKey: 'fleet.repairs.closed', noun: 'repairs' },
+    open: { title: 'Open repairs', none: 'No open repairs', pageKey: 'fleet.repairs.open', noun: 'repairs' },
+    closed: { title: 'Closed in the last 30 days', none: 'None closed', pageKey: 'fleet.repairs.closed', noun: 'repairs' },
 };
 
 /**
@@ -187,10 +187,10 @@ const busyOn = (ctx: CardCtx, key: string) => ctx.busy === key;
 function OpenCard({ row, ctx }: { row: Row; ctx: CardCtx }) {
     const acts: RepairCardAct[] = [];
     if (ctx.own && row.can.take) {
-        acts.push({ key: 'take', label: 'Take the job', primary: true, loading: busyOn(ctx, `take-${row.id}`),
-            onClick: () => { void ctx.run(`take-${row.id}`, 'fleet:take_repair', { repairId: row.id }, 'The job is yours.'); } });
+        acts.push({ key: 'take', label: 'Take job', primary: true, loading: busyOn(ctx, `take-${row.id}`),
+            onClick: () => { void ctx.run(`take-${row.id}`, 'fleet:take_repair', { repairId: row.id }, 'Assigned to you.'); } });
     }
-    if (row.can.assign) acts.push({ key: 'assign', label: 'Assign someone', onClick: () => ctx.onDialog('assign', row) });
+    if (row.can.assign) acts.push({ key: 'assign', label: 'Assign', onClick: () => ctx.onDialog('assign', row) });
     if (ctx.own && row.can.withdraw) acts.push({ key: 'withdraw', label: 'Withdraw', loading: busyOn(ctx, `withdraw-${row.id}`), onClick: () => ctx.onWithdraw(row) });
     return (
         <RepairCard data-testid={`repair-${row.id}`} hull={hullTitle(row.hull)} model={repairModelLine(row.hull)} onOpen={() => ctx.shell.open(null, row.hull.id)}
@@ -208,8 +208,8 @@ function ClosedCard({ row, ctx }: { row: Row; ctx: CardCtx }) {
     if (row.can.setAccount || row.account) facts.push({ key: 'account', label: 'Paid from', value: <AccountFact row={row} ctx={ctx} /> });
     const acts: RepairCardAct[] = [];
     if (row.can.sendCharge) {
-        acts.push({ key: 'send', label: 'Send it again', primary: true, loading: busyOn(ctx, `send-${row.id}`),
-            onClick: () => { void ctx.run(`send-${row.id}`, 'fleet:send_repair_charge', { repairId: row.id }, 'The charge is waiting for Finance.'); } });
+        acts.push({ key: 'send', label: 'Resend charge', primary: true, loading: busyOn(ctx, `send-${row.id}`),
+            onClick: () => { void ctx.run(`send-${row.id}`, 'fleet:send_repair_charge', { repairId: row.id }, 'Charge sent, pending approval.'); } });
     }
     return (
         <RepairCard data-testid={`repair-${row.id}`} hull={hullTitle(row.hull)} model={repairModelLine(row.hull)} onOpen={() => ctx.shell.open(null, row.hull.id)}

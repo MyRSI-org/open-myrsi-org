@@ -63,14 +63,14 @@ const LIST_CAPTION: Readonly<Record<RecruitmentState, string>> = Object.freeze({
 export const listCaption = (state: RecruitmentState | null): string => (state === null ? 'Applications' : LIST_CAPTION[state]);
 
 const EMPTY_WORDS: Readonly<Record<RecruitmentState, readonly [string, string]>> = Object.freeze({
-    open: ['No open applications.', 'No open applications match.'],
-    held: ['No applications on hold.', 'No applications on hold match.'],
-    decided: ['No decided applications.', 'No decided applications match.'],
+    open: ['No open applications', 'No results'],
+    held: ['No applications on hold', 'No results'],
+    decided: ['No decided applications', 'No results'],
 });
 
 /** The List's empty words, by its state; `narrowed` when a search, Opening or Source narrows it too. */
 export function listEmptyWords(state: RecruitmentState | null, narrowed: boolean): string {
-    const [bare, match] = state === null ? ['No applications.', 'No applications match.'] : EMPTY_WORDS[state];
+    const [bare, match] = state === null ? ['No applications', 'No results'] : EMPTY_WORDS[state];
     return narrowed ? match : bare;
 }
 
@@ -109,7 +109,7 @@ const dayKey = (d: Date, timeZone?: string) => d.toLocaleDateString('en-CA', { t
 /** "Tonight 20:30", "Today 10:00", "Sat 19:00" (inside a week), "12 Oct 19:00" (later). */
 export function slotWords(iso: string, now: number, timeZone?: string): string {
     const at = new Date(iso);
-    if (Number.isNaN(at.getTime())) return 'No slot yet';
+    if (Number.isNaN(at.getTime())) return 'Unscheduled';
     const today = new Date(now);
     if (dayKey(at, timeZone) === dayKey(today, timeZone)) {
         const hour = Number(at.toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone }));
@@ -150,7 +150,7 @@ export const dateWords = (iso: string | number): string =>
  * reason follows only for an `admin:user:ban` holder (`canSeeReason`); the server sends it to no one else.
  */
 export function liftedBanWords(ban: PriorBanView, canSeeReason: boolean): string {
-    const lifted = `Banned here before, lifted ${dateWords(ban.liftedAt)}${ban.liftReason ? `, ${ban.liftReason}` : ''}`;
+    const lifted = `Previously banned, lifted ${dateWords(ban.liftedAt)}${ban.liftReason ? `, ${ban.liftReason}` : ''}`;
     return canSeeReason && ban.reason ? `${lifted}. The ban's reason: ${ban.reason}` : lifted;
 }
 
@@ -159,22 +159,22 @@ export function liftedBanWords(ban: PriorBanView, canSeeReason: boolean): string
  * yet takes none now; otherwise the seats the org has left, from its member count and limit, or "no limit".
  */
 export function capacityWords(opts: { internal: boolean; hasAccount: boolean; count: number | null | undefined; limit: number | null | undefined }): string {
-    if (opts.internal) return "They're already a member, so no member seat is taken.";
-    if (!opts.hasAccount) return 'They have no account here yet, so no member seat is taken now.';
-    if (typeof opts.limit !== 'number' || opts.limit <= 0) return 'They take a member seat. Your organisation has no member limit.';
-    if (typeof opts.count !== 'number') return `They take a member seat. Your limit is ${opts.limit.toLocaleString('en-GB')}; the count couldn't be read, so it is checked when you accept.`;
+    if (opts.internal) return "Already a member. Uses no member seat.";
+    if (!opts.hasAccount) return 'No account in this org. Uses no member seat yet.';
+    if (typeof opts.limit !== 'number' || opts.limit <= 0) return 'Uses a member seat. No member limit.';
+    if (typeof opts.count !== 'number') return `Uses a member seat. Limit ${opts.limit.toLocaleString('en-GB')}; current count unavailable.`;
     const spare = Math.max(0, opts.limit - opts.count);
     const used = `${opts.count.toLocaleString('en-GB')} of ${opts.limit.toLocaleString('en-GB')} seats used`;
     return spare === 0
-        ? `You have no spare member seats (${used}). Accepting them is refused until one frees up.`
+        ? `No free member seats (${used}). Free one to accept.`
         : `They take one of your ${spare.toLocaleString('en-GB')} spare member ${spare === 1 ? 'seat' : 'seats'} (${used}).`;
 }
 
 /** The Decline dialog's cooldown line, said before the click: the date they may apply again, or why it isn't known yet. */
 export function cooldownWords(days: number | null, now: number): string {
-    if (days === null) return "The organisation's cooldown sets when they may apply again. The date is shown once you decline.";
-    if (days === 0) return 'They may apply again whenever they like.';
-    return `They may apply again from ${dateWords(now + days * 86_400_000)}.`;
+    if (days === null) return "They can apply again after the org's cooldown.";
+    if (days === 0) return 'They can apply again at any time.';
+    return `They can apply again from ${dateWords(now + days * 86_400_000)}.`;
 }
 
 /** The header's facts, from the read the page draws; a floor while more rows exist. */

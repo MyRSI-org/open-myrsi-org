@@ -26,7 +26,7 @@ export interface AppointDialogProps {
 }
 
 const SHOWN = 20;
-const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "That didn't go through. Try again.");
+const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "Not saved. Try again.");
 
 export default function AppointDialog({ office, holderIds, onClose, onDone }: AppointDialogProps) {
     const { rpcAction } = useData();
@@ -71,7 +71,7 @@ export default function AppointDialog({ office, holderIds, onClose, onDone }: Ap
             title={`Appoint to ${office.name}`}
             dirty={picked !== null}
             confirmDiscard={discardQuestion}
-            consequence="They take the seat now. The record names you as the one who appointed them."
+            consequence="Effective immediately. Recorded under your name."
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
@@ -95,8 +95,8 @@ export default function AppointDialog({ office, holderIds, onClose, onDone }: Ap
                 {shown.length === 0 ? (
                     <p className="py-3 text-[13px] text-mute" data-testid="appoint-none">
                         {needle
-                            ? mayBeCut ? 'Nobody listed here matches that.' : 'Nobody matches that.'
-                            : mayBeCut ? 'Nobody else is listed here.' : 'There is nobody else to appoint.'}
+                            ? mayBeCut ? 'No results in this list' : 'No results'
+                            : mayBeCut ? 'No other members listed' : 'No eligible members'}
                     </p>
                 ) : (
                     <ul className="flex max-h-[min(50vh,360px)] flex-col overflow-y-auto rounded-lg border border-line" role="radiogroup" aria-label="Members">
@@ -111,10 +111,10 @@ export default function AppointDialog({ office, holderIds, onClose, onDone }: Ap
                     </ul>
                 )}
                 {matched.length > shown.length && (
-                    <p className="text-[12px] text-mute">{`Showing ${shown.length} of ${matched.length}. Type more of a name to narrow it.`}</p>
+                    <p className="text-[12px] text-mute">{`Showing ${shown.length} of ${matched.length}. Search to narrow the list.`}</p>
                 )}
                 {mayBeCut && (
-                    <p className="text-[12px] text-mute" data-testid="appoint-cut">This list may not include every member.</p>
+                    <p className="text-[12px] text-mute" data-testid="appoint-cut">List incomplete</p>
                 )}
             </div>
         </Modal>

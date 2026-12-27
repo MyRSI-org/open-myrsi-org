@@ -9,10 +9,9 @@ import { judgmentTitle } from './justiceModel';
 
 /**
  * Appeal: the judgment record's verb for whoever may, inside the 14-day window (the record hides it after). A kit Modal:
- * the window, the grounds (written for the new bench and the other side), and Lodge the appeal through
- * `gov:appeal_judgment`. The writer decides again every time, and every refusal comes back in its words with the dialog
- * left open: NO_BENCH ("... The judgment stands."), the window shut, already appealed, not yours to appeal. The appeal's
- * case then opens.
+ * the window, the grounds (written for the new bench and the other side), and Lodge appeal through `gov:appeal_judgment`.
+ * The writer decides again every time, and every refusal comes back in its words with the dialog left open: NO_BENCH ("...
+ * The judgment stands."), the window shut, already appealed, not yours to appeal. The appeal's case then opens.
  */
 
 export interface AppealDialogProps {
@@ -23,7 +22,7 @@ export interface AppealDialogProps {
     onLodged: (caseId: string) => void;
 }
 
-const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "The appeal wasn't lodged. Try again.");
+const messageOf = (err: unknown): string => (err instanceof Error && err.message ? err.message : "Appeal not lodged. Try again.");
 
 export default function AppealDialog({ judgment, nowMs, onClose, onLodged }: AppealDialogProps) {
     const fmt = useFormatDate();
@@ -42,7 +41,7 @@ export default function AppealDialog({ judgment, nowMs, onClose, onLodged }: App
             const res = await apiService.rpc('gov:appeal_judgment', { judgmentId: judgment.id, grounds: text });
             const opened = landAppealResult(res?.data);
             if (!opened) throw new Error('The appeal may not have been lodged. Check the judgment before appealing again.');
-            addToast(`Appeal lodged: case ${opened.ref}`, <i className="fa-solid fa-scale-balanced" />, '', { variant: 'success', description: 'A new bench is drawn and the other side is told.' });
+            addToast(`Appeal lodged: case ${opened.ref}`, <i className="fa-solid fa-scale-balanced" />, '', { variant: 'success', description: 'New bench drawn. The other party is notified.' });
             onLodged(opened.caseId);
         } catch (err) {
             setRefusal(messageOf(err));
@@ -56,15 +55,15 @@ export default function AppealDialog({ judgment, nowMs, onClose, onLodged }: App
             open
             onClose={onClose}
             title={`Appeal ${judgmentTitle(judgment.ref).toLowerCase()}`}
-            consequence="A new bench hears it, with none of the judges who sat on this one, and the other side is told."
+            consequence="Heard by a new bench with none of the original judges. The other party is notified."
             dirty={grounds.trim() !== ''}
-            confirmDiscard={() => confirm({ title: 'Discard this appeal?', message: 'What you wrote is not kept.', confirmText: 'Discard' })}
+            confirmDiscard={() => confirm({ title: 'Discard appeal?', message: 'Your text will be lost.', confirmText: 'Discard' })}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
                     <ActionButton variant="primary" type="submit" disabled={!ready} data-testid="appeal-submit">
-                        {busy ? 'Lodging' : 'Lodge the appeal'}
+                        {busy ? 'Lodging' : 'Lodge appeal'}
                     </ActionButton>
                 </>
             )}
@@ -72,9 +71,9 @@ export default function AppealDialog({ judgment, nowMs, onClose, onLodged }: App
         >
             <div className="flex flex-col gap-4">
                 <p className="text-[13px] text-ink-2" data-testid="appeal-window">
-                    {`You can appeal until ${fmt.date(judgment.appealDueAt)} · ${appealLeftWords(judgment.appealDueAt, nowMs)}. A judgment is appealed once.`}
+                    {`You can appeal until ${fmt.date(judgment.appealDueAt)} · ${appealLeftWords(judgment.appealDueAt, nowMs)}. One appeal per judgment.`}
                 </p>
-                <Field label="Your grounds" required hint={`Say why the judgment is wrong, in up to ${ALLEGATION_MAX} characters. The new bench and the other side read it as written.`}>
+                <Field label="Grounds" required hint={`Up to ${ALLEGATION_MAX} characters. Shown to the new bench and the other party.`}>
                     <TextArea
                         value={grounds}
                         onChange={(e) => setGrounds(e.target.value)}

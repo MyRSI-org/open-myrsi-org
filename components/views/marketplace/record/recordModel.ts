@@ -15,7 +15,7 @@ export type RecordSubject = 'mine' | 'org';
  * contract they stand on. Never a member id: a member of another org travels as the guest label only.
  */
 export type TraderOf = { listingId: string } | { contractId: string };
-export const SUBJECT_WORDS: Readonly<Record<RecordSubject, string>> = Object.freeze({ mine: 'Mine', org: "The org's" });
+export const SUBJECT_WORDS: Readonly<Record<RecordSubject, string>> = Object.freeze({ mine: 'Mine', org: 'Org' });
 
 /** The one trader asked for: the viewer as a member, or our org. Never both in one ask. */
 export function recordQuery(subject: RecordSubject, viewer: { id: number | null; organizationId: string | null }): Record<string, unknown> | null {
@@ -40,13 +40,13 @@ export function landMyListings(raw: unknown): MyListingsView | null {
 }
 
 /** "31 rated contracts", "1 rated contract", "Not rated yet". */
-export const ratedWords = (n: number): string => (n === 0 ? 'Not rated yet' : `${n.toLocaleString('en-GB')} rated contract${n === 1 ? '' : 's'}`);
+export const ratedWords = (n: number): string => (n === 0 ? 'No ratings' : `${n.toLocaleString('en-GB')} rated contract${n === 1 ? '' : 's'}`);
 
 /** Who rated, as far as the read says it: a member of ours (MemberChip), "A member" to our Client, else the side they stood on. */
 export function raterWords(r: TraderRating): { memberId: number } | { words: string } {
     if (typeof r.raterMemberId === 'number') return { memberId: r.raterMemberId };
-    if (r.raterIsMember === true) return { words: 'A member' };
-    return { words: r.raterSide === 'seller' ? 'A seller' : 'A buyer' };
+    if (r.raterIsMember === true) return { words: 'Member' };
+    return { words: r.raterSide === 'seller' ? 'Seller' : 'Buyer' };
 }
 
 export const stars = (n: number): string => `${'★'.repeat(Math.max(0, Math.min(5, n)))}${'☆'.repeat(Math.max(0, 5 - Math.max(0, Math.min(5, n))))}`;
@@ -55,9 +55,9 @@ export const stars = (n: number): string => `${'★'.repeat(Math.max(0, Math.min
 
 /** The outcome words of a report the viewer filed (my_reports). */
 export const REPORT_OUTCOME_WORDS: Readonly<Record<string, string>> = Object.freeze({
-    waiting: 'Waiting', under_review: 'Under review', with_the_platform: 'Passed on', left_up: 'Left up', acted_on: 'Acted on',
+    waiting: 'Open', under_review: 'Under review', with_the_platform: 'With MyRSI', left_up: 'No action', acted_on: 'Action taken',
 });
-export const reportOutcomeWord = (o: string): string => REPORT_OUTCOME_WORDS[o] ?? 'Waiting';
+export const reportOutcomeWord = (o: string): string => REPORT_OUTCOME_WORDS[o] ?? 'Open';
 
 /** One of the viewer's reports as my_reports answers it (lib/db/marketplace/moderation.ts MyReport). */
 export interface MyReportRow {

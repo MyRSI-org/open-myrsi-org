@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 //   - a visibility read that fails, or a cap reached, makes the answer partial, never a confident empty;
 //   - a comma, a parenthesis, %, _, a backslash or a quote cannot change the filter;
 //   - past 80 characters, or with a control character, the search is refused in words, never cut;
-//   - "Export this view" takes the search, and the file is exactly the rows the screen found;
+//   - "Export view" takes the search, and the file is exactly the rows the screen found;
 //   - a member is named only while a live member of this org (never departed, never another org's).
 // =============================================================================
 
@@ -364,7 +364,7 @@ describe('the bound and the alphabet: refused in words, never cut', () => {
     });
 });
 
-describe('"Export this view" takes the search', () => {
+describe('"Export view" takes the search', () => {
     beforeEach(() => {
         h.db = world([
             plain(31, 30, 'XYZ-1'), plain(32, 32, 'XYZ-2'),

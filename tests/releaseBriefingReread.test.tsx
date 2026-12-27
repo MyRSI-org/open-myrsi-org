@@ -13,7 +13,7 @@ const FMT = vi.hoisted(() => ({ fmt: Object.assign((iso?: string | null) => Stri
 //      the release's h2; read through refreshReleaseBriefing() when the changelog opens; every row (no cap), the
 //      first five drawn and "Show all N" opening the rest in place, every row drawn when the card's See all or fold
 //      row or the band's link lands on it; the card's own row renderer and gated links; seen or not; absent when
-//      there is nothing; "Couldn't load what changed for you." + Try again on a failed read with nothing to show;
+//      there is nothing; "Couldn't load what changed for you" + Try again on a failed read with nothing to show;
 //      nothing at all — not even the read — for a Client.
 //   2. the release band's "See what changed for you" (components/ui/PlatformNoticeSlot.tsx): only
 //      while this tab holds a briefing with rows (before the ack and after it), never for a Client;
@@ -177,7 +177,7 @@ describe('the changelog\'s "What changed for you"', () => {
         await flush();
         // The kit's failed read (role status), its words and Try again as before.
         const alert = within(section() as HTMLElement).getByRole('status');
-        expect(alert).toHaveTextContent("Couldn't load what changed for you.");
+        expect(alert).toHaveTextContent("Couldn't load what changed for you");
         expect(within(section() as HTMLElement).getByRole('heading', { level: 3 })).toHaveTextContent(/^What changed for you in v\d+\.\d+$/);
         fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
         await flush();
@@ -210,7 +210,7 @@ describe('the release band\'s way in', () => {
         startsAt: null, endsAt: null, policyPath: null, updatedAt: '2026-10-04T10:00:00Z',
     });
     const NOW = Date.parse('2026-10-04T12:00:00Z');
-    const opener = () => screen.queryByRole('button', { name: /See what changed for you/ });
+    const opener = () => screen.queryByRole('button', { name: /View changes/ });
 
     it('with a briefing to read: "See what changed for you" opens the changelog, and acknowledges nothing', () => {
         h.platformNotices = [release()];

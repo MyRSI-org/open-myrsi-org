@@ -502,14 +502,13 @@ describe('holds', () => {
 // -----------------------------------------------------------------------------
 // The submitter is not owed their own submission
 // -----------------------------------------------------------------------------
-// 29b: an action is owed by a DIFFERENT person. Self-approval is refused on every
-// one of these queues, so a submitter who ALSO holds the approver permission must
-// not see "N people can do this · nobody has" for their own entry in Needs you.
-// The four permission-audience creates carry `excludeUserIds: [submitter]`, which
-// the push wrapper lifts into notify() and notify() applies AFTER audience
-// resolution. Their audiences are explicit id lists the db helper already builds
-// without the actor (getCraftNotifyIds drops the requester; a banned member is no
-// reviewer).
+// 29b: an action is owed by a DIFFERENT person. Self-approval is refused on every one
+// of these queues, so a submitter who ALSO holds the approver permission must not see
+// "N people can do this · nobody has" for their own entry in Action required. The
+// four permission-audience creates carry `excludeUserIds: [submitter]`, which the
+// push wrapper lifts into notify() and notify() applies AFTER audience resolution.
+// Their audiences are explicit id lists the db helper already builds without the
+// actor (getCraftNotifyIds drops the requester; a banned member is no reviewer).
 describe('the submitting actor is excluded from the group action audience', () => {
     it.each([
         ['finance:submit_deposit', () => act(financesActions, 'finance:submit_deposit')({ organizationId: ORG, userId: SUBMITTER, accountId: 1, amount: 1, memo: 'm' })],

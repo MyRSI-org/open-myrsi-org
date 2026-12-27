@@ -63,7 +63,7 @@ describe('the three answers, before go-live', () => {
     it('none given: none checked; each answer is one set_intent, then the operation is read again', async () => {
         const op = lantern({ viewer: OFF, myIntent: null });
         bar(op);
-        expect(screen.getByRole('group', { name: 'Coming?' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'RSVP' })).toBeInTheDocument();
         for (const name of ["I'm in", 'Maybe', "Can't"]) expect(answer(name)).toHaveAttribute('aria-pressed', 'false');
         fireEvent.click(answer('Maybe'));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: op.id, intent: 'maybe' }));
@@ -89,7 +89,7 @@ describe('the three answers, before go-live', () => {
         const op = lantern({ viewer: OFF });
         bar(op);
         for (const name of ["I'm in", 'Maybe', "Can't"]) expect(answer(name)).toHaveAttribute('aria-pressed', 'false');
-        expect(screen.getByTestId('intent-unread')).toHaveTextContent("Couldn't read your answer.");
+        expect(screen.getByTestId('intent-unread')).toHaveTextContent("Couldn't load your RSVP");
         fireEvent.click(answer("I'm in"));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: op.id, intent: 'in' }));
     });
@@ -99,7 +99,7 @@ describe('the three answers, before go-live', () => {
         h.confirm.mockImplementation(async () => false);
         bar(op, 2);
         fireEvent.click(answer("Can't"));
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Give up your seat?', message: 'Vanduul-Bait · Seat 1 · Pilot opens for someone else.' })));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Give up your seat?', message: 'Vanduul-Bait · Seat 1 · Pilot becomes available to others.' })));
         expect(h.rpc).not.toHaveBeenCalled();
         h.confirm.mockImplementation(async () => true);
         fireEvent.click(answer('Maybe'));
@@ -110,7 +110,7 @@ describe('the three answers, before go-live', () => {
         h.rpc.mockRejectedValueOnce(new Error(INTENT_WORDS.full));
         bar(lantern({ viewer: OFF, myIntent: null }));
         fireEvent.click(answer("I'm in"));
-        expect(await screen.findByTestId('intent-refusal')).toHaveTextContent('This operation has no room left.');
+        expect(await screen.findByTestId('intent-refusal')).toHaveTextContent('This operation is full.');
     });
 
     it('the role leaving its box saves at once; a refusal keeps it open with the server\'s words, and Done waits', async () => {
@@ -119,7 +119,7 @@ describe('the three answers, before go-live', () => {
         bar(op, 10);
         fireEvent.click(screen.getByTestId('intent-role'));
         const form = screen.getByTestId('intent-role-form');
-        const box = within(form).getByLabelText("Role I'd like");
+        const box = within(form).getByLabelText("Preferred role");
         fireEvent.change(box, { target: { value: 'Pilot' } });
         fireEvent.blur(box);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: op.id, intent: 'in', role: 'Pilot' }), { timeout: 300 });
@@ -134,7 +134,7 @@ describe('the three answers, before go-live', () => {
         h.rpc.mockImplementationOnce(() => new Promise((res) => { landRole = () => res({ intent: 'in' }); }));
         bar(op, 10);
         fireEvent.click(screen.getByTestId('intent-role'));
-        const box = within(screen.getByTestId('intent-role-form')).getByLabelText("Role I'd like");
+        const box = within(screen.getByTestId('intent-role-form')).getByLabelText("Preferred role");
         fireEvent.change(box, { target: { value: 'Pilot' } });
         fireEvent.blur(box);
         fireEvent.click(answer('Maybe'));
@@ -149,7 +149,7 @@ describe('the three answers, before go-live', () => {
         const op = lantern({ viewer: ON, participants: [participant(1), participant(10, { roleRequested: '' })] });
         bar(op, 10);
         fireEvent.click(screen.getByTestId('intent-role'));
-        fireEvent.change(within(screen.getByTestId('intent-role-form')).getByLabelText("Role I'd like"), { target: { value: 'Pilot' } });
+        fireEvent.change(within(screen.getByTestId('intent-role-form')).getByLabelText("Preferred role"), { target: { value: 'Pilot' } });
         await act(async () => { fireEvent.click(answer('Maybe')); await Promise.resolve(); await Promise.resolve(); });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(2), { timeout: 400 });
         expect(h.rpc.mock.calls.map((c) => c[1])).toEqual([
@@ -164,7 +164,7 @@ describe('the three answers, before go-live', () => {
         h.rpc.mockImplementationOnce(() => new Promise((res) => { landRole = () => res({ intent: 'in' }); }));
         bar(op, 10);
         fireEvent.click(screen.getByTestId('intent-role'));
-        const box = within(screen.getByTestId('intent-role-form')).getByLabelText("Role I'd like");
+        const box = within(screen.getByTestId('intent-role-form')).getByLabelText("Preferred role");
         fireEvent.change(box, { target: { value: 'Pilot' } });
         fireEvent.blur(box); // the role's write is out
         fireEvent.change(box, { target: { value: 'Pilot lead' } });
@@ -187,7 +187,7 @@ describe('the three answers, before go-live', () => {
         fireEvent.click(screen.getByTestId('intent-role'));
         const form = screen.getByTestId('intent-role-form');
         expect(within(form).queryByRole('button', { name: 'Save' })).toBeNull();
-        fireEvent.change(within(form).getByLabelText("Role I'd like"), { target: { value: '  Medic ' } });
+        fireEvent.change(within(form).getByLabelText("Preferred role"), { target: { value: '  Medic ' } });
         // It saves on the pause, with no Save button; Done closes it, showing the role as saved.
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: op.id, intent: 'in', role: 'Medic' }), { timeout: timeBudget(2000) });
         await waitFor(() => expect(within(form).getByRole('status')).toHaveTextContent('Saved'));
@@ -252,7 +252,7 @@ describe('the answer paints, then settles', () => {
         render(shown(at({ myIntent: 'maybe' })));
         await act(async () => { fireEvent.click(answer("I'm in")); });
         expect(pressed()).toEqual(['Maybe']);
-        expect(screen.getByTestId('intent-refusal')).toHaveTextContent('This operation has no room left.');
+        expect(screen.getByTestId('intent-refusal')).toHaveTextContent('This operation is full.');
     });
 });
 
@@ -282,7 +282,7 @@ describe('while live', () => {
     it('on the roster without a seat: "No seat", and Take a seat opens Admin & Logistics', () => {
         const { onGoTo } = bar(thresher({ viewer: ON }), 10);
         expect(screen.getByTestId('intent-seat')).toHaveTextContent('No seat');
-        fireEvent.click(screen.getByRole('button', { name: 'Take a seat' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Claim seat' }));
         expect(onGoTo).toHaveBeenCalledWith('admin');
     });
 });

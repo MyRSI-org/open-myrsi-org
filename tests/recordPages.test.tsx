@@ -110,7 +110,7 @@ describe('CursorPager', () => {
 
     it('says when the server could not tell if more follow, never One page', () => {
         render(<CursorPager pages={pages({ unsure: true })} noun="things" label="Things pages" />);
-        expect(nav()).toHaveTextContent('Could not tell if there are more');
+        expect(nav()).toHaveTextContent('Unknown if there are more');
         expect(nav()).not.toHaveTextContent('One page');
     });
 

@@ -418,7 +418,7 @@ describe('measured and left as they are: the words on a hue\'s fill or wash read
     });
     it('the uplift notice: its rows on the ground body, the lead on accent-soft and owed work on warn/8', () => {
         const html = renderToStaticMarkup(React.createElement(UpliftNotice, {
-            version: '16.0', lead: 'Two things changed.', onDismiss: () => undefined, onChangelog: () => undefined,
+            version: '16.0', onDismiss: () => undefined, onChangelog: () => undefined,
             items: [
                 { key: 'a', tag: 'Duty', icon: 'fa-clock', title: 'Your shifts moved', body: 'They are on the week now.' },
                 { key: 'b', tag: 'Notices', icon: 'fa-bell', title: 'A vote is owed', body: 'It waits on you.', alsoInNotices: true },

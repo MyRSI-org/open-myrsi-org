@@ -108,7 +108,7 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
             onDone(ban, target);
         } catch (e) {
             // The peer rule, the last-lifter rule, a self-ban: the server's own sentence.
-            setRefused(refusalWords(e, 'The ban was not placed. Try again.'));
+            setRefused(refusalWords(e, 'Ban not placed. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -127,9 +127,9 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
             <div className="px-4 sm:px-5 pt-4 pb-5 flex flex-col gap-4">
                 {/* 1i: the who sits over a rule, apart from what follows. */}
                 <div className="-mx-4 sm:-mx-5 px-4 sm:px-5 pb-3.5 border-b border-line-2">
-                    <MonoLabel as="p" size="xs" tone="risk" weight="bold">Issue a ban</MonoLabel>
+                    <MonoLabel as="p" size="xs" tone="risk" weight="bold">Issue ban</MonoLabel>
                     <h2 id={`${id}-title`} className="mt-1 text-[16px] font-semibold text-ink">
-                        {target ? <>{target.name}{target.rsiHandle && <span className="text-mute font-normal">{` · ${target.rsiHandle}`}</span>}</> : 'Who are you banning?'}
+                        {target ? <>{target.name}{target.rsiHandle && <span className="text-mute font-normal">{` · ${target.rsiHandle}`}</span>}</> : 'Member'}
                     </h2>
                 </div>
 
@@ -158,7 +158,7 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
                             </ul>
                         )}
                         {rosterUnread(rosterState, allUsers.length) ? <MemberPickEmpty testId="ban-unread" /> : query.trim() !== '' && matches.length === 0 && !picked && (
-                            <p className="text-[12.5px] text-mute">Nobody by that name who can be banned.</p>
+                            <p className="text-[12.5px] text-mute">No results</p>
                         )}
                     </div>
                 )}
@@ -167,11 +167,11 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
                     <>
                         {sanctionId ? (
                             <p className="rounded-[11px] border border-line bg-well/50 px-4 py-3 text-[12.5px] leading-[1.5] text-ink-2" data-testid="ban-carries-removal">
-                                Carries out the recommended removal, so it is permanent: only a permanent ban removes someone.
+                                Permanent, as it carries out a recommended removal.
                             </p>
                         ) : (
                         <div>
-                            <MonoLabel as="p" id={`${id}-len`} size="xs" tone="faint">How long</MonoLabel>
+                            <MonoLabel as="p" id={`${id}-len`} size="xs" tone="faint">Duration</MonoLabel>
                             <div role="radiogroup" aria-labelledby={`${id}-len`} className="mt-2 flex flex-wrap gap-1 max-md:gap-1.5">
                                 {BAN_LENGTHS.map((l) => (
                                     <button
@@ -200,31 +200,31 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
                                 aria-describedby={`${id}-reason-hint`}
                             />
                             <p id={`${id}-reason-hint`} className="text-[12px] leading-[1.5] text-mute">
-                                They see this when they try to sign in.
+                                Shown when they try to sign in.
                             </p>
                         </div>
 
-                        <Banner tone="risk" variant="boxed" data-testid="ban-consequences" role={undefined} title="What happens the moment you confirm">
+                        <Banner tone="risk" variant="boxed" data-testid="ban-consequences" role={undefined} title="On confirm">
                             <ul className="mt-1 flex flex-col gap-2 text-ink-2">
-                                <li className="flex gap-2.5"><i className="fa-solid fa-lock mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />They&apos;re locked out at once.</li>
-                                <li className="flex gap-2.5"><i className="fa-solid fa-folder-open mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />Their record stays as it is.</li>
-                                <li className="flex gap-2.5"><i className="fa-solid fa-scale-balanced mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />They can appeal once.</li>
+                                <li className="flex gap-2.5"><i className="fa-solid fa-lock mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />Locked out immediately.</li>
+                                <li className="flex gap-2.5"><i className="fa-solid fa-folder-open mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />Record is kept.</li>
+                                <li className="flex gap-2.5"><i className="fa-solid fa-scale-balanced mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />One appeal allowed.</li>
                                 {length.hours === null && (
-                                    <li className="flex gap-2.5"><i className="fa-solid fa-landmark mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />A permanent ban ends any government seat they hold.</li>
+                                    <li className="flex gap-2.5"><i className="fa-solid fa-landmark mt-[3px] w-3.5 text-center text-[11px] text-risk" aria-hidden="true" />Any government seat is vacated.</li>
                                 )}
                             </ul>
                         </Banner>
 
                         {/* The server's two refusals, said before the button rather than discovered after it. */}
                         <ul className="flex flex-col gap-1 text-[12px] leading-[1.5] text-mute" data-testid="ban-rules">
-                            <li>Members who can manage bans can&apos;t be banned. Take that permission away first.</li>
-                            <li>A ban that would leave nobody able to lift bans is refused.</li>
+                            <li>Members who can manage bans can&apos;t be banned. Remove that permission first.</li>
+                            <li>At least one member must remain able to lift bans.</li>
                         </ul>
 
                         <TypedPhraseField
                             id={`${id}-confirm`}
                             state={phrase}
-                            label={target.rsiHandle.trim() ? 'Type the handle to confirm' : 'Type their name to confirm'}
+                            label={target.rsiHandle.trim() ? 'Type the handle to confirm' : 'Type the name to confirm'}
                             mark
                         />
 
@@ -242,7 +242,6 @@ export default function BanPanel({ target: given, bannedIds, onDone, onCancel, s
                             </ActionButton>
                             <ActionButton variant="ghost" className="min-h-11" onClick={onCancel}>Cancel</ActionButton>
                         </div>
-                        <p className="text-[12px] text-mute">MyRSI records this with your name.</p>
                     </>
                 )}
                 {!target && (

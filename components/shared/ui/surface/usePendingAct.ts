@@ -57,7 +57,7 @@ interface Overlay<P> { paint: P; settled: boolean }
  * reads again and returns the server's words for the row (`refusalWords`). One act at a time per key: a second waits for the
  * first.
  */
-export function usePendingAct<P>({ slice, send, fetchDataSubset, fallback = "That didn't go through. Try again.", settlesOn = 'slice' }: PendingActOptions): PendingAct<P> {
+export function usePendingAct<P>({ slice, send, fetchDataSubset, fallback = 'Not saved. Try again.', settlesOn = 'slice' }: PendingActOptions): PendingAct<P> {
     const [overlay, setOverlay] = useState<ReadonlyMap<string, Overlay<P>>>(() => new Map());
     const [refusals, setRefusals] = useState<ReadonlyMap<string, string>>(() => new Map());
     const [seenSlice, setSeenSlice] = useState(slice);

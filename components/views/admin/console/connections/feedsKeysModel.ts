@@ -26,7 +26,7 @@ export function landAlliance(raw: unknown): CredentialAlliance | null {
 
 /** The provenance chip's words: the partner by name, or a partner that has left. */
 export function allianceWords(a: CredentialAlliance): string {
-    return `Alliance · ${a.partnerName ?? 'a partner that left'}`;
+    return `Alliance · ${a.partnerName ?? 'former partner'}`;
 }
 
 /** How a feed's state reads on its row: the scheduled pull's last record, or what is known without one. */
@@ -38,18 +38,18 @@ export interface FeedPullState { word: string; tone: FeedPullTone }
  * whose outcome is not one of the three is said as not known, never as a good pull. With no record, the time anything last
  * came in, or that nothing has been pulled yet. A held pull is recorded as failed (035's CHECK).
  */
-export function feedPullState(feed: Pick<IntelFeedRow, 'lastPullAt' | 'lastPullOutcome' | 'lastSyncedAt'>, rel: (iso: string) => string): FeedPullState {
+export function feedPullState(feed: Pick<IntelFeedRow, 'lastPullAt' | 'lastPullOutcome' | 'lastSyncedAt'>, rel: (iso: string) => string, came: 'Pulled' | 'Received' = 'Pulled'): FeedPullState {
     if (typeof feed.lastPullAt === 'string' && feed.lastPullAt !== '') {
         const at = rel(feed.lastPullAt);
         switch (feed.lastPullOutcome) {
-            case 'ok': return { word: `Pulled ${at}`, tone: 'ok' };
+            case 'ok': return { word: `${came} ${at}`, tone: 'ok' };
             case 'refused': return { word: `Refused by the partner ${at}`, tone: 'warn' };
             case 'failed': return { word: `Failed ${at}`, tone: 'risk' };
-            default: return { word: `Pulled ${at}, outcome not known`, tone: 'warn' };
+            default: return { word: `${came} ${at}, result unknown`, tone: 'warn' };
         }
     }
-    if (typeof feed.lastSyncedAt === 'string' && feed.lastSyncedAt !== '') return { word: `Pulled ${rel(feed.lastSyncedAt)}`, tone: 'mute' };
-    return { word: 'Not pulled yet', tone: 'mute' };
+    if (typeof feed.lastSyncedAt === 'string' && feed.lastSyncedAt !== '') return { word: `${came} ${rel(feed.lastSyncedAt)}`, tone: 'mute' };
+    return { word: came === 'Received' ? 'Never received' : 'Never pulled', tone: 'mute' };
 }
 
 /** `api:list_keys` in its shape (id, label, two dates, the fingerprint, the alliance), or null. Anything else on a row is dropped here. */

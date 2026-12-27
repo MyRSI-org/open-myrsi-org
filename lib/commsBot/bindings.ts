@@ -35,7 +35,7 @@ const log = baseLog.child({ module: 'lib.commsBot.bindings' });
 export const BINDING_WORDS = {
     taken: (net: string): string => `That channel already carries ${net}.`,
     notOurs: 'That channel isn\'t in your Discord server.',
-    unread: 'MyRSI couldn\'t read your Discord server just now. Try again.',
+    unread: "MyRSI couldn't load your Discord server just now. Try again.",
     noBot: 'Connect a Discord bot in Connections first.',
     voiceOnly: 'Pick a voice channel for a Discord voice net.',
     textOnly: 'Pick a text channel for a Discord text net.',

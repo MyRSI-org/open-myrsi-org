@@ -94,7 +94,7 @@ describe('the fyi: once per claim, to the authors of courses that require the pa
         expect(fyis()).toHaveLength(1);
         expect(fyis()[0]).toMatchObject({
             organizationId: org, to: { users: [U.high, U.owner, AUTHOR_B] }, kind: 'fyi', category: 'work', source: 'wiki_page', sourceId: P.open,
-            type: WIKI_READING_FLAGGED_TYPE, title: WIKI_READING_FLAGGED_WORDS.title, body: 'A wiki page one of your courses requires was flagged out of date.',
+            type: WIKI_READING_FLAGGED_TYPE, title: WIKI_READING_FLAGGED_WORDS.title, body: 'A wiki page required by one of your courses was flagged out of date.',
             link: `?view=wiki&page=${P.open}`,
         });
         const words = JSON.stringify(fyis()[0]);

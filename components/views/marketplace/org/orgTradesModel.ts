@@ -16,9 +16,9 @@ import { REOPENABLE } from '../listings/listingModel';
 export const ORG_TRADES_SIZES: readonly number[] = Object.freeze([25, 50]);
 
 export const BAND_WORDS: Readonly<Record<OrgTradesBand, { title: string; noun: string; nounOne: string; order: string }>> = Object.freeze({
-    offers: { title: 'Offers waiting', noun: 'offers', nounOne: 'offer', order: 'Oldest first' },
-    in_flight: { title: 'Contracts in flight', noun: 'contracts', nounOne: 'contract', order: 'Newest first' },
-    listings: { title: "The org's listings", noun: 'listings', nounOne: 'listing', order: 'Newest first' },
+    offers: { title: 'Open offers', noun: 'offers', nounOne: 'offer', order: 'Oldest first' },
+    in_flight: { title: 'Active contracts', noun: 'contracts', nounOne: 'contract', order: 'Newest first' },
+    listings: { title: 'Org listings', noun: 'listings', nounOne: 'listing', order: 'Newest first' },
 });
 
 export type OrgTradesCounts = MarketplaceBlock<{ listings: number; offers: number; inFlight: number }>;
@@ -68,29 +68,29 @@ export function daysWaiting(proposedAt: string, now: number): number {
 /** "Waited 3d", in the module's span words; nothing said for a date that could not be read. */
 export function waitedWords(proposedAt: string, now: number): string | null {
     const t = Date.parse(proposedAt);
-    return Number.isNaN(t) ? null : `Waited ${spanWords(now - t)}`;
+    return Number.isNaN(t) ? null : `${spanWords(now - t)}`;
 }
 
 /** Whom an offer waits on: us (ours to answer) or them (ours, made to them); unrecorded is said as no side at all. */
-export const WAITING_ON_WORDS: Readonly<Record<'us' | 'them', string>> = Object.freeze({ us: 'On us to answer', them: 'On them to answer' });
+export const WAITING_ON_WORDS: Readonly<Record<'us' | 'them', string>> = Object.freeze({ us: 'Our answer', them: 'Their answer' });
 export const waitingOnWords = (o: Pick<OrgOffer, 'waitingOn'>): string | null => (o.waitingOn ? WAITING_ON_WORDS[o.waitingOn] : null);
 
 /** What accepting an offer would claim on its listing: the quantity, or that it claims no counted stock. */
 export function blocksWords(o: Pick<OrgOffer, 'blocks' | 'kind'>): string {
-    if (o.blocks.quantity !== null) return `Claims ${count(o.blocks.quantity)} if accepted`;
-    return o.kind === 'service' ? 'A service, no stock claimed' : 'No quantity named';
+    if (o.blocks.quantity !== null) return `${count(o.blocks.quantity)} on acceptance`;
+    return o.kind === 'service' ? 'None (service)' : 'Quantity not set';
 }
 
 /** "Oldest waiting 3d" for the offers queue, from the oldest offer the read gave (oldest first); null when none was read. */
 export function oldestWords(oldestProposedAt: string | null, now: number): string | null {
     if (oldestProposedAt === null) return null;
     const t = Date.parse(oldestProposedAt);
-    return Number.isNaN(t) ? null : `Oldest waiting ${spanWords(now - t)}`;
+    return Number.isNaN(t) ? null : `Oldest: ${spanWords(now - t)}`;
 }
 
 /** What an org listing still offers: "120 of 480", or why there is no figure. */
 export function remainingWords(l: Pick<OrgListingRow, 'quantity' | 'remaining' | 'kind'>): string {
-    if (l.quantity === null) return l.kind === 'service' ? 'Not counted' : 'Not stated';
+    if (l.quantity === null) return l.kind === 'service' ? 'Not counted' : 'Not set';
     return `${count(l.remaining ?? 0)} of ${count(l.quantity)}`;
 }
 
@@ -104,7 +104,7 @@ export function rowSaleActs(r: Pick<OrgListingRow, 'status' | 'takenDown'>, orgS
 
 /** Where an org listing stands: taken down and under review first (a moderator's), then its own status. */
 export function listingStateOf(l: Pick<OrgListingRow, 'status' | 'hidden' | 'takenDown'>): { word: string; tone: StateTone } {
-    if (l.takenDown) return { word: 'Taken down', tone: 'risk' };
+    if (l.takenDown) return { word: 'Removed', tone: 'risk' };
     if (l.hidden) return { word: 'Under review', tone: 'warn' };
     switch (l.status) {
         case 'active': return { word: 'On sale', tone: 'ok' };
@@ -112,6 +112,6 @@ export function listingStateOf(l: Pick<OrgListingRow, 'status' | 'hidden' | 'tak
         case 'paused': return { word: 'Paused', tone: 'warn' };
         case 'expired': return { word: 'Expired', tone: 'mute' };
         case 'closed': return { word: 'Closed', tone: 'mute' };
-        default: return { word: 'Not on sale', tone: 'mute' };
+        default: return { word: 'Off sale', tone: 'mute' };
     }
 }

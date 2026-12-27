@@ -58,7 +58,7 @@ function answerFor(p: { scope: WeekAnswer['scope']; kinds: WeekKind[]; also?: st
         groups: p.kinds.filter((k) => k === 'operation' || k === 'government').map((kind) => ({
             kind, state: 'server' as const, more: false,
             rows: kind === 'operation'
-                ? [{ kind, id: OP, title: 'Op Rusted Crown', sub: 'Your seat', at: '2026-11-25T10:00:00.000Z', endsAt: null, link: `?view=operation-detail&operation=${OP}`, mine: true }]
+                ? [{ kind, id: OP, title: 'Op Rusted Crown', sub: 'Seat', at: '2026-11-25T10:00:00.000Z', endsAt: null, link: `?view=operation-detail&operation=${OP}`, mine: true }]
                 : [{ kind, id: 'bill:7:voting_closes', title: 'Voting closes', sub: 'Salvage levy', at: '2026-11-25T13:59:00.000Z', endsAt: null, link: '?view=government&page=bills&bill=7', mine: true }],
         })),
     };
@@ -84,7 +84,7 @@ describe('the week is read-only', () => {
     it('pressing every control on the page calls week:read alone and nothing else on the API', async () => {
         const { rerender } = render(<WeekView />);
         await screen.findByText('Op Rusted Crown');
-        await screen.findByText("Part of the week couldn't be read.");
+        await screen.findByText("Couldn't load part of the week");
         // The owed tags are words on the rows, never controls.
         expect(screen.getByText('Answer').closest('button')?.getAttribute('data-week-link')).toBe('');
         expect(screen.getByText('Vote').tagName).not.toBe('BUTTON');

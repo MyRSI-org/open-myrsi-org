@@ -130,7 +130,7 @@ describe('a platform ban that could not be read', () => {
         h.platformBanThrows = true;
         h.userRow = { ...MEMBER };
         const refused = await callback().catch((e: unknown) => e as Error) as Error;
-        expect(refused.message).toBe('Unable to verify account status. Please try again.');
+        expect(refused.message).toBe('Couldn\'t check account status. Try again.');
         expect(called('signToken')).toEqual([]);
         expect(called('reactivateUser')).toEqual([]);
         expect(called('findUserByDiscordId')).toEqual([]);
@@ -280,7 +280,7 @@ describe('fail closed, but never mislabel', () => {
         h.banThrows = true;
         const err = await callback().catch((e: any) => e);
         expect(err).not.toBeInstanceOf(RenderableDenial);
-        expect(String(err.message)).toMatch(/verify account status/i);
+        expect(String(err.message)).toMatch(/check account status/i);
         expect(called('signToken')).toHaveLength(0);
     });
 });

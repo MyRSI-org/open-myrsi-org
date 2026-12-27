@@ -73,7 +73,7 @@ async function write(words: string) {
 
 /** Type `/` and read what the menu offers, then close it with Escape. */
 async function slashOffers(): Promise<SlashKey[]> {
-    lastToolbar = screen.queryByRole('toolbar', { name: 'Writing tools' }) !== null;
+    lastToolbar = screen.queryByRole('toolbar', { name: 'Formatting' }) !== null;
     await write(' /');
     const list = await screen.findByRole('listbox', { name: 'Insert' });
     const keys = within(list).getAllByRole('option').map((o) => (o.getAttribute('data-slash') ?? '') as SlashKey);
@@ -273,11 +273,11 @@ describe('every insert a menu offers survives its host\'s server profile whole',
     }
 
     for (const [profile, bad, words] of [
-        ['blog', 'http://cdn.example.org/a.png', 'Use an https:// address of a .png, .jpg, .gif, .webp or .avif image.'],
-        ['blog', 'https://cdn.example.org/a', 'Use an https:// address of a .png, .jpg, .gif, .webp or .avif image.'],
-        ['wiki', 'javascript:alert(1)', 'Use an address starting https://'],
+        ['blog', 'http://cdn.example.org/a.png', 'Enter an https:// address of a .png, .jpg, .gif, .webp or .avif image.'],
+        ['blog', 'https://cdn.example.org/a', 'Enter an https:// address of a .png, .jpg, .gif, .webp or .avif image.'],
+        ['wiki', 'javascript:alert(1)', 'Enter an address starting https://'],
         // The prompt asks for https, so an http address is refused in its words, never inserted.
-        ['wiki', 'http://cdn.example.org/a.png', 'Use an address starting https://'],
+        ['wiki', 'http://cdn.example.org/a.png', 'Enter an address starting https://'],
     ] as Array<[EditorProfile, string, string]>) {
         it(`${profile}: the image prompt refuses ${bad}, an address the save would drop, in words, and inserts nothing`, async () => {
             render(<WikiEditor profile={profile} content={{}} editable />);

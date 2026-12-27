@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 // =============================================================================
 // The onboarding path on screen. An onboarding page leads with its path: the Dial (steps ticked of the steps the reader
 // may read), the steps in the body's order with their minutes, Done on each (the member's OWN tick, `wiki:set_path_step`,
-// drawing the server's answer), the next step lit with Read it, and Mark the path complete, which needs no step ticked. A
+// drawing the server's answer), the next step lit with Read it, and Mark path complete, which needs no step ticked. A
 // step the reader may not read is no step for them: the panel never names, counts or places it; the body shows its
 // withheld link where it sits.
 // =============================================================================
@@ -63,7 +63,7 @@ function mount(path: WikiPathView, setPathStep?: WikiReaderHandlers['setPathStep
         </WikiReaderEnvContext>,
     );
 }
-const panel = () => screen.getByRole('region', { name: 'Your path' });
+const panel = () => screen.getByRole('region', { name: 'Onboarding path' });
 const dial = () => within(panel()).getByRole('img');
 const rows = () => [...panel().querySelectorAll('[data-wiki-path-step]')];
 
@@ -79,11 +79,11 @@ describe('the dial counts the steps the reader may read, and their own ticks', (
     });
 
     it('the headline says where they are and what the next step costs; the foot adds every step\'s minutes', () => {
-        expect(pathHeadline({ steps: steps([false, false, false]), complete: false })).toBe('Start with the first step. It takes 2 minutes.');
-        expect(pathHeadline({ steps: steps([true, false, false]), complete: false })).toBe('1 of 3 done. Next up takes 4 minutes.');
-        expect(pathHeadline({ steps: steps([true, true, true]), complete: false })).toBe('Every step done. Mark the path complete when you are ready.');
-        expect(pathHeadline({ steps: [...steps([true, false, false]), { id: 'x', title: 'X', template: 'plain', minutes: 1, done: true }], complete: false })).toBe('Halfway. Next up takes 4 minutes.');
-        expect(pathHeadline({ steps: [], complete: false })).toBe('There are no steps on this path for you yet.');
+        expect(pathHeadline({ steps: steps([false, false, false]), complete: false })).toBe('First step takes 2 minutes.');
+        expect(pathHeadline({ steps: steps([true, false, false]), complete: false })).toBe('1 of 3 done. Next step takes 4 minutes.');
+        expect(pathHeadline({ steps: steps([true, true, true]), complete: false })).toBe('All steps done.');
+        expect(pathHeadline({ steps: [...steps([true, false, false]), { id: 'x', title: 'X', template: 'plain', minutes: 1, done: true }], complete: false })).toBe('Halfway. Next step takes 4 minutes.');
+        expect(pathHeadline({ steps: [], complete: false })).toBe('No steps');
         expect(pathTotalWords({ steps: steps([false, false, false]), complete: false })).toBe('7 minutes, total.');
     });
 
@@ -145,7 +145,7 @@ describe('Done per step is the member\'s own tick, drawn from the server\'s answ
         const set = vi.fn(async () => { throw new Error('That step is not on this path.'); });
         mount({ steps: steps([false, false, false]), complete: false }, set);
         fireEvent.click(within(panel()).getByRole('button', { name: 'Done: Who we are' }));
-        expect((await within(panel()).findByRole('alert')).textContent).toBe("Couldn't save that: That step is not on this path.");
+        expect((await within(panel()).findByRole('alert')).textContent).toBe("Not saved: That step is not on this path.");
         expect(dial()).toHaveAttribute('aria-label', '0 of 3 steps done');
     });
 
@@ -158,20 +158,20 @@ describe('Done per step is the member\'s own tick, drawn from the server\'s answ
     it('with no tick to make (no handler) the steps read back without a control', () => {
         mount({ steps: steps([true, false, false]), complete: false });
         expect(within(panel()).queryByRole('button', { name: /^Done:/ })).toBeNull();
-        expect(within(panel()).queryByRole('button', { name: 'Mark the path complete' })).toBeNull();
+        expect(within(panel()).queryByRole('button', { name: 'Mark path complete' })).toBeNull();
     });
 });
 
-describe('Mark the path complete needs no step read', () => {
-    it('with nothing ticked it writes the path\'s own row; the answer is complete and offers Take it back', async () => {
+describe('Mark path complete needs no step read', () => {
+    it('with nothing ticked it writes the path\'s own row; the answer is complete and offers Undo', async () => {
         const set = vi.fn(async (_p: string, _s: string, done: boolean) => ({ steps: steps([false, false, false]), complete: done }));
         mount({ steps: steps([false, false, false]), complete: false }, set);
-        fireEvent.click(within(panel()).getByRole('button', { name: 'Mark the path complete' }));
+        fireEvent.click(within(panel()).getByRole('button', { name: 'Mark path complete' }));
         await waitFor(() => expect(set).toHaveBeenCalledWith(PATH, PATH, true));
         expect(await within(panel()).findByText('Path complete.')).toBeInTheDocument();
         expect(dial()).toHaveAttribute('aria-label', 'Path complete');
-        fireEvent.click(within(panel()).getByRole('button', { name: 'Take it back' }));
+        fireEvent.click(within(panel()).getByRole('button', { name: 'Undo' }));
         await waitFor(() => expect(set).toHaveBeenLastCalledWith(PATH, PATH, false));
-        expect(await within(panel()).findByRole('button', { name: 'Mark the path complete' })).toBeInTheDocument();
+        expect(await within(panel()).findByRole('button', { name: 'Mark path complete' })).toBeInTheDocument();
     });
 });

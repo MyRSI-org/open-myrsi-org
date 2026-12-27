@@ -7,10 +7,10 @@ import { timeBudget } from './helpers/timeBudget';
 // The course workspace: a staff record (the kit PageBar, crumbs only, Courses › the course, its stage chip), three phases
 // Build · Run · Record, the address naming the phase and the course's stage deciding it when the address does not. Run is
 // "locked until published", said, never greyed. The phase gates writes: in review nothing is editable and the frozen line
-// says so, for authors and managers alike; the decision bar (Publish, Return with a note) is drawn for a decider alone. A
-// viewer the reader sends no staff side is not this course's staff: the address becomes the course's page. Run: its runs,
-// Run it again for whoever holds the run, New run on a published course. Record: who passed, exact or Unavailable in words.
-// A draft opened as a course page by its staff opens the workspace instead of an empty Next intakes card.
+// says so, for authors and managers alike; the decision bar (Publish, Return) is drawn for a decider alone. A viewer the
+// reader sends no staff side is not this course's staff: the address becomes the course's page. Run: its runs, Run it again
+// for whoever holds the run, New run on a published course. Record: completions, exact or Unavailable in words. A draft
+// opened as a course page by its staff opens the workspace instead of an empty Intakes card.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ vi.mock('../services/apiService', () => ({
             h.reads.push(subset);
             if (h.readGate) await h.readGate;
             if (h.fail !== null) throw Object.assign(new Error('down'), { status: h.fail });
-            // People in flight reads the hidden run itself.
+            // Learners enrolled reads the hidden run itself.
             if (subset.startsWith('academy_run&') && h.run !== null) return structuredClone({ academyRun: h.run });
             return structuredClone({ academyCourse: h.course });
         },
@@ -129,7 +129,7 @@ describe('the frame', () => {
         expect(screen.getByText('Courses')).toBeInTheDocument();
         expect(screen.getByTestId('workspace-stage')).toHaveTextContent('Draft');
         expect(screen.getByTestId('workspace-facts')).toHaveTextContent('Cohort');
-        expect(screen.getByTestId('workspace-facts')).toHaveTextContent('Anyone can take a seat');
+        expect(screen.getByTestId('workspace-facts')).toHaveTextContent('Open enrolment');
         expect(screen.getByTestId('workspace-facts')).toHaveTextContent('Awards Field Medic');
         expect(screen.getByTestId('workspace-teachers')).toHaveTextContent('Kell Varen');
         expect(phaseTabs().map((t) => t.textContent)).toEqual(['Build5 of 5', 'Runlocked until published', 'Record']);
@@ -160,7 +160,7 @@ describe('the frame', () => {
         const runTab = screen.getByRole('tab', { name: /Run/ });
         expect(runTab).not.toBeDisabled();
         expect(runTab).not.toHaveAttribute('aria-disabled', 'true');
-        expect(screen.getByTestId('run-locked')).toHaveTextContent('Locked until this course is published.');
+        expect(screen.getByTestId('run-locked')).toHaveTextContent('Available once the course is published.');
         expect(screen.queryByTestId('new-run')).toBeNull();
     });
 
@@ -214,10 +214,10 @@ describe('the phase gates writes; the decision is a decider\'s', () => {
         render(<CourseWorkspace id={C} />);
         await settle();
         expect(screen.getByTestId('workspace-stage')).toHaveTextContent('In review');
-        expect(screen.getByTestId('state-review')).toHaveTextContent('Waiting on a Learning Manager');
+        expect(screen.getByTestId('state-review')).toHaveTextContent('Awaiting review');
         // Sweep: the waiting box's title is in its warn hue, never plain ink.
         expect(within(screen.getByTestId('state-review')).getByTestId('state-title')).toHaveClass('text-warn');
-        expect(screen.getByTestId('frozen-line')).toHaveTextContent('Editing is frozen until a Learning Manager decides.');
+        expect(screen.getByTestId('frozen-line')).toHaveTextContent('Editing is locked while the course is in review.');
         expect(screen.queryByTestId('decision-bar')).toBeNull();
         expect(screen.queryByTestId('submit-course')).toBeNull();
         const build = screen.getByTestId('build-phase');
@@ -226,7 +226,7 @@ describe('the phase gates writes; the decision is a decider\'s', () => {
         expect(within(build).queryAllByRole('textbox')).toEqual([]);
     });
 
-    it('in review, a Learning Manager: the frozen line too, and the decision bar: Publish, Return with a note (the note required)', async () => {
+    it('in review, a Learning Manager: the frozen line too, and the decision bar: Publish, Return (the note required)', async () => {
         h.perms = new Set(['academy:view', 'academy:manage']);
         h.course = course({ status: 'pending_approval' });
         render(<CourseWorkspace id={C} />);
@@ -235,11 +235,11 @@ describe('the phase gates writes; the decision is a decider\'s', () => {
         const bar = within(screen.getByTestId('decision-bar'));
         await act(async () => { bar.getByRole('button', { name: 'Publish' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:approve_course', { courseId: C });
-        await act(async () => { bar.getByRole('button', { name: 'Return with a note' }).click(); });
+        await act(async () => { bar.getByRole('button', { name: 'Return' }).click(); });
         fireEvent.change(screen.getByTestId('return-note'), { target: { value: '   ' } });
         await act(async () => { screen.getByTestId('return-confirm').click(); });
         expect(h.rpc).not.toHaveBeenCalledWith('academy:reject_course', expect.anything());
-        expect(screen.getByText('Tell the authors what to change.')).toBeInTheDocument();
+        expect(screen.getByText('Enter the changes required.')).toBeInTheDocument();
         expect(screen.getByTestId('return-note')).toHaveAttribute('data-capture', 'classified');
         fireEvent.change(screen.getByTestId('return-note'), { target: { value: ' Split module 2. ' } });
         await act(async () => { screen.getByTestId('return-confirm').click(); });
@@ -253,7 +253,7 @@ describe('the phase gates writes; the decision is a decider\'s', () => {
         await settle();
         const bar = within(screen.getByTestId('decision-bar'));
         expect(bar.queryByRole('button', { name: 'Publish' })).toBeNull();
-        expect(bar.getByRole('button', { name: 'Return with a note' })).toBeInTheDocument();
+        expect(bar.getByRole('button', { name: 'Return' })).toBeInTheDocument();
     });
 
     it('a published course draws no decision bar, even for a Learning Manager', async () => {
@@ -307,7 +307,7 @@ describe('Run and Record', () => {
         fireEvent.change(form.getByLabelText('Starts'), { target: { value: '2099-09-19T19:00' } });
         fireEvent.change(form.getByLabelText('Ends'), { target: { value: '2099-09-19T18:00' } });
         await act(async () => { screen.getByTestId('new-run-schedule').click(); });
-        expect(screen.getByText('It ends after it starts.')).toBeInTheDocument();
+        expect(screen.getByText('The end must be after the start.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(form.getByLabelText('Ends'), { target: { value: '2099-09-19T21:00' } });
         await act(async () => { screen.getByTestId('new-run-schedule').click(); });
@@ -337,7 +337,7 @@ describe('Run and Record', () => {
         }
     });
 
-    it('a self-paced course has no runs: People in flight reads its hidden run, Assess them its verdict grid', async () => {
+    it('a self-paced course has no runs: Learners enrolled reads its hidden run, Assess its verdict grid', async () => {
         h.course = course({ status: 'published', delivery: 'self_paced' }, { record: ok({ inFlight: 3, completed: 1, notAwarded: 0, withdrawn: 0 }), hiddenRun: R1 });
         h.run = {
             id: R1, title: 'Self-paced', courseId: C, courseTitle: 'Medic I', delivery: 'self_paced', status: 'scheduled', isImplicit: true,
@@ -358,7 +358,7 @@ describe('Run and Record', () => {
         expect(h.rpc).not.toHaveBeenCalled();
     });
 
-    it('Record: who passed, exact; Unavailable in words, never a 0, when it could not be read; past runs open their run', async () => {
+    it('Record: completions, exact; Unavailable in words, never a 0, when it could not be read; past runs open their run', async () => {
         h.course = course({ status: 'published' }, {
             runs: { rows: [run(R3, { title: 'Intake 2', status: 'completed' })], meta: meta(1), next: null },
             record: ok({ inFlight: 2, completed: 14, notAwarded: 1, withdrawn: 3 }),
@@ -376,7 +376,7 @@ describe('Run and Record', () => {
         render(<CourseWorkspace id={C} phase="record" />);
         await settle();
         expect(screen.queryByTestId('record-counts')).toBeNull();
-        expect(screen.getByTestId('record-counts-unavailable')).toHaveTextContent("Couldn't read who passed.");
+        expect(screen.getByTestId('record-counts-unavailable')).toHaveTextContent("Couldn't load completions");
     });
 });
 
@@ -384,7 +384,7 @@ describe('\'s left defect: staff open the workspace', () => {
     it('a draft opened as a course page by its staff becomes its workspace on Build; nothing of the member page is drawn', async () => {
         render(<CoursePage id={C} />);
         await waitFor(() => expect(h.replaceAcademy).toHaveBeenCalledWith(null, { record: { kind: 'course', id: C, phase: 'build' } }));
-        expect(screen.queryByText('Next intakes')).toBeNull();
+        expect(screen.queryByText('Intakes')).toBeNull();
         expect(screen.queryByTestId('course-page')).toBeNull();
     });
 
@@ -416,7 +416,7 @@ describe('Build: the setup card, one line each', () => {
         await settle();
         expect(screen.queryByTestId('setup-open-delivery')).toBeNull();
         expect(within(howItRuns()).queryAllByRole('radio')).toEqual([]);
-        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Together, on a date');
+        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Cohort');
         r.unmount();
         h.perms = new Set(MANAGER);
         render(<CourseWorkspace id={C} />);
@@ -426,7 +426,7 @@ describe('Build: the setup card, one line each', () => {
         expect(screen.getByTestId('setup-open-delivery')).toHaveAttribute('aria-expanded', 'true');
         const cards = within(screen.getByTestId('delivery-cards')).getAllByRole('radio');
         expect(cards).toHaveLength(3);
-        expect(within(howItRuns()).getByRole('radio', { name: /Together, on a date/ })).toBeChecked();
+        expect(within(howItRuns()).getByRole('radio', { name: /Cohort/ })).toBeChecked();
         expect(screen.queryByTestId('delivery-lock')).toBeNull();
     });
 
@@ -437,8 +437,8 @@ describe('Build: the setup card, one line each', () => {
         await settle();
         expect(screen.queryByTestId('setup-open-delivery')).toBeNull();
         expect(screen.queryByTestId('delivery-cards')).toBeNull();
-        expect(screen.getByTestId('delivery-lock')).toHaveTextContent('People have enrolled, so how this course runs is locked.');
-        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Together, on a date');
+        expect(screen.getByTestId('delivery-lock')).toHaveTextContent('The format is locked once members have enrolled.');
+        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Cohort');
     });
 
     it('a change is asked in place under the cards, saying who can get on it stays; the write is the delivery alone; the line closes', async () => {
@@ -447,26 +447,26 @@ describe('Build: the setup card, one line each', () => {
         render(<CourseWorkspace id={C} />);
         await settle();
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Alone, any time/ })); });
+        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Self-paced/ })); });
         expect(h.rpc).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog')).toBeNull();
         const ask = screen.getByTestId('delivery-ask');
-        expect(within(ask).getByTestId('delivery-access-stays')).toHaveTextContent('Who can get on it stays: We pick who goes on it.');
-        await act(async () => { within(ask).getByRole('button', { name: 'Change it' }).click(); });
+        expect(within(ask).getByTestId('delivery-access-stays')).toHaveTextContent('Enrolment stays: By approval.');
+        await act(async () => { within(ask).getByRole('button', { name: 'Change' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:set_course_delivery', { courseId: C, delivery: 'self_paced' });
         expect(h.rpc.mock.calls.some(([a]) => a === 'academy:set_course_access')).toBe(false);
         expect(howItRuns()).toHaveAttribute('data-open', 'false');
     });
 
-    it('Keep it as it is takes the choice back without a write', async () => {
+    it('Cancel takes the choice back without a write', async () => {
         h.perms = new Set(MANAGER);
         render(<CourseWorkspace id={C} />);
         await settle();
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Alone, any time/ })); });
-        await act(async () => { within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Keep it as it is' }).click(); });
+        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Self-paced/ })); });
+        await act(async () => { within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Cancel' }).click(); });
         expect(screen.queryByTestId('delivery-ask')).toBeNull();
-        expect(within(howItRuns()).getByRole('radio', { name: /Together, on a date/ })).toBeChecked();
+        expect(within(howItRuns()).getByRole('radio', { name: /Cohort/ })).toBeChecked();
         expect(h.rpc).not.toHaveBeenCalled();
     });
 
@@ -475,10 +475,10 @@ describe('Build: the setup card, one line each', () => {
         render(<CourseWorkspace id={C} />);
         await settle();
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Just an assessment/ })); });
-        expect(screen.getByTestId('delivery-access-stays')).toHaveTextContent('Who can get on it stays: Anyone can take a seat.');
-        expect(screen.getByTestId('delivery-problem')).toHaveTextContent('An assessment has no lessons. Remove the modules first.');
-        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change it' })).toBeNull();
+        await act(async () => { fireEvent.click(within(howItRuns()).getByRole('radio', { name: /Assessment only/ })); });
+        expect(screen.getByTestId('delivery-access-stays')).toHaveTextContent('Enrolment stays: Open enrolment.');
+        expect(screen.getByTestId('delivery-problem')).toHaveTextContent("Assessment-only courses can't have lessons. Remove the modules first.");
+        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change' })).toBeNull();
     });
 
     it('in review nothing on Build is an edit control and no setup line opens, even for a manager who may also award', async () => {
@@ -492,7 +492,7 @@ describe('Build: the setup card, one line each', () => {
         expect(within(build).queryAllByTestId(/^setup-open-/)).toEqual([]);
         expect(build.querySelectorAll('[draggable="true"]')).toHaveLength(0);
         expect(screen.getByTestId('delivery-value')).toBeInTheDocument();
-        expect(screen.getByTestId('access-value')).toHaveTextContent('Anyone can take a seat');
+        expect(screen.getByTestId('access-value')).toHaveTextContent('Open enrolment');
         expect(screen.queryByTestId('archive')).toBeNull();
         expect(screen.queryByTestId('details-fields')).toBeNull();
     });
@@ -506,12 +506,12 @@ describe('Build: the setup card, one line each', () => {
         render(<CourseWorkspace id={C} />);
         await settle();
         await openLine('access');
-        await act(async () => { fireEvent.click(within(screen.getByTestId('access-cards')).getByRole('radio', { name: /We pick who goes on it/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByTestId('access-cards')).getByRole('radio', { name: /By approval/ })); });
         expect(h.rpc).toHaveBeenCalledWith('academy:set_course_access', { courseId: C, access: 'gated' });
         expect(lineOf('access')).toHaveAttribute('data-open', 'false');
     });
 
-    it('what it awards opens only for a manager who can award; a pick saves', async () => {
+    it('certificate opens only for a manager who can award; a pick saves', async () => {
         h.data = { certifications: [{ id: 9, name: 'Field Medic' }, { id: 10, name: 'Combat Medic' }] };
         h.perms = new Set(MANAGER);
         const r = render(<CourseWorkspace id={C} />);
@@ -541,14 +541,14 @@ describe('Build: the setup card, one line each', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
         const ask = screen.getByTestId('archive-ask');
         expect(within(ask).getByTestId('archive-tape')).toHaveClass('sf-tape', 'sf-tape-warn');
-        expect(ask).toHaveTextContent('It leaves the catalogue and takes no new runs.');
-        await act(async () => { within(ask).getByRole('button', { name: 'Archive it' }).click(); });
+        expect(ask).toHaveTextContent('Removed from the catalogue, with no new runs.');
+        await act(async () => { within(ask).getByRole('button', { name: 'Archive' }).click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:set_course_archived', { courseId: C, archived: true });
         r2.unmount();
         h.course = course({ status: 'archived' });
         const r3 = render(<CourseWorkspace id={C} phase="build" />);
         await settle();
-        expect(screen.getByTestId('closing-line')).toHaveTextContent('Archived. It comes back as a draft.');
+        expect(screen.getByTestId('closing-line')).toHaveTextContent('Archived. Restores as a draft.');
         await act(async () => { screen.getByTestId('restore').click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:set_course_archived', { courseId: C, archived: false });
         r3.unmount();
@@ -556,7 +556,7 @@ describe('Build: the setup card, one line each', () => {
         h.course = course({ status: 'archived' }, { restoresTo: 'published' });
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
-        expect(screen.getByTestId('closing-line')).toHaveTextContent('Archived. It comes back published.');
+        expect(screen.getByTestId('closing-line')).toHaveTextContent('Archived. Restores as published.');
     });
 
     it('a teacher is picked in place from the members off the Client role, by its role id; without that id nobody is offered', async () => {
@@ -580,10 +580,10 @@ describe('Build: the setup card, one line each', () => {
         await act(async () => { screen.getByRole('checkbox', { name: 'Pick Ana Ward' }).click(); });
         await act(async () => { screen.getByTestId('teacher-add-ticked').click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:add_course_instructors', { courseId: C, targetUserIds: [60] });
-        // Remove asks in place, with whether to take them off this course's runs too; Keep them sends nothing.
+        // Remove asks in place, with whether to take them off this course's runs too; Cancel sends nothing.
         await act(async () => { screen.getByRole('button', { name: 'Remove Kell Varen' }).click(); });
         expect(h.rpc).not.toHaveBeenCalledWith('academy:remove_course_instructor', expect.anything());
-        await act(async () => { screen.getByRole('button', { name: 'Keep them' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Cancel' }).click(); });
         expect(h.rpc).not.toHaveBeenCalledWith('academy:remove_course_instructor', expect.anything());
         await act(async () => { screen.getByRole('button', { name: 'Remove Kell Varen' }).click(); });
         await act(async () => { screen.getByTestId('teacher-remove-runs').click(); });
@@ -602,7 +602,7 @@ describe('Build: the setup card, one line each', () => {
         await settle();
         await openLine('teachers');
         expect(screen.queryAllByTestId('teacher-candidate')).toEqual([]);
-        expect(screen.getByTestId('teacher-list-unavailable')).toHaveTextContent('The member list is unavailable.');
+        expect(screen.getByTestId('teacher-list-unavailable')).toHaveTextContent("Couldn't load the member list");
     });
 
     it('what it asks for: each change in place is a write of the whole set, painted at once; a refusal takes the paint back', async () => {
@@ -619,7 +619,7 @@ describe('Build: the setup card, one line each', () => {
         });
         render(<CourseWorkspace id={C} />);
         await settle();
-        expect(screen.getByTestId('requirements-value')).toHaveTextContent('Nothing');
+        expect(screen.getByTestId('requirements-value')).toHaveTextContent('None');
         await openLine('requirements');
         await act(async () => { fireEvent.change(screen.getByTestId('req-unit'), { target: { value: '4' } }); });
         expect(h.rpc).toHaveBeenLastCalledWith('academy:set_course_requirements', { courseId: C, unitId: 4, minRankId: null, requirements: [] });
@@ -631,7 +631,7 @@ describe('Build: the setup card, one line each', () => {
         fireEvent.change(screen.getByTestId('req-days'), { target: { value: '0' } });
         const sent = h.rpc.mock.calls.length;
         await act(async () => { screen.getByTestId('req-add').click(); });
-        expect(screen.getByTestId('requirements-form')).toHaveTextContent('A whole number of days from 1 to 3,650.');
+        expect(screen.getByTestId('requirements-form')).toHaveTextContent('Enter 1 to 3,650 days.');
         expect(h.rpc.mock.calls.length).toBe(sent);
         fireEvent.change(screen.getByTestId('req-days'), { target: { value: '90' } });
         await act(async () => { screen.getByTestId('req-add').click(); });
@@ -683,7 +683,7 @@ describe('The course builder in three bands', () => {
         render(<CourseWorkspace id={C} />);
         await settle();
         const all = screen.getByTestId('course-workspace').textContent ?? '';
-        expect(all.match(/checks pass/g)).toHaveLength(1);
+        expect(all.match(/checks passed/g)).toHaveLength(1);
         expect(screen.getByTestId('checks-card')).toHaveTextContent('4 of 5 checks pass');
         expect(screen.getByTestId('state-draft')).not.toHaveTextContent(/4 of 5/);
         const tab = phaseTabs()[0];
@@ -724,7 +724,7 @@ describe('The course builder in three bands', () => {
         await settle();
         const fixOf = (k: string) => within(screen.getAllByTestId('publish-check').find((c) => c.getAttribute('data-check') === k)!).getByTestId('check-fix');
         await act(async () => { fireEvent.click(fixOf('lessons')); });
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a lesson to Handover' }));
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add lesson to Handover' }));
         // Module 2 starts folded (only the first and an empty one open): its lesson is unfolded, then focused.
         expect(screen.queryByText('Dragging a casualty')).toBeNull();
         await act(async () => { fireEvent.click(fixOf('linked')); });
@@ -769,7 +769,7 @@ describe('The course builder in three bands', () => {
     });
 });
 
-describe('Details in the header, Delete in the closing line, People in flight, the delivery and archive refusals', () => {
+describe('Details in the header, Delete in the closing line, Learners enrolled, the delivery and archive refusals', () => {
     const MANAGER = ['academy:view', 'academy:manage'];
     const openLine = async (k: string) => { await act(async () => { fireEvent.click(screen.getByTestId(`setup-open-${k}`)); }); };
     const leave = async (el: HTMLElement, value: string) => { fireEvent.change(el, { target: { value } }); await act(async () => { fireEvent.blur(el); }); };
@@ -783,10 +783,10 @@ describe('Details in the header, Delete in the closing line, People in flight, t
         expect(name).toHaveValue('Medic I');
         await leave(name, '   ');
         expect(h.rpc).not.toHaveBeenCalled();
-        await waitFor(() => expect(fields).toHaveTextContent('Give the course a name.'));
+        await waitFor(() => expect(fields).toHaveTextContent('Enter a name.'));
         await leave(name, ' Medic II ');
         expect(h.rpc).toHaveBeenLastCalledWith('academy:update_course', { courseId: C, title: 'Medic II' });
-        await leave(within(fields).getByRole('textbox', { name: /What it is/ }), 'Field care under fire.');
+        await leave(within(fields).getByRole('textbox', { name: /Description/ }), 'Field care under fire.');
         expect(h.rpc).toHaveBeenLastCalledWith('academy:update_course', { courseId: C, description: 'Field care under fire.' });
         expect(h.addToast).not.toHaveBeenCalled();
     });
@@ -830,13 +830,13 @@ describe('Details in the header, Delete in the closing line, People in flight, t
         expect(h.rpc).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog')).toBeNull();
         const ask = screen.getByTestId('delete-ask');
-        expect(ask).toHaveTextContent('The course, its outline and what it proves go for good. This cannot be undone.');
+        expect(ask).toHaveTextContent('Permanently deletes the course with its outline and competencies.');
         h.rpc.mockImplementationOnce(async () => { throw new Error('Only draft or archived courses can be deleted.'); });
-        await act(async () => { within(ask).getByRole('button', { name: 'Delete it' }).click(); });
+        await act(async () => { within(ask).getByRole('button', { name: 'Delete' }).click(); });
         expect(within(ask).getByRole('alert')).toHaveTextContent('Only draft or archived courses can be deleted.');
         expect(h.addToast).not.toHaveBeenCalled();
         expect(h.openAcademy).not.toHaveBeenCalled();
-        await act(async () => { within(ask).getByRole('button', { name: 'Delete it' }).click(); });
+        await act(async () => { within(ask).getByRole('button', { name: 'Delete' }).click(); });
         expect(h.rpc).toHaveBeenLastCalledWith('academy:delete_course', { courseId: C });
         expect(h.openAcademy).toHaveBeenCalledWith('courses');
         // Deleted: nothing reads the gone course again.
@@ -848,14 +848,14 @@ describe('Details in the header, Delete in the closing line, People in flight, t
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         await act(async () => { screen.getByTestId('delete-course').click(); });
-        expect(screen.getByTestId('delete-ask')).toHaveTextContent('its runs and who was on them go for good');
+        expect(screen.getByTestId('delete-ask')).toHaveTextContent('Permanently deletes the course with its outline, competencies, runs and enrolment records.');
     });
 
-    it('People in flight says Unavailable, with Try again (the course read again), when the record names no hidden run while someone is on it', async () => {
+    it('Learners enrolled says Unavailable, with Try again (the course read again), when the record names no hidden run while someone is on it', async () => {
         h.course = course({ status: 'published', delivery: 'self_paced' }, { record: ok({ inFlight: 14, completed: 0, notAwarded: 0, withdrawn: 0 }), hiddenRun: null });
         render(<CourseWorkspace id={C} phase="run" />);
         await settle();
-        await waitFor(() => expect(screen.getByTestId('in-flight-unavailable')).toHaveTextContent("Couldn't read the people in flight."));
+        await waitFor(() => expect(screen.getByTestId('in-flight-unavailable')).toHaveTextContent("Couldn't load learners"));
         expect(screen.queryByTestId('in-flight-none')).toBeNull();
         expect(h.reads).toEqual([`academy_course&id=${C}`]);
         expect(h.rpc).not.toHaveBeenCalled();
@@ -869,28 +869,28 @@ describe('Details in the header, Delete in the closing line, People in flight, t
         const r = render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Alone, any time/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Self-paced/ })); });
         expect(screen.getByTestId('delivery-problem')).toHaveTextContent("Cancel this course's runs first.");
-        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change it' })).toBeNull();
+        expect(within(screen.getByTestId('delivery-ask')).queryByRole('button', { name: 'Change' })).toBeNull();
         r.unmount();
         // A cancelled run does not stand in the way.
         h.course = course({ status: 'published' }, { runs: { rows: [run(R1, { taken: 0, status: 'cancelled' })], meta: meta(1), next: null } });
         render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Alone, any time/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Self-paced/ })); });
         expect(screen.queryByTestId('delivery-problem')).toBeNull();
-        expect(within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Change it' })).toBeInTheDocument();
+        expect(within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Change' })).toBeInTheDocument();
     });
 
-    it('Archive says "Finish or cancel its runs first." in place of its button while a run is scheduled or under way', async () => {
+    it('Archive says "Finish or cancel the course\'s runs first." in place of its button while a run is scheduled or under way', async () => {
         h.perms = new Set(MANAGER);
         h.course = course({ status: 'published' }, { runs: { rows: [run(R1), run(R2, { status: 'completed' })], meta: meta(2), next: null } });
         const r = render(<CourseWorkspace id={C} phase="build" />);
         await settle();
         expect(screen.queryByTestId('archive')).toBeNull();
         expect(screen.queryByTestId('archive-tape')).toBeNull();
-        expect(screen.getByTestId('archive-runs-open')).toHaveTextContent('Finish or cancel its runs first.');
+        expect(screen.getByTestId('archive-runs-open')).toHaveTextContent("Finish or cancel the course's runs first.");
         r.unmount();
         h.course = course({ status: 'published' }, { runs: { rows: [run(R2, { status: 'completed' })], meta: meta(1), next: null } });
         render(<CourseWorkspace id={C} phase="build" />);
@@ -901,15 +901,15 @@ describe('Details in the header, Delete in the closing line, People in flight, t
 });
 
 describe('Add a teacher never says "Nobody matches." over a roster that was not read', () => {
-    it('the roster not read: "Couldn\'t read the members." with Try again; read and empty of matches: "Nobody matches."', async () => {
+    it('the roster not read: "Couldn\'t load the members" with Try again; read and empty of matches: "Nobody matches."', async () => {
         h.data = { members: [], orgMeta: { clientRoleId: 9 } };
         h.rosterState = 'missing';
         const r = render(<CourseWorkspace id={C} />);
         await settle();
         await act(async () => { fireEvent.click(screen.getByTestId('setup-open-teachers')); });
         const picker = screen.getByTestId('teacher-picker');
-        expect(within(picker).getByTestId('teacher-none')).toHaveTextContent("Couldn't read the members.");
-        expect(within(picker).queryByText('Nobody matches.')).toBeNull();
+        expect(within(picker).getByTestId('teacher-none')).toHaveTextContent("Couldn't load membersTry again");
+        expect(within(picker).queryByText('No results')).toBeNull();
         await act(async () => { within(picker).getByRole('button', { name: 'Try again' }).click(); });
         expect(h.refreshRoster).toHaveBeenCalledTimes(1);
         r.unmount();
@@ -917,7 +917,7 @@ describe('Add a teacher never says "Nobody matches." over a roster that was not 
         render(<CourseWorkspace id={C} />);
         await settle();
         await act(async () => { fireEvent.click(screen.getByTestId('setup-open-teachers')); });
-        expect(within(screen.getByTestId('teacher-picker')).getByTestId('teacher-none')).toHaveTextContent('Nobody matches.');
+        expect(within(screen.getByTestId('teacher-picker')).getByTestId('teacher-none')).toHaveTextContent('No results');
     });
 });
 
@@ -945,8 +945,8 @@ describe('The course page holds its course drawn for a report picture (lib/suppo
 
 // Every workspace act goes through the kit's usePendingAct. The result paints at once over the course's read and holds until
 // the next read; a second act on the same line waits for the one out (no "Wait for the last change" refusal); a refusal takes
-// the paint back and is said where the act was made, in the server's words. No toast for any of them. Return with a note opens
-// inside the decision bar, not a dialog.
+// the paint back and is said where the act was made, in the server's words. No toast for any of them. Return opens inside the
+// decision bar, not a dialog.
 describe('Acts paint at once, refusals in place, no toast', () => {
     const MANAGER = ['academy:view', 'academy:manage'];
     const lineOf = (k: string) => screen.getAllByTestId('setup-line').find((l) => l.getAttribute('data-line') === k)!;
@@ -967,16 +967,16 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         await settle();
         const held = holdNext('academy:set_course_access');
         await openLine('access');
-        await act(async () => { fireEvent.click(within(screen.getByTestId('access-cards')).getByRole('radio', { name: /We pick who goes on it/ })); });
-        expect(screen.getByTestId('access-value')).toHaveTextContent('We pick who goes on it');
+        await act(async () => { fireEvent.click(within(screen.getByTestId('access-cards')).getByRole('radio', { name: /By approval/ })); });
+        expect(screen.getByTestId('access-value')).toHaveTextContent('By approval');
         expect(lineOf('access')).toHaveAttribute('data-open', 'false');
         await act(async () => { held.no!(new Error('Not allowed.')); });
-        expect(screen.getByTestId('access-value')).toHaveTextContent('Anyone can take a seat');
+        expect(screen.getByTestId('access-value')).toHaveTextContent('Open enrolment');
         expect(screen.getByTestId('access-refusal')).toHaveTextContent('Not allowed.');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('what it awards: a pick shows on the line at once; a refusal puts the read back, said under the line', async () => {
+    it('certificate: a pick shows on the line at once; a refusal puts the read back, said under the line', async () => {
         h.data = { certifications: [{ id: 9, name: 'Field Medic' }, { id: 10, name: 'Combat Medic' }] };
         h.perms = new Set([...MANAGER, 'admin:award:certification']);
         render(<CourseWorkspace id={C} />);
@@ -992,7 +992,7 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('who teaches it: a pick and a Remove show at once; the second waits for the first, then goes; a refusal puts the list back', async () => {
+    it('instructors: a pick and a Remove show at once; the second waits for the first, then goes; a refusal puts the list back', async () => {
         h.data = {
             members: [{ id: 55, name: 'Kell Varen', rsiHandle: 'kell', roleId: 3, avatarUrl: '' }, { id: 60, name: 'Ana Ward', rsiHandle: 'ana', roleId: 3, avatarUrl: '' }],
             orgMeta: { clientRoleId: 9 },
@@ -1097,7 +1097,7 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         expect(last).toBeDisabled();
         fireEvent.click(last);
         expect(last).not.toBeChecked();
-        expect(screen.getByTestId('teacher-full')).toHaveTextContent('100 at most in one go.');
+        expect(screen.getByTestId('teacher-full')).toHaveTextContent('100 max at a time.');
         expect(screen.getByTestId('teacher-add-ticked')).toHaveTextContent('Add 100');
         await act(async () => { screen.getByTestId('teacher-add-ticked').click(); });
         const sent = h.rpc.mock.calls.filter(([a]) => a === 'academy:add_course_instructors');
@@ -1113,13 +1113,13 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         await settle();
         const held = holdNext('academy:set_course_delivery');
         await openLine('delivery');
-        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Alone, any time/ })); });
-        await act(async () => { within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Change it' }).click(); });
-        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Alone, any time');
-        expect(within(screen.getByTestId('delivery-ask')).getByRole('button', { name: /Change it/ })).toHaveAttribute('aria-busy', 'true');
+        await act(async () => { fireEvent.click(within(screen.getByTestId('delivery-cards')).getByRole('radio', { name: /Self-paced/ })); });
+        await act(async () => { within(screen.getByTestId('delivery-ask')).getByRole('button', { name: 'Change' }).click(); });
+        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Self-paced');
+        expect(within(screen.getByTestId('delivery-ask')).getByRole('button', { name: /Change/ })).toHaveAttribute('aria-busy', 'true');
         await act(async () => { held.no!(new Error('Someone has enrolled; how it runs is fixed now.')); });
         expect(within(screen.getByTestId('delivery-ask')).getByRole('alert')).toHaveTextContent('Someone has enrolled; how it runs is fixed now.');
-        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Together, on a date');
+        expect(screen.getByTestId('delivery-value')).toHaveTextContent('Cohort');
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -1129,10 +1129,10 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         await settle();
         const held = holdNext('academy:set_course_archived');
         await act(async () => { screen.getByTestId('archive').click(); });
-        await act(async () => { within(screen.getByTestId('archive-ask')).getByRole('button', { name: /Archive it/ }).click(); });
-        expect(within(screen.getByTestId('archive-ask')).getByRole('button', { name: /Archive it/ })).toHaveAttribute('aria-busy', 'true');
-        await act(async () => { held.no!(new Error('Finish or cancel its runs first.')); });
-        expect(within(screen.getByTestId('archive-ask')).getByRole('alert')).toHaveTextContent('Finish or cancel its runs first.');
+        await act(async () => { within(screen.getByTestId('archive-ask')).getByRole('button', { name: /Archive/ }).click(); });
+        expect(within(screen.getByTestId('archive-ask')).getByRole('button', { name: /Archive/ })).toHaveAttribute('aria-busy', 'true');
+        await act(async () => { held.no!(new Error("Finish or cancel the course's runs first.")); });
+        expect(within(screen.getByTestId('archive-ask')).getByRole('alert')).toHaveTextContent("Finish or cancel the course's runs first.");
         r.unmount();
         h.course = course({ status: 'archived' });
         h.rpc.mockImplementation(async () => { throw new Error('Not allowed.'); });
@@ -1165,26 +1165,26 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('Return with a note opens inside the decision bar with the cursor in the note; Keep it in review asks before a written note goes', async () => {
+    it('Return opens inside the decision bar with the cursor in the note; Cancel asks before a written note goes', async () => {
         h.perms = new Set(MANAGER);
         h.course = course({ status: 'pending_approval' });
         render(<CourseWorkspace id={C} />);
         await settle();
         const bar = screen.getByTestId('decision-bar');
-        await act(async () => { within(bar).getByRole('button', { name: 'Return with a note' }).click(); });
+        await act(async () => { within(bar).getByRole('button', { name: 'Return' }).click(); });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(within(bar).getByTestId('return-note')).toHaveFocus();
-        expect(within(bar).queryByRole('button', { name: 'Return with a note' })).toBeNull();
+        expect(within(bar).getAllByRole('button', { name: 'Return' })).toHaveLength(1);
         // Empty, Esc keeps it in review with no question, and the focus goes back.
         await act(async () => { fireEvent.keyDown(within(bar).getByTestId('return-note'), { key: 'Escape' }); });
         expect(h.confirm).not.toHaveBeenCalled();
         expect(within(bar).queryByTestId('return-note')).toBeNull();
-        expect(within(bar).getByRole('button', { name: 'Return with a note' })).toHaveFocus();
-        // Written, Keep it in review asks first; kept, the note stays.
-        await act(async () => { within(bar).getByRole('button', { name: 'Return with a note' }).click(); });
+        expect(within(bar).getByRole('button', { name: 'Return' })).toHaveFocus();
+        // Written, Cancel asks first; kept, the note stays.
+        await act(async () => { within(bar).getByRole('button', { name: 'Return' }).click(); });
         fireEvent.change(within(bar).getByTestId('return-note'), { target: { value: 'Split module 2.' } });
         h.confirm.mockImplementationOnce(async () => false);
-        await act(async () => { within(bar).getByRole('button', { name: 'Keep it in review' }).click(); });
+        await act(async () => { within(bar).getByRole('button', { name: 'Cancel' }).click(); });
         expect(h.confirm).toHaveBeenCalledTimes(1);
         expect(within(bar).getByTestId('return-note')).toHaveValue('Split module 2.');
         // A refusal is said under the note, in the server's words; no toast.
@@ -1195,7 +1195,7 @@ describe('Acts paint at once, refusals in place, no toast', () => {
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('Run it again: no toast (the copy lands in the list); a refusal is said in its row', async () => {
+    it('Run again: no toast (the copy lands in the list); a refusal is said in its row', async () => {
         h.course = course({ status: 'published' }, { runs: { rows: [run(R1)], meta: meta(1), next: null } });
         h.rpc.mockImplementation(async () => { throw new Error('This run cannot be copied.'); });
         render(<CourseWorkspace id={C} phase="run" />);

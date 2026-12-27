@@ -19,7 +19,7 @@ import { refusalWords } from './refusal';
  * action). A failed read says so, never an empty list. The page holds the read: a row's Ban opens its own address
  * (`item=removal-<sanctionId>`), resolved in the same rows.
  */
-const SOURCE_WORDS: Readonly<Record<string, string>> = Object.freeze({ hr_case: 'Recommended by a People Ops finding', judgment: 'Recommended by a court judgment' });
+const SOURCE_WORDS: Readonly<Record<string, string>> = Object.freeze({ hr_case: 'People Ops finding', judgment: 'Court judgment' });
 /**
  * Where the row came from. A judgment's row names it ("Removal recommended by judgment 2026-04") where the server sent
  * its reference, which it does only for a reader of that case (a closed hearing is never named outside it).
@@ -64,11 +64,11 @@ export default function OwedRemovals({ read, retry, now, person, onBan, onAnswer
         setFailed(null);
         try {
             await rpcAction('personnel:refuse_sanction', { sanctionId: row.sanctionId, reason });
-            addToast('Removal refused', null, '', { variant: 'success', description: 'The reason is on the record.' });
+            addToast('Removal refused', null, '', { variant: 'success', });
             setRefusing(null);
             onAnswered();
         } catch (e) {
-            setFailed({ sanctionId: row.sanctionId, words: refusalWords(e, 'Nothing changed. Try again.') });
+            setFailed({ sanctionId: row.sanctionId, words: refusalWords(e, 'Not saved. Try again.') });
             onAnswered();
         } finally {
             setBusy(null);
@@ -77,8 +77,8 @@ export default function OwedRemovals({ read, retry, now, person, onBan, onAnswer
 
     return (
         <section aria-labelledby={`${id}-head`} className="flex flex-col gap-2.5" data-testid="owed-removals">
-            <MonoLabel as="h2" id={`${id}-head`} size="xs" tone="warn" weight="bold">{`Removal recommended · ${rows.length}`}</MonoLabel>
-            {cut && <p role="status" className="text-[12.5px] text-warn">The newest 100 are shown; older ones are not.</p>}
+            <MonoLabel as="h2" id={`${id}-head`} size="xs" tone="warn" weight="bold">{`Recommended removals · ${rows.length}`}</MonoLabel>
+            {cut && <p role="status" className="text-[12.5px] text-warn">Newest 100 shown.</p>}
             <ul className="flex flex-col gap-2.5">
                 {rows.map((row) => {
                     const who = person(row.targetUserId);
@@ -97,12 +97,12 @@ export default function OwedRemovals({ read, retry, now, person, onBan, onAnswer
                                 </div>
                                 <span className="flex flex-wrap gap-2">
                                     {who && <ActionButton variant="danger" size="sm" className="max-md:min-h-11" onClick={() => onBan(row)} aria-label={`Ban ${name}`}>Ban</ActionButton>}
-                                    {!open && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setRefusing({ sanctionId: row.sanctionId, text: '', missing: false })} aria-label={`Refuse the removal of ${name}`}>Refuse</ActionButton>}
+                                    {!open && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setRefusing({ sanctionId: row.sanctionId, text: '', missing: false })} aria-label={`Refuse removal: ${name}`}>Refuse</ActionButton>}
                                 </span>
                             </div>
                             {open && (
                                 <div className="flex flex-col gap-2 border-t border-line-2 px-4 py-3">
-                                    <label htmlFor={`${id}-${row.sanctionId}`}><MonoLabel size="xs" tone="faint">Why you refuse it · kept on the record</MonoLabel></label>
+                                    <label htmlFor={`${id}-${row.sanctionId}`}><MonoLabel size="xs" tone="faint">Reason · kept on record</MonoLabel></label>
                                     <TextArea
                                         id={`${id}-${row.sanctionId}`}
                                         rows={2}
@@ -111,9 +111,9 @@ export default function OwedRemovals({ read, retry, now, person, onBan, onAnswer
                                         aria-invalid={refusing?.missing || undefined}
                                         onChange={(e) => setRefusing({ sanctionId: row.sanctionId, text: e.target.value, missing: false })}
                                     />
-                                    {refusing?.missing && <p role="alert" className="text-[12px] text-risk">Give the reason first.</p>}
+                                    {refusing?.missing && <p role="alert" className="text-[12px] text-risk">Reason required.</p>}
                                     <span className="flex flex-wrap gap-2">
-                                        <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === row.sanctionId} onClick={() => { void refuse(row); }}>Refuse the removal</ActionButton>
+                                        <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === row.sanctionId} onClick={() => { void refuse(row); }}>Refuse removal</ActionButton>
                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setRefusing(null)}>Cancel</ActionButton>
                                     </span>
                                 </div>

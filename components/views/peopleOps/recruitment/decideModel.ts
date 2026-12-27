@@ -81,18 +81,18 @@ export function acceptConfirmWords(o: {
 }): { lead: string; sponsorCarried: boolean; rest: string[] } {
     if (o.subject.internal) {
         return {
-            lead: `${o.name} moves into the opening now`, sponsorCarried: false,
-            rest: [o.vacateName ? `They leave ${o.vacateName}, and you are asked next whether to advertise it.` : 'They keep every position they hold.'],
+            lead: `${o.name} takes the opening now`, sponsorCarried: false,
+            rest: [o.vacateName ? `Leaves ${o.vacateName}. You can advertise it next.` : 'Keeps all positions held.'],
         };
     }
     if (!o.subject.hasAccount) {
-        return { lead: `${o.name} is accepted now`, sponsorCarried: false, rest: ['They have no account here yet, so no onboarding opens and no probation starts.'] };
+        return { lead: `${o.name} is accepted now`, sponsorCarried: false, rest: ['No account in this org yet, so onboarding and probation don\'t start.'] };
     }
     const d = o.decide;
     const sponsorCarried = d?.sponsor?.carried === true;
     const rest: string[] = [];
     if (d?.sponsor && !d.sponsor.carried && d.sponsor.notCarried) rest.push(SPONSOR_NOT_CARRIED_WORDS[d.sponsor.notCarried]);
-    if (d && !d.opensTrack) rest.push('No onboarding opens, so no probation starts.');
+    if (d && !d.opensTrack) rest.push('No onboarding or probation.');
     else if (d && d.probationDays !== null) rest.push(probationWords(d.probationDays, o.now));
     // The facts not read (still reading, or the read failed): a joining member with an account still starts it, so it is said.
     else rest.push(PROBATION_STARTS_WORDS);
@@ -161,7 +161,7 @@ export function acceptToastWords(a: AcceptAnswer): string {
 /** The decline's toast: the date they may apply again, when the server answered one. */
 export function declineToastWords(answer: unknown): string {
     const after = answer && typeof answer === 'object' ? (answer as { reapplyAfter?: unknown }).reapplyAfter : undefined;
-    return typeof after === 'string' ? `Declined. They may apply again from ${dateWords(after)}.` : 'Declined.';
+    return typeof after === 'string' ? `Declined. They can apply again from ${dateWords(after)}.` : 'Declined.';
 }
 
 /** The name an act's button says: the first word of their name, or the name itself ("Accept Kestrel"). */

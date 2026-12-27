@@ -82,7 +82,7 @@ describe('the MDT look-up finds the handle the reader may read', () => {
         const onChangeTarget = vi.fn();
         render(<MDTPanel target="ghos" canViewIntel onChangeTarget={onChangeTarget} />);
         const none = await screen.findByTestId('mdt-none');
-        expect(none).toHaveTextContent('Nothing on file you can read for this handle.');
+        expect(none).toHaveTextContent('No records available to you');
         const near = within(screen.getByTestId('mdt-near'));
         expect(near.getAllByRole('button').map((b) => b.getAttribute('data-handle'))).toEqual(['Ghost', 'GhostLight']);
         // Each near file (a handle and Intelligence's word) is a block in a report's picture.
@@ -94,7 +94,7 @@ describe('the MDT look-up finds the handle the reader may read', () => {
     it('a search spent without the handle says nothing on file; a search it could not finish never says so', async () => {
         h.getStateSubset.mockImplementation(async (q: string) => (q.startsWith('intel_index') ? page([]) : new Promise(() => {})));
         render(<MDTPanel target="nobody" canViewIntel onChangeTarget={vi.fn()} />);
-        expect(await screen.findByTestId('mdt-none')).toHaveTextContent('Nothing on file you can read for this handle.');
+        expect(await screen.findByTestId('mdt-none')).toHaveTextContent('No records available to you');
         expect(screen.queryByTestId('mdt-near')).toBeNull();
         cleanup();
         vi.clearAllMocks();
@@ -115,11 +115,11 @@ describe('the MDT look-up finds the handle the reader may read', () => {
         render(<SubjectChipGateContext value={{ canOpen: true, open: vi.fn() }}><MDTPanel target="Ghost" canViewIntel onChangeTarget={vi.fn()} /></SubjectChipGateContext>);
         const found = await screen.findByTestId('mdt-found');
         expect(within(found).getByTestId('mdt-verdict-head')).toHaveTextContent('Risk verdict · Take precautions');
-        expect(within(found).getByTestId('mdt-verdict-summary')).toHaveTextContent('One record on this handle.');
+        expect(within(found).getByTestId('mdt-verdict-summary')).toHaveTextContent('1 record on this handle');
         expect(found).not.toHaveTextContent(/Unconfirmed|Single source|Corroborated|Confirmed/);
         // "Open the full file" is the card's last act.
         const acts = within(found).getAllByRole('button');
-        expect(acts[acts.length - 1]).toHaveTextContent('Open the full file');
+        expect(acts[acts.length - 1]).toHaveTextContent('View file ›');
     });
 
     it('a viewer without intel:view reads nothing (no look-up, no suggestion) and may still log a sighting', async () => {
@@ -132,7 +132,7 @@ describe('the MDT look-up finds the handle the reader may read', () => {
         await act(async () => { vi.advanceTimersByTime(1000); });
         expect(h.getStateSubset).not.toHaveBeenCalled();
         expect(screen.queryByRole('listbox')).toBeNull();
-        expect(screen.getByTestId('mdt-panel')).toHaveTextContent('You can log a sighting of this handle');
+        expect(screen.getByTestId('mdt-panel')).toHaveTextContent('You can still log a sighting.');
         expect(screen.getByTestId('mdt-log-sighting')).toBeInTheDocument();
     });
 });

@@ -88,7 +88,7 @@ describe('the new reads', () => {
         expect(JSON.stringify(p)).not.toContain('myVote');
     });
 
-    it('a secret motion\'s record: "N of M have voted", never the tally, never my choice (even where a row holds it)', async () => {
+    it('a secret motion\'s record: "N of M voted", never the tally, never my choice (even where a row holds it)', async () => {
         const r = await readMotionRecord(ORG, viewer(VIEWER), 1);
         expect(r?.motion.tally).toBeNull();
         expect(r?.voted).toEqual({ state: 'ok', data: { count: 2, of: 4 } });

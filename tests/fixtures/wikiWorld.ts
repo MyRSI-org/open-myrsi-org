@@ -163,7 +163,7 @@ function evalTerm(row: Row, term: string): boolean {
     const v = row[col];
     if (rest === 'is.null') return isNullish(v);
     if (rest === 'not.is.null') return !isNullish(v);
-    const m = /^(not\.)?(eq|neq|lt|lte|gt|gte|in|ilike)\.(.*)$/.exec(rest);
+    const m = /^(not\.)?(eq|neq|lt|lte|gt|gte|in|ilike|imatch)\.(.*)$/.exec(rest);
     if (!m) throw new Error(`wikiWorld: unmodelled or() term ${t}`);
     const [, not, op, rawVal] = m;
     const val = op === 'in' ? rawVal : rawVal.replace(/^"(.*)"$/, '$1');
@@ -171,6 +171,7 @@ function evalTerm(row: Row, term: string): boolean {
     switch (op) {
         // A quoted ILIKE value (quoteFilterValue) unescapes its quote and backslash before the pattern is read.
         case 'ilike': r = !isNullish(v) && likeRe(/^".*"$/.test(rawVal) ? val.replace(/\\([\\"])/g, '$1') : val).test(String(v)); break;
+        case 'imatch': r = !isNullish(v) && new RegExp(val.replace(/\\([\\"])/g, '$1'), 'i').test(String(v)); break;
         case 'eq': r = eqv(v, val); break;
         case 'neq': r = !isNullish(v) && !eqv(v, val); break;
         case 'lt': r = !isNullish(v) && cmp(v, val) < 0; break;

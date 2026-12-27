@@ -87,7 +87,7 @@ describe('the case file reads its interviews on people_interviews?case=', () => 
         load.mockImplementationOnce(async () => { throw new Error('You are recused from this case.'); });
         band();
         await waitFor(() => expect(screen.getByText(/You are recused from this case\./)).toBeInTheDocument());
-        expect(screen.queryByText('No interviews yet.')).toBeNull();
+        expect(screen.queryByText('No interviews')).toBeNull();
         expect(document.querySelector('[data-case-interview]')).toBeNull();
     });
 });
@@ -122,7 +122,7 @@ describe('every v15 control has its home here, each reaching its writer with the
         await waitFor(() => expect(rowEl(1)).not.toBeNull());
         fireEvent.click(verb(1, 'reassign')!);
         const select = await within(rowEl(1)).findByLabelText(/New lead/);
-        expect([...(select as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Choose the lead', 'Next Lead']);
+        expect([...(select as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Select lead', 'Next Lead']);
         fireEvent.change(select, { target: { value: String(NEXT) } });
         fireEvent.click(rowEl(1).querySelector('[data-verb="reassign-save"]') as HTMLElement);
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:update_interview_interviewer', { interviewId: IV(1), newInterviewerId: NEXT }));
@@ -251,14 +251,14 @@ describe('a seat recusal now refuses', () => {
         rows = [row(1, { recusedSeats: [PANEL] }), row(2, { completedAt: '2026-10-10T20:00:00Z', status: 'Completed' })];
         band();
         await waitFor(() => expect(rowEl(1)).not.toBeNull());
-        expect(line()?.textContent).toBe('Panel One can no longer sit on this interview. Reschedule to change who sits on it.');
+        expect(line()?.textContent).toBe('Panel One can no longer sit on this panel. Reschedule to change the panel.');
         expect(verb(1, 'reschedule')).not.toBeNull();
     });
     it('a reader who cannot change the seats reads the fact alone; a row with every seat free draws no line', async () => {
         rows = [row(1, { recusedSeats: [LEAD, PANEL] }), row(3)];
         band({ can: () => false });
         await waitFor(() => expect(rowEl(1)).not.toBeNull());
-        expect(line()?.textContent).toBe('Lead Officer and Panel One can no longer sit on this interview.');
+        expect(line()?.textContent).toBe('Lead Officer and Panel One can no longer sit on this panel.');
         expect(rowEl(3).querySelector('[data-interview-seat-off]')).toBeNull();
     });
 });

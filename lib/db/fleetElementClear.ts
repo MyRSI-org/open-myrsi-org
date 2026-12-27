@@ -9,7 +9,7 @@
 import { supabase, handleSupabaseError, broadcastToOrg } from './common.js';
 import { closedHullsOf } from '../operations/splitBasis.js';
 
-export const ELEMENTS_CLEAR_WORDS = "Couldn't take the ship off its operations. Try again.";
+export const ELEMENTS_CLEAR_WORDS = "Couldn't remove the ship from its operations. Try again.";
 
 /** A page of bookings or elements (PostgREST cuts a response at 1,000 rows: each listing is read a page at a time by id). */
 const PAGE = 1000;

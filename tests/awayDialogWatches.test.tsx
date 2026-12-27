@@ -7,8 +7,8 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 // =============================================================================
 // In Watches mode, before Save, the dialog says how many of the member's own held watches the days would open
 // (`personnel:away_watch_count`, asked with the two days and nothing else: the dispatcher forces the member):
-//   - on a new spell and on a change ("Your 2 watches in that time will be opened.");
-//   - "Couldn't check your watches" when the count fails or answers nothing it can read (never "none");
+//   - on a new spell and on a change ("Your 2 watches in this period will be opened.");
+//   - "Couldn’t check watches" when the count fails or answers nothing it can read (never "none");
 //   - nothing at zero, nothing below Watches (and nothing asked), nothing asked for days that cannot be saved;
 //   - an answer is drawn only for the days it was asked about.
 
@@ -45,13 +45,13 @@ afterEach(() => {
 });
 
 describe('the line before Save', () => {
-    it('a new spell: asked with the two days alone, and "Your 2 watches in that time will be opened." before Save', async () => {
+    it('a new spell: asked with the two days alone, and "Your 2 watches in this period will be opened." before Save', async () => {
         render(<AwayDialog current={null} onClose={vi.fn()} onChanged={vi.fn()} />);
         fireEvent.change(firstDay(), { target: { value: dayAhead(1) } });
         fireEvent.change(lastDay(), { target: { value: dayAhead(4) } });
         await settle();
         expect(countCalls()).toEqual([['personnel:away_watch_count', { startsOn: dayAhead(1), endsOn: dayAhead(4) }]]);
-        expect(line()).toHaveTextContent('Your 2 watches in that time will be opened.');
+        expect(line()).toHaveTextContent('Your 2 watches in this period will be opened.');
         // Before Save: in the dialog's body, which the footer follows.
         const save = screen.getByRole('button', { name: 'Save' });
         expect(line()!.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -66,22 +66,22 @@ describe('the line before Save', () => {
         fireEvent.change(lastDay(), { target: { value: dayAhead(6) } });
         await settle();
         expect(countCalls()).toEqual([['personnel:away_watch_count', { startsOn: dayAhead(1), endsOn: dayAhead(6) }]]);
-        expect(line()).toHaveTextContent('Your watch in that time will be opened.');
+        expect(line()).toHaveTextContent('Your watch in this period will be opened.');
     });
 
-    it('a failed count, or one it cannot read, says "Couldn\'t check your watches", never nothing', async () => {
+    it('a failed count, or one it cannot read, says "Couldn’t check watches", never nothing', async () => {
         h.rpcAction.mockRejectedValue(new Error('500'));
         render(<AwayDialog current={null} onClose={vi.fn()} onChanged={vi.fn()} />);
         fireEvent.change(lastDay(), { target: { value: dayAhead(2) } });
         await settle();
-        expect(line()).toHaveTextContent('Couldn’t check your watches');
+        expect(line()).toHaveTextContent('Couldn’t check watches');
         cleanup();
         for (const unreadable of [null, -1, 1.5, '2']) {
             answer(unreadable);
             render(<AwayDialog current={null} onClose={vi.fn()} onChanged={vi.fn()} />);
             fireEvent.change(lastDay(), { target: { value: dayAhead(2) } });
             await settle();
-            expect(line(), String(unreadable)).toHaveTextContent('Couldn’t check your watches');
+            expect(line(), String(unreadable)).toHaveTextContent('Couldn’t check watches');
             cleanup();
         }
     });
@@ -129,6 +129,6 @@ describe('nothing said', () => {
         await settle();
         expect(countCalls().slice(1)).toEqual([['personnel:away_watch_count', { startsOn: dayAhead(0), endsOn: dayAhead(4) }]]);
         await act(async () => { release({ count: 3 }); });
-        expect(line()).toHaveTextContent('Your 3 watches in that time will be opened.');
+        expect(line()).toHaveTextContent('Your 3 watches in this period will be opened.');
     });
 });

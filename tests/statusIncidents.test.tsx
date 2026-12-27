@@ -87,7 +87,7 @@ describe('the read', () => {
         h.refresh.mockRejectedValueOnce(new Error('offline'));
         mount();
         const alert = await within(section()).findByRole('alert');
-        expect(alert).toHaveTextContent('Couldn’t read incidents.');
+        expect(alert).toHaveTextContent('Couldn’t load incidents.');
         expect(within(section()).queryByText(/No (resolved )?incidents/)).toBeNull();
         h.refresh.mockReturnValueOnce(new Promise(() => undefined));
         fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
@@ -106,12 +106,12 @@ describe('the read', () => {
 });
 
 describe('the list', () => {
-    it('read and empty: "No resolved incidents in the last 90 days." — the list is of RESOLVED lines, so it never says no incident at all', () => {
+    it('read and empty: "No resolved incidents in the last 90 days" — the list is of RESOLVED lines, so it never says no incident at all', () => {
         // A live incident is the top slot's; under the heading "Incidents" an empty list must not read as "none happened".
         h.incidents = [];
         mount();
-        expect(within(section()).getByText('No resolved incidents in the last 90 days.')).toBeInTheDocument();
-        expect(within(section()).queryByText('No incidents in the last 90 days.')).toBeNull();
+        expect(within(section()).getByText('No resolved incidents in the last 90 days')).toBeInTheDocument();
+        expect(within(section()).queryByText('No incidents in the last 90 days')).toBeNull();
     });
 
     it('one line per incident: the day, what is working again, how long it lasted', () => {

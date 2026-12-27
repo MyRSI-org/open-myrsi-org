@@ -59,7 +59,7 @@ export function needsAPersonTiles(
             const pay = lines.filter((l) => l.entryType === 'payout');
             const payCount = pay.reduce((t, l) => t + l.entries, 0);
             if (payCount > 0) {
-                const named = pay.length === 1 ? (pay[0].operationName ?? (pay[0].operationWithheld ? 'A restricted operation' : null)) : null;
+                const named = pay.length === 1 ? (pay[0].operationName ?? (pay[0].operationWithheld ? 'Restricted operation' : null)) : null;
                 tiles.push({
                     key: 'payouts', count: payCount, title: plural(payCount, 'Payout to send', 'Payouts to send'),
                     detail: named ? `${named} · ${aUec(pay[0].total)}` : `${pay.length} ops · ${aUec(pay.reduce((t, l) => t + l.total, 0))}`,

@@ -51,7 +51,7 @@ const DispatchModal: React.FC<DispatchModalProps> = ({ isOpen, onClose, request 
             await dispatchMembers(request.id, Array.from(selectedIds));
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The crew was not dispatched. Try again.'));
+            setRefusal(refusalWords(err, 'Crew not dispatched. Try again.'));
         } finally {
             setSending(false);
         }
@@ -65,8 +65,8 @@ const DispatchModal: React.FC<DispatchModalProps> = ({ isOpen, onClose, request 
             open={isOpen}
             onClose={onClose}
             eyebrow={EYEBROW}
-            title="Dispatch a crew"
-            consequence="Confirm replaces the crew with your selection. A crew on a filed request accepts it."
+            title="Dispatch crew"
+            consequence="Replaces the current crew. A filed request is accepted for them."
             size="standard"
             dirty={dirty && !sending}
             confirmDiscard={discardQuestion}

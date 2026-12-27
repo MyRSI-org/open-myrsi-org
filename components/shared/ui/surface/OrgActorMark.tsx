@@ -19,7 +19,7 @@ export interface OrgActorMarkProps {
     className?: string;
 }
 
-export const ORG_ACTOR_SUB = 'The org, not a member';
+export const ORG_ACTOR_SUB = 'Acting as the org';
 
 export default function OrgActorMark({ name, density = 'inline', sub, className = '' }: OrgActorMarkProps) {
     if (density === 'tile') {

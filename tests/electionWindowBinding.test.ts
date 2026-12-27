@@ -125,7 +125,7 @@ describe('the scheduled close binds the officer', () => {
         h.db.beforeWrite = (c) => {
             if (c.table === 'government_elections' && c.patch?.status === 'Counting') election().voting_end = iso(Date.now() + DAY);
         };
-        await expect(advanceElection(ELECTION, ORG, OFFICER, OFFICER_USER)).rejects.toThrow('This election has moved on.');
+        await expect(advanceElection(ELECTION, ORG, OFFICER, OFFICER_USER)).rejects.toThrow('This election has changed.');
         expect(election().status).toBe('Voting');
     });
 

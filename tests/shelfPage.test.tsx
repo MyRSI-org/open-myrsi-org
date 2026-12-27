@@ -28,6 +28,7 @@ vi.mock('../components/shared/ui/surface/MemberChip', () => ({
 }));
 
 import ListingsPage from '../components/views/marketplace/listings/ListingsPage';
+import { compactPriceWords } from '../components/views/marketplace/shared/marketWords';
 import { NO_SHELF_FILTER, sellerOptions, shelfTotal, typeOptions } from '../components/views/marketplace/listings/shelfModel';
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -39,7 +40,7 @@ const row = (over: Partial<ShelfRow> & { id: string; title: string }): ShelfRow 
 });
 const page = (rows: ShelfRow[], counts: ShelfCounts = COUNTS) => ({ rows, next: null, counts, meta: { cap: 25, returned: rows.length, saturated: false, oldestIncludedAt: null } });
 const shelfCalls = () => h.rpc.mock.calls.filter(([a]) => a === 'marketplace:shelf').map(([, p]) => p);
-const pills = () => within(screen.getByRole('group', { name: 'Who is selling' })).getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
+const pills = () => within(screen.getByRole('group', { name: 'Seller' })).getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
 
 const ROWS = [
     row({ id: UUID(1), title: 'Quantanium, refined', seller: { kind: 'org', own: true }, backed: 'stock' }),
@@ -69,7 +70,7 @@ describe('Listings: the read and its quick row', () => {
     it('asks the shelf for page 1 alone, and draws who is selling with each exact count', async () => {
         await mount();
         expect(shelfCalls()).toEqual([{ limit: 25 }]);
-        expect(pills()).toEqual(['All 11', 'From the org 3', 'Members 6']);
+        expect(pills()).toEqual(['All 11', 'Org 3', 'Members 6']);
     });
 
     it('no seller beyond the org is ever offered, whatever the counts say', () => {
@@ -78,7 +79,7 @@ describe('Listings: the read and its quick row', () => {
 
     it('a seller pill asks the read for that seller (the filter in SQL), and its own count stays', async () => {
         await mount();
-        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Who is selling' })).getByRole('button', { name: /Members/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Seller' })).getByRole('button', { name: /Members/ })); });
         await waitFor(() => expect(shelfCalls()).toContainEqual({ limit: 25, seller: 'members' }));
     });
 
@@ -127,6 +128,68 @@ describe('Listings: a row', () => {
     });
 });
 
+describe('Listings: Detailed or Compact', () => {
+    const rowsView = () => within(screen.getByRole('radiogroup', { name: 'Row density' }));
+    const heads = () => screen.getAllByRole('columnheader').map((c) => c.textContent);
+
+    it('opens on Detailed; Compact draws the same rows on one line each, reads nothing again, and is kept for the next visit', async () => {
+        const first = await mount();
+        expect(rowsView().getByRole('radio', { name: 'Detailed' })).toBeChecked();
+        expect(heads()).toEqual(['Listing', 'Seller', 'Quantity', 'Price', 'Location', 'Source']);
+        const reads = shelfCalls().length;
+        fireEvent.click(rowsView().getByRole('radio', { name: 'Compact' }));
+        expect(heads()).toEqual(['Listing', 'Type', 'Seller', 'Quantity', 'Price', 'Total', 'Location', 'Source']);
+        expect(screen.getAllByTestId('listing-row-title').map((t) => t.textContent)).toEqual(ROWS.map((r) => r.title));
+        expect(shelfCalls()).toHaveLength(reads);
+        first.unmount();
+        await mount();
+        expect(rowsView().getByRole('radio', { name: 'Compact' })).toBeChecked();
+        expect(heads()).toContain('Total');
+    });
+
+    it('a compact row still says who sells it and what backs it, the price beside its total, and opens its listing', async () => {
+        localStorage.setItem('myrsi.marketplace.rows.v1', 'compact');
+        await mount();
+        expect(screen.getAllByTestId('listing-row-price').map((p) => p.textContent)).toEqual(['88 each', '92 each', 'Negotiable']);
+        expect(screen.getAllByTestId('listing-row-total').map((p) => p.textContent)).toEqual(['42,240', '8,832']);
+        const [org, member, guest] = screen.getAllByRole('row').slice(1);
+        expect(org.querySelector('[data-backed="stock"]')).not.toBeNull();
+        expect(member.querySelector('[data-backed="word"]')).not.toBeNull();
+        // The phone's own line carries both, where their columns are not drawn.
+        expect(within(guest).getByTestId('listing-row-seller')).toHaveTextContent('Raven · ARDNT');
+        expect(within(guest).getByTestId('listing-row-seller').querySelector('[data-backed="service"]')).not.toBeNull();
+        expect(within(guest).getByTestId('listing-row-type')).toHaveTextContent('Offered');
+        expect(guest).toHaveTextContent('Service offered');
+        expect(guest).toHaveTextContent('Not set');
+        fireEvent.click(member);
+        expect(h.openMarketplace).toHaveBeenCalledWith(null, { record: { kind: 'listing', id: UUID(2) } });
+    });
+
+    it('read ending soon, a compact row says when it ends in Where\'s place', async () => {
+        localStorage.setItem('myrsi.marketplace.rows.v1', 'compact');
+        await mount();
+        fireEvent.click(screen.getByRole('radio', { name: 'Ending soon' }));
+        await waitFor(() => expect(heads()).toEqual(['Listing', 'Type', 'Seller', 'Quantity', 'Price', 'Total', 'Ends', 'Source']));
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent('No expiry');
+    });
+
+    it('a stored word that is neither opens on Detailed', async () => {
+        localStorage.setItem('myrsi.marketplace.rows.v1', '{"old":1}');
+        await mount();
+        expect(rowsView().getByRole('radio', { name: 'Detailed' })).toBeChecked();
+    });
+
+    it('the total is said only where the listing names one: never for an hourly price, nor each with no quantity; a guide is a guide', () => {
+        expect(compactPriceWords(88, 'per_unit', 42240)).toEqual({ price: '88 each', total: '42,240' });
+        expect(compactPriceWords(88, 'per_unit', null)).toEqual({ price: '88 each', total: null });
+        expect(compactPriceWords(65000, 'fixed', 65000)).toEqual({ price: '65,000', total: '65,000' });
+        expect(compactPriceWords(120, 'hourly', 120)).toEqual({ price: '120 per hour', total: null });
+        expect(compactPriceWords(5000, 'negotiable', 5000)).toEqual({ price: 'Negotiable', total: 'Guide 5,000' });
+        expect(compactPriceWords(null, 'negotiable', null)).toEqual({ price: 'Negotiable', total: null });
+        expect(compactPriceWords(null, 'fixed', null)).toEqual({ price: 'No price set', total: null });
+    });
+});
+
 describe('Listings: honest states', () => {
     it('a read that fails is Unavailable in words with Try again, never "nothing listed"', async () => {
         h.rpc.mockImplementation(async (action: string) => {
@@ -134,7 +197,7 @@ describe('Listings: honest states', () => {
             return [];
         });
         render(<ListingsPage creating={false} onCreatingDone={() => {}} />);
-        await waitFor(() => expect(screen.getByTestId('listings-unavailable')).toHaveTextContent("Couldn't read the listings."));
+        await waitFor(() => expect(screen.getByTestId('listings-unavailable')).toHaveTextContent("Couldn't load listings"));
         expect(screen.queryByTestId('listings-empty')).toBeNull();
     });
 
@@ -145,6 +208,6 @@ describe('Listings: honest states', () => {
         first.unmount();
         h.rpc.mockImplementation(async (action: string) => (action === 'marketplace:shelf' ? page([], { ...COUNTS, total: 0, own: 0, org: 0, members: 0, allied: 0, sell: 0, buy: 0 }) : []));
         render(<ListingsPage creating={false} onCreatingDone={() => {}} />);
-        await waitFor(() => expect(screen.getByTestId('listings-empty')).toHaveTextContent('Nothing is listed yet.'));
+        await waitFor(() => expect(screen.getByTestId('listings-empty')).toHaveTextContent('No listings'));
     });
 });

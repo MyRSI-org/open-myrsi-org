@@ -127,14 +127,14 @@ export default function PastNotices({ notices, orgName, prefs, now, onAgain, onD
                 <div className="border-b border-line-2 px-[18px] py-3">
                     <FilterBar
                         label="Filter past notices"
-                        search={{ value: search, onChange: setSearch, placeholder: 'Title, words or who posted it', label: 'Search past notices' }}
+                        search={{ value: search, onChange: setSearch, placeholder: 'Title, text or author', label: 'Search past notices' }}
                         count={{ shown: shown.length, total: notices.length, noun: 'notices', nounOne: 'notice', narrowedOnly: true }}
                         onClearAll={() => setSearch('')}
                     />
                 </div>
             )}
             <RowTable<Announcement>
-                caption="Past notices, the latest to come down first"
+                caption="Past notices, latest first"
                 frame="flush"
                 columns={columns}
                 rows={paged.rows}
@@ -144,7 +144,7 @@ export default function PastNotices({ notices, orgName, prefs, now, onAgain, onD
                         <OrgNotice notice={n} orgName={orgName} prefs={prefs} now={now} head={false} />
                     </div>
                 )}
-                emptyState={term ? 'No past notice matches that.' : 'No notice has come down yet.'}
+                emptyState={term ? 'No results' : 'No past notices'}
             />
             {shown.length > 0 && (
                 <Pager docked

@@ -88,7 +88,7 @@ export function railOf(a: MyApplicationView): { steps: StepRailStep[]; current: 
 export function holderWords(a: MyApplicationView): string | null {
     const state = applicantState(a);
     if (state !== 'open' && state !== 'on_hold') return null;
-    return a.holder ? `${a.holder} is reading it.` : 'Nobody has picked it up yet.';
+    return a.holder ? `${a.holder} is reviewing it.` : 'Unassigned';
 }
 
 /** May they apply again now? A decision with no date still to wait, or a withdrawal. */

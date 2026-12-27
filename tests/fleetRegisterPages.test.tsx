@@ -172,9 +172,9 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
     it('the foot states what the list leaves out (the funnel\'s figures), in plain words; the header states the totals', async () => {
         await show();
         const f = screen.getByTestId('hulls-foot');
-        expect(f).toHaveTextContent('Hulls on record: 9');
-        expect(f).toHaveTextContent('4 kept private, never listed');
-        expect(f).toHaveTextContent('2 retired not counted');
+        expect(f).toHaveTextContent('9 registered');
+        expect(f).toHaveTextContent('4 private');
+        expect(f).toHaveTextContent('2 retired excluded');
         expect(f).not.toHaveTextContent('on paper');
         expect(f).not.toHaveTextContent(/crew/i);
         // The header's meta: on record and shared, from the same read.
@@ -208,7 +208,7 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         }
         await show('berth');
         expect(groupOf('b-7')).toHaveTextContent('Area18 · Hangar A');
-        expect(groupOf('b-none')).toHaveTextContent('Somewhere else');
+        expect(groupOf('b-none')).toHaveTextContent('Unassigned');
         expect(document.querySelector('[data-hull-row="10"]')).toHaveTextContent('Lent out');
         // Under its own berth's head a row never repeats the berth.
         expect(document.querySelector('[data-hull-row="11"]')).not.toHaveTextContent('Hangar A');
@@ -226,7 +226,7 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         expect(groupOf('g-3').querySelector('[data-withheld="2"]')).toHaveTextContent('2 hulls kept private · counted in the 4');
         expect(screen.queryByTestId('group-create')).toBeNull();
         // Fleet staff arrange the chain on Setup's Command groups tab, never on Hulls.
-        expect(screen.getByTestId('hulls-command-tree')).toHaveTextContent('Arrange the chain of command');
+        expect(screen.getByTestId('hulls-command-tree')).toHaveTextContent('Edit chain of command');
         fireEvent.click(screen.getByTestId('hulls-command-tree'));
         await flush();
         expect(h.openFleet).toHaveBeenCalledWith('setup', null, { tab: 'groups' });
@@ -235,7 +235,7 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         // A member reads the chain in place, with nothing to arrange, and goes back to the list.
         asMember();
         await show('command');
-        expect(screen.getByTestId('hulls-command-tree')).toHaveTextContent('See the chain of command');
+        expect(screen.getByTestId('hulls-command-tree')).toHaveTextContent('View chain of command');
         fireEvent.click(screen.getByTestId('hulls-command-tree'));
         await flush();
         expect(screen.getByTestId('groups-loose')).toHaveTextContent('Not in a group · 1 hull');
@@ -262,15 +262,15 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         cleanup();
         h.query = { q: 'zzz' };
         await show();
-        expect(screen.getByTestId('hulls-no-match')).toHaveTextContent('No hull matches.');
-        fireEvent.click(within(screen.getByTestId('hulls-no-match')).getByRole('button', { name: 'Clear the filters' }));
+        expect(screen.getByTestId('hulls-no-match')).toHaveTextContent('No results');
+        fireEvent.click(within(screen.getByTestId('hulls-no-match')).getByRole('button', { name: 'Clear filters' }));
         expect(h.replaceFleet).toHaveBeenLastCalledWith('hulls', null, {});
     });
 
     it('A failed register says so; a failed funnel says so beside the rows; unread bookings call nothing Clear', async () => {
         h.subsets.fleet_register = 500;
         await show();
-        expect(screen.getByTestId('hulls-unavailable')).toHaveTextContent("Couldn't read the hulls.");
+        expect(screen.getByTestId('hulls-unavailable')).toHaveTextContent("Couldn't load hulls");
         expect(screen.queryByText(/^0$/)).toBeNull();
         cleanup();
         h.subsets.fleet_register = register(ROWS, { funnel: { status: 'unavailable' } });
@@ -279,7 +279,7 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         expect(document.querySelector('[data-hull-row="11"]')).toHaveTextContent('Flyable');
         expect(within(list).queryByText('Clear')).toBeNull();
         expect(document.querySelector('[data-clear="unknown"]')).toHaveTextContent('Not loaded');
-        expect(screen.getByTestId('fleet-funnel-unavailable')).toHaveTextContent("Couldn't read the fleet's figures.");
+        expect(screen.getByTestId('fleet-funnel-unavailable')).toHaveTextContent("Couldn't load fleet totals");
         expect(screen.getByTestId('hulls-foot')).not.toHaveTextContent('on record');
         // Clear and Booked carry no count (never "Clear 0"), and asking for them says the bookings are unread.
         const pill = (word: string) => screen.getAllByRole('button').find((b) => b.textContent?.startsWith(word.toUpperCase()) || b.textContent?.startsWith(word));
@@ -289,14 +289,14 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         cleanup();
         h.query = { state: 'clear' };
         await show();
-        expect(screen.getByTestId('hulls-booked-unavailable')).toHaveTextContent("Couldn't read who is booked right now.");
+        expect(screen.getByTestId('hulls-booked-unavailable')).toHaveTextContent("Couldn't load current bookings");
         expect(screen.queryByTestId('hulls-no-match')).toBeNull();
         cleanup();
-        // Nothing listed and the private count unread: never "No hulls registered yet".
+        // Nothing listed and the private count unread: never "No hulls registered".
         h.query = {};
         h.subsets.fleet_register = register([], { funnel: { status: 'unavailable' } });
         await show();
-        expect(screen.getByTestId('hulls-figures-unavailable')).toHaveTextContent("Couldn't read the fleet's figures.");
+        expect(screen.getByTestId('hulls-figures-unavailable')).toHaveTextContent("Couldn't load fleet totals");
         expect(screen.queryByTestId('hulls-empty')).toBeNull();
     });
 
@@ -304,7 +304,7 @@ describe('Hulls: one paged list, its groups and what it leaves out', () => {
         h.subsets.fleet_register = register([], { funnel: funnel({ keptPrivate: 0 }), privateByCapability: { status: 'ok', counts: {} } });
         await show();
         const empty = screen.getByTestId('hulls-empty');
-        expect(empty).toHaveTextContent('No hulls registered yet.');
+        expect(empty).toHaveTextContent('No hulls registered');
         expect(empty.querySelector('[data-empty-drawing="hangar"]')).not.toBeNull();
         expect(within(empty).getByRole('button', { name: 'Register a hull' })).toBeInTheDocument();
         cleanup();
@@ -436,14 +436,14 @@ describe('Command groups (1m; Hulls grouped by Command group): the command readi
         fireEvent.click(screen.getByTestId('group-menu-1'));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
         await flush();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Rescue Wing?', message: '3 groups move up a level.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Rescue Wing?', message: '3 subgroups move up a level.' }));
         expect(calls()).toEqual([{ action: 'fleet:delete_group', payload: { groupId: 1 } }]);
     });
 
     it('Groups that could not be read say so, never "No groups yet"', async () => {
         h.subsets.fleet_groups = 500;
         await show('group');
-        expect(screen.getByTestId('groups-unavailable')).toHaveTextContent("Couldn't read the groups.");
+        expect(screen.getByTestId('groups-unavailable')).toHaveTextContent("Couldn't load groups");
         expect(screen.queryByTestId('groups-empty')).toBeNull();
     });
 });
@@ -451,20 +451,20 @@ describe('Command groups (1m; Hulls grouped by Command group): the command readi
 describe('Setup › Berths (1l)', () => {
     beforeEach(() => { h.page = 'setup'; });
 
-    it('berths read as places with capacity under their catalogue site; the hulls with no berth are Somewhere else', async () => {
+    it('berths read as places with capacity under their catalogue site; the hulls with no berth are Unassigned', async () => {
         await show(null);
         expect(screen.getByTestId('berths-meta')).toHaveTextContent('1 site · 1 berth · 6 hulls placed');
         const cell = document.querySelector('[data-berth-cell="7"]') as HTMLElement;
         expect(within(cell).getByRole('img')).toHaveAccessibleName('6 of 8.');
         expect(screen.getByRole('heading', { name: 'Area18' })).toBeInTheDocument();
-        expect(screen.getByTestId('berths-nowhere')).toHaveTextContent('1 hull has no berth.');
+        expect(screen.getByTestId('berths-nowhere')).toHaveTextContent('1 hull');
     });
 
     it('a berth over capacity warns and saves', async () => {
         await show(null);
         fireEvent.click(screen.getByTestId('berth-edit-7'));
         fireEvent.change(screen.getByTestId('berth-capacity'), { target: { value: '4' } });
-        expect(screen.getByTestId('berth-over')).toHaveTextContent('Hangar A holds 6 now, 2 over this.');
+        expect(screen.getByTestId('berth-over')).toHaveTextContent('Currently holds 6, 2 over capacity.');
         expect(screen.getByTestId('berth-save')).not.toBeDisabled();
         fireEvent.click(screen.getByTestId('berth-save'));
         await flush();
@@ -474,7 +474,7 @@ describe('Setup › Berths (1l)', () => {
     it('a berth over capacity on the page says so in words', async () => {
         h.subsets.fleet_berths = { ...BERTHS, berths: { status: 'ok', rows: [{ ...BERTHS.berths.rows[0], capacity: 5 }] } };
         await show(null);
-        expect(screen.getByTestId('berths-over')).toHaveTextContent('1 berth is over capacity');
+        expect(screen.getByTestId('berths-over')).toHaveTextContent('1 berth over capacity');
         expect(document.querySelector('[data-berth-cell="7"]')).toHaveAttribute('data-over', 'true');
     });
 
@@ -483,14 +483,14 @@ describe('Setup › Berths (1l)', () => {
         fireEvent.click(screen.getByTestId('berth-edit-7'));
         fireEvent.click(screen.getByTestId('berth-delete'));
         await flush();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: '6 hulls will read Somewhere else.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: '6 hulls will be unassigned.' }));
         expect(calls()).toEqual([{ action: 'fleet:delete_berth', payload: { berthId: 7, expectedHulls: 6 } }]);
     });
 
     it('Berths that could not be read say so, never "No berths yet"; New berth stays', async () => {
         h.subsets.fleet_berths = 500;
         await show(null);
-        expect(screen.getByTestId('berths-unavailable')).toHaveTextContent("Couldn't read the berths.");
+        expect(screen.getByTestId('berths-unavailable')).toHaveTextContent("Couldn't load berths");
         expect(screen.queryByTestId('berths-empty')).toBeNull();
         expect(screen.getByTestId('berth-new')).toBeInTheDocument();
     });
@@ -599,7 +599,7 @@ describe('review fixes', () => {
         fireEvent.click(screen.getByTestId('group-menu-3'));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
         await flush();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: '4 hulls leave Medical Flight.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: '4 hulls are removed from it.' }));
     });
 
     it('a hull line says its size in words, its model with the maker, and its owner as every reading does', async () => {
@@ -619,11 +619,11 @@ describe('review fixes', () => {
     it('With the hulls unread, Not in a group and Place hulls say so, never "all placed"', async () => {
         h.subsets.fleet_register = register(ROWS, { hulls: { status: 'unavailable' } });
         await show('group');
-        expect(screen.getByTestId('loose-unavailable')).toHaveTextContent("Couldn't read the hulls.");
+        expect(screen.getByTestId('loose-unavailable')).toHaveTextContent("Couldn't load hulls");
         fireEvent.click(screen.getByTestId('group-menu-4'));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Place hulls here…' }));
-        expect(screen.getByRole('dialog')).toHaveTextContent("Couldn't read the hulls.");
-        expect(screen.getByRole('dialog')).not.toHaveTextContent('Every hull is in this group.');
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Place hulls…' }));
+        expect(screen.getByRole('dialog')).toHaveTextContent("Couldn't load hulls");
+        expect(screen.getByRole('dialog')).not.toHaveTextContent('All hulls is in this group.');
     });
 
     it('Place hulls groups by owner and says when it shows only the first 200', async () => {
@@ -631,12 +631,12 @@ describe('review fixes', () => {
         h.subsets.fleet_register = register(many);
         await show('group');
         fireEvent.click(screen.getByTestId('group-menu-4'));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Place hulls here…' }));
-        expect(screen.getByTestId('place-capped')).toHaveTextContent('First 200 of 205. Search to narrow.');
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Place hulls…' }));
+        expect(screen.getByTestId('place-capped')).toHaveTextContent('Showing 200 of 205. Search to narrow.');
         expect(document.querySelectorAll('[data-place-owner]').length).toBe(3);
     });
 
-    it('Place them places the loose hulls in a picked group', async () => {
+    it('Place hulls places the loose hulls in a picked group', async () => {
         await show('group');
         fireEvent.click(screen.getByTestId('loose-place-all'));
         fireEvent.change(screen.getByTestId('pick-group'), { target: { value: '4' } });
@@ -660,11 +660,11 @@ describe('review fixes', () => {
         h.page = 'setup';
         h.subsets.fleet_berths = { ...BERTHS, berths: { status: 'ok', rows: [{ ...BERTHS.berths.rows[0], largestHeld: 'capital' }] } };
         await show(null);
-        expect(screen.getByTestId('berths-oversize')).toHaveTextContent('1 berth holds a hull too large for it');
+        expect(screen.getByTestId('berths-oversize')).toHaveTextContent('1 berth with an oversize hull');
         expect(document.querySelector('[data-berth-cell="7"]')).toHaveAttribute('data-oversize', 'capital');
         expect(document.querySelector('[data-berth-cell="7"]')).not.toHaveTextContent('not ready the same night');
         fireEvent.click(screen.getByTestId('berth-edit-7'));
-        expect(screen.getByTestId('berth-oversize')).toHaveTextContent('Hangar A holds a capital hull now.');
+        expect(screen.getByTestId('berth-oversize')).toHaveTextContent('Currently holds a capital hull.');
         expect(screen.getByTestId('berth-site')).toHaveTextContent('Stanton · ArcCorp · Area18');
         fireEvent.click(screen.getByTestId('berth-save'));
         await flush();
@@ -675,7 +675,7 @@ describe('review fixes', () => {
         expect(list.rowState(ROWS[1] as never, new Set([11]), null).place).toMatchObject({ text: 'Booked now', tone: 'info', live: true });
         expect(list.rowState(ROWS[0] as never, new Set(), null).place).toMatchObject({ text: 'Lent out', tone: 'neutral' });
         expect(list.rowState(ROWS[1] as never, new Set(), new Map([[7, 'Area18 · Hangar A']]), { inBerth: true }).place.text).toBe('');
-        expect(list.hullTone('Needs work')).toBe('warn');
+        expect(list.hullTone('Damaged')).toBe('warn');
         expect(list.clearTone(2, 2)).toBe('ok');
         expect(list.clearTone(1, 2)).toBe('warn');
         expect(list.clearTone(0, 2)).toBe('risk');

@@ -265,7 +265,7 @@ export default function MembersRoster({ state, onOpen, onOpenCapacity, scope }: 
                 <input
                     type="checkbox"
                     className={CHECK}
-                    aria-label="Select every member shown"
+                    aria-label="Select all shown"
                     checked={allVisible}
                     disabled={visibleIds.length === 0}
                     // Unticked, it takes this page's rows out: the other pages keep theirs.
@@ -336,7 +336,7 @@ export default function MembersRoster({ state, onOpen, onOpenCapacity, scope }: 
                 <span className="ml-auto flex items-center gap-3">
                     {assignable.length > 0 && (
                         <ActionButton variant="link" size="sm" className="text-warn max-md:min-h-11" onClick={() => assignAll(assignable)}>
-                            Assign all to a unit
+                            Assign unit
                         </ActionButton>
                     )}
                     {/* 1d: the members it checks are on screen to be seen and unchecked (this page's), and, like the boxes,
@@ -404,14 +404,14 @@ export default function MembersRoster({ state, onOpen, onOpenCapacity, scope }: 
                                     {/* All of them, on every page (the Unassigned head's own lands on page 17 of a big roster). */}
                                     {canAssignUnit && noUnitSelectable.length > 0 && (
                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => assignAll(noUnitSelectable)} data-testid="roster-assign-all">
-                                            Assign all to a unit
+                                            Assign unit
                                         </ActionButton>
                                     )}
                                 </span>
                             )}
                             data-testid="roster-no-unit"
                         >
-                            They&apos;re skipped by unit announcements and unit-scoped ops.
+                            Not reached by unit announcements or unit operations.
                         </Banner>
                     ) : <div className="hidden lg:block" />}
                     {typeof memberCount === 'number' && (
@@ -468,13 +468,13 @@ export default function MembersRoster({ state, onOpen, onOpenCapacity, scope }: 
                     }}
                 />
                 {dutyMode !== 'off' && dutyUnknown && (
-                    <p className="mt-2 text-[12px] text-mute">Duty couldn&apos;t be read.</p>
+                    <p className="mt-2 text-[12px] text-mute">Couldn&apos;t load duty</p>
                 )}
             </div>
 
             {usersMeta?.saturated === true && (
                 <p role="status" className="text-[12.5px] text-warn">
-                    {`The roster stops at ${grouped(usersMeta.cap)} members. The first ${grouped(usersMeta.returned)} are shown.`}
+                    {`Roster limit: ${grouped(usersMeta.cap)} members. ${grouped(usersMeta.returned)} shown.`}
                 </p>
             )}
 
@@ -520,7 +520,7 @@ export default function MembersRoster({ state, onOpen, onOpenCapacity, scope }: 
                         onRowClick={(i) => { if (i.kind === 'member') onOpen(i.user); }}
                         rowClassName={(i) => (i.kind === 'member' && selection.isSelected(i.user.id) ? 'bg-accent-soft/60' : undefined)}
                         className={selectedUsers.length > 0 ? 'rounded-t-none' : undefined}
-                        emptyState={filtered ? 'Nobody matches. Clear the filters to see everyone.' : 'Nobody is on the roster yet.'}
+                        emptyState={filtered ? 'No results' : 'No members'}
                     />
                 </div>
                 {shownCount > 0 && (

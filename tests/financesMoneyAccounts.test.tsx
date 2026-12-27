@@ -147,13 +147,13 @@ describe('Summary only on My money', () => {
         render(<Host self />);
         const unsure = await screen.findByTestId('books-summary');
         expect(within(unsure).queryByRole('note')).toBeNull();
-        expect(unsure).toHaveTextContent(/how many entries are withheld/);
+        expect(unsure).toHaveTextContent(/withheld entries/);
         cleanup();
         myBody = my({ booksSummary: UNAVAILABLE });
         render(<Host self />);
         const whole = await screen.findByTestId('books-summary');
         expect(within(whole).queryByTestId('summary-held')).toBeNull();
-        expect(whole).toHaveTextContent(/the org's totals/);
+        expect(whole).toHaveTextContent(/org totals/);
     });
     it.each([['no summary', {}], ['null', { booksSummary: null }]])('a reader not under it draws nothing of it (%s)', async (_what, o) => {
         myBody = my(o);
@@ -178,7 +178,7 @@ describe('a member\'s first money screen says who keeps the treasury', () => {
         myBody = nothing();
         answer({ treasurers: ok({ people: [{ id: 40, name: 'Cdr Vale', avatarUrl: null }], more: false }) });
         render(<Host self />);
-        await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale keeps the treasury\.$/));
+        await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale is treasurer\.$/));
         cleanup();
         answer(new Error('down'));
         render(<Host self />);
@@ -209,7 +209,7 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
         // A Finances page of its own (never a card on the personnel record).
         expect(host.querySelector('[data-finance-page="money"]')).not.toBeNull();
         const cards = [...host.querySelectorAll('[data-figure-card]')];
-        expect(cards[0]).toHaveTextContent('The org owes me');
+        expect(cards[0]).toHaveTextContent('Owed to me');
         expect(cards[0]).toHaveAttribute('data-focal');
         expect(screen.getByTestId('money-owed')).toHaveTextContent('plus 190,272 aUEC');
         expect(screen.getByTestId('money-waiting-card')).toHaveTextContent('LYRA-8F2KQ');
@@ -219,7 +219,7 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
         expect(h.subset).toHaveBeenCalledWith('finance_my');
         expect(document.body).not.toHaveTextContent('finance:');
     });
-    it('Record a deposit and Request a withdrawal each sit on their own permission (hidden, never greyed)', async () => {
+    it('Record deposit and Request withdrawal each sit on their own permission (hidden, never greyed)', async () => {
         h.perms = ['finance:view', 'finance:deposit'];
         render(<Host self />);
         await screen.findByTestId('money-owed');
@@ -233,7 +233,7 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
         expect(screen.queryByTestId('money-request-withdrawal')).toBeNull();
         expect(document.querySelectorAll('button[disabled]')).toHaveLength(0);
     });
-    it('Officers only keeps it working: no finance:view, still the figures and Record a deposit; the line says who sees it', async () => {
+    it('Officers only keeps it working: no finance:view, still the figures and Record deposit; the line says who sees it', async () => {
         h.perms = ['finance:deposit', 'finance:withdraw_request'];
         myBody = my({ ledgerOpenToMembers: ok(false) });
         render(<Host self />);
@@ -269,7 +269,7 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
         memberBody = fail(404);
         render(<Host self={false} id={4} />);
         await waitFor(() => expect(h.subset).toHaveBeenCalledWith('finance_member&id=4'));
-        expect(await screen.findByTestId('money-absent')).toHaveTextContent("There's no money to show for this member.");
+        expect(await screen.findByTestId('money-absent')).toHaveTextContent('No entries for this member.');
         expect(screen.queryByTestId('money-owed-card')).toBeNull();
         cleanup();
         myBody = fail(403);
@@ -279,14 +279,14 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
     it('a failed read says so, never a zero; a failed block is said on its own card', async () => {
         myBody = fail(500);
         render(<Host self />);
-        expect(await screen.findByText("Couldn't read the money.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load entries")).toBeInTheDocument();
         expect(screen.queryByTestId('money-owed')).toBeNull();
         cleanup();
         myBody = my({ owedToMe: UNAVAILABLE });
         render(<Host self />);
         await screen.findByTestId('money-paid-in');
         expect(screen.queryByTestId('money-owed')).toBeNull();
-        expect(within(screen.getByTestId('money-owed-card')).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(screen.getByTestId('money-owed-card')).getByText("Couldn't load this")).toBeInTheDocument();
         expect(screen.getByTestId('money-owed-card')).not.toHaveTextContent(/\b0\b/);
     });
     it('an approver on one member: I\'ve paid it on the owed payout only, its own call; the desk is one link away', async () => {
@@ -294,7 +294,7 @@ describe('a member\'s money (My money; one member\'s money): who gets it', () =>
         h.viewer = { id: 1, name: 'Cdr Vale', organizationId: 'org-1', roleId: 2 };
         render(<Host self={false} id={3} />);
         await screen.findByTestId('money-owed');
-        expect(screen.getByTestId('money-owed-card')).toHaveTextContent('The org owes Ander');
+        expect(screen.getByTestId('money-owed-card')).toHaveTextContent('Owed to Ander');
         expect(screen.queryByTestId('money-record-deposit')).toBeNull();
         expect(screen.queryByTestId('money-visibility')).toBeNull();
         const pays = screen.getAllByTestId('money-pay');
@@ -367,24 +367,24 @@ describe('Accounts & rules: controls on their own permission and count', () => {
         h.confirm.mockImplementationOnce(async () => true);
         fireEvent.click(screen.getAllByTestId('account-archive')[0]);
         await screen.findByTestId('move-funds');
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Move its balance out first.', confirmText: 'Move funds' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Move the balance out first.', confirmText: 'Move funds' }));
         expect(h.rpc).not.toHaveBeenCalledWith('finance:archive_account', expect.anything());
     });
     it('an empty account archives through its own call; the server\'s refusal is shown in its words', async () => {
         setFinances([account(), account({ id: 2, name: 'Spare', balanceCached: 0 })]);
         await accountsPage();
-        h.rpc.mockImplementation(async (a: string) => { if (a === 'finance:archive_account') throw new Error("Clear what's waiting on it first."); return {}; });
+        h.rpc.mockImplementation(async (a: string) => { if (a === 'finance:archive_account') throw new Error("Clear its pending entries first."); return {}; });
         fireEvent.click(screen.getAllByTestId('account-archive')[1]);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('finance:archive_account', { accountId: 2 }));
-        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Not archived', null, '', expect.objectContaining({ description: "Clear what's waiting on it first." })));
+        await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Not archived', null, '', expect.objectContaining({ description: "Clear its pending entries first." })));
     });
-    it('Name the alt opens the account in its row with the alt focused; a bad handle is refused before the call; a good one sends its own column on leaving', async () => {
+    it('Set alt opens the account in its row with the alt focused; a bad handle is refused before the call; a good one sends its own column on leaving', async () => {
         setFinances([account({ gameHandle: null })]);
         await accountsPage();
         fireEvent.click(screen.getByTestId('account-name-alt'));
         const fields = await screen.findByTestId('account-fields');
         expect(screen.queryByRole('dialog')).toBeNull();
-        const alt = within(fields).getByLabelText('Which alt holds it');
+        const alt = within(fields).getByLabelText('In-game alt');
         expect(alt).toHaveFocus();
         fireEvent.change(alt, { target: { value: 'not a handle!' } });
         fireEvent.blur(alt);
@@ -437,7 +437,7 @@ describe('Accounts & rules: controls on their own permission and count', () => {
         fireEvent.click(screen.getByTestId('move-submit'));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('finance:transfer', expect.objectContaining({ fromAccountId: 1, toAccountId: 2, amount: 5_000_000, reason: 'Cover', requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) })));
     });
-    it('Record an adjustment is signed and booked through its own call, with the sign from Add / Take out', async () => {
+    it('Record adjustment is signed and booked through its own call, with the sign from Add / Take out', async () => {
         setFinances([account()]);
         await accountsPage();
         fireEvent.click(screen.getByTestId('adjust-open'));
@@ -497,7 +497,7 @@ describe('Who sees the money (1m)', () => {
         editor(async () => ({ affectedCount: 400, baseVersion: 'v8' }));
         await accountsPage();
         fireEvent.click(await screen.findByLabelText(/Officers only/));
-        expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose the ledger.');
+        expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose ledger access.');
         fireEvent.click(screen.getByTestId('books-save'));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin:update_role_permissions', { roleId: 2, permissionNames: ['finance:deposit'], baseVersion: 'v7' }));
     });
@@ -524,15 +524,15 @@ describe('Who sees the money (1m)', () => {
             const radios = [...document.querySelectorAll('input[name="books-preset"]')] as HTMLInputElement[];
             expect(radios.map((r) => r.value)).toEqual(['open_books', 'summary_only', 'officers_only']);
             expect(radios.find((r) => r.checked)?.value).toBe('summary_only');
-            expect(summaryChoice.closest('label')).toHaveTextContent("Other people's amounts are withheld.");
+            expect(summaryChoice.closest('label')).toHaveTextContent("Other members' amounts are withheld.");
         });
         it('Open books to Summary only: the set loses the ledger first, then the switch; named', async () => {
             wire(); from('open_books');
             await accountsPage();
             fireEvent.click(await screen.findByLabelText(/Summary only/));
-            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose the ledger and keep the totals.');
+            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose ledger access and keep totals.');
             expect(screen.getByTestId('books-confirm')).toHaveTextContent('Bea, Cole and 398 more');
-            expect(screen.getByTestId('books-confirm')).toHaveTextContent("On an operation's debrief a member sees their own payout, and everyone else's reads Withheld.");
+            expect(screen.getByTestId('books-confirm')).toHaveTextContent("On an operation's debrief, members see only their own payout.");
             fireEvent.click(screen.getByTestId('books-save'));
             await waitFor(() => expect(order()).toEqual(['set', 'switch:true']));
             expect(h.rpc).toHaveBeenCalledWith('admin:update_role_permissions', { roleId: 2, permissionNames: ['finance:deposit'], baseVersion: 'v7' });
@@ -549,7 +549,7 @@ describe('Who sees the money (1m)', () => {
             wire(); from('summary_only');
             await accountsPage();
             fireEvent.click(await screen.findByLabelText(/Officers only/));
-            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose the totals.');
+            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members lose access to totals.');
             // Asked as if the set gained the ledger: who it holds that does not read it. Never saved.
             expect(lastPreview).toContain('finance:view');
             fireEvent.click(screen.getByTestId('books-save'));
@@ -559,7 +559,7 @@ describe('Who sees the money (1m)', () => {
             wire(); from('officers_only');
             await accountsPage();
             fireEvent.click(await screen.findByLabelText(/Summary only/));
-            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain the totals.');
+            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain access to totals.');
             fireEvent.click(screen.getByTestId('books-save'));
             await waitFor(() => expect(order()).toEqual(['switch:true']));
         });
@@ -572,7 +572,7 @@ describe('Who sees the money (1m)', () => {
             from('officers_only');
             await accountsPage();
             fireEvent.click(await screen.findByLabelText(/Summary only/));
-            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain the totals.');
+            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain access to totals.');
             expect(screen.queryByTestId('books-refusal')).toBeNull();
             fireEvent.click(screen.getByTestId('books-save'));
             await waitFor(() => expect(order()).toEqual(['switch:true']));
@@ -581,7 +581,7 @@ describe('Who sees the money (1m)', () => {
             wire({ fail: 'finance:set_books_summary' }); from('summary_only');
             await accountsPage();
             fireEvent.click(await screen.findByLabelText(/Open books/));
-            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain the ledger.');
+            expect(await screen.findByTestId('books-reach')).toHaveTextContent('400 members gain ledger access.');
             fireEvent.click(screen.getByTestId('books-save'));
             await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Saved', null, '', expect.objectContaining({ description: 'Open books' })));
             expect(screen.queryByTestId('books-save-error')).toBeNull();
@@ -592,7 +592,7 @@ describe('Who sees the money (1m)', () => {
             fireEvent.click(await screen.findByLabelText(/Summary only/));
             await screen.findByTestId('books-reach');
             fireEvent.click(screen.getByTestId('books-save'));
-            expect(await screen.findByTestId('books-save-error')).toHaveTextContent("Members no longer read the ledger, but the summary didn't switch on.");
+            expect(await screen.findByTestId('books-save-error')).toHaveTextContent("Not savedMembers no longer have ledger access, but the summary wasn't enabled. Reload and switch again.");
             expect(screen.queryByTestId('books-save')).toBeNull();
             expect(screen.getByTestId('books-reread')).toBeInTheDocument();
             expect(h.toast).not.toHaveBeenCalledWith('Saved', null, '', expect.anything());
@@ -617,16 +617,16 @@ describe('Who sees the money (1m)', () => {
         fireEvent.click(await screen.findByLabelText(/Officers only/));
         fireEvent.click(await screen.findByTestId('books-save'));
         // The roles editor's words, and a button that says what they say.
-        expect(await screen.findByTestId('books-save-error')).toHaveTextContent('This permission set changed while you were editing. Load it again to see the change, then make yours.');
+        expect(await screen.findByTestId('books-save-error')).toHaveTextContent('This permission set was changed by someone else. Reload and reapply your changes.');
         expect(screen.getByTestId('books-save-error')).not.toHaveTextContent('Reload and try again');
-        expect(screen.getByTestId('books-reread')).toHaveTextContent('Load it again');
+        expect(screen.getByTestId('books-reread')).toHaveTextContent('Reload');
         expect(screen.queryByTestId('books-save')).toBeNull();
         cleanup();
         editor(async () => { throw Object.assign(new Error('Nobody would hold finance:approve.'), { code: 'ZERO_HOLDER', body: { message: 'x', permissions: [{ name: 'finance:approve', description: 'Confirm money moved' }] } }); });
         await accountsPage();
         fireEvent.click(await screen.findByLabelText(/Officers only/));
         fireEvent.click(await screen.findByTestId('books-save'));
-        expect(await screen.findByTestId('books-save-error')).toHaveTextContent('Nobody else would have Confirm money moved. Give it to another permission set first.');
+        expect(await screen.findByTestId('books-save-error')).toHaveTextContent('Not savedNo other set would have Confirm money moved. Give it to another permission set first.');
     });
     it('a set that moved between the read and the preview is stale before Switch is offered, in the editor\'s words', async () => {
         h.rpc.mockImplementation(async (a: string) => {
@@ -636,9 +636,9 @@ describe('Who sees the money (1m)', () => {
         });
         await accountsPage();
         fireEvent.click(await screen.findByLabelText(/Officers only/));
-        expect(await screen.findByTestId('books-refusal')).toHaveTextContent('This permission set changed while you were editing.');
+        expect(await screen.findByTestId('books-refusal')).toHaveTextContent('Settings changedThis permission set was changed by someone else. Reload and reapply your changes.');
         expect(screen.queryByTestId('books-save')).toBeNull();
-        expect(screen.getByTestId('books-reread')).toHaveTextContent('Load it again');
+        expect(screen.getByTestId('books-reread')).toHaveTextContent('Reload');
         expect(h.rpc).not.toHaveBeenCalledWith('admin:update_role_permissions', expect.anything());
     });
     it('a change above the viewer\'s own set says so in the editor\'s words, never "permissions you hold"', async () => {
@@ -694,7 +694,7 @@ describe('the first run (1o)', () => {
     it('without finance:manage: who sets it up, and no control; their own money is one press away', async () => {
         h.perms = ['finance:view', 'finance:deposit'];
         render(<FinancesView />);
-        expect(await screen.findByText('A treasurer sets it up.')).toBeInTheDocument();
+        expect(await screen.findByText('A treasurer can set it up.')).toBeInTheDocument();
         expect(screen.queryByTestId('first-run-open')).toBeNull();
         expect(screen.getByTestId('treasury-your-money')).toBeInTheDocument();
     });
@@ -712,17 +712,17 @@ describe('the first run (1o)', () => {
             answer({ treasurers: ok({ people, more: true }) });
             render(<FinancesView />);
             const line = await screen.findByText(/Cdr Vale/);
-            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale, .*Rhee and others set it up\.$/));
+            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale, .*Rhee and others can set it up\.$/));
             expect(line.closest('[data-member-chip]')).not.toBeNull();
         });
         it('one treasurer and two read as a sentence', async () => {
             answer({ treasurers: ok({ people: people.slice(0, 1), more: false }) });
             render(<FinancesView />);
-            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale sets it up\.$/));
+            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale can set it up\.$/));
             cleanup();
             answer({ treasurers: ok({ people, more: false }) });
             render(<FinancesView />);
-            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale and .*Rhee set it up\.$/));
+            await waitFor(() => expect(screen.getByTestId('treasurers-line')).toHaveTextContent(/Cdr Vale and .*Rhee can set it up\.$/));
         });
         it.each([
             ['a failed read', () => new Error('down')],
@@ -732,13 +732,13 @@ describe('the first run (1o)', () => {
             answer(body());
             render(<FinancesView />);
             await waitFor(() => expect(h.subset).toHaveBeenCalledWith('finance_treasurers'));
-            expect(await screen.findByText('A treasurer sets it up.')).toBeInTheDocument();
+            expect(await screen.findByText('A treasurer can set it up.')).toBeInTheDocument();
             expect(screen.queryByText(/Nobody/)).toBeNull();
         });
         it('only a read that vouches for it says nobody', async () => {
             answer({ treasurers: ok({ people: [], more: false }) });
             render(<FinancesView />);
-            expect(await screen.findByText('Nobody here holds the treasury yet.')).toBeInTheDocument();
+            expect(await screen.findByText('No treasurer yet.')).toBeInTheDocument();
         });
     });
 });
@@ -784,8 +784,8 @@ describe('the pure halves', () => {
         expect(altInput('https://robertsspaceindustries.com/citizens/LYRAR_BANK')).toEqual({ value: 'LYRAR_BANK', problem: null });
         expect(altInput('')).toEqual({ value: null, problem: null });
         expect(altInput('two words').problem).not.toBeNull();
-        expect(nameProblem('x'.repeat(61))).toBe('Keep it to 60 characters.');
-        expect(nameProblem('  ')).toBe('Name the account.');
+        expect(nameProblem('x'.repeat(61))).toBe('60 characters max.');
+        expect(nameProblem('  ')).toBe('Name required.');
     });
 });
 
@@ -801,8 +801,8 @@ describe('kit: FigureCard and NumberedStep', () => {
         expect(document.querySelector('[data-figure-card="neutral"]')).not.toHaveTextContent(/\d/);
     });
     it('NumberedStep is a section named by its question; optional and done say so', () => {
-        render(<><NumberedStep n={1} title="Name the account" done hint="One is enough." /><NumberedStep n={2} title="Whose behalf" optional /></>);
-        const first = screen.getByRole('region', { name: /Step 1:\s*Name the account/ });
+        render(<><NumberedStep n={1} title="Account" done hint="One is enough." /><NumberedStep n={2} title="Whose behalf" optional /></>);
+        const first = screen.getByRole('region', { name: /Step 1:\s*Account/ });
         expect(first).toHaveAttribute('data-done');
         expect(first).toHaveTextContent('One is enough.');
         expect(screen.getByRole('region', { name: /Step 2:\s*Whose behalf/ })).toHaveTextContent('Optional');
@@ -874,9 +874,9 @@ describe('review: a member\'s money', () => {
             render(<Host self />);
             fireEvent.click(await screen.findByTestId('money-withdraw'));
             await waitFor(() => expect(line()).toHaveAttribute('data-word', 'Withdrawn'));
-            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw this request?', confirmText: 'Withdraw' }));
+            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw request?', confirmText: 'Withdraw' }));
             expect(h.rpc.mock.calls).toEqual([['finance:withdraw_entry', { entryId: e.id }]]);
-            expect(line()).toHaveTextContent('You took this request back.');
+            expect(line()).toHaveTextContent('You withdrew this request.');
             expect(line()).not.toHaveTextContent(/rejected|declined/i);
             expect(screen.queryByTestId('money-withdraw')).toBeNull();
             expect(screen.queryByTestId('money-reason')).toBeNull();
@@ -934,7 +934,7 @@ describe('review: a member\'s money', () => {
             render(<Host self={false} id={3} />);
             await screen.findByTestId('money-entries');
             expect(screen.queryByTestId('money-withdraw')).toBeNull();
-            expect(document.querySelector('[data-word="Withdrawn"]')).toHaveTextContent('The member took this request back.');
+            expect(document.querySelector('[data-word="Withdrawn"]')).toHaveTextContent('The member withdrew this request.');
         });
     });
     it('Waiting never adds claims (in) to requests (out): the claims are the figure, the requests their own line', async () => {
@@ -946,17 +946,17 @@ describe('review: a member\'s money', () => {
         expect(screen.getByTestId('money-waiting-requests')).toHaveTextContent('1 request');
         expect(waitingFigure({ claims: { amount: 0, entries: 0 }, requests: { amount: 50, entries: 1 } })).toEqual({ kind: 'requests', amount: 50, other: null });
     });
-    it('a member with nothing at all gets one line and Record a deposit, never three cards of 0', async () => {
+    it('a member with nothing at all gets one line and Record deposit, never three cards of 0', async () => {
         myBody = my({
             owedToMe: ok({ amount: 0, entries: 0, latestAt: null }), paidIn: ok({ amount: 0, entries: 0 }),
             waiting: ok({ claims: { amount: 0, entries: 0 }, requests: { amount: 0, entries: 0 }, oldest: null }), entries: ok({ rows: [], total: 0, next: null }),
         });
         render(<Host self />);
-        expect(await screen.findByTestId('money-empty')).toHaveTextContent('Nothing with your name on it yet.');
+        expect(await screen.findByTestId('money-empty')).toHaveTextContent('No entries');
         expect(document.querySelectorAll('[data-figure-card]')).toHaveLength(0);
         expect(screen.getByTestId('money-record-deposit')).toBeInTheDocument();
     });
-    it('with nothing yet, Request a withdrawal is offered on its own permission and opens its dialog (assets-3)', async () => {
+    it('with nothing yet, Request withdrawal is offered on its own permission and opens its dialog (assets-3)', async () => {
         const nothing = () => my({
             owedToMe: ok({ amount: 0, entries: 0, latestAt: null }), paidIn: ok({ amount: 0, entries: 0 }),
             waiting: ok({ claims: { amount: 0, entries: 0 }, requests: { amount: 0, entries: 0 }, oldest: null }), entries: ok({ rows: [], total: 0, next: null }),
@@ -967,17 +967,17 @@ describe('review: a member\'s money', () => {
         await screen.findByTestId('money-empty');
         expect(screen.queryByTestId('money-record-deposit')).toBeNull();
         fireEvent.click(screen.getByTestId('money-request-withdrawal'));
-        expect(await screen.findByRole('dialog', { name: 'Request a withdrawal' })).toBeInTheDocument();
+        expect(await screen.findByRole('dialog', { name: 'Request withdrawal' })).toBeInTheDocument();
         cleanup();
         h.perms = ['finance:deposit'];
         render(<Host self />);
         await screen.findByTestId('money-empty');
         expect(screen.queryByTestId('money-request-withdrawal')).toBeNull();
     });
-    it('a member the roster cannot name: the officer\'s words say "this member", never a gap', async () => {
+    it('a member the roster cannot name: the officer\'s words say "member", never a gap', async () => {
         h.perms = ['finance:view', 'finance:approve'];
         render(<Named />);
-        expect(await screen.findByTestId('money-owed-card')).toHaveTextContent('The org owes this member');
+        expect(await screen.findByTestId('money-owed-card')).toHaveTextContent('Owed to member');
         expect(screen.getByTestId('money-host').textContent).not.toMatch(/owes {2}|naming {2}| {2}yet/);
     });
     it('"Open my money" opens My money in Finances, never the personnel record', () => {
@@ -1060,7 +1060,7 @@ describe('The way to one\'s own money, and the shared pieces', () => {
         expect(previewRefusal(details, { ...base, escalation: { refused: true, reason: 'not_held', permissions: ['finance:approve'] } }, 'open_books')?.words)
             .toBe('You can’t give a permission your own set doesn’t have: Confirm money moved.');
         expect(previewRefusal(details, { ...base, zeroHolder: { refused: true, permissions: [{ name: 'finance:approve', description: 'Confirm money moved' }] } }, 'officers_only')?.words)
-            .toBe('Nobody else would have Confirm money moved. Give it to another permission set first.');
+            .toBe('No other set would have Confirm money moved. Give it to another permission set first.');
     });
 });
 
@@ -1097,7 +1097,7 @@ describe('Accounts & rules and the first run', () => {
         expect(banner).toHaveTextContent('Not finished');
         expect(banner).not.toHaveTextContent('Not set up');
         expect(within(banner).getByRole('button', { name: 'Reload' })).toBeInTheDocument();
-        expect(h.toast).toHaveBeenCalledWith('Check the treasury', null, '', expect.objectContaining({ description: expect.stringContaining('opening balance was not recorded') }));
+        expect(h.toast).toHaveBeenCalledWith('Check treasury', null, '', expect.objectContaining({ description: expect.stringContaining('opening balance was not recorded') }));
         await waitFor(() => expect(h.finances.refreshFinances as ReturnType<typeof vi.fn>).toHaveBeenCalled());
     });
     it('a second first run (062) says where the opening balance stands, in the server\'s words, with the way to it', async () => {
@@ -1105,11 +1105,11 @@ describe('Accounts & rules and the first run', () => {
         h.subset.mockImplementation(async (q: string) => (q === 'finance_position' ? position0() : null));
         const WAITING = 'The treasury is already set up, and its opening balance is waiting on the desk to be applied. Apply it there; do not record it again.';
         const cases: Array<{ perms: string[]; opening: string | null; words: string; button: string; page: string | null }> = [
-            { perms: ['finance:view', 'finance:manage', 'finance:approve'], opening: 'waiting', words: WAITING, button: 'Open the desk', page: 'desk' },
-            { perms: ['finance:view', 'finance:manage'], opening: 'waiting', words: WAITING, button: 'Open the ledger', page: 'ledger' },
-            { perms: ['finance:view', 'finance:manage'], opening: 'recorded', words: 'The treasury is already set up, and its opening balance is on the ledger.', button: 'Open the ledger', page: 'ledger' },
-            { perms: ['finance:view', 'finance:manage'], opening: 'not_found', words: 'The treasury is already set up, but its opening balance is not on the ledger yet. Look again before recording it as an adjustment.', button: 'Open the ledger', page: 'ledger' },
-            { perms: ['finance:view', 'finance:manage'], opening: 'unread', words: 'The treasury is already set up. Its opening balance could not be checked: look at the ledger before recording it.', button: 'Open the ledger', page: 'ledger' },
+            { perms: ['finance:view', 'finance:manage', 'finance:approve'], opening: 'waiting', words: WAITING, button: 'Open The desk', page: 'desk' },
+            { perms: ['finance:view', 'finance:manage'], opening: 'waiting', words: WAITING, button: 'Open ledger', page: 'ledger' },
+            { perms: ['finance:view', 'finance:manage'], opening: 'recorded', words: 'The treasury is already set up, and its opening balance is on the ledger.', button: 'Open ledger', page: 'ledger' },
+            { perms: ['finance:view', 'finance:manage'], opening: 'not_found', words: 'The treasury is already set up, but its opening balance is not on the ledger yet. Look again before recording it as an adjustment.', button: 'Open ledger', page: 'ledger' },
+            { perms: ['finance:view', 'finance:manage'], opening: 'unread', words: 'The treasury is already set up. Its opening balance could not be checked: look at the ledger before recording it.', button: 'Open ledger', page: 'ledger' },
             { perms: ['finance:view', 'finance:manage'], opening: null, words: 'The treasury is already set up. Add an account in Accounts & rules instead.', button: 'Reload', page: null },
         ];
         for (const c of cases) {
@@ -1133,7 +1133,7 @@ describe('Accounts & rules and the first run', () => {
             if (c.page) expect(h.open).toHaveBeenCalledWith(c.page, null);
             else expect(h.open).not.toHaveBeenCalled();
             await waitFor(() => expect(h.finances.refreshFinances as ReturnType<typeof vi.fn>).toHaveBeenCalled());
-            expect(h.toast).not.toHaveBeenCalledWith('Check the treasury', null, '', expect.anything());
+            expect(h.toast).not.toHaveBeenCalledWith('Check treasury', null, '', expect.anything());
             cleanup();
         }
     });
@@ -1191,7 +1191,7 @@ describe('My money and one member\'s money in Finances', () => {
         const nav = screen.getByRole('navigation', { name: 'Finances' });
         expect(within(nav).getAllByRole('button').filter((b) => !b.hasAttribute('data-module-section-button')).map((b) => b.textContent?.trim())).toEqual(['Treasury', 'Ledger', 'My money']);
         expect(within(nav).getByRole('button', { name: 'My money' })).toHaveAttribute('aria-current', 'page');
-        // Record a deposit lives on My money (it read only finance_my, never the treasury's member read).
+        // Record deposit lives on My money (it read only finance_my, never treasury's member read).
         expect(screen.getByTestId('money-record-deposit')).toBeInTheDocument();
         expect(h.subset.mock.calls.some(([q]) => String(q).startsWith('finance_member'))).toBe(false);
     });

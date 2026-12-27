@@ -13,7 +13,7 @@ interface CertificationModalProps {
 }
 
 /** What the refresh field says once its months differ from the saved ones (the server stamps the change now). */
-export const REFRESH_COUNTED_WORDS = 'Holders are counted from today.';
+export const REFRESH_COUNTED_WORDS = 'Counted from today for current holders.';
 /** The saved interval as the field's text: none is empty; unread (`undefined`) is null. */
 const refreshText = (c?: Certification): string | null => (c?.refreshMonths === undefined ? null : c.refreshMonths === null ? '' : String(c.refreshMonths));
 
@@ -89,7 +89,7 @@ const CertificationModal: React.FC<CertificationModalProps> = ({ isOpen, onClose
         } catch (err) {
             console.error("Failed to save certification:", err);
             // The server's own words (an interval it refuses, a name it will not take), never a generic line.
-            setRefusal(refusalWords(err, 'Could not save the certification. Try again.'));
+            setRefusal(refusalWords(err, 'Certification not saved. Try again.'));
             setIsLoading(false);
         }
     }, [name, description, icon, imageUrl, iconMode, isEditing, certification, addCertification, updateCertification, onClose, refreshShown, refresh]);
@@ -155,7 +155,7 @@ const CertificationModal: React.FC<CertificationModalProps> = ({ isOpen, onClose
                 {refreshShown && (
                     <div data-testid="cert-refresh">
                         <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
-                            <label htmlFor="certRefresh">Needs a refresh every</label>
+                            <label htmlFor="certRefresh">Refresh interval</label>
                             <TextInput
                                 type="text"
                                 inputMode="numeric"
@@ -179,7 +179,7 @@ const CertificationModal: React.FC<CertificationModalProps> = ({ isOpen, onClose
                     </div>
                 )}
                 {isEditing && !refreshShown && (
-                    <p className="text-[12px] text-mute" data-testid="cert-refresh-unread">{"Couldn't read its refresh interval."}</p>
+                    <p className="text-[12px] text-mute" data-testid="cert-refresh-unread">{"Couldn't load refresh interval"}</p>
                 )}
             </div>
         </Modal>

@@ -9,6 +9,10 @@ import { ActionButton, Banner, Field, MemberChip, MonoLabel, Panel, Popover, Sel
 import { cx } from '../../../../shared/ui/surface/cx';
 import { SKELETON_DELAY_MS } from '../../../../shared/ui/surface/useShownAfter';
 import ConsoleSkeleton from '../shell/ConsoleSkeleton';
+import AddAnother from './AddAnother';
+import { useMounted } from './useStillHere';
+import { NotReread } from './saveQueue';
+import { structureSaves } from './structureSaves';
 import {
     ADVERTISE_WORDS, BAR_CHANGE_TITLE, advertisedWhere, barChangeKind, belowSentence, codeOf, grouped, landPreview, meetingSentence, plural,
     refusalWords, requirementLabel, requirementValueKey, sameRequirements, unitTreeRows, vacancySentence, EM_SPACE,
@@ -16,9 +20,9 @@ import {
 
 /** 7a's advertise choices, as the control says them. */
 const ADVERTISE_CHOICES: Readonly<Record<PositionAdvertise, string>> = Object.freeze({
-    none: 'Not at all', internal: 'Internally', external: 'Externally', both: 'Both',
+    none: 'Hidden', internal: 'Internally', external: 'Externally', both: 'Both',
 });
-const WANT_WORDS = `Want is a whole number from 1 to ${POSITION_WANT_MAX}. Leave it empty for no cap.`;
+const WANT_WORDS = `Want: 1 to ${POSITION_WANT_MAX}, or empty for no cap.`;
 /** The WANT field's text as a number: '' is no cap (null); anything else not a whole 1 to the cap is undefined. */
 function wantOf(text: string): number | null | undefined {
     const t = text.trim();
@@ -54,17 +58,24 @@ export interface PositionEditorProps {
     listingsShown: boolean;
     preview: (proposed: { unitId: number | null; minRankId: number | null; requirements: PositionRequirement[] }) => Promise<unknown>;
     /** Sends the fields; throws a refusal (409 STALE_LIST and the rest) for the editor to say. */
-    save: (fields: Record<string, unknown>) => Promise<void>;
-    /** Reads the chart again (after a STALE_LIST): the new row arrives through `row`. */
-    reload: () => Promise<void>;
+    save: (fields: Record<string, unknown>, there: () => boolean) => Promise<void>;
+    /** A new position goes out behind the page: drawn at once, nothing waited for. `another` keeps this editor for the next. */
+    create: (fields: Record<string, unknown>, another: boolean) => void;
+    /** What a refused save had typed (a new position, or a change this editor did not send itself), by its refusal. */
+    draft: { id: number; edits: Record<string, unknown> } | null;
+    /** How the saves are going, said in here while a new position follows a new position. */
+    report: React.ReactNode;
+    /** A change to it refused while this editor was closed. */
+    refused: React.ReactNode;
     onCancel: () => void;
     onDelete: () => void;
-    deleteBusy: boolean;
+    /** Its delete is out: the editor stays until the server has answered. */
+    deleting: boolean;
     deleteError: string | null;
     onOpenRoster: (() => void) | null;
 }
 
-const STALE_WORDS = 'The requirements changed while you were editing them, so they were read again. Check them and save again.';
+const STALE_WORDS = 'The requirements were changed by someone else and have been reloaded. Review and save again.';
 const NAMED_SHOWN = 2;
 
 type PreviewState = { key: string; state: 'loading' } | { key: string; state: 'ok'; data: PositionRequirementsPreview } | { key: string; state: 'error' };
@@ -73,7 +84,7 @@ type PreviewState = { key: string; state: 'loading' } | { key: string; state: 'o
 type Changed<T> = { value: T } | null;
 
 export default function PositionEditor(props: PositionEditorProps) {
-    const { mode, row, units, ladder, certificationNames, specialisationNames, hrOn, listingsShown, onCancel, onDelete, deleteBusy, deleteError, onOpenRoster } = props;
+    const { mode, row, units, ladder, certificationNames, specialisationNames, hrOn, listingsShown, onCancel, onDelete, deleting, deleteError, onOpenRoster } = props;
     // The position as the server has it now (the newest read) — what an untouched field shows and what the advice and the
     // save compare against. A new position starts empty.
     const current = {
@@ -85,6 +96,7 @@ export default function PositionEditor(props: PositionEditorProps) {
         want: row?.want ?? null,
         advertise: row?.advertise ?? 'none',
     };
+    const mounted = useMounted();
     const [nameEdit, setNameEdit] = useState<Changed<string>>(null);
     // WANT as typed (the field's text) and where its vacancies are advertised.
     const [wantEdit, setWantEdit] = useState<Changed<string>>(null);
@@ -94,10 +106,29 @@ export default function PositionEditor(props: PositionEditorProps) {
     const [rankEdit, setRankEdit] = useState<Changed<number | null>>(null);
     // The requirement list changed here, with the list it was changed FROM (the compare-and-set's base).
     const [requirementsEdit, setRequirementsEdit] = useState<{ draft: PositionRequirement[]; base: PositionRequirement[] } | null>(null);
+    // What was refused goes back in the fields, under anything typed since, whenever its refusal arrives.
+    const [given, setGiven] = useState<number | null>(null);
+    if (props.draft !== null && props.draft.id !== given) {
+        const { id, edits: values } = props.draft;
+        setGiven(id);
+        const back = <T,>(key: string, of: (v: unknown) => T) => (prev: Changed<T>): Changed<T> => prev ?? (key in values ? { value: of(values[key]) } : null);
+        const text = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
+        const idOr = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+        setNameEdit(back('name', text));
+        setWantEdit(back('want', text));
+        setAdvertiseEdit(back('advertise', (v) => v as PositionAdvertise));
+        setDescriptionEdit(back('description', text));
+        setUnitEdit(back('unitId', idOr));
+        setRankEdit(back('minRankId', idOr));
+        const list = values.requirements as PositionRequirement[] | undefined;
+        if (list && (mode === 'edit' || list.length > 0)) setRequirementsEdit((prev) => prev ?? { draft: list, base: (values.baseRequirements as PositionRequirement[] | undefined) ?? [] });
+    }
+    const [another, setAnother] = useState(false);
+    const nameRef = useRef<HTMLInputElement>(null);
     const [saving, setSaving] = useState(false);
     useHoldsInput(!saving && (nameEdit !== null || wantEdit !== null || advertiseEdit !== null || descriptionEdit !== null || unitEdit !== null || rankEdit !== null || requirementsEdit !== null));
     const [error, setError] = useState<string | null>(null);
-    const [stale, setStale] = useState(false);
+    const [stale, setStale] = useState<string | null>(null);
     const [addOpen, setAddOpen] = useState(false);
     const [allNamed, setAllNamed] = useState(false);
     const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -128,7 +159,7 @@ export default function PositionEditor(props: PositionEditorProps) {
 
     const tree = useMemo(() => unitTreeRows(units), [units]);
     const place = useMemo(() => new Map(ladder.map((r, i) => [r.id, i])), [ladder]);
-    const rankName = (id: number | null) => (id === null ? 'Any rank' : ladder.find((r) => r.id === id)?.name ?? 'A rank');
+    const rankName = (id: number | null) => (id === null ? 'Any rank' : ladder.find((r) => r.id === id)?.name ?? 'Rank');
     const names = { certifications: certificationNames, specialisations: specialisationNames };
 
     const currentBar = { unitId: current.unitId, minRankId: current.minRankId, requirements: current.requirements };
@@ -161,15 +192,24 @@ export default function PositionEditor(props: PositionEditorProps) {
         .filter(([id]) => !requirements.some((r) => r.kind === 'certification' && r.certificationId === id))
         .sort((a, b) => a[1].localeCompare(b[1]));
 
-    const submit = async () => {
+    const submit = async (more = false) => {
         const trimmed = name.trim();
-        if (trimmed === '') { setError('A position needs a name.'); return; }
+        if (trimmed === '') { setError('Name required.'); return; }
         if (want === undefined) { setError(WANT_WORDS); return; }
         let fields: Record<string, unknown>;
         if (mode === 'create') {
             fields = { name: trimmed, description: description.trim() || null, unitId, minRankId, requirements };
             if (want !== null) fields.want = want;
             if (advertise !== 'none') fields.advertise = advertise;
+            setError(null);
+            props.create(fields, more);
+            if (!more) return;
+            // The next one sits in the same unit, under the same bar, until that is changed: a run of them usually does.
+            setAnother(true);
+            setNameEdit(null);
+            setDescriptionEdit(null);
+            nameRef.current?.focus();
+            return;
         } else {
             // Only what was changed HERE, and only where it differs from the server's position now.
             fields = {};
@@ -187,18 +227,19 @@ export default function PositionEditor(props: PositionEditorProps) {
         }
         setSaving(true);
         setError(null);
-        setStale(false);
+        setStale(null);
         try {
-            await props.save(fields);
+            await props.save(fields, mounted);
         } catch (err) {
             if (codeOf(err) === 'STALE_LIST') {
                 // Someone else changed the list: this editor's change to it is dropped, and the list shows the server's
                 // again once it is read (both the draft and the base, so the next save compares against what is shown).
-                setStale(true);
+                // The queue is reading it now, and sends nothing before it has.
+                setStale(err instanceof NotReread ? err.message : STALE_WORDS);
                 setRequirementsEdit(null);
-                await props.reload();
+                await structureSaves.landed();
             } else {
-                setError(refusalWords(err, 'The position was not saved. Try again.'));
+                setError(refusalWords(err, 'Position not saved. Try again.'));
             }
         } finally {
             setSaving(false);
@@ -219,7 +260,7 @@ export default function PositionEditor(props: PositionEditorProps) {
     return (
         <form
             className="flex flex-col gap-4 py-1"
-            onSubmit={(e) => { e.preventDefault(); void submit(); }}
+            onSubmit={(e) => { e.preventDefault(); void submit(another); }}
             aria-label={mode === 'create' ? 'New position' : `Editing ${row?.name ?? 'position'}`}
             data-testid="position-editor"
         >
@@ -227,12 +268,14 @@ export default function PositionEditor(props: PositionEditorProps) {
             <div className="@container">
                 <div className="grid gap-5 @[760px]:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
                     <div className="flex min-w-0 flex-col gap-4">
+                        {another && props.report}
+                        {props.refused}
                         {error && <Banner tone="risk" variant="boxed"
                             title={error} />}
                         {stale && <Banner tone="warn" variant="boxed"
-                            title={STALE_WORDS} />}
+                            title={stale} />}
                         <Field label="Name" required>
-                            <TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={POSITION_NAME_MAX} autoComplete="off" />
+                            <TextInput ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} maxLength={POSITION_NAME_MAX} autoComplete="off" />
                         </Field>
                         <div className="grid gap-4 @[520px]:grid-cols-2">
                             <Field label="Unit">
@@ -249,7 +292,7 @@ export default function PositionEditor(props: PositionEditorProps) {
                             </Field>
                         </div>
                         <div className="grid gap-4 @[520px]:grid-cols-[120px_minmax(0,1fr)]">
-                            <Field label="Want" error={want === undefined ? WANT_WORDS : undefined} hint={want === undefined ? undefined : 'Empty is no cap.'}>
+                            <Field label="Want" error={want === undefined ? WANT_WORDS : undefined} hint={want === undefined ? undefined : 'Empty for no cap.'}>
                                 <TextInput
                                     inputMode="numeric"
                                     autoComplete="off"
@@ -267,7 +310,7 @@ export default function PositionEditor(props: PositionEditorProps) {
                                 </Select>
                             </Field>
                         </div>
-                        <Field label="Required certifications" control={false} hint="Advice: People Ops and Operations rank people by it. Nobody is refused.">
+                        <Field label="Required certifications" control={false} hint="Used to rank candidates. Not enforced.">
                             <ul className="flex flex-wrap items-center gap-2" data-testid="position-requirements">
                                 {requirements.map((r) => {
                                     const label = requirementLabel(r, names);
@@ -288,7 +331,7 @@ export default function PositionEditor(props: PositionEditorProps) {
                                 {available.length > 0 && requirements.length < POSITION_REQUIREMENTS_MAX && (
                                     <li>
                                         <Popover
-                                            label="Add a certification"
+                                            label="Add certification"
                                             role="menu"
                                             open={addOpen}
                                             onOpenChange={setAddOpen}
@@ -321,7 +364,7 @@ export default function PositionEditor(props: PositionEditorProps) {
                                         </Popover>
                                     </li>
                                 )}
-                                {requirements.length === 0 && available.length === 0 && <li className="text-[12.5px] text-faint">No certifications in the catalogue yet.</li>}
+                                {requirements.length === 0 && available.length === 0 && <li className="text-[12.5px] text-faint">No certifications</li>}
                             </ul>
                         </Field>
                         <Field label="Description · shown in Openings">
@@ -332,16 +375,16 @@ export default function PositionEditor(props: PositionEditorProps) {
                         {/* 7a: the holders and the number wanted, the vacancy it makes, and where it is advertised. */}
                         <Panel padding="sm" data-testid="position-vacancy">
                             <MonoLabel as="div" size="xs" tone="faint" weight="bold">
-                                {`${plural(row?.holders ?? 0, 'holder', 'holders')} · ${want === null || want === undefined ? 'no cap set' : `want ${grouped(want)}`}`}
+                                {`${plural(row?.holders ?? 0, 'holder', 'holders')} · ${want === null || want === undefined ? 'no cap' : `want ${grouped(want)}`}`}
                             </MonoLabel>
                             {want !== undefined && (
                                 <p className="mt-2 text-[12.5px] leading-[1.55] text-ink-2" data-testid="position-vacancy-line">{vacancySentence(want, row?.holders ?? 0)}</p>
                             )}
-                            <ul className="mt-2.5 flex flex-col gap-1.5 border-t border-line-2 pt-2.5" aria-label={`Where it shows: ${ADVERTISE_WORDS[advertise]}`}>
+                            <ul className="mt-2.5 flex flex-col gap-1.5 border-t border-line-2 pt-2.5" aria-label={`Listed in: ${ADVERTISE_WORDS[advertise]}`}>
                                 {advertisedWhere(advertise).map((w) => (
                                     <li key={w.key} className={cx('flex items-start gap-2 text-[12.5px] leading-[1.45]', w.on ? 'text-ink-2' : 'text-faint')} data-shown={w.on || undefined}>
                                         <i className={cx('fa-solid mt-0.5 w-3 text-[10px]', w.on ? 'fa-check text-ok' : 'fa-minus')} aria-hidden="true" />
-                                        <span>{w.on ? w.label : `Not on ${w.key === 'public' ? 'the public Openings page' : w.label}`}</span>
+                                        <span>{w.on ? w.label : `Not on ${w.key === 'public' ? 'public Openings' : w.label}`}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -350,10 +393,10 @@ export default function PositionEditor(props: PositionEditorProps) {
                             <Panel tone={data && data.belowAfter.count > 0 ? 'warn' : 'default'} padding="sm" className="animate-rise" data-testid="position-consequence">
                                 <div aria-live="polite">
                                     <MonoLabel as="div" size="xs" tone={data && data.belowAfter.count > 0 ? 'warn' : 'faint'} weight="bold">{BAR_CHANGE_TITLE[kind]}</MonoLabel>
-                                    {shown.state === 'loading' && <ConsoleSkeleton rows={2} label="Working out who this affects" delay={SKELETON_DELAY_MS} className="mt-2" />}
+                                    {shown.state === 'loading' && <ConsoleSkeleton rows={2} label="Loading impact" delay={SKELETON_DELAY_MS} className="mt-2" />}
                                     {shown.state === 'error' && (
                                         <p className="mt-2 text-[12.5px] text-mute">
-                                            Couldn’t work out who this affects.{' '}
+                                            Couldn’t load the impact.{' '}
                                             <button type="button" className="font-semibold text-accent hover:text-accent-hover" onClick={() => { setPreview(null); setPreviewTick((t) => t + 1); }}>Try again</button>
                                         </p>
                                     )}
@@ -388,27 +431,31 @@ export default function PositionEditor(props: PositionEditorProps) {
                             </Panel>
                         )}
                         <div className="flex flex-wrap gap-2">
-                            <ActionButton type="submit" loading={saving} className="min-w-[160px] flex-1 max-md:min-h-11">Save position</ActionButton>
-                            <ActionButton variant="ghost" onClick={onCancel} className="max-md:min-h-11">Cancel</ActionButton>
+                            {mode === 'create' ? <AddAnother one="Save position" repeating={another} onClose={onCancel} onCreate={(more) => { void submit(more); }} /> : (
+                                <>
+                                    <ActionButton type="submit" loading={saving} className="min-w-[160px] flex-1 max-md:min-h-11">Save position</ActionButton>
+                                    <ActionButton variant="ghost" onClick={onCancel} className="max-md:min-h-11">Cancel</ActionButton>
+                                </>
+                            )}
                         </div>
                         {mode === 'edit' && row && (
                             <div className="mt-1 border-t border-line-2 pt-3" data-testid="position-delete">
                                 {blockedBy.length > 0 ? (
                                     <p className="text-[12px] leading-[1.5] text-mute">
                                         <strong className="font-semibold text-ink-2">Delete is blocked:</strong>
-                                        {` ${blockedBy.join(' and ')}. ${row.holders > 0 && row.listedInHr === true ? 'Move them, and close the listing, first.' : row.holders > 0 ? 'Move them first.' : 'Close the listing in People Ops first.'}`}
+                                        {` ${blockedBy.join(' and ')}. ${row.holders > 0 && row.listedInHr === true ? 'Move holders and close the listing first.' : row.holders > 0 ? 'Move them first.' : 'Close the listing in People Ops first.'}`}
                                         {onOpenRoster && row.holders > 0 && (
                                             <>
                                                 {' '}
-                                                <button type="button" onClick={onOpenRoster} className="font-semibold text-accent hover:text-accent-hover">Open the roster</button>
+                                                <button type="button" onClick={onOpenRoster} className="font-semibold text-accent hover:text-accent-hover">Roster</button>
                                             </>
                                         )}
                                     </p>
                                 ) : (
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                                        <ActionButton variant="danger" size="sm" loading={deleteBusy} onClick={onDelete} className="max-md:min-h-11">Delete position</ActionButton>
+                                        <ActionButton variant="danger" size="sm" loading={deleting} onClick={onDelete} className="max-md:min-h-11">Delete position</ActionButton>
                                         <span className="text-[12px] text-faint">
-                                            {listingsShown ? 'Members’ records keep its name.' : 'Members’ records keep its name. An open listing for it would stop the delete.'}
+                                            {listingsShown ? 'Members’ records keep its name.' : 'Members’ records keep its name. Can’t be deleted while a listing is open.'}
                                         </span>
                                     </div>
                                 )}

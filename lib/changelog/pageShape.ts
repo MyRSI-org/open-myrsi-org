@@ -114,15 +114,15 @@ export function markRuns(text: string, words: readonly string[]): TextRun[] {
 }
 
 /**
- * The release holding What changed for you: the briefing's line's `.0` (16.0 gives 16.0.0), else the Current release; null for an
+ * The release holding What changed for you: the briefing's line's `.0`, else the newest of that line (16.0 gives 16.0.10), else the Current release; null for an
  * empty list.
  */
 export function whatChangedHome(releases: readonly Pick<Release, 'version'>[], briefingLine: string): string | null {
     const want = `${briefingLine}.0`;
-    return releases.find((r) => r.version === want)?.version ?? releases[0]?.version ?? null;
+    return (releases.find((r) => r.version === want) ?? releases.find((r) => r.version.startsWith(`${briefingLine}.`)) ?? releases[0])?.version ?? null;
 }
 
-/** The release whose node carries the branch: the newest headline release (16.0.0 today), or null. */
+/** The release whose node carries the branch: the newest headline release (16.1.0 today), or null. */
 export function branchRelease(releases: readonly Release[]): string | null {
     return releases.find((r) => releaseTreatment(r) === 'headline')?.version ?? null;
 }

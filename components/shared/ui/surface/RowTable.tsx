@@ -724,7 +724,7 @@ export default function RowTable<T>({
                         <div role="rowgroup">
                             <div role="row" className="sticky left-0">
                                 <div role="cell" className="px-6 py-10 text-center text-[13px] text-dim">
-                                    {emptyState ?? 'Nothing to show.'}
+                                    {emptyState ?? 'No results'}
                                 </div>
                             </div>
                         </div>

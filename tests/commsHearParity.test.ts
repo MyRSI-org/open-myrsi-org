@@ -153,7 +153,7 @@ describe('bulk floor == single floor', () => {
     it('a failed read of the standing is an error, never an empty list', async () => {
         const user = await getUserById(M.onDuty, ORG);
         h.db.failNext.push({ table: 'organization_bans', verb: 'select' });
-        await expect(hearableNets(ORG, user!, { for: 'dock' })).rejects.toThrow(/couldn't read the nets/);
+        await expect(hearableNets(ORG, user!, { for: 'dock' })).rejects.toThrow(/Couldn't load the nets/);
     });
 
     it('the linked unit is the one net the single floor grants and the board leaves out, by design', async () => {

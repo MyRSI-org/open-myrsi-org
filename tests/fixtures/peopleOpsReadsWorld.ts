@@ -124,7 +124,7 @@ export function owe(userId: number, source: string, over: Row = {}): void {
 export function askResponse(caseId: string): void {
     W.db.tables.hr_application_logs.push({
         id: 'aaaaaaaa-0000-4000-8000-000000000099', organization_id: ORG, application_id: caseId, user_id: U.owner,
-        action_type: 'response_asked', message: 'Your response is asked.', entry_kind: 'system', internal: false,
+        action_type: 'response_asked', message: 'Response requested.', entry_kind: 'system', internal: false,
         statement_by_user_id: null, named_user_ids: null, link_source: null, link_id: null, created_at: at(3), edited_at: null,
     });
 }

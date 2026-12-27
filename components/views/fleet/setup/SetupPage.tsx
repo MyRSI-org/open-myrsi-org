@@ -22,7 +22,7 @@ import ClaimTimer from './ClaimTimer';
  *   Berths           (1l) the figure first (hulls in a berth against the places there are, the berths over capacity in
  *                    warn), then each catalogue site as a card whose berths are combs (one tooth a place, the
  *                    taken ones in the accent, an extra one over capacity in warn, never a percentage),
- *                    long-term storage marked, and "Somewhere else" for the hulls with no berth, a legitimate
+ *                    long-term storage marked, and "Unassigned" for the hulls with no berth, a legitimate
  *                    answer. Command groups the chain of command (GroupsReading, 1m): create, nest, place and
  *                    order, by drag and by its keyboard twin (the same calls, groupMoves.ts). Its tab counts
  *                    the hulls in no group (in warn).
@@ -55,7 +55,7 @@ export default function SetupPage({ shell }: { shell: FleetShellApi }) {
             <div role={tabs ? 'tabpanel' : undefined} id={tabs ? 'setup-panel' : undefined} aria-labelledby={tabs ? `setup-tab-${tab}` : undefined}
                 className="flex flex-col gap-5" style={{ viewTransitionName: 'fleet-setup' } as React.CSSProperties}>
                 {tab === 'groups' ? (
-                    register.state.status === 'loading' ? <BlockSkeleton rows={6} label="Loading the hulls" />
+                    register.state.status === 'loading' ? <BlockSkeleton rows={6} label="Loading hulls" />
                         : <GroupsReading shell={shell} read={groups} hulls={listed} booked={rv && rv.funnel.status === 'ok' ? new Set(rv.funnel.bookedNowIds) : null} onRetryHulls={register.reload} />
                 ) : (
                     <>
@@ -101,7 +101,7 @@ function BerthsTab() {
         });
     };
     const remove = (b: FleetBerthView) => {
-        const words = b.occupants === 0 ? 'Nothing is on it.' : `${b.occupants} ${b.occupants === 1 ? 'hull' : 'hulls'} will read Somewhere else.`;
+        const words = b.occupants === 0 ? 'No hulls assigned.' : `${b.occupants} ${b.occupants === 1 ? 'hull' : 'hulls'} will be unassigned.`;
         void confirm({ title: `Delete ${b.name}?`, message: words, confirmText: 'Delete', variant: 'danger' }).then((ok) => {
             if (!ok) return;
             void act('berth-delete', 'fleet:delete_berth', { berthId: b.id, expectedHulls: b.occupants }, `${b.name} deleted.`).then((res) => {
@@ -120,9 +120,9 @@ function BerthsTab() {
 
     return (
         <>
-            {read.state.status === 'loading' ? <BlockSkeleton rows={6} label="Loading the berths" /> : !view || view.berths.status !== 'ok' ? (
+            {read.state.status === 'loading' ? <BlockSkeleton rows={6} label="Loading berths" /> : !view || view.berths.status !== 'ok' ? (
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-panel px-5 py-4" data-testid="berths-unavailable">
-                    <Unavailable what="the berths" onRetry={read.reload} />
+                    <Unavailable what="berths" onRetry={read.reload} />
                     {newBerth}
                 </div>
             ) : (
@@ -157,9 +157,9 @@ function Berths({ rows, unplaced, newBerth, onEdit }: { rows: FleetBerthView[]; 
                 {head}
                 <section className="sf-enter relative overflow-clip rounded-xl border border-line bg-linear-to-br from-panel-2 to-panel px-6 py-10 md:px-10" data-testid="berths-empty">
                     <i aria-hidden="true" className="fa-solid fa-warehouse absolute -right-4 -bottom-6 text-[150px] text-accent/[0.06] -rotate-6" />
-                    <h2 className="text-[24px] md:text-[28px] font-bold tracking-[-0.02em] text-ink">No berths yet.</h2>
+                    <h2 className="text-[24px] md:text-[28px] font-bold tracking-[-0.02em] text-ink">No berths</h2>
                     {unplaced !== null && unplaced > 0 && (
-                        <p className="relative mt-2 text-[13.5px] text-mute">{unplaced} {unplaced === 1 ? 'hull reads' : 'hulls read'} Somewhere else.</p>
+                        <p className="relative mt-2 text-[13.5px] text-mute">{unplaced} unassigned {unplaced === 1 ? 'hull' : 'hulls'}</p>
                     )}
                 </section>
             </>
@@ -176,32 +176,32 @@ function Berths({ rows, unplaced, newBerth, onEdit }: { rows: FleetBerthView[]; 
                     <span className="text-[14px] text-ink-2">of {totals.capacity} places taken</span>
                 </p>
                 {unplaced !== null ? (
-                    <p className="text-[13.5px] text-mute pb-1"><span className="font-semibold text-ink tabular-nums">{unplaced}</span> somewhere else</p>
-                ) : <Unavailable what="the hulls with no berth" className="pb-1" />}
+                    <p className="text-[13.5px] text-mute pb-1"><span className="font-semibold text-ink tabular-nums">{unplaced}</span> unassigned</p>
+                ) : <Unavailable what="unassigned hulls" className="pb-1" />}
                 {totals.over > 0 && (
                     <p className="inline-flex items-center gap-2 pb-1 text-[13.5px] font-semibold text-warn" data-testid="berths-over">
                         <i className="fa-solid fa-triangle-exclamation text-[12px]" aria-hidden="true" />
-                        {totals.over} {totals.over === 1 ? 'berth is' : 'berths are'} over capacity
+                        {totals.over} {totals.over === 1 ? 'berth' : 'berths'} over capacity
                     </p>
                 )}
                 {totals.oversize > 0 && (
                     <p className="inline-flex items-center gap-2 pb-1 text-[13.5px] font-semibold text-warn" data-testid="berths-oversize">
                         <i className="fa-solid fa-up-right-and-down-left-from-center text-[12px]" aria-hidden="true" />
-                        {totals.oversize} {totals.oversize === 1 ? 'berth holds' : 'berths hold'} a hull too large for it
+                        {totals.oversize} {totals.oversize === 1 ? 'berth' : 'berths'} with an oversize hull
                     </p>
                 )}
             </div>
             {/* Sites pack into rows of equal height: a site with many berths takes the whole row, the rest share one
-                (Somewhere else among them) and grow to fill it, so no card sits beside a void. */}
+                (Unassigned among them) and grow to fill it, so no card sits beside a void. */}
             <div className="@container">
                 <div className="flex flex-wrap items-stretch gap-4">
                     {sites.map((s) => <SiteCard key={s.key} site={s} onEdit={onEdit} />)}
                     <section className="sf-enter min-w-0 flex-1 basis-[19rem] rounded-xl border border-dashed border-line-strong px-5 py-4" data-testid="berths-nowhere">
                         <h3 className="flex items-center gap-2.5 text-[14.5px] font-semibold text-ink">
-                            <i className="fa-solid fa-question text-[12px] text-mute" aria-hidden="true" />Somewhere else
+                            <i className="fa-solid fa-question text-[12px] text-mute" aria-hidden="true" />Unassigned
                         </h3>
                         <p className="mt-2 text-[13px] leading-[1.5] text-mute">
-                            {unplaced === null ? "Couldn't count them." : unplaced === 0 ? 'Every hull has a berth.' : `${unplaced} ${unplaced === 1 ? 'hull has' : 'hulls have'} no berth.`}
+                            {unplaced === null ? "Couldn't load the count" : `${unplaced} ${unplaced === 1 ? 'hull' : 'hulls'}`}
                         </p>
                     </section>
                 </div>

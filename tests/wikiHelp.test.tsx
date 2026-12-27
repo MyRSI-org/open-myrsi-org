@@ -32,7 +32,7 @@ describe("How it works: Wiki entry", () => {
         for (const words of [
             'you read it only when you clear the level and hold every caveat',
             'Plain, Reference, Doctrine, Onboarding or Lore', 'Pages from before v16 are Plain and look as they did',
-            'type [[ in the editor', 'This helped and Out of date', 'Mark as checked', 'Nobody sees who marked a page',
+            'type [[ in the editor', 'Helpful and Out of date', 'Mark as checked', 'Marks are anonymous',
             'Drafts:', 'Onboarding paths:', 'Start here', 'first 14 days', "the Wiki's Tools page exports", 'Cited by:',
         ]) expect(t, words).toContain(words);
         expect(americanSpellings(t)).toEqual([]);

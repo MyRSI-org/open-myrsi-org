@@ -45,8 +45,8 @@ import React, { createContext, use, useCallback, useEffect, useMemo, useRef, use
 import { DUTY_COVER_RELAY_EVENT, REALTIME_RECONNECTED_EVENT, useDataCore } from './DataCoreContext';
 import { useMainFollow, type MainLandings, type SaveOptions } from './useMainFollow';
 import {
-    insertInOrder, landMember, landedCertification, landedCommendation, landedRank, landedRole, landedSpecialization, landedUnit,
-    newIdOf, sentOnly, unitPatch, withPatch, withoutId,
+    inOrder, insertInOrder, landMember, landedCertification, landedCommendation, landedRank, landedRole, landedSpecialization, landedUnit,
+    newIdOf, reordered, sentOnly, unitPatch, withPatch, withoutId, type StructureAction, type StructureSend,
 } from './landing';
 import apiService from '../services/apiService';
 import { asCover } from '../components/views/personnel/duty/coverModel';
@@ -186,6 +186,12 @@ export interface MembersContextValue {
      * ride this path.
      */
     updateUnitDetails: (unitId: number, updates: UnitDetailsUpdate) => Promise<void>;
+
+    /**
+     * One Structure save (the console's queue sends them in turn): resolves at the server's answer, whatever `main` is doing,
+     * lands what it can say in the slices, and `main` follows once.
+     */
+    sendStructure: StructureSend;
 
     addRank: (data: any) => Promise<void>;
     updateRank: (data: any) => Promise<void>;
@@ -540,28 +546,67 @@ export const MembersProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // whose answer cannot be landed (no id came back, the member's own read failed) waits for `main` instead. `main` corrects
     // what the server cleaned and everything the sent fields cannot say.
 
+    /** What a Structure write lands once the server has accepted it; false when its answer names no row. */
+    const landStructureWrite = useCallback((action: StructureAction, sent: any, answer: unknown): boolean => {
+        switch (action) {
+            case 'admin:add_unit': {
+                const unit = landedUnit(answer, sent);
+                if (unit) setUnits(prev => insertInOrder(prev, unit));
+                return unit !== null;
+            }
+            case 'admin:update_unit':
+                setUnits(prev => ('parentUnitId' in sent || 'sortOrder' in sent ? inOrder(withPatch(prev, sent.id, unitPatch(sent))) : withPatch(prev, sent.id, unitPatch(sent))));
+                return true;
+            case 'admin:delete_unit': setUnits(prev => withoutId(prev, sent.unitId)); return true;
+            case 'admin:reorder_units': setUnits(prev => reordered(prev, sent.ids)); return true;
+            case 'admin:add_rank': {
+                const id = newIdOf(answer);
+                if (id !== null) setRanks(prev => insertInOrder(prev, landedRank(id, sent, prev)));
+                return id !== null;
+            }
+            case 'admin:update_rank':
+                setRanks(prev => withPatch(prev, sent.id, sentOnly({ name: sent.name, iconUrl: sent.iconUrl, sortOrder: sent.sortOrder ?? undefined })));
+                return true;
+            case 'admin:delete_rank': setRanks(prev => withoutId(prev, sent.rankId)); return true;
+            case 'admin:reorder_ranks': setRanks(prev => reordered(prev, sent.ids)); return true;
+            case 'admin:update_clearance':
+                setSecurityClearances(prev => withPatch(prev, sent.id, sentOnly({ name: sent.name, description: sent.description })));
+                return true;
+            case 'admin:add_marker': {
+                const id = newIdOf(answer);
+                if (id !== null) setLimitingMarkers(prev => (prev.some(m => m.id === id) ? prev : [...prev, { id, name: sent.name, code: sent.code, description: sent.description, syncRestricted: sent.syncRestricted }]));
+                return id !== null;
+            }
+            case 'admin:update_marker':
+                setLimitingMarkers(prev => withPatch(prev, sent.id, sentOnly({ name: sent.name, code: sent.code, description: sent.description, syncRestricted: sent.syncRestricted })));
+                return true;
+            case 'admin:delete_marker': setLimitingMarkers(prev => withoutId(prev, sent.id)); return true;
+            // The positions and who is posted where: the chart draws them, and `main` brings them to the rest.
+            default: return true;
+        }
+    }, []);
+
+    const sendStructure = useCallback<StructureSend>((action, payload) => new Promise((resolve, reject) => {
+        // It never waits for a `main`, so nothing here may be dropped as late either: what it lands, the follow corrects.
+        save(async () => {
+            const answer = await rpcAction(action, payload);
+            resolve(answer);
+            return answer;
+        }, (answer) => landStructureWrite(action, payload, answer), { drawsSent: false }).catch(reject);
+    }), [rpcAction, save, landStructureWrite]);
+
     // --- Units ---
     const addUnit = useCallback((data: any): Promise<void> =>
-        save(() => rpcAction('admin:add_unit', data), (row) => {
-            const unit = landedUnit(row, data);
-            if (unit) setUnits(prev => insertInOrder(prev, unit));
-            return unit !== null;
-        }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:add_unit', data), (row) => landStructureWrite('admin:add_unit', data, row)),
+    [rpcAction, save, landStructureWrite]);
 
     const updateUnit = useCallback((data: any): Promise<void> =>
-        save(() => rpcAction('admin:update_unit', data), () => {
-            setUnits(prev => withPatch(prev, data.id, unitPatch(data)));
-            return true;
-        }, { order: `unit:${data.id}` }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:update_unit', data), () => landStructureWrite('admin:update_unit', data, null), { order: `unit:${data.id}` }),
+    [rpcAction, save, landStructureWrite]);
 
     const deleteUnit = useCallback((id: number): Promise<void> =>
-        save(() => rpcAction('admin:delete_unit', { unitId: id }), () => {
-            setUnits(prev => withoutId(prev, id));
-            return true;
-        }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:delete_unit', { unitId: id }), () => landStructureWrite('admin:delete_unit', { unitId: id }, null)),
+    [rpcAction, save, landStructureWrite]);
 
     // The leader's path. The payload is rebuilt key by key, so nothing structural can ride along.
     const updateUnitDetails = useCallback((unitId: number, updates: UnitDetailsUpdate): Promise<void> => {
@@ -579,26 +624,16 @@ export const MembersProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     // --- Ranks ---
     const addRank = useCallback((data: any): Promise<void> =>
-        save(() => rpcAction('admin:add_rank', data), (answer) => {
-            const id = newIdOf(answer);
-            if (id !== null) setRanks(prev => insertInOrder(prev, landedRank(id, data, prev)));
-            return id !== null;
-        }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:add_rank', data), (answer) => landStructureWrite('admin:add_rank', data, answer)),
+    [rpcAction, save, landStructureWrite]);
 
     const updateRank = useCallback((data: any): Promise<void> =>
-        save(() => rpcAction('admin:update_rank', data), () => {
-            setRanks(prev => withPatch(prev, data.id, sentOnly({ name: data.name, iconUrl: data.iconUrl, sortOrder: data.sortOrder ?? undefined })));
-            return true;
-        }, { order: `rank:${data.id}` }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:update_rank', data), () => landStructureWrite('admin:update_rank', data, null), { order: `rank:${data.id}` }),
+    [rpcAction, save, landStructureWrite]);
 
     const deleteRank = useCallback((id: number): Promise<void> =>
-        save(() => rpcAction('admin:delete_rank', { rankId: id }), () => {
-            setRanks(prev => withoutId(prev, id));
-            return true;
-        }),
-    [rpcAction, save]);
+        save(() => rpcAction('admin:delete_rank', { rankId: id }), () => landStructureWrite('admin:delete_rank', { rankId: id }, null)),
+    [rpcAction, save, landStructureWrite]);
 
     // --- Roles ---
     const addRole = useCallback((data: any): Promise<void> =>
@@ -916,7 +951,7 @@ export const MembersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSyncedDiscordRoles, setRankMappings, setRoleMappings,
         // CRUD
         addUnit, updateUnit, deleteUnit, updateUnitDetails,
-        addRank, updateRank, deleteRank,
+        sendStructure, addRank, updateRank, deleteRank,
         addRole, updateRole, deleteRole, getRoleDetails, updateRolePermissions, getRolesOverview, previewRolePermissions, testRoleChange,
         addSpecializationTag, updateSpecializationTag, deleteSpecializationTag,
         addCertification, updateCertification, deleteCertification,
@@ -940,7 +975,7 @@ export const MembersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dutyMode, onDutyCount, shifts, myShift, shiftFor, dutyUnknown, dutyReads, dutyReadsNow, shiftsWithheld,
         elements, elementsUnknown, elementsWithheld, myElement, myWatch, myWatchUnknown,
         addUnit, updateUnit, deleteUnit, updateUnitDetails,
-        addRank, updateRank, deleteRank,
+        sendStructure, addRank, updateRank, deleteRank,
         addRole, updateRole, deleteRole, getRoleDetails, updateRolePermissions, getRolesOverview, previewRolePermissions, testRoleChange,
         addSpecializationTag, updateSpecializationTag, deleteSpecializationTag,
         addCertification, updateCertification, deleteCertification,

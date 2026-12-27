@@ -178,9 +178,9 @@ describe('People › Clients — the register (1f)', () => {
         expect(vex).toHaveTextContent(/6\s*Poor\s*3 refusals/);
         // The counted filters are the one filter bar's quick row, after its one search.
         const bar = screen.getByRole('search', { name: 'Filter clients' });
-        const filters = within(bar).getByRole('group', { name: 'Filter clients by standing' });
+        const filters = within(bar).getByRole('group', { name: 'Standing' });
         expect(within(filters).getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-            'All 38', 'Poor standing 3', 'Affiliates 4', 'No requests yet 9',
+            'All 38', 'Poor standing 3', 'Affiliates 4', 'No requests 9',
         ]);
         // The total is the page footer's alone, and "never filed" the No requests yet count: no foot line says either again.
         expect(screen.queryByTestId('clients-scope')).toBeNull();
@@ -292,15 +292,15 @@ describe('People › Clients — the register (1f)', () => {
         await register();
         expect(screen.getByRole('columnheader', { name: 'Requests' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^No requests yet/ })).toBeNull();
-        expect(screen.getByTestId('clients-scope')).toHaveTextContent('Requests counted from the newest 300 you can see.');
+        expect(screen.getByTestId('clients-scope')).toHaveTextContent('Based on the newest 300 requests you can see.');
     });
 
-    it('a roster that could not be read is "Couldn’t read this." with Try again — never an empty register', async () => {
+    it('a roster that could not be read is "Couldn’t load this." with Try again — never an empty register', async () => {
         setMembers({ rosterState: 'missing', allUsers: [] });
         render(<Console />);
-        const status = await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 });
+        const status = await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 });
         expect(screen.queryByTestId('clients-register')).toBeNull();
-        expect(screen.queryByText('No clients yet.')).toBeNull();
+        expect(screen.queryByText('No clients')).toBeNull();
         fireEvent.click(within(status.closest('[data-console-unavailable]') as HTMLElement).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(h.refreshRoster).toHaveBeenCalledTimes(1));
     });
@@ -314,7 +314,7 @@ describe('People › Clients — the bulk acts on their own permission (hidden, 
         render(<Console />);
         await register();
         expect(screen.queryByRole('checkbox', { name: 'Select Vex Grady' })).toBeNull();
-        expect(screen.queryByRole('checkbox', { name: 'Select every client shown' })).toBeNull();
+        expect(screen.queryByRole('checkbox', { name: 'Select all shown' })).toBeNull();
     });
 
     it('admin:user:update alone sets the affiliate and VIP flags', async () => {
@@ -343,7 +343,7 @@ describe('People › Clients — the bulk acts on their own permission (hidden, 
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select Vex Grady' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select Lira Tenn' }));
         expect(toolbarButtons()).toEqual(['Promote to member', 'Clear']);
-        expect(screen.getByRole('toolbar', { name: 'Selected clients' })).toHaveTextContent('Promoting uses 2 of your 88 spare seats');
+        expect(screen.getByRole('toolbar', { name: 'Selected clients' })).toHaveTextContent('Uses 2 of your 88 free seats');
     });
 
     it('past the spare seats the seat line says so — never "uses 2 of your 1"', async () => {
@@ -352,15 +352,15 @@ describe('People › Clients — the bulk acts on their own permission (hidden, 
         render(<Console />);
         await register();
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select Vex Grady' }));
-        expect(screen.getByTestId('clients-seats')).toHaveTextContent(/^Promoting uses 1 of your 1 spare seat$/);
+        expect(screen.getByTestId('clients-seats')).toHaveTextContent(/^Uses 1 of your 1 free seat$/);
         fireEvent.click(screen.getByRole('checkbox', { name: 'Select Lira Tenn' }));
-        expect(screen.getByTestId('clients-seats')).toHaveTextContent(/^Promoting needs 2 seats. You have 1 spare$/);
+        expect(screen.getByTestId('clients-seats')).toHaveTextContent(/^Needs 2 seats, 1 free$/);
     });
 
     it('the footnote says the register is SEEN on admin:view:clients', async () => {
         render(<Console />);
         await register();
-        expect(await screen.findByTestId('console-footnote')).toHaveTextContent(/^You can see this because you hold admin:view:clients\./);
+        expect(await screen.findByTestId('console-footnote')).toHaveTextContent(/^View permission: admin:view:clients\./);
     });
 });
 
@@ -402,7 +402,7 @@ describe('A client’s record (1f)', () => {
         expect(within(card).queryByRole('button', { name: 'Clients' })).toBeNull();
         expect(within(card).getByTestId('standing-dial')).toHaveTextContent('6');
         expect(within(card).getByTestId('client-standing')).toHaveTextContent('Poor standing');
-        expect(within(card).getByTestId('client-standing')).toHaveTextContent("At 10 or below, they can't send a new request until it rises.");
+        expect(within(card).getByTestId('client-standing')).toHaveTextContent('6Poor standingAt 10 or below, new requests are blocked.Lift request lockHistory');
         const account = within(card).getByRole('region', { name: 'Account' });
         expect(account).toHaveTextContent(/Requests filed\s*14/);
         expect(account).toHaveTextContent(/Completed \/ refused\s*8 \/ 3/);
@@ -430,7 +430,7 @@ describe('A client’s record (1f)', () => {
         let top = 0;
         Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { top = v; } });
         const bar = screen.getByRole('search', { name: 'Filter clients' });
-        fireEvent.click(within(within(bar).getByRole('group', { name: 'Filter clients by standing' })).getByRole('button', { name: /^Poor standing/ }));
+        fireEvent.click(within(within(bar).getByRole('group', { name: 'Standing' })).getByRole('button', { name: /^Poor standing/ }));
         fireEvent.change(within(bar).getByRole('searchbox', { name: 'Search clients' }), { target: { value: 'vex' } });
         expect(bodyRows()).toHaveLength(1);
         top = 420;
@@ -474,14 +474,14 @@ describe('A client’s record (1f)', () => {
         // Vex Grady has a note already: its Edit is the notes' control.
         ['admin:user:update', ['Edit']],
         ['admin:user:update_role', ['Promote to member']],
-        ['admin:user:ban', ['Ban from this org']],
+        ['admin:user:ban', ['Ban']],
     ])('%s alone draws exactly its own control', async (perm, controls) => {
         h.perms = new Set(['admin:view:clients', perm]);
         render(<Console item={String(VEX)} />);
         const card = await record();
         const named = within(card).getAllByRole('button').map((b) => b.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => t && t !== 'Clients');
         expect(named).toEqual(expect.arrayContaining(controls));
-        for (const absent of ['History', 'Add a note', 'Edit', 'Promote to member', 'Ban from this org'].filter((c) => !controls.includes(c))) {
+        for (const absent of ['History', 'Add note', 'Edit', 'Promote to member', 'Ban'].filter((c) => !controls.includes(c))) {
             expect(within(card).queryByRole('button', { name: absent })).toBeNull();
         }
         // The affiliate flag is a switch only with its write; without it, a fact.
@@ -520,10 +520,10 @@ describe('A client’s record (1f)', () => {
         const card = await record();
         fireEvent.click(within(card).getByRole('button', { name: 'History' }));
         const alert = await within(card).findByRole('alert');
-        expect(alert).toHaveTextContent('Could not load the reputation history.');
-        expect(within(card).queryByText('No reputation changes on record.')).toBeNull();
+        expect(alert).toHaveTextContent('Couldn\'t load reputation history');
+        expect(within(card).queryByText('No reputation changes')).toBeNull();
         fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-        expect(await within(card).findByText('No reputation changes on record.')).toBeInTheDocument();
+        expect(await within(card).findByText('No reputation changes')).toBeInTheDocument();
         expect(h.repHistory).toHaveBeenCalledTimes(2);
     });
 
@@ -535,7 +535,7 @@ describe('A client’s record (1f)', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin:bulk_set_affiliate', { targetUserIds: [VEX], value: true }));
         expect(h.rpc.mock.calls.map(([a]) => a)).not.toContain('admin:toggle_affiliate');
         await waitFor(() => expect(h.refreshMainState).toHaveBeenCalled());
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Marked as an affiliate', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Marked as affiliate', null, '', { variant: 'success' }));
     });
 
     it('a stale switch — another officer already set the flag — changes nothing and says so, never the opposite', async () => {
@@ -548,7 +548,7 @@ describe('A client’s record (1f)', () => {
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Nothing changed', null, '', {
             variant: 'info', description: 'Vex Grady was already an affiliate, or is no longer a client.',
         }));
-        expect(h.addToast).not.toHaveBeenCalledWith('Marked as an affiliate', null, '', expect.anything());
+        expect(h.addToast).not.toHaveBeenCalledWith('Marked as affiliate', null, '', expect.anything());
     });
 
     it('the VIP switch SETS the flag through admin:bulk_set_vip (never a toggle), then reads the roster again', async () => {
@@ -610,9 +610,9 @@ describe('A client’s record (1f)', () => {
         fireEvent.click(within(card).getByRole('button', { name: 'Promote to member' }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
         expect(h.confirm.mock.calls[0][0]).toMatchObject({
-            message: 'Vex Grady moves to the Member permission set and gets a service record. They take one of your 88 spare seats. Their requests stay attached.',
+            message: 'Vex Grady gets the Member permission set and a service record. Uses 1 of 88 free seats.',
         });
-        expect(await within(card).findByRole('alert')).toHaveTextContent('Your org is at its member capacity: 500 of 500 members. Free a seat first.');
+        expect(await within(card).findByRole('alert')).toHaveTextContent('At member capacity: 500 of 500 members. Free a seat first.');
         expect(card.textContent).not.toMatch(/tier|upgrade/i);
     });
 
@@ -627,7 +627,7 @@ describe('A client’s record (1f)', () => {
         render(<Console item={String(VEX)} />);
         const again = await record();
         fireEvent.click(within(again).getByRole('button', { name: 'Promote to member' }));
-        expect(await within(again).findByRole('alert')).toHaveTextContent('They were not promoted. Try again.');
+        expect(await within(again).findByRole('alert')).toHaveTextContent('Not promoted. Try again.');
     });
 
     it('a declined confirm promotes nobody', async () => {
@@ -642,7 +642,7 @@ describe('A client’s record (1f)', () => {
     it('Ban from this org opens 1i’s panel on this client', async () => {
         render(<Console item={String(VEX)} />);
         const card = await record();
-        fireEvent.click(within(card).getByRole('button', { name: 'Ban from this org' }));
+        fireEvent.click(within(card).getByRole('button', { name: 'Ban' }));
         const panel = await screen.findByTestId('ban-panel');
         expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent('Vex Grady · vexg');
         expect(within(panel).getByLabelText('Reason · shown to Vex')).toBeInTheDocument();
@@ -669,7 +669,7 @@ describe('A client’s record (1f)', () => {
         await waitFor(() => expect(where()).toBe(`admin:people.members:${MIRA}`));
         cleanup();
         render(<Console item="99999" />);
-        expect(await screen.findByText("That client isn't on the roster.", undefined, { timeout: 20_000 })).toBeInTheDocument();
+        expect(await screen.findByText("Client not found", undefined, { timeout: 20_000 })).toBeInTheDocument();
     });
 
     it('a member at a client address, for a viewer who cannot open Members, goes back to the register — never Home', async () => {
@@ -685,7 +685,7 @@ describe('the ban sheet on a client record asks before a typed reason is dropped
     it('Esc asks and Keep holds the reason; the X asks again and Discard closes the sheet', async () => {
         render(<Console item={String(VEX)} />);
         const card = await record();
-        fireEvent.click(within(card).getByRole('button', { name: 'Ban from this org' }));
+        fireEvent.click(within(card).getByRole('button', { name: 'Ban' }));
         const panel = await screen.findByTestId('ban-panel');
         const dialog = panel.closest('dialog') as HTMLElement;
         const reason = within(panel).getByLabelText('Reason · shown to Vex');
@@ -693,7 +693,7 @@ describe('the ban sheet on a client record asks before a typed reason is dropped
         h.confirm.mockResolvedValueOnce(false);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
         expect(reason).toHaveValue('Repeated griefing');
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })); });
         expect(h.confirm).toHaveBeenCalledTimes(2);
@@ -703,7 +703,7 @@ describe('the ban sheet on a client record asks before a typed reason is dropped
 
 describe('People › Clients — the selection reaches past the page', () => {
     const bar = () => screen.getByRole('toolbar', { name: 'Selected clients' });
-    const header = () => screen.getByRole('checkbox', { name: 'Select every client shown' });
+    const header = () => screen.getByRole('checkbox', { name: 'Select all shown' });
     const nextPage = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Client pages' })).getByRole('button', { name: /Next/ }));
 
     it('the header adds this page to the selection, never replacing it; unticked, it takes only this page out', async () => {
@@ -723,10 +723,10 @@ describe('People › Clients — the selection reaches past the page', () => {
         await register();
         fireEvent.click(header());
         expect(bar()).toHaveTextContent('25 selected');
-        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 25 on this page are selected.');
+        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 25 on this page selected.');
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 38 matching' }));
         expect(bar()).toHaveTextContent('38 selected');
-        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 38 matching are selected.');
+        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 38 matching selected.');
         fireEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
         expect(screen.queryByRole('toolbar', { name: 'Selected clients' })).toBeNull();
     });
@@ -741,11 +741,11 @@ describe('People › Clients — the selection reaches past the page', () => {
         expect(bar()).toHaveTextContent('25 selected');
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 34 matching' }));
         expect(bar()).toHaveTextContent('34 selected');
-        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 34 matching are selected.');
+        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 34 matching selected.');
         fireEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
         // Poor standing leaves 3, all on the page: the header takes them and no line offers more.
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search clients' }), { target: { value: '' } });
-        fireEvent.click(within(screen.getByRole('group', { name: 'Filter clients by standing' })).getByRole('button', { name: /^Poor standing/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: 'Standing' })).getByRole('button', { name: /^Poor standing/ }));
         await waitFor(() => expect(bodyRows()).toHaveLength(3));
         fireEvent.click(header());
         expect(bar()).toHaveTextContent('3 selected');

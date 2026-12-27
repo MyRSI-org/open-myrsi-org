@@ -113,7 +113,7 @@ describe('the four lines', () => {
         // The note is free text that may name people: marked.
         expect(v1.querySelector('q[data-capture="classified"]')).toHaveTextContent('clean solo seal, second attempt');
         expect(v2).toHaveTextContent('Not yet · Hot extraction');
-        expect(v2).toHaveTextContent('Assessed before notes were kept.');
+        expect(v2).toHaveTextContent('No note recorded');
         expect(rec).toHaveTextContent('d(2026-09-20) · Recommended');
         expect(within(rec).getByTestId('member-chip')).toHaveTextContent('K. Varen');
         expect(award).toHaveTextContent('d(2026-09-22) · Certified');
@@ -134,7 +134,7 @@ describe('the four lines', () => {
         ] })] });
         await mount();
         expect(kinds()).toEqual(['attendance']);
-        expect(screen.getByTestId('training-record-not-assessed')).toHaveTextContent('Not assessed yet: Seals a breach solo');
+        expect(screen.getByTestId('training-record-not-assessed')).toHaveTextContent('Not assessed: Seals a breach solo');
     });
 
     it('certificates carry who issued each and when, and the server\'s currency', async () => {
@@ -188,7 +188,7 @@ describe('attendance only where the reader put it', () => {
         expect(kinds(mine)[0]).toBe('attendance');
         expect(kinds(theirs)).not.toContain('attendance');
         expect(theirs).not.toHaveTextContent(/attendance|not marked|absent/i);
-        expect(screen.getByTestId('training-record-attendance-scope')).toHaveTextContent('Attendance on your runs only');
+        expect(screen.getByTestId('training-record-attendance-scope')).toHaveTextContent('Attendance: your runs only');
     });
 
     it('the model adds no attendance line the reader did not send', () => {
@@ -213,7 +213,7 @@ describe('the record\'s states', () => {
         h.fail = 500;
         await mount();
         const box = screen.getByTestId('academy-record-unavailable');
-        expect(box).toHaveTextContent("Couldn't read the training record.");
+        expect(box).toHaveTextContent("Couldn't load training record");
         h.fail = null;
         await act(async () => { within(box).getByRole('button', { name: 'Try again' }).click(); });
         await waitFor(() => expect(screen.getByTestId('training-record')).toBeInTheDocument());

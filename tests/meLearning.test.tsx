@@ -9,9 +9,9 @@ import { render, screen, within, act, fireEvent, cleanup } from '@testing-librar
 //      training record lists every enrolment with its state, the withdrawn ones included.
 //   2. Each row opened the enrolment (lesson ticks, verdicts, Withdraw): each enrolment's Open opens the player at its
 //      address, the member's own only.
-//   3. An empty list offered "Browse the catalogue": the catalogue is always one click away, a record with no course too.
+//   3. An empty list offered "Browse catalogue": the catalogue is always one click away, a record with no course too.
 //   4. It read `academy_my` through AcademyContext: me › Learning reads `academy_transcript` for the member alone.
-//   5. Each row's lesson count is the player's (and Learning's resume line): Open Learning is one click away.
+//   5. Each row's lesson count is the player's (and Learning's resume line): View Learning is one click away.
 // =============================================================================
 
 const SELF = 5;
@@ -110,12 +110,12 @@ describe('me › Learning: the v15 My learning tab, kept or one click away', () 
     it('the catalogue and Learning are one click away, a record with no course too (v15 empty state)', async () => {
         h.answer = transcript([]);
         await mount(<MeLearning />);
-        expect(screen.getByText('No courses taken.')).toBeInTheDocument();
-        const catalogue = screen.getByRole('link', { name: 'Browse the catalogue' });
+        expect(screen.getByText('No courses taken')).toBeInTheDocument();
+        const catalogue = screen.getByRole('link', { name: 'Browse catalogue' });
         expect(catalogue).toHaveAttribute('href', academyPageLink('catalogue'));
         fireEvent.click(catalogue);
         expect(h.openAcademy).toHaveBeenCalledWith('catalogue');
-        const learning = screen.getByRole('link', { name: 'Open Learning' });
+        const learning = screen.getByRole('link', { name: 'View Learning' });
         expect(learning).toHaveAttribute('href', academyPageLink('learning'));
         fireEvent.click(learning);
         expect(h.openAcademy).toHaveBeenLastCalledWith('learning');
@@ -140,7 +140,7 @@ describe('me › Learning: the v15 My learning tab, kept or one click away', () 
             expect(screen.queryByTestId('record-again-failed')).toBeNull();
             h.fail = true;
             await act(async () => { h.relay?.(); });
-            expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't read this page again.");
+            expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't refresh.");
             expect(screen.getAllByTestId('training-record-enrolment')).toHaveLength(ENROLMENTS.length);
         }
     });

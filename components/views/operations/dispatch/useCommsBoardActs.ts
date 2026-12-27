@@ -216,7 +216,7 @@ export function useCommsBoardActs<O extends { kind: string } = never>(opts: Comm
      */
     const sendNetOrder = useCallback(async (rec: NetOrder, keepalive: boolean) => {
         const named = new Map(rec.userIds.map((id, i) => [id, rec.names[i]]));
-        const nameOf = (id: number): string => named.get(id) ?? usersById.get(String(id))?.name ?? 'A member';
+        const nameOf = (id: number): string => named.get(id) ?? usersById.get(String(id))?.name ?? 'Member';
         const results: CommsMoveResult[] = [];
         const lines: MoveLine[] = [];
         for (const chunk of chunkTargets(rec.userIds)) {
@@ -325,7 +325,7 @@ export function useCommsBoardActs<O extends { kind: string } = never>(opts: Comm
         const newest = new Map<number, { room: string; name: string }>();
         for (const p of paints) {
             if (!isNetOrder(p)) continue;
-            p.userIds.forEach((id, i) => newest.set(id, { room: p.net.room, name: p.names[i] ?? 'A member' }));
+            p.userIds.forEach((id, i) => newest.set(id, { room: p.net.room, name: p.names[i] ?? 'Member' }));
         }
         for (const [userId, { room, name }] of newest) {
             const list = map.get(room) ?? [];

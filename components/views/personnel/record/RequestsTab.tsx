@@ -64,7 +64,7 @@ export default function RequestsTab({ load = readMyRequests, ask = null, onAsked
     const withdraw = async (row: MyRequestRow) => {
         // A clearance request is said whole: "your clearance" alone would read as the level they hold.
         const what = row.kind === 'vetting' ? 'clearance request' : REQUEST_KIND_WORDS[row.kind].toLowerCase();
-        const ok = await confirm({ title: `Withdraw your ${what}?`, message: row.kind === 'vetting' ? 'It stops where it is. Your clearance stays as it is, and you can ask again later.' : 'It stops where it is. You can ask again later.', confirmText: 'Withdraw', variant: 'danger' });
+        const ok = await confirm({ title: `Withdraw ${what}?`, message: row.kind === 'vetting' ? 'Your clearance doesn\'t change. You can request again later.' : 'You can request again later.', confirmText: 'Withdraw', variant: 'danger' });
         if (!ok) return;
         setBusy(row.id);
         try {
@@ -72,7 +72,7 @@ export default function RequestsTab({ load = readMyRequests, ask = null, onAsked
             addToast('Withdrawn.', null, '', { variant: 'success' });
             reload();
         } catch (err) {
-            addToast(wordsOf(err, 'It was not withdrawn. Try again.'), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not withdrawn. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(null);
         }
@@ -81,7 +81,7 @@ export default function RequestsTab({ load = readMyRequests, ask = null, onAsked
     const read = state.read;
     const rows = read ? (which === 'open' ? read.open : read.closed) : [];
     return (
-        <section className="flex flex-col gap-4 min-w-0 sf-stagger-2" data-testid="record-requests" aria-label="Your requests">
+        <section className="flex flex-col gap-4 min-w-0 sf-stagger-2" data-testid="record-requests" aria-label="Requests">
             <div className="flex flex-wrap items-center gap-3">
                 {read && (
                     <Segmented
@@ -95,7 +95,7 @@ export default function RequestsTab({ load = readMyRequests, ask = null, onAsked
                     />
                 )}
                 <div className="flex flex-wrap gap-2 sm:ml-auto">
-                    <ActionButton variant={sheet === 'transfer' ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-right-left" />} aria-expanded={sheet === 'transfer'} onClick={() => setSheet('transfer')}>Request a transfer</ActionButton>
+                    <ActionButton variant={sheet === 'transfer' ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-right-left" />} aria-expanded={sheet === 'transfer'} onClick={() => setSheet('transfer')}>Request transfer</ActionButton>
                     <ActionButton variant={sheet === 'clearance' ? 'primary' : 'ghost'} size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-user-shield" />} aria-expanded={sheet === 'clearance'} onClick={() => setSheet('clearance')}>Request clearance</ActionButton>
                 </div>
             </div>
@@ -112,10 +112,10 @@ export default function RequestsTab({ load = readMyRequests, ask = null, onAsked
                     </div>
                 )}
                 <div className="flex flex-col gap-4 min-w-0 lg:order-1">
-                    {state.status === 'error' && <ReadFailed what="your requests" words={read ? "Couldn't refresh. This is what was read last." : undefined} onRetry={reload} />}
-                    {state.status === 'loading' && !read && <SkeletonRows rows={3} bar="h-14 rounded-[8px]" label="Reading your requests" delay={SKELETON_DELAY_MS} className="py-6" />}
+                    {state.status === 'error' && <ReadFailed what="requests" words={read ? "Couldn't refresh. Showing the last loaded data." : undefined} onRetry={reload} />}
+                    {state.status === 'loading' && !read && <SkeletonRows rows={3} bar="h-14 rounded-[8px]" label="Loading requests" delay={SKELETON_DELAY_MS} className="py-6" />}
                     {read && rows.length === 0 && (
-                        <p className="py-6 text-[13px] text-mute" data-testid="requests-empty">{which === 'open' ? 'Nothing open. What you ask for appears here.' : 'Nothing closed in the last year.'}</p>
+                        <p className="py-6 text-[13px] text-mute" data-testid="requests-empty">{which === 'open' ? 'No open requests' : 'No closed requests in the last year'}</p>
                     )}
                     {read && rows.length > 0 && (
                         <ul className="flex flex-col rounded-[13px] border border-line bg-panel divide-y divide-line-2" data-requests-list={which}>

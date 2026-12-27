@@ -69,7 +69,7 @@ describe('TwoTrackBar', () => {
         expect(trackShare(Number.NaN, 4)).toBeNull();
         expect(readTrackWords(1, 1)).toBe('1 of 1 lesson ticked');
         expect(judgedTrackWords(0, 1)).toBe('0 of 1 competency judged');
-        expect(judgedTrackWords(0, 0)).toBe('Nothing to judge');
+        expect(judgedTrackWords(0, 0)).toBe('No assessments');
     });
 });
 
@@ -123,7 +123,7 @@ describe('VerdictCell', () => {
         render(<VerdictCell label="Seals a breach solo, Example" verdict="competent" onVerdict={onVerdict} />);
         expect(screen.getByRole('radio', { name: 'Competent' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(screen.getByRole('radio', { name: 'Not yet' }));
-        const field = screen.getByLabelText('What it was based on');
+        const field = screen.getByLabelText('Evidence');
         expect(field).toHaveAttribute('data-capture', 'classified');
         expect(field).toBeRequired();
         fireEvent.change(field, { target: { value: '   ' } });

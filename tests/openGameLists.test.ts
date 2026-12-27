@@ -40,7 +40,7 @@ describe('fetching the lists', () => {
         const then = vi.fn(async () => undefined);
         await fetchEmptyLists(then);
         expect(w.asked).toEqual(['ships', 'commodities', 'items from null', 'items from 8', 'details from null', 'places']);
-        expect(await words()).toMatchObject({ ships: { ok: true, words: '3 fetched.' }, commodities: { ok: false, words: expect.stringContaining('2 fetched. Some did not') }, items: { ok: true, words: '10 fetched.' }, places: { ok: true, words: '5 fetched.' } });
+        expect(await words()).toMatchObject({ ships: { ok: true, words: '3 updated.' }, commodities: { ok: false, words: expect.stringContaining('2 updated. Some failed') }, items: { ok: true, words: '10 updated.' }, places: { ok: true, words: '5 updated.' } });
         expect(then).toHaveBeenCalledTimes(1);
     });
     it('a list that is there is left alone, and one that could not be counted is not taken for empty', async () => {

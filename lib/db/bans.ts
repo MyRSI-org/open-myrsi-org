@@ -194,7 +194,7 @@ export async function findActiveBansFor(
  */
 export class BanCheckUnavailable extends Error {
     constructor() {
-        super('Unable to verify account status. Please try again.');
+        super("Couldn't check account status. Try again.");
         this.name = 'BanCheckUnavailable';
         Object.setPrototypeOf(this, BanCheckUnavailable.prototype);
     }

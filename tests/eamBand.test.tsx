@@ -11,7 +11,7 @@ import type { LiveEam, EamLine } from '../types';
 //     the headline, and More for the rest;
 //   - Acknowledged for a member who did (never on the sender's own), Acknowledge for one still owed;
 //   - "Updated {HH:MM}" and "Stood down by {Name} at {HH:MM}";
-//   - a holder who may open Broadcasts gets "Who didn't get it" and "Stand down" (gone once stood
+//   - a holder who may open Broadcasts gets "Not acknowledged" and "Stand down" (gone once stood
 //     down); nobody else does — hidden, never disabled;
 //   - Hide folds a band to a chip until its next revision; ONE band, its "+{n} more" opening the others in
 //     place.
@@ -204,11 +204,11 @@ describe('where each message stands', () => {
 });
 
 describe("a holder's two actions", () => {
-    it('a holder who may open Broadcasts gets "Who didn\'t get it" and "Stand down", each for that message', () => {
+    it('a holder who may open Broadcasts gets "Not acknowledged" and "Stand down", each for that message', () => {
         h.perms = new Set(['admin:broadcast:eam']);
         provide({ live: [thread()] });
         stack();
-        fireEvent.click(screen.getByRole('button', { name: 'Who didn’t get it' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delivery' }));
         expect(h.viewEam).toHaveBeenCalledWith(A);
         fireEvent.click(screen.getByRole('button', { name: 'Stand down' }));
         expect(onStandDown).toHaveBeenCalledWith(A);
@@ -218,21 +218,21 @@ describe("a holder's two actions", () => {
         h.perms = new Set(['admin:broadcast:eam']);
         provide({ live: [thread({ rev: 2, stoodDown: { at: iso(T0), by: { id: 9, name: 'Tess' }, rev: 2 }, you: { ackedRev: 2, sender: false } })] });
         stack();
-        expect(screen.getByRole('button', { name: 'Who didn’t get it' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Delivery' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Stand down' })).toBeNull();
     });
 
     it('nobody else sees them — hidden, never disabled; a Client never, whatever the role holds', () => {
         provide({ live: [thread()] });
         stack();
-        expect(screen.queryByRole('button', { name: 'Who didn’t get it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Delivery' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Stand down' })).toBeNull();
         cleanup();
         h.perms = new Set(['admin:broadcast:eam']);
         h.isClient = true;
         provide({ live: [thread()] });
         stack();
-        expect(screen.queryByRole('button', { name: 'Who didn’t get it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Delivery' })).toBeNull();
     });
 });
 
@@ -370,7 +370,7 @@ describe('failures are said', () => {
         provide({ live: [thread()], ackState: { [A]: 'failed' } });
         stack();
         const band = bands()[0];
-        expect(within(band).getByRole('alert')).toHaveTextContent('Your acknowledgement didn’t reach the server.');
+        expect(within(band).getByRole('alert')).toHaveTextContent('Not acknowledged. Check your connection.');
         expect(within(band).queryByText('Acknowledged')).toBeNull();
         fireEvent.click(within(band).getByRole('button', { name: 'Try again' }));
         expect(actions.retryAck).toHaveBeenCalledWith(A);

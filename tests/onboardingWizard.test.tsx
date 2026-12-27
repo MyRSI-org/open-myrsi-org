@@ -136,15 +136,15 @@ describe('the member journey — RSI HANDLE', () => {
     it('draws the four-step rail with DISCORD done and RSI HANDLE current, the org in the header, STEP 2 OF 4', () => {
         h.pending = identity();
         render(<OnboardingWizard journey="member" />);
-        expect(railSteps('Your arrival')).toHaveLength(MEMBER_STEPS.length);
-        expect(railState('Your arrival')).toEqual(['done', 'current', 'pending', 'pending']);
+        expect(railSteps('Sign-up')).toHaveLength(MEMBER_STEPS.length);
+        expect(railState('Sign-up')).toEqual(['done', 'current', 'pending', 'pending']);
         expect(screen.getByTestId('wizard-org-name')).toHaveTextContent('Jim’s Rescue');
         expect(screen.getByTestId('wizard-plate').getAttribute('data-plate')).toBe('org');
         expect(screen.getByTestId('wizard-identity')).toHaveTextContent('mira.vaunt');
         expect(screen.getByText('STEP 2 OF 4')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'What’s your RSI handle?' })).toBeInTheDocument();
-        expect(screen.getByText(/records who’s who by RSI handle/)).toHaveTextContent('Jim’s Rescue records who’s who');
-        expect(screen.getByText('SEEN BY THIS ORG, AND BY PARTNERS IT SHARES WITH')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Enter your RSI handle' })).toBeInTheDocument();
+        expect(screen.getByText(/identifies members by RSI handle/)).toHaveTextContent('Jim’s Rescue identifies members');
+        expect(screen.getByText('VISIBLE TO THIS ORG AND PARTNERS IT SHARES WITH')).toBeInTheDocument();
         expect(screen.queryByTestId('wizard-claimed-chip')).toBeNull();
     });
 
@@ -156,7 +156,7 @@ describe('the member journey — RSI HANDLE', () => {
         expect(go).toBeDisabled();
         fireEvent.change(input, { target: { value: 'Mira Vaunt' } });
         expect(go).toBeDisabled();
-        expect(screen.getByRole('alert')).toHaveTextContent(/letters, numbers, underscores and hyphens/);
+        expect(screen.getByRole('alert')).toHaveTextContent(/Letters, numbers, underscores and hyphens/);
         fireEvent.change(input, { target: { value: ' @MiraVaunt ' } });
         expect(go).toBeEnabled();
         fireEvent.click(go);
@@ -175,17 +175,17 @@ describe('the member journey — VERIFY', () => {
     it('moves to VERIFY with the rail advanced, the LINKING chip, the code, the new-tab deep link and the watching strip', async () => {
         h.pending = identity({ rsiHandle: 'MiraVaunt' });
         render(<OnboardingWizard journey="member" />);
-        expect(railState('Your arrival')).toEqual(['done', 'done', 'current', 'pending']);
+        expect(railState('Sign-up')).toEqual(['done', 'done', 'current', 'pending']);
         expect(screen.getByText('STEP 3 OF 4')).toBeInTheDocument();
         expect(screen.getByTestId('verify-linking')).toHaveTextContent('@MiraVaunt');
-        expect(screen.getByRole('heading', { name: 'Prove the handle is yours' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Verify RSI handle' })).toBeInTheDocument();
         expect(screen.getByTestId('verify-code-box')).toHaveTextContent('RSI-7K4QBX2N1234');
-        const link = screen.getByRole('link', { name: /open my RSI bio settings/i });
+        const link = screen.getByRole('link', { name: /open RSI bio settings/i });
         expect(link).toHaveAttribute('href', 'https://robertsspaceindustries.com/account/profile');
         expect(link).toHaveAttribute('target', '_blank');
         expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
         expect(stripState()).toBe('watching');
-        expect(screen.getByTestId('wizard-stuck')).toHaveTextContent('Stuck? Ask an admin at Jim’s Rescue');
+        expect(screen.getByTestId('wizard-stuck')).toHaveTextContent('Need help? Contact an admin at Jim’s Rescue');
         // The law's 12px prose floor on the two sans sentences — a sentence is not a microlabel.
         expect(screen.getByTestId('wizard-stuck').className.split(/\s+/)).toContain('text-[12px]');
         expect(screen.getByTestId('verify-bio-note').className.split(/\s+/)).toContain('text-[12px]');
@@ -204,8 +204,8 @@ describe('the member journey — VERIFY', () => {
         render(<OnboardingWizard journey="member" />);
         await tick(0);
         expect(stripState()).toBe('handle_not_found');
-        expect(screen.getByText('No RSI profile answers to @MiraVaunt')).toBeInTheDocument();
-        expect(screen.getByText('RSI.COM/CITIZENS/MIRAVAUNT RETURNED NOTHING')).toBeInTheDocument();
+        expect(screen.getByText('No RSI profile for @MiraVaunt')).toBeInTheDocument();
+        expect(screen.getByText('RSI.COM/CITIZENS/MIRAVAUNT NOT FOUND')).toBeInTheDocument();
         expect(screen.getByText(/EDIT the handle above/)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /check now/i }));
         await tick(0);
@@ -219,13 +219,13 @@ describe('the member journey — VERIFY', () => {
         await tick(0);
         await tick(8_000);
         expect(stripState()).toBe('rsi_unreachable');
-        expect(screen.getByText('RSI isn’t answering. That’s us waiting, not you failing.')).toBeInTheDocument();
-        expect(screen.getByText('CANNOT READ YOUR PROFILE · STATUS UNKNOWN, NOT FAILED')).toBeInTheDocument();
+        expect(screen.getByText('RSI is not responding')).toBeInTheDocument();
+        expect(screen.getByText('PROFILE COULDN’T BE READ')).toBeInTheDocument();
         expect(screen.getByText(/LAST SUCCESSFUL CHECK 8S AGO · RETRYING EVERY 30S/)).toBeInTheDocument();
         // The honest sentence for a PRE-SESSION journey: the identity + code live in THIS tab for an
         // hour and a fresh sign-in mints a new code, so "close the page and come back — nothing is
         // lost" is not a promise this card can keep.
-        expect(screen.getByText('Leave the code in your bio and keep this tab open. This keeps trying. If you sign in again you’ll get a fresh code for the same place.')).toBeInTheDocument();
+        expect(screen.getByText('Leave the code in your bio and keep this tab open. Retrying automatically. Signing in again gives you a new code.')).toBeInTheDocument();
         expect(screen.queryByText(/nothing you’ve entered is lost/)).toBeNull();
         expect(screen.queryByText(/close the page/)).toBeNull();
     });
@@ -255,10 +255,10 @@ describe('the member journey — VERIFY', () => {
         await tick(0);
         for (let i = 1; i < 8; i += 1) await tick(8_000);
         expect(stripState()).toBe('code_absent');
-        expect(screen.getByText('Your profile loads, but the code isn’t in it yet')).toBeInTheDocument();
+        expect(screen.getByText('Code not found in your bio')).toBeInTheDocument();
         expect(screen.getByText('PROFILE FOUND AT RSI.COM/CITIZENS/MIRAVAUNT')).toBeInTheDocument();
-        expect(screen.getByText('THE CODE IS NOT IN THE BIO YET')).toBeInTheDocument();
-        expect(screen.getByText(/We’re still watching/)).toBeInTheDocument();
+        expect(screen.getByText('CODE NOT IN BIO')).toBeInTheDocument();
+        expect(screen.getByText(/Still checking/)).toBeInTheDocument();
     });
 
     it('found → the ok strip, and finalize is called ONCE with the handle (no button anywhere)', async () => {
@@ -268,8 +268,8 @@ describe('the member journey — VERIFY', () => {
         expect(screen.queryByRole('button', { name: /verify/i })).toBeNull();
         await tick(0);
         expect(stripState()).toBe('found');
-        expect(screen.getByText(/Found it\. The handle is yours/)).toBeInTheDocument();
-        expect(screen.getByText('NOTHING ELSE WAS READ FROM YOUR PROFILE · TAKING YOU IN…')).toBeInTheDocument();
+        expect(screen.getByText(/Verified\. You can remove the code/)).toBeInTheDocument();
+        expect(screen.getByText('ONLY THE CODE WAS READ · SIGNING IN…')).toBeInTheDocument();
         expect(h.handleNewUserSetup).toHaveBeenCalledTimes(1);
         expect(h.handleNewUserSetup).toHaveBeenCalledWith('MiraVaunt');
         await tick(40_000);
@@ -282,9 +282,9 @@ describe('the member journey — VERIFY', () => {
         render(<OnboardingWizard journey="member" />);
         await tick(0);
         fireEvent.click(screen.getByRole('button', { name: /edit handle/i }));
-        expect(screen.getByRole('heading', { name: 'What’s your RSI handle?' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Enter your RSI handle' })).toBeInTheDocument();
         expect(screen.getByLabelText(/^RSI handle/i)).toHaveValue('MiraVaunt');
-        expect(railState('Your arrival')).toEqual(['done', 'current', 'pending', 'pending']);
+        expect(railState('Sign-up')).toEqual(['done', 'current', 'pending', 'pending']);
         // The watcher is gone with the card: no further looks.
         await tick(30_000);
         expect(h.checkRsi).toHaveBeenCalledTimes(1);
@@ -296,9 +296,9 @@ describe('the member journey — VERIFY', () => {
         h.checkRsi.mockRejectedValue(denied);
         render(<OnboardingWizard journey="member" />);
         await tick(0);
-        expect(screen.getByTestId('verify-expired')).toHaveTextContent('Your verification session has expired');
+        expect(screen.getByTestId('verify-expired')).toHaveTextContent('Verification session expired');
         // A fresh sign-in mints a DIFFERENT code: the body says the bio edit is redone, never that "nothing is wasted".
-        expect(screen.getByTestId('verify-expired')).toHaveTextContent('Sign in with Discord again and you’ll get a fresh code. Swap it for the old one in your bio, same place.');
+        expect(screen.getByTestId('verify-expired')).toHaveTextContent('Sign in with Discord again for a new code, then replace the old one in your bio.');
         expect(screen.getByTestId('verify-expired')).not.toHaveTextContent(/wasted/);
         expect(screen.queryByTestId('watch-strip')).toBeNull();
         await tick(30_000);
@@ -317,7 +317,7 @@ describe('the founding journey — CLAIM', () => {
         expect(screen.getByTestId('wizard-org-name')).toHaveTextContent('UNCLAIMED ORG');
         expect(screen.getByTestId('wizard-plate').getAttribute('data-plate')).toBe('unclaimed');
         expect(screen.getByText('STEP 1 OF 6')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Claim this org' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Claim org' })).toBeInTheDocument();
         const root = screen.getByTestId('wizard-shell');
         expect(root.getAttribute('data-ground')).toBe('dark');
         expect(root.getAttribute('style')).toBeNull();
@@ -327,7 +327,7 @@ describe('the founding journey — CLAIM', () => {
         h.discord = {};
         render(<OnboardingWizard journey="founding" />);
         expect(screen.getByTestId('claim-step').getAttribute('data-claim-phase')).toBe('no-discord');
-        expect(screen.getByTestId('claim-no-discord')).toHaveTextContent(/Discord app isn’t set up yet/);
+        expect(screen.getByTestId('claim-no-discord')).toHaveTextContent(/Discord sign-in not set up/);
         expect(screen.getByTestId('claim-no-discord')).toHaveTextContent(/DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET/);
         expect(screen.queryByTestId('claim-discord-button')).toBeNull();
         expect(screen.queryByTestId('claim-code-input')).toBeNull();
@@ -337,7 +337,7 @@ describe('the founding journey — CLAIM', () => {
     it('No identity, an app; the Discord button starts the ordinary login; no code field yet', () => {
         render(<OnboardingWizard journey="founding" />);
         expect(screen.getByTestId('claim-step').getAttribute('data-claim-phase')).toBe('sign-in');
-        expect(screen.getByText('Sign in with Discord to enter the code')).toBeInTheDocument();
+        expect(screen.getByText('Sign in to enter the code')).toBeInTheDocument();
         expect(screen.queryByTestId('claim-code-input')).toBeNull();
         expect(screen.queryByTestId('wizard-identity')).toBeNull();
         fireEvent.click(screen.getByTestId('claim-discord-button'));
@@ -351,10 +351,10 @@ describe('the founding journey — CLAIM', () => {
         expect(screen.getByTestId('claim-code-input')).toHaveAttribute('autocomplete', 'one-time-code');
         expect(screen.getByText('CASE-INSENSITIVE')).toBeInTheDocument();
         // Before any miss the card has observed no count — it states the rule, never "10 LEFT".
-        expect(screen.getByTestId('claim-attempts')).toHaveTextContent('10 ATTEMPTS, THEN AN HOUR’S WAIT');
+        expect(screen.getByTestId('claim-attempts')).toHaveTextContent('10 ATTEMPTS, THEN A 1 HOUR WAIT');
         expect(screen.getByTestId('claim-attempts')).not.toHaveTextContent(/LEFT/);
         expect(screen.getByTestId('claim-attempts').getAttribute('data-attempts')).toBe('rule');
-        expect(screen.getByText('You signed in through this org’s own Discord app')).toBeInTheDocument();
+        expect(screen.getByText('Signed in through this org’s Discord app')).toBeInTheDocument();
         expect(screen.getByText('KEYS SET IN THE SERVER SETTINGS')).toBeInTheDocument();
         expect(screen.getByTestId('wizard-identity')).toHaveTextContent('mira.vaunt');
     });
@@ -379,7 +379,7 @@ describe('the founding journey — CLAIM', () => {
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
         expect(h.claimOrg).toHaveBeenCalledWith('SETUP-WRONG1');
         const attempts = screen.getByTestId('claim-attempts');
-        expect(attempts).toHaveTextContent('7 ATTEMPTS LEFT BEFORE AN HOUR’S WAIT');
+        expect(attempts).toHaveTextContent('7 ATTEMPTS LEFT, THEN A 1 HOUR WAIT');
         expect(attempts.getAttribute('data-attempts')).toBe('left');
         expect(attempts.className.split(/\s+/)).toContain('text-risk');
         expect(screen.getByTestId('claim-invalid')).toHaveTextContent(/Invalid Claim Code/);
@@ -397,8 +397,8 @@ describe('the founding journey — CLAIM', () => {
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-4QX7T2' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
         const banner = screen.getByTestId('claim-expired');
-        expect(banner).toHaveTextContent('Your verification session has expired');
-        expect(banner).toHaveTextContent(/enter the setup code once more/);
+        expect(banner).toHaveTextContent('Verification session expired');
+        expect(banner).toHaveTextContent(/re-enter the setup code/);
         expect(banner).not.toHaveTextContent(/org owner/);
         expect(banner).not.toHaveTextContent(/can’t claim this org/);
         expect(screen.queryByTestId('claim-refused')).toBeNull();
@@ -419,7 +419,7 @@ describe('the founding journey — CLAIM', () => {
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-4QX7T2' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
         const banner = screen.getByTestId('claim-failed');
-        expect(banner).toHaveTextContent('That didn’t go through');
+        expect(banner).toHaveTextContent('Claim failed');
         expect(banner).toHaveTextContent(/Too many authentication attempts/);
         expect(banner).not.toHaveTextContent(/org owner/);
         expect(screen.queryByTestId('claim-refused')).toBeNull();
@@ -427,7 +427,7 @@ describe('the founding journey — CLAIM', () => {
         expect(screen.queryByRole('button', { name: /sign in with Discord again/i })).toBeNull();
         // The code field stays (nothing is known about the code) and the attempts row is untouched.
         expect(screen.getByTestId('claim-code-input')).toBeInTheDocument();
-        expect(screen.getByTestId('claim-attempts')).toHaveTextContent('10 ATTEMPTS, THEN AN HOUR’S WAIT');
+        expect(screen.getByTestId('claim-attempts')).toHaveTextContent('10 ATTEMPTS, THEN A 1 HOUR WAIT');
         expect(screen.getByTestId('claim-attempts').className.split(/\s+/)).not.toContain('text-risk');
         // A network failure wears the same neutral title.
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
@@ -437,12 +437,12 @@ describe('the founding journey — CLAIM', () => {
 
     it('any other refusal → the server’s sentence in a warn banner with who fixes it; the attempts line stays dim', async () => {
         h.pending = identity();
-        h.claimOrg.mockResolvedValue({ claimed: false, reason: 'used', message: 'This claim code has already been used. Please ask the organization owner to check the server settings for a new code.' });
+        h.claimOrg.mockResolvedValue({ claimed: false, reason: 'used', message: 'This claim code has been used. Ask the org owner for a new code from the server settings.' });
         render(<OnboardingWizard journey="founding" />);
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-AAAAAA' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
         const banner = screen.getByTestId('claim-refused');
-        expect(banner).toHaveTextContent(/already been used/);
+        expect(banner).toHaveTextContent(/has been used/);
         expect(banner).toHaveTextContent(/Whoever runs this server can see its console/);
         expect(screen.getByTestId('claim-attempts').className.split(/\s+/)).not.toContain('text-risk');
     });
@@ -464,7 +464,7 @@ describe('the founding journey — CLAIM', () => {
 
     it('An expired code wears the owner sentence; a code nobody can claim for want of an Admin role does not', async () => {
         h.pending = identity();
-        h.claimOrg.mockResolvedValueOnce({ claimed: false, reason: 'expired', message: 'This claim code has expired. Please ask the organization owner to generate a fresh code in the server settings.' });
+        h.claimOrg.mockResolvedValueOnce({ claimed: false, reason: 'expired', message: 'This claim code has expired. Ask the org owner for a new code from the server settings.' });
         render(<OnboardingWizard journey="founding" />);
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-AAAAAA' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
@@ -505,7 +505,7 @@ describe('the founding journey — CLAIM', () => {
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
         expect(railState('Setup progress')).toEqual(['done', 'current', 'pending', 'pending', 'pending', 'pending']);
         expect(screen.getByText('STEP 2 OF 6')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'What’s your RSI handle?' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Enter your RSI handle' })).toBeInTheDocument();
         expect(screen.getByTestId('wizard-org-name')).toHaveTextContent('Jim’s Rescue');
         expect(screen.getByTestId('wizard-claimed-chip')).toHaveTextContent('CLAIMED');
     });
@@ -516,7 +516,7 @@ describe('the founding journey — CLAIM', () => {
         render(<OnboardingWizard journey="founding" />);
         expect(railState('Setup progress')).toEqual(['done', 'current', 'pending', 'pending', 'pending', 'pending']);
         expect(screen.getByText('STEP 2 OF 6')).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Prove the handle is yours' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Verify RSI handle' })).toBeInTheDocument();
         await tick(0);
         expect(h.handleNewUserSetup).toHaveBeenCalledWith('JimHalloway');
     });
@@ -528,7 +528,7 @@ describe('the founding journey — CLAIM', () => {
         render(<OnboardingWizard journey="founding" />);
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-AAAAAA' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /claim org/i })); });
-        expect(screen.getByTestId('claim-failed')).toHaveTextContent('That didn’t go through');
+        expect(screen.getByTestId('claim-failed')).toHaveTextContent('Claim failedMyRSI is closed for maintenance until 18:00 UTC. Nothing was saved.');
         expect(screen.queryByTestId('claim-refused')).toBeNull();
         expect(screen.queryByTestId('claim-invalid')).toBeNull();
 
@@ -583,14 +583,14 @@ describe('the founding journey — CLAIM', () => {
         h.currentUser = { id: 7, name: 'mira.vaunt', avatarUrl: '' };
         rerender(<OnboardingWizard journey="founding" />);
         expect(stripState()).toBe('found');
-        expect(screen.getByText(/Found it\. The handle is yours/)).toBeInTheDocument();
-        expect(screen.getByText('NOTHING ELSE WAS READ FROM YOUR PROFILE · TAKING YOU IN…')).toBeInTheDocument();
+        expect(screen.getByText(/Verified\. You can remove the code/)).toBeInTheDocument();
+        expect(screen.getByText('ONLY THE CODE WAS READ · SIGNING IN…')).toBeInTheDocument();
         expect(screen.getByTestId('verify-code-box')).toHaveTextContent('RSI-7K4QBX2N1234');
         expect(screen.getByTestId('wizard-org-name')).toHaveTextContent('Jim’s Rescue');
         expect(screen.getByTestId('wizard-plate').getAttribute('data-plate')).toBe('org');
         expect(screen.getByTestId('wizard-claimed-chip')).toHaveTextContent('CLAIMED');
         expect(screen.getByTestId('wizard-identity')).toHaveTextContent('mira.vaunt');
-        expect(screen.queryByRole('heading', { name: 'Claim this org' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Claim org' })).toBeNull();
         // Settled: no further look, no second finalize.
         await tick(40_000);
         expect(h.checkRsi).toHaveBeenCalledTimes(1);
@@ -629,15 +629,15 @@ describe('route swap — flipping the journey mid-flight bleeds nothing', () => 
         expect(screen.getByLabelText(/^RSI handle/i)).toHaveValue('MiraVaunt');
 
         rerender(<OnboardingWizard journey="founding" />);
-        expect(screen.queryByRole('list', { name: 'Your arrival' })).toBeNull();
+        expect(screen.queryByRole('list', { name: 'Sign-up' })).toBeNull();
         expect(railSteps('Setup progress')).toHaveLength(6);
-        expect(screen.getByRole('heading', { name: 'Claim this org' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Claim org' })).toBeInTheDocument();
         expect(screen.queryByTestId('handle-input')).toBeNull();
         fireEvent.change(screen.getByTestId('claim-code-input'), { target: { value: 'SETUP-4QX7T2' } });
 
         rerender(<OnboardingWizard journey="member" />);
         expect(screen.queryByRole('list', { name: 'Setup progress' })).toBeNull();
-        expect(railSteps('Your arrival')).toHaveLength(4);
+        expect(railSteps('Sign-up')).toHaveLength(4);
         expect(screen.getByLabelText(/^RSI handle/i)).toHaveValue('');
         expect(screen.queryByTestId('claim-code-input')).toBeNull();
         expect(h.setPendingHandle).not.toHaveBeenCalled();

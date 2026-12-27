@@ -63,9 +63,9 @@ describe('filing: unverified, at the filer\'s suggestion, never above their own 
     });
 
     it('the four fields are refused in words when missing or too long (never cut)', async () => {
-        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', sureness: 'first_hand' }, { kind: 'report' }))).message).toBe('Say what happened.');
-        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', what: 'x' }, { kind: 'report' }))).message).toMatch(/how sure/);
-        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', what: 'x'.repeat(8001), sureness: 'rumour' }, { kind: 'report' }))).message).toMatch(/8000 characters at most/);
+        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', sureness: 'first_hand' }, { kind: 'report' }))).message).toBe('Enter details.');
+        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', what: 'x' }, { kind: 'report' }))).message).toMatch(/reliability/);
+        expect((await refused(fileRecord(ORG, actor(FILER), { handle: 'Target', what: 'x'.repeat(8001), sureness: 'rumour' }, { kind: 'report' }))).message).toMatch(/can have up to 8000 characters/);
         expect((await refused(fileRecord(ORG, actor(FILER), { handle: '   ', what: 'x', sureness: 'rumour' }, { kind: 'report' }))).message).toBe('A subject needs a handle.');
         expect(reports()).toHaveLength(0);
     });

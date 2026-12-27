@@ -157,7 +157,7 @@ describe('a failure after the archive is never "nothing changed"', () => {
         const out = await several(A.owner, [HULL.albatross, HULL.mercy], '2');
         h.intercept = null;
         expect(out).toEqual({ retired: 1, results: [
-            { userShipId: HULL.albatross, retired: false, words: 'It could not be retired, but its loan was ended. Try again.' },
+            { userShipId: HULL.albatross, retired: false, words: 'Not retired, but its loan was ended. Try again.' },
             { userShipId: HULL.mercy, retired: true, words: null },
         ] });
         expect(hull(HULL.albatross).archived_at).toBeNull();
@@ -170,7 +170,7 @@ describe('the count typed must match', () => {
         for (const typed of ['3', '1', 'two', '', null, undefined, '2.0', 2.5]) {
             h.db.calls = [];
             expect(await refusalOf(several(A.owner, [HULL.albatross, HULL.mercy], typed)), String(typed))
-                .toMatchObject({ words: 'Type the number of ships you picked.' });
+                .toMatchObject({ words: 'Enter the number of selected ships.' });
             expect(writes(), String(typed)).toEqual([]);
             expect(h.db.calls.filter((c) => c.table === 'user_ships'), String(typed)).toEqual([]);
         }
@@ -180,7 +180,7 @@ describe('the count typed must match', () => {
     });
 
     it('one reason, sold or destroyed', async () => {
-        expect(await refusalOf(several(A.owner, [HULL.albatross], '1', 'lost'))).toMatchObject({ words: 'Say whether it was sold or destroyed.' });
+        expect(await refusalOf(several(A.owner, [HULL.albatross], '1', 'lost'))).toMatchObject({ words: 'Select sold or destroyed.' });
         expect(writes()).toEqual([]);
     });
 });
@@ -230,14 +230,14 @@ describe('a Client is refused by the system Client ROLE ID', () => {
 describe('the per-call cap, each hull once', () => {
     it(`at most ${reg.RETIRE_SEVERAL_MAX} a call; none at all is refused`, async () => {
         const many = Array.from({ length: reg.RETIRE_SEVERAL_MAX + 1 }, () => HULL.albatross);
-        expect(await refusalOf(several(A.owner, many, String(many.length)))).toMatchObject({ words: `Retire at most ${reg.RETIRE_SEVERAL_MAX} ships at a time.` });
-        expect(await refusalOf(several(A.owner, [], '0'))).toMatchObject({ words: 'Pick the ships to retire.' });
-        expect(await refusalOf(several(A.owner, 'albatross', '1'))).toMatchObject({ words: 'Pick the ships to retire.' });
+        expect(await refusalOf(several(A.owner, many, String(many.length)))).toMatchObject({ words: `${reg.RETIRE_SEVERAL_MAX} ships at a time at most.` });
+        expect(await refusalOf(several(A.owner, [], '0'))).toMatchObject({ words: 'Select ships to retire.' });
+        expect(await refusalOf(several(A.owner, 'albatross', '1'))).toMatchObject({ words: 'Select ships to retire.' });
         expect(h.db.calls).toEqual([]);
     });
 
     it('the same hull twice is refused before any write', async () => {
-        expect(await refusalOf(several(A.owner, [HULL.albatross, HULL.albatross], '2'))).toMatchObject({ words: 'Pick each ship once.' });
+        expect(await refusalOf(several(A.owner, [HULL.albatross, HULL.albatross], '2'))).toMatchObject({ words: 'Each ship can be selected once.' });
         expect(writes()).toEqual([]);
         expect(hull(HULL.albatross).archived_at).toBeNull();
     });

@@ -6,7 +6,7 @@ import { conversionWords, urlConversions } from './wikiAuthoringModel';
  * The conversion offer. Web links in the words that point at one of this app's records (`parseAddress` on a same-origin
  * address naming a page, an operation, a member, a unit, a hull, a subject or a request) are offered as link nodes: "3
  * links here point at records. Convert them?". Offered, never automatic: nothing changes until the writer taps Convert,
- * and Not now keeps the web links for this editing session.
+ * and Dismiss keeps the web links for this editing session.
  */
 export interface WikiUrlConversionProps {
     doc: unknown;
@@ -24,7 +24,7 @@ export default function WikiUrlConversion({ doc, origin, onConvert }: WikiUrlCon
             <span>{conversionWords(found.length)}</span>
             <span className="flex items-center gap-2">
                 <ActionButton variant="ghost" size="sm" onClick={onConvert}>Convert</ActionButton>
-                <ActionButton variant="ghost" size="sm" onClick={() => setDismissed(true)}>Not now</ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => setDismissed(true)}>Dismiss</ActionButton>
             </span>
         </div>
     );

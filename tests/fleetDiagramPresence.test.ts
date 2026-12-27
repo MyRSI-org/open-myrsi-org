@@ -121,7 +121,7 @@ describe('end_edit, the gates and the read', () => {
         for (const p of [
             D.diagramHeartbeat({ organizationId: ORG, actor: A.owner, diagramId }),
             D.endDiagramEdit({ organizationId: ORG, actor: A.owner, diagramId }),
-        ]) expect(await refusalOf(p)).toMatchObject({ kind: 'security', words: 'Only fleet staff can draw diagrams.' });
+        ]) expect(await refusalOf(p)).toMatchObject({ kind: 'security', words: 'Only fleet staff can edit diagrams.' });
         for (const p of [
             D.diagramHeartbeat({ organizationId: ORG, actor: A.officer, diagramId: DGM.other }),
             D.endDiagramEdit({ organizationId: ORG, actor: A.officer, diagramId: DGM.other }),

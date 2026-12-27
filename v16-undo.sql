@@ -1,4 +1,4 @@
--- MyRSI, open edition: goes back from 16.0.10-open to the 15.x database it was upgraded from.
+-- MyRSI, open edition: goes back from 16.1.0-open to the 15.x database it was upgraded from.
 --
 -- READ THIS FIRST
 -- 1. MyRSI is again as it was the moment before the upgrade. Everything done in it since is no longer there: members, requests, operations,
@@ -35,8 +35,8 @@ BEGIN
  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.settings') AND attname = 'organization_id' AND NOT attisdropped) THEN
   EXECUTE 'SELECT value #>> ''{}'' FROM public.settings WHERE key = ''schema_version''' INTO v;
  END IF;
- IF v IS DISTINCT FROM '16.0.10-open' OR (SELECT to_version FROM before_v16.upgrade_info) <> '16.0.10-open' THEN
-  RAISE EXCEPTION 'This file goes back from 16.0.10-open, and this database is on %. Nothing was changed.', coalesce(v, 'another version');
+ IF v IS DISTINCT FROM '16.1.0-open' OR (SELECT to_version FROM before_v16.upgrade_info) <> '16.1.0-open' THEN
+  RAISE EXCEPTION 'This file goes back from 16.1.0-open, and this database is on %. Nothing was changed.', coalesce(v, 'another version');
  END IF;
  IF to_regnamespace('undone_v16') IS NOT NULL THEN
   RAISE EXCEPTION 'A schema named "undone_v16" is already there, from an earlier time this file ran. Remove it first: run  SELECT undone_v16.remove();  until it says all is gone. Nothing was changed.';

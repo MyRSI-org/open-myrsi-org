@@ -418,7 +418,7 @@ export async function openVetting(organizationId: string, actor: CaseActor, inpu
 /** The notice a member gets when a clearance request they filed is decided: generic words, their Requests tab. */
 export const CLEARANCE_DECIDED_NOTICE = Object.freeze({
     type: 'clearance_request_decided',
-    title: 'Your clearance request has been decided',
+    title: 'Clearance request decided',
     link: '?view=me&tab=requests',
 } as const);
 
@@ -542,7 +542,7 @@ export async function decideVetting(organizationId: string, actor: CaseActor, in
     await writeLine(organizationId, row.id, {
         by: actor.userId, action: 'vetting_decided', kind: 'decision', internal: true,
         message: decision === 'granted' && level
-            ? `Granted ${levelLabel(level)} by ${name}.${why ? ` Reason: ${why}` : ''}${writes ? '' : ' The clearance is owed to whoever writes clearances.'}`
+            ? `Granted ${levelLabel(level)} by ${name}.${why ? ` Reason: ${why}` : ''}${writes ? '' : ' Clearance not yet set.'}`
             : `Refused by ${name}. Reason: ${why}`,
     });
     await resolveCaseOwedWork(organizationId, row.id, by);

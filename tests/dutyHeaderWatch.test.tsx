@@ -7,7 +7,7 @@ import React from 'react';
 // =============================================================================
 // In Watches mode, from the board's `myWatch` (the viewer's own held slot) while it can be answered (30 minutes before it
 // starts to its end, the window the server's start allows):
-//   - off duty, the control reads "Your watch 19:00 to 23:00" and offers Go on duty alone: no role picker, no end (no
+//   - off duty, the control reads "My watch 19:00 to 23:00" and offers Go on duty alone: no role picker, no end (no
 //     "On for 3 hours"); going on sends the slot's id and nothing else;
 //   - outside the window, below Watches, or with no watch, the control is Availability's, unchanged;
 //   - already on duty on a shift ending first, the panel offers to stay on until the watch's end (the slot's id, which the
@@ -93,11 +93,11 @@ afterEach(() => {
 });
 
 describe('off duty, a held watch in its window', () => {
-    it('reads "Your watch 19:00 to 23:00" and offers Go on duty alone: no role picker and no end', () => {
+    it('reads "My watch 19:00 to 23:00" and offers Go on duty alone: no role picker and no end', () => {
         render(header());
-        expect(trigger()).toHaveTextContent(/Your watch\s*19:00 to 23:00/);
+        expect(trigger()).toHaveTextContent(/My watch\s*19:00 to 23:00/);
         openPanel();
-        expect(screen.getByTestId('duty-watch')).toHaveTextContent('Your watch 19:00 to 23:00');
+        expect(screen.getByTestId('duty-watch')).toHaveTextContent('My watch 19:00 to 23:00');
         expect(screen.getByRole('button', { name: 'Go on duty' })).toBeInTheDocument();
         expect(screen.queryByRole('combobox')).toBeNull();
         expect(screen.queryByText('On for 3 hours')).toBeNull();
@@ -115,11 +115,11 @@ describe('off duty, a held watch in its window', () => {
     it('opens 30 minutes before the watch starts and holds to its end, as the server\'s start does', () => {
         h.myWatch = watch({ startsAt: at(29 * MIN), endsAt: at(4 * 60 * MIN) });
         render(header());
-        expect(trigger()).toHaveTextContent('Your watch');
+        expect(trigger()).toHaveTextContent('My watch');
         cleanup();
         h.myWatch = watch({ startsAt: at(-3 * 60 * MIN), endsAt: at(MIN) });
         render(header());
-        expect(trigger()).toHaveTextContent('Your watch');
+        expect(trigger()).toHaveTextContent('My watch');
     });
 });
 
@@ -133,7 +133,7 @@ describe('Availability\'s control, unchanged, everywhere else', () => {
         arrange();
         render(header());
         expect(trigger()).toHaveTextContent('Go on duty');
-        expect(trigger()).not.toHaveTextContent('Your watch');
+        expect(trigger()).not.toHaveTextContent('My watch');
         openPanel();
         expect(theStartForm()).not.toBeNull();
         expect(screen.getByText('On for 3 hours')).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('Availability\'s control, unchanged, everywhere else', () => {
         h.myWatchUnknown = true;
         render(header());
         openPanel();
-        expect(screen.getByTestId('duty-watch-unknown')).toHaveTextContent('Your watches couldn’t be read.');
+        expect(screen.getByTestId('duty-watch-unknown')).toHaveTextContent('Couldn’t load watches.');
         expect(screen.getByText('On for 3 hours')).toBeInTheDocument();
     });
 });
@@ -155,7 +155,7 @@ describe('already on duty', () => {
         h.myShift = shift({ endsAt: at(75 * MIN) });   // 20:00, inside the watch
         const { rerender } = render(header());
         openPanel();
-        expect(screen.getByTestId('duty-watch')).toHaveTextContent('Your watch 19:00 to 23:00');
+        expect(screen.getByTestId('duty-watch')).toHaveTextContent('My watch 19:00 to 23:00');
         expect(trigger()).toHaveTextContent('1h 15m left');
         expect(screen.queryByTestId('duty-watch-on')).toBeNull();
         const stay = screen.getByRole('button', { name: 'Stay on until 23:00' });
@@ -195,7 +195,7 @@ describe('already on duty', () => {
         h.myShift = shift({ endsAt: new Date(END + 30 * MIN).toISOString() });
         render(header());
         openPanel();
-        expect(screen.getByTestId('duty-watch')).toHaveTextContent('Your watch 19:00 to 23:00');
+        expect(screen.getByTestId('duty-watch')).toHaveTextContent('My watch 19:00 to 23:00');
         expect(screen.getByTestId('duty-watch-on')).toHaveTextContent('On until 23:30');
         expect(screen.queryByRole('button', { name: /^Stay on until/ })).toBeNull();
     });

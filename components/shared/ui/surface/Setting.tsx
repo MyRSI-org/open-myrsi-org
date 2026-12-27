@@ -421,7 +421,7 @@ export default function Setting({
         <Panel as="section" header={header} className={className} {...rest} role="region" aria-label={name} aria-busy={busy || undefined}>
             <div className="flex flex-col gap-[18px]">
                 <div>
-                    <MonoLabel as="div" size="xs" tone="faint" className={EYEBROW}>What it is doing now</MonoLabel>
+                    <MonoLabel as="div" size="xs" tone="faint" className={EYEBROW}>Current state</MonoLabel>
                     <p className={PROSE}>
                         <span className="font-semibold text-ink">{stateWord}</span>
                         {' '}
@@ -439,7 +439,7 @@ export default function Setting({
 
                 {lands.length > 0 && (
                     <div>
-                        <MonoLabel as="div" size="xs" tone="faint" className={EYEBROW}>Where this lands</MonoLabel>
+                        <MonoLabel as="div" size="xs" tone="faint" className={EYEBROW}>Used in</MonoLabel>
                         <ul className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                             {lands.map((land) => (
                                 <li key={land.label}>

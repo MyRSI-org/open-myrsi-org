@@ -69,10 +69,10 @@ function AltBlock({ alt, canFile, onFile, onOpenStatement }: {
                     size="sm"
                     className="self-start max-md:min-h-11"
                     onClick={() => onFile(alt)}
-                    aria-label={`File a statement for ${alt.handle}`}
+                    aria-label={`File statement for ${alt.handle}`}
                     data-testid="file-statement"
                 >
-                    File a statement
+                    File statement
                 </ActionButton>
             )}
         </li>
@@ -94,12 +94,10 @@ export default function RealAccount({ accounts, checks, onRetry, canFile, onFile
     const unnamed = active.filter((a) => !a.gameHandle);
     return (
         <div data-real-account="">
-            <SectionHead title="The real account" />
+            <SectionHead title="In-game balance" />
             {alts && alts.length > 0 && (
                 <p className="mt-2.5 text-[12px] leading-[1.55] text-mute">
-                    Everything above is a record of claims about {alts.length === 1
-                        ? <><span className="font-mono font-medium text-accent">{alts[0].handle}</span>, the org&apos;s in-game alt</>
-                        : "the org's in-game alts"}. The app can&apos;t read the game, so the only test is an officer typing what the alt holds.
+                    Checked by hand: an officer enters the alt&apos;s balance as shown in game.
                 </p>
             )}
             {alts ? (
@@ -121,7 +119,7 @@ export default function RealAccount({ accounts, checks, onRetry, canFile, onFile
                     </ul>
                     {checks.status === 'loading'
                         ? <SkeletonBar className="mt-3 h-[52px] w-full" />
-                        : <Unavailable what="the statements" onRetry={onRetry} className="mt-2" />}
+                        : <Unavailable what="statements" onRetry={onRetry} className="mt-2" />}
                 </>
             )}
             {unnamed.length > 0 && (
@@ -129,7 +127,7 @@ export default function RealAccount({ accounts, checks, onRetry, canFile, onFile
                     {unnamed.map((a) => (
                         <li key={a.id} className="flex items-baseline justify-between gap-3 text-[12.5px]">
                             <span className="truncate text-mute">{a.name}</span>
-                            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-faint">Not named</span>
+                            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-faint">Not set</span>
                         </li>
                     ))}
                 </ul>

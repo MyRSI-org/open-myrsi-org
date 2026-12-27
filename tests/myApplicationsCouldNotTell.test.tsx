@@ -1,7 +1,7 @@
 // A list is drawn only once its read has arrived. The server leaves `applicants` (and the interviews that hang off
 // them) off the hr answer when the reader's own read fails, never an empty list; HRContext records what has been
 // read; My applications says "Loading" before any answer and "couldn't be read" after one that came without it,
-// never "No applications yet" for a list it could not tell.
+// never "No applications" for a list it could not tell.
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
@@ -41,21 +41,21 @@ const app = { id: 'a1b2c3d4-0000-4000-8000-000000000001', linkedUserId: 7, statu
 beforeEach(() => { h.setter = null; });
 
 describe('My applications draws no confident empty for a list it could not tell', () => {
-    it('before any hr answer: loading, never "No applications yet"', async () => {
+    it('before any hr answer: loading, never "No applications"', async () => {
         mount();
-        expect(await screen.findByRole('status', { name: 'Loading your applications' })).toHaveAttribute('data-testid', 'my-applications-unread');
-        expect(await screen.findByRole('status', { name: 'Loading your interviews' })).toHaveAttribute('data-testid', 'my-interviews-unread');
-        expect(screen.queryByText('No applications yet')).toBeNull();
+        expect(await screen.findByRole('status', { name: 'Loading applications' })).toHaveAttribute('data-testid', 'my-applications-unread');
+        expect(await screen.findByRole('status', { name: 'Loading interviews' })).toHaveAttribute('data-testid', 'my-interviews-unread');
+        expect(screen.queryByText('No applications')).toBeNull();
     });
 
     it('an answer without applicants: could not tell, for both lists; one with them: the honest empty', () => {
         mount();
         answer({ transfers: [] });
-        expect(screen.getByTestId('my-applications-unread').textContent).toContain("Your applications couldn't be read");
-        expect(screen.getByTestId('my-interviews-unread').textContent).toContain("Your interviews couldn't be read");
-        expect(screen.queryByText('No applications yet')).toBeNull();
+        expect(screen.getByTestId('my-applications-unread').textContent).toContain("Couldn't load applications");
+        expect(screen.getByTestId('my-interviews-unread').textContent).toContain("Couldn't load interviews");
+        expect(screen.queryByText('No applications')).toBeNull();
         answer({ applicants: [], interviews: [] });
-        expect(screen.getByText('No applications yet')).toBeTruthy();
+        expect(screen.getByText('No applications')).toBeTruthy();
         expect(screen.getByText('No interviews scheduled')).toBeTruthy();
         expect(screen.queryByTestId('my-applications-unread')).toBeNull();
     });
@@ -64,7 +64,7 @@ describe('My applications draws no confident empty for a list it could not tell'
         mount();
         answer({ applicants: [app] });
         expect(screen.getAllByText('REF: A1B2C3D4').length).toBeGreaterThan(0);
-        expect(screen.getByTestId('my-interviews-unread').textContent).toContain("Your interviews couldn't be read");
+        expect(screen.getByTestId('my-interviews-unread').textContent).toContain("Couldn't load interviews");
     });
 
     it('a later answer missing the key keeps what was read (the list held, not reset to could-not-tell)', () => {
@@ -72,27 +72,27 @@ describe('My applications draws no confident empty for a list it could not tell'
         answer({ applicants: [], interviews: [] });
         answer({});
         expect(JSON.parse(screen.getByTestId('read').textContent ?? '{}')).toEqual({ answered: true, applicants: true, interviews: true, transfers: false, failed: false });
-        expect(screen.getByText('No applications yet')).toBeTruthy();
+        expect(screen.getByText('No applications')).toBeTruthy();
     });
 });
 
-describe('My transfers and the vacancies, the same, and no wait for ever when hr never answers', () => {
+describe('My transfers and vacancies, the same, and no wait for ever when hr never answers', () => {
     it('My transfers: loading, then could not tell for an answer without them, then the honest empty', async () => {
         render(<HRProvider><MyTransfersTab /><Probe /></HRProvider>);
-        expect(await screen.findByRole('status', { name: 'Loading your transfers' })).toHaveAttribute('data-testid', 'my-transfers-unread');
+        expect(await screen.findByRole('status', { name: 'Loading transfers' })).toHaveAttribute('data-testid', 'my-transfers-unread');
         answer({ applicants: [], interviews: [] });
-        expect(screen.getByTestId('my-transfers-unread').textContent).toContain("Your transfers couldn't be read");
-        expect(screen.queryByText('No transfers yet')).toBeNull();
+        expect(screen.getByTestId('my-transfers-unread').textContent).toContain("Couldn't load transfers");
+        expect(screen.queryByText('No transfers')).toBeNull();
         answer({ transfers: [] });
-        expect(screen.getByText('No transfers yet')).toBeTruthy();
+        expect(screen.getByText('No transfers')).toBeTruthy();
     });
 
-    it('the vacancies: none is "No vacancies yet" only once hr has answered', async () => {
+    it('vacancies: none is "No vacancies" only once hr has answered', async () => {
         render(<HRProvider><AdminJobsTab /><Probe /></HRProvider>);
-        expect(await screen.findByRole('status', { name: 'Loading the vacancies' })).toHaveAttribute('data-testid', 'vacancies-unread');
-        expect(screen.queryByText('No vacancies yet')).toBeNull();
+        expect(await screen.findByRole('status', { name: 'Loading vacancies' })).toHaveAttribute('data-testid', 'vacancies-unread');
+        expect(screen.queryByText('No vacancies')).toBeNull();
         answer({});
-        expect(screen.getByText('No vacancies yet')).toBeTruthy();
+        expect(screen.getByText('No vacancies')).toBeTruthy();
     });
 
     it('a read that brought no answer ends the wait in words with Try again, which waits again; an answer clears it', async () => {
@@ -100,15 +100,15 @@ describe('My transfers and the vacancies, the same, and no wait for ever when hr
         const asked = vi.fn(async () => undefined);
         act(() => { ctx().registerRefreshHR(asked); });
         act(() => { ctx().failHrRead(); });
-        expect(screen.getByTestId('my-applications-unread').textContent).toContain("Your applications couldn't be read");
+        expect(screen.getByTestId('my-applications-unread').textContent).toContain("Couldn't load applications");
         await act(async () => { fireEvent.click(within(screen.getByTestId('my-applications-unread')).getByRole('button', { name: 'Try again' })); });
         expect(asked).toHaveBeenCalledTimes(1);
-        expect(await screen.findByRole('status', { name: 'Loading your applications' })).toHaveAttribute('data-testid', 'my-applications-unread');
+        expect(await screen.findByRole('status', { name: 'Loading applications' })).toHaveAttribute('data-testid', 'my-applications-unread');
         act(() => { ctx().failHrRead(); });
         answer({ applicants: [], interviews: [] });
-        expect(screen.getByText('No applications yet')).toBeTruthy();
+        expect(screen.getByText('No applications')).toBeTruthy();
         // A later read that fails keeps what was read.
         act(() => { ctx().failHrRead(); });
-        expect(screen.getByText('No applications yet')).toBeTruthy();
+        expect(screen.getByText('No applications')).toBeTruthy();
     });
 });

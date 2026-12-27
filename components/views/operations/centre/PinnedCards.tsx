@@ -30,7 +30,7 @@ export function LiveNowCard({ op, onEnter }: { op: HydratedOperation; onEnter: (
     const s = op.seatSummary;
     return (
         <section
-            aria-label="Live now, you're on it"
+            aria-label="Live now"
             data-testid="pinned-live"
             {...opCaptureMark(op)}
             className="relative flex flex-wrap items-center gap-x-[18px] gap-y-3 rounded-[13px] border border-ok/35 bg-linear-100 from-ok/13 to-panel to-58% px-[18px] py-4 motion-safe:animate-rise"
@@ -41,7 +41,7 @@ export function LiveNowCard({ op, onEnter }: { op: HydratedOperation; onEnter: (
             </span>
             <div className="min-w-0 flex-1 basis-[280px]">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <MonoLabel size="sm" tone="ok" weight="bold">Live now · you&apos;re on it</MonoLabel>
+                    <MonoLabel size="sm" tone="ok" weight="bold">Live now</MonoLabel>
                     {Number.isFinite(started) && (
                         <MonoLabel size="sm" tone="faint" className="tabular-nums tracking-[0.1em]">Mission clock {missionClock(started, now)}</MonoLabel>
                     )}
@@ -50,7 +50,7 @@ export function LiveNowCard({ op, onEnter }: { op: HydratedOperation; onEnter: (
                 {/* Seats nobody could read say nothing about the viewer's seat: never "no seat" for "could not tell". */}
                 {(s || net) && (
                     <p className="mt-[9px] font-mono text-[12px] leading-snug text-dim uppercase">
-                        {[s ? (seat ? `Your seat: ${seat}` : 'In, no seat yet') : null, net ? `Net ${net}` : null].filter(Boolean).join(' · ')}
+                        {[s ? (seat ? `Seat: ${seat}` : 'No seat') : null, net ? `Net ${net}` : null].filter(Boolean).join(' · ')}
                     </p>
                 )}
             </div>
@@ -67,7 +67,7 @@ export function LiveNowCard({ op, onEnter }: { op: HydratedOperation; onEnter: (
                 />
             )}
             <ActionButton variant="ok" icon={<i className="fa-solid fa-headset" />} onClick={() => onEnter(op)} className="flex-none">
-                Enter live op
+                View live op
             </ActionButton>
         </section>
     );
@@ -96,7 +96,7 @@ export function NextUpCard({ op, clock, onOpen, onClaim }: {
     const late = op.status === OperationStatus.Scheduled && lane === 'tonight' && start !== null && start < clock.now;
     return (
         <section
-            aria-label="Next up for you"
+            aria-label="Next operation"
             data-testid="pinned-next"
             {...opCaptureMark(op)}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[13px] border border-line bg-panel px-[18px] py-[15px] motion-safe:animate-rise"
@@ -106,7 +106,7 @@ export function NextUpCard({ op, clock, onOpen, onClaim }: {
             </span>
             <div className="min-w-0 flex-1 basis-[240px]">
                 <MonoLabel as="div" size="sm" tone="accent" weight="bold">
-                    Next up for you{start !== null ? (late
+                    Next operation{start !== null ? (late
                         ? <>{' · '}<span className="text-risk" data-testid="pinned-next-late">{`LATE · ${countdownWords(start, clock.now)}`}</span></>
                         : ` · ${countdownWords(start, clock.now)}`) : ''}
                 </MonoLabel>
@@ -120,15 +120,15 @@ export function NextUpCard({ op, clock, onOpen, onClaim }: {
                 {/* Unreadable seats offer neither: the brief is the way in. */}
                 {seat ? (
                     <span className={cx(CHIP, 'text-ok border-ok/34 bg-ok/8 py-[9px] px-3')}>
-                        <i className="fa-solid fa-check" aria-hidden="true" /> Your seat · {seat}
+                        <i className="fa-solid fa-check" aria-hidden="true" /> Seat · {seat}
                     </span>
                 ) : op.seatSummary ? (
                     // A seat is optional (the Operations rework): said plainly; the way to one is Admin & Logistics.
                     <button type="button" onClick={() => onClaim(op)} className={cx(CHIP, 'text-accent border-accent-line bg-accent-soft hover:brightness-125 py-[9px] px-3', FOCUS)}>
-                        <i className="fa-solid fa-chair" aria-hidden="true" /> No seat yet · take one
+                        <i className="fa-solid fa-chair" aria-hidden="true" /> No seat
                     </button>
                 ) : null}
-                <ActionButton variant="ghost" size="sm" onClick={() => onOpen(op)}>Read the brief</ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => onOpen(op)}>View briefing</ActionButton>
             </div>
         </section>
     );

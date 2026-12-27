@@ -428,7 +428,7 @@ describe('startShift — the member goes on for three hours', () => {
         seedOrg({ mode: 'off' });
         const p = startShift({ organizationId: ORG, userId: MEMBER });
         await expect(p).rejects.toBeInstanceOf(SecurityDenial);
-        await expect(p).rejects.toMatchObject({ auditEvent: 'authz.duty_mode_off.denied', message: 'This org does not run shifts.' });
+        await expect(p).rejects.toMatchObject({ auditEvent: 'authz.duty_mode_off.denied', message: 'Shifts are off in this org.' });
         expect(shifts()).toHaveLength(0);
         expect(writes()).toHaveLength(0);
         expect(dutyBroadcasts()).toHaveLength(0);
@@ -468,7 +468,7 @@ describe('startShift — the member goes on for three hours', () => {
 
 describe('topUpShift — another three hours on the live row', () => {
     it('moves ends_at and stamps topped_up_at; nothing live ⇒ throws', async () => {
-        await expect(topUpShift({ organizationId: ORG, userId: MEMBER })).rejects.toThrow('No live shift to top up');
+        await expect(topUpShift({ organizationId: ORG, userId: MEMBER })).rejects.toThrow('No active shift to top up.');
         expect(dutyBroadcasts()).toHaveLength(0);
 
         const live = seedLive(MEMBER, 2 * HOUR);
@@ -482,7 +482,7 @@ describe('topUpShift — another three hours on the live row', () => {
 
     it('a lapsed row is not live: nothing to top up (Start again starts a NEW lease)', async () => {
         seedLive(MEMBER, 4 * HOUR, -HOUR);
-        await expect(topUpShift({ organizationId: ORG, userId: MEMBER })).rejects.toThrow('No live shift to top up');
+        await expect(topUpShift({ organizationId: ORG, userId: MEMBER })).rejects.toThrow('No active shift to top up.');
     });
 
     it('mode OFF refuses a top-up too — the org does not run shifts', async () => {
@@ -559,7 +559,7 @@ describe('clearShift — an officer clears, attributed, and the member is told',
 
     it('refuses self — a member ends their own shift with endShift', async () => {
         seedLive(MEMBER);
-        await expect(clearShift({ organizationId: ORG, targetUserId: MEMBER, clearedBy: MEMBER })).rejects.toThrow(/end shift/i);
+        await expect(clearShift({ organizationId: ORG, targetUserId: MEMBER, clearedBy: MEMBER })).rejects.toThrow(/end your own shift/i);
         expect(writes()).toHaveLength(0);
         expect(h.spine.notify).not.toHaveBeenCalled();
     });
@@ -617,7 +617,7 @@ describe('clearShift — an officer clears, attributed, and the member is told',
 
         it('a string id equal to clearedBy is refused as SELF — nothing read, nothing written, nobody told', async () => {
             seedLive(OFFICER);
-            await expect(clearShift({ organizationId: ORG, targetUserId: asTarget(String(OFFICER)), clearedBy: OFFICER })).rejects.toThrow(/end shift/i);
+            await expect(clearShift({ organizationId: ORG, targetUserId: asTarget(String(OFFICER)), clearedBy: OFFICER })).rejects.toThrow(/end your own shift/i);
             expect(h.state.timeline).toHaveLength(0);
             expect((shifts()[0] as Row).ended_at).toBeNull();
             expect(h.spine.notify).not.toHaveBeenCalled();

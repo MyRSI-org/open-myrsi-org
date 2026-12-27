@@ -41,13 +41,26 @@ export function priceWords(priceUec: number | null, priceType: string, totalUec:
     if (priceType === 'negotiable') return { unit: 'Negotiable', under: priceUec !== null && priceUec > 0 ? `Guide ${uec(priceUec)}` : null };
     if (priceUec === null) return { unit: 'No price set', under: null };
     if (priceType === 'per_unit') return { unit: `${uec(priceUec)} each`, under: totalUec !== null ? `${uec(totalUec)} total` : null };
-    if (priceType === 'hourly') return { unit: `${uec(priceUec)} an hour`, under: null };
-    return { unit: uec(priceUec), under: 'For the lot' };
+    if (priceType === 'hourly') return { unit: `${uec(priceUec)} per hour`, under: null };
+    return { unit: uec(priceUec), under: 'Total' };
+}
+
+/**
+ * The price on one line, for the compact row: the unit price in its column, the whole in its own ("88 each", "42,240"; a lot
+ * is its figure in both). `total` is null where the listing names no whole: an hourly or negotiable price, no price, or a
+ * price each while the quantity is not stated. A guide figure is said as a guide, never as the total.
+ */
+export function compactPriceWords(priceUec: number | null, priceType: string, totalUec: number | null): { price: string; total: string | null } {
+    const { unit, under } = priceWords(priceUec, priceType, totalUec);
+    if (priceType === 'negotiable') return { price: unit, total: under };
+    if (priceUec === null || priceType === 'hourly') return { price: unit, total: null };
+    if (priceType === 'per_unit') return { price: unit, total: totalUec !== null ? uec(totalUec) : null };
+    return { price: unit, total: uec(priceUec) };
 }
 
 /** A quantity in a row: the figure, or why there is none. */
 export const quantityWords = (quantity: number | null, kind: string): string =>
-    (quantity !== null ? count(quantity) : kind === 'service' ? 'Not counted' : 'Not stated');
+    (quantity !== null ? count(quantity) : kind === 'service' ? 'Not counted' : 'Not set');
 
 /** A span in its largest whole unit: "12m", "5h", "2d". Never negative. */
 export function spanWords(ms: number): string {
@@ -75,10 +88,10 @@ export function expiryWords(expiresAt: string | null, now: number): string {
 /** A trader face as one line of text (the screen draws a member through MemberChip; this is the words around it). */
 export function faceText(face: TraderFace, ownOrgName: string): string {
     switch (face.kind) {
-        case 'member': return 'A member';
+        case 'member': return 'Member';
         case 'org': return face.own ? ownOrgName : face.name;
         case 'guest': return guestLabelText(face.label);
-        case 'gone': return face.name ?? 'An org that has left';
+        case 'gone': return face.name ?? 'Former org';
         default: return 'Unknown';
     }
 }
@@ -89,7 +102,7 @@ export function faceText(face: TraderFace, ownOrgName: string): string {
  */
 export function deliveredWords(rec: TraderRecordSummary): string {
     const { delivered, accepted } = rec.delivered;
-    if (accepted === 0) return 'None yet';
+    if (accepted === 0) return 'None';
     return `${Math.floor((delivered / accepted) * 100)}%`;
 }
 
@@ -100,7 +113,7 @@ export function deliveredDetail(rec: TraderRecordSummary): string {
 }
 
 export function replyWords(rec: TraderRecordSummary): string {
-    if (rec.reply.medianSeconds === null || rec.reply.count === 0) return 'None yet';
+    if (rec.reply.medianSeconds === null || rec.reply.count === 0) return 'None';
     return spanWords(rec.reply.medianSeconds * 1000);
 }
 
@@ -109,12 +122,12 @@ export const cancelledWords = (rec: TraderRecordSummary): string => count(rec.ca
 
 /** Why a report was filed: the server's seven reasons, as the reporter picks one and reads it back. */
 export const REPORT_REASONS: readonly { value: string; label: string }[] = Object.freeze([
-    { value: 'scam', label: 'A scam or fraud' },
+    { value: 'scam', label: 'Scam or fraud' },
     { value: 'misleading', label: 'Misleading or wrong' },
-    { value: 'spam', label: 'Spam or a duplicate' },
+    { value: 'spam', label: 'Spam or duplicate' },
     { value: 'offensive', label: 'Offensive' },
     { value: 'price_manipulation', label: 'Price manipulation' },
     { value: 'rmt_violation', label: 'Real-money trading' },
-    { value: 'other', label: 'Something else' },
+    { value: 'other', label: 'Other' },
 ]);
-export const reportReasonWord = (v: string): string => REPORT_REASONS.find((r) => r.value === v)?.label ?? 'Something else';
+export const reportReasonWord = (v: string): string => REPORT_REASONS.find((r) => r.value === v)?.label ?? 'Other';

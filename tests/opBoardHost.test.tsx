@@ -73,7 +73,7 @@ describe('full width, tall, its own bar', () => {
         const inline = screen.getByTestId('board-inline');
         expect(inline.className).toContain('h-[70vh]');
         expect(await within(inline).findByTestId('tactical-board')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Open the board' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Open board' })).toBeNull();
         cleanup();
         host(thresher({ viewer: STAFF }), HOST, 'live');
         expect(screen.getByTestId('board-inline').className).toContain('100dvh');
@@ -196,7 +196,7 @@ describe('on a phone (under 40rem)', () => {
         expect(screen.queryByTestId('board-inline')).toBeNull();
         expect(screen.getByTestId('board-host-live')).toHaveTextContent('2 marks');
         expect(screen.getByTestId('board-read-only')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Open the board' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Open board' }));
         const sheet = await screen.findByRole('dialog');
         expect(await within(sheet).findByTestId('tactical-board')).toHaveAttribute('data-manage', 'no');
         expect(within(sheet).queryByRole('toolbar', { name: 'Board tools' })).toBeNull();
@@ -204,9 +204,9 @@ describe('on a phone (under 40rem)', () => {
 });
 
 describe('Marks that could not be read are said, never an empty board to draw on', () => {
-    it('the staff see "Couldn\'t load the board." with Try again; no board, no tools, no Full screen, no count on a phone', async () => {
+    it('the staff see "Couldn\'t load the board" with Try again; no board, no tools, no Full screen, no count on a phone', async () => {
         host(thresher({ viewer: STAFF, boardElementsUnavailable: true, boardElements: [] }));
-        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't read the board.");
+        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't load the board");
         expect(screen.queryByTestId('tactical-board')).toBeNull();
         expect(screen.queryByTestId('board-inline')).toBeNull();
         expect(screen.queryByRole('toolbar', { name: 'Board tools' })).toBeNull();
@@ -215,9 +215,9 @@ describe('Marks that could not be read are said, never an empty board to draw on
         cleanup();
         phone(true);
         host(thresher({ viewer: MEMBER, boardElementsUnavailable: true, boardElements: [] }), { id: 2, organizationId: 'org-1' });
-        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't read the board.");
+        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't load the board");
         expect(screen.queryByText(/\d+ marks?/)).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Open the board' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Open board' })).toBeNull();
     });
 
     it('…and a board that was read draws as before (the flag is the only switch)', async () => {
@@ -236,7 +236,7 @@ describe('A failed re-read while the board is full screen', () => {
         const unread = { ...op, boardElementsUnavailable: true, boardElements: [] } as HydratedOperation;
         rerender(<BoardHost operation={unread} abilities={abilitiesOf(unread, HOST)} place="command" />);
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't read the board.");
+        expect(screen.getByTestId('board-unread')).toHaveTextContent("Couldn't load the board");
         rerender(<BoardHost operation={op} abilities={abilitiesOf(op, HOST)} place="command" />);
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(await within(screen.getByTestId('board-inline')).findByTestId('tactical-board')).toBeInTheDocument();

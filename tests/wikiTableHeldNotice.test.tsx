@@ -25,7 +25,7 @@ const pageWith = (cells: number) => ({
         { type: 'table', content: [{ type: 'tableRow', content: Array.from({ length: cells }, (_, i) => cell(`c${i}`)) }] },
     ],
 });
-const WORDS = 'A table on this page was too large to edit whole. It is shown cut to 100 columns, and saving the page keeps the cut.';
+const WORDS = 'A table is too large to edit and is cut to 100 columns. Saving keeps the cut.';
 
 describe('a stored table the draw cut', () => {
     it('101 columns in an editable editor: the notice above the body, in words, with no em dash', () => {

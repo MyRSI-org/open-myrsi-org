@@ -43,9 +43,9 @@ function useRailWhen(now: number): { at: (iso: string) => string; prefs: { timez
 /** Who raised it, in words: an ally's copy names the ally, ours the member, a partner feed's says so. */
 function Byline({ b, now }: { b: IntelBulletinRow; now: number }) {
     const { at } = useRailWhen(now);
-    const raised = `Raised ${at(windowStart(b))}`;
+    const raised = `Posted ${at(windowStart(b))}`;
     if (b.fromAlly) return <span>{`${raised}, via ${b.fromAlly.orgName ?? 'an ally'}`}</span>;
-    if (!b.author) return <span>{`${raised} by a partner feed`}</span>;
+    if (!b.author) return <span>{`${raised}, partner feed`}</span>;
     return (
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
             <span>{`${raised} by`}</span>
@@ -99,10 +99,10 @@ export function BulletinHero({ b, now, levels, reduce, onOpenSubject }: Bulletin
                                 data-tick={reduce ? undefined : ''}
                                 className={cx('font-mono text-[26px] font-semibold leading-none tabular-nums', left ? TEXT[sev.tone] : 'text-mute', !reduce && 'animate-rise')}
                             >
-                                {left ?? 'Dark'}
+                                {left ?? 'Ended'}
                             </span>
                             {left && <span className="text-[13px] text-mute">left</span>}
-                            <span className="ml-auto text-[12.5px] text-mute tabular-nums">{left ? `Goes dark ${at(b.expiresAt)}` : `Went dark ${at(b.expiresAt)}`}</span>
+                            <span className="ml-auto text-[12.5px] text-mute tabular-nums">{left ? `Ends ${at(b.expiresAt)}` : `Ended ${at(b.expiresAt)}`}</span>
                         </div>
                         <WindowRail
                             className="mt-3"
@@ -111,16 +111,16 @@ export function BulletinHero({ b, now, levels, reduce, onOpenSubject }: Bulletin
                             now={now}
                             live={!reduce}
                             prefs={prefs}
-                            label={left ? `Goes dark in ${left}, at ${at(b.expiresAt)}` : 'Went dark'}
+                            label={left ? `Ends in ${left}, at ${at(b.expiresAt)}` : 'Ended'}
                         />
                     </>
                 ) : (
-                    <p className="text-[13px] text-mute">No end set. It stays live until it is ended on Bulletins.</p>
+                    <p className="text-[13px] text-mute">No expiry. Live until ended.</p>
                 )}
             </div>
             {subject && (
                 <div className="flex flex-wrap items-center gap-3 border-t border-line-2 px-4 py-2.5 md:px-5">
-                    <ActionButton variant="link" size="sm" onClick={() => onOpenSubject(subject.id)} data-testid="hub-hero-open">Open the file</ActionButton>
+                    <ActionButton variant="link" size="sm" onClick={() => onOpenSubject(subject.id)} data-testid="hub-hero-open">Open file</ActionButton>
                 </div>
             )}
         </Panel>
@@ -141,11 +141,11 @@ export function AlsoLive({ rows, now, levels, onBulletins, more, cut }: {
     cut: boolean;
 }) {
     const { at } = useRailWhen(now);
-    const moreWords = cut ? (more > 0 ? `${grouped(more)}+ more on Bulletins` : 'More on Bulletins') : more > 0 ? `${grouped(more)} more on Bulletins` : null;
+    const moreWords = cut ? (more > 0 ? `${grouped(more)}+ more` : 'More') : more > 0 ? `${grouped(more)} more` : null;
     return (
         <Panel as="section" padding="none" aria-labelledby="hub-also-live" data-hub-also-live="">
             <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5 md:px-5">
-                <MonoLabel as="h4" id="hub-also-live" size="sm" weight="semibold" tone="accent">Also live</MonoLabel>
+                <MonoLabel as="h4" id="hub-also-live" size="sm" weight="semibold" tone="accent">Other live bulletins</MonoLabel>
             </div>
             <ul className="divide-y divide-line-2 border-t border-line-2">
                 {rows.map((b) => {
@@ -158,7 +158,7 @@ export function AlsoLive({ rows, now, levels, onBulletins, more, cut }: {
                             </span>
                             <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-mute tabular-nums">
                                 <span data-hub-also-left="">
-                                    {b.durationMinutes <= 0 ? 'No end set' : left ? <><span className="font-mono text-ink-2">{left}</span>{` left, dark ${at(b.expiresAt)}`}</> : 'Went dark'}
+                                    {b.durationMinutes <= 0 ? 'No expiry' : left ? <><span className="font-mono text-ink-2">{left}</span>{` left, ends ${at(b.expiresAt)}`}</> : 'Ended'}
                                 </span>
                                 {b.fromAlly && <span>{`Via ${b.fromAlly.orgName ?? 'an ally'}`}</span>}
                                 <MonoLabel size="xs" tone="faint" className="ml-auto" data-hub-also-marking="">{markingOf(b.level, b.markers, levels)}</MonoLabel>

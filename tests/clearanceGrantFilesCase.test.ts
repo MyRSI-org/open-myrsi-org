@@ -490,7 +490,7 @@ describe('the member is told their own clearance request was decided', () => {
         const granted = await openRequest(U.a, 5, U.writer);
         await decideVetting(ORG, { userId: U.writer, permissions: [...PERMS.writer] }, { caseId: granted, decision: 'granted' });
         expect(told()).toEqual([expect.objectContaining({
-            to: { users: [U.a] }, kind: 'fyi', category: 'about_me', title: 'Your clearance request has been decided', link: '?view=me&tab=requests',
+            to: { users: [U.a] }, kind: 'fyi', category: 'about_me', title: 'Clearance request decided', link: '?view=me&tab=requests',
         })]);
         expect(told()[0].body).toBeUndefined();
         expect(told()[0].metadata).toBeUndefined();
@@ -878,8 +878,8 @@ describe("updateUserClearance with markers: 'keep' (the accept's placement)", ()
 });
 
 // The owed grant goes to the clearance desk, but the level lives on the vetting case, which a desk holder who does no casework
-// cannot read. The desk's Needs you row now carries the member and the level (readClearanceGrantFacts: its id and name, never
-// the vetting's reason), and its Set writes exactly that level through updateUserClearance (admin:write_owed_clearance,
+// cannot read. The desk's Action required row now carries the member and the level (readClearanceGrantFacts: its id and name,
+// never the vetting's reason), and its Set writes exactly that level through updateUserClearance (admin:write_owed_clearance,
 // lib/db/users.ts writeOwedClearance), markers kept.
 describe("the owed grant's row: the level to set, and its Set", () => {
     const DESK = { userId: U.writer, permissions: ['admin:user:manage_clearance'] };

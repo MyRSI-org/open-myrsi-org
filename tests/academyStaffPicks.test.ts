@@ -85,7 +85,7 @@ describe('Only academy:instruct holders teach', () => {
         const before = t().academy_course_instructors.length;
         const refused = await act('academy:add_course_instructors', { courseId: C1, targetUserIds: [U.student] });
         expect(refused.statusCode).toBe(409);
-        expect(words(refused)).toBe('Someone you picked cannot instruct in the Academy, so they cannot teach.');
+        expect(words(refused)).toBe("A selected member doesn't have permission to instruct.");
         expect(t().academy_course_instructors).toHaveLength(before);
         const added = await act('academy:add_course_instructors', { courseId: C1, targetUserIds: [U.manager2] });
         expect(added.statusCode).toBe(200);
@@ -133,7 +133,7 @@ describe('A learner who finished or was marked here is never put back by staff',
         t().academy_enrollments.push(withdrawn({ completed_at: '2026-11-20T10:00:00.000Z', certified_by: U.manager }));
         const res = await act('academy:assign_students', { sessionId: S1, studentIds: [U.student2, U.student] });
         expect(res.statusCode).toBe(409);
-        expect(words(res)).toBe('Someone you picked finished or was marked on this run before being withdrawn. Putting them back would clear that, so add them to another run.');
+        expect(words(res)).toBe('A selected member already has results on this run. Add them to another run to keep them.');
         const left = t().academy_enrollments.find((e) => e.id === 'e-left');
         expect(left).toMatchObject({ status: 'withdrawn', completed_at: '2026-11-20T10:00:00.000Z', certified_by: U.manager });
         expect(t().academy_enrollments.some((e) => e.student_id === U.student2)).toBe(false);
@@ -185,7 +185,7 @@ describe('A learner who finished or was marked here is never put back by staff',
         t().academy_enrollment_requests.push({ id: 'q1', organization_id: ORG, session_id: S1, student_id: U.student, status: 'pending', message: null, created_at: '2026-12-01T00:00:00.000Z' });
         const res = await act('academy:decide_enrollment_request', { requestId: 'q1', approve: true });
         expect(res.statusCode).toBe(409);
-        expect(words(res)).toBe('This member finished or was marked on this run before being withdrawn. A place would clear that, so decline and point them to another run.');
+        expect(words(res)).toBe('This member already has results on this run. Decline the request and suggest another run.');
         expect(t().academy_enrollment_requests[0].status).toBe('pending');
         expect(t().academy_enrollments.find((e) => e.id === 'e-left')?.completed_at).toBe('2026-11-20T10:00:00.000Z');
     });

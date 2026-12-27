@@ -132,7 +132,7 @@ export default function MonthView({ ops, clock, cursor, today, invites = [], eve
     );
 
     return (
-        <section aria-label="The month" className="flex flex-col gap-3" data-testid="month-view">
+        <section aria-label="Month" className="flex flex-col gap-3" data-testid="month-view">
             {/* The grid, Monday first, as drawn. */}
             <div ref={gridRef} className="@max-[40rem]:hidden" role="grid" aria-label={`${MONTH_WORDS[cursor.month - 1]} ${cursor.year}`} onKeyDown={onGridKey}>
                 <div className="grid grid-cols-7 gap-1.5 mb-1.5" role="row">
@@ -173,7 +173,7 @@ export default function MonthView({ ops, clock, cursor, today, invites = [], eve
                                             <button
                                                 type="button"
                                                 onClick={() => ctl.onDay(cell(day))}
-                                                aria-label={`${dayWords(cell(day))}, show the day`}
+                                                aria-label={`${dayWords(cell(day))}, day view`}
                                                 data-day-head={day}
                                                 tabIndex={tabFor(day)}
                                                 className={cx('rounded-sm font-mono text-[11px] leading-none hover:text-ink', today_ ? 'text-accent font-bold' : 'text-faint', FOCUS)}
@@ -220,14 +220,14 @@ export default function MonthView({ ops, clock, cursor, today, invites = [], eve
             </div>
 
             {/* The same month as a list on a narrow column. */}
-            <ol className="hidden @max-[40rem]:flex flex-col gap-3" aria-label={`${MONTH_WORDS[cursor.month - 1]} ${cursor.year}, the days with operations`}>
-                {daysWithOps.length === 0 && events !== null && eventsWhole && <li className="text-[12.5px] text-dim">Nothing on this month.</li>}
+            <ol className="hidden @max-[40rem]:flex flex-col gap-3" aria-label={`${MONTH_WORDS[cursor.month - 1]} ${cursor.year}, days with operations`}>
+                {daysWithOps.length === 0 && events !== null && eventsWhole && <li className="text-[12.5px] text-dim">No events</li>}
                 {daysWithOps.map((day) => (
                     <li key={day} className="flex gap-3">
                         <button
                             type="button"
                             onClick={() => ctl.onDay(cell(day))}
-                            aria-label={`${dayWords(cell(day))}, show the day`}
+                            aria-label={`${dayWords(cell(day))}, day view`}
                             className={cx('w-9 self-start rounded-sm pt-1 text-left font-mono text-[12px] leading-none', isToday(day) ? 'text-accent font-bold' : 'text-faint', FOCUS)}
                         >
                             {day}

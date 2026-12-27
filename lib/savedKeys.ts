@@ -13,6 +13,7 @@ const log = baseLog.child({ module: 'savedKeys' });
 const PAGE = 500;
 const PARTNER_KEYS = ['outbound_key_enc', 'entered_peer_code_enc'] as const;
 const PAIRING = 'allianceLocalPairingCode';
+const MYRSI_KEY = 'myrsiLinkKey';
 
 export interface KeysRewritten { rewritten: number; current: number; failed: number; /** True only when the old key is needed by nothing. */ done: boolean }
 
@@ -58,24 +59,25 @@ async function partnerKeys(tally: Tally): Promise<void> {
     }
 }
 
-async function pairingCode(tally: Tally): Promise<void> {
-    const { data, error } = await supabase.from('settings').select('value').eq('organization_id', THE_ORG_ID).eq('key', PAIRING).maybeSingle();
-    if (error) throw Object.assign(new Error('the pairing code could not be read'), { code: error.code });
+/** A key that is one field of a settings row of its own. */
+const inRow = (key: string, field: string) => async (tally: Tally): Promise<void> => {
+    const { data, error } = await supabase.from('settings').select('value').eq('organization_id', THE_ORG_ID).eq('key', key).maybeSingle();
+    if (error) throw Object.assign(new Error('a saved key could not be read'), { code: error.code });
     const value: unknown = data?.value;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-    const next = renewed((value as { codeEnc?: unknown }).codeEnc, tally);
+    const next = renewed((value as Record<string, unknown>)[field], tally);
     if (next === null) return;
-    const wrote = await supabase.from('settings').update({ value: { ...value, codeEnc: next } }).eq('organization_id', THE_ORG_ID).eq('key', PAIRING)
+    const wrote = await supabase.from('settings').update({ value: { ...value, [field]: next } }).eq('organization_id', THE_ORG_ID).eq('key', key)
         .filter('value', 'eq', JSON.stringify(value)).select('key');
     count(tally, !wrote.error && (wrote.data ?? []).length > 0);
-}
+};
 
 export async function rewriteSavedKeys(userId: number): Promise<KeysRewritten> {
     await mustBeAdmin(userId, 'secrets.rotation.denied');
     const swept = await reencryptOrgSecrets();
     const tally: Tally = { rewritten: swept.reencrypted, current: swept.current, failed: swept.failed };
     let complete = swept.complete;
-    for (const more of [partnerKeys, pairingCode]) {
+    for (const more of [partnerKeys, inRow(PAIRING, 'codeEnc'), inRow(MYRSI_KEY, 'keyEnc')]) {
         try { await more(tally); } catch (err) { complete = false; log.error('saved keys could not be read to their end', { err }); }
     }
     const done = complete && tally.failed === 0;

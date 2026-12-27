@@ -52,15 +52,15 @@ const timeText = () => document.querySelector('time')?.textContent ?? '';
 describe('EraOffer — what it says', () => {
     it('is a named region: the eyebrow says offered, never automatic; the fixed copy says nothing happens if you ignore it', () => {
         render(<EraOffer {...base()} />);
-        const region = screen.getByRole('region', { name: /start a new era · offered, never automatic/i });
+        const region = screen.getByRole('region', { name: /start a new era/i });
         expect(region).toBeInTheDocument();
-        expect(within(region).getByText(/If your org was wiped, starting an era now is cleaner than correcting stock item by item\. If it wasn’t, ignore this. Nothing happens./)).toBeInTheDocument();
+        expect(within(region).getByText(/If the patch wiped your org, start a new era instead of correcting stock item by item\./)).toBeInTheDocument();
     });
 
     it('lists what survives, in order, under its own heading', () => {
         const props = base();
         render(<EraOffer {...props} />);
-        const items = within(listNamed(/what survives/i)).getAllByRole('listitem').map((li) => li.textContent);
+        const items = within(listNamed(/kept/i)).getAllByRole('listitem').map((li) => li.textContent);
         expect(items).toHaveLength(props.survives.length);
         props.survives.forEach((line, i) => expect(items[i]).toContain(line));
         expect(items.join(' ')).not.toMatch(/zeroed|wiped|deactivated/);
@@ -68,7 +68,7 @@ describe('EraOffer — what it says', () => {
 
     it('lists what changes as signed entries, with grouped counts and count-less lines intact', () => {
         render(<EraOffer {...base()} />);
-        const list = listNamed(/what changes · as signed entries, never deletions/i);
+        const list = listNamed(/changed/i);
         const items = within(list).getAllByRole('listitem').map((li) => li.textContent ?? '');
         expect(items).toHaveLength(4);
         expect(items[0]).toContain('4,312 units of physical stock zeroed');
@@ -87,7 +87,7 @@ describe('EraOffer — what it says', () => {
             { count: 12, text: 'open issuances closed as wiped' },
         ];
         render(<EraOffer {...props} />);
-        const items = within(listNamed(/what changes/i)).getAllByRole('listitem').map((li) => li.textContent ?? '');
+        const items = within(listNamed(/changed/i)).getAllByRole('listitem').map((li) => li.textContent ?? '');
         expect(items).toEqual(['12 open issuances closed as wiped']);
         expect(screen.queryByText(/0 stock-linked/)).not.toBeInTheDocument();
     });
@@ -97,8 +97,8 @@ describe('EraOffer — what it says', () => {
         props.survives = [];
         props.changes = [{ count: 0, text: 'listings deactivated' }];
         render(<EraOffer {...props} />);
-        expect(within(listNamed(/what survives/i)).getByRole('listitem')).toHaveTextContent('·');
-        expect(within(listNamed(/what changes/i)).getByRole('listitem')).toHaveTextContent('·');
+        expect(within(listNamed(/kept/i)).getByRole('listitem')).toHaveTextContent('·');
+        expect(within(listNamed(/changed/i)).getByRole('listitem')).toHaveTextContent('·');
     });
 });
 
@@ -128,7 +128,7 @@ describe('EraOffer — the trigger and the era line', () => {
         delete props.trigger;
         const { container } = render(<EraOffer {...props} />);
         expect(container.querySelector('time')).toBeNull();
-        expect(screen.getByText(/If your org was wiped/)).toBeInTheDocument();
+        expect(screen.getByText(/If the patch wiped your org/)).toBeInTheDocument();
     });
 
     it('closes with the current era’s run: grouped days, singular for one, never "0 days"', () => {

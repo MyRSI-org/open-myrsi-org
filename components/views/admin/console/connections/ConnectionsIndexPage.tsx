@@ -9,6 +9,7 @@ import type { TenantWritableDiscordKey } from '../../../../../lib/discordConfigK
 import type { ConsolePageId } from '../../../../../lib/adminConsole/pages';
 import { ActionButton, MonoLabel } from '../../../../shared/ui';
 import { customerPortalUrl } from '../../../personnel/settings/settingsModel';
+import MyrsiLink from '../../../../open/MyrsiLink';
 import ConsolePage from '../shell/ConsolePage';
 import ConsoleUnavailable from '../shell/ConsoleUnavailable';
 import { PAGE_DRESS, pageLabel } from '../shell/consoleNav';
@@ -84,14 +85,13 @@ export default function ConnectionsIndexPage({ page }: ConsolePageRenderProps) {
     const portalRows: PortalRow[] = [];
     if (showDiscord) portalRows.push({ key: 'discord', icon: 'fa-discord', name: 'Discord bot & server link', line: discordPortalLine(channels) });
     if (showRadio) portalRows.push({ key: 'radio', icon: 'fa-server', name: 'Voice server', line: radioPortalLine(radio) });
-    if (showAi) portalRows.push({ key: 'ai', icon: 'fa-microchip', name: 'AI provider key', line: known?.ai !== undefined ? aiPortalLine(known.ai) : (factsFailed ? 'Couldn’t check the key.' : null) });
+    if (showAi) portalRows.push({ key: 'ai', icon: 'fa-microchip', name: 'AI provider key', line: known?.ai !== undefined ? aiPortalLine(known.ai) : (factsFailed ? 'Couldn’t check the API key.' : null) });
 
     const checked = checkedAt !== null ? `status checked ${eamClock(new Date(checkedAt).toISOString(), currentUser?.timezone)}` : null;
 
     return (
         <ConsolePage
             page={page}
-            explainer="The services this org talks to: whether each one is working, and where its messages go."
             meta={checked}
             actions={(showDiscord || showRadio) ? (
                 <ActionButton variant="ghost" size="sm" onClick={recheck} loading={checking} className="max-md:min-h-11" icon={<i className="fa-solid fa-rotate text-[11px]" aria-hidden="true" />}>
@@ -155,16 +155,16 @@ export default function ConnectionsIndexPage({ page }: ConsolePageRenderProps) {
 
                         {showDiscord && (
                             <section aria-label="Routing" className="flex flex-col gap-1" data-testid="routing">
-                                <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Routing · yours to change</MonoLabel>
+                                <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Routing</MonoLabel>
                                 {channels.status === 'error' ? (
                                     <ConsoleUnavailable onRetry={recheck} />
                                 ) : result === null ? (
                                     <ConsoleSkeleton rows={4} className="py-3" />
                                 ) : botNotSetUp(result) ? (
-                                    <p className="py-3 text-[13px] leading-[1.55] text-mute">Alerts can be routed once the bot is in your server.</p>
+                                    <p className="py-3 text-[13px] leading-[1.55] text-mute">Connect the Discord bot to route alerts.</p>
                                 ) : (
                                     <RouteRows
-                                        label="Where each alert is posted"
+                                        label="Alert channels"
                                         views={views}
                                         channels={postableChannels(result)}
                                         mode={botConnected(result) ? 'select' : 'input'}
@@ -176,6 +176,7 @@ export default function ConnectionsIndexPage({ page }: ConsolePageRenderProps) {
                                 )}
                             </section>
                         )}
+                        <MyrsiLink />
                     </div>
                     <PortalRail rows={portalRows} canRoute={showDiscord} />
                 </div>

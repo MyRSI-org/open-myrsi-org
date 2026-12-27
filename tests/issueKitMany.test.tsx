@@ -57,7 +57,7 @@ const dialog = (on: { submitted?: () => void; some?: () => void } = {}) => rende
 );
 const add = (name: string) => fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
 /** Who is on the list, in order, by each one's Take off control (the chip also draws initials). */
-const picked = () => within(screen.getByTestId('issue-kit-picked')).getAllByRole('button').map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Take (.*) off the list$/, '$1'));
+const picked = () => within(screen.getByTestId('issue-kit-picked')).getAllByRole('button').map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Remove (.+)$/, '$1'));
 const issuedTo = () => world.fake.tables.quartermaster_issuances.map((r) => r.issued_to_user_id);
 const bulkCalls = () => calls.filter((c) => c.action === 'qm:issue_bulk').map((c) => c.payload.issuedToUserId);
 const suspend = (userId: number) => {
@@ -123,7 +123,7 @@ describe('several members, one kit each', () => {
         dialog({ submitted });
         add('Pilot One');
         add('Pilot Two');
-        fireEvent.click(screen.getByRole('button', { name: 'Take Pilot One off the list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Pilot One' }));
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
         await waitFor(() => expect(submitted).toHaveBeenCalledTimes(1));
         expect(issuedTo()).toEqual([ID.m2]);
@@ -191,7 +191,7 @@ describe('several members, one kit each', () => {
         add('Pilot Two');
         add('Pilot Three');
         fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), { target: { value: '4' } });
-        expect(screen.getByText(/only 9 can go/)).toBeTruthy();
+        expect(screen.getByText(/only 9 available/)).toBeTruthy();
         expect(screen.getByText(/12 for 3 members/)).toBeTruthy();
         expect((screen.getByRole('button', { name: 'Issue to 3 members' }) as HTMLButtonElement).disabled).toBe(true);
         fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), { target: { value: '3' } });
@@ -205,12 +205,12 @@ describe('several members, one kit each', () => {
         const quantity = screen.getByRole('spinbutton', { name: 'Quantity' });
         expect(quantity.getAttribute('max')).toBe('2');
         fireEvent.change(quantity, { target: { value: '3' } });
-        expect(screen.getByText(/only 2 can go/)).toBeTruthy();
+        expect(screen.getByText(/only 2 available/)).toBeTruthy();
         expect((screen.getByRole('button', { name: 'Issue' }) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it('a kit refused on one line says which: the words name it and its row is marked until it is changed', async () => {
-        const words = 'There is not enough Medkit on hand. Restock the line or count it first.';
+        const words = 'There is not enough Medkit on hand. Restock it or correct the count first.';
         h.rpc = async (action) => {
             if (action !== 'qm:issue_bulk') return [];
             throw Object.assign(new Error(words), { status: 409, code: 'NOT_ENOUGH_ON_HAND', body: { code: 'NOT_ENOUGH_ON_HAND', message: words, inventoryId: KIT.medkit } });
@@ -219,13 +219,13 @@ describe('several members, one kit each', () => {
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
         expect(await screen.findByText(`Nothing was issued. ${words}`)).toBeTruthy();
-        expect(screen.getByText(/stopped the kit/)).toBeTruthy();
+        expect(screen.getByText(/blocked the issue/)).toBeTruthy();
         fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), { target: { value: '2' } });
-        expect(screen.queryByText(/stopped the kit/)).toBeNull();
+        expect(screen.queryByText(/blocked the issue/)).toBeNull();
     });
 
-    it('the line that stopped the kit, taken off and added again, comes back unmarked', async () => {
-        const words = 'There is not enough Medkit on hand. Restock the line or count it first.';
+    it('the line that blocked the issue, taken off and added again, comes back unmarked', async () => {
+        const words = 'There is not enough Medkit on hand. Restock it or correct the count first.';
         h.rpc = async (action) => {
             if (action !== 'qm:issue_bulk') return [MEDKIT];
             throw Object.assign(new Error(words), { status: 409, code: 'NOT_ENOUGH_ON_HAND', body: { code: 'NOT_ENOUGH_ON_HAND', message: words, inventoryId: KIT.medkit } });
@@ -233,12 +233,12 @@ describe('several members, one kit each', () => {
         dialog();
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        expect(await screen.findByText(/stopped the kit/)).toBeTruthy();
+        expect(await screen.findByText(/blocked the issue/)).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
         fireEvent.click(screen.getByRole('button', { name: 'Remove line' }));
         fireEvent.click(await screen.findByRole('button', { name: /Medkit/ }));
         expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBeTruthy();
-        expect(screen.queryByText(/stopped the kit/)).toBeNull();
+        expect(screen.queryByText(/blocked the issue/)).toBeNull();
     });
 
     it("a pick keeps focus in the dialog: Add goes on to the search, Take off to the next chip's Take off, or the search after the last", () => {
@@ -249,9 +249,9 @@ describe('several members, one kit each', () => {
         expect(document.activeElement).toBe(search);
         press('Add Pilot Two');
         press('Add Pilot Three');
-        press('Take Pilot One off the list');
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take Pilot Two off the list' }));
-        press('Take Pilot Three off the list');
+        press('Remove Pilot One');
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Pilot Two' }));
+        press('Remove Pilot Three');
         expect(document.activeElement).toBe(search);
         expect(picked()).toEqual(['Pilot Two']);
     });
@@ -269,7 +269,7 @@ describe('several members, one kit each', () => {
         dialog({ submitted });
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('No answer came back. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         expect(issuedTo()).toEqual([ID.m1]);
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
         await waitFor(() => expect(submitted).toHaveBeenCalledTimes(1));
@@ -308,19 +308,19 @@ describe('several members, one kit each', () => {
         dialog({ submitted, some });
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('No answer came back. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         expect(issuedTo()).toEqual([ID.m1]);
         // The quartermaster adds a note while the dialog waits, then presses Issue again as told.
         fireEvent.change(screen.getByPlaceholderText('Op Nightstorm'), { target: { value: 'Back by Friday' } });
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('Pilot One already has the kit as it was before the change, from the earlier press. Nothing more was issued to them.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('Pilot One was already issued the previous version of this kit. Nothing more was issued.')).toBeTruthy());
         const keys = calls.filter((c) => c.action === 'qm:issue_bulk').map((c) => c.payload.pressKey);
         expect(keys).toHaveLength(2);
         expect(keys[0]).toEqual(keys[1]);
         expect(issuedTo()).toEqual([ID.m1]);
         expect(world.fake.tables.quartermaster_issuances[0].notes ?? null).toBeNull();
         // They hold the first kit: off the list, so no press can issue to them again; the page reads again.
-        expect(screen.queryByRole('button', { name: 'Take Pilot One off the list' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Remove Pilot One' })).toBeNull();
         // Once on the lost answer (the kit may have gone), once on the earlier kit found to have gone.
         expect(some).toHaveBeenCalledTimes(2);
         expect(submitted).not.toHaveBeenCalled();
@@ -339,11 +339,11 @@ describe('several members, one kit each', () => {
         add('Pilot One');
         add('Pilot Two');
         fireEvent.click(screen.getByRole('button', { name: 'Issue to 2 members' }));
-        await waitFor(() => expect(screen.getByText('No answer came back for Pilot One. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response for Pilot One. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         expect(issuedTo()).toEqual([ID.m1]);
         fireEvent.change(screen.getByPlaceholderText('Op Nightstorm'), { target: { value: 'Back by Friday' } });
         fireEvent.click(screen.getByRole('button', { name: 'Issue to 2 members' }));
-        await waitFor(() => expect(screen.getByText('None of 2 issued. Pilot One already has the kit as it was before the change, from the earlier press. Nothing more was issued to them.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('None of 2 issued. Pilot One was already issued the previous version of this kit. Nothing more was issued.')).toBeTruthy());
         expect(picked()).toEqual(['Pilot Two']);
         expect(issuedTo()).toEqual([ID.m1]);
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
@@ -373,7 +373,7 @@ describe('an answer lost is told by no reply of the server, never by its words',
         dialog({ submitted, some });
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('No answer came back. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         expect(screen.queryByText(/Nothing was issued/)).toBeNull();
         expect(issuedTo()).toEqual([ID.m1]);
         // The page reads again: the kit may have gone.
@@ -405,7 +405,7 @@ describe('an answer lost is told by no reply of the server, never by its words',
         const first = dialog();
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('No answer came back. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         expect(issuedTo()).toEqual([ID.m1]);
         first.unmount();
         dialog({ submitted });
@@ -432,13 +432,13 @@ describe('an answer lost is told by no reply of the server, never by its words',
         const first = dialog();
         add('Pilot One');
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('No answer came back. Press Issue again to finish; nothing is issued twice.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('No response. Press Issue again. Nothing is issued twice.')).toBeTruthy());
         first.unmount();
         dialog({ submitted, some });
         add('Pilot One');
         fireEvent.change(screen.getByPlaceholderText('Op Nightstorm'), { target: { value: 'Back by Friday' } });
         fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
-        await waitFor(() => expect(screen.getByText('Pilot One already has the kit as it was before the change, from the earlier press. Nothing more was issued to them.')).toBeTruthy());
+        await waitFor(() => expect(screen.getByText('Pilot One was already issued the previous version of this kit. Nothing more was issued.')).toBeTruthy());
         expect(issuedTo()).toEqual([ID.m1]);
         expect(some).toHaveBeenCalledTimes(1);
         expect(submitted).not.toHaveBeenCalled();
@@ -454,7 +454,7 @@ describe('an answer lost is told by no reply of the server, never by its words',
     });
 });
 
-describe('For an operation: Add the N still unequipped (op_kit)', () => {
+describe('Operation: Add the N still unequipped (op_kit)', () => {
     const chooseOp = async () => {
         const select = await screen.findByTestId('issue-kit-op') as HTMLSelectElement;
         await waitFor(() => expect(select.disabled).toBe(false));
@@ -513,8 +513,8 @@ describe('For an operation: Add the N still unequipped (op_kit)', () => {
         expect(issuedTo()).toEqual([ID.m1, ID.m2]);
         // Pilot One has their kit: not offered, though the read from before the run still names them.
         expect(screen.queryByTestId('issue-kit-add-unequipped')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Take Pilot Three off the list' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Take Pilot Two off the list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Pilot Three' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Pilot Two' }));
         expect(screen.getByTestId('issue-kit-add-unequipped').textContent).toBe('Add the 2 still unequipped');
         // The read again lands: Pilot Two had kit issued meanwhile, so Pilot Three alone is offered.
         release();
@@ -531,7 +531,7 @@ describe('For an operation: Add the N still unequipped (op_kit)', () => {
         await screen.findByTestId('issue-kit-op');
         expect(asked.some((q) => q.startsWith('op_kit'))).toBe(false);
         await chooseOp();
-        expect((await screen.findByTestId('issue-kit-unequipped-unread')).textContent).toContain('Couldn\'t read who is still unequipped.');
+        expect((await screen.findByTestId('issue-kit-unequipped-unread')).textContent).toContain('Couldn\'t load kit coverage.');
         h.subset = real;
         fireEvent.click(within(screen.getByTestId('issue-kit-unequipped-unread')).getByRole('button', { name: 'Try again' }));
         expect((await screen.findByTestId('issue-kit-add-unequipped')).textContent).toBe('Add the 2 still unequipped');

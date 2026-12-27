@@ -85,7 +85,7 @@ describe('the ship merge', () => {
     });
 
     it('a ship merged into itself: refused in words, nothing read or written', async () => {
-        expect(await outcome(mergePlatformShips(KEEP, KEEP))).toEqual({ status: 400, words: 'A ship cannot be merged into itself. Pick another ship to keep.' });
+        expect(await outcome(mergePlatformShips(KEEP, KEEP))).toEqual({ status: 400, words: "A ship can't be merged into itself. Select another ship to keep." });
         expect(h.froms).toBe(0);
     });
 

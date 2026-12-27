@@ -11,7 +11,7 @@ import { outlinePatch, type OutlineFields, type OutlineKind } from './buildModel
  * row, never a toast.
  */
 
-const FALLBACK = "That didn't go through. Try again.";
+const FALLBACK = "Not saved. Try again.";
 
 /** The screen's writes, a refusal carrying the server's own words (never its support reference). */
 export function useOutlineSend(): (action: string, payload: Record<string, unknown>) => Promise<unknown> {

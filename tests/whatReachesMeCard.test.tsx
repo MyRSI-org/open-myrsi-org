@@ -51,7 +51,7 @@ const refused = (message: string) => Object.assign(new Error(`${message} (ref: r
 async function show(read: unknown | (() => Promise<unknown>)) {
     h.read.mockImplementation(typeof read === 'function' ? (read as () => Promise<unknown>) : async () => read);
     render(<WhatReachesMeCard />);
-    const card = screen.getByRole('region', { name: 'What reaches me' });
+    const card = screen.getByRole('region', { name: 'Notifications' });
     await waitFor(() => expect(card.querySelector('[aria-busy="true"]')).toBeNull());
     return card;
 }
@@ -72,13 +72,13 @@ describe('the read', () => {
         const card = await show(settings());
         expect(h.read).toHaveBeenCalledTimes(1);
         expect(h.read).toHaveBeenCalledWith('notification_settings');
-        expect(within(card).getByRole('heading', { level: 2, name: 'What reaches me' }).className).toMatch(/\btext-accent\b/);
+        expect(within(card).getByRole('heading', { level: 2, name: 'Notifications' }).className).toMatch(/\btext-accent\b/);
     });
 
     it('a Client sees the card too (a member\'s own record), and is never shown the emergency row', async () => {
         h.currentUser = client();
         const card = await show(settings({ receivesEmergency: true }));
-        expect(switchNamed(card, 'Push for Work waiting on me')).toBeInTheDocument();
+        expect(switchNamed(card, 'Push for Assigned work')).toBeInTheDocument();
         expect(within(card).queryByRole('group', { name: 'Emergency messages' })).toBeNull();
     });
 });
@@ -87,11 +87,11 @@ describe('29f\'s table', () => {
     it('every kind with its sub-line; the bell reads Always and is never a switch', async () => {
         const card = await show(settings());
         for (const [title, line] of [
-            ['Work waiting on me', 'Approvals, sign-offs, requests, votes I hold'],
-            ['About me', 'Commendations, postings, my deposits, my payouts, my certificates'],
-            ['Operations and duty', "Ops I've joined, readiness calls, my shift"],
+            ['Assigned work', 'Approvals, sign-offs, requests, votes'],
+            ['About me', 'Commendations, postings, deposits, payouts, certificates'],
+            ['Operations and duty', "Joined operations, readiness calls, shifts"],
             ['Org business', 'Government, alliances, announcements'],
-            ['Trade', 'Offers, contracts, ratings on my listings'],
+            ['Trade', 'Offers, contracts, ratings'],
         ]) {
             const row = kindRow(card, title);
             expect(within(row).getByText(line)).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('29f\'s table', () => {
 
     it('push reads as the read says: the drawn defaults when nothing is stored (Org business and Trade off)', async () => {
         const card = await show(settings());
-        expect(switchNamed(card, 'Push for Work waiting on me')).toHaveAttribute('aria-checked', 'true');
+        expect(switchNamed(card, 'Push for Assigned work')).toHaveAttribute('aria-checked', 'true');
         expect(switchNamed(card, 'Push for Org business')).toHaveAttribute('aria-checked', 'false');
         expect(switchNamed(card, 'Push for Trade')).toHaveAttribute('aria-checked', 'false');
     });
@@ -111,7 +111,7 @@ describe('29f\'s table', () => {
     it('the emergency row only for a member who receives emergency messages: Always twice, never a switch', async () => {
         let card = await show(settings({ receivesEmergency: true }));
         const row = kindRow(card, 'Emergency messages');
-        expect(within(row).getByText('Emergency messages from your org')).toBeInTheDocument();
+        expect(within(row).getByText('From your org')).toBeInTheDocument();
         expect(within(row).getAllByText('Always')).toHaveLength(2);
         expect(within(row).queryByRole('switch')).toBeNull();
         cleanup();
@@ -124,29 +124,29 @@ describe('the Discord column follows the read', () => {
     it('absent: hidden, and no line about connecting', async () => {
         const card = await show(settings());
         expect(within(card).queryByRole('switch', { name: /^Discord for/ })).toBeNull();
-        expect(within(card).queryByText('Your org has not connected Discord.')).toBeNull();
-        expect(within(card).queryByText('Some notices never go to Discord.')).toBeNull();
+        expect(within(card).queryByText('Your org has no Discord connected.')).toBeNull();
+        expect(within(card).queryByText('Some notifications are never sent to Discord.')).toBeNull();
     });
 
     it('false: hidden, and only then the line that the org has not connected Discord', async () => {
         const card = await show(settings({ discordAvailable: false }));
         expect(within(card).queryByRole('switch', { name: /^Discord for/ })).toBeNull();
-        expect(within(card).getByText('Your org has not connected Discord.')).toBeInTheDocument();
+        expect(within(card).getByText('Your org has no Discord connected.')).toBeInTheDocument();
     });
 
     it('true: a Discord switch per kind, the line that some notices never go there, and the emergency row names the org\'s channel', async () => {
         const card = await show(settings({ discordAvailable: true, receivesEmergency: true }));
         expect(within(card).getAllByRole('switch', { name: /^Discord for/ })).toHaveLength(5);
-        expect(within(card).getByText('Some notices never go to Discord.')).toBeInTheDocument();
-        expect(within(kindRow(card, 'Emergency messages')).getByText("Your org's emergency channel")).toBeInTheDocument();
-        expect(within(card).queryByText('Your org has not connected Discord.')).toBeNull();
-        await act(async () => { fireEvent.click(switchNamed(card, 'Discord for Work waiting on me')); });
+        expect(within(card).getByText('Some notifications are never sent to Discord.')).toBeInTheDocument();
+        expect(within(kindRow(card, 'Emergency messages')).getByText("Org emergency channel")).toBeInTheDocument();
+        expect(within(card).queryByText('Your org has no Discord connected.')).toBeNull();
+        await act(async () => { fireEvent.click(switchNamed(card, 'Discord for Assigned work')); });
         expect(h.rpcAction).toHaveBeenCalledWith('notifications:set_preferences', { preferences: { discord_work: true } });
     });
 
     it('a Discord refusal on the read says so under what the org controls; none, nothing', async () => {
         let card = await show(settings({ discordFailedAt: '2026-10-30T08:00:00Z' }));
-        expect(within(card).getByText('Discord cannot reach you. It refused the last message we sent.')).toBeInTheDocument();
+        expect(within(card).getByText('Discord refused the last message to you.')).toBeInTheDocument();
         cleanup();
         card = await show(settings({ discordFailedAt: null }));
         expect(within(card).queryByText(/Discord cannot reach you/)).toBeNull();
@@ -166,14 +166,14 @@ describe('a switch saves on change', () => {
     it('a save that fails goes back and says why, in words', async () => {
         h.rpcAction.mockRejectedValue(refused('Your notification settings could not be saved. Try again.'));
         const card = await show(settings());
-        await act(async () => { fireEvent.click(switchNamed(card, 'Push for Work waiting on me')); });
-        expect(switchNamed(card, 'Push for Work waiting on me')).toHaveAttribute('aria-checked', 'true');
-        expect(within(kindRow(card, 'Work waiting on me')).getByRole('alert'))
-            .toHaveTextContent('Work waiting on me: Push was not changed. Your notification settings could not be saved. Try again.');
+        await act(async () => { fireEvent.click(switchNamed(card, 'Push for Assigned work')); });
+        expect(switchNamed(card, 'Push for Assigned work')).toHaveAttribute('aria-checked', 'true');
+        expect(within(kindRow(card, 'Assigned work')).getByRole('alert'))
+            .toHaveTextContent('Assigned work: Push not changed. Your notification settings could not be saved. Try again.');
         // The next save of that switch clears the words.
         h.rpcAction.mockResolvedValue({ success: true });
-        await act(async () => { fireEvent.click(switchNamed(card, 'Push for Work waiting on me')); });
-        expect(switchNamed(card, 'Push for Work waiting on me')).toHaveAttribute('aria-checked', 'false');
+        await act(async () => { fireEvent.click(switchNamed(card, 'Push for Assigned work')); });
+        expect(switchNamed(card, 'Push for Assigned work')).toHaveAttribute('aria-checked', 'false');
         expect(within(card).queryByRole('alert')).toBeNull();
     });
 });
@@ -187,13 +187,13 @@ describe('quiet hours', () => {
         expect(within(card).getByLabelText('To')).toHaveValue(String(7 * 60));
         expect(within(card).getByText('in London (GMT/BST)')).toBeInTheDocument();
         expect(within(card).getByText('Emergency messages ignore quiet hours.')).toBeInTheDocument();
-        expect(within(card).getByText('Discord is not held.')).toBeInTheDocument();
+        expect(within(card).getByText('Discord is not affected.')).toBeInTheDocument();
     });
 
     it('with no stored zone: UTC (the hold\'s own fallback) until a change saves the browser\'s, named as Your details names it; a change sends the window and the browser\'s zone', async () => {
         h.rpcAction.mockResolvedValue({ success: true, quietHours: { start: 1320, end: 480 }, timezone: 'Europe/Paris', timezoneSaved: true });
         const card = await show(settings({ quietHours: { start: 1320, end: 420 }, timezone: null }));
-        expect(within(card).getByText("in UTC until a change here saves your browser's time zone, Paris (CET/CEST)")).toBeInTheDocument();
+        expect(within(card).getByText("in UTC. Your next change here saves your browser's time zone, Paris (CET/CEST)")).toBeInTheDocument();
         await act(async () => { fireEvent.change(within(card).getByLabelText('To'), { target: { value: '480' } }); });
         expect(h.rpcAction).toHaveBeenCalledWith('notifications:set_quiet_hours', { window: { start: 1320, end: 480 }, browserTimeZone: 'Europe/Paris' });
         expect(within(card).getByText('in Paris (CET/CEST)')).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe('quiet hours', () => {
         h.currentUser = { ...member(), timezone: 'Europe/London' };
         h.read.mockResolvedValue(settings({ quietHours: { start: 1320, end: 420 } }));
         const { rerender } = render(<WhatReachesMeCard />);
-        const card = screen.getByRole('region', { name: 'What reaches me' });
+        const card = screen.getByRole('region', { name: 'Notifications' });
         await waitFor(() => expect(within(card).getByText('in London (GMT/BST)')).toBeInTheDocument());
         h.currentUser = { ...h.currentUser };
         rerender(<WhatReachesMeCard />);
@@ -216,7 +216,7 @@ describe('quiet hours', () => {
         // The zone cleared there: none stored, said as the read says it.
         h.currentUser = { ...h.currentUser, timezone: null };
         rerender(<WhatReachesMeCard />);
-        expect(within(card).getByText("in UTC until a change here saves your browser's time zone, Paris (CET/CEST)")).toBeInTheDocument();
+        expect(within(card).getByText("in UTC. Your next change here saves your browser's time zone, Paris (CET/CEST)")).toBeInTheDocument();
         expect(h.read).toHaveBeenCalledTimes(1);
     });
 
@@ -238,7 +238,7 @@ describe('quiet hours', () => {
         const card = await show(settings({ quietHours: { start: 1320, end: 420 } }));
         await act(async () => { fireEvent.click(switchNamed(card, 'Quiet hours')); });
         expect(switchNamed(card, 'Quiet hours')).toHaveAttribute('aria-checked', 'true');
-        expect(within(card).getByRole('alert')).toHaveTextContent('Quiet hours were not changed. Your quiet hours could not be saved. Try again.');
+        expect(within(card).getByRole('alert')).toHaveTextContent('Quiet hours not changed. Your quiet hours could not be saved. Try again.');
     });
 });
 
@@ -246,7 +246,7 @@ describe('honest: a read that failed is Unavailable, never the defaults', () => 
     it('the read failed: Unavailable in words, no switch, no Always, and Try again reads again', async () => {
         const card = await show(async () => { throw new Error('Failed to fetch state subset: notification_settings'); });
         expect(within(card).getByText('Unavailable')).toBeInTheDocument();
-        expect(within(card).getByText('Your notification settings could not be read.')).toBeInTheDocument();
+        expect(within(card).getByText("Couldn't load notification settings")).toBeInTheDocument();
         expect(within(card).queryAllByRole('switch')).toEqual([]);
         expect(within(card).queryByText('Always')).toBeNull();
         h.read.mockImplementation(async () => settings());
@@ -257,7 +257,7 @@ describe('honest: a read that failed is Unavailable, never the defaults', () => 
 
     it('an answer in a shape the card does not know is Unavailable too', async () => {
         const card = await show('not settings');
-        expect(within(card).getByText('Your notification settings could not be read.')).toBeInTheDocument();
+        expect(within(card).getByText("Couldn't load notification settings")).toBeInTheDocument();
         expect(within(card).queryAllByRole('switch')).toEqual([]);
     });
 
@@ -266,8 +266,8 @@ describe('honest: a read that failed is Unavailable, never the defaults', () => 
         delete read.kinds;
         delete read.quietHours;
         const card = await show(read);
-        expect(within(card).getByText('What you chose for each kind could not be read.')).toBeInTheDocument();
-        expect(within(card).getByText('Your quiet hours could not be read.')).toBeInTheDocument();
+        expect(within(card).getByText('Couldn\'t load your choices')).toBeInTheDocument();
+        expect(within(card).getByText("Couldn't load quiet hours")).toBeInTheDocument();
         expect(within(card).queryAllByRole('switch')).toEqual([]);
         expect(within(card).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
@@ -276,7 +276,7 @@ describe('honest: a read that failed is Unavailable, never the defaults', () => 
         const read = settings({ receivesEmergency: true });
         delete read.kinds;
         const card = await show(read);
-        expect(within(card).getByText('What you chose for each kind could not be read.')).toBeInTheDocument();
+        expect(within(card).getByText('Couldn\'t load your choices')).toBeInTheDocument();
         const heads = within(card).getByTestId('what-reaches-me-heads');
         expect([...heads.children].map((c) => c.textContent)).toEqual(['Category', 'Bell', 'Push']);
         expect(heads.compareDocumentPosition(kindRow(card, 'Emergency messages')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -290,6 +290,6 @@ describe('honest: a read that failed is Unavailable, never the defaults', () => 
         const read = settings({ quietHours: { start: 1320, end: 420 } });
         delete read.timezone;
         const card = await show(read);
-        expect(within(card).getByText('in your saved time zone, which could not be read')).toBeInTheDocument();
+        expect(within(card).getByText('in your saved time zone (couldn\'t load it)')).toBeInTheDocument();
     });
 });

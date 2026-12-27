@@ -49,7 +49,7 @@ export const GOV_GONE_WORDS: Readonly<Record<GovRecordKind, string>> = Object.fr
 });
 
 /** A member past the server's projection reads a minute (lib/authRateLimit.ts govProjectionLimiter): a 429 in these words. */
-export const GOV_PROJECTION_RATE_LIMITED = 'The running count was read too often in a minute. Wait a moment, then try again.';
+export const GOV_PROJECTION_RATE_LIMITED = 'Too many requests. Wait a minute, then try again.';
 
 // ── The office history's end reasons ─────────────────────
 
@@ -131,8 +131,8 @@ export function parseStatusList(raw: unknown, allowed: readonly string[]): strin
 
 /** The statute book's search: refused past this many characters, never cut. */
 export const GOV_SEARCH_MAX = 80;
-export const GOV_SEARCH_TOO_LONG = `Keep the search to ${GOV_SEARCH_MAX} characters.`;
-export const GOV_SEARCH_NOT_TEXT = 'Search with plain text.';
+export const GOV_SEARCH_TOO_LONG = `The search can be ${GOV_SEARCH_MAX} characters at most.`;
+export const GOV_SEARCH_NOT_TEXT = 'Search accepts plain text only.';
 // eslint-disable-next-line no-control-regex
 const SEARCH_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
 

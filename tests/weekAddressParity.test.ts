@@ -92,11 +92,11 @@ describe('the owed tag matches by the record its link names', () => {
             { link: 'javascript:alert(1)', source: 'operation', type: 'bad' },
         ];
         expect(await readWeekOwed(ORG, 10, new Set(['operation']))).toEqual([
-            { link: `?view=operation-detail&operation=${OP}`, verb: 'Answer' },
+            { link: `?view=operation-detail&operation=${OP}`, verb: 'Reply' },
             { link: `?view=operation-detail&operation=${OP}&tab=seats`, verb: 'Vote' },
-            { link: `?view=operation-detail&operation=${OP}&tab=crew`, verb: 'Needs you' },
+            { link: `?view=operation-detail&operation=${OP}&tab=crew`, verb: 'Action required' },
         ]);
-        expect(await readWeekOwed(ORG, 10, new Set(['operation', 'event']))).toContainEqual({ link: `?view=event-detail&event=${EV}`, verb: 'Needs you' });
+        expect(await readWeekOwed(ORG, 10, new Set(['operation', 'event']))).toContainEqual({ link: `?view=event-detail&event=${EV}`, verb: 'Action required' });
     });
 });
 
@@ -137,8 +137,8 @@ describe('operation and event: every row links to its own record', () => {
         h.fake = { client: world.supabase };
         const answer = await read(VIEWERS.member, 'mine', ['owed']);
         expect(answer.owed).toEqual([
-            { link: `?view=operation-detail&operation=${OPS.roster}`, verb: 'Answer' },
-            { link: `?view=event-detail&event=${EVS.org}`, verb: 'Needs you' },
+            { link: `?view=operation-detail&operation=${OPS.roster}`, verb: 'Reply' },
+            { link: `?view=event-detail&event=${EVS.org}`, verb: 'Action required' },
         ]);
         const rows = answer.groups.flatMap((g) => g.rows);
         for (const o of answer.owed ?? []) expect(rows.some((r) => parseAddress(r.link).entity?.id === parseAddress(o.link).entity?.id), o.link).toBe(true);
@@ -262,7 +262,7 @@ describe('government and era: every row links to its record, the owed vote match
         expect(await readWeekOwed(ORG, 10, new Set(['government:bill']))).toEqual([{ link: billLink(7), verb: 'Vote' }]);
     });
 
-    it("VOTE is only an owed vote: an officer's certify and flag rows on an election or a motion are \"Needs you\"", async () => {
+    it("VOTE is only an owed vote: an officer's certify and flag rows on an election or a motion are \"Action required\"", async () => {
         expect([...WEEK_OWED_VOTE_TYPES]).toEqual([...GOVERNMENT_VOTE_TYPES]);
         const row = (id: number, type: string, sourceId: string, link: string) => ({
             id, organization_id: ORG, user_id: 10, kind: 'action', resolved_at: null, created_at: `2026-11-20T00:0${id - 90}:00.000Z`,
@@ -281,8 +281,8 @@ describe('government and era: every row links to its record, the owed vote match
         };
         const answer = await read(GOV_VIEWERS.member, 'mine', ['owed']);
         expect(answer.owed).toEqual([
-            { link: electionLink(E.open), verb: 'Needs you' },
-            { link: motionLink(M.owed), verb: 'Needs you' },
+            { link: electionLink(E.open), verb: 'Action required' },
+            { link: motionLink(M.owed), verb: 'Action required' },
             { link: electionLink(E.open), verb: 'Vote' },
         ]);
         h.owed = [
@@ -291,8 +291,8 @@ describe('government and era: every row links to its record, the owed vote match
         ];
         h.fake = recordingClient((q) => (q.table === 'notifications' ? { data: h.owed, error: null } : { data: [], error: null }));
         expect(await readWeekOwed(ORG, 10, new Set(['operation', 'event', 'government:election', 'government:bill', 'government:motion']))).toEqual([
-            { link: electionLink(7), verb: 'Needs you' },
-            { link: motionLink(9), verb: 'Needs you' },
+            { link: electionLink(7), verb: 'Action required' },
+            { link: motionLink(9), verb: 'Action required' },
         ]);
     });
 });
@@ -391,7 +391,7 @@ describe('booking, loan and run: every row links to its record of the scheme', (
         world.tables.member_profiles = [];
         h.fake = { client: world.supabase };
         const answer = await read(BANDB_VIEWERS.member, 'mine', ['owed']);
-        expect(answer.owed).toEqual([{ link: `?view=fleet&hull=${HULL.albatross}`, verb: 'Needs you' }]);
+        expect(answer.owed).toEqual([{ link: `?view=fleet&hull=${HULL.albatross}`, verb: 'Action required' }]);
         const rows = answer.groups.flatMap((g) => g.rows);
         expect(rows.filter((r) => parseAddress(r.link).entity?.id === String(HULL.albatross)).map((r) => r.kind)).toContain('booking');
     });
@@ -492,7 +492,7 @@ describe('interview, onboarding and milestone: every row links to its record or 
         world.tables.member_profiles = [];
         h.fake = { client: world.supabase };
         const answer = await read(BANDB_VIEWERS.sponsorProbation, 'mine', ['owed']);
-        expect(answer.owed).toEqual([{ link: '?view=member-record&member=20', verb: 'Needs you' }]);
+        expect(answer.owed).toEqual([{ link: '?view=member-record&member=20', verb: 'Action required' }]);
         const rows = answer.groups.flatMap((g) => g.rows);
         expect(rows.filter((r) => parseAddress(r.link).entity?.id === '20').map((r) => r.id)).toEqual([TR.sponsored]);
     });

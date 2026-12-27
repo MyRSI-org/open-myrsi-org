@@ -239,7 +239,7 @@ describe('seat refusals are a 403 in words through the dispatcher', () => {
 // A bill's author discards their own Draft, as an order's author deletes a draft order.
 describe('gov:discard_legislation: the author’s own Draft, and nothing else', () => {
     const BILL_GONE = 'That bill is no longer available.';
-    const NOT_DRAFT = 'Only a draft can be discarded. Once a bill is proposed it stays on the record.';
+    const NOT_DRAFT = 'Only drafts can be discarded.';
 
     it('sits on gov:view, as gov:delete_order does', () => {
         expect(fullPermissionMap['gov:discard_legislation']).toBe('gov:view');
@@ -295,7 +295,7 @@ describe('gov:discard_legislation: the author’s own Draft, and nothing else', 
 // A bill's author withdraws their own Proposed bill; it stays on the record as Withdrawn.
 describe('gov:withdraw_legislation: the author’s own Proposed bill, and nothing else', () => {
     const BILL_GONE = 'That bill is no longer available.';
-    const NOT_PROPOSED = 'Only a proposed bill can be withdrawn. Once its debate or vote has opened it stays with the chamber.';
+    const NOT_PROPOSED = 'A bill can only be withdrawn before debate opens.';
     beforeEach(() => {
         h.resolves = [];
         h.db.tables.government_legislation.push(
@@ -360,7 +360,7 @@ describe('gov:withdraw_legislation: the author’s own Proposed bill, and nothin
 // The member who raised a motion withdraws it before voting opens, as an author does a Proposed bill.
 describe('gov:withdraw_motion: the mover’s own Open motion, and nothing else', () => {
     const GONE = 'That is no longer available.';
-    const NOT_OPEN = 'A motion can only be withdrawn before voting opens. This one has moved on.';
+    const NOT_OPEN = 'A motion can only be withdrawn before voting opens.';
     const OTHER_ORG = 'bbbbbbbb-0000-4000-8000-000000000002';
     const motion = (id: number, over: Row = {}): Row => ({
         id, organization_id: ORG, title: `Motion ${id}`, status: 'Open', created_by_id: 101, restricted_to_position_ids: null,

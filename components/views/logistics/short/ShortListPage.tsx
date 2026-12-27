@@ -86,7 +86,7 @@ export default function ShortListPage({ embedded = false }: { embedded?: boolean
 
     const exportCsv = () => {
         const left = lines.length - toBuy.length;
-        const window = `Below level, to buy, ${new Date().toISOString().slice(0, 10)}${cut ? `, from the first ${grouped(lines.length)} of ${grouped(total)}` : ''}${left > 0 ? `, ${grouped(left)} asked of members left out` : ''}`;
+        const window = `Below level, to buy, ${new Date().toISOString().slice(0, 10)}${cut ? `, from the first ${grouped(lines.length)} of ${grouped(total)}` : ''}${left > 0 ? `, ${grouped(left)} already requested from members left out` : ''}`;
         downloadCsv('below-level.csv', shortCsv(toBuy, window));
     };
     // The buy list is the page's action: in the header, or in the list's own head where the list sits inside another page.
@@ -96,13 +96,13 @@ export default function ShortListPage({ embedded = false }: { embedded?: boolean
 
     const body = (
         <>
-            {loading && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading what's below level" /></div>}
+            {loading && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading stock levels" /></div>}
             {!loading && (
                 <>
                     {lines.length > 0 && (
                         <FilterBar
-                            label="Filter what is below level"
-                            search={{ value: search, onChange: setSearch, placeholder: 'Item or place', label: 'Search what is below level' }}
+                            label="Filter stock below level"
+                            search={{ value: search, onChange: setSearch, placeholder: 'Item or place', label: 'Search stock below level' }}
                             quick={both ? {
                                 label: 'Show', value: kind, defaultValue: 'all', onChange: (k) => withViewTransition(() => setKind(k as typeof kind)),
                                 options: [
@@ -130,17 +130,17 @@ export default function ShortListPage({ embedded = false }: { embedded?: boolean
                             </div>
                             {embedded && buyList}
                         </div>
-                        {cut && <p className="px-5 pb-3 text-[12px] text-warn">Showing the worst {grouped(lines.length)} of {grouped(total)}.</p>}
-                        {anyFailed && <PanelUnavailable what={failedKit && failedStock ? 'the short list' : failedKit ? 'kit levels' : 'commodity levels'} onRetry={() => { kit.reload(); stock.reload(); }} />}
-                        {(failedKitAsks || failedStockAsks) && <PanelUnavailable what="what is asked of members, so the buy list waits" onRetry={reloadSupply} />}
-                        {asksCut && <p className="px-5 pb-3 text-[12px] text-warn">Only the oldest asks and offers are shown, so a line may already be asked.</p>}
-                        {shown.length === 0 && lines.length > 0 && <p className="px-5 py-5 border-t border-line-2 text-[13px] text-mute">Nothing matches.</p>}
+                        {cut && <p className="px-5 pb-3 text-[12px] text-warn">Showing the lowest {grouped(lines.length)} of {grouped(total)}.</p>}
+                        {anyFailed && <PanelUnavailable what={failedKit && failedStock ? 'short list' : failedKit ? 'kit levels' : 'commodity levels'} onRetry={() => { kit.reload(); stock.reload(); }} />}
+                        {(failedKitAsks || failedStockAsks) && <PanelUnavailable what="supply requests" onRetry={reloadSupply} />}
+                        {asksCut && <p className="px-5 pb-3 text-[12px] text-warn">Showing the oldest supply requests only. An item may already be requested.</p>}
+                        {shown.length === 0 && lines.length > 0 && <p className="px-5 py-5 border-t border-line-2 text-[13px] text-mute">No results</p>}
                         {lines.length === 0 && !anyFailed && (levelled > 0 ? (
                             <p className="flex items-center gap-2.5 px-5 py-5 border-t border-line-2 text-[13px] text-ink-2">
-                                <i aria-hidden="true" className="fa-solid fa-circle-check text-ok" /> Every level is met.
+                                <i aria-hidden="true" className="fa-solid fa-circle-check text-ok" /> All levels met.
                             </p>
-                        ) : <p className="px-5 py-5 border-t border-line-2 text-[13px] text-mute">No levels set yet.</p>)}
-                        {shown.length > 0 && <h2 ref={listRef} tabIndex={-1} className="sr-only">Lines below their level</h2>}
+                        ) : <p className="px-5 py-5 border-t border-line-2 text-[13px] text-mute">No stock levels set</p>)}
+                        {shown.length > 0 && <h2 ref={listRef} tabIndex={-1} className="sr-only">Items below level</h2>}
                         {shown.length > 0 && (
                             <ul className="border-t border-line-2 divide-y divide-line-2">
                                 {paged.rows.map((l, i) => (
@@ -181,8 +181,8 @@ function useCloseAsk(onChanged: () => void) {
         if (live > 0) {
             const ok = await confirm({
                 title,
-                message: `${grouped(live)} ${live === 1 ? 'offer ends' : 'offers end'} as declined, and each member is told.`,
-                confirmText: 'Stop asking',
+                message: `${grouped(live)} ${live === 1 ? 'offer is' : 'offers are'} declined and the members notified.`,
+                confirmText: 'Close request',
                 variant: 'warning',
             });
             if (!ok) return false;
@@ -192,14 +192,14 @@ function useCloseAsk(onChanged: () => void) {
             onChanged();
             return true;
         } catch (err) {
-            addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Request not closed", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
             onChanged();
             return false;
         }
     };
 }
 
-/** Buy | Ask members, a store's manager only. The choice is the server's: an open ask is Ask members, none is Buy. */
+/** Buy | Request from members, a store's manager only. The choice is the server's: an open ask is Request from members, none is Buy. */
 function LinePlan({ line, ask, onChanged }: { line: ShortLine; ask: LogisticsSupplyAsk | null; onChanged: () => void }) {
     const { rpcAction } = useData();
     const { addToast } = useNotification();
@@ -220,7 +220,7 @@ function LinePlan({ line, ask, onChanged }: { line: ShortLine; ask: LogisticsSup
                     ? { catalogId: line.catalogId, placeId: line.placeId, quantity: askQuantity(line) }
                     : { stockId: line.refId, quantity: askQuantity(line) });
             } catch (err) {
-                addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+                addToast("Supply request not sent", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
                 setPending(null);
             }
             onChanged();
@@ -228,17 +228,17 @@ function LinePlan({ line, ask, onChanged }: { line: ShortLine; ask: LogisticsSup
         }
         if (!ask) return;
         setPending({ value: 'buy', from: current });
-        const closed = await closeAsk(ask, `Stop asking for ${line.itemName}?`);
+        const closed = await closeAsk(ask, `Close supply request for ${line.itemName}?`);
         if (!closed) setPending(null);
     };
 
     return (
         <Segmented
             size="sm"
-            label={`${line.itemName}: buy it or ask members`}
+            label={`${line.itemName}: buy or request from members`}
             value={shown}
             onChange={(v) => { void choose(v); }}
-            options={[{ value: 'buy', label: 'Buy' }, { value: 'ask', label: 'Ask members' }]}
+            options={[{ value: 'buy', label: 'Buy' }, { value: 'ask', label: 'Request from members' }]}
             aria-busy={busy || undefined}
             className="justify-self-start max-md:[&>button]:min-h-10"
         />
@@ -254,7 +254,7 @@ function Line({ line, worst, act, onAct, ask, known, manages, onChanged }: { lin
         <li className={cx('grid gap-x-5 gap-y-2 px-5 py-3 items-center transition-colors hover:bg-well/40 grid-cols-[minmax(0,1fr)_auto] @min-[48rem]:grid-cols-[minmax(0,18rem)_minmax(12rem,auto)_minmax(0,1fr)_auto_6rem]', worst && 'bg-risk/5')} data-testid={`short-line-${line.kind}-${line.refId}`}>
             <div className="min-w-0">
                 <p className="text-[13.5px] font-semibold text-ink truncate">{line.itemName}</p>
-                <p className="text-[11.5px] text-dim truncate">{line.kind === 'kit' ? 'Kit' : 'Commodity'} · <PlaceLabel name={line.placeName} variant="inline" />{ask && !manages ? ' · asked of members' : ''}</p>
+                <p className="text-[11.5px] text-dim truncate">{line.kind === 'kit' ? 'Kit' : 'Commodity'} · <PlaceLabel name={line.placeName} variant="inline" />{ask && !manages ? ' · requested from members' : ''}</p>
             </div>
             <ShortMeasure line={line} barClassName="w-28" className="col-span-2 @min-[48rem]:col-span-1 order-3 @min-[48rem]:order-none" />
             <span className="hidden @min-[48rem]:block font-mono text-[11px] text-dim tabular-nums whitespace-nowrap">short {grouped(gap)}{line.unit ? ` ${line.unit}` : ''}</span>
@@ -271,7 +271,7 @@ function Line({ line, worst, act, onAct, ask, known, manages, onChanged }: { lin
 function OffListAsks({ asks, onChanged }: { asks: readonly LogisticsSupplyAsk[]; onChanged: () => void }) {
     const closeAsk = useCloseAsk(onChanged);
     return (
-        <HubPanel title="Also asked of members">
+        <HubPanel title="Supply requests">
             <ul className="divide-y divide-line-2">
                 {asks.map((a) => (
                     <li key={a.id} className="flex flex-col gap-2 px-4 py-3" data-testid={`off-list-ask-${a.id}`}>
@@ -282,7 +282,7 @@ function OffListAsks({ asks, onChanged }: { asks: readonly LogisticsSupplyAsk[];
                                     {a.store === 'kit' ? 'Kit' : 'Commodity'}{a.placeName ? <> · <PlaceLabel name={a.placeName} variant="inline" /></> : null}
                                 </p>
                             </div>
-                            <ActionButton variant="ghost" size="sm" onClick={() => { void closeAsk(a, `Stop asking for ${a.itemName}?`); }} aria-label={`Stop asking: ${a.itemName}`}>Stop asking</ActionButton>
+                            <ActionButton variant="ghost" size="sm" onClick={() => { void closeAsk(a, `Close supply request for ${a.itemName}?`); }} aria-label={`Close request: ${a.itemName}`}>Close request</ActionButton>
                         </div>
                         <SupplyOffers ask={a} onDone={onChanged} />
                     </li>

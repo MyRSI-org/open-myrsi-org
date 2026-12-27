@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { useData } from '../../../../../../contexts/DataContext';
 import { useNotification } from '../../../../../../contexts/NotificationContext';
 import type { GovOffice, GovStructure } from '../../../../../../lib/governmentReads';
 import { ActionButton, Banner, Field, Modal, Select, Switch, TextArea, TextInput } from '../../../../../shared/ui';
@@ -9,7 +8,9 @@ import { landOffice } from '../../../../government/office/officeRecordModel';
 import { BlockSkeleton, Unavailable } from '../../../../government/shell/states';
 import { useGovRead } from '../../../../government/shell/useGovRead';
 import { refusalWords } from '../structureModel';
+import { useMounted } from '../useStillHere';
 import { FILL_METHODS, NO_GLYPH, NO_POWERS, POWERS, fillOf, glyphChoices, hasPower, type FillMethod, type Powers } from './governmentConsoleModel';
+import type { GovWrite } from './governmentSaves';
 
 /**
  * An office, made or changed: its name, its branch, its duty, how it is filled, how many seats, the term, its glyph and its SEAT POWERS. Never
@@ -26,7 +27,9 @@ interface OfficeFormProps {
     target: OfficeFormTarget;
     structure: GovStructure;
     onClose: () => void;
-    onSaved: (id: number | null) => void | Promise<void>;
+    /** One write, in its turn behind the moves already on their way; throws a refusal. */
+    write: GovWrite;
+    onSaved: () => void;
 }
 
 interface Draft {
@@ -66,28 +69,28 @@ export default function OfficeForm(props: OfficeFormProps) {
     if (props.target.mode === 'create') return <Form {...props} office={null} />;
     if (read.state.status === 'ok' && read.state.data.office.state === 'abolished') {
         return (
-            <Modal open onClose={props.onClose} title="Edit the office" size="standard">
-                <p className="text-[13.5px] text-ink-2">This office was abolished. It stays on the record and seats nobody.</p>
+            <Modal open onClose={props.onClose} title="Edit office" size="standard">
+                <p className="text-[13.5px] text-ink-2">Abolished. Kept for history only.</p>
             </Modal>
         );
     }
     if (read.state.status !== 'ok') {
         return (
-            <Modal open onClose={props.onClose} title="Edit the office" size="standard">
+            <Modal open onClose={props.onClose} title="Edit office" size="standard">
                 {read.state.status === 'loading'
-                    ? <BlockSkeleton rows={4} label="Reading the office" />
+                    ? <BlockSkeleton rows={4} label="Loading office" />
                     : read.state.status === 'gone'
-                        ? <p className="text-[13.5px] text-ink-2" role="status">That office is no longer in the government.</p>
-                        : <Unavailable words="The office couldn't be read." onRetry={() => void read.reload()} />}
+                        ? <p className="text-[13.5px] text-ink-2" role="status">Office not found</p>
+                        : <Unavailable words="Couldn't load office" onRetry={() => void read.reload()} />}
             </Modal>
         );
     }
     return <Form key={read.state.data.office.id} {...props} office={read.state.data} />;
 }
 
-function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps & { office: GovOffice | null }) {
+function Form({ target, structure, onClose, write, onSaved, office }: OfficeFormProps & { office: GovOffice | null }) {
+    const mounted = useMounted();
     const discardQuestion = useDiscardQuestion();
-    const { rpcAction } = useData();
     const { addToast } = useNotification();
     const start = useMemo(() => draftOf(office, target.mode === 'create' ? target.branchId : null), [office, target]);
     const [d, setD] = useState<Draft>(start);
@@ -101,9 +104,9 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
     const seatsChanged = !office || d.seats.trim() !== start.seats.trim();
     const termChanged = !office || d.termDays.trim() !== start.termDays.trim();
     const problems = {
-        name: d.name.trim() === '' ? 'An office needs a name.' : null,
-        seats: seatsChanged && (d.seats.trim() === '' || !Number.isInteger(seats) || seats < 1 || seats > SEATS_MAX) ? `From 1 to ${SEATS_MAX} seats.` : null,
-        term: termChanged && term !== null && (!Number.isInteger(term) || term < 1 || term > TERM_MAX) ? `From 1 to ${TERM_MAX} days, or leave it empty.` : null,
+        name: d.name.trim() === '' ? 'Name required.' : null,
+        seats: seatsChanged && (d.seats.trim() === '' || !Number.isInteger(seats) || seats < 1 || seats > SEATS_MAX) ? `1 to ${SEATS_MAX} seats.` : null,
+        term: termChanged && term !== null && (!Number.isInteger(term) || term < 1 || term > TERM_MAX) ? `1 to ${TERM_MAX} days, or empty.` : null,
     };
     const [tried, setTried] = useState(false);
     const glyphs = useMemo(() => glyphChoices(d.icon), [d.icon]);
@@ -143,16 +146,18 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
         setError(null);
         try {
             if (office) {
-                await rpcAction('gov:update_position', { positionId: office.office.id, updates: patch });
+                await write(d.name.trim(), 'gov:update_position', { positionId: office.office.id, updates: patch }, mounted);
                 addToast(`Saved ${d.name.trim()}`, null, '', { variant: 'success' });
-                await onSaved(office.office.id);
+                // Closed meanwhile, there is nothing of this form's to close.
+                if (mounted()) onSaved();
             } else {
-                const made = await rpcAction('gov:create_position', { positionData: patch }) as { id?: unknown } | null;
+                await write(`Office “${d.name.trim()}”`, 'gov:create_position', { positionData: patch }, mounted);
                 addToast(`Created ${d.name.trim()}`, null, '', { variant: 'success' });
-                await onSaved(typeof made?.id === 'number' ? made.id : null);
+                // Closed meanwhile, there is nothing of this form's to close.
+                if (mounted()) onSaved();
             }
         } catch (err) {
-            setError(refusalWords(err, 'The office was not saved. Try again.'));
+            setError(refusalWords(err, 'Office not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -172,7 +177,7 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} className="max-md:min-h-11">Cancel</ActionButton>
-                    <ActionButton type="submit" loading={saving} className="max-md:min-h-11" data-testid="office-form-save">{office ? 'Save the office' : 'Create the office'}</ActionButton>
+                    <ActionButton type="submit" loading={saving} className="max-md:min-h-11" data-testid="office-form-save">{office ? 'Save' : 'Create'}</ActionButton>
                 </>
             )}
         >
@@ -188,12 +193,12 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
                         </Select>
                     </Field>
                 </div>
-                <Field label="Duty" hint="What the office is for, in a sentence or two. Members read it on the office's page.">
+                <Field label="Duty" hint="Shown on the office's page.">
                     <TextArea value={d.description} onChange={(e) => put('description', e.target.value)} maxLength={DESCRIPTION_MAX} rows={3} data-testid="office-form-duty" />
                 </Field>
                 <ChoiceCard
                     name="office-fill"
-                    legend="How it is filled"
+                    legend="Selection"
                     legendStyle="label"
                     variant="chip"
                     chipCase="sentence"
@@ -203,16 +208,15 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
                 />
                 {fillSentence && <p className="-mt-3 text-[12.5px] text-mute">{fillSentence}</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Seats" error={tried ? problems.seats : null} hint="How many members can hold it at once.">
+                    <Field label="Seats" error={tried ? problems.seats : null}>
                         <TextInput inputMode="numeric" autoComplete="off" value={d.seats} onChange={(e) => put('seats', e.target.value)} data-testid="office-form-seats" />
                     </Field>
-                    <Field label="Term in days" error={tried ? problems.term : null} hint="Leave it empty for no fixed term.">
+                    <Field label="Term in days" error={tried ? problems.term : null} hint="Empty for no fixed term.">
                         <TextInput inputMode="numeric" autoComplete="off" value={d.termDays} onChange={(e) => put('termDays', e.target.value)} data-testid="office-form-term" />
                     </Field>
                 </div>
                 <fieldset className="min-w-0 border-0 p-0" data-testid="office-form-powers">
                     <legend className="mb-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">Seat powers</legend>
-                    <p className="mb-1 text-[12.5px] leading-[1.5] text-mute">What a member in this seat may do in Government.</p>
                     <div className="divide-y divide-line-2">
                         {POWERS.map((pw) => (
                             <Switch key={pw.key} className="py-2.5" label={pw.label} hint={pw.hint} checked={d.powers[pw.key]} onChange={(next) => put('powers', { ...d.powers, [pw.key]: next })} data-power={pw.key} />
@@ -222,14 +226,14 @@ function Form({ target, structure, onClose, onSaved, office }: OfficeFormProps &
                         redraws each), so the form says so before Save. */}
                     {start.powers.judge && !d.powers.judge && office && (
                         <p className="mt-2 text-[12.5px] leading-[1.5] text-warn" data-testid="office-form-judge-off">
-                            Its holders leave the bench of any case being heard, and each of those cases draws again.
+                            Its holders leave any bench they sit on, and those cases redraw.
                         </p>
                     )}
                     {hasPower(d.powers) && (
                         <p className="mt-2 text-[12.5px] leading-[1.5] text-ink-2" data-testid="office-form-apex">
                             {d.fill === 'Elected'
-                                ? 'Members fill it by election. Only a government administrator seats someone here by hand.'
-                                : `Only a government administrator seats someone here. It can't be filled by an election while it is ${d.fill}.`}
+                                ? 'Filled by election. Only a government administrator can seat someone manually.'
+                                : `Only a government administrator can seat someone. Not elected while ${d.fill}.`}
                         </p>
                     )}
                 </fieldset>

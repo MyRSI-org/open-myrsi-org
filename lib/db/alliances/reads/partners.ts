@@ -20,17 +20,13 @@
 import { supabase, handleSupabaseError } from '../../common.js';
 import { chunksOf } from '../../exactReads.js';
 import { getIntelSharingConfig } from '../../system.js';
-import { readLiveAgreement, type FeedClient } from '../../feedScope.js';
 import { escapeLikePattern, quoteFilterValue, requireUuid } from '../../../pgrest.js';
 import { orgCodeOf, rsiOrgIdOf } from '../../../alliances.js';
 import { intelReaderOf, type IntelReaderSource } from '../../../intelReader.js';
 import { INTEL_CLEARANCE_BYPASS } from '../../../intelAccess.js';
 import { HOLDER_CAP_MAX, userHoldsPermission, usersHoldingPermission } from '../../permissionHolders.js';
 import { effectiveClearanceLevels } from '../../clearanceLapse.js';
-import type { AlliancePartner, AlliancePartnersAnswer, PartnersFor } from '../../../alliancePartners.js';
-import { activeAlliancePairs, partnersWithTermBoth } from '../terms.js';
-import { priorityPartnersNow, readPartnerMark } from '../priority.js';
-import { readPartnerSight, readPartnerSightEach } from './intelSight.js';
+import { readPartnerSight, readPartnerSightEach, type NamedOrg } from './intelSight.js';
 import { SEQUENCED, throughDoor, type ReadDoor, type ReadPace } from '../../readPace.js';
 
 /** At most this many profiles are read to tell whether an RSI id is shared; a cut answer reads as shared (the address). */
@@ -46,7 +42,16 @@ interface ProbeRow { organization_id: string; rsi_org_url: string | null }
 const matchesRsiPattern = (url: string | null, id: string): boolean => !!url && url.toLowerCase().includes(`/orgs/${id.toLowerCase()}`);
 
 /** An org as another org sees it: its name and short code. */
-export interface Face { name: string; code: string }
+export interface Face {
+    name: string;
+    code: string;
+    /** The other names it had here, for withholding alone (namedAs). Never on the wire. */
+    alsoNamed?: readonly string[];
+}
+
+/** An org as Intelligence is asked about it: every name it goes or went by. */
+export const namedAs = (orgId: string, face: Face): NamedOrg =>
+    ({ orgId, name: face.name, code: face.code, ...(face.alsoNamed?.length ? { alsoNamed: face.alsoNamed } : {}) });
 
 /** Each org's name and code. A failed read throws. One statement at a time, or together through a list's `door`. */
 export async function facesOf(orgIds: string[], door?: ReadDoor): Promise<Map<string, Face>> {
@@ -110,55 +115,18 @@ export async function facesOf(orgIds: string[], door?: ReadDoor): Promise<Map<st
     return out;
 }
 
-/** The partners with joint operations both ways, ascending by id. */
-async function jointOpsPartners(org: string): Promise<Array<{ orgId: string }>> {
-    const held = await partnersWithTermBoth(org, 'joint_ops');
-    const received = new Set(held.received);
-    return held.granted.filter((id) => received.has(id)).map((orgId) => ({ orgId }));
-}
-
-/** The partners a bulletin of ours is copied to, each with the level a copy may carry, ascending by id. */
-async function bulletinPartners(org: string): Promise<Array<{ orgId: string; ceiling: number }>> {
-    const config = await getIntelSharingConfig(org, { strict: true });
+/** The org's own ceiling on what leaves it. Strict: a failed read throws. */
+export async function orgShareCeiling(organizationId: string): Promise<number> {
+    if (!organizationId) throw new Error('orgShareCeiling: organizationId is required');
+    const config = await getIntelSharingConfig(organizationId, { strict: true });
     const raw = (config as { maxShareableClearance?: unknown } | null)?.maxShareableClearance;
-    const orgCeiling = typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? raw : 0;
-    const client = supabase as unknown as FeedClient;
-    const out: Array<{ orgId: string; ceiling: number }> = [];
-    for (const pair of await activeAlliancePairs(org)) {
-        const partner = pair.org_a_id === org ? pair.org_b_id : pair.org_b_id === org ? pair.org_a_id : null;
-        if (!partner || partner === org) continue;
-        const agreement = await readLiveAgreement(client, org, pair.id, partner);
-        if (!agreement || !agreement.sendBulletins) continue;
-        out.push({ orgId: partner, ceiling: Math.min(agreement.ceiling, orgCeiling) });
-    }
-    return out.sort((a, b) => (a.orgId < b.orgId ? -1 : a.orgId > b.orgId ? 1 : 0));
+    return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? raw : 0;
 }
 
 /** The orgs among these faces withheld from the reader (readPartnerSight, our org's Intelligence), at `pace`. Strict. */
 async function withheldOf(org: string, viewer: IntelReaderSource | null | undefined, faces: ReadonlyMap<string, Face>, pace?: ReadPace): Promise<Set<string>> {
     if (faces.size === 0) return new Set();
-    return (await readPartnerSight(org, intelReaderOf(viewer), [...faces].map(([orgId, face]) => ({ orgId, ...face })), pace)).withheld;
-}
-
-/**
- * The orgs among these withheld from the reader, partner or not: each one's face (facesOf, the words its Intelligence
- * subject is filed under), then readPartnerSight, Intelligence's own readers. The directory, the request writer, the
- * joint-op invite, the partner stock read and the v15 relationships list ask it, so one rule decides them all. Ids are
- * lowercased (the answer's are too); our own org and an org with no face (gone, or never there) are never withheld, as
- * there is nothing of it to name. A viewer who cannot be placed is the narrowest reader (intelReaderOf), so it fails
- * closed. Strict: a failed read throws.
- */
-/** An org the platform has taken offline: suspended by the operator, or its subscription suspended or deleted (the tenant
- *  gate's rule, lib/context.ts). No row at all is offline too. */
-export function orgOffline(row: { suspended_at?: string | null; subscription_status?: string | null } | null | undefined): boolean {
-    return !row || row.suspended_at != null || row.subscription_status === 'suspended' || row.subscription_status === 'deleted';
-}
-
-/** Is `orgId` offline (orgOffline)? The request and message writers refuse one in words. A failed read throws. */
-export async function orgIsOffline(orgId: string): Promise<boolean> {
-    const { data, error } = await supabase.from('organizations').select('suspended_at, subscription_status').eq('id', orgId).maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read the org' });
-    return orgOffline(data as { suspended_at?: string | null; subscription_status?: string | null } | null);
+    return (await readPartnerSight(org, intelReaderOf(viewer), [...faces].map(([orgId, face]) => namedAs(orgId, face)), pace)).withheld;
 }
 
 export async function orgsWithheldFrom(organizationId: string, viewer: IntelReaderSource | null | undefined, orgIds: readonly string[], door?: ReadDoor): Promise<Set<string>> {
@@ -169,7 +137,8 @@ export async function orgsWithheldFrom(organizationId: string, viewer: IntelRead
     const faces = await facesOf(ids, door);
     // Under a list's door the sight holds ONE place, so it reads one statement at a time there: at once, each unlisted
     // subject's reads would be in flight together inside that one place, past what the door counts.
-    return door ? door(() => withheldOf(org, viewer, faces, SEQUENCED)) : withheldOf(org, viewer, faces);
+    const withheld = await (door ? door(() => withheldOf(org, viewer, faces, SEQUENCED)) : withheldOf(org, viewer, faces));
+    return withheld;
 }
 
 /** orgsWithheldFrom for one org id (a uuid the caller has checked): the writers that take one ask it whatever their own pair
@@ -251,41 +220,6 @@ export async function orgWithheldFromMembers(organizationId: string, orgId: stri
     if (ids.length === 0 || other === org) return new Set();
     const face = (await facesOf([other])).get(other);
     if (!face) return new Set();
-    const each = await readPartnerSightEach(org, [{ orgId: other, ...face }], async () => (await memberReadersOf(org, ids)).map(intelReaderOf));
+    const each = await readPartnerSightEach(org, [namedAs(other, face)], async () => (await memberReadersOf(org, ids)).map(intelReaderOf));
     return each === null ? new Set() : new Set(ids.filter((_, n) => each[n].has(other)));
-}
-
-/**
- * The partners we grant partner priority to now, ascending by id, and with `client` that client's mark (our tenant's
- * alliance_partner_clients row; a user of another org reads as unmarked). A partner withheld from the reader is not
- * listed, and a mark naming one is `{ withheld: true }` alone.
- */
-async function priorityPartners(org: string, viewer: IntelReaderSource | null | undefined, client: number | undefined): Promise<AlliancePartnersAnswer> {
-    const inForce = await priorityPartnersNow(org);
-    const mark = client === undefined ? null : await readPartnerMark(org, client);
-    const faces = await facesOf([...new Set([...inForce, ...(mark === null ? [] : [mark])])].sort());
-    const withheld = await withheldOf(org, viewer, faces);
-    const partners: AlliancePartner[] = [...faces].filter(([orgId]) => inForce.has(orgId) && !withheld.has(orgId)).map(([orgId, face]) => ({ orgId, ...face }));
-    if (client === undefined) return { for: 'priority', partners };
-    if (mark === null) return { for: 'priority', partners, fliesWith: null };
-    return { for: 'priority', partners, fliesWith: withheld.has(mark) ? { withheld: true } : { orgId: mark, inForce: inForce.has(mark) } };
-}
-
-/** `alliance_partners?for=` for the viewer in the caller's org (`client`: priority only). Strict: any failed read throws. */
-export async function readAlliancePartners(
-    organizationId: string, viewer: IntelReaderSource | null | undefined, forWhat: PartnersFor, opts: { client?: number } = {},
-): Promise<AlliancePartnersAnswer> {
-    if (!organizationId) throw new Error('readAlliancePartners: organizationId is required');
-    const org = requireUuid(organizationId, 'organizationId');
-    if (forWhat === 'priority') return priorityPartners(org, viewer, opts.client);
-    const rows: Array<{ orgId: string; ceiling?: number }> = forWhat === 'joint_ops' ? await jointOpsPartners(org) : await bulletinPartners(org);
-    const faces = await facesOf(rows.map((r) => r.orgId));
-    const withheld = await withheldOf(org, viewer, faces);
-    const partners: AlliancePartner[] = [];
-    for (const r of rows) {
-        const face = faces.get(r.orgId);
-        if (!face || withheld.has(r.orgId)) continue;
-        partners.push(r.ceiling === undefined ? { orgId: r.orgId, ...face } : { orgId: r.orgId, ...face, ceiling: r.ceiling });
-    }
-    return { for: forWhat, partners };
 }

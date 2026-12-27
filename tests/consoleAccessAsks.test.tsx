@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 //   - a row: the member as a MemberChip, the widget or page asked for in its word, the reason, when;
 //   - the ways to give it are drawn only for a viewer they open for (Change their role: the record's Manage tab; Permission sets);
 //   - Decline opens in the row and needs words; the list reads again; a member who holds it now is said in words;
-//   - "Nobody is waiting." only on a read that succeeded; a failed read is Unavailable with Try again; the Pager.
+//   - "No requests" only on a read that succeeded; a failed read is Unavailable with Try again; the Pager.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -126,7 +126,7 @@ describe('the rows', () => {
         await waitFor(() => expect(rowOf('a1')).toBeTruthy());
         fireEvent.click(within(rowOf('a1')).getByRole('button', { name: 'Decline' }));
         expect(screen.queryByRole('dialog')).toBeNull();
-        const words = within(rowOf('a1')).getByLabelText('Why it was declined');
+        const words = within(rowOf('a1')).getByLabelText('Reason');
         expect(words).toBeRequired();
         fireEvent.click(within(rowOf('a1')).getByRole('button', { name: 'Decline' }));
         expect(within(rowOf('a1')).getByRole('alert')).toHaveTextContent('Say why it was declined.');
@@ -148,13 +148,13 @@ describe('the rows', () => {
         mount();
         await waitFor(() => expect(rowOf('a1')).toBeTruthy());
         fireEvent.click(within(rowOf('a1')).getByRole('button', { name: 'Decline' }));
-        fireEvent.change(within(rowOf('a1')).getByLabelText('Why it was declined'), { target: { value: 'No' } });
+        fireEvent.change(within(rowOf('a1')).getByLabelText('Reason'), { target: { value: 'No' } });
         await act(async () => { fireEvent.click(within(rowOf('a1')).getByRole('button', { name: 'Decline' })); });
         expect(h.addToast).toHaveBeenCalledWith('They have it now, so the ask was closed.', null, '', { variant: 'info' });
 
         h.rpc.mockRejectedValueOnce(Object.assign(new Error('This ask was already closed. (ref: r1)'), { status: 400 }));
         fireEvent.click(within(rowOf('a2')).getByRole('button', { name: 'Decline' }));
-        fireEvent.change(within(rowOf('a2')).getByLabelText('Why it was declined'), { target: { value: 'No' } });
+        fireEvent.change(within(rowOf('a2')).getByLabelText('Reason'), { target: { value: 'No' } });
         const beforeRefusal = queueReads();
         await act(async () => { fireEvent.click(within(rowOf('a2')).getByRole('button', { name: 'Decline' })); });
         expect(within(rowOf('a2')).getByRole('alert')).toHaveTextContent('This ask was already closed.');
@@ -164,16 +164,16 @@ describe('the rows', () => {
 });
 
 describe('honest results and the pager', () => {
-    it('"Nobody is waiting." only on a read that succeeded', async () => {
+    it('"No requests" only on a read that succeeded', async () => {
         pages = { '': { asks: [], next: null } };
         mount();
-        await waitFor(() => expect(screen.getByText('Nobody is waiting.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No requests')).toBeInTheDocument());
         cleanup();
 
         fail = true;
         mount();
         await waitFor(() => expect(document.querySelector('[data-console-unavailable]')).not.toBeNull());
-        expect(screen.queryByText('Nobody is waiting.')).toBeNull();
+        expect(screen.queryByText('No requests')).toBeNull();
         const before = queueReads();
         fail = false;
         pages = { '': { asks: [A1], next: null } };
@@ -192,14 +192,14 @@ describe('honest results and the pager', () => {
         expect(rowOf('a1')).toBeNull();
     });
 
-    // Sweep (recorded item): exactly 50 open asks give page 1 a cursor and an empty page 2, which said "Nobody is waiting."
-    // Mutant: the page-2 words back to "Nobody is waiting." goes red here.
+    // Sweep (recorded item): exactly 50 open asks give page 1 a cursor and an empty page 2, which said "No requests"
+    // Mutant: the page-2 words back to "No requests" goes red here.
     it('an empty later page says nobody else is waiting, never that nobody is', async () => {
         pages = { '': { asks: [A1], next: 'cur-1' }, 'cur-1': { asks: [], next: null } };
         mount();
         await waitFor(() => expect(rowOf('a1')).toBeTruthy());
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Next/ })); });
-        await waitFor(() => expect(screen.getByText('Nobody else is waiting.')).toBeInTheDocument());
-        expect(screen.queryByText('Nobody is waiting.')).toBeNull();
+        await waitFor(() => expect(screen.getByText('No more requests')).toBeInTheDocument());
+        expect(screen.queryByText('No requests')).toBeNull();
     });
 });

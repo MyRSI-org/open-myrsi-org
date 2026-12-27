@@ -48,7 +48,7 @@ describe('Issue EAM is the sender permission\'s; Broadcast Alert is gone', () =>
         render(<RadioControlView />);
         await settle();
         // vacuity: the hero's actions rendered (the manager's own button is there).
-        expect(screen.getByRole('button', { name: /Drop everyone/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Disconnect all/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Issue EAM/ })).toBeNull();
         expect(document.body.textContent).not.toMatch(/Issue EAM|Broadcast Alert/);
     });
@@ -68,7 +68,7 @@ describe('Issue EAM is the sender permission\'s; Broadcast Alert is gone', () =>
         render(<RadioControlView />);
         await settle();
         expect(screen.getByRole('button', { name: /Issue EAM/ })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Drop everyone/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Disconnect all/ })).toBeNull();
     });
 });
 

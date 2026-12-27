@@ -165,7 +165,7 @@ describe('Permission sets — the list (1h)', () => {
         expect(client).toHaveTextContent('System · locked');
         expect(client).toHaveTextContent(CLIENT_SET_SENTENCE);
         expect(client).toHaveTextContent('6 fixed');
-        expect(within(client).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['See what Client can do']);
+        expect(within(client).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['View Client']);
         expect(r[0]).toHaveTextContent('47 of 47');
         expect(r.filter((x) => /System(?! ·)/.test(x.textContent ?? '')).length).toBe(3);
         expect(document.body.textContent).not.toMatch(/\bOwner\b|billing integrity/i);
@@ -199,7 +199,7 @@ describe('Permission sets — the list (1h)', () => {
         await rows();
         fireEvent.click(screen.getByRole('button', { name: 'Delete Comms Officer' }));
         await waitFor(() => expect(h.deleteRole).toHaveBeenCalledWith(SET.comms));
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Delete Comms Officer?', message: 'The set goes for good. Nobody holds it, so nobody loses anything.' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Delete Comms Officer?', message: 'This can’t be undone. No members hold it.' });
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Permission set deleted', null, '', { variant: 'success' }));
 
         // Somebody was given the set after the list was read: the server refuses, in its words.
@@ -241,11 +241,11 @@ describe('Permission sets — the list (1h)', () => {
         expect(within(deputy).queryByRole('button', { name: /holders in the roster/ })).toBeNull();
     });
 
-    it('an overview that could not be read is "Couldn’t read this." with Try again — never an empty list', async () => {
+    it('an overview that could not be read is "Couldn’t load this." with Try again — never an empty list', async () => {
         h.getRolesOverview.mockRejectedValueOnce(refused('Could not check who holds these permissions.'));
         render(<Console />);
-        const status = await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 });
-        expect(screen.queryByText('No permission sets yet.')).toBeNull();
+        const status = await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 });
+        expect(screen.queryByText('No permission sets')).toBeNull();
         fireEvent.click(within(status.closest('[data-console-unavailable]') as HTMLElement).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByRole('table', { name: 'Permission sets' })).toBeInTheDocument();
     });
@@ -322,8 +322,8 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         expect(within(g).queryByText('Delete old records')).toBeNull();
         fireEvent.change(within(bar).getByRole('searchbox'), { target: { value: '' } });
         expect(within(card('Read the member roster')).getByText('admin:view:roster')).toBeInTheDocument();
-        expect(within(card('Delete old records')).getByRole('img', { name: 'Deletes records for good' })).toBeInTheDocument();
-        expect(within(rail()).getByText('Nothing changed yet')).toBeInTheDocument();
+        expect(within(card('Delete old records')).getByRole('img', { name: 'Deletes records permanently' })).toBeInTheDocument();
+        expect(within(rail()).getByText('No changes')).toBeInTheDocument();
         expect(within(rail()).getByRole('button', { name: 'Save' })).toBeDisabled();
 
         fireEvent.click(box('Ban members') as HTMLElement);
@@ -336,14 +336,14 @@ describe('The set editor — the running diff and the rail from the server (1h)'
     it('the rail says who gains and loses, the blast radius in named people, who would be left, and the test on one member', async () => {
         await changeDeputy();
         const r = rail();
-        expect(r).toHaveTextContent('You changed 2 things');
+        expect(r).toHaveTextContent('2 changes');
         expect(r).toHaveTextContent('R. Okonkwo and T. Aluko gain it.');
-        expect(r).toHaveTextContent('R. Okonkwo and T. Aluko lose it. Ana Okonkwo (Comms Officer) still holds it.');
+        expect(r).toHaveTextContent('R. Okonkwo and T. Aluko lose it. Ana Okonkwo (Comms Officer) still has it.');
         const blast = within(r).getByTestId('set-blast-radius');
         expect(blast).toHaveTextContent('2 members affected on save');
         expect(within(blast).getByText('R. Okonkwo')).toBeInTheDocument();
         expect(within(blast).getByText('T. Aluko')).toBeInTheDocument();
-        expect(within(r).getByTestId('set-zero-holder')).toHaveTextContent("Every permission you're removing is still held by someone else.");
+        expect(within(r).getByTestId('set-zero-holder')).toHaveTextContent("All removed permissions still have a holder.");
         await waitFor(() => expect(h.testRoleChange).toHaveBeenCalledWith(SET.deputy, expect.any(Array), OKONKWO));
         const results = await within(r).findByTestId('set-test-results');
         expect(within(results).getAllByRole('listitem').map((x) => x.textContent)).toEqual([
@@ -367,7 +367,7 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         const results = await within(rail()).findByTestId('set-test-results');
         expect(within(results).getAllByRole('listitem').map((x) => x.textContent)).toEqual([
             'Ban membersafter save',
-            'Send an emergency messagean office keeps itGranted by office Quartermaster-General until D(2027-03-12T00:00:00Z)',
+            'Send an emergency messagekept by an officeGranted by office Quartermaster-General until D(2027-03-12T00:00:00Z)',
             'Delete old recordsfrom an officeGranted by office Herald',
         ]);
         expect(within(results).getAllByRole('listitem')[1].querySelector('i')?.className).toContain('text-ok');
@@ -375,7 +375,7 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         h.testRoleChange.mockImplementation(async () => ({ ...base, officeLine: 'unavailable' }));
         await changeDeputy();
         const unread = await within(rail()).findByTestId('set-test-office-unread');
-        expect(unread).toHaveTextContent("Couldn't check what their offices give them, so this is their permission set's answer alone.");
+        expect(unread).toHaveTextContent("Office permissions not loaded. Permission set only.");
         expect(within(rail()).getByTestId('set-test-results')).toHaveTextContent('Send an emergency messagewas yes');
         expect(within(rail()).queryByTestId('set-test-office')).toBeNull();
     });
@@ -423,7 +423,7 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         await waitFor(() => expect(h.updateRolePermissions).toHaveBeenCalledTimes(1));
         const [id, perms, version] = h.updateRolePermissions.mock.calls[0];
         expect([id, [...perms].sort(), version]).toEqual([SET.deputy, ['admin:config:notices', 'admin:user:ban', 'admin:user:update', 'admin:view:clients', 'admin:view:roster'], 'v-deputy-1']);
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Permission set saved', null, '', { variant: 'success', description: 'It changed for 2 members, at once.' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Permission set saved', null, '', { variant: 'success', description: '2 members affected.' }));
         await waitFor(() => expect(h.getRoleDetails.mock.calls.length).toBeGreaterThan(before));
     });
 
@@ -432,9 +432,9 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         await changeDeputy();
         fireEvent.click(within(rail()).getByRole('button', { name: 'Save · affects 2' }));
         const alert = await within(rail()).findByRole('alert');
-        expect(alert).toHaveTextContent('This permission set changed while you were editing. Load it again to see the change, then make yours.');
+        expect(alert).toHaveTextContent('This permission set was changed by someone else. Reload and reapply your changes.');
         const before = h.getRoleDetails.mock.calls.length;
-        fireEvent.click(within(alert).getByRole('button', { name: 'Load it again' }));
+        fireEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
         await waitFor(() => expect(h.getRoleDetails.mock.calls.length).toBe(before + 1));
     });
 
@@ -450,11 +450,11 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         fireEvent.click(box('Ban members') as HTMLElement);
         fireEvent.click(box('Send an emergency message') as HTMLElement);
         const alert = await within(rail()).findByRole('alert');
-        expect(alert).toHaveTextContent('This permission set changed while you were editing. Load it again to see the change, then make yours.');
+        expect(alert).toHaveTextContent('This permission set was changed by someone else. Reload and reapply your changes.');
         expect(within(rail()).getByRole('button', { name: /^Save/ })).toBeDisabled();
         expect(within(rail()).queryByTestId('set-blast-radius')).toBeNull();
         const before = h.getRoleDetails.mock.calls.length;
-        fireEvent.click(within(alert).getByRole('button', { name: 'Load it again' }));
+        fireEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
         await waitFor(() => expect(h.getRoleDetails.mock.calls.length).toBe(before + 1));
         expect(h.updateRolePermissions).not.toHaveBeenCalled();
     });
@@ -465,7 +465,7 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         }));
         await changeDeputy();
         fireEvent.click(within(rail()).getByRole('button', { name: 'Save · affects 2' }));
-        expect(await within(rail()).findByRole('alert')).toHaveTextContent('Nobody else would have Send an emergency message. Give it to another permission set first.');
+        expect(await within(rail()).findByRole('alert')).toHaveTextContent('No one else has Send an emergency message. Add it to another permission set first.');
     });
 
     it('a draft that would leave a permission with nobody is said before the click, and cannot be saved', async () => {
@@ -477,7 +477,7 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         fireEvent.click(box('Ban members') as HTMLElement);
         fireEvent.click(box('Send an emergency message') as HTMLElement);
         const zero = await within(rail()).findByTestId('set-zero-holder');
-        await waitFor(() => expect(zero).toHaveTextContent('Nobody else would have Send an emergency message. Give it to another permission set first'));
+        await waitFor(() => expect(zero).toHaveTextContent('Last holder checkNo one else has Send an emergency message. Add it to another permission set first.'));
         expect(within(rail()).getByRole('button', { name: 'Save · affects 2' })).toBeDisabled();
     });
 
@@ -494,19 +494,19 @@ describe('The set editor — the running diff and the rail from the server (1h)'
         await waitFor(() => expect(within(blast).getAllByRole('listitem')).toHaveLength(6));
         fireEvent.click(within(blast).getByRole('button', { name: 'and 2 more' }));
         expect(within(blast).getAllByRole('listitem')).toHaveLength(8);
-        expect(blast).toHaveTextContent('and 40 more past the first 8.');
+        expect(blast).toHaveTextContent('and 40 more');
     });
 
     it('Discard puts the draft back; a category’s All gives every permission there', async () => {
         render(<Console item={String(SET.deputy)} />);
         await grid();
-        fireEvent.click(screen.getByRole('button', { name: 'Give every Maintenance permission you can' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Grant all Maintenance permissions' }));
         expect(box('Delete old records')).toBeChecked();
         expect(box('Export and import the wiki')).toBeChecked();
-        expect(within(rail()).getByText('You changed 2 things')).toBeInTheDocument();
+        expect(within(rail()).getByText('2 changes')).toBeInTheDocument();
         fireEvent.click(within(rail()).getByRole('button', { name: 'Discard' }));
         expect(box('Delete old records')).not.toBeChecked();
-        expect(within(rail()).getByText('Nothing changed yet')).toBeInTheDocument();
+        expect(within(rail()).getByText('No changes')).toBeInTheDocument();
     });
 });
 
@@ -524,7 +524,7 @@ describe('The set editor — the escalation guard is the server’s, and the edi
         // Their own set lacks these: no box, said in words.
         for (const lacking of ['Ban members', 'Delete old records', 'Change a member’s permission set']) {
             expect(box(lacking)).toBeNull();
-            expect(card(lacking)).toHaveTextContent("Your own set doesn't have this, so you can't give it.");
+            expect(card(lacking)).toHaveTextContent("Not in your own set.");
         }
     });
 
@@ -543,7 +543,7 @@ describe('The set editor — the escalation guard is the server’s, and the edi
             escalation: { refused: true, reason: 'not_held', permissions: ['admin:user:update'] },
         } as Partial<RolePermissionsPreview>));
         fireEvent.click(box('Edit member records') as HTMLElement);
-        await waitFor(() => expect(rail()).toHaveTextContent('You can’t give a permission your own set doesn’t have: Edit member records.'));
+        await waitFor(() => expect(rail()).toHaveTextContent('Not in your own set: Edit member records.'));
         expect(within(rail()).getByRole('button', { name: /^Save/ })).toBeDisabled();
     });
 
@@ -552,7 +552,7 @@ describe('The set editor — the escalation guard is the server’s, and the edi
         h.previewRolePermissions.mockImplementation(async () => canvasRolePreview({ escalation: { refused: true, reason: 'tier', permissions: [] } } as Partial<RolePermissionsPreview>));
         render(<Console item={String(SET.comms)} />);
         await grid();
-        expect(await screen.findByTestId('set-tier-locked')).toHaveTextContent("This set is at or above your own, so you can't change it. Someone on a higher set can.");
+        expect(await screen.findByTestId('set-tier-locked')).toHaveTextContent("This set is at or above your own. Only a higher set can change it.");
         expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
         expect(screen.queryByRole('button', { name: /Give every/ })).toBeNull();
     });
@@ -574,7 +574,7 @@ describe('The set editor — the Client set and a set that could not be read', (
     it('the Client set is read-only by its ROLE ID, in one sentence, showing only what it holds', async () => {
         render(<Console item={String(SET.client)} />);
         await grid();
-        expect(screen.getByTestId('client-set-locked')).toHaveTextContent('Nothing here can be changed. Client holds this permission and never any other.');
+        expect(screen.getByTestId('client-set-locked')).toHaveTextContent('Read only. Client holds this permission and never any other.');
         expect(screen.getByText(CLIENT_SET_SENTENCE)).toBeInTheDocument();
         expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
         expect(screen.getByText('Read the member roster')).toBeInTheDocument();
@@ -605,7 +605,7 @@ describe('The set editor — the Client set and a set that could not be read', (
     it('a refusal with no words of its own is said in the page’s, and All permission sets goes back', async () => {
         h.getRoleDetails.mockRejectedValueOnce(new TypeError('Failed to fetch'));
         render(<Console item={String(SET.deputy)} />);
-        expect(await screen.findByText('Couldn’t read this permission set.', undefined, { timeout: 20_000 })).toBeInTheDocument();
+        expect(await screen.findByText('Couldn’t load this permission set.', undefined, { timeout: 20_000 })).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'All permission sets' }));
         await waitFor(() => expect(where()).toBe('admin:people.sets:'));
     });

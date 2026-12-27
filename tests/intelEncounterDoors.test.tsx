@@ -94,7 +94,7 @@ describe('the CAD subject strip (12d, replaces the MDT warrant row): the client 
         expect(h.rpc).toHaveBeenCalledTimes(1);
         // Said in a toast with Undo, which is the filer's own take-back of that record.
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Encounter logged', expect.anything(), '', expect.objectContaining({
-            description: 'ghost, seen now at Yela, L1 approach. It waits for an officer to accept it.',
+            description: 'ghost, seen now at Yela, L1 approach. Pending officer review.',
             action: expect.objectContaining({ label: 'Undo' }),
         })));
         const opts = h.addToast.mock.calls.find((c) => c[0] === 'Encounter logged')?.[3] as { action: { onClick: () => void } };
@@ -106,7 +106,7 @@ describe('the CAD subject strip (12d, replaces the MDT warrant row): the client 
         h.rpc.mockRejectedValueOnce(Object.assign(new Error('Intelligence is off for this org.'), { status: 403 }));
         render(<SubjectStrip requests={[incident()]} />);
         fireEvent.click(screen.getByRole('button', { name: 'Seen now: log an encounter with ghost' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('It was not logged', null, '', expect.objectContaining({ variant: 'error' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not logged', null, '', expect.objectContaining({ variant: 'error' })));
         expect(h.addToast.mock.calls.some((c) => c[0] === 'Encounter logged')).toBe(false);
     });
 
@@ -173,7 +173,7 @@ describe('the MDT peek: a handle looked up, at peek depth, with the gesture amon
     it('nothing on file the reader can read is said so, and the gesture still files by the handle', async () => {
         h.getStateSubset.mockResolvedValue({ intelIndex: [] });
         render(<MDTPanel target="nobody" canViewIntel onChangeTarget={vi.fn()} />);
-        expect(await screen.findByTestId('mdt-none')).toHaveTextContent('Nothing on file you can read for this handle.');
+        expect(await screen.findByTestId('mdt-none')).toHaveTextContent('No records available to you');
         fireEvent.click(screen.getByTestId('mdt-log-sighting'));
         fireEvent.click(screen.getByTestId('intel-sighting-confirm'));
         fileIt();
@@ -183,7 +183,7 @@ describe('the MDT peek: a handle looked up, at peek depth, with the gesture amon
     it('a lookup that fails says so with Try again, never "nothing on file"', async () => {
         h.getStateSubset.mockRejectedValueOnce(new Error('offline'));
         render(<MDTPanel target="ghost" canViewIntel onChangeTarget={vi.fn()} />);
-        expect(await screen.findByTestId('mdt-failed')).toHaveTextContent("Couldn't look this handle up.");
+        expect(await screen.findByTestId('mdt-failed')).toHaveTextContent("Couldn't load this handle");
         expect(screen.queryByTestId('mdt-none')).toBeNull();
     });
 
@@ -207,7 +207,7 @@ describe('the live op\'s You bar and strip: a contact beside the comms, the host
             fireEvent.click(screen.getByTestId('live-log-contact'));
             expect(sheet()).not.toBeNull();
             expect(screen.getByTestId('intel-file-place')).toHaveTextContent('Stanton L1');
-            expect(screen.getByTestId('intel-sighting-place-from')).toHaveTextContent('From the op you are on');
+            expect(screen.getByTestId('intel-sighting-place-from')).toHaveTextContent('Current operation');
             unmount();
         }
     });
@@ -241,9 +241,9 @@ describe('the debrief\'s "Who did you meet?": the gesture with the op\'s place a
 
     it('opens the gesture and files with when the op ended', async () => {
         render(<WhoDidYouMeet operation={op({ status: 'Concluded' } as Partial<HydratedOperation>)} readOnly={false} />);
-        expect(screen.getByRole('region', { name: 'Who did you meet?' })).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'Encounters' })).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('debrief-log-encounter'));
-        expect(screen.getByTestId('intel-sighting-place-from')).toHaveTextContent('From the op you were on');
+        expect(screen.getByTestId('intel-sighting-place-from')).toHaveTextContent('Last operation');
         fireEvent.change(screen.getByTestId('intel-sighting-subject-handle'), { target: { value: 'Marrow_Vex' } });
         fileIt();
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('intel:log_encounter', expect.objectContaining({

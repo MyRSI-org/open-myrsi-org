@@ -115,14 +115,14 @@ async function open(op: HydratedOperation, onBack = vi.fn()) {
     return onBack;
 }
 const scopeBar = () => screen.queryByTestId('series-scope');
-const pickSeries = () => fireEvent.click(screen.getByRole('radio', { name: 'The series' }));
+const pickSeries = () => fireEvent.click(screen.getByRole('radio', { name: 'Series' }));
 const goTab = (key: string) => fireEvent.click(screen.getByTestId(`op-tab-${key}`));
 
 /** The M tab's mission line, through its own dialog. */
 /** The mission line opens in its section and saves on leaving it. */
 async function editMission(text: string) {
     goTab('mission');
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit the mission line' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit mission' }));
     const editor = await screen.findByTestId('order-text-editor');
     const box = within(editor).getByRole('textbox');
     fireEvent.change(box, { target: { value: text } });
@@ -138,7 +138,7 @@ describe('the header', () => {
 
     it('one changed by hand says so, in those words, and offers no switch', async () => {
         await open(instance({ seriesDetachedAt: '2026-09-14T10:00:00.000Z' }));
-        expect(screen.getByTestId('op-detached')).toHaveTextContent('This one no longer follows the series.');
+        expect(screen.getByTestId('op-detached')).toHaveTextContent('No longer part of the series.');
         expect(screen.getByTestId('op-detached')).toHaveTextContent(SERIES_WORDS.detached);
         expect(scopeBar()).toBeNull();
     });
@@ -162,7 +162,7 @@ describe('This one | The series', () => {
     it('shows on S, M and C, opening on This one; E and A hold what each instance keeps for itself', async () => {
         await open(instance());
         expect(scopeBar()).toHaveAttribute('data-scope', 'one');
-        expect(screen.getByTestId('series-scope-words')).toHaveTextContent('Only this one changes, and it stops following the series.');
+        expect(screen.getByTestId('series-scope-words')).toHaveTextContent('Edits detach this operation from the series.');
         goTab('mission');
         expect(await screen.findByTestId('series-scope')).toBeInTheDocument();
         goTab('command');
@@ -183,25 +183,25 @@ describe('This one | The series', () => {
     it('The series: the same editor, no new dialog, goes through operation:update_series with the rev; the instance is not edited on its own', async () => {
         await open(instance());
         pickSeries();
-        expect(screen.getByTestId('series-scope-words')).toHaveTextContent('Every one still to come follows, except any changed by hand.');
+        expect(screen.getByTestId('series-scope-words')).toHaveTextContent('Applies to all upcoming operations except individually edited ones.');
         expect(screen.queryByRole('dialog')).toBeNull();
         await editMission('Sweep the belt twice.');
         await waitFor(() => expect(m().updateSeries).toHaveBeenCalledWith(instance().id, 4, { description: 'Sweep the belt twice.' }));
         expect(m().updateOperationDetails).not.toHaveBeenCalled();
-        expect(await screen.findByTestId('series-saved')).toHaveTextContent('Saved. 3 operations follow.');
+        expect(await screen.findByTestId('series-saved')).toHaveTextContent('Saved. 3 upcoming operations updated.');
     });
 
     it('each editor says what its save reaches, and the commander\'s notes stay this operation\'s', async () => {
         await open(instance());
         pickSeries();
         goTab('mission');
-        fireEvent.click(await screen.findByRole('button', { name: 'Edit the mission line' }));
-        expect(await screen.findByTestId('order-text-editor')).toHaveTextContent('Every one still to come follows, except any changed by hand.');
+        fireEvent.click(await screen.findByRole('button', { name: 'Edit mission' }));
+        expect(await screen.findByTestId('order-text-editor')).toHaveTextContent('Applies to all upcoming operations except individually edited ones.');
         fireEvent.click(within(screen.getByTestId('order-text-editor')).getByRole('button', { name: 'Done' }));
         await waitFor(() => expect(screen.queryByTestId('order-text-editor')).toBeNull());
-        fireEvent.click(screen.getByRole('button', { name: "Edit the commander's notes" }));
+        fireEvent.click(screen.getByRole('button', { name: "Edit commander's notes" }));
         const editor = await screen.findByTestId('order-text-editor');
-        expect(editor).not.toHaveTextContent('Every one still to come follows');
+        expect(editor).not.toHaveTextContent('Applies to all upcoming operations except individually edited ones.');
         fireEvent.change(within(editor).getByRole('textbox'), { target: { value: 'Pair the recruits.' } });
         await act(async () => { fireEvent.blur(within(editor).getByRole('textbox')); });
         await waitFor(() => expect(m().updateOperationDetails).toHaveBeenCalledWith(instance().id, { commanderNotes: 'Pair the recruits.' }));
@@ -211,12 +211,12 @@ describe('This one | The series', () => {
     it("The series' details take no time: a new day or time is a new series", async () => {
         await open(instance());
         pickSeries();
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
-        expect(panel).toHaveTextContent('The series · Name and place');
+        expect(panel).toHaveTextContent('Series details');
         expect(within(panel).queryByLabelText(/^Starts/)).toBeNull();
         expect(within(panel).queryByLabelText('At')).toBeNull();
-        expect(within(panel).queryByLabelText('Runs for')).toBeNull();
+        expect(within(panel).queryByLabelText('Duration')).toBeNull();
         const name = within(panel).getByRole('textbox', { name: /^Name/ });
         fireEvent.change(name, { target: { value: 'Medical drill' } });
         await act(async () => { fireEvent.blur(name); });
@@ -231,17 +231,17 @@ describe('This one | The series', () => {
 
     it('This one keeps its times, and the details say a new time does not take it out', async () => {
         await open(instance());
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const panel = await screen.findByTestId('order-details');
         expect(within(panel).getByLabelText(/^Starts/)).toBeInTheDocument();
-        expect(panel).toHaveTextContent('A new time keeps it in the series. Any other change takes it out.');
+        expect(panel).toHaveTextContent('Changing only the time keeps it in the series. Other edits detach it.');
     });
 
     it('a comms plan on The series goes to the series', async () => {
         await open(instance());
         pickSeries();
         goTab('command');
-        fireEvent.click(await screen.findByRole('button', { name: /^(Edit|Write the comms plan)$/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /^(Edit|Add comms plan)$/ }));
         const editor = await screen.findByTestId('comms-plan-editor');
         expect(screen.queryByRole('dialog')).toBeNull();
         const purpose = within(editor).getAllByRole('textbox', { name: 'Purpose' })[0];
@@ -258,8 +258,8 @@ describe('This one | The series', () => {
         fireEvent.click(screen.getByTestId('op-gear'));
         // Administer is a section of the page, not a dialog.
         const dialog = await screen.findByRole('region', { name: 'Administer' });
-        expect(within(dialog).getByTestId('admin-visibility-reach')).toHaveTextContent('Every one still to come follows');
-        fireEvent.change(within(dialog).getByLabelText('Cleared to'), { target: { value: '2' } });
+        expect(within(dialog).getByTestId('admin-visibility-reach')).toHaveTextContent('Applies to all upcoming operations except individually edited ones.');
+        fireEvent.change(within(dialog).getByLabelText('Clearance'), { target: { value: '2' } });
         await act(async () => { fireEvent.click(within(dialog).getAllByRole('button', { name: /^Save/ })[0]); });
         await waitFor(() => expect(m().updateSeries).toHaveBeenCalledTimes(1));
         const updates = (m().updateSeries.mock.calls[0] as unknown as unknown[])[2] as Record<string, unknown>;
@@ -269,13 +269,13 @@ describe('This one | The series', () => {
     });
 
     it('an instance it could not save is named, and the rest stand; a taken-over series says so', async () => {
-        m().updateSeries.mockResolvedValueOnce({ rev: 5, reached: ['a'], failed: [{ operationId: 'b', seq: 5, scheduledStart: null, words: "This one couldn't be saved." }], takenOver: true, fillResumes: true });
+        m().updateSeries.mockResolvedValueOnce({ rev: 5, reached: ['a'], failed: [{ operationId: 'b', seq: 5, scheduledStart: null, words: "Not saved." }], takenOver: true, fillResumes: true });
         await open(instance());
         pickSeries();
         await editMission('Sweep.');
-        expect(await screen.findByTestId('series-saved')).toHaveTextContent('Saved. 1 operation follows. This series is yours now.');
+        expect(await screen.findByTestId('series-saved')).toHaveTextContent('Saved. 1 upcoming operation updated. You now own this series.');
         goTab('situation');
-        expect(await screen.findByTestId('series-failed')).toHaveTextContent("5 of 8: This one couldn't be saved.");
+        expect(await screen.findByTestId('series-failed')).toHaveTextContent("5 of 8: Not saved.");
     });
 
     it("a refused rev says so under the text and reads the detail again, so the next save compares the new one", async () => {
@@ -325,7 +325,7 @@ describe('This one | The series', () => {
         pickSeries();
         const editor = await editMission('Sweep the belt.');
         const box = within(editor).getByRole('textbox');
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the name, time and place' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
         const name = within(await screen.findByTestId('order-details')).getByRole('textbox', { name: /^Name/ });
         fireEvent.change(name, { target: { value: 'Medical drill' } });
         await act(async () => { fireEvent.blur(name); });
@@ -379,13 +379,13 @@ async function seriesItemsOffered(): Promise<string[]> {
     if (!more) return [];
     fireEvent.click(more);
     const menu = await screen.findByTestId('op-more-menu');
-    return within(menu).queryAllByRole('menuitem').map((b) => b.textContent ?? '').filter((w) => /repeat|Stop the series/.test(w));
+    return within(menu).queryAllByRole('menuitem').map((b) => b.textContent ?? '').filter((w) => /repeat|Stop series/.test(w));
 }
 
 describe('More: Make this repeat', () => {
     const openRepeat = async () => {
         fireEvent.click(screen.getByTestId('op-more'));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Make this repeat' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Repeat' }));
         return screen.findByTestId('make-repeat');
     };
 
@@ -396,11 +396,11 @@ describe('More: Make this repeat', () => {
         expect(within(form).getByTestId('make-repeat-line')).toHaveTextContent('Every Tue 21:00 · 8 left');
         const heard = vi.fn();
         window.addEventListener(OPERATION_DETAIL_REFRESH_EVENT, heard);
-        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Make it repeat' })); });
+        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Repeat' })); });
         await waitFor(() => expect(m().makeSeries).toHaveBeenCalledWith(lantern().id, { everyWeeks: 1, occurrences: 8, timeZone: 'Europe/London' }));
         expect(heard).toHaveBeenCalled();
         window.removeEventListener(OPERATION_DETAIL_REFRESH_EVENT, heard);
-        expect(h.toast.mock.calls[0][0]).toBe('This operation repeats now');
+        expect(h.toast.mock.calls[0][0]).toBe('Repeat set');
     });
 
     it('a rhythm and a count of the viewer\'s: every 2 weeks, 6 times', async () => {
@@ -409,7 +409,7 @@ describe('More: Make this repeat', () => {
         fireEvent.change(within(form).getByLabelText('Repeats'), { target: { value: '2' } });
         fireEvent.change(within(form).getByLabelText('Times'), { target: { value: '6' } });
         expect(within(form).getByTestId('make-repeat-line')).toHaveTextContent('Every 2 weeks, Tue 21:00 · 6 left');
-        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Make it repeat' })); });
+        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Repeat' })); });
         await waitFor(() => expect(m().makeSeries).toHaveBeenCalledWith(lantern().id, { everyWeeks: 2, occurrences: 6, timeZone: 'Europe/London' }));
     });
 
@@ -418,7 +418,7 @@ describe('More: Make this repeat', () => {
         const form = await openRepeat();
         for (const times of ['1', '53', 'x']) {
             fireEvent.change(within(form).getByLabelText('Times'), { target: { value: times } });
-            await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Make it repeat' })); });
+            await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Repeat' })); });
             expect(within(form).getByTestId('make-repeat-refusal')).toHaveTextContent(SERIES_WORDS.occurrences);
         }
         expect(m().makeSeries).not.toHaveBeenCalled();
@@ -428,7 +428,7 @@ describe('More: Make this repeat', () => {
         m().makeSeries.mockRejectedValueOnce(new Error(SERIES_WORDS.already));
         await open(lantern());
         const form = await openRepeat();
-        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Make it repeat' })); });
+        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Repeat' })); });
         expect(await within(form).findByTestId('make-repeat-refusal')).toHaveTextContent(SERIES_WORDS.already);
     });
 
@@ -452,15 +452,15 @@ describe('More: Make this repeat', () => {
     it('already a series: Make this repeat is gone, Stop the series is there', async () => {
         await open(instance());
         fireEvent.click(screen.getByTestId('op-more'));
-        expect(await screen.findByRole('menuitem', { name: 'Stop the series' })).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: 'Make this repeat' })).toBeNull();
+        expect(await screen.findByRole('menuitem', { name: 'Stop series' })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'Repeat' })).toBeNull();
     });
 });
 
 describe('More: Stop the series', () => {
     const stop = async () => {
         fireEvent.click(screen.getByTestId('op-more'));
-        await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop the series' })); });
+        await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop series' })); });
     };
 
     it('asks first; backing out sends nothing', async () => {
@@ -487,7 +487,7 @@ describe('More: Stop the series', () => {
         await stop();
         await waitFor(() => expect(h.toast).toHaveBeenCalled());
         expect(onBack).not.toHaveBeenCalled();
-        expect(h.toast.mock.calls[0][0]).toBe('Not every one was removed');
+        expect(h.toast.mock.calls[0][0]).toBe("Some operations weren't removed");
         expect(h.toast.mock.calls[0][3].description).toContain('5 of 8: Nope.');
     });
 

@@ -1220,7 +1220,7 @@ export type { GuildChannelSummary, ListGuildChannelsResult };
 export const GUILD_CHANNELS_TTL_MS = 65_000;
 
 /** The words when the org's own bot settings could not be read. */
-export const BOT_SETTINGS_UNREAD_WORDS = 'MyRSI couldn\'t read this org\'s bot settings. Try again in a moment.';
+export const BOT_SETTINGS_UNREAD_WORDS = "MyRSI couldn't load this org's bot settings. Try again in a moment.";
 
 /** The org's bot token and guild id, read at most once for whoever asks within one directory and sight read (readBotSecrets: one settings row). */
 type BotSecretsOnce = () => Promise<{ botToken: string | null; guildId: string | null }>;

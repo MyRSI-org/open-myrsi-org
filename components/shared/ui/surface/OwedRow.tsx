@@ -210,7 +210,7 @@ function foldedFact(kind: OwedKind, others: number | null | undefined, grouped: 
     if (kind === 'action') {
         if (others === null) return null;
         const n = Math.max(0, Math.floor(others ?? 0));
-        return n === 0 ? null : `${(n + 1).toLocaleString('en-GB')} people can do this · nobody has yet`;
+        return n === 0 ? null : `Assigned to ${(n + 1).toLocaleString('en-GB')} people`;
     }
     if (kind === 'fyi' && grouped !== undefined && grouped > 1) return `Grouped · ${Math.floor(grouped).toLocaleString('en-GB')}`;
     return null;

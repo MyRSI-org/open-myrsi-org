@@ -8,6 +8,8 @@ import { BackedBadge, FilterBar, Pager, RowTable, Segmented, useCursorPages, use
 import { MarketSkeleton, MarketUnavailable, TraderMark } from '../shared/marketParts';
 import { expiryWords, kindWord, listingGlyph, listingTypeWord, priceWords, quantityWords } from '../shared/marketWords';
 import { useOwnOrgName } from '../shared/useOwnOrgName';
+import { usePersistentState } from '../../../../hooks/usePersistentState';
+import { compactColumns } from './compactColumns';
 import ListSomethingDialog from './ListSomethingDialog';
 import {
     BACKED_FACET_WORDS, NO_SHELF_FILTER, SHELF_SIZES, SHELF_SORT_OPTIONS, SHELF_SORT_ORDER_WORDS, isBacked, isListingType, isShelfFiltered, landShelfPage, sellerOptions,
@@ -22,7 +24,9 @@ import { LISTING_BACKED, SHELF_QUERY_MAX } from '../../../../lib/marketplace';
  * Sorted, newest or ending soon, in the view slot), the kit RowTable (What · Seller · Quantity · Price, the unit over the
  * total · Where · Backed by) and the kit Pager on the server's keyset. Every filter runs in SQL, so the counts are exact and
  * a count is drawn only where the read counted that list (shelfModel.ts). A skeleton before page 1 lands, Unavailable in
- * words with Try again when it could not be read, "none" only on a read that succeeded. A row opens its listing.
+ * words with Try again when it could not be read, "none" only on a read that succeeded. A row opens its listing. Detailed or
+ * Compact, beside Sorted, is how the same rows are drawn: Compact is one line a listing (compactColumns.tsx), remembered on
+ * this device; it is no filter, so Clear all leaves it and nothing is read again.
  */
 const SEARCH_DELAY_MS = 300;
 const SELLER_ICONS: Readonly<Record<SellerChoice, string | undefined>> = Object.freeze({
@@ -30,6 +34,11 @@ const SELLER_ICONS: Readonly<Record<SellerChoice, string | undefined>> = Object.
 });
 const countsBase = (f: ShelfFilter) => `${f.q.trim()}|${f.categoryId ?? ''}|${f.backed ?? ''}|${f.barter}`;
 const BARTER_YES = 'yes';
+
+type RowsView = 'detailed' | 'compact';
+const ROWS_VIEW_KEY = 'myrsi.marketplace.rows.v1';
+const toRowsView = (v: string): RowsView => (v === 'compact' ? 'compact' : 'detailed');
+const ROWS_VIEW_STORE = { serialize: (v: RowsView): string => v, deserialize: toRowsView };
 
 export default function ListingsPage({ creating, onCreatingDone }: { creating: boolean; onCreatingDone: () => void }) {
     const { rpcAction, orgMeta } = useData();
@@ -64,6 +73,7 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
     const categoryName = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c.name] as const)), [categories]);
     const pickable = useMemo(() => shelfCategoryOptions(categories ?? []), [categories]);
 
+    const [rowsView, setRowsView] = usePersistentState<RowsView>(ROWS_VIEW_KEY, 'detailed', ROWS_VIEW_STORE);
     const [size, setSize] = usePageSize('marketplace-listings', SHELF_SIZES);
     const queryKey = `${JSON.stringify(filter)}|${size}`;
     // The counts ride every page, read under the search, the category, the backing and barter (never the chips, the sort,
@@ -86,9 +96,10 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
     const clearAll = () => { setTyped(''); setPicked((f) => ({ ...NO_SHELF_FILTER, sort: f.sort })); };
     const open = (row: ShelfRow) => openMarketplace(null, { record: { kind: 'listing', id: row.id } });
 
-    const columns: Column<ShelfRow>[] = [
+    const compact = rowsView === 'compact';
+    const columns: Column<ShelfRow>[] = compact ? compactColumns({ ownOrgName, ending: filter.sort === 'ending' }) : [
         {
-            key: 'what', header: 'What', width: 'minmax(0,1.6fr)', phone: true, inRegion: false,
+            key: 'what', header: 'Listing', width: 'minmax(0,1.6fr)', phone: true, inRegion: false,
             render: (r) => (
                 <span className="flex min-w-0 items-center gap-[11px]">
                     <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-well">
@@ -128,21 +139,21 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
                 );
             },
         },
-        { key: 'where', header: 'Where', width: 'minmax(0,0.8fr)', hideBelow: 'xl', inRegion: false, render: (r) => <span className={r.location ? 'truncate font-mono text-[11px] text-mute' : 'text-[11.5px] text-dim'}>{r.location ?? 'Not given'}</span> },
-        { key: 'backed', header: 'Backed by', width: '108px', align: 'end', inRegion: false, render: (r) => <BackedBadge kind={r.backed} /> },
+        { key: 'where', header: 'Location', width: 'minmax(0,0.8fr)', hideBelow: 'xl', inRegion: false, render: (r) => <span className={r.location ? 'truncate font-mono text-[11px] text-mute' : 'text-[11.5px] text-dim'}>{r.location ?? 'Not set'}</span> },
+        { key: 'backed', header: 'Source', width: '108px', align: 'end', inRegion: false, render: (r) => <BackedBadge kind={r.backed} /> },
     ];
 
     return (
         <div className="flex flex-col gap-4" data-testid="marketplace-listings">
             <div className="flex flex-col gap-2">
                 <FilterBar
-                    label="Filter the listings"
+                    label="Filter listings"
                     search={{
-                        value: typed, onChange: setTyped, placeholder: 'Search titles, descriptions, commodities', label: 'Search the listings',
+                        value: typed, onChange: setTyped, placeholder: 'Title, description or commodity', label: 'Search listings',
                         maxLength: SHELF_QUERY_MAX, invalid: typedProblem !== null, describedBy: problemId,
                     }}
                     quick={{
-                        label: 'Who is selling',
+                        label: 'Seller',
                         options: sellerOptions(counts, filter).map((o) => ({ ...o, icon: SELLER_ICONS[o.key] })),
                         value: filter.seller,
                         defaultValue: 'all',
@@ -151,7 +162,7 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
                     }}
                     facets={[
                         {
-                            key: 'type', name: 'Listing', icon: 'fa-tag', value: filter.type,
+                            key: 'type', name: 'Type', icon: 'fa-tag', value: filter.type,
                             options: typeOptions(counts, filter),
                             onChange: (v: string | number | null) => setPicked((f) => ({ ...f, type: isListingType(v) ? v : null })),
                         },
@@ -161,7 +172,7 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
                             onChange: (v: string | number | null) => setPicked((f) => ({ ...f, categoryId: typeof v === 'number' ? v : null })),
                         }] : []),
                         {
-                            key: 'backed', name: 'Backed by', icon: 'fa-warehouse', value: filter.backed,
+                            key: 'backed', name: 'Source', icon: 'fa-warehouse', value: filter.backed,
                             options: LISTING_BACKED.map((b) => ({ value: b, label: BACKED_FACET_WORDS[b] })),
                             onChange: (v: string | number | null) => setPicked((f) => ({ ...f, backed: isBacked(v) ? v : null })),
                         },
@@ -173,13 +184,23 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
                     ]}
                     count={{ shown: total, noun: 'listings', nounOne: 'listing', order: SHELF_SORT_ORDER_WORDS[filter.sort], narrowedOnly: true }}
                     view={(
-                        <Segmented
-                            size="sm"
-                            label="Sort the listings"
-                            value={filter.sort}
-                            onChange={(v) => setPicked((f) => ({ ...f, sort: v === 'ending' ? 'ending' : 'newest' }))}
-                            options={SHELF_SORT_OPTIONS}
-                        />
+                        // Side by side from md; one over the other on a phone, where the two do not fit one line.
+                        <div className="flex items-center gap-2.5 max-md:flex-col max-md:items-end">
+                            <Segmented
+                                size="sm"
+                                label="Sort listings"
+                                value={filter.sort}
+                                onChange={(v) => setPicked((f) => ({ ...f, sort: v === 'ending' ? 'ending' : 'newest' }))}
+                                options={SHELF_SORT_OPTIONS}
+                            />
+                            <Segmented
+                                size="sm"
+                                label="Row density"
+                                value={rowsView}
+                                onChange={(v) => setRowsView(toRowsView(v))}
+                                options={[{ value: 'detailed', label: 'Detailed' }, { value: 'compact', label: 'Compact' }]}
+                            />
+                        </div>
                     )}
                     viewLabel="Sorted"
                     onClearAll={clearAll}
@@ -189,16 +210,16 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
 
             {failedFirst && (
                 <div className="rounded-[11px] border border-line bg-panel">
-                    <MarketUnavailable what="the listings" onRetry={pages.retry} data-testid="listings-unavailable" />
+                    <MarketUnavailable what="listings" onRetry={pages.retry} data-testid="listings-unavailable" />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={5} label="Loading the listings" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={5} label="Loading listings" /></div>
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="listings-empty">
                     <i className="fa-solid fa-store text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No listings match.' : 'Nothing is listed yet.'}
+                    {filtered ? 'No results' : 'No listings'}
                 </p>
             )}
 
@@ -206,7 +227,7 @@ export default function ListingsPage({ creating, onCreatingDone }: { creating: b
                 <section aria-labelledby="marketplace-listings-head" className="flex flex-col gap-3" data-testid="listings-list">
                     <h2 id="marketplace-listings-head" ref={headRef} tabIndex={-1} className="sr-only">{`Listings, page ${pages.page}`}</h2>
                     <div key={pages.page} className="animate-rise">
-                        <RowTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Listings" onRowClick={open} />
+                        <RowTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Listings" density={compact ? 'compact' : 'house'} onRowClick={open} />
                     </div>
                     {pages.status === 'error' && rows.length > 0 && (
                         <div className="rounded-[11px] border border-line bg-panel">

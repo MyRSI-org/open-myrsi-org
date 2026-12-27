@@ -43,7 +43,7 @@ export const ASSIGN_MAX = 200;
  */
 export function addedWords(answer: unknown, sent: number): string {
     if (typeof answer !== 'number' || !Number.isSafeInteger(answer) || answer < 0) return 'Added to the run';
-    if (answer === 0) return 'Already on the run';
+    if (answer === 0) return 'Already enrolled';
     const n = answer.toLocaleString('en-GB');
     return answer < sent ? `${n} of ${sent.toLocaleString('en-GB')} added` : `${n} added`;
 }
@@ -56,7 +56,7 @@ export const RUN_TAB_WORDS: Readonly<Record<AcademyRunTab, string>> = Object.fre
 export const isRunTab = (v: unknown): v is AcademyRunTab => (ACADEMY_RUN_TABS as readonly unknown[]).includes(v);
 /** What a tab with no run says, on a read that succeeded. */
 export const RUN_TAB_NONE: Readonly<Record<AcademyRunTab, string>> = Object.freeze({
-    upcoming: 'Nothing is scheduled.', running: 'No run is under way.', finished: 'No run has finished.', cancelled: 'No run was cancelled.',
+    upcoming: 'No upcoming runs', running: 'No runs in progress', finished: 'No finished runs', cancelled: 'No cancelled runs',
 });
 
 export interface RunsFilter { tab: AcademyRunTab; courseId: string | null }
@@ -139,7 +139,7 @@ export function runMoves(status: string): RunMove[] {
     return [];
 }
 /** The one-way door's sentence, drawn under the tape while the run is under way and in Finish's dialog. */
-export const FINISH_WORDS = 'Finishing a run is permanent. Finish it when the verdicts are in, not when the evening ends.';
+export const FINISH_WORDS = "A finished run can't be reopened. Enter all verdicts first.";
 export const CANCELLED_WORDS = ACADEMY_WORDS.RUN_CANCELLED.words;
 
 /** A run still to finish takes people, so its Switch shows; a finished or cancelled one takes nobody. */
@@ -162,9 +162,9 @@ export const mayNudge = (run: Pick<AcademyRunRecord, 'status' | 'isImplicit' | '
 
 /** A learner's answer in words: theirs, or that they have not given one. */
 export function answerWords(answer: AcademyRsvp | null): string {
-    if (answer === 'yes') return 'Yes';
-    if (answer === 'no') return "Can't make it";
-    return 'Not answered';
+    if (answer === 'yes') return 'Attending';
+    if (answer === 'no') return "Not attending";
+    return 'No response';
 }
 export const attendanceWords = (mark: AcademyAttendance | null): string => (mark === null ? 'Not marked' : ATTENDANCE_WORDS[mark]);
 
@@ -180,13 +180,13 @@ export const lessonsWords = (done: number, total: number): string =>
 const DAY = 24 * 60 * 60 * 1000;
 /** How long since a self-paced learner last ticked a lesson (people in flight, by stall): "today", "3d", "6w". */
 export function stallWords(lastActivityAt: string | null, now: number): string {
-    if (lastActivityAt === null) return 'Nothing ticked yet';
+    if (lastActivityAt === null) return 'No progress';
     const at = Date.parse(lastActivityAt);
-    if (!Number.isFinite(at)) return 'Nothing ticked yet';
+    if (!Number.isFinite(at)) return 'No progress';
     const days = Math.floor(Math.max(0, now - at) / DAY);
-    if (days === 0) return 'Ticked today';
-    if (days < 14) return `${days}d since a tick`;
-    return `${Math.floor(days / 7)}w since a tick`;
+    if (days === 0) return 'Active today';
+    if (days < 14) return `${days}d since last activity`;
+    return `${Math.floor(days / 7)}w since last activity`;
 }
 
 /** The seats card: "14 / 16" or "14" with no limit, and whether it takes people. */

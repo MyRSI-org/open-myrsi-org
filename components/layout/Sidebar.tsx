@@ -189,7 +189,7 @@ const NavRow: React.FC<{
     count?: number;
     /** The count is a floor ("3+"): a part of it could not be read. */
     countFloor?: boolean;
-    /** What the count counts, in the words a screen reader hears after it ("waiting on you"). */
+    /** What the count counts, in the words a screen reader hears after it ("pending"). */
     countWord?: string;
     /** 'risk': the count is overdue kit, drawn red; otherwise work waiting, amber. Unset: the accent (My requests). */
     countTone?: 'warn' | 'risk';
@@ -218,7 +218,7 @@ const NavRow: React.FC<{
         {!rail && <span className="truncate" {...CHROME_WORDS_MARK}>{item.label}</span>}
         {!rail && typeof count === 'number' && count > 0 && (
             <>
-                {/* A count with words is read "Logistics 3 waiting on you" (the Client's My requests row reads as it always has).
+                {/* A count with words is read "Logistics 3 pending" (the Client's My requests row reads as it always has).
                     It is the viewer's own (their overdue kit, their requests): a report's picture draws it as a shape. */}
                 {countWord && ' '}
                 <MonoLabel tone={countTone ?? 'accent'} size={countTone ? 'sm' : 'xs'} weight={countTone ? 'semibold' : undefined} className="ml-auto shrink-0 tabular-nums" data-testid={`nav-count-${item.view}`} {...SHAPES_MARK}>
@@ -482,7 +482,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 ? {
                     count: logisticsCount.n,
                     countFloor: logisticsCount.floor,
-                    countWord: logisticsCount.overdueOnly ? 'overdue' : 'waiting on you',
+                    countWord: logisticsCount.overdueOnly ? 'overdue' : 'pending',
                     countTone: logisticsCount.overdueOnly ? 'risk' : 'warn',
                     countTitle: logisticsTotalWords(logisticsCount),
                 }
@@ -676,19 +676,19 @@ const Sidebar: React.FC<SidebarProps> = ({
                         {drifted ? (
                             <div className="space-y-2">
                                 <p role="status" className={cx('text-xs text-ink-2 leading-snug', rail && 'sr-only')}>
-                                    A newer build is running on the server
+                                    New version available
                                 </p>
                                 <ActionButton
                                     variant="primary"
                                     size="sm"
                                     className={cx('w-full', rail && 'px-0')}
                                     icon={<i className="fa-solid fa-rotate-right fa-fw" aria-hidden="true"></i>}
-                                    aria-label="New build · reload"
-                                    title={rail ? undefined : 'New build · reload'}
-                                    {...(rail ? tipFor('New build · reload') : undefined)}
+                                    aria-label="New version · Reload"
+                                    title={rail ? undefined : 'New version · Reload'}
+                                    {...(rail ? tipFor('New version · Reload') : undefined)}
                                     onClick={() => window.location.reload()}
                                 >
-                                    {rail ? undefined : 'New build · reload'}
+                                    {rail ? undefined : 'New version · Reload'}
                                 </ActionButton>
                             </div>
                         ) : (
@@ -697,7 +697,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                                     type="button"
                                     onClick={() => handleNavClick('changelog')}
                                     className="block w-full text-left hover:text-ink transition-colors"
-                                    title="What changed in this build"
+                                    title="Changelog"
                                 >
                                     <MonoLabel tone="faint">{APP_VERSION_LABEL}</MonoLabel>
                                 </button>

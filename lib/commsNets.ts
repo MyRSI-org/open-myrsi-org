@@ -186,9 +186,9 @@ export const SCOPE_WORDS: Readonly<Record<CommsNetScope, string>> = {
 export const PRESET_WORDS: Readonly<Record<CommsAccessPreset, string>> = {
     everyone: 'Everyone',
     on_duty: 'On duty',
-    unit: 'A unit',
-    permission: 'A permission',
-    role: 'Named roles',
+    unit: 'Unit',
+    permission: 'Permission',
+    role: 'Roles',
 };
 
 /**
@@ -200,14 +200,14 @@ function floorWordsElsewhere(carrier: Exclude<CommsCarrier, 'livekit'>): string 
     switch (carrier) {
         case 'discord_voice':
         case 'discord_text':
-            return 'Discord decides who can join, by the channel\'s own permissions, not MyRSI.';
+            return "Access is set by the Discord channel's permissions.";
         case 'in_game':
-            return 'Anyone in the game on this frequency can hear it. MyRSI doesn\'t control who tunes in.';
+            return 'Open to anyone on this frequency in game.';
         case 'external':
         case 'other':
-            return 'Whoever runs it decides who can join, not MyRSI.';
+            return 'Access is set by the external service.';
         default:
-            return `${CARRIER_WORDS[carrier]} decides who can join this net, not MyRSI.`;
+            return `Access is set by ${CARRIER_WORDS[carrier]}.`;
     }
 }
 
@@ -217,13 +217,13 @@ export function floorWords(scope: CommsNetScope, carrier: CommsCarrier = 'liveki
     if (carrier !== 'livekit') return floorWordsElsewhere(carrier);
     switch (scope) {
         case 'standing':
-            return 'Anyone with a staff permission can join. Clients can\'t.';
+            return 'Open to staff. Clients excluded.';
         case 'unit':
-            return 'Members of this unit can join, and anyone who manages comms.';
+            return 'Open to this unit and comms managers.';
         case 'request':
-            return 'The client and the crew on this request can join while it\'s open, and anyone who manages comms.';
+            return 'Open to the client, the crew and comms managers while the request is open.';
         case 'operation':
-            return 'Anyone who can see this operation can join while it\'s active. Clients can\'t.';
+            return "Open to anyone who can see this operation while it's active. Clients excluded.";
     }
 }
 

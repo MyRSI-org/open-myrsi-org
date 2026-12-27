@@ -267,9 +267,9 @@ export default function IssueKitModal({
                 const stopped = refusalBody(err)?.inventoryId;
                 if (typeof stopped === 'number') setStoppedOn(stopped);
                 const why = lost
-                    ? `No answer came back for ${m.name}. Press Issue again to finish; nothing is issued twice.`
+                    ? `No response for ${m.name}. Press Issue again. Nothing is issued twice.`
                     : earlier
-                        ? `${m.name} already has the kit as it was before the change, from the earlier press. Nothing more was issued to them.`
+                        ? `${m.name} was already issued the previous version of this kit. Nothing more was issued.`
                         : `Nothing was issued to ${m.name}. ${refusalWords(err, 'Their kit was rolled back.')}`;
                 // Who now holds kit from this dialog: this run's issues, then the member whose earlier press went.
                 const holders: Array<{ id: number; lines: typeof payload; operationId: string }> = targets.slice(0, sent).map((t) => ({ id: t.id, lines: payload, operationId }));
@@ -299,7 +299,7 @@ export default function IssueKitModal({
                 if (holders.length > 0 || lost) onIssuedSome?.();
                 if (sent === 0) {
                     setRefusal(lost
-                        ? (targets.length > 1 ? why : 'No answer came back. Press Issue again to finish; nothing is issued twice.')
+                        ? (targets.length > 1 ? why : 'No response. Press Issue again. Nothing is issued twice.')
                         : targets.length > 1
                             ? `None of ${grouped(targets.length)} issued. ${why}`
                             : earlier ? why : `Nothing was issued. ${refusalWords(err, 'The whole kit was rolled back.')}`);
@@ -321,7 +321,7 @@ export default function IssueKitModal({
     };
 
     const kitWords =
-        lines.length === 0 ? 'Nothing in the kit yet.' :
+        lines.length === 0 ? 'No items.' :
         lines.length === 1 ? `1 item · ${totalItems}× ${picked.length > 1 ? 'each' : 'total'}` :
         `${lines.length} items · ${totalItems}× ${picked.length > 1 ? 'each' : 'total'}`;
     const titleSubtitle = picked.length > 1 ? `${kitWords} · ${grouped(picked.length)} members` : kitWords;
@@ -366,7 +366,7 @@ export default function IssueKitModal({
                     <Field label={picked.length > 1 ? `Issue to · ${grouped(picked.length)}` : 'Issue to'} control={false}>
                         <div className="flex flex-col gap-1.5">
                             {picked.length > 0 && (
-                                <ul className="flex flex-wrap gap-1.5" aria-label="Issuing to" data-testid="issue-kit-picked">
+                                <ul className="flex flex-wrap gap-1.5" aria-label="Recipients" data-testid="issue-kit-picked">
                                     {picked.map((m) => (
                                         <li key={m.id} className="flex min-w-0 max-w-full items-center gap-1 rounded-full border border-line bg-well py-0.5 pl-2.5 pr-0.5">
                                             <MemberChip userId={m.id} person={{ id: m.id, name: m.name, avatarUrl: m.avatarUrl, callsign: m.rsiHandle ?? null }} density="inline" link="none" className="min-w-0" />
@@ -376,7 +376,7 @@ export default function IssueKitModal({
                                                 onClick={() => unpick(m.id)}
                                                 disabled={submitting}
                                                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim hover:bg-ghost hover:text-risk max-md:size-11"
-                                                aria-label={`Take ${m.name} off the list`}
+                                                aria-label={`Remove ${m.name}`}
                                             >
                                                 <i className="fa-solid fa-xmark" aria-hidden="true" />
                                             </button>
@@ -388,12 +388,12 @@ export default function IssueKitModal({
                                 ref={searchRef}
                                 value={memberSearch}
                                 onChange={(e) => setMemberSearch(e.target.value)}
-                                placeholder={picked.length > 0 ? 'Add another member' : 'Search members'}
+                                placeholder={picked.length > 0 ? 'Add member' : 'Search members'}
                                 aria-label="Search members"
                                 disabled={submitting}
                             />
                             <ul className="max-h-44 overflow-y-auto overscroll-contain rounded-lg border border-line" aria-label="Members">
-                                {noRoster ? <li className="px-3 py-2"><MemberPickEmpty testId="issue-unread" /></li> : filteredMembers.length === 0 && <li className="px-3 py-2 text-[12.5px] text-mute">No matches.</li>}
+                                {noRoster ? <li className="px-3 py-2"><MemberPickEmpty testId="issue-unread" /></li> : filteredMembers.length === 0 && <li className="px-3 py-2 text-[12.5px] text-mute">No results</li>}
                                 {filteredMembers.map((u) => (
                                     <li key={u.id} className="border-b border-line-2 last:border-b-0">
                                         <button
@@ -414,14 +414,14 @@ export default function IssueKitModal({
 
                 {asksOperations && (
                     operations.state.status === 'unavailable' ? (
-                        <Field label="For an operation" control={false}>
+                        <Field label="Operation" control={false}>
                             <p role="status" className="flex flex-wrap items-center gap-2 text-[12.5px] text-mute" data-testid="issue-kit-op-unavailable">
-                                Couldn't read the operations. The kit can still be issued without one.
+                                Couldn't load operations. Kit can be issued without one.
                                 <ActionButton size="sm" variant="link" onClick={operations.reload}>Try again</ActionButton>
                             </p>
                         </Field>
                     ) : (
-                        <Field label="For an operation">
+                        <Field label="Operation">
                             <Select
                                 value={operationId}
                                 onChange={(e) => setOperationId(e.target.value)}
@@ -466,8 +466,8 @@ export default function IssueKitModal({
                                                 {inv && ` · ${grouped(inv.quantityOnHand)} on hand`}
                                                 {sold > 0 && ` · ${grouped(sold)} held for a buyer`}
                                                 {inv && each > 1 && Number.isFinite(qty) && qty > 0 && ` · ${grouped(qty * each)} for ${grouped(each)} members`}
-                                                {overStock && <span className="text-risk"> · {free > 0 ? `only ${grouped(free)} can go` : 'none can go'}</span>}
-                                                {stopped && !overStock && <span className="text-risk"> · stopped the kit</span>}
+                                                {overStock && <span className="text-risk"> · {free > 0 ? `only ${grouped(free)} available` : 'none available'}</span>}
+                                                {stopped && !overStock && <span className="text-risk"> · blocked the issue</span>}
                                             </div>
                                         </div>
                                         <TextInput
@@ -500,26 +500,26 @@ export default function IssueKitModal({
                             <TextInput
                                 value={pickerSearch}
                                 onChange={(e) => setPickerSearch(e.target.value)}
-                                placeholder={lines.length === 0 ? 'Search items to add' : 'Add another item'}
-                                aria-label="Search the stock"
+                                placeholder={lines.length === 0 ? 'Search items to add' : 'Add item'}
+                                aria-label="Search stock"
                             />
                             <ul className="max-h-44 overflow-y-auto overscroll-contain" aria-label="Stock">
                                 {pickerLoading && availableForPicker.length === 0 && (
-                                    <li><SkeletonRows rows={3} bar="h-10 rounded-md" label="Searching the stock" delay={SKELETON_DELAY_MS} className="px-2 py-2" /></li>
+                                    <li><SkeletonRows rows={3} bar="h-10 rounded-md" label="Searching stock" delay={SKELETON_DELAY_MS} className="px-2 py-2" /></li>
                                 )}
                                 {!pickerLoading && pickerFailed && (
                                     <li className="flex items-center gap-2 px-2 py-2 text-[12.5px] text-warn" data-testid="kit-stock-unread">
-                                        <span className="flex-1 min-w-0">Couldn&apos;t read the stock.</span>
+                                        <span className="flex-1 min-w-0">Couldn&apos;t load stock</span>
                                         <ActionButton variant="link" size="sm" onClick={() => setPickerRetry((n) => n + 1)}>Try again</ActionButton>
                                     </li>
                                 )}
                                 {!pickerLoading && !pickerFailed && availableForPicker.length === 0 && (
                                     <li className="px-2 py-2 text-[12.5px] text-mute">
                                         {pickerSearch
-                                            ? 'No matches.'
+                                            ? 'No results'
                                             : lines.length > 0
-                                                ? 'No more items available.'
-                                                : 'No inventory matches. Type to search.'}
+                                                ? 'No more items available'
+                                                : 'No kit available'}
                                     </li>
                                 )}
                                 {availableForPicker.map((it) => (
@@ -582,7 +582,7 @@ function UnequippedOffer({ state, toAdd, busy, onRetry, onAdd }: {
     if (state.status === 'unavailable') {
         return (
             <p role="status" className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-mute" data-testid="issue-kit-unequipped-unread">
-                Couldn&apos;t read who is still unequipped.
+                Couldn&apos;t load kit coverage.
                 <ActionButton size="sm" variant="link" onClick={onRetry}>Try again</ActionButton>
             </p>
         );

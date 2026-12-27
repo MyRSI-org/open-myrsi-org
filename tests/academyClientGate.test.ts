@@ -230,9 +230,9 @@ describe('the dispatcher refuses a Client the entire academy namespace', () => {
 // ---------------------------------------------------------------------------
 // 3. The db layer: who may be enrolled fails CLOSED
 // ---------------------------------------------------------------------------
-// assertEnrollableStudents (lib/db/academy.ts) refuses a Client by the system Client ROLE ID. Both now refuse in words
-// (503 "Couldn't check who can be enrolled."), on both roads onto a roster (assign, and approving an ask), before a
-// seat is claimed or anyone told.
+// assertEnrollableStudents (lib/db/academy.ts) refuses a Client by the system Client ROLE ID. Both now refuse in words (503
+// "Couldn't check enrolment eligibility. Try again."), on both roads onto a roster (assign, and approving an ask), before a seat
+// is claimed or anyone told.
 const academyWorld = await import('./fixtures/academyWorld');
 const academyDb = await import('../lib/db/academy');
 const { RenderableDenial, SecurityDenial } = await import('../lib/errors');
@@ -247,7 +247,7 @@ describe('the db layer refuses an enrolment it cannot check', () => {
         expect(err).toBeInstanceOf(RenderableDenial);
         const d = err as InstanceType<typeof RenderableDenial>;
         expect({ code: d.clientCode, status: d.httpStatus, words: d.message })
-            .toEqual({ code: 'ENROL_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check who can be enrolled." });
+            .toEqual({ code: 'ENROL_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check enrolment eligibility. Try again." });
     }
 
     it('assign_students: the Client role unplaceable refuses (503), nobody enrolled, nobody told', async () => {
@@ -308,7 +308,9 @@ describe('the read/write halves cannot drift apart', () => {
     const SUBSET_NAMESPACE: Record<string, string> = {
         places: 'org:places:',
         // Partners, and what they share with us.
-        link_partners: 'alliance:', link_partner_shares: 'alliance:', link_operations: 'alliance:', link_operation: 'alliance:',
+        link_partners: 'alliance:', link_partner_shares: 'alliance:', link_partner_talk: 'alliance:', link_operations: 'alliance:', link_operation: 'alliance:',
+        // Self-hosted allies' operations: answered by operation:answer_outside and respond_outside.
+        outside_operations: 'operation:', outside_operation_detail: 'operation:',
         // v16 Events EA: the tab and the page; the writes are event:post, update, cancel and answer.
         events: 'event:',
         event_detail: 'event:',

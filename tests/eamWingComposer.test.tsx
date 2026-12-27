@@ -103,7 +103,7 @@ const open = async (props: Partial<React.ComponentProps<typeof EamComposer>> = {
 };
 const field = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
-const reach = () => screen.getByRole('group', { name: /This will reach/ });
+const reach = () => screen.getByRole('group', { name: /Recipients/ });
 const tiles = () => Array.from(reach().querySelectorAll('dt')).map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
 const wingButton = () => screen.queryByRole('button', { name: /^Just my wing/ });
 const press = async (name: RegExp | string) => {
@@ -136,8 +136,8 @@ describe('narrowing', () => {
         expect(screen.getByRole('button', { name: 'Back to everyone (41)' })).toBeInTheDocument();
         // No Discord tile for a wing: nothing is posted there.
         expect(tiles()).toEqual(['Push device 6', 'On a LiveKit net 3']);
-        expect(reach()).toHaveTextContent("2 have no push device and aren't on a net. They'll see it when they open the app.");
-        expect(reach()).toHaveTextContent('Not posted to Discord: this goes to one wing.');
+        expect(reach()).toHaveTextContent("2 have no push device and aren't on a net. Visible when they open the app.");
+        expect(reach()).toHaveTextContent('Not posted to Discord: wing messages stay in the app.');
         expect(reach()).not.toHaveTextContent('Every member who gets emergency messages');
         // No ping for a wing.
         expect(screen.queryByLabelText('Ping')).toBeNull();
@@ -218,8 +218,8 @@ describe('a wing that could not be counted', () => {
         await open();
         expect(wingButton()).toHaveTextContent(/^Just my wing$/);
         await press('Just my wing');
-        expect(screen.getByText("Couldn't count who this reaches.")).toBeInTheDocument();
-        expect(screen.getByText('Not posted to Discord: this goes to one wing.')).toBeInTheDocument();
+        expect(screen.getByText("Couldn't count recipients.")).toBeInTheDocument();
+        expect(screen.getByText('Not posted to Discord: wing messages stay in the app.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Back to everyone (41)' })).toBeInTheDocument();
         type('Regroup on me.');
         await press(/^Send$/);
@@ -235,8 +235,8 @@ describe('a re-read that stops offering the chosen wing', () => {
     };
 
     it.each([
-        ['the sender left their unit', null, "You're no longer in a unit, so there's no wing to send to."],
-        ['nobody else is in it now', wingOf({ recipients: 0 }), 'Nobody else in your wing gets emergency messages now.'],
+        ['the sender left their unit', null, "You're no longer in a unit, so you have no wing to message."],
+        ['nobody else is in it now', wingOf({ recipients: 0 }), 'No one else in your wing can receive emergency messages.'],
     ] as const)('%s: says so, offers no Send, and never sends to everyone; Back to everyone widens it', async (_case, gone, words) => {
         await open();
         type('Regroup on me.');
@@ -245,7 +245,7 @@ describe('a re-read that stops offering the chosen wing', () => {
         await recount();
         expect(screen.getByText(words)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
-        expect(screen.queryByText('Every member who gets emergency messages')).toBeNull();
+        expect(screen.queryByText('All members with emergency messages')).toBeNull();
         expect(server.sends()).toEqual([]);
         await press('Back to everyone (41)');
         await press('Send to 41');
@@ -260,7 +260,7 @@ describe('a re-read that stops offering the chosen wing', () => {
         await press('Just my wing (9)');
         server.reach = reachOf({ wing: wingOf({ recipients: 0, live: { eamId: uuid(6), sentAt: iso(sentAt), sender: { id: 7, name: 'Kael Drexler' }, headline: 'Regroup.', recipients: 9 } }) });
         await recount();
-        expect(screen.queryByText('Nobody else in your wing gets emergency messages now.')).toBeNull();
+        expect(screen.queryByText('No one else in your wing can receive emergency messages.')).toBeNull();
         expect(reach()).toHaveTextContent(`Updates the ${hhmm(sentAt)} message. No new push.`);
         await press('Send to 9');
         expect(server.sends()).toHaveLength(1);
@@ -360,7 +360,7 @@ describe('the words and the landing guard', () => {
     });
 
     it('a wing message\'s delivery says it was not posted to Discord, in place of the Discord line', () => {
-        expect(transportLines({ discord: 'not_set', reach: { kind: 'wing', unitName: 'Alpha' } }, [], true)).toEqual(['Not posted to Discord: this went to one wing.']);
+        expect(transportLines({ discord: 'not_set', reach: { kind: 'wing', unitName: 'Alpha' } }, [], true)).toEqual(['Not posted to Discord: wing messages stay in the app.']);
         expect(transportLines({ discord: 'not_set', reach: { kind: 'org' } }, [], true)).toEqual(["Discord isn't set up."]);
     });
 

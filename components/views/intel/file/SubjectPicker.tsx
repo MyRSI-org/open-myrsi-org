@@ -128,7 +128,7 @@ export default function SubjectPicker({ value, onChange, readsIndex, label = 'RS
     }
     return (
         <div className="flex flex-col gap-2">
-            <Field label={label} hint={readsIndex ? 'Type a few letters to find them on file.' : undefined}>
+            <Field label={label} hint={readsIndex ? 'Search by handle or org name.' : undefined}>
                 <TextInput value={value.handle} onChange={(e) => onChange({ ...value, handle: e.target.value })} maxLength={INTEL_HANDLE_MAX} autoComplete="off" data-testid={`${testId}-handle`} />
             </Field>
             {Array.isArray(matches) && matches.length > 0 && (
@@ -143,13 +143,13 @@ export default function SubjectPicker({ value, onChange, readsIndex, label = 'RS
                     ))}
                 </ul>
             )}
-            {moreMatch && <p className="text-[12px] text-mute" data-testid={`${testId}-more`}>Not every match is shown. Type more to narrow them.</p>}
-            {Array.isArray(matches) && matches.length === 0 && !typed && <p className="text-[12px] text-mute" role="status">Nobody on file you can read goes by that.</p>}
-            {matches === 'failed' && <p className="text-[12px] text-mute" role="status">{typed ? "Couldn't search the file. You can still use the name as typed." : "Couldn't search the file."}</p>}
+            {moreMatch && <p className="text-[12px] text-mute" data-testid={`${testId}-more`}>More matches exist. Refine your search.</p>}
+            {Array.isArray(matches) && matches.length === 0 && !typed && <p className="text-[12px] text-mute" role="status">No match available to you</p>}
+            {matches === 'failed' && <p className="text-[12px] text-mute" role="status">{typed ? "Couldn't search. You can still use the name as typed." : "Couldn't search."}</p>}
             {typed && (
                 <ChoiceCard
                     name={`${baseId}-kind`}
-                    legend="Is it a person or an org?"
+                    legend="Type"
                     legendStyle="label"
                     variant="chip"
                     options={[{ value: 'person', title: 'Person', icon: 'fa-user' }, { value: 'org', title: 'Org', icon: 'fa-building' }]}

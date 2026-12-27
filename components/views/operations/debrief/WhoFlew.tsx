@@ -89,7 +89,7 @@ export default function WhoFlew({ operation, abilities, onAll, onClose, returnin
             <>
                 {counted && (
                     <MonoLabel size="xs" tone="faint" className="tabular-nums">
-                        {rows.length !== flew ? `${grouped(rows.length)} · ${grouped(flew)} took a seat` : `${grouped(flew)} took a seat`}
+                        {rows.length !== flew ? `${grouped(rows.length)} · ${grouped(flew)} seated` : `${grouped(flew)} seated`}
                     </MonoLabel>
                 )}
                 {close}
@@ -99,7 +99,7 @@ export default function WhoFlew({ operation, abilities, onAll, onClose, returnin
 
     return (
         <DebriefPanel
-            title="Who flew"
+            title="Attendance"
             dense={glance}
             id={PANEL_ID}
             tabIndex={glance ? undefined : -1}
@@ -196,7 +196,7 @@ function WhoFlewAll({ spaced, ...list }: ListProps) {
     );
     // A choice is offered while the list holds any (not only under the search), so typing never takes the row away.
     const quick = [
-        { key: 'all', label: 'Everyone', count: searched.length },
+        { key: 'all', label: 'All', count: searched.length },
         ...(rows.some((r) => r.kind === 'never') || show === 'never' ? [{ key: 'never', label: DEBRIEF_COPY.noSeat, count: never }] : []),
         ...(rows.some((r) => r.late) || show === 'late' ? [{ key: 'late', label: 'Joined late', count: late }] : []),
     ];
@@ -215,16 +215,16 @@ function WhoFlewAll({ spaced, ...list }: ListProps) {
         <>
             {bar && (
                 <FilterBar
-                    label="Filter who flew"
+                    label="Filter attendance"
                     className={spaced ? 'mt-3 mb-3' : 'mb-3'}
-                    search={rows.length > OPS_SEARCH_AT || term !== '' ? { value: term, onChange: setTerm, placeholder: 'Name', label: 'Find who flew' } : undefined}
+                    search={rows.length > OPS_SEARCH_AT || term !== '' ? { value: term, onChange: setTerm, placeholder: 'Name', label: 'Search attendance' } : undefined}
                     quick={quick.length > 1 ? { label: 'Show', options: quick, value: show, onChange: (k) => setShow(k as WhoFlewShow), defaultValue: 'all' } : undefined}
                     count={{ shown: shown.length, total: rows.length, noun: 'members', nounOne: 'member', narrowedOnly: true }}
                     onClearAll={clearAll}
                 />
             )}
             {rows.length > 0 && shown.length === 0 && (
-                <p className="text-[12.5px] text-dim" data-testid="who-flew-no-match">Nobody matches.</p>
+                <p className="text-[12.5px] text-dim" data-testid="who-flew-no-match">No results</p>
             )}
             {paged.rows.length > 0 && (
                 <WhoFlewList key={paged.page} {...list} rows={paged.rows} className={cx('motion-safe:animate-rise', spaced && !bar && 'mt-3')} />
@@ -240,7 +240,7 @@ function WhoFlewAll({ spaced, ...list }: ListProps) {
                     size={pageSize}
                     onSize={setPageSize}
                     focusRef={headRef}
-                    label="Who flew pages"
+                    label="Attendance pages"
                     className="-mx-[21px] -mb-[19px] mt-[14px]"
                 />
             )}
@@ -402,7 +402,7 @@ function AttendanceMenu({ name, writer, quiet }: { name: string; writer: MarkWri
             onOpenChange={setOpen}
             className="w-40"
             trigger={(t) => (quiet ? (
-                <button type="button" {...t} aria-label={`More marks for ${name}`} title="More marks" className={glyph}>
+                <button type="button" {...t} aria-label={`More options for ${name}`} title="More options" className={glyph}>
                     <i className="fa-solid fa-ellipsis text-[11px]" aria-hidden="true" />
                 </button>
             ) : shown ? (

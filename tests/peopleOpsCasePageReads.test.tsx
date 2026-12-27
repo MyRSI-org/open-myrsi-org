@@ -3,10 +3,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, waitFor, screen, act } from '@testing-library/react';
 
 // =============================================================================
-// The case file's first load: People Ops' shell read Needs you (and its officer count) while a case was the page, and again
-// on every case event, though the case page draws neither. Now, while a case is the page, the shell reads neither; leaving
-// the case for Needs you reads it again. The hr bundle stays (once per mount): the case file draws from it (an
-// application's row for Schedule, the interview protocols' names).
+// The case file's first load: People Ops' shell read Action required (and its officer count) while a case was the page, and again
+// on every case event, though the case page draws neither. Now, while a case is the page, the shell reads neither; leaving the
+// case for Action required reads it again. The hr bundle stays (once per mount): the case file draws from it (an application's
+// row for Schedule, the interview protocols' names).
 // =============================================================================
 
 const CASE = '00000000-0000-4000-8000-000000000601';
@@ -78,8 +78,8 @@ beforeEach(() => {
 });
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-describe('a case open as the page reads nothing for Needs you', () => {
-    it('opening a case from Needs you reads neither Needs you nor the hr bundle again; going back to Needs you reads it', async () => {
+describe('a case open as the page reads nothing for Action required', () => {
+    it('opening a case from Action required reads neither Action required nor the hr bundle again; going back to Action required reads it', async () => {
         const { rerender } = render(<PeopleOpsView />);
         await waitFor(() => expect(h.needsReads).toBe(1));
         await waitFor(() => expect(h.officerReads).toBe(1));
@@ -94,12 +94,12 @@ describe('a case open as the page reads nothing for Needs you', () => {
         expect(h.officerReads).toBe(1);
         expect(h.hrReads).toBe(1);
 
-        // A case event while the case is the page: Needs you is not read for it.
+        // A case event while the case is the page: Action required is not read for it.
         act(() => { window.dispatchEvent(new Event(PEOPLE_OPS_UPDATE_EVENT)); });
         await settle();
         expect(h.needsReads).toBe(1);
 
-        // Back to Needs you: read again (and its officer count), drawn.
+        // Back to Action required: read again (and its officer count), drawn.
         h.nav = { peopleOpsPage: 'needs-you', peopleOpsCase: null };
         rerender(<PeopleOpsView />);
         await waitFor(() => expect(h.needsReads).toBe(2));
@@ -107,12 +107,12 @@ describe('a case open as the page reads nothing for Needs you', () => {
         expect(screen.queryByTestId('case-page-stub')).toBeNull();
         expect(h.hrReads).toBe(1);
 
-        // On Needs you, a case event still reads it.
+        // On Action required, a case event still reads it.
         act(() => { window.dispatchEvent(new Event(PEOPLE_OPS_UPDATE_EVENT)); });
         await waitFor(() => expect(h.needsReads).toBe(3));
     });
 
-    it('a case reached by its address alone: Needs you and its officer count are not read; the hr bundle the case file draws from is', async () => {
+    it('a case reached by its address alone: Action required and its officer count are not read; the hr bundle the case file draws from is', async () => {
         h.nav = { peopleOpsPage: null, peopleOpsCase: CASE };
         const { rerender } = render(<PeopleOpsView />);
         expect(await screen.findByTestId('case-page-stub')).toHaveTextContent(CASE);
@@ -121,7 +121,7 @@ describe('a case open as the page reads nothing for Needs you', () => {
         expect(h.officerReads).toBe(0);
         expect(h.hrReads).toBe(1);
 
-        // Leaving it for Needs you reads it there.
+        // Leaving it for Action required reads it there.
         h.nav = { peopleOpsPage: 'needs-you', peopleOpsCase: null };
         rerender(<PeopleOpsView />);
         await waitFor(() => expect(h.needsReads).toBe(1));

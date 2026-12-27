@@ -132,7 +132,7 @@ describe('fetchDataSubset("places")', () => {
         expect(api.calls.at(-1)?.includeArchived).toBe(false);
     });
 
-    it('asks for usage only after an explicit withUsage: true, keeps it for the realtime refetch, and stops on false', async () => {
+    it('requests for usage only after an explicit withUsage: true, keeps it for the realtime refetch, and stops on false', async () => {
         const { fetchDataSubset, refreshPlaces } = boot();
         await act(async () => { void refreshPlaces({ includeArchived: true }); });
         expect(api.calls.map(c => c.withUsage)).toEqual([false]);

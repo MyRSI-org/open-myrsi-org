@@ -22,18 +22,18 @@ export default function RecordPhase({ record, staff }: { record: WorkspaceRecord
         <div className="flex flex-col gap-4" data-testid="record-phase">
             {counts.state === 'ok' ? (
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="record-counts">
-                    <FigureCard label="In flight" count={counts.data.inFlight} />
+                    <FigureCard label="Enrolled" count={counts.data.inFlight} />
                     <FigureCard label="Completed" count={counts.data.completed} tone={counts.data.completed > 0 ? 'ok' : 'neutral'} />
                     {awards && <FigureCard label="Not awarded" count={counts.data.notAwarded} tone={counts.data.notAwarded > 0 ? 'warn' : 'neutral'} />}
                     <FigureCard label="Withdrawn" count={counts.data.withdrawn} />
                 </div>
             ) : (
-                <div className="rounded-[11px] border border-line bg-panel"><AcademyUnavailable what="who passed" data-testid="record-counts-unavailable" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><AcademyUnavailable what="completions" data-testid="record-counts-unavailable" /></div>
             )}
             {record.delivery !== 'self_paced' && (
                 <AcademyCard title="Past runs" icon="fa-folder-open" data-testid="past-runs">
                     {past.length === 0
-                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="past-runs-none">No run has finished.</p>
+                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="past-runs-none">No finished runs</p>
                         : (
                             <ul className="divide-y divide-line-2">
                                 {past.map((r) => (
@@ -52,7 +52,7 @@ export default function RecordPhase({ record, staff }: { record: WorkspaceRecord
                     {staff.runs.meta.saturated && (
                         <p className="border-t border-line-2 px-4 py-3 text-[12px] text-mute">
                             {`The newest ${staff.runs.meta.cap.toLocaleString('en-GB')} runs. `}
-                            <ActionButton variant="link" size="sm" onClick={() => openAcademy('runs')}>Every run is on Runs</ActionButton>
+                            <ActionButton variant="link" size="sm" onClick={() => openAcademy('runs')}>View all runs</ActionButton>
                         </p>
                     )}
                 </AcademyCard>

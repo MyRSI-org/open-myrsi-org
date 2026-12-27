@@ -136,23 +136,23 @@ export default function CommandBar({ operation, abilities, wall, close, panel, o
                     </span>
                 )}
                 {statusPicker}
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Command acts">
-                <ActionButton size="sm" icon={<i className="fa-solid fa-bullhorn" />} onClick={() => setDialog('order')} data-testid="command-order">Issue an order</ActionButton>
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Command actions">
+                <ActionButton size="sm" icon={<i className="fa-solid fa-bullhorn" />} onClick={() => setDialog('order')} data-testid="command-order">Issue order</ActionButton>
                 <ActionButton variant="danger" size="sm" icon={<i className="fa-solid fa-tower-broadcast" />} onClick={() => setDialog('broadcast')}>Broadcast</ActionButton>
                 {canEam && (
                     <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-triangle-exclamation" />} onClick={() => setDialog('eam')} data-testid="wall-eam">Emergency message</ActionButton>
                 )}
                 <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-chair" />} aria-expanded={panel === 'seat'}
-                    onClick={() => onPanel(panel === 'seat' ? null : 'seat')} data-testid="wall-seat">Seat someone</ActionButton>
+                    onClick={() => onPanel(panel === 'seat' ? null : 'seat')} data-testid="wall-seat">Assign seat</ActionButton>
                 {wall.targets.length > 0 && (
                     <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-bell" />} onClick={() => setDialog('nudge-all')} data-testid="nudge-all">
-                        Nudge {wall.targets.length} not ready
+                        Remind {wall.targets.length} not ready
                     </ActionButton>
                 )}
                 {operation.tracksUec && (
                     <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-coins" />} aria-expanded={panel === 'ledger'}
                         onClick={() => onPanel(panel === 'ledger' ? null : 'ledger')} data-testid="command-ledger" data-op-home="ledger">
-                        {panel === 'ledger' ? 'Close the ledger' : 'Open the ledger'}
+                        {panel === 'ledger' ? 'Close ledger' : 'View ledger'}
                     </ActionButton>
                 )}
                 </div>
@@ -180,7 +180,7 @@ function OrderDialog({ operationId, onClose, onIssued }: { operationId: string; 
     const [error, setError] = useState<string | null>(null);
     const issue = async () => {
         const body = text.trim();
-        if (!body) { setError('Write the order.'); return; }
+        if (!body) { setError('Enter an order.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -198,21 +198,21 @@ function OrderDialog({ operationId, onClose, onIssued }: { operationId: string; 
         <Modal
             open
             onClose={onClose}
-            title="Issue an order"
-            consequence="Everyone on the operation reads it in the ops log."
+            title="Issue order"
+            consequence="Shown to everyone in the ops log."
             onSubmit={() => { void issue(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton type="submit" icon={<i className="fa-solid fa-bullhorn" />} loading={busy}>Issue the order</ActionButton>
+                    <ActionButton type="submit" icon={<i className="fa-solid fa-bullhorn" />} loading={busy}>Issue order</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-4" data-testid="issue-order">
-                <Field label="The order" error={error} hint={`${text.length} of ${OPERATION_TEXT_LIMITS.order}`}>
+                <Field label="Order" error={error} hint={`${text.length} of ${OPERATION_TEXT_LIMITS.order}`}>
                     <TextArea value={text} onChange={(e) => { setText(e.target.value); setError(null); }} maxLength={OPERATION_TEXT_LIMITS.order} rows={3} className="min-h-[72px]" autoFocus />
                 </Field>
-                <Field label="Under">
+                <Field label="Section">
                     <Select value={section} onChange={(e) => setSection(e.target.value as OperationOrderSection)}>
                         {ORDER_SECTIONS.map((s) => <option key={s} value={s}>{ORDER_SECTION_WORDS[s]}</option>)}
                     </Select>

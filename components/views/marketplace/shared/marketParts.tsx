@@ -53,7 +53,7 @@ export function TraderMark({ face, ownOrgName, link = 'record', className }: { f
         case 'member':
             return face.memberId !== null
                 ? <MemberChip userId={face.memberId} density="inline" link={link} peek={link === 'record'} className={className} />
-                : <span className={cx('text-[12px] text-mute', className)} data-trader="former">A former member</span>;
+                : <span className={cx('text-[12px] text-mute', className)} data-trader="former">Former member</span>;
         case 'org':
             return <OrgActorMark name={face.own ? ownOrgName : face.name} className={className} />;
         case 'guest':
@@ -64,7 +64,7 @@ export function TraderMark({ face, ownOrgName, link = 'record', className }: { f
                 </span>
             );
         case 'gone':
-            return <span className={cx('text-[12px] text-mute', className)} data-trader="gone">{face.name ?? 'An org that has left'}</span>;
+            return <span className={cx('text-[12px] text-mute', className)} data-trader="gone">{face.name ?? 'Former org'}</span>;
         default:
             return null;
     }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeElectionDb, electionRow, iso, type Row } from './fixtures/electionDb';
 
 // =============================================================================
-// Reading "If it closed now" leaves a has-seen-the-count mark, and the ballot refuses it
+// Reading "Running count" leaves a has-seen-the-count mark, and the ballot refuses it
 // =============================================================================
 // An officer outside the electorate has no ballot to seal, so the projection leaves a mark instead
 // (government_election_count_seen): FIRST, before the seal and before any ballot is read, in the caller's org, for every

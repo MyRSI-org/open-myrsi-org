@@ -63,7 +63,7 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
     if (!canViewIntel) {
         return (
             <div className="px-4 sm:px-8 py-16">
-                <EmptyNote icon="fa-lock" words="Intelligence is not open to you" detail="The MDT looks a handle up in Intelligence. Work the live queue from CAD." />
+                <EmptyNote icon="fa-lock" words="You don't have access to Intelligence." />
             </div>
         );
     }
@@ -75,7 +75,7 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
             onSubmit={onChangeTarget}
             reads={reads}
             label="RSI handle"
-            placeholder="An RSI handle"
+            placeholder="RSI handle"
             leadingIcon
             inputClassName="border-accent-line"
             button={<ActionButton type="submit" variant="ghost" disabled={!formQuery.trim()} icon={<i className="fa-solid fa-magnifying-glass" />}>Look up</ActionButton>}
@@ -87,7 +87,7 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
             <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16 sm:px-8">
                 <div className="text-center">
                     <h2 className="text-[18px] font-bold text-ink">Mobile data terminal</h2>
-                    <p className="mt-2 text-[13px] text-dim">Look up an RSI handle: what Intelligence holds on them, at a glance.</p>
+                    <p className="mt-2 text-[13px] text-dim">Search Intelligence by RSI handle.</p>
                 </div>
                 {lookupForm}
             </div>
@@ -122,7 +122,7 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
     if (!reads) {
         result = card('log', (
             <div className="flex flex-wrap items-center gap-3">
-                <p className="min-w-0 flex-1 text-[13px] text-mute">You can log a sighting of this handle; reading its file is for those who read Intelligence.</p>
+                <p className="min-w-0 flex-1 text-[13px] text-mute">You don&apos;t have access to this file. You can still log a sighting.</p>
                 {logButton(null)}
             </div>
         ));
@@ -136,7 +136,7 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
     } else if (lookup.state === 'failed') {
         result = card('failed', (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-mute" data-testid="mdt-failed">
-                <span>Couldn&apos;t look this handle up.</span>
+                <span>Couldn&apos;t load this handle</span>
                 <ActionButton variant="link" size="sm" onClick={retry}>Try again</ActionButton>
             </p>
         ));
@@ -144,12 +144,12 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
         result = card('none', (
             <>
                 <div className="flex flex-wrap items-center gap-3">
-                    <p className="min-w-0 flex-1 text-[13px] text-mute">Nothing on file you can read for this handle.</p>
+                    <p className="min-w-0 flex-1 text-[13px] text-mute">No records available to you</p>
                     {logButton(null)}
                 </div>
                 {lookup.near.length > 0 && (
                     <div className="flex flex-col gap-2 border-t border-line-2 pt-3" data-testid="mdt-near">
-                        <MonoLabel as="h3" size="xs" tone="mute">Similar handles on file</MonoLabel>
+                        <MonoLabel as="h3" size="xs" tone="mute">Similar handles</MonoLabel>
                         <ul className="flex flex-col gap-1">
                             {lookup.near.map((r) => (
                                 <li key={r.id}>
@@ -192,13 +192,13 @@ export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props
                     {logButton(row)}
                 </div>
                 {row.word ? (
-                    <RiskVerdictPanel subjectId={row.id} word={row.word} confidence={row.confidence} records={row.records} openLabel="Open the full file ›" testIdPrefix="mdt" />
+                    <RiskVerdictPanel subjectId={row.id} word={row.word} confidence={row.confidence} records={row.records} openLabel="View file ›" testIdPrefix="mdt" />
                 ) : (
                     // No assessment on file yet: no verdict to draw, and the way into the file still last.
                     <div className="flex items-center gap-2.5 rounded-[11px] border border-line bg-ground px-[15px] py-[11px]" data-testid="mdt-not-checked">
                         <span className="min-w-0 font-mono text-[10px] uppercase leading-[1.4] text-dim" {...CLASSIFIED_MARK}>Not checked · {recordsWord(row.records)}</span>
                         <div className="flex-1" />
-                        <FileLink id={row.id} tint="text-accent" label="Open the full file ›" testId="mdt-open-dossier" />
+                        <FileLink id={row.id} tint="text-accent" label="View file ›" testId="mdt-open-dossier" />
                     </div>
                 )}
             </>

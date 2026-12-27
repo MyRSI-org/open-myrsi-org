@@ -115,7 +115,7 @@ type SortMode = 'match' | 'rank' | 'name';
 const SORT_ON = 'bg-accent-soft text-accent border border-accent-line';
 const SORT_OFF = 'text-mute hover:text-ink-2 border border-transparent';
 /** Said on a row whose bring on failed with no words of the parent's own. */
-const BRING_ON_FALLBACK = "They weren't brought on. Try again.";
+const BRING_ON_FALLBACK = 'Not brought on. Try again.';
 /** `listOffDuty`: the off-duty rows drawn at most (a 500-member org is never 495 chips at once); the rest are a search away. */
 const OFF_DUTY_SHOWN = 50;
 
@@ -442,7 +442,7 @@ const MemberPicker: React.FC<MemberPickerProps> = ({
                                 type="button"
                                 onClick={() => setSortMode('match')}
                                 aria-pressed={sortMode === 'match'}
-                                title={`Surface members whose specialisations match "${matchKeyword}"`}
+                                title={`Filter by specialisation: ${matchKeyword}`}
                                 className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all ${sortMode === 'match' ? SORT_ON : SORT_OFF}`}
                             >
                                 <i className="fa-solid fa-bullseye mr-1"></i>Match
@@ -467,7 +467,7 @@ const MemberPicker: React.FC<MemberPickerProps> = ({
                     </div>
                 </div>
                 <div className="text-[10px] text-mute font-mono uppercase tracking-widest">
-                    {noRoster ? null : dutyUnread ? "Duty couldn't be read" : (
+                    {noRoster ? null : dutyUnread ? "Couldn't load duty" : (
                         <>
                             {onDutyMembers.length}{groupByDuty ? ' on duty' : ` ${onDutyMembers.length === 1 ? 'member' : 'members'}`}
                             {(unitFilter.size > 0 || rankFilter.size > 0 || debouncedSearch) && ` matching`}
@@ -499,7 +499,7 @@ const MemberPicker: React.FC<MemberPickerProps> = ({
                     <div className="px-4 py-4"><MemberPickEmpty testId="member-picker-unread" /></div>
                 ) : dutyUnread ? (
                     <div role="status" className="flex flex-col items-center gap-3 px-6 py-8 text-center" data-testid="member-picker-duty-unread">
-                        <h3 className="m-0 text-sm font-bold text-ink">Duty couldn&apos;t be read.</h3>
+                        <h3 className="m-0 text-sm font-bold text-ink">Couldn&apos;t load duty</h3>
                         <ActionButton variant="ghost" size="sm" onClick={() => { void refreshDuty(); }}>Try again</ActionButton>
                     </div>
                 ) : (
@@ -512,7 +512,7 @@ const MemberPicker: React.FC<MemberPickerProps> = ({
                             <i className="fa-solid fa-user-slash text-2xl text-faint mb-3" aria-hidden="true" />
                             <h3 className="text-sm font-bold text-ink mb-1">No on-duty members match</h3>
                             <p className="text-sm text-mute max-w-md mx-auto">
-                                {hasActiveFilter ? (showOffDutySection ? 'Try clearing filters or expanding to off-duty.' : 'Try clearing filters.') : 'No members are currently on duty.'}
+                                {hasActiveFilter ? (showOffDutySection ? 'Clear filters or include off-duty members.' : 'Clear filters.') : 'No members on duty'}
                             </p>
                         </div>
                     </div>
@@ -564,12 +564,12 @@ const MemberPicker: React.FC<MemberPickerProps> = ({
                                     {shownOffDuty.map(renderOffDutyRow)}
                                     {offDutyMembers.length > shownOffDuty.length && (
                                         <p className="m-0 px-4 py-3 text-[12px] text-mute" data-testid="off-duty-more">
-                                            {`Showing ${shownOffDuty.length} of ${offDutyMembers.length}. Type more of a name to narrow it.`}
+                                            {`Showing ${shownOffDuty.length} of ${offDutyMembers.length}. Refine your search.`}
                                         </p>
                                     )}
                                 </>
                             ) : (
-                                <p className="text-[11px] text-faint italic px-4 py-3">{dutyUnread ? 'No members match the current filters.' : 'No off-duty members match the current filters.'}</p>
+                                <p className="text-[11px] text-faint italic px-4 py-3">{dutyUnread ? 'No results' : 'No off-duty results'}</p>
                             )}
                         </div>
                     )}

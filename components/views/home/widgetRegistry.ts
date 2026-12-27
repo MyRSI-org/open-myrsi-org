@@ -58,11 +58,11 @@ export interface HomeWidgetSpec {
     /** Who holds the permission, as a group word: what a Client sees in the tray's third group. */
     heldBy: string;
     /**
-     * The header's right-hand affordance in view mode: a view to open ("ALL →"). Rendered only
+     * The header's right-hand affordance in view mode: a view to open ("View all"). Rendered only
      * when the viewer can open that view (`canOpenView`, the sidebar's own gate). ON DUTY NOW
      * has none: its affordance is the on-duty count, which the frame draws from `useMembers()`.
      */
-    link?: { label: string; view: string };
+    link?: { view: string };
     /** A header affordance the body's data words, in place of a fixed `link`, with its own gate. */
     affordance?: ComponentType;
     /** The source word when it hangs on the read (never LIVE for "could not tell"); it draws the word. Absent, `source` as written. */
@@ -85,7 +85,7 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
         key: 'assigned_work', title: 'MY ASSIGNED WORK', icon: 'fa-briefcase', tint: 'accent',
         width: 'wide', source: 'LIVE',
         permissions: [], heldBy: 'every member',
-        link: { label: 'ALL →', view: 'requests' },
+        link: { view: 'requests' },
         body: AssignedWorkWidget,
     },
     on_duty_now: {
@@ -98,14 +98,14 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
         key: 'operations', title: 'OPERATIONS', icon: 'fa-crosshairs', tint: 'accent',
         width: 'wide', source: 'LIVE',
         permissions: ['operations:view'], feature: 'operations', heldBy: 'operations viewers',
-        link: { label: 'ALL →', view: 'operations' },
+        link: { view: 'operations' },
         body: OperationsWidget,
     },
     open_queue: {
         key: 'open_queue', title: 'OPEN QUEUE', icon: 'fa-list-ul', tint: 'warn',
         width: 'wide', source: 'LIVE',
         permissions: ['request:triage', 'request:dispatch', 'request:manage_responders'], heldBy: 'dispatchers and triage',
-        link: { label: 'QUEUE →', view: 'requests' },
+        link: { view: 'requests' },
         body: OpenQueueWidget,
     },
     intel: {
@@ -113,7 +113,7 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
         width: 'narrow', source: 'LIVE',
         // Its two reads are intel:view's (a filer who may only file reads none), behind the Intelligence switch.
         permissions: ['intel:view'], feature: 'intel', heldBy: 'intelligence viewers',
-        link: { label: 'HUB →', view: 'intel' },
+        link: { view: 'intel' },
         body: IntelWidget,
     },
     // PEOPLE OPS replaced RECRUITMENT (the stored key stays, so a member's layout keeps its place): your count and the
@@ -122,34 +122,34 @@ export const HOME_WIDGETS: Record<HomeWidgetKey, HomeWidgetSpec> = {
         key: 'recruitment', title: 'PEOPLE OPS', icon: 'fa-people-group', tint: 'accent',
         width: 'narrow', source: 'FETCHED',
         permissions: ['hr:view'], feature: 'hr', heldBy: 'members of People Ops',
-        link: { label: 'OPEN →', view: 'people-ops' },
+        link: { view: 'people-ops' },
         body: PeopleOpsWidget,
     },
     marketplace: {
         key: 'marketplace', title: 'MARKETPLACE', icon: 'fa-store', tint: 'accent',
         width: 'narrow', source: 'FETCHED',
         permissions: ['marketplace:view'], feature: 'marketplace', heldBy: 'marketplace viewers',
-        link: { label: 'MARKET →', view: 'marketplace' },
+        link: { view: 'marketplace' },
         body: MarketplaceWidget,
     },
     government: {
         key: 'government', title: 'GOVERNMENT', icon: 'fa-landmark', tint: 'accent',
         width: 'narrow', source: 'FETCHED',
         permissions: ['gov:view'], government: true, heldBy: 'government viewers',
-        link: { label: 'OVERVIEW →', view: 'government' },
+        link: { view: 'government' },
         body: GovernmentWidget,
     },
     my_courses: {
         key: 'my_courses', title: 'MY COURSES', icon: 'fa-graduation-cap', tint: 'accent',
         width: 'narrow', source: 'FETCHED',
         permissions: ['academy:view'], feature: 'academy', heldBy: 'academy members',
-        link: { label: 'ACADEMY →', view: 'academy' },
+        link: { view: 'academy' },
         body: MyCoursesWidget,
     },
-    // The org's outside links, every member's, each link's own audience filtered on the server. Rides the External Tools
+    // The org's outside links, every member's, each link's own audience filtered on the server. Rides the External links
     // switch; hideable like any widget.
     external_tools: {
-        key: 'external_tools', title: 'WE ALSO USE', icon: 'fa-arrow-up-right-from-square', tint: 'accent',
+        key: 'external_tools', title: 'EXTERNAL LINKS', icon: 'fa-arrow-up-right-from-square', tint: 'accent',
         width: 'narrow', source: 'LIVE',
         permissions: [], feature: 'externalTools', heldBy: 'every member',
         affordance: ExternalToolsAllLink,

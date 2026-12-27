@@ -178,7 +178,7 @@ describe("the member's own Dispute in the Conduct card's slot", () => {
         slot(entry());
         const box = await screen.findByTestId('record-dispute');
         expect(previews()).toEqual([['gov:preview_case', { basis: 'subject', conductRecordId: 7 }]]);
-        expect(box).toHaveTextContent(`You can dispute it until ${new Date(NOW + 11 * DAY).toISOString().slice(0, 10)} · 11 days left.`);
+        expect(box).toHaveTextContent(`Open until ${new Date(NOW + 11 * DAY).toISOString().slice(0, 10)} · 11 days left.`);
         fireEvent.click(within(box).getByTestId('record-dispute-verb'));
         const dialog = await screen.findByTestId('dispute-dialog');
         expect(within(dialog).getByTestId('dispute-published')).toHaveTextContent(JUDGMENTS_PUBLISHED_WORDS);

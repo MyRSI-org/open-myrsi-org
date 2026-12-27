@@ -81,7 +81,7 @@ export default function DivisionGrid({ seats, label, summary = true, density = '
                                 {(cell === 'for' || cell === 'against' || cell === 'abstain') && (
                                     <i aria-hidden="true" data-mark-glyph={cell} className={cx('fa-solid', GLYPH[cell], 'text-[10px]')} />
                                 )}
-                                <span className="sr-only">{`${seat.office}, ${seat.holder ?? 'nobody in the seat'}: ${WORD[cell].text}`}</span>
+                                <span className="sr-only">{`${seat.office}, ${seat.holder ?? 'vacant'}: ${WORD[cell].text}`}</span>
                             </li>
                         );
                     })}
@@ -101,7 +101,7 @@ export default function DivisionGrid({ seats, label, summary = true, density = '
                             <i aria-hidden="true" className={cx(glyph.startsWith('fa-regular') ? '' : 'fa-solid', glyph, 'w-3.5 flex-none text-center text-[12px]')} />
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[13.5px] font-semibold text-ink">{seat.office}</span>
-                                <span className="block truncate font-mono text-[10px] uppercase tracking-[0.14em] text-faint">{seat.holder ?? 'Nobody in the seat'}</span>
+                                <span className="block truncate font-mono text-[10px] uppercase tracking-[0.14em] text-faint">{seat.holder ?? 'No holder'}</span>
                             </span>
                             <span className={cx('flex-none font-mono text-[10px] font-semibold uppercase tracking-[0.14em]', word.tone)}>{word.text}</span>
                         </li>

@@ -5,11 +5,11 @@ import { permissionSatisfied } from '../lib/permissionImplications';
 import { parseGovPageSize } from '../lib/governmentReads';
 
 // =============================================================================
-// Refer a case (24r as the form's copy), rendered. Step 1 offers only the kinds this referrer may bring (a dispute
-// always; a challenge from a LIVE seat with a power; removal from office only while the court hears it); step 2 picks ids
-// and takes the allegation and the attestation (with its route to People Ops); step 3 is the server's forecast or its
-// refusal, in its words, and Refer the case is offered only on a forecast. The verb itself is offered only to a viewer
-// the bundle's `mayRefer` names (lib/moduleNav.ts).
+// Refer case (24r as the form's copy), rendered. Step 1 offers only the kinds this referrer may bring (a dispute always;
+// a challenge from a LIVE seat with a power; removal from office only while the court hears it); step 2 picks ids and
+// takes the allegation and the attestation (with its route to People Ops); step 3 is the server's forecast or its
+// refusal, in its words, and Refer case is offered only on a forecast. The verb itself is offered only to a viewer the
+// bundle's `mayRefer` names (lib/moduleNav.ts).
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -67,7 +67,7 @@ const previewCalls = () => h.rpc.mock.calls.filter(([a]) => a === 'gov:preview_c
 
 /** Dispute with Ens Park, the allegation typed. */
 async function pickDispute() {
-    fireEvent.click(screen.getByLabelText(/A dispute between members/));
+    fireEvent.click(screen.getByLabelText(/Member dispute/));
     fireEvent.click(within(screen.getByTestId('refer-member-pick')).getByRole('radio', { name: /Ens Park/ }));
     fireEvent.change(screen.getByTestId('refer-allegation'), { target: { value: 'He kept my share of the salvage run on 2 September.' } });
 }
@@ -99,7 +99,7 @@ describe('step 1: the kinds this referrer may bring', () => {
         mount();
         expect(kindValues()).toEqual(['member_dispute']);
         expect(screen.queryByTestId('refer-offices-unread')).toBeNull();
-        expect(screen.getByTestId('refer-conduct-from')).toHaveTextContent('Contested conduct comes to the court from People Ops');
+        expect(screen.getByTestId('refer-conduct-from')).toHaveTextContent('Contested conduct is referred from People Ops');
     });
 
     it('with the offices not read it says so, with Try again: a dispute is not all a seat may bring', () => {
@@ -107,7 +107,7 @@ describe('step 1: the kinds this referrer may bring', () => {
         h.bundle = false;
         mount();
         expect(kindValues()).toEqual(['member_dispute']);
-        expect(screen.getByTestId('refer-offices-unread')).toHaveTextContent("Couldn't read the offices.");
+        expect(screen.getByTestId('refer-offices-unread')).toHaveTextContent("Couldn't load offices");
         fireEvent.click(within(screen.getByTestId('refer-offices-unread')).getByRole('button', { name: 'Try again' }));
         expect(h.refreshGovernment).toHaveBeenCalledTimes(1);
     });
@@ -194,34 +194,34 @@ describe('step 2: the attestation and its route', () => {
     it('a refusal at sending is said in the server\'s words and the dialog stays open', async () => {
         h.rpc.mockImplementation(async (action: string) => {
             if (action === 'gov:preview_case') return { forecast: FORECAST, refusal: null };
-            throw new Error('The court hears conduct in the game only. Take anything else to People Ops.');
+            throw new Error('The court hears in-game conduct only. Take anything else to People Ops.');
         });
         mount();
         await pickDispute();
         fireEvent.click(screen.getByTestId('refer-in-game'));
         await screen.findByTestId('refer-forecast');
         fireEvent.click(screen.getByTestId('refer-submit'));
-        expect(await screen.findByTestId('refer-error')).toHaveTextContent('The court hears conduct in the game only.');
+        expect(await screen.findByTestId('refer-error')).toHaveTextContent('The court hears in-game conduct only.');
         expect(onReferred).not.toHaveBeenCalled();
     });
 
     it('something outside the game: a People Ops officer is sent to open a case there; anyone else is told whom to tell', () => {
         const toPeopleOps = vi.fn();
         const a = mount(toPeopleOps);
-        fireEvent.click(screen.getByLabelText(/A dispute between members/));
-        fireEvent.click(within(screen.getByTestId('refer-outside')).getByRole('button', { name: 'Open a People Ops case' }));
+        fireEvent.click(screen.getByLabelText(/Member dispute/));
+        fireEvent.click(within(screen.getByTestId('refer-outside')).getByRole('button', { name: 'Open People Ops case' }));
         expect(toPeopleOps).toHaveBeenCalledTimes(1);
         a.unmount();
         mount(null);
-        fireEvent.click(screen.getByLabelText(/A dispute between members/));
-        expect(screen.getByTestId('refer-outside')).toHaveTextContent('Tell a People Ops officer.');
+        fireEvent.click(screen.getByLabelText(/Member dispute/));
+        expect(screen.getByTestId('refer-outside')).toHaveTextContent('Contact a People Ops officer.');
         expect(within(screen.getByTestId('refer-outside')).queryByRole('button')).toBeNull();
     });
 
     it('the four things the court may never do are stated', () => {
         mount();
         const never = screen.getByTestId('refer-never');
-        for (const t of ['Ban anyone', 'Touch anything outside the game', 'Reach another org', 'Overrule the owner']) expect(never).toHaveTextContent(t);
+        for (const t of ['Bans', 'Out-of-game conduct', 'Other orgs', 'Overruling the owner']) expect(never).toHaveTextContent(t);
     });
 
     // Below lg the rail falls under the steps, after the box, so step 2 says them above it there and the rail is drawn
@@ -230,14 +230,14 @@ describe('step 2: the attestation and its route', () => {
     it('below lg the four lines come inside step 2, before the attestation; the rail is drawn from lg only', () => {
         mount();
         expect(screen.getByTestId('refer-never')).toHaveClass('hidden', 'lg:flex');
-        fireEvent.click(screen.getByLabelText(/A dispute between members/));
+        fireEvent.click(screen.getByLabelText(/Member dispute/));
         const inStep = screen.getByTestId('refer-never-step');
         expect(inStep).toHaveClass('flex', 'lg:hidden');
-        for (const t of ['Ban anyone', 'Touch anything outside the game', 'Reach another org', 'Overrule the owner']) expect(inStep).toHaveTextContent(t);
+        for (const t of ['Bans', 'Out-of-game conduct', 'Other orgs', 'Overruling the owner']) expect(inStep).toHaveTextContent(t);
         const attest = screen.getByTestId('refer-attest');
         expect(inStep.compareDocumentPosition(attest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByTestId('refer-allegation').compareDocumentPosition(inStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(within(inStep).getByRole('heading', { name: 'The court may never' })).toBeInTheDocument();
+        expect(within(inStep).getByRole('heading', { name: 'Out of scope' })).toBeInTheDocument();
     });
 });
 
@@ -262,8 +262,8 @@ describe('The election picker reads the elections itself, and a failed read is s
         h.positions = [ISSUING];
         h.holders = [{ id: 11, userId: 5, positionId: 1 }];
         mount();
-        fireEvent.click(screen.getByLabelText(/Whether an order or election was proper/));
-        fireEvent.click(screen.getByLabelText('An election'));
+        fireEvent.click(screen.getByLabelText(/Order or election challenge/));
+        fireEvent.click(screen.getByLabelText('Election'));
         return screen.getByTestId('refer-election-pick');
     }
 
@@ -274,13 +274,13 @@ describe('The election picker reads the elections itself, and a failed read is s
             return answerSubset(q);
         });
         const pick = await openElections();
-        expect(await within(pick).findByText("Couldn't read the elections.")).toBeInTheDocument();
+        expect(await within(pick).findByText("Couldn't load elections")).toBeInTheDocument();
         expect(within(pick).queryByText(/No election/)).toBeNull();
         expect(within(pick).queryByRole('radio')).toBeNull();
         fail = false;
         fireEvent.click(within(pick).getByRole('button', { name: 'Try again' }));
         expect(await within(pick).findByRole('radio', { name: /Chancellor, autumn term/ })).toBeInTheDocument();
-        expect(within(pick).queryByText("Couldn't read the elections.")).toBeNull();
+        expect(within(pick).queryByText("Couldn't load elections")).toBeNull();
     });
 
     it('it asks the server for every status but Draft, in SQL, and only a read that answered empty says none was called', async () => {
@@ -288,7 +288,7 @@ describe('The election picker reads the elections itself, and a failed read is s
             ? { govElections: [], govElectionsMeta: { cap: 20, returned: 0, saturated: false }, govElectionsNext: null }
             : ORDERS_PAGE));
         const pick = await openElections();
-        expect(await within(pick).findByText('No election has been called.')).toBeInTheDocument();
+        expect(await within(pick).findByText('No elections')).toBeInTheDocument();
         const asked = h.subset.mock.calls.map(([q]) => q).filter((q) => q.startsWith('gov_elections'));
         const status = new URLSearchParams(asked[0].slice('gov_elections&'.length)).get('status')?.split(',') ?? [];
         expect(status).not.toContain('Draft');
@@ -298,10 +298,10 @@ describe('The election picker reads the elections itself, and a failed read is s
     it('both pickers ask for a page size the readers accept, so the elections and the orders list (a refused size could only ever fail)', async () => {
         const pick = await openElections();
         expect(await within(pick).findByRole('radio', { name: /Chancellor, autumn term/ })).toBeInTheDocument();
-        fireEvent.click(screen.getByLabelText('An order'));
+        fireEvent.click(screen.getByLabelText('Order'));
         const orders = screen.getByTestId('refer-order-pick');
-        expect(await within(orders).findByText('No order has been issued.')).toBeInTheDocument();
-        expect(within(orders).queryByText("Couldn't read the orders.")).toBeNull();
+        expect(await within(orders).findByText('No orders')).toBeInTheDocument();
+        expect(within(orders).queryByText("Couldn't load orders")).toBeNull();
         const asked = h.subset.mock.calls.map(([q]) => q);
         expect(asked.some((q) => q.startsWith('gov_elections'))).toBe(true);
         expect(asked.some((q) => q.startsWith('gov_orders'))).toBe(true);
@@ -311,17 +311,17 @@ describe('The election picker reads the elections itself, and a failed read is s
     it('an answer not in the elections page shape is a failed read, not an empty one', async () => {
         h.subset.mockImplementation(async (q: string) => (q.startsWith('gov_elections') ? { govElections: [] } : ORDERS_PAGE));
         const pick = await openElections();
-        expect(await within(pick).findByText("Couldn't read the elections.")).toBeInTheDocument();
+        expect(await within(pick).findByText("Couldn't load elections")).toBeInTheDocument();
         expect(within(pick).queryByText(/No election/)).toBeNull();
     });
 });
 
-// Refer a case is a page of its own (shell/GovFormPage.tsx), and leaving it keeps the dialog's question.
+// Refer case is a page of its own (shell/GovFormPage.tsx), and leaving it keeps the dialog's question.
 describe('a page of its own', () => {
     it('Cancel and a crumb ask before dropping what was written: Keep stays with the text, Discard goes where the crumb goes', async () => {
         const toCases = vi.fn();
         render(<ReferCaseDialog onClose={onClose} onReferred={onReferred} onPeopleOps={null} crumbs={[{ label: 'Government' }, { label: 'Cases', onClick: toCases }]} />);
-        expect(screen.getByRole('heading', { level: 1, name: 'Refer a case' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Refer case' })).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
         // Nothing written: Cancel leaves at once.
         fireEvent.click(screen.getByTestId('refer-cancel'));
@@ -330,7 +330,7 @@ describe('a page of its own', () => {
         await pickDispute();
         h.confirm.mockResolvedValueOnce(false);
         fireEvent.click(screen.getByTestId('refer-cancel'));
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard this case?' })));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard case?' })));
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(screen.getByTestId('refer-allegation')).toHaveValue('He kept my share of the salvage run on 2 September.');
         fireEvent.click(screen.getByRole('button', { name: 'Cases' }));

@@ -80,14 +80,14 @@ export function restateQuery(query: SearchQuery, member: string | null, thisYear
         // The kind's plural noun ("Pages", "Ledger lines"), never the group's label: "Wiki do not" reads wrong.
         const things = GROUP_WORDS[query.type as SearchGroup]?.things ?? 'these records';
         const plural = `${things.charAt(0).toUpperCase()}${things.slice(1)}`;
-        if ((since || before) && !kinds.some((k) => SEARCH_KIND_SPECS[k].dated)) return `${first} ${plural} carry no date, so nothing is searched.`;
-        if (query.handle !== null && member !== null && !kinds.some((k) => SEARCH_KIND_SPECS[k].involves)) return `${first} ${plural} do not show who they involve, so nothing is searched.`;
+        if ((since || before) && !kinds.some((k) => SEARCH_KIND_SPECS[k].dated)) return `${first} ${plural} have no date, so nothing is searched.`;
+        if (query.handle !== null && member !== null && !kinds.some((k) => SEARCH_KIND_SPECS[k].involves)) return `${first} ${plural} can't be filtered by member, so nothing is searched.`;
         return first;
     }
     // What the tokens left out, said once.
     const left: string[] = [];
-    if (query.handle !== null && member !== null) left.push(`Only ${listWords(SEARCHED_KINDS.filter((k) => SEARCH_KIND_SPECS[k].involves).map((k) => GROUP_WORDS[SEARCH_KIND_SPECS[k].group].things))} show who they involve, so nothing else is searched.`);
-    if (since || before) left.push('Records without a date are left out.');
+    if (query.handle !== null && member !== null) left.push(`Only ${listWords(SEARCHED_KINDS.filter((k) => SEARCH_KIND_SPECS[k].involves).map((k) => GROUP_WORDS[SEARCH_KIND_SPECS[k].group].things))} can be filtered by member. Nothing else is searched.`);
+    if (since || before) left.push('Records without a date are excluded.');
     return [first, ...left].join(' ');
 }
 
@@ -104,7 +104,7 @@ export function outOfScopeWords(query: SearchQuery | null, handleResolves = fals
     const opens = narrowing.filter(([, without]) => kindsInScope(without, handleResolves).length > 0).map(([w]) => w);
     const held = opens.length > 0 ? opens : narrowing.map(([w]) => w);
     const remove = held.length <= 1 ? (held[0] ?? 'a token') : `${held.slice(0, -1).join(', ')} or ${held[held.length - 1]}`;
-    return `Nothing can be searched for this. Remove ${remove} to look further.`;
+    return `No records match these filters. Remove ${remove} to widen the search.`;
 }
 
 /** A row's why as its line reads (27j): "Starts the name; yours, changed in the last 30 days." */

@@ -132,8 +132,8 @@ const renderThread = (request: HydratedServiceRequest) =>
 
 const stops = () => within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem');
 const entries = () => screen.getAllByTestId('thread-entry');
-const standDownButton = () => screen.queryByRole('button', { name: /I no longer need this/i });
-const composer = () => screen.queryByLabelText('Tell the crew something…');
+const standDownButton = () => screen.queryByRole('button', { name: /Cancel request/i });
+const composer = () => screen.queryByLabelText('Message the crew');
 const region = (name: string) => screen.getByRole('region', { name });
 /** True when `a` comes before `b` in the document — the canvas's order, pinned without pinning markup. */
 const precedes = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -150,7 +150,7 @@ const surfaceCopy = (): string => {
     return clone.textContent ?? '';
 };
 /** The one sentence that names standing as the ORG's — the only place the word may appear. */
-const STANDING_SENTENCE = 'Ratings decide an org’s standing in the public directory.';
+const STANDING_SENTENCE = 'Ratings count towards the org’s standing in the public directory.';
 
 beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -192,13 +192,13 @@ describe('the top line and the headline block', () => {
         expect(onBack).toHaveBeenCalledTimes(1);
     });
 
-    it('lays the canvas out in its order: the headline block, THIS REQUEST, the explainer; then WHAT YOU ASKED FOR and the stand-down', () => {
+    it('lays the canvas out in its order: the headline block, THIS REQUEST, the explainer; then REQUEST DETAILS and the stand-down', () => {
         renderThread(req({ status: ServiceRequestStatus.Accepted, acceptedAt: at(-5 * MIN) }));
-        const stands = region('Where it stands');
+        const stands = region('Status');
         const thread = region(`Between you and ${ORG}`);
-        const notHere = region('What is not here');
-        const asked = region('What you asked for');
-        const standDown = region('If this is no longer needed');
+        const notHere = region('Visibility');
+        const asked = region('Request details');
+        const standDown = region('Cancel request');
         expect(precedes(stands, thread)).toBe(true);
         expect(precedes(thread, notHere)).toBe(true);
         expect(precedes(notHere, asked)).toBe(true);
@@ -206,7 +206,7 @@ describe('the top line and the headline block', () => {
         // The block holds the headline, the crew line and the strip together — one row, not three sections.
         expect(within(stands).getByRole('heading', { level: 2 })).toBeInTheDocument();
         expect(within(stands).getByRole('list', { name: 'Progress' })).toBeInTheDocument();
-        expect(within(region('Where it stands')).queryByTestId('crew-line')).toBeNull();
+        expect(within(region('Status')).queryByTestId('crew-line')).toBeNull();
     });
 
     it.each([
@@ -217,20 +217,20 @@ describe('the top line and the headline block', () => {
         ['stood down', () => req({ status: ServiceRequestStatus.Cancelled, closedAt: at(-MIN) }), 'mute'],
     ])('wears the hue of where it stands, and pulses only while a crew is coming — %s', (_label, make, tone) => {
         renderThread(make());
-        const stands = region('Where it stands');
+        const stands = region('Status');
         expect(stands).toHaveAttribute('data-tone', tone);
         // PULSE is live-right-now: the dot breathes at COMING and holds still everywhere else.
         expect(stands.querySelector('.animate-pulse-live') !== null).toBe(_label === 'coming');
     });
 
     it.each([
-        [ServiceRequestStatus.Submitted, null, 'Sent. Waiting for the org to look at it.'],
-        [ServiceRequestStatus.Submitted, 'no_units', 'Nobody is on shift yet. It will wait.'],
-        [ServiceRequestStatus.Triaged, null, 'Somebody has seen it.'],
-        [ServiceRequestStatus.Accepted, null, 'A crew has taken it.'],
-        [ServiceRequestStatus.InProgress, null, 'Somebody is on the way.'],
-        [ServiceRequestStatus.Success, null, 'Done.'],
-        [ServiceRequestStatus.Failed, null, 'The crew could not complete it.'],
+        [ServiceRequestStatus.Submitted, null, 'Sent. Awaiting review.'],
+        [ServiceRequestStatus.Submitted, 'no_units', 'Pending. No crew available.'],
+        [ServiceRequestStatus.Triaged, null, 'Reviewed.'],
+        [ServiceRequestStatus.Accepted, null, 'Crew assigned.'],
+        [ServiceRequestStatus.InProgress, null, 'Crew on the way.'],
+        [ServiceRequestStatus.Success, null, 'Completed.'],
+        [ServiceRequestStatus.Failed, null, 'Not completed.'],
         [ServiceRequestStatus.Cancelled, null, 'Stood down.'],
     ] as const)('says whether anyone is coming: %s (%s) ⇒ "%s"', (status, queuedReason, line) => {
         renderThread(req({ status, queuedReason }));
@@ -258,10 +258,10 @@ describe('the top line and the headline block', () => {
     it('reads the live row from the slice, so a movement after opening flows in', () => {
         h.rows = [enRoute()];
         const { rerender } = renderThread(req());
-        expect(screen.getByTestId('headline')).toHaveTextContent('Somebody is on the way.');
+        expect(screen.getByTestId('headline')).toHaveTextContent('Crew on the way.');
         h.rows = [enRoute({ status: ServiceRequestStatus.Success, closedAt: at(-MIN) })];
         rerender(<ClientThreadView request={req()} onBack={onBack} openRateRequestModal={openRateRequestModal} />);
-        expect(screen.getByTestId('headline')).toHaveTextContent('Done.');
+        expect(screen.getByTestId('headline')).toHaveTextContent('Completed.');
     });
 });
 
@@ -324,7 +324,7 @@ describe('BETWEEN YOU AND THE ORG — the conversation, in the client\'s words',
         expect(screen.getByTestId('update-count')).toHaveTextContent('5 updates');
         const lines = entries().map((el) => el.textContent ?? '');
         expect(lines[0]).toContain("Jim's Rescue received it");
-        expect(lines[1]).toContain('Mira Sovik looked at it');
+        expect(lines[1]).toContain('Mira Sovik reviewed it');
         expect(lines[2]).toContain('Mira Sovik accepted your request');
         expect(lines[3]).toContain('Kael Drexler is on the way');
         expect(lines[3]).toContain('Taking the Cutlass Red, coming in from the north rim.');
@@ -394,15 +394,15 @@ describe('BETWEEN YOU AND THE ORG — the conversation, in the client\'s words',
     it('says nothing has moved when the history is empty — never a placeholder count', () => {
         renderThread(req({ statusHistory: [] }));
         expect(screen.getByTestId('update-count')).toHaveTextContent('0 updates');
-        expect(screen.getByText('Nothing has moved yet.')).toBeInTheDocument();
+        expect(screen.getByText('No updates')).toBeInTheDocument();
         expect(screen.queryByRole('list', { name: 'Updates' })).toBeNull();
     });
 
     // The canvas's paragraph about the org's own log was a designer's note; one sentence stays.
     it('carries the one-sentence explainer — what the client sees, and nothing about what they do not', () => {
         renderThread(enRoute());
-        const card = screen.getByRole('region', { name: 'What is not here' });
-        expect(card).toHaveTextContent('You see what moves your job along and anything said to you.');
+        const card = screen.getByRole('region', { name: 'Visibility' });
+        expect(card).toHaveTextContent('Internal org notes are not shown here.');
         expect(card).not.toHaveTextContent(/keeps its own log|not blurred|internal chatter/);
         // The lock glyph sits beside the words, as on the canvas.
         expect(card.querySelector('.fa-lock')).not.toBeNull();
@@ -445,20 +445,20 @@ describe('the composer — only while active, the owner\'s own words', () => {
     it('is the card\'s footer row: the client\'s own face, one line whose label is read not seen, and SEND', () => {
         renderThread(enRoute());
         const card = region(`Between you and ${ORG}`);
-        const form = within(card).getByRole('form', { name: 'Tell the crew something' });
+        const form = within(card).getByRole('form', { name: 'New message' });
         // After the entries, inside the same card — the canvas's footer, not a box among the updates.
         expect(precedes(entries()[entries().length - 1], form)).toBe(true);
         expect(form.querySelector('img')).toHaveAttribute('src', '/tala.png');
         const box = composer() as HTMLTextAreaElement;
         expect(box).toHaveAttribute('rows', '1');
-        expect(box).toHaveAttribute('placeholder', 'Tell the crew something…');
+        expect(box).toHaveAttribute('placeholder', 'Message the crew');
         expect(within(form).getByRole('button', { name: 'Send' })).toBeInTheDocument();
     });
 
     it('shows the client\'s initials in the row when they have no picture', () => {
         h.currentUser = { ...h.currentUser, avatarUrl: '' };
         renderThread(enRoute());
-        const form = screen.getByRole('form', { name: 'Tell the crew something' });
+        const form = screen.getByRole('form', { name: 'New message' });
         expect(form.querySelector('img')).toBeNull();
         expect(form).toHaveTextContent(/^TR/);
     });
@@ -601,7 +601,7 @@ describe('the composer — only while active, the owner\'s own words', () => {
         view.unmount();
         expect(h.addToast).not.toHaveBeenCalled();
         refuse(new Error('That request is closed.'));
-        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The note was not sent', null, '', expect.objectContaining({ variant: 'error', description: 'That request is closed.' })));
+        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Message not sent', null, '', expect.objectContaining({ variant: 'error', description: 'That request is closed.' })));
         expect(h.addToast).toHaveBeenCalledTimes(1);
     });
 
@@ -618,22 +618,22 @@ describe('the composer — only while active, the owner\'s own words', () => {
     });
 });
 
-describe('IF THIS IS NO LONGER NEEDED — through Accepted, with a confirm', () => {
+describe('CANCEL REQUEST — through Accepted, with a confirm', () => {
     it.each([ServiceRequestStatus.Submitted, ServiceRequestStatus.Triaged, ServiceRequestStatus.Accepted])('offers the stand-down while %s', (status) => {
         renderThread(req({ status }));
-        const card = screen.getByRole('region', { name: 'If this is no longer needed' });
-        expect(card).toHaveTextContent('Stand it down and the crew turns around. This will cancel and close your request.');
+        const card = screen.getByRole('region', { name: 'Cancel request' });
+        expect(card).toHaveTextContent('The crew is recalled and the request is closed.');
         expect(standDownButton()).toBeInTheDocument();
     });
 
     it('is the canvas block: the eyebrow, the sentence, then one plain button with no glyph', () => {
         renderThread(req());
-        const card = region('If this is no longer needed');
-        expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('IF THIS IS NO LONGER NEEDED');
+        const card = region('Cancel request');
+        expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('CANCEL REQUEST');
         const button = standDownButton() as HTMLElement;
-        expect(precedes(within(card).getByText(/Stand it down and the crew turns around/), button)).toBe(true);
+        expect(precedes(within(card).getByText(/The crew is recalled/), button)).toBe(true);
         expect(button.querySelector('i')).toBeNull();
-        expect(button).toHaveTextContent(/^I no longer need this$/);
+        expect(button).toHaveTextContent(/^Cancel request$/);
     });
 
     it.each([
@@ -642,14 +642,14 @@ describe('IF THIS IS NO LONGER NEEDED — through Accepted, with a confirm', () 
     ])('takes it away once %s — the crew is on site or the thread is closed', (status) => {
         renderThread(req({ status }));
         expect(standDownButton()).toBeNull();
-        expect(screen.queryByRole('region', { name: 'If this is no longer needed' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Cancel request' })).toBeNull();
     });
 
     it('confirms, then cancels the request by id — no reason, the server writes the fixed words', async () => {
         renderThread(req({ status: ServiceRequestStatus.Accepted, acceptedAt: at(-5 * MIN) }));
         fireEvent.click(standDownButton() as HTMLElement);
         await vi.waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ variant: 'danger', confirmText: 'I no longer need this' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ variant: 'danger', confirmText: 'Cancel request' });
         await vi.waitFor(() => expect(h.cancelRequest).toHaveBeenCalledWith('SR-9F4D2E'));
         expect(h.cancelRequest.mock.calls[0]).toHaveLength(1);
     });
@@ -668,7 +668,7 @@ describe('IF THIS IS NO LONGER NEEDED — through Accepted, with a confirm', () 
         renderThread(req());
         fireEvent.click(standDownButton() as HTMLElement);
         await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toBe('The request was not stood down');
+        expect(h.addToast.mock.calls[0][0]).toBe('Request not cancelled');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Already accepted — ask a dispatcher.' });
     });
 
@@ -695,18 +695,17 @@ describe('the rating ask — two exits, asked once', () => {
         renderThread(done());
         const card = screen.getByRole('region', { name: 'Rate this job' });
         expect(card).toHaveTextContent(STANDING_SENTENCE);
-        expect(card).toHaveTextContent('Asked once. Dismiss it and it will not come back for this job.');
         fireEvent.click(within(card).getByRole('button', { name: 'Leave a rating' }));
         expect(openRateRequestModal).toHaveBeenCalledWith(expect.objectContaining({ id: 'SR-9F4D2E' }));
         fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }));
         await vi.waitFor(() => expect(h.dismissRatingAsk).toHaveBeenCalledWith('SR-9F4D2E'));
     });
 
-    it('reads "You rated this" with the stars once rated, and asks nothing', () => {
+    it('reads "Your rating" with the stars once rated, and asks nothing', () => {
         renderThread(done({ rated: true, clientRating: 4 }));
         expect(screen.queryByRole('region', { name: 'Rate this job' })).toBeNull();
         const line = screen.getByTestId('you-rated');
-        expect(line).toHaveTextContent('You rated this');
+        expect(line).toHaveTextContent('Your rating');
         // The five glyphs are one picture with one name — a role, so the name is read (an
         // aria-label on a bare span is dropped by most screen readers).
         const stars = within(line).getByRole('img', { name: '4 of 5' });
@@ -735,22 +734,22 @@ describe('the rating ask — two exits, asked once', () => {
         renderThread(done());
         fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
         await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toBe('The rating ask was not dismissed');
+        expect(h.addToast.mock.calls[0][0]).toBe('Not dismissed');
     });
 });
 
-describe('WHAT YOU ASKED FOR', () => {
+describe('REQUEST DETAILS', () => {
     it('prints the description verbatim, whitespace kept, with the sent line', () => {
         renderThread(enRoute());
         expect(screen.getByTestId('verbatim').textContent).toBe('Suit oxygen is critical,  maybe fifteen minutes.\n  Beacon is lit.');
         expect(screen.getByTestId('sent-line')).toHaveTextContent('Sent 2026-09-20 11:19 · Medical evac · Daymar');
     });
 
-    it('is headed WHAT YOU ASKED FOR, the words first and the sent line under them', () => {
+    it('is headed REQUEST DETAILS, the words first and the sent line under them', () => {
         renderThread(enRoute());
-        const card = region('What you asked for');
+        const card = region('Request details');
         const title = within(card).getByRole('heading', { level: 2 });
-        expect(title).toHaveTextContent('WHAT YOU ASKED FOR');
+        expect(title).toHaveTextContent('REQUEST DETAILS');
         expect(precedes(title, screen.getByTestId('verbatim'))).toBe(true);
         expect(precedes(screen.getByTestId('verbatim'), screen.getByTestId('sent-line'))).toBe(true);
     });
@@ -803,7 +802,7 @@ describe("direction A: the org's strip, their own words back, Help and the foot"
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it("'You rated this' carries the client's own words with their rating (call 3), as a quote", () => {
+    it("'Your rating' carries the client's own words with their rating (call 3), as a quote", () => {
         renderThread(enRoute({ status: ServiceRequestStatus.Success, closedAt: at(-MIN), rated: true, clientRating: 5, clientFeedback: 'Calm, quick, professional.' }));
         const line = screen.getByTestId('you-rated');
         expect(within(line).getByTestId('your-feedback')).toHaveTextContent('Calm, quick, professional.');
@@ -815,7 +814,7 @@ describe("direction A: the org's strip, their own words back, Help and the foot"
         const help = region('Help');
         expect(within(help).getAllByTestId('client-help-answer')).toHaveLength(1);
         expect(help).toHaveTextContent("Why I can't raise another request");
-        expect(precedes(region('What you asked for'), help)).toBe(true);
+        expect(precedes(region('Request details'), help)).toBe(true);
     });
 
     it('draws no foot of its own: the client shell draws the bar under every page', () => {

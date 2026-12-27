@@ -116,7 +116,7 @@ describe('the cards: kind, counts, kept private, the operation where the read na
         expect(within(cardOf(D1)).getByText('9 hulls · 2 empty slots · 1 kept private · attached to RUSTED CROWN')).toBeInTheDocument();
         expect(cardOf(D1)).toHaveAttribute('data-lit', 'true');
         expect(within(cardOf(D2)).getByText('Task')).toBeInTheDocument();
-        expect(within(cardOf(D2)).getByText('Nothing on it yet')).toBeInTheDocument();
+        expect(within(cardOf(D2)).getByText('Empty')).toBeInTheDocument();
         expect(cardOf(D2)).not.toHaveAttribute('data-lit');
         expect(within(cardOf(T1)).getByText('Template · Task')).toBeInTheDocument();
         expect(within(cardOf(T1)).getByText('5 empty slots')).toBeInTheDocument();
@@ -154,11 +154,11 @@ describe('fleet staff only: New diagram and each card\'s acts (hidden, never gre
         expect(cardOf(D1)).toBeInTheDocument();
         expect(screen.queryByTestId('diagram-new')).toBeNull();
         expect(document.querySelectorAll('[data-diagram-acts]')).toHaveLength(0);
-        expect(screen.queryByRole('button', { name: /Rename|Archive|Save as template|Use it/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Rename|Archive|Save as template|Use template/ })).toBeNull();
         expect(document.querySelectorAll('[aria-disabled="true"], button:disabled')).toHaveLength(0);
     });
 
-    it('fleet staff get New diagram, and Rename, Save as template and Archive on a diagram; a template has Use it and no Save as template', async () => {
+    it('fleet staff get New diagram, and Rename, Save as template and Archive on a diagram; a template has Use template and no Save as template', async () => {
         await show();
         expect(screen.getByTestId('diagram-new')).toBeInTheDocument();
         const acts = (id: string) => Array.from(cardOf(id).querySelectorAll('[data-diagram-act]')).map((b) => b.getAttribute('data-diagram-act'));
@@ -209,7 +209,7 @@ describe('New diagram: the three starts, each through fleet:create_diagram', () 
         await open();
         fireEvent.click(within(screen.getByTestId('new-diagram')).getByRole('radio', { name: 'From a template' }));
         const select = screen.getByTestId('diagram-template') as HTMLSelectElement;
-        expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Ready to fill', "Your org's"]);
+        expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Standard', 'Org']);
         expect(Array.from(select.options).map((o) => o.value)).toEqual(['', 'template:convoy_order', `diagram:${T1}`]);
         fireEvent.change(select, { target: { value: 'template:convoy_order' } });
         expect((screen.getByTestId('diagram-name') as HTMLInputElement).value).toBe('Convoy order');
@@ -218,9 +218,9 @@ describe('New diagram: the three starts, each through fleet:create_diagram', () 
         expect(h.rpc).toHaveBeenCalledWith('fleet:create_diagram', { name: 'Convoy order', from: 'template:convoy_order' });
     });
 
-    it('a template\'s Use it opens New diagram on that template', async () => {
+    it('a template\'s Use template opens New diagram on that template', async () => {
         await show();
-        fireEvent.click(within(cardOf(T1)).getByRole('button', { name: 'Use it' }));
+        fireEvent.click(within(cardOf(T1)).getByRole('button', { name: 'Use template' }));
         await settle();
         expect((screen.getByTestId('diagram-template') as HTMLSelectElement).value).toBe(`diagram:${T1}`);
     });
@@ -237,12 +237,12 @@ describe('New diagram: the three starts, each through fleet:create_diagram', () 
         await open();
         fireEvent.click(within(screen.getByTestId('new-diagram')).getByRole('radio', { name: "From an operation's ORBAT" }));
         const select = screen.getByTestId('diagram-operation') as HTMLSelectElement;
-        expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Pick an operation', 'RUSTED CROWN']);
+        expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Select an operation', 'RUSTED CROWN']);
         fireEvent.change(select, { target: { value: OP } });
         expect((screen.getByTestId('diagram-name') as HTMLInputElement).value).toBe('RUSTED CROWN');
         await create();
         expect(h.rpc).toHaveBeenCalledWith('fleet:create_diagram', { name: 'RUSTED CROWN', from: `operation:${OP}`, kind: 'formation' });
-        expect(h.toast).toHaveBeenCalledWith('Created. 2 ships were left out: no model, or no size the catalogue knows.', null, '', { variant: 'success' });
+        expect(h.toast).toHaveBeenCalledWith('Created. 2 ships skipped: unknown model or size.', null, '', { variant: 'success' });
     });
 
     it('From an operation\'s ORBAT: a read that brings nothing ends the wait in words, Try again waits and asks again; a withheld list is not offered', async () => {
@@ -254,12 +254,12 @@ describe('New diagram: the three starts, each through fleet:create_diagram', () 
         await open();
         const dialog = screen.getByTestId('new-diagram');
         fireEvent.click(within(dialog).getByRole('radio', { name: "From an operation's ORBAT" }));
-        expect(within(dialog).getByRole('status', { name: 'Loading the operations' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
         await act(async () => { end(); });
-        expect(dialog).toHaveTextContent("Couldn't read the operations.");
+        expect(dialog).toHaveTextContent("Couldn't load operations");
         expect(screen.queryByTestId('diagram-no-ops')).toBeNull();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
-        expect(within(dialog).getByRole('status', { name: 'Loading the operations' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
         expect(h.refreshOperations).toHaveBeenCalledTimes(2);
         await act(async () => { end(); });
         cleanup();
@@ -275,7 +275,7 @@ describe('New diagram: the three starts, each through fleet:create_diagram', () 
         await open();
         name('One too many');
         await create();
-        expect(h.toast).toHaveBeenCalledWith('That did not go through', null, '', { variant: 'error', description: 'The org has 200 diagrams, the most. Archive one first.' });
+        expect(h.toast).toHaveBeenCalledWith('Action failed', null, '', { variant: 'error', description: 'The org has 200 diagrams, the most. Archive one first.' });
         expect(h.openFleetDiagram).not.toHaveBeenCalled();
     });
 });
@@ -293,7 +293,7 @@ describe('Rename, Save as template and Archive', () => {
         await act(async () => { fireEvent.click(screen.getByTestId('diagram-template-save')); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:save_template', { diagramId: D1, name: 'RUSTED CROWN task force' });
-        expect(h.toast).toHaveBeenCalledWith('Saved as a template. 1 hull kept private was left out.', null, '', { variant: 'success' });
+        expect(h.toast).toHaveBeenCalledWith('Saved as a template. 1 private hull skipped.', null, '', { variant: 'success' });
     });
 
     it('Archive asks in its own words (for good; the operation loses its ORBAT), then archives', async () => {
@@ -301,7 +301,7 @@ describe('Rename, Save as template and Archive', () => {
         await show();
         await act(async () => { fireEvent.click(within(cardOf(D1)).getByRole('button', { name: 'Archive' })); });
         await settle();
-        expect(h.confirm).toHaveBeenCalledWith({ title: 'Archive RUSTED CROWN task force?', message: 'It leaves the library for good, and RUSTED CROWN loses its ORBAT.', confirmText: 'Archive', variant: 'danger' });
+        expect(h.confirm).toHaveBeenCalledWith({ title: 'Archive RUSTED CROWN task force?', message: "This can't be undone. RUSTED CROWN loses its ORBAT.", confirmText: 'Archive', variant: 'danger' });
         expect(h.rpc).toHaveBeenCalledWith('fleet:archive_diagram', { diagramId: D1 });
     });
 
@@ -310,7 +310,7 @@ describe('Rename, Save as template and Archive', () => {
         await show();
         await act(async () => { fireEvent.click(within(cardOf(D2)).getByRole('button', { name: 'Archive' })); });
         await settle();
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'It leaves the library for good.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: "This can't be undone." }));
         expect(h.rpc).not.toHaveBeenCalled();
     });
 });
@@ -319,7 +319,7 @@ describe('Unavailable in words, never 0; empty only on a success', () => {
     it('a read that failed says so, with Try again; no count, no empty library', async () => {
         h.library = () => 500;
         await show();
-        expect(screen.getByText("Couldn't read the diagrams.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load diagrams")).toBeInTheDocument();
         expect(screen.queryByTestId('diagrams-empty')).toBeNull();
         expect(screen.queryByRole('navigation', { name: 'Diagram pages' })).toBeNull();
         expect(meta()).toBeNull();
@@ -329,21 +329,21 @@ describe('Unavailable in words, never 0; empty only on a success', () => {
     it('a block the server could not read is the same Unavailable', async () => {
         h.library = () => ({ diagrams: { status: 'unavailable' } });
         await show();
-        expect(screen.getByText("Couldn't read the diagrams.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load diagrams")).toBeInTheDocument();
         expect(screen.queryByTestId('diagrams-empty')).toBeNull();
     });
 
     it('a card whose count is not a number refuses the page whole, never a zero', async () => {
         h.library = () => page([card(D1, { withheld: null })]);
         await show();
-        expect(screen.getByText("Couldn't read the diagrams.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load diagrams")).toBeInTheDocument();
         expect(screen.queryByTestId(`diagram-card-${D1}`)).toBeNull();
     });
 
-    it('"No diagrams yet" only when the read came back empty with nothing further', async () => {
+    it('"No diagrams" only when the read came back empty with nothing further', async () => {
         h.library = () => page([]);
         await show();
-        expect(screen.getByTestId('diagrams-empty')).toHaveTextContent('No diagrams yet.');
+        expect(screen.getByTestId('diagrams-empty')).toHaveTextContent('No diagrams');
         expect(meta()).toBe('0 saved');
         cleanup();
         // A first page the server thinned to nothing (each card on an operation this reader does not read) still has more.
@@ -405,7 +405,7 @@ describe('a diagram’s record: the crumbs, Saved, and the staff’s Rename, Sav
         await editLayout();
         // The canvas (builder 2): the group's head says its count; the ship kept private is one tile that names nothing.
         expect(document.querySelector('[data-diagram-group="e1"] h3')).toHaveTextContent('ALPHA · Search · 1 of 2 hulls');
-        expect(document.querySelector('[data-diagram-tile="n2"]')?.textContent).toBe('Kept private');
+        expect(document.querySelector('[data-diagram-tile="n2"]')?.textContent).toBe('Private');
     });
 
     it('fleet staff get Rename, Save as template and Archive; a fleet reader gets none; a template has no Save as template', async () => {
@@ -442,7 +442,7 @@ describe('a diagram’s record: the crumbs, Saved, and the staff’s Rename, Sav
         await act(async () => { fireEvent.blur(name); });
         await settle();
         expect(renames()).toBe(0);
-        expect(within(screen.getByTestId('diagram-rename')).getByRole('alert')).toHaveTextContent('Name it in 1 to 60 characters.');
+        expect(within(screen.getByTestId('diagram-rename')).getByRole('alert')).toHaveTextContent('Enter a name of 1 to 60 characters.');
         fireEvent.change(name, { target: { value: 'Crown escort' } });
         await act(async () => { fireEvent.blur(name); });
         await settle();

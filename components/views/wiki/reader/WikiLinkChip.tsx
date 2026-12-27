@@ -45,7 +45,7 @@ function WithheldChip({ kind }: { kind: string }) {
             )}
         >
             <div className="flex flex-col gap-2.5 p-1" data-wiki-redaction="">
-                <p className="m-0 text-[12.5px] leading-snug text-ink">{"You can't read what this links to."}</p>
+                <p className="m-0 text-[12.5px] leading-snug text-ink">{"You don't have access to this record."}</p>
                 {requestClearance && (
                     <ActionButton
                         variant="ghost"
@@ -93,7 +93,7 @@ export function WikiLinkChip({ attrs }: { attrs: Record<string, unknown> | null 
         const label = s.label;
         return writePage
             ? (
-                <button type="button" data-wiki-chip="red" className={`${red} ${FOCUS} inline-flex items-baseline gap-1 align-baseline`} aria-label={`Write it: ${label}`} onClick={() => writePage(label)}>
+                <button type="button" data-wiki-chip="red" className={`${red} ${FOCUS} inline-flex items-baseline gap-1 align-baseline`} aria-label={`Create page: ${label}`} onClick={() => writePage(label)}>
                     {label}<i className="fa-solid fa-plus text-[8px]" aria-hidden="true" />
                 </button>
             )

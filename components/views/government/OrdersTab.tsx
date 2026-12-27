@@ -104,7 +104,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({ filter = 'active', onOpenOrder, e
 
     const rows = pages.rows.map((o) => orderNow(o, nowMs));
     const searched = search.trim() !== '';
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "This search couldn't be used. Clear it to see every order." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid search. Clear it to see all orders." : null;
     const date = (iso: string | null) => (iso ? fmt.date(iso) : '');
 
     const mine = scope === 'mine';
@@ -176,7 +176,7 @@ const OrdersTab: React.FC<OrdersTabProps> = ({ filter = 'active', onOpenOrder, e
         },
     ];
 
-    const empty = scope === 'in_force' ? 'No order is in force.' : scope === 'mine' ? 'You have no drafts.' : 'No orders have been issued yet.';
+    const empty = scope === 'in_force' ? 'No orders in force' : scope === 'mine' ? 'No drafts' : 'No orders';
     const totals = orderTotalsWords(counts);
 
     return (
@@ -194,14 +194,14 @@ const OrdersTab: React.FC<OrdersTabProps> = ({ filter = 'active', onOpenOrder, e
 
             {pages.status === 'error' && rows.length === 0 && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="orders-unreadable">
-                    <Unavailable what="the orders" words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what="orders" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
-            {pages.status === 'loading' && rows.length === 0 && <BlockSkeleton rows={5} label="Loading the orders" className="rounded-xl border border-line bg-panel p-5" />}
+            {pages.status === 'loading' && rows.length === 0 && <BlockSkeleton rows={5} label="Loading orders" className="rounded-xl border border-line bg-panel p-5" />}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="orders-empty">
                     <i className="fa-solid fa-gavel text-[16px] text-faint" aria-hidden="true" />
-                    {searched ? 'No orders match.' : empty}
+                    {searched ? 'No results' : empty}
                 </p>
             )}
 

@@ -110,35 +110,35 @@ export function landReferResult(raw: unknown): { caseId: string; ref: string } |
 
 export const REFER_KIND_COPY: Readonly<Record<ReferKind, { title: string; sentence: string; badge: string; icon: string }>> = Object.freeze({
     member_dispute: {
-        title: 'A dispute between members',
-        sentence: 'A marketplace contract that went wrong, a salvage claim, an unpaid share: where both sides want a ruling.',
+        title: 'Member dispute',
+        sentence: 'Marketplace contracts, salvage claims, unpaid shares.',
         badge: 'Either party',
         icon: 'fa-handshake',
     },
     order_or_election: {
-        title: 'Whether an order or election was proper',
-        sentence: "An order outside an office's authority, or a contested count. The check on the executive a government otherwise lacks.",
+        title: 'Order or election challenge',
+        sentence: "An order outside an office's authority, or a contested count.",
         badge: 'From a seat',
         icon: 'fa-gavel',
     },
     office_removal: {
-        title: 'Removal of an office-holder',
-        sentence: 'This government routes removal from office through the court rather than a motion.',
+        title: 'Removal from office',
+        sentence: 'Removes an office-holder by judgment.',
         badge: 'From a seat',
         icon: 'fa-chair',
     },
 });
 
 /** Said under the kinds: where the fourth kind comes from. */
-export const CONDUCT_FROM_WORDS = 'Contested conduct comes to the court from People Ops: an officer refers it, or the member disputes their finding.';
+export const CONDUCT_FROM_WORDS = 'Contested conduct is referred from People Ops, by an officer or by the member disputing a finding.';
 
 /** 24r's "may never" list, stated before the attestation. */
 export const NEVER_LINES: readonly { title: string; words: string }[] = Object.freeze([
-    { title: 'Ban anyone', words: 'Removing a person from the community has its own safeguards. A court may recommend it and nothing more.' },
-    { title: 'Touch anything outside the game', words: 'No real identity, no other account, no conduct in other communities. A case that reads like a real-world accusation is refused when it is filed.' },
-    { title: 'Reach another org', words: 'No jurisdiction over an allied org or its members, ever. A dispute between orgs is a diplomatic matter.' },
-    { title: 'Overrule the owner', words: 'Somebody pays for the org and carries the real-world responsibility for it. A court is something they chose to create and can suspend.' },
+    { title: 'Bans', words: 'A court can only recommend removal from the org.' },
+    { title: 'Out-of-game conduct', words: 'No real identities, other accounts or conduct in other communities. Real-world accusations are refused.' },
+    { title: 'Other orgs', words: 'No jurisdiction over other orgs or their members.' },
+    { title: 'Overruling the owner', words: "A court can't overrule the org's owner, who can suspend it." },
 ]);
 
-export const IN_GAME_WORDS = 'This is about conduct in the game';
-export const OUTSIDE_GAME_WORDS = "It's about something outside the game";
+export const IN_GAME_WORDS = 'In-game conduct';
+export const OUTSIDE_GAME_WORDS = 'Outside the game';

@@ -69,7 +69,7 @@ export default function MembershipCard() {
         <Panel as="section" padding="sm" aria-label="Membership" data-testid="application-card">
             <CardHeading icon="fa-file-signature">{myApplication ? 'YOUR APPLICATION' : 'MEMBERSHIP'}</CardHeading>
             {applicationRead.status === 'loading' && (
-                <SkeletonRows rows={3} ragged bar="h-3" label="Reading your application" delay={SKELETON_DELAY_MS} className="mt-2.5" data-testid="application-reading" />
+                <SkeletonRows rows={3} ragged bar="h-3" label="Loading your application" delay={SKELETON_DELAY_MS} className="mt-2.5" data-testid="application-reading" />
             )}
             {applicationRead.status === 'error' && (
                 <div className="mt-1.5">

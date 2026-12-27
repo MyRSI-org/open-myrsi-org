@@ -8,6 +8,8 @@ import { guardDb } from '../lib/db/uplift/context';
 import { runUplift } from '../lib/db/uplift/runner';
 import type { UpliftOrg } from '../lib/db/uplift/types';
 import { releaseBodyPlain, releaseBodyRuns, releaseNoticeDraftProblems, releaseNoticeTagReach } from '../lib/releaseNotices';
+// The step is 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import { RELEASE_KEY } from '../lib/version';
 import { parseAddress } from '../lib/addressable';
 import { CATEGORY_DEFAULTS, MUTABLE_CATEGORIES } from '../lib/notificationPrefs';

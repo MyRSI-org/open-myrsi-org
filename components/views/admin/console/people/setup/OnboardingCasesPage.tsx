@@ -29,7 +29,7 @@ import { ROW_CLASS, usePeopleSetup, useReorder } from './setupHooks';
 export default function OnboardingCasesPage({ page }: ConsolePageRenderProps) {
     const setup = usePeopleSetup();
     return (
-        <ConsolePage page={page} width="narrow" explainer="How long a new member's probation runs, what they work through, and how each kind of case starts.">
+        <ConsolePage page={page} width="narrow">
             <SetupBody setup={setup}>{(data) => <OnboardingCases data={data} reload={setup.retry} />}</SetupBody>
         </ConsolePage>
     );
@@ -140,7 +140,7 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                 <Field
                     label="Probation length"
                     error={probation === undefined ? `A whole number of days from ${PROBATION_BOUNDS.min} to ${PROBATION_BOUNDS.max}.` : undefined}
-                    hint={probation === undefined ? undefined : 'Days, from the day someone starts their onboarding. A track already running keeps its end date.'}
+                    hint={probation === undefined ? undefined : 'From the start of onboarding. Tracks in progress keep their end date.'}
                 >
                     <TextInput inputMode="numeric" maxLength={3} value={probationShown} onChange={(e) => { setProbationText(e.target.value); probationSave.setSaved(false); }} className="max-w-[120px] tabular-nums" />
                 </Field>
@@ -150,19 +150,19 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                     saved={probationSave.saved}
                     blocked={probation === undefined}
                     label="Save probation"
-                    onSave={() => { void probationSave.run(() => rpcAction('hr:update_settings', { baseVersion: s.version, probationDays: probation }), () => setProbationText(null), 'Nothing changed. Try again in a moment.'); }}
+                    onSave={() => { void probationSave.run(() => rpcAction('hr:update_settings', { baseVersion: s.version, probationDays: probation }), () => setProbationText(null), 'Not saved. Try again.'); }}
                     onDiscard={() => { setProbationText(null); probationSave.setFailed(null); }}
-                    failedTitle="Probation did not save."
+                    failedTitle="Probation not saved."
                     failed={probationSave.failed}
                 />
             </SetupSection>
 
-            <SetupSection title="The checklist" meta={`${items.length} ${items.length === 1 ? 'item' : 'items'}`} testId="onboarding-checklist">
-                <p className="text-[12.5px] leading-[1.55] text-ink-2">What a new member works through, ticked by whoever runs their onboarding or their sponsor. An item you take off is archived: ticks already given keep their line.</p>
+            <SetupSection title="Checklist" meta={`${items.length} ${items.length === 1 ? 'item' : 'items'}`} testId="onboarding-checklist">
+                <p className="text-[12.5px] leading-[1.55] text-ink-2">Ticked by the onboarding lead or sponsor. Removed items are archived.</p>
                 {items.length === 0 ? (
-                    <p className="text-[12.5px] text-mute">No checklist yet.</p>
+                    <p className="text-[12.5px] text-mute">No checklist</p>
                 ) : (
-                    <ol className="flex flex-col gap-2" aria-label="The checklist">
+                    <ol className="flex flex-col gap-2" aria-label="Checklist">
                         {items.map((it, i) => {
                             const props = rowProps(it, true);
                             const name = it.label.trim() || `Item ${i + 1}`;
@@ -199,7 +199,7 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                         className="max-md:min-h-11"
                         onClick={() => { newItemSeq += 1; editItems([...items, { key: `new-${newItemSeq}`, id: null, label: '' }]); }}
                     >
-                        Add an item
+                        Add item
                     </ActionButton>
                     {items.length > 1 && <ReorderHint what="an item" />}
                 </div>
@@ -213,30 +213,30 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                         void checklistSave.run(
                             () => rpcAction('hr:set_checklist', { baseVersion: s.version, items: items.map((i) => ({ ...(i.id ? { id: i.id } : {}), label: i.label.trim() })) }),
                             () => setItemsDraft(null),
-                            'The checklist did not save. Try again.',
+                            'Checklist not saved. Try again.',
                         );
                     }}
                     onDiscard={() => { setItemsDraft(null); checklistSave.setFailed(null); }}
-                    failedTitle="The checklist did not save."
-                    failed={checklistSave.failed ?? (badItem && itemsChanged ? `Give each item a name of up to ${CHECKLIST_LABEL_MAX} characters.` : null)}
+                    failedTitle="Checklist not saved."
+                    failed={checklistSave.failed ?? (badItem && itemsChanged ? `Item names are 1 to ${CHECKLIST_LABEL_MAX} characters.` : null)}
                 />
             </SetupSection>
 
             <SetupSection title="Cases" testId="onboarding-cases">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {CASE_KINDS.map((kind) => (
-                        <Field key={kind} label={CASE_KIND_WORDS[kind]} hint="The tier a new case of this kind opens at.">
+                        <Field key={kind} label={CASE_KIND_WORDS[kind]} hint="Default classification">
                             <Select value={tierDraft[kind] ?? s.defaultTiers[kind]} onChange={(e) => { setTierDraft((d) => ({ ...d, [kind]: e.target.value as CaseTier })); casesSave.setSaved(false); }}>
                                 {defaultTierChoices(kind).map((t) => <option key={t} value={t}>{TIER_WORDS[t]}</option>)}
                             </Select>
                         </Field>
                     ))}
                 </div>
-                <p className="text-[12px] leading-[1.5] text-mute">A case someone files about themselves opens at most Restricted; only conduct may open Sealed.</p>
+                <p className="text-[12px] leading-[1.5] text-mute">Self-filed cases open at Restricted at most. Only conduct cases can open Sealed.</p>
                 <Field
                     label="Response time"
                     error={sla === undefined ? `A whole number of days from ${SLA_BOUNDS.min} to ${SLA_BOUNDS.max}.` : undefined}
-                    hint={sla === undefined ? undefined : 'Days a case may wait on its holder before it reads overdue.'}
+                    hint={sla === undefined ? undefined : 'Days with the case holder before it is overdue.'}
                 >
                     <TextInput inputMode="numeric" maxLength={2} value={slaShown} onChange={(e) => { setSlaText(e.target.value); casesSave.setSaved(false); }} className="max-w-[120px] tabular-nums" />
                 </Field>
@@ -250,10 +250,10 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                         const send: Record<string, unknown> = { baseVersion: s.version };
                         if (Object.keys(tierChanges).length > 0) send.defaultTiers = tierChanges;
                         if (sla !== undefined && sla !== s.caseSlaDays) send.caseSlaDays = sla;
-                        void casesSave.run(() => rpcAction('hr:update_settings', send), () => { setTierDraft({}); setSlaText(null); }, 'Nothing changed. Try again in a moment.');
+                        void casesSave.run(() => rpcAction('hr:update_settings', send), () => { setTierDraft({}); setSlaText(null); }, 'Not saved. Try again.');
                     }}
                     onDiscard={() => { setTierDraft({}); setSlaText(null); casesSave.setFailed(null); }}
-                    failedTitle="The case defaults did not save."
+                    failedTitle="Case defaults not saved."
                     failed={casesSave.failed}
                 />
             </SetupSection>
@@ -271,7 +271,7 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                 ) : (
                     <p className="text-[13px] leading-[1.55] text-ink-2" data-testid="onboarding-recusal-read">{RECUSAL_SCOPE_WORDS[s.recusalScope].label}. {RECUSAL_SCOPE_WORDS[s.recusalScope].detail}</p>
                 )}
-                <p className="text-[12px] leading-[1.5] text-mute">Anyone a case names stays out of it either way.{mayNarrow ? '' : ' Only someone who may lift a recusal can choose direct lead only.'}</p>
+                <p className="text-[12px] leading-[1.5] text-mute">Members named in a case are always recused.{mayNarrow ? '' : ' "Direct lead only" requires permission to lift recusals.'}</p>
                 {/* Kept while a save is said: putting the org back on the whole chain takes the choice away from who made it. */}
                 {(mayChooseScope || recusalSave.saving || recusalSave.saved || recusalSave.failed !== null) && (
                     <SaveRow
@@ -280,9 +280,9 @@ function OnboardingCases({ data, reload }: { data: PeopleSetup; reload: () => Pr
                         saved={recusalSave.saved}
                         blocked={false}
                         label="Save recusal"
-                        onSave={() => { void recusalSave.run(() => rpcAction('hr:update_settings', { baseVersion: s.version, recusalScope: scope }), () => setScopeDraft(null), 'Nothing changed. Try again in a moment.'); }}
+                        onSave={() => { void recusalSave.run(() => rpcAction('hr:update_settings', { baseVersion: s.version, recusalScope: scope }), () => setScopeDraft(null), 'Not saved. Try again.'); }}
                         onDiscard={() => { setScopeDraft(null); recusalSave.setFailed(null); }}
-                        failedTitle="Recusal did not save."
+                        failedTitle="Recusal not saved."
                         failed={recusalSave.failed}
                     />
                 )}

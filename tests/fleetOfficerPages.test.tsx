@@ -4,7 +4,7 @@ import { render as rtlRender, screen, fireEvent, act, within, cleanup } from '@t
 import { timeBudget } from './helpers/timeBudget';
 
 // =============================================================================
-// The officer's working pages; the Overview (Ready to fly, Needs you), Hulls for a window, Bookings
+// The officer's working pages; the Overview (Ready to fly, Action required), Hulls for a window, Bookings
 // =============================================================================
 // Behaviour that must fail if a gate goes:
 //   - a Client never reaches them (nothing is read); a member without fleet:manage has no tab and an address lands home;
@@ -132,7 +132,7 @@ const asOfficer = () => { h.viewer = { id: 1, name: 'Tom Halloran', organization
 const tabs = () => within(screen.getByRole('navigation', { name: 'Fleet' })).queryAllByRole('link').map((t) => t.textContent);
 /** Bookings opens on the hulls with something this week; this draws every hull (the address's has=all). */
 const everyHull = async () => {
-    await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'What the hull has this week' })).getByRole('button', { name: /^Every hull/ })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('group', { name: 'Status' })).getByRole('button', { name: /^All hulls/ })); });
     await settle();
 };
 
@@ -190,12 +190,12 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
 
     it('leads with the dial and the headline in words; never a bare percentage; crew is Not assessed, folded under it', async () => {
         await show();
-        expect(screen.getByTestId('ready-dial')).toHaveAttribute('aria-label', '3 of 4 shared hulls clear');
-        expect(screen.getByTestId('ready-headline')).toHaveTextContent('Three hulls are clear for the next three hours. The other one fails a test.');
+        expect(screen.getByTestId('ready-dial')).toHaveAttribute('aria-label', '3 of 4 shared hulls ready');
+        expect(screen.getByTestId('ready-headline')).toHaveTextContent('3 of 4 hulls ready for the next 3 hours');
         expect(screen.getByTestId('fleet-page-overview').textContent).not.toMatch(/%/);
-        expect(screen.getByTestId('ready-tests')).toHaveTextContent('Crewable. Every seat held, and the certificates each seat asks for.');
+        expect(screen.getByTestId('ready-tests')).toHaveTextContent('Crewed. Every seat filled and certified.');
         expect(screen.getByTestId('ready-tests')).not.toHaveAttribute('open');
-        expect(screen.getByTestId('ready-foot')).toHaveTextContent('2 private hulls are not assessed.');
+        expect(screen.getByTestId('ready-foot')).toHaveTextContent('2 private not included.');
         // With no operation the reason is said once, never a figure.
         expect(screen.getByTestId('ready-foot')).toHaveTextContent('Crew not assessed: no operation chosen.');
         expect(screen.getByRole('heading', { level: 1, name: 'Fleet' })).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
         await show();
         fireEvent.click(document.querySelector('[data-shortfall="needs_work"]') as HTMLElement);
         expect(h.openFleet).toHaveBeenCalledWith('hulls', null, { ready: 'next', state: 'needs_work' });
-        fireEvent.click(screen.getByRole('radio', { name: 'An operation' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Operation' }));
         await settle();
         fireEvent.click(document.querySelector('[data-shortfall="needs_work"]') as HTMLElement);
         expect(h.openFleet).toHaveBeenLastCalledWith('hulls', null, { op: OP, state: 'needs_work' });
@@ -217,10 +217,10 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
             rrow(ALBATROSS, ['crew_short'], { crew: { state: 'assessed', met: false, seatless: false, open: [{ slotId: 1, label: 'Seat 3 · Medic', open: 1 }], lacking: [], allied: [] } }),
             rrow(APOLLO, [], { crew: { state: 'not_assessed', reason: 'not_on_operation' } }),
         ] } });
-        fireEvent.click(screen.getByRole('radio', { name: 'An operation' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Operation' }));
         await settle();
         expect(h.reads.some((q) => q.startsWith('fleet_readiness') && q.includes(`op=${OP}`))).toBe(true);
-        expect(screen.getByTestId('ready-foot')).toHaveTextContent('Crew assessed for the one hull on Op RUSTED CROWN.');
+        expect(screen.getByTestId('ready-foot')).toHaveTextContent('Crew assessed for 1 hull on Op RUSTED CROWN.');
         const chip = document.querySelector('[data-shortfall="crew_short"]') as HTMLElement;
         expect(chip).toHaveTextContent('Crew short');
         fireEvent.click(chip);
@@ -230,7 +230,7 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
     it('A failed read says so, with no dial and no figure', async () => {
         h.subsets.fleet_readiness = 500;
         await show();
-        expect(screen.getByText("Couldn't read readiness.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load readiness")).toBeInTheDocument();
         expect(screen.queryByTestId('ready-dial')).toBeNull();
         expect(screen.getByTestId('overview-ready').textContent).not.toMatch(/\b0 of\b/);
     });
@@ -238,8 +238,8 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
     it('"An operation" is offered only when an operation the read accepts exists', async () => {
         h.ops = [{ id: OP, name: 'FAR OFF', status: 'Scheduled', scheduledStart: at(now + 90 * DAY), scheduledEnd: at(now + 90 * DAY + 3_600_000) }];
         await show();
-        expect(screen.queryByRole('radio', { name: 'An operation' })).toBeNull();
-        expect(screen.getByRole('radio', { name: 'Pick a time' })).toBeInTheDocument();
+        expect(screen.queryByRole('radio', { name: 'Operation' })).toBeNull();
+        expect(screen.getByRole('radio', { name: 'Custom' })).toBeInTheDocument();
         // Nothing to plan for: the card is absent, never greyed.
         expect(document.querySelector('[data-action="plan"]')).toBeNull();
     });
@@ -247,8 +247,8 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
     it('an org with no shared hull: one panel with the next step, no dial and no "0 of 0"', async () => {
         h.subsets.fleet_readiness = readiness({ rows: { status: 'ok', assessed: 0, clear: 0, privateCount: 3, rows: [] } });
         await show();
-        expect(screen.getByTestId('ready-empty')).toHaveTextContent('3 hulls are kept private. None is shared yet.');
-        expect(within(screen.getByTestId('ready-empty')).getByRole('button', { name: 'Ask owners to share one' })).toBeInTheDocument();
+        expect(screen.getByTestId('ready-empty')).toHaveTextContent('No shared hulls · 3 private');
+        expect(within(screen.getByTestId('ready-empty')).getByRole('button', { name: 'Request shared hulls' })).toBeInTheDocument();
         expect(screen.queryByTestId('ready-dial')).toBeNull();
         expect(screen.getByTestId('overview-ready').textContent).not.toMatch(/\b0 of\b/i);
     });
@@ -258,7 +258,7 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
         await show();
         const ops = screen.getByTestId('overview-ops');
         expect(ops).toHaveTextContent('Op RUSTED CROWN');
-        expect(ops).toHaveTextContent('1 booked · 1 asked');
+        expect(ops).toHaveTextContent('1 booked · 1 requested');
         fireEvent.click(within(ops).getByRole('button', { name: 'Plan hulls' }));
         expect(h.openFleet).toHaveBeenCalledWith('hulls', null, { op: OP });
     });
@@ -268,15 +268,15 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
         h.opsLoaded = false;
         h.refreshOps.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
         await show();
-        expect(screen.getByTestId('overview-ops')).not.toHaveTextContent('No operation is coming up.');
-        expect(within(screen.getByTestId('overview-ops')).getByRole('status', { name: 'Loading the operations' })).toBeInTheDocument();
+        expect(screen.getByTestId('overview-ops')).not.toHaveTextContent('No upcoming operations');
+        expect(within(screen.getByTestId('overview-ops')).getByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
         cleanup();
         // A read that brought nothing, and a read the server said failed.
         for (const said of [false, true]) {
             h.opsUnavailable = said;
             await show();
-            expect(screen.getByTestId('overview-ops')).toHaveTextContent("Couldn't read the operations.");
-            expect(screen.getByTestId('overview-ops')).not.toHaveTextContent('No operation is coming up.');
+            expect(screen.getByTestId('overview-ops')).toHaveTextContent("Couldn't load operations");
+            expect(screen.getByTestId('overview-ops')).not.toHaveTextContent('No upcoming operations');
             cleanup();
         }
         h.opsUnavailable = true;
@@ -292,7 +292,7 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
         cleanup();
         asOfficer();
         await show();
-        expect(screen.getByTestId('overview-ops')).toHaveTextContent('No operation is coming up.');
+        expect(screen.getByTestId('overview-ops')).toHaveTextContent('No upcoming operations');
     });
 
     it('what you can do: each card goes where the work is; the ask for a hull goes by capability', async () => {
@@ -303,14 +303,14 @@ describe('Overview › Ready to fly (was Readiness 1g)', () => {
         fireEvent.click(document.querySelector('[data-action="setup"]') as HTMLElement);
         expect(h.openFleet).toHaveBeenCalledWith('setup', null);
         // The chain of command has its own card, onto Setup's groups tab.
-        fireEvent.click(screen.getByRole('button', { name: /Arrange command groups/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Manage command groups/ }));
         expect(h.openFleet).toHaveBeenCalledWith('setup', null, { tab: 'groups' });
         fireEvent.click(document.querySelector('[data-action="find"]') as HTMLElement);
         expect(h.openFleet).toHaveBeenCalledWith('hulls', null);
     });
 });
 
-describe('Overview › Needs you (was Maintenance 1k and the waiting requests)', () => {
+describe('Overview › Action required (was Maintenance 1k and the waiting requests)', () => {
     beforeEach(() => { h.page = 'overview'; });
 
     it('in the order it is worked: my own hull to answer, then the waiting requests, then repairs aged from their mark, then cover', async () => {
@@ -323,8 +323,8 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         expect(kinds).toEqual(['answer', 'waiting', 'repair', 'lapsing']);
         const nw = screen.getByTestId('overview-needs-you');
         expect(nw).toHaveTextContent('SECOND WIND');
-        expect(nw).toHaveTextContent('waiting 11 days');
-        expect(nw).toHaveTextContent('Owner told once');
+        expect(nw).toHaveTextContent('pending 11 days');
+        expect(nw).toHaveTextContent('Owner notified');
         expect(screen.getByTestId('needs-you-cover')).toHaveTextContent('14 on LTI');
     });
 
@@ -350,13 +350,13 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         // Every kind is on page 1: three repairs, then one line for the other eleven, then the cover.
         expect([...block.querySelectorAll('[data-need]')].map((n) => n.getAttribute('data-need'))).toEqual(['repair', 'repair', 'repair', 'lapsed', 'lapsed']);
         expect(block.querySelector('[data-need-more="repair"]')).toHaveTextContent('11 more needing work or in repair');
-        expect(screen.getByTestId('needs-you-count')).toHaveTextContent('16 to do');
-        expect(within(block).queryByRole('navigation', { name: 'Needs you pages' })).toBeNull();
+        expect(screen.getByTestId('needs-you-count')).toHaveTextContent('16 open');
+        expect(within(block).queryByRole('navigation', { name: 'Action required pages' })).toBeNull();
         await act(async () => { fireEvent.click(within(block.querySelector('[data-need-more="repair"]') as HTMLElement).getByRole('button')); });
         expect(block.querySelector('[data-need-more]')).toBeNull();
         expect(block.querySelectorAll('[data-need]')).toHaveLength(10);
         // The pager pages the lines and leaves the total to the head: it is never said twice.
-        const pager = within(block).getByRole('navigation', { name: 'Needs you pages' });
+        const pager = within(block).getByRole('navigation', { name: 'Action required pages' });
         expect(pager).toHaveTextContent('Page 1 of 2');
         expect(pager).not.toHaveTextContent('16');
         await act(async () => { fireEvent.click(within(block).getByRole('button', { name: /Next/ })); });
@@ -376,7 +376,7 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         cleanup();
         h.subsets.fleet_maintenance = maintenance({ conditions: { status: 'unavailable' } });
         await show();
-        expect(screen.getByTestId('needs-you-conditions')).toHaveTextContent("Couldn't read the condition counts.");
+        expect(screen.getByTestId('needs-you-conditions')).toHaveTextContent("Couldn't load condition counts");
         expect(screen.getByTestId('needs-you-conditions')).not.toHaveTextContent(/\d/);
     });
 
@@ -384,7 +384,7 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         h.subsets.fleet_calendar = { ...calendar([booking('b-wait', 13, 'requested', now + DAY)]), bookings: { status: 'unavailable' } };
         await show();
         expect(screen.queryByTestId('needs-you-count')).toBeNull();
-        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't read the requests.");
+        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't load requests");
         expect(screen.getByTestId('ops-tally-unavailable')).toBeInTheDocument();
     });
 
@@ -394,8 +394,8 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         });
         await show();
         const nw = screen.getByTestId('overview-needs-you');
-        expect(nw).toHaveTextContent('Date not read.');
-        expect(nw).not.toHaveTextContent('No date on record.');
+        expect(nw).toHaveTextContent('Date not loaded');
+        expect(nw).not.toHaveTextContent('No date recorded');
         expect(nw).toHaveTextContent('since Mon 14 Oct 2024');
     });
 
@@ -412,7 +412,7 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         expect(screen.queryByRole('button', { name: 'Mark flyable' })).toBeNull();
     });
 
-    it('Needs you gains both owed kinds: a loan past due (Nudge on its flag) and an open claim (Settle now on its flag)', async () => {
+    it('Action required gains both owed kinds: a loan past due (Nudge on its flag) and an open claim (Settle on its flag)', async () => {
         const LOAN = 'a1000000-0000-4000-8000-0000000000d1';
         const DRIFT = hull(30, 'DRIFT', { condition: 'destroyed' });
         const MERCY = hull(31, 'MERCY', { lentOut: true, claimLevel: 'loanable' });
@@ -433,9 +433,9 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         expect(loanLine).toHaveTextContent('2 days overdue');
         const claimLine = block.querySelector('[data-need="claim"]') as HTMLElement;
         expect(claimLine).toHaveTextContent('Insurance claim open · 3 days left');
-        await act(async () => { fireEvent.click(within(loanLine).getByRole('button', { name: 'Nudge the borrower' })); });
+        await act(async () => { fireEvent.click(within(loanLine).getByRole('button', { name: 'Remind borrower' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:nudge_loan', { loanId: LOAN });
-        await act(async () => { fireEvent.click(within(claimLine).getByRole('button', { name: 'Settle now' })); });
+        await act(async () => { fireEvent.click(within(claimLine).getByRole('button', { name: 'Settle' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:settle_claim', { userShipId: 30 });
         // Each act is on its row's flag (and a loan's on fleet:manage_own too): withheld, not drawn.
         cleanup();
@@ -443,28 +443,28 @@ describe('Overview › Needs you (was Maintenance 1k and the waiting requests)',
         h.perms = new Set(['fleet:view', 'fleet:manage']);
         await show();
         const again = screen.getByTestId('overview-needs-you');
-        expect(again.querySelector('[data-need="claim"]')).toHaveTextContent('settled by hand');
-        expect(within(again).queryByRole('button', { name: 'Settle now' })).toBeNull();
+        expect(again.querySelector('[data-need="claim"]')).toHaveTextContent('settled manually');
+        expect(within(again).queryByRole('button', { name: 'Settle' })).toBeNull();
         expect(within(again).queryByRole('button', { name: /Nudge/ })).toBeNull();
     });
 
     it('The loans unread is said once, and the total is not claimed', async () => {
         h.subsets.fleet_loans = 500;
         await show();
-        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't read the loans.");
+        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't load loans");
         expect(screen.queryByTestId('needs-you-count')).toBeNull();
     });
 
-    it('A read that failed says so with Try again, never "Nothing needs you"', async () => {
+    it('A read that failed says so with Try again, never "All clear"', async () => {
         h.subsets.fleet_maintenance = 500;
         await show();
-        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't read repairs, cover and claims.");
+        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't load repairs, cover and claims");
         expect(screen.queryByTestId('needs-you-none')).toBeNull();
         cleanup();
         h.subsets.fleet_calendar = 500;
         h.subsets.fleet_maintenance = maintenance();
         await show();
-        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't read the requests.");
+        expect(screen.getByTestId('needs-you-unavailable')).toHaveTextContent("Couldn't load requests");
         expect(screen.getByTestId('ops-tally-unavailable')).toBeInTheDocument();
     });
 });
@@ -477,8 +477,8 @@ describe('Hulls for a window (Readiness folded in, 1i step 1)', () => {
         h.rpc.mockResolvedValue({ id: 'b-1', state: 'requested' });
         await show();
         // A window leads with how many can go, in words, and lists them first.
-        expect(screen.getByTestId('hulls-window-headline')).toHaveTextContent('Three hulls are clear for Op RUSTED CROWN. The other one fails a test.');
-        expect(screen.getByTestId('hulls-window')).toHaveTextContent('Worked out for Op RUSTED CROWN');
+        expect(screen.getByTestId('hulls-window-headline')).toHaveTextContent('3 of 4 hulls ready for Op RUSTED CROWN');
+        expect(screen.getByTestId('hulls-window')).toHaveTextContent('ready for Op RUSTED CROWN');
         expect([...document.querySelectorAll('[data-hull-row]')].map((r) => Number(r.getAttribute('data-hull-row')))).toEqual([11, 13, 14, 12]);
         expect(screen.getByRole('navigation', { name: 'Hull pages' })).toHaveTextContent('clear first');
         expect(rowOf(11).querySelector('[data-row-action="request"]')).toHaveAttribute('data-lead', 'true');
@@ -491,7 +491,7 @@ describe('Hulls for a window (Readiness folded in, 1i step 1)', () => {
         expect(within(rowOf(11)).queryByRole('button', { name: 'Request' })).toBeNull();
         // An org-owned hull is booked outright; a Visible one can only be asked to pledge.
         expect(within(rowOf(13)).getByRole('button', { name: 'Book' })).toBeInTheDocument();
-        expect(within(rowOf(14)).getByRole('button', { name: 'Ask to pledge' })).toBeInTheDocument();
+        expect(within(rowOf(14)).getByRole('button', { name: 'Request pledge' })).toBeInTheDocument();
         expect(within(rowOf(14)).queryByRole('button', { name: 'Request' })).toBeNull();
         // The shortfall is named, with who marked it; crew stays words, never a column.
         expect(rowOf(12)).toHaveTextContent('Marked needs work by');
@@ -506,8 +506,8 @@ describe('Hulls for a window (Readiness folded in, 1i step 1)', () => {
         ] } });
         await show();
         expect(h.reads.some((q) => q.startsWith('fleet_readiness') && q.includes(`op=${OP}`))).toBe(true);
-        expect(screen.getByTestId('hulls-crew-line')).toHaveTextContent('Crew assessed for the two hulls on Op RUSTED CROWN.');
-        expect(rowOf(11)).toHaveTextContent('One seat open: Seat 3 · Medic.');
+        expect(screen.getByTestId('hulls-crew-line')).toHaveTextContent('Crew assessed for 2 hulls on Op RUSTED CROWN.');
+        expect(rowOf(11)).toHaveTextContent('1 seat open: Seat 3 · Medic.');
         expect(within(rowOf(11)).getByText('Crew short')).toBeInTheDocument();
         // Clear, and its allied crew still named by label, never assessed.
         expect(rowOf(13)).toHaveTextContent('Raven · KSTRL in Seat 1 · Pilot. Not assessed: allied crew.');
@@ -569,7 +569,7 @@ describe('Hulls for a window (Readiness folded in, 1i step 1)', () => {
     it('A window that could not be read says so with Try again, never an empty list', async () => {
         h.subsets.fleet_readiness = 500;
         await show();
-        expect(screen.getByTestId('hulls-window-unavailable')).toHaveTextContent("Couldn't read readiness for that window.");
+        expect(screen.getByTestId('hulls-window-unavailable')).toHaveTextContent("Couldn't load readiness");
         expect(document.querySelector('[data-hull-row]')).toBeNull();
     });
 
@@ -617,8 +617,8 @@ describe('Hulls asked for repair states (the old Maintenance link)', () => {
         await show();
         expect([...document.querySelectorAll('[data-hull-row]')].map((r) => Number(r.getAttribute('data-hull-row')))).toEqual([17, 12]);
         expect(rowOf(17)).toHaveTextContent('In repair since');
-        expect(rowOf(17)).toHaveTextContent('waiting 11 days');
-        expect(rowOf(12)).toHaveTextContent('waiting 3 days');
+        expect(rowOf(17)).toHaveTextContent('pending 11 days');
+        expect(rowOf(12)).toHaveTextContent('pending 3 days');
         expect(rowOf(17).querySelector('[data-action="mark-flyable"]')).toHaveAttribute('data-lead', 'true');
         expect(document.querySelectorAll('[data-lead]')).toHaveLength(1);
         expect(screen.getByRole('navigation', { name: 'Hull pages' })).toHaveTextContent('oldest first');
@@ -629,7 +629,7 @@ describe('Hulls asked for repair states (the old Maintenance link)', () => {
     it('When the marks could not be read it says so, and the rows stay', async () => {
         h.subsets.fleet_maintenance = 500;
         await show();
-        expect(screen.getByTestId('hulls-marks-unavailable')).toHaveTextContent("Couldn't read when each was marked.");
+        expect(screen.getByTestId('hulls-marks-unavailable')).toHaveTextContent("Couldn't load repair dates");
         expect(rowOf(17)).toBeInTheDocument();
     });
 
@@ -658,13 +658,15 @@ describe('Bookings (1h)', () => {
     });
 
     it('draws held and requested blocks; a declined or lapsed request leaves the grid, and so does one past its answer-by', async () => {
+        // The page opens on today: soon enough to be today in the evening too.
+        const soon = now + 600_000;
         h.subsets.fleet_calendar = calendar([
-            booking('b-held', 13, 'held', now + 3 * 3_600_000),
-            booking('b-req', 11, 'requested', now + 3 * 3_600_000),
-            booking('b-dec', 12, 'declined', now + 3 * 3_600_000),
-            booking('b-lap', 14, 'lapsed', now + 3 * 3_600_000),
+            booking('b-held', 13, 'held', soon),
+            booking('b-req', 11, 'requested', soon, { requestedUntil: at(now + 540_000) }),
+            booking('b-dec', 12, 'declined', soon),
+            booking('b-lap', 14, 'lapsed', soon),
             // Lapsed at the server's clock but not yet swept: still 'requested' in the read.
-            booking('b-old', 14, 'requested', now + 3 * 3_600_000, { requestedUntil: at(now - 60_000) }),
+            booking('b-old', 14, 'requested', soon, { requestedUntil: at(now - 60_000) }),
         ]);
         await show();
         const grid = screen.getByRole('grid');
@@ -706,7 +708,7 @@ describe('Bookings (1h)', () => {
     it('an org with no shared hull: one panel and its next step; no legend under no grid', async () => {
         h.subsets.fleet_calendar = calendar([], []);
         await show();
-        expect(screen.getByTestId('bookings-empty')).toHaveTextContent('No hull is shared with the org yet.');
+        expect(screen.getByTestId('bookings-empty')).toHaveTextContent('No shared hulls');
         expect(within(screen.getByTestId('bookings-empty')).getByRole('button', { name: 'Register a hull' })).toBeInTheDocument();
         expect(screen.queryByRole('list', { name: 'Key' })).toBeNull();
         expect(screen.queryByRole('grid')).toBeNull();
@@ -734,8 +736,8 @@ describe('Bookings (1h)', () => {
         const cell = screen.getAllByRole('gridcell').find((c) => c.getAttribute('aria-label')?.startsWith('ALBATROSS') && c.getAttribute('aria-label')?.includes('Free')) as HTMLElement;
         fireEvent.click(cell);
         await settle();
-        expect(screen.getByRole('dialog')).toHaveTextContent("Couldn't read the operations.");
-        expect(screen.getByRole('dialog')).not.toHaveTextContent('No operation ahead has a time set.');
+        expect(screen.getByRole('dialog')).toHaveTextContent("Couldn't load operations");
+        expect(screen.getByRole('dialog')).not.toHaveTextContent('No scheduled operations');
         cleanup();
         h.opsUnavailable = false;
         await show();
@@ -743,7 +745,7 @@ describe('Bookings (1h)', () => {
         const again = screen.getAllByRole('gridcell').find((c) => c.getAttribute('aria-label')?.startsWith('ALBATROSS') && c.getAttribute('aria-label')?.includes('Free')) as HTMLElement;
         fireEvent.click(again);
         await settle();
-        expect(screen.getByRole('dialog')).toHaveTextContent('No operation ahead has a time set.');
+        expect(screen.getByRole('dialog')).toHaveTextContent('No scheduled operations');
     });
 
     it('without fleet:manage_own there is no Withdraw (the dispatcher would refuse it), and a free day asks nothing without fleet:manage', async () => {
@@ -755,7 +757,7 @@ describe('Bookings (1h)', () => {
         cleanup();
         render(<BookingsPage shell={{ has: () => false, open: vi.fn(), meId: 1 }} />);
         await settle();
-        const free = screen.getAllByRole('gridcell').find((c) => c.getAttribute('aria-label')?.includes('Nothing booked'));
+        const free = screen.getAllByRole('gridcell').find((c) => c.getAttribute('aria-label')?.includes('No bookings'));
         expect(free).toBeTruthy();
         expect(screen.getAllByRole('gridcell').some((c) => c.getAttribute('aria-label')?.includes('Free'))).toBe(false);
     });
@@ -772,7 +774,7 @@ describe('Bookings (1h)', () => {
     it('A failed calendar read draws no grid and says so', async () => {
         h.subsets.fleet_calendar = 500;
         await show();
-        expect(screen.getByTestId('bookings-unavailable')).toHaveTextContent("Couldn't read the bookings.");
+        expect(screen.getByTestId('bookings-unavailable')).toHaveTextContent("Couldn't load bookings");
         expect(screen.queryByRole('grid')).toBeNull();
     });
 
@@ -791,7 +793,7 @@ describe('Bookings (1h)', () => {
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Next day' })); });
             await settle();
             expect(screen.getAllByRole('gridcell')[0].getAttribute('aria-label')).toMatch(/Monday/);
-            expect(screen.getByRole('button', { name: 'Back to this week' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'This week' })).toBeInTheDocument();
         } finally {
             (window as unknown as { matchMedia: unknown }).matchMedia = mm;
         }
@@ -810,7 +812,7 @@ describe('The operation lists across Fleet, refreshed and withheld', () => {
         await show();
         const ops = screen.getByTestId('overview-ops');
         expect(ops).toHaveTextContent('Op RUSTED CROWN');
-        expect(ops).not.toHaveTextContent("Couldn't read the operations.");
+        expect(ops).not.toHaveTextContent("Couldn't load operations");
         const line = within(ops).getByTestId('ops-refresh-failed');
         expect(line).toHaveTextContent("Couldn't refresh.");
         h.refreshOps.mockClear();
@@ -829,7 +831,7 @@ describe('The operation lists across Fleet, refreshed and withheld', () => {
         await act(async () => { fireEvent.click(again); });
         await settle();
         expect(within(ops).queryByTestId('ops-refresh-failed')).toBeNull();
-        expect(document.activeElement).toBe(within(ops).getByRole('heading', { name: 'Operations coming up' }));
+        expect(document.activeElement).toBe(within(ops).getByRole('heading', { name: 'Upcoming operations' }));
     });
 
     it("The hull dialog's operation pick: Try again goes when pressed and focus stays inside the dialog, on its title", async () => {
@@ -873,7 +875,7 @@ describe('The operation lists across Fleet, refreshed and withheld', () => {
         h.perms = new Set(['fleet:manage_own', 'fleet:view', 'fleet:manage']);
         render(<OperationPick value="" onChange={() => undefined} />);
         await settle();
-        expect(screen.getByTestId('ops-withheld')).toHaveTextContent("You can't see the operations.");
+        expect(screen.getByTestId('ops-withheld')).toHaveTextContent("You don't have access to Operations.");
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
         noFailure();
     });
@@ -889,7 +891,7 @@ describe('The operation lists across Fleet, refreshed and withheld', () => {
         h.perms = new Set(['fleet:manage_own', 'fleet:view', 'fleet:manage']);
         render(<AttachDialog diagram={{ id: 'd-1', name: 'Wing' }} runsAll meId={1} busy={false} onClose={() => undefined} run={async () => null} />);
         await settle();
-        expect(screen.getByTestId('ops-withheld')).toHaveTextContent("You can't see the operations.");
+        expect(screen.getByTestId('ops-withheld')).toHaveTextContent("You don't have access to Operations.");
         noFailure();
     });
 
@@ -899,12 +901,12 @@ describe('The operation lists across Fleet, refreshed and withheld', () => {
         h.ops = [];
         h.perms = new Set(['fleet:manage_own', 'fleet:view', 'fleet:manage']);
         await show();
-        expect(screen.getByTestId('hulls-op-withheld')).toHaveTextContent("You can't see the operations, so the list is read for now.");
-        expect(document.body.textContent).not.toMatch(/Couldn.t read the operations/);
+        expect(screen.getByTestId('hulls-op-withheld')).toHaveTextContent("You don't have access to Operations. Showing readiness for now.");
+        expect(document.body.textContent).not.toMatch(/Couldn.t load operations/);
     });
 });
 
-describe('the roster card everywhere: Needs you names who holds a late loan and who marked a repair with the chip’s link and card', () => {
+describe('the roster card everywhere: Action required names who holds a late loan and who marked a repair with the chip’s link and card', () => {
     it('the late loan’s holder and the repair’s marker each open their record, on the record’s own gate', async () => {
         h.page = 'overview';
         h.perms.add('user:view:roster'); // the record's own gate: the Personnel row's

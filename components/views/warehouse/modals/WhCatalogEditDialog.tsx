@@ -15,7 +15,7 @@ interface Props {
     onSubmitted: () => void;
 }
 
-/** Add a commodity to the catalogue (warehouse:admin): a create, its fields needed before it exists, so a dialog. */
+/** Add commodity (warehouse:admin): a create, its fields needed before it exists, so a dialog. */
 export default function WhCatalogEditDialog({ isOpen, target, onClose, onSubmitted }: Props) {
     const { rpcAction } = useData();
     const { warehouseCatalog } = useWarehouse();
@@ -49,7 +49,7 @@ export default function WhCatalogEditDialog({ isOpen, target, onClose, onSubmitt
     if (!open) return null;
 
     const trimmedName = name.trim();
-    const validationError = !trimmedName ? 'Name is required.' : null;
+    const validationError = !trimmedName ? 'Enter a name.' : null;
 
     const handleSubmit = async () => {
         if (validationError) return;
@@ -65,7 +65,7 @@ export default function WhCatalogEditDialog({ isOpen, target, onClose, onSubmitt
             onSubmitted();
             onClose();
         } catch (err: unknown) {
-            setRefusal(refusalWords(err, 'Could not save the commodity. Try again.'));
+            setRefusal(refusalWords(err, 'Commodity not saved. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -89,7 +89,7 @@ export default function WhCatalogEditDialog({ isOpen, target, onClose, onSubmitt
             confirmDiscard={confirmDiscard}
             refusal={refusal}
             eyebrow="Catalogue"
-            title="Add a commodity to the catalogue"
+            title="Add commodity"
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} disabled={submitting}>Cancel</ActionButton>

@@ -495,7 +495,7 @@ export const governmentActions = {
     // A template id plus the preview's baseVersion; the plan is built on the server and run as one function
     // (gov_restructure). An unknown template or a missing base is a 400 before anything is read.
     'gov:apply_template': async ({ templateId, baseVersion, adoptTabs, organizationId, user }: ApplyTemplatePayload) => {
-        if (!governmentTemplateOf(templateId)) throw new BadRequest('Choose one of the templates.');
+        if (!governmentTemplateOf(templateId)) throw new BadRequest('Select a template.');
         if (typeof baseVersion !== 'string' || baseVersion === '') throw new BadRequest('Preview the restructure first.');
         return db.restructureGovernment(organizationId, user, { templateId, baseVersion, adoptTabs });
     },
@@ -689,7 +689,7 @@ export const governmentActions = {
 
     // The direct path keeps working, with a required reason and an optional repealing act. A record change, no notice.
     'gov:repeal_legislation': async ({ legislationId, repealingLegislationId, reason, organizationId }: RepealLegislationPayload) => {
-        requireReasonText(reason, 'Give a reason for repealing it.');
+        requireReasonText(reason, 'Enter a reason for the repeal.');
         return db.repealLegislation(legislationId, repealingLegislationId ?? null, organizationId, reason);
     },
 
@@ -756,7 +756,7 @@ export const governmentActions = {
         const owed = sanctionId === undefined ? null : await assertDeskSanction(organizationId, sanctionId, actorId, 'order_revoke', { orderId });
         const why = owed && (reason === undefined || reason === null || (typeof reason === 'string' && reason.trim() === ''))
             ? await courtOrderedReason(organizationId, owed.judgmentId) : reason;
-        requireReasonText(why, 'Give a reason for revoking it.');
+        requireReasonText(why, 'Enter a reason for revoking the order.');
         const result = await db.revokeGovernmentOrder(orderId, why, user ?? {}, organizationId);
         if (owed) await answerSanctionAction(organizationId, owed.sanctionId, actorId, 'done');
         else await answerDeskSanctions(organizationId, actorId, 'order_revoke', { orderId });
@@ -769,8 +769,8 @@ export const governmentActions = {
     // --- JUSTICE --- gov:admin (the map). A move to a hearing mode with no live judging office creates one; refused in
     // words while no government is saved; a move to Off closes nothing.
     'gov:set_justice_mode': ({ mode, hearsRemoval, organizationId, user }: SetJusticeModePayload) => {
-        if (!isJusticeMode(mode)) throw new BadRequest('Choose whether Justice is off, a tribunal or a court.');
-        if (hearsRemoval !== undefined && typeof hearsRemoval !== 'boolean') throw new BadRequest('Say whether the court hears removal from office.');
+        if (!isJusticeMode(mode)) throw new BadRequest('Select a Justice mode: off, tribunal or court.');
+        if (hearsRemoval !== undefined && typeof hearsRemoval !== 'boolean') throw new BadRequest('Specify whether the court hears removal from office.');
         return setJusticeMode(organizationId, user, { mode, hearsRemoval });
     },
 
@@ -798,17 +798,17 @@ export const governmentActions = {
         callMember(organizationId, user, { caseId, memberId }),
 
     'gov:name_advocate': ({ caseId, memberId, answersForMe, organizationId, user }: CasePayload) => {
-        if (answersForMe !== undefined && typeof answersForMe !== 'boolean') throw new BadRequest('Say whether the advocate answers for you.');
+        if (answersForMe !== undefined && typeof answersForMe !== 'boolean') throw new BadRequest('Specify whether the advocate answers for you.');
         return nameAdvocate(organizationId, user, { caseId, memberId, answersForMe });
     },
 
     'gov:answer_advocacy': ({ caseId, accept, organizationId, user }: CasePayload) => {
-        if (typeof accept !== 'boolean') throw new BadRequest('Say whether you accept.');
+        if (typeof accept !== 'boolean') throw new BadRequest('Specify whether you accept.');
         return answerAdvocacy(organizationId, user, { caseId, accept });
     },
 
     'gov:set_hearing_closed': ({ caseId, closed, organizationId, user }: CasePayload) => {
-        if (typeof closed !== 'boolean') throw new BadRequest('Say whether the hearing is closed.');
+        if (typeof closed !== 'boolean') throw new BadRequest('Specify whether the hearing is closed.');
         return setHearingClosed(organizationId, user, { caseId, closed });
     },
 

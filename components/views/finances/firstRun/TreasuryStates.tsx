@@ -51,7 +51,7 @@ export function YourMoney() {
 /** The finances bundle could not be read: say so, offer Try again, and the member's own money. */
 export function TreasuryUnavailable({ onRetry }: { onRetry: () => Promise<void> }) {
     return (
-        <ReadFailed density="page" what="the treasury" onRetry={onRetry} data-testid="finances-unavailable">
+        <ReadFailed density="page" what="treasury" onRetry={onRetry} data-testid="finances-unavailable">
             <YourMoney />
         </ReadFailed>
     );
@@ -60,7 +60,7 @@ export function TreasuryUnavailable({ onRetry }: { onRetry: () => Promise<void> 
 /** A viewer without the treasury read: one line, and their own money. */
 export function TreasuryClosed() {
     return (
-        <StatePanel icon="fa-lock" tone="mute" eyebrow="Finances" title="You can't open the treasury." testId="finances-closed">
+        <StatePanel icon="fa-lock" tone="mute" eyebrow="Finances" title="You don't have access to the treasury." testId="finances-closed">
             <div className="mt-5"><YourMoney /></div>
         </StatePanel>
     );

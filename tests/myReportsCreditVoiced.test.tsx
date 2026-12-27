@@ -5,7 +5,7 @@ import type { MyReportRow } from '../lib/support/myReports';
 
 // =============================================================================
 // The drawn pieces left (2/2): on My reports the reporter names themselves on the changelog, or stops, after filing, on a
-// report that may still ship or did; "You're named on the entry" once its line is named. And what they backed: "You've voiced
+// report that may still ship or did; "Credited in the changelog" once its line is named. And what they backed: "You've voiced
 // N things" with each card's state. A voiced answer that does not fit fails the page.
 // =============================================================================
 
@@ -51,7 +51,7 @@ describe("My reports: what the member backed (\"You've voiced N things\")", () =
     it("an answer that does not fit fails the page, never a shorter line", async () => {
         h.getMyReports.mockResolvedValue(page([row({ id: 'r-1' })], { count: 1, items: [{ threadId: 't-1', kind: 'ask', title: 'X', state: 'on_its_way', fixedIn: null }] }));
         render(<MyReports isClient={false} />);
-        expect(await screen.findByText("Couldn't read your reports.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load reports")).toBeInTheDocument();
         expect(document.querySelector('[data-my-voiced]')).toBeNull();
     });
 });

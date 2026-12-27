@@ -162,7 +162,7 @@ function extensionsFor(profile: EditorProfile, o: {
                 persist: true,
                 HTMLAttributes: { class: 'wk-details' },
                 renderToggleButton: ({ element, isOpen }) => {
-                    element.setAttribute('aria-label', isOpen ? 'Close the section' : 'Open the section');
+                    element.setAttribute('aria-label', isOpen ? 'Collapse section' : 'Expand section');
                     element.setAttribute('aria-expanded', String(isOpen));
                 },
             }),
@@ -177,8 +177,8 @@ function extensionsFor(profile: EditorProfile, o: {
 
 /** What an editor is told of a stored table the draw cut (lib/tiptapDrawn.ts docTableHeld). */
 const TABLE_HELD_WORDS: Readonly<Record<TableHold, string>> = {
-    'too-large': 'A table on this page was too large to edit whole. It is shown cut to 100 columns, and saving the page keeps the cut.',
-    'not-rows': 'A table on this page held something that was not a cell. It is shown without it, and saving the page keeps it that way.',
+    'too-large': 'A table is too large to edit and is cut to 100 columns. Saving keeps the cut.',
+    'not-rows': 'Invalid content was removed from a table. Saving keeps the change.',
 };
 
 const WikiEditor: React.FC<WikiEditorProps> = ({
@@ -343,7 +343,7 @@ const WikiEditor: React.FC<WikiEditorProps> = ({
             if (url) editor.chain().focus().setImage({ src: url }).run();
             setNotice(null);
         } catch (err: unknown) {
-            setNotice(`The image did not upload: ${err instanceof Error && err.message ? err.message : 'try again'}.`);
+            setNotice(`Image not uploaded: ${err instanceof Error && err.message ? err.message : 'try again'}.`);
         }
     };
 
@@ -371,14 +371,14 @@ const WikiEditor: React.FC<WikiEditorProps> = ({
             // The address the save keeps, asked here: one it would drop is refused now, never lost unsaid on save. A new picture is https
             // (or one of ours, root-relative), as the words say; an http one already on a page stays readable.
             const src = /^https:\/\//i.test(raw) || (raw.startsWith('/') && !raw.startsWith('//')) ? tiptapImageSrcOf(profile, raw) : null;
-            if (!src) return profile === 'blog' ? 'Use an https:// address of a .png, .jpg, .gif, .webp or .avif image.' : 'Use an address starting https://';
+            if (!src) return profile === 'blog' ? 'Enter an https:// address of a .png, .jpg, .gif, .webp or .avif image.' : 'Enter an address starting https://';
             editor.chain().focus().setImage({ src }).run();
         } else if (what === 'youtube') {
             // The canonical embed address, not the pasted share link: the write boundary keeps only the embed allowlist's.
             const src = normalizeEmbedSrc(raw) ?? raw;
-            if (!editor.chain().focus().setYoutubeVideo({ src }).run()) return 'That is not a YouTube address.';
+            if (!editor.chain().focus().setYoutubeVideo({ src }).run()) return 'Enter a YouTube address.';
         } else if (!editor.chain().focus().setIframe({ src: raw }).run()) {
-            return 'Only YouTube, Vimeo, Google Docs and Drive, Spotify, CodePen and StackBlitz embed here.';
+            return 'Supported embeds: YouTube, Vimeo, Google Docs and Drive, Spotify, CodePen and StackBlitz.';
         }
         setPopup(null);
         return null;

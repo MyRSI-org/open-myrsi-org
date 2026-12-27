@@ -5,7 +5,7 @@ import { render, screen, fireEvent, within, act, waitFor } from '@testing-librar
 // =============================================================================
 // Wanted: the server's list (`wiki_wanted`: red words from pages the reader may read, most wanted first, each with how
 // many of those pages hold them and up to three named) drawn as sent, in its order, each led by its count, then its title
-// and "Wanted by" its named pages "and N more" (the rest of the count); the next page by the server's cursor; Write it
+// and "Linked from" its named pages "and N more" (the rest of the count); the next page by the server's cursor; Write it
 // only for a member who may add pages (hidden otherwise), the most wanted row's the primary one; a failed read says so in
 // words with Try again, never an empty list; an empty one says nothing is wanted.
 // =============================================================================
@@ -59,8 +59,8 @@ describe('the list is the server\'s', () => {
         const { onOpenPage } = mount();
         await screen.findByText('Rescue loadout');
         expect(rows().map((r) => r.textContent)).toEqual([
-            '6pagesRescue loadoutWanted by Search and rescue SOP, Medical loadouts, Your first week and 3 more',
-            '1pageHangar etiquetteWanted by Rules of the road',
+            '6pagesRescue loadoutLinked from Search and rescue SOP, Medical loadouts, Your first week and 3 more',
+            '1pageHangar etiquetteLinked from Rules of the road',
         ]);
         const named = screen.getByRole('link', { name: 'Medical loadouts' });
         expect(named).toHaveAttribute('href', `/?view=wiki&page=${ID(2)}`);
@@ -81,14 +81,14 @@ describe('Write it is for wiki:add_page only', () => {
     it('hidden without it; with it, each row writes its own words', async () => {
         mount();
         await screen.findByText('Rescue loadout');
-        expect(screen.queryByRole('button', { name: 'Write it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Create page' })).toBeNull();
     });
 
     it('with it, Write it carries the row\'s words', async () => {
         const onWrite = vi.fn();
         mount(onWrite);
         await screen.findByText('Rescue loadout');
-        const writes = screen.getAllByRole('button', { name: 'Write it' });
+        const writes = screen.getAllByRole('button', { name: 'Create page' });
         expect(writes).toHaveLength(2);
         // The most wanted row's Write it is the primary action; the rest are quiet.
         expect(writes[0].className).toContain('text-on-brand');
@@ -102,8 +102,8 @@ describe('failures and empties are words', () => {
     it('a failed read is Unavailable with Try again, never "Nothing is wanted"', async () => {
         h.fail = true;
         mount();
-        expect(await screen.findByText('Wanted is unavailable.')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing is wanted.')).toBeNull();
+        expect(await screen.findByText("Couldn't load wanted pages")).toBeInTheDocument();
+        expect(screen.queryByText('No wanted pages')).toBeNull();
         h.fail = false;
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(await screen.findByText('Rescue loadout')).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('failures and empties are words', () => {
     it('an empty answer says nothing is wanted', async () => {
         h.pages = new Map<string | null, unknown>([[null, { entries: [], next: null }]]);
         mount();
-        await waitFor(() => expect(screen.getByText('Nothing is wanted.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No wanted pages')).toBeInTheDocument());
         expect(screen.queryByRole('list')).toBeNull();
     });
 });

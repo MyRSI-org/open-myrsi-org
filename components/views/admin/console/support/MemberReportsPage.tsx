@@ -39,9 +39,9 @@ const MY_NOTICES = 'app:realtime:notification-update';
 
 interface LaneDress { title: string; icon: string; iconTone: string; empty: string }
 const LANE_DRESS: Record<SupportLane, LaneDress> = {
-    ours: { title: 'Ours to answer', icon: 'fa-hand', iconTone: 'text-accent', empty: 'Nothing to answer.' },
-    app: { title: 'Looks like the app', icon: 'fa-arrow-up-right-from-square', iconTone: 'text-risk', empty: 'Nothing that looks like the app.' },
-    ask: { title: 'Feature asks', icon: 'fa-lightbulb', iconTone: 'text-info', empty: 'No feature asks.' },
+    ours: { title: 'Ours to answer', icon: 'fa-hand', iconTone: 'text-accent', empty: 'No open reports' },
+    app: { title: 'App faults', icon: 'fa-arrow-up-right-from-square', iconTone: 'text-risk', empty: 'No app faults' },
+    ask: { title: 'Feature requests', icon: 'fa-lightbulb', iconTone: 'text-info', empty: 'No feature requests' },
 };
 
 const byFiling = (a: TriageLaneRow, b: TriageLaneRow) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
@@ -67,7 +67,7 @@ function Reporter({ row }: { row: TriageLaneRow }) {
     return (
         <span className="inline-flex min-w-0 items-center gap-1">
             {row.reporterId === null
-                ? <span className="text-faint">A member who left</span>
+                ? <span className="text-faint">Former member</span>
                 : <MemberChip userId={row.reporterId} person={row.reporter ?? null} density="inline" />}
             {others > 0 && <span className="whitespace-nowrap text-mute">{`+ ${plural(others, 'other', 'others')}`}</span>}
         </span>
@@ -111,16 +111,16 @@ function EnvelopeReadout({ reportId }: { reportId: string }) {
             )}
             <section aria-label="Attached automatically" className="flex flex-col gap-1.5" data-envelope-readout="">
                 {head}
-                {env === null ? <p className="m-0 text-[11.5px] text-mute">Nothing was attached.</p> : (
+                {env === null ? <p className="m-0 text-[11.5px] text-mute">No attachments</p> : (
                     <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-2.5 gap-y-1">
                         {SUPPORT_ENVELOPE_LINES.map((line) => {
                             const off = struck.has(line);
                             const list = line === 'clicks' ? env.clicks : line === 'console' ? env.console : null;
-                            const words = off ? 'Struck out by the reporter'
+                            const words = off ? 'Redacted by the reporter'
                                 : heldBack(line) && withheld ? withheld.words
                                 : line === 'clicks' ? (list && list.length > 0 ? list.join(' › ') : 'None')
                                     : line === 'console' ? (list && list.length > 0 ? null : 'No errors')
-                                        : envelopeLineWords(line, env, (v) => screenLabelOf(v, false)) ?? 'Not known';
+                                        : envelopeLineWords(line, env, (v) => screenLabelOf(v, false)) ?? 'Unknown';
                             return (
                                 <React.Fragment key={line}>
                                     <dt className={cx('font-mono text-[9px] font-medium uppercase leading-[1.5] tracking-[0.06em]', line === 'console' && !off && list && list.length > 0 ? 'text-risk' : 'text-faint')} data-envelope-line={line}>
@@ -187,12 +187,12 @@ function Acts({ row, peers, onSettled }: ActsProps) {
 
     const sendWords = () => {
         const w = words.trim();
-        if (w === '') { setError('Say a few words to the reporter first.'); return; }
+        if (w === '') { setError('Answer required.'); return; }
         if (mode === 'answer') void run(() => answerReport(row.id, w), 'Answered and closed');
         else void run(() => declineReport(row.id, w), 'Declined');
     };
     const merge = () => {
-        if (into === '') { setError('Choose the report to merge it into.'); return; }
+        if (into === '') { setError('Select a report to merge into.'); return; }
         void run(() => mergeReport(row.id, into), 'Merged');
     };
 
@@ -201,7 +201,7 @@ function Acts({ row, peers, onSettled }: ActsProps) {
     if (mode === 'answer' || mode === 'decline') {
         return (
             <div className="flex flex-col gap-2.5" data-act-form={mode}>
-                <Field label={mode === 'answer' ? 'Your answer' : 'Why not'} hint="The reporter reads this." error={error} id={fieldId} required>
+                <Field label={mode === 'answer' ? 'Your answer' : 'Reason'} hint="Visible to the reporter." error={error} id={fieldId} required>
                     <TextArea id={fieldId} rows={3} maxLength={SUPPORT_STATE_WORDS_MAX} value={words} onChange={(e) => { setWords(e.target.value); setError(null); }} autoFocus />
                 </Field>
                 <div className="flex flex-wrap gap-2">
@@ -214,9 +214,9 @@ function Acts({ row, peers, onSettled }: ActsProps) {
     if (mode === 'merge') {
         return (
             <div className="flex flex-col gap-2.5" data-act-form="merge">
-                <Field label="Merge into" hint="Its reporter becomes a witness on that report." error={error} id={fieldId} required>
+                <Field label="Merge into" hint="The reporter is added as a witness." error={error} id={fieldId} required>
                     <Select id={fieldId} value={into} onChange={(e) => { setInto(e.target.value); setError(null); }}>
-                        <option value="">Choose a report</option>
+                        <option value="">Select report</option>
                         {peers.map((p) => <option key={p.id} value={p.id}>{p.words.length > 80 ? `${p.words.slice(0, 79)}…` : p.words}</option>)}
                     </Select>
                 </Field>
@@ -288,13 +288,13 @@ function ReportItem({ row, expanded, onToggle, peers, onSettled }: ReportItemPro
                 {(row.blocking || row.helpAnswerId) && (
                     <div className="flex flex-wrap gap-1.5 pl-[38px]">
                         {row.blocking && <span className={cx(TAG, 'border-warn/35 bg-warn/5 text-warn')}>Stopping them working</span>}
-                        {row.helpAnswerId && <span className={cx(TAG, 'border-info/35 bg-info/5 text-info')} data-help-answer={row.helpAnswerId}>Help has an answer for this</span>}
+                        {row.helpAnswerId && <span className={cx(TAG, 'border-info/35 bg-info/5 text-info')} data-help-answer={row.helpAnswerId}>Help article available</span>}
 
                     </div>
                 )}
                 <div className="flex items-center gap-2.5 pl-[38px]">
                     <span className="whitespace-nowrap text-[10.5px] font-semibold leading-none text-ink-2" data-triage-state="">
-                        {row.untouched ? 'Nobody has opened it yet' : 'With your org'}
+                        {row.untouched ? 'Not opened' : 'With your org'}
                     </span>
                     <StateRail reached={1} label="With your org" className="max-w-[140px]" />
                 </div>
@@ -399,7 +399,7 @@ export default function MemberReportsPage({ page }: ConsolePageRenderProps) {
                             )}
                             {next !== null && (
                                 <div className="flex flex-wrap items-center gap-3 border-t border-line-2 px-4 py-2.5">
-                                    {extra?.status === 'error' && <span role="alert" className="text-[12px] text-risk">{"Couldn't read more."}</span>}
+                                    {extra?.status === 'error' && <span role="alert" className="text-[12px] text-risk">{"Couldn't load more"}</span>}
                                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" loading={extra?.status === 'loading'} onClick={() => { void loadMore(lane); }}>
                                         {extra?.status === 'error' ? 'Try again' : 'Show more'}
                                     </ActionButton>
@@ -412,7 +412,7 @@ export default function MemberReportsPage({ page }: ConsolePageRenderProps) {
         );
     }
     return (
-        <ConsolePage page={page} explainer="What members reported, and your answers to it.">
+        <ConsolePage page={page}>
             {body}
         </ConsolePage>
     );

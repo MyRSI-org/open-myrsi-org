@@ -93,7 +93,7 @@ describe('A live lead who reads in full answers their own stage as its lead', ()
         const r = await readPeopleCase(ORG, viewer, caseId);
         expect(r?.view).toBe('full');
         if (r?.view !== 'full') return;
-        // Their own stage is open: Needs you sends them its facts (so its Open lands here), and the full read says so.
+        // Their own stage is open: Action required sends them its facts (so its Open lands here), and the full read says so.
         expect((await readTransferStageFacts(ORG, U.other, [caseId])).get(caseId)?.stage).toBe('gaining');
         expect(r.leadStage).toBe('gaining');
         const acts = leadActs(viewer.permissions, r.canWrite, String(caseOf(caseId).ladder_stage), r.leadStage);
@@ -131,7 +131,7 @@ describe('A live lead who reads in full answers their own stage as its lead', ()
         if (r?.view !== 'full') return;
         expect(r.leadStage).toBe('losing');
         expect(leadActs(viewer.permissions, r.canWrite, String(caseOf(caseId).ladder_stage), r.leadStage)).not.toContain('transfer_approve');
-        // The losing stage asks for Comments: none is refused, as on Needs you.
+        // The losing stage asks for Comments: none is refused, as on Action required.
         await expect(T.answerTransferStage(ORG, viewer, transferLeadAnswer(caseId, 'losing', 'approved', '  ') as never)).rejects.toMatchObject({ clientCode: 'TRANSFER_COMMENTS' });
         await T.answerTransferStage(ORG, viewer, transferLeadAnswer(caseId, 'losing', 'approved', COMMENTS) as never);
         expect(requestOf(caseId)).toMatchObject({ losing_answer: 'approved', losing_by: U.lead, losing_by_hr: false });

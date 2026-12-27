@@ -67,11 +67,11 @@ const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeo
     rtlRender(ui, { wrapper: ChipLinksProvider, ...options })) as typeof rtlRender;
 
 describe('Search: Intelligence says what it did', () => {
-    it('a failed group is a failure with a Retry, never "No records found" and never "Nothing matches"', async () => {
+    it('a failed group is a failure with a Retry, never "No records found" and never "No results for"', async () => {
         mount();
         await search('Kestrel', group('subject', 'failed'), group('report', 'failed'));
-        expect(card('failed')).toHaveTextContent('Intelligence did not answer');
-        expect(screen.queryByText(/No records found|Nothing matches/)).toBeNull();
+        expect(card('failed')).toHaveTextContent('Intelligence unavailable');
+        expect(screen.queryByText(/No records found|No results for/)).toBeNull();
         await act(async () => { fireEvent.click(within(card('failed') as HTMLElement).getByRole('button', { name: 'Try Intelligence again' })); });
         expect(h.calls.at(-1)?.payload).toEqual({ q: 'Kestrel', kinds: ['subject', 'report'] });
         await land(h.calls.at(-1) as RpcCall, answer(group('subject', 'server'), group('report', 'server', [report()])));
@@ -85,15 +85,15 @@ describe('Search: Intelligence says what it did', () => {
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [])));
         await land(callFor(h.calls, 'report'), [report()]);
         await land(callFor(h.calls, 'ledger'), answer());
-        expect(card('failed')).toHaveTextContent('Part of the search did not answer');
+        expect(card('failed')).toHaveTextContent('Some results unavailable');
         expect(screen.queryByText(/Kestrel report/)).toBeNull();
     });
 
     it('switched off: the group says so in words, draws no row and claims nothing found in it', async () => {
         mount();
         await search('Kestrel', group('subject', 'off'), group('report', 'off'));
-        expect(card('off')).toHaveTextContent('Intelligence is switched off');
-        expect(card('off')).toHaveTextContent('So subjects and reports are not searched. Your org has not switched this module on.');
+        expect(card('off')).toHaveTextContent('Intelligence is turned off');
+        expect(card('off')).toHaveTextContent('Not searched: subjects and reports.');
         expect(card('off')).not.toHaveTextContent(/plan/i);
         expect(screen.queryByText(/Kestrel report/)).toBeNull();
     });
@@ -175,16 +175,16 @@ describe('Search: Intelligence says what it did', () => {
         await land(callFor(h.calls, 'member'), answer());
         await land(callFor(h.calls, 'report'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
-        expect(card('nothing')).toHaveTextContent('Nothing here can be searched');
-        expect(screen.queryByText(/Nothing matches|No records found/)).toBeNull();
+        expect(card('nothing')).toHaveTextContent('No searchable records');
+        expect(screen.queryByText(/No results for|No records found/)).toBeNull();
     });
 
     it('every group answered in full from the server: the one true negative, with the term as typed', async () => {
         mount();
         await search('Kestrel', group('subject', 'server'), group('report', 'server'));
-        expect(card('everywhere')).toHaveTextContent('Nothing matches “Kestrel”');
-        expect(card('everywhere')).toHaveTextContent('Searched on the server: People and Intelligence.');
-        expect(screen.queryByText(/Recent records only|Nothing in recent records/)).toBeNull();
+        expect(card('everywhere')).toHaveTextContent('No results for “Kestrel”');
+        expect(card('everywhere')).toHaveTextContent('Searched: People and Intelligence.');
+        expect(screen.queryByText(/Recent records only|No matches in recent records/)).toBeNull();
     });
 
     it('every group failed: no empty claim at all', async () => {
@@ -196,7 +196,7 @@ describe('Search: Intelligence says what it did', () => {
         expect(card('failed')).not.toBeNull();
         expect(card('everywhere')).toBeNull();
         expect(card('recent')).toBeNull();
-        expect(screen.queryByText(/Nothing matches|Nothing in recent records/)).toBeNull();
+        expect(screen.queryByText(/No results for|No matches in recent records/)).toBeNull();
     });
 });
 
@@ -206,26 +206,26 @@ describe('Search: a bounded empty says what it looked at (27o, replacing the cac
         await search('red_fox', group('request', 'server', []), group('subject', 'server', []), group('report', 'server', [], { truncated: true }));
         expect(card('everywhere')).toBeNull();
         expect(card('recent')).toHaveTextContent('Only recent records were searched in Intelligence.');
-        expect(screen.queryByText(/Nothing matches/)).toBeNull();
+        expect(screen.queryByText(/No results for/)).toBeNull();
     });
 
-    it('a group that searched recent records only: "Nothing in recent records", naming it, never the true negative', async () => {
+    it('a group that searched recent records only: "No matches in recent records", naming it, never the true negative', async () => {
         mount();
         await search('kestrel!', group('request', 'recent'), group('report', 'server'));
-        expect(card('recent')).toHaveTextContent('Nothing in recent records');
+        expect(card('recent')).toHaveTextContent('No matches in recent records');
         expect(card('recent')).toHaveTextContent('Only recent records were searched in Service requests.');
         expect(card('everywhere')).toBeNull();
-        expect(screen.queryByText(/No records found|Nothing matches/)).toBeNull();
+        expect(screen.queryByText(/No records found|No results for/)).toBeNull();
     });
 
-    it('a failure beside a recent-only group: the failure first with its Retry, then the bounded card, and no "Nothing matches"', async () => {
+    it('a failure beside a recent-only group: the failure first with its Retry, then the bounded card, and no "No results for"', async () => {
         mount();
         await search('Kestrel', group('request', 'recent'), group('report', 'failed'));
         const failed = card('failed') as HTMLElement;
         const recent = card('recent') as HTMLElement;
         expect(failed.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(within(failed).getByRole('button', { name: 'Try Intelligence again' })).toBeInTheDocument();
-        expect(screen.queryByText(/Nothing matches/)).toBeNull();
+        expect(screen.queryByText(/No results for/)).toBeNull();
     });
 
     it('one result: "1 result", never "1 results"', async () => {
@@ -266,7 +266,7 @@ describe('Search: Retry keeps keyboard focus', () => {
         await act(async () => { fireEvent.click(within(card('failed') as HTMLElement).getByRole('button', { name: 'Try Intelligence again' })); });
         expect(groupLine('intel')).toHaveTextContent('Searching');
         await fail(h.calls.at(-1) as RpcCall);
-        expect(card('failed')).toHaveTextContent('Intelligence did not answer');
+        expect(card('failed')).toHaveTextContent('Intelligence unavailable');
         expect(within(card('failed') as HTMLElement).getByRole('button', { name: 'Try Intelligence again' })).toBeInTheDocument();
         expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Search results' }));
     });

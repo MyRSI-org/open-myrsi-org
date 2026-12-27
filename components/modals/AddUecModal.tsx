@@ -37,7 +37,7 @@ const AddUecModal: React.FC<AddUecModalProps> = ({ isOpen, onClose, operation })
         const n = auecOf(amount);
         const words = reason.trim();
         setAmountError(n === null ? DEBRIEF_COPY.amountWords : null);
-        setReasonError(words === '' ? 'Say where it came from.' : null);
+        setReasonError(words === '' ? 'Enter a source.' : null);
         if (n === null || words === '') return;
         setSaving(true);
         setError(null);
@@ -57,15 +57,15 @@ const AddUecModal: React.FC<AddUecModalProps> = ({ isOpen, onClose, operation })
             onClose={onClose}
             size="confirm"
             eyebrow={operation.name}
-            title="Record take"
+            title="Add income"
             dirty={amount !== '' || reason !== ''}
             confirmDiscard={discardQuestion}
-            consequence="Adds to what this operation splits."
+            consequence="Added to the payout pool."
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} disabled={saving}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={saving} icon={<i className="fa-solid fa-plus" />}>Record take</ActionButton>
+                    <ActionButton type="submit" loading={saving} icon={<i className="fa-solid fa-plus" />}>Add income</ActionButton>
                 </>
             )}
         >
@@ -73,7 +73,7 @@ const AddUecModal: React.FC<AddUecModalProps> = ({ isOpen, onClose, operation })
                 <Field label="Amount" hint="aUEC, a whole number" error={amountError ?? undefined} required>
                     <TextInput type="text" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-mono tabular-nums" />
                 </Field>
-                <Field label="Where it came from" hint="Shown on the ledger line" error={reasonError ?? undefined} required>
+                <Field label="Source" error={reasonError ?? undefined} required>
                     <TextInput type="text" autoComplete="off" maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </Field>
                 {error && <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-risk"><i className="fa-solid fa-circle-exclamation mt-[3px] text-[11px]" aria-hidden="true" />{error}</p>}

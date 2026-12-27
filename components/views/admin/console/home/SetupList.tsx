@@ -71,7 +71,7 @@ export default function SetupList({ setup, orgName, canOpen, onOpen, onBack, onR
             await rpcAction('admin:answer_setup', { key });
             await onRetry();
         } catch (err) {
-            addToast('That answer was not kept', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast('Not saved', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(null);
         }
@@ -82,10 +82,10 @@ export default function SetupList({ setup, orgName, canOpen, onOpen, onBack, onR
     );
 
     if (setup === undefined) {
-        return <ConsolePage page="home" title="Finish setting up" crumbs={['Console', 'Set-up list']} actions={back} footnote={false}><ConsoleSkeleton rows={5} /></ConsolePage>;
+        return <ConsolePage page="home" title="v16 setup" crumbs={['Console', 'Setup']} actions={back} footnote={false}><ConsoleSkeleton rows={5} /></ConsolePage>;
     }
     if (setup.state === 'unavailable') {
-        return <ConsolePage page="home" title="Finish setting up" crumbs={['Console', 'Set-up list']} actions={back} footnote={false}><ConsoleUnavailable onRetry={onRetry} /></ConsolePage>;
+        return <ConsolePage page="home" title="v16 setup" crumbs={['Console', 'Setup']} actions={back} footnote={false}><ConsoleUnavailable onRetry={onRetry} /></ConsolePage>;
     }
 
     const s = setup.data;
@@ -100,39 +100,38 @@ export default function SetupList({ setup, orgName, canOpen, onOpen, onBack, onR
     const actionsFor = (r: RowView, size: 'sm' | 'md') => (
         <>
             {mayChange(r.decision) && (
-                <ActionButton variant={size === 'md' ? 'primary' : 'ghost'} size={size} onClick={() => onOpen(r.decision.link, r.decision.linkItem)} className="max-md:min-h-11">Change it</ActionButton>
+                <ActionButton variant={size === 'md' ? 'primary' : 'ghost'} size={size} onClick={() => onOpen(r.decision.link, r.decision.linkItem)} className="max-md:min-h-11">Change</ActionButton>
             )}
             {/* "Keep it" records that the owner looked at what the row is doing: never for a row that could not say. */}
             {!r.state.answered && r.state.facts.state === 'ok' && mayKeep(r.decision) && (
-                <ActionButton variant={size === 'md' ? 'ghost' : 'link'} size={size} loading={busy === r.state.key} onClick={() => { void keep(r.state.key); }} className="max-md:min-h-11">Keep it</ActionButton>
+                <ActionButton variant={size === 'md' ? 'ghost' : 'link'} size={size} loading={busy === r.state.key} onClick={() => { void keep(r.state.key); }} className="max-md:min-h-11">Keep</ActionButton>
             )}
         </>
     );
 
     return (
-        <ConsolePage page="home" title={`Setting up ${version}`} crumbs={['Console', 'Set-up list']} actions={back} footnote={false}>
-            <Panel as="section" padding="none" aria-label={`Setting up ${version}`}>
+        <ConsolePage page="home" title={`${version} setup`} crumbs={['Console', 'Setup']} actions={back} footnote={false}>
+            <Panel as="section" padding="none" aria-label={`${version} setup`}>
                 {/* 1j's heading is a thin strip over the count, not a tall header band. */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-6 py-3.5 border-b border-line-2">
                     <i className="fa-solid fa-list-check text-[12px] text-accent" aria-hidden="true" />
-                    <MonoLabel as="h2" size="sm" tone="accent" weight="bold" className="tracking-[0.18em]">{`Setting up ${version} · ${orgName}`}</MonoLabel>
+                    <MonoLabel as="h2" size="sm" tone="accent" weight="bold" className="tracking-[0.18em]">{`${version} setup · ${orgName}`}</MonoLabel>
                     <span className="flex-1" />
-                    <MonoLabel size="xs" tone="faint">Resumable · nothing expires</MonoLabel>
+                    <MonoLabel size="xs" tone="faint">No deadline</MonoLabel>
                 </div>
                 <div className="px-6 py-5 flex flex-wrap items-end gap-x-8 gap-y-4 border-b border-line-2">
                     <div className="flex-1 min-w-[240px]">
                         <p className="text-[20px] leading-[1.2] font-semibold text-ink" data-testid="setup-answered">{`${grouped(s.answered)} of ${grouped(s.total)} answered`}</p>
                         <p className="mt-1.5 text-[13px] leading-[1.5] text-mute">
                             {open.length === 0
-                                ? 'Every decision has been looked at.'
-                                : 'Each one already has a safe answer, so nothing breaks while you decide.'}
+                                ? 'Setup complete'
+                                : 'Current settings stay in place until you change them.'}
                         </p>
                     </div>
                     <div className="w-full sm:w-[220px] flex flex-col items-stretch sm:items-end gap-2">
                         <div className="h-1.5 w-full rounded-full bg-well overflow-hidden" role="progressbar" aria-label="Answered" aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.answered}>
                             <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${pct}%` }} />
                         </div>
-                        <MonoLabel size="xs" tone="faint">Take as long as you like</MonoLabel>
                     </div>
                 </div>
 
@@ -167,7 +166,7 @@ export default function SetupList({ setup, orgName, canOpen, onOpen, onBack, onR
                     <div role="row" className="hidden md:grid grid-cols-[minmax(0,1fr)_140px_140px_150px] gap-4 px-6 py-2.5 border-b border-line-2">
                         <MonoLabel role="columnheader" size="xs" tone="faint">Decision</MonoLabel>
                         <MonoLabel role="columnheader" size="xs" tone="faint">Now</MonoLabel>
-                        <MonoLabel role="columnheader" size="xs" tone="faint">Who it touches</MonoLabel>
+                        <MonoLabel role="columnheader" size="xs" tone="faint">Affects</MonoLabel>
                         <span role="columnheader" className="sr-only">Actions</span>
                     </div>
                     {listed.map((r) => (

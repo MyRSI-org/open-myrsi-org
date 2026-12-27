@@ -42,6 +42,10 @@ export function intelGone(kind: IntelGoneKind, fields: Record<string, unknown> =
     });
 }
 
+/** Is this bulletin a copy of another org's: an ally's (its source org), or a feed's import (no author, its feed's label)? */
+export const bulletinFromAnotherOrg = (b: { source_organization_id: string | null; source_organization_name: string | null; created_by_id: number | null }): boolean =>
+    b.source_organization_id !== null || (b.created_by_id === null && b.source_organization_name !== null);
+
 // ── Text: refused past its bound, never cut ─────────────────────────────────────────────────────
 
 const codePoints = (s: string): number => [...s].length;

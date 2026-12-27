@@ -162,7 +162,7 @@ export async function tellWatchGap(organizationId: string, slot: Pick<WatchRow, 
         source: DUTY_WATCH_GAP_SOURCE,
         sourceId: slot.id,
         type: DUTY_WATCH_GAP_TYPE,
-        title: 'A watch needs cover',
+        title: 'Watch needs cover',
         link: coverLink(slot.starts_at),
         // The title and the cover link in the org's Operations and duty channel, drawn from the keepers' permission.
         room: { group: WATCH_KEEPER_PERMISSION },
@@ -486,7 +486,7 @@ export async function removeWatch(input: { organizationId: string; removedBy: nu
             source: 'duty',
             sourceId: slot.id,
             type: 'duty_watch_removed',
-            title: 'A watch you held was removed',
+            title: 'Your watch was removed',
             link: coverLink(slot.starts_at),
         });
     }

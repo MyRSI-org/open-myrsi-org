@@ -40,26 +40,26 @@ function marketplaceText(): string {
 describe("How it works: Marketplace entry", () => {
     it("names every page by its own word and the rules as built, in the console's own place names", () => {
         const t = marketplaceText();
-        for (const heading of ['Where to find it', 'Listing something', 'Offers and contracts', 'Trading as the org', 'Reports']) {
+        for (const heading of ['Where to find it', 'Listings', 'Offers and contracts', 'Trading as the org', 'Reports']) {
             expect(t, heading).toContain(heading);
         }
         // Every page the module bar offers, by the words the bar uses.
         for (const page of MARKETPLACE_NAV.sections.flatMap((s) => s.pages.map((p) => p.label))) expect(t, page).toContain(page);
-        for (const verb of ['List something', 'Make an offer', 'Ask a question']) expect(t, verb).toContain(verb);
+        for (const verb of ['New listing', 'Make offer', 'Ask a question']) expect(t, verb).toContain(verb);
         expect(t).toContain(placeOf('modules'));
-        expect(t).toContain('money expected');
-        expect(t).toContain('Ending one early needs a reason');
+        expect(t).toContain('expected income');
+        expect(t).toContain('Cancelling requires a reason');
     });
 
     it("List something's answer names the org's seller choice as it is drawn (by the org's name), never a choice called The org", () => {
         const body = helpAnswers.find((a) => a.id === 'list-on-the-marketplace')?.body ?? '';
-        expect(body).toContain('Choose your org (shown by its name) under Who is selling');
+        expect(body).toContain('Choose your org (shown by its name) under Seller');
         expect(body).not.toContain('Choose The org');
     });
 
     it('Trading as the org and the answer name Who is offering, the org buying or selling into a Wanted listing', () => {
-        expect(marketplaceText()).toContain('choose the org under Who is offering in Make an offer');
-        expect(helpAnswers.find((a) => a.id === 'list-on-the-marketplace')?.body ?? '').toContain('to offer for your org, choose it under Who is offering');
+        expect(marketplaceText()).toContain('choose the org under Buyer or Seller in Make offer');
+        expect(helpAnswers.find((a) => a.id === 'list-on-the-marketplace')?.body ?? '').toContain('To make an offer for your org, choose it in Make offer');
     });
 
     it('British, no em dash, and no v15 place (the board, + New Listing, the trader profile, its tiers)', () => {

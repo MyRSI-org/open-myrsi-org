@@ -31,8 +31,8 @@ export const CREW_NET_MAX = 80;
 export const CREW_CALLSIGN_MAX = CALLSIGN_MAX;
 
 export const CREW_CALLSIGN_TAKEN = 'Another crew on duty has that callsign.';
-export const PILOT_SEAT_TAKEN = 'Someone else is flying.';
-export const SEAT_UNKNOWN = 'Pick pilot or crew.';
+export const PILOT_SEAT_TAKEN = 'Another member is the pilot.';
+export const SEAT_UNKNOWN = 'Select pilot or crew.';
 
 type Instant = string | number | Date;
 
@@ -147,17 +147,17 @@ export const CREW_NET_UNHEARD = 'a net';
  * is a boundary (another org's id, not the lead) is a SecurityDenial carrying these words; the rest are plain.
  */
 export const CREW_WORDS = Object.freeze({
-    noCrews: 'This org does not run crews.',
+    noCrews: 'Crews are off in this org.',
     notOnDuty: 'Go on duty first.',
     notInCrew: 'You are not in a crew.',
     crewGone: 'That crew has stood down.',
     crewNotFound: 'Crew not found.',
     alreadyInCrew: 'You are already in that crew.',
     notLead: "Only the crew's lead can do that.",
-    netUnheard: 'Pick a net you can hear.',
+    netUnheard: 'Select a net you can access.',
     fleetOff: 'Fleet is off in this organisation.',
-    hullHeld: 'Your crew already flies a hull. Its owner can take it back first.',
+    hullHeld: 'Your crew already has a hull.',
     noHull: 'Your crew has no hull.',
-    hullOvertaken: 'Your crew or its ship changed just now. Look again, then set the ship.',
-    nothingToChange: 'Nothing to change.',
+    hullOvertaken: 'Your crew or its ship changed. Reload and try again.',
+    nothingToChange: 'No changes to save.',
 });

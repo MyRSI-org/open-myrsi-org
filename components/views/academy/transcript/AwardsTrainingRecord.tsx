@@ -44,7 +44,7 @@ function Asked({ memberId, own, self, onOpenRecord }: { memberId: number; own: b
     if (read.status === 'error') {
         return (
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="awards-training-record-unavailable">
-                <span className="text-[13px] text-mute">{"Couldn't read the training record."}</span>
+                <span className="text-[13px] text-mute">{"Couldn't load the training record"}</span>
                 <ActionButton variant="link" size="sm" onClick={reload}>Try again</ActionButton>
             </div>
         );

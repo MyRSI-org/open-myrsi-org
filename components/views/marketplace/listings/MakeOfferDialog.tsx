@@ -79,10 +79,10 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
     const asked = askedUec(listing, goods ? quantity : null);
     // What the listing says of its price beside the box; a negotiable guide is for the whole offer, never each.
     const figureHint = noGuide(listing)
-        ? `They name no guide price. ${asking ? 'You can ask without a figure.' : 'Name your figure for the whole offer.'}`
-        : listing.priceType === 'negotiable' && asked !== null ? `Their guide is ${uec(asked)} for the whole offer. Leave it empty to offer that.`
-            : asked !== null ? `They ask ${uec(asked)}` : 'They name no price';
-    const problem = offerProblem(listing, draft, barterOn) ?? (asking && message.trim() === '' ? 'Write your question.' : null);
+        ? `No guide price. ${asking ? 'Amount optional.' : 'Enter a total.'}`
+        : listing.priceType === 'negotiable' && asked !== null ? `Guide: ${uec(asked)} total. Used if empty.`
+            : asked !== null ? `Price: ${uec(asked)}` : 'No price set';
+    const problem = offerProblem(listing, draft, barterOn) ?? (asking && message.trim() === '' ? 'Enter a question.' : null);
     const dirty = message !== '' || termsNote !== '' || legs.length > 0 || split || offered !== '' || quantity !== 1 || side !== 'me';
     const stageSums = useMemo(() => ({
         quantity: stages.reduce((n, s) => n + (Number(s.quantity) || 0), 0),
@@ -123,8 +123,8 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
             onClose={close}
             size="wide"
             eyebrow={listingTypeWord(listing.listingType)}
-            title={asking ? 'Ask a question' : 'Make an offer'}
-            consequence={`On ${listing.title}. Nothing is agreed until the other side accepts.`}
+            title={asking ? 'Ask a question' : 'Make offer'}
+            consequence={listing.title}
             dirty={dirty}
             confirmDiscard={discardQuestion}
             initialFocusRef={asking ? messageRef : undefined}
@@ -134,7 +134,7 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
             footer={(
                 <>
                     <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={close}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="offer-send">{asking ? 'Send the question' : 'Send the offer'}</ActionButton>
+                    <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="offer-send">{asking ? 'Send question' : 'Send offer'}</ActionButton>
                 </>
             )}
         >
@@ -142,7 +142,7 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                 {sides.length > 1 && (
                     <ChoiceCard
                         name="offer-side"
-                        legend="Who is offering"
+                        legend={orgMoneyWay(listing) === 'from' ? 'Buyer' : 'Seller'}
                         legendStyle="label"
                         options={sides.map((s) => ({ value: s, title: s === 'me' ? 'Me' : ownOrgName, icon: s === 'me' ? 'fa-user' : 'fa-building' }))}
                         value={side}
@@ -154,14 +154,14 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                 )}
 
                 {asking && (
-                    <Field label="Your question" required aside={`${message.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
+                    <Field label="Question" required aside={`${message.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
                         <TextArea ref={messageRef} value={message} rows={3} maxLength={MESSAGE_BODY_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setMessage(ev.target.value)} data-capture="classified" data-testid="offer-message" />
                     </Field>
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     {goods && (
-                        <Field label="How many" hint={max !== null ? `${max.toLocaleString('en-GB')} available` : 'Available: not counted'}>
+                        <Field label="Quantity" hint={max !== null ? `${max.toLocaleString('en-GB')} available` : 'Availability unknown'}>
                             <TextInput
                                 type="number" inputMode="numeric" min={1} max={max ?? undefined}
                                 className="font-mono tabular-nums"
@@ -172,7 +172,7 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                         </Field>
                     )}
                     {figureTaken ? (
-                        <Field label={orgMoneyWay(listing) === 'from' ? 'aUEC you offer' : 'aUEC you ask for'} required={noGuide(listing) && !asking} hint={figureHint}>
+                        <Field label={orgMoneyWay(listing) === 'from' ? 'Offer (aUEC)' : 'Price (aUEC)'} required={noGuide(listing) && !asking} hint={figureHint}>
                             <TextInput
                                 type="number" inputMode="numeric" min={0}
                                 className="font-mono tabular-nums"
@@ -184,29 +184,28 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                         </Field>
                     ) : (
                         <div className="flex flex-col gap-1.5" data-testid="offer-total">
-                            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">The total</span>
+                            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">Total</span>
                             <span className="font-mono text-[20px] font-bold tabular-nums text-ink">{trade.totalUec !== null ? `${uec(trade.totalUec)} aUEC` : 'No price set'}</span>
                         </div>
                     )}
                 </div>
 
-                {barterOn && <BarterLegsField legend="Goods you add" drafts={legs} onChange={setLegs} />}
+                {barterOn && <BarterLegsField legend="Goods offered" drafts={legs} onChange={setLegs} />}
 
                 <div className="flex flex-col gap-3 rounded-[11px] border border-line p-3.5" data-testid="offer-stages">
                     <div className="flex items-center gap-3">
                         <Switch checked={split} onChange={toggleSplit} label="Deliver in stages" />
                         {split && <span className="ml-auto font-mono text-[10.5px] tabular-nums text-faint">{`${stages.length} of ${STAGES_MAX}`}</span>}
                     </div>
-                    {!split && <p className="text-[12.5px] text-mute">One delivery for the whole trade.</p>}
                     {split && (
                         <>
                             <ol className="flex flex-col gap-2">
                                 {stages.map((s, i) => (
                                     <li key={s.key} className="flex flex-wrap items-center gap-2" data-testid="offer-stage">
                                         <span className="w-6 shrink-0 font-mono text-[11px] tabular-nums text-dim">{i + 1}</span>
-                                        <TextInput aria-label={`Stage ${i + 1}: what it is`} className="min-w-[140px] flex-1" value={s.title} maxLength={STAGE_TITLE_MAX} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setStage(i, { title: ev.target.value })} />
+                                        <TextInput aria-label={`Stage ${i + 1}: item`} className="min-w-[140px] flex-1" value={s.title} maxLength={STAGE_TITLE_MAX} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setStage(i, { title: ev.target.value })} />
                                         {trade.quantity !== null && (
-                                            <TextInput aria-label={`Stage ${i + 1}: how many`} type="number" inputMode="numeric" min={1} className="w-24 font-mono tabular-nums" value={s.quantity} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setStage(i, { quantity: ev.target.value })} />
+                                            <TextInput aria-label={`Stage ${i + 1}: quantity`} type="number" inputMode="numeric" min={1} className="w-24 font-mono tabular-nums" value={s.quantity} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setStage(i, { quantity: ev.target.value })} />
                                         )}
                                         {trade.totalUec !== null && (
                                             <TextInput aria-label={`Stage ${i + 1}: aUEC`} type="number" inputMode="numeric" min={0} className="w-32 font-mono tabular-nums" value={s.amount} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setStage(i, { amount: ev.target.value })} />
@@ -220,7 +219,7 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                             <div className="flex flex-wrap items-center gap-3">
                                 {stages.length < STAGES_MAX && (
                                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-plus" aria-hidden="true" />} onClick={() => setStages((all) => [...all, { key: nextKey(), title: `Stage ${all.length + 1}`, quantity: '', amount: '' }])}>
-                                        Add a stage
+                                        Add stage
                                     </ActionButton>
                                 )}
                                 <span className="ml-auto font-mono text-[11px] tabular-nums text-mute" data-testid="offer-stage-sums">
@@ -239,7 +238,7 @@ export default function MakeOfferDialog({ listing, open, asking, onClose, onSent
                 </Field>
 
                 {!asking && (
-                    <Field label="A message" aside={`${message.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
+                    <Field label="Message" aside={`${message.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
                         <TextArea ref={messageRef} value={message} rows={2} maxLength={MESSAGE_BODY_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setMessage(ev.target.value)} data-capture="classified" data-testid="offer-message" />
                     </Field>
                 )}

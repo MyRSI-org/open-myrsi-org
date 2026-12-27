@@ -38,29 +38,29 @@ export default function IntelPlaces({ onOpenPlace }: IntelPlacesProps) {
         <div className="h-full overflow-y-auto bg-ground" data-testid="intel-places">
             <PageBody className="flex flex-col gap-4 pb-14 pt-5">
                 {/* Named by its page tab above (the shell's, in one place for the Index section's pages). */}
-                <h2 className="sr-only">By place</h2>
+                <h2 className="sr-only">Locations</h2>
                 <div className="grid gap-2.5 sm:grid-cols-3" data-testid="intel-places-figures">
-                    <FigureCard label="Records" {...(waiting ? { figure: <PlacesWait /> } : { count: figures?.records ?? null })} sub={split ?? 'Filed at a catalogue place'} />
+                    <FigureCard label="Records" {...(waiting ? { figure: <PlacesWait /> } : { count: figures?.records ?? null })} sub={split ?? 'With a location'} />
                     <FigureCard label={`Last ${INTEL_PLACE_RECENT_DAYS} days`} {...(waiting ? { figure: <PlacesWait /> } : { count: figures?.recent ?? null })} />
-                    <FigureCard label="Places" {...(waiting ? { figure: <PlacesWait /> } : { count: figures?.places ?? null })} />
+                    <FigureCard label="Locations" {...(waiting ? { figure: <PlacesWait /> } : { count: figures?.places ?? null })} />
                 </div>
 
                 {tops && tops.length > 0 && <PlaceMap tops={tops} onOpenPlace={onOpenPlace} />}
 
                 <Panel as="section" padding="none" aria-labelledby="intel-places-head">
                     <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line-2 px-4 py-3">
-                        <MonoLabel as="h3" id="intel-places-head" size="sm" tone="accent" weight="semibold">Every place</MonoLabel>
+                        <MonoLabel as="h3" id="intel-places-head" size="sm" tone="accent" weight="semibold">All locations</MonoLabel>
                         <span className="text-[12px] text-mute">Most records first</span>
                     </header>
-                    {waiting && <IntelSkeleton rows={5} label="Counting the places" className="p-4" />}
+                    {waiting && <IntelSkeleton rows={5} label="Loading locations" className="p-4" />}
                     {!tops && read.status === 'error' && (
                         <div className="px-4 py-3.5"><IntelUnavailable what="the places" onRetry={read.retry} testId="intel-places-unavailable" /></div>
                     )}
                     {tops && tops.length === 0 && (
-                        <p className="px-4 py-5 text-[13.5px] text-mute" data-testid="intel-places-empty">No record you can read names a place from the catalogue.</p>
+                        <p className="px-4 py-5 text-[13.5px] text-mute" data-testid="intel-places-empty">No records with a location available to you</p>
                     )}
                     {tops && tops.length > 0 && (
-                        <ul aria-label="Places" className="sf-stagger animate-rise divide-y divide-line-2" data-testid="intel-places-list">
+                        <ul aria-label="Locations" className="sf-stagger animate-rise divide-y divide-line-2" data-testid="intel-places-list">
                             {tops.map((n) => <PlaceItem key={n.row.key} node={n} onOpenPlace={onOpenPlace} />)}
                         </ul>
                     )}
@@ -88,12 +88,12 @@ function PlaceMap({ tops, onOpenPlace }: { tops: readonly DrawnPlace[]; onOpenPl
     return (
         <Panel as="section" padding="none" aria-labelledby="intel-places-map-head" className="hidden md:block" data-testid="intel-places-map">
             <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line-2 px-4 py-3">
-                <MonoLabel as="h3" id="intel-places-map-head" size="sm" tone="accent" weight="semibold">Where records were filed</MonoLabel>
-                <span className="text-[12px] text-mute">{`Ring area is records within · records · last ${INTEL_PLACE_RECENT_DAYS} days`}</span>
+                <MonoLabel as="h3" id="intel-places-map-head" size="sm" tone="accent" weight="semibold">Record locations</MonoLabel>
+                <span className="text-[12px] text-mute">{`Ring size: records · last ${INTEL_PLACE_RECENT_DAYS} days`}</span>
             </header>
             <div className="divide-y divide-line-2">
                 {tops.map((top) => (
-                    <div key={top.row.key} role="group" aria-label={`${placeName(top.row.name)}: places with records`} className="flex items-start gap-6 overflow-x-auto px-5 py-5" data-place-map={top.row.key}>
+                    <div key={top.row.key} role="group" aria-label={`${placeName(top.row.name)}: locations with records`} className="flex items-start gap-6 overflow-x-auto px-5 py-5" data-place-map={top.row.key}>
                         <MapNode place={top} max={max} onOpenPlace={onOpenPlace} lead />
                         {top.children.length > 0 && (
                             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-8 gap-y-6 border-l border-line-2 pl-6">
@@ -135,7 +135,7 @@ function MapNode({ place, max, onOpenPlace, lead = false }: { place: DrawnPlace;
             <button
                 type="button"
                 onClick={() => onOpenPlace(row.key)}
-                aria-label={`${placeWords(row)} Open the ${plural(row.here.records, 'record', 'records')} filed here in the Index.`}
+                aria-label={`${placeWords(row)} View ${plural(row.here.records, 'record', 'records')} in the Index.`}
                 className={cx(box, 'transition-colors hover:bg-ghost focus-visible:outline-2 focus-visible:outline-accent-line')}
                 data-place-node={row.key}
             >
@@ -173,7 +173,7 @@ function PlaceItem({ node, onOpenPlace }: { node: DrawnPlace; onOpenPlace: (key:
                         type="button"
                         aria-expanded={open}
                         aria-controls={listId}
-                        aria-label={`${open ? 'Hide' : 'Show'} the places within ${name}`}
+                        aria-label={`${open ? 'Hide' : 'Show'} locations within ${name}`}
                         onClick={() => setOpen((o) => !o)}
                         className="grid h-7 w-7 max-md:h-11 max-md:w-11 shrink-0 place-items-center rounded-md text-dim hover:bg-ghost hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
                     >
@@ -193,7 +193,7 @@ function PlaceItem({ node, onOpenPlace }: { node: DrawnPlace; onOpenPlace: (key:
                     <button
                         type="button"
                         onClick={() => onOpenPlace(row.key)}
-                        aria-label={`Open the subjects filed at ${name} in the Index`}
+                        aria-label={`View ${name} in the Index`}
                         className={OPEN_BUTTON}
                         data-testid="intel-place-open"
                     >
@@ -203,7 +203,7 @@ function PlaceItem({ node, onOpenPlace }: { node: DrawnPlace; onOpenPlace: (key:
                 )}
             </div>
             {opens && open && (
-                <ul id={listId} aria-label={`Places within ${name}`} className="divide-y divide-line-2 border-t border-line-2">
+                <ul id={listId} aria-label={`Locations within ${name}`} className="divide-y divide-line-2 border-t border-line-2">
                     {children.map((c) => <PlaceItem key={c.row.key} node={c} onOpenPlace={onOpenPlace} />)}
                     {rolled.map((r) => (
                         <li key={r.key} data-place-rolled={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2" style={{ paddingLeft: `${1 + (depth + 1) * 1.25 + 2.5}rem` }}>

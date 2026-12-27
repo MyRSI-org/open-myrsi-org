@@ -107,9 +107,9 @@ export function useMoneyRead<T extends FinanceMoney>(subject: MoneySubject | nul
 
     const loadPage = useCallback(async (cursor: LedgerCursor): Promise<CursorPage<LedgerEntry, LedgerCursor>> => {
         const s = subjectRef.current;
-        if (!s) throw new Error('No member to read.');
+        if (!s) throw new Error('No member selected.');
         const body = landMoney(await apiService.getStateSubset(subsetOf(s, cursor)));
-        if (!body || body.entries.state !== 'ok') throw new Error('The entries did not arrive.');
+        if (!body || body.entries.state !== 'ok') throw new Error('Couldn\'t load entries.');
         return { rows: body.entries.data.rows, next: body.entries.data.next };
     }, []);
 

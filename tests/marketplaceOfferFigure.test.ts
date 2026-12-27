@@ -119,7 +119,7 @@ describe('a negotiable listing with no guide price', () => {
         listing(L_ALLIED, { price_uec });
         for (const payload of [{}, { offeredPriceUec: null }, { message: 'Hello' }, { question: true }, { question: true, message: '  ' }, { question: 'yes', message: 'Hello' }]) {
             await expect(propose(payload)).rejects.toMatchObject({
-                httpStatus: 400, clientCode: 'NAME_YOUR_FIGURE', message: 'This listing has no guide price. Name your figure in aUEC to make an offer.',
+                httpStatus: 400, clientCode: 'NAME_YOUR_FIGURE', message: 'No guide price. Enter an amount in aUEC.',
             });
         }
         expect(contracts()).toEqual([]);

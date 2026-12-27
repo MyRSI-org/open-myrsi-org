@@ -113,7 +113,7 @@ describe('the schedule keeps its fields and says what is missing inside itself',
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('hr:get_eligible_officers', { scope: 'interviewer' }));
         fireEvent.click(within(dialog()).getByRole('radio', { name: 'Ad hoc entry' }));
         fireEvent.submit(dialog().querySelector('form')!);
-        await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('An ad hoc interview needs the RSI handle.'));
+        await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('RSI handle required.'));
         // The kit's refusal slot: outside the scrolling body, so a tall form scrolled to the top still shows it.
         const scroller = within(dialog()).getByLabelText(/Protocol/).closest('.overflow-y-auto');
         expect(scroller).not.toBeNull();

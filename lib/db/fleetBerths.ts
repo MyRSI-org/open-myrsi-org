@@ -18,12 +18,12 @@ import type { FleetBerthView, FleetBerthsView } from '../../types.js';
 
 export const BERTH_WORDS = Object.freeze({
     name: `A berth's name is 1–${BERTH_NAME_MAX} characters.`,
-    size: 'Pick the largest size the berth takes.',
+    size: 'Select a maximum size.',
     capacity: `A berth holds ${BERTH_CAPACITY_MIN}–${BERTH_CAPACITY_MAX} ships.`,
-    duplicate: 'There is already a berth of that name at that site.',
-    tooMany: `An org can keep ${BERTHS_PER_ORG_MAX} berths at most.`,
+    duplicate: 'That site already has a berth with this name.',
+    tooMany: `An org can have ${BERTHS_PER_ORG_MAX} berths at most.`,
     notFound: 'Berth not found.',
-    stale: (n: number) => `${n === 1 ? '1 ship is' : `${n} ships are`} at this berth now; ${n === 1 ? 'it' : 'they'} will read Somewhere else.`,
+    stale: (n: number) => `${n === 1 ? '1 ship is' : `${n} ships are`} at this berth and will be unassigned.`,
 });
 
 const BERTH_COLS = 'id, name, platform_location_id, max_size, capacity, storage_only, sort_order';
@@ -73,7 +73,7 @@ function capacityOrThrow(v: unknown): number {
 async function siteOrThrow(v: unknown): Promise<number | null> {
     if (v === undefined || v === null || v === '') return null;
     const id = idOf(v);
-    if (id === null) throw new Error('Pick a location from the list.');
+    if (id === null) throw new Error('Select a location from the list.');
     await assertPickableCatalogueLocation(id);
     return id;
 }

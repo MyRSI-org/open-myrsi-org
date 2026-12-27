@@ -8,7 +8,7 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 // Behaviour that must fail if a gate goes:
 //   - Hulls asked for repair states: Mark flyable only on the rows fleet_maintenance flags (setCondition's rule on the
 //     server: never over a live repair, REPAIR_OPEN); a row it does not flag, or a read that sends no flag, has none;
-//   - Overview's Needs you: the same flag;
+//   - Overview's Action required: the same flag;
 //   - My hangar's rows: the claim dialog offers the Private rung, and the condition dialog Flyable, only on the row's own
 //     flags (setPrivate, markFlyable), the current choice always drawn.
 
@@ -120,7 +120,7 @@ describe('Hulls asked for repair states: Mark flyable on the read’s own flag (
         h.subsets.fleet_maintenance = maintenance({ can: { 12: { markFlyable: true }, 17: { markFlyable: false } } });
         h.rpc.mockResolvedValue({});
         await show();
-        expect(rowOf(17)).toHaveTextContent('waiting 11 days');
+        expect(rowOf(17)).toHaveTextContent('pending 11 days');
         expect(rowOf(17).querySelector('[data-action="mark-flyable"]')).toBeNull();
         expect(rowOf(12).querySelector('[data-action="mark-flyable"]')).toHaveAttribute('data-lead', 'true');
         await act(async () => { fireEvent.click(within(rowOf(12)).getByRole('button', { name: 'Mark flyable' })); });
@@ -135,7 +135,7 @@ describe('Hulls asked for repair states: Mark flyable on the read’s own flag (
     });
 });
 
-describe('Overview’s Needs you: Mark flyable on the same flag', () => {
+describe('Overview’s Action required: Mark flyable on the same flag', () => {
     it('the hull with a live repair is listed without Mark flyable; the other keeps it', async () => {
         h.subsets.fleet_maintenance = maintenance({ can: { 12: { markFlyable: true }, 17: { markFlyable: false } } });
         await show();
@@ -167,7 +167,7 @@ describe('My hangar’s rows: the Private rung and Flyable on the row’s own fl
         await show();
         const claim = await openOn('claim');
         expect(within(claim).queryByRole('radio', { name: /^Private/ })).toBeNull();
-        for (const rung of [/^Visible/, /^Pledge/, /^Loan out/]) expect(within(claim).getByRole('radio', { name: rung })).toBeInTheDocument();
+        for (const rung of [/^Visible/, /^Pledge/, /^Loanable/]) expect(within(claim).getByRole('radio', { name: rung })).toBeInTheDocument();
         await closeIt(claim);
         const cond = await openOn('condition');
         expect(within(cond).queryByRole('radio', { name: /^Flyable/ })).toBeNull();

@@ -101,7 +101,7 @@ describe('Get their attention: who may be named', () => {
     it('its reach is stated before it is sent', () => {
         draw(MANAGER);
         openMenu('radio-command');
-        expect(screen.getByTestId('hail-reach')).toHaveTextContent('Only the one you pick is told, with your name and Command.');
+        expect(screen.getByTestId('hail-reach')).toHaveTextContent('Notifies one member with your name and Command.');
     });
 
     it('a lead: only their own unit\'s members, wherever they are on the board', () => {
@@ -137,8 +137,8 @@ describe('Get their attention: sending it', () => {
         await waitFor(() => expect(h.toast).toHaveBeenCalled());
         expect(h.rpc).toHaveBeenCalledTimes(1);
         expect(h.rpc).toHaveBeenCalledWith('comms:hail', { targetUserId: 9, roomName: 'radio-command' });
-        expect(h.toast.mock.calls[0][0]).toBe('Chen knows you want them on Command');
-        expect(h.toast.mock.calls[0][3]).toMatchObject({ variant: 'success', description: 'Nobody else was told.' });
+        expect(h.toast.mock.calls[0][0]).toBe('Chen notified about Command');
+        expect(h.toast.mock.calls[0][3]).toMatchObject({ variant: 'success' });
     });
 
     it('a refusal is said in the server\'s words; an answer that is not one person is never claimed as sent', async () => {

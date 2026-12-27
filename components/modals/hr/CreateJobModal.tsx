@@ -122,7 +122,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
             console.error('Failed to save job:', err);
             // The server's own words when it refused (a closing date in the past, seats out of range), else ours; said
             // inside the dialog, which stays open.
-            setRefusal(err instanceof Error && err.message && !/^Failed to fetch|^RPC action/.test(err.message) ? err.message : "Couldn't save the vacancy. Try again.");
+            setRefusal(err instanceof Error && err.message && !/^Failed to fetch|^RPC action/.test(err.message) ? err.message : "Vacancy not saved. Try again.");
         } finally {
             setIsLoading(false);
         }
@@ -149,7 +149,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
             open={isOpen}
             onClose={onClose}
             eyebrow="Recruitment"
-            title={isEditing ? 'Edit vacancy' : 'Post a vacancy'}
+            title={isEditing ? 'Edit vacancy' : 'Post vacancy'}
             dirty={title !== (job?.title ?? '') || department !== (job?.department ?? '') || description !== (job?.description ?? '') || reqInput !== ''
                 || requirements.join('\n') !== (job?.requirements ?? []).join('\n') || positionId !== (job?.positionId?.toString() || '') || mode !== (job?.mode ?? 'open')
                 || seats !== (job?.seats ? String(job.seats) : '') || closesOn !== (job?.closesAt ? job.closesAt.slice(0, 10) : '') || commitment !== (job?.commitment ?? '')
@@ -168,9 +168,9 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
         >
             <div className="flex flex-col gap-5">
                 {/* A new vacancy names a position and inherits its requirements; only a legacy one may have none. */}
-                <Field label="Linked role" required={!positionOptional} hint="A role fills in the details and places the member when they are hired.">
+                <Field label="Linked role" required={!positionOptional} hint="Pre-fills the details and assigns the position on hire.">
                     <Select value={positionId} onChange={handlePositionChange} disabled={isLoading}>
-                        <option value="">Select a role</option>
+                        <option value="">Select role</option>
                         {hrPositions.map(p => <option key={p.id} value={p.id}>{p.name} ({p.department || 'General'})</option>)}
                     </Select>
                 </Field>
@@ -181,7 +181,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
                     </Field>
                     <Field label="Unit or department" required>
                         <Select value={department} onChange={(e) => setDepartment(e.target.value)} disabled={isLoading}>
-                            <option value="">Select a unit</option>
+                            <option value="">Select unit</option>
                             {sortedUnits.map(u => <option key={u.id} value={u.name}>{u.name}</option>)}
                             <option value="General Pool">General Pool</option>
                             {positionId && !units.some(u => u.name === department) && department !== 'General Pool' && (
@@ -203,7 +203,7 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
                         </Select>
                     </Field>
                     <Field label="Seats">
-                        <TextInput type="number" min={1} max={999} value={seats} onChange={(e) => setSeats(e.target.value)} placeholder="The position's count" disabled={isLoading} data-testid="vacancy-seats" />
+                        <TextInput type="number" min={1} max={999} value={seats} onChange={(e) => setSeats(e.target.value)} placeholder="Position default" disabled={isLoading} data-testid="vacancy-seats" />
                     </Field>
                     <Field label="Closes">
                         <TextInput type="date" value={closesOn} onChange={(e) => setClosesOn(e.target.value)} disabled={isLoading} data-testid="vacancy-closes" />
@@ -214,15 +214,15 @@ const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, job })
                     <Field label="Commitment">
                         <TextInput maxLength={120} value={commitment} onChange={(e) => setCommitment(e.target.value)} placeholder="Two nights a week" disabled={isLoading} data-testid="vacancy-commitment" />
                     </Field>
-                    <Field label="Read by" hint="A position, never a name: it shows on the public page.">
-                        <TextInput maxLength={60} value={readerLabel} onChange={(e) => setReaderLabel(e.target.value)} placeholder="the recruiting officer" disabled={isLoading} data-testid="vacancy-reader" />
+                    <Field label="Read by" hint="A position, not a name. Shown on the public page.">
+                        <TextInput maxLength={60} value={readerLabel} onChange={(e) => setReaderLabel(e.target.value)} placeholder="Recruiting officer" disabled={isLoading} data-testid="vacancy-reader" />
                     </Field>
                 </div>
 
                 <div className="flex flex-col gap-3">
                     <div className="flex gap-2 items-end">
                         <Field label="Requirements" className="flex-1">
-                            <TextInput value={reqInput} onChange={(e) => setReqInput(e.target.value)} onKeyDown={handleAddReq} placeholder="Type one and press Enter" disabled={isLoading} />
+                            <TextInput value={reqInput} onChange={(e) => setReqInput(e.target.value)} onKeyDown={handleAddReq} placeholder="Type and press Enter" disabled={isLoading} />
                         </Field>
                         <ActionButton variant="ghost" onClick={addRequirement} disabled={isLoading} icon={<i className="fa-solid fa-plus" aria-hidden="true"></i>}>Add</ActionButton>
                     </div>

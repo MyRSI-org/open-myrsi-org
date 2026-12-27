@@ -114,7 +114,7 @@ describe('the v15 save', () => {
         render(<WikiPageContent page={TREE_ROW} allPages={[TREE_ROW]} canEdit canDelete={false} onSave={onSave} onDelete={vi.fn()} />);
         fireEvent.click(await screen.findByText('Edit'));
         await act(async () => { fireEvent.click(await screen.findByText('Save')); });
-        expect(await screen.findByText("This page's classification changed while you were editing")).toBeInTheDocument();
+        expect(await screen.findByText("Classification changed while you were editing")).toBeInTheDocument();
         // Overwrite never skips a moved classification, so it is not offered.
         expect(screen.queryByText('Overwrite anyway')).toBeNull();
         expect(screen.getByText('Save')).toBeInTheDocument();

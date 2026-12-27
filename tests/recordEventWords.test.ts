@@ -53,7 +53,7 @@ describe('a withdrawn commendation reads as its name, withdrawn', () => {
 
     // A departure line (both labels null; who recorded it is the line's `by`, never the reason).
     it('a departure reads as leaving the organisation, never the generic fallback', () => {
-        expect(eventWords({ ...LINE, kind: 'departure', fromLabel: null, toLabel: null })).toEqual({ title: 'Left the organisation', detail: null });
+        expect(eventWords({ ...LINE, kind: 'departure', fromLabel: null, toLabel: null })).toEqual({ title: 'Left the org', detail: null });
     });
 
     it('files under Changes, dated by the line, and counts there', () => {

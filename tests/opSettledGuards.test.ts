@@ -177,14 +177,14 @@ describe('1. the take and the costs are whole aUEC above zero, and a cost is one
 
     it.each(['Fuel', 'fuel ', 'misc', '', 'toString', 'constructor', '__proto__', 'hasOwnProperty'])(
         'add_cost refuses the cost word %j before anything is written', async (word) => {
-            await expect(addOperationCost(OP_ACTIVE, 50, word, undefined, ACTOR, ORG)).rejects.toThrow('Pick a cost type from the list.');
+            await expect(addOperationCost(OP_ACTIVE, 50, word, undefined, ACTOR, ORG)).rejects.toThrow('Select a cost type.');
             expect(h.fake.state.rpcs).toHaveLength(0);
             expect(op(OP_ACTIVE).total_costs).toBe(100);
             expect(logRows()).toHaveLength(0);
         });
 
     it('add_cost refuses a missing word', async () => {
-        await expect(addOperationCost(OP_ACTIVE, 50, undefined as unknown as string, undefined, ACTOR, ORG)).rejects.toThrow('Pick a cost type from the list.');
+        await expect(addOperationCost(OP_ACTIVE, 50, undefined as unknown as string, undefined, ACTOR, ORG)).rejects.toThrow('Select a cost type.');
         expect(h.fake.state.rpcs).toHaveLength(0);
     });
 

@@ -33,7 +33,7 @@ type Cursor = CommsLogCursor;
 /** A read the page could not land is an error, never an empty day. */
 async function readPage(filters: LogFilters, cursor: Cursor | null): Promise<{ reader: CommsLogReader; lines: CommsLogLineView[]; next: Cursor | null }> {
     const page = parseCommsLogAnswer(await apiService.getCommsLog(logQuery(filters, cursor)));
-    if (page === null) throw new Error('The comms log answer could not be read.');
+    if (page === null) throw new Error("Couldn't load the comms log.");
     return page;
 }
 
@@ -76,7 +76,7 @@ export default function CommsLogPage() {
     const facets: BarFacet[] = [];
     if (nets.length > 1 || filters.net !== null) {
         facets.push({
-            key: 'net', name: 'Net', anyLabel: 'Every net', value: filters.net,
+            key: 'net', name: 'Net', anyLabel: 'All nets', value: filters.net,
             options: nets.map((n) => ({ value: n.key, label: n.label })),
             onChange: (v: string | number | null) => {
                 const key = v === null ? null : String(v);
@@ -88,7 +88,7 @@ export default function CommsLogPage() {
     // A member reads only lines naming them: a Member filter is for a reader who sees more than their own.
     if (reader !== null && reader !== 'own' && (memberOptions.length > 1 || filters.member !== null)) {
         facets.push({
-            key: 'member', name: 'Member', anyLabel: 'Everyone', value: filters.member,
+            key: 'member', name: 'Member', anyLabel: 'All members', value: filters.member,
             options: memberOptions,
             onChange: (v: string | number | null) => set({ member: v === null ? null : Number(v) }),
         });
@@ -122,7 +122,7 @@ export default function CommsLogPage() {
                             <Panel padding="md" data-testid="comms-log-unavailable">
                                 <p role="status" className="flex flex-wrap items-center gap-2 text-[12.5px] text-mute">
                                     <StatusChip word="Unavailable" size="sm" />
-                                    {pages.page > 1 || pages.rows.length > 0 ? 'Couldn\'t read the older lines.' : 'Couldn\'t read the comms log.'}
+                                    {pages.page > 1 || pages.rows.length > 0 ? "Couldn't load older entries" : "Couldn't load the comms log"}
                                     <ActionButton variant="link" size="sm" onClick={pages.retry}>Try again</ActionButton>
                                 </p>
                             </Panel>
@@ -133,7 +133,7 @@ export default function CommsLogPage() {
                                 <h2 ref={headingRef} tabIndex={-1} className="sr-only">{`Comms log, page ${pages.page}`}</h2>
                                 {pages.rows.length === 0 ? (
                                     <p className="px-4 py-5 text-[13px] text-mute md:px-5" data-testid="comms-log-empty">
-                                        {narrowed ? 'Nothing matches.' : reader === 'own' ? 'Nothing on the nets names you yet.' : 'Nothing on the nets yet.'}
+                                        No entries
                                     </p>
                                 ) : (
                                     <LogLines lines={pages.rows} fmt={fmt} />
@@ -146,7 +146,7 @@ export default function CommsLogPage() {
                                 words="time"
                                 noun="lines"
                                 nounOne="line"
-                                order="newest first"
+                                order="Newest first"
                                 busy={pages.status === 'loading'}
                                 focusRef={headingRef}
                                 label="Comms log pages"
@@ -164,22 +164,22 @@ export default function CommsLogPage() {
 
 function LogLoading() {
     return (
-        <SkeletonRows rows={4} bar="h-6 rounded-md" label="Reading the log" delay={SKELETON_DELAY_MS} className="rounded-[13px] border border-line bg-panel p-4" data-testid="comms-log-loading" />
+        <SkeletonRows rows={4} bar="h-6 rounded-md" label="Loading log" delay={SKELETON_DELAY_MS} className="rounded-[13px] border border-line bg-panel p-4" data-testid="comms-log-loading" />
     );
 }
 
 /** Canon 1k "what we don't keep": the paragraph where somebody would go looking for a recording, then who can read the log. */
 function NoAudioCard({ reader }: { reader: CommsLogReader | null }) {
     return (
-        <aside aria-label="No audio, and why" data-testid="comms-log-no-audio" className="min-w-0 overflow-hidden rounded-[13px] border border-line bg-panel">
+        <aside aria-label="Voice recording" data-testid="comms-log-no-audio" className="min-w-0 overflow-hidden rounded-[13px] border border-line bg-panel">
             <div className="flex h-11 items-center gap-2.5 border-b border-line-2 bg-chrome px-4">
                 <i className="fa-solid fa-microphone-slash text-[11px] text-accent" aria-hidden="true" />
-                <MonoLabel as="h2" size="sm" weight="bold" tone="accent" className="tracking-[0.1em]">No audio, and why</MonoLabel>
+                <MonoLabel as="h2" size="sm" weight="bold" tone="accent" className="tracking-[0.1em]">Voice recording</MonoLabel>
             </div>
             <div className="flex flex-col gap-3 px-4 py-4">
                 <p className="rounded-[10px] border border-line bg-panel-2 p-3 text-[12.5px] leading-[1.6] text-ink-2" data-testid="no-audio">
-                    <b className="font-semibold text-ink">We don&apos;t record voice.</b>
-                    {' The log keeps who was on which net and when, who was moved and by whom, and any written call. What was said out loud stays between the people who said it.'}
+                    <b className="font-semibold text-ink">Voice is never recorded.</b>
+                    {' The log keeps connections, moves and written calls.'}
                 </p>
                 <div className="flex flex-col gap-2" data-testid="no-audio-reasons">
                     <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">Why</MonoLabel>
@@ -190,7 +190,7 @@ function NoAudioCard({ reader }: { reader: CommsLogReader | null }) {
                     </ol>
                 </div>
                 <div className="flex flex-col gap-2 border-t border-line-2 pt-3" data-testid="who-reads">
-                    <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">Who can read it</MonoLabel>
+                    <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">Access</MonoLabel>
                     <ul className="flex flex-col gap-2">
                         {WHO_READS.map((w) => {
                             const yours = w.reader === reader;

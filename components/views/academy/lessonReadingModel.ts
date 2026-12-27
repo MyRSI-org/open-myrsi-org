@@ -28,17 +28,17 @@ export function landReadingCheck(body: unknown): WikiReadingCheck {
 /** What the line says, or null for nothing (the one 404). */
 export function readingCheckWords(state: ReadingCheckState): { words: string; tone: 'warn' | 'neutral' | 'unavailable' } | null {
     if (state.kind === 'gone') return null;
-    if (state.kind === 'loading') return { words: 'Checking who on the course can read it…', tone: 'neutral' };
-    if (state.kind === 'unavailable') return { words: 'Who on the course can read it is unavailable.', tone: 'unavailable' };
+    if (state.kind === 'loading') return { words: 'Checking learner access…', tone: 'neutral' };
+    if (state.kind === 'unavailable') return { words: "Couldn't check learner access.", tone: 'unavailable' };
     const c = state.check;
     if (c.enrolled === null) {
         return c.reason === 'cut'
-            ? { words: "Couldn't count every enrolled student.", tone: 'unavailable' }
-            : { words: 'Who on the course can read it is unavailable.', tone: 'unavailable' };
+            ? { words: "Couldn't count all enrolled learners.", tone: 'unavailable' }
+            : { words: "Couldn't check learner access.", tone: 'unavailable' };
     }
     // The count leaves out Clients and members who have left, so a course of only those still has enrolments: say what was counted.
-    if (c.enrolled === 0) return { words: 'No current member is enrolled on this course.', tone: 'neutral' };
-    if (c.cannotRead === 0) return { words: c.enrolled === 1 ? 'The enrolled student can read this page.' : `All ${c.enrolled} enrolled students can read this page.`, tone: 'neutral' };
+    if (c.enrolled === 0) return { words: 'No learners enrolled.', tone: 'neutral' };
+    if (c.cannotRead === 0) return { words: c.enrolled === 1 ? 'The enrolled learner can read this page.' : `All ${c.enrolled} enrolled learners can read this page.`, tone: 'neutral' };
     return { words: `${c.cannotRead} of ${c.enrolled} enrolled ${c.enrolled === 1 ? 'student' : 'students'} cannot read this page.`, tone: 'warn' };
 }
 

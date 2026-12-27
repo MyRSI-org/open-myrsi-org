@@ -89,7 +89,7 @@ export function landLearning(raw: unknown): AcademyLearning | null {
 
 /** How you take it: the quick row's words for the three deliveries, and All. */
 export const DELIVERY_QUICK_WORDS: Readonly<Record<AcademyDelivery, string>> = Object.freeze({
-    cohort: 'Together', self_paced: 'Alone', assessment: 'Just an assessment',
+    cohort: 'Cohort', self_paced: 'Self-paced', assessment: 'Assessment only',
 });
 export type DeliveryChoice = 'all' | AcademyDelivery;
 export const isDeliveryChoice = (v: unknown): v is DeliveryChoice => v === 'all' || (ACADEMY_DELIVERIES as readonly unknown[]).includes(v);
@@ -149,7 +149,7 @@ export function landCataloguePage(raw: unknown): { rows: AcademyCatalogueRow[]; 
 
 /** Who may take a seat, in the course's own two sentences. */
 export function accessWords(access: string): string {
-    return access === 'open' ? 'Anyone can take a seat' : 'We pick who goes on it';
+    return access === 'open' ? 'Open enrolment' : 'By approval';
 }
 
 /** A course's length on a card: the summed time, a floor, or what could not be summed (never a 0). */
@@ -157,14 +157,14 @@ export function durationShortWords(d: CourseDuration): string {
     switch (d.kind) {
         case 'summed': return minutesWords(d.minutes);
         case 'partial': return `At least ${minutesWords(d.minutes)}`;
-        case 'unknown': return 'Length not given';
-        case 'no_lessons': return 'No lessons yet';
-        case 'assessment': return "On the run's date";
+        case 'unknown': return 'No duration';
+        case 'no_lessons': return 'No lessons';
+        case 'assessment': return "On the run date";
     }
 }
 
 /** How a member stands against a course's bar (advice only, never a refusal). */
-export const meetsWords = (m: AcademyMeets): string => `You meet ${m.met.toLocaleString('en-GB')} of ${m.of.toLocaleString('en-GB')}`;
+export const meetsWords = (m: AcademyMeets): string => `Meets ${m.met.toLocaleString('en-GB')} of ${m.of.toLocaleString('en-GB')}`;
 
 /** A lesson's time: the author's minutes and its required reading's (the pages its reader may read). */
 export const lessonDuration = (minutes: number | null, requiredMinutes: number | null = null): CourseDuration =>
@@ -178,7 +178,7 @@ export function lessonLengthWords(minutes: number | null, requiredMinutes: numbe
     const d = lessonDuration(minutes, requiredMinutes);
     if (d.kind === 'summed') return `${minutesWords(d.minutes)} lesson`;
     if (d.kind === 'partial') return `At least ${minutesWords(d.minutes)} lesson`;
-    return 'No time given';
+    return 'No duration';
 }
 
 /** A lesson's minutes on an outline line or the player's rail: 8m, a floor when only its reading is timed; null when neither is. */
@@ -191,9 +191,9 @@ export function lessonMinutesShort(minutes: number | null, requiredMinutes: numb
 
 /** A learner's answer to a dated run, in words. */
 export function answerWords(answer: AcademyDateRun['answer']): string {
-    if (answer === 'yes') return "You'll be there";
-    if (answer === 'no') return "You can't make it";
-    return 'Not answered yet';
+    if (answer === 'yes') return "Attending";
+    if (answer === 'no') return "Not attending";
+    return 'No response';
 }
 
 /** Where an ask got to, in the status registry's words. */
@@ -202,14 +202,14 @@ export function askStateWords(status: string): string {
 }
 
 const DAY_MS = 86_400_000;
-/** "Asked today", "Asked yesterday", "Asked 9 days ago". */
+/** "Requested today", "Requested yesterday", "Asked 9 days ago". */
 export function askedWords(askedAt: string, now: number): string {
     const t = Date.parse(askedAt);
-    if (!Number.isFinite(t)) return 'Asked';
+    if (!Number.isFinite(t)) return 'Requested';
     const days = Math.max(0, Math.floor((now - t) / DAY_MS));
-    if (days === 0) return 'Asked today';
-    if (days === 1) return 'Asked yesterday';
-    return `Asked ${days.toLocaleString('en-GB')} days ago`;
+    if (days === 0) return 'Requested today';
+    if (days === 1) return 'Requested yesterday';
+    return `Requested ${days.toLocaleString('en-GB')} days ago`;
 }
 
 /** A month in the viewer's zone: "Mar 2026", or "Oct" alone for this year's (the review line). */

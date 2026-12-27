@@ -78,12 +78,12 @@ describe('the words', () => {
     });
     it('free text is never "none here", whichever store answered', () => {
         const free = { kind: 'kit', located: false } as const;
-        expect(heldHereWords(free, 'not_asked')).toEqual({ words: 'No place on the catalogue', failed: false });
-        expect(heldHereWords(free, 'unavailable')?.words).toBe('No place on the catalogue');
+        expect(heldHereWords(free, 'not_asked')).toEqual({ words: 'No catalogue location', failed: false });
+        expect(heldHereWords(free, 'unavailable')?.words).toBe('No catalogue location');
     });
     it('a place with nothing, a catalogue place with no place of ours, and a read still going are three different things', () => {
-        expect(heldHereWords({ ...LOCAL_KIT, lines: [] }, 'not_asked')?.words).toBe('Nothing');
-        expect(heldHereWords({ ...LOCAL_KIT, lines: [], places: 0 }, 'not_asked')?.words).toBe('No place of ours is pinned here');
+        expect(heldHereWords({ ...LOCAL_KIT, lines: [] }, 'not_asked')?.words).toBe('None');
+        expect(heldHereWords({ ...LOCAL_KIT, lines: [], places: 0 }, 'not_asked')?.words).toBe('No org storage here');
         expect(heldHereWords('loading', LOCAL_STOCK)).toBeNull();
     });
     it('a store that failed is named, never left out of a sum that reads whole', () => {
@@ -95,14 +95,14 @@ describe('the words', () => {
 
 describe('the Stores card', () => {
     const card = (op = operation(), ab = abilities()) => render(<StoresCard operation={op} abilities={ab} />);
-    it('a quartermaster: who is still unequipped by name, and what is held here', async () => {
+    it('a quartermaster: who is still unequipped by name, and stock at this place', async () => {
         card();
         await waitFor(() => expect(screen.getByTestId('stores-unequipped-names')).toBeTruthy());
-        expect(screen.getByTestId('stores-unequipped').textContent).toContain('Still unequipped: 3 of 14');
+        expect(screen.getByTestId('stores-unequipped').textContent).toContain('Unequipped: 3 of 14');
         const names = screen.getByTestId('stores-unequipped-names');
         for (const name of ['Rhea Voss', 'Tamsin Hale', 'Corin Ash']) expect(within(names).getByText(name)).toBeTruthy();
         expect(within(names).queryByText('Equipped Member')).toBeNull();
-        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('Held here: 40× Medkit, 200 SCU Agricium'));
+        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('In stock: 40× Medkit, 200 SCU Agricium'));
     });
     it('a member with neither: no card, nothing asked', async () => {
         grant('operations:view');
@@ -114,7 +114,7 @@ describe('the Stores card', () => {
     it('qm:view alone: the kit held, no names, and op_kit is never asked', async () => {
         grant('operations:view', 'qm:view');
         card();
-        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('Held here: 40× Medkit'));
+        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('In stock: 40× Medkit'));
         expect(screen.queryByTestId('stores-unequipped')).toBeNull();
         expect(asked('op_kit')).toHaveLength(0);
         expect(asked(`op_local_stock&op=${OP}&kind=commodity`)).toHaveLength(0);
@@ -122,7 +122,7 @@ describe('the Stores card', () => {
     it('warehouse:view alone: the commodities held, nothing of kit asked', async () => {
         grant('operations:view', 'warehouse:view');
         card();
-        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('Held here: 200 SCU Agricium'));
+        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('In stock: 200 SCU Agricium'));
         expect(asked('op_kit')).toHaveLength(0);
         expect(asked(`op_local_stock&op=${OP}&kind=kit`)).toHaveLength(0);
     });
@@ -135,7 +135,7 @@ describe('the Stores card', () => {
     it('a store switched off: its line goes and it is not asked', async () => {
         on('warehouse', 'logistics');
         card();
-        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('Held here: 200 SCU Agricium'));
+        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('In stock: 200 SCU Agricium'));
         expect(screen.queryByTestId('stores-unequipped')).toBeNull();
         expect(asked('op_kit')).toHaveLength(0);
         cleanup();
@@ -164,7 +164,7 @@ describe('the Stores card', () => {
         h.subsets[`op_local_stock&op=${OP}&kind=kit`] = { kind: 'kit', located: false };
         h.subsets[`op_local_stock&op=${OP}&kind=commodity`] = { kind: 'commodity', located: false };
         card();
-        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('Held here: No place on the catalogue'));
+        await waitFor(() => expect(screen.getByTestId('stores-held').textContent).toBe('In stock: No catalogue location'));
     });
     it('a failed read says Unavailable with Try again, never a figure, and Try again reads again', async () => {
         h.subsets.op_kit = 500;
@@ -181,10 +181,10 @@ describe('the Stores card', () => {
         const never = new Promise<never>(() => undefined);
         h.subsets = { op_kit: never, [`op_local_stock&op=${OP}&kind=kit`]: never, [`op_local_stock&op=${OP}&kind=commodity`]: never };
         const { container } = card();
-        const unequipped = await screen.findByRole('status', { name: 'Loading who is still unequipped' });
+        const unequipped = await screen.findByRole('status', { name: 'Loading unequipped members' });
         expect(unequipped).toHaveAttribute('data-testid', 'stores-unequipped');
         expect(unequipped).toHaveAttribute('aria-busy', 'true');
-        const held = await screen.findByRole('status', { name: 'Loading what is held here' });
+        const held = await screen.findByRole('status', { name: 'Loading stock' });
         expect(held).toHaveAttribute('data-testid', 'stores-held');
         expect(container.textContent).not.toContain('Loading');
         expect(screen.queryByTestId('stores-unequipped-names')).toBeNull();
@@ -202,7 +202,7 @@ describe('the Stores card', () => {
         cleanup();
         h.subsets.op_kit = { total: 0, unequipped: 0, rows: [], from: 0, next: null };
         card();
-        await waitFor(() => expect(screen.getByTestId('stores-unequipped').textContent).toContain('Nobody on the roster yet'));
+        await waitFor(() => expect(screen.getByTestId('stores-unequipped').textContent).toContain('No members on the roster'));
     });
     it('the names page on the kit Pager: Next reads the next page, one page at a time, and stops at the last', async () => {
         h.subsets[`op_kit&op=${OP}`] = { total: 3, unequipped: 3, rows: [member(1, 'First Page')], from: 0, next: 200 };
@@ -210,17 +210,17 @@ describe('the Stores card', () => {
         card();
         await waitFor(() => expect(screen.getByText('First Page')).toBeTruthy());
         expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-        const pager = screen.getByRole('navigation', { name: 'Pages of names still unequipped' });
+        const pager = screen.getByRole('navigation', { name: 'Unequipped pages' });
         fireEvent.click(within(pager).getByRole('button', { name: 'Next' }));
         await waitFor(() => expect(screen.getByText('Second Page')).toBeTruthy());
         expect(screen.queryByText('First Page')).toBeNull();
         expect(pager.querySelector('[data-move="fwd"]')).toHaveAttribute('aria-hidden', 'true');
         // The new page takes the focus at its top, never left on the Pager at the foot of names not yet read.
         // The Pager moves the focus in an effect once the page has landed: under load that runs later than the names show.
-        await waitFor(() => expectFocusAtPageTop(screen.getByTestId('stores-unequipped-names'), 'Still unequipped, page 2'), { timeout: timeBudget(5_000) });
+        await waitFor(() => expectFocusAtPageTop(screen.getByTestId('stores-unequipped-names'), 'Unequipped, page 2'), { timeout: timeBudget(5_000) });
         fireEvent.click(within(pager).getByRole('button', { name: 'Previous' }));
         await waitFor(() => expect(screen.getByText('First Page')).toBeTruthy());
-        await waitFor(() => expectFocusAtPageTop(screen.getByTestId('stores-unequipped-names'), 'Still unequipped, page 1'), { timeout: timeBudget(5_000) });
+        await waitFor(() => expectFocusAtPageTop(screen.getByTestId('stores-unequipped-names'), 'Unequipped, page 1'), { timeout: timeBudget(5_000) });
     });
     it('Next stops once every unequipped name is read, though members on issue follow (op_kit lists the unequipped first)', async () => {
         // Every unequipped name on page 1 of a roster past one page: no Pager, and the page of members on issue is never read.
@@ -229,7 +229,7 @@ describe('the Stores card', () => {
         card();
         await waitFor(() => expect(screen.getByText('Un One')).toBeTruthy());
         await settle();
-        expect(screen.queryByRole('navigation', { name: 'Pages of names still unequipped' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Unequipped pages' })).toBeNull();
         expect(asked(`op_kit&op=${OP}&from=`)).toHaveLength(0);
         cleanup();
         // Nobody unequipped on a roster past one page: no names, and no Next under them.
@@ -238,14 +238,14 @@ describe('the Stores card', () => {
         await waitFor(() => expect(screen.getByTestId('stores-unequipped').textContent).toContain('0 of 250'));
         await settle();
         expect(screen.queryByTestId('stores-unequipped-names')).toBeNull();
-        expect(screen.queryByRole('navigation', { name: 'Pages of names still unequipped' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Unequipped pages' })).toBeNull();
         cleanup();
         // The last name on page 2, members on issue after it: Next stops on page 2; Previous and Next walk the pages read.
         h.subsets[`op_kit&op=${OP}`] = { total: 450, unequipped: 3, rows: [member(1, 'Un One'), member(2, 'Un Two')], from: 0, next: 200 };
         h.subsets[`op_kit&op=${OP}&from=200`] = { total: 450, unequipped: 3, rows: [member(4, 'Un Three'), member(5, 'Kit Holder', true)], from: 200, next: 400 };
         card();
         await waitFor(() => expect(screen.getByText('Un One')).toBeTruthy());
-        const pager = screen.getByRole('navigation', { name: 'Pages of names still unequipped' });
+        const pager = screen.getByRole('navigation', { name: 'Unequipped pages' });
         fireEvent.click(within(pager).getByRole('button', { name: 'Next' }));
         await waitFor(() => expect(screen.getByText('Un Three')).toBeTruthy());
         await waitFor(() => expect(pager).toHaveTextContent('Page 2'));
@@ -286,10 +286,10 @@ describe('Aboard on the hull and the lend sheet', () => {
     });
     it('a place naming it and holding nothing says Nothing; a failed read says it could not', () => {
         band({ status: 'ok', places: 1, lines: [], more: 0 });
-        expect(screen.getByTestId('hull-aboard').textContent).toContain('Nothing');
+        expect(screen.getByTestId('hull-aboard').textContent).toContain('None');
         cleanup();
         band({ status: 'unavailable' });
-        expect(screen.getByTestId('hull-aboard').textContent).not.toContain('Nothing');
+        expect(screen.getByTestId('hull-aboard').textContent).not.toContain('None');
         expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     });
     it('lending says what is aboard, from the record\'s own read', () => {
@@ -341,12 +341,12 @@ describe('the hull picker on a ship place', () => {
         render(<HullPicker value={null} onChange={() => undefined} />);
         const select = await screen.findByTestId('place-hull-picker');
         const labels = within(select).getAllByRole('option').map((o) => o.textContent);
-        expect(labels).toEqual(['No hull named', 'Magpie · Cutlass Black', 'Cutlass Black']);
+        expect(labels).toEqual(['No hull', 'Magpie · Cutlass Black', 'Cutlass Black']);
     });
     it('a failed read says so and offers nothing', async () => {
         h.subsets.fleet_register = 500;
         render(<HullPicker value={null} onChange={() => undefined} />);
-        await waitFor(() => expect(screen.getByRole('status').textContent).toContain('the hulls'));
+        await waitFor(() => expect(screen.getByRole('status').textContent).toContain('hulls'));
         expect(screen.queryByTestId('place-hull-picker')).toBeNull();
     });
     it('the form draws it on a ship place only, and a save names the hull picked', async () => {
@@ -387,10 +387,10 @@ describe('the hull picker on a ship place', () => {
         expect(screen.queryByTestId('place-hull-picker')).toBeNull();
         expect(asked('fleet_register')).toHaveLength(0);
     });
-    it('A hull the read could not check says so, with no name, on the rail and in the form; never "No hull named"', async () => {
+    it('A hull the read could not check says so, with no name, on the rail and in the form; never "No hull"', async () => {
         const rail = (p: Record<string, unknown>, fleetOn = true) => render(<dl><PlaceHullFact place={p as never} fleetOn={fleetOn} /></dl>);
         rail({ hull: null, hullUnread: true });
-        expect(screen.getByTestId('place-hull-unread').textContent).toBe('Could not be read');
+        expect(screen.getByTestId('place-hull-unread').textContent).toBe("Couldn't load");
         expect(screen.queryByTestId('place-hull')).toBeNull();
         cleanup();
         rail({ hull: { id: 1, name: 'Magpie', model: 'Cutlass Black' } });
@@ -406,8 +406,8 @@ describe('the hull picker on a ship place', () => {
 
         form(place({ userShipId: null, hull: null, hullUnread: true }));
         const select = await screen.findByTestId('place-hull-picker') as HTMLSelectElement;
-        expect(select.options[0].textContent).toBe('Hull could not be read');
-        expect(screen.queryByText('No hull named')).toBeNull();
+        expect(select.options[0].textContent).toBe("Couldn't load hull");
+        expect(screen.queryByText('No hull')).toBeNull();
         fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalled());
@@ -417,7 +417,7 @@ describe('the hull picker on a ship place', () => {
         cleanup();
 
         form(place({ userShipId: null, hull: null }));
-        expect(((await screen.findByTestId('place-hull-picker')) as HTMLSelectElement).options[0].textContent).toBe('No hull named');
+        expect(((await screen.findByTestId('place-hull-picker')) as HTMLSelectElement).options[0].textContent).toBe('No hull');
     });
     it('an edit sends the hull only when it changed, so a rename never clears a hull the read withheld', async () => {
         form(place({ userShipId: null, hull: null }));

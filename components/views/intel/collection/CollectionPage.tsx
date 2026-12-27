@@ -66,21 +66,21 @@ export default function CollectionPage({ onFile, onPostTask }: { onFile: (task: 
                     <h2 id={`${baseId}-head`} ref={headRef} tabIndex={-1} className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-accent" data-testid="intel-collection-head">{collectionHeading(state, count)}</h2>
                     <Segmented label="Tasks" size="sm" options={[{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} value={state} onChange={(v) => setState(v as 'open' | 'closed')} />
                     <span className="ml-auto flex gap-2">
-                        {!officer && can('intel:view') && <ActionButton size="sm" variant="ghost" onClick={() => setAsking(true)} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>Ask for eyes</ActionButton>}
-                        {officer && <ActionButton size="sm" variant="primary" onClick={() => onPostTask()} icon={<i className="fa-solid fa-binoculars text-[10px]" aria-hidden="true" />}>Post a task</ActionButton>}
+                        {!officer && can('intel:view') && <ActionButton size="sm" variant="ghost" onClick={() => setAsking(true)} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>Request sighting</ActionButton>}
+                        {officer && <ActionButton size="sm" variant="primary" onClick={() => onPostTask()} icon={<i className="fa-solid fa-binoculars text-[10px]" aria-hidden="true" />}>New task</ActionButton>}
                     </span>
                 </div>
 
                 {pages.status === 'error' && pages.rows.length === 0 && (
                     <Panel padding="sm" data-testid="intel-collection-unavailable"><Unavailable what="the tasks" onRetry={pages.retry} /></Panel>
                 )}
-                {pages.status === 'loading' && pages.rows.length === 0 && <BlockSkeleton rows={6} label="Loading the tasks" className="rounded-xl border border-line bg-panel p-5" />}
+                {pages.status === 'loading' && pages.rows.length === 0 && <BlockSkeleton rows={6} label="Loading tasks" className="rounded-xl border border-line bg-panel p-5" />}
                 {pages.status === 'ready' && pages.rows.length === 0 && pages.page === 1 && (
                     <Panel padding="sm" className="animate-rise" data-testid="intel-collection-empty">
                         <div className="flex flex-wrap items-center gap-3">
                             <i className="fa-solid fa-binoculars text-[15px] text-faint" aria-hidden="true" />
-                            <span className="flex-1 text-[13.5px] text-mute">{state === 'open' ? 'No open task you can read.' : 'No task has closed yet.'}</span>
-                            {state === 'open' && officer && <ActionButton size="sm" variant="ghost" onClick={() => onPostTask()}>Post a task</ActionButton>}
+                            <span className="flex-1 text-[13.5px] text-mute">{state === 'open' ? 'No open tasks available to you' : 'No closed tasks'}</span>
+                            {state === 'open' && officer && <ActionButton size="sm" variant="ghost" onClick={() => onPostTask()}>New task</ActionButton>}
                         </div>
                     </Panel>
                 )}
@@ -97,7 +97,7 @@ export default function CollectionPage({ onFile, onPostTask }: { onFile: (task: 
                             busy={pages.status === 'loading'}
                             noun="tasks"
                             nounOne="task"
-                            order="newest first"
+                            order="Newest first"
                             words="time"
                             onPage={(p) => (p > pages.page ? pages.older() : pages.newer())}
                             size={size}
@@ -111,7 +111,7 @@ export default function CollectionPage({ onFile, onPostTask }: { onFile: (task: 
                 {officer && state === 'open' && <EyesRequested onAnswer={(e) => onPostTask({ id: e.id, subject: e.subject, note: e.note })} />}
             </div>
             {logs && (
-                <aside aria-label="Log a sighting" className="min-w-0 lg:sticky lg:top-4" data-testid="intel-collection-side">
+                <aside aria-label="Log sighting" className="min-w-0 lg:sticky lg:top-4" data-testid="intel-collection-side">
                     <SightingCard />
                 </aside>
             )}
@@ -152,7 +152,7 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
             if (took !== undefined) onTook(read.id, { of: read, take: takePatchOf(t, me, took) });
             onChanged();
         } catch (err) {
-            addToast(wordsOf(err, "That didn't go through. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not saved. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(false);
         }
@@ -188,7 +188,7 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
                     </span>
                 )}
                 <MonoLabel size="xs" tone="faint">{formatRelativeTime(t.postedAt)}</MonoLabel>
-                {!open && <MonoLabel size="xs" tone="mute">{t.closedReason === 'answered' ? 'Answered' : t.closedReason === 'expired' ? 'Ran out' : 'Withdrawn'}</MonoLabel>}
+                {!open && <MonoLabel size="xs" tone="mute">{t.closedReason === 'answered' ? 'Answered' : t.closedReason === 'expired' ? 'Expired' : 'Withdrawn'}</MonoLabel>}
                 <span className="ml-auto flex items-center gap-2">
                     {t.level > 0 && <MonoLabel size="xs" tone="mute" className="rounded border border-line px-1.5 py-0.5">{levelName(t.level, ladder)}</MonoLabel>}
                     {open && can('intel:verify') && <ActionButton size="sm" variant="link" disabled={busy} onClick={() => { void run('intel:close_task', { taskId: t.id }, 'Task closed'); }}>Close</ActionButton>}
@@ -197,7 +197,7 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
             </div>
             {mayReopen && reopening && (
                 <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (endsAt) void run('intel:reopen_task', { taskId: t.id, windowEndsAt: endsAt }, 'Task reopened'); }} data-testid="intel-task-reopen-form">
-                    <Field label="Its window has passed. It ends">
+                    <Field label="Expired. New end:">
                         <TextInput type="datetime-local" value={ends} onChange={(e) => setEnds(e.target.value)} />
                     </Field>
                     <ActionButton type="submit" size="sm" variant="primary" loading={busy} disabled={endsAt === null}>Reopen</ActionButton>
@@ -218,9 +218,9 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
                     startsAt={t.windowStartsAt}
                     segments={[{ key: 'window', label: 'Open', endsAt: rail, tone: 'warn' }]}
                     now={now}
-                    caption="Window"
+                    caption="Closes"
                     remaining={left ? `Closes in ${left}` : undefined}
-                    label={left ? `The task's window closes in ${left}.` : "The task's window has passed."}
+                    label={left ? `Closes in ${left}` : 'Expired'}
                     data-testid="intel-task-window"
                 />
             )}
@@ -228,7 +228,7 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
                 <dl className="mt-3.5 flex flex-wrap gap-x-8 gap-y-2.5">
                     {onIt && (
                         <div className="flex min-w-0 flex-col gap-1.5">
-                            <MonoLabel as="dt" size="xs" tone="faint">On it</MonoLabel>
+                            <MonoLabel as="dt" size="xs" tone="faint">Assigned</MonoLabel>
                             <dd className="flex flex-wrap items-center gap-1.5" data-testid="intel-task-takers">
                                 {t.takenBy.map((p) => <MemberChip key={p.id} person={{ id: p.id, name: p.name, avatarUrl: p.avatarUrl }} density="inline" />)}
                                 {t.takers > t.takenBy.length && <MonoLabel size="xs" tone="faint">{`+${(t.takers - t.takenBy.length).toLocaleString('en-GB')}`}</MonoLabel>}
@@ -237,7 +237,7 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
                     )}
                     {answered && (
                         <div className="flex min-w-0 flex-col gap-1.5">
-                            <MonoLabel as="dt" size="xs" tone="faint">Filed against it</MonoLabel>
+                            <MonoLabel as="dt" size="xs" tone="faint">Reports</MonoLabel>
                             <dd className="text-[12.5px] text-ink-2" data-testid="intel-task-answers">{answered}</dd>
                         </div>
                     )}
@@ -246,23 +246,23 @@ function TaskCard({ t: read, answer, onTook, now, ladder, can, me, onFile, onCha
             {open && can('intel:create') && (
                 <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line-2 pt-3.5">
                     {!t.takenByMe && (
-                        <ActionButton size="sm" variant="primary" disabled={busy} onClick={() => { void run('intel:take_task', { taskId: t.id }, "You're on it", true); }} icon={<i className="fa-solid fa-hand text-[10px]" aria-hidden="true" />}>{"I'll take a look"}</ActionButton>
+                        <ActionButton size="sm" variant="primary" disabled={busy} onClick={() => { void run('intel:take_task', { taskId: t.id }, 'Assigned to you', true); }} icon={<i className="fa-solid fa-hand text-[10px]" aria-hidden="true" />}>{'Take task'}</ActionButton>
                     )}
-                    {t.takenByMe && <MonoLabel size="xs" tone="ok"><i className="fa-solid fa-check mr-1" aria-hidden="true" />{"You're on it"}</MonoLabel>}
+                    {t.takenByMe && <MonoLabel size="xs" tone="ok"><i className="fa-solid fa-check mr-1" aria-hidden="true" />{'Assigned to you'}</MonoLabel>}
                     {/* The taker's own name comes off an open task (intel:leave_task, intel:create). */}
                     {t.takenByMe && (
-                        <ActionButton size="sm" variant="link" disabled={busy} onClick={() => { void run('intel:leave_task', { taskId: t.id }, 'Your name is off the task', false); }} data-testid="intel-task-leave">Not me after all</ActionButton>
+                        <ActionButton size="sm" variant="link" disabled={busy} onClick={() => { void run('intel:leave_task', { taskId: t.id }, 'Task released', false); }} data-testid="intel-task-leave">Release task</ActionButton>
                     )}
                     {quickAnswers && (
                         <>
                             <span aria-hidden="true" className="mx-1 h-4 w-px bg-line" />
-                            <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => quick("They're still there.")} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>{"They're still there"}</ActionButton>
-                            <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => quick('Lane was clear.')} icon={<i className="fa-solid fa-check text-[10px]" aria-hidden="true" />}>Lane was clear</ActionButton>
-                            <ActionButton size="sm" variant="link" className="ml-auto" disabled={busy} onClick={() => onFile(against)} data-testid="intel-task-full-report">File a full report</ActionButton>
+                            <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => quick('Still there.')} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>{'Still there'}</ActionButton>
+                            <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => quick('Area clear.')} icon={<i className="fa-solid fa-check text-[10px]" aria-hidden="true" />}>Area clear</ActionButton>
+                            <ActionButton size="sm" variant="link" className="ml-auto" disabled={busy} onClick={() => onFile(against)} data-testid="intel-task-full-report">File report</ActionButton>
                         </>
                     )}
                     {!quickAnswers && (
-                        <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => onFile(against)} icon={<i className="fa-solid fa-file-shield text-[10px]" aria-hidden="true" />}>File against this task</ActionButton>
+                        <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => onFile(against)} icon={<i className="fa-solid fa-file-shield text-[10px]" aria-hidden="true" />}>File report</ActionButton>
                     )}
                 </div>
             )}
@@ -295,7 +295,7 @@ function EyesRequested({ onAnswer }: { onAnswer: (e: IntelEyesRow) => void }) {
             addToast('Dismissed', null, '', { variant: 'success' });
             reload();
         } catch (err) {
-            addToast(wordsOf(err, "That didn't go through. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not saved. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(null);
         }
@@ -307,15 +307,15 @@ function EyesRequested({ onAnswer }: { onAnswer: (e: IntelEyesRow) => void }) {
         <section aria-labelledby={`${baseId}-eyes`} className="flex flex-col gap-2" data-testid="intel-eyes">
             <Panel padding="sm">
                 <div className="flex items-baseline gap-3">
-                    <h3 id={`${baseId}-eyes`} ref={headRef} tabIndex={-1} className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">Asks for eyes</h3>
+                    <h3 id={`${baseId}-eyes`} ref={headRef} tabIndex={-1} className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">Sighting requests</h3>
                     <MonoLabel size="xs" tone="faint" className="ml-auto">Newest first</MonoLabel>
                 </div>
-                {pages.status === 'error' && <Unavailable what={pages.rows.length > 0 ? 'the next page' : 'the asks for eyes'} onRetry={pages.retry} />}
+                {pages.status === 'error' && <Unavailable what={pages.rows.length > 0 ? 'the next page' : 'sighting requests'} onRetry={pages.retry} />}
                 <ul key={pages.page} className="sf-stagger mt-3 flex flex-col divide-y divide-line-2">
                     {groups.map((g) => (
                         <li key={g.subject.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" data-testid="intel-eyes-group">
                             <SubjectChip subject={{ id: g.subject.id, handle: g.subject.handle, kind: g.subject.kind }} density="inline" />
-                            <ul aria-label={`Asks on ${g.subject.handle}`} className="flex flex-col gap-2.5 sm:pl-3">
+                            <ul aria-label={`Requests on ${g.subject.handle}`} className="flex flex-col gap-2.5 sm:pl-3">
                                 {g.asks.map((e) => (
                                     <li key={e.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3" data-testid="intel-eyes-row">
                                         <span className="flex shrink-0 items-center gap-2 sm:w-[168px]">
@@ -342,11 +342,11 @@ function EyesRequested({ onAnswer }: { onAnswer: (e: IntelEyesRow) => void }) {
                     busy={pages.status === 'loading'}
                     noun="asks"
                     nounOne="ask"
-                    order="newest first"
+                    order="Newest first"
                     words="time"
                     onPage={(p) => (p > pages.page ? pages.older() : pages.newer())}
                     focusRef={headRef}
-                    label="Asks for eyes pages"
+                    label="Sighting request pages"
                 />
             )}
         </section>
@@ -368,10 +368,10 @@ export function AskEyesModal({ open, onClose }: { open: boolean; onClose: () => 
         setBusy(true);
         try {
             await intelAct('intel:ask_for_eyes', { subjectId: about.picked.id, note: note.trim() });
-            addToast('Asked for eyes', <i className="fa-solid fa-eye" />, '', { variant: 'success', description: 'The officers who review intel are told.' });
+            addToast('Request sent', <i className="fa-solid fa-eye" />, '', { variant: 'success', description: 'Intelligence officers are notified.' });
             close();
         } catch (err) {
-            setProblem(wordsOf(err, "That wasn't sent. Try again."));
+            setProblem(wordsOf(err, 'Not sent. Try again.'));
             setBusy(false);
         }
     };
@@ -379,22 +379,22 @@ export function AskEyesModal({ open, onClose }: { open: boolean; onClose: () => 
         <Modal
             open={open}
             onClose={close}
-            title="Ask for eyes"
+            title="Request sighting"
             dirty={about.picked !== null || about.handle !== '' || note !== ''}
             confirmDiscard={discardQuestion}
-            consequence="Ask the officers to have someone look at a subject."
+            consequence="Sent to intelligence officers."
             size="confirm"
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={close}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready}>Ask</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready}>Send</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-4">
-                <SubjectPicker value={about} onChange={setAbout} readsIndex typed={false} label="Who" showFileLine={false} testId="intel-eyes-subject" />
-                <Field label="What you need eyes on">
+                <SubjectPicker value={about} onChange={setAbout} readsIndex typed={false} label="Subject" showFileLine={false} testId="intel-eyes-subject" />
+                <Field label="Details">
                     <TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={INTEL_EYES_NOTE_MAX} />
                 </Field>
                 {problem && <p role="alert" className="text-[12.5px] text-risk">{problem}</p>}

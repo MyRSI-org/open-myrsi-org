@@ -185,7 +185,7 @@ describe('GovernmentView keeps its content mounted through a background refetch'
         render(<GovernmentView />);
         expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
         expect(screen.queryByTestId('setup-wizard')).toBeNull();
-        expect(screen.queryByText('No government yet.')).toBeNull();
+        expect(screen.queryByText('No government')).toBeNull();
     });
 
     it('once the first load finds no government, the member is told so, in the module frame and with no pointer elsewhere', async () => {
@@ -194,7 +194,7 @@ describe('GovernmentView keeps its content mounted through a background refetch'
         h.perms = ['gov:view'];
         h.overview = overviewWith(null);
         render(<GovernmentView />);
-        expect(await screen.findByTestId('government-none')).toHaveTextContent(/^No government yet\.\s*A government administrator sets it up\./);
+        expect(await screen.findByTestId('government-none')).toHaveTextContent(/^No government\s*A government administrator sets it up\./);
         // The page still says where you are (the crumbs-only bar), and sends nobody to the admin panel: founding is here.
         expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Government')).toBeInTheDocument();
         expect(screen.queryByText(/admin panel/i)).toBeNull();
@@ -218,7 +218,7 @@ describe('GovernmentView keeps its content mounted through a background refetch'
         for (const failure of ['fail', overviewWith(null, { state: 'unavailable' })]) {
             h.overview = failure;
             const { unmount } = render(<GovernmentView />);
-            expect(await screen.findByTestId('government-unreadable')).toHaveTextContent("Government couldn't be read.");
+            expect(await screen.findByTestId('government-unreadable')).toHaveTextContent("Couldn't load government");
             expect(screen.queryByTestId('setup-wizard')).toBeNull();
             expect(screen.queryByTestId('government-none')).toBeNull();
             unmount();
@@ -262,7 +262,7 @@ describe('GovernmentView keeps its content mounted through a background refetch'
         h.perms = [];
         h.overview = overviewWith(null);
         render(<GovernmentView />);
-        expect(await screen.findByTestId('government-refused')).toHaveTextContent("You can't open Government.");
+        expect(await screen.findByTestId('government-refused')).toHaveTextContent("You don't have access to Government.");
         await act(async () => { await Promise.resolve(); await Promise.resolve(); });
         expect(h.reads).not.toContain('gov_overview');
     });

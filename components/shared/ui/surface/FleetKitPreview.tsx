@@ -77,7 +77,7 @@ export default function FleetKitPreview() {
                         { value: 'a18', title: 'Area18 · Hangar A' },
                         { value: 'eh', title: 'Everus Harbor · B-07' },
                         { value: 'nb', title: 'New Babbage' },
-                        { value: 'none', title: 'Somewhere else', dashed: true },
+                        { value: 'none', title: 'Unassigned', dashed: true },
                     ]}
                 />
             </Block>
@@ -130,7 +130,7 @@ export default function FleetKitPreview() {
                     <LoanCard hull="MERCY" model="Drake Cutlass Red" lentBy="M. Sovik" heldBy="K. Arven" outSince="8 Sep" dueBack="12 Sep"
                         wentOut={{ word: 'Flyable', tone: 'ok' }} overdueDays={2}
                         note={{ text: 'Full med bay, two beds made up. Please refuel before you bring it back.', fromOwner: true }}
-                        acts={[{ key: 'return', label: 'Record the return', primary: true, onClick: () => undefined }, { key: 'nudge', label: 'Nudge K. Arven', onClick: () => undefined }, { key: 'extend', label: 'Extend the loan', onClick: () => undefined }]} />
+                        acts={[{ key: 'return', label: 'Record return', primary: true, onClick: () => undefined }, { key: 'nudge', label: 'Remind K. Arven', onClick: () => undefined }, { key: 'extend', label: 'Extend the loan', onClick: () => undefined }]} />
                     <LoanCard hull="FREELANCER" model="MISC Freelancer" lentBy="J. Vance" heldBy="T. Halloran" outSince="10 Sep" dueBack="Sun 20 Sep" wentOut={{ word: 'Needs work', tone: 'warn' }} />
                     <LoanCard hull="DRIFT" model="Drake Cutlass Black" lentBy={null} heldBy={null} outSince={null} dueBack={null} wentOut={null}
                         acts={[{ key: 'name', label: 'Name them', primary: true, onClick: () => undefined }, { key: 'back', label: 'It’s back', onClick: () => undefined }]} />
@@ -140,7 +140,7 @@ export default function FleetKitPreview() {
             <Block title="RepairCard · open and in hand">
                 <div className="flex flex-col gap-3">
                     <RepairCard hull="SECOND WIND" model="Aegis Vulture · M. Sovik" mark={{ text: 'Raised 11 days ago', tone: 'warn' }} waitedDays={11}
-                        report={{ lead: 'Reported after Op BLACK SAND:', text: 'salvage arm jammed, power plant running hot.', tail: 'Nobody has picked the job up.' }}
+                        report={{ lead: 'Reported after Op BLACK SAND:', text: 'salvage arm jammed, power plant running hot.', tail: '· Unassigned' }}
                         acts={[{ key: 'take', label: 'Take the job', primary: true, onClick: () => undefined }, { key: 'assign', label: 'Assign someone', onClick: () => undefined }]} />
                     <RepairCard hull="FREELANCER" model="MISC Freelancer · org-owned" mark={{ text: 'D. Okonkwo has it', tone: 'neutral' }}
                         facts={[{ key: 'fault', label: 'What is wrong', value: 'Shield generator' }, { key: 'parts', label: 'Parts', value: 'Drawn from Logistics' },
@@ -165,8 +165,8 @@ export default function FleetKitPreview() {
                         <div key={w} className={w === 'wall' ? undefined : w}>
                             <DiagramGrid cols={13} rows={8} label="RUSTED CROWN task force (example)">
                                 <ElementFrame area={{ col: 0, row: 0, cols: 8, rows: 3 }} name="ALPHA" purpose="Search" line="3 of 5 crew" lineTone="warn">
-                                    <DiagramTile area={{ col: 0, row: 0, cols: 3, rows: 2 }} origin={{ col: 0, row: 0 }} kind="hull" name="ALBATROSS" model="RSI Carrack · Large" rung="Pledge" state={{ word: 'Needs work', tone: 'warn' }} crew={{ have: 2, of: 4 }} />
-                                    <DiagramTile area={{ col: 3, row: 0, cols: 1, rows: 1 }} origin={{ col: 0, row: 0 }} kind="hull" name="LONG WATCH" model="Anvil Terrapin · Small" rung="Loan out" state={{ word: 'Ready', tone: 'ok' }} crew={{ have: 1, of: 1 }} />
+                                    <DiagramTile area={{ col: 0, row: 0, cols: 3, rows: 2 }} origin={{ col: 0, row: 0 }} kind="hull" name="ALBATROSS" model="RSI Carrack · Large" rung="Pledged" state={{ word: 'Needs work', tone: 'warn' }} crew={{ have: 2, of: 4 }} />
+                                    <DiagramTile area={{ col: 3, row: 0, cols: 1, rows: 1 }} origin={{ col: 0, row: 0 }} kind="hull" name="LONG WATCH" model="Anvil Terrapin · Small" rung="Loanable" state={{ word: 'Ready', tone: 'ok' }} crew={{ have: 1, of: 1 }} />
                                     <DiagramTile area={{ col: 4, row: 0, cols: 1, rows: 1 }} origin={{ col: 0, row: 0 }} kind="empty" want="Medical · Small" hint="Drop a ship or ask for one" />
                                 </ElementFrame>
                                 <ElementFrame area={{ col: 0, row: 4, cols: 6, rows: 2 }} name="CHARLIE" purpose="Escort" line="0 of 3 hulls" hollow>

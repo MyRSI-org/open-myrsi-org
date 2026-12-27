@@ -41,7 +41,7 @@ export default function EditRunDialog({ run, onClose, onSaved }: { run: AcademyR
             onClose();
             onSaved();
         } catch (err) {
-            setRefusal(academyErrWords(err) ?? "That didn't go through. Try again.");
+            setRefusal(academyErrWords(err) ?? "Not saved. Try again.");
             setBusy(false);
         }
     };

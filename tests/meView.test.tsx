@@ -133,7 +133,7 @@ describe('the me surface', () => {
         expect(title.closest('[data-page-bar]')).not.toBeNull();
         expect(within(title.closest('[data-page-bar]') as HTMLElement).getByText('Personnel')).toBeInTheDocument();
         // The caption sits inside the record's hero, not on a strip between the tabs and it.
-        expect(screen.getByText('Members see this page too.').closest('[data-record-header]')).not.toBeNull();
+        expect(screen.getByText('Visible to members.').closest('[data-record-header]')).not.toBeNull();
     });
 
     it('Learning appears only behind the Academy gate (module on, academy:view)', () => {
@@ -160,9 +160,9 @@ describe('the me surface', () => {
         // Drawn before the record answers: Settings waits for nothing.
         expect(screen.getByTestId('settings-tab')).toHaveTextContent('tab');
         expect(await screen.findByRole('heading', { level: 2, name: 'Pilot Five' })).toBeInTheDocument();
-        expect(screen.queryByText('Members see this page too.')).toBeNull();
+        expect(screen.queryByText('Visible to members.')).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-        expect(screen.getByText('Members see this page too.')).toBeInTheDocument();
+        expect(screen.getByText('Visible to members.')).toBeInTheDocument();
         expect(calls.filter((u) => u.includes('personnel_record'))).toHaveLength(1);
     });
 
@@ -172,7 +172,7 @@ describe('the me surface', () => {
         vi.stubGlobal('fetch', vi.fn(async (u: string) => { calls.push(String(u)); return new Response('{}', { status: 500 }); }));
         render(<NavigationProvider><SettingsFirst /></NavigationProvider>);
         fireEvent.click(screen.getByRole('button', { name: 'avatar settings' }));
-        expect(await screen.findByText("Couldn't read this record.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load record")).toBeInTheDocument();
         expect(screen.getByTestId('settings-tab')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('tab', { name: 'Learning' }));
         expect(screen.getByTestId('learning-tab')).toBeInTheDocument();
@@ -218,20 +218,20 @@ describe('the me surface', () => {
         expect(document.querySelector('[data-manage]')).toBeNull();
         expect(screen.queryByRole('tab', { name: 'Manage' })).toBeNull();
         expect(within(header()).getByRole('button', { name: 'Edit profile' })).toBeInTheDocument();
-        expect(await menuItems()).toEqual(['Pull my roles from Discord']);
+        expect(await menuItems()).toEqual(['Sync Discord roles']);
         // People Ops shut for this member, so the record holds no casework re-reads.
         expect(watch.held.length).toBeGreaterThan(0);
         expect(watch.held.every((held) => !held)).toBe(true);
-        expect(screen.queryByRole('button', { name: 'Request a transfer' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Request transfer' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Request clearance' })).toBeNull();
         cleanup();
         h.permissions = new Set(['hr:view']);
         render(<NavigationProvider><Harness /></NavigationProvider>);
         await screen.findByRole('heading', { level: 2, name: 'Pilot Five' });
         // w6: the two requests are More's first items, never header buttons.
-        expect(within(header()).queryByRole('button', { name: 'Request a transfer' })).toBeNull();
+        expect(within(header()).queryByRole('button', { name: 'Request transfer' })).toBeNull();
         expect(within(header()).queryByRole('button', { name: 'Request clearance' })).toBeNull();
-        expect(await menuItems()).toEqual(['Request a transfer', 'Request clearance', 'Openings', 'Pull my roles from Discord']);
+        expect(await menuItems()).toEqual(['Request transfer', 'Request clearance', 'Openings', 'Sync Discord roles']);
         // It can draw the transfer under review, so it holds them.
         expect(watch.held.at(-1)).toBe(true);
         // Edit profile moves to the Profile tab of the same surface.
@@ -262,7 +262,7 @@ describe('the self rail pulls roles through the shared hook', () => {
         render(<NavigationProvider><Harness /></NavigationProvider>);
         await screen.findByRole('heading', { level: 2, name: 'Pilot Five' });
         fireEvent.click(screen.getByRole('button', { name: 'More' }));
-        await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: 'Pull my roles from Discord' })); });
+        await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: 'Sync Discord roles' })); });
     };
     const reopen = async () => { fireEvent.click(screen.getByRole('button', { name: 'More' })); await screen.findByRole('menu'); };
     const successToasts = () => h.addToast.mock.calls.filter((c) => (c[3] as { variant?: string } | undefined)?.variant === 'success');
@@ -270,14 +270,14 @@ describe('the self rail pulls roles through the shared hook', () => {
     it('not in the server: says so, and never claims a sync', async () => {
         h.sync.mockImplementation(async () => 'User not in Discord server');
         await pull();
-        expect(await screen.findByTestId('role-sync-note')).toHaveTextContent('You’re not in the org’s Discord server.');
+        expect(await screen.findByTestId('role-sync-note')).toHaveTextContent('Not in the org’s Discord server.');
         expect(successToasts()).toEqual([]);
     });
 
     it('at the member cap: says the role did not change, no success toast', async () => {
         h.sync.mockImplementation(async () => 'SYNC_CAP_EXCEEDED');
         await pull();
-        expect(await screen.findByTestId('role-sync-note')).toHaveTextContent('The org is at its member limit, so your role didn’t change.');
+        expect(await screen.findByTestId('role-sync-note')).toHaveTextContent('Role unchanged: the org is at its member limit.');
         expect(successToasts()).toEqual([]);
     });
 
@@ -286,8 +286,8 @@ describe('the self rail pulls roles through the shared hook', () => {
         await waitFor(() => expect(successToasts()).toHaveLength(1));
         await reopen();
         // Waiting out the hour, the pull is not offered (hidden, never greyed); the line says when.
-        expect(screen.getByText(/You can pull again in/)).toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: 'Pull my roles from Discord' })).toBeNull();
+        expect(screen.getByText(/Next sync in/)).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'Sync Discord roles' })).toBeNull();
         expect(screen.queryByTestId('role-sync-note')).toBeNull();
     });
 
@@ -319,7 +319,7 @@ describe('the self rail pulls roles through the shared hook', () => {
         await pull();
         await act(async () => { await Promise.resolve(); });
         await reopen();
-        await screen.findByText(/You can pull again in/);
+        await screen.findByText(/Next sync in/);
         await act(async () => { await Promise.resolve(); });
         expect(recordReads()).toBe(1);
     });
@@ -408,7 +408,7 @@ describe('own history rows open what they list', () => {
         render(<NavigationProvider><Harness /></NavigationProvider>);
         await screen.findByRole('heading', { level: 2, name: 'Pilot Five' });
         fireEvent.click(within(history()).getByRole('button', { name: /^Operation Lantern,/ }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith(expect.stringMatching(/can't be opened/), null, '', { variant: 'warning' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith(expect.stringMatching(/Couldn't open/), null, '', { variant: 'warning' }));
         // Nothing navigated and nothing was selected (the harness mounts MeView on the default view).
         expect(screen.getByTestId('view').textContent).toBe('dashboard||');
     });
@@ -553,7 +553,7 @@ describe('the Requests tab', () => {
             ],
             openMeta: { cap: 100, returned: 2, saturated: false, oldestIncludedAt: null },
             closed: [
-                { id: APPLICATION, kind: 'application', ladderStage: null, stageId: 's2', outcome: 'declined', outcomeShown: 'Not this time.', holderId: null, reapplyAfter: '2099-10-16T00:00:00Z', createdAt: '2026-08-01T00:00:00Z', decidedAt: '2026-08-20T00:00:00Z' },
+                { id: APPLICATION, kind: 'application', ladderStage: null, stageId: 's2', outcome: 'declined', outcomeShown: 'Declined.', holderId: null, reapplyAfter: '2099-10-16T00:00:00Z', createdAt: '2026-08-01T00:00:00Z', decidedAt: '2026-08-20T00:00:00Z' },
             ],
             closedMeta: { cap: 100, returned: 1, saturated: false, oldestIncludedAt: null },
             stages: [{ id: 's1', name: 'Review', stageType: 'review', position: 0, dueDays: null }, { id: 's2', name: 'Decision', stageType: 'decision', position: 1, dueDays: null }],
@@ -571,7 +571,7 @@ describe('the Requests tab', () => {
     };
     const tabWords = () => screen.getAllByRole('tab').map((t) => t.querySelector('span')?.textContent);
 
-    it('The header\'s Request clearance and Request a transfer open Requests with that sheet docked (no v15 modal)', async () => {
+    it('The header\'s Request clearance and Request transfer open Requests with that sheet docked (no v15 modal)', async () => {
         h.features = { hr: { enabled: true } };
         h.permissions = new Set(['hr:view']);
         withRequests();
@@ -586,13 +586,13 @@ describe('the Requests tab', () => {
         // The hand-off is taken once: back on the record a second ask still lands, on its own kind.
         fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
         fireEvent.click(await within(await waitFor(() => header())).findByRole('button', { name: 'More' }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Request a transfer' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Request transfer' }));
         await waitFor(() => expect(screen.getByTestId('request-sheet')).toHaveAttribute('data-request-sheet', 'transfer'));
     });
 
     // A failed read's Try again keeps its line and spinner in place (HRContext clears `failed` at once), then moves focus to
     // the result.
-    it('Try again after a failed transfers read: the spinner in place, focus kept, then on Request a transfer once they come', async () => {
+    it('Try again after a failed transfers read: the spinner in place, focus kept, then on Request transfer once they come', async () => {
         h.features = { hr: { enabled: true } };
         h.permissions = new Set(['hr:view']);
         withRequests();
@@ -613,12 +613,12 @@ describe('the Requests tab', () => {
         h.hrRead = { answered: true, applicants: true, interviews: true, transfers: true, failed: false };
         await act(async () => { land(); });
         const header = document.querySelector('[data-record-header]') as HTMLElement;
-        // w6: Request a transfer is in More, so focus lands on More.
+        // w6: Request transfer is in More, so focus lands on More.
         await waitFor(() => expect(document.activeElement).toBe(within(header).getByRole('button', { name: 'More' })));
         expect(screen.queryByTestId('self-transfers-unread')).toBeNull();
     });
 
-    it('Request a transfer and the pending line wait on the transfers; a read without them says so with Try again', async () => {
+    it('Request transfer and the pending line wait on the transfers; a read without them says so with Try again', async () => {
         h.features = { hr: { enabled: true } };
         h.permissions = new Set(['hr:view']);
         withRequests();
@@ -638,7 +638,7 @@ describe('the Requests tab', () => {
         // Unread (nothing has answered): no button, no "none pending", and the record asks for them once.
         h.hrRead = { answered: false, applicants: false, interviews: false, transfers: false, failed: false };
         await open();
-        expect(await inMore('Request a transfer')).toBe(false);
+        expect(await inMore('Request transfer')).toBe(false);
         expect(screen.queryByTestId('self-transfers-unread')).toBeNull();
         expect(await inMore('Request clearance')).toBe(true);
         await waitFor(() => expect(h.refreshHR).toHaveBeenCalledTimes(1));
@@ -647,15 +647,15 @@ describe('the Requests tab', () => {
         h.hrRead = { answered: true, applicants: true, interviews: true, transfers: false, failed: false };
         await open();
         const unread = screen.getByTestId('self-transfers-unread');
-        expect(unread).toHaveTextContent("Couldn't read your transfers.");
-        expect(await inMore('Request a transfer')).toBe(false);
+        expect(unread).toHaveTextContent("Couldn't load transfers");
+        expect(await inMore('Request transfer')).toBe(false);
         expect(h.refreshHR).not.toHaveBeenCalled();
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
         expect(h.refreshHR).toHaveBeenCalledTimes(1);
         // Landed with none: the button as before.
         h.hrRead = { answered: true, applicants: true, interviews: true, transfers: true, failed: false };
         await open();
-        expect(await inMore('Request a transfer')).toBe(true);
+        expect(await inMore('Request transfer')).toBe(true);
         expect(screen.queryByTestId('self-transfers-unread')).toBeNull();
         expect(screen.queryByRole('list', { name: 'Open requests' })).toBeNull();
         // Landed with one pending: the pending line.
@@ -671,7 +671,7 @@ describe('the Requests tab', () => {
         h.roleId = 1;
         render(<NavigationProvider><Harness /></NavigationProvider>);
         await screen.findByRole('heading', { level: 2, name: 'Pilot Five' });
-        expect(screen.queryByRole('button', { name: 'Request a transfer' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Request transfer' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Request clearance' })).toBeNull();
     });
 
@@ -705,11 +705,11 @@ describe('the Requests tab', () => {
         expect(within(clearance).getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
         expect(document.body.textContent).not.toMatch(/case file|\bcase\b/i);
         fireEvent.click(within(clearance).getByRole('button', { name: 'Withdraw' }));
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw your clearance request?' })));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw clearance request?' })));
         await waitFor(() => expect(calls.some((u) => u.includes('/services'))).toBe(true));
         h.confirm.mockClear();
         fireEvent.click(within(transfer).getByRole('button', { name: 'Withdraw' }));
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw your transfer?' })));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw transfer?' })));
     });
 
     it('Closed in the last year says the outcome, the line you were shown and when you may apply again', async () => {
@@ -720,7 +720,7 @@ describe('the Requests tab', () => {
         fireEvent.click(await screen.findByRole('radio', { name: /Closed in the last year · 1/ }));
         const app = await waitFor(() => { const el = document.querySelector(`[data-request-row="${APPLICATION}"]`); if (!el) throw new Error('none'); return el as HTMLElement; });
         expect(within(app).getByText('Declined')).toBeInTheDocument();
-        expect(within(app).getByText('Not this time.')).toBeInTheDocument();
+        expect(within(app).getByText('Declined.')).toBeInTheDocument();
         expect(within(app).getByText(/You may apply again from/)).toBeInTheDocument();
         expect(within(app).queryByRole('button', { name: 'Withdraw' })).toBeNull();
     });
@@ -730,7 +730,7 @@ describe('the Requests tab', () => {
         withRequests(500);
         render(<NavigationProvider><Harness /></NavigationProvider>);
         fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
-        expect(await screen.findByText("Couldn't read your requests.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load requests")).toBeInTheDocument();
         expect(screen.queryByTestId('requests-empty')).toBeNull();
     });
 
@@ -750,7 +750,7 @@ describe('the Requests tab', () => {
         expect(row(TRANSFER).querySelector('[data-request-interview]')).toBeNull();
     });
 
-    it('Request a transfer docks 1c\'s sheet beside the list and files the v16 request in one write', async () => {
+    it('Request transfer docks 1c\'s sheet beside the list and files the v16 request in one write', async () => {
         h.features = { hr: { enabled: true } };
         h.units = [{ id: 7, name: '3rd Flight' }, { id: 8, name: 'Training Wing' }];
         const bodies: string[] = [];
@@ -762,7 +762,7 @@ describe('the Requests tab', () => {
         }));
         render(<NavigationProvider><Harness /></NavigationProvider>);
         fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Request a transfer' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Request transfer' }));
         const sheet = screen.getByTestId('request-sheet');
         expect(sheet).toHaveAttribute('data-request-sheet', 'transfer');
         expect(screen.queryByRole('dialog')).toBeNull();

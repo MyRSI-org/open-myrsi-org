@@ -27,17 +27,17 @@ export const WATCH_AHEAD_MAX_MS = WATCH_WEEKS_MAX * WEEK_MS;
 /** A holder may go on duty for their watch from 30 minutes before it starts until it ends. */
 export const WATCH_START_EARLY_MS = 30 * MINUTE_MS;
 
-export const WATCH_TIMES_PROBLEM = 'Pick a start and an end.';
-export const WATCH_ORDER_PROBLEM = 'A watch ends after it starts.';
-export const WATCH_SHORT_PROBLEM = 'A watch is at least 30 minutes.';
-export const WATCH_LONG_PROBLEM = 'A watch is at most 12 hours.';
+export const WATCH_TIMES_PROBLEM = 'Select a start and an end.';
+export const WATCH_ORDER_PROBLEM = 'The end must be after the start.';
+export const WATCH_SHORT_PROBLEM = 'A watch must be at least 30 minutes.';
+export const WATCH_LONG_PROBLEM = 'A watch can be 12 hours at most.';
 export const WATCH_PAST_PROBLEM = 'That time has passed.';
-export const WATCH_FAR_PROBLEM = 'Watches go up to 4 weeks ahead.';
-export const WATCH_CAP_PROBLEM = 'A week holds at most 200 watches.';
-export const WATCH_DAYS_PROBLEM = 'Pick at least one day.';
-export const WATCH_WEEKS_PROBLEM = 'Pick 1 to 4 weeks.';
-export const WATCH_WEEK_PROBLEM = 'Pick a week.';
-export const WATCH_ZONE_PROBLEM = 'Pick a time zone.';
+export const WATCH_FAR_PROBLEM = 'Watches can be set up to 4 weeks ahead.';
+export const WATCH_CAP_PROBLEM = 'A week can hold 200 watches at most.';
+export const WATCH_DAYS_PROBLEM = 'Select at least one day.';
+export const WATCH_WEEKS_PROBLEM = 'Select 1 to 4 weeks.';
+export const WATCH_WEEK_PROBLEM = 'Select a week.';
+export const WATCH_ZONE_PROBLEM = 'Select a time zone.';
 
 type Instant = string | number | Date;
 
@@ -300,18 +300,18 @@ export const COVER_WEEKS_AHEAD = 4;
 
 /** The words a watch write is refused with. One list, so the writer and the cover say the same thing. */
 export const WATCH_WORDS = Object.freeze({
-    noRota: 'This org does not run a watch rota.',
+    noRota: 'The rota is off in this org.',
     notFound: 'Watch not found.',
     ended: 'That watch has ended.',
-    running: 'That watch is running.',
-    taken: 'Someone has taken that watch.',
-    held: 'Someone holds that watch.',
-    notYet: 'You can take it 15 minutes in.',
-    holderOnDuty: 'Its holder is on duty.',
-    away: 'You are away then.',
-    overlap: 'You hold a watch then.',
-    notYours: 'That watch is not yours.',
-    notOpenYet: 'Your watch opens 30 minutes before it starts.',
+    running: 'That watch has already started.',
+    taken: 'That watch has just been taken.',
+    held: 'That watch is already held.',
+    notYet: 'It opens to others 15 minutes after the start.',
+    holderOnDuty: 'The holder is on duty.',
+    away: 'You are away at that time.',
+    overlap: 'You already hold a watch at that time.',
+    notYours: "You don't hold that watch.",
+    notOpenYet: 'You can start 30 minutes before the watch.',
     weekHasSlots: 'That week already has watches.',
     nothingToRepeat: 'That week has no watches to repeat.',
     allPassed: 'That time has passed.',

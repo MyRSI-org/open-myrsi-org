@@ -35,10 +35,10 @@ export const itemOfTab = (tab: GovConsoleTab): string | null => (tab === 'setup'
 
 export type FillMethod = 'Elected' | 'Appointed' | 'Hereditary' | 'Merit';
 export const FILL_METHODS: readonly { value: FillMethod; label: string; sentence: string }[] = Object.freeze([
-    { value: 'Elected', label: 'Elected', sentence: 'Members choose the holder in an election.' },
-    { value: 'Appointed', label: 'Appointed', sentence: 'An administrator seats the holder by hand.' },
-    { value: 'Hereditary', label: 'Hereditary', sentence: 'The seat passes on. It is seated by hand.' },
-    { value: 'Merit', label: 'Merit', sentence: 'The seat goes on merit. It is seated by hand.' },
+    { value: 'Elected', label: 'Elected', sentence: 'Elected by members.' },
+    { value: 'Appointed', label: 'Appointed', sentence: 'Seated by an administrator.' },
+    { value: 'Hereditary', label: 'Hereditary', sentence: 'Passed on, seated by an administrator.' },
+    { value: 'Merit', label: 'Merit', sentence: 'On merit, seated by an administrator.' },
 ]);
 export const fillOf = (v: string | null | undefined): FillMethod =>
     (FILL_METHODS.find((f) => f.value === v)?.value ?? 'Appointed');
@@ -49,12 +49,12 @@ export const NO_POWERS: Powers = Object.freeze({ propose: false, vote: false, ve
 
 /** The six seat powers, in the order the form lists them, each in words. */
 export const POWERS: readonly { key: PowerKey; label: string; hint: string }[] = Object.freeze([
-    { key: 'propose', label: 'Proposes bills', hint: 'Drafts bills and puts them on the floor, and raises motions.' },
-    { key: 'vote', label: 'Votes on bills', hint: 'Casts a vote when a bill is put to the vote.' },
-    { key: 'veto', label: 'Can veto', hint: 'Vetoes a bill that passed, with a reason.' },
-    { key: 'call', label: 'Calls elections', hint: 'Calls an election. Running it stays with an electoral officer.' },
-    { key: 'issue', label: 'Issues orders', hint: 'Drafts orders and puts them in force.' },
-    { key: 'judge', label: 'Can judge', hint: 'Can be drawn to the bench that hears a case. The power comes with the seat and ends with the term.' },
+    { key: 'propose', label: 'Proposes bills', hint: 'Drafts and tables bills, raises motions.' },
+    { key: 'vote', label: 'Votes on bills', hint: 'Casts a vote on each bill.' },
+    { key: 'veto', label: 'Can veto', hint: 'Vetoes passed bills, with a reason.' },
+    { key: 'call', label: 'Calls elections', hint: 'An electoral officer runs them.' },
+    { key: 'issue', label: 'Issues orders', hint: 'Drafts and issues orders.' },
+    { key: 'judge', label: 'Can judge', hint: 'Can be drawn to a bench to hear cases.' },
 ]);
 
 /** An office's powers in one line ("Proposes and votes on bills · Issues orders"), or null when it has none. */
@@ -156,7 +156,7 @@ export const movedSentence = (name: string, at: number, of: number): string => `
 /** A branch's kinds, each in words (a legislative branch seats a member once). */
 export const BRANCH_KINDS: readonly { value: 'Executive' | 'Legislative' | 'Judicial' | 'Custom'; label: string; hint: string }[] = Object.freeze([
     { value: 'Executive', label: 'Executive', hint: 'Runs the government.' },
-    { value: 'Legislative', label: 'Legislative', hint: 'A chamber: a member holds one seat in it at most.' },
+    { value: 'Legislative', label: 'Legislative', hint: 'Chamber. One seat per member.' },
     { value: 'Judicial', label: 'Judicial', hint: 'Judges and justices.' },
     { value: 'Custom', label: 'Other', hint: 'Anything else.' },
 ]);

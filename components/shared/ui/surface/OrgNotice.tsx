@@ -148,10 +148,10 @@ export function OrgNotice({ notice, signedBy = 'author', orgName, prefs, now, he
                     : <SignedLine verb="Posted by" name={notice.author || orgName} when={when} className="min-w-0" />}
                 {until && (
                     <span className="font-mono text-[11px] tracking-[0.04em] text-dim" data-notice-until="">
-                        {down ? `Came down ${until}` : `Up until ${until}`}
+                        {down ? `Ended ${until}` : `Until ${until}`}
                     </span>
                 )}
-                {noEnd && <span className="font-mono text-[11px] tracking-[0.04em] text-dim" data-notice-until="">No end</span>}
+                {noEnd && <span className="font-mono text-[11px] tracking-[0.04em] text-dim" data-notice-until="">No expiry</span>}
                 {age && (
                     <span className={cx('font-mono text-[11px] tracking-[0.04em]', age.stale ? 'text-warn' : 'text-dim')} data-notice-age={age.stale ? 'stale' : ''}>
                         {age.words}
@@ -249,7 +249,7 @@ function NoticeLine({ notice, orgName, signedBy, prefs, now, headingLevel, tools
     const when = notice.publishDate ? noticeDateWords(notice.publishDate, now, prefs) : 'today';
     const who = signedBy === 'org' ? null : notice.author || orgName;
     return (
-        <div data-notice-line="" data-kind={kind.word.toLowerCase()}>
+        <div className="@container/line" data-notice-line="" data-kind={kind.word.toLowerCase()}>
             <Heading className="m-0">
                 <button
                     type="button"
@@ -262,7 +262,7 @@ function NoticeLine({ notice, orgName, signedBy, prefs, now, headingLevel, tools
                     <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-[1.35] text-ink">{notice.title}</span>
                     {kind.tone && <Chip tone={kind.tone} size="sm" className="shrink-0 tracking-[0.12em]">{kind.word}</Chip>}
                     {tag && <span className="shrink-0 font-mono text-[10.5px] uppercase tracking-[0.12em] text-dim" data-notice-tag="">{tag}</span>}
-                    <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-mute sm:inline">{who ? `${who} · ${when}` : when}</span>
+                    <span className="hidden shrink-0 whitespace-nowrap text-[12px] text-mute @min-[30rem]/line:inline">{who ? `${who} · ${when}` : when}</span>
                     <i aria-hidden="true" className={cx('fa-solid fa-chevron-down flex-none text-[10px] text-faint transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
                 </button>
             </Heading>
@@ -293,7 +293,7 @@ export function OrgNoticeGroup({ notices, orgName, orgIconUrl, bareIcon = false,
                         {title ?? `From ${orgName}`}
                     </MonoLabel>
                 </div>
-                <span className="shrink-0 font-mono text-[11px] tracking-[0.04em] text-dim tabular-nums">{countLabel ?? (title ? notices.length.toLocaleString('en-GB') : `${notices.length} up now`)}</span>
+                <span className="shrink-0 font-mono text-[11px] tracking-[0.04em] text-dim tabular-nums">{countLabel ?? (title ? notices.length.toLocaleString('en-GB') : `${notices.length} active`)}</span>
             </div>
             <ul id={listId} className="list-none divide-y divide-line-2">
                 {visible.map((n, i) => (

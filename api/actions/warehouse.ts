@@ -359,8 +359,8 @@ export const warehouseActions = {
                 const part = decision.approved < decision.requested;
                 await tellMembers(organizationId, [decision.requestedByUserId], {
                     type: 'warehouse_request',
-                    title: part ? 'Withdrawal approved in part' : 'Withdrawal approved',
-                    body: part ? 'Part of your withdrawal was approved. Open it to read why.' : 'Your withdrawal was approved.',
+                    title: part ? 'Withdrawal partially approved' : 'Withdrawal approved',
+                    body: part ? 'Your withdrawal was partially approved. View it for the reason.' : 'Your withdrawal was approved.',
                     link: 'warehouse', source: 'warehouse', sourceId: String(requestId),
                 });
             }
@@ -376,7 +376,7 @@ export const warehouseActions = {
                 await tellAskingOrg(organizationId, decision.requesterOrgId, String(requestId), 'denied');
             } else if (decision.requestedByUserId !== null && decision.requestedByUserId !== userId) {
                 await tellMembers(organizationId, [decision.requestedByUserId], {
-                    type: 'warehouse_request', title: 'Withdrawal denied', body: 'Your withdrawal was denied. Open it to read why.',
+                    type: 'warehouse_request', title: 'Withdrawal denied', body: 'Your withdrawal was denied. View it for the reason.',
                     link: 'warehouse', source: 'warehouse', sourceId: String(requestId),
                 });
             }

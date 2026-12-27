@@ -112,7 +112,7 @@ export async function readServiceFeeAccount(organizationId: string): Promise<num
 }
 
 export const SERVICE_FEE_ACCOUNT_WORDS = Object.freeze({
-    shape: 'Choose an account, or none. Nothing was saved.',
+    shape: 'Select an account or none.',
     archived: 'That account is archived. Choose an active account.',
 });
 

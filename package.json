@@ -1,14 +1,14 @@
 {
   "name": "open-myrsi-org",
   "private": true,
-  "version": "16.0.10",
+  "version": "16.1.0",
   "license": "SEE LICENSE IN LICENCE.md",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/scanBundleForKeys.mjs && npm run build:server",
     "build:server": "node scripts/buildServer.mjs",
-    "typecheck": "node --max-old-space-size=6144 node_modules/typescript/lib/tsc.js --noEmit",
+    "typecheck": "node --max-old-space-size=7168 node_modules/typescript/lib/tsc.js --noEmit",
     "typecheck:light": "node --max-old-space-size=2560 node_modules/typescript/lib/tsc.js -p tsconfig.client.json && node --max-old-space-size=2560 node_modules/typescript/lib/tsc.js -p tsconfig.server.json --noEmit",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix",

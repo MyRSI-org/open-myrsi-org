@@ -178,7 +178,7 @@ describe('The lead of a restricted unit, sitting in another unit', () => {
 describe('a failed unit read says so', () => {
     it('a failed feed read rejects in words (it used to resolve [])', async () => {
         h.store.fail((c) => (c.table === 'unit_posts' && c.verb === 'select' ? { code: '57P01', message: 'down' } : null));
-        await expect(userActions['unit:get_feed']({ unitId: 100, userId: MEMBER, organizationId: ORG })).rejects.toThrow("Couldn't load the posts. Try again.");
+        await expect(userActions['unit:get_feed']({ unitId: 100, userId: MEMBER, organizationId: ORG })).rejects.toThrow("Couldn't load posts. Try again.");
     });
 
     it('a failed in-org read of the unit is words, not a SecurityDenial, and nothing is written', async () => {

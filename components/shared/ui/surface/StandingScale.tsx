@@ -25,7 +25,7 @@ const BAND: Record<'unknown' | 'watch' | 'caution' | 'hostile', string> = { unkn
 export default function StandingScale({ score, thresholds = DEFAULT_THRESHOLDS, className }: StandingScaleProps) {
     const m = standingScale(score, thresholds);
     const placed = m.scorePct !== null && typeof score === 'number';
-    const label = `${placed ? `Score ${score}` : 'Score not read'} on a scale where Watch starts at ${thresholds.watch}, Caution at ${thresholds.caution} and Hostile at ${thresholds.hostile}`;
+    const label = `${placed ? `Score ${score}` : 'Score unavailable'} on a scale where Watch starts at ${thresholds.watch}, Caution at ${thresholds.caution} and Hostile at ${thresholds.hostile}`;
     return (
         <div role="img" aria-label={label} data-standing-scale="" className={cx('flex flex-col gap-1.5', className)}>
             <div className="relative h-4">

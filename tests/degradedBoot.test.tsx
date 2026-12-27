@@ -96,13 +96,13 @@ describe('the boot that failed whole', () => {
         expect(h.refresh).not.toHaveBeenCalled();
         const client = screen.getByTestId('client');
         for (const words of [/No crews on duty/, /Nobody is on shift/, /No units are on duty/]) expect(client).not.toHaveTextContent(words);
-        expect(region('operations')).toHaveTextContent("Operations couldn't be read.");
+        expect(region('operations')).toHaveTextContent("Couldn't load operations");
         expect(within(region('operations')).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-        expect(region('assigned')).toHaveTextContent("Operations couldn't be read.");
+        expect(region('assigned')).toHaveTextContent("Couldn't load operations");
         // The band's live line says the board was not read; ASSIGNED's figure is the widget's (above).
-        expect(screen.getByTestId('band-live')).toHaveTextContent("Couldn't read duty");
+        expect(screen.getByTestId('band-live')).toHaveTextContent('Duty status unavailable');
         expect(screen.getByTestId('home-band')).not.toHaveTextContent(/\d on duty|Nobody on duty/);
-        expect(screen.getByTestId('pick')).toHaveTextContent("Couldn't read the members.");
+        expect(screen.getByTestId('pick')).toHaveTextContent("Couldn't load members");
         expect(within(screen.getByTestId('pick')).getByRole('button')).toBeInTheDocument();
     });
 
@@ -112,9 +112,9 @@ describe('the boot that failed whole', () => {
         land({ users: [], ranks: [], usersMeta: null });
         land({ operations: [], operationTemplates: [] });
         await act(async () => { await Promise.resolve(); });
-        expect(screen.getByTestId('pick')).toHaveTextContent('Nobody matches.');
-        expect(region('operations')).toHaveTextContent('No operation is scheduled or running.');
-        expect(region('assigned')).toHaveTextContent('Nothing is assigned to you.');
+        expect(screen.getByTestId('pick')).toHaveTextContent('No results');
+        expect(region('operations')).toHaveTextContent('No operations scheduled');
+        expect(region('assigned')).toHaveTextContent('No assigned work');
         // Off is the org's word, not the stand-in's: no duty words are drawn for it.
         expect(screen.getByTestId('home-band')).not.toHaveTextContent(/duty/i);
     });
@@ -137,23 +137,23 @@ describe('Operations switched on in an open tab (its boot brought none)', () => 
         h.refresh.mockImplementation(() => new Promise<void>((r) => { answer = r; }));
         await switchOn();
         expect(h.refresh).toHaveBeenCalledTimes(1);
-        expect(await within(region('operations')).findByRole('status', { name: 'Reading operations' })).toBeInTheDocument();
+        expect(await within(region('operations')).findByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
         await act(async () => { for (const fn of h.setters.get('operations') ?? []) fn({ operations: [], operationTemplates: [] }); answer(); });
-        expect(region('operations')).toHaveTextContent('No operation is scheduled or running.');
-        expect(region('assigned')).toHaveTextContent('Nothing is assigned to you.');
+        expect(region('operations')).toHaveTextContent('No operations scheduled');
+        expect(region('assigned')).toHaveTextContent('No assigned work');
         expect(h.refresh).toHaveBeenCalledTimes(1);
     });
 
     it('an ask that lands nothing ends the wait everywhere on the page; Try again asks again', async () => {
         await switchOn();
         expect(h.refresh).toHaveBeenCalledTimes(1);
-        expect(region('operations')).toHaveTextContent("Operations couldn't be read.");
-        expect(region('assigned')).toHaveTextContent("Operations couldn't be read.");
+        expect(region('operations')).toHaveTextContent("Couldn't load operations");
+        expect(region('assigned')).toHaveTextContent("Couldn't load operations");
         h.refresh.mockImplementation(async () => { for (const fn of h.setters.get('operations') ?? []) fn({ operations: [], operationTemplates: [] }); });
         await act(async () => { fireEvent.click(within(region('operations')).getByRole('button', { name: 'Try again' })); });
         expect(h.refresh).toHaveBeenCalledTimes(2);
-        expect(region('operations')).toHaveTextContent('No operation is scheduled or running.');
-        expect(region('assigned')).toHaveTextContent('Nothing is assigned to you.');
+        expect(region('operations')).toHaveTextContent('No operations scheduled');
+        expect(region('assigned')).toHaveTextContent('No assigned work');
     });
 });
 
@@ -168,13 +168,13 @@ describe('an operations read that never settles (a connection lost mid-read)', (
         h.refresh.mockImplementationOnce(hung);
         const first = await openOn(boot);
         expect(h.refresh).toHaveBeenCalledTimes(1);
-        expect(await within(region('operations')).findByRole('status', { name: 'Reading operations' })).toBeInTheDocument();
+        expect(await within(region('operations')).findByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
         first.unmount();
         h.setters.clear();
         h.refresh.mockImplementation(answers);
         await openOn(boot);
         expect(h.refresh).toHaveBeenCalledTimes(2);
-        expect(region('operations')).toHaveTextContent('No operation is scheduled or running.');
+        expect(region('operations')).toHaveTextContent('No operations scheduled');
     });
 
     it('a screen opened over it shares it only while it is young', async () => {
@@ -197,7 +197,7 @@ describe('an operations read that never settles (a connection lost mid-read)', (
     it('Try again reads whatever is out, and that read alone ends its wait', async () => {
         await openOn(boot);
         h.refresh.mockReset();
-        expect(region('operations')).toHaveTextContent("Operations couldn't be read.");
+        expect(region('operations')).toHaveTextContent("Couldn't load operations");
         let first: () => void = () => undefined;
         h.refresh.mockImplementationOnce(() => new Promise<void>((r) => { first = r; })).mockImplementationOnce(hung);
         const again = (name: string) => act(async () => { fireEvent.click(within(region(name)).getByRole('button', { name: 'Try again' })); });
@@ -207,7 +207,7 @@ describe('an operations read that never settles (a connection lost mid-read)', (
         expect(h.refresh).toHaveBeenCalledTimes(2);
         // The first, overtaken, answers: the second press's wait is not over.
         await act(async () => { first(); });
-        expect(await within(region('assigned')).findByRole('status', { name: 'Reading your work' })).toBeInTheDocument();
+        expect(await within(region('assigned')).findByRole('status', { name: 'Loading your work' })).toBeInTheDocument();
         // Nor is its place taken: a screen opened now shares the second press's read.
         render(home());
         expect(h.refresh).toHaveBeenCalledTimes(2);
@@ -218,10 +218,10 @@ describe('an operations read that never settles (a connection lost mid-read)', (
         h.refresh.mockImplementationOnce(() => new Promise<void>((r) => { mountAsk = r; })).mockImplementation(hung);
         await openOn(boot);
         land({ operationsUnread: true });
-        expect(region('operations')).toHaveTextContent("Operations couldn't be read.");
+        expect(region('operations')).toHaveTextContent("Couldn't load operations");
         await act(async () => { fireEvent.click(within(region('operations')).getByRole('button', { name: 'Try again' })); });
         expect(h.refresh).toHaveBeenCalledTimes(2);
         await act(async () => { mountAsk(); });
-        expect(await within(region('operations')).findByRole('status', { name: 'Reading operations' })).toBeInTheDocument();
+        expect(await within(region('operations')).findByRole('status', { name: 'Loading operations' })).toBeInTheDocument();
     });
 });

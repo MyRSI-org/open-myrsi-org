@@ -91,7 +91,7 @@ const MarketplaceShell: React.FC = () => {
         return (
             <div className="h-full flex flex-col bg-ground" data-testid="marketplace-view">
                 <PageBar icon={MARKETPLACE_NAV.icon} crumbs={[{ label: MARKETPLACE_NAV.label }]} />
-                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="marketplace-refused">{"You can't open the Marketplace."}</p>
+                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="marketplace-refused">{"You don't have access to the Marketplace."}</p>
             </div>
         );
     }
@@ -133,7 +133,7 @@ const MarketplaceShell: React.FC = () => {
                 sections={items}
                 actions={page === 'listings' && mayList ? (
                     <ActionButton variant="primary" size="md" className="max-md:min-h-11" data-testid="marketplace-list-something" icon={<i className="fa-solid fa-plus" aria-hidden="true" />} onClick={() => setStartCreating(true)}>
-                        List something
+                        New listing
                     </ActionButton>
                 ) : undefined}
             />

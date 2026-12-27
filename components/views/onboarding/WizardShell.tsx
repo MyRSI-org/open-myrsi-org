@@ -145,7 +145,7 @@ export default function WizardShell({
         <div
             {...groundRootProps(theme)}
             data-testid="wizard-shell"
-            className="min-h-dvh bg-ground font-sans text-ink"
+            className="min-h-dvh pt-(--shell-inset-top) bg-ground font-sans text-ink"
         >
             <TopBar
                 size="lg"

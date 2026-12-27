@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 
 // =============================================================================
 // The third treasury notice, finances.statements_v16 (lib/db/uplift/steps/finances.ts). FYI only, 16.0, the finances tag, no

@@ -87,7 +87,7 @@ describe('a link followed at boot', () => {
         setUrl('/?view=people-ops');
         mount();
         await waitFor(() => expect(card()).not.toBeNull());
-        expect(within(card() as HTMLElement).getByRole('heading', { name: 'People Ops is not yours' })).toBeInTheDocument();
+        expect(within(card() as HTMLElement).getByRole('heading', { name: "You don't have access to People Ops." })).toBeInTheDocument();
         await waitFor(() => expect(within(card() as HTMLElement).getByRole('button', { name: 'Ask for access' })).toBeInTheDocument());
         expect(within(card() as HTMLElement).getByText('Kael Drexler')).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
@@ -144,7 +144,7 @@ describe('Back and Forward', () => {
 
         await back();
         await waitFor(() => expect(card()).not.toBeNull());
-        expect(within(card() as HTMLElement).getByRole('heading', { name: 'Operations is not yours' })).toBeInTheDocument();
+        expect(within(card() as HTMLElement).getByRole('heading', { name: "You don't have access to Operations." })).toBeInTheDocument();
         expect(h.addToast).not.toHaveBeenCalled();
         expect(view()).toBe('requests');
         expect(here()).toBe('/?view=requests');
@@ -168,7 +168,7 @@ describe('Back and Forward', () => {
         h.gate.perms = new Set();
         await back();
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toMatch(/could not be opened/i);
+        expect(h.addToast.mock.calls[0][0]).toMatch(/couldn't open/i);
         expect(card()).toBeNull();
         expect(h.getStateSubset).not.toHaveBeenCalled();
     });

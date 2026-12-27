@@ -46,21 +46,21 @@ export const ASK_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const REQUEST_WORDS = Object.freeze({
     notFound: 'Ship not found.',
     opNotFound: 'Operation not found.',
-    visible: 'That ship is Visible: its owner has not pledged it. Ask them to pledge it first.',
+    visible: 'That ship is not pledged.',
     retired: "A retired ship can't be booked.",
     concluded: 'That operation has concluded.',
-    noWindow: 'The operation needs a start and an end before a ship can be asked for.',
+    noWindow: "Set the operation's start and end first.",
     started: 'That operation has already started.',
-    ownerCannotSee: "The ship's owner can't see that operation, so they can't be asked to fly it.",
-    tooMany: `That ship already has ${REQUESTS_OPEN_PER_HULL_MAX} requests waiting.`,
-    duplicate: 'That ship is already asked for, or booked, for this operation.',
-    ownerOnly: "Only the ship's owner can answer this request.",
-    answered: 'That request has already been answered or has lapsed.',
-    lapsed: 'That request has lapsed.',
+    ownerCannotSee: "The ship's owner doesn't have access to that operation.",
+    tooMany: `That ship already has ${REQUESTS_OPEN_PER_HULL_MAX} pending requests, the maximum.`,
+    duplicate: 'That ship is already requested or booked for this operation.',
+    ownerOnly: "Only the ship's owner can decide this request.",
+    answered: 'That request has already been decided or has expired.',
+    lapsed: 'That request has expired.',
     operationsOff: 'Operations is not enabled for this organization.',
     askPledged: 'That ship is already pledged.',
-    askOrgOwned: 'An org-owned ship skips the ladder.',
-    askSubject: 'Ask about one ship, or pick a capability.',
+    askOrgOwned: "Org-owned ships don't need a pledge.",
+    askSubject: 'Select a ship or a capability.',
     askRetired: 'That ship is retired.',
     staffOnly: 'Only fleet staff can do that.',
 });
@@ -199,7 +199,7 @@ async function settleIfEnded(organizationId: string, bookingId: string, ownerId:
 export async function answerBooking(input: { organizationId: string; bookingId: unknown; approve: unknown; actor: FleetBookingActor; nowMs?: number }): Promise<FleetBooking> {
     const { organizationId, actor } = input;
     if (!organizationId) throw new Error('answerBooking: organizationId is required');
-    if (typeof input.approve !== 'boolean') throw new Error('Say yes or no.');
+    if (typeof input.approve !== 'boolean') throw new Error('Select approve or decline.');
     const nowIso = new Date(input.nowMs ?? Date.now()).toISOString();
     const bookingId = typeof input.bookingId === 'string' && UUID_RE.test(input.bookingId) ? input.bookingId.toLowerCase() : null;
     const { data: found, error: readErr } = bookingId === null ? { data: null, error: null } : await supabase.from('fleet_bookings')

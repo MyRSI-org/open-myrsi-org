@@ -31,7 +31,7 @@ const CommsManagerBoard: React.FC<{ children: React.ReactNode }> = ({ children }
     return (
         <>
             {heldUser && (
-                <HeldStrip lead={<MemberAvatar person={heldUser} size={28} />} title={`Moving ${heldUser.name}`} hint="Pick a net to move them to" onCancel={release} />
+                <HeldStrip lead={<MemberAvatar person={heldUser} size={28} />} title={`Moving ${heldUser.name}`} hint="Select a net" onCancel={release} />
             )}
             {pending && <PendingStrip net message={movingSentence(pending.names, pending.net.name)} onUndo={undo} />}
             <OutcomeStrips outcomes={outcomes} onDismiss={dismissOutcome} />

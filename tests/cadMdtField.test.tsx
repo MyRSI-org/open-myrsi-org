@@ -62,7 +62,7 @@ const row = (n: number, handle: string) => ({
     id: `5ab1ec70-0000-4000-8000-${String(n).padStart(12, '0')}`, kind: 'person', handle, word: 'watch', confidence: null, clearsAll: true,
     records: 2, lastAt: null, openAdvisory: false, nextStepAt: null,
 });
-const field = () => screen.getByRole('combobox', { name: 'Look up an RSI handle in the MDT' });
+const field = () => screen.getByRole('combobox', { name: 'Look up RSI handle' });
 const intelCalls = () => h.getStateSubset.mock.calls.map((c) => String(c[0])).filter((q) => q.startsWith('intel_'));
 const settle = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); }); };
 

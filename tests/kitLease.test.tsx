@@ -235,7 +235,7 @@ describe('Lease — an unreadable end fails closed without blaming the clock', (
         expect(chip('Lapsed')).not.toBeNull();
         expect(el).toHaveTextContent('On duty · end time unreadable');
         expect(el).toHaveTextContent('END TIME UNREADABLE');
-        expect(buttonNames()).toEqual(['Start again']);
+        expect(buttonNames()).toEqual(['Restart']);
         // The app could not read the end, so it cannot say the clock ended it, nor when.
         expect(text).not.toContain('THE CLOCK DID IT');
         expect(text).not.toContain('NOT CLEARED BY');
@@ -304,7 +304,7 @@ describe('Lease — a non-finite instant never throws in render', () => {
             expect(status()).toHaveAttribute('data-state', 'lapsed');
             expect(status()).toHaveTextContent('On duty · end time unreadable');
             expect(status().textContent ?? '').not.toMatch(/Infinity|NaN|\bleft\b/);
-            expect(buttonNames()).toEqual(['Start again']);
+            expect(buttonNames()).toEqual(['Restart']);
             unmount();
         }
         expect(leaseRemaining(Number.POSITIVE_INFINITY, T0)).toBe('·');
@@ -333,17 +333,17 @@ describe('Lease — buttons appear only with a handler, only where they can act'
 
     it('offers Extend and End now while live, never Start again', () => {
         render(live(handlers));
-        expect(buttonNames()).toEqual(['Extend', 'End now']);
+        expect(buttonNames()).toEqual(['Extend', 'End']);
     });
 
     it('offers Extend and End now while lapsing', () => {
         render(live({ ...handlers, endsAt: T0 + 5 * MIN }));
-        expect(buttonNames()).toEqual(['Extend', 'End now']);
+        expect(buttonNames()).toEqual(['Extend', 'End']);
     });
 
     it('offers only Start again once lapsed — there is no Extend for a lease that has gone', () => {
         render(live({ ...handlers, endsAt: T0 - MIN }));
-        expect(buttonNames()).toEqual(['Start again']);
+        expect(buttonNames()).toEqual(['Restart']);
     });
 
     it('renders no button at all without handlers, in any state', () => {
@@ -359,7 +359,7 @@ describe('Lease — buttons appear only with a handler, only where they can act'
 
     it('renders each button alone when only its handler is given', () => {
         const { unmount } = render(live({ onClear: vi.fn() }));
-        expect(buttonNames()).toEqual(['End now']);
+        expect(buttonNames()).toEqual(['End']);
         unmount();
         render(live({ onExtend: vi.fn() }));
         expect(buttonNames()).toEqual(['Extend']);
@@ -373,14 +373,14 @@ describe('Lease — buttons appear only with a handler, only where they can act'
         fireEvent.click(screen.getByRole('button', { name: 'Extend' }));
         expect(onExtend).toHaveBeenCalledTimes(1);
         expect(onClear).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'End now' }));
+        fireEvent.click(screen.getByRole('button', { name: 'End' }));
         expect(onClear).toHaveBeenCalledTimes(1);
     });
 
     it('calls onRestart from Start again once lapsed', () => {
         const onRestart = vi.fn();
         render(live({ onRestart, endsAt: T0 - MIN }));
-        fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Restart' }));
         expect(onRestart).toHaveBeenCalledTimes(1);
     });
 
@@ -419,7 +419,7 @@ describe('Lease — the clock', () => {
         expect(status()).toHaveAttribute('data-state', 'lapsed');
         expect(chip('Lapsed')).not.toBeNull();
         expect(status()).toHaveTextContent('On duty ended at 20:31');
-        expect(buttonNames()).toEqual(['Start again']);
+        expect(buttonNames()).toEqual(['Restart']);
     });
 
     it('re-reads the clock every 30 s, not faster', () => {

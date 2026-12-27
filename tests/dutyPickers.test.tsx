@@ -329,7 +329,7 @@ describe('MemberPicker splits on-duty from off-duty by the LIVE shift', () => {
 
         expect(screen.queryAllByRole('option')).toEqual([]);
         expect(screen.getByText(/0 on duty/i)).toBeInTheDocument();
-        expect(screen.getByText('No members are currently on duty.')).toBeInTheDocument();
+        expect(screen.getByText('No members on duty')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /off duty \(4\)/i })).toBeInTheDocument();
     });
 
@@ -416,7 +416,7 @@ describe('MemberPicker splits on-duty from off-duty by the LIVE shift', () => {
 describe('TriageRequestModal offers only members with a LIVE shift', () => {
     // The label has no htmlFor, so the select is found through its placeholder option.
     const assignmentSelect = (): HTMLSelectElement => {
-        const select = screen.getByText('- Triage for General Pickup -').closest('select');
+        const select = screen.getByText('None · leave on the board').closest('select');
         if (!select) throw new Error('assignment select not rendered');
         return select;
     };
@@ -494,7 +494,7 @@ describe('the band carries no duty control', () => {
         render(<HomeStrip {...stripProps} />);
         expect(screen.queryAllByRole('button')).toHaveLength(0);
         // The flag alone never makes the band claim a shift.
-        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('No shift set');
+        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('Off duty');
         expect(screen.queryByTestId('duty-pulse')).toBeNull();
     });
 
@@ -534,7 +534,7 @@ describe('the on-duty counters read onDutyCount, never the roster flag', () => {
         seedDisagreeingCount();
         h.onDutyCount = 0;
         render(<HomeStrip {...stripProps} />);
-        expect(screen.getByTestId('band-live')).toHaveTextContent('Nobody on duty');
+        expect(screen.getByTestId('band-live')).toHaveTextContent('No one on duty');
         expect(screen.getByTestId('band-live')).not.toHaveTextContent('3');
     });
 

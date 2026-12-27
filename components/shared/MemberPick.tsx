@@ -48,7 +48,7 @@ export interface MemberPickProps {
 }
 
 export function MemberPick({
-    members, mayBeCut, exclude, value, onPick, label = 'The other party', name = 'refer-member', testId = 'refer-member-pick', nobody, unread = false, required = false, hint,
+    members, mayBeCut, exclude, value, onPick, label = 'Recipient', name = 'refer-member', testId = 'refer-member-pick', nobody, unread = false, required = false, hint,
 }: MemberPickProps) {
     const [q, setQ] = useState('');
     const needle = q.trim().toLowerCase();
@@ -62,7 +62,7 @@ export function MemberPick({
     const empty = matched.length === 0
         ? (unread && needle === ''
             ? <MemberPickEmpty testId={`${testId}-unread`} />
-            : <p className="text-[13px] text-mute">{needle ? (mayBeCut ? 'Nobody listed here matches that.' : 'Nobody matches that.') : (mayBeCut ? 'Nobody else is listed here.' : 'There is nobody else to name.')}</p>)
+            : <p className="text-[13px] text-mute">{needle ? (mayBeCut ? 'No results in this list' : 'No results') : (mayBeCut ? 'No other members listed' : 'No other members')}</p>)
         : null;
     return (
         <div className="flex flex-col gap-2.5" data-testid={testId}>
@@ -86,8 +86,8 @@ export function MemberPick({
                 </ul>
             )}
             {empty}
-            {matched.length > matchedShown && <p className="text-[12px] text-mute">{`Showing ${matchedShown} of ${matched.length}. Type more of a name to narrow it.`}</p>}
-            {mayBeCut && <p className="text-[12px] text-mute">This list may not include every member.</p>}
+            {matched.length > matchedShown && <p className="text-[12px] text-mute">{`Showing ${matchedShown} of ${matched.length}. Refine your search.`}</p>}
+            {mayBeCut && <p className="text-[12px] text-mute">List may be incomplete.</p>}
         </div>
     );
 }

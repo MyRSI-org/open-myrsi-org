@@ -20,7 +20,7 @@ export function useStandDown(operationId: string, seatName: string | null) {
     const [refusal, setRefusal] = useState<string | null>(null);
     const standDown = async () => {
         if (!seatName) return;
-        const ok = await confirm({ title: 'Stand down?', message: `You leave ${seatName} and stay on the operation.`, confirmText: 'Stand down', variant: 'warning' });
+        const ok = await confirm({ title: 'Stand down?', message: `Releases ${seatName}. You stay on the roster.`, confirmText: 'Stand down', variant: 'warning' });
         if (!ok) return;
         setStanding(true);
         setRefusal(null);

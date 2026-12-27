@@ -25,7 +25,7 @@ describe('the Parent page list', () => {
         const side = page('side', 'Side', { sortOrder: 1 });
         const deep = page('deep', 'Deep2', { elsewhere: true, sortOrder: 2 });
         render(<WikiPageSettings value={value(null)} onChange={() => {}} page={top} allPages={[top, side, deep]} />);
-        expect(offered()).toEqual(['At the top', 'Side']);
+        expect(offered()).toEqual(['Top level', 'Side']);
     });
 
     it('keeps the page\'s own parent offered when that parent is listed apart', () => {
@@ -34,7 +34,7 @@ describe('the Parent page list', () => {
         const own = page('own', 'Own', { parentPageId: 'deep', elsewhere: true, sortOrder: 2 });
         const top = page('top', 'Top', { sortOrder: 3 });
         render(<WikiPageSettings value={value('deep')} onChange={() => {}} page={own} allPages={[deep, other, own, top]} />);
-        expect(offered()).toEqual(['At the top', 'Deep2', 'Top']);
+        expect(offered()).toEqual(['Top level', 'Deep2', 'Top']);
     });
 
     it('offers a page listed apart to a new page', () => {

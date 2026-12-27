@@ -131,11 +131,11 @@ export function readinessRows(
         if (word === 'Lapsed' && shift) {
             const ended = Date.parse(shift.endedAt ?? shift.endsAt);
             const mins = Number.isFinite(ended) ? Math.max(0, Math.floor((nowMs - ended) / 60_000)) : null;
-            sub = mins === null ? 'Shift ran out · seat held' : `Shift ran out ${mins} min ago · seat held`;
+            sub = mins === null ? 'Shift ended · seat held' : `Shift ended ${mins} min ago · seat held`;
         }
         return {
             userId: p.userId,
-            name: p.user?.name ?? 'A member',
+            name: p.user?.name ?? 'Member',
             avatarUrl: p.user?.avatarUrl,
             word,
             seatWords: seat ? (seat.element === seat.seat ? seat.element.label : `${seat.element.label} · ${seat.seatWords}`) : null,
@@ -284,7 +284,7 @@ export function crewOf(op: Pick<HydratedOperation, 'shipSlots' | 'participants'>
                     key: `${seat.id}:${a.userId}`,
                     seat,
                     words,
-                    holder: { userId: a.userId, name: p?.user?.name ?? a.applicant?.name ?? 'A member', avatarUrl: p?.user?.avatarUrl, liveStatus: p?.liveStatus ?? null, ready: !!p?.isReady && !p.timeLeft },
+                    holder: { userId: a.userId, name: p?.user?.name ?? a.applicant?.name ?? 'Member', avatarUrl: p?.user?.avatarUrl, liveStatus: p?.liveStatus ?? null, ready: !!p?.isReady && !p.timeLeft },
                     mine: a.userId === viewerId,
                 };
             });

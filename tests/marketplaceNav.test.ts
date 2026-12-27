@@ -123,10 +123,10 @@ describe('⌘K', () => {
 
     it('offers each page it may open by its own word, and List something only to a viewer who may list', () => {
         const member = rows(['marketplace:view', 'marketplace:list', 'marketplace:contract']);
-        expect(member.map((r) => r.label)).toEqual(['Listings', 'My contracts', 'Trading record', 'List something']);
+        expect(member.map((r) => r.label)).toEqual(['Listings', 'My contracts', 'Trading record', 'New listing']);
         expect(new Set(member.map((r) => r.id)).size).toBe(member.length);
         expect(member.find((r) => r.label === 'My contracts')?.address).toEqual({ view: 'marketplace', marketplace: 'contracts' });
-        expect(member.find((r) => r.label === 'List something')?.address).toEqual({ view: 'marketplace', marketplace: 'listings', act: 'list' });
+        expect(member.find((r) => r.label === 'New listing')?.address).toEqual({ view: 'marketplace', marketplace: 'listings', act: 'list' });
         expect(rows(['marketplace:view']).map((r) => r.label)).toEqual(['Listings', 'Trading record']);
     });
 

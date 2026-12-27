@@ -23,7 +23,7 @@ interface Started { number: number; kitLines: number; stockLines: number; issuan
 const plural = (n: number, one: string, many: string): string => `${grouped(n)} ${n === 1 ? one : many}`;
 
 /**
- * 1n — starting a new era after a wipe, for admin:data:era. The current era leads the page; under it the one signed
+ * 1n — starting a new era after a wipe, for admin:data:era. Current era leads the page; under it the one signed
  * action (the kit's EraConfirm, its figures live from the server and checked again by the start) and the eras so far,
  * the newest undoable for 7 days. An action's page (the Overview's New era), so it wears crumbs (Logistics › New
  * era), never the module header.
@@ -65,7 +65,7 @@ export default function EraPage() {
                 if (f && typeof e.body?.data?.phrase === 'string') setStaleFigures({ figures: f as LogisticsEraFigures, phrase: e.body.data.phrase });
                 else era.reload();
             }
-            setError(e.message || "The era didn't start.");
+            setError(e.message || "Couldn't start the era.");
         } finally {
             setBusy(false);
         }
@@ -75,18 +75,18 @@ export default function EraPage() {
         <>
             <PageBar icon={LOGISTICS_ICON} crumbs={[{ label: 'Logistics', onClick: hubOpen ? () => setActiveView('logistics') : undefined }, { label: 'New era' }]} pageGutter />
             <LogisticsBody>
-            {era.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading the era" /></div>}
-            {era.state.status === 'unavailable' && <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="the era" onRetry={era.reload} /></div>}
+            {era.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading era" /></div>}
+            {era.state.status === 'unavailable' && <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="era" onRetry={era.reload} /></div>}
             {data && current && (
                 <>
-                    <section aria-label="The current era" className="lg-panel flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[13px] border border-line bg-panel px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-50%">
+                    <section aria-label="Current era" className="lg-panel flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[13px] border border-line bg-panel px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-50%">
                         <div className="flex items-baseline gap-3">
-                            <MonoLabel size="sm" tone="dim">Now</MonoLabel>
+                            <MonoLabel size="sm" tone="dim">Current</MonoLabel>
                             <span className="text-[40px] font-bold leading-none tracking-[-0.03em] text-ink tabular-nums">Era {current.number}</span>
                         </div>
                         <div className="min-w-0">
-                            <p className="text-[15px] font-semibold text-ink truncate">{current.name ?? 'Before any era'}</p>
-                            <p className="text-[12px] text-dim">{current.startedAt ? `Since ${fmt.date(current.startedAt)}` : 'Since the org began'}</p>
+                            {current.name && <p className="text-[15px] font-semibold text-ink truncate">{current.name}</p>}
+                            <p className="text-[12px] text-dim">{current.startedAt ? `Since ${fmt.date(current.startedAt)}` : 'Since the org was created'}</p>
                         </div>
                     </section>
                     <div className="lg-split">
@@ -103,11 +103,11 @@ export default function EraPage() {
                                     busy={busy}
                                     error={error}
                                     nameMax={ERA_NAME_MAX}
-                                    reach="Members holding kit and every logistics manager are told."
-                                    holders={`You can undo it for ${ERA_UNDO_DAYS} days.`}
+                                    reach="Notifies all members holding kit and logistics managers."
+                                    holders={`Can be undone for ${ERA_UNDO_DAYS} days.`}
                                 />
                             ) : (
-                                <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="what a new era would change" onRetry={era.reload} /></div>
+                                <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="impact summary" onRetry={era.reload} /></div>
                             )}
                             {started && <ShortListPage embedded />}
                         </div>
@@ -132,12 +132,12 @@ function StartedCard({ started: s }: { started: Started }) {
                 <h2 className="text-[18px] font-bold text-ink">Era {s.number} began</h2>
             </div>
             <p className="text-[13px] text-ink-2">
-                {parts.length > 0 ? `${parts.join(' and ')} zeroed.` : 'Nothing was held.'}
+                {parts.length > 0 ? `${parts.join(' and ')} zeroed.` : 'No stock to zero.'}
                 {s.issuancesWiped > 0 ? ` ${plural(s.issuancesWiped, 'issuance', 'issuances')} closed as wiped.` : ''}
                 {s.withdrawals > 0 ? ` ${plural(s.withdrawals, 'withdrawal', 'withdrawals')} denied.` : ''}
                 {s.listingsPaused > 0 ? ` ${plural(s.listingsPaused, 'listing', 'listings')} paused.` : ''}
             </p>
-            <p className="text-[12.5px] text-dim">Your rebuild list is below.</p>
+            <p className="text-[12.5px] text-dim">Rebuild list below.</p>
         </section>
     );
 }
@@ -149,20 +149,20 @@ function NowMark() {
 
 function ErasSoFar({ eras, current, onChanged }: { eras: LogisticsEraSummary[]; current: number; onChanged: () => void }) {
     return (
-        <aside aria-label="Eras so far" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" style={{ '--i': 1 } as React.CSSProperties}>
+        <aside aria-label="Era history" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" style={{ '--i': 1 } as React.CSSProperties}>
             <div className="flex items-center gap-2.5 px-4 min-h-11 border-b border-line-2">
                 <i aria-hidden="true" className="fa-solid fa-clock-rotate-left text-[12px] text-accent" />
-                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Eras so far</MonoLabel>
+                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Era history</MonoLabel>
             </div>
             <ol className="divide-y divide-line-2">
                 {eras.map((e) => <EraRow key={e.id} era={e} current={!e.reversedAt && e.number === current} onChanged={onChanged} />)}
                 <li className={cx('flex items-center gap-3 px-4 py-3', current === 1 && 'bg-accent-soft')}>
                     <span className="font-mono text-[12px] font-semibold text-dim w-14 tabular-nums">Era 1</span>
-                    <span className="flex-1 text-[13px] text-mute">Before any era</span>
+                    <span className="flex-1 text-[13px] text-mute">First era</span>
                     {current === 1 && <NowMark />}
                 </li>
             </ol>
-            {eras.length === 0 && <p className="px-4 py-3 border-t border-line-2 text-[12px] text-dim">No era started yet.</p>}
+            {eras.length === 0 && <p className="px-4 py-3 border-t border-line-2 text-[12px] text-dim">No previous eras</p>}
         </aside>
     );
 }
@@ -186,7 +186,7 @@ function EraRow({ era: e, current, onChanged }: { era: LogisticsEraSummary; curr
             await rpcAction('logistics:undo_era', { eraId: e.id, phrase: typedPhrase });
             onChanged();
         } catch (err: unknown) {
-            setError(err instanceof Error && err.message ? err.message : "The era wasn't undone.");
+            setError(err instanceof Error && err.message ? err.message : "Couldn't undo the era.");
         } finally {
             setBusy(false);
         }
@@ -207,14 +207,14 @@ function EraRow({ era: e, current, onChanged }: { era: LogisticsEraSummary; curr
             </div>
             {open && e.undoableUntil && !e.reversedAt && (
                 <form onSubmit={undo} className="flex flex-col gap-2 rounded-[10px] border border-line bg-well/50 p-3">
-                    <p className="text-[12px] text-ink-2">Stock and wiped kit come back. Paused listings stay paused.</p>
+                    <p className="text-[12px] text-ink-2">Stock and wiped kit are restored. Paused listings stay paused.</p>
                     <Field label={`Type ${phrase}`}>
                         <TextInput value={typed} onChange={(ev) => setTyped(ev.target.value)} autoComplete="off" spellCheck={false} className="font-mono uppercase" disabled={busy} />
                     </Field>
                     {error && <p role="alert" className="text-[12px] text-risk">{error}</p>}
                     <div className="flex items-center gap-2">
                         <ActionButton type="submit" variant="danger" size="sm" disabled={typedPhrase !== phrase || busy} loading={busy}>Undo era {e.number}</ActionButton>
-                        <ActionButton variant="ghost" size="sm" onClick={() => { setOpen(false); setTyped(''); setError(null); }} disabled={busy}>Keep it</ActionButton>
+                        <ActionButton variant="ghost" size="sm" onClick={() => { setOpen(false); setTyped(''); setError(null); }} disabled={busy}>Cancel</ActionButton>
                     </div>
                 </form>
             )}

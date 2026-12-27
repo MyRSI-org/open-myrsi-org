@@ -154,7 +154,7 @@ describe('Create "…" inserts a red link', () => {
         await keyInEditor('End');
         expect(selected(list)).toBe('create');
         expect(within(list).getByText('Create "Rescue loadout" as a new page')).toBeInTheDocument();
-        expect(within(list).getByText('Inserts a red link, write it now or leave it')).toBeInTheDocument();
+        expect(within(list).getByText('Inserts a red link')).toBeInTheDocument();
         await keyInEditor('Enter');
         const doc = editorIn().getJSON() as Doc;
         const [red] = links(doc);
@@ -184,12 +184,12 @@ describe('Link to, the second door', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Link to' }));
         const field = await screen.findByRole('combobox', { name: 'Link to' });
         fireEvent.change(field, { target: { value: 'medical' } });
-        expect(await screen.findByText('Members, operations and records are unavailable.')).toBeInTheDocument();
-        expect(screen.queryByText('Type more of the name to narrow.')).toBeNull();
+        expect(await screen.findByText("Couldn't load members, operations and records")).toBeInTheDocument();
+        expect(screen.queryByText('More results. Refine the search.')).toBeNull();
         expect(rowTitles(await picker())[0]).toBe('Medical loadouts');
         h.targets.mockImplementation(async () => ({ wikiLinkTargets: {}, wikiLinkTargetsNarrow: [] }));
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        await waitFor(() => expect(screen.queryByText('Members, operations and records are unavailable.')).toBeNull());
+        await waitFor(() => expect(screen.queryByText("Couldn't load members, operations and records")).toBeNull());
     });
 
     it('while the other kinds are read their place is the kit skeleton, named, and the pages still answer', async () => {
@@ -199,11 +199,11 @@ describe('Link to, the second door', () => {
         const field = await screen.findByRole('combobox', { name: 'Link to' });
         fireEvent.change(field, { target: { value: 'medical' } });
         // The typing's pause (250 ms) and then the kit's 200 ms before a wait draws.
-        const wait = await screen.findByRole('status', { name: 'Looking for members, operations and records' }, { timeout: timeBudget(2_000) });
+        const wait = await screen.findByRole('status', { name: 'Searching members, operations and records' }, { timeout: timeBudget(2_000) });
         expect(wait).toHaveAttribute('aria-busy', 'true');
         expect(wait.textContent).toBe('');
         expect(screen.queryByText(/Looking for members/)).toBeNull();
-        expect(screen.queryByText('Members, operations and records are unavailable.')).toBeNull();
+        expect(screen.queryByText("Couldn't load members, operations and records")).toBeNull();
         expect(rowTitles(await picker())[0]).toBe('Medical loadouts');
     });
 

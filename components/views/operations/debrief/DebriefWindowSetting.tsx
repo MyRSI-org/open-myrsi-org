@@ -49,7 +49,7 @@ export default function DebriefWindowSetting() {
             setSaved(typeof res?.debriefLockDays === 'number' ? res.debriefLockDays : days);
             await refreshMainState();
             setDraft(null);
-            addToast('Debrief window saved', null, '', { variant: 'success', description: `Debriefs now lock ${days} days after an operation closes.` });
+            addToast('Debrief window saved', null, '', { variant: 'success', description: `Debriefs lock ${days} days after an operation closes.` });
         } catch (err) {
             setError(refusalWords(err));
         } finally {
@@ -64,16 +64,16 @@ export default function DebriefWindowSetting() {
         <form onSubmit={save} data-testid="debrief-window" aria-label="Debrief window">
             <MonoLabel as="h4" size="xs" weight="bold" tone="dim" className="tracking-[0.16em]">Debrief window</MonoLabel>
             <p className="mt-1.5 text-[12px] leading-[1.5] text-mute">
-                How long a closed operation&apos;s debrief stays open. After it, nothing in the debrief can be edited.
+                Debriefs can be edited until the window ends.
             </p>
             {current !== null && (
                 <p className="mt-1 text-[12px] leading-[1.5] text-ink-2" data-testid="debrief-window-now">
-                    Now: debriefs lock {current} days after an operation closes.
+                    Current: {current} days
                 </p>
             )}
             <Field
                 label="Days"
-                hint={`${DEBRIEF_LOCK_DAYS.min} to ${DEBRIEF_LOCK_DAYS.max}. Applies to operations that close after you save.`}
+                hint={`${DEBRIEF_LOCK_DAYS.min} to ${DEBRIEF_LOCK_DAYS.max}. Applies to operations closed after saving.`}
                 error={error ?? (invalid ? DEBRIEF_WINDOW_WORDS : undefined)}
                 className="mt-3 max-w-[460px]"
             >

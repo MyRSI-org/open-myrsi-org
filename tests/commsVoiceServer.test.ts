@@ -119,7 +119,7 @@ vi.mock('../lib/db', () => {
         commsUnitLeadCovers: lazy('commsUnitLeadCovers'),
         parseMoveTargets: lazy('parseMoveTargets'),
         answerMove: lazy('answerMove'),
-        MOVE_ANSWER_UNFIT_WORDS: 'That answer doesn\'t fit this order.',
+        MOVE_ANSWER_UNFIT_WORDS: 'That answer isn\'t valid for this move.',
     };
 });
 
@@ -464,9 +464,9 @@ describe('comms:move — one attributed order, an honest outcome per member', ()
         seedLease(h.db, M.offDuty, ORG, { talk: 'radio-ops' });
         await call('comms:move', { targetUserIds: [M.onDuty, M.offDuty, M.unit20], roomName: 'radio-dispatch' });
         const n = (id: number) => noticesOf(id)[0];
-        expect(n(M.onDuty)).toMatchObject({ kind: 'fyi', category: 'ops_duty', source: 'comms_move', title: 'You were moved to Dispatch', body: 'Open the radio to see it.', link: 'radio' });
-        expect(n(M.offDuty)).toMatchObject({ kind: 'action', source: 'comms_move', source_id: movesOf(M.offDuty)[0].id, title: 'You\'re asked to join Dispatch', body: 'Answer it in the radio.' });
-        expect(n(M.unit20)).toMatchObject({ kind: 'fyi', title: 'You\'re invited to Dispatch', body: 'Open the radio to join.' });
+        expect(n(M.onDuty)).toMatchObject({ kind: 'fyi', category: 'ops_duty', source: 'comms_move', title: 'You were moved to Dispatch', body: 'View it in the radio.', link: 'radio' });
+        expect(n(M.offDuty)).toMatchObject({ kind: 'action', source: 'comms_move', source_id: movesOf(M.offDuty)[0].id, title: 'Request to join Dispatch', body: 'Answer it in the radio.' });
+        expect(n(M.unit20)).toMatchObject({ kind: 'fyi', title: 'Invitation to join Dispatch', body: 'Open the radio to join.' });
         expect(h.pushes.map(p => p.userIds)).toEqual([[M.unit20]]);
         expect(h.pushes[0].transport).toMatchObject({ ttlSeconds: 1800 });
         expect(h.pushes[0].payload).toMatchObject({ tag: `comms-move-${movesOf(M.unit20)[0].id}` });
@@ -983,7 +983,7 @@ describe('radio:auth / radio:op_auth carry the listening mark the SERVER sets', 
     });
 });
 
-// ── Drop everyone ───────────────────────────────────────────────────────────────────────────────────
+// ── Disconnect all ───────────────────────────────────────────────────────────────────────────────────
 describe('radio:reboot — one audit line, ids and the count only', () => {
     it('writes comms.drop_everyone', async () => {
         h.lk.rooms = [{ name: 'radio-dispatch', numParticipants: 2 }];

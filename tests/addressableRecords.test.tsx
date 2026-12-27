@@ -283,7 +283,7 @@ describe('AddressableRecords — read once after auth', () => {
         expect(req()).toBe('none');
         await waitFor(() => expect(here()).toBe('/?view=requests'));
         expect(addToast).toHaveBeenCalledTimes(1);
-        expect(addToast.mock.calls[0][0]).toMatch(/could not be opened/i);
+        expect(addToast.mock.calls[0][0]).toMatch(/couldn't open/i);
         expect(addToast.mock.calls[0][3]).toMatchObject({ variant: 'warning' });
     });
 
@@ -427,7 +427,7 @@ describe('lib/viewGates — a link reaches nothing the sidebar would not show', 
 
     it("opens ungated views for everyone and gated views only on the sidebar's own condition", () => {
         for (const v of ['dashboard', 'requests', 'request-detail', 'profile', 'help', 'search']) expect(canOpenView(v, ctx([]))).toBe(true);
-        // External tools opens for every member, one holding nothing included (its module switch the gate).
+        // External links opens for every member, one holding nothing included (its module switch the gate).
         for (const v of GATED_VIEWS) expect(canOpenView(v, ctx([])), v).toBe(v === 'external-tools');
         expect(canOpenView('admin', ctx(['admin:access']))).toBe(true);
         expect(canOpenView('hr', ctx(['hr:view']))).toBe(true);
@@ -673,7 +673,7 @@ describe('AddressableRecords — Back and Forward (the shell session)', () => {
 
         await back();
         await waitFor(() => expect(addToast).toHaveBeenCalledTimes(1));
-        expect(addToast.mock.calls[0][0]).toMatch(/could not be opened/i);
+        expect(addToast.mock.calls[0][0]).toMatch(/couldn't open/i);
         expect(addToast.mock.calls[0][3]).toMatchObject({ variant: 'warning' });
         expect(view()).toBe('requests');
         expect(here()).toBe('/?view=requests');
@@ -715,7 +715,7 @@ describe('AddressableRecords — Back and Forward (the shell session)', () => {
         await back();
         await waitFor(() => expect(view()).toBe('requests'));
         expect(addToast).toHaveBeenCalledTimes(1);
-        expect(addToast.mock.calls[0][0]).toMatch(/request could not be opened/i);
+        expect(addToast.mock.calls[0][0]).toMatch(/couldn't open request/i);
         await waitFor(() => expect(here()).toBe('/?view=requests'));
         expect(window.history.length).toBe(length);
     });

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, act, fireEvent } from '@testing-library/react';
 
 // =============================================================================
-// The member's Announce it on their certificate's line of the training record. Drawn exactly where the reader sent
+// The member's Announce on their certificate's line of the training record. Drawn exactly where the reader sent
 // `announcedAt` (the server sends it to the member alone, when they may announce): offered while it is null, Announced
 // with its date once it is a time, absent (never greyed) on every other line and for every other reader. Each outcome is
 // said in words on the line: posted, Announced; no channel, no bot and a failed post, the server's own words.
@@ -66,17 +66,17 @@ beforeEach(() => {
     h.answer = record([cert(9, 'SAR Pilot II', { announcedAt: null }), cert(3, 'Medic', { announcedAt: '2026-10-01T10:00:00Z' })]);
 });
 
-describe('where Announce it is drawn', () => {
+describe('where Announce is drawn', () => {
     it('only on the member\'s own held certificate not yet announced: a live control, never greyed', async () => {
         await mount();
         const control = within(lineOf('SAR Pilot II')).getByTestId('training-record-announce');
-        expect(control).toHaveTextContent('Announce it');
+        expect(control).toHaveTextContent('Announce');
         expect(control).toHaveAccessibleName('Announce SAR Pilot II');
         expect(control).not.toBeDisabled();
         expect(control).not.toHaveAttribute('aria-disabled');
         expect(control.className).not.toMatch(/opacity|grayscale|cursor-not-allowed/);
         expect(control.closest('[data-print-hide]')).not.toBeNull();
-        // Sweep: on a phone Announce it and Announced each take a row of their own, the same place on every line.
+        // Sweep: on a phone Announce and Announced each take a row of their own, the same place on every line.
         expect(control).toHaveClass('max-md:basis-full');
         expect(within(lineOf('Medic')).getByTestId('training-record-announced')).toHaveClass('max-md:basis-full');
         // An announced certificate says so, with its date, and offers nothing.
@@ -113,21 +113,21 @@ describe('each outcome in words', () => {
     const refusal = (code: keyof typeof ACADEMY_WORDS) => Object.assign(new Error(ACADEMY_WORDS[code].words), { code });
 
     for (const code of ['ANNOUNCE_NO_CHANNEL', 'ANNOUNCE_NO_BOT', 'ANNOUNCE_FAILED'] as const) {
-        it(`${code}: the server's words on the line, and Announce it stays to try again (no second read)`, async () => {
+        it(`${code}: the server's words on the line, and Announce stays to try again (no second read)`, async () => {
             h.rpc = async () => { throw refusal(code); };
             await mount();
             const reads = h.reads.length;
             await act(async () => { fireEvent.click(within(lineOf('SAR Pilot II')).getByTestId('training-record-announce')); });
             const line = lineOf('SAR Pilot II');
             expect(within(line).getByRole('status')).toHaveTextContent(ACADEMY_WORDS[code].words);
-            expect(within(line).getByTestId('training-record-announce')).toHaveTextContent('Announce it');
+            expect(within(line).getByTestId('training-record-announce')).toHaveTextContent('Announce');
             expect(within(line).queryByTestId('training-record-announced')).toBeNull();
             expect(h.reads.length).toBe(reads);
         });
     }
 
     for (const code of ['CERT_ANNOUNCED', 'ANNOUNCE_UNCONFIRMED'] as const) {
-        it(`${code}: the record is read again and the line redrawn as Announced, the words kept; Announce it gone`, async () => {
+        it(`${code}: the record is read again and the line redrawn as Announced, the words kept; Announce gone`, async () => {
             h.rpc = async () => {
                 // Announced elsewhere (another device), or kept as announced when Discord did not confirm: the server says so.
                 h.answer = record([cert(9, 'SAR Pilot II', { announcedAt: '2026-10-29T09:00:00Z' }), cert(3, 'Medic', { announcedAt: '2026-10-01T10:00:00Z' })]);
@@ -183,6 +183,6 @@ describe('each outcome in words', () => {
         h.rpc = async () => { throw new Error(''); };
         await mount();
         await act(async () => { fireEvent.click(within(lineOf('SAR Pilot II')).getByTestId('training-record-announce')); });
-        expect(within(lineOf('SAR Pilot II')).getByRole('status')).toHaveTextContent("That didn't go through. Try again.");
+        expect(within(lineOf('SAR Pilot II')).getByRole('status')).toHaveTextContent("Not announced. Try again.");
     });
 });

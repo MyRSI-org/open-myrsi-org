@@ -34,10 +34,10 @@ const renderReach = (over: Partial<ReachProps> = {}) => render(<Reach {...base} 
 describe('Reach — the figure is a count of humans', () => {
     it('renders the eyebrow and "41 people", and names the group by them', () => {
         const { getByRole, getByText } = renderReach();
-        expect(getByText('This will reach')).toBeInTheDocument();
+        expect(getByText('Recipients')).toBeInTheDocument();
         expect(getByText('41 people')).toBeInTheDocument();
         // aria-labelledby: the block's accessible name IS the reach.
-        expect(getByRole('group', { name: /This will reach\s*41 people/ })).toBeInTheDocument();
+        expect(getByRole('group', { name: /Recipients\s*41 people/ })).toBeInTheDocument();
     });
 
     it('prints the humans total, never the channel sum (23 + 18 + 29 = 70 is one person three times)', () => {
@@ -68,7 +68,7 @@ describe('Reach — the audience says who the figure counts', () => {
         // Inside the region: a narrowing that changes who it reaches is read out with the count.
         expect(status).toHaveTextContent(/41 people\s*·\s*Every member who gets emergency messages/);
         expect(getByText('Every member who gets emergency messages').closest('[role="status"]')).toBe(status);
-        expect(getByRole('group', { name: /This will reach\s*41 people\s*Every member who gets emergency messages/ })).toBeInTheDocument();
+        expect(getByRole('group', { name: /Recipients\s*41 people\s*Every member who gets emergency messages/ })).toBeInTheDocument();
     });
 
     it('the separating dot is not read out', () => {
@@ -81,17 +81,17 @@ describe('Reach — the audience says who the figure counts', () => {
     it('absent: nothing beside the figure', () => {
         const { container, getByRole } = renderReach();
         expect(container.querySelector('[data-slot="audience"]')).toBeNull();
-        expect(getByRole('status').textContent).toBe('This will reach41 people');
+        expect(getByRole('status').textContent).toBe('Recipients41 people');
     });
 
     it('stays beside "Nobody" too: the sender reads who would have been counted', () => {
         const { getByRole } = renderReach({ total: 0, channels: [], unreachable: { count: 0 }, audience: 'Your wing' });
-        expect(getByRole('status')).toHaveTextContent(/Nobody\s*·\s*Your wing/);
+        expect(getByRole('status')).toHaveTextContent(/None\s*·\s*Your wing/);
     });
 });
 
 describe('Reach — the caller\'s own unreachable sentence', () => {
-    const line = '3 have no push device and aren\'t on a net. They\'ll see it when they open the app or Discord.';
+    const line = '3 have no push device and aren\'t on a net. Visible when they open the app or Discord.';
 
     it('replaces "cannot be reached at all", word for word, and keeps the glyph', () => {
         const { getByText, queryByText, container } = renderReach({ unreachable: { count: 3, why: 'should not show', line } });
@@ -115,7 +115,7 @@ describe('Reach — the caller\'s own unreachable sentence', () => {
     it('names, when the caller may give them, are still offered beside the caller\'s sentence', () => {
         const { getByRole } = renderReach({ unreachable: { count: 1, line: 'One is out of reach.', names: ['Mara Voss'] } });
         fireEvent.click(getByRole('button', { name: 'Named on tap' }));
-        expect(within(getByRole('dialog', { name: 'Cannot be reached' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mara Voss']);
+        expect(within(getByRole('dialog', { name: 'Unreachable' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mara Voss']);
     });
 });
 
@@ -152,12 +152,12 @@ describe('Reach — channels', () => {
 describe('Reach — unreachable is part of the reach', () => {
     it('states the count and the mechanism', () => {
         const { getByText } = renderReach();
-        expect(getByText('3 people cannot be reached at all · no push device, not in the guild, not signed in')).toBeInTheDocument();
+        expect(getByText("3 people can't be reached · no push device, not in the guild, not signed in")).toBeInTheDocument();
     });
 
     it('states the count alone when no mechanism is given, and "person" for one', () => {
         const { getByText } = renderReach({ unreachable: { count: 1 } });
-        expect(getByText('1 person cannot be reached at all')).toBeInTheDocument();
+        expect(getByText("1 person can't be reached")).toBeInTheDocument();
     });
 
     it('offers no "Named on tap" when names are absent', () => {
@@ -180,7 +180,7 @@ describe('Reach — unreachable is part of the reach', () => {
         expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
         expect(queryByRole('dialog')).toBeNull();
         fireEvent.click(trigger);
-        const dialog = getByRole('dialog', { name: 'Cannot be reached' });
+        const dialog = getByRole('dialog', { name: 'Unreachable' });
         const items = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
         expect(items).toEqual(names);
         expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -262,7 +262,7 @@ describe('Reach — nobody', () => {
     it('total 0: the figure reads "Nobody" in the risk tone and the send button is rendered out', () => {
         const onSend = vi.fn();
         const { getByText, queryByRole, queryByText } = renderReach({ total: 0, channels: [], unreachable: { count: 0 }, send: { onSend } });
-        const figure = getByText('Nobody');
+        const figure = getByText('None');
         expect(figure.className).toContain('text-risk-soft');
         expect(queryByText(/0 people/)).toBeNull();
         expect(queryByRole('button', { name: /^Send/ })).toBeNull();
@@ -273,8 +273,8 @@ describe('Reach — nobody', () => {
 
     it('total 0 with unreachable people still names how many cannot be reached', () => {
         const { getByText } = renderReach({ total: 0, channels: [], unreachable: { count: 3, why: 'not in the guild' } });
-        expect(getByText('Nobody')).toBeInTheDocument();
-        expect(getByText('3 people cannot be reached at all · not in the guild')).toBeInTheDocument();
+        expect(getByText('None')).toBeInTheDocument();
+        expect(getByText("3 people can't be reached · not in the guild")).toBeInTheDocument();
     });
 
     it('total 0 keeps Narrow when given (it is how the sender changes who this reaches)', () => {
@@ -358,7 +358,7 @@ describe('Reach — role and name are fixed', () => {
         expect(root).not.toHaveAttribute('aria-label');
         expect(root.getAttribute('aria-labelledby')).not.toBe('somewhere-else');
         // The name still resolves through aria-labelledby to the figure, not to the stray label.
-        expect(getByRole('group', { name: /This will reach\s*41 people/ })).toBe(root);
+        expect(getByRole('group', { name: /Recipients\s*41 people/ })).toBe(root);
         expect(queryByRole('group', { name: 'Hijacked' })).toBeNull();
         expect(queryByRole('region')).toBeNull();
         // Other rest attributes still land — the spread is kept, only the three are pinned.

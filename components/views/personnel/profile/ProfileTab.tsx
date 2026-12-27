@@ -87,7 +87,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ userId, isSelf, profile, onSave
     if (!own) {
         return (
             <div role="alert" className="flex items-center gap-3 flex-wrap rounded-[13px] border border-line bg-panel px-4 py-4" data-testid="profile-unavailable">
-                <span className="text-[13px] text-ink-2">Couldn&apos;t read this section.</span>
+                <span className="text-[13px] text-ink-2">Couldn&apos;t load section</span>
                 <ActionButton variant="ghost" size="sm" onClick={() => { onSaved(); }}>Try again</ActionButton>
             </div>
         );
@@ -104,7 +104,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ userId, isSelf, profile, onSave
                     onClick={() => setPreview((p) => !p)}
                     className="aria-pressed:border-accent-line aria-pressed:text-accent"
                 >
-                    See it as others do
+                    Preview
                 </ActionButton>
             </div>
             {preview

@@ -8,7 +8,7 @@
 // nothing. A shared page's own private images are signed for it by signDocMediaForPartner (lib/orgMediaDocs.ts).
 
 import { sanitizeImageUrl } from './imageUrl.js';
-import { ORG_PUBLIC_BUCKET } from './storage.js';
+import { ORG_PUBLIC_BUCKET } from './orgPublicBucket.js';
 import { ownsMediaKey } from './installation.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -124,14 +124,14 @@ describe('a move', () => {
         mount();
         await slot();
         expect(screen.getByTestId('justice-mode-table')).toHaveTextContent(/Off.*Default.*Tribunal.*Court/);
-        expect(document.querySelector('[data-mode="court"]')).toHaveTextContent('Real effort.');
+        expect(document.querySelector('[data-mode="court"]')).toHaveTextContent('High.');
         expect(radio('off')).toBeChecked();
         fireEvent.click(radio('tribunal'));
         expect(writes()).toEqual([]);
         expect(radio('off')).toBeChecked();
         const body = within(dialog()).getByTestId('justice-mode-confirm-body');
-        expect(body).toHaveTextContent('This creates a Tribunal member office with 3 seats, in a judicial branch.');
-        expect(body).toHaveTextContent('Its seats start empty: a government administrator seats them.');
+        expect(body).toHaveTextContent('Creates a Tribunal member office with 3 seats, in a judicial branch.');
+        expect(body).toHaveTextContent('Seats start empty and are filled by a government administrator.');
         fireEvent.click(within(dialog()).getByTestId('justice-mode-confirm'));
         await waitFor(() => expect(writes()).toEqual([{ mode: 'tribunal' }]));
         await waitFor(() => expect(h.refreshGovernment).toHaveBeenCalled());
@@ -141,7 +141,7 @@ describe('a move', () => {
         mount();
         await slot();
         fireEvent.click(radio('court'));
-        fireEvent.click(within(dialog()).getByRole('button', { name: 'Keep it off' }));
+        fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
         expect(writes()).toEqual([]);
     });
@@ -151,7 +151,7 @@ describe('a move', () => {
         mount();
         await slot();
         fireEvent.click(radio('court'));
-        expect(within(dialog()).getByTestId('justice-mode-confirm-body')).toHaveTextContent('No one sits in a seat that can judge cases yet.');
+        expect(within(dialog()).getByTestId('justice-mode-confirm-body')).toHaveTextContent('No judges seated. Seat one before a case can be heard.');
         expect(within(dialog()).getByTestId('justice-mode-confirm-body')).not.toHaveTextContent('This creates');
     });
 
@@ -161,8 +161,8 @@ describe('a move', () => {
         await slot();
         fireEvent.click(radio('off'));
         const body = within(dialog()).getByTestId('justice-mode-confirm-body');
-        expect(body).toHaveTextContent('Open cases finish. Judgments stand. No new case can be raised.');
-        expect(body).toHaveTextContent('2 cases are being heard.');
+        expect(body).toHaveTextContent('Open cases finish and judgments stand. No new cases.');
+        expect(body).toHaveTextContent('2 cases are open.');
         fireEvent.click(within(dialog()).getByTestId('justice-mode-confirm'));
         await waitFor(() => expect(writes()).toEqual([{ mode: 'off' }]));
     });
@@ -187,13 +187,13 @@ describe('removal from office', () => {
     it('only under a hearing mode; confirmed, then the mode with hearsRemoval', async () => {
         mount();
         await slot();
-        expect(screen.queryByRole('switch', { name: 'The court hears removal from office' })).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Removal from office cases' })).toBeNull();
         cleanup();
 
         h.setup = () => setup({ mode: 'court' });
         mount();
         await slot();
-        fireEvent.click(screen.getByRole('switch', { name: 'The court hears removal from office' }));
+        fireEvent.click(screen.getByRole('switch', { name: 'Removal from office cases' }));
         expect(writes()).toEqual([]);
         fireEvent.click(within(dialog()).getByRole('button', { name: /^Turn on/ }));
         await waitFor(() => expect(writes()).toEqual([{ mode: 'court', hearsRemoval: true }]));

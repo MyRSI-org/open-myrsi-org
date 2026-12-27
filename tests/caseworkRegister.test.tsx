@@ -10,7 +10,7 @@ vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typ
 // server's order and the withheld one carries no payload, whatever extra field reached the client; the tier is a StatusChip
 // with its word; a sealed row wears the seal band; the kind quick row asks the server (never filters what it holds); a row
 // opens only where the app can open it (hidden, never greyed); the Pager walks the server's cursor and a dead end is
-// hidden. And the Open a case sheet on `hr:open_case`.
+// hidden. And the Open case sheet on `hr:open_case`.
 // =============================================================================
 
 const h = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -57,7 +57,7 @@ describe('Casework register: rows in place', () => {
         await waitFor(() => expect(rowsIn()).toHaveLength(4));
         const rows = rowsIn();
         expect(rows[0].textContent).toContain('Subject 1');
-        expect(rows[1].textContent).toMatch(/A case exists/);
+        expect(rows[1].textContent).toMatch(/Restricted case/);
         expect(rows[1].querySelector('[data-age]')?.textContent).toBe('9d');
         expect(rows[1]).toHaveAttribute('data-age-days', '9');
         expect(rows[1].textContent).not.toMatch(/Hidden Name|Conduct/);
@@ -106,7 +106,7 @@ describe('Casework register: the kind quick row asks the server', () => {
         fireEvent.click(screen.getByRole('button', { name: /^Conduct/ }));
         await waitFor(() => expect(load).toHaveBeenLastCalledWith({ state: 'open', kind: 'conduct' }, 25, null));
         await waitFor(() => expect(rowsIn()).toHaveLength(1));
-        expect(document.body.textContent).not.toMatch(/A case exists/);
+        expect(document.body.textContent).not.toMatch(/Restricted case/);
     });
 });
 
@@ -136,7 +136,7 @@ describe('Casework register: verbs and paging', () => {
         expect(onOpenWithheld).toHaveBeenCalledTimes(2);
         expect(onOpen).not.toHaveBeenCalled();
         // Still the withheld row: nothing of the record, neither its id nor its handle drawn, and no Override (not offered).
-        expect(row.textContent).toMatch(/A case exists/);
+        expect(row.textContent).toMatch(/Restricted case/);
         expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
         expect(document.body.innerHTML).not.toContain(HANDLE(2));
         expect(document.body.innerHTML).not.toContain(uuid(2));
@@ -206,21 +206,21 @@ describe('Casework register: who hidden, why shown', () => {
         expect(age.querySelector('[data-age]')?.textContent).toBe('9d');
         // Never who: no MemberChip, no name, no unit, no id, no handle.
         expect(row.querySelector('[data-member-chip], [data-person]')).toBeNull();
-        expect(row.textContent).not.toMatch(/Hidden Name|Hidden Wing|A case exists/);
+        expect(row.textContent).not.toMatch(/Hidden Name|Hidden Wing|Restricted case/);
         expect(document.body.innerHTML).not.toContain(uuid(2));
         expect(document.body.innerHTML).not.toContain(HANDLE(2));
         // Override at every width: in the Owner cell from lg (the column hides below it), and beside the placeholder
         // below lg, so the act is on the row on md and the phone too. One of the two is ever shown.
-        const below = within(person as HTMLElement).getByRole('button', { name: 'Override your recusal' });
+        const below = within(person as HTMLElement).getByRole('button', { name: 'Override recusal' });
         expect(below.className.split(' ')).toContain('lg:hidden');
         expect(owner.className.split(' ')).toContain('max-lg:hidden');
-        expect(within(row as HTMLElement).getAllByRole('button', { name: 'Override your recusal' })).toHaveLength(2);
+        expect(within(row as HTMLElement).getAllByRole('button', { name: 'Override recusal' })).toHaveLength(2);
         fireEvent.click(below);
         expect(onOpenWithheld).not.toHaveBeenCalled();
         expect(screen.getByTestId('case-override-dialog-submit')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         // Override: its own act (the row does not open under it), by the handle, a reason required, then the case opens.
-        fireEvent.click(within(owner as HTMLElement).getByRole('button', { name: 'Override your recusal' }));
+        fireEvent.click(within(owner as HTMLElement).getByRole('button', { name: 'Override recusal' }));
         expect(onOpenWithheld).not.toHaveBeenCalled();
         const submit = screen.getByTestId('case-override-dialog-submit');
         expect(submit).toBeDisabled();
@@ -238,7 +238,7 @@ describe('Casework register: who hidden, why shown', () => {
         const onOverridden = vi.fn();
         render(<CaseworkRegister load={async () => page(coveredRaw(2))} now={NOW} canOpen={() => true} onOpen={vi.fn()} act={act} onOverridden={onOverridden} />);
         await waitFor(() => expect(rowsIn()).toHaveLength(2));
-        fireEvent.click(screen.getAllByRole('button', { name: 'Override your recusal' })[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Override recusal' })[0]);
         fireEvent.change(screen.getByTestId('case-override-dialog-reason'), { target: { value: 'Reason' } });
         fireEvent.click(screen.getByTestId('case-override-dialog-submit'));
         expect(await screen.findByText('You are a party to this case, so the override does not apply.')).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe('Casework register: who hidden, why shown', () => {
         expect(row.className.split(' ')).toContain('h-14');
         const [kind, person, stage, access, owner, age] = cellsOf(row);
         expect(kind.textContent).toBe('');
-        expect(within(person as HTMLElement).getByText('A case exists')).toBeInTheDocument();
+        expect(within(person as HTMLElement).getByText('Restricted case')).toBeInTheDocument();
         expect(person.querySelector('[data-withheld-why]')).toBeNull();
         expect(stage.textContent).toBe('');
         expect(access.querySelector('[data-status="Sealed"]')).not.toBeNull();
@@ -273,7 +273,7 @@ describe('Casework register: who hidden, why shown', () => {
     });
 });
 
-describe('Open a case', () => {
+describe('Open case', () => {
     const MEMBERS = [{ id: 11, name: 'Alpha' }, { id: 12, name: 'Bravo' }];
     // The pickers are searchable radio lists: a member is picked by their row.
     const pick = (testId: string, name: string) => fireEvent.click(within(screen.getByTestId(testId)).getByRole('radio', { name: new RegExp(name) }));
@@ -283,10 +283,10 @@ describe('Open a case', () => {
         const onOpened = vi.fn();
         render(<OpenCaseSheet open onClose={vi.fn()} members={MEMBERS} onOpened={onOpened} />);
         expect(screen.getByText('Conduct')).toBeInTheDocument();
-        expect(screen.queryByRole('switch', { name: /Withhold/ })).toBeNull();
+        expect(screen.queryByRole('switch', { name: /Hide name/ })).toBeNull();
         pick('people-open-case-subject', 'Alpha');
         pick('people-open-case-complainant', 'Bravo');
-        fireEvent.click(screen.getByRole('switch', { name: /Withhold/ }));
+        fireEvent.click(screen.getByRole('switch', { name: /Hide name/ }));
         fireEvent.click(screen.getByRole('radio', { name: 'Sealed' }));
         fireEvent.change(screen.getByTestId('people-open-case-statement'), { target: { value: '  It happened on the 3rd.  ' } });
         fireEvent.click(screen.getByTestId('people-open-case-submit'));

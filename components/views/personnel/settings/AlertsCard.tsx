@@ -106,7 +106,7 @@ export default function AlertsCard() {
             // The same flow as the shell's alerts prompt (lib/alertsPrompt.ts).
             const failure = await turnOnThisDevice(subscribeToPush, checkPushSubscription);
             if (failure) setProblem(failure);
-            else addToast('Alerts are on for this device', null, '', { variant: 'success' });
+            else addToast('Alerts on for this device', null, '', { variant: 'success' });
             void loadDevices();
         } finally {
             setRegistering(false);
@@ -128,7 +128,7 @@ export default function AlertsCard() {
             if (row) await rpcAction('user:remove_push_device', { deviceId: row.id }).catch(() => undefined);
         }, checkPushSubscription);
         if (off) {
-            addToast('Alerts are off for this device', null, '', { variant: 'success' });
+            addToast('Alerts off for this device', null, '', { variant: 'success' });
         } else {
             focusTurnOnRef.current = false;
             addToast('Alerts not turned off', null, '', { variant: 'error', description: 'Try again.' });
@@ -175,7 +175,7 @@ export default function AlertsCard() {
                         {on ? (
                             <>
                                 <ActionButton variant="ghost" size="sm" onClick={() => { void sendTest(); }} loading={testing} ref={testRef}>
-                                    Send a test
+                                    Send test
                                 </ActionButton>
                                 <ActionButton variant="link" onClick={() => { void register(); }} disabled={registering || turningOff}>
                                     Set up again
@@ -218,7 +218,7 @@ export default function AlertsCard() {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 last:pb-0" data-testid="alerts-devices-unread">
                         <p role="alert" className="flex items-start gap-1.5 text-[12px] text-risk">
                             <i className="fa-solid fa-circle-exclamation mt-[2px] text-[11px]" aria-hidden="true" />
-                            <span>Your other devices could not be loaded.</span>
+                            <span>Couldn&apos;t load your other devices</span>
                         </p>
                         <ActionButton variant="link" onClick={() => { void loadDevices(); }}>Try again</ActionButton>
                     </div>
@@ -227,8 +227,8 @@ export default function AlertsCard() {
                 {emergency && (
                     <div className="pt-4" data-testid="alerts-emergency">
                         <p className="text-[13px] text-ink">Emergency messages</p>
-                        <p className="text-[12px] text-mute">You receive these because of a permission you hold.</p>
-                        <p className="text-[12px] text-mute">They ring at full volume and can’t be muted.</p>
+                        <p className="text-[12px] text-mute">Sent to you because of a permission you hold.</p>
+                        <p className="text-[12px] text-mute">Play at full volume and can’t be muted.</p>
                     </div>
                 )}
             </div>

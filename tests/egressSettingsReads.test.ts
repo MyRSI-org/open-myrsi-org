@@ -461,7 +461,7 @@ describe('the answers are the base code\'s, for every shape a row can hold', () 
     it('the member settings read never names a server-only key, and gets none back', async () => {
         for (const key of SERVER_ONLY_SETTING_KEYS) expect(MEMBER_VISIBLE_SETTING_KEYS).not.toContain(key);
         // This edition's own beside the rest.
-        const own: Row[] = ['allianceSelfProfile', 'allianceSyncConfig', 'schema_version', 'upgraded_from', 'upgrade_notes', 'first_start', 'licence_accepted', 'upgrade_notes_seen', 'open_secret_motions', 'allianceLocalPairingCode', 'uexKey'].map((key) => ({ organization_id: ORG, key, value: { kept: key } }));
+        const own: Row[] = ['allianceSelfProfile', 'allianceSyncConfig', 'schema_version', 'upgraded_from', 'upgrade_notes', 'first_start', 'licence_accepted', 'upgrade_notes_seen', 'open_secret_motions', 'allianceLocalPairingCode', 'uexKey', 'myrsiLinkKey', 'myrsiLink', 'imported_org'].map((key) => ({ organization_id: ORG, key, value: { kept: key } }));
         for (const read of [() => system.getMemberSettings(ORG), () => system.getBootSettings(ORG)]) {
             seed([...orgRows(ORG), ...own]);
             const mark = h.fake.calls.length;

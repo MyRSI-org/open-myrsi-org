@@ -76,7 +76,10 @@ vi.mock('../contexts/GovernmentContext', () => ({
         refreshGovernment: async () => undefined,
     }),
 }));
-vi.mock('../contexts/MembersContext', () => ({ useMembers: () => h.bundle }));
+vi.mock('../contexts/MembersContext', () => ({
+    // The provider's own door for a structure write: the same RPC, resolved at its answer (contexts/MembersContext.tsx).
+    useMembers: () => ({ ...h.bundle, sendStructure: (action: string, payload?: unknown) => h.rpc(action, payload) }),
+}));
 vi.mock('../contexts/ConfigContext', () => ({
     useConfig: () => ({
         brandingConfig: { name: 'Jim’s Rescue', iconUrl: '', dutyTimeoutMinutes: 30 },
@@ -94,6 +97,7 @@ vi.mock('../contexts/ModalRegistryContext', () => ({
 vi.mock('../contexts/OperationsContext', () => ({ useOperationsConfig: () => ({ debriefLockDays: 14 }) }));
 
 const { NavigationProvider, useNavigation } = await import('../contexts/NavigationContext');
+const { structureSaves } = await import('../components/views/admin/console/structure/structureSaves');
 const AdminPanelView = (await import('../components/views/admin/AdminPanelView')).default;
 // THE FLAKE ("7 units" not found under a full parallel suite, passing alone). The console loads each area's pages on
 // first open (a preloadable over a dynamic import, console/registry), so the FIRST test to open one paid, inside its 1 s
@@ -135,7 +139,7 @@ const setReads = (over: Record<string, () => unknown> = {}) => {
         console_home: () => canvasHome(),
         console_page_meta: () => pageMeta('structure.units', 'admin:config:units'),
         structure: () => canvasStructure(),
-        // The owner's office-grant switch (What offices carry's figure on the index).
+        // The owner's office-grant switch (Office permissions's figure on the index).
         office_grant_policy: () => ({ grantsEnabled: false, released: [], baseVersion: 'ogp1:none', governmentOn: false }),
         'structure&reads=unit:2': () => canvasUnitReads(2),
         'structure&reads=unit:1': () => canvasUnitReads(1),
@@ -179,6 +183,8 @@ beforeEach(arrange);
 afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    // One queue a tab: each test starts with a clean one.
+    structureSaves.reset();
 });
 
 const rpcCalls = (action: string) => h.rpc.mock.calls.filter(([a]) => a === action).map(([, p]) => p);
@@ -193,6 +199,8 @@ const drag = (el: Element, type: 'dragstart' | 'dragover' | 'drop', clientY = 0)
 };
 /** Let a write's chain (the call, the re-read, the busy flag) settle before the next move. */
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+/** The run's one re-read has landed: this server answers the same chart always, so the row is back where it was. */
+const settled = () => waitFor(() => expect(structureSaves.get()).toMatchObject({ entries: [], held: false }), { timeout: timeBudget(5000) });
 
 // ─── 2a · the index ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -217,14 +225,14 @@ describe('2a — the Structure index', () => {
         // The rows are the area's tabs, in the same order.
         const tabs = screen.getByRole('navigation', { name: 'Structure' });
         expect(within(tabs).getAllByRole('link').map((l) => l.textContent?.replace(/\s+/g, ' ').trim()))
-            .toEqual(['Overview', 'Units', 'Ranks', 'Positions', 'Classification & vetting', 'Credentials', 'What offices carry']);
+            .toEqual(['Overview', 'Units', 'Ranks', 'Positions', 'Classification & vetting', 'Credentials', 'Office permissions']);
     });
 
     it('Government: absent while its module is off (no greyed row, no Off); on, its row opens Government', async () => {
         render(<Console page="structure" />);
         await screen.findByText('7 units');
         expect(document.querySelector('[data-index-row="government"]')).toBeNull();
-        // No row says Government is Off (What offices carry's own figure is its switch, not the module).
+        // No row says Government is Off (Office permissions's own figure is its switch, not the module).
         expect(Array.from(document.querySelectorAll('[data-index-row]')).filter((r) => r.getAttribute('data-index-row') !== 'office_grants' && /\bOff\b/.test(r.textContent ?? ''))).toEqual([]);
         cleanup();
         h.govOn = true;
@@ -261,7 +269,7 @@ describe('2a — the Structure index', () => {
     it('A failed read says so once, with Try again, and draws no figure', async () => {
         setReads({ structure: () => { throw new Error('down'); } });
         render(<Console page="structure" />);
-        expect(await screen.findByText(/Couldn.t read this./)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load this/)).toBeInTheDocument();
         expect(screen.queryByText(/\d+ units/)).toBeNull();
         expect(screen.queryByText(/\b0 /)).toBeNull();
         setReads();
@@ -280,7 +288,7 @@ describe('2b — Units', () => {
     it('the tree and the pane: the unit in the address is open, Unassigned sits in the tree as not a real unit', async () => {
         render(<Console page="structure.units" item="2" />);
         await waitFor(() => expect(within(unitPane()).getByRole('heading', { name: 'Rescue 3' })).toBeInTheDocument());
-        expect(within(screen.getByTestId('unassigned-row')).getByText('3 members · not a real unit')).toBeInTheDocument();
+        expect(within(screen.getByTestId('unassigned-row')).getByText('3 members')).toBeInTheDocument();
         expect(within(unitPane()).getByText('under Command · order 20')).toBeInTheDocument();
         fireEvent.click(within(treeRow('Flight Ops')).getByRole('button', { name: /Flight Ops/ }));
         await waitFor(() => expect(where()).toBe('structure.units:3'));
@@ -290,16 +298,16 @@ describe('2b — Units', () => {
         render(<Console page="structure.units" item="2" />);
         await waitFor(() => expect(within(unitPane()).getByRole('heading', { name: 'Rescue 3' })).toBeInTheDocument());
         // Command's children in order: Rescue 3, Flight Ops, Salvage, Dispatch, Training.
-        const expected = { ids: [3, 2, 4, 5, 6], parentId: 1 };
+        const expected = { ids: [3, 2, 4, 5, 6], baseIds: [2, 3, 4, 5, 6], parentId: 1 };
         await act(async () => { fireEvent.click(within(unitPane()).getByRole('button', { name: 'Move down' })); });
         await waitFor(() => expect(rpcCalls('admin:reorder_units')).toHaveLength(1));
         expect(rpcCalls('admin:reorder_units')[0]).toEqual(expected);
-        await flush();
+        await settled();
 
         await act(async () => { fireEvent.keyDown(within(treeRow('Rescue 3')).getByRole('button', { name: /Rescue 3/ }), { key: 'ArrowDown', altKey: true }); });
         await waitFor(() => expect(rpcCalls('admin:reorder_units')).toHaveLength(2));
         expect(rpcCalls('admin:reorder_units')[1]).toEqual(expected);
-        await flush();
+        await settled();
 
         const handle = within(treeRow('Rescue 3')).getByTestId('unit-drag-handle');
         const target = treeRow('Flight Ops');
@@ -323,7 +331,7 @@ describe('2b — Units', () => {
         await waitFor(() => expect(rpcCalls('admin:update_unit')).toHaveLength(1));
         // Last under Command (its children run to order 60).
         expect(rpcCalls('admin:update_unit')[0]).toEqual({ id: 7, parentUnitId: 1, sortOrder: 70 });
-        await flush();
+        await settled();
 
         await act(async () => { fireEvent.click(within(unitPane()).getByRole('button', { name: /Move under/ })); });
         await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: /Command/ })); });
@@ -340,7 +348,7 @@ describe('2b — Units', () => {
         await waitFor(() => expect(within(unitPane()).getByRole('heading', { name: 'Rescue 3' })).toBeInTheDocument());
         const before = h.readLog.filter((q) => q === 'structure').length;
         await act(async () => { fireEvent.click(within(unitPane()).getByRole('button', { name: 'Move down' })); });
-        expect(await screen.findByText(/The order changed while you were moving it, so the tree was read again/)).toBeInTheDocument();
+        expect(await screen.findByText(/The order was changed by someone else and has been reloaded/)).toBeInTheDocument();
         expect(h.readLog.filter((q) => q === 'structure').length).toBeGreaterThan(before);
     });
 
@@ -398,9 +406,9 @@ describe('2b — Units', () => {
         const panel = await screen.findByTestId('readers-panel');
         const future = panel.querySelector('[data-reader="future_table.unit_id"]') as HTMLElement;
         expect(future).toHaveTextContent('Drill schedules5');
-        expect(future).toHaveTextContent('Kept, unlinked if the unit goes');
+        expect(future).toHaveTextContent('Drill schedules5Kept, unlinked');
         expect(panel.querySelector('[data-reader="users.unit_id"]')).toHaveTextContent('Member postings28');
-        expect(within(panel).getByText(/things today/)).toHaveTextContent('10 things today');
+        expect(within(panel).getByText('10 items')).toBeInTheDocument();
     });
 
     it('a member posted here wears the insignia beside their rank', async () => {
@@ -447,7 +455,7 @@ describe('2b — Units', () => {
         fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Move Ana Okonkwo' }));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move 1' })); });
         await waitFor(() => expect(rpcCalls('admin:bulk_assign_unit')).toEqual([{ targetUserIds: [109], unitId: 2 }]));
-        expect(await screen.findByText(/1 member is now posted to Rescue 3/)).toBeInTheDocument();
+        expect(await screen.findByText(/1 member is posted to Rescue 3/)).toBeInTheDocument();
     });
 
     it('Edit details sends only what changed; New unit lands last under the chosen parent', async () => {
@@ -481,24 +489,24 @@ describe('A units or ranks block the structure read could not read is never "non
     it('units unread: the page says it could not load them, with Try again, and never "No units yet"; read empty: it says that', async () => {
         setReads({ structure: () => canvasStructure({ units: { state: 'unavailable' } as never }) });
         const { unmount } = render(<Console page="structure.units" />);
-        expect(await screen.findByText(/Couldn.t read this./)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load this/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-        expect(screen.queryByText(/No units yet/)).toBeNull();
+        expect(screen.queryByText(/No units/)).toBeNull();
         unmount();
         setReads({ structure: () => canvasStructure({ units: { state: 'ok', data: [] } }) });
         render(<Console page="structure.units" />);
-        expect((await screen.findAllByText(/No units yet/)).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText(/No units/)).length).toBeGreaterThan(0);
     });
 
     it('ranks unread: the page says it could not load them, with Try again, and never "No ranks yet"; read empty: it says that', async () => {
         setReads({ structure: () => canvasStructure({ ranks: { state: 'unavailable' } as never }) });
         const { unmount } = render(<Console page="structure.ranks" />);
-        expect(await screen.findByText(/Couldn.t read this./)).toBeInTheDocument();
-        expect(screen.queryByText(/No ranks yet/)).toBeNull();
+        expect(await screen.findByText(/Couldn.t load this/)).toBeInTheDocument();
+        expect(screen.queryByText(/No ranks/)).toBeNull();
         unmount();
         setReads({ structure: () => canvasStructure({ ranks: { state: 'ok', data: [] } }) });
         render(<Console page="structure.ranks" />);
-        expect(await screen.findByText(/No ranks yet/)).toBeInTheDocument();
+        expect(await screen.findByText(/No ranks/)).toBeInTheDocument();
     });
 });
 
@@ -512,22 +520,22 @@ describe('2c — Ranks', () => {
         expect(screen.queryByText(/^Gates$/i)).toBeNull();
         expect(within(ladder()).getByText('LT')).toBeInTheDocument();
         expect(within(rail()).getByText('4th of 9')).toBeInTheDocument();
-        expect(rail()).toHaveTextContent('Corpsman · from the order');
+        expect(rail()).toHaveTextContent('Corpsman · by position');
     });
 
     it('Move down in the rail, ⌥↓ on the row and a drag onto the next row\'s lower half send the same whole ladder', async () => {
         render(<Console page="structure.ranks" item="4" />);
         await waitFor(() => expect(within(rail()).getByRole('heading', { name: 'Lieutenant' })).toBeInTheDocument());
-        const expected = { ids: [1, 2, 3, 5, 4, 6, 7, 8, 9] };
+        const expected = { ids: [1, 2, 3, 5, 4, 6, 7, 8, 9], baseIds: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
         await act(async () => { fireEvent.click(within(rail()).getByRole('button', { name: 'Move down' })); });
         await waitFor(() => expect(rpcCalls('admin:reorder_ranks')).toHaveLength(1));
         expect(rpcCalls('admin:reorder_ranks')[0]).toEqual(expected);
-        await flush();
+        await settled();
 
         await act(async () => { fireEvent.keyDown(ladderRow('Lieutenant'), { key: 'ArrowDown', altKey: true }); });
         await waitFor(() => expect(rpcCalls('admin:reorder_ranks')).toHaveLength(2));
         expect(rpcCalls('admin:reorder_ranks')[1]).toEqual(expected);
-        await flush();
+        await settled();
 
         const handle = within(ladderRow('Lieutenant')).getByTestId('rank-drag-handle');
         const target = ladderRow('Corpsman');
@@ -539,6 +547,29 @@ describe('2c — Ranks', () => {
         expect(rpcCalls('admin:reorder_ranks')[2]).toEqual(expected);
     });
 
+    it('a press the moment the ladder shows is sent: the queue holds the list as soon as it is drawn', async () => {
+        // As a browser draws it, outside `act`: what React runs after the paint has not run when the press comes.
+        const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        const was = env.IS_REACT_ACT_ENVIRONMENT;
+        env.IS_REACT_ACT_ENVIRONMENT = false;
+        let pressed = false;
+        const watch = new MutationObserver(() => {
+            const button = pressed ? null : Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Move down');
+            if (button) { pressed = true; button.click(); }
+        });
+        watch.observe(document.body, { childList: true, subtree: true });
+        try {
+            render(<Console page="structure.ranks" item="4" />);
+            await waitFor(() => expect(pressed).toBe(true));
+            await waitFor(() => expect(rpcCalls('admin:reorder_ranks')).toEqual([{ ids: [1, 2, 3, 5, 4, 6, 7, 8, 9], baseIds: [1, 2, 3, 4, 5, 6, 7, 8, 9] }]));
+            await settled();
+            expect(structureSaves.get().refusals).toEqual([]);
+        } finally {
+            watch.disconnect();
+            env.IS_REACT_ACT_ENVIRONMENT = was;
+        }
+    });
+
     it('a 409 STALE_LIST reads the ladder again and says so', async () => {
         h.rpc.mockImplementation(async (action: string) => {
             if (action === 'admin:reorder_ranks') throw refusal('The order changed while you were moving it. Reload and try again.', 'STALE_LIST');
@@ -548,7 +579,7 @@ describe('2c — Ranks', () => {
         await waitFor(() => expect(within(rail()).getByRole('heading', { name: 'Lieutenant' })).toBeInTheDocument());
         const before = h.readLog.filter((q) => q === 'structure').length;
         await act(async () => { fireEvent.click(within(rail()).getByRole('button', { name: 'Move up' })); });
-        expect(await screen.findByText(/so the ladder was read again/)).toBeInTheDocument();
+        expect(await screen.findByText(/The order was changed by someone else and has been reloaded/)).toBeInTheDocument();
         expect(h.readLog.filter((q) => q === 'structure').length).toBeGreaterThan(before);
     });
 
@@ -718,8 +749,8 @@ describe('2d — Positions', () => {
         });
         const card = await screen.findByTestId('position-consequence');
         expect(within(card).getByText('Raising the minimum rank')).toBeInTheDocument();
-        expect(within(card).getByTestId('consequence-below')).toHaveTextContent('Lieutenant → Captain leaves 4 of 6 holders below the bar. They keep the position.');
-        expect(within(card).getByTestId('consequence-meeting')).toHaveTextContent('People Ops would rank 6 members as meeting it, 14 below.');
+        expect(within(card).getByTestId('consequence-below')).toHaveTextContent('Lieutenant → Captain leaves 4 of 6 holders below requirements. They keep the position.');
+        expect(within(card).getByTestId('consequence-meeting')).toHaveTextContent('People Ops would rate 6 members as qualified, 14 below.');
         const named = within(card).getByTestId('consequence-named');
         expect(named).toHaveTextContent('Mira Kovač');
         expect(named).toHaveTextContent('S. Rahal');
@@ -734,7 +765,7 @@ describe('2d — Positions', () => {
         render(<Console page="structure.positions" item="11" />);
         await screen.findByTestId('position-editor');
         await chooseMinRank(3);
-        expect(await screen.findByTestId('consequence-meeting')).toHaveTextContent('6 members would meet it, 14 fewer than today.');
+        expect(await screen.findByTestId('consequence-meeting')).toHaveTextContent('6 members would qualify, 14 fewer than now.');
         expect(screen.getByTestId('consequence-meeting').textContent).not.toContain('People Ops');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save position' })); });
         await waitFor(() => expect(rpcCalls('admin:update_position')).toEqual([{ positionId: 11, minRankId: 3 }]));
@@ -755,7 +786,7 @@ describe('2d — Positions', () => {
         expect(rpcCalls('admin:update_position')[0]).toEqual({
             positionId: 11, requirements: [], baseRequirements: [{ kind: 'certification', certificationId: 1 }],
         });
-        expect(await screen.findByText(/The requirements changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await screen.findByText(/The requirements were changed by someone else and have been reloaded/)).toBeInTheDocument();
         expect(h.readLog.filter((q) => q === 'structure').length).toBeGreaterThan(before);
     });
 
@@ -772,18 +803,18 @@ describe('2d — Positions', () => {
         await screen.findByTestId('position-editor');
         await chooseMinRank(3);
         const card = await screen.findByTestId('position-consequence');
-        await waitFor(() => expect(card).toHaveTextContent('Couldn’t work out who this affects.'));
+        await waitFor(() => expect(card).toHaveTextContent('Couldn’t load the impact.'));
         expect(card.textContent).not.toMatch(/\b0 of\b|0 members/);
         fail = false;
         await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Try again' })); });
         await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
-        expect(await screen.findByTestId('consequence-below')).toHaveTextContent('leaves 4 of 6 holders below the bar');
+        expect(await screen.findByTestId('consequence-below')).toHaveTextContent('Lieutenant → Captain leaves 4 of 6 holders below requirements. They keep the position.');
     });
 
     it('a held position\'s delete is stated with the way out; a free one deletes, and a refusal is said in words', async () => {
         render(<Console page="structure.positions" item="11" />);
         const del = await screen.findByTestId('position-delete');
-        expect(del).toHaveTextContent('Delete is blocked: 6 members hold Flight Medic and an open listing in Openings names it. Move them, and close the listing, first.');
+        expect(del).toHaveTextContent('Delete is blocked: 6 members hold Flight Medic and an open listing in Openings names it. Move holders and close the listing first.');
         expect(within(del).queryByRole('button', { name: 'Delete position' })).toBeNull();
         cleanup();
         h.rpc.mockImplementation(async (action: string) => {
@@ -847,10 +878,10 @@ describe('7a — WANT, Vacancies and Advertise on the Positions table', () => {
         fireEvent.change(want, { target: { value: '0' } });
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Save position' })); });
         expect(rpcCalls('admin:update_position')).toEqual([]);
-        expect(within(form).getAllByText(/Want is a whole number from 1 to 999/).length).toBeGreaterThan(0);
+        expect(within(form).getAllByText(/Want: 1 to 999/).length).toBeGreaterThan(0);
         fireEvent.change(want, { target: { value: '' } });
         fireEvent.change(within(form).getByLabelText('Advertise its vacancies'), { target: { value: 'external' } });
-        expect(within(form).getByTestId('position-vacancy')).toHaveTextContent('no cap set');
+        expect(within(form).getByTestId('position-vacancy')).toHaveTextContent('no cap');
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Save position' })); });
         await waitFor(() => expect(rpcCalls('admin:update_position')).toEqual([{ positionId: 11, want: null, advertise: 'external' }]));
     });
@@ -864,8 +895,8 @@ describe('2e — Classification & vetting', () => {
     it('levels with holders and live reports as the server sends them; an unnamed level shows how it reads', async () => {
         render(<Console page="structure.classification" />);
         await waitFor(() => expect(within(level(3)).getByTestId('level-counts')).toHaveTextContent('31 · 84'));
-        expect(screen.getByText('holders · live reports')).toBeInTheDocument();
-        expect(within(level(5)).getByPlaceholderText('Shows as “Level 5”')).toBeInTheDocument();
+        expect(screen.getByText('holders · reports')).toBeInTheDocument();
+        expect(within(level(5)).getByPlaceholderText('Shown as “Level 5”')).toBeInTheDocument();
         expect(screen.queryByText(/12 months|lapse|review date/i)).toBeNull();
     });
 
@@ -882,7 +913,7 @@ describe('2e — Classification & vetting', () => {
         await waitFor(() => expect(within(level(3)).getByTestId('level-counts')).toHaveTextContent('31'));
         expect(within(level(3)).getByTestId('level-counts').textContent).toBe('31');
         expect(screen.getByText('holders')).toBeInTheDocument();
-        expect(screen.queryByText('holders · live reports')).toBeNull();
+        expect(screen.queryByText('holders · reports')).toBeNull();
     });
 
     it('a rename saves on leaving the field, with the level\'s own description', async () => {
@@ -1055,7 +1086,7 @@ describe('Another admin\'s change stands, and the figures follow the roster', ()
         await waitFor(() => expect(rpcCalls('admin:update_position')).toHaveLength(1));
         // The base is the list as it stood when it was changed HERE — never the newer one, which would let the save win.
         expect(rpcCalls('admin:update_position')[0]).toEqual({ positionId: 11, requirements: [], baseRequirements: [{ kind: 'certification', certificationId: 1 }] });
-        expect(await screen.findByText(/The requirements changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await screen.findByText(/The requirements were changed by someone else and have been reloaded/)).toBeInTheDocument();
         // Read again: the editor shows the list as it is now, both requirements.
         await waitFor(() => expect(within(editor()).getByRole('button', { name: 'Remove Atmospheric' })).toBeInTheDocument());
         expect(within(editor()).getByRole('button', { name: 'Remove Advanced Trauma' })).toBeInTheDocument();
@@ -1071,7 +1102,7 @@ describe('Another admin\'s change stands, and the figures follow the roster', ()
         setReads({ 'structure&reads=rank:9': () => new Promise(() => undefined) });
         render(<Console page="structure.ranks" item="9" />);
         await waitFor(() => expect(within(rail()).getByRole('heading', { name: 'Honorary' })).toBeInTheDocument());
-        expect(await within(rail()).findByRole('status', { name: 'Checking what holds it' })).toBeInTheDocument();
+        expect(await within(rail()).findByRole('status', { name: 'Checking usage' })).toBeInTheDocument();
         expect(rail().textContent).not.toMatch(/nothing names it/);
         expect(screen.queryByTestId('rank-delete')).toBeNull();
     });
@@ -1080,10 +1111,10 @@ describe('Another admin\'s change stands, and the figures follow the roster', ()
         setReads({ 'structure&reads=rank:9': () => { throw new Error('down'); } });
         render(<Console page="structure.ranks" item="9" />);
         await waitFor(() => expect(within(rail()).getByRole('heading', { name: 'Honorary' })).toBeInTheDocument());
-        await waitFor(() => expect(within(rail()).getAllByText(/Couldn.t read this./).length).toBeGreaterThan(0));
+        await waitFor(() => expect(within(rail()).getAllByText(/Couldn.t load this/).length).toBeGreaterThan(0));
         const del = screen.getByTestId('rank-delete');
         expect(del.textContent).not.toMatch(/nothing names it/);
-        expect(del).toHaveTextContent(/couldn.t be read/);
+        expect(del).toHaveTextContent(/Couldn.t check usage/);
         // The delete is still offered: the server checks again and says what holds it.
         expect(within(del).getByRole('button', { name: 'Delete Honorary' })).toBeInTheDocument();
     });
@@ -1145,7 +1176,7 @@ describe('the phone sheets ask before an edit in them is dropped', () => {
             h.confirm.mockResolvedValueOnce(false);
             await cancelOn(dialog);
             expect(h.confirm).toHaveBeenCalledTimes(1);
-            expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+            expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
             expect(dialog).toBeInTheDocument();
             expect(name).toHaveValue('Changed');
         } finally {
@@ -1204,14 +1235,14 @@ describe('2c — Ranks polish', () => {
     it('an address naming a rank that is gone says so above the ladder; an empty ladder carries no Advises note', async () => {
         const { unmount } = render(<Console page="structure.ranks" item="999" />);
         const gone = await screen.findByTestId('rank-missing');
-        expect(gone).toHaveTextContent('That rank isn’t on the ladder any more.');
+        expect(gone).toHaveTextContent('Rank not found');
         expect(gone.compareDocumentPosition(ladder()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(screen.getByText(/“Advises” counts the positions/)).toBeInTheDocument();
+        expect(screen.getByText(/“Advises”: positions with this minimum rank/)).toBeInTheDocument();
         unmount();
         setReads({ structure: () => canvasStructure({ ranks: { state: 'ok', data: [] } }) });
         render(<Console page="structure.ranks" />);
-        expect(await screen.findByText(/No ranks yet/)).toBeInTheDocument();
-        expect(screen.queryByText(/“Advises” counts the positions/)).toBeNull();
+        expect(await screen.findByText(/No ranks/)).toBeInTheDocument();
+        expect(screen.queryByText(/“Advises”: positions with this minimum rank/)).toBeNull();
     });
 });
 

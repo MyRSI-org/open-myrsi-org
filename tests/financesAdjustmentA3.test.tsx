@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Record an adjustment', () => {
+describe('Record adjustment', () => {
     it('an answer that it was already recorded closes the dialog as done and names the entry: no second entry, no error tone', async () => {
         h.rpc.mockImplementation(async () => recorded(2_500));
         render(<Host />);
@@ -99,7 +99,7 @@ describe('Record an adjustment', () => {
             expect(banner).toHaveAttribute('data-failure', 'lost');
             expect(banner).toHaveTextContent('Not confirmed');
             expect(banner).toHaveTextContent(ADJUSTMENT_UNREAD);
-            expect(banner).not.toHaveTextContent('Not recorded');
+            expect(banner).not.toHaveTextContent('Adjustment not recorded');
             expect(banner).not.toHaveTextContent(/Failed|gateway|ref:/);
         }
         await press('adjust-submit');
@@ -116,8 +116,8 @@ describe('Record an adjustment', () => {
         expect(ids()[4]).toMatch(/^[0-9a-f-]{36}$/);
     });
 
-    it('a refusal is said as one: a request id already on another entry is Already sent, the rest Not recorded', async () => {
-        h.rpc.mockImplementationOnce(async () => { throw status('This adjustment was already sent. Look at the ledger before recording another. (ref: 1)', 409, { code: 'ADJUSTMENT_DONE' }); });
+    it('a refusal is said as one: a request id already on another entry is Already sent, the rest Adjustment not recorded', async () => {
+        h.rpc.mockImplementationOnce(async () => { throw status('This adjustment was already sent. Check the ledger before recording another. (ref: 1)', 409, { code: 'ADJUSTMENT_DONE' }); });
         h.rpc.mockImplementationOnce(async () => { throw status('That account is archived. Restore it first.', 409, { code: 'ACCOUNT_ARCHIVED' }); });
         render(<Host />);
         await openAdjust();
@@ -125,12 +125,12 @@ describe('Record an adjustment', () => {
         let banner = await screen.findByTestId('adjust-failure');
         expect(banner).toHaveAttribute('data-failure', 'sent');
         expect(banner).toHaveTextContent('Already sent');
-        expect(banner).toHaveTextContent('This adjustment was already sent. Look at the ledger before recording another.');
+        expect(banner).toHaveTextContent('This adjustment was already sent. Check the ledger before recording another.');
         expect(banner).not.toHaveTextContent('ref:');
         await press('adjust-submit');
         await waitFor(() => expect(screen.getByTestId('adjust-failure')).toHaveAttribute('data-failure', 'refused'));
         banner = screen.getByTestId('adjust-failure');
-        expect(banner).toHaveTextContent('Not recorded');
+        expect(banner).toHaveTextContent('Adjustment not recorded');
         expect(banner).toHaveTextContent('That account is archived. Restore it first.');
         expect(h.toast).not.toHaveBeenCalled();
         expect(screen.getByTestId('adjust-dialog')).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('Record an adjustment', () => {
     });
 });
 
-describe('Write it off', () => {
+describe('Write off', () => {
     it('a lost answer keeps it open with look-first words and the same request id; already recorded closes it, naming the entry', async () => {
         h.rpc.mockImplementationOnce(async () => { throw status('Gateway timeout', 504); });
         h.rpc.mockImplementationOnce(async () => ({ ...recorded(1_200), accountId: 5 }));
@@ -160,7 +160,7 @@ describe('Write it off', () => {
         expect(banner).toHaveAttribute('data-failure', 'lost');
         expect(banner).toHaveTextContent('Not confirmed');
         expect(banner).toHaveTextContent(ADJUSTMENT_UNREAD);
-        expect(banner).not.toHaveTextContent('Not written off');
+        expect(banner).not.toHaveTextContent('Write-off failed');
         await press('write-off-submit');
         await waitFor(() => expect(screen.queryByTestId('write-off-dialog')).toBeNull());
         expect(h.toast).toHaveBeenCalledTimes(1);
@@ -171,7 +171,7 @@ describe('Write it off', () => {
         ]);
     });
 
-    it('a write-off the server refuses in words says Not written off, in its words', async () => {
+    it('a write-off the server refuses in words says Write-off failed, in its words', async () => {
         h.rpc.mockImplementation(async () => { throw status('That account no longer holds money. (ref: 4)', 409, { code: 'X' }); });
         render(<Host writeOff={OVERDRAWN} />);
         fireEvent.click(screen.getByRole('button', { name: 'Open' }));
@@ -180,7 +180,7 @@ describe('Write it off', () => {
         await press('write-off-submit');
         const banner = await screen.findByTestId('adjust-failure');
         expect(banner).toHaveAttribute('data-failure', 'refused');
-        expect(banner).toHaveTextContent('Not written off');
+        expect(banner).toHaveTextContent('Write-off failed');
         expect(banner).toHaveTextContent('That account no longer holds money.');
         expect(banner).not.toHaveTextContent('ref:');
     });

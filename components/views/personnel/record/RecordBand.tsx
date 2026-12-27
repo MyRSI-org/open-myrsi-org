@@ -22,8 +22,8 @@ interface BandCell {
     note?: string;
 }
 
-const NONE_YET = 'None yet';
-const COULD_NOT_LOAD = "Couldn't read";
+const NONE_YET = 'None';
+const COULD_NOT_LOAD = "Couldn't load";
 
 const countCell = (key: string, label: string, read: RecordRead<number>): BandCell => {
     if (read.state === 'unavailable') return { key, label, value: null, sub: COULD_NOT_LOAD, failed: true };
@@ -35,7 +35,7 @@ const countCell = (key: string, label: string, read: RecordRead<number>): BandCe
 const WIDE_COLS: Readonly<Record<number, string>> = { 1: '', 2: '@xl/record:grid-cols-2', 3: '@xl/record:grid-cols-3' };
 
 const reputationCell = (value: number | null): BandCell => {
-    const cell: BandCell = { key: 'reputation', label: 'Member reputation', value: null, sub: null, note: 'Only you see this' };
+    const cell: BandCell = { key: 'reputation', label: 'Member reputation', value: null, sub: null, note: 'Visible only to you' };
     if (value === null) return { ...cell, sub: 'Unavailable', failed: true };
     return value > 0 ? { ...cell, value: value.toLocaleString('en-GB') } : { ...cell, sub: NONE_YET };
 };

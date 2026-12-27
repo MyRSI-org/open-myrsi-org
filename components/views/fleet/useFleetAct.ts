@@ -14,8 +14,8 @@ export function berthWarningWords(warnings: readonly BerthWarning[] | undefined)
     const lines = warnings.map((w) => (w.kind === 'over_capacity'
         ? `${w.berthName} is over capacity.`
         : w.kind === 'over_size'
-            ? `${w.berthName} takes smaller hulls.`
-            : `The catalogue has no size for this model, so the fit at ${w.berthName} is not checked.`));
+            ? `Too large for ${w.berthName}.`
+            : `Unknown size: fit at ${w.berthName} not checked.`));
     return lines.join(' ');
 }
 
@@ -35,8 +35,8 @@ export function useFleetAct(refused?: (words: string) => void) {
             return res;
         } catch (err) {
             const words = err instanceof Error && err.message ? err.message : undefined;
-            if (refused) refused(words ?? 'That did not go through.');
-            else addToast('That did not go through', null, '', { variant: 'error', description: words });
+            if (refused) refused(words ?? 'Action failed.');
+            else addToast('Action failed', null, '', { variant: 'error', description: words });
             return null;
         } finally {
             setBusy(null);

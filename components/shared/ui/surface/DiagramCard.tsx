@@ -102,7 +102,7 @@ export function DiagramNewCard({ onClick, 'data-testid': testId }: { onClick: ()
             className="flex min-h-[150px] flex-col items-center justify-center gap-1.5 rounded-[11px] border border-dashed border-line-strong bg-transparent p-4 text-center transition-colors duration-150 hover:border-accent-line hover:bg-ghost outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line">
             <i className="fa-solid fa-plus text-[13px] text-accent" aria-hidden="true" />
             <span className="text-[12px] font-semibold leading-[1.3] text-ink-2">New diagram</span>
-            <span className="text-[10px] leading-[1.4] text-mute">{"Blank, from a template, or from an operation's ORBAT"}</span>
+            <span className="text-[10px] leading-[1.4] text-mute">{'Blank, template or operation ORBAT'}</span>
         </button>
     );
 }

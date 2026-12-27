@@ -107,9 +107,9 @@ const CASES: ReadonlyArray<Case> = [
     ['AwardCommendationModal', 'Award Rescue Star', (close) => <AwardCommendationModal isOpen onClose={close} commendation={{ id: 6, name: 'Rescue Star' } as never} />,
         async (d) => { fireEvent.click(within(d).getByRole('checkbox', { name: 'Award to Ann Vale' })); typeInto(d, /Citation/, 'For Yela.'); await press(d, 'Award selected'); }],
     ['AwardSingleCertificationModal', 'Award certification', (close) => <AwardSingleCertificationModal isOpen onClose={close} user={user} />,
-        async (d) => { fireEvent.change(within(d).getByRole('combobox', { name: /Select certification/ }), { target: { value: '5' } }); await press(d, 'Award'); }],
+        async (d) => { fireEvent.change(within(d).getByRole('combobox', { name: /^Certification/ }), { target: { value: '5' } }); await press(d, 'Award'); }],
     ['AwardSingleCommendationModal', 'Award commendation', (close) => <AwardSingleCommendationModal isOpen onClose={close} user={user} />,
-        async (d) => { fireEvent.change(within(d).getByRole('combobox', { name: /Select commendation/ }), { target: { value: '6' } }); typeInto(d, /Citation/, 'For Yela.'); await press(d, 'Award'); }],
+        async (d) => { fireEvent.change(within(d).getByRole('combobox', { name: /^Commendation/ }), { target: { value: '6' } }); typeInto(d, /Citation/, 'For Yela.'); await press(d, 'Award'); }],
     ['ManageSpecializationsModal', 'My specialisations', (close) => <ManageSpecializationsModal isOpen onClose={close} />,
         async (d) => { await press(d, 'Save'); }],
     ['SpecializationModal', 'Edit tag', (close) => <SpecializationModal isOpen onClose={close} tag={{ id: 3, name: 'Medic' } as never} />,
@@ -120,8 +120,8 @@ const CASES: ReadonlyArray<Case> = [
         async (d) => { typeInto(d, /Commendation name/, 'Iron Star'); await submitForm(d); }],
     ['UnitModal', 'Create unit', (close) => <UnitModal isOpen onClose={close} />,
         async (d) => { typeInto(d, /Unit name/, 'Alpha'); await submitForm(d); }],
-    ['CreateAdHocRequestModal', 'Log an ad hoc request', (close) => <CreateAdHocRequestModal isOpen onClose={close} />,
-        async (d) => { typeInto(d, /Primary client handle/, 'Ann_Vale'); fireEvent.change(within(d).getByLabelText(/^Location/), { target: { value: 'Yela' } }); typeInto(d, /Description/, 'Pinned at Yela'); await submitForm(d); }],
+    ['CreateAdHocRequestModal', 'Log ad-hoc request', (close) => <CreateAdHocRequestModal isOpen onClose={close} />,
+        async (d) => { typeInto(d, /Client handle/, 'Ann_Vale'); fireEvent.change(within(d).getByLabelText(/^Location/), { target: { value: 'Yela' } }); typeInto(d, /Description/, 'Pinned at Yela'); await submitForm(d); }],
     ['ReturnIssuanceModal', 'Return issuance', (close) => <ReturnIssuanceModal issuance={issuance(1, 2, 'Helmet')} onClose={close} onSubmitted={noop} />,
         async (d) => { await submitForm(d); }],
     ['WriteOffIssuanceModal', 'Write off issuance', (close) => <WriteOffIssuanceModal issuance={issuance(1, 2, 'Helmet')} onClose={close} onSubmitted={noop} />,
@@ -139,7 +139,7 @@ const CASES: ReadonlyArray<Case> = [
             await press(d, 'Transfer');
         }],
     // Lane 7: the dialog only adds a commodity (one that exists is edited in its row, its Archive asked there).
-    ['WhCatalogEditDialog (create)', 'Add a commodity to the catalogue', (close) => <WhCatalogEditDialog isOpen target="new" onClose={close} onSubmitted={noop} />,
+    ['WhCatalogEditDialog (create)', 'Add commodity', (close) => <WhCatalogEditDialog isOpen target="new" onClose={close} onSubmitted={noop} />,
         async (d) => { typeInto(d, /Name/, 'Agricium'); await press(d, 'Create'); }],
 ];
 
@@ -193,14 +193,14 @@ describe('the ad hoc request: two handles in the primary field are refused besid
     it('says so under the field, sends nothing, and the words go when the field changes', async () => {
         const onClose = vi.fn();
         render(<CreateAdHocRequestModal isOpen onClose={onClose} />);
-        const dialog = screen.getByRole('dialog', { name: 'Log an ad hoc request' });
-        typeInto(dialog, /Primary client handle/, 'Ann, Bo');
+        const dialog = screen.getByRole('dialog', { name: 'Log ad-hoc request' });
+        typeInto(dialog, /Client handle/, 'Ann, Bo');
         fireEvent.change(within(dialog).getByLabelText(/^Location/), { target: { value: 'Yela' } });
         typeInto(dialog, /Description/, 'Pinned at Yela');
         await submitForm(dialog);
 
-        const field = within(dialog).getByRole('textbox', { name: /Primary client handle/ });
-        expect(within(dialog).getByRole('alert')).toHaveTextContent('One handle only. Add the others under Additional party members.');
+        const field = within(dialog).getByRole('textbox', { name: /Client handle/ });
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('One handle only. Add others as party members.');
         expect(field).toHaveAttribute('aria-invalid', 'true');
         expect(h.createAdHocRequest).not.toHaveBeenCalled();
         expect(h.addToast).not.toHaveBeenCalled();
@@ -278,7 +278,7 @@ describe('a dialog that stays mounted opens without the last open\'s refusal', (
 
 describe('a typed draft is not dropped by Esc or the backdrop without the question', () => {
     const DRAFTS: ReadonlyArray<[name: string, title: string, draw: (close: () => void) => ReactNode, type: (dialog: HTMLElement) => Promise<void> | void]> = [
-        ['CreateAdHocRequestModal', 'Log an ad hoc request', (close) => <CreateAdHocRequestModal isOpen onClose={close} />,
+        ['CreateAdHocRequestModal', 'Log ad-hoc request', (close) => <CreateAdHocRequestModal isOpen onClose={close} />,
             (d) => typeInto(d, /Description/, 'Pinned at Yela')],
         ['AddConductEntryModal', 'Add conduct entry', (close) => <AddConductEntryModal isOpen onClose={close} user={user} />,
             (d) => typeInto(d, /Reason or observation/, 'Left the convoy early')],
@@ -311,7 +311,7 @@ describe('a typed draft is not dropped by Esc or the backdrop without the questi
                 fireEvent.change(destination, { target: { value: '11' } });
                 fireEvent.change(within(d).getByRole('spinbutton', { name: /Quantity/ }), { target: { value: '1' } });
             }],
-        ['WhCatalogEditDialog', 'Add a commodity to the catalogue', (close) => <WhCatalogEditDialog isOpen target="new" onClose={close} onSubmitted={noop} />,
+        ['WhCatalogEditDialog', 'Add commodity', (close) => <WhCatalogEditDialog isOpen target="new" onClose={close} onSubmitted={noop} />,
             (d) => typeInto(d, /Description/, 'Refined at Lorville')],
     ];
 
@@ -331,7 +331,7 @@ describe('a typed draft is not dropped by Esc or the backdrop without the questi
         h.confirm.mockImplementationOnce(async () => false);
         await esc(dialog);
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
         expect(onClose).not.toHaveBeenCalled();
 
         await act(async () => { backdropClick(dialog); });

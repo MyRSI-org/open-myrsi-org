@@ -12,7 +12,7 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 //   - the in-hand fields saved on change on the version read; STALE in the server's words, then the latest shown;
 //   - Paid from a picker only on `can.setAccount` with the accounts (fleet staff while Finances is on); the close
 //     dialog's charge sentence; the account saved first, the close on the version it returned;
-//   - the charge's state in words; Send it again only on `can.sendCharge`;
+//   - the charge's state in words; Resend charge only on `can.sendCharge`;
 //   - Parts only with warehouse:request and Warehouse on, with the request's state;
 //   - a read that failed is Unavailable in words, never 0.
 // =============================================================================
@@ -166,7 +166,7 @@ describe('Maintenance › Repairs', () => {
         cleanup();
         h.subsets.fleet_maintenance = maintenance({ conditions: { status: 'unavailable' } });
         await show();
-        expect(screen.queryByText(/\bneeds? work\b|claims? open|Nothing needs work/)).toBeNull();
+        expect(screen.queryByText(/\bneeds? work\b|claims? open|No repairs needed/)).toBeNull();
     });
 
     it('open repairs oldest first, the jobs in hand under them in the same band (1k); the report in quotes after the op only where the read names it', async () => {
@@ -177,25 +177,25 @@ describe('Maintenance › Repairs', () => {
         expect(order).toEqual([`repair-${R.older}`, `repair-${R.newer}`, `repair-${second.id}`, `repair-${R.inHand}`]);
         expect(screen.queryByTestId('repairs-in_hand')).toBeNull();
         expect(screen.queryByText('In hand')).toBeNull();
-        expect(screen.getByTestId('repairs-in_hand-withheld')).toHaveTextContent('1 more repair is in hand on a hull you can’t open.');
+        expect(screen.getByTestId('repairs-in_hand-withheld')).toHaveTextContent('1 more on a hidden hull');
         cleanup();
-        // The in-hand block unread: said in words under the open cards, never "No repair is open".
+        // The in-hand block unread: said in words under the open cards, never "No open repairs".
         h.subsets.fleet_repairs = repairs({ open: { status: 'ok', withheld: 0, rows: [] }, inHand: { status: 'unavailable' } });
         await show();
-        expect(screen.getByText('Couldn\'t read the repairs in hand.')).toBeInTheDocument();
+        expect(screen.getByText('Couldn\'t load repairs in hand')).toBeInTheDocument();
         expect(screen.queryByTestId('repairs-open-none')).toBeNull();
         cleanup();
         h.subsets.fleet_repairs = repairs();
         await show();
         expect(within(card(R.older)).getByText('Raised 11 days ago')).toBeInTheDocument();
         const named = card(R.older).querySelector('[data-repair-report]')!;
-        expect(named.textContent).toBe('Reported after Op BLACK SAND: salvage arm jammed, power plant running hot. Nobody has picked the job up.');
+        expect(named.textContent).toBe('Reported after Op BLACK SAND: salvage arm jammed, power plant running hot. · Unassigned');
         expect(named.querySelector('q')).toHaveTextContent('salvage arm jammed, power plant running hot.');
         expect(named).toHaveAttribute('data-capture', 'classified');
         expect(card(R.newer).querySelector('[data-repair-report]')!.textContent).toMatch(/^Reported: /);
         expect(card(R.older).querySelector('[data-repair-stain]')).toHaveAttribute('data-repair-stain', '11');
-        expect(acts(R.older)).toEqual(['Take the job', 'Assign someone', 'Withdraw']);
-        expect(within(card(R.inHand)).getByText('D. Okonkwo has it')).toBeInTheDocument();
+        expect(acts(R.older)).toEqual(['Take job', 'Assign', 'Withdraw']);
+        expect(within(card(R.inHand)).getByText('Assigned to D. Okonkwo')).toBeInTheDocument();
         expect(within(card(R.older)).getByText('Aegis Vulture · Mira Sovik')).toBeInTheDocument();
         expect(within(card(R.inHand)).getByText('Aegis Vulture · org-owned')).toBeInTheDocument();
     });
@@ -206,7 +206,7 @@ describe('Maintenance › Repairs', () => {
             inHand: { status: 'ok', withheld: 0, rows: [inHand({ can: NONE })] },
         });
         await show();
-        expect(acts(R.older)).toEqual(['Assign someone']);
+        expect(acts(R.older)).toEqual(['Assign']);
         expect(acts(R.inHand)).toEqual([]);
         expect(card(R.inHand).querySelector('input, select, button[disabled]')).toBeNull();
         expect(within(card(R.inHand)).getByText('Shield generator')).toBeInTheDocument();
@@ -217,10 +217,10 @@ describe('Maintenance › Repairs', () => {
     it('a fleet:manage holder without fleet:manage_own sees only Assign and the account, whatever the flags say', async () => {
         h.perms = new Set(['fleet:view', 'fleet:manage', 'warehouse:request']);
         await show();
-        expect(acts(R.older)).toEqual(['Assign someone']);
-        expect(acts(R.inHand)).toEqual(['Assign someone']);
+        expect(acts(R.older)).toEqual(['Assign']);
+        expect(acts(R.inHand)).toEqual(['Assign']);
         expect(card(R.inHand).querySelector('input')).toBeNull();
-        expect(within(card(R.inHand)).queryByText('Ask Logistics for parts')).toBeNull();
+        expect(within(card(R.inHand)).queryByText('Request parts')).toBeNull();
         expect(screen.getByTestId(`repair-account-${R.inHand}`)).toBeInTheDocument();
     });
 
@@ -228,13 +228,13 @@ describe('Maintenance › Repairs', () => {
         await show();
         const cost = screen.getByTestId(`repair-cost-${R.inHand}`) as HTMLInputElement;
         expect(cost.value).toBe('240,000');
-        h.rpc.mockRejectedValueOnce(new Error('Someone changed this a moment ago. Here is the latest.'));
+        h.rpc.mockRejectedValueOnce(new Error('This was changed by someone else. Now showing the latest.'));
         h.subsets.fleet_repairs = repairs({ inHand: { status: 'ok', withheld: 0, rows: [inHand({ cost: 260_000, version: 4 })] } });
         fireEvent.change(cost, { target: { value: '250000' } });
         fireEvent.blur(cost);
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:update_repair', { repairId: R.inHand, cost: 250_000, expectedVersion: 3 });
-        expect(h.toast).toHaveBeenCalledWith('That did not go through', null, '', expect.objectContaining({ description: 'Someone changed this a moment ago. Here is the latest.' }));
+        expect(h.toast).toHaveBeenCalledWith('Action failed', null, '', expect.objectContaining({ description: 'This was changed by someone else. Now showing the latest.' }));
         expect((screen.getByTestId(`repair-cost-${R.inHand}`) as HTMLInputElement).value).toBe('260,000');
         // An unchanged field writes nothing; a malformed amount is refused before any write.
         h.rpc.mockClear();
@@ -255,26 +255,26 @@ describe('Maintenance › Repairs', () => {
         await show();
         expect(screen.queryByTestId(`repair-account-${R.inHand}`)).toBeNull();
         expect(card(R.inHand).querySelector('[data-repair-fact="account"]')).toHaveTextContent('Hangar fund');
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
         expect(screen.queryByTestId('close-account')).toBeNull();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Finances is switched off, so closing it sends no charge.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Finances is off, so nothing is charged.');
     });
 
     it('the close sentence says the switch the read sent, never one guessed from the fields: a finance:view closer while Finances is on', async () => {
         // A closer with finance:view who is not fleet staff: no accounts (not fleet staff), the account named (a money reader).
         h.subsets.fleet_repairs = repairs({ accounts: undefined, financesOn: true, inHand: { status: 'ok', withheld: 0, rows: [inHand({ can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 240,000 aUEC from Hangar fund. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('240,000 aUEC will be charged to Hangar fund, pending approval.');
         cleanup();
         // Fleet staff while Finances is on, the accounts list unread: the named account still charges, and is said so.
         h.subsets.fleet_repairs = repairs({ accounts: { status: 'unavailable' }, financesOn: true, inHand: { status: 'ok', withheld: 0, rows: [inHand({ can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 240,000 aUEC from Hangar fund. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('240,000 aUEC will be charged to Hangar fund, pending approval.');
         cleanup();
         // A switch that is not true or false or null: the read is refused whole, never drawn.
         h.subsets.fleet_repairs = repairs({ financesOn: 'yes' });
@@ -285,65 +285,65 @@ describe('Maintenance › Repairs', () => {
     it('the close sentence never states what this viewer could not tell: the switch unread, or a closer not shown the money', async () => {
         h.subsets.fleet_repairs = repairs({ accounts: { status: 'unavailable' }, financesOn: null, inHand: { status: 'ok', withheld: 0, rows: [inHand({ can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 240,000 aUEC from Hangar fund if Finances is on. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('If Finances is on, 240,000 aUEC is charged to Hangar fund, pending approval.');
         cleanup();
         // A closer who is not fleet staff: no accounts and no account in the read, Finances on.
         h.subsets.fleet_repairs = repairs({ accounts: undefined, inHand: { status: 'ok', withheld: 0, rows: [inHand({ account: undefined, can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing sends a charge only if an account is named and Finances is on.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Charged only if an account is set and Finances is on.');
         cleanup();
         // A closer who is not fleet staff, the named account archived since: told so and who can name another, never a proposal.
         h.subsets.fleet_repairs = repairs({ accounts: undefined, inHand: { status: 'ok', withheld: 0, rows: [inHand({ account: { id: 805, name: 'Old fund', archived: true }, can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Old fund is archived, so it can’t be charged. Fleet staff can name another one.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Old fund is archived and can’t be charged. Fleet staff can change it.');
         expect(screen.getByTestId('close-save')).toBeDisabled();
         cleanup();
         // A named account whose name could not be read: never "No account is named".
         h.subsets.fleet_repairs = repairs({ accounts: undefined, inHand: { status: 'ok', withheld: 0, rows: [inHand({ account: { id: 801, name: null }, can: { ...ALL, setAccount: false } })] } });
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing sends a charge only if an account is named and Finances is on.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Charged only if an account is set and Finances is on.');
     });
 
     it('the close dialog’s charge sentence; a changed account is saved first and the close carries the version it returned', async () => {
         await show();
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 240,000 aUEC from Hangar fund. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('240,000 aUEC will be charged to Hangar fund, pending approval.');
         fireEvent.change(screen.getByTestId('close-account'), { target: { value: '804' } });
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 240,000 aUEC from Ammo fund. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('240,000 aUEC will be charged to Ammo fund, pending approval.');
         fireEvent.change(screen.getByTestId('close-account'), { target: { value: '' } });
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('No account is named, so closing it sends no charge.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('No account set, so nothing is charged');
         fireEvent.change(screen.getByTestId('close-account'), { target: { value: '804' } });
         h.rpc.mockImplementation(async (action: string) => (action === 'fleet:set_repair_account' ? { version: 4, accountId: 804 } : { repairId: R.inHand, state: 'closed', version: 5, conditionSet: true, charge: { state: 'waiting', reason: null } }));
         await act(async () => { fireEvent.click(screen.getByTestId('close-save')); });
         await settle();
         expect(h.rpc.mock.calls.map((c) => c[0])).toEqual(['fleet:set_repair_account', 'fleet:close_repair']);
         expect(h.rpc.mock.calls[1][1]).toEqual({ repairId: R.inHand, expectedVersion: 4 });
-        expect(h.toast).toHaveBeenCalledWith('FREELANCER is repaired. The charge is waiting for Finance.', null, '', expect.anything());
+        expect(h.toast).toHaveBeenCalledWith('FREELANCER repaired. Charge pending approval.', null, '', expect.anything());
     });
 
-    it('the charge’s state in words; Send it again only where can.sendCharge says so', async () => {
+    it('the charge’s state in words; Resend charge only where can.sendCharge says so', async () => {
         await show();
         const mark = (id: string) => card(id).querySelector('[data-repair-mark]')?.textContent;
-        expect([R.waiting, R.rejected, R.unsent, R.unsendable, R.unknown].map(mark)).toEqual(['Waiting for Finance', 'Rejected', 'Charge not sent', 'Charge not sent', 'Charge unavailable']);
-        expect(acts(R.unsent)).toEqual(['Send it again']);
+        expect([R.waiting, R.rejected, R.unsent, R.unsendable, R.unknown].map(mark)).toEqual(['Pending approval', 'Rejected', 'Charge not sent', 'Charge not sent', 'Charge unavailable']);
+        expect(acts(R.unsent)).toEqual(['Resend charge']);
         for (const id of [R.waiting, R.rejected, R.unsendable, R.unknown]) expect(acts(id), id).toEqual([]);
-        await act(async () => { fireEvent.click(within(card(R.unsent)).getByText('Send it again')); });
+        await act(async () => { fireEvent.click(within(card(R.unsent)).getByText('Resend charge')); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:send_repair_charge', { repairId: R.unsent });
     });
 
     it('Parts: the request’s state; Ask Logistics only with warehouse:request and Warehouse on; Warehouse off hides the line', async () => {
         h.subsets.fleet_repairs = repairs({ inHand: { status: 'ok', withheld: 0, rows: [inHand({ parts: null })] } });
         await show();
-        expect(within(card(R.inHand)).getByText('Ask Logistics for parts')).toBeInTheDocument();
+        expect(within(card(R.inHand)).getByText('Request parts')).toBeInTheDocument();
         cleanup();
         h.perms.delete('warehouse:request');
         await show();
@@ -352,8 +352,8 @@ describe('Maintenance › Repairs', () => {
         h.perms.add('warehouse:request');
         h.subsets.fleet_repairs = repairs({ inHand: { status: 'ok', withheld: 0, rows: [inHand({ parts: { requestId: 'r1', status: 'pending' } })] } });
         await show();
-        expect(card(R.inHand).querySelector('[data-repair-fact="parts"]')).toHaveTextContent('Asked of Logistics');
-        expect(within(card(R.inHand)).queryByText('Ask Logistics for parts')).toBeNull();
+        expect(card(R.inHand).querySelector('[data-repair-fact="parts"]')).toHaveTextContent('Requested');
+        expect(within(card(R.inHand)).queryByText('Request parts')).toBeNull();
         cleanup();
         h.features = { fleet: { enabled: true } };
         await show();
@@ -364,25 +364,25 @@ describe('Maintenance › Repairs', () => {
         h.subsets.fleet_maintenance = 500;
         h.subsets.fleet_repairs = repairs({ open: { status: 'unavailable' } });
         await show();
-        expect(screen.getByText('Couldn\'t read the condition counts.')).toBeInTheDocument();
-        expect(screen.getByText('Couldn\'t read the open repairs.')).toBeInTheDocument();
+        expect(screen.getByText('Couldn\'t load condition counts')).toBeInTheDocument();
+        expect(screen.getByText('Couldn\'t load open repairs')).toBeInTheDocument();
         expect(screen.queryByTestId('repairs-conditions')).toBeNull();
-        expect(screen.queryByText('No repair is open.')).toBeNull();
-        expect(screen.queryByText(/need work|Nothing needs work/)).toBeNull();
+        expect(screen.queryByText('No open repairs')).toBeNull();
+        expect(screen.queryByText(/need work|No repairs needed/)).toBeNull();
         expect(screen.getByTestId('fleet-repairs').textContent).not.toMatch(/\b0\b/);
         cleanup();
         h.subsets.fleet_repairs = 500;
         await show();
-        expect(screen.getByText('Couldn\'t read the repairs.')).toBeInTheDocument();
+        expect(screen.getByText('Couldn\'t load repairs')).toBeInTheDocument();
         cleanup();
         h.subsets.fleet_maintenance = maintenance();
         const noneInHand = { status: 'ok', withheld: 0, rows: [] };
         h.subsets.fleet_repairs = repairs({ open: { status: 'ok', withheld: 2, rows: [] }, inHand: noneInHand });
         await show();
         expect(screen.queryByTestId('repairs-open-none')).toBeNull();
-        expect(screen.getByTestId('repairs-open-withheld')).toHaveTextContent('2 more repairs are open on hulls you can’t open.');
+        expect(screen.getByTestId('repairs-open-withheld')).toHaveTextContent('2 more on hidden hulls');
         cleanup();
-        // A job in hand is a live repair in the same band: no "No repair is open." beside it.
+        // A job in hand is a live repair in the same band: no "No open repairs." beside it.
         h.subsets.fleet_repairs = repairs({ open: { status: 'ok', withheld: 0, rows: [] } });
         await show();
         expect(screen.queryByTestId('repairs-open-none')).toBeNull();
@@ -390,7 +390,7 @@ describe('Maintenance › Repairs', () => {
         cleanup();
         h.subsets.fleet_repairs = repairs({ open: { status: 'ok', withheld: 0, rows: [] }, inHand: noneInHand });
         await show();
-        expect(screen.getByTestId('repairs-open-none')).toHaveTextContent('No repair is open.');
+        expect(screen.getByTestId('repairs-open-none')).toHaveTextContent('No open repairs');
     });
 });
 
@@ -405,11 +405,11 @@ describe('Maintenance › Repairs: the in-hand card’s own writes', () => {
             s.calls.push({ action, ...p });
             if (action === 'fleet:set_repair_account') { s.version += 1; land(); return { version: s.version, accountId: p.accountId }; }
             if (action === 'fleet:close_repair') {
-                if (p.expectedVersion !== s.version) throw new Error('Someone changed this a moment ago. Here is the latest.');
+                if (p.expectedVersion !== s.version) throw new Error('This was changed by someone else. Now showing the latest.');
                 return { repairId: R.inHand, state: 'closed', version: s.version + 1, conditionSet: true, charge: { state: 'waiting', reason: null } };
             }
             if (action !== 'fleet:update_repair') return {};
-            if (p.expectedVersion !== s.version) throw new Error('Someone changed this a moment ago. Here is the latest.');
+            if (p.expectedVersion !== s.version) throw new Error('This was changed by someone else. Now showing the latest.');
             for (const k of ['fault', 'estimate', 'cost'] as const) if (k in p) (s as Record<string, unknown>)[k] = p[k];
             s.version += 1;
             land();
@@ -448,7 +448,7 @@ describe('Maintenance › Repairs: the in-hand card’s own writes', () => {
         await settle();
         expect(versionsSent(s)).toEqual([3, 4]);
         expect([s.fault, s.estimate]).toEqual(['Shield generator, coolant leak', 210_000]);
-        expect(h.toast).not.toHaveBeenCalledWith('That did not go through', null, '', expect.anything());
+        expect(h.toast).not.toHaveBeenCalledWith('Action failed', null, '', expect.anything());
         // Paid from moves the version too: the field left right after it goes on the version it returned.
         s.calls.length = 0;
         fireEvent.change(screen.getByTestId(`repair-account-${R.inHand}`), { target: { value: '804' } });
@@ -465,13 +465,13 @@ describe('Maintenance › Repairs: the in-hand card’s own writes', () => {
         await show();
         fireEvent.change(field('cost'), { target: { value: '250000' } });
         fireEvent.blur(field('cost'));
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing proposes 250,000 aUEC from Hangar fund. Finance approves it.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('250,000 aUEC will be charged to Hangar fund, pending approval.');
         await act(async () => { fireEvent.click(screen.getByTestId('close-save')); });
         await settle();
         expect(versionsSent(s, 'fleet:close_repair')).toEqual([4]);
-        expect(h.toast).toHaveBeenCalledWith('FREELANCER is repaired. The charge is waiting for Finance.', null, '', expect.anything());
+        expect(h.toast).toHaveBeenCalledWith('FREELANCER repaired. Charge pending approval.', null, '', expect.anything());
     });
 
     it('someone else’s change of the field being typed in is shown and said, never kept silently or overwritten', async () => {
@@ -481,7 +481,7 @@ describe('Maintenance › Repairs: the in-hand card’s own writes', () => {
         await act(async () => { window.dispatchEvent(new Event('app:realtime:fleet-update')); });
         await settle();
         expect(field('estimate').value).toBe('230,000');
-        expect(within(card(R.inHand)).getByRole('alert')).toHaveTextContent('Someone changed this a moment ago. Here is the latest.');
+        expect(within(card(R.inHand)).getByRole('alert')).toHaveTextContent('This was changed by someone else. Now showing the latest.');
         // Another field of the job changed meanwhile: what is typed here stays.
         fireEvent.change(field('cost'), { target: { value: '250000' } });
         h.subsets.fleet_repairs = repairs({ inHand: { status: 'ok', withheld: 0, rows: [inHand({ estimate: 230_000, fault: 'Coolant', version: 5 })] } });
@@ -498,13 +498,13 @@ describe('Maintenance › Repairs: the in-hand card’s own writes', () => {
         expect(pick.selectedOptions[0]?.textContent).toBe('Old fund (archived)');
         expect(pick.selectedOptions[0]).toBeDisabled();
         expect([...pick.options].map((o) => o.textContent)).toEqual(['No account', 'Old fund (archived)', 'Ammo fund', 'Hangar fund']);
-        fireEvent.click(within(card(R.inHand)).getByText('Close the repair'));
+        fireEvent.click(within(card(R.inHand)).getByText('Close repair'));
         await settle();
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Old fund is archived, so it can’t be charged. Name another account, or No account.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Old fund is archived and can’t be charged. Select another account, or No account');
         expect((screen.getByTestId('close-account') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Old fund (archived)');
         expect(screen.getByTestId('close-save')).toBeDisabled();
         fireEvent.change(screen.getByTestId('close-account'), { target: { value: '' } });
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('No account is named, so closing it sends no charge.');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('No account set, so nothing is charged');
         expect(screen.getByTestId('close-save')).not.toBeDisabled();
     });
 });

@@ -13,9 +13,9 @@ export function rowMenu(hull: Pick<FleetHull, 'condition' | 'archived'>, can: Fl
     if (!can || hull.archived) return [];
     const out: MenuItem[] = [];
     if (can.reportOrMove) {
-        out.push({ key: 'condition', label: hull.condition === 'flyable' ? 'Report damage' : 'Set the condition' });
+        out.push({ key: 'condition', label: hull.condition === 'flyable' ? 'Report damage' : 'Set condition' });
         out.push({ key: 'berth', label: 'Move berth' });
     }
-    if (can.retire) out.push({ key: 'retire', label: 'Retire from the register', risk: true });
+    if (can.retire) out.push({ key: 'retire', label: 'Retire ship', risk: true });
     return out;
 }

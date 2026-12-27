@@ -30,7 +30,7 @@ import { flyName } from './readingModel';
  *   move a slot      a drag, the arrow keys, or the inspector's Move buttons       fleet:move_node on the cell SEEN
  *   change its group a drag into another group, or the inspector's Group and Move  fleet:move_node with elementId
  *   inspect          a click, or Enter (the inspector, a kit Popover)
- *   clear            Delete, or the inspector's Take the ship off / Remove the slot fleet:clear_node
+ *   clear            Delete, or the inspector's Remove ship / Remove slot fleet:clear_node
  *   move a group     the arrow keys on its head, or its inspector's Move buttons    fleet:update_element
  * An arrow or a Move button steps to the next cell that way where the slot fits in its group (past a neighbour). The
  * inspector's pickers only choose; a button commits (Move, Set, Place), so browsing one with the keys writes nothing.
@@ -142,7 +142,7 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
         if (to) void write('fleet:update_element', { elementId: e.id, col: to.col, row: to.row }, () => null);
     };
     const removeElement = async (e: DiagramElementView) => {
-        const yes = await confirm({ title: `Remove ${e.name}?`, message: 'Its slots stay where they are, in no group.', confirmText: 'Remove', variant: 'danger' });
+        const yes = await confirm({ title: `Remove ${e.name}?`, message: 'Its slots are kept, ungrouped.', confirmText: 'Remove', variant: 'danger' });
         if (!yes) return;
         setOpen(null);
         void write('fleet:remove_element', { elementId: e.id }, 'Group removed.');
@@ -194,8 +194,8 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
 
     const detach = async () => {
         if (!op) return;
-        const yes = await confirm({ title: `Take ${view.name} off ${op.name}?`, message: `${op.name} loses its ORBAT.`, confirmText: 'Take it off', variant: 'danger' });
-        if (yes) void write('fleet:attach_diagram', { diagramId: view.id, operationId: null }, 'Taken off the operation.');
+        const yes = await confirm({ title: `Detach ${view.name} from ${op.name}?`, message: `${op.name} loses its ORBAT.`, confirmText: 'Detach', variant: 'danger' });
+        if (yes) void write('fleet:attach_diagram', { diagramId: view.id, operationId: null }, 'Detached.');
     };
     const bookAll = async () => {
         const res = await write<unknown>('fleet:book_diagram', { diagramId: view.id }, (r) => {
@@ -212,7 +212,7 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
         return n && n.tile.kind === 'hull' ? hullName(n.tile) : 'A ship';
     };
 
-    if (!layout || !order) return <Unavailable what="what is on it" onRetry={onRetry} />;
+    if (!layout || !order) return <Unavailable what="this diagram" onRetry={onRetry} />;
 
     const onIt = new Set(layout.nodes.flatMap((n) => (n.tile.kind === 'hull' ? [n.tile.hull.id] : [])));
 
@@ -221,13 +221,13 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
         const groupPicker = n.tile.kind !== 'withheld' && layout.elements.length > 0 ? (
             <div className="flex items-center gap-2">
                 <Select aria-label="Group" value={group} onChange={choose('group')} data-testid="inspector-group" className="min-w-0 flex-1">
-                    <option value="">In no group</option>
+                    <option value="">Ungrouped</option>
                     {order.groups.map(({ element }) => <option key={element.id} value={element.id}>{element.name}</option>)}
                 </Select>
                 {group !== (n.elementId ?? '') && <ActionButton variant="ghost" size="sm" onClick={() => toGroup(n, group)} data-testid="inspector-group-move">Move</ActionButton>}
             </div>
         ) : null;
-        const remove = <ActionButton variant="ghost" size="sm" onClick={() => clearNode(n, true)} data-testid="inspector-remove">Remove the slot</ActionButton>;
+        const remove = <ActionButton variant="ghost" size="sm" onClick={() => clearNode(n, true)} data-testid="inspector-remove">Remove slot</ActionButton>;
         const said = note ? <p className="m-0 text-[12px] text-warn" role="status" data-inspector-note="">{note}</p> : null;
         if (n.tile.kind === 'withheld') {
             return <div className="flex w-60 flex-col gap-2 p-1" data-inspector="withheld"><p className="m-0 text-[13px] font-semibold text-accent">Kept private</p>{remove}</div>;
@@ -242,7 +242,7 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
                     <MoveButtons onStep={(k) => stepNode(n, k)} />
                     {groupPicker}
                     <div className="flex flex-wrap gap-2">
-                        <ActionButton variant="ghost" size="sm" onClick={() => clearNode(n, false)} data-testid="inspector-take-off">Take the ship off</ActionButton>
+                        <ActionButton variant="ghost" size="sm" onClick={() => clearNode(n, false)} data-testid="inspector-take-off">Remove ship</ActionButton>
                         {remove}
                     </div>
                     {said}
@@ -278,12 +278,12 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
                 {(wantSize !== t.wantSize || wantRole !== (t.wantCapability ?? '')) && (
                     <ActionButton variant="ghost" size="sm" className="self-start" onClick={() => setWant(wantSize, wantRole)} data-testid="inspector-want-set">Set</ActionButton>
                 )}
-                {!view.isTemplate && (hullsRead.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading the hulls" />
-                    : hulls === null ? <Unavailable what="the hulls" onRetry={hullsRead.reload} />
-                        : hulls.length === 0 ? <p className="m-0 text-[12px] text-mute" data-testid="inspector-no-hulls">No ship to put in it.</p> : (
+                {!view.isTemplate && (hullsRead.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading hulls" />
+                    : hulls === null ? <Unavailable what="hulls" onRetry={hullsRead.reload} />
+                        : hulls.length === 0 ? <p className="m-0 text-[12px] text-mute" data-testid="inspector-no-hulls">No available ships</p> : (
                             <div className="flex items-center gap-2">
-                                <Select aria-label="Put a ship in it" value={draft.place ?? ''} onChange={choose('place')} data-testid="inspector-place" className="min-w-0 flex-1">
-                                    <option value="">Put a ship in it</option>
+                                <Select aria-label="Assign ship" value={draft.place ?? ''} onChange={choose('place')} data-testid="inspector-place" className="min-w-0 flex-1">
+                                    <option value="">Assign ship</option>
                                     {hulls.map((h) => <option key={h.id} value={h.id}>{`${h.name?.trim() || h.ship?.name || 'A ship'} · ${h.size ? SIZE_WORDS[h.size] : ''}`}</option>)}
                                 </Select>
                                 {Number.isSafeInteger(placeId) && placeId > 0 && (
@@ -309,8 +309,8 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
         return (
             <div className="flex w-64 flex-col gap-2 p-1" data-inspector="element">
                 <p className="m-0 text-[13px] font-semibold text-accent" data-capture="classified">{e.name}</p>
-                {groupsRead.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading the command groups" />
-                    : rows === null ? <Unavailable what="the command groups" onRetry={groupsRead.reload} /> : (
+                {groupsRead.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading command groups" />
+                    : rows === null ? <Unavailable what="command groups" onRetry={groupsRead.reload} /> : (
                         <div className="flex items-center gap-2">
                             <Select aria-label="Command group" value={commandGroup} onChange={choose('commandGroup')} data-testid="inspector-command-group" className="min-w-0 flex-1">
                                 <option value="">No command group</option>
@@ -339,7 +339,7 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
         const face = n.tile.kind === 'hull'
             ? { kind: 'hull' as const, name: hullName(n.tile), model: hullModel(n.tile), rung: rungWord(n.tile), state: hullState(n.tile), crew: crewOf(n.tile) }
             : n.tile.kind === 'empty'
-                ? { kind: 'empty' as const, want: wantWords(n.tile.wantSize, n.tile.wantCapability), hint: manage && !view.isTemplate ? 'Put a ship in it' : undefined }
+                ? { kind: 'empty' as const, want: wantWords(n.tile.wantSize, n.tile.wantCapability), hint: manage && !view.isTemplate ? 'Assign ship' : undefined }
                 : { kind: 'withheld' as const };
         if (!manage) return <DiagramTile key={n.id} area={area} origin={origin} fly={flyName(n.id)} data-diagram-tile={n.id} {...face} />;
         const key = `n:${n.id}`;
@@ -378,8 +378,8 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
                     {editors.map((id) => <MemberChip key={id} userId={id} density="inline" />)}
                 </div>
             )}
-            {editors === 'failed' && <p className="m-0 text-[12px] text-mute" data-diagram-presence="failed">Couldn&apos;t check who else is editing.</p>}
-            {nothing ? <p className="text-[13px] text-mute" data-testid="diagram-empty">Nothing drawn yet.</p> : (
+            {editors === 'failed' && <p className="m-0 text-[12px] text-mute" data-diagram-presence="failed">Couldn&apos;t load other editors</p>}
+            {nothing ? <p className="text-[13px] text-mute" data-testid="diagram-empty">Empty diagram</p> : (
                 <div className="flex flex-col gap-2">
                     {/* 1m: the scale key at the wall's top right. */}
                     <DiagramScaleLegend className="self-end" />
@@ -392,17 +392,17 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
             )}
             {manage && (
                 <div className="flex flex-wrap items-center gap-2" data-diagram-acts="">
-                    {canAttach && <ActionButton variant="primary" size="sm" onClick={() => setDialog('attach')} data-testid="diagram-attach">Make this the op&apos;s ORBAT</ActionButton>}
-                    {canDetach && op && <ActionButton variant="ghost" size="sm" onClick={() => void detach()} data-testid="diagram-detach">{`Take it off ${op.name}`}</ActionButton>}
+                    {canAttach && <ActionButton variant="primary" size="sm" onClick={() => setDialog('attach')} data-testid="diagram-attach">Attach as ORBAT</ActionButton>}
+                    {canDetach && op && <ActionButton variant="ghost" size="sm" onClick={() => void detach()} data-testid="diagram-detach">{`Detach from ${op.name}`}</ActionButton>}
                     {canBook && <ActionButton variant="ghost" size="sm" loading={busy === 'fleet:book_diagram'} onClick={() => void bookAll()} data-testid="diagram-book-all">{bookAllLabel(ships)}</ActionButton>}
                     {!view.isTemplate && <ActionButton variant="ghost" size="sm" onClick={() => setDialog('template')} data-testid="diagram-save-template">Save as template</ActionButton>}
-                    <ActionButton variant="ghost" size="sm" onClick={() => setDialog('group')} data-testid="diagram-add-group">Add a group</ActionButton>
+                    <ActionButton variant="ghost" size="sm" onClick={() => setDialog('group')} data-testid="diagram-add-group">Add group</ActionButton>
                 </div>
             )}
             {booked && (
                 <section className="rounded-xl border border-line bg-panel px-4 py-3" aria-labelledby="diagram-book-head" data-book-results="">
                     <h3 id="diagram-book-head" className="m-0 text-[12.5px] font-semibold text-accent">Book all</h3>
-                    {booked.results.length === 0 && booked.withheld === 0 ? <p className="m-0 mt-2 text-[12.5px] text-mute">No ship to book.</p> : (
+                    {booked.results.length === 0 && booked.withheld === 0 ? <p className="m-0 mt-2 text-[12.5px] text-mute">No ships to book</p> : (
                         <ul className="m-0 mt-2 flex list-none flex-col gap-1 p-0">
                             {booked.results.map((r) => (
                                 <li key={r.nodeId} className="text-[12.5px]" data-book-result={r.outcome}>
@@ -412,7 +412,7 @@ export default function DiagramCanvas({ view, manage, has, meId, run, busy, onRe
                             ))}
                         </ul>
                     )}
-                    {booked.withheld > 0 && <p className="m-0 mt-2 text-[12.5px] text-mute" data-book-withheld="">{`${booked.withheld.toLocaleString('en-GB')} kept private ${booked.withheld === 1 ? 'was' : 'were'} not booked.`}</p>}
+                    {booked.withheld > 0 && <p className="m-0 mt-2 text-[12.5px] text-mute" data-book-withheld="">{`${booked.withheld.toLocaleString('en-GB')} private, not booked`}</p>}
                 </section>
             )}
             {dialog === 'attach' && <AttachDialog diagram={view} runsAll={runsAll} meId={meId} busy={busy !== null} onClose={() => setDialog(null)} run={run} />}

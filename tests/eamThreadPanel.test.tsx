@@ -45,7 +45,7 @@ describe('the thread panel', () => {
     it('a message past its 90 days (the one 404) says so in words, with nothing to try again', async () => {
         render(<EamThreadPanel eamId={uuid(9)} />);
         await flush();
-        expect(screen.getByTestId('eam-thread-gone')).toHaveTextContent('That message is no longer available. Emergency messages are kept for 90 days.');
+        expect(screen.getByTestId('eam-thread-gone')).toHaveTextContent('Message no longer available. Emergency messages are kept for 90 days.');
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
         expect(screen.queryAllByTestId('eam-thread-line')).toHaveLength(0);
     });
@@ -68,7 +68,7 @@ describe('the thread panel', () => {
         server.threadFailures = [500];
         render(<EamThreadPanel eamId={ID} />);
         await flush();
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load the thread.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load threadTry again");
         expect(screen.queryAllByTestId('eam-thread-line')).toHaveLength(0);
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await flush();

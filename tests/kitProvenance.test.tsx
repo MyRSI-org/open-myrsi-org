@@ -473,7 +473,7 @@ describe('<Provenance /> — cache', () => {
 
         const onSearchServer = vi.fn();
         rerender(<Provenance {...cache} onSearchServer={onSearchServer} />);
-        const link = screen.getByRole('button', { name: 'Search the server instead' });
+        const link = screen.getByRole('button', { name: 'Search all records' });
         expect(link.tagName).toBe('BUTTON');
         expect(link).toHaveAttribute('type', 'button');
         fireEvent.click(link);
@@ -530,7 +530,7 @@ describe('<Provenance /> — partial', () => {
         rerender(<Provenance {...partial} onNarrow={onNarrow} onSearchServer={onSearchServer} />);
         const buttons = screen.getAllByRole('button');
         expect(buttons).toHaveLength(1);
-        expect(buttons[0]).toHaveTextContent('Narrow the range');
+        expect(buttons[0]).toHaveTextContent('Narrow range');
         fireEvent.click(buttons[0]);
         expect(onNarrow).toHaveBeenCalledTimes(1);
         expect(onSearchServer).not.toHaveBeenCalled();
@@ -542,7 +542,7 @@ describe('<Provenance /> — partial', () => {
         expect(line).toHaveTextContent('Showing the first 5,000 items (ceiling 5,000).');
         expect(line).toHaveTextContent('Archive or narrow the armoury and re-export to see the rest.');
         expect(line).not.toHaveTextContent('Narrow the range to see the rest.');
-        expect(screen.getByRole('button', { name: 'Narrow the range' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Narrow range' })).toBeInTheDocument();
         expect(line).not.toHaveAttribute('remedy');
     });
 
@@ -576,7 +576,7 @@ describe('<ProvenanceEmpty /> — the honest empty', () => {
     it('offers the server search for a CACHE read with a handler, and calls it', () => {
         const onSearchServer = vi.fn();
         render(<ProvenanceEmpty {...cache} onSearchServer={onSearchServer} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Search the server instead' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Search all records' }));
         expect(onSearchServer).toHaveBeenCalledTimes(1);
     });
 

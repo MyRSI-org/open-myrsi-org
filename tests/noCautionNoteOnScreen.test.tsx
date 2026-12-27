@@ -114,10 +114,10 @@ describe('the surfaces rewrote say advisory, never caution note', () => {
         render(<HowItWorksNotes />);
         const text = words();
         expect(cautionNotes(text)).toBe(0);
-        expect(text).not.toMatch(/\bClaim\b/);
+        expect(text).not.toMatch(/\bClaim\b(?! a (seat|conversation)\b)/);
         expect(text).not.toMatch(/cross-referenc/i);
         expect(text).toMatch(/Hostile, Caution, Watch, Unknown, Clear or Trusted/);
-        expect(text).toMatch(/A rescinded advisory stays on the file as history/);
+        expect(text).toMatch(/Rescinded advisories stay on the file as history/);
     });
 
     it('the console purge and Search label the advisory as one', async () => {

@@ -134,10 +134,10 @@ describe('every entry opens a mounted body', () => {
         mount();
         await act(async () => undefined);
         expect(screen.getByTestId('body-listings')).toHaveAttribute('data-creating', 'no');
-        await click(screen.getByRole('button', { name: /List something/ }));
+        await click(screen.getByRole('button', { name: /New listing/ }));
         expect(screen.getByTestId('body-listings')).toHaveAttribute('data-creating', 'yes');
         await click(screen.getByRole('tab', { name: 'My contracts' }));
-        expect(screen.queryByRole('button', { name: /List something/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /New listing/ })).toBeNull();
         expect(bodies()).toEqual(['contracts']);
     });
 
@@ -145,7 +145,7 @@ describe('every entry opens a mounted body', () => {
         gate.perms = new Set(['marketplace:view']);
         mount();
         await act(async () => undefined);
-        expect(screen.queryByRole('button', { name: /List something/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /New listing/ })).toBeNull();
         expect(screen.getByTestId('body-listings')).toHaveAttribute('data-creating', 'no');
         expect(pageTabs()).toEqual(['Listings', 'Trading record']);
         await click(screen.getByText('open-contracts'));

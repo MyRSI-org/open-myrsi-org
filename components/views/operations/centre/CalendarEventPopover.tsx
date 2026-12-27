@@ -123,7 +123,7 @@ function EventPanel({ op, moves, canMove, onDone }: { op: HydratedOperation; mov
         e.preventDefault();
         const iso = wallTimeToIso(date, normalizeClock(time), tz);
         if (!iso) {
-            setWords('Give a date and a 24-hour time, like 20:00.');
+            setWords('Enter a date and a 24-hour time, e.g. 20:00.');
             return;
         }
         if (start !== null && Date.parse(iso) === start) {
@@ -188,7 +188,7 @@ function EventPanel({ op, moves, canMove, onDone }: { op: HydratedOperation; mov
                     onClick={() => { onDone(); ctl.onOpen(op); }}
                     className={cx('inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[12.5px] font-semibold text-accent hover:text-accent-hover', FOCUS)}
                 >
-                    Open the operation <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
+                    View operation <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
                 </button>
                 {mayAddToCalendar(op) && (
                     <button
@@ -262,7 +262,7 @@ function OrgEventPanel({ event, onDone }: { event: OrgEventRow; onDone: () => vo
                         <span className="truncate">{event.placeLabel}</span>
                     </p>
                 )}
-                {event.myAnswer && <p className="mt-1 text-[12px] text-ink-2" data-testid="calendar-event-answer">You said {ANSWER_WORDS[event.myAnswer]}</p>}
+                {event.myAnswer && <p className="mt-1 text-[12px] text-ink-2" data-testid="calendar-event-answer">RSVP: {ANSWER_WORDS[event.myAnswer]}</p>}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 {ctl.onOpenEvent && (
@@ -272,7 +272,7 @@ function OrgEventPanel({ event, onDone }: { event: OrgEventRow; onDone: () => vo
                         data-testid="calendar-event-open"
                         className={cx('inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[12.5px] font-semibold text-accent hover:text-accent-hover', FOCUS)}
                     >
-                        Open the event <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
+                        View event <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
                     </button>
                 )}
                 <button

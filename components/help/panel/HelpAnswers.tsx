@@ -178,7 +178,7 @@ function HouseRules({ read, after, onRetry, onOpenPage }: {
     if (read.status === 'failed') {
         return (
             <section aria-label="House rules" className="flex flex-wrap items-center gap-2" data-help-house-rules="failed">
-                <p className="m-0 text-[13px] text-mute">Couldn&apos;t load the house rules.</p>
+                <p className="m-0 text-[13px] text-mute">Couldn&apos;t load the house rules</p>
                 <ActionButton size="sm" variant="ghost" className="min-h-11" onClick={onRetry}>Try again</ActionButton>
             </section>
         );

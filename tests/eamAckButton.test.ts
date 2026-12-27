@@ -157,7 +157,7 @@ describe('the press: broadcast:eam_ack for the presser alone, answered privately
         const before = JSON.stringify(recipientsOf(h.db, id));
         const { call } = callFor(99, eamAckCustomId(id, 1));
         const reply = await BOT_COMPONENTS.eam_ack.run(call);
-        expect(reply.content).toBe('That message is no longer available.');
+        expect(reply.content).toBe('Message no longer available.');
         expect(JSON.stringify(recipientsOf(h.db, id))).toBe(before);
     });
 

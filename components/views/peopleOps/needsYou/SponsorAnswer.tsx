@@ -36,7 +36,7 @@ export default function SponsorAnswer({ caseId, act, onAnswered, onToast, compac
                 requestInboxRefresh();
                 onAnswered?.(answer);
             },
-            (err: unknown) => setRefusal(wordsOf(err, "That answer wasn't sent. Try again.")),
+            (err: unknown) => setRefusal(wordsOf(err, "Answer not sent. Try again.")),
         ).finally(() => setBusy(null));
     };
     if (done) {

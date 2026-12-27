@@ -311,7 +311,7 @@ describe('SectionSheet (the phone)', () => {
         const list = within(dialog as HTMLElement).getByRole('navigation', { name: 'Logistics' });
         const rows = within(list).getAllByRole('button');
         expect(rows).toHaveLength(6);
-        expect(rows[0]).toHaveTextContent('Each store and what waits there');
+        expect(rows[0]).toHaveTextContent('Stock levels and pending work');
         const current = rows.filter((r) => r.getAttribute('aria-current') === 'page');
         expect(current).toHaveLength(1);
         expect(current[0]).toHaveTextContent('Warehouse');

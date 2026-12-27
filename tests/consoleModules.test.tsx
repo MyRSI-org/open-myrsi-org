@@ -194,11 +194,11 @@ describe('Modules — the registry rows', () => {
 
     it('a sub-switch is drawn only while its module is on, and writes its own key', async () => {
         mountAt('marketplace');
-        expect(screen.queryByRole('switch', { name: 'Can clients use the marketplace?' })).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Client access' })).toBeNull();
         cleanup();
         h.features = { marketplace: { enabled: true } };
         mountAt('marketplace');
-        fireEvent.click(switchOf('Accept part-trade in goods'));
+        fireEvent.click(switchOf('Part-trade'));
         fireEvent.click(within(confirmDialog()).getByRole('button', { name: /^Turn on/ }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ marketplace: { barter_enabled: true } }));
     });
@@ -233,11 +233,11 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         const rows = Array.from(card.querySelectorAll('[data-module]'));
         expect(rows.map((r) => r.getAttribute('data-module'))).toEqual(MODULES.map((m) => m.key));
         for (const r of rows) expect(r).toHaveAttribute('data-setting-density', 'compact');
-        expect(screen.queryByText('What it is doing now')).toBeNull();
+        expect(screen.queryByText('Current state')).toBeNull();
         expect(screen.queryByRole('button', { name: /^Save —|^Discard/ })).toBeNull();
         expect(document.body.textContent).not.toMatch(/unsaved change|next page load/i);
         // The page says what turning one off does and that no data goes; no plan stands behind a switch.
-        expect(document.body.textContent).toMatch(/Turning a module off hides it and stops its notifications\. No data is deleted\./);
+        expect(document.body.textContent).toMatch(/No data is deleted\./);
         expect(document.body.textContent).not.toMatch(/upgrade|unlock|available on/i);
     });
 
@@ -297,8 +297,8 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         h.reads = () => new Promise(() => undefined);
         mountAt('operations');
         const ops = screen.getByRole('region', { name: 'Operations' });
-        expect(ops.querySelector('[data-setting-consequence]')).toHaveTextContent(/^Everyone who can open Operations loses it\.$/);
-        expect(document.body.textContent).not.toMatch(/could not be counted|Couldn't read this/);
+        expect(ops.querySelector('[data-setting-consequence]')).toHaveTextContent(/^Members with access to Operations loses it\.$/);
+        expect(document.body.textContent).not.toMatch(/could not be counted|Couldn't load this/);
     });
 
     it("figures that could not be read: the card says so with Try again, every switch still works, each row's people in words", async () => {
@@ -306,7 +306,7 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         h.reads = () => { calls += 1; throw new Error('down'); };
         mount();
         const card = screen.getByTestId('modules-card');
-        expect(await within(card).findByText("Couldn't read this.")).toBeInTheDocument();
+        expect(await within(card).findByText("Couldn't load this")).toBeInTheDocument();
         expect(card.textContent).not.toMatch(/could not be counted/);
         expect(switchOf('Operations')).toBeEnabled();
         const before = calls;
@@ -316,8 +316,8 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         cleanup();
         mountAt('operations');
         const page = screen.getByTestId('modules-card');
-        expect(await within(page).findByText("Couldn't read this.")).toBeInTheDocument();
-        expect(screen.getByRole('region', { name: 'Operations' }).querySelector('[data-setting-consequence]')).toHaveTextContent(/^Everyone who can open Operations loses it\.$/);
+        expect(await within(page).findByText("Couldn't load this")).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'Operations' }).querySelector('[data-setting-consequence]')).toHaveTextContent(/^Members with access to Operations loses it\.$/);
         expect(page.textContent).not.toMatch(/could not be counted/);
     });
 
@@ -325,13 +325,13 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         h.features = { marketplace: { enabled: true }, blueprints: { enabled: true } };
         // On the index, none of them: each module's own settings are on its own page.
         mount();
-        expect(screen.queryByRole('switch', { name: 'Accept part-trade in goods' })).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Part-trade' })).toBeNull();
         expect(screen.queryByTestId('debrief-window')).toBeNull();
         cleanup();
         mountAt('marketplace');
         const market = screen.getByRole('region', { name: 'Marketplace' });
         // The four switches, each stating its commitment, then Clients' access, kept.
-        for (const name of ['Accept part-trade in goods', 'The org can trade as itself', 'Can clients use the marketplace?']) {
+        for (const name of ['Part-trade', 'Org trading', 'Client access']) {
             const sub = within(market).getByRole('region', { name });
             expect(sub).toHaveAttribute('data-setting-density', 'compact');
             expect(within(sub).getByRole('switch', { name })).toBeInTheDocument();
@@ -339,7 +339,7 @@ describe('Modules — one compact card, as drawn (1m)', () => {
         cleanup();
         h.features = { marketplace: { enabled: true }, logistics: { enabled: true }, blueprints: { enabled: true } };
         mountAt('blueprints');
-        expect(within(screen.getByRole('region', { name: 'Blueprints' })).getByRole('switch', { name: 'Can clients see what the org crafts?' })).toBeInTheDocument();
+        expect(within(screen.getByRole('region', { name: 'Blueprints' })).getByRole('switch', { name: 'Client access' })).toBeInTheDocument();
         // The debrief window rides inside the Operations row.
         cleanup();
         mountAt('operations');
@@ -364,7 +364,7 @@ describe('Modules — the Operations row\'s debrief window', () => {
 
     it("reads the org's window, or — for a viewer the bundle sends it to — the default 14 when the org never set one", () => {
         mountAt('operations');
-        expect(within(windowBlock()).getByTestId('debrief-window-now')).toHaveTextContent('Now: debriefs lock 14 days after an operation closes.');
+        expect(within(windowBlock()).getByTestId('debrief-window-now')).toHaveTextContent('Current: 14 days');
         expect(daysBox()).toHaveValue('14');
         cleanup();
         h.operationsConfig = { debriefLockDays: 30 };
@@ -383,7 +383,7 @@ describe('Modules — the Operations row\'s debrief window', () => {
         fireEvent.change(daysBox(), { target: { value: '21' } });
         fireEvent.click(within(windowBlock()).getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(h.refreshMainState).toHaveBeenCalledTimes(1));
-        await waitFor(() => expect(within(windowBlock()).getByTestId('debrief-window-now')).toHaveTextContent('Now: debriefs lock 21 days after an operation closes.'));
+        await waitFor(() => expect(within(windowBlock()).getByTestId('debrief-window-now')).toHaveTextContent('Current: 21 days'));
         expect(daysBox()).toHaveValue('21');
     });
 
@@ -400,7 +400,7 @@ describe('Modules — the Operations row\'s debrief window', () => {
         mountAt('operations');
         for (const v of ['6', '61', '14.5', 'abc']) {
             fireEvent.change(daysBox(), { target: { value: v } });
-            expect(within(windowBlock()).getByRole('alert')).toHaveTextContent('The debrief window is a whole number of days from 7 to 60.');
+            expect(within(windowBlock()).getByRole('alert')).toHaveTextContent('Enter 7 to 60 days.');
             expect(within(windowBlock()).getByRole('button', { name: 'Save' })).toBeDisabled();
         }
         for (const v of ['7', '60']) {
@@ -449,8 +449,8 @@ describe("Modules — Duty shifts, every number the server’s", () => {
         h.members = { members: [{ id: 1 }, { id: 2 }], onDutyCount: 0, dutyMode: 'availability', dutyUnknown: false };
         h.reads = () => { throw new Error('down'); };
         mountAt('duty');
-        await within(screen.getByTestId('modules-card')).findByText("Couldn't read this.");
-        expect(line()).toHaveTextContent(/^Everyone with the duty control loses it\.$/);
+        await within(screen.getByTestId('modules-card')).findByText("Couldn't load this");
+        expect(line()).toHaveTextContent(/^Members with the duty control loses it\.$/);
         expect(duty()).not.toHaveTextContent(/No one gains or loses|2 people/);
         // The four modes' radio group; Off is the flip that takes the duty control.
         fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Duty shifts' })).getByRole('radio', { name: 'Off' }));
@@ -461,16 +461,16 @@ describe("Modules — Duty shifts, every number the server’s", () => {
         h.members = { members: Array.from({ length: 1000 }, (_, i) => ({ id: i + 1 })), onDutyCount: 0, dutyMode: 'availability', dutyUnknown: false };
         h.reads = withDuty({ state: 'ok', data: 'many' });
         mountAt('duty');
-        await waitFor(() => expect(line()).toHaveTextContent('Everyone with the duty control loses it. That is more people than this page counts.'));
+        await waitFor(() => expect(line()).toHaveTextContent('Members with the duty control loses it. Too many to count.'));
         expect(duty()).not.toHaveTextContent(/1,000 people/);
         cleanup();
         h.reads = withDuty({ state: 'unavailable' });
         mountAt('duty');
-        await waitFor(() => expect(line()).toHaveTextContent('How many people that is could not be counted.'));
+        await waitFor(() => expect(line()).toHaveTextContent('Couldn\'t count them.'));
         cleanup();
         h.reads = () => new Promise(() => undefined);
         mountAt('duty');
-        expect(line()).toHaveTextContent(/^Everyone with the duty control loses it\.$/);
+        expect(line()).toHaveTextContent(/^Members with the duty control loses it\.$/);
     });
 
     it('a duty reading the server could not take is never a count, and never "in use"', () => {
@@ -517,8 +517,8 @@ describe('Modules — where Intelligence opens', () => {
         h.features = { intel: { enabled: true } };
         mountAt('intel');
         // A card header in the accent.
-        expect(screen.getByRole('heading', { name: 'Where Intelligence opens' })).toHaveClass('text-accent');
-        const group = within(screen.getByTestId('intel-landing-setting')).getByRole('radiogroup', { name: 'Where Intelligence opens' });
+        expect(screen.getByRole('heading', { name: 'Default view' })).toHaveClass('text-accent');
+        const group = within(screen.getByTestId('intel-landing-setting')).getByRole('radiogroup', { name: 'Default view' });
         expect(within(group).getByRole('radio', { name: 'Subject index' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(within(group).getByRole('radio', { name: 'Watch board' }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ intel: { defaultView: 'watch' } }));
@@ -549,7 +549,7 @@ describe('Modules — the index and a page per module', () => {
         for (const r of rows) expect(r).toHaveAttribute('data-setting-summary');
         expect(card.querySelector('[data-setting-consequence]')).toBeNull();
         expect(card.querySelector('[data-setting-now]')).toBeNull();
-        for (const name of ['Accept part-trade in goods', 'Can clients see what the org crafts?']) expect(screen.queryByRole('switch', { name })).toBeNull();
+        for (const name of ['Part-trade', 'Client access']) expect(screen.queryByRole('switch', { name })).toBeNull();
         expect(screen.queryByTestId('debrief-window')).toBeNull();
         expect(screen.queryByRole('radiogroup', { name: 'Duty shifts' })).toBeNull();
         // Its one line: what it holds while on, else what it does.
@@ -570,7 +570,7 @@ describe('Modules — the index and a page per module', () => {
         const doors = () => within(card).queryAllByRole('button', { name: / settings$/ }).map((b) => b.getAttribute('aria-label')).sort();
         expect(doors()).toEqual(['Blueprints settings', 'Duty shifts settings', 'Intelligence settings', 'Logistics settings', 'Marketplace settings', 'Operations settings']);
         // A module with nothing of its own on its page carries no Settings, hidden, never greyed.
-        for (const name of ['People Ops', 'Wiki', 'Fleet', 'Academy', 'Finances', 'Government', 'Quartermaster', 'Warehouse', 'External Tools']) {
+        for (const name of ['People Ops', 'Wiki', 'Fleet', 'Academy', 'Finances', 'Government', 'Quartermaster', 'Warehouse', 'External links']) {
             expect(within(card).queryByRole('button', { name: `${name} settings` })).toBeNull();
         }
         expect(card.querySelector('button[disabled][aria-label$=" settings"]')).toBeNull();

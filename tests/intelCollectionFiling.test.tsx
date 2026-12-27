@@ -83,7 +83,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 const fillCard = () => {
     const card = screen.getByTestId('intel-sighting-card');
     fireEvent.change(within(card).getByTestId('intel-sighting-card-subject-handle'), { target: { value: 'Pirate_Pete' } });
-    fireEvent.click(within(card).getByRole('radio', { name: 'Just sighted' }));
+    fireEvent.click(within(card).getByRole('radio', { name: 'Sighting' }));
     return card;
 };
 
@@ -150,7 +150,7 @@ describe('Collection: the sighting card docked', () => {
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-card-submit')); });
         const [action, payload] = h.act.mock.calls[0] as [string, Record<string, unknown>];
         expect(action).toBe('intel:log_encounter');
-        expect(payload).toEqual(expect.objectContaining({ handle: 'Pirate_Pete', subjectKind: 'person', what: 'Just sighted' }));
+        expect(payload).toEqual(expect.objectContaining({ handle: 'Pirate_Pete', subjectKind: 'person', what: 'Sighting' }));
         expect(Object.keys(payload).filter((k) => /level|marker|caveat/i.test(k))).toEqual([]);
         expect(within(card).getByTestId('intel-sighting-receipt')).toHaveTextContent('Logged on Pirate_Pete.');
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-undo')); });
@@ -182,7 +182,7 @@ describe('Collection: the sighting card docked', () => {
         await act(async () => undefined);
         const card = fillCard();
         await act(async () => { fireEvent.click(within(card).getByTestId('intel-sighting-card-submit')); });
-        expect(within(card).getByRole('alert')).toHaveTextContent("It wasn't logged. Try again.");
+        expect(within(card).getByRole('alert')).toHaveTextContent("Not logged. Try again.");
         expect(within(card).getByTestId('intel-sighting-card-subject-handle')).toHaveValue('Pirate_Pete');
         expect(within(card).queryByTestId('intel-sighting-receipt')).toBeNull();
     });
@@ -212,7 +212,7 @@ describe('Collection: the task and the asks for eyes', () => {
         render(<CollectionPage onFile={onFile} onPostTask={vi.fn()} />);
         await act(async () => undefined);
         const card = screen.getByTestId('intel-task');
-        expect(within(card).getByRole('button', { name: /They're still there/ })).toBeInTheDocument();
+        expect(within(card).getByRole('button', { name: /Still there/ })).toBeInTheDocument();
         fireEvent.click(within(card).getByTestId('intel-task-full-report'));
         expect(onFile).toHaveBeenCalledWith({ id: '7a5c0000-0000-4000-8000-000000009001', question: 'Is the carrier still at Grim HEX?', level: 0, subject: { id: SUBJECT, kind: 'org', handle: 'VANTAREACH' }, place: null });
     });
@@ -225,7 +225,7 @@ describe('Collection: the task and the asks for eyes', () => {
         h.reads = tasksRead([task({ place })]);
         render(<CollectionPage onFile={onFile} onPostTask={vi.fn()} />);
         await act(async () => undefined);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /They're still there/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Still there/ })); });
         expect(h.act).toHaveBeenCalledWith('intel:file_report', expect.objectContaining({ handle: 'VANTAREACH', subjectKind: 'org', placeKey: 41 }));
         fireEvent.click(screen.getByTestId('intel-task-full-report'));
         cleanup();
@@ -235,7 +235,7 @@ describe('Collection: the task and the asks for eyes', () => {
         expect(screen.getByTestId('intel-file-handle')).toHaveValue('VANTAREACH');
         expect(screen.getByTestId('intel-file-modal')).toHaveTextContent('Grim HEX');
         fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Still docked.' } });
-        fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
         await act(async () => { fireEvent.click(screen.getByTestId('intel-file-submit')); });
         expect(h.act).toHaveBeenCalledWith('intel:file_report', expect.objectContaining({ handle: 'VANTAREACH', subjectKind: 'org', placeKey: 41 }));
         cleanup();
@@ -245,7 +245,7 @@ describe('Collection: the task and the asks for eyes', () => {
         h.reads = tasksRead([task({ place, level: 2 })]);
         render(<CollectionPage onFile={onFile} onPostTask={vi.fn()} />);
         await act(async () => undefined);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /They're still there/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Still there/ })); });
         expect(h.act).toHaveBeenCalledWith('intel:file_report', expect.objectContaining({ handle: 'VANTAREACH', placeKey: 41, suggestedLevel: 2, taskId: task().id }));
         fireEvent.click(screen.getByTestId('intel-task-full-report'));
         expect(onFile.mock.calls[0][0]).toEqual({ id: task().id, question: task().question, level: 2, subject: { id: SUBJECT, kind: 'org', handle: 'VANTAREACH' }, place });
@@ -255,7 +255,7 @@ describe('Collection: the task and the asks for eyes', () => {
         h.act.mockResolvedValue({ id: 'r1' });
         const fill = async () => {
             fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Still docked.' } });
-            fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+            fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
             await act(async () => { fireEvent.click(screen.getByTestId('intel-file-submit')); });
         };
         const from = { id: 't-2', question: 'Is it still there?', level: 2, subject: { id: SUBJECT, kind: 'org' as const, handle: 'VANTAREACH' }, place: null };
@@ -272,7 +272,7 @@ describe('Collection: the task and the asks for eyes', () => {
         h.act.mockClear();
         render(<FileReportModal open onClose={vi.fn()} task={from} />);
         fireEvent.click(within(screen.getByTestId('intel-file-level')).getAllByRole('radio')[0]);
-        expect(screen.getByTestId('intel-file-level-task')).toHaveTextContent(/^The task is /);
+        expect(screen.getByTestId('intel-file-level-task')).toHaveTextContent(/^Task level: /);
         await fill();
         expect(h.act).toHaveBeenCalledWith('intel:file_report', expect.objectContaining({ suggestedLevel: 0 }));
     });
@@ -285,7 +285,7 @@ describe('Collection: the task and the asks for eyes', () => {
         await act(async () => undefined);
         const [priority, standing] = screen.getAllByTestId('intel-task');
         fireEvent.click(within(priority).getByTestId('intel-task-full-report'));
-        fireEvent.click(within(standing).getByRole('button', { name: /File against this task/ }));
+        fireEvent.click(within(standing).getByRole('button', { name: /File report/ }));
         expect(onFile.mock.calls.map((c) => (c[0] as { level: number }).level)).toEqual([3, 2]);
         cleanup();
         render(<FileReportModal open onClose={vi.fn()} task={onFile.mock.calls[0][0]} />);
@@ -326,12 +326,12 @@ describe('filing in four calmer steps', () => {
 
     it('the strip waits on the next required step, never on the optional where and when', () => {
         render(<FileReportModal open onClose={vi.fn()} />);
-        expect(current()).toBe('Who');
+        expect(current()).toBe('Subject');
         fireEvent.change(screen.getByTestId('intel-file-handle'), { target: { value: 'Pirate_Pete' } });
-        expect(current()).toBe('What');
+        expect(current()).toBe('Details');
         fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Shot at us.' } });
-        expect(current()).toBe('How sure');
-        fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+        expect(current()).toBe('Reliability');
+        fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
         expect(current()).toBeNull();
         expect(filingSteps([true, true, false, true]).map((s) => s.done)).toEqual([true, true, false, true]);
     });
@@ -340,25 +340,25 @@ describe('filing in four calmer steps', () => {
         render(<FileReportModal open onClose={vi.fn()} />);
         const start = screen.getByTestId('intel-file-start');
         const what = screen.getByTestId('intel-file-what');
-        fireEvent.click(within(start).getByRole('button', { name: 'Shot at us' }));
-        expect(what).toHaveValue('Shot at us. ');
-        fireEvent.change(what, { target: { value: 'Shot at us. Two Cutlasses, transponders off.' } });
-        fireEvent.click(within(start).getByRole('button', { name: 'Interdicted us' }));
-        expect(what).toHaveValue('Interdicted us. Two Cutlasses, transponders off.');
-        expect(startWith('Helped us', 'A medevac', 40)).toBe('Helped us. A medevac');
-        expect(startWith('Helped us', 'x'.repeat(50), 20)).toHaveLength(20);
+        fireEvent.click(within(start).getByRole('button', { name: 'Attack' }));
+        expect(what).toHaveValue('Attack. ');
+        fireEvent.change(what, { target: { value: 'Attack. Two Cutlasses, transponders off.' } });
+        fireEvent.click(within(start).getByRole('button', { name: 'Interdiction' }));
+        expect(what).toHaveValue('Interdiction. Two Cutlasses, transponders off.');
+        expect(startWith('Assistance', 'A medevac', 40)).toBe('Assistance. A medevac');
+        expect(startWith('Assistance', 'x'.repeat(50), 20)).toHaveLength(20);
     });
 
     it('the note: no threat assessment moves until accepted; a picked subject\'s word stays until then, a typed handle says none', async () => {
         h.reads = { intel_index: { intelIndex: [{ id: SUBJECT, kind: 'org', handle: 'VANTAREACH', word: 'hostile', confidence: null, clearsAll: false, records: 23, lastAt: null, openAdvisory: false, nextStepAt: null }] } };
         render(<FileReportModal open onClose={vi.fn()} />);
         const note = screen.getByTestId('intel-file-note');
-        expect(note).toHaveTextContent('It moves no threat assessment until an officer accepts it.');
+        expect(note).toHaveTextContent("Doesn't affect the threat assessment until accepted.");
         fireEvent.change(screen.getByTestId('intel-file-handle'), { target: { value: 'Vanta' } });
         expect(note).not.toHaveTextContent('stays');
         await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
         fireEvent.click(within(screen.getByTestId('intel-file-matches')).getByRole('button', { name: /VANTAREACH/ }));
-        expect(screen.getByTestId('intel-file-note')).toHaveTextContent('VANTAREACH stays Hostile until then.');
+        expect(screen.getByTestId('intel-file-note')).toHaveTextContent('VANTAREACH stays Hostile until reviewed.');
         expect(staysLine({ handle: 'x', word: null })).toBeNull();
         expect(staysLine(null)).toBeNull();
     });
@@ -380,15 +380,15 @@ describe('filing in four calmer steps', () => {
         const small = within(screen.getByTestId('intel-file-level')).getByTestId('intel-file-marking-small');
         expect(small).toHaveClass('lg:hidden');
         expect(screen.getByTestId('intel-file-preview')).toHaveClass('max-lg:hidden');
-        expect(small).toHaveTextContent('Will read as UNRESTRICTED');
+        expect(small).toHaveTextContent('Classification UNRESTRICTED');
         fireEvent.click(within(screen.getByTestId('intel-file-level')).getByRole('radio', { name: 'Internal' }));
-        expect(small).toHaveTextContent('Will read as INTERNAL');
+        expect(small).toHaveTextContent('Classification INTERNAL');
     });
 
     const fillReport = () => {
         fireEvent.change(screen.getByTestId('intel-file-handle'), { target: { value: 'Pirate_Pete' } });
         fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Shot at us.' } });
-        fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
     };
 
     it('a refusal is said inside the dialog, which stays open and files on the next try', async () => {
@@ -398,7 +398,7 @@ describe('filing in four calmer steps', () => {
         fillReport();
         await act(async () => { fireEvent.click(screen.getByTestId('intel-file-submit')); });
         const dialog = screen.getByTestId('intel-file-modal');
-        expect(within(dialog).getByRole('alert')).toHaveTextContent("Your report wasn't filed. Try again.");
+        expect(within(dialog).getByRole('alert')).toHaveTextContent("Report not filed. Try again.");
         expect(onClose).not.toHaveBeenCalled();
         expect(screen.getByTestId('intel-file-submit')).not.toBeDisabled();
         await act(async () => { fireEvent.click(screen.getByTestId('intel-file-submit')); });
@@ -413,7 +413,7 @@ describe('filing in four calmer steps', () => {
         const where = screen.getByRole('textbox', { name: 'Where' });
         fireEvent.change(where, { target: { value: 'Behind the L1 marker' } });
         expect(screen.getByRole('textbox', { name: 'Where' })).toBe(where);
-        expect(screen.getByTestId('intel-file-place-typed')).toHaveTextContent('Kept as typed unless you pick a place.');
+        expect(screen.getByTestId('intel-file-place-typed')).toHaveTextContent('Saved as typed unless you select a location.');
         await act(async () => { fireEvent.keyDown(where, { key: 'Enter', ctrlKey: true }); });
         expect(h.act).toHaveBeenLastCalledWith('intel:file_report', expect.objectContaining({ placeText: 'Behind the L1 marker' }));
         cleanup();

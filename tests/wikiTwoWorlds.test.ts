@@ -93,7 +93,7 @@ describe('two worlds that differ only in what the writer may not read answer the
         for (const kind of ['create', 'move', 'edit', 'reorder', 'delete', 'import', 'picker', 'export', 'page']) expect(seen.accepted.get(kind) ?? 0).toBeGreaterThan(0);
         const refusals = [...seen.refused.keys()];
         for (const kind of ['create', 'move', 'reorder', 'delete', 'import']) expect(refusals.some((r) => r.startsWith(`${kind}:`))).toBe(true);
-        expect(refusals.some((r) => r.includes('Elsewhere in the wiki'))).toBe(true);
+        expect(refusals.some((r) => r.includes('Other pages'))).toBe(true);
         expect(refusals.some((r) => r.includes(WIKI_REORDER_TOO_MANY_WORDS))).toBe(true);
         expect(refusals.some((r) => r.includes('under itself'))).toBe(true);
         expect(seen.apartShown).toBeGreaterThan(SEEDS.length);
@@ -280,7 +280,7 @@ describe('The top level merged pages under a withheld parent with the true top-l
             Object.assign(rows.wiki_pages.find((p) => p.id === P.child)!, { parent_page_id: hp.id, sort_order: 7 });
         });
         expect(outs[1]).toEqual(outs[0]);
-        expect(outs[0].answer).toMatch(/Elsewhere in the wiki/);
+        expect(outs[0].answer).toMatch(/Other pages/);
         expect(outs[0].apart).toEqual(['Child page']);
     });
 });
@@ -297,7 +297,7 @@ describe('pages listed apart are refused as listed apart before the one-parent r
             }
         });
         expect(outs[1]).toEqual(outs[0]);
-        expect(outs[0]).toMatch(/Elsewhere in the wiki/);
+        expect(outs[0]).toMatch(/Other pages/);
     });
 });
 

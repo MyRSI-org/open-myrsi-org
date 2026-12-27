@@ -65,8 +65,8 @@ describe('the templates page', () => {
         render(<OperationTemplatesPage />);
         fireEvent.click(within(row('Convoy')).getByRole('button', { name: 'Delete Convoy' }));
         const ask = within(row('Convoy')).getByRole('group', { name: 'Delete Convoy?' });
-        expect(ask).toHaveTextContent('Operations made from it are not changed.');
-        fireEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+        expect(ask).toHaveTextContent('Existing operations are not affected.');
+        fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
         expect(within(row('Convoy')).queryByRole('group')).toBeNull();
         expect(h.del).not.toHaveBeenCalled();
         fireEvent.click(within(row('Convoy')).getByRole('button', { name: 'Delete Convoy' }));
@@ -131,17 +131,17 @@ describe('the templates page', () => {
         h.templates = [];
         h.read = 'reading';
         const { rerender } = render(<OperationTemplatesPage />);
-        expect(screen.queryByText('No templates yet.')).toBeNull();
-        expect(screen.getByRole('status', { name: 'Loading the templates' })).toBeInTheDocument();
+        expect(screen.queryByText('No templates')).toBeNull();
+        expect(screen.getByRole('status', { name: 'Loading templates' })).toBeInTheDocument();
         h.read = 'failed';
         rerender(<OperationTemplatesPage />);
-        expect(screen.queryByText('No templates yet.')).toBeNull();
-        expect(screen.getByTestId('templates-failed')).toHaveTextContent("Couldn't read the templates.");
+        expect(screen.queryByText('No templates')).toBeNull();
+        expect(screen.getByTestId('templates-failed')).toHaveTextContent("Couldn't load templates");
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(h.refreshOperations).toHaveBeenCalledTimes(1);
         h.read = 'ok';
         rerender(<OperationTemplatesPage />);
-        expect(screen.getByText('No templates yet.')).toBeInTheDocument();
+        expect(screen.getByText('No templates')).toBeInTheDocument();
     });
 
     it('with nothing landed at all it asks once, and a read that brought nothing is a failure, never an empty', async () => {
@@ -151,7 +151,7 @@ describe('the templates page', () => {
         await act(async () => { render(<OperationTemplatesPage />); });
         expect(h.refreshOperations).toHaveBeenCalledTimes(1);
         expect(screen.getByTestId('templates-failed')).toBeInTheDocument();
-        expect(screen.queryByText('No templates yet.')).toBeNull();
+        expect(screen.queryByText('No templates')).toBeNull();
     });
 
     it('a list held over a failed read stays drawn', () => {
@@ -178,8 +178,8 @@ describe('the templates page counts only what its read held', () => {
         expect(screen.getByText(/Showing the first 100 templates/)).toBeInTheDocument();
         expect(screen.getAllByTestId('template-row')).toHaveLength(100);
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search templates' }), { target: { value: 'Escort' } });
-        expect(screen.getByText('None of the templates read matches your search.')).toBeInTheDocument();
-        expect(screen.queryByText('No templates match your search.')).toBeNull();
+        expect(screen.getByText('No results so far')).toBeInTheDocument();
+        expect(screen.queryByText('No results')).toBeNull();
     });
 });
 

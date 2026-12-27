@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
 }));
 
 // lib/secrets.ts runs for real over a settings table of one discordConfig row per org.
-vi.mock('../lib/db', async () => {
+vi.mock('../lib/db/common', async () => {
     const { withJsonPathItems } = await import('./helpers/fakePostgrest');
     const from = () => {
         let org = '';

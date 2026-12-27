@@ -60,7 +60,7 @@ import AddressableRecords from '../components/layout/AddressableRecords';
 import GovernmentView from '../components/views/government/GovernmentView';
 import { GOVERNMENT_UPDATE_EVENT } from '../lib/governmentRealtime';
 
-const gone = () => Object.assign(new Error('That case could not be opened.'), { status: 404 });
+const gone = () => Object.assign(new Error("Couldn't open case"), { status: 404 });
 const person = (id: number, name: string) => ({ id, name, avatarUrl: null });
 const CASE_RECORD = {
     case: {
@@ -191,7 +191,7 @@ describe('the case-only frame', () => {
         h.answer = () => { throw gone(); };
         boot(`/?view=government&page=cases&case=${CASE}`);
         await screen.findByTestId('case-gone');
-        expect(screen.getByText('That case could not be opened.')).toBeInTheDocument();
+        expect(screen.getByText("Couldn't open case")).toBeInTheDocument();
         expect(screen.queryByTestId('case-record')).toBeNull();
         expect(screen.queryByText(/salvage contract/)).toBeNull();
         expect(where()).toBe(`government|cases|case=${CASE}`);
@@ -222,8 +222,8 @@ describe('a gov:view reader', () => {
         boot(`/?view=government&page=cases&case=${CASE}`);
         await waitFor(() => expect(where()).toBe('government|cases|'));
         await waitFor(() => expect(here()).toBe('/?view=government&page=cases'));
-        expect(h.toast).toHaveBeenCalledWith('That case could not be opened', expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
-        expect(await screen.findByTestId('justice-cases-empty')).toHaveTextContent('No cases have been heard yet.');
+        expect(h.toast).toHaveBeenCalledWith("Couldn't open case", expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
+        expect(await screen.findByTestId('justice-cases-empty')).toHaveTextContent('No cases');
     });
 
     it('a list that could not be read says so (never "none"), with Try again', async () => {

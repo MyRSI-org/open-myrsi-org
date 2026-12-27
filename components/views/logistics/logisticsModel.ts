@@ -242,7 +242,7 @@ export function kitQueueMeta(rows: ReadonlyArray<Pick<QmIssuance, 'requestedAt' 
         if (name) by.set(name, (by.get(name) ?? 0) + 1);
     }
     const parts: string[] = [];
-    if (oldest !== null) parts.push(oldest === 0 ? 'Oldest asked today' : `Oldest waiting ${dayWords(oldest)}`);
+    if (oldest !== null) parts.push(oldest === 0 ? 'Oldest: today' : `Oldest: ${dayWords(oldest)}`);
     const top = [...by.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
     if (top && top[1] > 1) parts.push(`${top[0]} ×${top[1]}`);
     return parts.length > 0 ? parts.join(' · ') : null;
@@ -263,7 +263,7 @@ export function craftBoardMeta(rows: ReadonlyArray<Pick<BlueprintRequest, 'statu
     if (open.length === 0) return { count: 0, meta: null };
     const ages = open.map((r) => daysSince(r.createdAt, now)).filter((d): d is number => d !== null);
     const avg = ages.length > 0 ? Math.round(ages.reduce((a, b) => a + b, 0) / ages.length) : null;
-    return { count: open.length, meta: avg !== null && avg > 0 ? `On the board ${dayWords(avg)} on average` : 'Posted today' };
+    return { count: open.length, meta: avg !== null && avg > 0 ? `Average age ${dayWords(avg)}` : 'Posted today' };
 }
 
 // ── The record ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -273,11 +273,11 @@ export function recordBack(c: QmRecordCounts): number {
     return c.onTime + c.late + c.damaged + c.writtenOff;
 }
 
-/** "29 of 31 back on time, 1 late, 1 damaged." Counts, never a score; parts with none are left out. */
+/** "29 of 31 returned on time, 1 late, 1 damaged." Counts, never a score; parts with none are left out. */
 export function recordSentence(c: QmRecordCounts): string {
     const back = recordBack(c);
-    if (back === 0) return c.holding > 0 ? 'Nothing returned yet.' : 'Nothing drawn yet.';
-    const parts = [`${grouped(c.onTime)} of ${grouped(back)} back on time`];
+    if (back === 0) return c.holding > 0 ? 'No returns.' : 'No kit issued.';
+    const parts = [`${grouped(c.onTime)} of ${grouped(back)} returned on time`];
     if (c.late > 0) parts.push(`${grouped(c.late)} late`);
     if (c.damaged > 0) parts.push(`${grouped(c.damaged)} damaged`);
     if (c.writtenOff > 0) parts.push(`${grouped(c.writtenOff)} written off`);
@@ -288,12 +288,12 @@ export function recordSentence(c: QmRecordCounts): string {
 
 const KIT_VERB: Record<string, string> = {
     initial: 'Added', issue: 'Issued', return: 'Returned', adjust: 'Counted', loss: 'Loss', destruction: 'Destroyed',
-    era_wipe: 'Zeroed for the new era', era_restore: 'Back after the era undo', supply: 'Supplied', transfer: 'Moved',
+    era_wipe: 'Zeroed for new era', era_restore: 'Restored by era undo', supply: 'Supplied', transfer: 'Moved',
 };
 const STOCK_VERB: Record<string, string> = {
-    initial: 'Added', adjust: 'Counted', restock: 'Restocked', withdraw_sale: 'Withdrawn to sell', withdraw_craft: 'Withdrawn to craft',
-    withdraw_transport: 'Withdrawn to haul', withdraw_other: 'Withdrawn', transfer_in: 'Transferred in', transfer_out: 'Transferred out',
-    loss: 'Loss', destruction: 'Destroyed', era_wipe: 'Zeroed for the new era', era_restore: 'Back after the era undo', supply: 'Supplied',
+    initial: 'Added', adjust: 'Counted', restock: 'Restocked', withdraw_sale: 'Withdrawn for sale', withdraw_craft: 'Withdrawn for crafting',
+    withdraw_transport: 'Withdrawn for transport', withdraw_other: 'Withdrawn', transfer_in: 'Transferred in', transfer_out: 'Transferred out',
+    loss: 'Loss', destruction: 'Destroyed', era_wipe: 'Zeroed for new era', era_restore: 'Restored by era undo', supply: 'Supplied',
 };
 
 export const isLoss = (r: Pick<LogisticsMovementRow, 'reason'>): boolean => r.reason === 'loss' || r.reason === 'destruction';
@@ -437,7 +437,7 @@ export const STORE_WORD: Record<LogisticsMovementRow['kind'], string> = { kit: '
 /** What a commodity movement answered: a withdrawal request or a marketplace contract. */
 export const SOURCE_WORD: Record<'request' | 'contract', string> = { request: 'Withdrawal', contract: 'Contract' };
 
-/** A commodity movement's reason in words ("Restocked", "Withdrawn to sell"), the Reason filter's labels. */
+/** A commodity movement's reason in words ("Restocked", "Withdrawn for sale"), the Reason filter's labels. */
 export function stockReasonWord(reason: string): string {
     return STOCK_VERB[reason] ?? 'Moved';
 }
@@ -471,7 +471,7 @@ export function ledgerFilterOptions(rows: readonly LedgerLine[]): { reasons: { k
 /** The ledger as CSV (lib/csv: every cell defused), the window it covers said in its first row (a cut list says so). */
 export function movementsCsv(rows: readonly LedgerLine[], window: string): string {
     // The note and the source Warehouse › Movements exported ride on the end.
-    const head = ['When (UTC)', 'Kind', 'What happened', 'Units', 'From', 'To', 'Where', 'Note', 'Source'];
+    const head = ['When (UTC)', 'Kind', 'Movement', 'Units', 'From', 'To', 'Location', 'Note', 'Source'];
     const body = rows.map((r) => {
         const who = movementWho(r);
         const where = ledgerWhere(r);

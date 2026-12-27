@@ -131,7 +131,7 @@ describe('the role picks the body', () => {
         expect(screen.getByTestId('wall-log')).toHaveTextContent('Stay inside 2km, call contacts.');
         expect(screen.queryByTestId('log-post')).toBeNull();
         expect(screen.queryByTestId('live-strip')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /Open the debrief/ }));
+        fireEvent.click(screen.getByRole('button', { name: /View debrief/ }));
         expect(onGoTo).toHaveBeenCalledWith('debrief');
     });
 });
@@ -161,13 +161,13 @@ describe('the strip: what everyone on a live operation reads first', () => {
         await waitFor(() => expect(h.ops.readOperationNow).toHaveBeenCalledWith(op.id));
         const ready = screen.getByTestId('live-ready');
         expect(ready).toHaveAttribute('aria-pressed', 'false');
-        expect(ready).toHaveTextContent('I’m ready');
+        expect(ready).toHaveTextContent('Mark ready');
         fireEvent.click(ready);
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:toggle_ready', { operationId: op.id }));
         cleanup();
         run(op, 3);
         expect(screen.getByTestId('live-ready')).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByTestId('live-ready')).toHaveTextContent('You’re ready');
+        expect(screen.getByTestId('live-ready')).toHaveTextContent('Ready');
     });
 
     it('the run staff set the op status and advance the phase; a member reads them', async () => {
@@ -297,14 +297,14 @@ describe('the Command bar and the You bar (direction B)', () => {
                 const bar = screen.getByTestId('command-bar');
                 expect(within(bar).getByTestId('live-advance')).toBeInTheDocument();
                 expect(within(bar).getByRole('radiogroup', { name: 'Operation status' })).toBeInTheDocument();
-                expect(within(bar).getByRole('button', { name: 'Issue an order' })).toBeInTheDocument();
+                expect(within(bar).getByRole('button', { name: 'Issue order' })).toBeInTheDocument();
                 expect(within(bar).getByRole('button', { name: 'Broadcast' })).toBeInTheDocument();
                 expect(within(bar).getByTestId('wall-seat')).toBeInTheDocument();
                 // It comes first, above the strip.
                 expect(follows(bar, screen.getByTestId('live-strip'))).toBe(true);
             } else {
                 expect(screen.queryByTestId('command-bar')).toBeNull();
-                expect(screen.queryByRole('button', { name: 'Issue an order' })).toBeNull();
+                expect(screen.queryByRole('button', { name: 'Issue order' })).toBeNull();
                 expect(screen.queryByRole('button', { name: 'Broadcast' })).toBeNull();
             }
             cleanup();
@@ -354,9 +354,9 @@ describe('the Command bar and the You bar (direction B)', () => {
         run(op, 10);
         fireEvent.click(screen.getByTestId('command-order'));
         const dialog = await screen.findByRole('dialog');
-        fireEvent.change(within(dialog).getByRole('textbox', { name: /The order/ }), { target: { value: 'Break left, all elements.' } });
-        fireEvent.change(within(dialog).getByRole('combobox', { name: 'Under' }), { target: { value: 'command' } });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Issue the order' }));
+        fireEvent.change(within(dialog).getByRole('textbox', { name: /Order/ }), { target: { value: 'Break left, all elements.' } });
+        fireEvent.change(within(dialog).getByRole('combobox', { name: 'Section' }), { target: { value: 'command' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Issue order' }));
         await waitFor(() => expect(h.ops.issueOrder).toHaveBeenCalledWith(op.id, 'command', 'Break left, all elements.'));
         expect(await screen.findByText('Order logged.')).toBeInTheDocument();
     });
@@ -382,7 +382,7 @@ describe('the member HUD (1c)', () => {
         expect(screen.getByTestId('hud-job-text')).toHaveTextContent('Hold the screen around the hull.');
         cleanup();
         run(thresher({ viewer: MEMBER, phases: [], tasks: [], description: '' }), 3);
-        expect(screen.getByTestId('hud-job-text')).toHaveTextContent('Command hasn’t written a job yet.');
+        expect(screen.getByTestId('hud-job-text')).toHaveTextContent('No task assigned');
     });
 
     it('the tiles: seat, net, phase, commander, element', () => {
@@ -408,7 +408,7 @@ describe('the member HUD (1c)', () => {
         expect(within(screen.getByTestId('seat-drawer')).getByTestId('seat-board')).toHaveAttribute('data-mode', 'live');
         // A panel of Live, not a dialog over it: its heading takes the focus.
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByRole('heading', { name: 'Take a seat' })).toHaveFocus();
+        expect(screen.getByRole('heading', { name: 'Claim seat' })).toHaveFocus();
         // The detail read lands with Tam in Nightjar's open seat: the drawer has done its job.
         const seated = thresher({
             viewer: MEMBER,
@@ -422,9 +422,9 @@ describe('the member HUD (1c)', () => {
     it('seats the detail could not read: the HUD and the wall say so, never "No seat"', () => {
         const blind = thresher({ viewer: MEMBER, seatsUnavailable: true, shipSlots: [] } as Partial<HydratedOperation>);
         run(blind, 3);
-        expect(screen.getByTestId('tile-seat')).toHaveTextContent('Couldn’t read');
+        expect(screen.getByTestId('tile-seat')).toHaveTextContent('Couldn’t load');
         expect(screen.getByTestId('tile-seat')).not.toHaveTextContent('No seat');
-        expect(screen.getByTestId('tile-element')).toHaveTextContent('Couldn’t read');
+        expect(screen.getByTestId('tile-element')).toHaveTextContent('Couldn’t load');
         expect(screen.queryByTestId('you-take-seat')).toBeNull();
         expect(screen.getByTestId('you-seat')).toHaveTextContent('Seat unknown');
         cleanup();
@@ -474,7 +474,7 @@ describe('the member HUD (1c)', () => {
     it('your crew and the formation at a glance; the formation for an unseated member too', () => {
         run(thresher({ viewer: MEMBER }), 2);
         const crew = screen.getByTestId('hud-crew');
-        expect(crew).toHaveTextContent('Your crew · Vanduul-Bait');
+        expect(crew).toHaveTextContent('Crew · Vanduul-Bait');
         expect(crew).toHaveTextContent('You · Seat 1 · Pilot');
         expect(crew).toHaveTextContent('Mira Sovik');
         expect(crew).toHaveTextContent('Seat 3 · Turret · open');
@@ -501,10 +501,10 @@ describe('the commander wall (1d)', () => {
         expect(rows[2]).toHaveTextContent('Tam Corrin');
         expect(rows[2]).toHaveTextContent('No seat');
         expect(within(screen.getByTestId('wall-readiness')).getByText('50%')).toBeInTheDocument();
-        expect(within(rows[4]).queryByRole('button', { name: /^Nudge/ })).toBeNull();
-        fireEvent.click(within(rows[0]).getByRole('button', { name: 'Nudge Lena Brandt' }));
+        expect(within(rows[4]).queryByRole('button', { name: /^Remind/ })).toBeNull();
+        fireEvent.click(within(rows[0]).getByRole('button', { name: 'Remind Lena Brandt' }));
         await waitFor(() => expect(h.ops.nudge).toHaveBeenCalledWith(op.id, [9]));
-        expect(await screen.findByText('Nudged Lena Brandt.')).toBeInTheDocument();
+        expect(await screen.findByText('Lena Brandt reminded.')).toBeInTheDocument();
     });
 
     it('with duty on, a lapsed shift reads Lapsed and keeps its seat', () => {
@@ -513,7 +513,7 @@ describe('the commander wall (1d)', () => {
         run(thresher({ viewer: STAFF }), 1);
         const lapsed = screen.getAllByTestId('readiness-row').find((r) => r.getAttribute('data-word') === 'Lapsed') as HTMLElement;
         expect(lapsed).toHaveTextContent('Odis Vane');
-        expect(lapsed).toHaveTextContent('Shift ran out 6 min ago · seat held');
+        expect(lapsed).toHaveTextContent('Shift ended 6 min ago · seat held');
         expect(lapsed).toHaveTextContent('Nightjar · Seat 2 · Turret');
     });
 
@@ -522,14 +522,14 @@ describe('the commander wall (1d)', () => {
         run(op, 1);
         const mine = screen.getAllByTestId('readiness-row').find((r) => r.textContent?.includes('Rhea Voss')) as HTMLElement;
         expect(mine.getAttribute('data-word')).toBe('Not ready');
-        expect(within(mine).queryByRole('button', { name: /^Nudge/ })).toBeNull();
+        expect(within(mine).queryByRole('button', { name: /^Remind/ })).toBeNull();
         fireEvent.click(screen.getByTestId('nudge-all'));
         const dialog = await screen.findByRole('dialog');
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Nudge 3' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remind 3' }));
         await waitFor(() => expect(h.ops.nudge).toHaveBeenCalledWith(op.id, [9, 7, 10]));
     });
 
-    it('with only the viewer not ready there is nobody to nudge: no "Nudge everyone"', () => {
+    it('with only the viewer not ready there is nobody to nudge: no "Remind everyone"', () => {
         const op = thresher({ viewer: STAFF, participants: [participant(1), participant(2, { isReady: true }), participant(3, { isReady: true })] });
         run(op, 1);
         expect(screen.getByTestId('wall-readiness')).toHaveTextContent('1 not ready');
@@ -582,10 +582,10 @@ describe('the commander wall (1d)', () => {
         run(thresher({ viewer: DEPUTY }), 10);
         fireEvent.click(screen.getByTestId('wall-seat'));
         expect(screen.queryByRole('dialog')).toBeNull();
-        const drawer = screen.getByRole('region', { name: 'Seat someone' });
+        const drawer = screen.getByRole('region', { name: 'Assign seat' });
         expect(within(drawer).getByTestId('seat-board')).toHaveAttribute('data-mode', 'live');
         fireEvent.click(within(drawer).getByRole('button', { name: 'Done' }));
-        expect(screen.queryByRole('region', { name: 'Seat someone' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Assign seat' })).toBeNull();
     });
 
     // Direction B: the order is the Command bar's (its dialog, below); the log's box logs a line.
@@ -598,7 +598,7 @@ describe('the commander wall (1d)', () => {
         expect(log).not.toHaveTextContent('Waypoint 3 reached.');
         const post = within(log).getByTestId('log-post');
         expect(within(post).queryByRole('combobox')).toBeNull();
-        expect(within(post).queryByRole('button', { name: 'Issue an order' })).toBeNull();
+        expect(within(post).queryByRole('button', { name: 'Issue order' })).toBeNull();
         fireEvent.change(within(post).getByRole('textbox'), { target: { value: 'Break left, all elements.' } });
         fireEvent.click(within(post).getByRole('button', { name: 'Log' }));
         await waitFor(() => expect(h.ops.addOperationTimelineEntry).toHaveBeenCalledWith(op.id, 'Break left, all elements.'));
@@ -608,7 +608,7 @@ describe('the commander wall (1d)', () => {
     it('the ledger rides the Command bar only on an op that tracks aUEC, and opens in the Desk\'s place', () => {
         run(thresher({ viewer: DEPUTY }), 10);
         expect(document.querySelector('[data-op-home="ledger"]')).not.toBeNull();
-        const opener = screen.getByRole('button', { name: 'Open the ledger' });
+        const opener = screen.getByRole('button', { name: 'View ledger' });
         opener.focus();
         fireEvent.click(opener);
         expect(within(screen.getByTestId('live-ledger')).getByTestId('ledger-payout')).toBeInTheDocument();
@@ -804,8 +804,8 @@ describe('the join card (1e), for someone not on the operation', () => {
         expect(missed[2]).toContain('Two contacts on the hull’s six');
         expect(missed[2]).not.toContain('Operations Alert:');
         expect(screen.getByTestId('seat-board')).toHaveAttribute('data-mode', 'live');
-        expect(screen.getByTestId('late-join-how')).toHaveTextContent('Take an open seat to fly, or say I\'m in to join without one.');
-        fireEvent.click(screen.getByRole('button', { name: /Read the full order/ }));
+        expect(screen.getByTestId('late-join-how')).toHaveTextContent("Claim an open seat, or choose I'm in to join without one.");
+        fireEvent.click(screen.getByRole('button', { name: /View full order/ }));
         expect(onGoTo).toHaveBeenCalledWith('mission');
     });
 });
@@ -840,9 +840,9 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         expect(pager).toHaveTextContent('30 lines');
         fireEvent.click(within(pager).getByRole('button', { name: /Older/ }));
         expect(lines(log)).toEqual(['Line 5', 'Line 4', 'Line 3', 'Line 2', 'Line 1']);
-        fireEvent.change(within(log).getByRole('searchbox', { name: 'Search the ops log' }), { target: { value: 'line 7' } });
+        fireEvent.change(within(log).getByRole('searchbox', { name: 'Search ops log' }), { target: { value: 'line 7' } });
         expect(lines(log)).toEqual(['Line 7']);
-        expect(within(log).getByRole('search', { name: 'Filter the ops log' })).toHaveTextContent('1 of 30');
+        expect(within(log).getByRole('search', { name: 'Filter ops log' })).toHaveTextContent('1 of 30');
     });
 
     it('a later page holds still while lines arrive, and "New lines arrived" brings the reader back to page 1', () => {
@@ -854,8 +854,8 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         again({ ...op, log: [...many(30), ...many(2, 30)] } as unknown as HydratedOperation);
         expect(lines(log)).toEqual(held);
         expect(within(log).getByRole('navigation', { name: 'Ops log pages' })).toHaveTextContent('Page 2 of 2');
-        expect(within(log).getByTestId('log-new')).toHaveTextContent('2 new lines arrived.');
-        fireEvent.click(within(within(log).getByTestId('log-new')).getByRole('button', { name: 'Show them' }));
+        expect(within(log).getByTestId('log-new')).toHaveTextContent('2 new entries');
+        fireEvent.click(within(within(log).getByTestId('log-new')).getByRole('button', { name: 'Show' }));
         expect(lines(log)[0]).toBe('Line 32');
         expect(within(log).queryByTestId('log-new')).toBeNull();
     });
@@ -874,7 +874,7 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         const { again } = mount(op, 2);
         const changed = screen.getByTestId('what-changed');
         expect(lines(changed)).toEqual(['Line 30', 'Line 29', 'Line 28', 'Line 27', 'Line 26', 'Line 25']);
-        expect(within(changed).queryByRole('navigation', { name: 'What changed pages' })).toBeNull();
+        expect(within(changed).queryByRole('navigation', { name: 'Change pages' })).toBeNull();
         // The post box follows the glance, a short reach under the member's job.
         expect(within(changed).getByTestId('log-post')).toBeInTheDocument();
         fireEvent.click(within(changed).getByRole('button', { name: 'All 30 lines' }));
@@ -883,7 +883,7 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         const held = lines(changed);
         again({ ...op, log: [...many(31)] } as unknown as HydratedOperation);
         expect(lines(changed)).toEqual(held);
-        expect(within(changed).getByTestId('log-new')).toHaveTextContent('A new line arrived.');
+        expect(within(changed).getByTestId('log-new')).toHaveTextContent('1 new entry');
     });
 
     it('the wall\'s post box sits under the bar, next to the newest line; a post on a held page goes back to page 1', async () => {
@@ -912,8 +912,8 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         again({ ...op, log: [...many(30), ...many(2, 30)] } as unknown as HydratedOperation);
         expect(within(log).getByRole('button', { name: 'All 30' })).toBeInTheDocument();
         expect(within(log).getByRole('navigation', { name: 'Ops log pages' })).toHaveTextContent('30 lines');
-        expect(within(log).getByTestId('log-new')).toHaveTextContent('2 new lines arrived.');
-        fireEvent.click(within(within(log).getByTestId('log-new')).getByRole('button', { name: 'Show them' }));
+        expect(within(log).getByTestId('log-new')).toHaveTextContent('2 new entries');
+        fireEvent.click(within(within(log).getByTestId('log-new')).getByRole('button', { name: 'Show' }));
         expect(within(log).getByRole('button', { name: 'All 32' })).toBeInTheDocument();
     });
 
@@ -921,8 +921,8 @@ describe('the ops log and What changed on the kit filter bar and page footer', (
         const order = { id: 7001, operationId: 'op', entryType: 'ORDER', section: 'execution', logEntry: 'Hold the screen.', createdAt: iso(T_START + 40 * MIN), author: { id: 1, name: 'Rhea Voss' } };
         mount(thresher({ viewer: STAFF, log: [...many(13), order] as never }), 1);
         const log = screen.getByTestId('wall-log');
-        expect(within(log).getByRole('searchbox', { name: 'Search the ops log' })).toHaveAttribute('placeholder', 'Search the log');
-        fireEvent.change(within(log).getByRole('searchbox', { name: 'Search the ops log' }), { target: { value: 'execution' } });
+        expect(within(log).getByRole('searchbox', { name: 'Search ops log' })).toHaveAttribute('placeholder', 'Search');
+        fireEvent.change(within(log).getByRole('searchbox', { name: 'Search ops log' }), { target: { value: 'execution' } });
         expect(log.querySelectorAll('li[data-kind]')).toHaveLength(1);
         expect(log).toHaveTextContent('Hold the screen.');
     });
@@ -954,7 +954,7 @@ describe('the card headers on Live are the accent', () => {
         const live = screen.getByTestId('run-phase');
         expect(within(live).getByRole('heading', { name: 'Command' }).className).toMatch(/\btext-accent\b/);
         expect(within(live).getByRole('heading', { name: 'You' }).className).toMatch(/\btext-accent\b/);
-        expect(within(live).getByRole('heading', { name: 'Readiness · worst first' }).className).toMatch(/\btext-accent\b/);
+        expect(within(live).getByRole('heading', { name: 'Readiness' }).className).toMatch(/\btext-accent\b/);
         expect(greyHeads(live, ['Your status'])).toEqual([]);
         fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Show' })).getByRole('radio', { name: 'Board' }));
         expect(within(live).getByRole('heading', { name: 'Tactical board' }).className).toMatch(/\btext-accent\b/);
@@ -964,7 +964,7 @@ describe('the card headers on Live are the accent', () => {
     it('the HUD (a member): the crew, the formation, what changed', () => {
         run(thresher({ viewer: MEMBER }), 2);
         const live = screen.getByTestId('run-phase');
-        expect(within(live).getByRole('heading', { name: 'Formation at a glance' }).className).toMatch(/\btext-accent\b/);
+        expect(within(live).getByRole('heading', { name: 'Formation' }).className).toMatch(/\btext-accent\b/);
         expect(greyHeads(live, ['Your status'])).toEqual([]);
     });
 });

@@ -32,14 +32,14 @@ const PICK_CAP = 20;
  * Records: three answers on one page, read-only. Each band reads from `academy_records` and fails on its own to
  * Unavailable in words, never a 0 or a confident empty; each has its CSV through lib/academyCsv.ts (the shared writer
  * that defuses formulas). No member is given a rate anywhere.
- *   1. Who is missing what: each certificate's holders of the members; pick one and the page of who lacks it (a Unit
- *      facet, the kit Pager on the reader's cursor), each with their meets for the course that awards it and whether
+ *   1. Certificate coverage: each certificate's holders of the members; pick one and the page of who lacks it (a Unit
+ *      facet, the kit Pager on the reader's cursor), each with their meetscourse requirements and whether
  *      they hold a position that asks for it, Add to intake (the course's next open intake, academy:instruct) and their
  *      training record; or the page of who holds it, each with when and by whom (v15's Certification Holders).
- *   2. Whose certificate is going stale: each certificate with a refresh interval (In 18d · In 2m · Lapsed); Review opens
- *      its holders by due date, with "Still holds it" for an awarder (admin:award:certification); Open refresher opens
+ *   2. Certificate reviews: each certificate with a refresh interval (In 18d · In 2m · Lapsed); Review opens
+ *      its holders by due date, with "Renew" for an awarder (admin:award:certification); View refresher opens
  *      the course that awards it.
- *   3. Is the Academy working: four FigureCards of the reader's exact counts.
+ *   3. Metrics: four FigureCards of the reader's exact counts.
  * And a training record for any member (the v15 Reporting tab's member transcript keeps its place here). The verbs ride
  * on the read's `remedies` (the Openings remedy); a remedy not read is a verb not offered, never a band refused.
  */
@@ -69,15 +69,14 @@ export default function RecordsPage() {
 
     return (
         <div className="flex flex-col gap-4" data-testid="records-page">
-            <p className="text-[12.5px] text-mute" data-testid="records-readonly">Read-only. Nothing here changes a record.</p>
             {read.status === 'loading' && (
                 <AcademyCard title="Records" icon="fa-folder-open"><AcademySkeleton rows={5} label="Loading records" /></AcademyCard>
             )}
             {read.status === 'error' && (
-                <AcademyCard title="Records" icon="fa-folder-open"><AcademyUnavailable what="the records" onRetry={reload} data-testid="records-unavailable" /></AcademyCard>
+                <AcademyCard title="Records" icon="fa-folder-open"><AcademyUnavailable what="records" onRetry={reload} data-testid="records-unavailable" /></AcademyCard>
             )}
             {read.status === 'ready' && againFailed && (
-                <p role="status" className="text-[12.5px] text-warn" data-testid="records-again-failed">{"Couldn't read the records again. What you see may be out of date."}</p>
+                <p role="status" className="text-[12.5px] text-warn" data-testid="records-again-failed">{"Couldn't refresh. This may be out of date."}</p>
             )}
             {read.status === 'ready' && (
                 <>
@@ -109,7 +108,7 @@ function RecordLink({ memberId, name }: { memberId: number; name: string }) {
     const { openAcademy } = useNavActions();
     return (
         <a href={trainingRecordLink(memberId)} onClick={placeClick(() => openAcademy(null, { record: { kind: 'member', id: String(memberId) } }))}
-            aria-label={`Training record of ${name}`} data-testid="records-training-record"
+            aria-label={`Training record: ${name}`} data-testid="records-training-record"
             className="whitespace-nowrap text-[12px] font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent-line max-md:inline-flex max-md:min-h-11 max-md:items-center">
             Training record
         </a>
@@ -125,12 +124,12 @@ function MissingBand({ band, remedies, reload }: { band: AcademyRecords['holders
     const holders = band.state === 'ok' ? band.data : null;
     const picked = holders?.rows.find((r) => r.certificate.id === cert) ?? null;
     return (
-        <AcademyCard title="Who is missing what" icon="fa-user-slash" data-testid="records-missing"
-            aside={holders && holders.rows.length > 0 ? <CsvButton name="academy-holders" label="Download who holds what as CSV" make={() => holdersCsv(holders)} /> : undefined}>
+        <AcademyCard title="Certificate coverage" icon="fa-user-slash" data-testid="records-missing"
+            aside={holders && holders.rows.length > 0 ? <CsvButton name="academy-holders" label="Download certificate coverage as CSV" make={() => holdersCsv(holders)} /> : undefined}>
             {!holders
-                ? <AcademyUnavailable what="who holds what" onRetry={reload} data-testid="records-missing-unavailable" />
+                ? <AcademyUnavailable what="certificate coverage" onRetry={reload} data-testid="records-missing-unavailable" />
                 : holders.rows.length === 0
-                    ? <p className={NONE} data-testid="records-missing-none">No certificates yet.</p>
+                    ? <p className={NONE} data-testid="records-missing-none">No certificates</p>
                     : (
                         <MissingBody holders={holders} cert={cert} unit={unit} side={side} picked={picked} remedies={remedies} reload={reload}
                             onCert={(id, s = 'lacks') => { setCert(id); setUnit(null); setSide(s); }} onUnit={setUnit} onSide={setSide} />
@@ -140,8 +139,8 @@ function MissingBand({ band, remedies, reload }: { band: AcademyRecords['holders
 }
 
 const SIDE_OPTIONS = [
-    { value: 'lacks', label: 'Who lacks it' },
-    { value: 'holds', label: 'Who holds it' },
+    { value: 'lacks', label: 'Without' },
+    { value: 'holds', label: 'Holders' },
 ] as const;
 
 function MissingBody({ holders, cert, unit, side, picked, remedies, reload, onCert, onUnit, onSide }: {
@@ -154,9 +153,9 @@ function MissingBody({ holders, cert, unit, side, picked, remedies, reload, onCe
         <div className="flex flex-col">
             <div className="border-b border-line-2 px-4 py-3">
                 <FilterBar
-                    label="Who is missing what"
+                    label="Certificate coverage"
                     view={picked !== null ? (
-                        <Segmented label="Which members" size="sm" options={SIDE_OPTIONS} value={side}
+                        <Segmented label="Members" size="sm" options={SIDE_OPTIONS} value={side}
                             onChange={(v) => { if (v === 'lacks' || v === 'holds') onSide(v); }} />
                     ) : undefined}
                     facets={[
@@ -184,13 +183,13 @@ function MissingBody({ holders, cert, unit, side, picked, remedies, reload, onCe
                                 <span className="font-mono text-[11.5px] tabular-nums text-ink-2">{holdsWords(r.holders, holders.of)}</span>
                                 {r.holders > 0 && (
                                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => onCert(r.certificate.id, 'holds')}
-                                        aria-label={`Who holds ${r.certificate.name}`}>
-                                        Who holds it
+                                        aria-label={`Holders: ${r.certificate.name}`}>
+                                        Holders
                                     </ActionButton>
                                 )}
                                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => onCert(r.certificate.id, 'lacks')}
-                                    aria-label={`Who lacks ${r.certificate.name}`}>
-                                    Who lacks it
+                                    aria-label={`Without: ${r.certificate.name}`}>
+                                    Without
                                 </ActionButton>
                             </li>
                         ))}
@@ -217,7 +216,7 @@ function IntakeLine({ remedy }: { remedy: AcademyRemedy | null }) {
             </a>
             <span>
                 {intake === null
-                    ? 'no intake open yet'
+                    ? 'no open intake'
                     : [`next intake ${intake.title}`, intake.startsAt ? fmt.date(intake.startsAt) : null, !hasSeat(intake) ? 'full' : null].filter(Boolean).join(' · ')}
             </span>
         </p>
@@ -252,7 +251,7 @@ function LackingList({ cert, of, unit, remedy, reload }: { cert: HoldersBand['ro
             setAdded((s) => new Set(s).add(memberId));
             reload();
         } catch (err) {
-            addToast(academyErrWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+            addToast(academyErrWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
         } finally {
             setBusy(null);
         }
@@ -260,19 +259,19 @@ function LackingList({ cert, of, unit, remedy, reload }: { cert: HoldersBand['ro
     return (
         <section aria-labelledby="records-lacking-head" className="flex flex-col" data-testid="records-lacking">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line-2 px-4 py-2.5">
-                <h3 id="records-lacking-head" ref={headRef} tabIndex={-1} className="text-[13px] font-semibold text-ink">{`Who lacks ${cert.certificate.name}`}</h3>
+                <h3 id="records-lacking-head" ref={headRef} tabIndex={-1} className="text-[13px] font-semibold text-ink">{`Without: ${cert.certificate.name}`}</h3>
                 <span className="font-mono text-[11.5px] tabular-nums text-mute">{holdsWords(cert.holders, of)}</span>
                 <span className="flex-1" />
                 {pages.readRows.length > 0 && (
-                    <CsvButton name={`academy-lacking-${cert.certificate.name}`} label={`Download who lacks ${cert.certificate.name} as CSV`}
+                    <CsvButton name={`academy-lacking-${cert.certificate.name}`} label={`Download members without ${cert.certificate.name} as CSV`}
                         make={() => lackingCsv({ certificationId: id, rows: [...pages.readRows], meta: { cap: 0, returned: pages.readRows.length, saturated: false, oldestIncludedAt: null }, next: null }, cert.certificate.name)} />
                 )}
             </div>
             <IntakeLine remedy={remedy} />
-            {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="who lacks it" onRetry={pages.retry} data-testid="records-lacking-unavailable" />}
-            {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={4} label="Loading who lacks it" />}
+            {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="members without it" onRetry={pages.retry} data-testid="records-lacking-unavailable" />}
+            {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={4} label="Loading members" />}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
-                <p className={NONE} data-testid="records-lacking-none">{unit === null ? 'Every member holds it.' : 'Everyone in this unit holds it.'}</p>
+                <p className={NONE} data-testid="records-lacking-none">{unit === null ? 'All members hold it.' : 'All members in this unit hold it.'}</p>
             )}
             {rows.length > 0 && (
                 <ul key={pages.page} className="divide-y divide-line-2 sf-stagger animate-rise">
@@ -283,9 +282,9 @@ function LackingList({ cert, of, unit, remedy, reload }: { cert: HoldersBand['ro
                                 <span className="text-[11.5px] leading-snug text-mute">
                                     {[
                                         unitName(r.unitId),
-                                        r.meets ? `meets ${r.meets.met.toLocaleString('en-GB')} of ${r.meets.of.toLocaleString('en-GB')} for the course that awards it` : null,
+                                        r.meets ? `meets ${r.meets.met.toLocaleString('en-GB')} of ${r.meets.of.toLocaleString('en-GB')} course requirements` : null,
                                     ].filter(Boolean).join(' · ')}
-                                    {r.asksPosition && <span className="text-warn">{`${unitName(r.unitId) || r.meets ? ' · ' : ''}holds a position that asks for it`}</span>}
+                                    {r.asksPosition && <span className="text-warn">{`${unitName(r.unitId) || r.meets ? ' · ' : ''}required for their position`}</span>}
                                 </span>
                             </div>
                             <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -306,7 +305,7 @@ function LackingList({ cert, of, unit, remedy, reload }: { cert: HoldersBand['ro
             {pages.status === 'error' && rows.length > 0 && <AcademyUnavailable what="the next page" onRetry={pages.retry} />}
             {(rows.length > 0 || pages.page > 1) && (
                 <Pager docked page={pages.page} pages={null} hasNext={pages.hasOlder} busy={pages.status === 'loading'} noun="members" nounOne="member" words="pages"
-                    onPage={(p) => (p > pages.page ? pages.older() : pages.newer())} focusRef={headRef} label="Who lacks it pages" className="border-t border-line-2" />
+                    onPage={(p) => (p > pages.page ? pages.older() : pages.newer())} focusRef={headRef} label="Members without it pages" className="border-t border-line-2" />
             )}
         </section>
     );
@@ -329,18 +328,18 @@ function HoldingList({ cert, of, unit }: { cert: HoldersBand['rows'][number]; of
     return (
         <section aria-labelledby="records-holding-head" className="flex flex-col" data-testid="records-holding">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line-2 px-4 py-2.5">
-                <h3 id="records-holding-head" ref={headRef} tabIndex={-1} className="text-[13px] font-semibold text-ink">{`Who holds ${cert.certificate.name}`}</h3>
+                <h3 id="records-holding-head" ref={headRef} tabIndex={-1} className="text-[13px] font-semibold text-ink">{`Holders: ${cert.certificate.name}`}</h3>
                 <span className="font-mono text-[11.5px] tabular-nums text-mute">{holdsWords(cert.holders, of)}</span>
                 <span className="flex-1" />
                 {pages.readRows.length > 0 && (
-                    <CsvButton name={`academy-holding-${cert.certificate.name}`} label={`Download who holds ${cert.certificate.name} as CSV`}
+                    <CsvButton name={`academy-holding-${cert.certificate.name}`} label={`Download holders of ${cert.certificate.name} as CSV`}
                         make={() => holdingCsv(pages.readRows, cert.certificate.name)} />
                 )}
             </div>
-            {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="who holds it" onRetry={pages.retry} data-testid="records-holding-unavailable" />}
-            {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={4} label="Loading who holds it" />}
+            {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="holders" onRetry={pages.retry} data-testid="records-holding-unavailable" />}
+            {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={4} label="Loading holders" />}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
-                <p className={NONE} data-testid="records-holding-none">{unit === null ? 'Nobody holds it.' : 'Nobody in this unit holds it.'}</p>
+                <p className={NONE} data-testid="records-holding-none">{unit === null ? 'No holders' : 'No holders in this unit'}</p>
             )}
             {rows.length > 0 && (
                 <ul key={pages.page} className="divide-y divide-line-2 sf-stagger animate-rise">
@@ -364,7 +363,7 @@ function HoldingList({ cert, of, unit }: { cert: HoldersBand['rows'][number]; of
             {pages.status === 'error' && rows.length > 0 && <AcademyUnavailable what="the next page" onRetry={pages.retry} />}
             {(rows.length > 0 || pages.page > 1) && (
                 <Pager docked page={pages.page} pages={null} hasNext={pages.hasOlder} busy={pages.status === 'loading'} noun="members" nounOne="member" words="pages"
-                    onPage={(p) => (p > pages.page ? pages.older() : pages.newer())} focusRef={headRef} label="Who holds it pages" className="border-t border-line-2" />
+                    onPage={(p) => (p > pages.page ? pages.older() : pages.newer())} focusRef={headRef} label="Holder list pages" className="border-t border-line-2" />
             )}
         </section>
     );
@@ -379,12 +378,12 @@ function StaleBand({ band, remedies, reload }: { band: AcademyRecords['currency'
     const rows = band.state === 'ok' ? band.data : null;
     const now = useNow(60_000).getTime();
     return (
-        <AcademyCard title="Whose certificate is going stale" icon="fa-hourglass-end" data-testid="records-stale"
-            aside={rows && rows.length > 0 ? <CsvButton name="academy-currency" label="Download whose certificate is going stale as CSV" make={() => currencyCsv(rows)} /> : undefined}>
+        <AcademyCard title="Certificate reviews" icon="fa-hourglass-end" data-testid="records-stale"
+            aside={rows && rows.length > 0 ? <CsvButton name="academy-currency" label="Download certificate reviews as CSV" make={() => currencyCsv(rows)} /> : undefined}>
             {!rows
-                ? <AcademyUnavailable what="whose certificate is going stale" onRetry={reload} data-testid="records-stale-unavailable" />
+                ? <AcademyUnavailable what="certificate reviews" onRetry={reload} data-testid="records-stale-unavailable" />
                 : rows.length === 0
-                    ? <p className={NONE} data-testid="records-stale-none">No certificate has a refresh interval.</p>
+                    ? <p className={NONE} data-testid="records-stale-none">No certificates with a review interval</p>
                     : (
                         <ul className="flex flex-col gap-2 px-4 py-3 sf-stagger" data-testid="records-currency">
                             {rows.map((r) => {
@@ -404,9 +403,9 @@ function StaleBand({ band, remedies, reload }: { band: AcademyRecords['currency'
                                         <span className="ml-auto flex flex-wrap items-center gap-2">
                                             {refresher && (
                                                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="records-open-refresher"
-                                                    href={academyCourseLink(refresher.courseId)} aria-label={`Open the refresher for ${r.certificate.name}: ${refresher.courseTitle}`}
+                                                    href={academyCourseLink(refresher.courseId)} aria-label={`View refresher for ${r.certificate.name}: ${refresher.courseTitle}`}
                                                     onClick={placeClick(() => openAcademy(null, { record: { kind: 'course', id: refresher.courseId } }))}>
-                                                    Open refresher
+                                                    View refresher
                                                 </ActionButton>
                                             )}
                                             {r.holders > 0 && (
@@ -435,7 +434,7 @@ const DUE_OPTIONS = [
     { value: 'all', label: DUE_STATE_WORDS.all },
 ] as const;
 
-/** Review: a certificate's holders by due date (`academy_records&cert=&due=`), "Still holds it" for an awarder. */
+/** Review: a certificate's holders by due date (`academy_records&cert=&due=`), "Renew" for an awarder. */
 function DueDialog({ row, state, onState, onClose, onReviewed }: {
     row: CurrencyBand[number]; state: AcademyDueState; onState: (s: AcademyDueState) => void; onClose: () => void; onReviewed: () => void;
 }) {
@@ -460,18 +459,18 @@ function DueDialog({ row, state, onState, onClose, onReviewed }: {
             footer={<ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onClose}>Done</ActionButton>}>
             <div className="flex flex-col gap-3" data-testid="records-due">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Segmented label="Which holders" size="sm" options={DUE_OPTIONS} value={state} onChange={(v) => { if (isDueState(v)) onState(v); }} />
+                    <Segmented label="Holders" size="sm" options={DUE_OPTIONS} value={state} onChange={(v) => { if (isDueState(v)) onState(v); }} />
                     <span className="flex-1" />
                     {pages.readRows.length > 0 && (
-                        <CsvButton name={`academy-due-${row.certificate.name}`} label={`Download the holders of ${row.certificate.name} as CSV`}
+                        <CsvButton name={`academy-due-${row.certificate.name}`} label={`Download holders of ${row.certificate.name} as CSV`}
                             make={() => dueCsv({ certificationId: id, state, rows: [...pages.readRows], next: null }, row.certificate.name)} />
                     )}
                 </div>
                 <h3 ref={headRef} tabIndex={-1} className="sr-only">{`${DUE_STATE_WORDS[state]}, page ${pages.page}`}</h3>
-                {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="the holders" onRetry={pages.retry} data-testid="records-due-unavailable" />}
-                {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={3} label="Loading the holders" />}
+                {pages.status === 'error' && rows.length === 0 && <AcademyUnavailable what="holders" onRetry={pages.retry} data-testid="records-due-unavailable" />}
+                {pages.status === 'loading' && rows.length === 0 && <AcademySkeleton rows={3} label="Loading holders" />}
                 {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
-                    <p className="text-[12.5px] text-mute" data-testid="records-due-none">{state === 'lapsed' ? 'Nobody has lapsed.' : state === 'due' ? 'Nobody is due.' : 'Nobody holds it.'}</p>
+                    <p className="text-[12.5px] text-mute" data-testid="records-due-none">{state === 'lapsed' ? 'No lapsed holders' : state === 'due' ? 'No holders due' : 'No holders'}</p>
                 )}
                 {rows.length > 0 && (
                     <ul className="flex flex-col divide-y divide-line-2 rounded-[9px] border border-line">
@@ -487,9 +486,9 @@ function DueDialog({ row, state, onState, onClose, onReviewed }: {
                                 </span>
                                 {awarder && (ownToo || h.member.id !== currentUser?.id) && (
                                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === `review-${h.member.id}`} data-testid="records-still-holds"
-                                        aria-label={`${h.member.name} still holds it`}
+                                        aria-label={`$Renew {h.member.name}`}
                                         onClick={() => void run(`review-${h.member.id}`, 'admin:review_certification', { targetUserId: h.member.id, certificationId: id }, 'Reviewed')}>
-                                        Still holds it
+                                        Renew
                                     </ActionButton>
                                 )}
                             </li>
@@ -512,20 +511,20 @@ function WorkingBandCard({ band, reload }: { band: AcademyRecords['working']; re
     const w: WorkingBand | null = band.state === 'ok' ? band.data : null;
     const now = useNow(60_000).getTime();
     return (
-        <AcademyCard title="Is the Academy working" icon="fa-chart-column" data-testid="records-working"
-            aside={w ? <CsvButton name="academy-working" label="Download is the Academy working as CSV" make={() => workingCsv(w)} /> : undefined}>
+        <AcademyCard title="Metrics" icon="fa-chart-column" data-testid="records-working"
+            aside={w ? <CsvButton name="academy-working" label="Download Academy metrics as CSV" make={() => workingCsv(w)} /> : undefined}>
             {!w
-                ? <AcademyUnavailable what="whether the Academy is working" onRetry={reload} data-testid="records-working-unavailable" />
+                ? <AcademyUnavailable what="Academy metrics" onRetry={reload} data-testid="records-working-unavailable" />
                 : (
                     <div className="flex flex-col gap-2 px-4 py-3.5">
                         <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-faint">Last 90 days</p>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="records-figures">
                             <FigureCard label="Certified" count={w.completedLast90}
                                 sub={<span className={TONE[certifiedDeltaWords(w).tone]}>{certifiedDeltaWords(w).words}</span>} />
-                            <FigureCard label="Finished the lessons, not signed off" count={w.finishedNotSignedOff} tone={w.finishedNotSignedOff > 0 ? 'warn' : 'neutral'}
+                            <FigureCard label="Lessons complete, awaiting sign-off" count={w.finishedNotSignedOff} tone={w.finishedNotSignedOff > 0 ? 'warn' : 'neutral'}
                                 sub={oldestWords(w.finishedOldestAt, now) ?? undefined} />
                             <ShowRateCard w={w} />
-                            <FigureCard label="Courses nobody runs" count={w.quietCourses} sub="Published, no run in 90 days" />
+                            <FigureCard label="Idle courses" count={w.quietCourses} sub="Published, no run in 90 days" />
                         </div>
                     </div>
                 )}
@@ -538,9 +537,9 @@ function ShowRateCard({ w }: { w: WorkingBand }) {
     const rate = showRate(w);
     return (
         <FigureCard
-            label="Show rate on runs"
+            label="Attendance rate"
             figure={rate === null
-                ? <span className="block text-[13.5px] font-semibold leading-[34px] text-faint" data-testid="records-show-none">Nobody marked</span>
+                ? <span className="block text-[13.5px] font-semibold leading-[34px] text-faint" data-testid="records-show-none">No attendance recorded</span>
                 : <span className="block text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink-2" data-testid="records-show-rate">{`${rate}%`}</span>}
             sub={`${w.showPresentOrLate.toLocaleString('en-GB')} of ${w.showMarked.toLocaleString('en-GB')} marked present or late`}
         />
@@ -556,7 +555,7 @@ function OpenARecord() {
             <div className="px-4 py-3">
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="records-find-member"
                     icon={<i className="fa-solid fa-magnifying-glass" aria-hidden="true" />} onClick={() => setOpen(true)}>
-                    Find a member
+                    Find member
                 </ActionButton>
             </div>
             {open && <FindMember onClose={() => setOpen(false)} />}
@@ -570,14 +569,14 @@ function FindMember({ onClose }: { onClose: () => void }) {
     const [q, setQ] = useState('');
     const found = teacherCandidates(members, clientRoleId, new Set<number>(), q, PICK_CAP);
     return (
-        <Modal open onClose={onClose} size="standard" title="Open a training record"
+        <Modal open onClose={onClose} size="standard" title="View training record"
             footer={<ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onClose}>Done</ActionButton>}>
             <div className="flex flex-col gap-3" data-testid="records-member-picker">
-                <Field label="Find a member">
+                <Field label="Find member">
                     <TextInput value={q} type="search" data-testid="records-member-search" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
                 </Field>
                 {clientRoleId === null
-                    ? <p role="status" className="text-[12.5px] text-mute">The member list is unavailable.</p>
+                    ? <p role="status" className="text-[12.5px] text-mute">Couldn't load the member list</p>
                     : found.rows.length === 0
                         ? <MemberPickEmpty testId="records-member-none" />
                         : (

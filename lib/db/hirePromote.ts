@@ -26,7 +26,7 @@ export const HIRE_PERMISSION = 'hr:recruiter';
 export const HIRE_NEEDS_ROLE_WORDS = 'Hiring a client makes them a member, and that needs recruiting from your role. An office cannot give it.';
 
 /** Said when the org's Client and Member roles cannot be placed, so a hire cannot tell whether it promotes anyone. */
-export const HIRE_ROLES_UNREADABLE_WORDS = 'The hire was not saved: the member roles could not be read. Try again.';
+export const HIRE_ROLES_UNREADABLE_WORDS = 'Hire not saved. Couldn\'t load member roles. Try again.';
 
 /** Said when an internal move is accepted for someone who is no longer a member (they left, or are on the Client role). */
 export const INTERNAL_NOT_MEMBER_WORDS = 'They are no longer a member, so this internal move cannot be accepted. Decline it; to come back they apply to join.';

@@ -166,8 +166,9 @@ export const fleetActions = {
     // ── Hull loans (lib/db/fleetLoans.ts; every act on fleet:manage_own, the handler narrows) ──────────
     // The borrower is a member by id, or a partner org by its id alone: any other caller field is dropped here, so no
     // caller text reaches borrower_label; the term and the label are the server's (lib/db/alliances/hullLoans.ts).
-    'fleet:lend': ({ userId, user, organizationId, userShipId, borrowerId, partnerOrgId, dueAt, note }: LendPayload) =>
-        issueLoan({ organizationId, actor: actorOf(userId, user), userShipId, borrower: loanBorrowerOf({ borrowerId, partnerOrgId }), dueAt, note }),
+    'fleet:lend': async ({ userId, user, organizationId, userShipId, borrowerId, partnerOrgId, dueAt, note }: LendPayload) => {
+        return issueLoan({ organizationId, actor: actorOf(userId, user), userShipId, borrower: loanBorrowerOf({ borrowerId, partnerOrgId }), dueAt, note });
+    },
 
     // A loan to a partner org tells that org of its return (a hull that did not come back as `lost`) and its extension
     // (Fleet's hook, fleetNotices.ts tellPartnerLoan: the loan read in this org after the act; a member's loan tells
@@ -280,7 +281,6 @@ export const fleetActions = {
 
     'fleet:diagram_end_edit': ({ userId, user, organizationId, diagramId }: DiagramPayload) =>
         endDiagramEdit({ organizationId, actor: actorOf(userId, user), diagramId }),
-
 
     'fleet:create_berth': ({ userId, organizationId, platformLocationId, name, maxSize, capacity, storageOnly }: BerthPayload) =>
         db.createBerth({ organizationId, actorId: userId, platformLocationId, name, maxSize, capacity, storageOnly }),

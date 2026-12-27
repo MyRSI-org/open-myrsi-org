@@ -29,30 +29,30 @@ const DAY_MS = 86_400_000;
 /** Every sentence the debrief and the payout side say, in one place (tests import these). */
 export const DEBRIEF_COPY = Object.freeze({
     notOpen: 'The debrief opens when the operation closes.',
-    seatsNotLogged: "Seats weren't logged before v16.",
-    factsUnavailable: "Couldn't read the seat log, so the facts aren't shown.",
-    nobodySeated: 'Nobody took a seat.',
+    seatsNotLogged: 'No seat log before v16',
+    factsUnavailable: "Couldn't load the seat log",
+    nobodySeated: 'No seats claimed',
     /** The debrief's wait: the label of Who flew's skeleton, and the words beside the facts' bars. */
-    reading: 'Reading the debrief',
-    nothingWritten: 'Nothing written yet.',
+    reading: 'Loading debrief',
+    nothingWritten: 'Empty',
     locked: (date: string | null): string => (date ? `Debrief locked ${date}. It can't be edited.` : "Debrief locked. It can't be edited."),
-    readyToSettle: 'Ready to settle. The treasury settles it.',
+    readyToSettle: 'Awaiting treasury settlement',
     /** A closed operation with no money on it, and none can come (operationHasMoney): nothing waits on the treasury. */
-    nothingToPay: 'Nothing to pay.',
+    nothingToPay: 'No payouts',
     /** The debrief's mark for the same (beside a quiet Ledger & payout). */
-    nothingToPayMark: 'Nothing to pay',
+    nothingToPayMark: 'No payouts',
     /** Tracked, nothing recorded, the debrief still open: a take or cost can still land. */
-    nothingYetMark: 'Nothing to pay yet',
+    nothingYetMark: 'No payouts yet',
     /** An operation that never tracked aUEC (its debrief has no ledger step). */
-    noUecTracked: 'No aUEC tracked · nothing to pay',
-    settled: (date: string, name: string): string => `Settled ${date} by ${name}. The payouts wait on the treasury desk.`,
+    noUecTracked: 'aUEC not tracked · no payouts',
+    settled: (date: string, name: string): string => `Settled ${date} by ${name}. Payouts pending at the treasury.`,
     closedBeforeV16: SETTLEMENT_BLOCKER_WORDS.closed_before_v16,
-    neverSeatedChip: (n: number): string => `Never took a seat: ${n}`,
+    neverSeatedChip: (n: number): string => `No seat: ${n}`,
     noSeat: 'No seat',
     noShow: 'No show',
     lateChip: (n: number): string => `Joined late: ${n}`,
-    amountWords: 'Enter a whole number of aUEC above zero.',
-    lossSplitsNothing: 'A loss splits nothing.',
+    amountWords: 'Enter a whole aUEC amount above 0.',
+    lossSplitsNothing: 'No payout on a loss',
 });
 
 // ── Time words ────────────────────────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ export function debriefHeadline(input: HeadlineInput): string[] {
     }
     const facts = input.debrief?.facts ?? null;
     if (facts && facts.ranMinutes !== null) parts.push(`ran ${durationWords(facts.ranMinutes)}`);
-    if (facts && seatFactsKnown(input.seatLog)) parts.push(`${facts.tookASeat} took a seat`);
+    if (facts && seatFactsKnown(input.seatLog)) parts.push(`${facts.tookASeat} seated`);
     if (input.lock.locksAt) {
         const date = input.formatDate(input.lock.locksAt);
         const left = input.lock.locked ? null : daysLeftWords(input.lock.locksAt, input.now);
@@ -198,7 +198,7 @@ export function debriefTiles(op: SeatLogSource): DebriefTile[] | null {
     const seats = seatFactsKnown(state);
     return [
         { key: 'run', label: 'Run time', value: clockWords(facts.ranMinutes) },
-        { key: 'seated', label: 'Took a seat', value: seats ? String(facts.tookASeat) : '·' },
+        { key: 'seated', label: 'Seated', value: seats ? String(facts.tookASeat) : '·' },
         { key: 'never', label: 'No seat', value: seats ? String(facts.neverSeated) : '·' },
         { key: 'phases', label: 'Phases', value: facts.phasesTotal > 0 ? `${facts.phasesDone}/${facts.phasesTotal}` : '·' },
     ];
@@ -210,7 +210,7 @@ export function debriefTiles(op: SeatLogSource): DebriefTile[] | null {
  * pre-write's own (lib/operations/debriefFacts.ts whatHappened; tests hold them equal).
  */
 export function paragraphWithoutSeats(facts: Pick<NonNullable<OperationDebrief['facts']>, 'ranMinutes' | 'phasesDone' | 'phasesTotal'>): string {
-    const lines = [facts.ranMinutes === null ? 'The operation ran; how long was not recorded.' : `The operation ran for ${durationWords(facts.ranMinutes)}.`];
+    const lines = [facts.ranMinutes === null ? 'Run time not recorded.' : `The operation ran for ${durationWords(facts.ranMinutes)}.`];
     if (facts.phasesTotal > 0) lines.push(`${facts.phasesDone} of ${facts.phasesTotal} phases were completed.`);
     return lines.join(' ');
 }
@@ -310,16 +310,13 @@ export function pickedFirst<T>(chips: readonly T[], picked: (chip: T) => boolean
     return [...chips.filter((c) => picked(c)), ...chips.filter((c) => !picked(c))];
 }
 
-const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
 /**
- * Canon 9g's count of the observations: "Two have." / "One has.". Null for none — the entries are a
+ * Canon 9g's count of the observations: "2 so far.". Null for none — the entries are a
  * read that cannot tell "none" from "not read", so "nobody has" is never said.
  */
 export function contributedWords(n: number): string | null {
-    if (!Number.isInteger(n) || n <= 0) return null;
-    if (n === 1) return 'One has.';
-    return `${n < COUNT_WORDS.length ? COUNT_WORDS[n] : String(n)} have.`;
+    return n > 0 ? `${n.toLocaleString('en-GB')} so far.` : null;
 }
 
 /** The debrief's actions, oldest first: the only part that outlives the report. */
@@ -588,7 +585,7 @@ export const SPLIT_PICKS: ReadonlyArray<{ value: OperationPayoutMode; label: str
 export function allowanceLine(op: Pick<HydratedOperation, 'payoutMode' | 'splitBasis'>): string | null {
     const basis = basisOfRead(op.splitBasis);
     if (op.payoutMode === 'custom' || !basis || !(basis.percent > 0)) return null;
-    return `Ship owners take ${basis.percent}% for each hull off the top before the split.`;
+    return `Ship owners receive ${basis.percent}% per hull before the split.`;
 }
 
 /**
@@ -830,7 +827,7 @@ export function auecOf(raw: string): number | null {
 // ── The org's debrief window (Admin › Modules) ────────────────────────────────────────────────
 
 /** The server's own refusal (lib/db/ops.ts updateOperationsConfig), said before the round trip. */
-export const DEBRIEF_WINDOW_WORDS = 'The debrief window is a whole number of days from 7 to 60.';
+export const DEBRIEF_WINDOW_WORDS = 'Enter 7 to 60 days.';
 
 /** A typed window: a whole number of days from 7 to 60, else null. */
 export function debriefWindowOf(raw: string): number | null {

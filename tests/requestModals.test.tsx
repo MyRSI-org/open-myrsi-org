@@ -21,7 +21,7 @@ import { allowedTransitions, ACTIVE_REQUEST_STATUSES, TERMINAL_REQUEST_STATUSES,
 //     the responders' own permission): routing the abort through `updateRequestStatus`
 //     (`request:update`, a Dispatcher default) 403'd the Member lead who most needs to
 //     turn around;
-//   - RateRequestModal: "Not now" only closes; "Don't ask again for this job" writes the
+//   - RateRequestModal: "Not now" only closes; "Don't ask again" writes the
 //     server flag through `dismissRatingAsk`; no rating is sent without stars.
 
 const S = ServiceRequestStatus;
@@ -145,7 +145,7 @@ afterEach(cleanup);
 // -----------------------------------------------------------------------------
 
 describe('UpdateRequestModal — the menu is allowedTransitions(current) and nothing else', () => {
-    const moveSelect = () => screen.getByRole('combobox', { name: 'Move to' });
+    const moveSelect = () => screen.getByRole('combobox', { name: 'New status' });
 
     it.each(ACTIVE_REQUEST_STATUSES.map(s => [s] as const))('from %s the options are exactly the legal moves, in the table\'s order', (status) => {
         render(<UpdateRequestModal isOpen onClose={onClose} request={request(status)} />);
@@ -158,7 +158,7 @@ describe('UpdateRequestModal — the menu is allowedTransitions(current) and not
         render(<UpdateRequestModal isOpen onClose={onClose} request={request(status)} />);
         expect(screen.queryByRole('combobox')).toBeNull();
         expect(screen.queryByRole('button', { name: /update status|stand down|complete/i })).toBeNull();
-        expect(screen.getByText(/nothing moves from here/i)).toBeInTheDocument();
+        expect(screen.getByText('This request is closed.')).toBeInTheDocument();
         expect(document.querySelector('dialog form')).toBeNull();
     });
 
@@ -174,7 +174,7 @@ describe('UpdateRequestModal — the menu is allowedTransitions(current) and not
     it('a plain move sends (id, status, notes) with no report and no reason', async () => {
         render(<UpdateRequestModal isOpen onClose={onClose} request={request(S.Submitted)} />);
         fireEvent.change(moveSelect(), { target: { value: S.Triaged } });
-        fireEvent.change(screen.getByRole('textbox', { name: 'Log entry notes' }), { target: { value: '  Moved to the board  ' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: '  Moved to the board  ' } });
         fireEvent.click(screen.getByRole('button', { name: 'Update status' }));
         await waitFor(() => expect(h.updateRequestStatus).toHaveBeenCalledTimes(1));
         expect(h.updateRequestStatus).toHaveBeenCalledWith('SR-A1B2C3', S.Triaged, 'Moved to the board');
@@ -198,7 +198,7 @@ describe('UpdateRequestModal — the menu is allowedTransitions(current) and not
 });
 
 describe('UpdateRequestModal — a stand-down demands a reason and carries it', () => {
-    const moveSelect = () => screen.getByRole('combobox', { name: 'Move to' });
+    const moveSelect = () => screen.getByRole('combobox', { name: 'New status' });
     const reasonBox = () => screen.getByRole('textbox', { name: 'Reason' });
 
     it('choosing Cancelled reveals a required Reason; the move is refused until one is typed', () => {
@@ -224,7 +224,7 @@ describe('UpdateRequestModal — a stand-down demands a reason and carries it', 
         fireEvent.change(moveSelect(), { target: { value: S.Aborted } });
         fireEvent.change(reasonBox(), { target: { value: 'x'.repeat(STAND_DOWN_REASON_MAX + 1) } });
         expect(screen.getByRole('button', { name: 'Stand down' })).toBeDisabled();
-        expect(screen.getByRole('alert')).toHaveTextContent(/one to five hundred/i);
+        expect(screen.getByRole('alert')).toHaveTextContent(/up to 500 characters/);
         fireEvent.submit(formOf());
         expect(h.updateRequestStatus).not.toHaveBeenCalled();
 
@@ -250,7 +250,7 @@ describe('UpdateRequestModal — a stand-down demands a reason and carries it', 
 });
 
 describe('UpdateRequestModal — a completion goes through completeRequest with the conduct value', () => {
-    const moveSelect = () => screen.getByRole('combobox', { name: 'Move to' });
+    const moveSelect = () => screen.getByRole('combobox', { name: 'New status' });
 
     it('choosing Success reveals the outcome fields; nothing about them shows for a plain move', () => {
         render(<UpdateRequestModal isOpen onClose={onClose} request={request(S.InProgress, CLIENT_FILED)} />);
@@ -387,7 +387,7 @@ describe('CompleteRequestModal — three completions and one stand-down', () => 
     ])('%s: a conduct picked before the score went away sends 0', async (_label, which) => {
         const Modal = which === 'complete' ? CompleteRequestModal : UpdateRequestModal;
         const { rerender } = render(<Modal isOpen onClose={onClose} request={request(S.InProgress, CLIENT_FILED)} />);
-        if (which === 'update') fireEvent.change(screen.getByRole('combobox', { name: 'Move to' }), { target: { value: S.Success } });
+        if (which === 'update') fireEvent.change(screen.getByRole('combobox', { name: 'New status' }), { target: { value: S.Success } });
         fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Client conduct' })).getByRole('radio', { name: 'Negative' }));
         rerender(<Modal isOpen onClose={onClose} request={request(S.InProgress, MEMBER_FILED)} />);
         expect(screen.queryByRole('radiogroup', { name: 'Client conduct' })).toBeNull();
@@ -474,7 +474,7 @@ describe('RateRequestModal — one ask, two ways out', () => {
 
     it('"Don\'t ask again for this job" writes the server flag for THIS request, then closes', async () => {
         render(<RateRequestModal isOpen onClose={onClose} request={request(S.Success)} />);
-        fireEvent.click(screen.getByRole('button', { name: "Don't ask again for this job" }));
+        fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
         await waitFor(() => expect(h.dismissRatingAsk).toHaveBeenCalledTimes(1));
         expect(h.dismissRatingAsk).toHaveBeenCalledWith('SR-A1B2C3');
         expect(h.rateRequest).not.toHaveBeenCalled();
@@ -484,8 +484,8 @@ describe('RateRequestModal — one ask, two ways out', () => {
     it('a failed dismissal stays open and says so in it', async () => {
         h.dismissRatingAsk.mockRejectedValueOnce(new Error('No route'));
         render(<RateRequestModal isOpen onClose={onClose} request={request(S.Success)} />);
-        fireEvent.click(screen.getByRole('button', { name: "Don't ask again for this job" }));
-        await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'How was your experience?' })).getByRole('alert')).toHaveTextContent('No route'));
+        fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
+        await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Rate request' })).getByRole('alert')).toHaveTextContent('No route'));
         expect(h.addToast).not.toHaveBeenCalled();
         expect(onClose).not.toHaveBeenCalled();
     });
@@ -498,7 +498,7 @@ describe('RateRequestModal — one ask, two ways out', () => {
 
         fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Rating' })).getByRole('radio', { name: '4 stars' }));
         expect(screen.getByText('Good')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Additional feedback' }), { target: { value: ' Quick and kind ' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Feedback' }), { target: { value: ' Quick and kind ' } });
         fireEvent.click(screen.getByRole('button', { name: 'Submit rating' }));
         await waitFor(() => expect(h.rateRequest).toHaveBeenCalledTimes(1));
         expect(h.rateRequest).toHaveBeenCalledWith('SR-A1B2C3', 4, 'Quick and kind');
@@ -506,9 +506,10 @@ describe('RateRequestModal — one ask, two ways out', () => {
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     });
 
-    it('says the ask is once and dismissible, and never calls the reputation "standing"', () => {
+    it('says a rating may be quoted without the name, offers the dismiss, and never calls the reputation "standing"', () => {
         render(<RateRequestModal isOpen onClose={onClose} request={request(S.Success)} />);
-        expect(screen.getByText('Asked once. Dismiss it and it will not come back for this job.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: "Don't ask again" })).toBeInTheDocument();
+        expect(document.body.textContent).toContain('may quote it on its public page, without your name.');
         expect(document.body.textContent).not.toMatch(/standing/i);
         expect(document.body.textContent).toContain('Lyra Org');
     });
@@ -522,7 +523,7 @@ describe('TriageRequestModal — the primary follows the assignment, Refuse need
     it('with nobody chosen the primary triages to the board with the urgency and notes', async () => {
         render(<TriageRequestModal isOpen onClose={onClose} request={request(S.Submitted)} />);
         fireEvent.change(screen.getByRole('combobox', { name: 'Urgency' }), { target: { value: 'High' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Triage to board' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Triage' }));
         await waitFor(() => expect(h.triageRequest).toHaveBeenCalledWith('SR-A1B2C3', '', 'High'));
         expect(h.refuseRequest).not.toHaveBeenCalled();
         await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -532,7 +533,7 @@ describe('TriageRequestModal — the primary follows the assignment, Refuse need
         render(<TriageRequestModal isOpen onClose={onClose} request={request(S.Submitted)} />);
         const refuse = screen.getByRole('button', { name: 'Refuse' });
         expect(refuse).toBeDisabled();
-        fireEvent.change(screen.getByRole('textbox', { name: /dispatcher notes/i }), { target: { value: 'Outside our operating area' } });
+        fireEvent.change(screen.getByRole('textbox', { name: /^Notes/ }), { target: { value: 'Outside our operating area' } });
         expect(refuse).toBeEnabled();
         fireEvent.click(refuse);
         await waitFor(() => expect(h.refuseRequest).toHaveBeenCalledWith('SR-A1B2C3', 'Outside our operating area'));
@@ -566,7 +567,7 @@ describe('closing with something typed asks the kit question', () => {
             if (!area) throw new Error('no text area');
             fireEvent.change(area, { target: { value: 'Typed note' } });
             await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
-            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
             expect(onClose).not.toHaveBeenCalled();
             expect(area).toHaveValue('Typed note');
             await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });

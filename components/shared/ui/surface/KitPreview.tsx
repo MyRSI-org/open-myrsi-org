@@ -719,7 +719,7 @@ function KitShowcase() {
                         <OwedRow kind="action" density="compact" title="Medical evac at Daymar. The pickup clock ran out 6 minutes ago" detail="REF-9F4D2E · Critical · you are lead" at={NOW - 26 * 60_000} tile={{ icon: 'fa-kit-medical', tone: 'risk' }} cta={{ label: 'OPEN', hot: true }} onOpen={() => undefined} now={NOW} />
                         <OwedRow kind="action" density="compact" title="Two access requests are waiting on you" detail="Permissions · the oldest is 3 days old" at={NOW - 3 * 24 * 60 * 60_000} others={1} tile={{ icon: 'fa-key', tone: 'info' }} cta={{ label: 'REVIEW' }} onOpen={() => undefined} now={NOW} />
                     </div>
-                    <p className="text-[12px] text-mute">The rail variant: no kind line above the title. Tile · title · ONE mono meta line · the word. What the kind line said folds into the meta ("18 people can do this · nobody has yet"), and the row never offers Remove. The bell keeps `house`.</p>
+                    <p className="text-[12px] text-mute">The rail variant: no kind line above the title. Tile · title · ONE mono meta line · the word. What the kind line said folds into the meta ("Assigned to 18 people"), and the row never offers Remove. The bell keeps `house`.</p>
                     <div className="border border-line rounded-[10px] overflow-hidden divide-y divide-line-2">
                         <OwedRow kind="action" variant="rail" density="compact" title="Medical Evac at Daymar · SLA breached 6 minutes ago" detail="REF-9F4D2E · CRITICAL · YOU ARE LEAD" at={NOW - 26 * 60_000} tile={{ icon: 'fa-triangle-exclamation', tone: 'risk' }} cta={{ label: 'OPEN', hot: true }} onOpen={() => undefined} now={NOW} />
                         <OwedRow kind="action" variant="rail" density="compact" title="Ship Recovery waiting on triage for 22 minutes" at={NOW - 22 * 60_000} others={17} tile={{ icon: 'fa-user-clock', tone: 'warn' }} cta={{ label: 'TRIAGE' }} onOpen={() => undefined} now={NOW} />
@@ -731,7 +731,6 @@ function KitShowcase() {
                     {uplift ? (
                         <UpliftNotice
                             version="16.0"
-                            lead="Here's what changed for you."
                             items={[
                                 { key: 'duty', tag: 'Duty', icon: 'fa-clock-rotate-left', title: 'You can see when your duty runs out, and top it up', body: 'Going on duty now starts a three-hour shift that you can see and top up. **If you were on duty when v16 arrived, you stayed on.**' },
                                 { key: 'fleet', tag: 'Fleet', icon: 'fa-rocket', title: "6 hull placements couldn't be moved", body: 'Listed, not lost.', action: { label: 'Have a look →', onClick: () => undefined }, alsoInNotices: true },

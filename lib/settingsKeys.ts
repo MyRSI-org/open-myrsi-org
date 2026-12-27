@@ -29,6 +29,10 @@ export const SERVER_ONLY_SETTING_KEYS: readonly string[] = Object.freeze([
     'peopleOpsRecusal',
     // This edition's own: the database's version and what its upgrade said, the first-start work, and who agreed to the licence.
     'schema_version', 'upgraded_from', 'upgrade_notes', 'first_start', 'licence_accepted', 'upgrade_notes_seen', 'open_secret_motions', 'allianceLocalPairingCode',
+    // The connection to myrsi.org: its key, and how it stands
+    'myrsiLinkKey', 'myrsiLink',
+    // Where the org came from: written by the import's own transaction (import.sql).
+    'imported_org',
 ]);
 
 const MEMBER_VISIBLE = new Set(MEMBER_VISIBLE_SETTING_KEYS);

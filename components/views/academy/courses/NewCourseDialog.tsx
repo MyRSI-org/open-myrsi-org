@@ -29,8 +29,8 @@ export default function NewCourseDialog({ open, onClose }: { open: boolean; onCl
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<string | null>(null);
     const dirty = title !== '' || description !== '' || delivery !== null;
-    const titleProblem = tried && title.trim() === '' ? 'Give the course a name.' : null;
-    const deliveryProblem = tried && delivery === null ? 'Choose how people take it.' : null;
+    const titleProblem = tried && title.trim() === '' ? 'Enter a name.' : null;
+    const deliveryProblem = tried && delivery === null ? 'Select a format.' : null;
 
     const reset = () => { setTitle(''); setDescription(''); setDelivery(null); setTried(false); setRefusal(null); };
     const close = () => { if (!busy) { reset(); onClose(); } };
@@ -47,7 +47,7 @@ export default function NewCourseDialog({ open, onClose }: { open: boolean; onCl
             onClose();
             if (made && typeof made.id === 'string') openAcademy(null, { record: { kind: 'course', id: made.id, phase: 'build' } });
         } catch (err) {
-            setRefusal(errWords(err) ?? "That didn't go through. Try again.");
+            setRefusal(errWords(err) ?? "Course not created. Try again.");
         } finally {
             setBusy(false);
         }
@@ -76,12 +76,12 @@ export default function NewCourseDialog({ open, onClose }: { open: boolean; onCl
                 <Field label="Name" required error={titleProblem}>
                     <TextInput value={title} maxLength={COURSE_TITLE_MAX} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setTitle(ev.target.value)} placeholder="Medic I" />
                 </Field>
-                <Field label="What it is">
+                <Field label="Description">
                     <TextArea value={description} rows={3} maxLength={COURSE_DESCRIPTION_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(ev.target.value)} />
                 </Field>
                 <ChoiceCard
                     name="new-course-delivery"
-                    legend="How people take it"
+                    legend="Format"
                     options={ACADEMY_DELIVERIES.map((d) => ({ value: d, title: DELIVERY_CHOICE_WORDS[d].title, sentence: DELIVERY_CHOICE_WORDS[d].sentence, icon: DELIVERY_CHOICE_WORDS[d].icon }))}
                     value={delivery}
                     onChange={setDelivery}

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 
 // =============================================================================
-// Your verdicts reset, because they were about a cohort you left). Nothing is sent until Withdraw; Stay on it sends
+// Your verdicts reset, because they were about a cohort you left). Nothing is sent until Withdraw; Cancel sends
 // nothing; Withdraw sends this enrolment's id and nothing else (the server forces who is asking).
 // =============================================================================
 
@@ -38,7 +38,7 @@ import WithdrawDialog from '../components/views/academy/player/WithdrawDialog';
 import EnrolmentPlayer from '../components/views/academy/player/EnrolmentPlayer';
 import { WITHDRAW_WORDS } from '../components/views/academy/player/playerModel';
 
-const D123 = 'Rejoining this run, or a self-paced course, keeps your ticks and your record: what you finished and how you were marked.';
+const D123 = 'Your progress and verdicts are kept if you rejoin.';
 
 beforeEach(() => {
     h.rpc.mockReset();
@@ -55,11 +55,11 @@ describe('the withdraw dialog', () => {
         expect(within(dialog).getByTestId('withdraw-words')).toHaveTextContent(D123);
     });
 
-    it('Stay on it closes and sends nothing; Withdraw is the only send', async () => {
+    it('Cancel closes and sends nothing; Withdraw is the only send', async () => {
         const cancel = vi.fn();
         const confirm = vi.fn();
         render(<WithdrawDialog open courseTitle="Medic I" busy={false} onCancel={cancel} onConfirm={confirm} />);
-        await act(async () => { screen.getByRole('button', { name: 'Stay on it' }).click(); });
+        await act(async () => { screen.getByRole('button', { name: 'Cancel' }).click(); });
         expect(cancel).toHaveBeenCalledTimes(1);
         expect(confirm).not.toHaveBeenCalled();
         await act(async () => { screen.getByTestId('withdraw-confirm').click(); });
@@ -67,7 +67,7 @@ describe('the withdraw dialog', () => {
     });
 });
 
-describe('from the player: If you leave', () => {
+describe('from the player: Withdraw', () => {
     it('Withdraw opens the dialog with the words, and only its confirm sends this enrolment\'s id', async () => {
         render(<EnrolmentPlayer id="e-1" />);
         const leave = await screen.findByTestId('leave-card');
@@ -77,6 +77,6 @@ describe('from the player: If you leave', () => {
         expect(within(screen.getByRole('dialog')).getByTestId('withdraw-words')).toHaveTextContent(D123);
         await act(async () => { screen.getByTestId('withdraw-confirm').click(); });
         expect(h.rpc).toHaveBeenCalledWith('academy:withdraw_enrollment', { enrollmentId: 'e-1' });
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("You've withdrawn.", null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Withdrawn.", null, '', { variant: 'success' }));
     });
 });

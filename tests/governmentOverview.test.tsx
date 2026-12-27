@@ -14,7 +14,7 @@ import { permissionSatisfied } from '../lib/permissionImplications';
 //     empty chair;
 //   - an empty chair counts its days from the server's replay, and says Vacant only when that was not read;
 //   - a block that failed says "Couldn't check" in its place and never empties the others; a read that failed whole says
-//     so; the structure's "No offices are set up." only from a read that succeeded.
+//     so; the structure's "No offices" only from a read that succeeded.
 // =============================================================================
 
 const NOW = Date.parse('2026-09-15T12:00:00Z');
@@ -123,7 +123,7 @@ const onOpen = vi.fn();
 const mount = async (answer: unknown = overview()) => {
     h.answer = answer;
     const out = render(<GovernmentOverview onOpen={onOpen} />);
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the government' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading government' })).toBeNull());
     return out;
 };
 const row = (key: string) => document.querySelector(`[data-attention="${key}"]`) as HTMLElement | null;
@@ -156,7 +156,7 @@ describe('the attention list', () => {
         expect(screen.getByTestId('gov-attention-count')).toHaveTextContent('5');
         const at = (key: string) => row(key) as HTMLElement;
         expect(at('vacancy-3')).toHaveTextContent('Treasurer · vacant');
-        expect(within(at('vacancy-3')).getByTestId('attention-state')).toHaveTextContent('13 days empty');
+        expect(within(at('vacancy-3')).getByTestId('attention-state')).toHaveTextContent('Vacant 13 days');
         expect(within(at('vacancy-3')).getByTestId('attention-state').className).toContain('text-risk');
         expect(within(at('vacancy-6')).getByTestId('attention-state').className).toContain('text-warn');
         expect(within(at('term-21')).getByTestId('attention-state')).toHaveTextContent('12 days left');
@@ -243,8 +243,8 @@ describe('the attention list', () => {
         cleanup();
         h.perms = ['gov:view', 'gov:electoral_officer'];
         await mount();
-        expect(verbOf('vacancy-3')).toHaveTextContent('Call a by-election');
-        expect(verbOf('term-21')).toHaveTextContent('Schedule the next election');
+        expect(verbOf('vacancy-3')).toHaveTextContent('Call by-election');
+        expect(verbOf('term-21')).toHaveTextContent('Schedule election');
         // The worst row's verb is the page's one primary.
         expect(verbOf('vacancy-3')?.className).toMatch(/from-brand-2/);
         expect(verbOf('term-21')?.className).not.toMatch(/from-brand-2/);
@@ -254,7 +254,7 @@ describe('the attention list', () => {
         h.positions = [{ id: 1, canCallElections: true }];
         h.holders = [{ userId: 5, positionId: 1, endedAt: null, termEndsAt: null }];
         await mount();
-        expect(verbOf('vacancy-3')).toHaveTextContent('Call a by-election');
+        expect(verbOf('vacancy-3')).toHaveTextContent('Call by-election');
         // ...but not once that seat's term has run out.
         cleanup();
         h.holders = [{ userId: 5, positionId: 1, endedAt: null, termEndsAt: iso(NOW - DAY) }];
@@ -282,7 +282,7 @@ describe('the attention list', () => {
         h.perms = ['gov:view', 'gov:manage'];
         await mount();
         expect(verbOf('count-13')).toBeNull();
-        expect(verbOf('bill-40')).toHaveTextContent('Open the bill');
+        expect(verbOf('bill-40')).toHaveTextContent('View bill');
     });
 
     it('Appoint opens the dialog for that office: the directory only (never a Client), the seated left out; the server is asked once', async () => {
@@ -319,7 +319,7 @@ describe('Your votes and the stalled bill', () => {
         expect(await within(votes).findByText('Speaker election')).toBeInTheDocument();
         expect(votes).toHaveTextContent('Election · closes in 2 days');
         expect(votes).toHaveTextContent('Motion · voting is open');
-        expect(within(votes).getByTestId('gov-your-votes-count')).toHaveTextContent('2 waiting');
+        expect(within(votes).getByTestId('gov-your-votes-count')).toHaveTextContent('2 pending');
         // It leads: before the structure in the page.
         expect(votes.parentElement?.className.split(/\s+/)).toContain('order-1');
         expect(screen.getByTestId('gov-structure').parentElement?.className.split(/\s+/)).toContain('order-3');
@@ -330,11 +330,11 @@ describe('Your votes and the stalled bill', () => {
     it('none owed is said only from a read that worked; a failed read says so with Try again; with rows to attend to it is not drawn', async () => {
         h.citizen = { needsMe: { state: 'ok', data: [] }, changedForMe: { state: 'ok', data: list([]) }, decided: { state: 'ok', data: [] } };
         await mount();
-        expect(await screen.findByTestId('gov-your-votes-none')).toHaveTextContent('Nothing is waiting for your vote.');
+        expect(await screen.findByTestId('gov-your-votes-none')).toHaveTextContent('No pending votes');
         cleanup();
         h.citizen = { needsMe: { state: 'unavailable' }, changedForMe: { state: 'ok', data: list([]) }, decided: { state: 'ok', data: [] } };
         await mount();
-        expect(await screen.findByTestId('gov-your-votes-unread')).toHaveTextContent("Couldn't check your votes.");
+        expect(await screen.findByTestId('gov-your-votes-unread')).toHaveTextContent("Couldn't load votes");
         expect(screen.queryByTestId('gov-your-votes-none')).toBeNull();
         cleanup();
         h.citizen = 'fail';
@@ -355,7 +355,7 @@ describe('Your votes and the stalled bill', () => {
         expect(row('bill-40')).toHaveTextContent('3 of 7 seats have voted · open 16 days');
         cleanup();
         await mount(overview({ stalledBills: { state: 'ok', data: list([{ id: 40, title: 'Salvage Rights Bill', votingStart: iso(NOW - 16 * DAY), seatsVoted: null }]) } }));
-        expect(row('bill-40')).toHaveTextContent('Who has voted is unavailable · open 16 days');
+        expect(row('bill-40')).toHaveTextContent('Voter count unavailable · open 16 days');
     });
 });
 
@@ -363,7 +363,7 @@ describe('the structure', () => {
     it('branches as columns; a held seat shows its holder and its recorded term; an empty chair its days; a multi-seat office its count', async () => {
         await mount();
         // The structure's card header is the org's accent (the card-header rule).
-        expect(screen.getByRole('heading', { name: 'The structure' }).className).toMatch(/\btext-accent\b/);
+        expect(screen.getByRole('heading', { name: 'Offices' }).className).toMatch(/\btext-accent\b/);
         expect(screen.getByTestId('gov-structure-facts')).toHaveTextContent('2 branches · 5 offices · 8 of 10 seats filled');
         const branches = screen.getAllByTestId('gov-branch');
         expect(branches.map((b) => b.getAttribute('aria-label'))).toEqual(['Executive', 'Assembly']);
@@ -393,14 +393,14 @@ describe('the structure', () => {
         cleanup();
         await mount(overview({ vacancies: { state: 'unavailable' } }));
         expect(within(document.querySelector('[data-office-id="3"]') as HTMLElement).getByTestId('empty-chair-said')).toHaveTextContent(/^Treasurer, vacant$/);
-        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't check the vacant seats.");
+        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't load vacant seats");
     });
 
-    it('"No offices are set up." only from a structure that was read, with Set up for gov:admin alone; an unread one says so instead', async () => {
+    it('"No offices" only from a structure that was read, with Set up for gov:admin alone; an unread one says so instead', async () => {
         const none = overview({ structure: { state: 'ok', data: { government: { name: 'G', description: null, type: null, foundedAt: null }, branches: [], unbranched: [] } } });
         h.perms = ['gov:view', 'gov:manage'];
         await mount(none);
-        expect(screen.getByTestId('gov-structure-empty')).toHaveTextContent('No offices are set up.');
+        expect(screen.getByTestId('gov-structure-empty')).toHaveTextContent('No offices');
         expect(screen.queryByTestId('gov-set-up')).toBeNull();
         cleanup();
         h.perms = ['gov:view', 'gov:admin'];
@@ -412,10 +412,10 @@ describe('the structure', () => {
         h.perms = EVERY_ACT;
         await mount(overview({ structure: { state: 'unavailable' } }));
         expect(screen.queryByTestId('gov-structure-empty')).toBeNull();
-        expect(screen.getByTestId('gov-structure')).toHaveTextContent("Couldn't check the offices and who holds them.");
+        expect(screen.getByTestId('gov-structure')).toHaveTextContent("Couldn't load offices");
         // The rows whose act needs the office's facts cannot be offered: said, never dropped quietly; the rest stand.
         expect(Array.from(document.querySelectorAll('[data-attention]')).map((r) => r.getAttribute('data-attention'))).toEqual(['count-13', 'bill-40']);
-        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't check the offices.");
+        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't load offices");
     });
 
     it('the government\'s name and words stay when the structure could not be read (the bundle\'s), never vanish', async () => {
@@ -423,6 +423,19 @@ describe('the structure', () => {
         await mount(overview({ structure: { state: 'unavailable' } }));
         expect(screen.getByTestId('government-identity')).toHaveTextContent('The Republic');
         expect(screen.getByTestId('government-identity')).toHaveTextContent('Of the stars');
+    });
+
+    it('v15\'s setup defaults repeat the page title, so only the founding date is left; the org\'s own words among them stay', async () => {
+        const withIdentity = (government: Record<string, unknown>) => overview({ structure: { state: 'ok', data: { government, branches: [], unbranched: [] } } });
+        const stock = { name: 'Government', description: 'Custom government structure', type: 'custom', foundedAt: '2026-04-26T00:00:00Z' };
+        await mount(withIdentity(stock));
+        expect(screen.getByTestId('government-identity').textContent).toBe('Founded d(2026-04-26)');
+        cleanup();
+        await mount(withIdentity({ ...stock, foundedAt: null }));
+        expect(screen.queryByTestId('government-identity')).toBeNull();
+        cleanup();
+        await mount(withIdentity({ ...stock, description: 'Of the stars' }));
+        expect(screen.getByTestId('government-identity').textContent).toBe('Founded d(2026-04-26)Of the stars');
     });
 });
 
@@ -435,11 +448,11 @@ describe('every block stands on its own read', () => {
             termsEnding: { state: 'unavailable' },
             stalledBills: { state: 'unavailable' },
         }));
-        expect(screen.getByTestId('floor-bills')).toHaveTextContent("Couldn't check");
+        expect(screen.getByTestId('floor-bills')).toHaveTextContent("Not loaded");
         expect(screen.getByTestId('floor-bills')).not.toHaveTextContent(/\b0\b/);
         expect(screen.getByTestId('floor-motions')).toHaveTextContent('1');
-        expect(screen.getByTestId('gov-decided')).toHaveTextContent("Couldn't check what was decided.");
-        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't check the terms ending and stalled bills.");
+        expect(screen.getByTestId('gov-decided')).toHaveTextContent("Couldn't load recent decisions");
+        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't load terms ending and stalled bills");
         expect(row('vacancy-3')).not.toBeNull();
     });
 
@@ -454,7 +467,7 @@ describe('every block stands on its own read', () => {
         cleanup();
         await mount({ ...quiet, termsEnding: { state: 'unavailable' } });
         expect(screen.getByTestId('gov-attention')).toBeInTheDocument();
-        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't check the terms ending.");
+        expect(screen.getByTestId('gov-attention-unread')).toHaveTextContent("Couldn't load terms ending");
     });
 
     it('the floor\'s counts open their pages; the decided rows their records', async () => {
@@ -470,7 +483,7 @@ describe('every block stands on its own read', () => {
 
     it('a read that failed whole says so with Try again; never an empty government', async () => {
         await mount('fail');
-        expect(screen.getByTestId('overview-unavailable')).toHaveTextContent("The government couldn't be read.");
+        expect(screen.getByTestId('overview-unavailable')).toHaveTextContent("Couldn't load government");
         expect(screen.queryByTestId('gov-structure')).toBeNull();
         h.answer = overview();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -556,7 +569,7 @@ describe('the court', () => {
         expect(onOpen).toHaveBeenLastCalledWith({ page: 'cases', record: null });
         cleanup();
         await mount(overview({ floor: { ...overview().floor, cases: { state: 'unavailable' } } }));
-        expect(screen.getByTestId('floor-cases')).toHaveTextContent("Couldn't check");
+        expect(screen.getByTestId('floor-cases')).toHaveTextContent("Not loaded");
         expect(screen.getByTestId('floor-cases')).not.toHaveTextContent('0');
         cleanup();
         await mount(overview({ floor: { ...overview().floor, cases: null } }));

@@ -44,7 +44,7 @@ const BOX = 'rounded-[11px] border border-line bg-panel-2 px-4 py-3.5';
 /** Unexplained, signed three ways (arrow, sign, word, with colour third), and its share of the balance. */
 function UnexplainedCard({ difference, ledger }: { difference: number | null; ledger: number }) {
     if (difference === null) {
-        return <FigureCard label="Unexplained" figure={<span className="block text-[13.5px] font-semibold leading-[26px] text-faint">Type what it holds</span>} data-testid="statement-unexplained" />;
+        return <FigureCard label="Unexplained" figure={<span className="block text-[13.5px] font-semibold leading-[26px] text-faint">Enter balance</span>} data-testid="statement-unexplained" />;
     }
     if (difference === 0) {
         return <FigureCard tone="ok" label="Unexplained" figure={<Money amount={0} size="lg" tone="ok" unit={false} />} sub="Agrees with the ledger" data-testid="statement-unexplained" />;
@@ -67,7 +67,7 @@ function WaitingLine({ alt }: { alt: FinanceCheckAlt }) {
     return (
         <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12.5px] text-warn" data-testid="statement-waiting">
             <i className="fa-solid fa-hourglass-half text-[11px]" aria-hidden="true" />
-            <span>{`${entries.toLocaleString('en-GB')} waiting on the desk:`}</span>
+            <span>{`${entries.toLocaleString('en-GB')} pending on The desk:`}</span>
             {moneyIn > 0 && <Money amount={moneyIn} size="inline" sign="signed" tone="warn" />}
             {moneyIn > 0 && moneyOut > 0 && <span aria-hidden="true">/</span>}
             {moneyOut > 0 && <Money amount={-moneyOut} size="inline" sign="signed" tone="warn" />}
@@ -114,8 +114,8 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
     const trimmed = note.trim();
     const noteTooLong = trimmed.length > STATEMENT_NOTE_MAX;
     const accountId = landable.some((a) => a.id === accountChoice) ? accountChoice : landable[0]?.id ?? null;
-    const typedProblem = tried && typed === null ? 'Type what the alt holds as a whole number of aUEC.' : null;
-    const reasonProblem = tried && disagrees && reason === null ? 'Pick why the alt holds something else.' : null;
+    const typedProblem = tried && typed === null ? 'Enter the alt\'s balance in whole aUEC.' : null;
+    const reasonProblem = tried && disagrees && reason === null ? 'Select a reason for the difference.' : null;
 
     const submit = async () => {
         if (busy || filedAfterAll) return;
@@ -137,7 +137,7 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
                     ...(landable.length > 1 && accountId !== null ? { accountId } : {}),
                 } : {}),
             });
-            addToast('Statement filed', null, '', { variant: 'success', description: disagrees ? 'One correction is on the ledger.' : 'It agrees with the ledger.' });
+            addToast('Statement filed', null, '', { variant: 'success', description: disagrees ? 'Correction added to the ledger.' : 'Agrees with the ledger.' });
             onFiled();
         } catch (e) {
             const refused = refusedInWords(e);
@@ -161,8 +161,8 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
             onClose={finish}
             size="wide"
             eyebrow={alt.handle}
-            title="File a statement"
-            consequence={filedAfterAll ? undefined : 'Open the alt in game and type what it holds.'}
+            title="File statement"
+            consequence={filedAfterAll ? undefined : 'Enter the alt\'s balance as shown in game.'}
             dirty={!filedAfterAll && (typedText.length > 0 || trimmed.length > 0 || reason !== null || accountChoice !== null)}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
@@ -170,42 +170,42 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
             footer={filedAfterAll ? <ActionButton size="sm" onClick={finish}>Done</ActionButton> : (
                 <>
                     <ActionButton variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</ActionButton>
-                    {!blockedByDesk && !fitsNowhere && <ActionButton type="submit" size="sm" loading={busy}>File the statement</ActionButton>}
+                    {!blockedByDesk && !fitsNowhere && <ActionButton type="submit" size="sm" loading={busy}>File statement</ActionButton>}
                 </>
             )}
         >
             {filedAfterAll ? (
                 <Banner tone="ok" variant="boxed" title="Statement filed" data-testid="statement-filed-after-all">
-                    {`The answer never reached this page, but the statement is on the record: ${lastStatementLine(alt.last, fmt.date).state ?? ''}.`}
+                    {`Statement on record: ${lastStatementLine(alt.last, fmt.date).state ?? ''}.`}
                 </Banner>
             ) : (
             <div className="@container/sheet flex flex-col gap-4">
                 {!alt.last && (
                     <p className="text-[12.5px] leading-[1.5] text-mute" data-testid="statement-first">
-                        First statement for this alt. It checks what the alt holds today; it can&apos;t tell what happened before.
+                        First statement for this alt. Checks today&apos;s balance only.
                     </p>
                 )}
-                {refusal && <Banner tone="risk" variant="boxed" title="Not filed" data-testid="statement-refusal">{refusal}</Banner>}
+                {refusal && <Banner tone="risk" variant="boxed" title="Statement not filed" data-testid="statement-refusal">{refusal}</Banner>}
                 {noAnswer && (
-                    <Banner tone="warn" variant="boxed" title="Couldn't tell if it was filed" data-testid="statement-no-answer">
-                        The answer never came. Press File the statement again: it can only file once.
+                    <Banner tone="warn" variant="boxed" title="Statement may not be filed" data-testid="statement-no-answer">
+                        No response received. Press File statement again; it can&apos;t be filed twice.
                     </Banner>
                 )}
                 <div className={FIGURES}>
                     <FigureCard
-                        label="The ledger says"
+                        label="Ledger balance"
                         figure={<Money amount={alt.ledgerTotal} size="lg" tone="ink" unit={false} data-testid="statement-ledger" />}
                         sub={entryLine}
                     />
                     <FigureCard
                         tone="accent"
-                        label="The alt actually holds"
+                        label="In-game balance"
                         figure={(
                             <input
                                 data-display-control=""
                                 inputMode="numeric"
                                 autoComplete="off"
-                                aria-label="What the alt actually holds, in whole aUEC"
+                                aria-label="In-game balance in whole aUEC"
                                 aria-invalid={typedProblem !== null}
                                 value={typedText}
                                 onChange={(e) => {
@@ -227,16 +227,16 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
                     <Banner
                         tone="warn"
                         variant="boxed"
-                        title="Clear what's waiting on the desk first."
+                        title="Clear pending entries on The desk first."
                         data-testid="statement-desk-first"
-                        action={onOpenDesk ? <ActionButton variant="link" size="sm" onClick={onOpenDesk}>Open the desk</ActionButton> : undefined}
+                        action={onOpenDesk ? <ActionButton variant="link" size="sm" onClick={onOpenDesk}>Open The desk</ActionButton> : undefined}
                     />
                 )}
                 {fitsNowhere && (
                     <Banner
                         tone="warn"
                         variant="boxed"
-                        title="Move the money into one account first."
+                        title="Move the balance into one account first."
                         data-testid="statement-fits-nowhere"
                         action={<ActionButton variant="link" size="sm" onClick={onOpenAccounts}>Open Accounts &amp; rules</ActionButton>}
                     >
@@ -248,7 +248,7 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
                         <div className={BOX}>
                             <ChoiceCard
                                 name="statement-reason"
-                                legend="What it usually is · pick one"
+                                legend="Reason for the difference"
                                 legendStyle="label"
                                 density="row"
                                 columns={1}
@@ -258,15 +258,15 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
                             />
                             {reasonProblem && <p role="alert" className="mt-2 text-[12.5px] text-risk">{reasonProblem}</p>}
                             <Field
-                                label="A note"
+                                label="Note"
                                 className="mt-3"
                                 hint={trimmed.length > 0 ? `${trimmed.length} / ${STATEMENT_NOTE_MAX}` : undefined}
-                                error={noteTooLong ? `Keep the note to ${STATEMENT_NOTE_MAX} characters.` : undefined}
+                                error={noteTooLong ? `${STATEMENT_NOTE_MAX} characters max.` : undefined}
                             >
                                 <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="Fuel bought straight from the alt during the Halo run" data-testid="statement-note" />
                             </Field>
                             {landable.length > 1 && (
-                                <Field label="The account it lands on" className="mt-3">
+                                <Field label="Account to correct" className="mt-3">
                                     <Select value={accountId === null ? '' : String(accountId)} onChange={(e) => { setAccountChoice(Number(e.target.value)); setRefusal(null); }} data-testid="statement-account">
                                         {landable.map((a) => <option key={a.id} value={a.id}>{`${a.name} · ${formatAuec(a.balance) ?? ''}`}</option>)}
                                     </Select>
@@ -274,7 +274,7 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
                             )}
                         </div>
                         <p className="text-[12.5px] leading-[1.5] text-mute" data-testid="statement-writes">
-                            Writes one <code className="font-mono text-[11.5px] font-medium text-accent">adjustment</code> of <Money amount={difference ?? 0} size="inline" sign="signed" tone="ink" /> in the <span className="font-semibold text-ink-2">correction</span> category, signed and dated, and files the statement.
+                            Writes one <code className="font-mono text-[11.5px] font-medium text-accent">adjustment</code> of <Money amount={difference ?? 0} size="inline" sign="signed" tone="ink" /> in the <span className="font-semibold text-ink-2">correction</span> category and files the statement.
                         </p>
                     </>
                 )}
@@ -287,7 +287,7 @@ function FileSheet({ alt, onClose, onFiled, onReread, onOpenDesk, onOpenAccounts
 /** A member on the row: their chip while the roster holds them; one deleted since cleared the column, one gone has no name here. */
 function Who({ id }: { id: number | null }) {
     const roster = useMemberChipRoster();
-    return id !== null && roster.byId.has(id) ? <MemberChip userId={id} density="inline" /> : <>a former member</>;
+    return id !== null && roster.byId.has(id) ? <MemberChip userId={id} density="inline" /> : <>former member</>;
 }
 
 function ReviewBody({ s, accounts, onOpenEntry }: { s: TreasuryStatement; accounts: readonly TreasuryAccount[]; onOpenEntry: (id: string) => void }) {
@@ -297,13 +297,13 @@ function ReviewBody({ s, accounts, onOpenEntry }: { s: TreasuryStatement; accoun
         <div className="@container/sheet flex flex-col gap-4">
             <div className={FIGURES}>
                 <FigureCard
-                    label="The ledger said"
+                    label="Ledger balance"
                     figure={<Money amount={s.ledgerTotal} size="lg" tone="ink" unit={false} />}
                     sub={bookedEntriesWords(s.entryCount)}
                 />
                 <FigureCard
                     tone="accent"
-                    label="The alt actually held"
+                    label="In-game balance"
                     figure={(
                         <>
                             <Money amount={s.typedTotal} size="lg" tone="ink" unit={false} />
@@ -321,7 +321,7 @@ function ReviewBody({ s, accounts, onOpenEntry }: { s: TreasuryStatement; accoun
                         {landed && <span className="text-[12.5px] text-mute">{`Landed on ${landed}`}</span>}
                         {s.correctionEntryId && (
                             <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => onOpenEntry(s.correctionEntryId as string)} trailing={<i className="fa-solid fa-arrow-right text-[9px]" aria-hidden="true" />}>
-                                Open the correction
+                                Open correction
                             </ActionButton>
                         )}
                     </div>
@@ -363,7 +363,7 @@ function ReviewSheet({ statementId, canClose, accounts, refreshKey, onClose, onC
     const finish = closedAfterAll ? onClosed : onClose;
     const trimmed = note.trim();
     const tooLong = trimmed.length > STATEMENT_CLOSE_NOTE_MAX;
-    const noteProblem = tooLong ? `Keep the note to ${STATEMENT_CLOSE_NOTE_MAX} characters.` : tried && !trimmed ? 'Say what was found.' : undefined;
+    const noteProblem = tooLong ? `${STATEMENT_CLOSE_NOTE_MAX} characters max.` : tried && !trimmed ? 'Findings required.' : undefined;
 
     const submit = async () => {
         if (busy || !closable) return;
@@ -400,29 +400,29 @@ function ReviewSheet({ statementId, canClose, accounts, refreshKey, onClose, onC
             footer={(
                 <>
                     <ActionButton variant="ghost" size="sm" onClick={finish} disabled={busy}>{closable ? 'Cancel' : 'Done'}</ActionButton>
-                    {closable && <ActionButton type="submit" size="sm" loading={busy}>Close the review</ActionButton>}
+                    {closable && <ActionButton type="submit" size="sm" loading={busy}>Close review</ActionButton>}
                 </>
             )}
         >
             {statement.read.status === 'loading' ? (
-                <BlockSkeleton rows={3} label="Loading the statement" />
+                <BlockSkeleton rows={3} label="Loading statement" />
             ) : !s ? (
-                <Unavailable what="this statement" onRetry={statement.retry} />
+                <Unavailable what="statement" onRetry={statement.retry} />
             ) : (
                 <div className="flex flex-col gap-4">
-                    {refusal && <Banner tone="risk" variant="boxed" title={s.closedAt === null ? 'Not closed' : 'Already closed'}>{refusal}</Banner>}
+                    {refusal && <Banner tone="risk" variant="boxed" title={s.closedAt === null ? 'Review not closed' : 'Already closed'}>{refusal}</Banner>}
                     {noAnswer && (s.closedAt === null ? (
-                        <Banner tone="warn" variant="boxed" title="Couldn't tell if it closed" data-testid="statement-close-no-answer">
-                            The answer never came. Press Close the review again if it still reads open.
+                        <Banner tone="warn" variant="boxed" title="Review may not be closed" data-testid="statement-close-no-answer">
+                            No response received. Press Close review again if it is still open.
                         </Banner>
                     ) : (
                         <Banner tone="ok" variant="boxed" title="Review closed" data-testid="statement-closed-after-all">
-                            The answer never reached this page, but the review is closed.
+                            Review closed.
                         </Banner>
                     ))}
                     <ReviewBody s={s} accounts={accounts} onOpenEntry={onOpenEntry} />
                     {closable && (
-                        <Field label="What was found" hint={trimmed.length > 0 ? `${trimmed.length} / ${STATEMENT_CLOSE_NOTE_MAX}` : undefined} error={noteProblem}>
+                        <Field label="Findings" hint={trimmed.length > 0 ? `${trimmed.length} / ${STATEMENT_CLOSE_NOTE_MAX}` : undefined} error={noteProblem}>
                             <TextArea rows={2} value={note} onChange={(e) => { setNote(e.target.value); setRefusal(null); }} data-testid="statement-close-note" />
                         </Field>
                     )}

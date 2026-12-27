@@ -75,7 +75,7 @@ describe('raise (1k: anyone who may report the hull, or its borrower)', () => {
     it('fleet staff raise on a member’s shared hull, and the owner is told', async () => {
         const { repairId } = await raise(A.officer, HULL.mercy);
         expect(repairRow(repairId)).toMatchObject({ state: 'open', raised_by: M.officer });
-        expect(h.sent.filter((n) => n.type === 'fleet_hull_changed')).toEqual([expect.objectContaining({ to: { users: [M.owner] }, title: 'Damage was reported on MERCY' })]);
+        expect(h.sent.filter((n) => n.type === 'fleet_hull_changed')).toEqual([expect.objectContaining({ to: { users: [M.owner] }, title: 'MERCY: damage reported' })]);
     });
 
     it('the open loan’s borrower raises on the hull they hold, and the report names them and the loan', async () => {
@@ -85,10 +85,10 @@ describe('raise (1k: anyone who may report the hull, or its borrower)', () => {
     });
 
     it('a member without the rung is refused, nothing written; the borrower once the hull is back too', async () => {
-        expect(await refusalOf(raise(A.peer, HULL.albatross))).toMatchObject({ kind: 'security', words: 'Only its owner, its borrower or fleet staff can report damage.' });
+        expect(await refusalOf(raise(A.peer, HULL.albatross))).toMatchObject({ kind: 'security', words: 'Only the owner, the borrower or fleet staff can report damage.' });
         const { loanId } = await loans.issueLoan({ organizationId: ORG, actor: A.peer, userShipId: HULL.workhorse, borrower: { kind: 'member', userId: L.borrower }, dueAt: due(5) });
         await loans.returnLoan({ organizationId: ORG, actor: A.peer, loanId, outcome: 'as_left' });
-        expect(await refusalOf(raise(BORROWER, HULL.workhorse))).toMatchObject({ kind: 'security', words: 'Only its owner, its borrower or fleet staff can report damage.' });
+        expect(await refusalOf(raise(BORROWER, HULL.workhorse))).toMatchObject({ kind: 'security', words: 'Only the owner, the borrower or fleet staff can report damage.' });
         expect(h.db.tables.fleet_repairs).toEqual([]);
     });
 
@@ -126,7 +126,7 @@ describe('raise (1k: anyone who may report the hull, or its borrower)', () => {
 describe('take (the owner or staff) and assign (staff only)', () => {
     it('the owner takes it: in hand, theirs, the hull In repair; a member without the rung is refused; a taken job says so', async () => {
         const { repairId } = await raise(A.owner, HULL.albatross);
-        expect(await refusalOf(repairs.takeRepair({ organizationId: ORG, actor: A.peer, repairId }))).toMatchObject({ kind: 'security', words: 'Only its owner or fleet staff can do that.' });
+        expect(await refusalOf(repairs.takeRepair({ organizationId: ORG, actor: A.peer, repairId }))).toMatchObject({ kind: 'security', words: 'Only the owner or fleet staff can do that.' });
         await repairs.takeRepair({ organizationId: ORG, actor: A.owner, repairId });
         expect(repairRow(repairId)).toMatchObject({ state: 'in_hand', assignee_user_id: M.owner, assigned_by: M.owner, version: 1 });
         expect(hull(HULL.albatross).condition).toBe('in_repair');
@@ -141,10 +141,10 @@ describe('take (the owner or staff) and assign (staff only)', () => {
 
     it('only staff assign; the assignee is told and the job is theirs', async () => {
         const { repairId } = await raise(A.owner, HULL.albatross);
-        expect(await refusalOf(repairs.assignRepair({ organizationId: ORG, actor: A.owner, repairId, assigneeId: M.peer }))).toMatchObject({ kind: 'security', words: 'Only fleet staff can give a repair job to someone.' });
+        expect(await refusalOf(repairs.assignRepair({ organizationId: ORG, actor: A.owner, repairId, assigneeId: M.peer }))).toMatchObject({ kind: 'security', words: 'Only fleet staff can assign a repair job.' });
         await repairs.assignRepair({ organizationId: ORG, actor: A.officer, repairId, assigneeId: M.peer });
         expect(repairRow(repairId)).toMatchObject({ state: 'in_hand', assignee_user_id: M.peer, assigned_by: M.officer });
-        expect(h.sent.filter((n) => n.type === 'fleet_repair_assigned')).toEqual([expect.objectContaining({ to: { users: [M.peer] }, kind: 'fyi', category: 'ops_duty', push: false, title: 'A repair job is yours' })]);
+        expect(h.sent.filter((n) => n.type === 'fleet_repair_assigned')).toEqual([expect.objectContaining({ to: { users: [M.peer] }, kind: 'fyi', category: 'ops_duty', push: false, title: 'Repair job assigned to you' })]);
     });
 
     it('an assignee from another org is a SecurityDenial; a Client by role id, a departed member and one with no hangar are refused in words', async () => {
@@ -162,7 +162,7 @@ describe('take (the owner or staff) and assign (staff only)', () => {
 
 // The job is worked on the ship's page: it is given only to a member that page opens for, by the page's own rule.
 describe('assign: the assignee must be able to open the ship', () => {
-    const CANT_OPEN = { code: 'ASSIGNEE_CANT_OPEN', status: 403, words: "They can't open this ship's page, so they can't work its repair. Pick someone who can." };
+    const CANT_OPEN = { code: 'ASSIGNEE_CANT_OPEN', status: 403, words: "This member can't view the ship. Select someone else." };
     const give = (repairId: string, assigneeId: number) => repairs.assignRepair({ organizationId: ORG, actor: A.officer, repairId, assigneeId });
 
     it('no fleet:view, not theirs, not lent to them: refused in words, nothing written and nobody told', async () => {
@@ -237,7 +237,7 @@ describe('work and close (the assignee, the owner or staff), on the version read
         const v = Number(repairRow(repairId).version);
         await repairs.updateRepair({ organizationId: ORG, actor: A.peer, repairId, fault: 'Wing spar cracked', estimate: 200_000, cost: 240_000, readyBy: '2026-11-04', expectedVersion: v });
         expect(repairRow(repairId)).toMatchObject({ fault: 'Wing spar cracked', estimate: 200_000, cost: 240_000, ready_by: '2026-11-04', version: v + 1 });
-        expect(await refusalOf(repairs.updateRepair({ organizationId: ORG, actor: A.officer, repairId, cost: 1, expectedVersion: v }))).toMatchObject({ code: 'STALE', status: 409, words: 'Someone changed this a moment ago. Here is the latest.' });
+        expect(await refusalOf(repairs.updateRepair({ organizationId: ORG, actor: A.officer, repairId, cost: 1, expectedVersion: v }))).toMatchObject({ code: 'STALE', status: 409, words: 'This was changed by someone else. Now showing the latest.' });
         expect(repairRow(repairId).cost).toBe(240_000);
         expect(await refusalOf(repairs.updateRepair({ organizationId: ORG, actor: A.peer, repairId, cost: 1.5, expectedVersion: v + 1 }))).toMatchObject({ code: 'REPAIR_MONEY' });
         expect(await refusalOf(repairs.updateRepair({ organizationId: ORG, actor: A.peer, repairId, readyBy: '2026-02-30', expectedVersion: v + 1 }))).toMatchObject({ code: 'REPAIR_READY_BY' });
@@ -303,7 +303,7 @@ describe('Withdraw (the raiser, the owner or staff)', () => {
         const { repairId } = await raise(BORROWER, HULL.workhorse);
         await loans.returnLoan({ organizationId: ORG, actor: A.peer, loanId, outcome: 'needs_work' });
         expect(repairRow(repairId).state).toBe('open');
-        expect(await refusalOf(repairs.withdrawRepair({ organizationId: ORG, actor: BORROWER, repairId }))).toMatchObject({ kind: 'security', words: 'Only its owner or fleet staff can do that.' });
+        expect(await refusalOf(repairs.withdrawRepair({ organizationId: ORG, actor: BORROWER, repairId }))).toMatchObject({ kind: 'security', words: 'Only the owner or fleet staff can do that.' });
         expect(repairRow(repairId)).toMatchObject({ state: 'open', version: 0 });
         expect(hull(HULL.workhorse).condition).toBe('needs_work');
         await repairs.withdrawRepair({ organizationId: ORG, actor: A.peer, repairId });

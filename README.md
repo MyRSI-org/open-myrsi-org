@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-16.0.10--open-0b62c4?style=flat-square" alt="Version 16.0.10-open">
+  <img src="https://img.shields.io/badge/version-16.1.0--open-0b62c4?style=flat-square" alt="Version 16.1.0-open">
   <img src="https://img.shields.io/badge/Node-%E2%89%A524.22.3-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24.22.3 or newer">
   <img src="https://img.shields.io/badge/Supabase-Postgres-3ecf8e?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/license-Noncommercial-f59e0b?style=flat-square" alt="Noncommercial license">
@@ -23,7 +23,7 @@
 
 > **Already running 15.x?** Read [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) first. The old way of updating, running `schema.sql` again, does not work for this release and is refused.
 >
-> **Coming from myrsi.org?** Importing an org exported from the hosted service is **not in this release**. It comes in the next one.
+> **Coming from myrsi.org?** Your org can come along: export it at manage.myrsi.org and import it into a new server, before anybody else uses it. See [`docs/import.md`](./docs/import.md).
 
 ## What is this?
 
@@ -67,7 +67,7 @@ It has a light side too, and works on a phone:
 | **Finances** | A treasury with approvals and statements |
 | **Government** | Elections, laws, orders, and a court if you want one |
 | **Marketplace** | Trading between your members |
-| **Alliances** | Link up with other orgs that run their own server |
+| **Alliances** | Link up with other orgs, on a server of their own or on myrsi.org |
 | **Wiki and public page** | Your org's own handbook, and a page for visitors |
 | **Voice** | LiveKit in the browser, or your org's own [Star Comms](https://star-comms.org) |
 | **Your look** | Your logo and colour, light and dark, computer and phone |
@@ -81,7 +81,7 @@ Most modules can be switched on and off in the Admin console, under **Modules**.
 - A **Discord application**, so that members can sign in.
 - A **domain name** with https.
 
-Voice, AI and the UEX lists are optional and use keys of your own.
+Voice, AI and UEX game data are optional and use keys of your own.
 
 ## Start here
 
@@ -89,7 +89,8 @@ Voice, AI and the UEX lists are optional and use keys of your own.
 |---|---|
 | Set up a new org | [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) |
 | Move from 15.x to v16 | [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) |
-| Add the bot, voice, AI or the game's lists | [`docs/extras.md`](./docs/extras.md) |
+| Bring your org over from myrsi.org | [`docs/import.md`](./docs/import.md) |
+| Add the bot, voice, AI or UEX game data | [`docs/extras.md`](./docs/extras.md) |
 | Link up with another org | [`docs/partner-orgs.md`](./docs/partner-orgs.md) |
 | Back up, update or move your site | [`docs/looking-after-it.md`](./docs/looking-after-it.md) |
 | See what changed | [`CHANGELOG.md`](./CHANGELOG.md) |

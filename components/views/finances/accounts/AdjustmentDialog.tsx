@@ -63,7 +63,7 @@ function WriteOffDialog({ account, held, onClose, onDone }: { account: TreasuryA
     const [today] = useState(() => new Date().toISOString());
     const [requestId] = useState(newRequestId);
     const signed = -account.balanceCached;
-    const reasonProblem = !reason.trim() ? 'Say why.' : reason.trim().length > LEDGER_NOTE_MAX ? `Keep it to ${LEDGER_NOTE_MAX} characters.` : null;
+    const reasonProblem = !reason.trim() ? 'Reason required.' : reason.trim().length > LEDGER_NOTE_MAX ? `${LEDGER_NOTE_MAX} characters max.` : null;
 
     const submit = async () => {
         setTried(true);
@@ -104,17 +104,17 @@ function WriteOffDialog({ account, held, onClose, onDone }: { account: TreasuryA
                         </p>
                     )}
                     <ActionButton variant="ghost" className="ml-auto max-md:min-h-11" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="danger" type="submit" loading={busy} className="max-md:min-h-11" data-testid="write-off-submit">Write it off</ActionButton>
+                    <ActionButton variant="danger" type="submit" loading={busy} className="max-md:min-h-11" data-testid="write-off-submit">Write off</ActionButton>
                 </div>
             )}
             data-testid="write-off-dialog"
         >
             <div className="flex flex-col gap-5">
-                {failure && <FailureBanner failure={failure} refusedTitle="Not written off" />}
+                {failure && <FailureBanner failure={failure} refusedTitle="Write-off failed" />}
                 <p className="text-[13px] leading-[1.55] text-ink-2">
                     {account.balanceCached < 0
-                        ? 'One correction brings this archived account back up to zero, signed by you.'
-                        : 'One correction brings this archived account to zero, signed by you. What it holds stops counting in what the treasury holds.'}
+                        ? 'Records one correction in your name that brings this archived account up to zero.'
+                        : 'Records one correction in your name that brings this archived account to zero. Its balance no longer counts toward the treasury.'}
                 </p>
                 <div className="flex items-baseline gap-3 rounded-[10px] border border-line bg-well px-4 py-3" data-testid="write-off-amount">
                     <span className="sr-only">Amount in aUEC</span>
@@ -155,8 +155,8 @@ function AdjustDialog({ accounts, onClose, onDone }: {
     const account = accounts.find((a) => a.id === accountId) ?? null;
     const amount = parseAuecInput(amountText);
     const signed = amount && amount > 0 ? (direction === 'add' ? amount : -amount) : 0;
-    const amountProblem = !amount || amount <= 0 ? 'Enter the amount, in whole aUEC.' : null;
-    const reasonProblem = !reason.trim() ? 'Say why.' : reason.trim().length > LEDGER_NOTE_MAX ? `Keep it to ${LEDGER_NOTE_MAX} characters.` : null;
+    const amountProblem = !amount || amount <= 0 ? 'Enter an amount in whole aUEC.' : null;
+    const reasonProblem = !reason.trim() ? 'Reason required.' : reason.trim().length > LEDGER_NOTE_MAX ? `${LEDGER_NOTE_MAX} characters max.` : null;
 
     const submit = async () => {
         setTried(true);
@@ -180,20 +180,20 @@ function AdjustDialog({ accounts, onClose, onDone }: {
         <Modal
             open
             onClose={onClose}
-            title="Record an adjustment"
+            title="Record adjustment"
             dirty={amountText.length > 0 || reason.length > 0 || accountId !== (accounts[0]?.id ?? 0) || direction !== 'add'}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             footer={(
                 <div className="flex w-full flex-wrap items-center justify-end gap-2">
                     <ActionButton variant="ghost" className="max-md:min-h-11" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} className="max-md:min-h-11" data-testid="adjust-submit">Record it</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} className="max-md:min-h-11" data-testid="adjust-submit">Record adjustment</ActionButton>
                 </div>
             )}
             data-testid="adjust-dialog"
         >
             <div className="flex flex-col gap-5">
-                {failure && <FailureBanner failure={failure} refusedTitle="Not recorded" />}
+                {failure && <FailureBanner failure={failure} refusedTitle="Adjustment not recorded" />}
                 <Field label="Account">
                     {/* A lost answer stays said while the account changes: the press it was about may still have landed. */}
                     <Select value={String(accountId)} onChange={(e) => { setAccountId(Number(e.target.value)); if (failure?.kind !== 'lost') setFailure(null); }} data-testid="adjust-account">

@@ -67,7 +67,7 @@ export function OrderFrozenBar({ operation, abilities, section, orders, editable
     const n = orders.length;
     const issue = async () => {
         const body = text.trim();
-        if (!body) { setError('Write the order.'); return; }
+        if (!body) { setError('Enter an order.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -87,21 +87,21 @@ export function OrderFrozenBar({ operation, abilities, section, orders, editable
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <i className={cx('fa-solid text-[12px] text-dim', editable ? 'fa-bullhorn' : 'fa-lock')} aria-hidden="true" />
                 <p className="min-w-0 flex-1 text-[13px] text-ink-2">
-                    {!editable && <><span className="font-semibold text-ink">Frozen at go-live</span><span className="text-faint" aria-hidden="true"> · </span></>}
+                    {!editable && <><span className="font-semibold text-ink">Locked at go-live</span><span className="text-faint" aria-hidden="true"> · </span></>}
                     <span data-testid="order-frozen-count">{n === 0 ? 'No logged orders' : `${n} logged order${n === 1 ? '' : 's'}`}</span>
                 </p>
                 {canIssue && !open && (
-                    <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-bullhorn" />} onClick={() => { setOpen(true); setSent(false); }}>Issue an order</ActionButton>
+                    <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-bullhorn" />} onClick={() => { setOpen(true); setSent(false); }}>Issue order</ActionButton>
                 )}
             </div>
             {canIssue && open && (
                 <form className="mt-3 flex flex-col gap-3 motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:-translate-y-1 motion-safe:starting:opacity-0"
                     onSubmit={(e) => { e.preventDefault(); void issue(); }} data-testid="issue-order">
-                    <Field label="The order" error={error} hint={`${text.length} of ${OPERATION_TEXT_LIMITS.order}`}>
+                    <Field label="Order" error={error} hint={`${text.length} of ${OPERATION_TEXT_LIMITS.order}`}>
                         <TextArea value={text} onChange={(e) => { setText(e.target.value); setError(null); }} maxLength={OPERATION_TEXT_LIMITS.order} rows={3} className="min-h-[72px]" />
                     </Field>
                     <div className="flex items-center gap-2">
-                        <ActionButton type="submit" size="sm" icon={<i className="fa-solid fa-bullhorn" />} loading={busy}>Log the order</ActionButton>
+                        <ActionButton type="submit" size="sm" icon={<i className="fa-solid fa-bullhorn" />} loading={busy}>Log order</ActionButton>
                         <ActionButton size="sm" variant="link" onClick={() => { setOpen(false); setError(null); }}>Cancel</ActionButton>
                     </div>
                 </form>
@@ -172,11 +172,11 @@ export function MissionSection({ operation, abilities, orders, timeZone }: {
             home="mission-intent"
             title="Mission & intent"
             tone="accent"
-            aside={abilities.editOrder && editing === null ? <EditButton label="Edit the mission line" onClick={() => setEditing('description')} /> : undefined}
+            aside={abilities.editOrder && editing === null ? <EditButton label="Edit mission" onClick={() => setEditing('description')} /> : undefined}
         >
             {editing === 'description' && abilities.editOrder
-                ? editor('description', 'Mission line', operation.description, { required: true, links: true, consequence: note })
-                : <OrderText text={mission.text} links={mission.painted ? undefined : operation.textLinks?.description} linksUnavailable={operation.textLinksUnavailable} empty="No mission line yet." className="text-[16px] @min-[40rem]:text-[17px] font-medium leading-[1.55]" />}
+                ? editor('description', 'Mission', operation.description, { required: true, links: true, consequence: note })
+                : <OrderText text={mission.text} links={mission.painted ? undefined : operation.textLinks?.description} linksUnavailable={operation.textLinksUnavailable} empty="No mission" className="text-[16px] @min-[40rem]:text-[17px] font-medium leading-[1.55]" />}
             <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10.5px] uppercase tracking-[0.1em] text-dim" data-testid="mission-kind">
                 <i className={cx('fa-solid text-[11px] text-mute', typeIconOf(operation.type))} aria-hidden="true" />
                 <span>{operation.type}</span>
@@ -187,23 +187,23 @@ export function MissionSection({ operation, abilities, orders, timeZone }: {
                     title="Rules of engagement"
                     tone="accent"
                     data-testid="plan-roe"
-                    aside={abilities.editOrder && editing === null ? <EditButton label="Edit the rules of engagement" onClick={() => setEditing('roe')} /> : undefined}
+                    aside={abilities.editOrder && editing === null ? <EditButton label="Edit rules of engagement" onClick={() => setEditing('roe')} /> : undefined}
                 >
                     {editing === 'roe' && abilities.editOrder
                         ? editor('roe', 'Rules of engagement', operation.roe, { links: true, consequence: note })
-                        : <OrderText text={roe.text} links={roe.painted ? undefined : operation.textLinks?.roe} linksUnavailable={operation.textLinksUnavailable} empty="No rules of engagement written." className="text-[13.5px] leading-relaxed" />}
+                        : <OrderText text={roe.text} links={roe.painted ? undefined : operation.textLinks?.roe} linksUnavailable={operation.textLinksUnavailable} empty="No rules of engagement" className="text-[13.5px] leading-relaxed" />}
                 </PlanSubCard>
                 {showNotes && (
                     <PlanSubCard
                         title="Commander's notes"
                         note="Staff only"
                         data-testid="plan-notes"
-                        aside={abilities.editSettings && editing === null ? <EditButton label="Edit the commander's notes" onClick={() => setEditing('commanderNotes')} /> : undefined}
+                        aside={abilities.editSettings && editing === null ? <EditButton label="Edit commander's notes" onClick={() => setEditing('commanderNotes')} /> : undefined}
                     >
                         {/* A setting, not the order: the staff's until it closes, saved as typed even while it runs. */}
                         {editing === 'commanderNotes' && abilities.editSettings
-                            ? editor('commanderNotes', 'Notes', operation.commanderNotes, { hint: 'Only the staff and the deputies read these.' })
-                            : <OrderText text={notes.text} empty="No notes." className="text-[13.5px] leading-relaxed text-ink-2" />}
+                            ? editor('commanderNotes', 'Notes', operation.commanderNotes, { hint: 'Visible to staff and deputies' })
+                            : <OrderText text={notes.text} empty="No notes" className="text-[13.5px] leading-relaxed text-ink-2" />}
                     </PlanSubCard>
                 )}
             </div>
@@ -247,13 +247,13 @@ export function SituationSection({ operation, abilities, orders, timeZone, zone,
                     id="situation-card"
                     home="situation-text"
                     title="Situation"
-                    aside={abilities.editOrder && !editing ? <EditButton label="Edit the situation" onClick={() => setEditing(true)} /> : undefined}
+                    aside={abilities.editOrder && !editing ? <EditButton label="Edit situation" onClick={() => setEditing(true)} /> : undefined}
                 >
                     {editing && abilities.editOrder ? (
                         <OrderTextEditor
                             record={`${operation.id}:situation`}
                             label="Situation"
-                            hint="Friendly forces, the threat, the ground. Up to 4,000 characters."
+                            hint="Up to 4,000 characters"
                             consequence={note}
                             value={operation.situation ?? ''}
                             maxLength={LIMITS.situation}
@@ -263,17 +263,17 @@ export function SituationSection({ operation, abilities, orders, timeZone, zone,
                             onReload={reload}
                         />
                     ) : (
-                        <OrderText text={situation.text} links={situation.painted ? undefined : operation.textLinks?.situation} linksUnavailable={operation.textLinksUnavailable} empty="No situation written." className="text-[13.5px] leading-[1.65] text-ink-2" />
+                        <OrderText text={situation.text} links={situation.painted ? undefined : operation.textLinks?.situation} linksUnavailable={operation.textLinksUnavailable} empty="No situation" className="text-[13.5px] leading-[1.65] text-ink-2" />
                     )}
                     <LoggedOrders orders={orders} timeZone={timeZone} />
                 </PlanSectionCard>
                 <PlanSectionCard
                     id="places"
-                    title="Where"
-                    aside={abilities.editOrder && onEditDetails ? <EditButton label="Edit the places" onClick={onEditDetails} /> : undefined}
+                    title="Locations"
+                    aside={abilities.editOrder && onEditDetails ? <EditButton label="Edit locations" onClick={onEditDetails} /> : undefined}
                 >
                     {!places.primary && places.more.length === 0 ? (
-                        <p className="text-[13px] italic text-dim">No place set.</p>
+                        <p className="text-[13px] italic text-dim">No location</p>
                     ) : (
                         <ul className="flex flex-col gap-2" data-testid="situation-places">
                             {places.primary && (
@@ -296,44 +296,44 @@ export function SituationSection({ operation, abilities, orders, timeZone, zone,
                 <StoresCard operation={operation} abilities={abilities} />
             </div>
             <aside aria-labelledby="situation-facts-heading" className="min-w-0 rounded-[13px] border border-line bg-panel px-[18px] py-[17px] @min-[64rem]:sticky @min-[64rem]:top-4" data-testid="situation-facts">
-                <MonoLabel as="h2" id="situation-facts-heading" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Facts</MonoLabel>
+                <MonoLabel as="h2" id="situation-facts-heading" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Details</MonoLabel>
                 <dl className="mt-3 grid grid-cols-1 gap-x-8 @min-[40rem]:@max-[64rem]:grid-cols-2">
                     <Fact term className={SITUATION_FACT} label={operation.unit ? 'Commander · unit' : 'Commander'}>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {operation.owner
                                 ? <MemberChip userId={operation.ownerId} person={{ id: operation.ownerId, name: operation.owner.name, avatarUrl: operation.owner.avatarUrl }} density="inline" />
-                                : <span className="text-dim">Not named</span>}
+                                : <span className="text-dim">None</span>}
                             {operation.unit && <span className="text-ink-2">· {operation.unit.name}</span>}
                         </span>
                     </Fact>
-                    <Fact term className={SITUATION_FACT} label="When" data-testid="fact-when">
+                    <Fact term className={SITUATION_FACT} label="Start" data-testid="fact-when">
                         {start !== null
                             ? <span className="font-mono text-[12px] tabular-nums">{dayMonth(start, timeZone)} {clock24(start, timeZone)} {zone}{Number.isFinite(span) && span > 0 ? ` · ${spanWords(span)}` : ''}</span>
                             : <span className="text-dim">No start time</span>}
                     </Fact>
-                    <Fact term className={SITUATION_FACT} label="On the roster" data-testid="fact-roster">
+                    <Fact term className={SITUATION_FACT} label="Roster" data-testid="fact-roster">
                         <span className="font-mono text-[12px] tabular-nums">{onRoster}{room !== null ? ` of ${room}` : ''} in</span>
                         {operation.intentsUnavailable
-                            ? <span className="mt-1 block text-[12px] text-dim">Couldn&apos;t read the answers.</span>
+                            ? <span className="mt-1 block text-[12px] text-dim">Couldn&apos;t load RSVPs</span>
                             : counts && (counts.maybe > 0 || counts.cant > 0) && (
                                 <span className="mt-1 block font-mono text-[11px] tabular-nums text-dim">{counts.maybe} maybe · {counts.cant} can&apos;t</span>
                             )}
                     </Fact>
-                    <Fact term className={SITUATION_FACT} label="Who can see it" data-testid="fact-who">
-                        {who.length === 0 ? 'Everyone in the org' : (
+                    <Fact term className={SITUATION_FACT} label="Visibility" data-testid="fact-who">
+                        {who.length === 0 ? 'Org' : (
                             <span className="flex flex-wrap gap-1.5">
                                 {who.map((w) => <span key={w} className="rounded-md border border-line-strong px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-2">{w}</span>)}
                             </span>
                         )}
                     </Fact>
                     {allies.length > 0 && (
-                        <Fact term className={SITUATION_FACT} label="Allied orgs invited" data-testid="fact-allies">
+                        <Fact term className={SITUATION_FACT} label="Allied orgs" data-testid="fact-allies">
                             <ul className="flex flex-col gap-1">
                                 {allies.map((a) => (
                                     <li key={a.id} className="flex items-center gap-2">
                                         <i className={cx('fa-solid text-[10px]', a.accepted ? 'fa-handshake text-ok' : 'fa-hourglass-half text-faint')} aria-hidden="true" />
-                                        <span className="min-w-0 flex-1 truncate">{a.withheld ? PARTNER_WITHHELD_LABEL : a.profile?.displayName || 'An allied org'}</span>
-                                        <MonoLabel size="xs" tone={a.accepted ? 'ok' : 'faint'}>{a.accepted ? 'In' : 'Invited'}</MonoLabel>
+                                        <span className="min-w-0 flex-1 truncate">{a.withheld ? PARTNER_WITHHELD_LABEL : a.profile?.displayName || 'Allied org'}</span>
+                                        <MonoLabel size="xs" tone={a.accepted ? 'ok' : 'faint'}>{a.accepted ? 'Accepted' : 'Invited'}</MonoLabel>
                                     </li>
                                 ))}
                             </ul>

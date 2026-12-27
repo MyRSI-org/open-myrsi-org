@@ -55,7 +55,7 @@ export default function LedgerFilters({ filter, onChange, choices, count, search
     });
     return (
         <FilterBar
-            label="Filter the ledger"
+            label="Filter ledger"
             search={search}
             facets={facets}
             count={count}

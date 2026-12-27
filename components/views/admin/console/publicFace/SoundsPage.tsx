@@ -6,7 +6,7 @@ import { Field, MonoLabel, Panel, Segmented, TextInput } from '../../../../share
 import ConsolePage from '../shell/ConsolePage';
 import type { ConsolePageRenderProps } from '../registry/types';
 import { SaveRow } from './SectionParts';
-import { EAM_TONE_OPTIONS, PAGE_EXPLAINER, SOUND_FIELDS, brandingPayload, soundProblems, soundsOf, soundsSet } from './identityModel';
+import { EAM_TONE_OPTIONS, SOUND_FIELDS, brandingPayload, soundProblems, soundsOf, soundsSet } from './identityModel';
 import { useSectionDraft } from './useSectionDraft';
 
 /**
@@ -31,7 +31,7 @@ export default function SoundsPage({ page }: ConsolePageRenderProps) {
             d.settle();
             setSaved(true);
         } catch (e) {
-            setFailed(refusalText(e, 'Nothing changed. Try again in a moment.'));
+            setFailed(refusalText(e, 'Not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -39,14 +39,14 @@ export default function SoundsPage({ page }: ConsolePageRenderProps) {
 
     const eamTone = d.draft.eamTone;
     const eamNote = eamTone === 'none'
-        ? 'No sound. The message still takes over the screen.'
+        ? 'No sound. The message still shows full screen.'
         : eamTone === 'builtin'
-            ? 'A short two-tone alarm, played once.'
-            : 'Played once. If it can’t play, the built-in tone plays instead.';
+            ? 'Short two-tone alarm'
+            : 'Falls back to the built-in tone.';
     const count = soundsSet(d.draft);
 
     return (
-        <ConsolePage page={page} explainer={PAGE_EXPLAINER['public.sounds']} meta={<span data-testid="sounds-count">{`${count} of ${SOUND_FIELDS.length + 1} set`}</span>}>
+        <ConsolePage page={page} meta={<span data-testid="sounds-count">{`${count} of ${SOUND_FIELDS.length + 1} set`}</span>}>
             <div className="flex flex-col gap-6" data-testid="page-sounds">
                 {/* The loud one, apart: what plays when an emergency message takes over a member's screen. */}
                 <Panel padding="md" className="flex flex-col gap-3 border-risk/30" data-testid="eam-tone-choice">
@@ -80,8 +80,8 @@ export default function SoundsPage({ page }: ConsolePageRenderProps) {
                     )}
                 </Panel>
 
-                <section aria-label="The app’s sounds" className="flex flex-col gap-4">
-                    <p className="text-[12.5px] leading-[1.5] text-mute">Each is an https link to an .mp3 file. An empty one plays nothing.</p>
+                <section aria-label="App sounds" className="flex flex-col gap-4">
+                    <p className="text-[12.5px] leading-[1.5] text-mute">https links to .mp3 files. Empty is silent.</p>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {SOUND_FIELDS.map((f) => (
                             <Field key={f.key} label={f.label} error={problems[f.key]}>
@@ -108,7 +108,7 @@ export default function SoundsPage({ page }: ConsolePageRenderProps) {
                     label="Save sounds"
                     onSave={() => { void save(); }}
                     onDiscard={() => { d.discard(); setFailed(null); }}
-                    failedTitle="The sounds did not save."
+                    failedTitle="Sounds not saved."
                     failed={failed}
                 />
             </div>

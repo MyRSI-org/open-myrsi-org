@@ -1859,7 +1859,8 @@ export interface HydratedWarrant {
     action: WarrantAction;
     uecReward: number;
     status: WarrantStatus;
-    issuedBy: number;
+    /** Null: an ally on a self-hosted server issued it. */
+    issuedBy: number | null;
     issuedByUser: User;
     claimedBy?: number;
     claimedByUser?: User;
@@ -3760,40 +3761,25 @@ export interface WikiExportBundle {
     pages: WikiExportPage[];
 }
 
-// --- Full-organization data export (server settings → self-hosted import) ---
-// Streamable NDJSON: one header line then one `{ kind:'row', t, r }` line per row.
-export interface OrgExportHeader {
-    kind: 'header';
-    version: number;
-    exportedAt: string;
-    sourceApp: string;
-    sourceOrg: {
-        name: string;
-        slug: string;
-        /**
-         * Optional-module on/off state (`{ academy: true, marketplace: false, … }`).
-         * Module toggles live on `organizations.features`, and that table is never
-         * exported, so a destination has no other way to tell which modules the org
-         * ran — without this every optional module comes up disabled after an import.
-         * Allowlisted `enabled` bits only; see EXPORTED_FEATURE_MODULES.
-         */
-        features?: Record<string, boolean>;
-    };
-    /** FK-dependency order the importer must follow (parents before children). */
-    tableOrder: string[];
-    /** Per-table row counts — completeness check + progress denominator. */
-    manifest: Record<string, number>;
+// --- Full-organization data export (server settings, read back by a self-hosted server) --- The file itself
+// (its header, its parts and their seals) is lib/exportSeal.ts.
+
+/** One stretch of the file: the browser writes `text` as it is and asks for the next with `next`. */
+export interface OrgExportPage {
+    text: string;
+    /** What asks for the next stretch; null after the last one, and only then is the file whole. */
+    next: string | null;
+    /** What comes next: a table, `pictures` or `end`; null after the last. */
+    table: string | null;
+    /** How far along, 0 to 100. */
+    progress: number;
 }
 
-/** org:export_begin's answer: the header, and the begun export's id, which every page shows and the file never holds. */
-export type OrgExportBegun = OrgExportHeader & { exportId: string };
-
-export interface OrgExportPage {
-    table: string;
-    rows: Record<string, unknown>[];
-    /** Offset to request next; only meaningful when done === false. */
-    nextOffset: number;
-    done: boolean;
+/** org:export_begin's answer: the header, and the begun export, which every page shows and the file never holds. */
+export interface OrgExportBegun extends OrgExportPage {
+    exportId: string;
+    /** False: this server has no key to seal with, and the copy cannot be imported. */
+    sealed: boolean;
 }
 
 export type WikiImportMode = 'skip' | 'overwrite' | 'new';

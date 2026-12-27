@@ -890,7 +890,7 @@ async function orgNamesOf(ids: ReadonlyArray<string | null>): Promise<Map<string
  * Optional milestones[] array creates structured deliverables for service contracts.
  */
 /** An offer on a listing whose free figure cannot be told (the line behind it gone, or its count unread) is refused. */
-export const FREE_UNKNOWN_WORDS = "What this listing can spare isn't known right now, so it can't take an offer.";
+export const FREE_UNKNOWN_WORDS = "Couldn't check this listing's stock, so it can't take offers right now.";
 
 export async function proposeMarketplaceContract(input: {
     listingId: string;

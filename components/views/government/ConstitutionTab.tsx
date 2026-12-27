@@ -5,7 +5,7 @@ import { useNotification } from '../../../contexts/NotificationContext';
 import { ActionButton, MonoLabel } from '../../shared/ui';
 import WikiEditor from '../wiki/WikiEditor';
 import { printConstitution } from './constitution/printConstitution';
-import { governmentTypeLabel } from '../../../lib/governmentTemplates';
+import { shownGovernment } from '../../../lib/governmentTemplates';
 
 /**
  * The constitution: the founding document in the serif, printable on its own clean page (Print sets it alone, black on
@@ -18,7 +18,7 @@ const EMPTY_CONSTITUTION: Record<string, never> = {};
 interface ConstitutionTabProps {
     governmentConfig: { name?: string | null; constitutionContent?: unknown; governmentType?: string | null } | null | undefined;
     canAdmin: boolean;
-    /** Inside the module shell, whose header names the page and carries its verb (Edit or Draft the constitution). */
+    /** Inside the module shell, whose header names the page and carries its verb (Edit or Draft constitution). */
     embedded?: boolean;
     /** The shell's header asked to edit (or draft) the constitution. */
     editOpen?: boolean;
@@ -47,12 +47,11 @@ const ConstitutionTab: React.FC<ConstitutionTabProps> = ({ governmentConfig, can
 
     const content = governmentConfig?.constitutionContent;
     const hasConstitution = hasContent(content);
-    const name = governmentConfig?.name?.trim() || 'The government';
     // The document is joined by the shape it was founded as, in the past tense. Never what that template decides, said in
     // the present: Setup can rename the type and office edits move the powers after founding, so the template's words could
     // describe a government that does not exist (F review).
     const type = typeof governmentConfig?.governmentType === 'string' ? governmentConfig.governmentType : '';
-    const typeWords = type ? governmentTypeLabel(type) : null;
+    const { name, type: typeWords } = shownGovernment({ name: governmentConfig?.name, type });
 
     const save = async (json: unknown) => {
         try {
@@ -60,7 +59,7 @@ const ConstitutionTab: React.FC<ConstitutionTabProps> = ({ governmentConfig, can
             setIsEditing(false);
             await refreshGovernment();
         } catch (err) {
-            addToast('The constitution was not saved', <i className="fa-solid fa-circle-exclamation" />, '', {
+            addToast('Constitution not saved', <i className="fa-solid fa-circle-exclamation" />, '', {
                 variant: 'error',
                 description: err instanceof Error && err.message ? err.message : 'Try again.',
             });
@@ -73,15 +72,15 @@ const ConstitutionTab: React.FC<ConstitutionTabProps> = ({ governmentConfig, can
     const print = () => {
         const root = documentRef.current;
         const html = root?.querySelector('.ProseMirror')?.innerHTML ?? root?.innerHTML ?? '';
-        printConstitution(name, html);
+        printConstitution(name ?? '', html);
     };
 
     if (isEditing) {
         return (
-            <section className={`${column} rounded-xl border border-line bg-panel p-4 md:p-6`} aria-label={hasConstitution ? 'Edit the constitution' : 'Draft the constitution'} data-testid="constitution-editor">
+            <section className={`${column} rounded-xl border border-line bg-panel p-4 md:p-6`} aria-label={hasConstitution ? 'Edit constitution' : 'Draft constitution'} data-testid="constitution-editor">
                 <h2 className="mb-4 flex items-center gap-2 text-[16px] font-semibold text-ink">
                     <i className="fa-solid fa-scroll text-[13px] text-accent" aria-hidden="true" />
-                    {hasConstitution ? 'Edit the constitution' : 'Draft the constitution'}
+                    {hasConstitution ? 'Edit constitution' : 'Draft constitution'}
                 </h2>
                 <WikiEditor
                     profile="wiki"
@@ -99,10 +98,10 @@ const ConstitutionTab: React.FC<ConstitutionTabProps> = ({ governmentConfig, can
         return (
             <div className={`${column} py-12 text-center`} data-testid="constitution-empty">
                 <i className="fa-solid fa-scroll mb-3 text-[28px] text-faint" aria-hidden="true" />
-                <p className="text-[14px] text-mute">No constitution has been drafted yet.</p>
+                <p className="text-[14px] text-mute">No constitution</p>
                 {canAdmin && !embedded && (
                     <ActionButton variant="ghost" size="sm" className="mx-auto mt-3 max-md:min-h-11" onClick={() => setIsEditing(true)} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />}>
-                        Draft the constitution
+                        Draft constitution
                     </ActionButton>
                 )}
             </div>
@@ -110,11 +109,11 @@ const ConstitutionTab: React.FC<ConstitutionTabProps> = ({ governmentConfig, can
     }
 
     return (
-        <article className={`sf-enter ${column} overflow-hidden rounded-xl border border-line bg-panel`} aria-label={`${name}, constitution`} data-testid="constitution-document">
+        <article className={`sf-enter ${column} overflow-hidden rounded-xl border border-line bg-panel`} aria-label={name ? `${name}, constitution` : 'Constitution'} data-testid="constitution-document">
             <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-2 px-4 py-3 md:px-6">
                 <div className="min-w-0 flex-1 basis-[200px]">
                     <MonoLabel as="p" size="xs" tone="accent">Constitution</MonoLabel>
-                    {!inConsole && <p className="mt-0.5 font-serif text-[18px] font-semibold leading-snug text-ink text-pretty">{name}</p>}
+                    {!inConsole && name && <p className="mt-0.5 font-serif text-[18px] font-semibold leading-snug text-ink text-pretty">{name}</p>}
                 </div>
                 {/* The two acts stay together, whatever the width. */}
                 <span className="flex flex-none items-center gap-2">

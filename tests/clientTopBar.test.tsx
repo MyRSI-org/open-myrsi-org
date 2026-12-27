@@ -54,8 +54,8 @@ const ClientTopBar = (await import('../components/layout/ClientTopBar')).default
 const gate = (perms: string[] = []) => ({ hasPermission: (p: string) => perms.includes(p), isClient: true, features: undefined, governmentsEnabled: false });
 const go = vi.fn();
 const renderBar = (view = 'dashboard', perms: string[] = []) => render(<ClientTopBar activeView={view} setActiveView={go} gate={gate(perms)} />);
-const places = () => within(screen.getByRole('navigation', { name: 'Your places' })).getAllByRole('button');
-const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Your account' }));
+const places = () => within(screen.getByRole('navigation', { name: 'Sections' })).getAllByRole('button');
+const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Account' }));
 /** The open menu's body (the places on the bar carry a My account of their own). */
 const menu = () => screen.getByTestId('avatar-menu-head').parentElement as HTMLElement;
 
@@ -115,13 +115,13 @@ describe('the bar', () => {
         first.unmount();
         h.serverBuildVersion = '99.0.0';
         renderBar();
-        expect(screen.getByTestId('client-new-build')).toHaveAccessibleName('New build · reload');
+        expect(screen.getByTestId('client-new-build')).toHaveAccessibleName('New version · Reload');
     });
 
     it('on a phone folds the places into a menu by the org\'s name', () => {
         h.phone = true;
         renderBar('requests');
-        expect(screen.queryByRole('navigation', { name: 'Your places' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
         expect(places().map((b) => b.textContent)).toEqual(['Home', 'My requests', 'My account']);
         expect(places()[1]).toHaveAttribute('aria-current', 'page');

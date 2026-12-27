@@ -40,8 +40,8 @@ describe('fleet_diagram_unachievable', () => {
     it('generic words: no operation, diagram, ship or member named; no em dash', async () => {
         await N.notifyDiagramUnachievable(ORG, { diagramId: DIAGRAM, userIds: [9] });
         const { title, body } = h.calls[0] as { title: string; body: string };
-        expect(title).toBe("A diagram for an upcoming operation can't be flown as drawn");
-        expect(body).toBe('Open it to see which ships stop it.');
+        expect(title).toBe("A diagram for an upcoming operation has unavailable ships");
+        expect(body).toBe('View the diagram for details.');
         expect(`${title} ${body}`).not.toMatch(/—/);
     });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { askedForOp, countWords, crewLine, crewNotes, crewWindowWords, missingParts, readinessHeadline, readinessHullLine, requestedInWindow, rowAsk, rowState, windowParams, windowReadable, windowWords } from '../components/views/fleet/readiness/readinessModel';
+import { askedForOp, crewLine, crewNotes, crewWindowWords, missingParts, readinessHeadline, readinessHullLine, requestedInWindow, rowAsk, rowState, windowParams, windowReadable, windowWords } from '../components/views/fleet/readiness/readinessModel';
 import { bookingBlock, calendarFroms, dayCover, mayEnd, rowOrder, waitingRequests, weekBlocks, weekStartOf } from '../components/views/fleet/bookings/bookingsModel';
 import { conditionCells, maintenanceEmpty, maintenanceSummary, needsWorkRows, toldWords } from '../components/views/fleet/maintenance/maintenanceModel';
 import { isOpenRequest, opLabel } from '../components/views/fleet/fleetModel';
@@ -26,30 +26,27 @@ const bk = (id: string, state: FleetBookingView['state'], extra: Partial<FleetBo
 });
 
 describe('Readiness words (1g)', () => {
-    it('counts are words in a sentence, never a percentage', () => {
-        expect(countWords(9)).toBe('nine');
-        expect(countWords(22)).toBe('twenty-two');
-        expect(countWords(100)).toBe('100');
+    it('the headline is a count of the shared hulls, never a percentage', () => {
         const lines = [readinessHeadline(9, 31, 'Op X'), readinessHeadline(0, 4, 'Op X'), readinessHeadline(3, 3, 'Op X'), readinessHeadline(1, 2, 'Op X'), readinessHeadline(0, 0, 'Op X')];
         expect(lines).toEqual([
-            'Nine hulls are clear for Op X. The other twenty-two each fail a test.',
-            'No hull is clear for Op X. All four fail a test.',
-            'All three shared hulls are clear for Op X.',
-            'One hull is clear for Op X. The other one fails a test.',
-            'No shared hull to assess.',
+            '9 of 31 hulls ready for Op X',
+            '0 of 4 hulls ready for Op X',
+            '3 of 3 hulls ready for Op X',
+            '1 of 2 hulls ready for Op X',
+            'No shared hulls',
         ]);
         for (const l of lines) expect(l).not.toMatch(/%|—/);
     });
 
-    it('the shortfall is named: who marked it and when, what holds it, when cover lapsed; a clear hull says Nothing missing', () => {
+    it('the shortfall is named: who marked it and when, what holds it, when cover lapsed; a clear hull says Ready', () => {
         expect(text(missingParts(row(['needs_work'], { marked: { at: '2026-09-23T10:00:00Z', actorId: 5 } }), ctx))).toBe('Marked needs work by <5> on D 09-23.');
         expect(text(missingParts(row(['booked'], { clash: { startsAt: '2026-10-10T20:00:00Z', endsAt: '2026-10-10T23:00:00Z', operation: { visible: false } } }), ctx)))
             .toBe('Booked for another operation, D 10-10, 20:00 to 23:00.');
-        expect(text(missingParts(row(['booked'], { clash: { startsAt: '2026-10-10T20:00:00Z', endsAt: '2026-10-10T23:00:00Z', operation: null } }), ctx))).toMatch(/^Reserved by its owner/);
+        expect(text(missingParts(row(['booked'], { clash: { startsAt: '2026-10-10T20:00:00Z', endsAt: '2026-10-10T23:00:00Z', operation: null } }), ctx))).toMatch(/^Reserved by owner/);
         expect(text(missingParts(row(['cover_lapsed'], { hull: hull(1, { coverUntil: '2026-09-28' }) }), ctx))).toMatch(/^Cover lapsed on 28 Sept?.$/);
-        expect(text(missingParts(row([], { coverNote: 'not_recorded' }), ctx))).toBe('Nothing missing. Cover not recorded.');
+        expect(text(missingParts(row([], { coverNote: 'not_recorded' }), ctx))).toBe('Ready. Cover not recorded.');
         // An unknown failure word is left out, never shown raw.
-        expect(text(missingParts(row(['crew_short']), ctx))).toBe('Nothing missing.');
+        expect(text(missingParts(row(['crew_short']), ctx))).toBe('Ready.');
         expect(rowState(row(['in_storage', 'lent']))).toBe('In storage');
         expect(rowState(row([]))).toBe('Clear');
     });
@@ -101,7 +98,7 @@ describe('Readiness words (1g)', () => {
         expect(readinessHullLine(row([], { hull: hull(1, { orgOwned: true, owner: null, ownerId: null }) }))).toBe('RSI Carrack · org-owned · crew 4–6');
     });
 
-    it('the window off the page: the next three hours sends nothing (the server judges now); an op asks for its whole span, ≤ 24 h', () => {
+    it('the window off the page: the next 3 hours sends nothing (the server judges now); an op asks for its whole span, ≤ 24 h', () => {
         expect(windowParams({ kind: 'next' })).toEqual({});
         // The operation ties the window, so the read can assess crew (test 4).
         expect(windowParams({ kind: 'op', id: 'x', name: 'X', startsAt: '2026-10-10T20:00:00Z', endsAt: '2026-10-10T23:30:00Z' })).toEqual({ from: '2026-10-10T20:00:00.000Z', hours: 4, op: 'x' });
@@ -120,9 +117,9 @@ describe('Readiness test 4, crew', () => {
 
     it('open seats are named by seat (a seat of several says its places), never a figure of merit', () => {
         const r = crewRow(assessed({ open: [{ slotId: 1, label: 'Seat 3 · Medic', open: 1 }, { slotId: 2, label: 'Seat 4 · Turret', open: 1 }, { slotId: 3, label: 'Fighters', open: 3 }] }));
-        expect(text(missingParts(r, ctx))).toBe('Five seats open: Seat 3 · Medic, Seat 4 · Turret and Fighters (three places).');
+        expect(text(missingParts(r, ctx))).toBe('5 seats open: Seat 3 · Medic, Seat 4 · Turret and Fighters (3 places).');
         expect(rowState(r)).toBe('Crew short');
-        expect(text(missingParts(crewRow(assessed({ seatless: true })), ctx))).toBe('No seat is planned on it.');
+        expect(text(missingParts(crewRow(assessed({ seatless: true })), ctx))).toBe('No seats assigned.');
     });
 
     it('a seated member short of a certificate is named by chip; a stale one "needs review"', () => {
@@ -135,24 +132,24 @@ describe('Readiness test 4, crew', () => {
         expect(r.clear).toBe(true);
         expect(crewNotes(r, false)).toBe(true);
         // The guest is a part of its own, never inside the words.
-        expect(text(missingParts(r, ctx))).toBe('Nothing missing. [Raven · KSTRL] in Seat 2 · Turret. Not assessed: allied crew.');
+        expect(text(missingParts(r, ctx))).toBe('Ready. [Raven · KSTRL] in Seat 2 · Turret. Not assessed: allied crew.');
         expect(missingParts(r, ctx).some((p) => 'text' in p && p.text.includes('Raven'))).toBe(false);
         expect(crewNotes(crewRow(assessed({ met: true })), false)).toBe(false);
     });
 
     it('the list says once why crew was not assessed, that it could not be read, or how many hulls it was assessed for', () => {
         const na = (reason: 'no_operation' | 'not_on_operation' | 'op_withheld' | 'academy_off') => crewRow({ state: 'not_assessed', reason });
-        expect(crewLine([na('no_operation'), na('no_operation')], 'the next three hours')).toBe('Crew not assessed: no operation chosen.');
+        expect(crewLine([na('no_operation'), na('no_operation')], 'the next 3 hours')).toBe('Crew not assessed: no operation chosen.');
         expect(crewLine([na('op_withheld')], 'Op X')).toBe('Crew not assessed: the operation is withheld from you.');
         expect(crewLine([na('academy_off')], 'Op X')).toBe('Crew not assessed: the Academy is off.');
         // Open seats counted with the Academy off, and the line says the certificates were not looked at.
         const counted = crewRow({ state: 'assessed', met: true, seatless: false, open: [], lacking: [], allied: [], certificatesUnchecked: true });
-        expect(crewLine([counted, counted], 'Op X')).toBe('Crew assessed for the two hulls on Op X. Certificates not checked: the Academy is off.');
-        expect(crewLine([crewRow({ state: 'assessed', met: true, seatless: false, open: [], lacking: [], allied: [] })], 'Op X')).toBe('Crew assessed for the one hull on Op X.');
-        expect(crewLine([na('not_on_operation')], 'Op X')).toBe('Crew not assessed: no hull is on Op X.');
-        expect(crewLine([crewRow({ state: 'unavailable' })], 'Op X')).toBe("Couldn't read the crew.");
-        expect(crewLine([crewRow(assessed()), crewRow(assessed()), na('not_on_operation')], 'Op X')).toBe('Crew assessed for the two hulls on Op X.');
-        expect(crewLine([crewRow(assessed()), crewRow({ state: 'unavailable' })], 'Op X')).toBe("Crew assessed for the one hull on Op X. Couldn't read the crew of one other.");
+        expect(crewLine([counted, counted], 'Op X')).toBe('Crew assessed for 2 hulls on Op X. Certificates not checked: the Academy is off.');
+        expect(crewLine([crewRow({ state: 'assessed', met: true, seatless: false, open: [], lacking: [], allied: [] })], 'Op X')).toBe('Crew assessed for 1 hull on Op X.');
+        expect(crewLine([na('not_on_operation')], 'Op X')).toBe('Crew not assessed: no hulls on Op X.');
+        expect(crewLine([crewRow({ state: 'unavailable' })], 'Op X')).toBe("Couldn't load crew");
+        expect(crewLine([crewRow(assessed()), crewRow(assessed()), na('not_on_operation')], 'Op X')).toBe('Crew assessed for 2 hulls on Op X.');
+        expect(crewLine([crewRow(assessed()), crewRow({ state: 'unavailable' })], 'Op X')).toBe("Crew assessed for 1 hull on Op X. 1 not loaded.");
         expect(crewLine([], 'Op X')).toBeNull();
         // Operations switched off is said as it is, never as a withholding.
         expect(crewLine([crewRow({ state: 'not_assessed', reason: 'operations_off' })], 'Op X')).toBe('Crew not assessed: Operations is off.');
@@ -161,16 +158,16 @@ describe('Readiness test 4, crew', () => {
     it('a cut operation\'s crew line names the operation, never "the hulls on the first 24 hours of" it', () => {
         const long = { kind: 'op' as const, id: 'x', name: 'LONG HAUL', startsAt: '2026-10-10T20:00:00Z', endsAt: '2026-10-12T20:00:00Z' };
         const two = [crewRow(assessed()), crewRow(assessed())];
-        expect(crewLine(two, crewWindowWords(long, () => ''))).toBe('Crew assessed for the two hulls on Op LONG HAUL.');
-        expect(crewLine([crewRow({ state: 'not_assessed', reason: 'not_on_operation' })], crewWindowWords(long, () => ''))).toBe('Crew not assessed: no hull is on Op LONG HAUL.');
+        expect(crewLine(two, crewWindowWords(long, () => ''))).toBe('Crew assessed for 2 hulls on Op LONG HAUL.');
+        expect(crewLine([crewRow({ state: 'not_assessed', reason: 'not_on_operation' })], crewWindowWords(long, () => ''))).toBe('Crew not assessed: no hulls on Op LONG HAUL.');
         expect(crewWindowWords({ ...long, endsAt: '2026-10-10T23:00:00Z' }, () => '')).toBe('Op LONG HAUL');
-        expect(crewWindowWords({ kind: 'next' }, () => '')).toBe('the next three hours');
+        expect(crewWindowWords({ kind: 'next' }, () => '')).toBe('the next 3 hours');
     });
 
     it('In a mixed list a hull whose crew could not be read says so on its row', () => {
         const r = crewRow({ state: 'unavailable' });
         expect(crewNotes(r, true)).toBe(true);
-        expect(text(missingParts(r, { ...ctx, crewRows: true }))).toBe("Nothing missing. Couldn't read its crew.");
+        expect(text(missingParts(r, { ...ctx, crewRows: true }))).toBe("Ready. Couldn't load crew.");
         expect(crewNotes(r, false)).toBe(false);
     });
 });
@@ -257,8 +254,8 @@ describe('Maintenance words (1k)', () => {
         expect(conditionCells({ status: 'ok', flyable: 22, needsWork: 6, inRepair: 2, destroyed: 1 }).map((c) => c.value)).toEqual([22, 6, 2, 1]);
         expect(conditionCells({ status: 'unavailable' }).map((c) => c.value)).toEqual([null, null, null, null]);
         expect(toldWords(0, false)).toBeNull();
-        expect(toldWords(1, false)).toBe('Owner told once');
-        expect(toldWords(2, true)).toBe('Fleet staff told twice');
+        expect(toldWords(1, false)).toBe('Owner notified');
+        expect(toldWords(2, true)).toBe('Fleet staff notified twice');
     });
 
     it('the head says what needs the viewer; no shared hull is the empty state; an unread history is unknown, not "none"', () => {

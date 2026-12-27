@@ -161,7 +161,7 @@ describe('Jump to inside the Wiki (the Wiki\'s Jump is the app\'s Jump to)', () 
         await enterWiki();
         await act(async () => { fireEvent.click(screen.getAllByText('Alpha page')[0]); });
         expect(document.querySelector('[data-probe-page]')?.textContent).toBe(A);
-        await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Add child page under Alpha page' })[0]); });
+        await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Add subpage to Alpha page' })[0]); });
         expect(newPageOpen()).toBe(true);
         await act(async () => { fireEvent.keyDown(window, { key: 'k', ctrlKey: true }); });
         await pickFromJumpTo('bravo', 'Bravo page');
@@ -210,7 +210,7 @@ describe('Jump to inside the Wiki (the Wiki\'s Jump is the app\'s Jump to)', () 
         mount();
         await enterWiki();
         await act(async () => { fireEvent.click(screen.getAllByText('Alpha page')[0]); });
-        await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Add child page under Alpha page' })[0]); });
+        await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Add subpage to Alpha page' })[0]); });
         expect(newPageOpen()).toBe(true);
         await act(async () => { fireEvent.keyDown(window, { key: 'k', ctrlKey: true }); });
         await pickFromJumpTo('alpha', 'Alpha page');

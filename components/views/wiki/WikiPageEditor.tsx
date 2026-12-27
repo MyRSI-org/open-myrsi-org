@@ -93,7 +93,7 @@ export default function WikiPageEditor({ page, opened, allPages, onSave, onSaved
         try {
             answer = await onSave(page.id, dataFor(content, overwrite));
         } catch (e) {
-            const words = `Couldn't save: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`;
+            const words = `Not saved: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`;
             if (overwrite) setNote(words);
             else setSaveError(words);
             return;
@@ -125,9 +125,9 @@ export default function WikiPageEditor({ page, opened, allPages, onSave, onSaved
                 pageId: page.id, title: title.trim() || opened.title, template: settings.template, content: latestRef.current, baseUpdatedAt: basis.stamp,
                 ...(basis.vouched ? { seenLevel: basis.seen.level, seenMarkerIds: basis.seen.markerIds } : {}),
             });
-            setNote('Kept as a draft. It is offered when you next open this page\'s editor.');
+            setNote('Draft saved.');
         } catch (e) {
-            setNote(`Couldn't keep the draft: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
+            setNote(`Draft not saved: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
         } finally {
             setBusy(null);
         }
@@ -136,9 +136,9 @@ export default function WikiPageEditor({ page, opened, allPages, onSave, onSaved
     const copyOut = async () => {
         try {
             await navigator.clipboard.writeText(`${title.trim()}\n\n${docPlainText(latestRef.current)}`);
-            setNote('Copied your version.');
+            setNote('Copied.');
         } catch {
-            setNote("Couldn't copy. Select the words in the editor and copy them.");
+            setNote("Not copied. Select the text in the editor and copy it.");
         }
     };
 
@@ -181,7 +181,6 @@ export default function WikiPageEditor({ page, opened, allPages, onSave, onSaved
                                 placeholder="Page title"
                                 className="mt-1 w-full border-b border-transparent bg-transparent pb-0.5 text-[20px] font-bold text-ink outline-hidden placeholder:text-mute focus:border-accent-line md:text-[24px]"
                             />
-                            <p className="m-0 mt-1 text-[11.5px] text-dim">The title, the words and the settings save together.</p>
                         </div>
                     </div>
                     <ActionButton

@@ -169,7 +169,7 @@ export interface AnsweringChip { label: string; tone: 'ok' | 'neutral'; pulse: b
  */
 export function answeringChip(answering: boolean | null | undefined): AnsweringChip | null {
     if (answering === true) return { label: 'Answering now', tone: 'ok', pulse: true };
-    if (answering === false) return { label: 'Nobody on duty right now', tone: 'neutral', pulse: false };
+    if (answering === false) return { label: 'No one on duty', tone: 'neutral', pulse: false };
     return null;
 }
 
@@ -192,8 +192,8 @@ export interface SignInCopyOf {
 /** The copy mode the card takes from the org: `on` when its page is published, whatever the shell was forced to. */
 export const signInCopyMode = (enabled: boolean): DoorMode => (enabled ? 'on' : 'off');
 
-const CLIENTS_FILE = 'Clients sign in to file and track a request';
-const MEMBERS_DECK = 'Members sign in to reach the ops deck.';
+const CLIENTS_FILE = 'Clients sign in to file and track requests';
+const MEMBERS_DECK = 'Members sign in to the dashboard.';
 
 /**
  * The private page's sentence is v15's sign-in card, word for word. Anyone may sign in: a first sign-in joins the org as
@@ -216,14 +216,14 @@ export function signInBody({ enabled, purpose, hasOpenings = false }: SignInCopy
 
 /** Foot copy under the button: the first-timer line, whether the org's page is on or private (the visitor is already here). */
 export function signInFoot(): string {
-    return 'First time here? After Discord you’ll link your RSI handle. Takes about a minute.';
+    return 'First sign-in: you’ll verify your RSI handle after Discord.';
 }
 
 export const SIGN_IN_LABEL = 'Continue with Discord';
 export const SIGN_IN_RETRY_LABEL = 'Try again';
 export const AUTH_ERROR_EYEBROW = 'Login failed';
 export const POWERED_BY = 'Powered by My RSI Org';
-export const PREVIEW_STRIP = 'Preview · what a visitor sees';
+export const PREVIEW_STRIP = 'Preview · visitor view';
 
 // ── The four refusals ──────────────────
 
@@ -249,27 +249,27 @@ export interface RefusalCopy {
 export const REFUSALS: Readonly<Record<RefusalKind, RefusalCopy>> = {
     banned: {
         name: 'Banned', title: 'Access Revoked', tone: 'risk', icon: 'fa-ban',
-        what: 'This org has locked you out, with a reason and for how long.',
-        do: 'Read it, or appeal once.',
-        who: 'The org that decided it.',
+        what: 'You are banned from this org. The reason and duration are shown.',
+        do: 'You can appeal once.',
+        who: 'The org’s admins.',
     },
     org_offline: {
-        name: 'Org offline', title: 'This org is switched off', tone: 'warn', icon: 'fa-plug-circle-xmark',
-        what: 'This org’s MyRSI is switched off.',
-        do: 'Nothing here. Come back, or reach them wherever you normally do.',
+        name: 'Org offline', title: 'Org offline', tone: 'warn', icon: 'fa-plug-circle-xmark',
+        what: 'This org is switched off.',
+        do: 'Try again later, or contact the org.',
         who: 'Someone with the Admin role.',
     },
     not_a_member: {
-        name: 'Not a member', title: 'This org has no record of you', tone: 'info', icon: 'fa-user-xmark',
-        what: 'You signed in, and this org has no record of you, which is not a failure.',
-        do: 'Apply if they are recruiting, or file a job as a client.',
-        who: 'A recruiter at that org.',
+        name: 'Not a member', title: 'No membership in this org', tone: 'info', icon: 'fa-user-xmark',
+        what: 'You are signed in, but not a member or client of this org.',
+        do: 'Apply if the org is recruiting, or file a request as a client.',
+        who: 'The org’s recruiters.',
     },
     org_unlisted: {
-        name: 'Org unlisted', title: 'This org keeps its page private', tone: 'neutral', icon: 'fa-eye-slash',
-        what: 'This org is private by its own choice, so there is no public page to read.',
-        do: 'Sign in if you belong here, or ask them for a link directly.',
-        who: 'Nobody, and that is the point. It is a decision, not a fault.',
+        name: 'Org unlisted', title: 'Private org', tone: 'neutral', icon: 'fa-eye-slash',
+        what: 'This org has no public page.',
+        do: 'Sign in if you are a member or client.',
+        who: 'The org’s admins.',
     },
 };
 

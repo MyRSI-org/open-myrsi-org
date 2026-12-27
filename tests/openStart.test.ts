@@ -115,9 +115,9 @@ describe('what is found, and what a visitor gets', () => {
     it('finishing says which part is stuck, tries again, and opens by itself; the jobs start then and once', async () => {
         const job = vi.fn(); whenOpen(job);
         w.read = { ...EMPTY, found: 'v16', cameFrom: '15.8.0-open', licence: { at: 'x', textSha256: 'y' } };
-        w.first = [{ open: false, busy: false, failed: 'Who can open each external link' }];
+        w.first = [{ open: false, busy: false, failed: 'External link access' }];
         await look();
-        expect(await state()).toMatchObject({ state: 'finishing', stuck: 'This part did not finish: Who can open each external link.' });
+        expect(await state()).toMatchObject({ state: 'finishing', stuck: 'Step failed: External link access.' });
         expect((await ask('/api/services', {})).status).toBe(503); expect(job).not.toHaveBeenCalled();
         await look();
         expect((await state()).state).toBe('ready'); expect((await ask('/')).json).toEqual({ app: true }); expect(job).toHaveBeenCalledTimes(1);

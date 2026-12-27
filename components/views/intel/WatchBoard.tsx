@@ -93,7 +93,7 @@ export default function WatchBoard({ onOpenSubject, onQueue, onAdvisories, onAll
     const [hero, ...others] = live;
     // A count only when one is live; none live while the read was cut is said in words, never "0+ live".
     const liveFacts = bulletins.data && live.length > 0 ? `${grouped(live.length)}${bulletins.data.more ? '+' : ''} live` : null;
-    const noneLiveWords = bulletins.data?.more ? 'None of the bulletins read is live now, and more were not read.' : 'No bulletin is live.';
+    const noneLiveWords = bulletins.data?.more ? 'No live bulletins loaded. The list is incomplete.' : 'No live bulletins';
     const shownAdvisories = useMemo(() => advisoriesInForce(advisories.data?.rows ?? [], ADVISORIES_SHOWN), [advisories.data]);
     const advisoriesRead: AdvisoriesRead = { status: advisories.status, rows: advisories.data?.rows ?? null, count: advisories.data?.count ?? null, retry: advisories.retry };
 
@@ -118,7 +118,7 @@ export default function WatchBoard({ onOpenSubject, onQueue, onAdvisories, onAll
 
                 <section aria-labelledby="hub-moving" className="flex flex-col gap-3" data-hub-moving="">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <MonoLabel as="h3" id="hub-moving" size="sm" weight="semibold" tone="accent">Moving now</MonoLabel>
+                        <MonoLabel as="h3" id="hub-moving" size="sm" weight="semibold" tone="accent">Live</MonoLabel>
                         {liveFacts && <span className="text-[12px] text-mute tabular-nums">{liveFacts}</span>}
                         <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-line-2" />
                         {onBulletins && bulletins.status === 'ready' && live.length > 0 && (
@@ -136,7 +136,7 @@ export default function WatchBoard({ onOpenSubject, onQueue, onAdvisories, onAll
                                 </>
                             ) : (
                                 <Panel padding="sm" data-hub-hero-none="" className={HUB_CARD_FILL}>
-                                    {bulletins.status === 'loading' && !bulletins.data && <IntelSkeleton rows={3} label="Loading the live bulletins" />}
+                                    {bulletins.status === 'loading' && !bulletins.data && <IntelSkeleton rows={3} label="Loading live bulletins" />}
                                     {bulletinsUnavailable}
                                     {bulletins.data && !bulletinsFailed && <EmptyNote density="line" words={noneLiveWords} className="my-auto" data-testid="bulletins-none" />}
                                 </Panel>
@@ -164,13 +164,13 @@ export default function WatchBoard({ onOpenSubject, onQueue, onAdvisories, onAll
                         {board ? (
                             <>
                                 {boardFailed && <IntelUnavailable what="your watchlist" onRetry={state.retry} className="mb-2" testId="watch-board-unavailable" />}
-                                <WatchList first={board} onOpen={onOpenSubject} head={<HubHead id="hub-watchlist" title="Your watchlist" />} headId="hub-watchlist" />
+                                <WatchList first={board} onOpen={onOpenSubject} head={<HubHead id="hub-watchlist" title="Watchlist" />} headId="hub-watchlist" />
                             </>
                         ) : (
                             <Panel as="section" padding="none" aria-labelledby="hub-watchlist" className={HUB_CARD_FILL}>
-                                <HubHead id="hub-watchlist" title="Your watchlist" />
+                                <HubHead id="hub-watchlist" title="Watchlist" />
                                 <div className="flex-1 border-t border-line-2">
-                                    {state.status === 'loading' && <IntelSkeleton rows={4} label="Loading your watchlist" className="p-3" />}
+                                    {state.status === 'loading' && <IntelSkeleton rows={4} label="Loading watchlist" className="p-3" />}
                                     {state.status === 'error' && <IntelUnavailable what="your watchlist" onRetry={state.retry} className="px-4 py-3 md:px-5" testId="watch-board-unavailable" />}
                                 </div>
                             </Panel>

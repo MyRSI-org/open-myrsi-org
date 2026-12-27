@@ -43,7 +43,7 @@ const member = (id: number, org: string, roleId: number, name: string): Row => (
 });
 
 const profile = (org: string): Row => ({
-    organization_id: org, display_name: ORG_NAMES[org as keyof typeof ORG_NAMES], is_listed: true, accepts_diplomatic_messages: true,
+    organization_id: org, display_name: ORG_NAMES[org as keyof typeof ORG_NAMES], is_listed: true, accepts_diplomatic_messages: true, words_held: false, hidden_at: null,
 });
 
 /** A fresh world. */
@@ -196,11 +196,3 @@ export const commonOverrides = () => ({
     getSystemRoles: async (org: string) => ({ client: { id: clientRoleOf(org) }, member: { id: org === ORG_A ? ROLE.memberA : ROLE.memberB } }),
     broadcastToOrg: (org: string, event: string, payload: Record<string, unknown>) => { world.broadcasts.push({ org, event, payload }); return Promise.resolve(); },
 });
-
-/** A live pair becomes an Alliance as it does in the app: `asker` asks, the other org's signer agrees. */
-export async function becomeAllies(allianceId: string, asker: string): Promise<void> {
-    const alliances = await import('../../lib/db/alliances');
-    const [other, askedBy, agreedBy] = asker === ORG_A ? [ORG_B, U.aSigner, U.bSigner] : [ORG_A, U.bSigner, U.aSigner];
-    await alliances.updateAllianceType(allianceId, asker, 'Alliance', askedBy);
-    await alliances.agreeToBecomeAllies(allianceId, other, agreedBy);
-}

@@ -43,7 +43,7 @@ const BulkDemoteToClientModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
     return (
         <BulkActionShell
             title="Demote to Client"
-            subtitle="Their permission set becomes Client. Rank, unit and records stay."
+            subtitle="Changes their permission set to Client. Rank, unit and records are kept."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -54,7 +54,7 @@ const BulkDemoteToClientModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
             {!isRunning && !isFinished && (
                 <div className="rounded-lg border border-risk/30 bg-risk/5 px-3 py-2 text-[12.5px] text-ink">
                     <i className="fa-solid fa-triangle-exclamation mr-2 text-risk" aria-hidden="true" />
-                    Check the names before you confirm. You can promote them back from People › Clients.
+                    Promote them again in People › Clients.
                 </div>
             )}
             {(isRunning || isFinished) && (

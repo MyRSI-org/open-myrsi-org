@@ -3,8 +3,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor } from '@testing-library/react';
 
 // Its tier sat in two places only: the line under "A case exists" (`md:hidden`) and the Access column (hidden below lg),
-// so between md and lg the row no longer said Sealed or Restricted. FIXED: the line under "A case exists" keeps the tier
-// until the Access column takes it at lg (`lg:hidden`). Red before the fix, green after.
+// so between md and lg the row no longer said Sealed or Restricted. FIXED: the line under "Restricted case" keeps the
+// tier until the Access column takes it at lg (`lg:hidden`). Red before the fix, green after.
 
 vi.mock('../services/apiService', () => ({ default: { rpc: vi.fn(), getStateSubset: vi.fn() } }));
 vi.mock('../contexts/MembersContext', () => ({ useMembers: () => ({ members: [] }) }));
@@ -27,7 +27,7 @@ describe('The plain withheld row between md and lg', () => {
         render(<CaseworkRegister load={async () => page} now={NOW} canOpen={() => true} onOpen={vi.fn()} />);
         await waitFor(() => expect(rowsIn()).toHaveLength(1));
         const row = rowsIn()[0];
-        expect(row.textContent).toContain('A case exists');
+        expect(row.textContent).toContain('Restricted case');
         const holders = Array.from(row.querySelectorAll('*')).filter((el) => el.children.length === 0 && el.textContent === 'Sealed');
         expect(holders.length).toBeGreaterThan(0);
         // Hidden at md..lg when an ancestor inside the row carries md:hidden (hidden from md up) or max-lg:hidden (below lg).

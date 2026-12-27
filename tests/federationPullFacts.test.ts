@@ -96,7 +96,7 @@ describe('idleWindow', () => {
         h.store.fail = () => null;
         h.store.tables.intel_bulletins = Array.from({ length: FACT_READ_ROWS }, (_, i) => ({
             id: `b-${i}`, organization_id: SRC2, created_at: '2026-12-02T00:00:00.000Z', expires_at: '2099-01-01T00:00:00.000Z',
-            source_bulletin_id: null, source_organization_name: null,
+            source_bulletin_id: null, source_organization_name: null, shared_with_allies: true,
         }));
         // The full answer names only SRC2, yet SRC (in the same probe) is not called idle.
         expect(await facts([{ org: ORG, partner: SRC, cursor: CURSOR }, { org: ORG, partner: SRC2, cursor: CURSOR }]).forOrg(ORG)!.pull.idleWindow(SRC, CURSOR)).toBeNull();

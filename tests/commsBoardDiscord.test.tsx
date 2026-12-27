@@ -236,7 +236,7 @@ describe('the board draws it', () => {
             { netKey: `net:${NET_B}`, joinHref: null },
         ] });
         const group = screen.getByTestId('group-discord');
-        expect(within(group).getByTestId('discord-unavailable').textContent).toContain("We've lost our connection to Discord. Checked 21:04.");
+        expect(within(group).getByTestId('discord-unavailable').textContent).toContain("Discord disconnected. Last checked 21:04.");
         for (const row of within(group).getAllByTestId('net-row')) {
             expect(within(row).getByTestId('row-count').textContent).not.toMatch(/[0-9]/);
             expect(within(row).queryByTestId('member-chip')).toBeNull();

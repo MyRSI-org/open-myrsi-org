@@ -31,9 +31,9 @@ describe('coming back is a client, said before the act', () => {
     it('the delete dialog says the same of an account: a client, nothing granted restored, never "with its rank"', () => {
         for (const tier of ['member', 'unknown'] as const) {
             const words = deleteWords(tier).join(' ');
-            expect(words, tier).toMatch(/come back as a client/);
+            expect(words, tier).toMatch(/restores your records, as a client/);
             expect(words, tier).not.toMatch(/with its rank/);
         }
-        expect(deleteWords('member').join(' ')).toMatch(/Your rank, unit, positions and clearance do not come back/);
+        expect(deleteWords('member').join(' ')).toMatch(/Your rank, unit, positions, clearance, profile and RSI handle are not restored/);
     });
 });

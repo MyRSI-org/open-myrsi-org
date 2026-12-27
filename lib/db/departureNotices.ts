@@ -30,18 +30,18 @@ export const SPONSOR_NEEDED_SOURCE = 'hr_sponsor_needed' as const;
 /** Who assigns a sponsor (the plan's notification table): People Ops' manager rung. */
 export const SPONSOR_NEEDED_PERMISSION = 'hr:manager' as const;
 
-export const DEPARTURE_OWED_WORDS = Object.freeze({ title: 'A departure needs recording', body: 'Open their record to record it.' });
-export const SPONSOR_NEEDED_WORDS = Object.freeze({ title: 'Assign a sponsor', body: 'A sponsor left. Open Onboarding to assign another.' });
+export const DEPARTURE_OWED_WORDS = Object.freeze({ title: 'Departure to record', body: 'Open their record to record it.' });
+export const SPONSOR_NEEDED_WORDS = Object.freeze({ title: 'Sponsor needed', body: 'A sponsor left. Open Onboarding to assign another.' });
 export const PROBATION_REVIEW_SOURCE = 'hr_probation_review' as const;
 /** Who decides a probation (hrOnboarding.ts ONBOARDING_PERMISSION): People Ops' manager rung. */
 export const PROBATION_REVIEW_PERMISSION = 'hr:manager' as const;
 /** After the one Extend (hrOnboarding.ts refuses a second) the choices are two: `bodyExtended`. */
 export const PROBATION_REVIEW_WORDS = Object.freeze({
-    title: 'A probation needs a decision',
+    title: 'Probation decision due',
     body: 'Open Onboarding to confirm, extend or part ways.',
     bodyExtended: 'Open Onboarding to confirm or part ways.',
     /** Nobody the verdict accepts (hrOnboarding.ts assertBelowActor): every manager is below the member's role. */
-    nobody: 'Their role is above everyone who decides probations, so nobody can decide it yet.',
+    nobody: 'Their role is above everyone who can decide it.',
 });
 
 /**
@@ -90,7 +90,7 @@ async function owedRowOpen(organizationId: string, source: string, sourceId: str
         .is('resolved_at', null)
         .order('id', { ascending: true })
         .limit(1);
-    handleSupabaseError({ error, message: "Couldn't read the owed work. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the owed work. Try again." });
     return ((data ?? []) as unknown[]).length > 0;
 }
 
@@ -111,7 +111,7 @@ export async function oweDeparture(organizationId: string, memberId: number): Pr
         .eq('organization_id', organizationId)
         .eq('id', memberId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the member. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the member. Try again." });
     const row = member as { id: number; departed_at: string | null; deleted_at: string | null } | null;
     if (!row || row.deleted_at !== null || row.departed_at !== null) {
         throw new RenderableDenial(DEPARTURE_OWED_NOT_MEMBER_WORDS, {
@@ -206,7 +206,7 @@ async function openTracksWhere(organizationId: string, column: 'sponsor_user_id'
         .is('verdict', null)
         .order('id', { ascending: true })
         .limit(TRACKS_CAP);
-    handleSupabaseError({ error, message: "Couldn't read the onboarding tracks. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the onboarding tracks. Try again." });
     return (data ?? []) as Array<{ id: string; user_id: number }>;
 }
 

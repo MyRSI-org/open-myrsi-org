@@ -28,10 +28,8 @@ const HOME_ORIGIN: RequestOrigin = { label: 'Home' };
  * here — one fact, one hue. An operation row: accent rail, crosshairs, the op's type and
  * location, the status word.
  *
- * Nothing is "nothing assigned" only once the operations half has landed too; a read of it that failed says so under the
- * requests held, with Try again. A viewer sent no operations has none here. Past five rows, how many more ("3 more
- * assigned to you"), the count Home's strip drew before the Bridge; while operations are still being read or could not be
- * read, a floor ("3+ more"), never an exact figure over a half not held.
+ * Nothing is "nothing assigned" only once the operations half has landed too; a read of it that failed says so under the requests held, with Try again. A viewer sent no operations has none here. Past five rows, how many more
+ * ("3 more"), the count Home's strip drew before the Bridge; while operations are still being read or could not be read, a floor ("3+ more"), never an exact figure over a half not held.
  */
 
 type Row =
@@ -75,10 +73,10 @@ export default function AssignedWorkWidget({ now }: HomeWidgetBodyProps) {
 
     // Operations not held yet, or not read: the rows held are only part of the whole, so the more line is a floor.
     const floor = read.state === 'loading' || read.state === 'unavailable';
-    const unread = read.state === 'unavailable' ? <WidgetUnread words="Operations couldn't be read." onRetry={read.retry} /> : null;
+    const unread = read.state === 'unavailable' ? <WidgetUnread words="Couldn't load operations" onRetry={read.retry} /> : null;
     if (total === 0 && unread) return unread;
-    if (total === 0 && read.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Reading your work" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
-    if (total === 0) return <WidgetEmpty>Nothing is assigned to you.</WidgetEmpty>;
+    if (total === 0 && read.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading your work" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (total === 0) return <WidgetEmpty>No assigned work</WidgetEmpty>;
 
     return (
         <div className="flex flex-col">
@@ -131,7 +129,7 @@ export default function AssignedWorkWidget({ now }: HomeWidgetBodyProps) {
                     />
                 );
             })}
-            {held > 0 && <WidgetMore>{`${held.toLocaleString('en-GB')}${floor ? '+' : ''} more assigned to you`}</WidgetMore>}
+            {held > 0 && <WidgetMore>{`${held.toLocaleString('en-GB')}${floor ? '+' : ''} more`}</WidgetMore>}
             {unread}
         </div>
     );

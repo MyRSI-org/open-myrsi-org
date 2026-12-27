@@ -48,7 +48,7 @@ export type ListingPatch =
     | { buildCapacity: number }
     | { buyerSuppliesNote: string | null };
 
-export const TITLE_TOO_SHORT = 'A title needs at least 3 characters.';
+export const TITLE_TOO_SHORT = 'Title needs at least 3 characters.';
 
 /**
  * A choice that saves as it is chosen, read the way AutoField reads a typed value: the pick shows at once and stays while its
@@ -120,7 +120,7 @@ export default function ListingEditSection({ row, categories, send, clock, endsH
                 <p className="ml-auto flex items-center gap-2 text-[12px] text-mute" data-testid="listing-fixed-kind">
                     <i className={cx('fa-solid', isItem ? 'fa-box' : 'fa-wrench', 'text-dim')} aria-hidden="true" />
                     {isItem ? 'Item' : 'Service'} · {directionWord}
-                    <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-dim">Fixed once posted</span>
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-dim">Can&apos;t be changed</span>
                 </p>
             </div>
 
@@ -136,7 +136,7 @@ export default function ListingEditSection({ row, categories, send, clock, endsH
                         send={(v) => send({ quantity: v })} />
                 )}
                 <AutoField kind="number" label="Price (aUEC)" record={record} value={row.priceUec} min={0} clock={clock}
-                    sendNone={priceOptional ? () => send({ priceUec: null }) : undefined} required={!priceOptional} hint={priceOptional ? 'Leave it empty for no guide price.' : undefined}
+                    sendNone={priceOptional ? () => send({ priceUec: null }) : undefined} required={!priceOptional} hint={priceOptional ? 'Empty means no guide price.' : undefined}
                     send={(v) => send({ priceUec: v })} />
                 <Field label="Price type" className={isItem ? '' : 'md:col-span-2'}>
                     <Select value={priceType.value} onChange={(e) => priceType.pick(e.target.value as PriceType)}>
@@ -151,12 +151,12 @@ export default function ListingEditSection({ row, categories, send, clock, endsH
 
             {row.org && row.build && (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="listing-edit-build">
-                    <AutoField kind="number" label="Lead time, days" record={record} value={row.build.leadTimeDays} min={LEAD_TIME_DAYS_MIN} max={LEAD_TIME_DAYS_MAX} integer required clock={clock}
+                    <AutoField kind="number" label="Lead time (days)" record={record} value={row.build.leadTimeDays} min={LEAD_TIME_DAYS_MIN} max={LEAD_TIME_DAYS_MAX} integer required clock={clock}
                         send={(v) => send({ leadTimeDays: v })} />
-                    <AutoField kind="number" label="Open builds at a time" record={record} value={row.build.buildCapacity} min={BUILD_CAPACITY_MIN} max={BUILD_CAPACITY_MAX} integer required clock={clock}
+                    <AutoField kind="number" label="Concurrent builds" record={record} value={row.build.buildCapacity} min={BUILD_CAPACITY_MIN} max={BUILD_CAPACITY_MAX} integer required clock={clock}
                         send={(v) => send({ buildCapacity: v })} />
                     <div className="md:col-span-2" data-capture="classified">
-                        <AutoField kind="area" label="The buyer supplies" record={record} value={row.build.buyerSuppliesNote ?? ''} rows={2} maxLength={BUYER_SUPPLIES_NOTE_MAX} placeholder="Nothing" clock={clock}
+                        <AutoField kind="area" label="Buyer supplies" record={record} value={row.build.buyerSuppliesNote ?? ''} rows={2} maxLength={BUYER_SUPPLIES_NOTE_MAX} placeholder="Nothing" clock={clock}
                             send={(v) => send({ buyerSuppliesNote: v.trim() || null })} />
                     </div>
                 </div>
@@ -196,12 +196,12 @@ export default function ListingEditSection({ row, categories, send, clock, endsH
                 <Field
                     label={row.listingType === 'sell' ? 'Source from Warehouse' : 'Deliver to Warehouse'}
                     hint={row.listingType === 'sell'
-                        ? 'Reserved when a contract is accepted, taken off the warehouse ledger on delivery.'
-                        : 'Added to the warehouse ledger on delivery.'}
+                        ? 'Reserved on acceptance, deducted on delivery.'
+                        : 'Added to stock on delivery.'}
                 >
                     <Select value={stockLink.value} onChange={(e) => stockLink.pick(e.target.value)}>
-                        <option value="">Manual (no warehouse link)</option>
-                        {linkedUnread && <option value={String(linkedStockId)}>Linked warehouse line</option>}
+                        <option value="">No warehouse link</option>
+                        {linkedUnread && <option value={String(linkedStockId)}>Warehouse line</option>}
                         {linkedStock.map((s) => (
                             <option key={s.id} value={String(s.id)}>
                                 {s.catalog?.name}
@@ -231,14 +231,14 @@ function OrgPlaceField({ record, placeName, send, clock }: {
     const [choosing, setChoosing] = useState(false);
     const shown = picked?.name ?? placeName;
     return (
-        <Field label="Place" control={false} data-testid="listing-edit-place">
+        <Field label="Location" control={false} data-testid="listing-edit-place">
             {shown && !choosing ? (
                 <span className="flex items-center gap-3">
                     <span className="inline-flex min-w-0 items-center gap-2 text-[13px] text-ink"><i aria-hidden="true" className="fa-solid fa-location-dot text-[11px] text-accent" /><span className="truncate">{shown}</span></span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setChoosing(true)}>Change</ActionButton>
                 </span>
             ) : (
-                <CatalogueSearch label="Place" onPick={(loc) => { setPicked(loc); setChoosing(false); save.commit(loc.id); }} />
+                <CatalogueSearch label="Location" onPick={(loc) => { setPicked(loc); setChoosing(false); save.commit(loc.id); }} />
             )}
             <SaveLine state={save.state} onRetry={save.retry} clock={clock} />
         </Field>

@@ -13,7 +13,7 @@ export function holdersCsv(band: Ok<AcademyRecords['holders']>): string {
 
 /** Band 1: one page of who lacks a certificate. */
 export function lackingCsv(band: Ok<NonNullable<AcademyRecords['lacking']>>, certificateName: string): string {
-    return csvDocument(['Certificate', 'Member', 'Meets the course', 'Holds a position that asks for it'], band.rows.map((r) => [
+    return csvDocument(['Certificate', 'Member', 'Requirements met', 'Required for position'], band.rows.map((r) => [
         certificateName, r.member.name, r.meets ? `${r.meets.met} of ${r.meets.of}` : '', r.asksPosition ? 'Yes' : 'No',
     ]));
 }
@@ -42,10 +42,10 @@ export function dueCsv(band: Ok<NonNullable<AcademyRecords['due']>>, certificate
 /** Band 3: is the Academy working (the org's counts, never a member's). */
 export function workingCsv(band: Ok<AcademyRecords['working']>): string {
     return csvDocument(['Measure', 'Value'], [
-        ['Signed off in the last 90 days', band.completedLast90],
-        ['Signed off in the 90 days before', band.completedPrior90],
-        ['Finished every lesson, not signed off', band.finishedNotSignedOff],
-        ['Oldest of those finished', band.finishedOldestAt ?? ''],
+        ['Certified in the last 90 days', band.completedLast90],
+        ['Certified in the previous 90 days', band.completedPrior90],
+        ['Lessons complete, awaiting sign-off', band.finishedNotSignedOff],
+        ['Oldest awaiting sign-off', band.finishedOldestAt ?? ''],
         ['Learners marked on finished runs (90 days)', band.showMarked],
         ['Of those, present or late', band.showPresentOrLate],
         ['Published courses with no run in 90 days', band.quietCourses],

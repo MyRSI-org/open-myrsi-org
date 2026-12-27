@@ -13,7 +13,7 @@ export type JointOpsPartnersRead =
     | { status: 'error' };
 
 /** Said where the allies would be when the read failed. */
-export const ALLIES_UNCHECKED = "Allies couldn't be checked, so none can be invited right now.";
+export const ALLIES_UNCHECKED = "Couldn't load allies";
 
 /**
  * The partners an operation may invite (`alliance_partners?for=joint_ops`: an Active Alliance with joint operations in

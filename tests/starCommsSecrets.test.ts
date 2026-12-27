@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const h = vi.hoisted(() => ({ rows: [] as Array<{ key: string; value: unknown }> }));
 
-vi.mock('../lib/db', async () => {
+vi.mock('../lib/db/common', async () => {
     const { withJsonPathItems } = await import('./helpers/fakePostgrest');
     let cols = '';
     const builder: Record<string, unknown> = {};

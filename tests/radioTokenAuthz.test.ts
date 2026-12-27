@@ -530,7 +530,7 @@ describe('token identity claims are server-derived, not client-supplied', () => 
         // refuses anything but talk / monitor: a name there mints nothing.
         expect(generateRadioToken.length).toBe(4);
         h.state.tokenMinted = false;
-        await expect(generateRadioToken('40', 'radio-dispatch', ORG, 'Mallory' as never)).rejects.toThrow(/talking or listening/);
+        await expect(generateRadioToken('40', 'radio-dispatch', ORG, 'Mallory' as never)).rejects.toThrow(/Select talk or listen/);
         expect(h.state.tokenMinted).toBe(false);
     });
 

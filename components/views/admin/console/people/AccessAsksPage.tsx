@@ -50,7 +50,7 @@ function AskRow({ row, mayRecord, maySets, onDecided }: { row: AccessAskRow; may
             if (out.outcome === 'granted') addToast(out.message ?? ACCESS_ASK_WORDS.nowHeld, null, '', { variant: 'info' });
             onDecided();
         } catch (e) {
-            setError(askRefusal(e, 'Could not decline it. Try again.'));
+            setError(askRefusal(e, 'Not declined. Try again.'));
             // A refusal can mean the ask closed under the viewer: read the list again so the row follows the server.
             if (isAskRefusal(e)) onDecided();
         } finally {
@@ -68,7 +68,7 @@ function AskRow({ row, mayRecord, maySets, onDecided }: { row: AccessAskRow; may
             <p className="m-0 text-[12.5px] leading-[1.45] text-ink-2 md:pl-[252px]" data-access-ask-reason="">{`“${row.reason}”`}</p>
             {declining ? (
                 <div className="flex w-full max-w-[560px] flex-col gap-2 md:ml-[252px]" data-access-ask-decline="">
-                    <label htmlFor={wordsId} className="text-[12px] font-medium leading-[1.35] text-ink-2">Why it was declined</label>
+                    <label htmlFor={wordsId} className="text-[12px] font-medium leading-[1.35] text-ink-2">Reason</label>
                     <TextArea id={wordsId} rows={2} required maxLength={ASK_TEXT_MAX} value={words} onChange={(e) => setWords(e.target.value)} />
                     <span className="flex flex-wrap gap-2">
                         <ActionButton variant="danger" size="sm" className="min-h-11" loading={busy} onClick={() => { void decline(); }}>Decline</ActionButton>
@@ -108,7 +108,7 @@ export default function AccessAsksPage({ page }: ConsolePageRenderProps) {
     let body: React.ReactNode;
     if (paged.status === 'error' && paged.rows.length === 0) body = <ConsoleUnavailable onRetry={paged.retry} />;
     else if (paged.status === 'loading' && paged.rows.length === 0) body = <ConsoleSkeleton rows={3} />;
-    else if (paged.rows.length === 0) body = <p className="m-0 py-3 text-[12.5px] text-mute" data-access-asks-empty="">{at > 1 ? 'Nobody else is waiting.' : 'Nobody is waiting.'}</p>;
+    else if (paged.rows.length === 0) body = <p className="m-0 py-3 text-[12.5px] text-mute" data-access-asks-empty="">{at > 1 ? 'No more requests' : 'No requests'}</p>;
     else {
         body = (
             <ul className="m-0 flex list-none flex-col divide-y divide-line-2 overflow-hidden rounded-[10px] border border-line bg-panel p-0" aria-label="Access asks" data-access-asks="">
@@ -118,12 +118,12 @@ export default function AccessAsksPage({ page }: ConsolePageRenderProps) {
     }
 
     return (
-        <ConsolePage page={page} explainer="Members asking for something they cannot open, and why.">
+        <ConsolePage page={page}>
             <h2 ref={headRef} tabIndex={-1} className="sr-only">Waiting, oldest first</h2>
             {body}
             {paged.status === 'error' && paged.rows.length > 0 && (
                 <p role="alert" className="m-0 mt-2 flex items-center gap-3 text-[12px] text-risk">
-                    {"Couldn't read the next page."}
+                    {"Couldn't load the next page"}
                     <ActionButton variant="ghost" size="sm" className="min-h-11" onClick={paged.retry}>Try again</ActionButton>
                 </p>
             )}

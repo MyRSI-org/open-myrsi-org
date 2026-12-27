@@ -11,8 +11,8 @@ import { REVIEW_NOTE_MAX, checksPassing, mayDecide, maySubmit, type CourseStaff,
  * (`academy:submit_course`), one that does not says it is not ready; a course in review says it waits on a Learning
  * Manager and that editing is frozen until one decides (COURSE_IN_REVIEW's words, the server's), and only a decider
  * (academy:manage) is drawn the decision bar: Publish (`academy:approve_course`, only while the checks pass: the same five
- * refuse both paths) and Return with a note. Nothing for a published, running or archived course. A control the viewer may
- * not use is not drawn.
+ * refuse both paths) and Return. Nothing for a published, running or archived course. A control the viewer may not use is
+ * not drawn.
  *
  * Each act spins until the read after it lands (the box then changes with the course), with no toast; a refusal is said in
  * the box, in the server's words. The note opens inside the decision bar, not in a dialog.
@@ -21,7 +21,7 @@ export default function CourseStateBox({ record, staff, canManage, reload }: { r
     const acts = useWorkspaceAct(record, reload);
     const [returning, setReturning] = useState(false);
     const returnRef = useRef<HTMLButtonElement>(null);
-    // Keep it in review gives the focus back to Return with a note.
+    // Cancel gives the focus back to Return.
     const refocusRef = useRef(false);
     useEffect(() => { if (!returning && refocusRef.current) { refocusRef.current = false; returnRef.current?.focus(); } }, [returning]);
     const checks = checksPassing(staff.build.checks);
@@ -50,13 +50,13 @@ export default function CourseStateBox({ record, staff, canManage, reload }: { r
     }
     if (record.status !== 'pending_approval') return null;
     const decider = mayDecide(record.status, { canManage });
-    // The note stays drawn, Return it spinning, until the read after the return lands.
+    // The note stays drawn, Return spinning, until the read after the return lands.
     const noteOpen = returning || acts.busy('return');
     return (
-        <Box tone="warn" icon="fa-hourglass-half" title="Waiting on a Learning Manager" testId="state-review">
+        <Box tone="warn" icon="fa-hourglass-half" title="Awaiting review" testId="state-review">
             <p className="text-[12px] leading-relaxed text-mute" data-testid="frozen-line">{ACADEMY_WORDS.COURSE_IN_REVIEW.words}</p>
             {decider && (
-                <div className="flex flex-col gap-2.5 border-t border-line-2 pt-2.5" role="group" aria-label="Decide on this course" data-testid="decision-bar">
+                <div className="flex flex-col gap-2.5 border-t border-line-2 pt-2.5" role="group" aria-label="Review" data-testid="decision-bar">
                     <div className="flex flex-wrap items-center gap-2">
                         {ready && (
                             <ActionButton variant="affirm" size="sm" className="max-md:min-h-11" loading={acts.busy('publish')} data-testid="decide-publish"
@@ -66,7 +66,7 @@ export default function CourseStateBox({ record, staff, canManage, reload }: { r
                         )}
                         {!noteOpen && (
                             <ActionButton ref={returnRef} variant="ghost" size="sm" className="max-md:min-h-11" data-testid="decide-return" onClick={() => setReturning(true)}>
-                                Return with a note
+                                Return
                             </ActionButton>
                         )}
                     </div>
@@ -86,8 +86,8 @@ export default function CourseStateBox({ record, staff, canManage, reload }: { r
 }
 
 /**
- * Return with a note, inside the decision bar: the note, Return it, and Keep it in review, which asks the discard question
- * first when a note was written (Esc too). The note takes the cursor.
+ * Return, inside the decision bar: the note, Return, and Cancel, which asks the discard question first when a
+ * note was written (Esc too). The note takes the cursor.
  */
 function ReturnNote({ busy, refusal, onKeep, onReturn }: { busy: boolean; refusal: string | undefined; onKeep: () => void; onReturn: (note: string) => void }) {
     const discardQuestion = useDiscardQuestion();
@@ -109,14 +109,14 @@ function ReturnNote({ busy, refusal, onKeep, onReturn }: { busy: boolean; refusa
         <form className="flex flex-col gap-2" data-testid="return-form" noValidate
             onSubmit={(e) => { e.preventDefault(); setTried(true); if (!blank && !busy) onReturn(note.trim()); }}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keep(); } }}>
-            <Field label="What to change" required error={tried && blank ? 'Tell the authors what to change.' : null} aside={`${note.length.toLocaleString('en-GB')} / ${REVIEW_NOTE_MAX.toLocaleString('en-GB')}`}>
+            <Field label="Changes required" required error={tried && blank ? 'Enter the changes required.' : null} aside={`${note.length.toLocaleString('en-GB')} / ${REVIEW_NOTE_MAX.toLocaleString('en-GB')}`}>
                 <TextArea ref={noteRef} value={note} rows={3} maxLength={REVIEW_NOTE_MAX} data-capture="classified" data-testid="return-note"
                     onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setNote(ev.target.value)} />
             </Field>
             {refusal && <p role="alert" className="text-[12.5px] text-risk wrap-break-word" data-testid="return-refusal">{refusal}</p>}
             <span className="flex flex-wrap gap-2">
-                <ActionButton variant="primary" size="sm" type="submit" className="max-md:min-h-11" loading={busy} data-testid="return-confirm">Return it</ActionButton>
-                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} data-testid="return-keep" onClick={keep}>Keep it in review</ActionButton>
+                <ActionButton variant="primary" size="sm" type="submit" className="max-md:min-h-11" loading={busy} data-testid="return-confirm">Return</ActionButton>
+                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} data-testid="return-keep" onClick={keep}>Cancel</ActionButton>
             </span>
         </form>
     );
@@ -137,7 +137,7 @@ function Box({ tone, icon, title, testId, children }: { tone: 'ok' | 'warn' | 'q
     );
 }
 
-/** Return with a note as a dialog: the sign-off page's (SignOffPage), where no decision bar is drawn. */
+/** Return as a dialog: the sign-off page's (SignOffPage), where no decision bar is drawn. */
 export function ReturnDialog({ open, title, busy, onCancel, onReturn }: { open: boolean; title: string; busy: boolean; onCancel: () => void; onReturn: (note: string) => Promise<boolean> }) {
     const discardQuestion = useDiscardQuestion();
     const [note, setNote] = useState('');
@@ -159,12 +159,12 @@ export function ReturnDialog({ open, title, busy, onCancel, onReturn }: { open: 
             }}
             footer={(
                 <>
-                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={close}>Keep it in review</ActionButton>
-                    <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="return-confirm">Return it</ActionButton>
+                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={close}>Cancel</ActionButton>
+                    <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="return-confirm">Return</ActionButton>
                 </>
             )}
         >
-            <Field label="What to change" required error={tried && blank ? 'Tell the authors what to change.' : null} aside={`${note.length.toLocaleString('en-GB')} / ${REVIEW_NOTE_MAX.toLocaleString('en-GB')}`}>
+            <Field label="Changes required" required error={tried && blank ? 'Enter the changes required.' : null} aside={`${note.length.toLocaleString('en-GB')} / ${REVIEW_NOTE_MAX.toLocaleString('en-GB')}`}>
                 <TextArea value={note} rows={4} maxLength={REVIEW_NOTE_MAX} data-capture="classified" data-testid="return-note"
                     onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setNote(ev.target.value)} />
             </Field>

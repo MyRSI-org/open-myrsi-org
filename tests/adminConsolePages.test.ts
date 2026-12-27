@@ -63,8 +63,8 @@ describe('the page registry', () => {
         }
     });
 
-    it('Links members use is Connections\' (was Broadcast › Resource links); Discord is the bot\'s alone (the client invite is Clients\')', () => {
-        expect(consolePage('connections.links')).toMatchObject({ area: 'connections', label: 'Links members use' });
+    it('External links is Connections\' (was Broadcast › Resource links); Discord is the bot\'s alone (the client invite is Clients\')', () => {
+        expect(consolePage('connections.links')).toMatchObject({ area: 'connections', label: 'External links' });
         expect(consolePage('connections.links').anyOf).toEqual(['admin:config:tools']);
         expect(consolePage('connections.discord').anyOf).toEqual(['admin:config:discord']);
     });
@@ -203,7 +203,7 @@ describe('placeOf — the words a notice names a page with', () => {
         expect(placeOf('people.sets')).toBe('Admin console › People › Permission sets');
         expect(placeOf('analytics')).toBe('Admin console › Analytics');
         expect(placeOf('public.name')).toBe('Admin console › Branding › Identity');
-        expect(placeOf('connections.links')).toBe('Admin console › Connections › Links members use');
+        expect(placeOf('connections.links')).toBe('Admin console › Connections › External links');
         for (const id of CONSOLE_PAGE_IDS) expect(placeOf(id).startsWith('Admin console'), id).toBe(true);
     });
 

@@ -16,7 +16,7 @@ import { pickEamDelivery, pickEamLogPage, pickEamThread } from './eamModel';
  */
 export class EamReadError extends Error {
     constructor(what: string) {
-        super(`Couldn't read ${what}`);
+        super(`Couldn't load ${what}`);
         this.name = 'EamReadError';
     }
 }
@@ -24,7 +24,7 @@ export class EamReadError extends Error {
 /** The server's one answer for a message this reader cannot have: it is no longer available. */
 export class EamGoneError extends EamReadError {
     constructor() {
-        super('that message');
+        super('message');
         this.name = 'EamGoneError';
     }
 }
@@ -41,30 +41,30 @@ export function subsetWith(subset: string, params: Readonly<Record<string, strin
 export async function fetchEamLogPage(before: string | null): Promise<EamLogPage> {
     const raw: unknown = await apiService.getStateSubset(subsetWith(EAM_SUBSETS.log, { before }));
     const page = pickEamLogPage(raw);
-    if (!page) throw new EamReadError('the log');
+    if (!page) throw new EamReadError('log');
     return page;
 }
 
 /** One page of who has not acknowledged `eamId`: not reached first; `after` is the keyset cursor. */
 export async function fetchEamDelivery(eamId: string, after: string | null): Promise<EamDelivery> {
     // Shape-checked before it becomes a request: a garbage id never reaches the server.
-    if (!isEamId(eamId)) throw new EamReadError('that message');
+    if (!isEamId(eamId)) throw new EamReadError('message');
     // The typed read: the server's one 404 is null; every other failure throws as it did.
     const raw: unknown = await apiService.getEamDelivery(eamId, after);
     if (raw === null) throw new EamGoneError();
     const delivery = pickEamDelivery(raw);
     // Only the thread asked for lands: an answer about another one is not this panel's.
-    if (!delivery || delivery.eam.id.toLowerCase() !== eamId.toLowerCase()) throw new EamReadError('who got it');
+    if (!delivery || delivery.eam.id.toLowerCase() !== eamId.toLowerCase()) throw new EamReadError('delivery');
     return delivery;
 }
 
 /** One message's whole thread, oldest first: the same one 404 as the delivery read. */
 export async function fetchEamThread(eamId: string): Promise<EamThread> {
-    if (!isEamId(eamId)) throw new EamReadError('that message');
+    if (!isEamId(eamId)) throw new EamReadError('message');
     const raw: unknown = await apiService.getEamThread(eamId);
     if (raw === null) throw new EamGoneError();
     const thread = pickEamThread(raw);
     // Only the thread asked for lands.
-    if (!thread || thread.eamId.toLowerCase() !== eamId.toLowerCase()) throw new EamReadError('the thread');
+    if (!thread || thread.eamId.toLowerCase() !== eamId.toLowerCase()) throw new EamReadError('thread');
     return thread;
 }

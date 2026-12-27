@@ -77,8 +77,8 @@ export function needsWorkRows(block: FleetMaintenanceView['needsWork']): Array<{
 /** Who has been told of a lapse coming, from the cover notice's claim (twice at most, then never). */
 export function toldWords(told: number, orgOwned: boolean): string | null {
     const who = orgOwned ? 'Fleet staff' : 'Owner';
-    if (told >= 2) return `${who} told twice`;
-    if (told === 1) return `${who} told once`;
+    if (told >= 2) return `${who} notified twice`;
+    if (told === 1) return `${who} notified`;
     return null;
 }
 
@@ -112,6 +112,6 @@ export function claimLeftWords(daysLeft: number): string {
 
 /** Setup's line for the org's claim timer (null: none, each claim settled by hand). */
 export function claimTimerWords(days: number | null): string {
-    if (days === null) return 'Insurance claims are settled by hand.';
-    return `Insurance claims take ${days} ${days === 1 ? 'day' : 'days'}.`;
+    if (days === null) return 'Settled manually';
+    return `Settled after ${days} ${days === 1 ? 'day' : 'days'}`;
 }

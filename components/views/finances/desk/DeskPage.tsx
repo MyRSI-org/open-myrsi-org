@@ -106,7 +106,7 @@ export default function DeskPage({ shell }: FinancePageProps) {
     const narrowed = who !== null;
     const forMember = useFinanceRead(narrowed ? financeQuery('finance_desk_member', { id: String(who) }) : null, landDeskMember, shell.refreshKey);
     const memberData = narrowed && forMember.read.status === 'ok' ? forMember.read.data : null;
-    const whoName = narrowed ? members.find((m) => m.id === who)?.name ?? 'this member' : null;
+    const whoName = narrowed ? members.find((m) => m.id === who)?.name ?? 'member' : null;
     const view = useMemo(() => {
         if (!memberData) return whole;
         const v = buildDeskView(memberData.deskPending, []);
@@ -198,9 +198,9 @@ export default function DeskPage({ shell }: FinancePageProps) {
         try {
             const row: unknown = await apiService.getOperation(op.id);
             if (row && typeof row === 'object' && (row as { id?: unknown }).id === op.id) { openSettle(row as Parameters<typeof openSettle>[0]); return; }
-            addToast('That operation could not be opened', null, '', { variant: 'error', description: 'It may no longer exist, or it is outside what you can see.' });
+            addToast('Couldn\'t open operation', null, '', { variant: 'error', description: "Not found, or you don't have access." });
         } catch {
-            addToast('That operation could not be opened', null, '', { variant: 'error', description: 'The server did not answer. Try again.' });
+            addToast('Couldn\'t open operation', null, '', { variant: 'error', description: 'The server did not respond. Try again.' });
         }
     };
 
@@ -249,7 +249,7 @@ export default function DeskPage({ shell }: FinancePageProps) {
         </span>
     );
     const whoConfirms = confirmers !== null && confirmers > 0
-        ? (confirmers === 1 ? '1 person can confirm' : `${confirmers.toLocaleString('en-GB')} people can confirm`)
+        ? (confirmers === 1 ? '1 member can confirm' : `${confirmers.toLocaleString('en-GB')} members can confirm`)
         : null;
 
     return (
@@ -257,14 +257,14 @@ export default function DeskPage({ shell }: FinancePageProps) {
             <div className={cx("grid min-h-full grid-cols-1", FINANCE_BODY, FINANCE_FRAME_SIDES, !clear && FINANCE_SPLIT)} data-finance-frame="">
                 <div className="@container/desk min-w-0 flex flex-col" data-finance-main="">
                     {/* The focal point: what waits on this viewer, counted, the oldest named. */}
-                    <section aria-label="Waiting on you" className="animate-rise flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-line-2 px-4 py-6 md:px-6" data-testid="desk-focal">
+                    <section aria-label="Pending" className="animate-rise flex flex-wrap items-end gap-x-8 gap-y-3 border-b border-line-2 px-4 py-6 md:px-6" data-testid="desk-focal">
                         {wholeModel.waiting === null ? (
                             positionLoading
-                                ? <BlockSkeleton rows={2} label="Loading the desk" className="w-64" />
-                                : <Unavailable what="everything waiting on the desk" onRetry={shell.refresh} />
+                                ? <BlockSkeleton rows={2} label="Loading The desk" className="w-64" />
+                                : <Unavailable what="pending entries" onRetry={shell.refresh} />
                         ) : clear ? (
                             <div className="min-w-0">
-                                <p className="text-[20px] font-semibold text-ink" data-testid="desk-clear">Nothing is waiting on you.</p>
+                                <p className="text-[20px] font-semibold text-ink" data-testid="desk-clear">No pending entries</p>
                                 <p className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12.5px] text-mute">
                                     {position?.held.state === 'ok' && position.available.state === 'ok' && (
                                         <>
@@ -286,7 +286,7 @@ export default function DeskPage({ shell }: FinancePageProps) {
                             </div>
                         ) : (
                             <div className="min-w-0">
-                                <MonoLabel as="div" size="xs" weight="bold" tone="ink" className="tracking-[0.14em]">Waiting on you</MonoLabel>
+                                <MonoLabel as="div" size="xs" weight="bold" tone="ink" className="tracking-[0.14em]">Pending</MonoLabel>
                                 <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                                     <span className="font-mono text-[44px] font-bold leading-none tracking-[-0.03em] text-accent tabular-nums sm:text-[52px]" data-testid="desk-waiting">{wholeModel.waiting.toLocaleString('en-GB')}</span>
                                     {live && <StatusChip word="Live" dot live size="sm" className="self-center" data-testid="desk-live" />}
@@ -323,7 +323,7 @@ export default function DeskPage({ shell }: FinancePageProps) {
                     {!clear && (
                         <div className="border-b border-line-2 px-4 py-2.5 md:px-6" data-testid="desk-filter">
                             <FilterBar
-                                label="Filter the desk"
+                                label="Filter"
                                 facets={[{ key: 'who', name: 'Who', icon: 'fa-user', anyLabel: 'Anyone', value: who, options: people, onChange: (v) => narrow(typeof v === 'number' ? v : null) }]}
                                 onClearAll={() => narrow(null)}
                             />
@@ -332,18 +332,18 @@ export default function DeskPage({ shell }: FinancePageProps) {
 
                     <section aria-label={DESK_BAND_WORDS[band]} className="flex-1" data-desk-band={band}>
                         {clear ? null : narrowed && forMember.read.status === 'loading' ? (
-                            <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={3} label={`Loading what waits for ${whoName}`} /></div>
+                            <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={3} label={`Loading entries for ${whoName}`} /></div>
                         ) : narrowed && forMember.read.status === 'error' ? (
-                            <div className="px-4 py-6 md:px-6"><Unavailable what={`what waits for ${whoName}`} onRetry={forMember.retry} /></div>
+                            <div className="px-4 py-6 md:px-6"><Unavailable what={`entries for ${whoName}`} onRetry={forMember.retry} /></div>
                         ) : pendingBand ? (
-                            pendingFailed && !memberData ? failed('the entries waiting on the desk') : bandEntries.length === 0 ? empty(band === 'deposits' ? 'No deposits to match.' : band === 'withdrawals' ? 'No withdrawals to pay.' : 'No payouts to send.') : (
+                            pendingFailed && !memberData ? failed('pending entries') : bandEntries.length === 0 ? empty(band === 'deposits' ? 'No deposits to match' : band === 'withdrawals' ? 'No withdrawals to pay' : 'No payouts to send') : (
                                 <>
                                     <div aria-hidden={band === 'payouts' || undefined} className={cx(HEAD, band === 'payouts' ? DESK_GRID_PAYOUT : DESK_GRID)}>
                                         {band === 'payouts' ? <span /> : (
                                             <Tick checked={allOf(bandEntries.map((e) => e.id))} onChange={(on) => select(bandEntries.map((e) => e.id), on)} label={`Select every ${DESK_BAND_WORDS[band].toLowerCase()} row`} />
                                         )}
                                         {band !== 'payouts' && <span>{band === 'deposits' ? 'Reference' : 'Account'}</span>}
-                                        <span>{band === 'payouts' ? 'Who' : 'Who & what for'}</span>
+                                        <span>{band === 'payouts' ? 'Who' : 'Member and reason'}</span>
                                         <span className="text-right">Amount</span>
                                         <span className="hidden @3xl/desk:block">Waiting</span>
                                         <span className="text-right">Decision</span>
@@ -371,11 +371,11 @@ export default function DeskPage({ shell }: FinancePageProps) {
                                 </>
                             )
                         ) : band === 'receivables' ? (
-                            receivables === null ? failed('what is awaiting payment')
-                                : receivables.entries.length === 0 ? empty('Nothing is awaiting payment.') : (
+                            receivables === null ? failed('payments awaiting')
+                                : receivables.entries.length === 0 ? empty('No payments awaiting') : (
                                     <>
                                         <div aria-hidden="true" className={cx(HEAD, RECEIVABLE_GRID)}>
-                                            <span>What for</span><span className="text-right">Amount</span><span>Waiting</span><span className="text-right">Decision</span>
+                                            <span>Reason</span><span className="text-right">Amount</span><span>Waiting</span><span className="text-right">Decision</span>
                                         </div>
                                         {receivables.entries.map((e, i) => (
                                             <ReceivableRow
@@ -397,8 +397,8 @@ export default function DeskPage({ shell }: FinancePageProps) {
                                         {memberLine}
                                     </>
                                 )
-                        ) : treasuryReadyOps === null ? failed('the operations ready to settle')
-                            : treasuryReadyOps.ops.length === 0 ? empty('No operations to settle.') : (
+                        ) : treasuryReadyOps === null ? failed('operations ready to settle')
+                            : treasuryReadyOps.ops.length === 0 ? empty('No operations to settle') : (
                                 <>
                                     <div aria-hidden="true" className={cx(HEAD, READY_GRID)}>
                                         <span>Operation</span><span className="text-right">Earned</span><span className="text-right">Costs</span><span>Waiting</span><span />
@@ -477,7 +477,7 @@ export default function DeskPage({ shell }: FinancePageProps) {
                     title="Write off"
                     subtitle={ledgerEntryTitle(verdict.entry, ctx)}
                     amount={Math.abs(verdict.entry.amount)}
-                    placeholder="Why it is not coming"
+                    placeholder="Reason"
                     action="Write off"
                     required
                     onClose={() => setVerdict(null)}

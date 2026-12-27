@@ -14,8 +14,7 @@
  * PostgREST answers an unknown relation out of its SCHEMA CACHE with PGRST205; raw
  * Postgres 42P01 essentially never reaches us through it. A guard that tests only
  * 42P01 therefore 500s the caller on a table whose migration has not run yet,
- * instead of degrading to empty — which is why the handful of sites listed in
- * tests/missingRelationGuard.test.ts accept both codes.
+ * instead of degrading to empty.
  *
  * ── READ THIS BEFORE ADOPTING IT ANYWHERE NEW ──────────────────────────────
  * PGRST205 does NOT only mean "table absent". PostgREST returns it for EVERY table

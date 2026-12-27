@@ -34,11 +34,11 @@ export const SUPPORT_NOTICE_SOURCE = 'support_report' as const;
 export type ReporterNotice = 'answered' | 'escalated' | 'declined' | 'dormant';
 
 export const SUPPORT_NOTICE_WORDS = Object.freeze({
-    owed: { title: 'A member report to answer', body: 'Open Member reports in the Admin console to answer it.' },
-    answered: { title: 'Your report was answered', body: "Open Things I've reported to read the answer." },
-    escalated: { title: 'Your report was passed on', body: "Open Things I've reported to follow it." },
-    declined: { title: 'Your report was closed', body: "Open Things I've reported to read why." },
-    dormant: { title: 'Nobody at your org has picked up your report yet', body: "Open Things I've reported to follow it." },
+    owed: { title: 'Member report to answer', body: 'Open Member reports in the Admin Console.' },
+    answered: { title: 'Report answered', body: "Open My reports." },
+    escalated: { title: 'Report passed on', body: "Open My reports." },
+    declined: { title: 'Report closed', body: "Open My reports." },
+    dormant: { title: 'Report unanswered', body: "Open My reports to follow it." },
 } as const);
 
 /**

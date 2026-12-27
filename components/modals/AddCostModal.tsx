@@ -55,15 +55,15 @@ const AddCostModal: React.FC<AddCostModalProps> = ({ isOpen, onClose, operation 
             onClose={onClose}
             size="confirm"
             eyebrow={operation.name}
-            title="Record cost"
+            title="Add cost"
             dirty={amount !== '' || category !== 'fuel' || description !== ''}
             confirmDiscard={discardQuestion}
-            consequence="Comes off what this operation splits."
+            consequence="Deducted from the payout pool."
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} disabled={saving}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={saving} icon={<i className="fa-solid fa-minus" />}>Record cost</ActionButton>
+                    <ActionButton type="submit" loading={saving} icon={<i className="fa-solid fa-minus" />}>Add cost</ActionButton>
                 </>
             )}
         >
@@ -71,12 +71,12 @@ const AddCostModal: React.FC<AddCostModalProps> = ({ isOpen, onClose, operation 
                 <Field label="Amount" hint="aUEC, a whole number" error={amountError ?? undefined} required>
                     <TextInput type="text" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-mono tabular-nums" />
                 </Field>
-                <Field label="What kind of cost" required>
+                <Field label="Type" required>
                     <Select value={category} onChange={(e) => setCategory(e.target.value as OperationCostCategory)}>
                         {CATEGORIES.map((c) => <option key={c} value={c}>{COST_WORDS[c].word}</option>)}
                     </Select>
                 </Field>
-                <Field label="What it was" hint="Optional. Shown on the ledger line">
+                <Field label="Description" hint="Optional">
                     <TextInput type="text" autoComplete="off" maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} />
                 </Field>
                 {error && <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-risk"><i className="fa-solid fa-circle-exclamation mt-[3px] text-[11px]" aria-hidden="true" />{error}</p>}

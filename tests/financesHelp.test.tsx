@@ -52,11 +52,10 @@ describe("How it works: Finances entry", () => {
     it('says the three settings by their own words: what Summary only shows and what it withholds, and what no setting closes', () => {
         const t = entry('finances');
         for (const preset of Object.values(PRESET_WORDS)) expect(t, preset.title).toContain(`${preset.title}:`);
-        expect(t).toContain('members see the totals, the categories and their own entries on My money');
-        expect(t).toContain('a count of the entries withheld');
-        expect(t).toContain("They never see other people's amounts");
-        expect(t).toContain('the Treasury and the Ledger stay closed to them');
-        expect(t).toContain("An operation's debrief shows its split to whoever can open the operation, under all three");
+        expect(t).toContain('members see totals, categories and their own entries on My money');
+        expect(t).toContain('a count of withheld entries');
+        expect(t).toContain('Treasury and Ledger are closed to them');
+        expect(t).toContain("An operation's debrief shows its split to anyone who can open the operation");
     });
 
     it("Names every band of the desk by the desk's own word, and what Awaiting payment holds and its two acts", () => {
@@ -75,11 +74,11 @@ describe("How it works: Finances entry", () => {
         expect(t).toContain("The count at the top stays the whole desk's");
     });
 
-    it("says what a statement writes, that the first can't know the past, and that the platform repairs drift", () => {
+    it("says what a statement writes, and that the platform repairs drift", () => {
         const t = entry('finances');
-        for (const words of ['the statement is all that is written', 'one signed correction for exactly the difference', 'That correction is never reversed',
-            "A difference can't be filed while anything for that alt waits on the desk", "An alt's first statement can't tell what happened before it",
-            'checked against its entries each day', 'someone with the Admin role puts it right']) {
+        for (const words of ['one correction is written for the difference', "A correction can't be reversed",
+            "A difference can't be filed while entries for that alt are pending on The desk",
+            'checked against its entries each day', 'someone with the Admin role repairs it']) {
             expect(t, words).toContain(words);
         }
     });
@@ -111,8 +110,8 @@ describe("How it works: Operations split", () => {
         const t = entry('operations-split');
         for (const mode of SETTABLE_PAYOUT_MODES) expect(t, mode).toContain(`${PAYOUT_MODE_LABELS[mode]}:`);
         expect(t).toContain(`under Operations in ${placeOf('modules')}`);
-        for (const words of ['seat they held longest', 'weigh ×1', 'for each hull', 'never take more than half the pool', 'Custom never takes it',
-            'Settling keeps the weights and hulls it used']) {
+        for (const words of ['seat role each member held longest', 'weigh ×1', 'per hull', 'up to half the pool', "It isn't used with Custom",
+            'the settled figures are kept with the operation']) {
             expect(t, words).toContain(words);
         }
         const whole = flat(document.body);

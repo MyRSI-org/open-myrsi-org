@@ -37,8 +37,8 @@ export default function InHandCard({ row, ctx, onRecord = false, foot }: { row: 
     const save = (field: 'fault' | 'estimate' | 'cost' | 'readyBy') => (value: string | number | null) =>
         ctx.write(row, `save-${row.id}-${field}`, 'fleet:update_repair', (version) => ({ repairId: row.id, [field]: value, expectedVersion: version }), 'Saved.').then((r) => r !== null);
     const facts: RepairCardFact[] = [];
-    if (work) facts.push({ key: 'fault', label: 'What is wrong', value: <SavedField kind="text" label="What is wrong" value={row.fault} onSave={save('fault')} testId={`repair-fault-${row.id}`} /> });
-    else if (row.fault) facts.push({ key: 'fault', label: 'What is wrong', value: row.fault });
+    if (work) facts.push({ key: 'fault', label: 'Fault', value: <SavedField kind="text" label="Fault" value={row.fault} onSave={save('fault')} testId={`repair-fault-${row.id}`} /> });
+    else if (row.fault) facts.push({ key: 'fault', label: 'Fault', value: row.fault });
     const parts = ctx.warehouseOn ? partsWords(row.parts) : null;
     const ask = ctx.asksParts && work && partsAskable(row.parts);
     if (parts || ask) {
@@ -47,7 +47,7 @@ export default function InHandCard({ row, ctx, onRecord = false, foot }: { row: 
             value: (
                 <span className="inline-flex flex-wrap items-baseline gap-x-2">
                     {parts && <span data-repair-parts={row.parts?.status ?? 'unread'}>{parts.text}</span>}
-                    {ask && <ActionButton variant="link" size="sm" onClick={() => ctx.onDialog('parts', row)} data-repair-act="parts">Ask Logistics for parts</ActionButton>}
+                    {ask && <ActionButton variant="link" size="sm" onClick={() => ctx.onDialog('parts', row)} data-repair-act="parts">Request parts</ActionButton>}
                 </span>
             ),
         });
@@ -62,8 +62,8 @@ export default function InHandCard({ row, ctx, onRecord = false, foot }: { row: 
     if (work) facts.push({ key: 'readyBy', label: 'Ready by', value: <SavedField kind="date" label="Ready by" value={row.readyBy} onSave={save('readyBy')} testId={`repair-ready-${row.id}`} /> });
     else if (row.readyBy) facts.push({ key: 'readyBy', label: 'Ready by', value: time.date(`${row.readyBy}T00:00:00Z`) });
     const acts: RepairCardAct[] = [];
-    if (work) acts.push({ key: 'close', label: 'Close the repair', primary: true, onClick: () => ctx.onDialog('close', row) });
-    if (row.can.assign) acts.push({ key: 'assign', label: 'Assign someone', onClick: () => ctx.onDialog('assign', row) });
+    if (work) acts.push({ key: 'close', label: 'Close repair', primary: true, onClick: () => ctx.onDialog('close', row) });
+    if (row.can.assign) acts.push({ key: 'assign', label: 'Assign', onClick: () => ctx.onDialog('assign', row) });
     if (ctx.own && row.can.withdraw) acts.push({ key: 'withdraw', label: 'Withdraw', loading: ctx.busy === `withdraw-${row.id}`, onClick: () => ctx.onWithdraw(row) });
     return (
         <RepairCard data-testid={`repair-${row.id}`} hull={hullTitle(row.hull)} className={onRecord ? 'mt-3' : ''}
@@ -153,7 +153,7 @@ function SavedField({ kind, label, value, onSave, testId }: {
         <span className="flex flex-col gap-1">
             <TextInput aria-label={label} value={draft} data-testid={testId}
                 type={kind === 'date' ? 'date' : 'text'} inputMode={kind === 'money' ? 'numeric' : undefined} maxLength={kind === 'text' ? REPAIR_FAULT_MAX : undefined}
-                placeholder={kind === 'text' ? 'Not known yet' : kind === 'money' ? 'aUEC' : undefined} autoComplete="off"
+                placeholder={kind === 'text' ? 'Not set' : kind === 'money' ? 'aUEC' : undefined} autoComplete="off"
                 className={cx(kind === 'money' ? 'w-36 tabular-nums' : kind === 'date' ? 'w-44' : 'w-56')}
                 onChange={(e) => setDraft(e.target.value)} onBlur={() => { void commit(); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void commit(); } }} />

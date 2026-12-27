@@ -74,20 +74,20 @@ describe('the queues: exact counts, the oldest offer\'s age, never a 0 for could
         expect(h.rpc).toHaveBeenCalledWith('marketplace:org_trades', { band: 'offers', limit: 25 });
         const offers = screen.getByTestId('org-queue-offers');
         expect(offers).toHaveTextContent('2');
-        expect(offers).toHaveTextContent('Offers waiting');
-        expect(offers).toHaveTextContent('Oldest waiting 3d');
+        expect(offers).toHaveTextContent('2Open offersOldest: 3d');
+        expect(offers).toHaveTextContent('Oldest: 3d');
         expect(offers).toHaveAttribute('aria-pressed', 'true');
         // The band's head is a card header: the accent.
-        expect(screen.getByRole('heading', { name: /Offers waiting/ }).className).toMatch(/\btext-accent\b/);
+        expect(screen.getByRole('heading', { name: /Open offers/ }).className).toMatch(/\btext-accent\b/);
         expect(screen.getByTestId('org-queue-in_flight')).toHaveTextContent('1');
         expect(screen.getByTestId('org-queue-listings')).toHaveTextContent('3');
         expect(screen.getAllByTestId('org-row-title').map((e) => e.textContent)).toEqual(['Quantanium, refined', 'Escort to Hurston']);
         const waiting = screen.getAllByTestId('org-offer-waiting');
-        expect(waiting[0]).toHaveTextContent('Waited 3d · On us to answer');
+        expect(waiting[0]).toHaveTextContent('3d · Our answer');
         expect(waiting[0]).toHaveAttribute('data-age-days', '3');
         expect(waiting[0].querySelector('.sf-stain')).not.toBeNull();
-        expect(waiting[1]).toHaveTextContent('Waited 5h · On them to answer');
-        expect(screen.getAllByTestId('org-offer-blocks').map((e) => e.textContent)).toEqual(['Claims 120 if accepted', 'A service, no stock claimed']);
+        expect(waiting[1]).toHaveTextContent('5h · Their answer');
+        expect(screen.getAllByTestId('org-offer-blocks').map((e) => e.textContent)).toEqual(['120 on acceptance', 'None (service)']);
         fireEvent.click(screen.getAllByTestId('org-row-title')[0]);
         expect(h.open).toHaveBeenCalledWith(null, { record: { kind: 'contract', id: OLDEST.id } });
     });
@@ -107,7 +107,7 @@ describe('the queues: exact counts, the oldest offer\'s age, never a 0 for could
         h.rpc.mockRejectedValueOnce(new Error('boom'));
         render(<OrgTradesPage />);
         await screen.findByTestId('org-band-offers-unavailable');
-        expect(screen.getByTestId('org-band-offers-unavailable')).toHaveTextContent("Couldn't read offers waiting.");
+        expect(screen.getByTestId('org-band-offers-unavailable')).toHaveTextContent("Couldn't load open offersTry again");
         expect(screen.queryByTestId('org-band-offers-empty')).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         await waitFor(() => expect(screen.getAllByTestId('org-row-title')).toHaveLength(2));
@@ -132,7 +132,7 @@ describe('the queues: exact counts, the oldest offer\'s age, never a 0 for could
     it('none waiting is said only on a read that succeeded', async () => {
         h.rpc.mockImplementation(async () => ({ counts: { state: 'ok', data: { offers: 0, inFlight: 0, listings: 0 } }, offers: { rows: [], next: null, meta } }));
         render(<OrgTradesPage />);
-        expect(await screen.findByTestId('org-band-offers-empty')).toHaveTextContent('No offers wait on the org.');
+        expect(await screen.findByTestId('org-band-offers-empty')).toHaveTextContent('No open offers');
     });
 });
 
@@ -154,11 +154,11 @@ describe('a queue opens its band, read alone', () => {
         await waitFor(() => expect(screen.getAllByTestId('org-row-title')).toHaveLength(2));
         await act(async () => { fireEvent.click(screen.getByTestId('org-queue-listings')); });
         await waitFor(() => expect(screen.getAllByTestId('org-listing-title')).toHaveLength(3));
-        expect(screen.getAllByTestId('org-listing-state').map((e) => e.textContent)).toEqual(['On sale', 'Under review', 'Taken down']);
+        expect(screen.getAllByTestId('org-listing-state').map((e) => e.textContent)).toEqual(['On sale', 'Under review', 'Removed']);
         expect(screen.getAllByTestId('org-listing-left').map((e) => e.textContent)).toEqual(['120 of 480', '120 of 480', 'Not counted']);
         const band = screen.getByTestId('org-band-listings');
         expect(within(band).getAllByTestId('member-chip')[0]).toHaveTextContent('member 11');
-        expect(band).toHaveTextContent('A former member');
+        expect(band).toHaveTextContent('Former member');
         fireEvent.click(screen.getAllByTestId('org-listing-title')[1]);
         expect(h.open).toHaveBeenCalledWith(null, { record: { kind: 'listing', id: LISTINGS[1].id } });
     });
@@ -204,7 +204,7 @@ describe('The org listings band, off sale and back', () => {
         const sent = wire([listing({ status: 'closed', expiresAt: '2026-01-01T00:00:00Z' }), LISTINGS[1], LISTINGS[2]]);
         await openListings();
         await act(async () => { fireEvent.click(screen.getByTestId('org-listing-put-back')); });
-        const dialog = screen.getByRole('dialog', { name: 'Put this listing back on sale?' });
+        const dialog = screen.getByRole('dialog', { name: 'Relist this listing?' });
         await act(async () => { fireEvent.click(within(dialog).getByTestId('listing-sale-confirm')); });
         expect(sent).toHaveLength(1);
         expect(sent[0][1]).toMatchObject({ listingId: LISTINGS[0].id, status: 'active' });
@@ -280,7 +280,7 @@ describe('The org listings band, off sale and back', () => {
         await act(async () => { fireEvent.click(screen.getByTestId('org-listing-take-off')); });
         await act(async () => { fireEvent.click(within(screen.getByRole('dialog', { name: 'Take this listing off sale?' })).getByTestId('listing-sale-confirm')); });
         const said = await screen.findByTestId('org-band-listings-page-unavailable');
-        expect(said).toHaveTextContent("Couldn't read this page again.");
+        expect(said).toHaveTextContent("Couldn't load this page again");
         expect(screen.getByTestId('org-listing-state')).toHaveTextContent('Closed');
         await act(async () => { fireEvent.click(within(said).getByRole('button', { name: /try again/i })); });
         await waitFor(() => expect(screen.queryByTestId('org-band-listings-page-unavailable')).toBeNull());
@@ -291,10 +291,10 @@ describe('The org listings band, off sale and back', () => {
 
 describe('the words', () => {
     it('what an offer blocks, what a listing still offers, where it stands', () => {
-        expect(blocksWords({ kind: 'item', blocks: { listingId: 'x', quantity: 1200 } })).toBe('Claims 1,200 if accepted');
-        expect(blocksWords({ kind: 'item', blocks: { listingId: 'x', quantity: null } })).toBe('No quantity named');
-        expect(remainingWords({ kind: 'item', quantity: null, remaining: null })).toBe('Not stated');
-        expect(listingStateOf({ status: 'active', hidden: true, takenDown: true }).word).toBe('Taken down');
+        expect(blocksWords({ kind: 'item', blocks: { listingId: 'x', quantity: 1200 } })).toBe('1,200 on acceptance');
+        expect(blocksWords({ kind: 'item', blocks: { listingId: 'x', quantity: null } })).toBe('Quantity not set');
+        expect(remainingWords({ kind: 'item', quantity: null, remaining: null })).toBe('Not set');
+        expect(listingStateOf({ status: 'active', hidden: true, takenDown: true }).word).toBe('Removed');
         expect(listingStateOf({ status: 'paused', hidden: false, takenDown: false }).word).toBe('Paused');
     });
 });

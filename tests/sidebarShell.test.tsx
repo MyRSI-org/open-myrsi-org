@@ -124,9 +124,9 @@ beforeEach(() => {
 });
 
 describe('The sidebar hides what you cannot open', () => {
-    it('a viewer with no permissions sees Dashboard, Service requests, External tools (every member’s, drawn flat) and Help (the foot row) — and no group header', () => {
+    it('a viewer with no permissions sees Dashboard, Service requests, External links (every member’s, drawn flat) and Help (the foot row) — and no group header', () => {
         mount();
-        expect(navButtons()).toEqual(['Dashboard', 'Service requests', 'External tools', 'Help']);
+        expect(navButtons()).toEqual(['Dashboard', 'Service requests', 'External links', 'Help']);
         // No group summary: People/Assets are not rendered at all, Org's one row is drawn flat, and Help is the foot row's.
         expect(summaries()).toHaveLength(0);
         for (const key of ['people', 'assets', 'org']) expect(groupOf(key)).toBeNull();
@@ -140,7 +140,7 @@ describe('The sidebar hides what you cannot open', () => {
             'Dashboard', 'Service requests', 'Dispatch', 'Operations', 'Intelligence',
             'Personnel', 'Org chart', 'People Ops', 'Academy', 'Alliances',
             'Fleet', 'Logistics', 'Finances', 'Marketplace',
-            'Wiki', 'External tools', 'Government', 'Broadcasts', 'Comms',
+            'Wiki', 'External links', 'Government', 'Broadcasts', 'Comms',
             'Help', 'Admin console',
         ]);
         // The "N places" count left the headers; the header is its word and the fold's chevron.
@@ -155,7 +155,7 @@ describe('The sidebar hides what you cannot open', () => {
 
     it('a gated-out item never renders, even inside a group that is otherwise shown — and nothing says locked', () => {
         asFullViewer();
-        auth.perms.delete('gov:view');               // Government gone; Org keeps Wiki, External tools, Broadcasts and Comms
+        auth.perms.delete('gov:view');               // Government gone; Org keeps Wiki, External links, Broadcasts and Comms
         data.features = { ...ALL_FEATURES, finances: { enabled: false } }; // Finances gone: module off
         auth.perms.delete('request:dispatch');       // a PINNED item gone
         mount();
@@ -168,7 +168,7 @@ describe('The sidebar hides what you cannot open', () => {
         expect(labels).not.toContain('Caution Notes');
         expect(labels).toContain('Intelligence');
         const org = within(groupOf('org') as HTMLElement).getAllByRole('button').map(b => b.textContent?.trim());
-        expect(org).toEqual(['Wiki', 'External tools', 'Broadcasts', 'Comms']);
+        expect(org).toEqual(['Wiki', 'External links', 'Broadcasts', 'Comms']);
         expect(document.body.textContent?.toLowerCase()).not.toMatch(/locked|upgrade|unavailable|no access/);
         expect(document.querySelectorAll('[aria-disabled="true"], button:disabled')).toHaveLength(0);
     });
@@ -226,7 +226,7 @@ describe('the active destination', () => {
         const people = within(groupOf('people') as HTMLElement).getAllByRole('button').map((b) => b.textContent?.trim() ?? '');
         expect(people.filter((w) => /People Ops/.test(w))).toHaveLength(1);
         // Its sections are the module header's tabs, never sidebar rows; the hub's old name is gone from the sidebar.
-        for (const word of ['HR Hub', 'Needs you', 'Recruitment', 'Casework', 'Onboarding', 'Openings']) expect(people.some((w) => w.includes(word)), word).toBe(false);
+        for (const word of ['HR Hub', 'Action required', 'Recruitment', 'Casework', 'Onboarding', 'Openings']) expect(people.some((w) => w.includes(word)), word).toBe(false);
         expect(within(nav()).getByRole('button', { current: 'page' })).toHaveTextContent('People Ops');
         fireEvent.click(within(nav()).getByRole('button', { current: 'page' }));
         expect(setActiveView).toHaveBeenCalledWith('people-ops');
@@ -365,7 +365,7 @@ describe('navigation', () => {
     });
 
     it('the collapsed rail draws a group of one as its row\'s own icon, which navigates', () => {
-        // A new org's member with External tools switched off: Fleet is all of ASSETS and Wiki all of ORG.
+        // A new org's member with External links switched off: Fleet is all of ASSETS and Wiki all of ORG.
         auth.perms = new Set(['operations:view', 'intel:view', 'user:toggle_duty', 'user:view:roster', 'hr:view', 'fleet:view', 'wiki:view']);
         data.features = { externalTools: { enabled: false } };
         const { setActiveView, setIsSidebarCollapsed } = mount({ isSidebarCollapsed: true, activeView: 'dashboard' });
@@ -379,7 +379,7 @@ describe('navigation', () => {
 
     it('the collapsed rail drops a group whose every item is gated out', () => {
         asFullViewer();
-        // ORG is Wiki (wiki:view), External tools, Government (gov:view), Broadcasts (admin:broadcast:eam) and Comms
+        // ORG is Wiki (wiki:view), External links, Government (gov:view), Broadcasts (admin:broadcast:eam) and Comms
         // (radio:manage): all must go.
         for (const p of ['wiki:view', 'gov:view', 'admin:broadcast:eam', 'radio:manage']) auth.perms.delete(p);
         data.features = { ...ALL_FEATURES, externalTools: { enabled: false } };
@@ -791,8 +791,8 @@ describe('the profile is said once (in the header) and the build row', () => {
     it('a drifted server build turns the row into the reload prompt — a status line that stays, and NOT the plain label', () => {
         config.serverBuildVersion = `${APP_VERSION}+later`;
         mount();
-        expect(screen.getByRole('status')).toHaveTextContent('A newer build is running on the server');
-        const reload = screen.getByRole('button', { name: 'New build · reload' });
+        expect(screen.getByRole('status')).toHaveTextContent('New version available');
+        const reload = screen.getByRole('button', { name: 'New version · Reload' });
         expect(reload).toBeInTheDocument();
         expect(reload).not.toBeDisabled();
         expect(screen.queryByText(APP_VERSION_LABEL)).toBeNull();
@@ -805,7 +805,7 @@ describe('the profile is said once (in the header) and the build row', () => {
         Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload, hostname: 'localhost', protocol: 'http:', port: '' } });
         try {
             mount();
-            fireEvent.click(screen.getByRole('button', { name: 'New build · reload' }));
+            fireEvent.click(screen.getByRole('button', { name: 'New version · Reload' }));
             expect(reload).toHaveBeenCalledTimes(1);
         } finally {
             Object.defineProperty(window, 'location', { configurable: true, value: original });
@@ -1188,12 +1188,12 @@ describe('the Logistics row\'s count', () => {
         auth.perms = new Set([...ALL_PERMS, 'qm:manage', 'warehouse:manage']);
         act(() => { publishStoreCount('7', 'quartermaster', { n: 3, urgent: true }); });
         mount({ activeView: 'logistics' });
-        expect(logistics()).toHaveAccessibleName('Logistics 3+ waiting on you');
+        expect(logistics()).toHaveAccessibleName('Logistics 3+ pending');
         // The "+" is explained on hover: the store not read yet is named.
         expect(logistics().getAttribute('title')).toMatch(/^Quartermaster 3 waiting, Warehouse not counted yet/);
         expect(screen.getByTestId('nav-count-logistics')).toHaveClass('text-warn');
         act(() => { publishStoreCount('7', 'warehouse', { n: 1, urgent: true }); });
-        expect(logistics()).toHaveAccessibleName('Logistics 4 waiting on you');
+        expect(logistics()).toHaveAccessibleName('Logistics 4 pending');
         cleanup();
         act(() => { publishStoreCount('8', 'warehouse', { n: 9, urgent: true }); });
         mount({ activeView: 'logistics' });

@@ -35,7 +35,7 @@ import { baseWorld, fakeOf, userRow, VIEWERS, ORG, NOW, AT, uuid, opRow, contrac
 
 beforeEach(() => { cache.clear(); _resetSearchSlots(); });
 
-const hit = (kind: SearchKind, id: string, at: string | null = null): SearchHit => ({ id, kind, title: `kestrel ${id}`, sub: '', at, link: `?view=intel&subject=${id}`, rung: 2, why: 'Starts the name', mine: false });
+const hit = (kind: SearchKind, id: string, at: string | null = null): SearchHit => ({ id, kind, title: `kestrel ${id}`, sub: '', at, link: `?view=intel&subject=${id}`, rung: 2, why: 'Name starts with', mine: false });
 
 /** A fake kind that records what it was handed. */
 function spy(kind: SearchKind, mirrors: SearchMirror, facts: { dated?: boolean; involves?: boolean; readsWindow?: true }, rows: SearchHit[] = [hit(kind, `${kind}-1`, AT(10))], more = false) {
@@ -281,12 +281,12 @@ describe('@ on operations, contracts, orders and blueprints', () => {
 describe('The restatement names a kind by its plural noun', () => {
     it('"Pages do not show who they involve", never "Wiki do not"; "Ledger lines carry no date"-style for every group', () => {
         const said = (q: string) => { const p = parseSearchQuery(q, { nowMs: NOW, zone: 'UTC' }); if (!p.ok) throw new Error(p.problem); return restateQuery(p.query, 'Kestrel Ace', 2026); };
-        expect(said('type:wiki kestrel @KestrelAce')).toBe('Wiki whose record mentions “kestrel”, involving Kestrel Ace. Pages do not show who they involve, so nothing is searched.');
-        expect(said('type:ledger kestrel @KestrelAce')).toContain('Ledger lines do not show who they involve, so nothing is searched.');
-        expect(said('type:wiki kestrel since:march')).toContain('Pages carry no date, so nothing is searched.');
+        expect(said('type:wiki kestrel @KestrelAce')).toBe("Wiki whose record mentions “kestrel”, involving Kestrel Ace. Pages can't be filtered by member, so nothing is searched.");
+        expect(said('type:ledger kestrel @KestrelAce')).toContain("Ledger lines can't be filtered by member, so nothing is searched.");
+        expect(said('type:wiki kestrel since:march')).toContain('Pages have no date, so nothing is searched.');
         // A mass noun takes a countable plural, so the verb agrees.
-        expect(said('type:stock medigel since:march')).toContain('Stock items carry no date, so nothing is searched.');
-        expect(said('type:stock medigel @KestrelAce')).toContain('Stock items do not show who they involve, so nothing is searched.');
+        expect(said('type:stock medigel since:march')).toContain('Stock items have no date, so nothing is searched.');
+        expect(said('type:stock medigel @KestrelAce')).toContain("Stock items can't be filtered by member, so nothing is searched.");
         // A group that holds a kind showing who it involves says nothing of the kind.
         expect(said('type:order kestrel @KestrelAce')).toBe('Standing orders whose record mentions “kestrel”, involving Kestrel Ace.');
     });

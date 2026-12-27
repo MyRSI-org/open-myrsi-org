@@ -94,7 +94,7 @@ function RouteRow({ view, channels, mode, cfg, onSave, roles, editPings, control
             await onSave(k, value);
             setTyped(null);
         } catch (e) {
-            setError(refusalText(e, 'That was not changed. Try again.'));
+            setError(refusalText(e, 'Not changed. Try again.'));
         } finally {
             setBusy(null);
             setShown((s) => {
@@ -175,7 +175,7 @@ function RouteRow({ view, channels, mode, cfg, onSave, roles, editPings, control
                     // Lowercase mono, a sentence fragment (the setup wizard's word): never the kit's uppercase label. A
                     // fallback the bot cannot see silences this route too, so it is said here, in the fault's hue.
                     <span className={cx('font-mono text-[11.5px] leading-[1.35]', view.inheritsMissing ? 'text-risk' : 'text-dim')} data-testid="route-inherits">
-                        {view.inheritsMissing ? `${inheritsLine(null)}, which the bot can’t see` : inheritsLine(nameOf(inherits))}
+                        {view.inheritsMissing ? `${inheritsLine(null)} (not visible to the bot)` : inheritsLine(nameOf(inherits))}
                     </span>
                 )}
                 {editPings && pingKey !== undefined && (
@@ -192,11 +192,11 @@ function RouteRow({ view, channels, mode, cfg, onSave, roles, editPings, control
                             >
                                 <option value="">No role</option>
                                 {/* A saved role the fetched list no longer has is still what is saved: said, never shown as "No role". */}
-                                {savedPing !== '' && !roles.some((r) => r.id === savedPing) && <option value={savedPing}>A role not in the fetched list</option>}
+                                {savedPing !== '' && !roles.some((r) => r.id === savedPing) && <option value={savedPing}>Unlisted role</option>}
                                 {roles.map((r) => <option key={r.id} value={r.id}>{`@${r.name}`}</option>)}
                             </Select>
                         ) : (
-                            <p className="text-[12px] leading-[1.45] text-dim">Fetch the server’s roles below to pick one.</p>
+                            <p className="text-[12px] leading-[1.45] text-dim">Fetch server roles below to pick one.</p>
                         )}
                     </div>
                 )}

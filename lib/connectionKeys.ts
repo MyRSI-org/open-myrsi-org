@@ -106,7 +106,7 @@ function typedValues(id: ConnectionId, raw: unknown): Record<string, string> {
         const text = value.trim();
         if (text === '') continue;
         if (heldByServer(f)) throw new BadRequest("This is set in the server's settings. Change it there and restart the server.");
-        if (text.length > KEY_MAX || !/^[\x21-\x7e]+$/.test(text)) throw new BadRequest('That does not look like a key. Copy it again, without spaces.');
+        if (text.length > KEY_MAX || !/^[\x21-\x7e]+$/.test(text)) throw new BadRequest('Not a valid key. Copy it again without spaces.');
         out[name] = text;
     }
     if (Object.keys(out).length === 0) throw new BadRequest('Enter the keys to save.');
@@ -132,17 +132,17 @@ async function discordTakes(clientId: string, clientSecret: string): Promise<'ye
         return 'silent';
     }
 }
-const DISCORD_SILENT = 'Discord did not answer, so nothing was saved. Try again in a minute.';
+const DISCORD_SILENT = 'No answer from Discord. Nothing was saved. Try again in a minute.';
 
 async function saveDiscord(typed: Record<string, string>, saved: Record<string, string | null>): Promise<void> {
-    for (const name of ['clientId', 'guildId']) if (typed[name] !== undefined && !isDiscordId(typed[name])) throw new BadRequest('A Discord id is 17 to 20 digits.');
+    for (const name of ['clientId', 'guildId']) if (typed[name] !== undefined && !isDiscordId(typed[name])) throw new BadRequest('A Discord ID has 17 to 20 digits.');
     if (typed.clientId !== undefined || typed.clientSecret !== undefined) {
         const clientId = typed.clientId ?? serverKey('DISCORD_CLIENT_ID') ?? saved.clientId;
         const otherApp = typed.clientId !== undefined && typed.clientId !== saved.clientId;
         const clientSecret = typed.clientSecret ?? serverKey('DISCORD_CLIENT_SECRET') ?? (otherApp ? null : saved.clientSecret);
-        if (!clientId || !clientSecret) throw refused('Enter the client ID and the client secret of the same Discord app together.', 'discord');
+        if (!clientId || !clientSecret) throw refused('Enter the client ID and client secret of the same Discord app.', 'discord');
         const answer = await discordTakes(clientId, clientSecret);
-        if (answer === 'no') throw refused('Discord does not accept this client ID with this secret. Nothing was saved.', 'discord');
+        if (answer === 'no') throw refused('Discord does not accept this client ID and secret. Nothing was saved.', 'discord');
         if (answer === 'silent') throw refused(DISCORD_SILENT, 'discord');
     }
     if (typed.botToken !== undefined) {
@@ -158,9 +158,9 @@ function addressOr(check: () => string, words: string): string {
 }
 async function saveLiveKit(typed: Record<string, string>, saved: Record<string, string | null>): Promise<void> {
     if (typed.url !== undefined) {
-        typed.url = addressOr(() => assertPublicLiveKitUrl(typed.url), 'The address must start with wss:// or https:// and be a public one, not a number.');
+        typed.url = addressOr(() => assertPublicLiveKitUrl(typed.url), 'Enter a public wss:// or https:// address with a domain name, not an IP address.');
         // The saved key would be sent to whoever answers at the new address.
-        if (typed.url !== saved.url && (['apiKey', 'apiSecret'] as const).some((n) => typed[n] === undefined && Object.hasOwn(saved, n))) throw refused('Enter the key and the secret again with a new address.', 'livekit');
+        if (typed.url !== saved.url && (['apiKey', 'apiSecret'] as const).some((n) => typed[n] === undefined && Object.hasOwn(saved, n))) throw refused('A new address requires the key and secret again.', 'livekit');
     }
     await updateRadioConfig(typed, THE_ORG_ID, { allowCredentials: true });
     await pagesMayReachIt();
@@ -170,8 +170,8 @@ async function pagesMayReachIt(): Promise<void> {
     if (!(await readSavedLiveKit().catch(() => false))) rememberSavedLiveKit();
 }
 async function saveStarComms(typed: Record<string, string>): Promise<void> {
-    if (typed.baseUrl === undefined || typed.apiKey === undefined) throw refused('Enter the address and the key together.', 'starcomms');
-    typed.baseUrl = addressOr(() => assertPublicShardUrl(typed.baseUrl), 'The address must start with https:// and be a public one, not a number.');
+    if (typed.baseUrl === undefined || typed.apiKey === undefined) throw refused('Enter both the address and the key.', 'starcomms');
+    typed.baseUrl = addressOr(() => assertPublicShardUrl(typed.baseUrl), 'Enter a public https:// address with a domain name, not an IP address.');
     await updateStarCommsConfig(typed, THE_ORG_ID);
 }
 async function saveUex(typed: Record<string, string>): Promise<void> {
@@ -216,7 +216,7 @@ export async function clearConnectionKeys(userId: number, service: unknown): Pro
     await mustBeAdmin(userId, 'connection_keys.denied');
     const id = connectionOf(service);
     if (id === 'discord') {
-        if (await isDiscordBotOn(THE_ORG_ID)) throw refused('Turn the bot off first, then remove it.', id);
+        if (await isDiscordBotOn(THE_ORG_ID)) throw refused('Turn the bot off before removing it.', id);
         await updateDiscordSettings({ botToken: '', guildId: '' }, THE_ORG_ID, { allowCredentials: true });
     } else if (id === 'livekit') {
         await updateRadioConfig({ url: '', apiKey: '', apiSecret: '' }, THE_ORG_ID, { allowCredentials: true });
@@ -243,12 +243,12 @@ export async function testOf(id: ConnectionId): Promise<ConnectionTest> {
     if (id === 'livekit') {
         const read = await readLiveKitRooms(THE_ORG_ID);
         if (!read.configured) return none('LiveKit');
-        return read.source === 'unavailable' ? { ok: false, words: unavailableSentence('livekit', read.reason) } : { ok: true, words: 'LiveKit is answering.' };
+        return read.source === 'unavailable' ? { ok: false, words: unavailableSentence('livekit', read.reason) } : { ok: true, words: 'LiveKit is responding.' };
     }
     if (id === 'starcomms') {
         const read = await getStarCommsStatus(THE_ORG_ID);
         if (!read.configured) return none('Star Comms');
-        return read.source === 'unavailable' ? { ok: false, words: unavailableSentence('starcomms', read.reason) } : { ok: true, words: `Star Comms is answering, with ${read.nets.length} ${read.nets.length === 1 ? 'net' : 'nets'}.` };
+        return read.source === 'unavailable' ? { ok: false, words: unavailableSentence('starcomms', read.reason) } : { ok: true, words: `Star Comms is responding, ${read.nets.length} ${read.nets.length === 1 ? 'net' : 'nets'}.` };
     }
     if (id === 'gemini') {
         const key = await getOrgSecret(THE_ORG_ID, 'GEMINI_API_KEY');
@@ -257,9 +257,9 @@ export async function testOf(id: ConnectionId): Promise<ConnectionTest> {
             const res = await fetch(GEMINI_MODELS_URL, { headers: { 'x-goog-api-key': key }, redirect: 'error', signal: AbortSignal.timeout(10_000) });
             await res.body?.cancel().catch(() => undefined);
             if (res.ok) return { ok: true, words: 'Gemini accepts the key.' };
-            return { ok: false, words: [400, 401, 403].includes(res.status) ? 'Gemini does not accept the key.' : 'Gemini could not answer just now. Try again in a minute.' };
+            return { ok: false, words: [400, 401, 403].includes(res.status) ? 'Gemini does not accept the key.' : 'Gemini is unavailable. Try again in a minute.' };
         } catch {
-            return { ok: false, words: 'Gemini did not answer. Try again in a minute.' };
+            return { ok: false, words: 'No answer from Gemini. Try again in a minute.' };
         }
     }
     if (!(await uexKey())) return none('UEX');
@@ -267,7 +267,7 @@ export async function testOf(id: ConnectionId): Promise<ConnectionTest> {
         await fetchUexCategories(true);
         return { ok: true, words: 'UEX accepts the key.' };
     } catch (e) {
-        return { ok: false, words: /\breturned 40[13]\b/.test(e instanceof Error ? e.message : '') ? 'UEX does not accept the key.' : 'UEX did not answer. Try again in a minute.' };
+        return { ok: false, words: /\breturned 40[13]\b/.test(e instanceof Error ? e.message : '') ? 'UEX does not accept the key.' : 'No answer from UEX. Try again in a minute.' };
     }
 }
 

@@ -96,7 +96,7 @@ const SHEET_DONE: InterviewSheetView = {
 const kit = (over: Partial<InterviewKit> = {}): InterviewKit => ({
     loadSheet: vi.fn(async (id: string) => (id === IV_DONE ? SHEET_DONE : SHEET_OPEN)),
     protocolOf: () => ({ name: 'Joining chat', questions: 1 }),
-    nameOf: (id: number) => ({ 8: 'Lead Officer', [ME]: 'Pilot Ten' } as Record<number, string>)[id] ?? 'A member',
+    nameOf: (id: number) => ({ 8: 'Lead Officer', [ME]: 'Pilot Ten' } as Record<number, string>)[id] ?? 'Member',
     loadInterviewers: vi.fn(async () => []),
     confirm: vi.fn(async () => true),
     onReschedule: vi.fn(),
@@ -152,9 +152,9 @@ describe('every stage drawn, in every state', () => {
         expect(screen.getByTestId('case-now-move')).toHaveTextContent('screen them');
         // The ones ahead, dim, each saying what happens there.
         expect(screen.getByTestId('case-step-tag-2')).toHaveTextContent('Next');
-        expect(screen.getByTestId('case-step-ahead-2')).toHaveTextContent('Book the interview, hold it, then send it on.');
+        expect(screen.getByTestId('case-step-ahead-2')).toHaveTextContent('Book and hold the interview, then move it on.');
         expect(screen.getByTestId('case-step-tag-3')).toHaveTextContent('Last');
-        expect(screen.getByTestId('case-step-ahead-3')).toHaveTextContent('Read what came before, then accept or decline.');
+        expect(screen.getByTestId('case-step-ahead-3')).toHaveTextContent('Review the file, then accept or decline.');
         // The open stage folds and opens as a button.
         const toggle = screen.getByTestId('case-step-toggle-1');
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -168,7 +168,7 @@ describe('every stage drawn, in every state', () => {
         show(land(raw({ outcome: 'on_hold', outcomeReason: 'Waiting on Polaris.' })), R, { application: support('s0') });
         await waitFor(() => expect(stepNames()).toHaveLength(4));
         expect(states()).toEqual(['now', 'next', 'later', 'last']);
-        expect(screen.getByTestId('case-step-tag-0')).toHaveTextContent('Held here');
+        expect(screen.getByTestId('case-step-tag-0')).toHaveTextContent('On hold');
         expect(screen.getByTestId('case-hold-reason')).toHaveTextContent('On hold: Waiting on Polaris.');
     });
 
@@ -179,7 +179,7 @@ describe('every stage drawn, in every state', () => {
         await waitFor(() => expect(stepNames()).toHaveLength(4));
         expect(states()).toEqual(['done', 'done', 'not_reached', 'outcome']);
         expect(screen.getByTestId('case-step-summary-1')).toHaveTextContent('Declined here 09 Dec');
-        expect(screen.getByTestId('case-step-ahead-2')).toHaveTextContent('It closed before this stage.');
+        expect(screen.getByTestId('case-step-ahead-2')).toHaveTextContent('Closed before this stage.');
         expect(screen.getByTestId('case-step-tag-3')).toHaveTextContent('Declined');
         expect(screen.getByTestId('case-decided-line')).toHaveTextContent('Declined 09 Dec');
         expect(screen.getByTestId('case-decided-reason')).toHaveTextContent('Not a fit.');
@@ -202,7 +202,7 @@ describe('every stage drawn, in every state', () => {
         expect(screen.getByTestId('case-decided-line')).toHaveTextContent('Accepted 08 Dec');
         expect(screen.getByTestId('case-decided-line')).toHaveTextContent('by');
         await waitFor(() => expect(screen.getByTestId('case-decided-placement')).toHaveTextContent('Medical Wing · Recruit · Probation day 3 of 30 · checklist 1 of 2'));
-        // The one track the case read names, read by its id: no scan of the open tracks.
+        // The one track case read names, read by its id: no scan of the open tracks.
         expect(loadTrack).toHaveBeenCalledTimes(1);
         expect(loadTrack).toHaveBeenCalledWith('t1');
         fireEvent.click(screen.getByTestId('case-decided-open-onboarding'));
@@ -246,7 +246,7 @@ describe('the acts: a card each, named by the stage after, hidden from one who m
         expect(next).toHaveTextContent('Move to Screening');
         expect(next.className).toMatch(/border-accent/);
         expect(next.querySelector('i.fa-arrow-right')).not.toBeNull();
-        expect(next.querySelector('[data-consequence]')).toHaveTextContent('Moves the application on a stage');
+        expect(next.querySelector('[data-consequence]')).toHaveTextContent('Moves the application forward one stage.');
         expect(screen.getByTestId('case-step-acts-0')).toContainElement(next);
         expect(screen.getByTestId('case-ends')).toContainElement(card('application_decline'));
     });
@@ -294,7 +294,7 @@ describe('the stage holds what it holds', () => {
         expect(loadDetail).toHaveBeenCalledWith(APPLICANT);
         expect(screen.getByTestId('case-background-standing')).toHaveTextContent('Medic I');
         await waitFor(() => expect(screen.getByTestId('case-background-cases')).toHaveTextContent('Earlier cases · 1'));
-        expect(screen.getByTestId('case-background-open')).toHaveTextContent('No other open case about them.');
+        expect(screen.getByTestId('case-background-open')).toHaveTextContent('No other open cases.');
         expect(screen.queryByTestId('case-background-intel')).toBeNull();
         cleanup();
         show(land(raw()), [...R, 'intel:view'], { application: support('s1', { loadDetail, loadCasework }), screening });
@@ -307,7 +307,7 @@ describe('the stage holds what it holds', () => {
         const { act } = show(land(raw()), R, { application: support('s2', { interviewKit: k, loadInterviews: vi.fn(async () => rows) }) });
         await waitFor(() => expect(document.querySelector('[data-case-interviews]')).not.toBeNull());
         expect(document.getElementById('case-step-2')).toContainElement(document.querySelector('[data-case-interviews]') as HTMLElement);
-        // The result of the one held: the verdict, the mean of every score, the sentence, each scorer's mean.
+        // Result of the one held: the verdict, the mean of every score, the sentence, each scorer's mean.
         await waitFor(() => expect(screen.getByTestId('case-interview-verdict')).toHaveTextContent('Recommended · 4.5 of 5'));
         expect(screen.getByTestId('case-interview-sentence')).toHaveTextContent('"Steady hands."');
         expect(screen.getByTestId('case-interview-scorers')).toHaveTextContent('5.0');
@@ -324,7 +324,7 @@ describe('the stage holds what it holds', () => {
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:save_interview_answer', { interviewId: IV_OPEN, questionId: 31, text: 'Flies cargo.' }));
     });
 
-    it('Decision: "The interview" above the Decide box, and the Interview stage\'s line says how it went', async () => {
+    it('Decision: "Interview" above the Decide box, and the Interview stage\'s line says how it went', async () => {
         const rows = [ivRow(IV_DONE, { completedAt: '2026-12-06T20:00:00Z', status: 'Completed', panelIds: [8] })];
         show(land(raw()), R, { application: support('s3', { interviewKit: kit(), loadInterviews: vi.fn(async () => rows) }) });
         await screen.findByTestId('case-decide');
@@ -338,10 +338,10 @@ describe('the Decide box', () => {
 
     it('Accept and Decline are a real radio group; neither form shows until one is chosen', async () => {
         show(land(raw()), R, { application: support('s3') });
-        const group = await screen.findByRole('radiogroup', { name: 'Your decision' });
+        const group = await screen.findByRole('radiogroup', { name: 'Decision' });
         expect(within(group).getAllByRole('radio')).toHaveLength(2);
-        expect(group).toHaveTextContent('They join as a member.');
-        expect(group).toHaveTextContent('It closes. You write the line they read.');
+        expect(group).toHaveTextContent('Joins as a member.');
+        expect(group).toHaveTextContent('Closes the application, with a line to the applicant.');
         expect(screen.queryByTestId('case-decide-accept')).toBeNull();
         expect(screen.queryByTestId('case-decide-decline')).toBeNull();
         // The box holds Accept and Decline: neither is a card as well.
@@ -363,7 +363,7 @@ describe('the Decide box', () => {
         expect(screen.getByTestId('case-decide-unit')).toBeInTheDocument();
         expect(screen.getByTestId('case-decide-rank')).toBeInTheDocument();
         expect(screen.queryByTestId('case-decide-clearance')).toBeNull();
-        expect(screen.getByTestId('case-decide-place')).toHaveTextContent('Leave any blank to set it later on their record.');
+        expect(screen.getByTestId('case-decide-place')).toHaveTextContent('Optional. Can be set later on their record.');
         cleanup();
         const onChangeOnboarding = vi.fn();
         show(land(raw()), [...R, 'admin:user:manage_clearance'], { application: support('s3', { onChangeOnboarding }) });
@@ -377,7 +377,7 @@ describe('the Decide box', () => {
     it('no sponsor named says so', async () => {
         show(land(raw({}, { decide: { ...DECIDE, sponsor: null } })), R, { application: support('s3') });
         fireEvent.click(await screen.findByTestId('case-decide-choice-accept'));
-        expect(screen.getByTestId('case-decide-sponsor')).toHaveTextContent('No sponsor named.');
+        expect(screen.getByTestId('case-decide-sponsor')).toHaveTextContent('No sponsor named');
     });
 
     it('the confirm line names the placement, the sponsor and the probation that starts today and its end; Accept sends what was chosen', async () => {
@@ -424,7 +424,7 @@ describe('the Decide box', () => {
         fireEvent.click(await screen.findByTestId('case-decide-choice-decline'));
         expect(screen.getByTestId('case-decide-reason')).toHaveAttribute('maxLength', '500');
         expect(screen.getByTestId('case-decide-shown')).toHaveAttribute('maxLength', '280');
-        expect(screen.getByTestId('case-decide-cooldown')).toHaveTextContent('They may apply again from 9 Jan 2027.');
+        expect(screen.getByTestId('case-decide-cooldown')).toHaveTextContent('They can apply again from 9 Jan 2027.');
         const send = screen.getByTestId('case-decide-decline');
         expect(send).toHaveTextContent('Decline Wren');
         expect(send).toBeDisabled();
@@ -437,7 +437,7 @@ describe('the Decide box', () => {
 });
 
 describe("Recruitment's Accept dialog sends the same payload", () => {
-    it('the same parts, per the same permissions, as the case file\'s Decide box', async () => {
+    it('the same parts, per the same permissions, as case file\'s Decide box', async () => {
         const act = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ success: true, data: {} }));
         const can = (p: string) => p === 'admin:user:update';
         render(<AcceptDialog
@@ -456,13 +456,13 @@ describe("Recruitment's Accept dialog sends the same payload", () => {
 });
 
 // =============================================================================
-// The review's findings (12-10): the interviews worked wherever the case has them (v15 held them at every stage, decided
-// too: Reopen and Reassign live nowhere else); "The interview" never says a verdict an interview reopened or deleted took
+// The review's findings (12-10): the interviews worked wherever case has them (v15 held them at every stage, decided
+// too: Reopen and Reassign live nowhere else); "Interview" never says a verdict an interview reopened or deleted took
 // back; their record opens from the screening background; the Decide facts that could not be read are said, and the accept
 // still says the probation starts.
 // =============================================================================
 
-describe('the interviews are worked wherever the case has them', () => {
+describe('the interviews are worked wherever case has them', () => {
     const RM = ['hr:recruiter', 'hr:manager'];
     const verb = (id: string, v: string) => document.querySelector(`[data-case-interview="${id}"] [data-verb="${v}"]`);
 
@@ -479,14 +479,14 @@ describe('the interviews are worked wherever the case has them', () => {
         expect(screen.queryByTestId('case-interviews-line')).toBeNull();
     });
 
-    // Screening drew both "Invite to interview" and "Schedule an interview". One act books it: the invitation (it moves
+    // Screening drew both "Invite to interview" and "Schedule interview". One act books it: the invitation (it moves
     // the application and opens the booking form); scheduling lives with the interviews' list.
     it('at Screening with none booked: no list, and one act books the interview, the invitation', async () => {
         show(land(raw()), RM, { application: support('s1', { interviewKit: kit(), onSchedule: vi.fn() }) });
         await waitFor(() => expect(acts()).toContain('application_next'));
         expect(screen.getByText('Invite to interview')).toBeInTheDocument();
         expect(acts()).not.toContain('application_schedule');
-        expect(screen.queryByText('Schedule an interview')).toBeNull();
+        expect(screen.queryByText('Schedule interview')).toBeNull();
         expect(document.querySelector('[data-case-interviews]')).toBeNull();
     });
 
@@ -528,7 +528,7 @@ describe('the interviews are worked wherever the case has them', () => {
     });
 });
 
-describe('"The interview" never says a verdict that was taken back', () => {
+describe('"Interview" never says a verdict that was taken back', () => {
     const completion = entry('c', { kind: 'note', action: 'interview_completed', message: 'Interview complete: recommended. Steady hands.', createdAt: ago(3 * DAY) });
     const reopened = entry('r', { kind: 'note', action: 'INTERVIEW', message: 'Interview reopened for editing.', createdAt: ago(DAY) });
 
@@ -610,7 +610,7 @@ describe("Recruitment's Accept dialog says the probation before the facts are re
 // =============================================================================
 // The second review (12-10, fix 2): the Clearance list offers only the levels the accepter may grant (the Decide facts'
 // ceiling, the server's clamp): hidden, never offered and refused; a clearance the member already reads at is said as
-// unchanged, never as placed; the outcome reads the one track the case read names.
+// unchanged, never as placed; the outcome reads the one track case read names.
 // =============================================================================
 
 describe('fix 2: the Clearance offered is what the accepter may grant; an unchanged clearance is said so', () => {
@@ -654,7 +654,7 @@ describe('fix 2: the Clearance offered is what the accepter may grant; an unchan
         expect(screen.getByTestId('case-decide-result')).not.toHaveTextContent(/^Placed|Placed /);
     });
 
-    it("the outcome: a track id the server could not read says so; none read where the case names none", async () => {
+    it("the outcome: a track id the server could not read says so; none read where case names none", async () => {
         const loadTrack = vi.fn(async () => null);
         show(land(raw({ outcome: 'accepted', decidedAt: ago(DAY), decidedBy: ME }, { decide: null, trackId: 'unreadable' })), R, {
             application: support('s3', { loadTrack }, { outcome: 'accepted' }),

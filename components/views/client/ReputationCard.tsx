@@ -91,9 +91,9 @@ export default function ReputationCard({ reputation, rows, className = '' }: Rep
     const readout = `${shown} / ${REPUTATION_MAX} · ${band}`;
 
     return (
-        <Panel as="section" padding="none" aria-label="Your reputation here" className={className} data-testid="reputation-card">
+        <Panel as="section" padding="none" aria-label="Your reputation" className={className} data-testid="reputation-card">
             <div className="px-[18px] py-[13px] border-b border-line-2">
-                <CardHeading icon="fa-id-badge" iconTone="accent">YOUR REPUTATION HERE</CardHeading>
+                <CardHeading icon="fa-id-badge" iconTone="accent">YOUR REPUTATION</CardHeading>
             </div>
             <div className="px-[18px] py-4 flex flex-col gap-[15px]">
                 <p className="flex items-end gap-[11px]" data-testid="reputation-readout">

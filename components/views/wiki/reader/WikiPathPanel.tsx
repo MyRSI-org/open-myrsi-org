@@ -7,7 +7,7 @@ import { nextStepOf, pathDial, pathHeadline, pathTotalWords, stepMinutesWords } 
 
 /**
  * The onboarding frame's path. The Dial, the steps in the body's order with their minutes, Done on each (the member's own
- * tick, `wiki:set_path_step`), the next step lit with its Read it, and Mark the path complete, which needs no step ticked
+ * tick, `wiki:set_path_step`), the next step lit with its Read it, and Mark path complete, which needs no step ticked
  * ("it is their week, not ours"). Every row is a step the server sent: one the reader may not read is never named,
  * counted or placed here (the body shows its withheld link in its place). Nobody else sees a tick; nothing is reported. A
  * tick draws the server's answer, never a guess.
@@ -51,21 +51,21 @@ export default function WikiPathPanel({ pathId, path, summaryOf, openPage, setSt
             setHeld({ base: path, v });
         } catch (e) {
             // The server's words end in their own full stop; one is added only to ours.
-            setError(`Couldn't save that: ${e instanceof Error && e.message ? e.message.trim().replace(/[.!?]+$/, '') : 'something went wrong'}.`);
+            setError(`Not saved: ${e instanceof Error && e.message ? e.message.trim().replace(/[.!?]+$/, '') : 'something went wrong'}.`);
         } finally {
             setBusy(null);
         }
     };
 
     return (
-        <section aria-label="Your path" className="overflow-hidden rounded-[11px] border border-line bg-panel" data-wiki-path="">
+        <section aria-label="Onboarding path" className="overflow-hidden rounded-[11px] border border-line bg-panel" data-wiki-path="">
             <div className="flex items-center gap-4 border-b border-line-2 px-4 py-4 md:px-5">
                 <Dial value={dial.value} max={dial.max} size={64} tone="ok" label={dial.label} className="flex-none" data-wiki-path-dial="">
                     {dial.centre ?? <i className="fa-solid fa-check" />}
                 </Dial>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <p className="m-0 text-[16px] font-bold leading-snug text-ink md:text-[17px]" data-wiki-path-headline="">{pathHeadline(view)}</p>
-                    <p className="m-0 text-[12px] leading-[1.5] text-mute">Nothing here is compulsory and nobody is checking: your ticks are yours alone.</p>
+                    <p className="m-0 text-[12px] leading-[1.5] text-mute">Your progress is private.</p>
                 </div>
             </div>
 
@@ -91,7 +91,7 @@ export default function WikiPathPanel({ pathId, path, summaryOf, openPage, setSt
                                         className={cx('-m-3 flex size-11 flex-none items-center justify-center rounded-full hover:bg-panel-2 disabled:opacity-60', FOCUS)}
                                         aria-pressed={s.done}
                                         aria-label={`Done: ${s.title}`}
-                                        title={s.done ? 'Take the tick back' : 'Mark done'}
+                                        title={s.done ? 'Mark not done' : 'Mark done'}
                                         disabled={busy !== null}
                                         onClick={() => { void tick(s.id, !s.done); }}
                                     >
@@ -132,15 +132,15 @@ export default function WikiPathPanel({ pathId, path, summaryOf, openPage, setSt
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-2 bg-panel-2 px-4 py-3 md:px-5" data-wiki-path-foot="">
                 <p className="m-0 flex min-w-0 flex-1 basis-[12rem] items-center gap-2 text-[12px] text-mute">
                     <i className="fa-solid fa-stopwatch text-[10px] text-accent" aria-hidden="true" />
-                    <span><b className="font-semibold text-ink">{pathTotalWords(view)}</b> Each step is one page with its reading time.</span>
+                    <span><b className="font-semibold text-ink">{pathTotalWords(view)}</b></span>
                 </p>
                 {setStep && (view.complete ? (
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === pathId} disabled={busy !== null && busy !== pathId} onClick={() => { void tick(pathId, false); }}>
-                        Take it back
+                        Undo
                     </ActionButton>
                 ) : (
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-flag-checkered" aria-hidden="true" />} loading={busy === pathId} disabled={busy !== null && busy !== pathId} onClick={() => { void tick(pathId, true); }}>
-                        Mark the path complete
+                        Mark path complete
                     </ActionButton>
                 ))}
             </div>

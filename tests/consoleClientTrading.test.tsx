@@ -56,7 +56,7 @@ describe("the client record's Trading record card", () => {
         expect(within(said[0]).getByTestId('member-chip')).toHaveTextContent('member 12');
         expect(said[0]).toHaveTextContent('Quantanium');
         // Where the read names no rater and no title (another org's, or a Client's view), neither is drawn.
-        expect(said[1]).toHaveTextContent('A seller');
+        expect(said[1]).toHaveTextContent('Seller');
         expect(within(said[1]).queryByTestId('member-chip')).toBeNull();
     });
 
@@ -80,7 +80,7 @@ describe("the client record's Trading record card", () => {
         unmount();
         h.rpc.mockRejectedValueOnce(new Error('down'));
         render(<ClientTradingCard clientId={44} />);
-        expect(await screen.findByTestId('client-trading-unavailable')).toHaveTextContent("Couldn't read the trading record.");
+        expect(await screen.findByTestId('client-trading-unavailable')).toHaveTextContent("Couldn't load trading record");
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(await screen.findByTestId('client-trading-said')).toBeInTheDocument();
     });

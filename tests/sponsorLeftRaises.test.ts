@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // =============================================================================
-// A sponsor who leaves raises "Assign a sponsor" (lib/db/departureNotices.ts sponsorLeftHook)
+// A sponsor who leaves raises "Sponsor needed" (lib/db/departureNotices.ts sponsorLeftHook)
 // =============================================================================
 // recordDeparture of a member who sponsors an open onboarding track writes an owed `hr_sponsor_needed` action to
 // hr:manager (its whole audience on the signal), one per track, once; the track keeps naming its sponsor, so it is
@@ -145,7 +145,7 @@ describe("the member's own track ends with them", () => {
         expect(theTrack('t-other-org')).toMatchObject({ verdict: null });
     });
 
-    it('a demote to Client ends it too, and closes its "Assign a sponsor"', async () => {
+    it('a demote to Client ends it too, and closes its "Sponsor needed"', async () => {
         await recordDeparture(ORG, SPONSOR, ADMIN);
         expect(openOwed(SPONSOR_NEEDED_SOURCE, 't-open')).toHaveLength(2);
         const actor = { id: ADMIN, roleId: user(ADMIN).role_id as number, permissions: ['admin:user:update', 'admin:user:update_role'] };

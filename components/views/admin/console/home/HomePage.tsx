@@ -13,7 +13,7 @@ import ConsoleSkeleton, { SkeletonBar } from '../shell/ConsoleSkeleton';
 import { useConsoleHome } from '../shell/ConsoleHomeContext';
 import { useConsoleAddress } from '../shell/useConsoleAddress';
 import { useNow } from '../shell/useNow';
-import { areaLanding, firstName, inWords, pageLabel, partOfDay, scopedHeadline } from '../shell/consoleNav';
+import { areaLanding, firstName, inWords, pageLabel, partOfDay } from '../shell/consoleNav';
 import type { ConsolePageRenderProps } from '../registry/types';
 import AreaCards from './AreaCards';
 import UpgradeNotes from '../../../../open/UpgradeNotes';
@@ -78,7 +78,7 @@ export default function HomePage({ item }: ConsolePageRenderProps) {
         }
     })();
     const whole = areas.length === CONSOLE_AREA_IDS.length;
-    const headline = whole ? `Good ${partOfDay(hour)}, ${name}` : scopedHeadline(areas.length, name);
+    const headline = `Good ${partOfDay(hour)}, ${name}`;
 
     const canSendEam = !ctx.isClient && hasPermission(EAM_SEND_PERMISSION);
     const canCheck = hasPermission('admin:config:roles');

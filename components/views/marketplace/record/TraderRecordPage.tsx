@@ -19,8 +19,8 @@ export default function TraderRecordPage({ through, id }: { through: 'seller' | 
     const crumbs = [
         { label: MARKETPLACE_NAV.label, onClick: () => openMarketplace('listings') },
         through === 'seller'
-            ? { label: 'The listing', onClick: () => openMarketplace(null, { record: { kind: 'listing', id } }) }
-            : { label: 'The contract', onClick: () => openMarketplace(null, { record: { kind: 'contract', id } }) },
+            ? { label: 'Listing', onClick: () => openMarketplace(null, { record: { kind: 'listing', id } }) }
+            : { label: 'Contract', onClick: () => openMarketplace(null, { record: { kind: 'contract', id } }) },
         { label: 'Trading record' },
     ];
     return (

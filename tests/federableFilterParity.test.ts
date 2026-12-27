@@ -71,6 +71,7 @@ const warrantRows = combos({ kind: 'w', target_rsi_handle: null, reason: 'r', ac
 });
 const bulletinRows = combos({ kind: 'b', title: 't', body: 'b', threat_level: 'High', location: null, classification_level: 0, subject_id: null, subject_kind: null, subject_handle: null }, {
     organization_id: [SRC, OTHER], created_at: [BEFORE, AFTER], expires_at: [FUTURE, PAST], source_bulletin_id: [null, 'b-0'], source_organization_name: [null, 'Ally'],
+    shared_with_allies: [true, false, null],
 });
 
 describe('the probe names the partner exactly when the serve would send a row (the same cursor)', () => {

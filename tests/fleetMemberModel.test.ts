@@ -2,7 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { formatAddress, linkTargetView, parseAddress } from '../lib/addressable';
 import { canOpenView } from '../lib/viewGates';
-import { ageWords, committedThisWeek, eventSentence, hullNext, hullTitle, modelLine, opLabel, retireConfirmName, rungSentence, shortName, sortByNeed } from '../components/views/fleet/fleetModel';
+import { ageWords, committedThisWeek, eventSentence, hullNext, hullTitle, modelLine, opLabel, retireConfirmName, RUNG, shortName, sortByNeed } from '../components/views/fleet/fleetModel';
+import { CLAIM_HISTORY_LABELS, CLAIM_LEVELS, VISIBILITY_NAMES, storedVisibility } from '../lib/fleet/claim';
 import { fleetLanding, resolveFleetPage } from '../components/views/fleet/shell/fleetPages';
 import type { FleetBookingView, FleetHull } from '../types';
 
@@ -90,8 +91,20 @@ describe('the member pages’ words', () => {
         expect(modelLine(ship, { size: true, cargo: true })).toBe('RSI Carrack · large · exploration · crew 4–6 · 456 SCU');
         expect(modelLine(null)).toBe('Model not in the catalogue');
     });
-    it('no em dash in any rung sentence', () => {
-        for (const l of ['private', 'visible', 'pledged', 'loanable'] as const) expect(rungSentence(l, 'X')).not.toMatch(/—/);
+    it('Visibility has one set of names, each one plain word with one short line, on every screen', () => {
+        expect(CLAIM_LEVELS.map((l) => VISIBILITY_NAMES[l])).toEqual(['Private', 'Visible', 'Pledged', 'Loanable']);
+        for (const l of CLAIM_LEVELS) {
+            expect(RUNG[l].label, l).toBe(VISIBILITY_NAMES[l]);
+            expect(RUNG[l].line, l).not.toMatch(/—/);
+            expect(RUNG[l].line.length, l).toBeLessThanOrEqual(80);
+        }
+        // What is easy to miss about a level stays said: a Private hull is still counted, and Loanable shares the loadout notes.
+        expect(RUNG.private.line).toMatch(/counted/i);
+        expect(RUNG.loanable.line).toMatch(/loadout notes/i);
+    });
+    it('history stored with the old names reads with the names on screen, for every level', () => {
+        for (const l of CLAIM_LEVELS) expect(storedVisibility(CLAIM_HISTORY_LABELS[l]), l).toBe(VISIBILITY_NAMES[l]);
+        expect(storedVisibility('Something else')).toBe('Something else');
     });
     it('NEXT: a request to answer first, then lapsed cover, not flyable, lent, cover lapsing, booked, storage, free', () => {
         const ask = booking({ state: 'requested', mineToAnswer: true });
@@ -115,7 +128,7 @@ describe('the member pages’ words', () => {
         const on = { ...ctx(), loans, day: (i: string) => i.slice(5, 10) };
         expect(hullNext(hull({ id: 1, lentOut: true }), on)).toMatchObject({ rank: 3, tone: 'ink', text: 'Due back 10-08' });
         expect(hullNext(hull({ id: 2, lentOut: true }), on)).toMatchObject({ rank: 3, tone: 'warn', text: 'Due back 10-03 · 2 days overdue' });
-        expect(hullNext(hull({ id: 3, lentOut: true }), on).text).toBe('On loan, no due date recorded');
+        expect(hullNext(hull({ id: 3, lentOut: true }), on).text).toBe('On loan, no due date');
         // A loan's hold that reaches a row is "On loan", never "Another operation".
         expect(opLabel(booking({ holderKind: 'loan', operation: null }))).toBe('On loan');
     });
@@ -142,7 +155,7 @@ describe('the member pages’ words', () => {
     it('history lines in plain words, an operation the viewer cannot read never named', () => {
         const ev = (kind: string, from: string | null, to: string | null, operation: FleetBookingView['operation'] = null) =>
             ({ id: 1, kind, fromLabel: from, toLabel: to, actorId: 3, operation, createdAt: '' }) as never;
-        expect(eventSentence(ev('claim', 'Visible', 'Pledge'))).toBe('Pledged (was Visible)');
+        expect(eventSentence(ev('claim', 'Visible', 'Pledge'))).toBe('Visibility set to Pledged (was Visible)');
         expect(eventSentence(ev('condition', 'Flyable', 'Needs work'))).toBe('Marked needs work');
         expect(eventSentence(ev('condition', 'Needs work', 'Flyable'))).toBe('Marked flyable');
         expect(eventSentence(ev('berth', null, 'Area18 · Hangar A'))).toBe('Moved to Area18 · Hangar A');
@@ -155,10 +168,10 @@ describe('the member pages’ words', () => {
         expect(eventSentence(ev('loan', 'Here', 'Lent out'))).toBe('Marked lent out');
         expect(eventSentence(ev('loan', 'Lent', 'Borrower recorded'))).toBe('Borrower recorded');
         expect(eventSentence(ev('loan', 'Lent', 'Extended'))).toBe('Loan extended');
-        expect(eventSentence(ev('loan', 'Lent', 'Returned'))).toBe('Back from a loan');
-        expect(eventSentence(ev('loan', 'Lent', 'Returned · needs work'))).toBe('Back from a loan, needing work');
-        expect(eventSentence(ev('loan', 'Lent', 'Not returned'))).toBe('Did not come back from a loan');
-        expect(eventSentence(ev('loan', 'Lent', 'Retired'))).toBe('Loan ended by the retirement');
+        expect(eventSentence(ev('loan', 'Lent', 'Returned'))).toBe('Returned from loan');
+        expect(eventSentence(ev('loan', 'Lent', 'Returned · needs work'))).toBe('Returned, needs work');
+        expect(eventSentence(ev('loan', 'Lent', 'Not returned'))).toBe('Not returned from loan');
+        expect(eventSentence(ev('loan', 'Lent', 'Retired'))).toBe('Loan ended: ship retired');
         expect(eventSentence(ev('repair', null, 'Repair raised'))).toBe('Repair raised');
         expect(eventSentence(ev('insurance', null, 'Claim open'))).toBe('Insurance claim opened');
         expect(eventSentence(ev('insurance', null, 'Claim settled'))).toBe('Insurance claim settled');

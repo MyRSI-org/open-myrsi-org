@@ -51,7 +51,7 @@ export const DECISION_WORDS_MAX = 1000;
 /** The statuses a report waits in, on either desk (open, then under review). */
 export const REPORT_WAITING_STATUSES = ['open', 'reviewing'] as const;
 /** An offer withdrawn because a member side left, in fixed words on the contract. */
-export const OFFER_WITHDRAWN_GONE_WORDS = 'They left the org.';
+export const OFFER_WITHDRAWN_GONE_WORDS = 'Member left the org.';
 /** The desk's filters (report_desk { status }): waiting (the default), decided, or one status. */
 export const REPORT_DESK_FILTERS = {
     waiting: ['open', 'reviewing'], decided: ['actioned', 'dismissed'],
@@ -103,24 +103,24 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** The refusals, each with its status and the words the member reads. */
 export const MARKETPLACE_WORDS = {
-    NOT_FOR_ORG: { status: 403, words: 'Only people who sell for the org can do that.' },
-    ORG_SELLING_OFF: { status: 409, words: 'The org isn\'t trading as itself. An admin turns it on in Modules.' },
-    STAGES_ARE_DELIVERED: { status: 409, words: 'Stages are delivered, not ticked.' },
-    MONEY_UNWOUND: { status: 409, words: 'This payment was unwound when the contract was cancelled.' },
-    NEEDS_ACCOUNT: { status: 409, words: 'Choose the treasury account this listing pays into.' },
+    NOT_FOR_ORG: { status: 403, words: 'Requires permission to sell for the org.' },
+    ORG_SELLING_OFF: { status: 409, words: 'Org trading is off. An admin can enable it in Modules.' },
+    STAGES_ARE_DELIVERED: { status: 409, words: 'Stages are completed by delivery.' },
+    MONEY_UNWOUND: { status: 409, words: 'This payment was reversed when the contract was cancelled.' },
+    NEEDS_ACCOUNT: { status: 409, words: 'Select a treasury account for this listing.' },
     // Admin › Modules, the org selling switch (admin:update_features).
-    SELLING_NEEDS_FINANCES: { status: 409, words: 'The org trades as itself only while Finances is on.' },
-    SELLING_NEEDS_ACCOUNT: { status: 409, words: 'Choose an active treasury account for the org\'s sales.' },
-    LINK_NEEDS_ORG: { status: 409, words: 'Org stock is sold by the org. Choose the org as the seller.' },
-    AT_CAPACITY: { status: 409, words: 'We\'re building as many as we can. Try again when a build finishes.' },
-    STAGES_DONT_ADD_UP: { status: 400, words: 'The stages must add up to the quantity and the total.' },
-    TOO_MANY_STAGES: { status: 400, words: 'A trade is split into at most 12 stages.' },
+    SELLING_NEEDS_FINANCES: { status: 409, words: 'Org trading requires the Finances module.' },
+    SELLING_NEEDS_ACCOUNT: { status: 409, words: 'Select an active treasury account for org sales.' },
+    LINK_NEEDS_ORG: { status: 409, words: 'Org stock can only be sold by the org. Set the seller to the org.' },
+    AT_CAPACITY: { status: 409, words: 'Build capacity reached. Try again when a build finishes.' },
+    STAGES_DONT_ADD_UP: { status: 400, words: 'Stages must add up to the quantity and total.' },
+    TOO_MANY_STAGES: { status: 400, words: 'Maximum 12 stages.' },
     BUILD_NOT_READY: { status: 409, words: 'That stage is delivered when its build is handed over.' },
-    CANCEL_NEEDS_REASON: { status: 400, words: 'Say why. The other side reads it on the contract.' },
-    NO_LONGER_REACHES: { status: 409, words: 'This listing no longer reaches your org, so the offer can\'t be accepted.' },
-    LISTING_IN_USE: { status: 409, words: 'Contracts or reports name this listing, so it stays on record. Take it off sale instead.' },
-    DECISION_NEEDS_WORDS: { status: 400, words: 'Write what you decided. The reporter reads it.' },
-    WITH_THE_PLATFORM: { status: 409, words: 'This report is no longer with your org now.' },
+    CANCEL_NEEDS_REASON: { status: 400, words: 'Required. Shown to the other party on the contract.' },
+    NO_LONGER_REACHES: { status: 409, words: "Can't accept: this listing is no longer visible to your org." },
+    LISTING_IN_USE: { status: 409, words: "Can't delete: contracts or reports use this listing. Take it off sale instead." },
+    DECISION_NEEDS_WORDS: { status: 400, words: 'Enter a decision. The reporter sees it.' },
+    WITH_THE_PLATFORM: { status: 409, words: 'This report is with MyRSI.' },
     RECORD_GONE: { status: 404, words: 'That is no longer available.' },
     // A stage delivered and received (036's stage functions' P0001 words, mapped in lib/db/marketplace/stages.ts), the
     // retry, an offer made for the org, and the offer's first line.
@@ -131,48 +131,48 @@ export const MARKETPLACE_WORDS = {
     // An offer on our own org's listing that is not active (paused, closed, expired, a draft): it exists, so words, not the 404.
     LISTING_NOT_OPEN: { status: 409, words: 'This listing isn\'t taking offers right now.' },
     // Confirm receipt on a contract not delivered (still in progress, already confirmed by the other holder, cancelled).
-    NOT_AWAITING_RECEIPT: { status: 409, words: 'This contract isn\'t waiting for anyone to confirm receipt.' },
-    NOT_ENOUGH_STOCK: { status: 409, words: 'There isn\'t enough on hand to deliver that stage.' },
+    NOT_AWAITING_RECEIPT: { status: 409, words: "This contract isn't awaiting confirmation." },
+    NOT_ENOUGH_STOCK: { status: 409, words: 'Not enough stock to deliver that stage.' },
     // 066: units landing on a stock line whose place is archived (the database's place_archived).
-    PLACE_ARCHIVED: { status: 409, words: 'The stock line\'s place is archived. Restore the place first.' },
+    PLACE_ARCHIVED: { status: 409, words: "The stock's location is archived. Restore it first." },
     // 075: units landing on a line that would take it past the most one line holds (the database's stock_line_full).
     STOCK_LINE_FULL: { status: 409, words: STOCK_LINE_FULL_WORDS },
-    NOTHING_LEFT_TO_DELIVER: { status: 409, words: 'Every stage is delivered.' },
-    NO_LINE_TO_WRITE: { status: 409, words: 'This stage has no payment line to write.' },
+    NOTHING_LEFT_TO_DELIVER: { status: 409, words: 'All stages are delivered.' },
+    NO_LINE_TO_WRITE: { status: 409, words: 'This stage has no payment to record.' },
     ORG_WITH_ITSELF: { status: 409, words: 'The org can\'t trade with itself.' },
-    MESSAGE_TOO_LONG: { status: 400, words: 'A message is at most 2,000 characters.' },
+    MESSAGE_TOO_LONG: { status: 400, words: 'Messages are limited to 2,000 characters.' },
     // The conversation's writer (post_message): a message says something, and an ended contract takes no more.
-    MESSAGE_EMPTY: { status: 400, words: 'Write a message first.' },
-    CONVERSATION_CLOSED: { status: 409, words: 'This contract has ended, so its conversation is closed.' },
+    MESSAGE_EMPTY: { status: 400, words: 'Enter a message.' },
+    CONVERSATION_CLOSED: { status: 409, words: 'Messages are closed: this contract has ended.' },
     // A listing closed because its owner left reopens only by that owner, back as a member.
-    CLOSED_AS_GONE: { status: 409, words: 'This listing closed when the member who listed it left the org. Only they can reopen it.' },
+    CLOSED_AS_GONE: { status: 409, words: 'Closed when its owner left the org. Only they can reopen it.' },
     // A reopen is pinned to the status and gone stamp it read; a write that lands on neither is refused, never half done.
     // lib/ownRecord.ts: a report on the decider's own listing (an admin's excepted).
     REPORT_OWN_LISTING: { status: 403, words: OWN_RECORD_WORDS.listingReport },
-    LISTING_CHANGED: { status: 409, words: 'This listing changed just now. Open it again to see where it stands.' },
+    LISTING_CHANGED: { status: 409, words: 'This listing has changed. Reopen it.' },
     // A listing goes back on sale only with an end date still ahead (or none): one already past would expire again.
-    LISTING_ENDED: { status: 409, words: 'This listing\'s end date has passed. Choose when it ends to put it back on sale.' },
+    LISTING_ENDED: { status: 409, words: 'This listing has expired. Set a new end date to relist it.' },
     // The report desk. A decision's words and an escalation's are 1 to 1,000 once trimmed (036's CHECK); a report
     // already decided answers in words; a listing under review starts nothing new (its live contracts continue).
-    DECISION_TOO_LONG: { status: 400, words: 'A decision is at most 1,000 characters.' },
+    DECISION_TOO_LONG: { status: 400, words: 'Decisions are limited to 1,000 characters.' },
     REPORT_DECIDED: { status: 409, words: 'This report is already decided.' },
-    UNDER_REVIEW: { status: 409, words: 'This listing is under review, so nothing new starts on it until a moderator decides.' },
+    UNDER_REVIEW: { status: 409, words: 'This listing is under review. New offers are on hold.' },
     // A take-down hides the listing too: an offer left on it is answered as taken down, never as under review.
-    TAKEN_DOWN: { status: 409, words: 'This listing was taken down, so nothing new starts on it.' },
+    TAKEN_DOWN: { status: 409, words: 'This listing was removed. No new offers.' },
     // The workshop. Its blueprint no longer offered, a stage that carries no part of the order, and the seller's
     // Blueprints switched off while a build's stage waits (either side may cancel).
-    BUILD_NOT_OFFERED: { status: 409, words: 'That blueprint isn\'t offered for crafting now, so the build can\'t be taken on.' },
+    BUILD_NOT_OFFERED: { status: 409, words: 'That blueprint is no longer available for crafting.' },
     BUILD_STAGE_NEEDS_LOAD: { status: 400, words: 'Each stage of a build carries part of the order.' },
-    BUILDS_OFF: { status: 409, words: 'Builds are switched off at the seller, so this stage can\'t be delivered. Either side may cancel.' },
+    BUILDS_OFF: { status: 409, words: "The seller has disabled builds, so this stage can't be delivered. Either party can cancel." },
     // An offer on a negotiable listing with no guide price names a figure (0 is one); a question may come without one.
-    NAME_YOUR_FIGURE: { status: 400, words: 'This listing has no guide price. Name your figure in aUEC to make an offer.' },
+    NAME_YOUR_FIGURE: { status: 400, words: 'No guide price. Enter an amount in aUEC.' },
     // An offer on one's own listing, an accept of an offer already answered, a cancel of a contract past cancelling: words
     // and a 4xx, never a bare Error read as a server fault.
     OWN_LISTING: { status: 409, words: 'You can\'t make an offer on your own listing.' },
-    NOT_AWAITING_ANSWER: { status: 409, words: 'This offer isn\'t waiting for an answer now.' },
-    NOT_CANCELLABLE: { status: 409, words: 'This contract can\'t be cancelled now.' },
+    NOT_AWAITING_ANSWER: { status: 409, words: 'This offer is no longer open.' },
+    NOT_CANCELLABLE: { status: 409, words: 'This contract can no longer be cancelled.' },
     // 056: one waiting report per member per listing, held by the database; a second is answered here.
-    ALREADY_REPORTED: { status: 409, words: 'You\'ve already reported this listing. A moderator will decide it, and you\'ll see what they decide on your reports.' },
+    ALREADY_REPORTED: { status: 409, words: "You've already reported this listing. The outcome will show under Reports." },
 } as const satisfies Record<string, { status: 400 | 403 | 404 | 409; words: string }>;
 export type MarketplaceWordCode = keyof typeof MARKETPLACE_WORDS;
 
@@ -239,7 +239,7 @@ export const PURCHASE_CATEGORY: LedgerCategory = 'kit_supply';
 /** What a stage says when its org's Finances was off at the moment it would have written. */
 export const FINANCES_OFF_WORDS = 'No treasury line: Finances was off.';
 /** What a stage says when its line failed after the stock moved: shown, with Retry for the org side. */
-export const LINE_NOT_WRITTEN_WORDS = 'Payment line not written';
+export const LINE_NOT_WRITTEN_WORDS = 'Payment not recorded';
 
 export type SideKind = 'member' | 'org';
 export interface MoneyTrade {
@@ -317,9 +317,9 @@ export const CANCEL_OUTCOMES = ['release', 'delivered_stand', 'unwind'] as const
 export type CancelOutcome = typeof CANCEL_OUTCOMES[number];
 /** The contract says which before the click. */
 export const CANCEL_OUTCOME_WORDS: Record<CancelOutcome, string> = {
-    release: 'Nothing is delivered yet. Cancelling releases the whole trade.',
-    delivered_stand: 'Delivered stages stand, with their stock and payment. Cancelling releases the rest.',
-    unwind: 'Every stage is delivered. Cancelling takes each one back: its stock is returned and its payment answered.',
+    release: 'Nothing has been delivered. Cancelling releases any reserved stock.',
+    delivered_stand: 'Delivered stages and their payments stand. Cancelling releases the rest.',
+    unwind: 'All stages are delivered. Cancelling returns the stock and sends refunds to the treasury for approval.',
 };
 
 /** The outcome a cancel from this status would have, or null when the contract cannot be cancelled. */
@@ -343,11 +343,11 @@ export const refundDueNotes = (contractId: string): string => `Refund due · ${c
 export const UNWIND_STATES = ['unwound', 'waiting_desk', 'waiting_other_org', 'stock_short', 'finances_off', 'not_finished'] as const;
 export type UnwindState = typeof UNWIND_STATES[number];
 export const UNWIND_WORDS: Record<Exclude<UnwindState, 'unwound'>, string> = {
-    waiting_desk: 'Waiting on the treasury desk',
-    waiting_other_org: 'Waiting on the other org to take back its side',
-    stock_short: 'Waiting for stock: not enough on hand to take this stage back.',
-    finances_off: 'Waiting on the treasury: Finances is off.',
-    not_finished: 'Unwinding not finished',
+    waiting_desk: 'Awaiting the treasury',
+    waiting_other_org: "Awaiting the other org's reversal",
+    stock_short: 'Not enough stock to reverse this stage.',
+    finances_off: 'Awaiting the treasury: Finances is off.',
+    not_finished: 'Reversal in progress',
 };
 
 // What backs a listing (the shelf's backed kind): org stock, an armoury line or a build; else a service, or goods on the

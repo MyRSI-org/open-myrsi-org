@@ -309,7 +309,7 @@ describe('the save', () => {
         expect(blob(US, 'brandingMove')).toMatchObject({ state: 'moved', rows: [] });
     });
 
-    it('the copy is written only when it differs; the switches and the typed count never', async () => {
+    it('the copy is written only when it differs, and then whole (what was judged together stands together); the switches and the typed count never', async () => {
         seedUs();
         // The seeded row is behind the blobs: the first save brings every differing column up to them.
         expect((await saveBrandIdentity(US, { motto: 'First' })).copyChanged).toBe(true);
@@ -317,7 +317,7 @@ describe('the save', () => {
         expect((await saveBrandIdentity(US, { name: 'Crimson Wing' })).copyChanged).toBe(true);
         const writes = writesTo('org_directory_profiles');
         expect(writes).toHaveLength(2);
-        expect(Object.keys(writes[1].rows![0]).sort()).toEqual(['display_name', 'updated_at']);
+        expect(Object.keys(writes[1].rows![0]).sort()).toEqual(['banner_url', 'description', 'discord_invite_url', 'display_name', 'focus_areas', 'logo_url', 'recruitment_status', 'rsi_org_url', 'updated_at']);
         expect((await saveBrandIdentity(US, { motto: 'Only the tagline' })).copyChanged).toBe(false);
         expect(writesTo('org_directory_profiles')).toHaveLength(2);
         expect(profile(US)).toMatchObject({ is_listed: true, accepts_diplomatic_messages: true, member_count_display: 7 });

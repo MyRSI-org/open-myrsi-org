@@ -18,7 +18,7 @@ import { SubjectChipGateContext } from '../components/shared/ui/surface/subjectC
 //     subject chip, the advisory leading the verdict in its own words; at WATCH or worse it asks why before the
 //     rail's own Accept and Refuse (the status card's Accept steps aside; a fill writes the box; an empty reason is
 //     refused in words); acts the viewer may not take are hidden; a check that did not run (the server's
-//     not_checked, or the read rejected) is one dim status line, "Caution check did not run."; the requester never
+//     not_checked, or the read rejected) is one dim status line, "Caution check unavailable"; the requester never
 //     sees it and never asks.
 //   - the client card carries the canvas's readout ("58 / 100 · NEUTRAL", "No score yet · NEW"
 //     until there is history with this org) with the POOR · NEUTRAL · TRUSTED track, and the
@@ -27,15 +27,15 @@ import { SubjectChipGateContext } from '../components/shared/ui/surface/subjectC
 //     with the loaded rows standing in only until it lands; the owner keeps the loaded rows'
 //     counts and never asks — never a VIP pill, never NO-SHOWS or OWED (no data);
 //   - FACTS is the five-cell strip (no PICKUP row — the chip carries it); ARRIVED BY is the
-//     door's label; LAST MOVEMENT is the newest MOVEMENT (a note filed at the current status
+//     door's label; LAST STATUS CHANGE is the newest MOVEMENT (a note filed at the current status
 //     is not one); the ladder lights `ladderStop(status)` and shows QUEUED under FILED while
 //     the row carries a reason;
 //   - the stand-down modal offers only the stand-down moves `allowedTransitions` permits,
 //     refuses to submit without a reason, and passes the reason as the fifth argument;
 //   - attach offers only in-org operations that are not Concluded and calls attachOperation;
 //     a linked op shows its name and detaches with null; no operations slice ⇒ nothing;
-//   - the mission log wears the canvas's verbs ("filed it from the" PUBLIC PAGE, "triaged it"
-//     HIGH, "accepted it", "moved it to" EN ROUTE, "closed it" COMPLETED), marks client-visible
+//   - the mission log wears the canvas's verbs ("filed it from the" PUBLIC PAGE, "triaged"
+//     HIGH, "accepted", "moved to" EN ROUTE, "closed" COMPLETED), marks client-visible
 //     entries, names the urgency on the NEWEST triage only, and the composer's switch decides
 //     `toClient`, default off; the composer sends on ⌘/Ctrl+Enter alone, tells a failed send
 //     through the toast, and never disables the box (read-only + busy, focus kept);
@@ -277,7 +277,7 @@ describe('the top line (3b) — a crumb, the title, the ref and the pickup chip;
     it('C copies the ref and says so', () => {
         renderDetail(req());
         fireEvent.keyDown(window, { key: 'c' });
-        expect(h.addToast).toHaveBeenCalledWith('Copied', null, '', expect.objectContaining({ description: 'REF-ABC123 is on the clipboard.' }));
+        expect(h.addToast).toHaveBeenCalledWith('Copied', null, '', expect.objectContaining({ description: 'REF-ABC123' }));
     });
 });
 
@@ -324,7 +324,7 @@ describe('the caution check — the rail\'s RISK VERDICT, from the server\'s ver
         renderDetail(req({ riskVerdict: verdict() }));
         const r = rail() as HTMLElement;
         expect(r).toHaveTextContent('Risk verdict');
-        expect(within(r).getByTestId('rail-on-file')).toHaveTextContent('On file as');
+        expect(within(r).getByTestId('rail-on-file')).toHaveTextContent('Recorded as');
         // Quieter than v15 (vignette 02): no lead sentence, and a reason names no handle outside the classified panel.
         expect(r).not.toHaveTextContent('Intelligence information is available regarding the requestor.');
         expect(within(r).getByText('cara')).toBeInTheDocument();
@@ -354,9 +354,9 @@ describe('the caution check — the rail\'s RISK VERDICT, from the server\'s ver
         expect(screen.getAllByRole('button', { name: 'Accept and assign' })).toHaveLength(1);
         expect(r).toHaveTextContent('Required');
         fireEvent.click(within(r).getByRole('button', { name: 'Accept and assign' }));
-        expect(within(r).getByRole('alert')).toHaveTextContent('Give a reason first. It files with your decision.');
+        expect(within(r).getByRole('alert')).toHaveTextContent('Reason required');
         expect(h.acceptRequest).not.toHaveBeenCalled();
-        const fills = within(within(r).getByRole('group', { name: 'Fill the reason' })).getAllByRole('button');
+        const fills = within(within(r).getByRole('group', { name: 'Reason presets' })).getAllByRole('button');
         expect(fills).toHaveLength(3);
         fireEvent.click(fills[1]);
         const box = within(r).getByRole('textbox') as HTMLTextAreaElement;
@@ -371,11 +371,11 @@ describe('the caution check — the rail\'s RISK VERDICT, from the server\'s ver
         asIntelBoard();
         renderDetail(req({ riskVerdict: verdict({ word: 'caution' }) }));
         const r = rail() as HTMLElement;
-        fireEvent.click(within(r).getByRole('button', { name: 'Decline and log why' }));
+        fireEvent.click(within(r).getByRole('button', { name: 'Decline' }));
         expect(within(r).getByRole('alert')).toBeInTheDocument();
         expect(document.querySelector('dialog')).toBeNull();
         fireEvent.change(within(r).getByRole('textbox'), { target: { value: 'Three refusals trace to this handle.' } });
-        fireEvent.click(within(r).getByRole('button', { name: 'Decline and log why' }));
+        fireEvent.click(within(r).getByRole('button', { name: 'Decline' }));
         const dialog = document.querySelector('dialog');
         if (!dialog) throw new Error('no dialog');
         expect(within(dialog).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual([ServiceRequestStatus.Refused]);
@@ -405,17 +405,17 @@ describe('the caution check — the rail\'s RISK VERDICT, from the server\'s ver
         expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
     });
 
-    it('a check that did not run reads "Caution check did not run." in one status line, never a verdict', async () => {
+    it('a check that did not run reads "Caution check unavailable" in one status line, never a verdict', async () => {
         asIntelBoard();
         const { unmount } = renderDetail(req({ riskVerdict: { state: 'not_checked' } }));
-        expect(screen.getByRole('status')).toHaveTextContent('Caution check did not run.');
+        expect(screen.getByRole('status')).toHaveTextContent('Caution check unavailable');
         expect(rail()).toBeNull();
         unmount();
         h.getServiceRequest.mockClear();
         // The read itself rejecting is the same line (and not asked again on this open).
         h.getServiceRequest.mockRejectedValue(new Error('offline'));
         renderDetail(req());
-        expect(await screen.findByRole('status')).toHaveTextContent('Caution check did not run.');
+        expect(await screen.findByRole('status')).toHaveTextContent('Caution check unavailable');
         expect(rail()).toBeNull();
         expect(h.getServiceRequest).toHaveBeenCalledTimes(1);
     });
@@ -479,14 +479,14 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         renderDetail(req({ riskVerdict: verdict() }));
         const evidence = await screen.findByTestId('rail-evidence');
         expect(h.getStateSubset).toHaveBeenCalledWith(`intel_peek&id=${SUBJECT}`);
-        expect(screen.getByTestId('rail-verdict-head')).toHaveTextContent('Risk verdict · Proceed with care');
-        expect(screen.getByTestId('rail-verdict-summary')).toHaveTextContent('Two records on this handle. One source so far.');
+        expect(screen.getByTestId('rail-verdict-head')).toHaveTextContent('Risk verdict · Caution');
+        expect(screen.getByTestId('rail-verdict-summary')).toHaveTextContent('2 records on this handle');
         // Each row says who it is from (where the reader's dossier names them) and its state after its age, so an
         // unverified sighting never reads like an accepted report (12d).
         expect(evidence).toHaveTextContent('“Argued the price at the wreck and left without paying.” · Report · Jor Hemwick · 8d ago · accepted');
-        expect(evidence).toHaveTextContent('“Seen at Grim Hex with Marrow_Vex.” · Sighting · 3d ago · unverified, awaiting an officer');
+        expect(evidence).toHaveTextContent('“Seen at Grim Hex with Marrow_Vex.” · Sighting · 3d ago · unverified');
         const none = screen.getByTestId('rail-advisory-line');
-        expect(none).toHaveTextContent('No open advisory you can read.');
+        expect(none).toHaveTextContent('No advisories visible to you');
         // Said quietly as the reader's, never a green tick (vignette 02: the tick goes).
         expect(railEl().querySelector('.fa-circle-check')).toBeNull();
         expect(none.closest('[data-advisory-leads]')).toBeNull();
@@ -494,7 +494,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         // Tinted from WATCH; the tape is HOSTILE's alone.
         expect(screen.getByTestId('rail-verdict')).toHaveAttribute('data-tinted');
         expect(railEl().querySelector('[data-rail-tape]')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Open the dossier ›' }));
+        fireEvent.click(screen.getByRole('button', { name: 'View file ›' }));
         expect(h.openSubject).toHaveBeenCalledWith(SUBJECT);
     });
 
@@ -507,7 +507,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         // What to do leads: the advisory in its own words and its severity, before the evidence (vignette 02).
         const lead = await screen.findByTestId('rail-advisory-line');
         expect(lead).toHaveAttribute('data-advisory-leads');
-        expect(lead).toHaveTextContent('What to do');
+        expect(lead).toHaveTextContent('Instruction');
         expect(lead).toHaveTextContent('Do not engage single-ship.');
         expect(lead).toHaveTextContent('Advisory · Extreme');
         expect(lead.compareDocumentPosition(screen.getByTestId('rail-evidence')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -523,7 +523,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         expect(lead).toHaveTextContent('Travel in pairs near Yela.');
         expect(lead).toHaveTextContent('Advisory · High');
         const files = within(r).getByTestId('rail-files-on');
-        expect(files).toHaveTextContent('Your reason files on the client\'s file, with your name.');
+        expect(files).toHaveTextContent("Saved to the client's file with your name.");
         expect(files).not.toHaveTextContent('cara');
         // The decision comes last: the reason box and its acts after the advisory.
         expect(lead.compareDocumentPosition(within(r).getByRole('textbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -536,7 +536,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         await screen.findByTestId('rail-evidence');
         expect(railEl().querySelector('[data-rail-tape]')).toBeNull();
         expect(screen.getByTestId('rail-verdict')).not.toHaveAttribute('data-tinted');
-        expect(screen.getByTestId('rail-verdict-summary')).toHaveTextContent(/^Two records on this handle\.$/);
+        expect(screen.getByTestId('rail-verdict-summary')).toHaveTextContent(/^2 records on this handle$/);
         expect(screen.getByTestId('rail-verdict-foot')).toHaveTextContent(/^Unknown · Last contact 1d$/);
     });
 
@@ -545,7 +545,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
         h.getStateSubset.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(peek());
         renderDetail(req({ riskVerdict: verdict() }));
         const failed = await screen.findByTestId('rail-evidence-failed');
-        expect(failed).toHaveTextContent('Couldn\'t read what is on file.');
+        expect(failed).toHaveTextContent('Couldn\'t load evidence');
         expect(screen.queryByTestId('rail-advisory-line')).toBeNull();
         // The foot says no last contact it was never told.
         expect(screen.getByTestId('rail-verdict-foot')).toHaveTextContent(/^Watch · Single source$/);
@@ -560,7 +560,7 @@ describe('the rail to 12d — the verdict body under the lead line, from the ser
             wrapper: ({ children }: { children: React.ReactNode }) => <SubjectChipGateContext value={{ canOpen: false, open: h.openSubject }}>{children}</SubjectChipGateContext>,
         });
         expect(railEl()).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Open the dossier ›' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'View file ›' })).toBeNull();
     });
 });
 
@@ -578,12 +578,11 @@ describe('the client card — the readout, the track, and the counts: the server
         renderDetail(req());
         const card = screen.getByRole('region', { name: 'Client' });
         expect(within(card).getByRole('heading', { name: 'Client' })).toBeInTheDocument();
-        expect(card).toHaveTextContent('YOUR HISTORY WITH THEM');
         expect(card).not.toHaveTextContent('NOT A PLATFORM SCORE');
         expect(card).toHaveTextContent('@cara');
         expect(card).toHaveTextContent('CLIENT SINCE March 2026');
         const band = within(card).getByTestId('reputation-band');
-        expect(band).toHaveTextContent('REPUTATION · WITH THIS ORG');
+        expect(band).toHaveTextContent('REPUTATION');
         expect(band).toHaveTextContent('58 / 100 · NEUTRAL');
         // The same track the client's own card draws: a meter at the score, the three words under it.
         const meter = within(band).getByRole('meter', { name: 'Reputation' });
@@ -752,7 +751,7 @@ describe('the client card — the readout, the track, and the counts: the server
         const card = screen.getByRole('region', { name: 'Client' });
         expect(within(card).queryByTestId('reputation-band')).toBeNull();
         expect(within(card).queryByRole('meter')).toBeNull();
-        expect(card).not.toHaveTextContent(/YOUR HISTORY WITH THEM|history with this organisation|The client sees the same number/);
+        expect(card).not.toHaveTextContent(/history with this organisation|The client sees the same number/);
         expect(card).toHaveTextContent('@cara');
     });
 
@@ -770,7 +769,7 @@ describe('the client card — the readout, the track, and the counts: the server
         expect(card, 'vacuity: the client card rendered').toHaveTextContent('@cara');
         expect(within(card).queryByTestId('reputation-band')).toBeNull();
         expect(within(card).queryByRole('meter')).toBeNull();
-        expect(card).not.toHaveTextContent('YOUR HISTORY WITH THEM');
+        expect(card).not.toHaveTextContent(/history with this organisation/i);
         expect(card).not.toHaveTextContent(/POOR|NEUTRAL|TRUSTED/);
     });
 
@@ -788,11 +787,11 @@ describe('the client card — the readout, the track, and the counts: the server
 });
 
 describe('facts and the ladder', () => {
-    it('is the five-cell strip: LOCATION · URGENCY · ARRIVED BY · FILED · LAST MOVEMENT, with no FACTS eyebrow and no PICKUP row', () => {
+    it('is the five-cell strip: LOCATION · URGENCY · ARRIVED BY · FILED · LAST STATUS CHANGE, with no FACTS eyebrow and no PICKUP row', () => {
         renderDetail(req());
         const facts = screen.getByRole('region', { name: 'Facts' });
-        const labels = within(facts).getAllByText(/^(LOCATION|URGENCY|ARRIVED BY|FILED|LAST MOVEMENT|THREAT|PICKUP|FACTS)$/).map((el) => el.textContent);
-        expect(labels).toEqual(['LOCATION', 'URGENCY', 'ARRIVED BY', 'FILED', 'LAST MOVEMENT']);
+        const labels = within(facts).getAllByText(/^(LOCATION|URGENCY|ARRIVED BY|FILED|LAST STATUS CHANGE|THREAT|PICKUP|FACTS)$/).map((el) => el.textContent);
+        expect(labels).toEqual(['LOCATION', 'URGENCY', 'ARRIVED BY', 'FILED', 'LAST STATUS CHANGE']);
         expect(within(facts).getByText('LOCATION').nextElementSibling).toHaveTextContent('Lorville');
         expect(within(facts).getByText('URGENCY').nextElementSibling).toHaveTextContent('High');
         expect(within(facts).getByText('FILED').nextElementSibling).toHaveTextContent('20m ago');
@@ -805,9 +804,9 @@ describe('facts and the ladder', () => {
     });
 
     // A note is filed at the row's CURRENT status (addRequestNote), so the newest history row
-    // is not always a movement: LAST MOVEMENT is the newest row whose status differs from the
+    // is not always a movement: LAST STATUS CHANGE is the newest row whose status differs from the
     // one before it — the acceptance, not the note somebody wrote two minutes ago.
-    it('LAST MOVEMENT is the newest movement, never a note filed after it', () => {
+    it('LAST STATUS CHANGE is the newest movement, never a note filed after it', () => {
         renderDetail(req({
             status: ServiceRequestStatus.Accepted, acceptedAt: at(-12 * MIN), updatedAt: at(-2 * MIN),
             statusHistory: [
@@ -817,8 +816,8 @@ describe('facts and the ladder', () => {
             ],
         }));
         const facts = screen.getByRole('region', { name: 'Facts' });
-        expect(within(facts).getByText('LAST MOVEMENT').nextElementSibling).toHaveTextContent(/\b12m ago/);
-        expect(within(facts).getByText('LAST MOVEMENT').nextElementSibling).not.toHaveTextContent(/\b2m ago/);
+        expect(within(facts).getByText('LAST STATUS CHANGE').nextElementSibling).toHaveTextContent(/\b12m ago/);
+        expect(within(facts).getByText('LAST STATUS CHANGE').nextElementSibling).not.toHaveTextContent(/\b2m ago/);
     });
 
     it('names the door under ARRIVED BY and a dash for a row older than the door', () => {
@@ -877,7 +876,7 @@ describe('facts and the ladder', () => {
         const filed = within(ladder).getAllByRole('listitem')[0];
         expect(filed).toHaveAttribute('aria-current', 'step');
         expect(within(filed).getByText('QUEUED')).toBeInTheDocument();
-        expect(screen.getByTestId('queued-reason')).toHaveTextContent('Queued · no units were on duty when this arrived');
+        expect(screen.getByTestId('queued-reason')).toHaveTextContent('Queued · no units on duty at filing');
         // The chips wear the registered word, never the raw enum.
         expect(screen.getAllByText('Queued').length).toBeGreaterThan(0);
         expect(screen.queryByText('SUBMITTED')).toBeNull();
@@ -890,13 +889,12 @@ describe('facts and the ladder', () => {
         expect(screen.getAllByText('Stood down').length).toBeGreaterThan(0);
     });
 
-    it('prints what the client said verbatim, whitespace kept, under VERBATIM — no caveat tag (Kestrel, 2026-09-20)', () => {
+    it('prints what the client said verbatim, whitespace kept — no caveat tag (Kestrel, 2026-09-20)', () => {
         renderDetail(req({ secondaryClientHandles: ['rook'] }));
-        const said = screen.getByRole('region', { name: 'What the client said' });
+        const said = screen.getByRole('region', { name: 'Description' });
         expect(screen.getByTestId('verbatim').textContent).toBe('Help  me\n  please — two ships down.');
-        expect(said).toHaveTextContent('VERBATIM');
         // Every 3b card opens on CardHead: its title is the org's accent (the card-header rule).
-        expect(within(said).getByRole('heading', { name: 'What the client said' }).className).toMatch(/\btext-accent\b/);
+        expect(within(said).getByRole('heading', { name: 'Description' }).className).toMatch(/\btext-accent\b/);
         expect(said).not.toHaveTextContent(/NEVER EDITED|Stated at filing/);
         expect(said).toHaveTextContent('@rook');
     });
@@ -924,7 +922,7 @@ describe('stand down — never without a reason', () => {
         if (!form) throw new Error('no form');
         fireEvent.submit(form);
         expect(h.updateRequestStatus).not.toHaveBeenCalled();
-        expect(within(dialog).getByRole('alert')).toHaveTextContent('A stand-down needs a reason');
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('Reason required');
         fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: '   ' } });
         fireEvent.submit(form);
         expect(h.updateRequestStatus).not.toHaveBeenCalled();
@@ -963,14 +961,14 @@ describe('linked operation — a link, never a copy', () => {
     it('offers only operations that are not Concluded and calls attachOperation', () => {
         h.operations = ops();
         renderDetail(req());
-        const linked = screen.getByRole('region', { name: 'Link an operation' });
+        const linked = screen.getByRole('region', { name: 'Link operation' });
         // The canvas's explainer, on both shapes of the card.
         expect(linked).not.toHaveTextContent(/never becomes one|nothing is copied|one hull/);
-        const select = screen.getByLabelText('Attach to operation');
+        const select = screen.getByLabelText('Operation');
         const offered = within(select).getAllByRole('option').map((o) => o.textContent);
-        expect(offered).toEqual(['Choose an operation…', 'Convoy Alpha', 'Drill Charlie']);
+        expect(offered).toEqual(['Select operation…', 'Convoy Alpha', 'Drill Charlie']);
         fireEvent.change(select, { target: { value: 'op-c' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Attach to operation' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
         expect(h.attachOperation).toHaveBeenCalledWith('SR-ABC123', 'op-c');
     });
 
@@ -984,8 +982,8 @@ describe('linked operation — a link, never a copy', () => {
             { id: 'op-ours-joint', name: 'Our Joint Sweep', status: OperationStatus.Active, isJoint: true, alliedOrgs: [{ organizationId: 'org-redwing', accepted: true }] },
         ];
         renderDetail(req());
-        const offered = within(screen.getByLabelText('Attach to operation')).getAllByRole('option').map((o) => o.textContent);
-        expect(offered).toEqual(['Choose an operation…', 'Convoy Alpha', 'Drill Charlie', 'Our Joint Sweep']);
+        const offered = within(screen.getByLabelText('Operation')).getAllByRole('option').map((o) => o.textContent);
+        expect(offered).toEqual(['Select operation…', 'Convoy Alpha', 'Drill Charlie', 'Our Joint Sweep']);
     });
 
     it('shows the linked op by name from the operations slice and detaches with null', () => {
@@ -994,7 +992,7 @@ describe('linked operation — a link, never a copy', () => {
         const linked = screen.getByRole('region', { name: 'Linked operation' });
         expect(linked).toHaveTextContent('Convoy Alpha');
         expect(linked).not.toHaveTextContent(/never becomes one|nothing is copied|one hull/);
-        expect(screen.queryByLabelText('Attach to operation')).toBeNull();
+        expect(screen.queryByLabelText('Operation')).toBeNull();
         fireEvent.click(within(linked).getByRole('button', { name: 'Detach' }));
         expect(h.attachOperation).toHaveBeenCalledWith('SR-ABC123', null);
         fireEvent.click(within(linked).getByRole('button', { name: 'Open operation' }));
@@ -1005,13 +1003,13 @@ describe('linked operation — a link, never a copy', () => {
         h.operations = [];
         const { unmount } = renderDetail(req({ operationId: 'op-zzz' }));
         expect(screen.queryByRole('region', { name: 'Linked operation' })).toBeNull();
-        expect(screen.queryByLabelText('Attach to operation')).toBeNull();
+        expect(screen.queryByLabelText('Operation')).toBeNull();
         unmount();
         h.operations = ops();
         h.permissions = BOARD_PERMS.filter((p) => p !== 'request:update');
         renderDetail(req());
-        expect(screen.queryByLabelText('Attach to operation')).toBeNull();
-        expect(screen.queryByRole('region', { name: 'Link an operation' })).toBeNull();
+        expect(screen.queryByLabelText('Operation')).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Link operation' })).toBeNull();
     });
 });
 
@@ -1019,9 +1017,9 @@ describe('the client rating cell', () => {
     const closed = (over: Partial<HydratedServiceRequest> = {}) => req({ status: ServiceRequestStatus.Success, acceptedAt: at(-15 * MIN), closedAt: at(-MIN), ...over });
     const cell = () => screen.getByText('CLIENT RATING').nextElementSibling;
 
-    it('reads "Awaiting the client" for the org while the ask is open, "Declined" once dismissed for good, "Not rated" once rated without stars', () => {
+    it('reads "Pending" for the org while the ask is open, "Declined" once dismissed for good, "Not rated" once rated without stars', () => {
         const { unmount } = renderDetail(closed());
-        expect(cell()).toHaveTextContent('Awaiting the client');
+        expect(cell()).toHaveTextContent('Pending');
         unmount();
         const r2 = renderDetail(closed({ ratingDismissedAt: at(-MIN) }));
         expect(cell()).toHaveTextContent('Declined');
@@ -1033,8 +1031,8 @@ describe('the client rating cell', () => {
     it('never tells the owner they are being awaited', () => {
         asOwner();
         renderDetail(closed());
-        expect(cell()).toHaveTextContent('Not rated yet');
-        expect(cell()).not.toHaveTextContent('Awaiting the client');
+        expect(cell()).toHaveTextContent('Not rated');
+        expect(cell()).not.toHaveTextContent('Pending');
     });
 });
 
@@ -1050,13 +1048,13 @@ describe('A completed job fee on the treasury desk, the line the server sends a 
         renderDetail(closed());
         expect(screen.queryByTestId('request-fee-desk')).toBeNull();
         // A fee not booked says why: what stops a booking at completion, or the archived account.
-        expect(REQUEST_FEE_DESK_WORDS.not_booked).toContain('when the job completed: Finances was off');
+        expect(REQUEST_FEE_DESK_WORDS.not_booked).toContain('Finances was off');
         expect(REQUEST_FEE_DESK_WORDS.account_unusable).toContain('is archived');
     });
 });
 
 describe('the mission log — the canvas\'s verbs, the mark and the switch', () => {
-    it('the filing entry is the client\'s, names the door ("filed it from" CLIENT HOME) and wears the queued word while the row carries a reason', () => {
+    it('the filing entry is the client\'s, names the door ("filed from" CLIENT HOME) and wears the queued word while the row carries a reason', () => {
         renderDetail(req({ queuedReason: 'duty_off', statusHistory: [
             { status: ServiceRequestStatus.Submitted, updatedAt: at(-20 * MIN), clientVisible: true },
         ] }));
@@ -1064,25 +1062,25 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         expect(screen.getByTestId('entry-count')).toHaveTextContent('1 entry');
         const entry = within(log).getByTestId('log-entry');
         expect(entry).toHaveTextContent('@cara');
-        expect(entry).toHaveTextContent('filed it from');
+        expect(entry).toHaveTextContent('filed from');
         expect(within(log).getByTestId('filing-door')).toHaveTextContent('client home');
         expect(within(log).getByText('Queued')).toBeInTheDocument();
         expect(within(log).queryByText('Needs triage')).toBeNull();
     });
 
-    it('a member who logged a walk-in "logged it" for the client', () => {
+    it('a member who logged a walk-in "logged" for the client', () => {
         renderDetail(req({ door: 'logged_by_member', statusHistory: [
             { status: ServiceRequestStatus.Submitted, updatedAt: at(-20 * MIN), clientVisible: true, updatedBy: member(5, 'Pilot Five') as never },
         ] }));
         const entry = within(screen.getByRole('region', { name: 'Mission log' })).getByTestId('log-entry');
         expect(entry).toHaveTextContent('Pilot Five');
-        expect(entry).toHaveTextContent('logged it');
+        expect(entry).toHaveTextContent('logged');
         expect(screen.getByTestId('filing-door')).toHaveTextContent('for the client');
     });
 
     // The verbs are the canvas's, derived from the stop each entry reached; the crew of that
-    // moment is not recorded, so acceptance says "accepted it" and no more.
-    it('reads newest first: "closed it" COMPLETED · "moved it to" EN ROUTE · "accepted it" · "triaged it" HIGH · the filing', () => {
+    // moment is not recorded, so acceptance says "accepted" and no more.
+    it('reads newest first: "closed" COMPLETED · "moved to" EN ROUTE · "accepted" · "triaged" HIGH · the filing', () => {
         renderDetail(req({
             status: ServiceRequestStatus.Success, acceptedAt: at(-12 * MIN), closedAt: at(-MIN),
             statusHistory: [
@@ -1097,11 +1095,11 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         expect(screen.getByTestId('entry-count')).toHaveTextContent('5 entries');
         const entries = within(log).getAllByTestId('log-entry');
         expect(entries.map((e) => e.textContent)).toEqual([
-            expect.stringMatching(/Pilot Fiveclosed itCompleted/),
-            expect.stringMatching(/Pilot Fivemoved it toEn route.*Taking the Cutlass Red\./),
-            expect.stringMatching(/Mira Sovikaccepted it/),
-            expect.stringMatching(/Rhea Vosstriaged itHigh/),
-            expect.stringMatching(/@carafiled it fromclient home/),
+            expect.stringMatching(/Pilot FiveclosedCompleted/),
+            expect.stringMatching(/Pilot Fivemoved toEn route.*Taking the Cutlass Red\./),
+            expect.stringMatching(/Mira Sovikaccepted/),
+            expect.stringMatching(/Rhea VosstriagedHigh/),
+            expect.stringMatching(/@carafiled fromclient home/),
         ]);
         expect(within(entries[2]).queryByTestId('log-word')).toBeNull();
         expect(within(log).queryByText(/crew of/i)).toBeNull();
@@ -1128,9 +1126,9 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
     // The urgency AT a triage is not recorded — the row carries only its current one — so it
     // rides the NEWEST triage entry alone. A re-triage (Triaged → Triaged, a movement row the
     // server writes with no note) takes the word; the triage it superseded reads bare
-    // "triaged it" instead of being re-written with the newer urgency. The triage's own
+    // "triaged" instead of being re-written with the newer urgency. The triage's own
     // internal note, filed at the same status a moment later, stays "noted".
-    it('names the urgency on the newest triage only; an earlier triage a re-triage superseded reads bare "triaged it"', () => {
+    it('names the urgency on the newest triage only; an earlier triage a re-triage superseded reads bare "triaged"', () => {
         renderDetail(req({
             status: ServiceRequestStatus.Triaged, urgency: UrgencyLevel.Critical, triagedAt: at(-15 * MIN),
             statusHistory: [
@@ -1143,9 +1141,9 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         const entries = within(screen.getByRole('region', { name: 'Mission log' })).getAllByTestId('log-entry');
         expect(entries.map((e) => e.textContent)).toEqual([
             expect.stringMatching(/Dispatcher Deenoted.*Oxygen is the clock\./),
-            expect.stringMatching(/Dispatcher Deetriaged itCritical/),
-            expect.stringMatching(/Rhea Vosstriaged it/),
-            expect.stringMatching(/@carafiled it fromclient home/),
+            expect.stringMatching(/Dispatcher DeetriagedCritical/),
+            expect.stringMatching(/Rhea Vosstriaged/),
+            expect.stringMatching(/@carafiled fromclient home/),
         ]);
         expect(within(entries[1]).getByTestId('log-word')).toHaveTextContent('Critical');
         expect(within(entries[2]).queryByTestId('log-word')).toBeNull();
@@ -1157,7 +1155,7 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         const log = screen.getByRole('region', { name: 'Mission log' });
         const box = screen.getByLabelText('Mission log entry');
         expect(precedes(within(log).getByTestId('log-entry'), box)).toBe(true);
-        expect(box).toHaveAttribute('placeholder', `Add a mission log entry… ${commandKeyWords('Enter')} to send`);
+        expect(box).toHaveAttribute('placeholder', `Add a log entry… ${commandKeyWords('Enter')} to send`);
         fireEvent.change(box, { target: { value: 'Crew is fuelling.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Log entry' }));
         await vi.waitFor(() => expect(h.addRequestNote).toHaveBeenCalledWith('SR-ABC123', 'Crew is fuelling.', false));
@@ -1192,7 +1190,7 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         it('a responder who does not work the board is told an internal note will not show for them', () => {
             h.permissions = [];
             renderDetail(onIt());
-            expect(screen.getByText(/It will not show in this log for you/)).toBeInTheDocument();
+            expect(screen.getByText('Internal note, hidden from your log')).toBeInTheDocument();
         });
 
         it('a request:update holder keeps the staff action, on the crew or not, closed or not', async () => {
@@ -1208,8 +1206,8 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
             renderDetail(onIt());
             expect(screen.queryByRole('switch', { name: 'Visible to the client' })).toBeNull();
             expect(screen.queryByText(/internal/i)).toBeNull();
-            expect(screen.getByTestId('own-note-hint')).toHaveTextContent('The crew reads this.');
-            say('Tell the crew', 'I moved to pad 3', 'Send');
+            expect(screen.getByTestId('own-note-hint')).toHaveTextContent('Visible to the crew');
+            say('Message the crew', 'I moved to pad 3', 'Send');
             await vi.waitFor(() => expect(h.addClientNote).toHaveBeenCalledWith('SR-ABC123', 'I moved to pad 3'));
             expect(h.addCrewNote).not.toHaveBeenCalled();
             expect(h.addRequestNote).not.toHaveBeenCalled();
@@ -1354,7 +1352,7 @@ describe('the mission log — the canvas\'s verbs, the mark and the switch', () 
         view.unmount();
         expect(h.addToast).not.toHaveBeenCalled();
         refuse(new Error('Realtime is down'));
-        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The entry was not logged', null, '', expect.objectContaining({ variant: 'error', description: 'Realtime is down' })));
+        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Entry not logged', null, '', expect.objectContaining({ variant: 'error', description: 'Realtime is down' })));
         expect(h.addToast).toHaveBeenCalledTimes(1);
     });
 
@@ -1377,7 +1375,6 @@ describe('the rail — the status card, its gates and keys', () => {
         const group = within(status).getByRole('group', { name: 'Actions' });
         expect(precedes(complete, group)).toBe(true);
         expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stand down', 'Responders', 'Update', 'Delete']);
-        expect(status).toHaveTextContent('Standing down asks for a reason and shows it to the client. Completing asks for an outcome.');
         expect(status).toHaveTextContent('R COMPLETE');
         expect(status).toHaveTextContent('E UPDATE');
         expect(status).toHaveTextContent('C COPY REF');
@@ -1433,7 +1430,7 @@ describe('the rail — the status card, its gates and keys', () => {
         });
         const status = () => screen.getByRole('region', { name: 'Status' });
 
-        // A dispatcher off the crew: a viewer's own row carries Leave the crew instead of Remove ("leaving it", below).
+        // A dispatcher off the crew: a viewer's own row carries Leave crew instead of Remove ("leaving it", below).
         beforeEach(() => { h.currentUser = { ...h.currentUser, id: 6, name: 'Dispatcher Six' }; });
 
         it('a removal paints at once: the row goes and the line moves before the server answers; the read runs once after', async () => {
@@ -1488,14 +1485,14 @@ describe('the rail — the status card, its gates and keys', () => {
             await waitFor(() => expect(crew.rpcAction).toHaveBeenCalledWith('request:remove_responder', { requestId: 'SR-ABC123', memberId: 5 }));
             view.unmount();
             refuse(new Error('Only the crew permission removes a responder.'));
-            await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The member was not removed', null, '', expect.objectContaining({
+            await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Member not removed', null, '', expect.objectContaining({
                 variant: 'error', description: 'Only the crew permission removes a responder.',
             })));
             expect(h.addToast).toHaveBeenCalledTimes(1);
         });
 
         describe('leaving it', () => {
-            const LEAVE = 'Leave the crew';
+            const LEAVE = 'Leave crew';
             const mine = () => within(status()).queryByRole('button', { name: LEAVE });
             beforeEach(() => { asBoard(); h.permissions = ['request:accept']; });
 
@@ -1504,7 +1501,7 @@ describe('the rail — the status card, its gates and keys', () => {
                 renderDetail(active());
                 fireEvent.click(mine()!);
                 await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
-                expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Leave the crew?', confirmText: LEAVE }));
+                expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Leave crew?', confirmText: LEAVE }));
                 await act(() => vi.advanceTimersByTimeAsync(1));
                 expect(crew.rpcAction).not.toHaveBeenCalled();
                 fireEvent.click(mine()!);
@@ -1531,7 +1528,7 @@ describe('the rail — the status card, its gates and keys', () => {
                 h.confirm.mockResolvedValue(false);
                 renderDetail({ ...active(), assignedMembers: [FIVE] as never, assignedMemberIds: [5] });
                 fireEvent.click(mine()!);
-                await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You come off this request and its lead stays on it.' })));
+                await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'The lead stays assigned.' })));
             });
 
             it("a refusal puts them back with the server's words", async () => {
@@ -1656,8 +1653,8 @@ describe('the rail — the status card, its gates and keys', () => {
             const view = renderDetail(req());
             fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
             await waitFor(() => expect(h.confirm).toHaveBeenCalledWith({
-                title: 'Stand this request down?', message: 'This will cancel and close your request.',
-                confirmText: 'I no longer need this', cancelText: 'Keep it', variant: 'danger',
+                title: 'Cancel request?', message: "This can't be undone.",
+                confirmText: 'Cancel request', cancelText: 'Keep request', variant: 'danger',
             }));
             expect(h.cancelRequest).not.toHaveBeenCalled();
             view.unmount();
@@ -1665,7 +1662,7 @@ describe('the rail — the status card, its gates and keys', () => {
             renderDetail(req({ status: ServiceRequestStatus.Accepted, acceptedAt: at(-5 * MIN), assignedMembers: [member(9, 'Mira Sovik')] as never, assignedMemberIds: [9] }));
             fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
             await waitFor(() => expect(h.cancelRequest).toHaveBeenCalledWith('SR-ABC123'));
-            expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: 'The crew turns around. This will cancel and close your request.' }));
+            expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: "The crew will be recalled. This can't be undone." }));
         });
         it('is hidden from an owner whose role lacks request:cancel', () => {
             asOwner();
@@ -1701,7 +1698,7 @@ describe('the rail — the status card, its gates and keys', () => {
         expect(modals.openCompleteModal).not.toHaveBeenCalled();
         expect(modals.openUpdateStatusModal).not.toHaveBeenCalled();
         expect(h.addToast).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Keep it open' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Keep open' }));
         expect(document.querySelector('dialog[open]')).toBeNull();
 
         // A modal layer that is not a <dialog> (the EAM takeover, a bottom sheet) is role=dialog + aria-modal.

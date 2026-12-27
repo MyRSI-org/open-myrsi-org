@@ -69,10 +69,10 @@ const wordsOf = (err: unknown, fallback: string): string => {
     return m || fallback;
 };
 
-export const FOUNDING_STALE_WORDS = 'The government changed since you looked. It was read again: check what it would do now.';
-export const RESTRUCTURE_TITLE = 'Restructure the government';
+export const FOUNDING_STALE_WORDS = 'The government changed while you were editing. Review the updated changes.';
+export const RESTRUCTURE_TITLE = 'Restructure government';
 
-const sectionList = (tabs: readonly string[] | null): string => (tabs ? tabs.map((k) => SECTION_WORDS[k] ?? k).join(', ') : 'every section');
+const sectionList = (tabs: readonly string[] | null): string => (tabs ? tabs.map((k) => SECTION_WORDS[k] ?? k).join(', ') : 'all sections');
 
 export default function GovernmentSetupWizard({ onComplete, founding = true, onCancel, titled = true, frame = 'page', crumbs = [], icon = 'fa-landmark', bodyClassName }: GovernmentSetupWizardProps) {
     const { rpcAction } = useData();
@@ -144,7 +144,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
             await rpcAction('gov:apply_template', { templateId: picked, baseVersion: p.baseVersion, adoptTabs: p.founding || !tabsDiffer ? false : adoptTabs });
             addToast(p.founding ? 'Government founded' : 'Government restructured', <i className="fa-solid fa-check" />, '', {
                 variant: 'success',
-                description: p.founding ? `${template?.name ?? 'The government'} is set up.` : `It now runs as ${template?.label ?? 'the new shape'}.`,
+                description: p.founding ? template?.name : template?.label,
             });
             onComplete();
         } catch (err) {
@@ -153,7 +153,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                 phrase.reset();
                 await read(picked);
             } else {
-                setRefusal(wordsOf(err, 'That did not go through. Try again.'));
+                setRefusal(wordsOf(err, 'Not saved. Try again.'));
                 if (codeOf(err) === 'RESTRUCTURE_BUSY' || codeOf(err) === 'RESTRUCTURE_CANDIDATE') await read(picked);
             }
         } finally {
@@ -174,16 +174,16 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
         <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0">
-                    {titled && <h2 className="text-[17px] font-semibold leading-tight text-ink">{founding ? 'Found a government' : RESTRUCTURE_TITLE}</h2>}
+                    {titled && <h2 className="text-[17px] font-semibold leading-tight text-ink">{founding ? 'Set up government' : RESTRUCTURE_TITLE}</h2>}
                     <p className={cx('max-w-[620px] text-[13.5px] leading-[1.55] text-ink-2', titled && 'mt-1')}>
                         {founding
-                            ? 'Choose the shape it starts from. Every office can be changed afterwards.'
-                            : 'Choose the shape it becomes. You see what it would end before anything changes.'}
+                            ? 'Select a template. Offices can be edited later.'
+                            : 'Select a template. Changes are reviewed on the next step.'}
                     </p>
                 </div>
-                <MonoLabel size="xs" tone="faint">{`${FOUNDING_TEMPLATES.length} shapes`}</MonoLabel>
+                <MonoLabel size="xs" tone="faint">{`${FOUNDING_TEMPLATES.length} templates`}</MonoLabel>
             </div>
-            <ChoiceCard name="government-template" legend="Choose a shape" hideLegend options={options} value={picked} onChange={setPicked} columns={2} />
+            <ChoiceCard name="government-template" legend="Template" hideLegend options={options} value={picked} onChange={setPicked} columns={2} />
         </div>
     );
     const pickBand = (
@@ -191,7 +191,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
             {template && <span className="mr-auto min-w-0 truncate text-[12.5px] font-medium text-ink-2" data-testid="founding-picked">{template.label}</span>}
             {onCancel && <ActionButton variant="ghost" onClick={standalone ? () => { void leave(); } : onCancel} className="max-md:min-h-11">Cancel</ActionButton>}
             <ActionButton onClick={goReview} disabled={!picked} className="max-md:min-h-11" trailing={<i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />} data-testid="founding-continue">
-                {founding ? 'Continue' : 'See what it would change'}
+                {founding ? 'Continue' : 'Review changes'}
             </ActionButton>
         </div>
     );
@@ -209,9 +209,9 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                     <i className={cx('fa-solid text-[14px]', template ? glyphOf(template.icon) : 'fa-landmark')} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <MonoLabel as="p" size="xs" tone="accent" weight="semibold">{isFounding ? 'Found the government' : 'Restructure to'}</MonoLabel>
+                    <MonoLabel as="p" size="xs" tone="accent" weight="semibold">{isFounding ? 'New government' : 'Restructure to'}</MonoLabel>
                     <h2 ref={headingRef} tabIndex={-1} className="mt-0.5 text-[17px] font-semibold leading-tight text-ink outline-hidden">
-                        {template?.label ?? 'This shape'}
+                        {template?.label ?? 'Template'}
                     </h2>
                     {template && <p className="mt-1 max-w-[640px] text-[13.5px] leading-[1.55] text-ink-2">{template.decides}</p>}
                 </div>
@@ -219,9 +219,9 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
 
             {notice && <Banner tone="warn" variant="boxed" title={notice} data-testid="founding-notice" />}
 
-            {preview.status === 'loading' && <BlockSkeleton rows={4} label="Reading what it would change" />}
+            {preview.status === 'loading' && <BlockSkeleton rows={4} label="Loading changes" />}
             {preview.status === 'error' && (
-                <Unavailable words="What it would change couldn't be read. Nothing has changed." onRetry={() => { if (picked) void read(picked); }} data-testid="founding-unavailable" />
+                <Unavailable words="Couldn't load the changes. Nothing was saved." onRetry={() => { if (picked) void read(picked); }} data-testid="founding-unavailable" />
             )}
 
             {p && blocker && (
@@ -234,10 +234,10 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                 <>
                     {/* The one risk-washed block: who loses a seat, that the new offices start empty, then each office. A
                         founding over offices that already stand leads with it too: it ends them just the same. */}
-                    <section aria-label={p.founding ? 'What it replaces' : 'Before you restructure'} className="sf-enter rounded-xl border border-risk/40 bg-risk/6 p-4 md:p-5" data-testid="restructure-offices">
-                        <MonoLabel as="h3" size="xs" tone="risk" weight="semibold">{p.founding ? 'What it replaces' : 'Before you restructure'}</MonoLabel>
+                    <section aria-label={p.founding ? 'Replaced offices' : 'Abolished offices'} className="sf-enter rounded-xl border border-risk/40 bg-risk/6 p-4 md:p-5" data-testid="restructure-offices">
+                        <MonoLabel as="h3" size="xs" tone="risk" weight="semibold">{p.founding ? 'Replaced offices' : 'Abolished offices'}</MonoLabel>
                         <p className="mt-2.5 text-[14px] font-medium leading-[1.6] text-ink" data-testid="restructure-lead">
-                            {lead.ends ?? (p.offices.length === 0 ? 'No office is live now, so nobody loses a seat.' : 'Nobody holds a seat in the offices it abolishes.')}
+                            {lead.ends ?? (p.offices.length === 0 ? 'No current offices.' : 'No current holders.')}
                         </p>
                         <p className="mt-1.5 text-[13.5px] leading-[1.6] text-ink-2" data-testid="restructure-starts">
                             {[abolishSentence(p), p.founding ? null : lead.starts].filter(Boolean).join(' ')}
@@ -252,7 +252,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                                         {o.branchName && <span className="text-[12px] text-faint">{o.branchName}</span>}
                                         <span className="ml-auto text-[13px]">
                                             {o.holders.length === 0
-                                                ? <span className="text-mute">Empty</span>
+                                                ? <span className="text-mute">Vacant</span>
                                                 : (
                                                     <>
                                                         <span className="font-medium text-ink">{o.holders.map((x) => x.name || 'A member').join(', ')}</span>
@@ -266,24 +266,23 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                         )}
                     </section>
                     {p.cancels.length > 0 && (
-                        <section aria-label="Elections it cancels" data-testid="restructure-cancels">
-                            <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Elections it cancels</MonoLabel>
-                            <p className="mt-1.5 text-[13px] text-ink-2">They have not reached the vote, so no vote is lost.</p>
+                        <section aria-label="Cancelled elections" data-testid="restructure-cancels">
+                            <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Cancelled elections</MonoLabel>
                             <ItemLinks items={p.cancels} onFollow={follow} />
                         </section>
                     )}
                     {(p.inFlight.length > 0 || p.ordersInForce.length > 0) && (
-                        <section aria-label="What carries on" data-testid="restructure-carries-on">
-                            <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">What carries on</MonoLabel>
+                        <section aria-label="Retained" data-testid="restructure-carries-on">
+                            <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Retained</MonoLabel>
                             {p.inFlight.length > 0 && (
                                 <>
-                                    <p className="mt-1.5 text-[13px] text-ink-2">Bills in passage carry on.</p>
+                                    <p className="mt-1.5 text-[13px] text-ink-2">Open bills</p>
                                     <ItemLinks items={p.inFlight} onFollow={follow} />
                                 </>
                             )}
                             {p.ordersInForce.length > 0 && (
                                 <>
-                                    <p className="mt-2 text-[13px] text-ink-2">Orders issued from the offices it abolishes stay in force.</p>
+                                    <p className="mt-2 text-[13px] text-ink-2">Orders from abolished offices</p>
                                     <ul className="mt-1.5 flex flex-col gap-1">
                                         {p.ordersInForce.map((o) => (
                                             <li key={o.id} className="text-[13px]">
@@ -301,7 +300,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
 
             {p && p.founding && template && (
                 // "Before you found it", the one warn-washed block, blunt about what it creates.
-                <Banner tone="warn" variant="boxed" className="sf-enter" data-testid="founding-before" role={undefined} title="Before you found it">
+                <Banner tone="warn" variant="boxed" className="sf-enter" data-testid="founding-before" role={undefined} title="New government">
                     <p className="m-0 text-ink" data-testid="founding-creates">{foundingSentence(template)}</p>
                     <p className="mt-2">{NO_PERMISSIONS_LINE}</p>
                     <p className="mt-2" data-testid="founding-sections">{sectionsSentence(template.tabs)}</p>
@@ -309,8 +308,8 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
             )}
 
             {(p || preview.status === 'loading') && builds.length > 0 && (
-                <section aria-label="What it builds" data-testid="founding-builds">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">What it builds</MonoLabel>
+                <section aria-label="New offices" data-testid="founding-builds">
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">New offices</MonoLabel>
                     <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {builds.map((b) => (
                             <div key={b.name} className="rounded-xl border border-line bg-panel">
@@ -337,8 +336,8 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                     <p className="text-[13px] leading-[1.6] text-ink-2">{NO_PERMISSIONS_LINE}</p>
                     {tabsDiffer && (
                         <Switch
-                            label="Show the template's sections"
-                            hint={`Members see ${sectionList(p.tabs.current)} now. The template shows ${sectionList(p.tabs.template)}.`}
+                            label="Use the template's sections"
+                            hint={`Current: ${sectionList(p.tabs.current)}. Template: ${sectionList(p.tabs.template)}.`}
                             checked={adoptTabs}
                             onChange={setAdoptTabs}
                             data-testid="restructure-adopt-tabs"
@@ -360,7 +359,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                         <TypedPhraseField
                             state={phrase}
                             label={`Type ${count} to confirm`}
-                            hint="The number of offices it abolishes."
+                            hint="Number of offices abolished"
                             numeric
                             onEnter={() => void apply()}
                             inputTestId="restructure-typed"
@@ -375,7 +374,7 @@ export default function GovernmentSetupWizard({ onComplete, founding = true, onC
                         className="max-md:min-h-11 max-sm:order-3"
                         data-testid="founding-apply"
                     >
-                        {p.founding ? 'Found the government' : 'Restructure'}
+                        {p.founding ? 'Create government' : 'Restructure'}
                     </ActionButton>
                 </div>
             )}

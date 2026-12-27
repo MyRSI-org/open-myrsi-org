@@ -24,7 +24,7 @@ export const SEARCH_DEBOUNCE_MS = 600;
  * (lib/db/search/limits.ts), so this is the network's margin.
  */
 export const SEARCH_CALL_TIMEOUT_MS = 10_000;
-export const SEARCH_RATE_WORDS = 'Too many searches in a minute. Wait a moment, then search again.';
+export const SEARCH_RATE_WORDS = 'Too many searches. Wait a moment, then try again.';
 
 /** One group as the page draws it: the kinds of that group the viewer reads, merged (a subject and a report share Intelligence). */
 export interface PageGroup {

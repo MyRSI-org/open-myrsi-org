@@ -150,7 +150,7 @@ vi.mock('../contexts/UIContext', async () => (await import('./helpers/uiContextM
     isTriageModalOpen: h.triageOpen, setIsTriageModalOpen: setTriage,
     isCompleteModalOpen: false, isRateRequestModalOpen: h.rateOpen, isAddResponderModalOpen: false, isUpdateRequestModalOpen: false, isDispatchModalOpen: false,
     setIsCompleteModalOpen: noopSet, setIsRateRequestModalOpen: setRate, setIsAddResponderModalOpen: noopSet, setIsUpdateRequestModalOpen: noopSet, setIsDispatchModalOpen: noopSet,
-    confirmState: { isOpen: h.confirmOpen, options: { title: 'Discard your changes?' }, resolve: h.confirmResolve }, closeConfirm: h.closeConfirm, confirm: vi.fn(),
+    confirmState: { isOpen: h.confirmOpen, options: { title: 'Discard changes?' }, resolve: h.confirmResolve }, closeConfirm: h.closeConfirm, confirm: vi.fn(),
     viewDossier: vi.fn(),
     selectedOperation: h.selectedOperation, selectedRequest: h.selectedRequest, peopleOpsCase: h.peopleOpsCase, peopleOpsPage: h.peopleOpsPage, peopleOpsTab: h.peopleOpsTab, openPeopleOps: h.openPeopleOps, selectedBulletin: null, viewingMember: null, isRadioOpen: false,
 })));

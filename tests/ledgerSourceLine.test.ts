@@ -55,21 +55,21 @@ describe('describeLedgerSource: the op is named only from the viewer\'s own op l
         expect(describeLedgerSource(e, { operationName })).toBe('Halo Sweep');
     });
 
-    it('an op the server sent but the viewer\'s list lacks is "An earlier operation", never its id', () => {
+    it('an op the server sent but the viewer\'s list lacks is "Earlier operation", never its id', () => {
         const e = entry({ source: 'operation', sourceId: HIDDEN_OP, operationUuid: HIDDEN_OP });
         const line = describeLedgerSource(e, { operationName });
-        expect(line).toBe('An earlier operation');
+        expect(line).toBe('Earlier operation');
         expect(line).not.toContain(HIDDEN_OP);
     });
 
     it('with no op list at all it still names nothing', () => {
         const e = entry({ source: 'operation', sourceId: OP, operationUuid: OP });
-        expect(describeLedgerSource(e)).toBe('An earlier operation');
+        expect(describeLedgerSource(e)).toBe('Earlier operation');
     });
 
     it('a purged op (FK cleared operation_uuid, source id kept) says it was deleted', () => {
         const e = entry({ source: 'operation', sourceId: OP, operationUuid: null });
-        expect(describeLedgerSource(e, { operationName })).toBe('An operation that has since been deleted');
+        expect(describeLedgerSource(e, { operationName })).toBe('Deleted operation');
     });
 
     it('a withheld op reads as restricted, never as deleted, though the server removed its link', () => {
@@ -77,7 +77,7 @@ describe('describeLedgerSource: the op is named only from the viewer\'s own op l
             source: 'operation', sourceId: null, operationUuid: null, operationWithheld: true,
             entryType: 'payout', amount: -500, category: 'payout',
         });
-        expect(describeLedgerSource(e, { operationName })).toBe('A restricted operation');
+        expect(describeLedgerSource(e, { operationName })).toBe('Restricted operation');
         // The three op words stay distinct.
         const words = new Set([
             describeLedgerSource(e, { operationName }),
@@ -89,7 +89,7 @@ describe('describeLedgerSource: the op is named only from the viewer\'s own op l
 
     it('a blank name in the list does not count as a name', () => {
         const e = entry({ source: 'operation', sourceId: OP, operationUuid: OP });
-        expect(describeLedgerSource(e, { operationName: () => '   ' })).toBe('An earlier operation');
+        expect(describeLedgerSource(e, { operationName: () => '   ' })).toBe('Earlier operation');
     });
 
     it('a hand-written entry has no source line; a module entry names the module', () => {
@@ -115,7 +115,7 @@ describe('ledgerRowLabels: who a row is about', () => {
             createdByUserId: 50, createdBy: settler,
         });
         const labels = ledgerRowLabels(e, { operationName });
-        expect(labels).toEqual({ party: 'A restricted operation', source: null, withheld: true });
+        expect(labels).toEqual({ party: 'Restricted operation', source: null, withheld: true });
         expect(JSON.stringify(labels)).not.toContain('Rhee');
     });
 
@@ -126,7 +126,7 @@ describe('ledgerRowLabels: who a row is about', () => {
             counterpartyUserId: 3, counterparty: payee, createdBy: settler,
         });
         expect(ledgerRowLabels(e, { operationName })).toEqual({
-            party: 'Ander Kraus', source: 'A restricted operation', withheld: true,
+            party: 'Ander Kraus', source: 'Restricted operation', withheld: true,
         });
     });
 
@@ -159,7 +159,7 @@ describe('ledgerRowLabels: who a row is about', () => {
             entryType: 'withdrawal', amount: -180_000, category: 'repairs', status: 'confirmed',
             source: 'operation', sourceId: OP, operationUuid: OP, createdBy: settler,
         });
-        expect(ledgerRowLabels(cost).party).toBe('An earlier operation');
+        expect(ledgerRowLabels(cost).party).toBe('Earlier operation');
         const moduleRow = entry({ source: 'fleet', sourceId: 'ship:9', createdBy: settler });
         expect(ledgerRowLabels(moduleRow).party).toBe('Fleet');
     });
@@ -236,15 +236,15 @@ describe('status words and reversibility', () => {
 });
 
 describe('deskVerbs: the desk speaks per entry type', () => {
-    it('a payout: I\'ve paid it / Decline, and the dialog names the payee', () => {
+    it('a payout: Mark paid / Decline, and the dialog names the payee', () => {
         const v = deskVerbs(entry({
             entryType: 'payout', amount: -271818,
             counterparty: { id: 3, name: 'Ander Kraus', avatarUrl: '', rsiHandle: '' },
         }));
-        expect(v.approve).toBe("I've paid it");
+        expect(v.approve).toBe('Mark paid');
         expect(v.reject).toBe('Decline');
         expect(v.confirmTitle).toBe('Mark payout paid');
-        expect(v.confirmText).toBe('I have paid this');
+        expect(v.confirmText).toBe('Mark paid');
         expect(v.confirmMessage).toBe(`Confirm you have sent ${(271818).toLocaleString()} aUEC to Ander Kraus in game.`);
     });
 
@@ -258,7 +258,7 @@ describe('deskVerbs: the desk speaks per entry type', () => {
             entryType: 'withdrawal', amount: -95000,
             createdBy: { id: 7, name: 'Vale', avatarUrl: '', rsiHandle: '' },
         }));
-        expect(v.approve).toBe("I've paid it");
+        expect(v.approve).toBe('Mark paid');
         expect(v.confirmTitle).toBe('Mark withdrawal paid');
         expect(v.confirmMessage).toBe(`Confirm you have sent ${(95000).toLocaleString()} aUEC in game.`);
     });

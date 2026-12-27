@@ -125,9 +125,9 @@ const BAND_TEXT: Record<BandTone, string> = { risk: 'text-risk', neutral: 'text-
 const BAND_RING: Record<BandTone, string> = { risk: 'border-risk/40', neutral: 'border-line-strong', ok: 'border-ok/40', info: 'border-info/40' };
 
 const STAND_DOWN_GLOSS: Partial<Record<ServiceRequestStatus, string>> = {
-    [ServiceRequestStatus.Cancelled]: 'Cancelled · stood down before a crew moved',
-    [ServiceRequestStatus.Refused]: 'Refused · the org declines this one',
-    [ServiceRequestStatus.Aborted]: 'Aborted · the crew turns around',
+    [ServiceRequestStatus.Cancelled]: 'Cancelled · before departure',
+    [ServiceRequestStatus.Refused]: 'Refused · declined by the org',
+    [ServiceRequestStatus.Aborted]: 'Aborted · crew recalled',
 };
 
 const LADDER: readonly { stop: LadderStop; label: string }[] = [
@@ -282,7 +282,6 @@ const ClientCard: React.FC<{ request: HydratedServiceRequest; history: ClientHis
             <CardHead
                 icon="fa-user"
                 title="Client"
-                trailing={showBand ? <MonoLabel size="xs" tone="dim">YOUR HISTORY WITH THEM</MonoLabel> : undefined}
             />
             <div className="flex flex-wrap items-center gap-x-[26px] gap-y-4 px-5 py-[18px]">
                 <div className="flex min-w-0 items-center gap-[13px]">
@@ -299,7 +298,7 @@ const ClientCard: React.FC<{ request: HydratedServiceRequest; history: ClientHis
                     <>
                         <div className="hidden h-[46px] w-px bg-line sm:block" aria-hidden />
                         <div className="flex min-w-[210px] flex-col gap-2.5" data-testid="reputation-band">
-                            <MonoLabel size="xs" tone="dim">REPUTATION · WITH THIS ORG</MonoLabel>
+                            <MonoLabel size="xs" tone="dim">REPUTATION</MonoLabel>
                             <p className="flex items-end gap-2.5">
                                 {shown === null ? (
                                     <span className={cx('font-mono text-[15px] font-bold leading-[26px]', BAND_TEXT[tone])}>No score yet</span>
@@ -358,8 +357,8 @@ const ClientCard: React.FC<{ request: HydratedServiceRequest; history: ClientHis
  * and the standing "stated at filing, not now" caveat are what it does.
  */
 const VerbatimCard: React.FC<{ request: HydratedServiceRequest }> = ({ request }) => (
-    <Panel as="section" padding="none" aria-label="What the client said">
-        <CardHead icon="fa-quote-left" title="What the client said" trailing={<MonoLabel size="xs" tone="dim">VERBATIM</MonoLabel>} />
+    <Panel as="section" padding="none" aria-label="Description">
+        <CardHead icon="fa-quote-left" title="Description" />
         <div className="px-5 py-[18px]">
             <p className="whitespace-pre-wrap text-[15px] leading-[1.75] text-ink text-pretty" data-testid="verbatim">{request.description}</p>
             {request.partyInfo && (
@@ -453,13 +452,13 @@ const Composer: React.FC<{
                 <Avatar name={viewer.name} url={viewer.avatarUrl || undefined} ring="border-transparent" size="sm" />
                 <TextArea
                     ref={boxRef}
-                    aria-label={mine ? 'Tell the crew' : 'Mission log entry'}
+                    aria-label={mine ? 'Message the crew' : 'Mission log entry'}
                     maxLength={mine ? OWN_NOTE_MAX : undefined}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     onKeyDown={handleKey}
                     rows={1}
-                    placeholder={`${mine ? 'Tell the crew something…' : 'Add a mission log entry…'} ${commandKeyWords('Enter')} to send`}
+                    placeholder={`${mine ? 'Message the crew…' : 'Add a log entry…'} ${commandKeyWords('Enter')} to send`}
                     readOnly={submitting}
                     aria-busy={submitting || undefined}
                     className="flex-1"
@@ -470,12 +469,11 @@ const Composer: React.FC<{
                 </ActionButton>
             </div>
             {mine ? (
-                <p className="text-[12px] text-mute" data-testid="own-note-hint">The crew reads this.</p>
+                <p className="text-[12px] text-mute" data-testid="own-note-hint">Visible to the crew</p>
             ) : (
                 <Switch
                     label="Visible to the client"
-                    hint={internalUnseen ? 'Off: an internal note for dispatch. It will not show in this log for you.' : 'Off: an internal note the client never receives.'}
-                    consequence={toClient ? 'The client reads this entry in their thread.' : undefined}
+                    hint={toClient ? 'Shown to the client' : internalUnseen ? 'Internal note, hidden from your log' : 'Internal note'}
                     checked={toClient}
                     onChange={setToClient}
                     disabled={submitting}
@@ -513,7 +511,7 @@ export const StandDownModal: React.FC<{
     const submit = async () => {
         const trimmed = reason.trim();
         if (!trimmed) {
-            setError('A stand-down needs a reason. The client reads it.');
+            setError('Reason required');
             return;
         }
         setBusy(true);
@@ -521,7 +519,7 @@ export const StandDownModal: React.FC<{
             await onSubmit(next, trimmed);
             onClose();
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'The request was not stood down. Try again.');
+            setError(e instanceof Error ? e.message : 'Request not stood down. Try again.');
         } finally {
             setBusy(false);
         }
@@ -532,15 +530,14 @@ export const StandDownModal: React.FC<{
             open
             onClose={onClose}
             tone="warn"
-            eyebrow="The client reads the reason"
-            title="Stand this request down"
+            title="Stand down request"
             dirty={next !== openedNext || reason !== ''}
             confirmDiscard={discardQuestion}
-            consequence="The client can see the reason."
+            consequence="The client sees the reason."
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
-                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Keep it open</ActionButton>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Keep open</ActionButton>
                     <ActionButton variant="danger" type="submit" loading={busy}>Stand down</ActionButton>
                 </>
             )}
@@ -555,13 +552,12 @@ export const StandDownModal: React.FC<{
                     label="Reason"
                     required
                     error={error}
-                    hint={`${reason.length} / ${STAND_DOWN_REASON_MAX}. Shown to the client.`}
+                    hint={`${reason.length} / ${STAND_DOWN_REASON_MAX}`}
                 >
                     <TextArea
                         value={reason}
                         maxLength={STAND_DOWN_REASON_MAX}
                         onChange={(e) => { setReason(e.target.value); if (error) setError(null); }}
-                        placeholder="Why the org is standing this down"
                     />
                 </Field>
             </div>
@@ -584,8 +580,8 @@ function isHostedOperation(op: Pick<HydratedOperation, 'isJoint' | 'alliedOrgs'>
  * The ask card. The viewer holds an OPEN `crew_ask` on THIS request: one action row on their
  * own spine (source request/<id>, kind action, unresolved — the inbox is self-scoped, so a row
  * here is theirs by construction), and the rail leads with the answer. Join goes through
- * `joinRequest` (the server finds the open ask; a self-join with no ask is refused there), "Not
- * this time" through `declineAsk`. Either way the row resolves server-side, the inbox is
+ * `joinRequest` (the server finds the open ask; a self-join with no ask is refused there),
+ * "Decline" through `declineAsk`. Either way the row resolves server-side, the inbox is
  * re-read, and the card is gone at once — `answeredId` hides THAT ask before the refetch lands,
  * and a later ask (a new row id) shows again. A refusal is the view's toast and the card stays,
  * so the answer can be tried again. Nothing else in the detail changes.
@@ -609,7 +605,7 @@ const AskCard: React.FC<{ requestId: string; active: boolean; onFail: (title: st
             setAnsweredId(ask.id);
             await refresh();
         } catch (e) {
-            onFail(which === 'join' ? 'You did not join the crew' : 'The ask was not declined', e);
+            onFail(which === 'join' ? 'Crew not joined' : 'Request not declined', e);
         } finally {
             setBusy(null);
         }
@@ -617,12 +613,11 @@ const AskCard: React.FC<{ requestId: string; active: boolean; onFail: (title: st
 
     const sending = busy !== null;
     return (
-        <Panel as="section" tone="accent" padding="sm" aria-label="Asked to crew" data-testid="ask-card">
-            <MonoLabel as="div" size="xs" tone="accent">ASKED TO CREW</MonoLabel>
-            <p className="mt-1.5 text-[12.5px] leading-[1.5] text-ink-2 text-pretty">A dispatcher asked you to join this crew.</p>
+        <Panel as="section" tone="accent" padding="sm" aria-label="Crew request" data-testid="ask-card">
+            <MonoLabel as="div" size="xs" tone="accent">CREW REQUEST</MonoLabel>
             <div className="mt-3 flex flex-wrap gap-2" aria-busy={sending || undefined}>
                 <ActionButton size="sm" loading={busy === 'join'} disabled={busy === 'decline'} aria-busy={sending || undefined} onClick={() => { void answer('join'); }}>Join</ActionButton>
-                <ActionButton size="sm" variant="ghost" loading={busy === 'decline'} disabled={busy === 'join'} aria-busy={sending || undefined} onClick={() => { void answer('decline'); }}>Not this time</ActionButton>
+                <ActionButton size="sm" variant="ghost" loading={busy === 'decline'} disabled={busy === 'join'} aria-busy={sending || undefined} onClick={() => { void answer('decline'); }}>Decline</ActionButton>
             </div>
         </Panel>
     );
@@ -657,11 +652,11 @@ const LinkedOperation: React.FC<{
     if (!request.operationId && (!canUpdate || attachable.length === 0)) return null;
 
     return (
-        <Panel as="section" padding="none" aria-label={linked ? 'Linked operation' : 'Link an operation'}>
+        <Panel as="section" padding="none" aria-label={linked ? 'Linked operation' : 'Link operation'}>
             <div className="flex flex-col gap-[11px] px-[17px] py-[15px]">
                 <div className="flex items-center gap-2.5">
                     <i className="fa-solid fa-link text-[11px] text-accent" aria-hidden />
-                    <h3 className="flex-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Linked</h3>
+                    <h3 className="flex-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Linked operation</h3>
                 </div>
                 {linked ? (
                     <>
@@ -681,13 +676,13 @@ const LinkedOperation: React.FC<{
                     <>
                         <div className="relative">
                             <i className="fa-solid fa-crosshairs pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-accent" aria-hidden />
-                            <Select aria-label="Attach to operation" value={pick} onChange={(e) => setPick(e.target.value)} className="pl-8">
-                                <option value="">Choose an operation…</option>
+                            <Select aria-label="Operation" value={pick} onChange={(e) => setPick(e.target.value)} className="pl-8">
+                                <option value="">Select operation…</option>
                                 {attachable.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                             </Select>
                         </div>
                         <ActionButton variant="ghost" size="sm" className="w-full font-mono uppercase tracking-[0.1em]" disabled={!pick || busy} onClick={() => { onAttach(pick); setPick(''); }}>
-                            Attach to operation
+                            Attach
                         </ActionButton>
                     </>
                 )}
@@ -851,7 +846,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
             if (action === NOTE_ACTION.requester) return addClientNote(id, note);
             return (action === NOTE_ACTION.crew ? addCrewNote : addRequestNote)(id, note, p.toClient === true);
         },
-        fallback: 'The entry was not logged. Try again.',
+        fallback: 'Entry not logged. Try again.',
         settlesOn: 'read',
     });
     const { act: noteAct } = notePaint;
@@ -907,8 +902,8 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
 
     const handleDelete = async () => {
         const confirmed = await confirm({
-            title: 'Delete this request?',
-            message: 'It is removed for good, for the client too.',
+            title: 'Delete request?',
+            message: 'Permanently deleted, including for the client.',
             confirmText: 'Delete',
             variant: 'danger',
         });
@@ -918,7 +913,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
             await deleteRequest(request.id);
             onBack();
         } catch (e) {
-            fail('The request was not deleted', e);
+            fail('Request not deleted', e);
             setLoadingAction(null);
         }
     };
@@ -927,20 +922,20 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
     const handleCancel = async () => {
         const hasCrew = request.assignedMembers.length > 0 || !!request.leadResponderId;
         const confirmed = await confirm({
-            title: 'Stand this request down?',
-            message: `${hasCrew ? 'The crew turns around. ' : ''}This will cancel and close your request.`,
-            confirmText: 'I no longer need this',
-            cancelText: 'Keep it',
+            title: 'Cancel request?',
+            message: `${hasCrew ? 'The crew will be recalled. ' : ''}This can't be undone.`,
+            confirmText: 'Cancel request',
+            cancelText: 'Keep request',
             variant: 'danger',
         });
         if (!confirmed) return;
-        await handleAction(() => cancelRequest(request.id), 'cancel', 'The request was not stood down');
+        await handleAction(() => cancelRequest(request.id), 'cancel', 'Request not cancelled');
     };
 
     const copyRef = useCallback(() => {
         // jsdom and an insecure origin have no clipboard; the toast still says what was meant.
         void navigator.clipboard?.writeText(request.id);
-        addToast('Copied', null, '', { variant: 'success', description: `REF-${reqShortId} is on the clipboard.` });
+        addToast('Copied', null, '', { variant: 'success', description: `REF-${reqShortId}` });
     }, [request.id, addToast, reqShortId]);
 
     /* Gates — each control is rendered OUT when the member may not use it (hide, don't disable). */
@@ -1030,13 +1025,13 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                     verdict={checkedVerdict}
                     busy={busy}
                     accepting={loadingAction === 'accept'}
-                    onAccept={railOwnsAccept ? (riskReason) => { void handleAction(() => acceptRequest(request.id, currentUser.id, riskReason), 'accept', 'The request was not accepted'); } : null}
+                    onAccept={railOwnsAccept ? (riskReason) => { void handleAction(() => acceptRequest(request.id, currentUser.id, riskReason), 'accept', 'Request not accepted'); } : null}
                     onRefuse={railAsks && canRefuse ? (riskReason) => setRefuseReason(riskReason) : null}
                 />
             )}
             {/* Not a verdict and not a clean answer: the check did not run, and silence here would read as clean. */}
             {cautionUnchecked && (
-                <p role="status" className="text-[12px] text-mute" data-testid="caution-unchecked">Caution check did not run.</p>
+                <p role="status" className="text-[12px] text-mute" data-testid="caution-unchecked">Caution check unavailable</p>
             )}
         </>
     ) : null;
@@ -1052,14 +1047,10 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
         canStandDown && { key: 'stand_down', label: 'Stand down', onClick: () => setStandDownOpen(true) },
         canManageResponders && { key: 'responders', label: 'Responders', onClick: () => openAddResponderModal(request) },
         canUpdate && { key: 'update', label: 'Update', onClick: () => openUpdateStatusModal(request) },
-        canRate && primary !== 'rate' && { key: 'rate', label: 'Rate the job', onClick: () => openRateRequestModal(request) },
+        canRate && primary !== 'rate' && { key: 'rate', label: 'Rate', onClick: () => openRateRequestModal(request) },
         canCancel && { key: 'cancel', label: 'Cancel', danger: true, loading: loadingAction === 'cancel', onClick: () => { void handleCancel(); } },
         canDelete && { key: 'delete', label: 'Delete', danger: true, loading: loadingAction === 'delete', onClick: () => { void handleDelete(); } },
     ] as (RailAction | false)[]).filter((a): a is RailAction => a !== false);
-    const explainer = [
-        canStandDown && 'Standing down asks for a reason and shows it to the client.',
-        canComplete && 'Completing asks for an outcome.',
-    ].filter(Boolean).join(' ');
 
     const threat = request.threatLevel !== ThreatLevel.None ? request.threatLevel : null;
 
@@ -1085,7 +1076,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                 data-testid="request-bar"
                 actions={(
                     <>
-                        <button type="button" onClick={copyRef} className="font-mono text-[10px] text-dim transition-colors hover:text-ink max-md:min-h-11" title="Copy the request id" data-testid="ref">
+                        <button type="button" onClick={copyRef} className="font-mono text-[10px] text-dim transition-colors hover:text-ink max-md:min-h-11" title="Copy request ID" data-testid="ref">
                             REF-{reqShortId}
                         </button>
                         {/* Below the rail's breakpoint the status is a scroll away; the word rides the bar there and nowhere else. */}
@@ -1113,7 +1104,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                                 <Fact className="font-semibold" label="FILED">
                                     {formatDateFull(request.createdAt, fmt.prefs)} <span className="font-mono text-[12px] font-normal text-dim">· {timeAgo(request.createdAt, now)}</span>
                                 </Fact>
-                                <Fact className="font-semibold" label="LAST MOVEMENT">
+                                <Fact className="font-semibold" label="LAST STATUS CHANGE">
                                     {formatDateFull(lastMovement, fmt.prefs)} <span className="font-mono text-[12px] font-normal text-dim">· {timeAgo(lastMovement, now)}</span>
                                 </Fact>
                             </div>
@@ -1124,8 +1115,8 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                             )}
                             {stoodDown && (
                                 <div className="border-t border-line-2 px-[22px] py-3" data-testid="stood-down-reason">
-                                    <MonoLabel as="p" size="xs" tone="faint">STOOD DOWN · THE CLIENT READS THIS</MonoLabel>
-                                    <p className="mt-1.5 whitespace-pre-wrap text-[13px] text-ink-2">{request.stoodDownReason || 'No reason was recorded.'}</p>
+                                    <MonoLabel as="p" size="xs" tone="faint">STOOD DOWN · VISIBLE TO CLIENT</MonoLabel>
+                                    <p className="mt-1.5 whitespace-pre-wrap text-[13px] text-ink-2">{request.stoodDownReason || 'No reason recorded'}</p>
                                 </div>
                             )}
                             {terminal && !stoodDown && (
@@ -1142,7 +1133,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                                     <Fact label="CLIENT RATING">
                                         {request.clientRating
                                             ? <span className="inline-flex items-center gap-2"><Stars rating={request.clientRating} /><span className="font-mono text-[12px]">{request.clientRating}/5</span></span>
-                                            : <span className="text-faint">{request.rated ? 'Not rated' : request.ratingDismissedAt ? 'Declined' : isClientOwner ? 'Not rated yet' : 'Awaiting the client'}</span>}
+                                            : <span className="text-faint">{request.rated ? 'Not rated' : request.ratingDismissedAt ? 'Declined' : isClientOwner ? 'Not rated' : 'Pending'}</span>}
                                     </Fact>
                                     {request.clientFeedback && canViewFeedback && (
                                         <Fact label="FEEDBACK" className="col-span-full"><span className="whitespace-pre-wrap">{request.clientFeedback}</span></Fact>
@@ -1162,7 +1153,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                             <div className="px-[22px] py-5">
                                 <MissionLogTimeline
                                     entries={logEntries}
-                                    emptyMessage="Nothing has moved yet."
+                                    emptyMessage="No entries"
                                     queuedReason={request.queuedReason}
                                     door={request.door}
                                     clientHandle={clientHandle || null}
@@ -1177,7 +1168,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                                     internalUnseen={!isBoardViewer}
                                     viewer={currentUser}
                                     send={sendNote}
-                                    onRefusedAfterClose={(words) => addToast('The entry was not logged', null, '', { variant: 'error', description: words })}
+                                    onRefusedAfterClose={(words) => addToast('Entry not logged', null, '', { variant: 'error', description: words })}
                                 />
                             )}
                         </Panel>
@@ -1219,16 +1210,16 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                             </div>
                             <div className="flex flex-col gap-2 border-t border-line-2 px-[18px] py-3.5">
                                 {primary === 'launch' && (
-                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} loading={loadingAction === 'start'} onClick={() => { void handleAction(() => startMission(request.id), 'start', 'The mission was not started'); }} icon={<i className="fa-solid fa-jet-fighter-up" />}>Launch</ActionButton>
+                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} loading={loadingAction === 'start'} onClick={() => { void handleAction(() => startMission(request.id), 'start', 'Mission not launched'); }} icon={<i className="fa-solid fa-jet-fighter-up" />}>Launch</ActionButton>
                                 )}
                                 {primary === 'complete' && (
                                     <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} onClick={() => openCompleteModal(request)} icon={<i className="fa-solid fa-flag-checkered" />}>Complete</ActionButton>
                                 )}
                                 {primary === 'accept' && (
-                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} loading={loadingAction === 'accept'} onClick={() => { void handleAction(() => acceptRequest(request.id, currentUser.id), 'accept', 'The request was not accepted'); }} icon={<i className="fa-solid fa-handshake" />}>Accept</ActionButton>
+                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} loading={loadingAction === 'accept'} onClick={() => { void handleAction(() => acceptRequest(request.id, currentUser.id), 'accept', 'Request not accepted'); }} icon={<i className="fa-solid fa-handshake" />}>Accept</ActionButton>
                                 )}
                                 {primary === 'rate' && (
-                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} onClick={() => openRateRequestModal(request)} icon={<i className="fa-solid fa-star" />}>Rate the job</ActionButton>
+                                    <ActionButton className="w-full uppercase tracking-[0.08em]" disabled={busy} onClick={() => openRateRequestModal(request)} icon={<i className="fa-solid fa-star" />}>Rate</ActionButton>
                                 )}
                                 {secondaries.length > 0 && (
                                     <div className="grid grid-cols-2 gap-2" role="group" aria-label="Actions">
@@ -1239,7 +1230,6 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                                         ))}
                                     </div>
                                 )}
-                                {explainer && <p className="text-[12px] leading-[1.5] text-dim text-pretty">{explainer}</p>}
                                 <div className="hidden items-center gap-[9px] pt-0.5 lg:flex">
                                     {canComplete && <MonoLabel size="xs" tone="faint">R COMPLETE</MonoLabel>}
                                     {canUpdate && <MonoLabel size="xs" tone="faint">E UPDATE</MonoLabel>}
@@ -1258,7 +1248,7 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                             viewerOrgId={currentUser?.organizationId}
                             canUpdate={canUpdate}
                             busy={busy}
-                            onAttach={(opId) => { void handleAction(() => attachOperation(request.id, opId), 'attach', opId ? 'The operation was not attached' : 'The operation was not detached'); }}
+                            onAttach={(opId) => { void handleAction(() => attachOperation(request.id, opId), 'attach', opId ? 'Operation not attached' : 'Operation not detached'); }}
                             onOpen={viewOperationDetails}
                         />
                     </aside>
@@ -1297,8 +1287,8 @@ const ServiceRequestDetailView: React.FC<ServiceRequestDetailViewProps> = ({
                             ['R', 'Complete'],
                             ['E', 'Update status'],
                             ['C', 'Copy ref'],
-                            ['?', 'Toggle this panel'],
-                            ['Esc', 'Back to the queue'],
+                            ['?', 'Shortcuts'],
+                            ['Esc', 'Back to queue'],
                         ].map(([key, label]) => (
                             <div key={key} className="flex items-center justify-between">
                                 <dt className="text-mute">{label}</dt>

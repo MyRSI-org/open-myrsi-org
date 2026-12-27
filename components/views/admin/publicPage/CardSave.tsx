@@ -22,7 +22,7 @@ export default function CardSave({ unsaved, state, onSave }: CardSaveProps) {
     return (
         <>
             <span role="status" className="text-[12px] text-mute">
-                {unsaved === 0 ? 'Nothing unsaved.' : `${unsaved} unsaved ${unsaved === 1 ? 'change' : 'changes'}.`}
+                {unsaved === 0 ? 'No changes' : `${unsaved} unsaved ${unsaved === 1 ? 'change' : 'changes'}.`}
             </span>
             <div className="flex-1 min-w-[10px]" />
             <ActionButton

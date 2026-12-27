@@ -21,15 +21,15 @@ export const AWARD_ISSUE_CAP = 100;
 const REPUTATION_VALUE_END = 2_147_483_647;
 
 export const AWARD_WORDS = Object.freeze({
-    ribbon: 'Pick one of the five ribbons.',
+    ribbon: 'Select a ribbon.',
     value: 'Member reputation is a whole number, zero or more.',
     name: `An award needs a name of at most ${AWARD_NAME_MAX} characters.`,
-    nameTaken: 'An award of that name already exists with another value or ribbon. Reuse it, or name this one differently.',
-    why: `A nomination needs a line of why, at most ${NOMINATION_WHY_MAX} characters.`,
-    pickAward: 'Name an award or pick one from the catalogue, not both.',
-    pickMembers: 'Pick who the award goes to.',
-    tooMany: `One press awards at most ${AWARD_ISSUE_CAP} members.`,
-    catalogue: 'Adding to the catalogue needs its own permission.',
+    nameTaken: 'An award with that name exists with a different value or ribbon. Use it, or choose another name.',
+    why: `Enter a reason, up to ${NOMINATION_WHY_MAX} characters.`,
+    pickAward: 'Enter a new award or select an existing one, not both.',
+    pickMembers: 'Select a recipient.',
+    tooMany: `Up to ${AWARD_ISSUE_CAP} members at once.`,
+    catalogue: "You don't have permission to add to the catalogue.",
     /** Never says which id: an answer is no membership oracle. */
     notOurs: "Only your own org's members on this operation can be awarded.",
     nominateNotOurs: "Only your own org's members on this operation's roster can be nominated.",
@@ -37,9 +37,9 @@ export const AWARD_WORDS = Object.freeze({
     /** The citation field's line on an operation whose prefill is withheld. */
     citationShows: 'This shows on their record.',
     /** No award reaches the one pressing it: a reputation only the member sees is raised by someone else. */
-    self: "You can't award yourself. Take your own name off, or ask another award holder.",
+    self: "You can't award yourself.",
     /** Nominating yourself is the same act, one step earlier. */
-    selfNominate: "You can't nominate yourself. Ask another officer.",
+    selfNominate: "You can't nominate yourself.",
 });
 
 /** What `admin:add_commendation` and `admin:update_commendation` take beyond the catalogue line's words (each refused in words if wrong). */

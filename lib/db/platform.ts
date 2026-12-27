@@ -647,7 +647,7 @@ export interface SystemHealthFacts {
     cron: Array<{ job_name: string; locked_at: string; locked_until: string; updated_at: string; worker_id: string }> | null;
     /** { row: null } = read fine, no events yet; `null` = the read FAILED. */
     stripe: { row: { processed_at: string; event_type: string } | null } | null;
-    env: { discordBotToken: boolean; secretsEncryptionKey: boolean };
+    env: { discordBotToken: boolean; secretsEncryptionKey: boolean; exportSealKey: boolean };
     deployId: string;
     nowMs: number;
     /** Seconds this process has been up — the only clock a job with NO lease row yet can be judged against. */
@@ -725,7 +725,7 @@ export function projectCronHealth(rows: NonNullable<SystemHealthFacts['cron']>, 
 /** At most this many accounts in drift per list read (oldest first); the exact total rides with it. */
 export const TREASURY_DRIFT_LIST_CAP = 200;
 
-const TREASURY_DRIFT_UNREADABLE = 'The treasury drift list could not be read. Try again.';
+const TREASURY_DRIFT_UNREADABLE = 'Couldn\'t load treasury drift. Try again.';
 const isMoney = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
 
 /** the operator's drift list: the oldest TREASURY_DRIFT_LIST_CAP accounts in drift, with the exact total. Throws in words on failure. */

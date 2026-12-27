@@ -60,10 +60,10 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
     const amount = parseAuecInput(amountText);
     const moving = amount && amount > 0 ? amount : 0;
     const amountProblem = !amount || amount <= 0
-        ? 'Enter the amount, in whole aUEC.'
+        ? 'Enter an amount in whole aUEC.'
         : from && amount > from.balanceCached ? `${from.name} holds ${formatAuec(from.balanceCached) ?? ''} aUEC.` : null;
-    const reasonProblem = !reason.trim() ? 'Say why.' : reason.trim().length > LEDGER_NOTE_MAX ? `Keep it to ${LEDGER_NOTE_MAX} characters.` : null;
-    const sameProblem = fromId === toId ? 'Pick two different accounts.' : null;
+    const reasonProblem = !reason.trim() ? 'Reason required.' : reason.trim().length > LEDGER_NOTE_MAX ? `${LEDGER_NOTE_MAX} characters max.` : null;
+    const sameProblem = fromId === toId ? 'Select two different accounts.' : null;
     const altsDiffer = !!from?.gameHandle && !!to?.gameHandle && from.gameHandle.toLowerCase() !== to.gameHandle.toLowerCase();
     const toChoices = useMemo(() => accounts.filter((a) => a.id !== fromId), [accounts, fromId]);
 
@@ -122,7 +122,7 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
             open
             onClose={onClose}
             size="wide"
-            title={archived ? `Move the balance of ${archived.name}` : 'Move funds'}
+            title={archived ? `Move balance: ${archived.name}` : 'Move funds'}
             dirty={(!archived && amountText.length > 0) || reason.length > 0 || fromId !== opened.fromId || toId !== opened.toId}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
@@ -135,13 +135,13 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
                         </p>
                     )}
                     <ActionButton variant="ghost" onClick={onClose} className="ml-auto max-md:min-h-11">Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} className="max-md:min-h-11" data-testid="move-submit">Move it</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} className="max-md:min-h-11" data-testid="move-submit">Move funds</ActionButton>
                 </div>
             )}
             data-testid="move-funds"
         >
             <div className="flex flex-col gap-5">
-                {error && <Banner tone="risk" variant="boxed" title="Not moved" role="alert">{error}</Banner>}
+                {error && <Banner tone="risk" variant="boxed" title="Funds not moved" role="alert">{error}</Banner>}
                 <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)]">
                     {side('From', from, accounts, pickFrom, -moving)}
                     <span aria-hidden="true" className="flex items-center justify-center text-accent max-sm:rotate-90"><i className="fa-solid fa-arrow-right text-[13px]" /></span>
@@ -154,7 +154,7 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
                     <p className="flex items-baseline gap-3 px-1" data-testid="move-amount-fixed">
                         <span className="sr-only">Amount in aUEC</span>
                         <Money amount={archived.balanceCached} size="lg" unit />
-                        <span className="ml-auto font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-mute" data-testid="move-all-fixed">All of it</span>
+                        <span className="ml-auto font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-mute" data-testid="move-all-fixed">Full balance</span>
                     </p>
                 ) : (
                     <div>
@@ -179,7 +179,7 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
                                 <span className="font-sans text-[12px] text-faint">aUEC</span>
                             </label>
                             {from && from.balanceCached > 0 && (
-                                <ActionButton variant="ghost" size="sm" className="ml-auto max-md:min-h-11" onClick={() => setAmountText(formatAuec(from.balanceCached) ?? '')} data-testid="move-all">All of it</ActionButton>
+                                <ActionButton variant="ghost" size="sm" className="ml-auto max-md:min-h-11" onClick={() => setAmountText(formatAuec(from.balanceCached) ?? '')} data-testid="move-all">Full balance</ActionButton>
                             )}
                         </div>
                         {tried && amountProblem && <p className="mt-1.5 text-[12px] text-risk" role="alert">{amountProblem}</p>}
@@ -192,7 +192,7 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
 
                 {from && to && moving > 0 && !sameProblem && (
                     <div className="animate-rise rounded-[10px] border border-accent-line bg-accent-soft/40 px-4 py-3.5" data-testid="move-writes">
-                        <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">What it writes</p>
+                        <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent">Ledger entries</p>
                         <dl className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-4 gap-y-1.5 text-[12.5px]">
                             <dt className="truncate font-mono uppercase tracking-[0.08em] text-ink-2">{from.name}</dt>
                             <dd><Money amount={-moving} size="row" sign="signed" /></dd>
@@ -209,7 +209,7 @@ export default function MoveFundsDialog({ accounts, from: initialFrom, to: initi
 
                 {altsDiffer && from && to && (
                     <Banner tone="warn" variant="boxed" title="Two different alts" data-testid="move-alts">
-                        {`${from.name} sits on ${from.gameHandle} and ${to.name} on ${to.gameHandle}. Send the aUEC between them in game too.`}
+                        {`${from.name} is on ${from.gameHandle} and ${to.name} on ${to.gameHandle}. Also transfer the aUEC in game.`}
                     </Banner>
                 )}
             </div>

@@ -20,30 +20,30 @@ export const SERIES_AHEAD = 8;
 export const SERIES_DEFAULT_MINUTES = 120;
 
 export const SERIES_WORDS = Object.freeze({
-    draft: 'Publish the operation first. A series starts from a published operation.',
-    joint: "A joint operation can't repeat. Start the series from an operation of your own org.",
-    pin: "An operation with a code can't repeat.",
+    draft: 'Publish the operation first.',
+    joint: "Joint operations can't repeat.",
+    pin: "Operations with a code can't repeat.",
     already: 'This operation is already part of a series.',
-    noStart: 'Give the operation a start time first.',
-    startPassed: 'Its start time has passed. Move it first.',
+    noStart: 'Set a start time first.',
+    startPassed: 'The start time has passed. Change it first.',
     everyWeeks: 'A series repeats every week, every 2 weeks or every 4 weeks.',
     occurrences: `A series runs ${SERIES_MIN_OCCURRENCES} to ${SERIES_MAX_OCCURRENCES} times.`,
-    timeZone: "That time zone isn't one we know.",
+    timeZone: 'Unknown time zone.',
     none: "This operation isn't part of a series.",
     stopped: 'This series has stopped.',
-    changed: 'This series changed while you were editing. Look again.',
-    nothing: 'Nothing to change in the series.',
+    changed: 'This series changed while you were editing. Reload and try again.',
+    nothing: 'No changes to save.',
     tooBig: 'This order is too long to repeat.',
     field: "One of the series' fields isn't valid.",
-    instance: "This one couldn't be saved.",
+    instance: 'Not saved.',
     /** A series edit or a stop read this one, and it has since started or been changed by hand. */
-    moved: 'This one started or was changed by hand in the meantime, so it was left as it is.',
+    moved: 'Started or edited in the meantime. Not changed.',
     /** A series edit read this one, and it has since been deleted by hand. */
-    gone: 'This one was deleted in the meantime.',
+    gone: 'Deleted in the meantime.',
     /** The instance's own line, once its order was edited by hand. */
-    detached: 'This one no longer follows the series.',
+    detached: 'No longer part of the series.',
     /** The series' own line to staff, while the fill has stopped. */
-    fillStopped: 'Nothing new is being made: whoever set this series up has left or no longer manages operations, or its order is refused as it stands. Edit it to start it again.',
+    fillStopped: "Series paused: its owner can no longer manage operations, or its details aren't valid. Edit it to resume.",
 });
 
 export interface SeriesRule {

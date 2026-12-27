@@ -487,13 +487,13 @@ describe('MY ASSIGNED WORK', () => {
             const { unmount } = render(<AssignedWorkWidget size={size} now={NOW} />);
             expect(rows()).toHaveLength(5);
             expect(foot()).toBeNull();
-            expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4 more assigned to you$/);
+            expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4 more$/);
             unmount();
         }
         // An operation seat counts too; five or fewer draws no line.
         h.operations = [operation({ id: 'op-9', name: 'Nightjar', status: O.Scheduled, participants: [participant(ME)] })];
         const withOp = render(<AssignedWorkWidget size="S" now={NOW} />);
-        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^5 more assigned to you$/);
+        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^5 more$/);
         withOp.unmount();
         h.operations = [];
         h.requests = h.requests.slice(0, 5);
@@ -509,19 +509,19 @@ describe('MY ASSIGNED WORK', () => {
         h.opsLoaded = false;
         const loading = render(<AssignedWorkWidget size="S" now={NOW} />);
         expect(rows()).toHaveLength(5);
-        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4\+ more assigned to you$/);
+        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4\+ more$/);
         loading.unmount();
         // Could not be read: a floor, beside the unread line.
         h.opsUnavailable = true;
         const failed = render(<AssignedWorkWidget size="S" now={NOW} />);
-        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4\+ more assigned to you$/);
-        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Operations couldn't be read.");
+        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4\+ more$/);
+        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Couldn't load operations");
         failed.unmount();
         // Landed: the exact figure.
         h.opsUnavailable = false;
         h.opsLoaded = true;
         render(<AssignedWorkWidget size="S" now={NOW} />);
-        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4 more assigned to you$/);
+        expect(screen.getByTestId('widget-more')).toHaveTextContent(/^4 more$/);
     });
 
     it('a row opens its record through the navigation hook', () => {
@@ -541,8 +541,8 @@ describe('MY ASSIGNED WORK', () => {
         h.permissions = ['operations:view'];
         h.opsUnavailable = true;
         const none = render(<AssignedWorkWidget size="S" now={NOW} />);
-        expect(none.container).not.toHaveTextContent('Nothing is assigned to you.');
-        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Operations couldn't be read.");
+        expect(none.container).not.toHaveTextContent('No assigned work');
+        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Couldn't load operations");
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(h.refreshOperations).toHaveBeenCalledTimes(1);
         none.unmount();
@@ -555,12 +555,12 @@ describe('MY ASSIGNED WORK', () => {
         h.opsUnavailable = false;
         h.opsLoaded = false;
         const waiting = render(<AssignedWorkWidget size="S" now={NOW} />);
-        expect(waiting.container).not.toHaveTextContent('Nothing is assigned to you.');
+        expect(waiting.container).not.toHaveTextContent('No assigned work');
     });
 
     it('with nothing assigned the body is ONE line and nothing else', () => {
         const { container } = render(<AssignedWorkWidget size="S" now={NOW} />);
-        expectOneLine(container, 'Nothing is assigned to you.');
+        expectOneLine(container, 'No assigned work');
     });
 
     it('the icon is the org\'s own for the service, in the service\'s stored colour; the file glyph, uncoloured, when the org has none', () => {
@@ -670,17 +670,17 @@ describe('ON DUTY NOW', () => {
         seedBoard();
         h.dutyMode = 'off';
         const off = render(<OnDutyNowWidget size="S" now={NOW} />);
-        expectOneLine(off.container, 'This org does not run shifts.');
+        expectOneLine(off.container, 'Shifts are off in this org.');
         off.unmount();
         h.dutyMode = 'availability';
         h.shifts = [];
         h.onDutyCount = 4;
         const stripped = render(<OnDutyNowWidget size="S" now={NOW} />);
-        expectOneLine(stripped.container, '4 on duty. Names are not yours to see.');
+        expectOneLine(stripped.container, '4 on duty · names restricted');
         stripped.unmount();
         h.onDutyCount = 0;
         const nobody = render(<OnDutyNowWidget size="S" now={NOW} />);
-        expectOneLine(nobody.container, 'Nobody is on duty.');
+        expectOneLine(nobody.container, 'No one on duty');
     });
 
     // The person on a row is the member chip. It links to THEIR record (never the roster) when the
@@ -717,7 +717,7 @@ describe('ON DUTY NOW', () => {
         h.onDutyCount = 0;
         h.dutyUnknown = true;
         const { container } = render(<OnDutyNowWidget size="S" now={NOW} />);
-        expectOneLine(container, "Couldn't read duty.");
+        expectOneLine(container, 'Duty status unavailable');
     });
 });
 
@@ -770,7 +770,7 @@ describe('LIVE OPERATIONS', () => {
         const byName = (name: string) => rows().find((r) => r.textContent?.includes(name)) as HTMLElement;
         expect(byName('Ironshade')).toHaveTextContent('MIXED · STANTON · PHASE 2 OF 3');
         expect(byName('Night Shift Patrol')).toHaveTextContent('PVE · CRUSADER · STARTS IN 2H 40M');
-        expect(byName('Someday')).toHaveTextContent('PVE · NOT YET SCHEDULED');
+        expect(byName('Someday')).toHaveTextContent('PVE · NO START TIME');
         // An active op with no current phase: type and place; the clock on the right is the elapsed reading.
         expect(byName('Bare active')).toHaveTextContent('PVE · STANTON');
         expect(byName('Bare active')).not.toHaveTextContent('PHASE');
@@ -816,7 +816,7 @@ describe('LIVE OPERATIONS', () => {
             operation({ id: 'op', name: 'Crewed', status: O.Active, activeStartTime: ago(5), participants: [
                 participant(1, undefined, undefined, 'https://cdn.example/one.png'), participant(2), participant(3), participant(4), participant(5), participant(6, ago(1)),
             ] }),
-            operation({ id: 'solo', name: 'Nobody yet', status: O.Scheduled, createdAt: ago(1) }),
+            operation({ id: 'solo', name: 'Open', status: O.Scheduled, createdAt: ago(1) }),
         ];
         render(<OperationsWidget size="S" now={NOW} />);
         const crew = within(rows()[0]).getByTestId('op-crew');
@@ -842,23 +842,23 @@ describe('LIVE OPERATIONS', () => {
         expect(titles()).toEqual(['Marked']);
     });
 
-    it('could not be read, or not read yet, is never "No operation is scheduled or running."', async () => {
+    it('could not be read, or not read yet, is never "No operations scheduled"', async () => {
         h.permissions = ['operations:view'];
         h.opsUnavailable = true;
         const failed = render(<OperationsWidget size="S" now={NOW} />);
-        expect(failed.container).not.toHaveTextContent('No operation is scheduled or running.');
-        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Operations couldn't be read.");
+        expect(failed.container).not.toHaveTextContent('No operations scheduled');
+        expect(screen.getByTestId('widget-unread')).toHaveTextContent("Couldn't load operations");
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(h.refreshOperations).toHaveBeenCalledTimes(1);
         failed.unmount();
         h.opsUnavailable = false;
         h.opsLoaded = false;
         const waiting = render(<OperationsWidget size="S" now={NOW} />);
-        expect(waiting.container).not.toHaveTextContent('No operation is scheduled or running.');
+        expect(waiting.container).not.toHaveTextContent('No operations scheduled');
         waiting.unmount();
         h.opsLoaded = true;
         const none = render(<OperationsWidget size="S" now={NOW} />);
-        expectOneLine(none.container, 'No operation is scheduled or running.');
+        expectOneLine(none.container, 'No operations scheduled');
     });
 
     it('a refresh that fails over the rows on hand keeps them, with the refresh line and Try again', async () => {
@@ -867,7 +867,7 @@ describe('LIVE OPERATIONS', () => {
         h.opsUnavailable = true;
         const view = render(<OperationsWidget size="S" now={NOW} />);
         expect(titles()).toEqual(['Nightjar']);
-        expect(view.container).not.toHaveTextContent("Operations couldn't be read.");
+        expect(view.container).not.toHaveTextContent("Couldn't load operations");
         const line = screen.getByTestId('widget-unread');
         expect(line).toHaveTextContent("Couldn't refresh.");
         await act(async () => { fireEvent.click(within(line).getByRole('button', { name: 'Try again' })); });
@@ -896,7 +896,7 @@ describe('LIVE OPERATIONS', () => {
         many.unmount();
         h.operations = [];
         const none = render(<OperationsWidget size="S" now={NOW} />);
-        expectOneLine(none.container, 'No operation is scheduled or running.');
+        expectOneLine(none.container, 'No operations scheduled');
         none.unmount();
         h.operations = [operation({ id: 'op-1', name: 'Nightjar' })];
         render(<OperationsWidget size="S" now={NOW} />);
@@ -907,20 +907,20 @@ describe('LIVE OPERATIONS', () => {
 
 // =============================================================================
 
-// "The queue is clear." only over a read of the requests that answered and a window that is whole.
+// "No open requests" only over a read of the requests that answered and a window that is whole.
 describe('OPEN QUEUE says clear only when the read says so', () => {
     it('before the requests answer: no "clear", the wait, and the widget asks once; landed whole: clear', async () => {
         h.requestsMeta = null;
         let land: () => void = () => undefined;
         h.refreshRequests.mockImplementation(() => new Promise<undefined>((done) => { land = () => done(undefined); }));
         const view = render(<OpenQueueWidget size="S" now={NOW} />);
-        expect(view.container).not.toHaveTextContent('The queue is clear.');
-        expect(await screen.findByRole('status', { name: 'Reading the queue' })).toBeInTheDocument();
+        expect(view.container).not.toHaveTextContent('No open requests');
+        expect(await screen.findByRole('status', { name: 'Loading requests' })).toBeInTheDocument();
         expect(h.refreshRequests).toHaveBeenCalledTimes(1);
         h.requestsMeta = { cap: 500, returned: 3, saturated: false, oldestIncludedAt: null, oldestIncludedId: null };
         await act(async () => { land(); });
         view.rerender(<OpenQueueWidget size="S" now={NOW} />);
-        expectOneLine(view.container, 'The queue is clear.');
+        expectOneLine(view.container, 'No open requests');
         expect(h.refreshRequests).toHaveBeenCalledTimes(1);
     });
 
@@ -929,9 +929,9 @@ describe('OPEN QUEUE says clear only when the read says so', () => {
         h.refreshRequests.mockRejectedValue(new Error('HTTP 502'));
         const view = render(<OpenQueueWidget size="S" now={NOW} />);
         await act(async () => undefined);
-        expect(view.container).not.toHaveTextContent('The queue is clear.');
+        expect(view.container).not.toHaveTextContent('No open requests');
         const unread = screen.getByTestId('widget-unread');
-        expect(unread).toHaveTextContent("The queue couldn't be read.");
+        expect(unread).toHaveTextContent("Couldn't load requests");
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRequests).toHaveBeenCalledTimes(2);
     });
@@ -959,8 +959,8 @@ describe('OPEN QUEUE says clear only when the read says so', () => {
         await act(async () => undefined);
         expect(h.refreshRequests).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId('widget-unread')).toBeNull();
-        expect(await screen.findByRole('status', { name: 'Reading the queue' })).toBeInTheDocument();
-        expect(view.container).not.toHaveTextContent("The queue couldn't be read.");
+        expect(await screen.findByRole('status', { name: 'Loading requests' })).toBeInTheDocument();
+        expect(view.container).not.toHaveTextContent("Couldn't load requests");
     });
 
     it('overtaken, then the newer read failed elsewhere; past the bound, the unread line with Try again; a window that lands draws as before', async () => {
@@ -970,16 +970,16 @@ describe('OPEN QUEUE says clear only when the read says so', () => {
             h.refreshRequests.mockImplementation(async () => undefined);
             const view = render(<OpenQueueWidget size="S" now={NOW} />);
             await act(async () => { await vi.advanceTimersByTimeAsync(OPEN_QUEUE_READ_BOUND_MS - 1); });
-            expect(screen.getByRole('status', { name: 'Reading the queue' })).toBeInTheDocument();
+            expect(screen.getByRole('status', { name: 'Loading requests' })).toBeInTheDocument();
             await act(async () => { await vi.advanceTimersByTimeAsync(1); });
             const unread = screen.getByTestId('widget-unread');
-            expect(unread).toHaveTextContent("The queue couldn't be read.");
-            expect(screen.queryByRole('status', { name: 'Reading the queue' })).toBeNull();
+            expect(unread).toHaveTextContent("Couldn't load requests");
+            expect(screen.queryByRole('status', { name: 'Loading requests' })).toBeNull();
             fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
             expect(h.refreshRequests).toHaveBeenCalledTimes(2);
             // The wait draws after the kit's delay (a wait under it draws nothing).
             await act(async () => { await vi.advanceTimersByTimeAsync(SKELETON_DELAY_MS); });
-            expect(screen.getByRole('status', { name: 'Reading the queue' })).toBeInTheDocument();
+            expect(screen.getByRole('status', { name: 'Loading requests' })).toBeInTheDocument();
             // The window lands inside the bound: the list as before, and the bound never fires over it.
             h.requests = [request({ id: 'SR-OPEN01', status: S.Submitted, urgency: U.Medium, createdAt: ago(5) })];
             h.requestsMeta = { cap: 500, returned: 1, saturated: false, oldestIncludedAt: null, oldestIncludedId: null };
@@ -998,7 +998,7 @@ describe('OPEN QUEUE says clear only when the read says so', () => {
         render(<OpenQueueWidget size="S" now={NOW} />);
         await act(async () => undefined);
         const unread = screen.getByTestId('widget-unread');
-        expect(unread).toHaveTextContent("The queue couldn't be read.");
+        expect(unread).toHaveTextContent("Couldn't load requests");
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRequests).toHaveBeenCalledTimes(2);
     });
@@ -1006,8 +1006,8 @@ describe('OPEN QUEUE says clear only when the read says so', () => {
     it('a cut window with no open row shown is never "clear"', () => {
         h.requestsMeta = { cap: 500, returned: 500, saturated: true, oldestIncludedAt: '2026-11-01T00:00:00Z', oldestIncludedId: 'x' };
         const view = render(<OpenQueueWidget size="S" now={NOW} />);
-        expect(view.container).not.toHaveTextContent('The queue is clear.');
-        expectOneLine(view.container, 'None open in the latest 500 requests.');
+        expect(view.container).not.toHaveTextContent(/No open requests$/);
+        expectOneLine(view.container, 'No open requests in the latest 500');
         expect(h.refreshRequests).not.toHaveBeenCalled();
     });
 });
@@ -1094,7 +1094,7 @@ describe('OPEN QUEUE', () => {
         many.unmount();
         h.requests = [];
         const clear = render(<OpenQueueWidget size="S" now={NOW} />);
-        expectOneLine(clear.container, 'The queue is clear.');
+        expectOneLine(clear.container, 'No open requests');
         clear.unmount();
         h.requests = [request({ id: 'SR-ONE001' })];
         render(<OpenQueueWidget size="S" now={NOW} />);
@@ -1169,8 +1169,8 @@ describe('INTEL & CAUTIONS', () => {
         render(<IntelWidget size="S" now={NOW} />);
         await answer();
         expect(rows()).toHaveLength(1);
-        expect(screen.getByTestId('intel-unread')).toHaveTextContent('Couldn’t read the live bulletins.');
-        expect(screen.queryByText('The intel net is quiet.')).toBeNull();
+        expect(screen.getByTestId('intel-unread')).toHaveTextContent('Couldn’t load bulletins.');
+        expect(screen.queryByText('No live bulletins or advisories')).toBeNull();
     });
 
     it('shows at most five rows, and ONE line when both reads answered with nothing', async () => {
@@ -1182,7 +1182,7 @@ describe('INTEL & CAUTIONS', () => {
         h.intelReads.advisories = () => ({ intelAdvisories: [] });
         const quiet = render(<IntelWidget size="S" now={NOW} />);
         await answer();
-        expectOneLine(quiet.container, 'The intel net is quiet.');
+        expectOneLine(quiet.container, 'No live bulletins or advisories');
     });
 
     it('rides the Intelligence switch and intel:view alone (a filer reads none of it)', () => {
@@ -1204,13 +1204,13 @@ function needsAnswer(interviews: Array<Record<string, unknown>> = []) {
 describe('PEOPLE OPS', () => {
     const interview = (id: string) => ({ id, withheld: false, applicationId: `c-${id}`, candidateName: `Cand ${id}`, scheduledAt: new Date(NOW + 86_400_000).toISOString(), completedAt: null, status: 'Scheduled', templateId: null, interviewerId: 5, panelIds: [] });
 
-    it('your count first (it opens Needs you), then the openings (each opens Openings)', async () => {
+    it('your count first (it opens Action required), then the openings (each opens Openings)', async () => {
         h.peopleReads = {
             needs: () => needsAnswer([interview('i1'), interview('i2')]),
             openings: () => ({ peopleOpenings: [{ id: 'v1', title: 'Medic', department: 'Medical' }, { id: 'v2', title: 'Pilot', department: '' }], peopleOpeningsMeta: null, peopleOpeningsAudience: 'member' }),
         };
         render(<PeopleOpsWidget size="S" now={NOW} />);
-        await waitFor(() => expect(titles()).toEqual(['2 waiting on you', 'Medic', 'Pilot']));
+        await waitFor(() => expect(titles()).toEqual(['2 pending', 'Medic', 'Pilot']));
         const [count, medic, pilot] = rows();
         expect(medic).toHaveTextContent('OPENING · MEDICAL');
         expect(pilot).toHaveTextContent('OPENING');
@@ -1223,7 +1223,7 @@ describe('PEOPLE OPS', () => {
     it('a read that failed is one line saying so, never a zero or "nothing waits"', async () => {
         h.peopleReads = { needs: () => { throw new Error('down'); }, openings: () => ({ peopleOpenings: [] }) };
         render(<PeopleOpsWidget size="S" now={NOW} />);
-        await waitFor(() => expect(titles()).toEqual(['Couldn\'t read People Ops. Try again.']));
+        await waitFor(() => expect(titles()).toEqual(['Couldn\'t load People Ops. Try again.']));
         expect(screen.queryByText(/Nothing in People Ops/)).toBeNull();
     });
 
@@ -1277,21 +1277,21 @@ describe('GOVERNMENT: the citizen strip', () => {
         return out;
     };
 
-    it('three lines, never more: what needs me (Vote, the soonest, and how many more), what changed for me (Read it), what was decided', async () => {
+    it('three lines, never more: what needs me (Vote, the soonest, and how many more), what changed for me (Read), what was decided', async () => {
         await strip(full());
         expect(document.querySelectorAll('[data-testid^="gov-strip-"]')).toHaveLength(3);
         const needs = screen.getByTestId('gov-strip-needs');
-        expect(needs).toHaveTextContent("You haven't voted in the Treasurer by-election");
+        expect(needs).toHaveTextContent("Election: Treasurer by-election");
         // A meta line: no full stop.
-        expect(needs).toHaveTextContent('Closes in 2 days · 1 more vote waiting');
+        expect(needs).toHaveTextContent('Closes in 2 days · 1 more vote');
         expect(needs).not.toHaveTextContent('days.');
         expect(within(needs).getByText('Vote').className).toContain('bg-accent');
         expect(rail(needs).className).toContain('bg-warn');
         const changed = screen.getByTestId('gov-strip-changed');
-        expect(changed).toHaveTextContent('A new order applies to your unit');
+        expect(changed).toHaveTextContent('New order for your unit');
         expect(changed).toHaveTextContent('Medical kit back within 48 hours · issued d(2026-09-17T00:00:00Z) · 1 more order');
         expect(changed).not.toHaveTextContent('waiting');
-        expect(within(changed).getByText('Read it')).toBeInTheDocument();
+        expect(within(changed).getByText('Read')).toBeInTheDocument();
         const decided = screen.getByTestId('gov-strip-decided');
         expect(decided).toHaveTextContent('Salvage Levy Act passed');
         expect(decided).not.toHaveTextContent('Older');
@@ -1373,7 +1373,7 @@ describe('GOVERNMENT: the citizen strip', () => {
 
     it('a line with nothing to say is left out; a line whose read failed says so in its place, never as nothing', async () => {
         await strip(citizen({ needsMe: { state: 'unavailable' }, decided: { state: 'ok', data: [{ kind: 'order', id: ORDER.id, title: 'EO', outcome: 'Revoked', at: '2026-09-02T00:00:00Z' }] } }));
-        expect(screen.getByTestId('gov-strip-needs-unavailable')).toHaveTextContent("Couldn't check the votes you owe.");
+        expect(screen.getByTestId('gov-strip-needs-unavailable')).toHaveTextContent("Couldn't load your votes");
         expect(screen.queryByTestId('gov-strip-changed')).toBeNull();
         expect(screen.getByTestId('gov-strip-decided')).toHaveTextContent('EO revoked');
         // A failed line is not a control.
@@ -1382,7 +1382,7 @@ describe('GOVERNMENT: the citizen strip', () => {
 
     it('a read that failed whole is ONE line with Try again, which reads again', async () => {
         await strip('fail');
-        expect(screen.getByTestId('gov-strip-failed')).toHaveTextContent("Government couldn't be read just now.");
+        expect(screen.getByTestId('gov-strip-failed')).toHaveTextContent("Couldn't load Government.");
         expect(document.querySelectorAll('[data-testid="gov-strip-needs"]')).toHaveLength(0);
         h.govCitizen = full();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -1397,8 +1397,8 @@ describe('GOVERNMENT: the citizen strip', () => {
         await strip({ ...full(), justice: { state: 'ok', data: [{ kind: 'answer', caseId: CASE, ref: '2026-04', dueAt: new Date(NOW + 3 * 86_400_000).toISOString() }] } });
         expect(document.querySelectorAll('[data-testid^="gov-strip-"]')).toHaveLength(3);
         const court = screen.getByTestId('gov-strip-court');
-        expect(court).toHaveTextContent('Case 2026-04 waits on your answer');
-        expect(court).toHaveTextContent('Due in 3 days · 2 more waiting');
+        expect(court).toHaveTextContent('Case 2026-04: answer due');
+        expect(court).toHaveTextContent('Due in 3 days · 2 more pending');
         expect(screen.queryByTestId('gov-strip-needs')).toBeNull();
         fireEvent.click(court);
         expect(h.openGovernment).toHaveBeenLastCalledWith('cases', { kind: 'case', id: CASE });
@@ -1406,7 +1406,7 @@ describe('GOVERNMENT: the citizen strip', () => {
 
     it("a court read that failed says so in its place, beside the vote it did read; nothing is not 'nothing owed'", async () => {
         await strip({ ...full(), justice: { state: 'unavailable' } });
-        expect(screen.getByTestId('gov-strip-court-unavailable')).toHaveTextContent("Couldn't check what the court needs from you.");
+        expect(screen.getByTestId('gov-strip-court-unavailable')).toHaveTextContent("Couldn't load your cases");
         expect(screen.getByTestId('gov-strip-needs')).toBeInTheDocument();
         cleanup();
         const { container } = await strip({ ...citizen(), justice: { state: 'unavailable' } });
@@ -1416,7 +1416,7 @@ describe('GOVERNMENT: the citizen strip', () => {
 
     it('nothing owed, nothing changed and nothing decided (every line read) is ONE honest line', async () => {
         const { container } = await strip(citizen());
-        expectOneLine(container, 'Nothing in Government needs you, and nothing has been decided yet.');
+        expectOneLine(container, 'No votes, orders or decisions');
     });
 });
 

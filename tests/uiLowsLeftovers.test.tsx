@@ -12,13 +12,13 @@ describe('an Academy member picker over a cut roster window', () => {
     it('says only that nobody listed matches when the roster was cut (usersMeta.saturated)', () => {
         roster.meta = { saturated: true };
         render(<MemberPickEmpty testId="none" />);
-        expect(screen.getByTestId('none').textContent).toBe('Nobody listed here matches.');
+        expect(screen.getByTestId('none').textContent).toBe('No results in this list');
     });
 
     it('a whole roster with no match: Nobody matches.', () => {
         roster.meta = { saturated: false };
         render(<MemberPickEmpty testId="none" />);
-        expect(screen.getByTestId('none').textContent).toBe('Nobody matches.');
+        expect(screen.getByTestId('none').textContent).toBe('No results');
     });
 });
 

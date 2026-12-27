@@ -27,9 +27,9 @@ export function caseStageWords(row: { kind: string; ladderStage: string | null; 
 
 /** What an open case holds up until it moves (Needs you's "what it blocks", 15b). */
 export const CASE_BLOCKS: Readonly<Record<CaseKind, string>> = Object.freeze({
-    application: 'Their application', transfer: "The member's move", vetting: 'Their clearance', conduct: 'The finding', ban_appeal: 'The appeal',
+    application: 'Their application', transfer: "Transfer", vetting: 'Their clearance', conduct: 'Finding', ban_appeal: 'Appeal',
 });
-export const caseBlocksWords = (kind: string): string => ((CASE_KINDS as readonly string[]).includes(kind) ? CASE_BLOCKS[kind as CaseKind] : 'The case');
+export const caseBlocksWords = (kind: string): string => ((CASE_KINDS as readonly string[]).includes(kind) ? CASE_BLOCKS[kind as CaseKind] : 'Case');
 
 /** The register's access column: the tier's word (Routine is neutral; Restricted and Sealed are registered alert words). */
 export const TIER_WORDS: Readonly<Record<CaseTier, string>> = Object.freeze({ routine: 'Routine', restricted: 'Restricted', sealed: 'Sealed' });
@@ -54,4 +54,4 @@ export function overdueWords(dueIso: string | null | undefined, now: number): st
 }
 
 /** A list whose scan ran out before it could tell whether more rows follow. */
-export const COULD_NOT_TELL_MORE = 'Could not tell if there are more';
+export const COULD_NOT_TELL_MORE = 'Unknown if there are more';

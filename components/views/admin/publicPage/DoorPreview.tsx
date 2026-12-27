@@ -53,20 +53,20 @@ export default function DoorPreview({ projection, enabled }: DoorPreviewProps) {
             <div className="flex items-center gap-3 flex-wrap">
                 <span className="inline-flex items-center gap-2">
                     <StatusChip word={enabled ? 'Live' : 'Draft'} dot live={enabled} size="sm" />
-                    {!enabled && <MonoLabel size="xs" tone="warn">Nobody can see this</MonoLabel>}
+                    {!enabled && <MonoLabel size="xs" tone="warn">Not published</MonoLabel>}
                 </span>
                 <div className="flex-1 min-w-[10px]" />
                 <Segmented size="sm" label="Preview width" options={WIDTHS} value={width} onChange={(v) => setWidth(v === 'phone' ? 'phone' : 'desktop')} />
             </div>
 
             {status === 'loading' && (
-                <SkeletonRows rows={1} bar="h-72 rounded-[12px]" label="Fetching the visitor projection" delay={SKELETON_DELAY_MS} />
+                <SkeletonRows rows={1} bar="h-72 rounded-[12px]" label="Loading preview" delay={SKELETON_DELAY_MS} />
             )}
             {status === 'failed' && (
-                <Banner tone="warn" title="The preview could not be fetched.">Reload to try again.</Banner>
+                <Banner tone="warn" title="Couldn’t load preview.">Reload to try again.</Banner>
             )}
             {status === 'none' && (
-                <Banner tone="info" title="Nothing to project yet." />
+                <Banner tone="info" title="No preview" />
             )}
             {status === 'ready' && payload && (
                 <div

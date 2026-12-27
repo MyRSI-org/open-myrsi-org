@@ -106,7 +106,7 @@ export function craftActs(r: BlueprintRequest, meId: number | null, can: Bluepri
 }
 
 export const ACT_LABEL: Record<CraftAct, string> = {
-    claim: 'Claim it', release: 'Release it', ready: 'Mark ready', delivered: 'Mark delivered', received: 'Confirm received', cancel: 'Cancel',
+    claim: 'Claim', release: 'Release', ready: 'Mark ready', delivered: 'Mark delivered', received: 'Confirm received', cancel: 'Cancel',
 };
 export const ACT_RPC: Record<CraftAct, string> = {
     claim: 'blueprint:claim_request',
@@ -147,8 +147,8 @@ export function craftParties(r: BlueprintRequest, meId: number | null): { forWho
 /** The head band's figure for a scope (the page's focal point): how many, in words. */
 export function scopeHeadline(scope: RequestScope, rows: readonly BlueprintRequest[]): { n: number; words: string } {
     const live = rows.filter(isLive);
-    if (scope === 'craft') return { n: live.length, words: live.length === 1 ? 'craft on your bench' : 'crafts on your bench' };
-    if (scope === 'open') return { n: live.length, words: live.length === 1 ? 'request waiting for a crafter' : 'requests waiting for a crafter' };
+    if (scope === 'craft') return { n: live.length, words: live.length === 1 ? 'craft claimed by you' : 'crafts claimed by you' };
+    if (scope === 'open') return { n: live.length, words: live.length === 1 ? 'unclaimed request' : 'unclaimed requests' };
     if (scope === 'mine') return { n: live.length, words: live.length === 1 ? 'of your requests in progress' : 'of your requests in progress' };
     return { n: live.length, words: live.length === 1 ? 'request in progress' : 'requests in progress' };
 }

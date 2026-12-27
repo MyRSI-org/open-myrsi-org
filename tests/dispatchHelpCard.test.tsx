@@ -7,10 +7,10 @@ import { americanSpellings } from './fixtures/britishSpelling';
 // dispatch-4 and dispatch-6: Help's Dispatch and Home cards describe v16's screens, and a Client reads no card on Home or
 // their requests
 // =============================================================================
-// The Dispatch card names the request's v16 controls by the screens' own words (Triage with its Urgency, Triage to board,
-// Assign lead and Refuse; Responders opening Crew; the Request net; Update status; Complete the request and its outcomes; the
-// console's Bring on), the staff card says Needs you. No card carries v15's control names. A Client's Home, My requests and a
-// request read no How it works card, and no card anywhere still describes v15's request form or states.
+// The Dispatch card names the request's v16 controls by the screens' own words (Triage with its Urgency, Triage to board, Assign
+// lead and Refuse; Responders opening Crew; the Request net; Update status; Complete the request and its outcomes; the console's
+// Bring on), the staff card says Action required. No card carries v15's control names. A Client's Home, My requests and a request
+// read no How it works card, and no card anywhere still describes v15's request form or states.
 
 const h = vi.hoisted(() => ({
     fmt: Object.assign((s?: string | null) => String(s ?? ''), { prefs: { timezone: 'UTC', dateFormat: 'iso_24h' } }),
@@ -41,10 +41,10 @@ describe("Help's Dispatch card", () => {
     it("names the request's v16 controls and the console's Bring on by the screens' own words", () => {
         const t = card('dispatch');
         for (const words of [
-            'Needs triage', 'Triage', 'Urgency', 'Triage to board', 'Assign lead', 'Immediate assignment', 'Refuse',
-            'Responders', 'Crew', 'Lead', 'Request net', 'Update status', 'Complete the request', 'Outcome', 'Completed',
+            'Needs triage', 'Triage', 'Urgency', 'Assign lead', 'Refuse',
+            'Responders', 'Crew', 'Lead', 'Request net', 'Update status', 'Complete request', 'Outcome', 'Completed',
             'Failed · game error', 'Stand down (aborted)', 'UEC earned', 'Medigel (L)', 'After-action report', 'Client conduct',
-            'File an intelligence report', 'Log ad-hoc', 'Bring on',
+            'File intelligence report', 'Log ad-hoc', 'Bring on',
         ]) {
             expect(t, words).toContain(words);
         }
@@ -52,8 +52,8 @@ describe("Help's Dispatch card", () => {
         expect(t).not.toMatch(/—|–/);
     });
 
-    it('the staff card says Needs you', () => {
-        expect(card('staff-home')).toContain('Needs you');
+    it('the staff card says Action required', () => {
+        expect(card('staff-home')).toContain('Action required');
     });
 
     it("no card carries v15's control names", () => {

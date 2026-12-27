@@ -40,7 +40,7 @@ export interface VotingBoothProps {
 
 const statementOf = (c: GovElectionCandidate) => (c.statement && c.statement.trim() !== ''
     ? <span className="font-serif text-[15.5px] leading-[1.45] text-ink-2">{`"${c.statement}"`}</span>
-    : <span className="text-[12.5px] text-faint">No statement given</span>);
+    : <span className="text-[12.5px] text-faint">No statement</span>);
 
 
 const VotingBooth: React.FC<VotingBoothProps> = ({
@@ -71,7 +71,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
     const cast = async () => {
         const chosen = selections();
         if (chosen.length === 0) {
-            setError(ranking ? 'Rank at least one candidate.' : approval ? 'Pick at least one candidate.' : 'Pick a candidate.');
+            setError(ranking ? 'Rank at least one candidate.' : approval ? 'Select at least one candidate.' : 'Select a candidate.');
             return;
         }
         setBusy(true);
@@ -83,7 +83,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
             requestInboxRefresh();
             onCast();
         } catch (err) {
-            const message = err instanceof Error && err.message ? err.message : 'Your vote was not recorded. Try again.';
+            const message = err instanceof Error && err.message ? err.message : 'Vote not cast. Try again.';
             setError(message);
             if (message === VOTING_CLOSED_MESSAGE) onPollsClosed?.();
         } finally {
@@ -98,7 +98,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
             <header className="flex items-center justify-between gap-3 border-b border-line-2 px-4 py-3 sm:px-5">
                 <span className="flex items-center gap-2.5">
                     <i className="fa-solid fa-check-to-slot text-[13px] text-accent" aria-hidden="true" />
-                    <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`booth-${electionId}`}>{changing ? 'Change your vote' : 'Cast your vote'}</MonoLabel>
+                    <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`booth-${electionId}`}>{changing ? 'Change vote' : 'Cast vote'}</MonoLabel>
                 </span>
                 {left && <MonoLabel size="sm" tone="warn" data-testid="booth-left">{left}</MonoLabel>}
             </header>
@@ -106,13 +106,13 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
                 <div>
                     <p className="text-[17px] font-semibold text-ink">{officeName}</p>
                     <p className="mt-1 text-[12.5px] text-mute" data-testid="booth-rule">{ballotRule(electionType, seats)}</p>
-                    {changing && <p className="mt-1.5 text-[12.5px] text-ink-2" data-testid="booth-blank">This is a new, blank ballot. Your earlier vote stands until you cast this one.</p>}
+                    {changing && <p className="mt-1.5 text-[12.5px] text-ink-2" data-testid="booth-blank">Your earlier vote counts until you cast this ballot.</p>}
                 </div>
 
                 {!ranking && !approval && (
                     <ChoiceCard
                         name={`ballot-${electionId}`}
-                        legend="Choose a candidate"
+                        legend="Select a candidate"
                         hideLegend
                         columns={1}
                         value={single}
@@ -124,7 +124,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
                 {approval && (
                     <CheckCards
                         name={`ballot-${electionId}`}
-                        legend="Pick everyone you approve of"
+                        legend="Select every candidate you approve"
                         hideLegend
                         columns={1}
                         value={approved}
@@ -137,7 +137,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
                     <div className="flex flex-col gap-3">
                         {ranked.length > 0 && (
                             <RankedBallot
-                                label="Your ranking"
+                                label="Ranking"
                                 choices={ranked.map((k) => ({ key: k, name: name(byKey.get(k)), statement: byKey.get(k)?.statement ?? null }))}
                                 onReorder={setRanked}
                                 onRemove={(k) => setRanked((r) => r.filter((x) => x !== k))}
@@ -146,7 +146,7 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
                         )}
                         {unranked.length > 0 && (
                             <div className="flex flex-col gap-2" data-testid="booth-unranked">
-                                <MonoLabel size="xs" tone="faint">{ranked.length === 0 ? 'Add your first choice' : 'Not ranked'}</MonoLabel>
+                                <MonoLabel size="xs" tone="faint">{ranked.length === 0 ? 'Select a first choice' : 'Not ranked'}</MonoLabel>
                                 <ul className="flex flex-col gap-2">
                                     {unranked.map((c) => (
                                         <li key={c.id} className="flex items-center gap-3 rounded-[11px] border border-line bg-panel-2 px-3 py-2.5">
@@ -186,11 +186,11 @@ const VotingBooth: React.FC<VotingBoothProps> = ({
 
                 <div className="flex flex-col gap-2 sm:flex-row-reverse">
                     <ActionButton className="w-full sm:flex-1 max-md:min-h-11" loading={busy} disabled={!ready} onClick={() => { void cast(); }} data-testid="booth-cast">
-                        Cast it
+                        Cast vote
                     </ActionButton>
                     {changing && onKeep && (
                         <ActionButton variant="ghost" className="w-full sm:w-auto max-md:min-h-11" disabled={busy} onClick={() => { clear(); onKeep(); }}>
-                            Keep my vote
+                            Cancel
                         </ActionButton>
                     )}
                 </div>

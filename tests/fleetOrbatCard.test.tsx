@@ -75,7 +75,7 @@ describe('the ORBAT card on the operation', () => {
         expect(within(card).getByRole('heading', { name: 'ORBAT' })).toBeInTheDocument();
         expect(within(card).getByText('RUSTED CROWN task force')).toBeInTheDocument();
         expect(card.querySelector('[data-diagram-group="e1"] h3')).toHaveTextContent('ALPHA · Search · 1 of 2 hulls');
-        expect(card.querySelector('[data-diagram-tile="n2"]')?.textContent).toBe('Kept private');
+        expect(card.querySelector('[data-diagram-tile="n2"]')?.textContent).toBe('Private');
         // Read-only: no tile is a control, no act row, no group head button.
         expect(card.querySelectorAll('button[data-diagram-tile]')).toHaveLength(0);
         expect(card.querySelector('[data-diagram-acts]')).toBeNull();

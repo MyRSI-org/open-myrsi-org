@@ -52,7 +52,7 @@ function PatchDayOffer({ mayStart }: { mayStart: boolean }) {
         setWords(null);
         try {
             await rpcAction('logistics:patch_decline', { eventId: o.eventId });
-            addToast(`Not this patch. You won't be asked again for ${o.patchLabel}.`, null, '', { variant: 'success' });
+            addToast(`Skipped ${o.patchLabel}.`, null, '', { variant: 'success' });
             offer.reload();
         } catch (err) {
             setWords(errWords(err));
@@ -67,7 +67,7 @@ function PatchDayOffer({ mayStart }: { mayStart: boolean }) {
             <section aria-label="Patch day" className="rounded-[13px] border border-line bg-panel" data-testid="patch-day-failed">
                 <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 text-[12.5px]">
                     <StatusChip word="Unavailable" size="sm" />
-                    <span className="text-mute">Couldn&apos;t check for a patch offer.</span>
+                    <span className="text-mute">Couldn&apos;t check for a new patch.</span>
                     <ActionButton variant="link" size="sm" onClick={offer.reload}>Try again</ActionButton>
                 </div>
             </section>
@@ -90,10 +90,9 @@ function PatchDayOffer({ mayStart }: { mayStart: boolean }) {
             <div className="flex flex-col gap-4 px-4 py-4 md:px-5">
                 <div>
                     <p className="text-[15px] font-semibold leading-snug text-ink">{mayStart ? `${open.patchLabel} is out. Start a new era?` : `${open.patchLabel} is out.`}</p>
-                    {mayStart && <p className="mt-1 text-[12.5px] text-mute">Nothing changes until you start it.</p>}
                 </div>
                 <div className="rounded-[10px] border border-line-2 bg-well/50" data-testid="patch-day-figures">
-                    <MonoLabel as="div" size="xs" tone="mute" weight="semibold" className="px-3.5 pt-3 pb-1.5 tracking-[0.14em]">On today&apos;s figures</MonoLabel>
+                    <MonoLabel as="div" size="xs" tone="mute" weight="semibold" className="px-3.5 pt-3 pb-1.5 tracking-[0.14em]">Affected records</MonoLabel>
                     {figures ? (
                         <dl className="px-3.5 pb-2">
                             {patchFigureRows(figures).map((r) => (
@@ -106,24 +105,24 @@ function PatchDayOffer({ mayStart }: { mayStart: boolean }) {
                     ) : figuresFailed ? (
                         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 pb-3 text-[12.5px]" data-testid="patch-day-figures-failed">
                             <StatusChip word="Unavailable" size="sm" />
-                            <span className="text-mute">Couldn&apos;t read today&apos;s figures.</span>
+                            <span className="text-mute">Couldn&apos;t load affected records</span>
                             <ActionButton variant="link" size="sm" onClick={era.reload}>Try again</ActionButton>
                         </div>
                     ) : (
-                        <SkeletonRows rows={3} bar="h-5" label="Loading today's figures" delay={SKELETON_DELAY_MS} className="px-3.5 pb-3" />
+                        <SkeletonRows rows={3} bar="h-5" label="Loading affected records" delay={SKELETON_DELAY_MS} className="px-3.5 pb-3" />
                     )}
                 </div>
                 {words && <p role="alert" className="text-[12.5px] text-risk" data-testid="patch-day-refusal">{words}</p>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     {mayStart && (
                         <ActionButton icon={<i className="fa-solid fa-rotate" />} onClick={() => setActiveView('logistics-era')} disabled={busy} data-testid="patch-day-start">
-                            Start the era
+                            Start era
                         </ActionButton>
                     )}
                     <ActionButton variant="ghost" onClick={() => { void decline(open); }} loading={busy} data-testid="patch-day-decline">
-                        Not this patch
+                        Skip patch
                     </ActionButton>
-                    <span className="text-[12px] text-dim">Not this patch is remembered for {open.patchLabel}.</span>
+                    <span className="text-[12px] text-dim">Skipping applies to {open.patchLabel}.</span>
                 </div>
             </div>
         </section>

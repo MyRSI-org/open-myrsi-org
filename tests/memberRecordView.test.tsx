@@ -244,7 +244,7 @@ describe('the member record through the router', () => {
         h.permissions = new Set();
         window.history.replaceState({}, '', `/?view=member-record&member=${A}`);
         renderShell();
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.anything()));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.anything()));
         expect(screen.getByTestId('view')).toHaveTextContent('dashboard');
         expect(calls.some((u) => u.includes(`id=${A}`))).toBe(false);
     });
@@ -252,7 +252,7 @@ describe('the member record through the router', () => {
     it('a member the server does not return (missing, foreign, departed or a Client: one 404) reads as not on the roster', async () => {
         window.history.replaceState({}, '', `/?view=member-record&member=${GONE}`);
         renderShell();
-        expect(await screen.findByText("This member isn't on the roster.")).toBeInTheDocument();
+        expect(await screen.findByText("Member not on the roster.")).toBeInTheDocument();
         expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     });
 
@@ -308,7 +308,7 @@ describe('the member record through the router', () => {
         await waitFor(() => expect(recordName()).toBe('Ann Able'));
         fireEvent.click(screen.getByRole('tab', { name: 'Profile' }));
         const panel = screen.getByTestId('profile-unavailable');
-        expect(panel).toHaveTextContent("Couldn't read this section.");
+        expect(panel).toHaveTextContent("Couldn't load section");
         expect(screen.queryByTestId('profile-tab')).toBeNull();
         const reads = calls.filter((u) => u.includes(`id=${A}`)).length;
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -388,7 +388,7 @@ describe('The record\'s tab is in the address', () => {
         await waitFor(() => expect(recordName()).toBe('Bob Baker'));
         await waitFor(() => expect(selected()).toBe('Manage'));
         // The Manage tools are code of their own (recordCode.ts): the tab is drawn from the verdict, the tools when their code lands.
-        expect(await screen.findByRole('button', { name: 'Ban from this org' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Ban' })).toBeInTheDocument();
         expect(here()).toBe(`/?view=member-record&member=${B}&tab=manage`);
         cleanup();
         renderShell();
@@ -447,7 +447,7 @@ describe('Another member\'s record shows their service only', () => {
         await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
         expect(document.getElementById('record-money')).toBeNull();
         expect(document.getElementById('record-q-record')).toBeNull();
-        expect(screen.queryByText(/I've paid it|Q-Record|The org owes/)).toBeNull();
+        expect(screen.queryByText(/Mark paid|Q-Record|The org owes/)).toBeNull();
         expect(calls.filter((u) => /finance_|qm_/.test(u))).toEqual([]);
     });
 });

@@ -173,7 +173,7 @@ export default function Chamber(props: ChamberProps) {
                             <span><span className="font-mono font-semibold text-mute">{tally.abstain}</span> abstained</span>
                         </p>
                     )
-                    : <p className="mt-1.5 text-[13px] text-mute" data-chamber-tally="withheld">Counted when the vote closes.</p>}
+                    : <p className="mt-1.5 text-[13px] text-mute" data-chamber-tally="withheld">Counted at close.</p>}
             </figure>
         );
     }

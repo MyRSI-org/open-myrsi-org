@@ -171,7 +171,7 @@ describe('each page on its permission, while People Ops is on', () => {
         render(<Console page="people.recruiting" />);
         await screen.findByTestId('console-recruiting', undefined, { timeout: 20_000 });
         // A settings page sits at the reading width.
-        expect(document.querySelector('[data-console-page="people.recruiting"] [data-console-explainer]')?.parentElement?.className).toContain('max-w-[820px]');
+        expect(document.querySelector('[data-console-page="people.recruiting"]')?.innerHTML).toContain('max-w-[820px]');
         const current = document.querySelector('[aria-current="page"]') as HTMLElement;
         expect(current).toHaveTextContent('Recruiting');
         const row = current.closest('nav, ul, div') as HTMLElement;
@@ -233,7 +233,7 @@ describe('Recruiting (6a)', () => {
         fireEvent.click(within(table).getByRole('button', { name: 'Remove Read' }));
         const before = setupReads();
         await act(async () => { fireEvent.click(within(table).getByRole('button', { name: 'Save stages' })); });
-        expect(await within(table).findByText(/The stages changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await within(table).findByText(/The stages were changed by someone else and have been reloaded/)).toBeInTheDocument();
         expect(setupReads()).toBeGreaterThan(before);
         expect(table.querySelector('[data-stage="Read"]')).not.toBeNull();
         h.rpc.mockImplementation(async (action: string) => {
@@ -259,19 +259,19 @@ describe('Recruiting (6a)', () => {
         render(<Console page="people.recruiting" />);
         const block = await screen.findByTestId('recruiting-settings');
         fireEvent.click(within(block).getByRole('radio', { name: 'Required' }));
-        expect(within(block).getByTestId('sponsorship-sentence')).toHaveTextContent('No sponsor, no application.');
+        expect(within(block).getByTestId('sponsorship-sentence')).toHaveTextContent('The sponsor must accept before the application is sent. Stated on your Openings page.');
         await act(async () => { fireEvent.click(within(block).getByRole('button', { name: 'Save applying' })); });
         await waitFor(() => expect(rpcCalls('hr:update_settings')).toEqual([{ baseVersion: 4, sponsorshipMode: 'required' }]));
         h.rpc.mockImplementation(async (action: string) => {
             if (action === 'hr:update_settings') throw refusal('These settings changed while you were editing them. Reload to see them.', 'STALE_SETTINGS');
             return {};
         });
-        fireEvent.change(within(block).getByRole('textbox', { name: 'After a decline' }), { target: { value: '14' } });
+        fireEvent.change(within(block).getByRole('textbox', { name: 'Reapply cooldown' }), { target: { value: '14' } });
         const before = setupReads();
         await act(async () => { fireEvent.click(within(block).getByRole('button', { name: 'Save applying' })); });
-        expect(await within(block).findByText(/These settings changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await within(block).findByText(/These settings were changed by someone else and have been reloaded/)).toBeInTheDocument();
         expect(setupReads()).toBeGreaterThan(before);
-        expect(within(block).getByRole('textbox', { name: 'After a decline' })).toHaveValue('30');
+        expect(within(block).getByRole('textbox', { name: 'Reapply cooldown' })).toHaveValue('30');
     });
 });
 
@@ -281,7 +281,7 @@ describe('Onboarding and cases', () => {
         const list = await screen.findByTestId('onboarding-checklist', undefined, { timeout: 20_000 });
         const row = (label: string) => list.querySelector(`[data-item="${label}"]`) as HTMLElement;
         fireEvent.keyDown(row('Fly a training op'), { key: 'ArrowUp', altKey: true });
-        fireEvent.click(within(list).getByRole('button', { name: 'Add an item' }));
+        fireEvent.click(within(list).getByRole('button', { name: 'Add item' }));
         fireEvent.change(within(list).getByRole('textbox', { name: 'Item 3' }), { target: { value: 'Meet your sponsor' } });
         await act(async () => { fireEvent.click(within(list).getByRole('button', { name: 'Save checklist' })); });
         await waitFor(() => expect(rpcCalls('hr:set_checklist')).toEqual([{
@@ -298,7 +298,7 @@ describe('Onboarding and cases', () => {
         const cases = await screen.findByTestId('onboarding-cases', undefined, { timeout: 20_000 });
         // Each kind's picker says what it sets (never a bare "Opens at").
         for (const kind of ['Applications', 'Transfers', 'Vetting', 'Conduct', 'Ban appeals']) {
-            expect(within(cases).getByLabelText(kind), kind).toHaveAccessibleDescription('The tier a new case of this kind opens at.');
+            expect(within(cases).getByLabelText(kind), kind).toHaveAccessibleDescription('Default classification');
         }
         expect(within(cases).queryByText('Opens at')).toBeNull();
         // A self-filed kind never offers Sealed; conduct does.
@@ -308,7 +308,7 @@ describe('Onboarding and cases', () => {
         await waitFor(() => expect(rpcCalls('hr:update_settings')).toEqual([{ baseVersion: 4, defaultTiers: { conduct: 'sealed' } }]));
         fireEvent.change(within(cases).getByRole('textbox', { name: 'Response time' }), { target: { value: '10' } });
         await act(async () => { fireEvent.click(within(cases).getByRole('button', { name: 'Save cases' })); });
-        expect(await within(cases).findByText(/These settings changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await within(cases).findByText(/These settings were changed by someone else and have been reloaded/)).toBeInTheDocument();
     });
 
     it('the recusal scope, to someone who may lift a recusal: two kit choices, the org\'s shown chosen, and a change saves only the scope on the settings version', async () => {
@@ -336,7 +336,7 @@ describe('Onboarding and cases', () => {
         expect(within(block).queryAllByRole('radio')).toEqual([]);
         expect(within(block).queryByRole('button', { name: 'Save recusal' })).toBeNull();
         expect(within(block).getByTestId('onboarding-recusal-read')).toHaveTextContent('Whole chain. Every lead above a member, and everyone under them, stays out of their cases.');
-        expect(within(block).getByText(/Only someone who may lift a recusal can choose direct lead only\./)).toBeInTheDocument();
+        expect(within(block).getByText(/"Direct lead only" requires permission to lift recusals\./)).toBeInTheDocument();
         cleanup();
         setup = setupAnswer({ recusalScope: 'direct' });
         render(<Console page="people.onboarding" />);
@@ -360,7 +360,7 @@ describe('Onboarding and cases', () => {
         });
         fireEvent.click(within(third).getByRole('radio', { name: /Whole chain/ }));
         await act(async () => { fireEvent.click(within(third).getByRole('button', { name: 'Save recusal' })); });
-        expect(await within(screen.getByTestId('onboarding-recusal')).findByText(/These settings changed while you were editing them, so they were read again/)).toBeInTheDocument();
+        expect(await within(screen.getByTestId('onboarding-recusal')).findByText(/These settings were changed by someone else and have been reloaded/)).toBeInTheDocument();
         expect(within(screen.getByTestId('onboarding-recusal')).queryAllByRole('radio')).toEqual([]);
     });
 
@@ -396,12 +396,12 @@ describe('Interview protocols', () => {
         }]));
         cleanup();
         h.rpc.mockImplementation(async (action: string) => {
-            if (action === 'hr:delete_template') throw refusal('Interviews use this protocol, so it stays. Make a new one instead.', 'PROTOCOL_IN_USE');
+            if (action === 'hr:delete_template') throw refusal('Interviews use this protocol, so it can\'t be deleted.', 'PROTOCOL_IN_USE');
             return {};
         });
         render(<Console page="people.protocols" item="4" />);
         const again = await screen.findByTestId('protocol-editor', undefined, { timeout: 20_000 });
         await act(async () => { fireEvent.click(within(again).getByRole('button', { name: 'Delete protocol' })); });
-        expect(await within(again).findByRole('alert')).toHaveTextContent('Interviews use this protocol, so it stays. Make a new one instead.');
+        expect(await within(again).findByRole('alert')).toHaveTextContent('Interviews use this protocol, so it can\'t be deleted.');
     });
 });

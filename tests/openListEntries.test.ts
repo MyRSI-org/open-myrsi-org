@@ -45,34 +45,34 @@ it('saves only what the list offers, as its writer names it, and says which valu
     await saveEntry(1, 'ships', 7, { name: ' Cutlass Blue ', crew_min: 1, wiki_url: null });
     expect(w.did).toEqual([['ship', 7, { name: 'Cutlass Blue', crewMin: 1, wikiUrl: null }]]);
     w.did = [];
-    await expect(saveEntry(1, 'ships', 7, { organization_id: 'x' })).rejects.toThrow('cannot be changed here');
-    await expect(saveEntry(1, 'ships', 7, { name: '' })).rejects.toThrow('Name is needed.');
-    await expect(saveEntry(1, 'ships', 7, { crew_min: 'two' })).rejects.toThrow('Crew, least is not right');
-    for (const bad of ['javascript:alert(1)', 'data:text/html,x']) await expect(saveEntry(1, 'ships', 7, { wiki_url: bad }), bad).rejects.toThrow('Wiki page is not right');
+    await expect(saveEntry(1, 'ships', 7, { organization_id: 'x' })).rejects.toThrow("can't be changed here");
+    await expect(saveEntry(1, 'ships', 7, { name: '' })).rejects.toThrow('Name is required.');
+    await expect(saveEntry(1, 'ships', 7, { crew_min: 'two' })).rejects.toThrow('Min crew is not valid');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x']) await expect(saveEntry(1, 'ships', 7, { wiki_url: bad }), bad).rejects.toThrow('Wiki page is not valid');
     await expect(saveEntry(1, 'ships', 8, { name: 'X' })).rejects.toMatchObject({ httpStatus: 404 });
     expect(w.did).toEqual([]);
 });
 it("only the marketplace's categories can be new, and one never sits under itself", async () => {
-    await expect(saveEntry(1, 'ships', null, { name: 'X' })).rejects.toThrow('Nothing can be added');
+    await expect(saveEntry(1, 'ships', null, { name: 'X' })).rejects.toThrow("can't be added");
     w.rows = [{ id: 7, name: 'Ore', slug: 'ore', listing_kind: 'item', parent_id: null, active: true }];
     await saveEntry(1, 'market', null, { name: 'Gems', slug: 'gems', listing_kind: 'item', parent_id: '7' });
     expect(w.did).toEqual([['category', expect.objectContaining({ name: 'Gems', slug: 'gems', listingKind: 'item', parentId: 7, active: true })]]);
-    await expect(saveEntry(1, 'market', 7, { parent_id: '7' })).rejects.toThrow('under itself');
-    await expect(saveEntry(1, 'market', null, { name: 'Gems', slug: 'gems', listing_kind: 'anything' })).rejects.toThrow('For is not right');
+    await expect(saveEntry(1, 'market', 7, { parent_id: '7' })).rejects.toThrow('its own parent');
+    await expect(saveEntry(1, 'market', null, { name: 'Gems', slug: 'gems', listing_kind: 'anything' })).rejects.toThrow('Listing type is not valid');
 });
 it('joins two of a list that can be joined, and keeps the words of a refusal', async () => {
     await mergeEntries(1, 'items', 3, 4);
     expect(w.did).toEqual([['join items', 3, 4]]);
-    await expect(mergeEntries(1, 'places', 3, 4)).rejects.toThrow('cannot be joined');
+    await expect(mergeEntries(1, 'places', 3, 4)).rejects.toThrow("can't be merged");
     await expect(mergeEntries(1, 'items', 3, 3)).rejects.toThrow('Choose another');
     w.refuse = new Error('Cannot delete: 3 listings use it.');
-    await expect(deleteEntry(1, 'market', 3)).rejects.toMatchObject({ message: 'It is in use. 3 listings use it.', httpStatus: 409 });
+    await expect(deleteEntry(1, 'market', 3)).rejects.toMatchObject({ message: 'In use. 3 listings use it.', httpStatus: 409 });
     w.refuse = null;
     expect(await repairShips(1)).toEqual({ merged: 2, failed: 0 });
 });
 it('one that is in use is not deleted, and the refusal says where', async () => {
     w.used = ['Fleet', 'Operations'];
-    await expect(deleteEntry(1, 'ships', 7)).rejects.toMatchObject({ message: 'It is in use in Fleet and Operations. Join it to another entry instead.', httpStatus: 409 });
+    await expect(deleteEntry(1, 'ships', 7)).rejects.toMatchObject({ message: 'In use in Fleet and Operations. Merge it into another entry instead.', httpStatus: 409 });
     expect(w.did).toEqual([]);
     w.used = [];
     await deleteEntry(1, 'ships', 7);

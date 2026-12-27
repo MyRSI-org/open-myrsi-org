@@ -89,7 +89,7 @@ export default function BillOfMaterialsDialog({ blueprint, onClose }: { blueprin
             addToast('Bill of materials saved', null, '', { variant: 'success', description: blueprint.itemName });
             onClose();
         } catch (err) {
-            setRefusal(errWords(err) ?? 'The bill was not saved.');
+            setRefusal(errWords(err) ?? 'Bill of materials not saved.');
         } finally {
             sendingRef.current = false;
             setBusy(false);
@@ -110,26 +110,26 @@ export default function BillOfMaterialsDialog({ blueprint, onClose }: { blueprin
             footer={load.state === 'ready' ? (
                 <div className="flex w-full justify-end gap-2">
                     <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="sm" type="submit" loading={busy} disabled={!changed}>Save the bill</ActionButton>
+                    <ActionButton variant="primary" size="sm" type="submit" loading={busy} disabled={!changed}>Save</ActionButton>
                 </div>
             ) : undefined}
         >
-            {load.state === 'loading' && <SkeletonRows rows={3} bar="h-11 rounded-[8px]" label="Reading the bill" delay={SKELETON_DELAY_MS} />}
+            {load.state === 'loading' && <SkeletonRows rows={3} bar="h-11 rounded-[8px]" label="Loading bill of materials" delay={SKELETON_DELAY_MS} />}
             {load.state === 'failed' && (
                 <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="bill-unavailable">
                     <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                    <span className="text-[13px] text-mute">{"Couldn't read the bill."}</span>
+                    <span className="text-[13px] text-mute">{"Couldn't load the bill of materials"}</span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => setNonce((v) => v + 1)}>Try again</ActionButton>
                 </div>
             )}
             {load.state === 'ready' && (
                 <div className="flex flex-col gap-4">
-                    <p className="text-[13px] text-ink-2">What one build uses. Each craft is checked against the warehouse and armoury before it starts.</p>
+                    <p className="text-[13px] text-ink-2">Materials per build. Checked against warehouse and armoury stock before crafting.</p>
                     {refusal && <Banner tone="risk" variant="boxed" title="Not saved" role="alert">{refusal}</Banner>}
                     {tried && !checked.ok && <p role="alert" className="text-[12.5px] text-risk" data-testid="bill-problem">{checked.words}</p>}
 
                     {lines.length === 0 ? (
-                        <p className="rounded-[11px] border border-dashed border-line-strong px-3.5 py-3 text-[13px] text-mute" data-testid="bill-empty">No materials yet.</p>
+                        <p className="rounded-[11px] border border-dashed border-line-strong px-3.5 py-3 text-[13px] text-mute" data-testid="bill-empty">No materials</p>
                     ) : (
                         <ul className="flex flex-col divide-y divide-line-2 rounded-[11px] border border-line" data-testid="bill-lines">
                             {lines.map((l, i) => {
@@ -162,15 +162,15 @@ export default function BillOfMaterialsDialog({ blueprint, onClose }: { blueprin
 
                     {can.items || can.commodities ? (
                         lines.length >= BILL_LINES_MAX ? (
-                            <p className="text-[12px] text-mute">{`A bill has at most ${BILL_LINES_MAX} lines.`}</p>
+                            <p className="text-[12px] text-mute">{`${BILL_LINES_MAX} lines max.`}</p>
                         ) : (
                             <div className="flex flex-col gap-2">
                                 <label className="flex flex-col gap-1.5">
-                                    <span className="text-[12px] font-semibold text-ink-2">Add a material</span>
-                                    <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={can.items && can.commodities ? 'Search items and commodities' : can.items ? 'Search the armoury catalogue' : 'Search commodities'} data-testid="bill-search" />
+                                    <span className="text-[12px] font-semibold text-ink-2">Add material</span>
+                                    <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={can.items && can.commodities ? 'Search items and commodities' : can.items ? 'Search armoury catalogue' : 'Search commodities'} data-testid="bill-search" />
                                 </label>
                                 {shownHits?.failed && <p role="status" className="text-[12px] text-mute">{"Couldn't search the catalogue."}</p>}
-                                {shownHits && !shownHits.failed && shownHits.hits.length === 0 && <p className="text-[12px] text-mute">Nothing in the catalogue matches.</p>}
+                                {shownHits && !shownHits.failed && shownHits.hits.length === 0 && <p className="text-[12px] text-mute">No results</p>}
                                 {shownHits && shownHits.hits.length > 0 && (
                                     <ul className="flex flex-col rounded-[11px] border border-line" data-testid="bill-hits">
                                         {shownHits.hits.map((h) => {
@@ -178,7 +178,7 @@ export default function BillOfMaterialsDialog({ blueprint, onClose }: { blueprin
                                             return (
                                                 <li key={`${h.kind}:${h.id}`} className="border-b border-line-2 last:border-b-0">
                                                     {there ? (
-                                                        <p className="flex items-center gap-2 px-3.5 py-2 text-[13px] text-mute">{h.name}<span className="text-[11px]">On the bill</span></p>
+                                                        <p className="flex items-center gap-2 px-3.5 py-2 text-[13px] text-mute">{h.name}<span className="text-[11px]">Added</span></p>
                                                     ) : (
                                                         <button type="button" className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-[13px] text-ink hover:bg-ghost max-md:min-h-11 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" onClick={() => { edit(withHit(lines, h)); setQuery(''); }}>
                                                             <i className="fa-solid fa-plus text-[10px] text-accent" aria-hidden="true" />
@@ -194,7 +194,7 @@ export default function BillOfMaterialsDialog({ blueprint, onClose }: { blueprin
                             </div>
                         )
                     ) : (
-                        <p className="text-[12px] text-mute" data-testid="bill-no-catalogue">A material is added from the armoury or warehouse catalogue, which your role does not read here.</p>
+                        <p className="text-[12px] text-mute" data-testid="bill-no-catalogue">Adding materials requires armoury or warehouse access.</p>
                     )}
                 </div>
             )}

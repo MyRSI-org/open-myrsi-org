@@ -58,9 +58,9 @@ export default function WhatHappened({ operation, abilities }: { operation: Hydr
             if (typeof result?.summary === 'string' && result.summary.trim()) bring(result.summary.trim().slice(0, OPERATION_TEXT_LIMITS.debrief));
         } catch (err) {
             const words = refusalWords(err);
-            addToast("Couldn't draft it", null, '', {
+            addToast('Draft failed', null, '', {
                 variant: 'error',
-                description: /AAR_COOLDOWN_ACTIVE/.test(words) ? 'A draft can be made once every three hours.' : words,
+                description: /AAR_COOLDOWN_ACTIVE/.test(words) ? 'Limited to one draft every 3 hours.' : words,
             });
         } finally {
             setDrafting(false);
@@ -69,7 +69,7 @@ export default function WhatHappened({ operation, abilities }: { operation: Hydr
 
     return (
         <DebriefPanel
-            title="What happened · written from the log"
+            title="Summary · from the log"
             tone="accent"
             data-testid="debrief-what-happened"
             aside={canEdit && !editing ? (
@@ -77,7 +77,7 @@ export default function WhatHappened({ operation, abilities }: { operation: Hydr
                 <button
                     type="button"
                     onClick={() => setEditing(true)}
-                    aria-label="Edit what happened"
+                    aria-label="Edit summary"
                     className="-my-2 rounded-md px-1.5 py-2 font-mono text-[9.5px] uppercase tracking-[0.1em] text-faint hover:text-ink motion-safe:transition-colors duration-150 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line"
                 >
                     Edit
@@ -87,7 +87,7 @@ export default function WhatHappened({ operation, abilities }: { operation: Hydr
             {editing ? (
                 <OrderTextEditor
                     record={`${operation.id}:aar`}
-                    label="What happened"
+                    label="Summary"
                     value={text}
                     maxLength={OPERATION_TEXT_LIMITS.debrief}
                     links

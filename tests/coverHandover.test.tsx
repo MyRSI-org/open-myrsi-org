@@ -122,8 +122,8 @@ describe('From and To, from the slots that join the watch on the cover', () => {
     it('a joining slot nobody holds reads "To Nobody yet", in the risk tone', async () => {
         await mount(board(myWatch({ holder: { id: 7 } }, { holder: null })));
         openPanel();
-        expect(screen.getByTestId('duty-watch-to')).toHaveTextContent(/^To\s*Nobody yet$/);
-        expect(within(screen.getByTestId('duty-watch-to')).getByText('Nobody yet')).toHaveClass('text-risk');
+        expect(screen.getByTestId('duty-watch-to')).toHaveTextContent(/^To\s*None$/);
+        expect(within(screen.getByTestId('duty-watch-to')).getByText('None')).toHaveClass('text-risk');
         expect(screen.getByTestId('duty-watch-from')).toHaveTextContent('K. Osei');
     });
 
@@ -134,7 +134,7 @@ describe('From and To, from the slots that join the watch on the cover', () => {
         expect(screen.getByTestId('duty-watch-to')).toHaveTextContent(/^Tos*A former member$/);
         await land(board(myWatch(null, null)));
         expect(handover()).toBeNull();
-        expect(screen.getByTestId('duty-watch')).toHaveTextContent('Your watch 19:00 to 23:00');
+        expect(screen.getByTestId('duty-watch')).toHaveTextContent('My watch 19:00 to 23:00');
         // A board that no longer carries it (dropped, or the mode lowered) clears it: the plain control returns.
         await land(board(null));
         expect(screen.queryByTestId('duty-watch')).toBeNull();
@@ -151,7 +151,7 @@ describe('the line stays current with the cover', () => {
         expect(refreshDuty).toHaveBeenCalledTimes(1);
         // R. Vance dropped the next slot: the board read again carries it as a gap.
         await land(board(myWatch({ holder: { id: 7 } }, { holder: null })));
-        expect(screen.getByTestId('duty-watch-to')).toHaveTextContent(/To\s*Nobody yet/);
+        expect(screen.getByTestId('duty-watch-to')).toHaveTextContent(/To\s*None/);
     });
 
     it('a viewer the board gave no watch line (or below Watches) does not re-read the board on a cover signal', async () => {

@@ -51,7 +51,7 @@ const page = (rows: unknown[], next: string | null = null, counts: Record<string
 });
 const rows = () => screen.queryAllByTestId('course-row-title').map((t) => t.textContent);
 const quick = () => within(screen.getByRole('group', { name: 'Stage' }));
-const settle = () => waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the courses' })).toBeNull());
+const settle = () => waitFor(() => expect(screen.queryByRole('status', { name: 'Loading courses' })).toBeNull());
 const mount = (creating = false, onCreatingDone = () => undefined) => render(<CoursesPage creating={creating} onCreatingDone={onCreatingDone} />);
 
 beforeEach(() => {
@@ -93,10 +93,10 @@ describe('Courses: the partition, the rows, the Pager', () => {
         // The partition is counted under the search and Access, never the stage, so it holds across stages.
         expect(quick().getByRole('button', { name: /^Draft/ }).textContent).toContain('2');
         expect(screen.getByRole('navigation', { name: 'Course pages' })).toHaveTextContent('4 courses');
-        await act(async () => { screen.getByRole('radio', { name: 'Newest change' }).click(); });
+        await act(async () => { screen.getByRole('radio', { name: 'Last updated' }).click(); });
         await settle();
         expect(h.reads.at(-1)).toBe('academy_courses&limit=25&stage=archived&sort=updated');
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the courses by title' }), { target: { value: 'medic' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search courses by title' }), { target: { value: 'medic' } });
         await waitFor(() => expect(h.reads.at(-1)).toBe('academy_courses&limit=25&q=medic&stage=archived&sort=updated'));
     });
 
@@ -107,7 +107,7 @@ describe('Courses: the partition, the rows, the Pager', () => {
         const stages = screen.getAllByTestId('course-row-stage').map((s) => s.textContent);
         expect(stages).toEqual(['In review', 'Running', 'Archived', 'Draft']);
         const next = screen.getAllByTestId('course-row-next').map((s) => s.textContent);
-        expect(next).toEqual(['With a Learning Manager', 'People in flight', 'Out of the catalogue', 'Finish it and submit it']);
+        expect(next).toEqual(['Awaiting review', 'Learners enrolled', 'Archived', 'Submit for review']);
         const open = async (title: string) => { await act(async () => { fireEvent.click(screen.getByText(title)); }); };
         await open('Medic I');
         expect(h.openAcademy).toHaveBeenLastCalledWith(null, { record: { kind: 'course', id: uuid(1), phase: 'build' } });
@@ -121,7 +121,7 @@ describe('Courses: the partition, the rows, the Pager', () => {
         h.perms = new Set(['academy:view', 'academy:manage']);
         mount();
         await settle();
-        expect(screen.getAllByTestId('course-row-next')[0]).toHaveTextContent('Read it and decide');
+        expect(screen.getAllByTestId('course-row-next')[0]).toHaveTextContent('Review');
     });
 
     it('Older reads the next page by the server\'s cursor', async () => {
@@ -140,7 +140,7 @@ describe('Courses: honest results', () => {
         h.answer = () => Object.assign(new Error('down'), { status: 500 });
         mount();
         await waitFor(() => expect(screen.getByTestId('courses-unavailable')).toBeInTheDocument());
-        expect(screen.getByTestId('courses-unavailable')).toHaveTextContent("Couldn't read the courses.");
+        expect(screen.getByTestId('courses-unavailable')).toHaveTextContent("Couldn't load courses");
         expect(screen.queryByTestId('courses-empty')).toBeNull();
         expect(quick().getByRole('button', { name: /^Draft/ }).textContent).not.toMatch(/\d/);
     });
@@ -154,9 +154,9 @@ describe('Courses: honest results', () => {
     it('none only on a read that succeeded: "No courses yet", or "No courses match" while narrowed', async () => {
         h.answer = () => page([], null, { draft: 0, review: 0, published: 0, running: 0, archived: 0 });
         mount();
-        await waitFor(() => expect(screen.getByTestId('courses-empty')).toHaveTextContent('No courses yet.'));
+        await waitFor(() => expect(screen.getByTestId('courses-empty')).toHaveTextContent('No courses'));
         await act(async () => { quick().getByRole('button', { name: /^Draft/ }).click(); });
-        await waitFor(() => expect(screen.getByTestId('courses-empty')).toHaveTextContent('No courses match.'));
+        await waitFor(() => expect(screen.getByTestId('courses-empty')).toHaveTextContent('No results'));
     });
 });
 
@@ -168,19 +168,19 @@ describe('New course', () => {
         await settle();
         const form = within(screen.getByTestId('new-course'));
         expect(form.getAllByRole('radio').map((r) => r.closest('label')?.textContent ?? '')).toEqual([
-            expect.stringContaining('Together, on a date'), expect.stringContaining('Alone, any time'), expect.stringContaining('Just an assessment'),
+            expect.stringContaining('Cohort'), expect.stringContaining('Self-paced'), expect.stringContaining('Assessment only'),
         ]);
         // Nothing chosen: the form's own required fields stop it; nothing is sent.
         await act(async () => { screen.getByTestId('new-course-create').click(); });
         expect(h.rpc).not.toHaveBeenCalled();
         // Sweep: nothing chosen is said in words at the choice, never left to the browser alone.
-        expect(screen.getByTestId('new-course-delivery-problem')).toHaveTextContent('Choose how people take it.');
+        expect(screen.getByTestId('new-course-delivery-problem')).toHaveTextContent('Select a format.');
         // A name of spaces is no name.
         fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: '   ' } });
-        await act(async () => { form.getByRole('radio', { name: /Just an assessment/ }).click(); });
+        await act(async () => { form.getByRole('radio', { name: /Assessment only/ }).click(); });
         await act(async () => { screen.getByTestId('new-course-create').click(); });
         expect(h.rpc).not.toHaveBeenCalled();
-        expect(screen.getByText('Give the course a name.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a name.')).toBeInTheDocument();
         expect(screen.queryByTestId('new-course-delivery-problem')).toBeNull();
         fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: '  Check Ride  ' } });
         await act(async () => { screen.getByTestId('new-course-create').click(); });
@@ -196,7 +196,7 @@ describe('New course', () => {
         await settle();
         const form = within(screen.getByTestId('new-course'));
         fireEvent.change(form.getByRole('textbox', { name: /Name/ }), { target: { value: 'Medic II' } });
-        await act(async () => { form.getByRole('radio', { name: /Together, on a date/ }).click(); });
+        await act(async () => { form.getByRole('radio', { name: /Cohort/ }).click(); });
         await act(async () => { screen.getByTestId('new-course-create').click(); });
         // The dialog's own refusal line says it while the form stays open; no error toast.
         expect(await screen.findByText('Course title is required.')).toBeInTheDocument();

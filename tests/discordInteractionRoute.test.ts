@@ -767,7 +767,7 @@ describe('deferred at once, finished through the webhook', () => {
     });
 });
 
-describe('the work after the answer can never take the server down', () => {
+describe('contributors after the answer can never take the server down', () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
     beforeAll(() => { process.on('unhandledRejection', onUnhandled); });

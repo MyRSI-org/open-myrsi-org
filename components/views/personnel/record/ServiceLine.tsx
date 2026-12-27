@@ -208,7 +208,7 @@ export default function ServiceLine({ record, now, timeZone, onOpen }: ServiceLi
                         ))}
                         <span aria-hidden="true" className="absolute top-[55px] -left-1 size-2 rounded-full border-[1.5px] border-ink-2 bg-chrome" />
                         <span aria-hidden="true" className="absolute top-[53px] -right-1.5 size-3 rounded-full bg-accent shadow-[0_0_0_4px_var(--color-accent-soft)]" />
-                        <ol ref={marksRef} className="contents" aria-label="On the line" onKeyDown={walkMarks}>
+                        <ol ref={marksRef} className="contents" aria-label="Events" onKeyDown={walkMarks}>
                             {model.marks.map((m, i) => <Mark key={m.key} mark={m} tabIndex={i === tabStop ? 0 : -1} onFocused={() => setFocusedAt(i)} />)}
                         </ol>
                         {/* The axis: Joined on a narrow file (the phone board), the month and year on a wide one; a year label only where it clears its neighbours. */}

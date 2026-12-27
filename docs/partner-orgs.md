@@ -1,8 +1,10 @@
 # Linking with another org
 
+This page is about an org on a server of its own. For one on myrsi.org see [Alliances](./myrsi-org.md#alliances).
+
 Two orgs that each run their own server can link them. You then see each other's card, and share only what you both switch on. Nothing is shared before that.
 
-**Contents:** [What each side needs](#what-each-side-needs) · [Pairing](#pairing) · [What you share](#what-you-share) · [When an address changes](#when-an-address-changes) · [Ending it](#ending-it) · [Taking something back](#taking-something-back)
+**Contents:** [What each side needs](#what-each-side-needs) · [Pairing](#pairing) · [Sharing](#sharing) · [When an address changes](#when-an-address-changes) · [Ending it](#ending-it) · [Taking something back](#taking-something-back)
 
 ---
 
@@ -17,8 +19,8 @@ Two orgs that each run their own server can link them. You then see each other's
 
 Agree on a time, because the codes last 15 minutes. Both sides do steps 1 to 3:
 
-1. Open **Alliances, Partners** and press **Pair with an org**.
-2. Press **Make a code** and send the code to the other side in private. It works once. Do not post it in a channel.
+1. Open **Alliances, Partners** and press **Add a partner**, then **Their own server**.
+2. Press **Generate code** and send the code to the other side in private. It works once. Do not post it in a channel.
 3. Enter **Their address** and **Their code**, and press **Add partner**.
 4. When both sides have added each other, **one** of you opens the partner's page and presses **Connect**. If both press it, that works too.
 
@@ -28,9 +30,9 @@ If a code runs out before that, press **New codes** on the partner's page and bo
 
 On a partner's 15.x server the same thing is in the Admin panel under alliances: **Generate Pairing Code**, then their address and code, then **Connect**.
 
-## What you share
+## Sharing
 
-On the partner's page, under **What we share**, switch on what they may see: intelligence reports, advisories, bulletins marked for allies, joint operations, the roster and the fleet summary. **We send up to** and **We take in up to** set the highest clearance level that goes out and comes in.
+On the partner's page, under **Sharing**, switch on what they may see: intelligence reports, advisories, bulletins marked for allies, joint operations, the roster and the fleet summary. **Classification limit** sets the highest level that goes out, and **Accept up to** the highest that comes in.
 
 Good to know:
 

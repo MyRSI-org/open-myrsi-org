@@ -20,7 +20,7 @@ function BulletinTile({ b, now, levels }: { b: IntelBulletinRow; now: number; le
     const start = b.lastRenewedAt ?? b.createdAt;
     const left = timeLeftWords(b.expiresAt, now);
     const marking = markingOf(b.level, b.markers, levels);
-    const byline = b.fromAlly ? `Via ${b.fromAlly.orgName ?? 'an ally'}` : b.author ? `Raised by ${b.author.name}` : 'Raised by a partner feed';
+    const byline = b.fromAlly ? `Via ${b.fromAlly.orgName ?? 'an ally'}` : b.author ? `By ${b.author.name}` : 'Partner feed';
     return (
         <article data-bulletin={b.id} data-severity={b.severity} className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-line bg-panel px-3.5 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -35,11 +35,11 @@ function BulletinTile({ b, now, levels }: { b: IntelBulletinRow; now: number; le
                     segments={[{ key: 'live', label: 'Live', endsAt: b.expiresAt, tone: sev.tone }]}
                     now={now}
                     live
-                    label={left ? `Goes dark in ${left}` : 'Went dark'}
+                    label={left ? `Ends in ${left}` : 'Ended'}
                     remaining={left ? `${left} left` : undefined}
                 />
             ) : (
-                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-warn">No end set</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-warn">No expiry</p>
             )}
             <p className="mt-auto truncate font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">{byline}</p>
         </article>
@@ -74,10 +74,10 @@ export default function BulletinStrip({ layout, levels, onAll, shown = 3 }: Bull
                     <ActionButton variant="link" size="sm" onClick={onAll}>All bulletins</ActionButton>
                 )}
             </div>
-            {state.status === 'loading' && <IntelSkeleton rows={1} label="Loading the live bulletins" />}
+            {state.status === 'loading' && <IntelSkeleton rows={1} label="Loading live bulletins" />}
             {state.status === 'error' && <IntelUnavailable what="the live bulletins" onRetry={read.retry} />}
             {state.status === 'ready' && rows.length === 0 && (
-                <p className="text-[12.5px] text-mute" data-testid="bulletins-none">No bulletin is live.</p>
+                <p className="text-[12.5px] text-mute" data-testid="bulletins-none">No live bulletins</p>
             )}
             {rows.length > 0 && state.status !== 'loading' && (
                 <div className={cx('sf-stagger', layout === 'strip' ? 'grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3' : 'flex flex-col gap-2.5')}>

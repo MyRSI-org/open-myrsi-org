@@ -104,7 +104,7 @@ const ExternalToolModal: React.FC<ExternalToolModalProps> = ({ isOpen, onClose, 
             }
             onClose();
         } catch (err) {
-            setRefusal(refusalText(err, 'This link was not saved. Try again.'));
+            setRefusal(refusalText(err, 'Link not saved. Try again.'));
             setIsLoading(false);
         }
     };
@@ -139,7 +139,7 @@ const ExternalToolModal: React.FC<ExternalToolModalProps> = ({ isOpen, onClose, 
                 <Field label="Title" required>
                     <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Coriolis Ship Builder" autoComplete="off" />
                 </Field>
-                <Field label="Category" hint="Links in a category are grouped together. Leave blank to file under General.">
+                <Field label="Category" hint="Blank: General.">
                     <TextInput
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
@@ -171,7 +171,7 @@ const ExternalToolModal: React.FC<ExternalToolModalProps> = ({ isOpen, onClose, 
                 </Field>
                 <ChoiceCard
                     name="tool-audience"
-                    legend="Who sees it"
+                    legend="Audience"
                     legendStyle="label"
                     density="row"
                     options={WHO_SEES_IT}
@@ -183,8 +183,8 @@ const ExternalToolModal: React.FC<ExternalToolModalProps> = ({ isOpen, onClose, 
                 />
                 {!everyone && (
                     <Field
-                        label="The permission"
-                        error={choices === 'failed' ? 'The permissions could not be read. Close this and try again to choose another.' : undefined}
+                        label="Permission"
+                        error={choices === 'failed' ? "Couldn't load permissions. Reopen to select another." : undefined}
                     >
                         <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
                             {/* The value on the link until the catalogue answers, or if it could not. */}

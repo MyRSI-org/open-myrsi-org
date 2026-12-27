@@ -25,7 +25,7 @@ export default function MotionEditor({ onClose, onSaved }: { onClose: () => void
     const [busy, setBusy] = useState(false);
 
     const submit = async () => {
-        if (!title.trim()) { setError('Say what the motion is.'); return; }
+        if (!title.trim()) { setError('Enter a motion.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -40,7 +40,7 @@ export default function MotionEditor({ onClose, onSaved }: { onClose: () => void
             }) as { id?: unknown } | null;
             onSaved(typeof created?.id === 'number' ? created.id : null);
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'The motion was not raised. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Motion not raised. Try again.');
         } finally {
             setBusy(false);
         }
@@ -51,36 +51,36 @@ export default function MotionEditor({ onClose, onSaved }: { onClose: () => void
             open
             size="wide"
             onClose={() => { if (!busy) onClose(); }}
-            title="Raise a motion"
+            title="Raise motion"
             dirty={title !== '' || described || secret || restricted.length > 0}
             confirmDiscard={discardQuestion}
-            consequence="One decision, voted on in hours. Nobody votes until the vote is opened."
+            consequence="Voting starts when you open the vote."
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={busy} data-testid="motion-editor-save">Raise it</ActionButton>
+                    <ActionButton type="submit" loading={busy} data-testid="motion-editor-save">Raise motion</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-4" data-testid="motion-editor">
                 {error && <p role="alert" className="rounded-lg border border-risk/35 bg-risk/8 px-3 py-2 text-[13px] text-ink">{error}</p>}
-                <Field label="The motion" required hint='Put it as a decision: "That the Assembly approves…"'>
+                <Field label="Motion" required hint='Put it as a decision: "That the Assembly approves…"'>
                     <TextInput value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
                 </Field>
-                <Field label="What it is about (optional)" control={false}>
+                <Field label="Details (optional)" control={false}>
                     <div className="rounded-lg border border-line bg-well">
                         <WikiEditor profile="wiki" content={empty} editable onChange={(json) => { descriptionRef.current = json; setDescribed(JSON.stringify(json ?? {}).includes('"text":')); }} />
                     </div>
                 </Field>
                 <div className="flex flex-col gap-1.5">
-                    <Switch label="Secret ballot" hint="The result stays hidden until the vote closes." checked={secret} onChange={setSecret} disabled={busy} />
+                    <Switch label="Secret ballot" hint="Results are hidden until voting closes." checked={secret} onChange={setSecret} disabled={busy} />
                     {secret && <p className="pl-1 text-[12px] text-mute" data-testid="motion-secrecy">{SECRECY_LINE}</p>}
                 </div>
                 {governmentPositions.length > 0 && (
                     <CheckCards
                         name="motion-offices"
-                        legend="Who may vote (optional)"
+                        legend="Eligible offices (optional)"
                         legendStyle="label"
                         options={governmentPositions.map((p) => ({ value: String(p.id), title: p.name }))}
                         value={restricted}
@@ -88,7 +88,7 @@ export default function MotionEditor({ onClose, onSaved }: { onClose: () => void
                         columns={3}
                     />
                 )}
-                <p className="-mt-2 text-[12px] text-mute">{restricted.length === 0 ? 'No office chosen: every member who takes part may vote.' : 'Only members seated in the chosen offices may vote.'}</p>
+                <p className="-mt-2 text-[12px] text-mute">{restricted.length === 0 ? 'None selected: all members with Government participation can vote.' : 'Only holders of the selected offices can vote.'}</p>
             </div>
         </Modal>
     );

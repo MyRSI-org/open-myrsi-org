@@ -11,7 +11,7 @@ import { overBy, oversize, sizeLimitWords } from './berthModel';
 /**
  * The catalogue site it is at (searched, MyRSI's list; or none), its name, the largest size it takes, how many it holds, and whether it is long-term
  * storage. A capacity under what the berth holds now, or a size under the largest hull it holds, is said in warn and saved (it warns, never blocks).
- * Delete says first how many hulls will read Somewhere else; the server refuses when that number moved (409, its words).
+ * Delete says first how many hulls will read Unassigned; the server refuses when that number moved (409, its words).
  */
 export interface BerthFormValue { platformLocationId: number | null; name: string; maxSize: HullSize; capacity: number; storageOnly: boolean }
 
@@ -54,7 +54,7 @@ export default function BerthDialog({ berth, busy, onClose, onSave, onDelete }: 
                 <Field label="Site" control={false}>
                     {picking ? (
                         <div className="flex flex-col gap-2">
-                            <CatalogueSearch label="Find the site" autoFocus={!berth} onPick={(loc) => { setSite({ id: loc.id, name: loc.name, path: loc.path }); setPicking(false); }} />
+                            <CatalogueSearch label="Search sites" autoFocus={!berth} onPick={(loc) => { setSite({ id: loc.id, name: loc.name, path: loc.path }); setPicking(false); }} />
                             <div className="flex gap-3">
                                 {site && <ActionButton type="button" variant="link" size="sm" onClick={() => setPicking(false)}>Keep {site.name}</ActionButton>}
                                 <ActionButton type="button" variant="link" size="sm" onClick={() => { setSite(null); setPicking(false); }} data-testid="berth-no-site">No site</ActionButton>
@@ -67,7 +67,7 @@ export default function BerthDialog({ berth, busy, onClose, onSave, onDelete }: 
                                 <span className="block truncate text-[13.5px] font-semibold text-ink">{site ? site.name : 'No site'}</span>
                                 {site?.path && <span className="block truncate font-mono text-[10.5px] text-dim">{pathStops(site.path).join(' · ')}</span>}
                             </span>
-                            <ActionButton type="button" variant="link" size="sm" className="max-md:min-h-11" onClick={() => setPicking(true)}>{site ? 'Change' : 'Pick a site'}</ActionButton>
+                            <ActionButton type="button" variant="link" size="sm" className="max-md:min-h-11" onClick={() => setPicking(true)}>{site ? 'Change' : 'Select a site'}</ActionButton>
                         </div>
                     )}
                 </Field>
@@ -75,25 +75,25 @@ export default function BerthDialog({ berth, busy, onClose, onSave, onDelete }: 
                     <TextInput value={name} maxLength={BERTH_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="Hangar A" data-testid="berth-name" />
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Largest size it takes" hint={sizeLimitWords(maxSize)}>
+                    <Field label="Max size" hint={sizeLimitWords(maxSize)}>
                         <Select value={maxSize} onChange={(e) => setMaxSize(e.target.value as HullSize)} data-testid="berth-size">
                             {HULL_SIZES.map((s) => <option key={s} value={s}>{SIZE_WORDS[s]}</option>)}
                         </Select>
                     </Field>
-                    <Field label="Holds" hint={capOk ? undefined : `${BERTH_CAPACITY_MIN} to ${BERTH_CAPACITY_MAX} hulls`}>
+                    <Field label="Capacity" hint={capOk ? undefined : `${BERTH_CAPACITY_MIN} to ${BERTH_CAPACITY_MAX} hulls`}>
                         <TextInput type="number" inputMode="numeric" min={BERTH_CAPACITY_MIN} max={BERTH_CAPACITY_MAX} value={capacity} onChange={(e) => setCapacity(e.target.value)} data-testid="berth-capacity" />
                     </Field>
                 </div>
                 {over > 0 && berth && (
                     <p role="status" className="flex items-start gap-2 rounded-lg border-l-2 border-warn bg-warn/10 px-3 py-2.5 text-[12.5px] leading-[1.5] text-ink" data-testid="berth-over">
                         <i className="fa-solid fa-triangle-exclamation mt-0.5 text-[11px] text-warn" aria-hidden="true" />
-                        {berth.name} holds {berth.occupants} now, {over} over this.
+                        Currently holds {berth.occupants}, {over} over capacity.
                     </p>
                 )}
                 {big && berth && (
                     <p role="status" className="flex items-start gap-2 rounded-lg border-l-2 border-warn bg-warn/10 px-3 py-2.5 text-[12.5px] leading-[1.5] text-ink" data-testid="berth-oversize">
                         <i className="fa-solid fa-triangle-exclamation mt-0.5 text-[11px] text-warn" aria-hidden="true" />
-                        {berth.name} holds a {SIZE_WORDS[big].toLowerCase()} hull now.
+                        Currently holds a {SIZE_WORDS[big].toLowerCase()} hull.
                     </p>
                 )}
                 <Switch label="Long-term storage" checked={storageOnly} onChange={setStorageOnly} />

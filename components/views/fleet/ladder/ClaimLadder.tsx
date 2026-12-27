@@ -15,11 +15,11 @@ const NO: Cell = { no: true };
 const w = (words: string): Cell => ({ words });
 
 const LADDER_ROWS: ReadonlyArray<{ key: string; label: string; cells: Readonly<Record<ClaimLevel, Cell>> }> = [
-    { key: 'counted', label: 'Counted in fleet strength', cells: { private: w('Yes, never named'), visible: YES, pledged: YES, loanable: YES } },
-    { key: 'readiness', label: 'Appears in readiness', cells: { private: NO, visible: w('Listed, never assigned'), pledged: w('With you as required crew'), loanable: w('Crewed by anyone') } },
-    { key: 'book', label: 'An officer can book it', cells: { private: NO, visible: w('Only by asking you to pledge'), pledged: w('With your yes, each time'), loanable: w('With your yes, each time') } },
-    { key: 'without', label: 'Flies without you aboard', cells: { private: NO, visible: NO, pledged: NO, loanable: w('Under a loan record') } },
-    { key: 'sees', label: 'What the org sees', cells: { private: w('A count only'), visible: w('Everything but your loadout notes'), pledged: w('Everything but your loadout notes'), loanable: w('Everything') } },
+    { key: 'counted', label: 'Counted in totals', cells: { private: w('Yes, unnamed'), visible: YES, pledged: YES, loanable: YES } },
+    { key: 'readiness', label: 'In readiness', cells: { private: NO, visible: w('Listed only'), pledged: w('With you aboard'), loanable: w('With any crew') } },
+    { key: 'book', label: 'Bookable', cells: { private: NO, visible: w('Once pledged'), pledged: w('With your approval'), loanable: w('With your approval') } },
+    { key: 'without', label: 'Flown without you', cells: { private: NO, visible: NO, pledged: NO, loanable: w('On loan') } },
+    { key: 'sees', label: 'Shared details', cells: { private: w('Count only'), visible: w('All but loadout notes'), pledged: w('All but loadout notes'), loanable: w('All') } },
 ];
 
 function CellView({ cell }: { cell: Cell }) {
@@ -33,7 +33,7 @@ export function LadderTable({ current }: { current?: ClaimLevel | null }) {
         <div data-testid="claim-ladder">
             <div className="hidden sm:block overflow-hidden rounded-xl border border-line">
                 <table className="w-full table-fixed border-collapse text-[12.5px]">
-                    <caption className="sr-only">What each claim level lets the org do</caption>
+                    <caption className="sr-only">Visibility levels compared</caption>
                     <colgroup><col className="w-[22%]" />{CLAIM_LEVELS.map((l) => <col key={l} />)}</colgroup>
                     <thead>
                         <tr>
@@ -82,10 +82,7 @@ export function LadderTable({ current }: { current?: ClaimLevel | null }) {
                 ))}
             </ul>
             <div className="mt-4">
-                <div className="rounded-lg border-l-2 border-accent bg-accent-soft px-4 py-3">
-                    <p className="text-[13px] font-semibold text-ink">The org can never change your level</p>
-                    <p className="mt-1 text-[12.5px] leading-[1.5] text-ink-2">An officer can ask you to pledge a hull. The ask arrives as a notification, and saying no tells nobody.</p>
-                </div>
+                <p className="rounded-lg border-l-2 border-accent bg-accent-soft px-4 py-3 text-[12.5px] leading-[1.5] text-ink-2">Set by the owner only. Officers can request a pledge.</p>
             </div>
         </div>
     );
@@ -93,7 +90,7 @@ export function LadderTable({ current }: { current?: ClaimLevel | null }) {
 
 export default function ClaimLadder({ open, onClose, current = null }: { open: boolean; onClose: () => void; current?: ClaimLevel | null }) {
     return (
-        <Modal open={open} onClose={onClose} title="Claim level" eyebrow="Set per hull by its owner" size="page">
+        <Modal open={open} onClose={onClose} title="Visibility levels" size="page">
             <LadderTable current={current} />
         </Modal>
     );

@@ -29,7 +29,7 @@ export interface CatalogueListsState {
 }
 
 const uexKeyIsHere = async (): Promise<boolean> => (await uexKey()) !== null;
-export const NEEDS_UEX_KEY = "This list comes from UEX. Someone with the Admin role adds the free UEX key below.";
+export const NEEDS_UEX_KEY = 'Requires a free UEX key, added below by an Admin.';
 
 let running: CatalogueListId | null = null;
 let busy = false;
@@ -79,10 +79,10 @@ const FETCH: Readonly<Record<CatalogueListId, () => Promise<Fetched>>> = {
 
 /** What went wrong, in our words: a status is all another service's answer may add. */
 function failureWords(id: CatalogueListId, e: unknown): string {
-    const from = id === 'ships' ? 'The Star Citizen Wiki' : 'UEX';
+    const from = id === 'ships' ? 'the Star Citizen Wiki' : 'UEX';
     const status = /\b(?:returned|error:) (\d{3})\b/.exec(e instanceof Error ? e.message : '')?.[1];
     if (id !== 'ships' && status === '401') return 'UEX does not accept the saved key.';
-    return `${from} did not give the list${status ? ` (it answered ${status})` : ''}. What was there is unchanged. Try again later.`;
+    return `Update from ${from} failed${status ? ` (${status})` : ''}. Existing data is unchanged. Try again later.`;
 }
 
 async function fetchOne(id: CatalogueListId): Promise<void> {
@@ -90,8 +90,8 @@ async function fetchOne(id: CatalogueListId): Promise<void> {
     if (id !== 'ships' && !(await uexKeyIsHere())) { say(false, NEEDS_UEX_KEY); return; }
     try {
         const { got, missed } = await FETCH[id]();
-        if (got === 0) say(false, 'It came back empty. What was there is unchanged. Try again later.');
-        else say(missed === 0, missed === 0 ? `${got} fetched.` : `${got} fetched. Some did not come through. Fetch them again.`);
+        if (got === 0) say(false, 'No data received. Existing data is unchanged. Try again later.');
+        else say(missed === 0, missed === 0 ? `${got} updated.` : `${got} updated. Some failed. Update again.`);
         log.info('a list was fetched', { list: id, got, missed });
     } catch (e) {
         say(false, failureWords(id, e));

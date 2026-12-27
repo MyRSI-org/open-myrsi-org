@@ -120,9 +120,9 @@ describe('a bill\'s record (1i)', () => {
         const division = await screen.findByTestId('bill-division');
         const cells = [...division.querySelectorAll('[data-cell]')].map((c) => c.getAttribute('data-cell'));
         expect(cells).toEqual(['for', 'not_voted', 'vacant']);
-        expect(within(division).getByText('Nobody in the seat')).toBeInTheDocument();
+        expect(within(division).getByText('No holder')).toBeInTheDocument();
         expect(within(screen.getByTestId('bill-former-seats')).getByText('Gone Member')).toBeInTheDocument();
-        expect(within(division).getByText('By seat, in public')).toBeInTheDocument();
+        expect(within(division).getByText('Public')).toBeInTheDocument();
     });
 
     it('the division runs across the page above the bill and the rail; on a phone it follows Your vote (GovChamberVote)', async () => {
@@ -145,7 +145,7 @@ describe('a bill\'s record (1i)', () => {
     it('says the honest limit: the app keeps the act on the record and does not enforce it', async () => {
         h.subsets = { 'gov_bill&': billRecord() };
         billPage();
-        expect(await screen.findByTestId('bill-limit')).toHaveTextContent('The app keeps this act on the record and does not enforce it.');
+        expect(await screen.findByTestId('bill-limit')).toHaveTextContent("Acts are kept on record. The app doesn't enforce them.");
     });
 
     it('says the limit only of an act or a bill that may become one: never of one that fell or was repealed', async () => {
@@ -161,7 +161,7 @@ describe('a bill\'s record (1i)', () => {
         h.positions = [...POSITIONS];
         h.subsets = { 'gov_bill&': billRecord() };
         const a = render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} />);
-        expect(await screen.findByTestId('bill-veto-line')).toHaveTextContent('If it passes, Director may veto it.');
+        expect(await screen.findByTestId('bill-veto-line')).toHaveTextContent('Veto: Director');
         a.unmount();
         h.subsets = { 'gov_bill&': billRecord({ status: 'Passed' }) };
         billPage();
@@ -176,7 +176,7 @@ describe('a bill\'s record (1i)', () => {
         const chip = await screen.findByTestId('government-record-status');
         expect(chip).toHaveAttribute('data-status', 'Voting');
         expect(screen.getByTestId('bill-stalled')).toHaveTextContent('· stalled 16 days');
-        expect(screen.getByTestId('bill-stalled-line')).toHaveTextContent('In voting for 16 days.');
+        expect(screen.getByTestId('bill-stalled-line')).toHaveTextContent('Voting open for 16 days.');
     });
 
     it('a record page has ONE status chip, the bar\'s, a registered word; the passage rail counts the seats that have voted', async () => {
@@ -197,7 +197,7 @@ describe('a bill\'s record (1i)', () => {
         expect(screen.getByTestId('bill-veto-reason')).toHaveTextContent('“Thirty is too generous.”');
     });
 
-    it('a repeal names its act and its reason; a legacy repeal reads "No reason was recorded."; an unread reason says nothing', async () => {
+    it('a repeal names its act and its reason; a legacy repeal reads "No reason recorded"; an unread reason says nothing', async () => {
         h.subsets = { 'gov_bill&': billRecord({ status: 'Repealed', repealedAt: '2026-10-02T00:00:00Z', repealedBy: { id: 9, title: 'Salvage Act 2' }, repealReason: 'Replaced.' }) };
         const a = render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} />);
         expect(await screen.findByTestId('bill-repeal')).toHaveTextContent('Repealed D(2026-10-02) by Salvage Act 2');
@@ -206,10 +206,10 @@ describe('a bill\'s record (1i)', () => {
         a.unmount();
         h.subsets = { 'gov_bill&': billRecord({ status: 'Repealed', repealedAt: '2026-10-02T00:00:00Z', repealReason: null }) };
         const b = render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} />);
-        expect(await screen.findByTestId('bill-repeal-reason')).toHaveTextContent('No reason was recorded.');
+        expect(await screen.findByTestId('bill-repeal-reason')).toHaveTextContent('No reason recorded');
         expect(screen.getByTestId('bill-repeal')).not.toHaveTextContent('struck through');
         b.unmount();
-        // Repealed by a passed bill: the bill is named and is the reason (023 writes none there): no "No reason was recorded."
+        // Repealed by a passed bill: the bill is named and is the reason (023 writes none there): no "No reason recorded"
         h.subsets = { 'gov_bill&': billRecord({ status: 'Repealed', repealedAt: '2026-10-02T00:00:00Z', repealedBy: { id: 9, title: 'Salvage Act 2' }, repealReason: null }) };
         const c = render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} />);
         expect(await screen.findByTestId('bill-repeal')).toHaveTextContent('by Salvage Act 2.');
@@ -234,16 +234,16 @@ describe('a bill\'s record (1i)', () => {
         const parent = await screen.findByTestId('bill-chain-parent');
         expect(parent).toHaveTextContent('Repeals');
         expect(within(parent).getByRole('button', { name: 'Old Tax Act' }).className).toMatch(/line-through/);
-        // This bill repealed it by passing: it is the reason, so no "No reason was recorded." is claimed.
+        // This bill repealed it by passing: it is the reason, so no "No reason recorded" is claimed.
         expect(screen.getByTestId('bill-chain-parent-repeal')).toHaveTextContent('Repealed D(2026-10-02).');
-        expect(screen.getByTestId('bill-chain-parent-repeal')).not.toHaveTextContent('No reason was recorded.');
+        expect(screen.getByTestId('bill-chain-parent-repeal')).not.toHaveTextContent('No reason recorded');
         const child = screen.getByTestId('bill-chain-child');
         expect(child).toHaveTextContent('Amended by');
         fireEvent.click(within(child).getByRole('button', { name: 'Salvage Amendment' }));
         expect(onOpenBill).toHaveBeenCalledWith(11);
     });
 
-    it('the chain never says "No reason was recorded." beside an act a bill repealed (a child, or a parent another bill repealed)', async () => {
+    it('the chain never says "No reason recorded" beside an act a bill repealed (a child, or a parent another bill repealed)', async () => {
         const repealedOn = '2026-09-20T00:00:00Z';
         h.subsets = {
             'gov_bill&': billRecord({ status: 'Passed', parentBillId: 3, parentAction: 'amends' }, {
@@ -263,11 +263,11 @@ describe('a bill\'s record (1i)', () => {
         billPage();
         const parentLine = await screen.findByTestId('bill-chain-parent-repeal');
         expect(parentLine).toHaveTextContent('Repealed D(2026-09-20).');
-        expect(parentLine).not.toHaveTextContent('No reason was recorded.');
+        expect(parentLine).not.toHaveTextContent('No reason recorded');
         const [byBill, direct] = screen.getAllByTestId('bill-chain-child-repeal');
         expect(byBill).toHaveTextContent('Repealed D(2026-09-20).');
-        expect(byBill).not.toHaveTextContent('No reason was recorded.');
-        expect(direct).toHaveTextContent('No reason was recorded.');
+        expect(byBill).not.toHaveTextContent('No reason recorded');
+        expect(direct).toHaveTextContent('No reason recorded');
     });
 
     it('the parent\'s word follows the bill: would while in passage, sought once it fell, done once it passed', async () => {
@@ -283,7 +283,7 @@ describe('a bill\'s record (1i)', () => {
     it('a chain that could not be read says so; an act with no chain draws none', async () => {
         h.subsets = { 'gov_bill&': billRecord({}, { children: { state: 'unavailable' } }) };
         billPage();
-        expect(await screen.findByTestId('bill-chain')).toHaveTextContent("couldn't be read");
+        expect(await screen.findByTestId('bill-chain')).toHaveTextContent("Couldn't load");
     });
 
     describe('the verbs, each on its own gate (hidden, never greyed)', () => {
@@ -346,7 +346,7 @@ describe('a bill\'s record (1i)', () => {
             render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} onClosed={onClosed} />);
             h.confirm.mockResolvedValueOnce(false);
             fireEvent.click(await screen.findByTestId('bill-discard'));
-            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard this draft?', confirmText: 'Discard draft', variant: 'danger' })));
+            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard draft?', confirmText: 'Discard draft', variant: 'danger' })));
             expect(h.rpc).not.toHaveBeenCalledWith('gov:discard_legislation', expect.anything());
             fireEvent.click(screen.getByTestId('bill-discard'));
             await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:discard_legislation', { legislationId: 7 }));
@@ -358,12 +358,12 @@ describe('a bill\'s record (1i)', () => {
             h.subsets = { 'gov_bill&': draft() };
             const onClosed = vi.fn();
             h.rpc.mockImplementation(async (action: string) => {
-                if (action === 'gov:discard_legislation') throw new Error('Only a draft can be discarded. Once a bill is proposed it stays on the record.');
+                if (action === 'gov:discard_legislation') throw new Error('Only drafts can be discarded.');
                 return null;
             });
             render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} onClosed={onClosed} />);
             fireEvent.click(await screen.findByTestId('bill-discard'));
-            await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Nothing changed', expect.anything(), '', expect.objectContaining({ description: 'Only a draft can be discarded. Once a bill is proposed it stays on the record.' })));
+            await waitFor(() => expect(h.toast).toHaveBeenCalledWith('No changes made', expect.anything(), '', expect.objectContaining({ description: 'Only drafts can be discarded.' })));
             expect(onClosed).not.toHaveBeenCalled();
         });
 
@@ -395,7 +395,7 @@ describe('a bill\'s record (1i)', () => {
             render(<BillRecordPage billId={7} crumbs={[{ label: 'Bills' }]} icon="x" bodyClassName="" onGone={() => undefined} onOpenBill={() => undefined} />);
             h.confirm.mockResolvedValueOnce(false);
             fireEvent.click(await screen.findByTestId('bill-withdraw'));
-            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw this bill?', confirmText: 'Withdraw bill', variant: 'danger' })));
+            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw bill?', confirmText: 'Withdraw bill', variant: 'danger' })));
             expect(h.rpc).not.toHaveBeenCalledWith('gov:withdraw_legislation', expect.anything());
             h.subsets = { 'gov_bill&': billRecord({ status: 'Withdrawn', author: person(5, 'Me'), votingStart: null }, { division: null }) };
             fireEvent.click(screen.getByTestId('bill-withdraw'));
@@ -445,7 +445,7 @@ describe('a bill\'s record (1i)', () => {
             fireEvent.click(await screen.findByTestId('bill-repeal-open'));
             const dialog = await screen.findByTestId('bill-repeal-dialog');
             submit('bill-repeal-dialog');
-            expect(await within(dialog).findByText(/Give a reason./)).toBeInTheDocument();
+            expect(await within(dialog).findByText(/Enter a reason./)).toBeInTheDocument();
             expect(h.rpc).not.toHaveBeenCalledWith('gov:repeal_legislation', expect.anything());
             fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '9' } });
             fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '  The lane is quiet.  ' } });
@@ -491,9 +491,9 @@ describe('a bill\'s record (1i)', () => {
             h.holders = [live(PRESIDENT)];
             h.subsets = { 'gov_bill&': billRecord({ status: 'Passed' }) };
             billPage();
-            expect(await screen.findByTestId('bill-actions')).toHaveTextContent('This act');
+            expect(await screen.findByTestId('bill-actions')).toHaveTextContent('Actions');
             fireEvent.click(screen.getByTestId('bill-veto-open'));
-            expect(await screen.findByRole('dialog', { name: 'Veto this act' })).toBeInTheDocument();
+            expect(await screen.findByRole('dialog', { name: 'Veto bill' })).toBeInTheDocument();
         });
 
         it('The veto needs a reason on the screen; with one it is sent trimmed', async () => {
@@ -504,7 +504,7 @@ describe('a bill\'s record (1i)', () => {
             const dialog = await screen.findByTestId('bill-veto-dialog');
             expect(within(dialog).queryByText(/optional/)).toBeNull();
             submit('bill-veto-dialog');
-            expect(await within(dialog).findByText(/Give a reason./)).toBeInTheDocument();
+            expect(await within(dialog).findByText(/Enter a reason./)).toBeInTheDocument();
             expect(h.rpc).not.toHaveBeenCalledWith('gov:veto_legislation', expect.anything());
             fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '  Too soon.  ' } });
             submit('bill-veto-dialog');
@@ -522,7 +522,7 @@ describe('a bill\'s record (1i)', () => {
             expect(field).not.toHaveAttribute('maxlength');
             fireEvent.change(field, { target: { value: 'x'.repeat(501) } });
             submit('bill-veto-dialog');
-            expect(await within(dialog).findByText('Keep the reason to 500 characters.')).toBeInTheDocument();
+            expect(await within(dialog).findByText('The reason can be 500 characters at most.')).toBeInTheDocument();
             expect(h.rpc).not.toHaveBeenCalledWith('gov:veto_legislation', expect.anything());
         });
 
@@ -570,16 +570,16 @@ describe('a bill\'s record (1i)', () => {
             window.removeEventListener(INBOX_REFRESH_EVENT, asked);
             // The cast stands as cast (a re-read may fail): no second ballot is offered.
             expect(screen.queryAllByTestId('bill-vote-for')).toHaveLength(0);
-            expect(screen.getAllByTestId('bill-my-vote')[0]).toHaveTextContent('You voted against.');
+            expect(screen.getAllByTestId('bill-my-vote')[0]).toHaveTextContent('You voted against');
         });
 
-        it('an abstention reads "You abstained."', async () => {
+        it('an abstention reads "You abstained"', async () => {
             h.holders = [live(SENATE)];
             const r = billRecord();
             (r.division.data.seats[1] as { vote: string | null }).vote = 'abstain';
             h.subsets = { 'gov_bill&': r };
             billPage();
-            expect(await screen.findByTestId('bill-my-vote')).toHaveTextContent('You abstained.');
+            expect(await screen.findByTestId('bill-my-vote')).toHaveTextContent('You abstained');
         });
 
         it('a member with no voting seat is offered no ballot', async () => {
@@ -597,7 +597,7 @@ describe('a bill\'s record (1i)', () => {
         cleanup();
         h.subsets = { 'gov_bill&': Object.assign(new Error('down'), { status: 500 }) };
         const notGone = billPage();
-        expect(await screen.findByTestId('bill-unavailable')).toHaveTextContent("This bill couldn't be read.");
+        expect(await screen.findByTestId('bill-unavailable')).toHaveTextContent("Couldn't load bill");
         expect(notGone).not.toHaveBeenCalled();
         cleanup();
         h.subsets = { 'gov_bill&': billRecord() };
@@ -628,12 +628,12 @@ describe('a motion\'s record (1j)', () => {
         h.subsets = { 'gov_motion&': motionRecord({ tally: { for: 4, against: 1, abstain: 0 } }, { me: { hasVoted: true, myVote: 'for' } }) };
         motionPage();
         expect(await screen.findByTestId('motion-turnout-words')).toHaveTextContent('5 of 7');
-        expect(screen.getByTestId('motion-hidden')).toHaveTextContent('Result hidden until the vote closes');
+        expect(screen.getByTestId('motion-hidden')).toHaveTextContent('Results hidden until voting closes');
         expect(screen.queryByTestId('motion-tally')).toBeNull();
-        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent("You've voted.");
+        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent("Voted");
         expect(screen.getByTestId('motion-my-vote')).not.toHaveTextContent(/for/i);
         expect(screen.getByTestId('motion-secret-chip')).toHaveTextContent('Secret ballot');
-        // The motion card's header row: its head is the org's accent, as in the Constitution and the booth.
+        // Motion card's header row: its head is the org's accent, as in the Constitution and the booth.
         const motionHead = screen.getByTestId('motion-secret-chip').parentElement?.firstElementChild;
         expect(motionHead).toHaveTextContent(/^Motion/);
         expect(motionHead?.className).toMatch(/\btext-accent\b/);
@@ -712,7 +712,7 @@ describe('a motion\'s record (1j)', () => {
     it('once decided the result appears, a secret motion\'s included', async () => {
         h.subsets = { 'gov_motion&': motionRecord({ status: 'Passed', concludedAt: '2026-10-02T00:00:00Z', tally: { for: 5, against: 1, abstain: 1 } }, { voted: null }) };
         motionPage();
-        expect(await screen.findByTestId('motion-result')).toHaveTextContent('The motion passed');
+        expect(await screen.findByTestId('motion-result')).toHaveTextContent('Passed');
         expect(screen.getByTestId('motion-tally')).toHaveTextContent('5');
     });
 
@@ -720,7 +720,7 @@ describe('a motion\'s record (1j)', () => {
         h.subsets = { 'gov_motion&': motionRecord({ isSecretBallot: false, restrictedToOfficeIds: [], restrictedOffices: [], tally: { for: 3, against: 2, abstain: 0 } }, { me: { hasVoted: true, myVote: 'against' } }) };
         motionPage();
         expect(await screen.findByTestId('motion-tally')).toHaveTextContent('3 for · 2 against · 0 abstained');
-        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent('You voted against.');
+        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent('You voted against');
     });
 
     describe('Withdraw motion: the mover\'s, before voting opens', () => {
@@ -731,14 +731,14 @@ describe('a motion\'s record (1j)', () => {
             motionPage();
             h.confirm.mockResolvedValueOnce(false);
             fireEvent.click(await screen.findByTestId('motion-withdraw'));
-            expect(screen.getByTestId('motion-manage')).toHaveTextContent('Your motion');
+            expect(screen.getByTestId('motion-manage')).toHaveTextContent('Actions');
             expect(screen.queryByTestId('motion-cancel')).toBeNull();
-            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw this motion?', confirmText: 'Withdraw motion', variant: 'danger' })));
+            await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Withdraw motion?', confirmText: 'Withdraw motion', variant: 'danger' })));
             expect(h.rpc).not.toHaveBeenCalledWith('gov:withdraw_motion', expect.anything());
             h.subsets = { 'gov_motion&': mine({ status: 'Withdrawn', concludedBy: 'user:5' }) };
             fireEvent.click(screen.getByTestId('motion-withdraw'));
             await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:withdraw_motion', { motionId: 4 }));
-            expect(await screen.findByTestId('motion-withdrawn')).toHaveTextContent('The member who raised this motion withdrew it before voting opened.');
+            expect(await screen.findByTestId('motion-withdrawn')).toHaveTextContent('Withdrawn before voting opened');
             expect(screen.getByTestId('government-record-status')).toHaveTextContent('Withdrawn');
             expect(screen.queryByTestId('motion-withdraw')).toBeNull();
             expect(screen.queryByTestId('motion-cancelled')).toBeNull();
@@ -748,11 +748,11 @@ describe('a motion\'s record (1j)', () => {
             h.subsets = { 'gov_motion&': mine() };
             motionPage();
             await screen.findByTestId('motion-withdraw');
-            h.rpc.mockRejectedValueOnce(new Error('A motion can only be withdrawn before voting opens. This one has moved on.'));
+            h.rpc.mockRejectedValueOnce(new Error('A motion can only be withdrawn before voting opens.'));
             h.subsets = { 'gov_motion&': mine({ status: 'Voting' }) };
             fireEvent.click(screen.getByTestId('motion-withdraw'));
             await waitFor(() => expect(screen.queryByTestId('motion-withdraw')).toBeNull());
-            expect(h.toast).toHaveBeenCalledWith('Nothing changed', expect.anything(), '', expect.objectContaining({ variant: 'error' }));
+            expect(h.toast).toHaveBeenCalledWith('No changes made', expect.anything(), '', expect.objectContaining({ variant: 'error' }));
         });
 
         it('not on another member\'s motion, and not once voting opened', async () => {
@@ -766,10 +766,10 @@ describe('a motion\'s record (1j)', () => {
         });
     });
 
-    it('an open motion\'s abstention reads "You abstained."', async () => {
+    it('an open motion\'s abstention reads "You abstained"', async () => {
         h.subsets = { 'gov_motion&': motionRecord({ isSecretBallot: false, restrictedToOfficeIds: [], restrictedOffices: [], tally: { for: 3, against: 2, abstain: 1 } }, { me: { hasVoted: true, myVote: 'abstain' } }) };
         motionPage();
-        expect(await screen.findByTestId('motion-my-vote')).toHaveTextContent('You abstained.');
+        expect(await screen.findByTestId('motion-my-vote')).toHaveTextContent('You abstained');
     });
 });
 
@@ -825,7 +825,7 @@ describe('an order\'s record (1k)', () => {
             fireEvent.click(await screen.findByTestId('order-publish'));
             const dialog = await screen.findByTestId('order-issue-dialog');
             expect(within(dialog).getByTestId('order-issue-under')).toHaveTextContent('And the units under them');
-            expect(within(dialog).getByTestId('order-issue-under-names')).toHaveTextContent('It also binds Flight, each named on the order as you issue it.');
+            expect(within(dialog).getByTestId('order-issue-under-names')).toHaveTextContent('Also applies to Flight.');
             fireEvent.click(within(dialog).getByTestId('order-issue-under-check'));
             submit('order-issue-dialog');
             await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:update_order', { orderId: ORDER, patch: { status: 'active', includeSubUnits: true } }));
@@ -852,13 +852,13 @@ describe('an order\'s record (1k)', () => {
 
         it('a refusal is said in the dialog, in the server\'s words, and it stays open', async () => {
             h.units = [...tree, { id: 52, name: 'Flight', parentUnitId: 51 }];
-            h.rpc.mockImplementation(async () => { throw new Error('With the units under them, that is more than 50 units. Name fewer.'); });
+            h.rpc.mockImplementation(async () => { throw new Error('Over 50 units including subunits. Select fewer.'); });
             orderPage();
             fireEvent.click(await screen.findByTestId('order-publish'));
             const dialog = await screen.findByTestId('order-issue-dialog');
             fireEvent.click(within(dialog).getByTestId('order-issue-under-check'));
             submit('order-issue-dialog');
-            expect(await within(dialog).findByTestId('order-issue-error')).toHaveTextContent('more than 50 units');
+            expect(await within(dialog).findByTestId('order-issue-error')).toHaveTextContent('Over 50 units');
             expect(screen.getByTestId('order-issue-dialog')).toBeInTheDocument();
         });
 
@@ -893,7 +893,7 @@ describe('an order\'s record (1k)', () => {
         fireEvent.click(await screen.findByTestId('order-revoke-open'));
         const dialog = await screen.findByTestId('order-revoke-dialog');
         submit('order-revoke-dialog');
-        expect(await within(dialog).findByText(/Give a reason./)).toBeInTheDocument();
+        expect(await within(dialog).findByText(/Enter a reason./)).toBeInTheDocument();
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'The lane has been quiet for two months.' } });
         submit('order-revoke-dialog');
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('gov:revoke_order', { orderId: ORDER, reason: 'The lane has been quiet for two months.' }));
@@ -912,7 +912,7 @@ describe('an order\'s record (1k)', () => {
     it('names the act it carries out, and says nothing of one the server did not name', async () => {
         h.subsets = { 'gov_order&': orderRecord({ relatedBill: { id: 9, title: 'Salvage Act' } }) };
         const a = orderPage();
-        expect(await screen.findByTestId('order-related-bill')).toHaveTextContent('Carries out Salvage Act');
+        expect(await screen.findByTestId('order-related-bill')).toHaveTextContent('Implements Salvage Act');
         a.unmount();
         h.subsets = { 'gov_order&': orderRecord() };
         orderPage();
@@ -939,7 +939,7 @@ describe("a draft's editor is its record's own page", () => {
         render(<BillRecordPage billId={7} crumbs={crumbs} icon="fa-landmark" bodyClassName="" onGone={vi.fn()} onOpenBill={vi.fn()} editing onEdit={onEdit} />);
         expect(await screen.findByTestId('bill-editor-page')).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByRole('heading', { level: 1, name: 'Edit your draft' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Edit draft' })).toBeInTheDocument();
         onEdit.mockReset();
         // The crumb back to the record: nothing changed, so it leaves without a question.
         fireEvent.click(screen.getByRole('button', { name: 'Salvage Rights Bill' }));
@@ -966,7 +966,7 @@ describe("a draft's editor is its record's own page", () => {
         render(<OrderRecordPage orderId={ORDER} crumbs={[{ label: 'Orders' }]} icon="x" bodyClassName="" onGone={vi.fn()} onClosed={vi.fn()} onOpenBill={vi.fn()} editing onEdit={onEdit} />);
         expect(await screen.findByTestId('order-editor-page')).toBeInTheDocument();
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByRole('heading', { level: 1, name: 'Edit your draft order' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Edit draft order' })).toBeInTheDocument();
         fireEvent.change(screen.getByDisplayValue('No solo salvage runs in Pyro'), { target: { value: 'No solo runs anywhere' } });
         h.confirm.mockResolvedValueOnce(false);
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -1030,14 +1030,14 @@ describe('a bill: your vote and your comment paint, then settle', () => {
         window.addEventListener(INBOX_REFRESH_EVENT, asked);
         billPage();
         fireEvent.click(await screen.findByTestId('bill-vote-for'));
-        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for.');
+        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for');
         expect(screen.queryByTestId('bill-vote-against')).toBeNull();
         expect(cells()).toEqual(['for', 'not_voted']);
         expect(asked).not.toHaveBeenCalled();
         h.subsets = { 'gov_bill&': voted('for') };
         await act(async () => { gate.yes({}); });
         await waitFor(() => expect(cells()).toEqual(['for', 'for']));
-        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for.');
+        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for');
         expect(asked).toHaveBeenCalledTimes(1);
         window.removeEventListener(INBOX_REFRESH_EVENT, asked);
     });
@@ -1062,11 +1062,11 @@ describe('a bill: your vote and your comment paint, then settle', () => {
         h.subsets = { 'gov_bill&': new Error('down') };
         await act(async () => { fireEvent.click(screen.getByTestId('bill-vote-for')); });
         await screen.findByTestId('bill-stale');
-        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for.');
+        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for');
         h.subsets = { 'gov_bill&': billRecord({}, { division: { state: 'unavailable' } }) };
         await act(async () => { window.dispatchEvent(new CustomEvent(GOVERNMENT_UPDATE_EVENT, { detail: { kind: 'bill', id: 7 } })); });
         await screen.findByTestId('bill-division-unavailable');
-        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for.');
+        expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted for');
         expect(screen.queryByTestId('bill-vote-for')).toBeNull();
     });
 
@@ -1083,7 +1083,7 @@ describe('a bill: your vote and your comment paint, then settle', () => {
             casting(gate);
             billPage();
             fireEvent.click(await screen.findByTestId('bill-vote-against'));
-            expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted against.');
+            expect(screen.getByTestId('bill-my-vote')).toHaveTextContent('You voted against');
             fireEvent.click(conclude());
             await act(async () => undefined);
             expect(conclude()).toBeDisabled();
@@ -1131,8 +1131,8 @@ describe('a bill: your vote and your comment paint, then settle', () => {
         const gate = held();
         h.rpc.mockImplementation(() => gate.p);
         billPage();
-        const box = () => screen.getByLabelText('Add to the debate') as HTMLTextAreaElement;
-        fireEvent.change(await screen.findByLabelText('Add to the debate'), { target: { value: '  Too low by half. ' } });
+        const box = () => screen.getByLabelText('Comment') as HTMLTextAreaElement;
+        fireEvent.change(await screen.findByLabelText('Comment'), { target: { value: '  Too low by half. ' } });
         fireEvent.submit(screen.getByTestId('bill-comment-form'));
         const mine = () => screen.getAllByTestId('bill-comment').filter((c) => c.textContent?.includes('Too low by half.'));
         expect(mine()).toHaveLength(1);
@@ -1155,10 +1155,10 @@ describe('a bill: your vote and your comment paint, then settle', () => {
     it('a refused comment leaves the debate and comes back to the box', async () => {
         h.rpc.mockImplementation(async () => { throw new Error('This bill is not on the floor.'); });
         billPage();
-        fireEvent.change(await screen.findByLabelText('Add to the debate'), { target: { value: 'Too low.' } });
+        fireEvent.change(await screen.findByLabelText('Comment'), { target: { value: 'Too low.' } });
         await act(async () => { fireEvent.submit(screen.getByTestId('bill-comment-form')); });
         expect(screen.getAllByTestId('bill-comment').some((c) => c.textContent?.includes('Too low.'))).toBe(false);
-        expect((screen.getByLabelText('Add to the debate') as HTMLTextAreaElement).value).toBe('Too low.');
+        expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe('Too low.');
         expect(h.toast.mock.calls[0][3]).toMatchObject({ description: 'This bill is not on the floor.' });
     });
 });
@@ -1173,7 +1173,7 @@ describe('a motion: your vote paints, then settles', () => {
         motionPage();
         const turnout = (await screen.findByTestId('motion-turnout-words')).textContent;
         fireEvent.click(screen.getByTestId('motion-vote-against'));
-        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent('You voted against.');
+        expect(screen.getByTestId('motion-my-vote')).toHaveTextContent('You voted against');
         expect(screen.queryByTestId('motion-vote-for')).toBeNull();
         expect(screen.getByTestId('motion-turnout-words').textContent).toBe(turnout);
         expect(screen.getByTestId('motion-tally')).toHaveTextContent('3 for · 2 against · 0 abstained');
@@ -1208,11 +1208,11 @@ describe('a motion: your vote paints, then settles', () => {
         h.subsets = { 'gov_motion&': motionRecord({ restrictedToOfficeIds: [], restrictedOffices: [] }) };
         motionPage();
         fireEvent.click(await screen.findByTestId('motion-vote-for'));
-        expect(screen.getByTestId('motion-my-vote').textContent).toBe("You've voted.");
+        expect(screen.getByTestId('motion-my-vote').textContent).toBe("Voted");
         h.subsets = { 'gov_motion&': new Error('down') };
         await act(async () => { gate.yes({}); });
         await screen.findByTestId('motion-stale');
-        expect(screen.getByTestId('motion-my-vote').textContent).toBe("You've voted.");
+        expect(screen.getByTestId('motion-my-vote').textContent).toBe("Voted");
         expect(screen.queryByTestId('motion-tally')).toBeNull();
     });
 });

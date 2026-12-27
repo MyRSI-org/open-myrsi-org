@@ -55,13 +55,13 @@ export default function ReviewHistory({ courseId, first }: { courseId: string; f
         <div className="flex min-w-0 flex-col">
         <AcademyCard title="Review history" icon="fa-clock-rotate-left" data-testid="review-history">
             <h3 ref={headRef} tabIndex={-1} className="sr-only">{`Review history, page ${pages.page}`}</h3>
-            {rows.length === 0 && pages.status === 'ready' && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="reviews-none">No decisions yet.</p>}
+            {rows.length === 0 && pages.status === 'ready' && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="reviews-none">No decisions</p>}
             {rows.length > 0 && (
                 <ol key={pages.page} className="animate-rise divide-y divide-line-2">
                     {rows.map((r) => <ReviewLine key={r.id} row={r} />)}
                 </ol>
             )}
-            {pages.status === 'error' && <AcademyUnavailable what="the older decisions" onRetry={pages.retry} data-testid="reviews-older-unavailable" />}
+            {pages.status === 'error' && <AcademyUnavailable what="older decisions" onRetry={pages.retry} data-testid="reviews-older-unavailable" />}
         </AcademyCard>
         {(pages.hasOlder || pages.page > 1) && (
             <Pager page={pages.page} pages={null} total={null} hasNext={pages.hasOlder} busy={pages.status === 'loading'} noun="decisions" nounOne="decision"

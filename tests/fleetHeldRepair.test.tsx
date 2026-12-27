@@ -6,8 +6,8 @@ import { render, screen, fireEvent, act, within, cleanup } from '@testing-librar
 // The ship's page works the repair its viewer HOLDS
 // =============================================================================
 // Behaviour that must fail if a gate goes:
-//   - on the read's `repairJob` alone the band is Maintenance › Repairs' own in-hand card: the report, What is wrong,
-//     Estimate, Cost and Ready by saved on change, Close the repair; without it (the owner, the borrower, fleet staff, any
+//   - on the read's `repairJob` alone the band is Maintenance › Repairs' own in-hand card: the report, Fault,
+//     Estimate, Cost and Ready by saved on change, Close repair; without it (the owner, the borrower, fleet staff, any
 //     other viewer) the band is as it was, with no field;
 //   - Paid from only on `can.setAccount`; the close's sentence never claims a payment the holder cannot know of;
 //   - parts asked only with warehouse:request, warehouse:view (the picker's own read) and Warehouse on;
@@ -64,7 +64,7 @@ const { default: FleetManagerView } = await import('../components/views/fleet/Fl
 
 const HULL_ID = 1184;
 const JOB = 'b00c0000-0000-4000-8000-0000000000a1';
-const STALE = 'Someone changed this a moment ago. Here is the latest.';
+const STALE = 'This was changed by someone else. Now showing the latest.';
 const model = { id: 1, name: 'Carrack', manufacturer: 'RSI', role: 'Exploration', career: null, size: 'Large', crewMin: 4, crewMax: 6, cargoCapacity: 456, imageUrl: null };
 const CAN_NONE = { setClaim: false, edit: false, reportOrMove: false, retire: false, requestBooking: false, askClaim: false, book: false };
 const WORK = { sendCharge: false, take: false, assign: false, work: true, withdraw: false, setAccount: false };
@@ -112,11 +112,11 @@ beforeEach(() => {
 describe('the holder’s job on the ship’s page', () => {
     it('the in-hand card with the report, its fields and the close; no Paid from, no staff act', async () => {
         await show();
-        expect(band().querySelector('[data-repair-mark]')).toHaveTextContent('You have it');
+        expect(band().querySelector('[data-repair-mark]')).toHaveTextContent('Assigned to you');
         expect(band().querySelector('[data-repair-report] q')).toHaveTextContent('Left wing scraped on landing.');
         for (const f of ['fault', 'estimate', 'cost', 'ready']) expect(screen.getByTestId(`repair-${f}-${JOB}`)).toBeEnabled();
         expect(fact('account')).toBeNull();
-        expect(acts()).toEqual(['Close the repair']);
+        expect(acts()).toEqual(['Close repair']);
     });
 
     it('without the job in the read (the owner, a borrower, fleet staff, any other viewer) the band is text with no control', async () => {
@@ -167,28 +167,28 @@ describe('the holder’s job on the ship’s page', () => {
 
     it('given to someone else meanwhile: the words stay beside the band, with no field left', async () => {
         await show();
-        h.rpc.mockRejectedValueOnce(new Error('Only its owner or fleet staff can do that.'));
+        h.rpc.mockRejectedValueOnce(new Error('Only the owner or fleet staff can do that.'));
         h.subsets.fleet_hull = record(null);
         await save('cost', '250000');
-        expect(screen.getByTestId('repair-refusal')).toHaveTextContent('Only its owner or fleet staff can do that.');
+        expect(screen.getByTestId('repair-refusal')).toHaveTextContent('Only the owner or fleet staff can do that.');
         expect(band().querySelector('input, button')).toBeNull();
     });
 
     it('the close: honest about a payment the holder cannot see, refused in the dialog, then closed on the latest version', async () => {
         await show();
-        await press('Close the repair');
-        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Closing sends a charge only if an account is named and Finances is on.');
+        await press('Close repair');
+        expect(screen.getByTestId('close-sentence')).toHaveTextContent('Charged only if an account is set and Finances is on.');
         expect(screen.queryByTestId('close-account')).toBeNull();
-        h.rpc.mockRejectedValueOnce(new Error('That account is archived. Fleet staff can name another one.'));
+        h.rpc.mockRejectedValueOnce(new Error('That account is archived. Fleet staff can change it.'));
         await act(async () => { fireEvent.click(screen.getByTestId('close-save')); });
         await settle();
-        expect(within(screen.getByRole('dialog')).getByText('That account is archived. Fleet staff can name another one.')).toBeInTheDocument();
+        expect(within(screen.getByRole('dialog')).getByText('That account is archived. Fleet staff can change it.')).toBeInTheDocument();
         h.rpc.mockResolvedValueOnce({ version: 4, charge: { state: 'not_sent', reason: 'no_account' } });
         h.subsets.fleet_hull = record(null, { repair: { status: 'ok', repair: null } });
         await act(async () => { fireEvent.click(screen.getByTestId('close-save')); });
         await settle();
         expect(h.rpc).toHaveBeenLastCalledWith('fleet:close_repair', { repairId: JOB, expectedVersion: 3 });
-        expect(h.toast).toHaveBeenCalledWith('ALBATROSS is repaired. Charge not sent.', null, '', expect.objectContaining({ variant: 'success' }));
+        expect(h.toast).toHaveBeenCalledWith('ALBATROSS repaired. Charge not sent.', null, '', expect.objectContaining({ variant: 'success' }));
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(screen.queryByTestId('hull-repair')).toBeNull();
     });
@@ -199,7 +199,7 @@ describe('the holder’s job on the ship’s page', () => {
             h.perms = new Set(['fleet:manage_own', 'fleet:view', ...perms]);
             h.features = { fleet: { enabled: true }, ...(warehouse ? { warehouse: { enabled: true } } : {}) };
             await show();
-            return within(band()).queryByRole('button', { name: 'Ask Logistics for parts' }) !== null;
+            return within(band()).queryByRole('button', { name: 'Request parts' }) !== null;
         };
         expect(await asks([])).toBe(false);
         expect(await asks(['warehouse:request'])).toBe(false);
@@ -207,7 +207,7 @@ describe('the holder’s job on the ship’s page', () => {
         expect(await asks(['warehouse:request', 'warehouse:view'], false)).toBe(false);
         expect(await asks(['warehouse:request', 'warehouse:view'])).toBe(true);
         h.subsets.warehouse_stock = { warehouseStock: [{ id: 7, quantity: 5, reservedQuantity: 0, catalog: { name: 'Hull plate', unit: 'units' }, location: { name: 'Bay 2' } }] };
-        await press('Ask Logistics for parts');
+        await press('Request parts');
         expect(h.reads).toContain('warehouse_stock');
     });
 
@@ -215,7 +215,7 @@ describe('the holder’s job on the ship’s page', () => {
         h.perms = new Set(['fleet:manage_own', 'fleet:view', 'fleet:manage']);
         h.subsets.fleet_hull = record({ accounts: { status: 'ok', rows: [{ id: 801, name: 'Hangar fund' }] }, row: jobRow({ account: null, can: { ...WORK, assign: true, withdraw: true, setAccount: true } }) });
         await show();
-        expect(acts()).toEqual(['Close the repair', 'Assign someone', 'Withdraw']);
+        expect(acts()).toEqual(['Close repair', 'Assign', 'Withdraw']);
         fireEvent.change(screen.getByTestId(`repair-account-${JOB}`), { target: { value: '801' } });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_repair_account', { repairId: JOB, accountId: 801 });

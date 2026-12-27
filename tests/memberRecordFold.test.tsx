@@ -143,12 +143,12 @@ describe('Overview’s "Full history" moves focus to the history', () => {
 });
 
 describe('The Private card says who reads it; no part names its owning module', () => {
-    it('your own Private card says "You and People Ops only"; another member\'s names the member', async () => {
+    it('your own Private card says "Visible to you and People Ops"; another member\'s names the member', async () => {
         await show(recordFor(ID, 'Ann Able', { isSelf: true, conduct: [], clearance: { level: 2, name: 'Confidential' } }));
-        expect(within(section('record-private')).getByText('You and People Ops only')).toBeInTheDocument();
+        expect(within(section('record-private')).getByText('Visible to you and People Ops')).toBeInTheDocument();
         cleanup();
         await show(recordFor(ID, 'Ann Able', { conduct: [] }));
-        expect(within(section('record-private')).getByText('The member and People Ops only')).toBeInTheDocument();
+        expect(within(section('record-private')).getByText('Visible to the member and People Ops')).toBeInTheDocument();
     });
 
     it('w6: no card head and no Latest service row names its module', async () => {
@@ -202,11 +202,11 @@ describe('A clearance history that could not be read says so', () => {
         await screen.findByRole('heading', { level: 2, name: rec.subject.name });
     };
 
-    it('with a level: the level, then "Couldn\'t read this section." and Try again, which reads the record again', async () => {
+    it('with a level: the level, then "Couldn\'t load section" and Try again, which reads the record again', async () => {
         await showCounted(recordFor(ID, 'Ann Able', { isSelf: true, clearance: { level: 2, name: 'Confidential', historyUnavailable: true } }));
         expect(within(document.querySelector('[data-record-clearance]') as HTMLElement).getByText('L2')).toBeInTheDocument();
         const card = foldOf('record-clearance');
-        expect(within(card).getByText("Couldn't read this section.")).toBeVisible();
+        expect(within(card).getByText("Couldn't load section")).toBeVisible();
         expect(within(card).queryByText(/changes?$/)).toBeNull();
         const before = calls.length;
         fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
@@ -218,7 +218,7 @@ describe('A clearance history that could not be read says so', () => {
         const card = foldOf('record-clearance');
         expect(card).not.toBeNull();
         expect(within(document.querySelector('[data-record-clearance]') as HTMLElement).getByText('No clearance')).toBeInTheDocument();
-        expect(within(card).getByText("Couldn't read this section.")).toBeVisible();
+        expect(within(card).getByText("Couldn't load section")).toBeVisible();
         expect(within(card).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
 
@@ -226,8 +226,8 @@ describe('A clearance history that could not be read says so', () => {
         await showCounted(recordFor(ID, 'Ann Able', { isSelf: true, clearance: { level: 2, name: 'Confidential', history: [] } }));
         const card = foldOf('record-clearance');
         expect(within(card).getByText('0 changes')).toBeInTheDocument();
-        expect(within(card).getByText('No changes on record.')).toBeInTheDocument();
-        expect(within(card).queryByText("Couldn't read this section.")).toBeNull();
+        expect(within(card).getByText('No changes')).toBeInTheDocument();
+        expect(within(card).queryByText("Couldn't load section")).toBeNull();
     });
 });
 
@@ -235,6 +235,6 @@ describe('A clearance history that could not be read says so', () => {
 describe('The history\'s withheld request reason', () => {
     it('a peer who sees the count and no rows is told who does', async () => {
         await show(recordFor(ID, 'Ann Able'), undefined, 'service');
-        await waitFor(() => expect(section('record-history').textContent).toContain('Only the member and dispatch see these.'));
+        await waitFor(() => expect(section('record-history').textContent).toContain('Visible to the member and dispatch.'));
     });
 });

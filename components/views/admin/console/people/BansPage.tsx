@@ -254,12 +254,12 @@ function BansList({ page, item }: ConsolePageRenderProps) {
         if (verdict === 'declined') {
             const ok = await confirm(over ? {
                 title: `Decline the appeal from ${who}?`,
-                message: 'The ban is already over, so nothing changes for them. The appeal is recorded as declined.',
+                message: 'The ban has already ended. The appeal is recorded as declined.',
                 confirmText: 'Decline',
                 variant: 'danger',
             } : {
                 title: `Reject the appeal from ${who}?`,
-                message: 'The ban stands, and they can’t appeal it again.',
+                message: 'The ban stands and can’t be appealed again.',
                 confirmText: 'Reject',
                 variant: 'danger',
             });
@@ -273,13 +273,13 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                 : { appealId: appeal.id, decision: verdict });
             addToast(
                 over ? (verdict === 'upheld' ? 'Appeal accepted' : 'Appeal declined')
-                    : verdict === 'upheld' ? 'Appeal accepted. Ban lifted' : 'Appeal rejected. The ban stands',
+                    : verdict === 'upheld' ? 'Appeal accepted, ban lifted' : 'Appeal rejected',
                 null, '', { variant: 'success' },
             );
             setDeclineWhy(null);
             reload();
         } catch (e) {
-            addToast('Not recorded', null, '', { variant: 'error', description: refusalWords(e, 'Try again.') });
+            addToast('Not saved', null, '', { variant: 'error', description: refusalWords(e, 'Try again.') });
             // Another officer may have decided it first: show the queue as it is now.
             reload();
         } finally {
@@ -299,7 +299,7 @@ function BansList({ page, item }: ConsolePageRenderProps) {
             onCancel={closePanel}
             onDone={(_ban, placedOn) => {
                 closePanel();
-                addToast('Ban placed', null, '', { variant: 'success', description: `${placedOn.name} is locked out.` });
+                addToast('Ban placed', null, '', { variant: 'success', description: `${placedOn.name} banned.` });
                 setTab('active');
                 reload();
             }}
@@ -334,21 +334,21 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                         onChange: (k) => setTab(k as Tab),
                         defaultValue: opening,
                     }}
-                    count={{ shown: shownCount, total: totalCount, noun: shownTab === 'appeals' ? 'appeals' : 'bans', nounOne: shownTab === 'appeals' ? 'appeal' : 'ban', order: shownTab === 'appeals' ? 'oldest first' : shownTab === 'active' ? 'soonest to end first' : 'newest first', narrowedOnly: true }}
+                    count={{ shown: shownCount, total: totalCount, noun: shownTab === 'appeals' ? 'appeals' : 'bans', nounOne: shownTab === 'appeals' ? 'appeal' : 'ban', order: shownTab === 'appeals' ? 'oldest first' : shownTab === 'active' ? 'ending soonest first' : 'newest first', narrowedOnly: true }}
                     onClearAll={() => { setSearch(''); setTab(null); }}
                 />
                 {data.cut.bans && (
-                    <p role="status" className="text-[12.5px] text-warn">{`The newest ${grouped(LIST_LIMIT)} bans are shown; older ones are not.`}</p>
+                    <p role="status" className="text-[12.5px] text-warn">{`The newest ${grouped(LIST_LIMIT)} bans shown.`}</p>
                 )}
                 {data.cut.appeals && (
-                    <p role="status" className="text-[12.5px] text-warn">{`The newest ${grouped(APPEAL_LIMIT)} appeals are shown; older ones are not.`}</p>
+                    <p role="status" className="text-[12.5px] text-warn">{`The newest ${grouped(APPEAL_LIMIT)} appeals shown.`}</p>
                 )}
 
                 {shownTab === 'appeals' && (
                     pending.length === 0 ? (
-                        <p className="text-[13px] text-mute" data-testid="appeals-empty">No appeals waiting.</p>
+                        <p className="text-[13px] text-mute" data-testid="appeals-empty">No pending appeals</p>
                     ) : pendingShown.length === 0 ? (
-                        <p className="text-[13px] text-mute">No appeal matches that.</p>
+                        <p className="text-[13px] text-mute">No results</p>
                     ) : (
                         <section aria-label="Appeals">
                         <h2 ref={appealsHeadRef} tabIndex={-1} className="sr-only">{`Appeals ${grouped(appealsPaged.from)} to ${grouped(appealsPaged.to)} of ${grouped(appealsPaged.total)}`}</h2>
@@ -383,8 +383,8 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                                                             {over && ban && (
                                                                 <p className="mt-1.5 text-[12.5px] leading-[1.5] text-warn" data-testid="appeal-ban-over">
                                                                     {ban.liftedAt
-                                                                        ? `This ban is already over. Lifted ${fmt(ban.liftedAt)} by ${ban.liftedById != null ? nameOf(ban.liftedById, 'a former member') : 'a former member'}.`
-                                                                        : `This ban is already over. It ran out ${fmt(ban.expiresAt)}.`}
+                                                                        ? `Ban lifted ${fmt(ban.liftedAt)} by ${ban.liftedById != null ? nameOf(ban.liftedById, 'a former member') : 'a former member'}.`
+                                                                        : `Ban expired ${fmt(ban.expiresAt)}.`}
                                                                 </p>
                                                             )}
                                                             <AppealStatement appealId={a.id} tone="warn" name={name} canNote />
@@ -402,7 +402,7 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                                                 {!expanded && (
                                                     <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
                                                         {a.caseId && (
-                                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(a)} data-testid="appeal-open-case">Open the case</ActionButton>
+                                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(a)} data-testid="appeal-open-case">View case</ActionButton>
                                                         )}
                                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setOpenAppeal(a.id)}>Read appeal</ActionButton>
                                                     </div>
@@ -410,11 +410,11 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                                             </div>
                                             {expanded && (
                                                 <div className="flex flex-wrap items-center gap-2 border-t border-line-2 px-4 py-3">
-                                                    <ActionButton variant="ok" size="sm" className="max-md:min-h-11" loading={busy === a.banId} onClick={() => { void review(a, 'upheld'); }}>{over ? 'Accept' : 'Accept and lift the ban'}</ActionButton>
+                                                    <ActionButton variant="ok" size="sm" className="max-md:min-h-11" loading={busy === a.banId} onClick={() => { void review(a, 'upheld'); }}>{over ? 'Accept' : 'Accept and lift ban'}</ActionButton>
                                                     <ActionButton variant="danger" size="sm" className="max-md:min-h-11" disabled={busy === a.banId} onClick={() => { void review(a, 'declined'); }}>{over ? 'Decline' : 'Reject'}</ActionButton>
                                                     <span className="text-[12px] text-mute">{`Submitted ${fmt(a.createdAt)}`}</span>
                                                     {a.caseId && (
-                                                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(a)} data-testid="appeal-open-case">Open the case</ActionButton>
+                                                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(a)} data-testid="appeal-open-case">View case</ActionButton>
                                                     )}
                                                 </div>
                                             )}
@@ -430,12 +430,12 @@ function BansList({ page, item }: ConsolePageRenderProps) {
 
                 {/* Each choice of the quick row is its one list: Active is one counted tap from the appeals. */}
                 {shownTab === 'active' && (
-                    <section aria-label="Bans in force">
-                        <h2 ref={activeHeadRef} tabIndex={-1} className="sr-only">{`Bans in force ${grouped(activePaged.from)} to ${grouped(activePaged.to)} of ${grouped(activePaged.total)}`}</h2>
+                    <section aria-label="Active bans">
+                        <h2 ref={activeHeadRef} tabIndex={-1} className="sr-only">{`Active bans ${grouped(activePaged.from)} to ${grouped(activePaged.to)} of ${grouped(activePaged.total)}`}</h2>
                         {active.length === 0 ? (
-                        <p className="text-[13px] text-mute">Nobody is banned right now.</p>
+                        <p className="text-[13px] text-mute">No active bans</p>
                     ) : activeShown.length === 0 ? (
-                        <p className="text-[13px] text-mute">No ban in force matches that.</p>
+                        <p className="text-[13px] text-mute">No results</p>
                     ) : (
                         <>
                         <ul key={activePaged.page} className="flex flex-col divide-y divide-line-2 rounded-[13px] border border-line bg-panel animate-rise" data-testid="active-bans">
@@ -448,10 +448,10 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                                         <div className="min-w-0 flex-1">
                                             <p className="text-[13.5px] font-semibold text-ink truncate">{name}</p>
                                             <p className="font-mono text-[11px] text-faint" title={b.reason}>
-                                                {[banLengthWords(b), left ? (left.soon ? `${left.words} · lifts itself` : left.words) : null, nameOf(b.bannedById, 'a former member')].filter(Boolean).join(' · ')}
+                                                {[banLengthWords(b), left ? (left.soon ? `${left.words} · expires automatically` : left.words) : null, nameOf(b.bannedById, 'a former member')].filter(Boolean).join(' · ')}
                                             </p>
                                         </div>
-                                        <ActionButton variant="ghost" size="sm" className="shrink-0 max-md:min-h-11" loading={busy === b.id} onClick={() => { void lift(b); }} aria-label={`Lift the ban on ${name}`}>
+                                        <ActionButton variant="ghost" size="sm" className="shrink-0 max-md:min-h-11" loading={busy === b.id} onClick={() => { void lift(b); }} aria-label={`Lift ban: ${name}`}>
                                             {left?.soon ? 'Lift now' : 'Lift'}
                                         </ActionButton>
                                     </li>
@@ -466,9 +466,9 @@ function BansList({ page, item }: ConsolePageRenderProps) {
 
                 {shownTab === 'history' && (
                     past.length === 0 ? (
-                        <p className="text-[13px] text-mute">No lifted or run-out bans yet.</p>
+                        <p className="text-[13px] text-mute">No past bans</p>
                     ) : pastShown.length === 0 ? (
-                        <p className="text-[13px] text-mute">No past ban matches that.</p>
+                        <p className="text-[13px] text-mute">No results</p>
                     ) : (
                         <section aria-label="History">
                         <h2 ref={historyHeadRef} tabIndex={-1} className="sr-only">{`History ${grouped(pastPaged.from)} to ${grouped(pastPaged.to)} of ${grouped(pastPaged.total)}`}</h2>
@@ -496,7 +496,7 @@ function BansList({ page, item }: ConsolePageRenderProps) {
                                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setOpenPast(appeal.id)}>Read appeal</ActionButton>
                                                     )}
                                                     {appeal.caseId && (
-                                                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(appeal)} data-testid="past-appeal-open-case">Open the case</ActionButton>
+                                                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => openCase(appeal)} data-testid="past-appeal-open-case">View case</ActionButton>
                                                     )}
                                                 </p>
                                                 {openPast === appeal.id && <AppealStatement appealId={appeal.id} tone="line" name={nameOf(b.userId, b.userId == null ? 'Unlinked account' : 'Former member')} />}
@@ -520,29 +520,28 @@ function BansList({ page, item }: ConsolePageRenderProps) {
         <div ref={keep} className="min-h-full flex flex-col">
             {record === 'appeal' && appealId !== null && <AppealCaseRecord appealId={appealId} onBack={() => setItem(null)} />}
             {record === 'ban' && panelTarget !== null && (
-                <ConsoleRecord page={page} name={panelTarget === 'pick' ? 'Issue a ban' : `Ban ${panelTarget.name}`} onBack={closePanel} heading>
+                <ConsoleRecord page={page} name={panelTarget === 'pick' ? 'Issue ban' : `Ban ${panelTarget.name}`} onBack={closePanel} heading>
                     {/* 1i's proportion: the panel is a form, kept to a reading column at any width. */}
                     <div className="max-w-[640px]">{panel}</div>
                 </ConsoleRecord>
             )}
             {record === 'gone' && (
-                <ConsoleRecord page={page} name="Issue a ban" onBack={closePanel} heading>
-                    <p role="status" className="text-[13px] text-mute" data-testid="ban-target-gone">That person isn&apos;t on the roster.</p>
+                <ConsoleRecord page={page} name="Issue ban" onBack={closePanel} heading>
+                    <p role="status" className="text-[13px] text-mute" data-testid="ban-target-gone">Member not found</p>
                 </ConsoleRecord>
             )}
             {record === 'removal-gone' && (
                 <ConsoleRecord page={page} name="Removal recommended" onBack={closePanel} heading>
                     <p role="status" className="text-[13px] text-mute" data-testid="removal-gone">
-                        {removalRow === null ? 'That removal isn’t on the list.' : 'That person isn’t on the roster.'}
+                        {removalRow === null ? 'Removal not found' : 'Member not found'}
                     </p>
                 </ConsoleRecord>
             )}
             <div hidden={record !== null} className={record !== null ? undefined : 'min-h-full flex flex-col'} data-testid="bans-list">
                 <ConsolePage
                     page={page}
-                    explainer="A ban locks the person out at once and shows them your reason. Their record stays as it is."
                     actions={(
-                        <ActionButton variant="danger" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-user-slash text-[11px]" />} onClick={() => setItem(ISSUE_ITEM)}>Issue a ban</ActionButton>
+                        <ActionButton variant="danger" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-user-slash text-[11px]" />} onClick={() => setItem(ISSUE_ITEM)}>Issue ban</ActionButton>
                     )}
                 >
                     {body}
@@ -583,16 +582,16 @@ function landAppealFile(raw: unknown): AppealFile | null {
  */
 function AppealStatement({ appealId, tone, name, canNote = false }: { appealId: number; tone: 'warn' | 'line'; name: string; canNote?: boolean }) {
     const { read, retry } = useConsoleRead(subsetQuery('ban_appeal', { id: String(appealId) }), landAppealFile);
-    if (read.status === 'loading') return <ConsoleSkeleton rows={2} label="Reading the appeal" delay={SKELETON_DELAY_MS} className="mt-2.5" />;
+    if (read.status === 'loading') return <ConsoleSkeleton rows={2} label="Loading appeal" delay={SKELETON_DELAY_MS} className="mt-2.5" />;
     if (read.status === 'error') {
         return (
             <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[12.5px] text-mute">
-                Couldn&apos;t read the appeal.
+                Couldn&apos;t load appeal
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { void retry(); }}>Try again</ActionButton>
             </p>
         );
     }
-    if (read.data.text === null) return <p className="mt-2.5 text-[12.5px] text-mute">You can&apos;t read this appeal.</p>;
+    if (read.data.text === null) return <p className="mt-2.5 text-[12.5px] text-mute">You don&apos;t have access to this appeal.</p>;
     const { text, notes, more, canWrite } = read.data;
     const box = canNote && canWrite;
     return (
@@ -618,7 +617,7 @@ function StaffNotes({ appealId, name, notes, more, box, onAdded }: { appealId: n
     const add = async () => {
         const message = text.trim();
         if (!message) {
-            setRefused('Write the note first.');
+            setRefused('Note required.');
             return;
         }
         setBusy(true);
@@ -627,7 +626,7 @@ function StaffNotes({ appealId, name, notes, more, box, onAdded }: { appealId: n
             await rpcAction('ban:add_appeal_note', { appealId, message });
         } catch (e) {
             // The words stay in the box.
-            setRefused(refusalWords(e, 'The note was not added. Try again.'));
+            setRefused(refusalWords(e, 'Note not added. Try again.'));
             setBusy(false);
             return;
         }
@@ -644,7 +643,7 @@ function StaffNotes({ appealId, name, notes, more, box, onAdded }: { appealId: n
                 Staff notes
                 <span className="font-normal text-mute">{`Never shown to ${name}`}</span>
             </h3>
-            {notes === null && <p className="text-[12.5px] text-mute">Couldn&apos;t read the notes.</p>}
+            {notes === null && <p className="text-[12.5px] text-mute">Couldn&apos;t load notes</p>}
             {notes !== null && notes.length > 0 && (
                 <ul className="flex flex-col gap-2.5" aria-label="Staff notes">
                     {notes.map((n) => (
@@ -658,10 +657,10 @@ function StaffNotes({ appealId, name, notes, more, box, onAdded }: { appealId: n
                     ))}
                 </ul>
             )}
-            {more && <p className="text-[12px] text-warn">Only the case’s newest entries are read here. Older notes may be in the case.</p>}
+            {more && <p className="text-[12px] text-warn">Newest entries only. Older notes may be in the case.</p>}
             {box && (
                 <div className="flex flex-col gap-1.5">
-                    <label htmlFor={`${id}-note`}><MonoLabel size="xs" tone="faint">Add a note for other officers</MonoLabel></label>
+                    <label htmlFor={`${id}-note`}><MonoLabel size="xs" tone="faint">Staff note</MonoLabel></label>
                     <TextArea
                         id={`${id}-note`}
                         rows={2}
@@ -695,7 +694,7 @@ function DeclineReason({ name, value, missing, onChange }: { name: string; value
                 aria-describedby={`${id}-why-hint`}
             />
             <p id={`${id}-why-hint`} role={missing ? 'alert' : undefined} className={cx('text-[12px] leading-[1.5]', missing ? 'text-risk' : 'text-mute')}>
-                {missing ? 'Give the reason they will read.' : 'They read it when they try to sign in.'}
+                {missing ? 'Reason required.' : 'Shown when they try to sign in.'}
             </p>
         </div>
     );

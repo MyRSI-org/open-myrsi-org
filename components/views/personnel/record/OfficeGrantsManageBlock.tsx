@@ -46,17 +46,17 @@ export default function OfficeGrantsManageBlock({ memberId, memberName, timeZone
     if (!alone && (state.status === 'loading' || nothing)) return null;
 
     return (
-        <ManageBlock title="From offices" testId="office-grants" enterIndex={enterIndex} busy={state.status === 'loading'}>
+        <ManageBlock title="Office permissions" testId="office-grants" enterIndex={enterIndex} busy={state.status === 'loading'}>
             {state.status === 'loading' && <div aria-hidden="true" className="h-9 rounded-lg bg-well animate-pulse" />}
             {(state.status === 'error' || state.status === 'gone') && (
                 <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="manage-office-grants-unavailable">
-                    <span>{"Couldn't check what their offices give them."}</span>
+                    <span>{"Couldn't load office permissions"}</span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>{TRY_AGAIN}</ActionButton>
                 </p>
             )}
-            {d && !d.governmentOn && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-off">Government is off, so no office gives anyone anything.</p>}
-            {d && d.governmentOn && !d.grantsEnabled && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-off">Offices don’t grant permissions here, so everything they can do comes from their role.</p>}
-            {d && d.governmentOn && d.grantsEnabled && d.grants.length === 0 && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-none">{`Nothing reaches ${memberName} through an office: everything they can do comes from their role.`}</p>}
+            {d && !d.governmentOn && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-off">Government is off, so office permissions don’t apply.</p>}
+            {d && d.governmentOn && !d.grantsEnabled && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-off">Office permissions are off.</p>}
+            {d && d.governmentOn && d.grantsEnabled && d.grants.length === 0 && <p className="text-[12.5px] text-mute" data-testid="manage-office-grants-none">No office permissions</p>}
             {d && !nothing && (
                 <ul className="flex flex-col gap-2.5" data-testid="manage-office-grants">
                     {d.grants.map((g) => {

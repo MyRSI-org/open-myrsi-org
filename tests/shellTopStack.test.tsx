@@ -275,7 +275,7 @@ describe('inside the stack: the org first, then MyRSI, then the shell\'s own str
         online = false;
         act(() => { window.dispatchEvent(new Event('offline')); });
         const strip = stack().querySelector('[data-offline-banner]') as HTMLElement;
-        expect(strip).toHaveTextContent("You're offline. Nothing was changed.");
+        expect(strip).toHaveTextContent("You're offline. No changes made.");
         expect(stack().lastElementChild).toBe(strip);
         online = true;
         act(() => { window.dispatchEvent(new Event('online')); });

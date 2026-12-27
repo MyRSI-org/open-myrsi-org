@@ -266,11 +266,11 @@ describe('a page that did not come back right is a failure, never the end', () =
         ['a next that repeats the cursor asked', (q) => ({ body: { state: 'ok', data: { rows: [op(25)], next: { before: q.get('before'), beforeId: q.get('before_id') } } } })],
         ['an empty page that still claims more', () => ({ body: { state: 'ok', data: { rows: [], next: cursorAt(60) } } })],
     ];
-    it.each(bad)('%s: "Couldn\'t read older entries." on the page the reader was on, and Try again asks for the same cursor', async (_what, answer) => {
+    it.each(bad)('%s: "Couldn\'t load older entries" on the page the reader was on, and Try again asks for the same cursor', async (_what, answer) => {
         let fail = true;
         await show(firstWindow(), (q) => (fail ? answer(q) : opsPage(q)));
         await older();
-        await waitFor(() => expect(statusText()).toMatch(/Couldn't read older entries\./));
+        await waitFor(() => expect(statusText()).toMatch(/Couldn't load older entries/));
         // Not the end: still page 1, the same rows, Older still there, no "Since".
         expect(where()).toMatch(/^Page 1/);
         expect(opRows()).toBe(25);
@@ -284,7 +284,7 @@ describe('a page that did not come back right is a failure, never the end', () =
         expect(pageCalls()).toHaveLength(2);
         expect(pageQuery(1).get('before')).toBe(pageQuery(0).get('before'));
         expect(pageQuery(1).get('before_id')).toBe(pageQuery(0).get('before_id'));
-        expect(statusText()).not.toMatch(/Couldn't read older entries/);
+        expect(statusText()).not.toMatch(/Couldn't load older entries/);
         // The whole record was not read again for it.
         expect(calls.filter((u) => u.includes('subset=personnel_record'))).toHaveLength(1);
     });
@@ -295,16 +295,16 @@ describe('review: a list that failed asks again from wherever the reader is', ()
         let fail = true;
         await show(firstWindow(), (q) => (fail ? { status: 500, body: { message: 'Internal error' } } : opsPage(q)));
         await older();
-        await waitFor(() => expect(statusText()).toMatch(/Couldn't read older entries\./));
+        await waitFor(() => expect(statusText()).toMatch(/Couldn't load older entries/));
         expect(pageCalls()).toHaveLength(1);
         // Another filter starts again at page 1; the list that failed still says so.
         fireEvent.click(within(hist()).getByRole('button', { name: /^Operations/ }));
-        await waitFor(() => expect(statusText()).toMatch(/Couldn't read older entries\./));
+        await waitFor(() => expect(statusText()).toMatch(/Couldn't load older entries/));
         fail = false;
         await act(async () => { fireEvent.click(within(hist()).getByRole('button', { name: 'Try again' })); });
         await waitFor(() => expect(pageCalls()).toHaveLength(2));
         expect(pageQuery(1).get('before')).toBe(pageQuery(0).get('before'));
-        await waitFor(() => expect(statusText()).not.toMatch(/Couldn't read older entries/));
+        await waitFor(() => expect(statusText()).not.toMatch(/Couldn't load older entries/));
     });
 });
 

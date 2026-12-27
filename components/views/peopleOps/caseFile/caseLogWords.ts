@@ -29,7 +29,7 @@ export function entryTitle(e: CaseEntryView, file: { complainantUserId: number |
     switch (e.kind) {
         case 'note': return e.internal ? 'Internal note' : 'Note';
         case 'statement': return e.statementBy !== null && e.statementBy === file.complainantUserId ? 'Statement · complainant' : 'Statement';
-        case 'response': return "The subject's response";
+        case 'response': return "Subject's response";
         case 'link': return `Linked evidence · ${LINK_SOURCE_WORDS[e.link?.source ?? ''] ?? 'Record'}`;
         case 'stage': return 'Stage';
         case 'decision': return 'Decision';

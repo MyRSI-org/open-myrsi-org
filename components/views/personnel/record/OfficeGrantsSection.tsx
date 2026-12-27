@@ -83,7 +83,7 @@ export default function OfficeGrantsSection({ memberId, timeZone, enterIndex, op
     const day = (iso: string | null) => (iso ? dayMonthYear(iso, timeZone) : null);
 
     return (
-        <RecordSection id="record-office-grants" title="From your offices" owner="people" count={lines.length} icon="fa-solid fa-key" tone="accent" enterIndex={enterIndex}>
+        <RecordSection id="record-office-grants" title="Office permissions" owner="people" count={lines.length} icon="fa-solid fa-key" tone="accent" enterIndex={enterIndex}>
             <ul className="flex flex-col gap-3" aria-busy={reading || undefined} data-testid="office-grant-lines">
                 {lines.map((l) => {
                     const ends = l.unplaced ? l.fallbackUntil : lineEnds(l);
@@ -117,7 +117,7 @@ export default function OfficeGrantsSection({ memberId, timeZone, enterIndex, op
             </ul>
             {failed && (
                 <p className="mt-2.5 flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="office-grant-unplaced">
-                    <span>{"Couldn't check which office gives each one."}</span>
+                    <span>{"Couldn't load office for each permission"}</span>
                     <ActionButton variant="link" size="sm" onClick={() => { void seatsRead.reload(); setAttempt((n) => n + 1); }}>{TRY_AGAIN}</ActionButton>
                 </p>
             )}

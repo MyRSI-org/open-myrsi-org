@@ -198,7 +198,7 @@ describe('Retire several: at most RETIRE_SEVERAL_MAX picked', () => {
         expect(after.filter((x) => x.checked)).toHaveLength(25);
         // The one clicked last, past the limit, is not picked.
         expect(after[25].checked).toBe(false);
-        expect(within(dialog).getByTestId('retire-several-full')).toHaveTextContent('At most 25 at a time.');
+        expect(within(dialog).getByTestId('retire-several-full')).toHaveTextContent('25 at a time.');
         expect(within(dialog).getByTestId('retire-several-save')).toHaveTextContent('Retire 25 ships');
     });
 });

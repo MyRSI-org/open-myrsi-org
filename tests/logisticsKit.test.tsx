@@ -85,7 +85,7 @@ describe('PlaceLabel', () => {
 describe('QueueRow', () => {
     it('is one button, and an unreadable count draws no figure', () => {
         const onClick = vi.fn();
-        render(<QueueRow count={6} title="Kit requests" meta="Oldest waiting 2 days" onClick={onClick} />);
+        render(<QueueRow count={6} title="Kit requests" meta="Oldest: 2 days" onClick={onClick} />);
         fireEvent.click(screen.getByRole('button', { name: /Kit requests/ }));
         expect(onClick).toHaveBeenCalledTimes(1);
         render(<QueueRow count={null} title="Withdrawal requests" />);
@@ -102,7 +102,7 @@ describe('EraConfirm', () => {
         render(<EraConfirm next={4} phrase="START ERA 4" rows={rows} onStart={onStart} />);
         const start = screen.getByRole('button', { name: 'Start era 4' });
         expect(start).toBeDisabled();
-        fireEvent.change(screen.getByRole('textbox', { name: 'Name the era' }), { target: { value: '  Alpha 4.3 ' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Era name' }), { target: { value: '  Alpha 4.3 ' } });
         fireEvent.change(screen.getByRole('textbox', { name: 'Type START ERA 4' }), { target: { value: 'start era 3' } });
         expect(start).toBeDisabled();
         // The field draws capitals, so a phrase typed in lower case is the phrase; the start sends it in capitals.

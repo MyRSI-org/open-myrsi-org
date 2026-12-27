@@ -116,18 +116,18 @@ export const logisticsActions = {
             }
         }
         await tellMembers(organizationId, result.requesters.filter((id) => id !== userId), {
-            type: 'warehouse_request', title: 'Withdrawal denied', body: 'A new era began and your withdrawal was closed. Open it to read why.', link: 'warehouse',
+            type: 'warehouse_request', title: 'Withdrawal denied', body: 'Your withdrawal was closed by a new era.', link: 'warehouse',
         });
         await tellMembers(organizationId, result.holders.filter((id) => id !== userId), {
-            type: 'qm_issuance', title: 'Kit closed by the wipe', body: 'Kit you held was closed by the wipe.', link: 'quartermaster-record',
+            type: 'qm_issuance', title: 'Kit closed by wipe', body: 'Kit issued to you was closed by the wipe.', link: 'quartermaster-record',
         });
         await tellMembers(organizationId, result.unitAskers.filter((id) => id !== userId), {
             type: 'qm_unit_ask_closed', title: 'A unit kit ask was closed', body: 'A new era began and a unit kit ask of yours was closed.', link: 'quartermaster-record',
         });
         await tellMembers(organizationId, result.supplyOfferers.filter((id) => id !== userId), {
-            type: 'logistics_supply_offer_told', title: 'A supply offer was closed', body: 'A new era began and an offer of yours was closed. Open it to read why.', link: 'logistics',
+            type: 'logistics_supply_offer_told', title: 'A supply offer was closed', body: 'Your supply offer was closed by a new era.', link: 'logistics',
         });
-        await tellStoreKeepers(organizationId, userId, `Era ${result.number} began`, 'The stores were reset for the new era. Open Logistics to see what changed.');
+        await tellStoreKeepers(organizationId, userId, `Era ${result.number} started`, 'Logistics stock was reset for the new era.');
         // Patch day: Start the era by EITHER door takes the org's open offer. Never fails the era.
         await takePatchOfferForEra(organizationId, userId, result.eraId)
             .catch((err) => log.warn('era: the open patch offer was not taken', { organizationId, eraId: result.eraId, err }));
@@ -152,9 +152,9 @@ export const logisticsActions = {
             issuancesReopened: result.issuancesReopened,
         });
         await tellMembers(organizationId, result.holders.filter((id) => id !== userId), {
-            type: 'qm_issuance', title: 'Kit is back on your record', body: 'The wipe was undone and kit you held is out to you again.', link: 'quartermaster-record',
+            type: 'qm_issuance', title: 'Kit restored to your record', body: 'The wipe was undone. Your kit is on issue again.', link: 'quartermaster-record',
         });
-        await tellStoreKeepers(organizationId, userId, `Era ${result.number} was undone`, 'The stores are as they were before it began. Open Logistics to see them.');
+        await tellStoreKeepers(organizationId, userId, `Era ${result.number} undone`, 'Logistics stock was restored.');
         // A taken patch day turns declined with no era and tells nobody.
         await undoPatchTake(organizationId, result.eraId)
             .catch((err) => log.warn('era undo: the patch day was not turned back', { organizationId, eraId: result.eraId, err }));

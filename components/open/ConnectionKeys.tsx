@@ -14,32 +14,32 @@ const SERVICES: Readonly<Record<ServiceId, { title: string; from: string; fields
     discord: {
         title: 'Discord keys', from: 'From your app in the Discord Developer Portal.',
         fields: {
-            clientId: { label: 'Client ID' }, clientSecret: { label: 'Client secret', hint: 'Everyone signs in with this pair. It is tried before it is saved.' },
-            botToken: { label: 'Bot token' }, guildId: { label: 'Server ID', hint: 'In Discord, right-click your server and choose Copy Server ID.' },
+            clientId: { label: 'Client ID' }, clientSecret: { label: 'Client secret', hint: 'Used for every sign-in. Checked with Discord before saving.' },
+            botToken: { label: 'Bot token' }, guildId: { label: 'Server ID', hint: 'Right-click your Discord server, then Copy Server ID.' },
         },
-        remove: { button: 'Remove the bot', ask: 'The bot token and the server ID are removed. Posts and role updates stop. Signing in keeps working.' },
+        remove: { button: 'Remove bot', ask: 'Removes the bot token and server ID. Posts and role updates stop. Sign-in keeps working.' },
     },
     livekit: {
-        title: 'LiveKit keys', from: 'From your project in LiveKit, under Settings, then Keys.',
+        title: 'LiveKit keys', from: 'From your LiveKit project: Settings › Keys.',
         fields: { url: { label: 'Server URL' }, apiKey: { label: 'API key' }, apiSecret: { label: 'API secret' } },
-        remove: { button: 'Remove the keys', ask: 'Nobody can join a LiveKit net until new keys are saved.' },
+        remove: { button: 'Remove keys', ask: 'LiveKit nets can\'t be joined until new keys are saved.' },
     },
     starcomms: {
-        title: 'Star Comms keys', from: 'From your own Star Comms.',
+        title: 'Star Comms keys', from: 'From your Star Comms shard.',
         fields: { baseUrl: { label: 'Shard Base URL' }, apiKey: { label: 'Owner API Key' } },
-        remove: { button: 'Remove the keys', ask: 'Star Comms is no longer shown here until new keys are saved.' },
+        remove: { button: 'Remove keys', ask: 'Star Comms is hidden until new keys are saved.' },
     },
     gemini: {
         title: 'Gemini key', from: 'From Google AI Studio.', fields: { apiKey: { label: 'API key' } },
-        remove: { button: 'Remove the key', ask: 'Summaries and drafts stop until a new key is saved.' },
+        remove: { button: 'Remove key', ask: 'AI summaries and drafts stop until a new key is saved.' },
     },
     uex: {
-        title: 'UEX key', from: 'Free, from uexcorp.space. Items, commodities and places need it.', fields: { apiKey: { label: 'API key' } },
-        remove: { button: 'Remove the key', ask: 'Items, commodities and places cannot be fetched until a new key is saved. What was fetched stays.' },
+        title: 'UEX key', from: 'Free from uexcorp.space. Required for items, commodities and places.', fields: { apiKey: { label: 'API key' } },
+        remove: { button: 'Remove key', ask: 'Items, commodities and places can\'t be updated until a new key is saved. Existing data stays.' },
     },
 };
 const HELD: Readonly<Record<KeyState, string>> = {
-    server: "Set in the server's settings", saved: 'Saved', unreadable: 'Saved, but it cannot be read. Enter it again', none: 'Not set',
+    server: "Set in the server's settings", saved: 'Saved', unreadable: 'Can\'t be read. Enter it again', none: 'Not set',
 };
 const SHOWN = new Set(['clientId', 'guildId', 'url', 'baseUrl']);
 
@@ -61,7 +61,7 @@ function Cards({ services, onChanged }: { services: readonly ServiceId[]; onChan
         void call('admin:connection_keys', {}).then((raw) => { if (live && raw) setRead(raw as Read); }, () => { if (live) setUnread(true); });
         return () => { live = false; };
     }, [call]);
-    if (unread) return <p className="text-[12.5px] text-mute">The keys could not be read. Reload the page to try again.</p>;
+    if (unread) return <p className="text-[12.5px] text-mute">Couldn&apos;t load the keys. Reload the page.</p>;
     if (!read?.mayChange || !read.services) return null;
     const known = read.services;
     return services.map((id) => <Card key={id} id={id} fields={known[id]} call={call} onRead={setRead} onChanged={onChanged} />);
@@ -91,16 +91,16 @@ function Card({ id, fields, call, onRead, onChanged }: {
         onRead(r.keys);
         setSaid({ ok: r.test.ok, words: `Saved. ${r.test.words}` });
         onChanged?.();
-    }, 'The keys were not saved. Try again.');
-    const test = () => act('test', async () => { setSaid(await call('admin:test_connection_keys', { service: id }) as Test); }, 'It could not be checked. Try again.');
+    }, 'Keys not saved. Try again.');
+    const test = () => act('test', async () => { setSaid(await call('admin:test_connection_keys', { service: id }) as Test); }, 'Check failed. Try again.');
     const remove = async () => {
-        if (!service.remove || !(await confirm({ title: service.remove.button, message: service.remove.ask, confirmText: 'Remove', variant: 'danger' }))) return;
+        if (!service.remove || !(await confirm({ title: `${service.remove.button}?`, message: service.remove.ask, confirmText: 'Remove', variant: 'danger' }))) return;
         await act('remove', async () => {
             onRead(await call('admin:clear_connection_keys', { service: id }) as Read);
             setTyped({});
             setSaid({ ok: true, words: 'Removed.' });
             onChanged?.();
-        }, 'It was not removed. Try again.');
+        }, 'Not removed. Try again.');
     };
 
     return (
@@ -115,7 +115,7 @@ function Card({ id, fields, call, onRead, onChanged }: {
                             return (
                                 <div key={f.name} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5" data-testid={`key-${id}-${f.name}`}>
                                     <span className="min-w-[110px] text-[13px] font-semibold text-ink">{words.label}</span>
-                                    <span className="min-w-0 break-all text-[12.5px] text-mute">{f.state === 'none' ? "Set the pair in the server's settings" : HELD[f.state]}{f.value !== null && <span className="ml-2 font-mono text-ink-2">{f.value}</span>}</span>
+                                    <span className="min-w-0 break-all text-[12.5px] text-mute">{f.state === 'none' ? "Set both in the server's settings" : HELD[f.state]}{f.value !== null && <span className="ml-2 font-mono text-ink-2">{f.value}</span>}</span>
                                 </div>
                             );
                         }
@@ -123,7 +123,7 @@ function Card({ id, fields, call, onRead, onChanged }: {
                             <Field key={f.name} label={words.label} hint={words.hint} aside={HELD[f.state]} data-testid={`key-${id}-${f.name}`}>
                                 <TextInput
                                     type={SHOWN.has(f.name) ? 'text' : 'password'} autoComplete={SHOWN.has(f.name) ? 'off' : 'new-password'} spellCheck={false} data-capture="secret"
-                                    value={typed[f.name] ?? ''} placeholder={f.value ?? (f.state === 'none' ? '' : 'Leave empty to keep it')}
+                                    value={typed[f.name] ?? ''} placeholder={f.value ?? (f.state === 'none' ? '' : 'Leave empty to keep')}
                                     onChange={(e) => { const { value } = e.target; setTyped((t) => ({ ...t, [f.name]: value })); }}
                                 />
                             </Field>

@@ -89,7 +89,7 @@ export const MODULES: readonly ModuleSpec[] = Object.freeze([
     spec({ key: 'warehouse', name: 'Warehouse', does: 'Bulk commodities in SCU, over the game catalogue.', icon: 'fa-boxes-stacked', kind: 'later', source: 'features', defaultOn: false, nav: 'warehouse', parent: 'logistics' }),
     spec({ key: 'blueprints', name: 'Blueprints', does: 'Crafting requests and a registry of who can craft what.', icon: 'fa-scroll', kind: 'later', source: 'features', defaultOn: false, nav: 'blueprints', parent: 'logistics' }),
     spec({ key: 'starcomms', name: 'Star Comms', does: 'Connect an external Star Comms shard for live net status and the operator roster.', icon: 'fa-satellite-dish', kind: 'later', source: 'features', defaultOn: false }),
-    spec({ key: 'externalTools', name: 'External Tools', does: 'Keep a launcher of the third-party tools your members actually use.', icon: 'fa-toolbox', kind: 'later', source: 'features', defaultOn: true, nav: 'external-tools' }),
+    spec({ key: 'externalTools', name: 'External links', does: 'Links to third-party tools, by category.', icon: 'fa-toolbox', kind: 'later', source: 'features', defaultOn: true, nav: 'external-tools' }),
 ]);
 
 /**

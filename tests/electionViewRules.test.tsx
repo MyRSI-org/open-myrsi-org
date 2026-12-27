@@ -114,7 +114,7 @@ describe('scheduleProblems', () => {
 
     it('refuses a time the person set in the past, and says so on that field', () => {
         const values = { votingEnd: at(-HOUR) };
-        expect(scheduleProblems(values, all(['votingEnd']), NOW)).toEqual({ votingEnd: 'Pick a future time.' });
+        expect(scheduleProblems(values, all(['votingEnd']), NOW)).toEqual({ votingEnd: 'Enter a future time.' });
     });
 
     it('does not judge a stored window the person did not touch', () => {
@@ -219,19 +219,19 @@ describe('flags', () => {
     });
 
     it('say what clears them in the words of the button that does it', () => {
-        expect(flagWords('missed', { status: ElectionStatus.Voting }).clears).toBe('Close the polls or set a new time.');
+        expect(flagWords('missed', { status: ElectionStatus.Voting }).clears).toBe('Close polls or set a new time.');
         expect(flagWords('missed', { status: ElectionStatus.Draft }).clears).toBe('Open candidacy or set a new time.');
         expect(flagWords('missed', { status: ElectionStatus.Candidacy }).clears).toBe('Close nominations or set a new time.');
-        expect(flagWords('too_few_candidates', { status: ElectionStatus.Candidacy }).clears).toBe('Give nominations more time or cancel it.');
-        expect(flagWords('count_failed', { status: ElectionStatus.Counting })).toEqual({ reason: "The count couldn't finish.", clears: 'Count it again or cancel it.' });
-        expect(flagWords('runoff_unscheduled', { status: ElectionStatus.Draft }).clears).toBe('Set when candidacy opens, or open it by hand.');
+        expect(flagWords('too_few_candidates', { status: ElectionStatus.Candidacy }).clears).toBe('Extend nominations or cancel the election.');
+        expect(flagWords('count_failed', { status: ElectionStatus.Counting })).toEqual({ reason: "The count failed.", clears: 'Count again or cancel the election.' });
+        expect(flagWords('runoff_unscheduled', { status: ElectionStatus.Draft }).clears).toBe('Set a candidacy date or open candidacy.');
     });
 
     it('once nominations have closed, the step that clears them is opening voting', () => {
         const gap = { status: ElectionStatus.Candidacy, nominationsClosedAt: at(-HOUR) };
         expect(flagWords('missed', gap).clears).toBe('Open voting or set a new time.');
         expect(flagWords('electorate_unknown', gap)).toEqual({
-            reason: "The eligible voter count couldn't be read, so voting didn't open.",
+            reason: "Couldn't load the eligible voter count, so voting didn't open.",
             clears: 'Open voting to try again.',
         });
     });
@@ -239,11 +239,11 @@ describe('flags', () => {
     it('a stopped count says what happened to the count, and each way out is a control the officer has', () => {
         expect(flagWords('electorate_unknown', { status: ElectionStatus.Counting })).toEqual({
             reason: "No voter count was recorded when voting opened, so turnout can't be checked.",
-            clears: 'Cancel it with a reason.',
+            clears: 'Cancel the election.',
         });
         expect(flagWords('missed', { status: ElectionStatus.Counting })).toEqual({
-            reason: 'The count stopped while the clock was down.',
-            clears: 'Count it again or cancel it.',
+            reason: 'The count was interrupted.',
+            clears: 'Count again or cancel the election.',
         });
     });
 
@@ -274,7 +274,7 @@ describe('the manual step and the next scheduled one', () => {
         expect(inVotingGap(gap)).toBe(true);
         expect(inVotingGap({ status: ElectionStatus.Candidacy })).toBe(false);
         expect(inVotingGap({ status: ElectionStatus.Voting, nominationsClosedAt: at(-HOUR) })).toBe(false);
-        expect(advanceStep(gap)).toEqual({ verb: 'Open voting', title: 'Open voting now?', done: 'Voting opened', attributed: true });
+        expect(advanceStep(gap)).toEqual({ verb: 'Open voting', title: 'Open voting?', done: 'Voting opened', attributed: true });
         expect(advanceStep({ status: ElectionStatus.Counting, flagReason: 'missed' }))
             .toEqual({ verb: 'Count again', title: 'Count again?', done: 'Counted again', attributed: false });
     });

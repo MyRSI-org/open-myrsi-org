@@ -18,7 +18,6 @@ vi.mock('../lib/audit', () => ({ securityAudit: () => undefined, registerSecurit
 
 const { resetFaceWorld, face, rows, seedOrg, seedProfile, seedSetting, writesTo, US } = await import('./fixtures/faceWorld');
 const { updateBrandingConfig, updatePublicPageConfig, BRANDING_NAME_LOGO_ELSEWHERE_WORDS, PUBLIC_PAGE_IDENTITY_ELSEWHERE_WORDS } = await import('../lib/db/system');
-const { saveOurFace } = await import('../lib/db/alliances/profile');
 const { cache } = await import('../lib/cache');
 
 const BRANDING = {
@@ -95,28 +94,5 @@ describe('admin:update_public_page_config merges', () => {
         expect(blob('publicPageConfig')).not.toHaveProperty('profileImageUrl');
         expect(blob('publicPageConfig').aboutPlain).toBe('Words');
         await expect(updatePublicPageConfig({ somethingElse: 1 }, US)).rejects.toThrow(/Unknown public page config field/);
-    });
-});
-
-describe("the page's Listed step down", () => {
-    it('lands only at the revision it read', async () => {
-        await saveOurFace({ isListed: false }, US);
-        expect(blob('publicPageConfig')).toMatchObject({ listed: false, rev: 7 });
-        const update = writesTo('settings').find((c) => c.verb === 'update')!;
-        expect(update.preds).toContainEqual({ op: 'eq', col: 'value->>rev', val: '6' });
-    });
-
-    it('an identity save landing in between is never undone', async () => {
-        let once = false;
-        face.store.fail = (call) => {
-            if (!once && call.table === 'settings' && call.verb === 'update') {
-                once = true;
-                const row = rows('settings').find((r) => r.organization_id === US && r.key === 'publicPageConfig')!;
-                row.value = { ...(row.value as object), motto: 'Saved meanwhile', rev: 9 };
-            }
-            return null;
-        };
-        await saveOurFace({ isListed: false }, US);
-        expect(blob('publicPageConfig')).toMatchObject({ listed: false, motto: 'Saved meanwhile', rev: 10 });
     });
 });

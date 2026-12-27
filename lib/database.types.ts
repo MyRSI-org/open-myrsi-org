@@ -1123,15 +1123,70 @@ export type Database = {
           },
         ]
       }
+      alliance_peer_notes: {
+        Row: {
+          body: string
+          created_at: string
+          id: number
+          organization_id: string
+          peer_id: string
+          user_id: number | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: number
+          organization_id?: string
+          peer_id: string
+          user_id?: number | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: number
+          organization_id?: string
+          peer_id?: string
+          user_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alliance_peer_notes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alliance_peer_notes_peer_id_fkey"
+            columns: ["peer_id"]
+            isOneToOne: false
+            referencedRelation: "alliance_peers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alliance_peer_notes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alliance_peers: {
         Row: {
+          ask_message: string | null
+          asked_by_us: boolean | null
           base_url: string
           channels: Json
           created_at: string
+          ended_why: string | null
           entered_peer_code_enc: string | null
           entered_peer_code_expires: string | null
           handshake_expires: string | null
           handshake_nonce: string | null
+          heard_version: number
+          held_at: string | null
+          held_why: string | null
           id: string
           inbound_key_id: string | null
           inbound_max_clearance: number
@@ -1140,6 +1195,9 @@ export type Database = {
           is_local_initiator: boolean | null
           label: string
           last_contact_at: string | null
+          links: Json
+          list_hash: string | null
+          list_made_at: string | null
           ops_synced_at: string | null
           organization_id: string
           outbound_key_enc: string | null
@@ -1151,23 +1209,37 @@ export type Database = {
           peer_org_tag: string | null
           profile_fetched_at: string | null
           revoked_at: string | null
+          share_hash: string | null
+          share_version: number
           status: Database["public"]["Enums"]["alliance_status"]
           sync_alert: string | null
           sync_failures: number
           sync_health: string
           sync_last_ok_at: string | null
           sync_next_attempt_at: string | null
+          their_hash: string | null
+          their_list: Json | null
+          their_list_open: boolean
+          their_share: Json | null
+          their_version: number
           type: Database["public"]["Enums"]["alliance_type"]
           updated_at: string
+          via: string
         }
         Insert: {
+          ask_message?: string | null
+          asked_by_us?: boolean | null
           base_url: string
           channels?: Json
           created_at?: string
+          ended_why?: string | null
           entered_peer_code_enc?: string | null
           entered_peer_code_expires?: string | null
           handshake_expires?: string | null
           handshake_nonce?: string | null
+          heard_version?: number
+          held_at?: string | null
+          held_why?: string | null
           id?: string
           inbound_key_id?: string | null
           inbound_max_clearance?: number
@@ -1176,6 +1248,9 @@ export type Database = {
           is_local_initiator?: boolean | null
           label: string
           last_contact_at?: string | null
+          links?: Json
+          list_hash?: string | null
+          list_made_at?: string | null
           ops_synced_at?: string | null
           organization_id?: string
           outbound_key_enc?: string | null
@@ -1187,23 +1262,37 @@ export type Database = {
           peer_org_tag?: string | null
           profile_fetched_at?: string | null
           revoked_at?: string | null
+          share_hash?: string | null
+          share_version?: number
           status?: Database["public"]["Enums"]["alliance_status"]
           sync_alert?: string | null
           sync_failures?: number
           sync_health?: string
           sync_last_ok_at?: string | null
           sync_next_attempt_at?: string | null
+          their_hash?: string | null
+          their_list?: Json | null
+          their_list_open?: boolean
+          their_share?: Json | null
+          their_version?: number
           type?: Database["public"]["Enums"]["alliance_type"]
           updated_at?: string
+          via?: string
         }
         Update: {
+          ask_message?: string | null
+          asked_by_us?: boolean | null
           base_url?: string
           channels?: Json
           created_at?: string
+          ended_why?: string | null
           entered_peer_code_enc?: string | null
           entered_peer_code_expires?: string | null
           handshake_expires?: string | null
           handshake_nonce?: string | null
+          heard_version?: number
+          held_at?: string | null
+          held_why?: string | null
           id?: string
           inbound_key_id?: string | null
           inbound_max_clearance?: number
@@ -1212,6 +1301,9 @@ export type Database = {
           is_local_initiator?: boolean | null
           label?: string
           last_contact_at?: string | null
+          links?: Json
+          list_hash?: string | null
+          list_made_at?: string | null
           ops_synced_at?: string | null
           organization_id?: string
           outbound_key_enc?: string | null
@@ -1223,14 +1315,22 @@ export type Database = {
           peer_org_tag?: string | null
           profile_fetched_at?: string | null
           revoked_at?: string | null
+          share_hash?: string | null
+          share_version?: number
           status?: Database["public"]["Enums"]["alliance_status"]
           sync_alert?: string | null
           sync_failures?: number
           sync_health?: string
           sync_last_ok_at?: string | null
           sync_next_attempt_at?: string | null
+          their_hash?: string | null
+          their_list?: Json | null
+          their_list_open?: boolean
+          their_share?: Json | null
+          their_version?: number
           type?: Database["public"]["Enums"]["alliance_type"]
           updated_at?: string
+          via?: string
         }
         Relationships: [
           {
@@ -10310,6 +10410,7 @@ export type Database = {
           snapshot: Json | null
           snapshot_updated_at: string | null
           version: number
+          wanted_version: number
         }
         Insert: {
           accepted?: boolean
@@ -10323,6 +10424,7 @@ export type Database = {
           snapshot?: Json | null
           snapshot_updated_at?: string | null
           version?: number
+          wanted_version?: number
         }
         Update: {
           accepted?: boolean
@@ -10336,6 +10438,7 @@ export type Database = {
           snapshot?: Json | null
           snapshot_updated_at?: string | null
           version?: number
+          wanted_version?: number
         }
         Relationships: [
           {
@@ -10347,6 +10450,168 @@ export type Database = {
           },
           {
             foreignKeyName: "mirrored_operations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      myrsi_ally_marks: {
+        Row: {
+          kind: string
+          made_at: string
+          n: number
+          organization_id: string
+          payload: Json | null
+          peer_id: string
+          ref: string
+        }
+        Insert: {
+          kind: string
+          made_at?: string
+          n?: number
+          organization_id?: string
+          payload?: Json | null
+          peer_id: string
+          ref?: string
+        }
+        Update: {
+          kind?: string
+          made_at?: string
+          n?: number
+          organization_id?: string
+          payload?: Json | null
+          peer_id?: string
+          ref?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "myrsi_ally_marks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "myrsi_ally_marks_peer_id_fkey"
+            columns: ["peer_id"]
+            isOneToOne: false
+            referencedRelation: "alliance_peers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      myrsi_ally_messages: {
+        Row: {
+          body: string
+          by_name: string
+          id: string
+          organization_id: string
+          ours: boolean
+          peer_id: string
+          read_at: string | null
+          refused: string | null
+          said_at: string
+          sent_at: string | null
+          user_id: number | null
+        }
+        Insert: {
+          body: string
+          by_name: string
+          id?: string
+          organization_id?: string
+          ours: boolean
+          peer_id: string
+          read_at?: string | null
+          refused?: string | null
+          said_at?: string
+          sent_at?: string | null
+          user_id?: number | null
+        }
+        Update: {
+          body?: string
+          by_name?: string
+          id?: string
+          organization_id?: string
+          ours?: boolean
+          peer_id?: string
+          read_at?: string | null
+          refused?: string | null
+          said_at?: string
+          sent_at?: string | null
+          user_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "myrsi_ally_messages_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "myrsi_ally_messages_peer_id_fkey"
+            columns: ["peer_id"]
+            isOneToOne: false
+            referencedRelation: "alliance_peers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "myrsi_ally_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      myrsi_ally_state: {
+        Row: {
+          failures: number
+          hold_seen: number
+          id: boolean
+          last_ok_at: string | null
+          next_at: string | null
+          organization_id: string
+          paused: string | null
+          restored: boolean
+          switched_on: boolean
+          table_number: number
+          takes_requests: boolean
+          ticket: string | null
+        }
+        Insert: {
+          failures?: number
+          hold_seen?: number
+          id?: boolean
+          last_ok_at?: string | null
+          next_at?: string | null
+          organization_id?: string
+          paused?: string | null
+          restored?: boolean
+          switched_on?: boolean
+          table_number: number
+          takes_requests?: boolean
+          ticket?: string | null
+        }
+        Update: {
+          failures?: number
+          hold_seen?: number
+          id?: boolean
+          last_ok_at?: string | null
+          next_at?: string | null
+          organization_id?: string
+          paused?: string | null
+          restored?: boolean
+          switched_on?: boolean
+          table_number?: number
+          takes_requests?: boolean
+          ticket?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "myrsi_ally_state_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -17918,7 +18183,7 @@ export type Database = {
           external_id: string | null
           id: string
           instruction: string | null
-          issued_by: number
+          issued_by: number | null
           notes: string | null
           organization_id: string
           reason: string
@@ -17945,7 +18210,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           instruction?: string | null
-          issued_by: number
+          issued_by?: number | null
           notes?: string | null
           organization_id: string
           reason: string
@@ -17972,7 +18237,7 @@ export type Database = {
           external_id?: string | null
           id?: string
           instruction?: string | null
-          issued_by?: number
+          issued_by?: number | null
           notes?: string | null
           organization_id?: string
           reason?: string

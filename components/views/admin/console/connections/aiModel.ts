@@ -19,7 +19,7 @@ export const chosenModel = (saved: string | undefined | null): AiModel => resolv
 export type AiKeyFact = 'own_key' | 'not_set_up' | 'unavailable' | 'loading';
 
 export const AI_KEY_WORDS = {
-    own_key: { title: 'Your own key is saved.', body: 'It is kept in the Admin console, under Connections and never shown here.' },
-    not_set_up: { title: 'No AI key yet.', body: 'Summaries and drafts wait until an admin adds a Gemini key in the Admin console, under Connections.' },
-    unavailable: 'Couldn’t check the key.',
+    own_key: { title: 'API key saved', body: 'Managed in the Admin console, under Connections.' },
+    not_set_up: { title: 'No API key', body: 'An admin adds a Gemini key in the Admin console, under Connections.' },
+    unavailable: 'Couldn’t check the API key.',
 } as const;

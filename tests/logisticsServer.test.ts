@@ -102,13 +102,13 @@ describe('By hand, overdue only, once a day', () => {
         seed('quartermaster_issuances', [issuance(31, { status: 'active', issued_at: PAST, due_back_at: PAST })]);
         await expect(qm.chaseIssuance(ORG, 31, 24)).resolves.toEqual({ applied: true, issuedToUserId: MEMBER });
         expect(h.db.tables.quartermaster_issuances[0].chase_count).toBe(1);
-        await expect(qm.chaseIssuance(ORG, 31, 24)).rejects.toThrow('That kit was chased in the last day. Try again tomorrow.');
+        await expect(qm.chaseIssuance(ORG, 31, 24)).rejects.toThrow('A reminder was already sent in the last 24 hours.');
         expect(h.db.tables.quartermaster_issuances[0].chase_count).toBe(1);
     });
 
     it('kit not yet due is not chased', async () => {
         seed('quartermaster_issuances', [issuance(31, { status: 'active', issued_at: PAST, due_back_at: FUTURE })]);
-        await expect(qm.chaseIssuance(ORG, 31, 24)).rejects.toThrow('That kit is not overdue yet.');
+        await expect(qm.chaseIssuance(ORG, 31, 24)).rejects.toThrow('That kit is not overdue.');
         expect(writesOn('quartermaster_issuances')).toEqual([]);
     });
 });
@@ -131,7 +131,7 @@ describe('The withdrawal decisions', () => {
     });
 
     it('part of it needs a reason, and stores it beside the amount', async () => {
-        expect((await caught(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 25 }))).message).toBe('Say why the rest was not approved.');
+        expect((await caught(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 25 }))).message).toBe('Enter a reason for the partial approval.');
         expect(writesOn('warehouse_requests')).toEqual([]);
         await wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 25.9, reason: '  Keeping 15 for the op  ' });
         expect(h.db.tables.warehouse_requests[0]).toMatchObject({ status: 'approved', approved_quantity: 25, denial_reason: 'Keeping 15 for the op' });
@@ -140,8 +140,8 @@ describe('The withdrawal decisions', () => {
     it('below one, or more than the shelf holds for it, is refused before anything is written', async () => {
         await expect(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 0 })).rejects.toThrow('Approve at least 1.');
         h.db.tables.v_warehouse_stock_with_qty[0].quantity_on_hand = 50; // free for this request: 50 − 60 + 40 = 30
-        await expect(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, {})).rejects.toThrow('Only 30 can be approved from what is on the shelf now.');
-        await expect(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 31, reason: 'part' })).rejects.toThrow('Only 30 can be approved');
+        await expect(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, {})).rejects.toThrow('Only 30 available to approve.');
+        await expect(wh.approveWithdrawalRequest(ORG, 'wr-1', ACTOR, { approvedQuantity: 31, reason: 'part' })).rejects.toThrow('Only 30 available to approve');
         expect(writesOn('warehouse_requests')).toEqual([]);
     });
 
@@ -153,7 +153,7 @@ describe('The withdrawal decisions', () => {
     });
 
     it('deny needs a reason; with one, the requester is named', async () => {
-        await expect(wh.denyWithdrawalRequest(ORG, 'wr-1', ACTOR, '   ')).rejects.toThrow('Say why the request is denied.');
+        await expect(wh.denyWithdrawalRequest(ORG, 'wr-1', ACTOR, '   ')).rejects.toThrow('Enter a reason for denying the request.');
         await expect(wh.denyWithdrawalRequest(ORG, 'wr-1', ACTOR, 'Reserved for the op')).resolves.toMatchObject({ applied: true, requestedByUserId: MEMBER });
         expect(h.db.tables.warehouse_requests[0]).toMatchObject({ status: 'denied', denial_reason: 'Reserved for the op' });
     });
@@ -352,7 +352,7 @@ describe('levels', () => {
         expect(h.db.tables.warehouse_stock[0]).toMatchObject({ notes: 'Bay 3, for the medical wing', min_level: 5 });
         expect(capturedRealtimeSignals().map((s) => [s.event, s.payload])).toEqual([['warehouse:stock_update', { stockId: 60 }]]);
         await wh.setWarehouseStockNote(ORG, 60, 'x'.repeat(400));
-        for (const [notes, words] of [['x'.repeat(401), 'Keep the notes to 400 characters.'], [{ a: 1 }, 'Notes are text.'], [undefined, 'Send the note, or a blank one to clear it.']] as const) {
+        for (const [notes, words] of [['x'.repeat(401), 'The notes can be 400 characters at most.'], [{ a: 1 }, 'Notes are text.'], [undefined, 'Enter a note, or leave it blank to clear it.']] as const) {
             const err = await caught(wh.setWarehouseStockNote(ORG, 60, notes)) as InstanceType<typeof RenderableDenial>;
             expect([err.httpStatus, err.clientCode, err.message]).toEqual([400, 'STOCK_NOTE', words]);
         }
@@ -378,7 +378,7 @@ describe('levels', () => {
         expect(h.db.writes()).toEqual([]);
     });
 
-    it('the short list says how many lines carry a level, in this org only, so nothing short is told apart from no levels', async () => {
+    it('stock levels says how many lines carry a level, in this org only, so nothing short is told apart from no levels', async () => {
         h.db.rpcAnswer = () => ({ data: [], error: null });
         seed('quartermaster_levels', [{ id: 1, organization_id: ORG }, { id: 2, organization_id: ORG }, { id: 3, organization_id: OTHER }]);
         seed('warehouse_stock', [{ id: 60, organization_id: ORG, min_level: null }, { id: 61, organization_id: ORG, min_level: 5 }, { id: 62, organization_id: OTHER, min_level: 9 }]);
@@ -388,7 +388,7 @@ describe('levels', () => {
         expect(await levels.readShortList(ORG, 'kit', 12)).toMatchObject({ total: 0, levelled: 0 });
     });
 
-    it('the short list is the SQL answer with its exact total; a failed read throws', async () => {
+    it('stock levels is the SQL answer with its exact total; a failed read throws', async () => {
         h.db.rpcAnswer = () => ({ data: [{ ref_id: 3, place_id: 1, place_name: 'Hangar', catalog_id: null, item_name: 'Cure pack', unit: null, held: 0, min_level: 50, total: 7 }], error: null });
         const short = await levels.readShortList(ORG, 'kit', 12);
         expect(short).toMatchObject({ kind: 'kit', total: 7, rows: [{ refId: 3, itemName: 'Cure pack', held: 0, minLevel: 50 }] });
@@ -447,7 +447,7 @@ describe('The era start and undo', () => {
 
     it('the phrase must be START ERA {n} for the figures confirmed; nothing is called otherwise', async () => {
         await expect(eras.startEra(ORG, ACTOR, { name: 'Wipe 4.2', phrase: 'start era 2', expected: FIGURES })).rejects.toThrow('Type START ERA 2 to confirm.');
-        await expect(eras.startEra(ORG, ACTOR, { name: ' Wipe', phrase: 'START ERA 2', expected: FIGURES })).rejects.toThrow('Take the space off the end of the name.');
+        await expect(eras.startEra(ORG, ACTOR, { name: ' Wipe', phrase: 'START ERA 2', expected: FIGURES })).rejects.toThrow('Remove the trailing space from the name.');
         expect(h.db.rpcs).toEqual([]);
     });
 

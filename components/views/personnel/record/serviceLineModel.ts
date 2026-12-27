@@ -52,7 +52,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export function serviceLineSummary(model: ServiceLineModel, isSelf: boolean): string {
     const of = (kind: ServiceMarkKind) => model.marks.filter((m) => m.kind === kind && !m.key.endsWith('-end')).length;
     const rank = model.rank?.currentName && model.rank.sinceWords ? `, ${model.rank.currentName} ${model.rank.sinceWords}` : '';
-    return `${isSelf ? 'Your service line' : 'Service line'}, ${model.sinceWords.replace(/^Since /, '')} to today: ${count(of('commendation'), 'commendation', 'commendations')}, ${count(of('certification'), 'certification', 'certifications')}, ${count(of('posting'), 'posting', 'postings')}${rank}. Open Service.`;
+    return `Service line, ${model.sinceWords.replace(/^Since /, '')} to today: ${count(of('commendation'), 'commendation', 'commendations')}, ${count(of('certification'), 'certification', 'certifications')}, ${count(of('posting'), 'posting', 'postings')}${rank}. Open Service.`;
 }
 
 /** The axis's words are 12px: a glyph is at most 7.2px wide (the mono's 0.6em advance, wider than the sans), 6px apart. */

@@ -6,13 +6,13 @@ import { useViewGateContext } from '../../../../../../hooks/useJumpTo';
 import { useOpenNotificationLink } from '../../../../../../hooks/useOpenNotificationLink';
 import { canOpenConsolePage } from '../../../../../../lib/navManifest';
 import { canOpenView } from '../../../../../../lib/viewGates';
-import { governmentTypeLabel } from '../../../../../../lib/governmentTemplates';
+import { shownGovernment } from '../../../../../../lib/governmentTemplates';
 import type { GovOverview } from '../../../../../../lib/governmentReads';
 import { ActionButton, Banner, TabStrip } from '../../../../../shared/ui';
 import GovernmentSetupWizard from '../../../../government/GovernmentSetupWizard';
 import ConstitutionTab from '../../../../government/ConstitutionTab';
 import { landOverview } from '../../../../government/overview/overviewModel';
-import { useGovRead } from '../../../../government/shell/useGovRead';
+import { govReadBegun, useGovRead } from '../../../../government/shell/useGovRead';
 import ConsolePage from '../../shell/ConsolePage';
 import ConsoleSkeleton from '../../shell/ConsoleSkeleton';
 import ConsoleUnavailable from '../../shell/ConsoleUnavailable';
@@ -137,8 +137,8 @@ export default function GovernmentConsolePage({ page, item }: ConsolePageRenderP
                     data-testid="gov-console-off"
                 >
                     {openModules
-                        ? 'Members can\'t see it and nothing in it can change. It is switched on in Modules.'
-                        : 'Members can\'t see it and nothing in it can change. It is switched on in Admin console › Modules, by someone who can open that page.'}
+                        ? 'Hidden from members and read only. Turn it on in Modules.'
+                        : 'Hidden from members and read only. Turned on in Admin console › Modules.'}
                 </Banner>
             </ConsolePage>
         );
@@ -147,8 +147,8 @@ export default function GovernmentConsolePage({ page, item }: ConsolePageRenderP
     if (!canRead) {
         return (
             <ConsolePage page={page} width="narrow">
-                <Banner tone="warn" variant="boxed" title="You can change the government but not read it" data-testid="gov-console-no-view">
-                    {'This page reads the government with gov:view, which your permission set doesn\'t hold. Whoever manages permission sets can add it beside gov:admin.'}
+                <Banner tone="warn" variant="boxed" title="Read permission missing" data-testid="gov-console-no-view">
+                    {'This page requires gov:view as well as gov:admin.'}
                 </Banner>
             </ConsolePage>
         );
@@ -193,7 +193,7 @@ export default function GovernmentConsolePage({ page, item }: ConsolePageRenderP
         }
         return (
             <>
-                {officeMissing && <Banner tone="warn" title="That office isn't in the government any more." className="mb-4" data-testid="gov-office-gone" />}
+                {officeMissing && <Banner tone="warn" title="Office not found" className="mb-4" data-testid="gov-office-gone" />}
                 <OfficesSection
                     structure={structure}
                     vacancies={data.vacancies}
@@ -206,6 +206,7 @@ export default function GovernmentConsolePage({ page, item }: ConsolePageRenderP
                     meId={currentUser?.id ?? null}
                     editingId={known ? focusOfficeId : null}
                     onEdit={editOffice}
+                    begun={overview.state.status === 'ok' ? govReadBegun(overview.state.data) : 0}
                     onChanged={reload}
                     onRestructure={() => setRestructuring(true)}
                 />
@@ -241,21 +242,22 @@ export default function GovernmentConsolePage({ page, item }: ConsolePageRenderP
             </ActionButton>
         </>
     ) : undefined;
+    const own = shownGovernment(government);
     return (
         <ConsolePage
             page={page}
             tabs={tabs}
             // Setup and the Constitution are one reading column; Offices uses the page's width.
             width={exists && tab !== 'offices' && tab !== 'chambers' ? 'narrow' : 'full'}
-            explainer={government
-                ? <span><strong className="font-semibold text-ink">{government.name || 'The government'}</strong>{government.type ? ` · ${governmentTypeLabel(government.type)}` : ''}</span>
+            explainer={own.name || own.type
+                ? <span>{own.name && <strong className="font-semibold text-ink">{own.name}</strong>}{own.name && own.type ? ' · ' : ''}{own.type}</span>
                 : undefined}
             meta={structure && exists ? structureFact(structure) : undefined}
             barActions={officeVerbs}
             more={exists ? [{ key: 'restructure', label: 'Restructure', icon: 'fa-shuffle', onSelect: () => setRestructuring(true), testId: 'gov-console-restructure' }] : undefined}
             refreshKey={governmentConfig}
         >
-            {overview.stale && <p className="mb-3 text-[12.5px] text-mute" role="status">Couldn't refresh. This is the last answer.</p>}
+            {overview.stale && <p className="mb-3 text-[12.5px] text-mute" role="status">Couldn't refresh. Showing the last loaded data.</p>}
             {body()}
             {restructuring && (
                 <GovernmentSetupWizard

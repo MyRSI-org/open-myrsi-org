@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
     warn: vi.fn(),
 }));
 
-vi.mock('../lib/db', async () => {
+vi.mock('../lib/db/common', async () => {
     const { withJsonPathItems } = await import('./helpers/fakePostgrest');
     let cols = '';
     const builder: Record<string, unknown> = {};

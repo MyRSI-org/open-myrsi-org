@@ -322,6 +322,6 @@ describe('the subset', () => {
         expect(h.db.reads('eam_recipients').length).toBe(before);
         const missing = await get({ id: 'e0000000-0000-4000-8000-0000000000ff' });
         expect(missing.statusCode).toBe(404);
-        expect(missing.body.message).toBe('That message is no longer available.');
+        expect(missing.body.message).toBe('Message no longer available.');
     });
 });

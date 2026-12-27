@@ -228,7 +228,7 @@ describe('Warehouse gates: hidden, never greyed; a Client and a switched-off War
         render(<WarehouseView />);
         fireEvent.click(await screen.findByRole('button', { name: 'More for C1' }));
         const items = screen.getAllByRole('menuitem').map((m) => m.textContent);
-        expect(items).toContain('Change the level');
+        expect(items).toContain('Edit level');
         expect(items).not.toContain('Edit commodity');
         expect(screen.queryByRole('button', { name: /Withdraw C1/ })).toBeNull();
     });
@@ -246,14 +246,14 @@ describe('Warehouse gates: hidden, never greyed; a Client and a switched-off War
                 : null));
         render(<WarehouseView page="withdrawals" />);
         await screen.findByTestId('ask-a');
-        expect(screen.queryByRole('button', { name: /^Needs you/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Action required/ })).toBeNull();
         expect(screen.queryByTestId('decision-card')).toBeNull();
         // Their closed asks are the server's closed page of their own (the session's member, never an id sent), a page at a time
         // with the Pager, never one window of 200 with no way past it.
         expect(await screen.findByTestId('ask-c1')).toBeInTheDocument();
         expect(h.rpc).toHaveBeenCalledWith('warehouse:list_withdrawals', { paged: true, limit: 25, mine: true });
         expect(h.rpc.mock.calls.some(([a, p]) => a === 'warehouse:list_withdrawals' && isObjLike(p) && 'requesterUserId' in p)).toBe(false);
-        fireEvent.click(within(screen.getByRole('navigation', { name: 'Your closed asks pages' })).getByRole('button', { name: 'Older' }));
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Closed request pages' })).getByRole('button', { name: 'Older' }));
         expect(await screen.findByTestId('ask-c2')).toBeInTheDocument();
         expect(screen.getByTestId('ask-a')).toBeInTheDocument();
     });
@@ -281,15 +281,15 @@ describe('Withdrawals: approve, approve part of it (clamped), decline with a rea
     it('a part above the ask is refused before it is sent; a part with a reason sends both', async () => {
         setup(5000, 2000);
         render(<WarehouseView page="withdrawals" />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Approve part of it' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Approve partially' }));
         fireEvent.change(screen.getByTestId('part-amount'), { target: { value: '2500' } });
         // Grouped as typed; the act stays shut until an amount below the ask and a reason are both in.
         expect(screen.getByTestId('part-amount')).toHaveValue('2,500');
-        expect(await screen.findByText('A whole number from 1 to 2,000.')).toBeInTheDocument();
+        expect(await screen.findByText('Enter 1 to 2,000.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Approve part' })).toBeDisabled();
         fireEvent.submit(screen.getByTestId('part-form'));
         expect(h.rpc).not.toHaveBeenCalledWith('warehouse:approve_withdrawal', expect.anything());
-        expect(screen.queryByText(/Required/i)).toBeNull();
+        expect(screen.queryByText(/^Required/i)).toBeNull();
         fireEvent.change(screen.getByTestId('part-amount'), { target: { value: '800' } });
         fireEvent.change(screen.getByTestId('part-reason'), { target: { value: 'Keeping the rest for the refinery.' } });
         await act(async () => { fireEvent.submit(screen.getByTestId('part-form')); });
@@ -299,10 +299,10 @@ describe('Withdrawals: approve, approve part of it (clamped), decline with a rea
     it('decline needs a reason the requester reads', async () => {
         setup(5000, 100);
         render(<WarehouseView page="withdrawals" />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Decline with a reason' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Decline' }));
         const form = screen.getByTestId('decline-form');
         fireEvent.submit(form);
-        expect(await within(form).findByText('Say why.')).toBeInTheDocument();
+        expect(await within(form).findByText('Enter a reason.')).toBeInTheDocument();
         fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Below level until the haul.' } });
         await act(async () => { fireEvent.submit(form); });
         expect(h.rpc).toHaveBeenCalledWith('warehouse:deny_withdrawal', { requestId: 'w1', denialReason: 'Below level until the haul.' });
@@ -313,7 +313,7 @@ describe('Unavailable is never drawn as an empty warehouse or a 0', () => {
     it('a failed overview says Unavailable with Try again, and no figure', async () => {
         h.rpc.mockImplementation(async () => { throw new Error('down'); });
         render(<WarehouseView />);
-        expect(await screen.findByText("Couldn't read the warehouse.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load warehouse")).toBeInTheDocument();
         expect(screen.queryByTestId('stock-figures')).toBeNull();
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
@@ -322,8 +322,8 @@ describe('Unavailable is never drawn as an empty warehouse or a 0', () => {
         h.wh.stock = [];
         h.rpc.mockImplementation(async (a: string) => (a === 'warehouse:get_overview' ? overview(5, 0) : null));
         render(<WarehouseView />);
-        expect(await screen.findByText("Couldn't read the warehouse.")).toBeInTheDocument();
-        expect(screen.queryByText('No stock held yet.')).toBeNull();
+        expect(await screen.findByText("Couldn't load warehouse")).toBeInTheDocument();
+        expect(screen.queryByText('No stock')).toBeNull();
     });
 
     it('a stock read cut at its cap says how many of how many, and every figure over it is a floor', async () => {
@@ -389,12 +389,12 @@ describe('Blueprints (1j): acts mirror the dispatcher, reads are strict, the rel
         const { unmount } = render(<BlueprintsView />);
         await screen.findByTestId('craft-2');
         expect(h.rpc).toHaveBeenCalledWith('blueprint:list_requests', expect.objectContaining({ strict: true }));
-        expect(screen.queryByRole('button', { name: 'Claim it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Claim' })).toBeNull();
         expect(screen.queryByRole('button', { name: /Open board/ })).toBeNull();
         unmount();
         h.rpc.mockImplementation(async () => { throw new Error('down'); });
         render(<BlueprintsView />);
-        expect(await screen.findByText("Couldn't read the craft requests.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load craft requests")).toBeInTheDocument();
     });
 
     it('a crafter lands on their bench and claims from the board; the realtime relay re-reads', async () => {
@@ -405,7 +405,7 @@ describe('Blueprints (1j): acts mirror the dispatcher, reads are strict, the rel
         expect(await screen.findByTestId('craft-2')).toBeInTheDocument();
         expect(screen.getByTestId('craft-headline')).toHaveTextContent('1');
         fireEvent.click(screen.getByRole('button', { name: /Open board/ }));
-        fireEvent.click(await screen.findByRole('button', { name: 'Claim it' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('blueprint:claim_request', { requestId: 1 }));
         const reads = () => h.rpc.mock.calls.filter((c) => c[0] === 'blueprint:list_requests').length;
         const before = reads();
@@ -492,7 +492,7 @@ describe('One bar, one order, a heading, a way home', () => {
     it('a page the viewer cannot open offers the way home, never a bare line', () => {
         h.isClient = true;
         render(<WarehouseView page="catalogue" />);
-        fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Back to Dashboard' }));
         expect(h.setActiveView).toHaveBeenCalledWith('dashboard');
     });
 });
@@ -512,16 +512,16 @@ describe('The bundle check reads one load, never a live patch against an older o
         await screen.findByTestId('decision-card');
         h.wh.requests = [];
         rerender(<WarehouseView page="withdrawals" />);
-        expect(await screen.findByText(/^Nothing waiting./)).toBeInTheDocument();
-        expect(screen.queryByText("Couldn't read the withdrawals.")).toBeNull();
+        expect(await screen.findByText(/^No pending withdrawals./)).toBeInTheDocument();
+        expect(screen.queryByText("Couldn't load withdrawals.")).toBeNull();
     });
 
     it('a failed bundle in an org with catalogue lines is Unavailable, never the first-run card that invites duplicates', async () => {
         h.wh.catalog = [];
         h.rpc.mockImplementation(async (a: string) => (a === 'warehouse:get_overview' ? { ...overview(0, 0), catalogueCount: 3 } : null));
         render(<WarehouseView />);
-        expect(await screen.findByText("Couldn't read the warehouse.")).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Add a commodity/ })).toBeNull();
+        expect(await screen.findByText("Couldn't load warehouse")).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Add commodity/ })).toBeNull();
     });
 });
 
@@ -579,7 +579,7 @@ describe('review: withdrawals', () => {
                 : null));
         render(<WarehouseView page="withdrawals" />);
         const head = await screen.findByTestId('withdrawals-head');
-        expect(head).toHaveTextContent('1waiting on a decision');
+        expect(head).toHaveTextContent('1pending');
         expect(await screen.findByText('Declined: Below level.')).toBeInTheDocument();
         expect(screen.queryByText(/· You/)).toBeNull();
     });
@@ -616,19 +616,19 @@ describe('The catalogue (warehouse:admin acts, one inline act, the not-priced fi
         render(<WarehouseView page="catalogue" />);
         await screen.findByTestId('catalogue-row-1');
         expect(screen.queryByRole('button', { name: /More for/ })).toBeNull();
-        expect(screen.queryByRole('button', { name: /Link to the catalogue/ })).toBeNull();
-        expect(screen.queryByRole('button', { name: /Add a commodity/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Link to game catalogue/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Add commodity/ })).toBeNull();
     });
 
     it('an admin links an unlinked line inline; a linked line keeps its acts in the menu', async () => {
         h.wh.catalog = [cat(1, 'Salvaged RMC'), linked];
         render(<WarehouseView page="catalogue" />);
         const org = await screen.findByTestId('catalogue-row-1');
-        expect(within(org).getByRole('button', { name: /Link to the catalogue/ })).toBeInTheDocument();
-        expect(within(screen.getByTestId('catalogue-row-2')).queryByRole('button', { name: /Link to the catalogue/ })).toBeNull();
+        expect(within(org).getByRole('button', { name: /Link to game catalogue/ })).toBeInTheDocument();
+        expect(within(screen.getByTestId('catalogue-row-2')).queryByRole('button', { name: /Link to game catalogue/ })).toBeNull();
         fireEvent.click(within(screen.getByTestId('catalogue-row-2')).getByRole('button', { name: 'More for Quantanium' }));
-        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Change the price', 'Change the link', 'Unlink', 'Edit']);
-        expect(screen.getByRole('button', { name: /Add a commodity/ })).toBeInTheDocument();
+        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Edit price', 'Edit link', 'Unlink', 'Edit']);
+        expect(screen.getByRole('button', { name: /Add commodity/ })).toBeInTheDocument();
     });
 
     it('"not priced" is a warn filter', async () => {
@@ -667,8 +667,8 @@ describe('The ledger finds a transfer from either end', () => {
         const region = await screen.findByRole('region', { name: 'Movements' });
         await within(region).findAllByRole('listitem');
         expect(within(region).queryByText('Commodity')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /^Line / }));
-        fireEvent.click(within(screen.getByRole('menu', { name: 'Line' })).getByRole('menuitemradio', { name: /Bay 3/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Item / }));
+        fireEvent.click(within(screen.getByRole('menu', { name: 'Item' })).getByRole('menuitemradio', { name: /Bay 3/ }));
         await waitFor(() => expect(within(region).getAllByRole('listitem')).toHaveLength(1));
         expect(within(region).getByText(/transferred/i)).toBeInTheDocument();
     });
@@ -736,7 +736,7 @@ describe('review: Blueprints', () => {
         h.perms = new Set(['blueprint:view', 'blueprint:register']);
         const { unmount } = render(<BlueprintsView page="registry" />);
         const own = await screen.findByTestId('blueprint-1');
-        expect(within(own).getByRole('button', { name: 'Offer to craft' })).toBeInTheDocument();
+        expect(within(own).getByRole('button', { name: 'Offer crafting' })).toBeInTheDocument();
         expect(within(own).getByRole('button', { name: 'More for BP 1' })).toBeInTheDocument();
         expect(within(screen.getByTestId('blueprint-2')).queryByRole('button')).toBeNull();
         expect(within(screen.getByTestId('blueprint-2')).getByText('T. Halloran')).toBeInTheDocument();
@@ -745,13 +745,13 @@ describe('review: Blueprints', () => {
         h.perms = new Set(['blueprint:view', 'blueprint:register', 'blueprint:manage']);
         const second = render(<BlueprintsView page="registry" />);
         const other = await screen.findByTestId('blueprint-2');
-        expect(within(other).queryByRole('button', { name: /Offer to craft/ })).toBeNull();
+        expect(within(other).queryByRole('button', { name: /Offer crafting/ })).toBeNull();
         expect(within(other).getByRole('button', { name: 'More for BP 2' })).toBeInTheDocument();
         second.unmount();
         h.perms = new Set(['blueprint:view', 'blueprint:manage']);
         render(<BlueprintsView page="registry" />);
         await screen.findByTestId('blueprint-1');
-        expect(screen.queryByRole('button', { name: /More for|Offer to craft|Register a blueprint/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /More for|Offer crafting|Register a blueprint/ })).toBeNull();
     });
 
     it('the hubs speak the Blueprints page words for a craft', async () => {
@@ -782,7 +782,7 @@ describe('The store\'s actions sit in the header; Blueprints is a store too', ()
         expect(litSection()).toHaveTextContent(/^Warehouse/);
         expect(litSection()?.querySelector('i')).toHaveClass('fa-boxes-stacked');
         // The stock list is the kit FilterBar and Pager.
-        expect(screen.getByRole('search', { name: 'Filter the stock' })).toBeInTheDocument();
+        expect(screen.getByRole('search', { name: 'Filter stock' })).toBeInTheDocument();
         expect(screen.getByRole('navigation', { name: 'Stock pages' })).toHaveTextContent(/1 line/);
     });
 
@@ -805,7 +805,7 @@ describe('The store\'s actions sit in the header; Blueprints is a store too', ()
             expect(within(tabs).getByRole('tab', { selected: true })).toHaveTextContent(page[0].toUpperCase() + page.slice(1));
             expect(litSection()).toHaveTextContent(/^Blueprints/);
             expect(litSection()?.querySelector('i')).toHaveClass('fa-scroll');
-            expect(within(actionsRow()).getByTestId('bp-register')).toHaveTextContent('Register a blueprint');
+            expect(within(actionsRow()).getByTestId('bp-register')).toHaveTextContent('Register blueprint');
             unmount();
         }
     });
@@ -852,7 +852,7 @@ describe('the Stock page on the commodity the address names', () => {
 
 // The crafting notice lands on its build (?view=blueprints&request=<id>): that request alone, on the scope that holds it, under
 // a Request facet; one the read does not hold opens the requests as they are, the address corrected.
-describe('the craft requests on the build the address names', () => {
+describe('craft requests on the build the address names', () => {
     const crafter = () => {
         h.perms = new Set(['blueprint:view', 'blueprint:craft', 'blueprint:request']);
         h.viewer = { id: 5, name: 'D. Okonkwo' };
@@ -920,11 +920,11 @@ describe('A level and a price edit in the row', () => {
     const manage = { view: true, request: false, manage: true, admin: true };
     beforeEach(() => { h.storeItem = null; h.rpc.mockReset(); h.rpc.mockImplementation(async () => null); h.addToast.mockReset(); });
 
-    it('Set a level opens in the row; Enter saves the parsed level, says Saved and reads again, with no dialog or toast', async () => {
+    it('Set level opens in the row; Enter saves the parsed level, says Saved and reads again, with no dialog or toast', async () => {
         const reload = vi.fn();
         render(<StockPage data={data([stock(1, 100, null)], reload) as never} can={manage} actions={{} as never} places={[]} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for C1' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Set a level' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Set level' }));
         const row = screen.getByTestId('stock-row-1');
         const editor = within(row).getByRole('group', { name: 'Level of C1' });
         expect(screen.queryByRole('dialog')).toBeNull();
@@ -944,7 +944,7 @@ describe('A level and a price edit in the row', () => {
         const noted = { ...stock(1, 100, null), notes: 'Top shelf' };
         const { unmount } = render(<StockPage data={data([noted, stock(2, 5, null)], reload) as never} can={manage} actions={{} as never} places={[]} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for C2' }));
-        expect(screen.getByRole('menuitem', { name: 'Add a note' })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: 'Add note' })).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'More for C1' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Edit note' }));
         const editor = screen.getByRole('group', { name: 'Note on C1' });
@@ -972,12 +972,12 @@ describe('A level and a price edit in the row', () => {
     it('a level that does not parse is said and never sent; No level clears a set one', async () => {
         render(<StockPage data={data([stock(1, 100, 50)]) as never} can={manage} actions={{} as never} places={[]} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for C1' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Change the level' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit level' }));
         const editor = screen.getByRole('group', { name: 'Level of C1' });
         const input = within(editor).getByTestId('level-input');
         fireEvent.change(input, { target: { value: 'lots' } });
         fireEvent.blur(input);
-        expect(within(editor).getByText('A whole number from 1 to 100,000,000.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter 1 to 100,000,000.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         await act(async () => { fireEvent.click(within(editor).getByRole('button', { name: 'No level' })); });
         expect(h.rpc).toHaveBeenCalledWith('warehouse:set_level', { stockId: 1, minLevel: null });
@@ -986,7 +986,7 @@ describe('A level and a price edit in the row', () => {
     it("a level typed back to the read before the last save's read lands is sent (the correction), and once is enough", async () => {
         render(<StockPage data={data([stock(1, 100, 50)]) as never} can={manage} actions={{} as never} places={[]} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for C1' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Change the level' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit level' }));
         const editor = screen.getByRole('group', { name: 'Level of C1' });
         const input = within(editor).getByTestId('level-input');
         fireEvent.change(input, { target: { value: '60' } });
@@ -1005,11 +1005,11 @@ describe('A level and a price edit in the row', () => {
         const send = vi.fn(async () => ({}));
         const parse: RowNumberParse = (t) => (t.trim() === '' ? { ok: true, value: null } : Number.isFinite(Number(t)) ? { ok: true, value: Number(t) } : { ok: false });
         const editor = (value: number | null) => (
-            <RowNumberEditor name="Level of C1" label="Keep at least (SCU)" record={1} value={value} format={String} parse={parse}
+            <RowNumberEditor name="Level of C1" label="Minimum level (SCU)" record={1} value={value} format={String} parse={parse}
                 invalidWords="Bad" send={send} onSaved={() => undefined} clearLabel="No level" onClose={() => undefined} />
         );
         const { rerender } = render(editor(50));
-        const box = screen.getByRole('textbox', { name: 'Keep at least (SCU)' });
+        const box = screen.getByRole('textbox', { name: 'Minimum level (SCU)' });
         const sent = () => send.mock.calls.map((c) => (c as unknown[])[0]);
         fireEvent.change(box, { target: { value: '60' } });
         await act(async () => { fireEvent.blur(box); });
@@ -1037,7 +1037,7 @@ describe('A level and a price edit in the row', () => {
         h.rpc.mockImplementation(async () => { throw new Error('That price is out of range. (ref: 3)'); });
         render(<WhCataloguePage data={{ ...data([stock(1, 1, null, c)]), catalog: [c] } as never} can={manage} actions={{ addCommodity: vi.fn(), importExport: vi.fn() } as never} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for Agricium' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Set a price' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Set price' }));
         const editor = screen.getByTestId('price-editor');
         expect(within(editor).queryByRole('button', { name: 'Save' })).toBeNull();
         const input = within(editor).getByRole('textbox');
@@ -1049,12 +1049,12 @@ describe('A level and a price edit in the row', () => {
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('Use it saves the catalogue\'s sell price at once', async () => {
+    it('Use saves the catalogue\'s sell price at once', async () => {
         const c = cat(1, 'Agricium', 'SCU', null, { name: 'Agricium', sellPerUnitUec: 2500, illegal: false });
         render(<WhCataloguePage data={{ ...data([stock(1, 1, null, c)]), catalog: [c] } as never} can={manage} actions={{ addCommodity: vi.fn(), importExport: vi.fn() } as never} waiting={null} />);
         fireEvent.click(screen.getByRole('button', { name: 'More for Agricium' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Set a price' }));
-        await act(async () => { fireEvent.click(within(screen.getByTestId('price-editor')).getByRole('button', { name: 'Use it' })); });
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Set price' }));
+        await act(async () => { fireEvent.click(within(screen.getByTestId('price-editor')).getByRole('button', { name: 'Use' })); });
         expect(h.rpc).toHaveBeenCalledWith('warehouse:set_price', { catalogId: 1, price: 2500 });
     });
 });
@@ -1088,7 +1088,7 @@ describe('A commodity edits in its opened row', () => {
         const unit = within(editor).getByLabelText('Unit');
         fireEvent.change(unit, { target: { value: ' ' } });
         await act(async () => { fireEvent.blur(unit); });
-        expect(within(editor).getByText('Give the unit, like SCU.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter a unit, e.g. SCU.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(unit, { target: { value: 'L' } });
         await act(async () => { fireEvent.blur(unit); });
@@ -1100,21 +1100,21 @@ describe('A commodity edits in its opened row', () => {
         const name = within(editor).getByLabelText('Name');
         fireEvent.change(name, { target: { value: '  ' } });
         fireEvent.blur(name);
-        expect(within(editor).getByText('Name the commodity.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter a name.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
     });
 
     it('Delete is asked in the row (never a dialog); Keep it writes nothing; a refusal stays in the row in the server\'s words', async () => {
         const editor = open();
         fireEvent.click(within(editor).getByRole('button', { name: 'Delete' }));
-        let ask = within(editor).getByRole('group', { name: 'Delete it?' });
+        let ask = within(editor).getByRole('group', { name: 'Delete commodity?' });
         expect(h.confirm).not.toHaveBeenCalled();
-        fireEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+        fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
         expect(h.rpc).not.toHaveBeenCalled();
         h.rpc.mockImplementation(async () => { throw new Error('It still has stock on hand.'); });
         fireEvent.click(within(editor).getByRole('button', { name: 'Delete' }));
-        ask = within(editor).getByRole('group', { name: 'Delete it?' });
-        await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Delete it' })); });
+        ask = within(editor).getByRole('group', { name: 'Delete commodity?' });
+        await act(async () => { fireEvent.click(within(ask).getByRole('button', { name: 'Delete' })); });
         expect(h.rpc).toHaveBeenCalledWith('warehouse:delete_catalog_item', { catalogId: 1 });
         await waitFor(() => expect(within(ask).getByRole('alert')).toHaveTextContent('It still has stock on hand.'));
     });
@@ -1149,7 +1149,7 @@ describe('A blueprint edits in its opened row', () => {
         fireEvent.change(item, { target: { value: 'Ballista Dunestalker' } });
         await act(async () => { fireEvent.blur(item); });
         expect(h.rpc).toHaveBeenCalledWith('blueprint:update', { blueprintId: 2, itemName: 'Ballista Dunestalker' });
-        await act(async () => { fireEvent.click(within(editor).getByRole('button', { name: 'Unlink from the catalogue' })); });
+        await act(async () => { fireEvent.click(within(editor).getByRole('button', { name: 'Unlink from catalogue' })); });
         expect(h.rpc).toHaveBeenCalledWith('blueprint:update', { blueprintId: 2, qmCatalogId: null });
         expect(h.addToast).not.toHaveBeenCalled();
     });
@@ -1167,8 +1167,8 @@ describe('A blueprint edits in its opened row', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'More for BP 1' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
         const editor = screen.getByRole('group', { name: 'Edit BP 1' });
-        fireEvent.click(within(editor).getByRole('button', { name: 'Link to the catalogue' }));
-        const search = within(editor).getByRole('searchbox', { name: 'Find it in the item catalogue' });
+        fireEvent.click(within(editor).getByRole('button', { name: 'Link to catalogue' }));
+        const search = within(editor).getByRole('searchbox', { name: 'Find in item catalogue' });
         fireEvent.change(search, { target: { value: 'Balli' } });
         expect(await within(editor).findByText("Couldn't search the catalogue.")).toBeInTheDocument();
         fail = false;
@@ -1179,13 +1179,13 @@ describe('A blueprint edits in its opened row', () => {
         expect(within(editor).queryByRole('searchbox')).toBeNull();
     });
 
-    it('Link to the catalogue is hidden from a member who cannot read the item catalogue', async () => {
+    it('Link to game catalogue is hidden from a member who cannot read the item catalogue', async () => {
         h.perms = new Set(['blueprint:view', 'blueprint:register']);
         h.rpc.mockImplementation(async (a: string) => (a === 'blueprint:list_registry' ? [bp(1, 1)] : null));
         render(<BlueprintsView page="registry" />);
         fireEvent.click(await screen.findByRole('button', { name: 'More for BP 1' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
-        expect(within(screen.getByRole('group', { name: 'Edit BP 1' })).queryByRole('button', { name: 'Link to the catalogue' })).toBeNull();
+        expect(within(screen.getByRole('group', { name: 'Edit BP 1' })).queryByRole('button', { name: 'Link to catalogue' })).toBeNull();
     });
 
     it('an emptied item is refused before the call, in words', async () => {
@@ -1198,7 +1198,7 @@ describe('A blueprint edits in its opened row', () => {
         const item = within(editor).getByLabelText('Item');
         fireEvent.change(item, { target: { value: '' } });
         fireEvent.blur(item);
-        expect(within(editor).getByText('Name the item.')).toBeInTheDocument();
+        expect(within(editor).getByText('Enter a name.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalledWith('blueprint:update', expect.anything());
     });
 });
@@ -1237,7 +1237,7 @@ describe('Withdrawals History reads closed asks a page at a time, searched on th
             : { rows: [ask('c1', stock(1, 100, null), 5, { status: 'fulfilled' })], next: null, meta }));
         await openHistory();
         await screen.findByTestId('ask-c1');
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the withdrawal history' }), { target: { value: ' agricium ' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search withdrawal history' }), { target: { value: ' agricium ' } });
         expect(await screen.findByTestId('ask-t1')).toBeInTheDocument();
         expect(h.rpc).toHaveBeenCalledWith('warehouse:list_withdrawals', { paged: true, limit: 25, term: 'agricium' });
     });
@@ -1248,10 +1248,10 @@ describe('Withdrawals History reads closed asks a page at a time, searched on th
             return { rows: [], next: null, meta: { ...meta, returned: 0 } };
         });
         await openHistory();
-        expect(await screen.findByText('Nothing closed yet.')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the withdrawal history' }), { target: { value: 'zz' } });
-        expect(await screen.findByText('No closed ask matches "zz".')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the withdrawal history' }), { target: { value: 'a' } });
+        expect(await screen.findByText('No history')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search withdrawal history' }), { target: { value: 'zz' } });
+        expect(await screen.findByText('No results for "zz".')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search withdrawal history' }), { target: { value: 'a' } });
         expect(await screen.findByRole('alert')).toHaveTextContent('More than 200 members or items match that. Type more of the name.');
     });
 });

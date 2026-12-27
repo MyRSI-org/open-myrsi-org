@@ -59,7 +59,7 @@ describe('the out-of-date notice says nothing but that a page you look after was
     });
 
     it('the words are fixed: no sentence is built from the page or a person', () => {
-        expect(WIKI_STALE_WORDS).toEqual({ title: 'A wiki page was flagged', body: 'A wiki page you look after was flagged out of date.' });
+        expect(WIKI_STALE_WORDS).toEqual({ title: 'Wiki page flagged', body: 'A wiki page you maintain was flagged out of date.' });
         expect(`${WIKI_STALE_WORDS.title} ${WIKI_STALE_WORDS.body}`).not.toMatch(/—/);
     });
 });

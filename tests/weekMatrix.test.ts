@@ -306,7 +306,7 @@ describe('watch and shift: exactly the rows each viewer may read, kind by kind',
     it('a gap says Nobody yet and names nobody: no holder, a departed one, a Client; a holder is named in My unit and The org, never in Mine', async () => {
         const org = await read(DUTY_VIEWERS.member, 'org');
         for (const id of [W.gap, W.departed, W.client]) {
-            expect(row(org, id)?.status, id).toBe('Nobody yet');
+            expect(row(org, id)?.status, id).toBe('Unassigned');
             expect(row(org, id)?.people, id).toBeUndefined();
         }
         expect(row(org, W.tree)).toMatchObject({ title: 'Watch', sub: '', people: [20], mine: false });

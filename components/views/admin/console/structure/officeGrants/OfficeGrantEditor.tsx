@@ -72,9 +72,9 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                 setPreview({ key, load: { status: 'loading' } });
                 try {
                     const data = landChange(await rpcAction('gov:preview_office_grants', body));
-                    if (!cancelled) setPreview({ key, load: data ? { status: 'ok', data } : { status: 'error', words: 'Couldn’t work out what this changes.' } });
+                    if (!cancelled) setPreview({ key, load: data ? { status: 'ok', data } : { status: 'error', words: 'Couldn’t load the impact.' } });
                 } catch (e) {
-                    if (!cancelled) setPreview({ key, load: { status: 'error', words: refusalWords(e, 'Couldn’t work out what this changes.') } });
+                    if (!cancelled) setPreview({ key, load: { status: 'error', words: refusalWords(e, 'Couldn’t load the impact.') } });
                 }
             })();
         }, 300);
@@ -103,7 +103,7 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
             // The office's named permissions ALONE (no other office field rides this save), with the list this editor
             // loaded: the writer refuses (409) when the office carries anything else by now.
             await rpcAction('gov:update_position', { positionId: office.id, updates: { permissionsGranted: [...draft] }, baseNamed: [...office.named] });
-            addToast('Saved', null, '', { variant: 'success', description: `${office.name} carries the new list now.` });
+            addToast('Saved', null, '', { variant: 'success', description: `${office.name} updated.` });
             setStaleNote(false);
             setPreview(null);
             await onSaved();
@@ -148,10 +148,10 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
     // Nothing left to add: say the one reason it is so.
     const notOnIt = editor.released.filter((r) => !draft.includes(r.name));
     const nothingToAdd = notOnIt.length === 0
-        ? 'Everything offices may give is on this office already.'
+        ? 'All available permissions added'
         : !holds.editorIsAdmin && holds.roleGrants === null
-            ? 'Couldn’t check what your role has, so only taking a permission off is offered.'
-            : 'Your role doesn’t have the rest of what offices may give, so it isn’t offered.';
+            ? 'Couldn’t check your permissions. Only removals are available.'
+            : 'Permissions your role lacks are not listed.';
 
     const rail = (
         <ChangeRail
@@ -164,7 +164,6 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                     {diff.removed.map((n) => <ChangeLine key={`-${n}`} kind="removed">{labelOf(n)}</ChangeLine>)}
                 </>
             )}
-            emptyHint="Add a permission or take one off. Who it changes shows here before you save."
             preview={previewState}
             affected={affected}
             refusal={refusal}
@@ -172,15 +171,15 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
             saving={saving}
             onSave={() => { void save(); }}
             onDiscard={discard}
-            footnote="A save takes effect at once for whoever holds it."
+            footnote="Takes effect immediately for its holders."
         >
             {staleNote && <StateLine icon="fa-rotate" tone="warn" testId="office-stale">{OFFICE_STALE_WORDS}</StateLine>}
-            {p && !p.live && <StateLine icon="fa-power-off" testId="office-preview-not-live">Offices give no permissions here right now, so this changes nothing for anyone yet.</StateLine>}
-            {p && p.live && p.seated === null && <StateLine icon="fa-circle-exclamation" tone="warn" testId="office-preview-unread">Couldn’t check who holds it, so nobody is named here.</StateLine>}
-            {p && p.live && p.seated === 0 && <StateLine icon="fa-chair" testId="office-preview-empty">Nobody holds this office, so nobody gains or loses anything now.</StateLine>}
-            {p && p.live && p.seated !== null && p.seated > 0 && people.length === 0 && <StateLine icon="fa-circle-check" testId="office-preview-nobody">Nobody gains or loses anything: whoever holds it already has these another way.</StateLine>}
+            {p && !p.live && <StateLine icon="fa-power-off" testId="office-preview-not-live">Office permissions are off, so no one is affected yet.</StateLine>}
+            {p && p.live && p.seated === null && <StateLine icon="fa-circle-exclamation" tone="warn" testId="office-preview-unread">Couldn’t load holders.</StateLine>}
+            {p && p.live && p.seated === 0 && <StateLine icon="fa-chair" testId="office-preview-empty">No holders affected</StateLine>}
+            {p && p.live && p.seated !== null && p.seated > 0 && people.length === 0 && <StateLine icon="fa-circle-check" testId="office-preview-nobody">No change: holders already have these permissions.</StateLine>}
             {people.length > 0 && <PeopleDiff people={people} testId="office-preview-people" />}
-            {p?.saturated && p.seated !== null && <StateLine icon="fa-triangle-exclamation" tone="warn" testId="office-preview-saturated">Some holders may be missing here: there are more offices or seats than one preview reads.</StateLine>}
+            {p?.saturated && p.seated !== null && <StateLine icon="fa-triangle-exclamation" tone="warn" testId="office-preview-saturated">List may be incomplete.</StateLine>}
         </ChangeRail>
     );
 
@@ -190,8 +189,8 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                 {(!editor.grantsEnabled || !editor.governmentOn) && (
                     <StateLine icon="fa-power-off" tone="warn" testId="office-grants-off">
                         {!editor.governmentOn
-                            ? 'Government is off, so offices give nothing right now. What this office names gives nothing until Government is back on.'
-                            : 'Offices don’t grant permissions here right now. What this office names gives nothing until they do.'}
+                            ? 'Government is off, so office permissions don’t apply.'
+                            : 'Office permissions are off.'}
                     </StateLine>
                 )}
 
@@ -199,10 +198,10 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                     as="section"
                     aria-labelledby={`${id}-carries`}
                     padding="none"
-                    header={<SectionHead as="h3" size="sm" id={`${id}-carries`} title="What it carries" chip={<span className="text-[12px] tabular-nums text-mute" data-testid="office-count">{countWords(draft.length, OFFICE_GRANT_MAX, PERMISSIONS)}</span>} />}
+                    header={<SectionHead as="h3" size="sm" id={`${id}-carries`} title="Permissions and powers" chip={<span className="text-[12px] tabular-nums text-mute" data-testid="office-count">{countWords(draft.length, OFFICE_GRANT_MAX, PERMISSIONS)}</span>} />}
                 >
                     {shown.length === 0 && powers.length === 0 ? (
-                        <p className="px-4 py-4 text-[13px] text-mute md:px-6">It carries no permissions and no powers.</p>
+                        <p className="px-4 py-4 text-[13px] text-mute md:px-6">No permissions or powers</p>
                     ) : (
                         <ul className="divide-y divide-line-2" data-testid="office-carries-list">
                             {shown.map((n) => {
@@ -216,7 +215,7 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                                         change={removed ? 'removed' : diff.added.includes(n) ? 'added' : null}
                                         onRemove={() => toggle(n)}
                                         restore={removed}
-                                        removeLabel={removed ? `Put ${labelOf(n)} back` : `Take ${labelOf(n)} off ${office.name}`}
+                                        removeLabel={removed ? `Put ${labelOf(n)} back` : `Remove ${labelOf(n)} from ${office.name}`}
                                     />
                                 );
                             })}
@@ -233,23 +232,23 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                                 )}
                                 {powers.length > 0 && onPowers && (
                                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onPowers} trailing={<i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />} data-testid="office-change-powers">
-                                        Change its powers on the Government page
+                                        Edit powers in Government
                                     </ActionButton>
                                 )}
                             </div>
                         ) : null}
                         {releasedEmpty && (
-                            <StateLine icon="fa-lock" testId="office-nothing-released">Nothing has been released for offices yet, so there is nothing to add. Whoever manages permission sets chooses what offices may give.</StateLine>
+                            <StateLine icon="fa-lock" testId="office-nothing-released">No permissions are available to offices yet. Permission set managers choose them.</StateLine>
                         )}
                         {!releasedEmpty && offer.length === 0 && draft.length < OFFICE_GRANT_MAX && (
                             <StateLine icon="fa-circle-info" testId="office-nothing-to-add">{nothingToAdd}</StateLine>
                         )}
-                        {draft.length >= OFFICE_GRANT_MAX && <StateLine icon="fa-circle-info" tone="warn">{`An office carries at most ${OFFICE_GRANT_MAX} permissions.`}</StateLine>}
+                        {draft.length >= OFFICE_GRANT_MAX && <StateLine icon="fa-circle-info" tone="warn">{`Max ${OFFICE_GRANT_MAX} permissions per office.`}</StateLine>}
                         {willBeApex && (
                             <StateLine icon="fa-shield-halved" testId="office-apex">
                                 {office.apex || office.apexByPowers
-                                    ? 'A seat with power: only a government administrator seats or unseats whoever holds it.'
-                                    : 'Naming a permission makes this a seat with power: from then on only a government administrator seats or unseats whoever holds it.'}
+                                    ? 'Only a government administrator can seat or unseat its holder.'
+                                    : 'Once it has a permission, only a government administrator can seat or unseat its holder.'}
                             </StateLine>
                         )}
                     </div>
@@ -259,7 +258,7 @@ export default function OfficeGrantEditor({ office, editor, holds, onSaved, onPo
                     <PermissionPicker
                         open
                         title={`Add to ${office.name}`}
-                        consequence="Only what offices may give is listed. Nothing changes until you save."
+                        consequence="Lists permissions available to offices."
                         options={offerAll}
                         chosen={new Set(draft)}
                         max={OFFICE_GRANT_MAX}

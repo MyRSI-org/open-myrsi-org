@@ -32,7 +32,7 @@ const OWNER = 'owner';
 function Signer({ actor, onRoster }: { actor: AuditActor; onRoster: (id: number) => boolean }) {
     if (actor.kind !== 'member') return <span className="font-semibold text-ink" data-audit-signer={actor.kind}>{AUDIT_SIGNER_WORDS[actor.kind]}</span>;
     // An id the roster this viewer holds does not carry (gone, a client now, or past the roster's window): never the id.
-    if (!onRoster(actor.memberId)) return <span className="font-semibold text-ink-2" data-audit-signer="member">A member</span>;
+    if (!onRoster(actor.memberId)) return <span className="font-semibold text-ink-2" data-audit-signer="member">Member</span>;
     return <MemberChip userId={actor.memberId} density="inline" />;
 }
 
@@ -98,7 +98,7 @@ export default function AuditLogPage({ page }: ConsolePageRenderProps) {
     if (paged.status === 'error' && paged.rows.length === 0) body = <ConsoleUnavailable onRetry={paged.retry} />;
     else if (paged.status === 'loading' && paged.rows.length === 0) body = <ConsoleSkeleton rows={4} />;
     else if (paged.rows.length === 0) {
-        const empty = paged.page > 1 ? 'No older lines.' : filtered ? 'No lines match these filters.' : 'Nothing has been recorded yet.';
+        const empty = paged.page > 1 ? 'No older entries' : filtered ? 'No results' : 'No entries';
         body = <p className="m-0 py-3 text-[12.5px] text-mute" data-audit-empty="">{empty}</p>;
     } else {
         body = (
@@ -109,7 +109,7 @@ export default function AuditLogPage({ page }: ConsolePageRenderProps) {
     }
 
     return (
-        <ConsolePage page={page} footnoteVerb="see" explainer="Every saved change and purge, signed and kept.">
+        <ConsolePage page={page} footnoteVerb="see">
             <FilterBar
                 label="Filter the audit log"
                 facets={facets}
@@ -121,7 +121,7 @@ export default function AuditLogPage({ page }: ConsolePageRenderProps) {
             {body}
             {paged.status === 'error' && paged.rows.length > 0 && (
                 <p role="alert" className="m-0 mt-2 flex items-center gap-3 text-[12px] text-risk">
-                    {"Couldn't read the next page."}
+                    {"Couldn't load the next page"}
                     <ActionButton variant="ghost" size="sm" className="min-h-11" onClick={paged.retry}>Try again</ActionButton>
                 </p>
             )}

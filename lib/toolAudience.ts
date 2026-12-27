@@ -1,5 +1,5 @@
 /**
- * External Tools' audience. `external_tools.audience` holds one value: `everyone`, or the name of one catalogue
+ * External links' audience. `external_tools.audience` holds one value: `everyone`, or the name of one catalogue
  * permission. Never a tier: `user.role` is derived and gates nothing.
  *
  * The rule, read the same on the server and on the screen:

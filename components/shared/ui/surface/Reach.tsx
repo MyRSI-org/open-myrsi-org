@@ -151,7 +151,7 @@ export default function Reach({
     const hasUnreachable = Number.isFinite(unreachable.count) && unreachable.count > 0;
     const canName = hasUnreachable && names.length > 0;
     const unreachableLine = unreachable.line
-        ?? `${people(unreachable.count)} cannot be reached at all${unreachable.why ? ` · ${unreachable.why}` : ''}`;
+        ?? `${people(unreachable.count)} can't be reached${unreachable.why ? ` · ${unreachable.why}` : ''}`;
 
     const sendLabel = busy ? 'Sending…' : (send.label ?? `Send to ${grouped(total)}`);
     const footer = nobody && !narrow ? undefined : (
@@ -187,10 +187,10 @@ export default function Reach({
                 {/* role="status" (polite): the count is the confirmation, so when Narrow changes it
                     the new reach is read out without moving focus. Not an alert — nothing is wrong. */}
                 <div role="status" id={figureId} className="flex flex-col gap-0.5">
-                    <MonoLabel as="div" size="xs" tone="faint">This will reach</MonoLabel>
+                    <MonoLabel as="div" size="xs" tone="faint">Recipients</MonoLabel>
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className={cx('text-[22px] font-bold tracking-tight leading-tight tabular-nums', nobody ? 'text-risk-soft' : 'text-ink')}>
-                            {nobody ? 'Nobody' : people(total)}
+                            {nobody ? 'None' : people(total)}
                         </span>
                         {audience != null && (
                             <span className="text-[12.5px] text-mute" data-slot="audience">
@@ -218,7 +218,7 @@ export default function Reach({
                         {canName && (
                             <Popover
                                 role="dialog"
-                                label="Cannot be reached"
+                                label="Unreachable"
                                 className="max-h-64 overflow-y-auto"
                                 trigger={(p) => <ActionButton variant="link" size="sm" {...p}>Named on tap</ActionButton>}
                             >

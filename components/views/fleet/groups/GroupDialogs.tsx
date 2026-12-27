@@ -65,7 +65,7 @@ export function GroupFormDialog({ group, parentId, groups, busy, onClose, onSave
         : name.trim() !== '' || description.trim() !== '' || commander !== '';
 
     return (
-        <Modal open onClose={onClose} title={group ? `Edit ${group.name}` : 'Create a group'} size="standard" dirty={dirty} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} title={group ? `Edit ${group.name}` : 'Create group'} size="standard" dirty={dirty} confirmDiscard={discardQuestion}
             onSubmit={() => onSave({ name: name.trim(), type: type || 'Custom', parentId: parent ? Number(parent) : null, commanderId: commander ? Number(commander) : null, description: description.trim() })}
             footer={(
                 <>
@@ -81,18 +81,18 @@ export function GroupFormDialog({ group, parentId, groups, busy, onClose, onSave
                     <Field label="Type">
                         <Select value={typeChoice} onChange={(e) => setTypeChoice(e.target.value)}>
                             {PRESETS.map((t) => <option key={t} value={t}>{t}</option>)}
-                            <option value={OTHER}>Another word…</option>
+                            <option value={OTHER}>Custom…</option>
                         </Select>
                     </Field>
                     {typeChoice === OTHER && (
-                        <Field label="Your word for it">
+                        <Field label="Custom type">
                             <TextInput value={customType} maxLength={40} onChange={(e) => setCustomType(e.target.value)} placeholder="Flight" />
                         </Field>
                     )}
                 </div>
-                <Field label="Sits under">
+                <Field label="Parent group">
                     <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-                        <option value="">The top level</option>
+                        <option value="">None (top level)</option>
                         {parents.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </Select>
                 </Field>
@@ -133,10 +133,10 @@ export function PickGroupDialog({ title, choices, top = false, busy, submitLabel
                     <ActionButton type="submit" variant="primary" loading={busy} disabled={!pick} data-testid="pick-group-save">{submitLabel}</ActionButton>
                 </>
             )}>
-            {choices.length === 0 && !top ? <p className="text-[13.5px] text-mute">There is no other group.</p> : (
+            {choices.length === 0 && !top ? <p className="text-[13.5px] text-mute">No other groups</p> : (
                 <Field label="Group">
                     <Select value={pick} onChange={(e) => setPick(e.target.value)} data-testid="pick-group">
-                        {top && <option value="top">The top level</option>}
+                        {top && <option value="top">None (top level)</option>}
                         {choices.map((g) => <option key={g.id} value={g.id}>{`${' '.repeat(g.depth * 2)}${g.name}`}</option>)}
                     </Select>
                 </Field>
@@ -182,13 +182,13 @@ export function PlaceHullsDialog({ group, hulls, placedIds, busy, onRetry, onClo
         <Modal open onClose={onClose} title={`Place hulls in ${group.name}`} size="wide"
             footer={<ActionButton type="button" variant="ghost" onClick={onClose}>Done</ActionButton>}>
             <div className="flex flex-col gap-3">
-                {hulls === null ? <Unavailable what="the hulls" onRetry={onRetry} /> : (
+                {hulls === null ? <Unavailable what="hulls" onRetry={onRetry} /> : (
                     <>
                         <div className="relative">
                             <i className="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-faint" aria-hidden="true" />
                             <TextInput type="search" aria-label="Search the hulls" placeholder="Search hulls, owners, makers" value={term} onChange={(e) => setTerm(e.target.value)} className="pl-9" />
                         </div>
-                        {open.length === 0 ? <p className="py-3 text-[13.5px] text-mute">{t ? 'No hull matches.' : 'Every hull is in this group.'}</p> : (
+                        {open.length === 0 ? <p className="py-3 text-[13.5px] text-mute">{t ? 'No results' : 'All hulls are in this group'}</p> : (
                             <ul className="max-h-[50dvh] overflow-y-auto rounded-lg border border-line" aria-label="Hulls to place" data-testid="place-hulls">
                                 {buckets.map((b) => (
                                     <li key={b.owner} data-place-owner={b.owner}>
@@ -211,7 +211,7 @@ export function PlaceHullsDialog({ group, hulls, placedIds, busy, onRetry, onClo
                             </ul>
                         )}
                         {open.length > shown.length && (
-                            <p className="text-[12.5px] text-mute" data-testid="place-capped">First {PLACE_CAP} of {open.length.toLocaleString('en-GB')}. Search to narrow.</p>
+                            <p className="text-[12.5px] text-mute" data-testid="place-capped">Showing {PLACE_CAP} of {open.length.toLocaleString('en-GB')}. Search to narrow.</p>
                         )}
                     </>
                 )}

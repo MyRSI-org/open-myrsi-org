@@ -64,14 +64,14 @@ describe('the publish checks card', () => {
 
     it('a failing check says the refusal\'s words, naming the lessons that teach nothing; the header counts what passes', () => {
         const card = draw([PASS[0], PASS[1], { key: 'instructor', state: 'fail' }, { key: 'linked', state: 'fail', unlinked: ['Sorting', 'When to stop'] }, PASS[4]]);
-        expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Before it can be published');
+        expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent('Publish checklist');
         expect(card).toHaveTextContent('3 of 5 checks pass');
         expect(rows(card)[2]).toHaveAttribute('data-state', 'fail');
-        expect(rows(card)[2]).toHaveTextContent('It needs an instructor who can run it');
+        expect(rows(card)[2]).toHaveTextContent('It needs an active instructor');
         expect(rows(card)[3]).toHaveTextContent('Every lesson must teach a competency (Sorting, When to stop)');
         // Sweep: each failing line is a line of its own, so it starts with a capital (the clause sits lower case in the refusal).
         for (const r of [rows(card)[2], rows(card)[3]]) expect(within(r).getByTestId('publish-check-fails').textContent).toMatch(/^[A-Z]/);
-        expect(within(rows(card)[3]).getByText('Fails', { selector: '.sr-only' })).toBeInTheDocument();
+        expect(within(rows(card)[3]).getByText('Failed', { selector: '.sr-only' })).toBeInTheDocument();
     });
 
     it('an assessment: lessons and links are "not needed", with no count beside them, and they pass', () => {

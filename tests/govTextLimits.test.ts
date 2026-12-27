@@ -178,7 +178,7 @@ it('every file that inserts into a table holding these texts is one whose texts 
     const seen = readdirSync(dir).filter((f) => f.endsWith('.ts')).flatMap((f) =>
         [...readFileSync(new URL(f, dir), 'utf8').matchAll(inserts)].map((m) => `${f}: ${m[1]}`));
     expect([...new Set(seen)].sort()).toEqual([
-        // The runoff the count calls: its title and field come from the election it follows.
+        // Runoff the count calls: its title and field come from the election it follows.
         'electionClock.ts: government_election_candidates', 'electionClock.ts: government_elections',
         'elections.ts: government_election_candidates', 'elections.ts: government_elections',
         'legislation.ts: government_legislation', 'legislation.ts: government_legislation_comments', 'legislation.ts: government_motions',

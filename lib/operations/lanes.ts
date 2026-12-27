@@ -24,7 +24,7 @@ export const LANE_WORDS: Readonly<Record<LaneKey, string>> = Object.freeze({
     tonight: 'Tonight',
     week: 'This week',
     later: 'Later',
-    planning: 'Still planning',
+    planning: 'Drafts',
     closed: 'Recently closed',
 });
 
@@ -375,10 +375,10 @@ export function overlappingWindow(ops: readonly HydratedOperation[], startMs: nu
 
 export const CHECKLIST_SHORT_WORDS: Readonly<Record<OperationChecklistKey, string>> = Object.freeze({
     start: 'Start time',
-    mission: 'Mission line',
+    mission: 'Mission',
     seat: 'Seats',
     comms: 'Comms net',
-    payout: 'Payout model',
+    payout: 'Payout split',
 });
 
 /**

@@ -193,7 +193,7 @@ export default function WeekGrid({
                             </div>
                             {shown.map((d, di) => {
                                 const inCell = blocksIn(row.key, d);
-                                const words = inCell.length > 0 ? inCell.map((b) => `${STATE_WORD[b.state]}${b.live ? ', now' : ''}: ${b.words ?? b.label}`).join('; ') : (onCell ? 'Free' : 'Nothing booked');
+                                const words = inCell.length > 0 ? inCell.map((b) => `${STATE_WORD[b.state]}${b.live ? ', now' : ''}: ${b.words ?? b.label}`).join('; ') : (onCell ? 'Free' : 'No bookings');
                                 const tab = focus.r === r && focus.d === di ? 0 : -1;
                                 return (
                                     <div

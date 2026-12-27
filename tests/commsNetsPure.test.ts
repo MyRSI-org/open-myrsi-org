@@ -146,16 +146,16 @@ describe('the vocabularies (011\'s CHECK lists)', () => {
 
     it('on a carrier MyRSI does not gate, floorWords says who decides and claims no rule of MyRSI\'s', () => {
         const expected: Record<string, string> = {
-            starcomms: 'Star Comms decides who can join this net, not MyRSI.',
-            discord_voice: 'Discord decides who can join, by the channel\'s own permissions, not MyRSI.',
-            discord_text: 'Discord decides who can join, by the channel\'s own permissions, not MyRSI.',
-            teamspeak: 'TeamSpeak decides who can join this net, not MyRSI.',
-            mumble: 'Mumble decides who can join this net, not MyRSI.',
-            simple_radio: 'SimpleRadio decides who can join this net, not MyRSI.',
-            dcs_srs: 'DCS-SRS decides who can join this net, not MyRSI.',
-            in_game: 'Anyone in the game on this frequency can hear it. MyRSI doesn\'t control who tunes in.',
-            external: 'Whoever runs it decides who can join, not MyRSI.',
-            other: 'Whoever runs it decides who can join, not MyRSI.',
+            starcomms: 'Access is set by Star Comms.',
+            discord_voice: "Access is set by the Discord channel's permissions.",
+            discord_text: "Access is set by the Discord channel's permissions.",
+            teamspeak: 'Access is set by TeamSpeak.',
+            mumble: 'Access is set by Mumble.',
+            simple_radio: 'Access is set by SimpleRadio.',
+            dcs_srs: 'Access is set by DCS-SRS.',
+            in_game: 'Open to anyone on this frequency in game.',
+            external: 'Access is set by the external service.',
+            other: 'Access is set by the external service.',
         };
         for (const carrier of COMMS_CARRIERS.filter((c) => c !== 'livekit')) {
             for (const scope of COMMS_SCOPES) {

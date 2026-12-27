@@ -16,20 +16,20 @@ export default function HullPicker({ value, current = null, unread = false, onCh
     value: number | null;
     /** The hull the place names now, for when the register's window does not carry it. */
     current?: QmLocation['hull'];
-    /** The place names a hull the read could not check: never "No hull named". Left as it is, nothing is sent. */
+    /** The place names a hull the read could not check: never "No hull". Left as it is, nothing is sent. */
     unread?: boolean;
     onChange: (id: number | null) => void;
 }) {
     const read = useFleetRead('fleet_register', landRegister);
-    if (read.state.status === 'loading') return <BlockSkeleton rows={1} label="Loading the hulls" />;
+    if (read.state.status === 'loading') return <BlockSkeleton rows={1} label="Loading hulls" />;
     const hulls = read.state.status === 'ok' && read.state.data.hulls.status === 'ok' ? read.state.data.hulls : null;
-    if (!hulls) return <Unavailable what="the hulls" onRetry={read.reload} />;
+    if (!hulls) return <Unavailable what="hulls" onRetry={read.reload} />;
     const options = hulls.rows.filter((h) => h.claimLevel !== 'private' && !h.archived);
     const missing = current && current.id === value && !options.some((h) => h.id === current.id) ? current : null;
     return (
-        <Field label="Hull" hint={hulls.hullsMeta.saturated ? `The list shows its first ${hulls.hullsMeta.returned} hulls.` : undefined}>
+        <Field label="Hull" hint={hulls.hullsMeta.saturated ? `Showing the first ${hulls.hullsMeta.returned} hulls.` : undefined}>
             <Select value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} data-testid="place-hull-picker">
-                <option value="">{unread ? 'Hull could not be read' : 'No hull named'}</option>
+                <option value="">{unread ? "Couldn't load hull" : 'No hull'}</option>
                 {missing && <option value={missing.id}>{placeHullWords(missing)}</option>}
                 {options.map((h) => <option key={h.id} value={h.id}>{h.name && h.ship ? `${h.name} · ${h.ship.name}` : hullTitle(h)}</option>)}
             </Select>
@@ -45,7 +45,7 @@ export function PlaceHullFact({ place, fleetOn }: { place: Pick<QmLocation, 'hul
             <dt className="text-dim">Hull</dt>
             {place.hull
                 ? <dd className="text-ink truncate" data-testid="place-hull">{placeHullWords(place.hull)}</dd>
-                : <dd className="text-ink-2" data-testid="place-hull-unread">Could not be read</dd>}
+                : <dd className="text-ink-2" data-testid="place-hull-unread">Couldn&apos;t load</dd>}
         </>
     );
 }

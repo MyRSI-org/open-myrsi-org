@@ -27,7 +27,7 @@ const KINDS = Object.keys(BACKED_BADGE) as BackedBadgeKind[];
 describe('BackedBadge', () => {
     it('has a badge for every backed kind the server names, and the two delivery words (Tracked, On trust)', () => {
         expect(KINDS.sort()).toEqual([...BACKED_KINDS, 'tracked', 'trust'].sort());
-        expect(KINDS.map((k) => BACKED_BADGE[k].word).sort()).toEqual(['Armoury', 'Build', 'His word', 'On trust', 'Service', 'Stock', 'Tracked']);
+        expect(KINDS.map((k) => BACKED_BADGE[k].word).sort()).toEqual(['Armoury', 'Build', 'Not tracked', 'Service', 'Stock', 'Tracked', 'Unverified']);
     });
 
     it('a record is green, a build the accent, a person\'s word plain grey with no glyph; Stock and His word never alike', () => {
@@ -52,7 +52,7 @@ describe('BackedBadge', () => {
         expect(stock.cls).toMatch(/\bborder\b/);
         // The whole meaning is said to a screen reader; the drawn word is decoration.
         render(<BackedBadge kind="word" />);
-        expect(screen.getByText('On the seller\'s word, linked to no record')).toHaveClass('sr-only');
+        expect(screen.getByText('Not linked to any record')).toHaveClass('sr-only');
     });
 
     it('never a padlock, in any kind, bare or boxed', () => {
@@ -60,7 +60,7 @@ describe('BackedBadge', () => {
             for (const boxed of [false, true]) {
                 const { container, unmount } = render(<BackedBadge kind={kind} boxed={boxed} />);
                 expect(container.querySelector('[class*="lock"], [class*="shield"], [class*="key"]'), kind).toBeNull();
-                expect(container.textContent ?? '', kind).not.toMatch(/lock|secure|verified/i);
+                expect(container.textContent ?? '', kind).not.toMatch(/lock|secure|(?<!not |un)verified/i);
                 unmount();
             }
         }
@@ -82,9 +82,9 @@ describe('RatingDial', () => {
 
     it('never without its count: none rated says so, and a count the read could not give is Not counted; neither draws a ring', () => {
         const cases: Array<[unknown, unknown, string]> = [
-            [null, 0, 'No ratings yet'], [4.6, 0, 'No ratings yet'],
-            [4.6, null, 'Not counted'], [4.6, undefined, 'Not counted'], [4.6, Number.NaN, 'Not counted'], [4.6, -2, 'Not counted'], [4.6, 2.5, 'Not counted'],
-            [null, 3, 'Not counted'], [9, 3, 'Not counted'], [0, 3, 'Not counted'],
+            [null, 0, 'No ratings'], [4.6, 0, 'No ratings'],
+            [4.6, null, 'Unavailable'], [4.6, undefined, 'Unavailable'], [4.6, Number.NaN, 'Unavailable'], [4.6, -2, 'Unavailable'], [4.6, 2.5, 'Unavailable'],
+            [null, 3, 'Unavailable'], [9, 3, 'Unavailable'], [0, 3, 'Unavailable'],
         ];
         for (const [mean, count, words] of cases) {
             const { container, unmount } = render(<RatingDial mean={mean as number} count={count as number} />);

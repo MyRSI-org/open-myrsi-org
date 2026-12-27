@@ -23,7 +23,8 @@ vi.mock('../lib/db/intelCommon.js', async (original) => ({ ...await original<typ
 
 import { makeRowStore } from './fixtures/upliftRowStore';
 import { SHARE_PAGE, currentFor, forgetListings, intelFor, withSent } from '../lib/link/share';
-import { CURRENT_MAX, bulletinIdFor, currentIds } from '../lib/link/numbers';
+import { bulletinIdFor } from '../lib/bulletinIds';
+import { CURRENT_MAX, currentIds } from '../lib/link/numbers';
 import { WITHDRAWN_WORDS, closeWithdrawn } from '../lib/link/withdrawn';
 import { forgetPace } from '../lib/link/state';
 import { THE_ORG_ID } from '../lib/installation';

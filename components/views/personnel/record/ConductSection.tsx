@@ -16,7 +16,7 @@ export type ConductEntry = NonNullable<PersonnelRecord['conduct']>[number];
 export const CONDUCT_WITHDRAWN_WORDS = 'Conduct entry withdrawn by';
 
 /** The record's court links could not be read (said, never an entry that silently lost its link). */
-export const CONDUCT_LINKS_UNREAD = "Couldn't check which entries came from a judgment or are disputed.";
+export const CONDUCT_LINKS_UNREAD = "Couldn't load judgments and disputes";
 
 
 /**
@@ -74,8 +74,8 @@ function CourtLines({ entry, openers }: { entry: ConductEntry; openers?: Pick<Hi
 }
 
 // Microlabels (uppercased by MonoLabel), so no full stop.
-export const CONDUCT_AUDIENCE_SELF = 'You and People Ops only';
-export const CONDUCT_AUDIENCE_OTHER = 'The member and People Ops only';
+export const CONDUCT_AUDIENCE_SELF = 'Visible to you and People Ops';
+export const CONDUCT_AUDIENCE_OTHER = 'Visible to the member and People Ops';
 
 export type ConductBodyProps = Pick<ConductSectionProps, 'rows' | 'prefs' | 'withdrawn' | 'entryActions' | 'openers' | 'linksUnavailable'>;
 
@@ -88,7 +88,7 @@ export function ConductBody({ rows, prefs, withdrawn = [], entryActions, openers
                 // A clean sheet reads as a sentence (pass [#1d]), with the OK mark beside it.
                 <p className="flex items-center gap-2.5 text-[13px] text-ink-2">
                     <i aria-hidden="true" className="fa-solid fa-circle-check text-ok text-[14px]" />
-                    <span>Nothing on record.</span>
+                    <span>No entries</span>
                 </p>
             ) : (
                 <ul className="divide-y divide-line-2">
@@ -115,7 +115,7 @@ export function ConductBody({ rows, prefs, withdrawn = [], entryActions, openers
                         <li key={e.id} className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-mute min-w-0">
                             <i aria-hidden="true" className="fa-solid fa-rotate-left text-[10px] text-faint" />
                             <span>{CONDUCT_WITHDRAWN_WORDS}</span>
-                            {e.by ? <MemberChip person={e.by} density="inline" /> : <span>an officer</span>}
+                            {e.by ? <MemberChip person={e.by} density="inline" /> : <span>officer</span>}
                             <span className="font-mono text-[11px] text-faint tabular-nums">{`· ${formatUserDate(e.at, prefs)}`}</span>
                         </li>
                     ))}

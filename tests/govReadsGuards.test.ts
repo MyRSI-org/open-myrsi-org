@@ -7,7 +7,7 @@ import { govWorld, ORG, VIEWER, AUTHOR, SENATOR, ago, ahead } from './fixtures/g
 //   - a Draft bill is its author's alone on EVERY path: an order's related bill, a bill's parent and the word that
 //     says it has one.
 //   - an open motion's `myVote` is the viewer's own when others voted too;
-//   - "N of M have voted" has no M when the electorate count is saturated.
+//   - "N of M voted" has no M when the electorate count is saturated.
 //   - the election record offers the projection only where the projection would answer;
 //   - the Overview's "terms ending" meta counts the rows it draws.
 // =============================================================================
@@ -112,7 +112,7 @@ describe('own facts and honest counts', () => {
         expect((await records.readMotionRecord(ORG, viewer(VIEWER), 2))?.me).toEqual({ hasVoted: true, myVote: 'against' });
     });
 
-    it('"N of M have voted" has no M when the electorate count is saturated', async () => {
+    it('"N of M voted" has no M when the electorate count is saturated', async () => {
         h.holders = { count: 2000, saturated: true };
         expect((await records.readMotionRecord(ORG, viewer(VIEWER), 1))?.voted).toEqual({ state: 'ok', data: { count: 2, of: null } });
         h.holders = { count: 4, saturated: false };

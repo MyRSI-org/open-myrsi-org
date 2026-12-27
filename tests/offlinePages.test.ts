@@ -69,11 +69,11 @@ async function loadWorker(onLine: boolean, network: boolean = onLine, pref?: str
         keys: async () => [], delete: async () => true, match: async () => undefined,
     };
     new Function('self', 'caches', 'clients', 'Response', 'URL', 'fetch', res.body)(self, caches, self.clients, Response, URL, fetch);
-    /** A page load through the worker: its answer, or null when the worker left it to the browser. */
-    const navigate = async (path: string): Promise<Response | null> => {
+    /** A page load through the worker (or a file's own request): its answer, or null when the worker left it to the browser. */
+    const navigate = async (path: string, mode = 'navigate'): Promise<Response | null> => {
         let answered: Promise<Response> | null = null;
         let calls = 0;
-        handlers.fetch({ request: { url: `https://lyra.myrsi.org${path}`, method: 'GET', mode: 'navigate' }, respondWith: (p: Promise<Response>) => { calls += 1; answered = p; } });
+        handlers.fetch({ request: { url: `https://lyra.myrsi.org${path}`, method: 'GET', mode }, respondWith: (p: Promise<Response>) => { calls += 1; answered = p; } });
         if (calls > 1) throw new Error('respondWith called twice');
         return answered ? await answered : null;
     };

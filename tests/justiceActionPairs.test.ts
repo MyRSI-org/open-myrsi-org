@@ -255,7 +255,7 @@ describe('sanction_action_owed: the Government desks', () => {
         expect(answered(order)).toMatchObject({ state: 'refused' });
         expect(owedResolves(order)).toHaveLength(1);
         const election = await electionRow();
-        // The electoral officers' row is theirs to refuse (its desk is the void's own permission).
+        // Electoral officers' row is theirs to refuse (its desk is the void's own permission).
         await refuseSanction(ORG, { userId: M.officer2, permissions: ['gov:electoral_officer'] }, { sanctionId: election, reason: 'Nothing to void.' });
         expect(answered(election).state).toBe('refused');
         const seat = await powerSeatRow();

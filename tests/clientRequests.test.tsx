@@ -11,9 +11,9 @@ import { STATUS_WORDS } from '../lib/statusVocabulary';
 // The client's own rows on the kit table. Pinned against a rendered tree with the contexts
 // mocked; no header row of its own (the shell names the place); the open count is the mono
 // line over the table; open rows first (newest first), then closed (newest first); the rating
-// cell is stars or a dash; a row opens the thread; nothing at all reads "Nothing yet. Send
-// one from Home."; a row that is not theirs is never listed; and no plan / seat / rank /
-// roster / duty-state word is on the page.
+// cell is stars or a dash; a row opens the thread; nothing at all reads "Nothing yet. "; a
+// row that is not theirs is never listed; and no plan / seat / rank / roster / duty-state
+// word is on the page.
 
 const NOW = Date.parse('2026-09-20T12:00:00.000Z');
 const MIN = 60_000;
@@ -185,8 +185,7 @@ describe('nothing yet', () => {
         h.rows = [];
         renderList();
         expect(screen.getByTestId('open-count')).toHaveTextContent('0 open');
-        expect(screen.getByText('Nothing yet.')).toBeInTheDocument();
-        expect(screen.getByText('Send one from Home.')).toBeInTheDocument();
+        expect(screen.getByText('No requests')).toBeInTheDocument();
         expect(screen.queryByRole('table')).toBeNull();
     });
 

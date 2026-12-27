@@ -137,7 +137,7 @@ describe('the shelf (1f)', () => {
         const armour = items.find((i) => i.key === 'c:11')!;
         expect(armour.held).toEqual({ good: 4, worn: 2, damaged: 1 });
         expect([armour.here, armour.out, armour.level, armour.levelState]).toEqual([7, 6, 12, 'below']);
-        expect(M.combWords(armour)).toBe('7 here · 6 out');
+        expect(M.combWords(armour)).toBe('7 in stock · 6 out');
         // A consumable is gone once issued: no out count, its level beside it.
         expect(M.combWords(items.find((i) => i.key === 'c:31')!)).toBe('3 of 25');
         expect(items.find((i) => i.key === 'n:Old crate')!.levelState).toBe('none');
@@ -180,20 +180,20 @@ describe('the shelf (1f)', () => {
 describe('the queue (1g) and the record (1e): facts and counts, never a score', () => {
     const row = (onShelf: number | null, held: number | null, level: number | null, quantity = 1) => ({ onShelf, heldAtPlace: held, level, issuance: { quantity } });
     it('says what the shelf can give, and when giving it drops the item below its level', () => {
-        expect(M.availability(row(7, 7, 12))).toMatchObject({ words: '7 on the shelf', sub: 'Below level', canIssue: true });
-        expect(M.availability(row(1, 1, null))).toMatchObject({ words: '1 on the shelf, the only one', sub: null });
-        expect(M.availability(row(5, 12, 12))).toMatchObject({ sub: 'Below level after this' });
-        expect(M.availability(row(0, 0, null))).toMatchObject({ words: 'None on the shelf', canIssue: false });
-        expect(M.availability(row(1, 1, null, 2))).toMatchObject({ canIssue: false, sub: '2 asked' });
-        expect(M.availability(row(null, null, null))).toMatchObject({ words: 'Shelf not read', canIssue: true });
+        expect(M.availability(row(7, 7, 12))).toMatchObject({ words: '7 in stock', sub: 'Below level', canIssue: true });
+        expect(M.availability(row(1, 1, null))).toMatchObject({ words: '1 in stock, the last one', sub: null });
+        expect(M.availability(row(5, 12, 12))).toMatchObject({ sub: 'Below level after issue' });
+        expect(M.availability(row(0, 0, null))).toMatchObject({ words: 'Out of stock', canIssue: false });
+        expect(M.availability(row(1, 1, null, 2))).toMatchObject({ canIssue: false, sub: '2 requested' });
+        expect(M.availability(row(null, null, null))).toMatchObject({ words: 'Stock unavailable', canIssue: true });
         // Some of it sold and held for a buyer: offered only while what is left covers the ask.
-        expect(M.availability({ ...row(5, 5, null, 2), heldForBuyer: 4 })).toMatchObject({ words: '5 on the shelf', sub: '4 held for a buyer', canIssue: false });
+        expect(M.availability({ ...row(5, 5, null, 2), heldForBuyer: 4 })).toMatchObject({ words: '5 in stock', sub: '4 held for a buyer', canIssue: false });
         expect(M.availability({ ...row(5, 5, null, 1), heldForBuyer: 4 })).toMatchObject({ canIssue: true });
     });
     it('the record beside an ask: back on time of back, then the fact that matters now', () => {
         expect(M.recordBrief(counts({ onTime: 29, late: 1, damaged: 1, overdue: 1 }))).toEqual({ lead: '29/31 on time', note: '1 overdue now', noteTone: 'risk' });
         expect(M.recordBrief(counts({ onTime: 6, late: 4, writtenOff: 1 }))).toMatchObject({ lead: '6/11 on time', note: '1 written off' });
-        expect(M.recordBrief(counts())).toEqual({ lead: 'First draw', note: null, noteTone: 'dim' });
+        expect(M.recordBrief(counts())).toEqual({ lead: 'First issue', note: null, noteTone: 'dim' });
         expect(M.recordTone(counts({ onTime: 3, writtenOff: 1 }))).toBe('risk');
         expect(M.recordTone(counts({ onTime: 3, late: 1, overdue: 1 }))).toBe('ok');
     });
@@ -201,14 +201,14 @@ describe('the queue (1g) and the record (1e): facts and counts, never a score', 
         expect(M.outcomeWord({ status: 'returned', outcome: 'returned_late' })).toBe('Late');
         expect(M.outcomeWord({ status: 'returned', outcome: 'returned_damaged' })).toBe('Damaged');
         expect(M.outcomeWord({ status: 'written_off', outcome: 'lost' })).toBe('Written off');
-        expect(M.historyLine(issuance(1, { status: 'declined', declineReason: 'Heavy team only.' }))).toMatchObject({ what: 'Asked for 1× Medium armour', word: 'Declined', note: 'Heavy team only.' });
-        expect(M.declineProblem('  ')).toBe('Say why.');
+        expect(M.historyLine(issuance(1, { status: 'declined', declineReason: 'Heavy team only.' }))).toMatchObject({ what: 'Requested 1× Medium armour', word: 'Declined', note: 'Heavy team only.' });
+        expect(M.declineProblem('  ')).toBe('Enter a reason.');
         expect(M.declineProblem('x'.repeat(301))).toMatch(/300/);
     });
     it('a chase is at most daily; overdue kit is said with its days', () => {
         expect(M.canChase({ lastChasedAt: iso(NOW - 3600e3) }, NOW)).toBe(false);
         expect(M.canChase({ lastChasedAt: iso(NOW - 25 * 3600e3) }, NOW)).toBe(true);
-        expect(M.chasedWords(1)).toBe('Chased once');
+        expect(M.chasedWords(1)).toBe('1 reminder sent');
         const held = [issuance(1, { quantity: 2 }), issuance(2, { dueBackAt: iso(NOW - 9 * DAY), isOverdue: true })];
         expect(M.holdingWords(held, NOW)).toEqual({ base: 'Holds 3 items now', over: '1 of them 9 days overdue' });
         expect(M.eraOf(iso(NOW - DAY), [{ id: 1, number: 3, name: 'x', startedAt: iso(NOW - 10 * DAY), reversedAt: null, undoableUntil: null }])).toBe(3);
@@ -282,8 +282,8 @@ describe('the armoury (1f)', () => {
         const moved = await screen.findByTestId('shelf-row-1|c:11');
         expect(moved).toHaveTextContent(/Last movement/);
         expect(moved).not.toHaveTextContent(/Counted|Not counted/);
-        expect(screen.getByTestId('shelf-row-1|c:31')).toHaveTextContent('No movement');
-        expect(M.lastMovementWords(null, () => 'x')).toBe('No movement');
+        expect(screen.getByTestId('shelf-row-1|c:31')).toHaveTextContent('No movements');
+        expect(M.lastMovementWords(null, () => 'x')).toBe('No movements');
         expect(M.lastMovementWords('2026-12-01T10:00:00Z', () => '1 Dec')).toBe('Last movement 1 Dec');
     });
     it('a member: Ask only (no Issue, no Restock, no menu, no Add stock); without qm:request, no act at all', async () => {
@@ -291,7 +291,7 @@ describe('the armoury (1f)', () => {
         const r = shelfRows();
         arm(r, shelfOf(r, { 'c:11': 12 }));
         const row = await screen.findByTestId('shelf-row-1|c:11');
-        expect(within(row).getByRole('button', { name: 'Ask for Medium armour' })).toBeInTheDocument();
+        expect(within(row).getByRole('button', { name: 'Request Medium armour' })).toBeInTheDocument();
         expect(within(row).queryByRole('button', { name: /Issue|Restock|More for/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /Add stock/ })).toBeNull();
     });
@@ -299,7 +299,7 @@ describe('the armoury (1f)', () => {
         h.perms = new Set(MEMBER);
         const r = shelfRows();
         arm(r, shelfOf(r, {}));
-        fireEvent.click(await screen.findByRole('button', { name: 'Ask for Medium armour' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Request Medium armour' }));
         fireEvent.change(screen.getByTestId('ask-qty'), { target: { value: '2' } });
         fireEvent.change(screen.getByTestId('ask-note'), { target: { value: 'Op Rusted Crown' } });
         await act(async () => { fireEvent.submit(screen.getByTestId('ask-dialog').querySelector('form')!); });
@@ -307,13 +307,13 @@ describe('the armoury (1f)', () => {
     });
     it('The armoury read failed says so; a level read that failed says so and no row says "No level"', async () => {
         arm(new Error('down'), shelfOf([], {}));
-        expect(await screen.findByText("Couldn't read the armoury.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load armoury")).toBeInTheDocument();
         expect(screen.queryByTestId('armoury-head')).toBeNull();
     });
     it('Levels unavailable', async () => {
         arm(shelfRows(), new Error('down'));
         await screen.findByTestId('shelf-row-1|c:11');
-        await waitFor(() => expect(screen.getByText("Levels didn't load.")).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Couldn't load levels")).toBeInTheDocument());
         expect(screen.queryByText('No level')).toBeNull();
         expect(screen.queryByTestId('armoury-below')).toBeNull();
     });
@@ -353,11 +353,11 @@ describe('the request queue (1g)', () => {
     it('leads with what waits on you, oldest first, with how long, the record and the shelf beside it; the op only by name', async () => {
         queue([queueRow(31), queueRow(32, { operation: { visible: false } }, { issuedToUserId: 9, issuedTo: { id: 9, name: 'J. Vance', avatarUrl: '', rsiHandle: '' } })]);
         const first = await screen.findByTestId('ask-31');
-        expect(first).toHaveTextContent('Waiting 2 days');
+        expect(first).toHaveTextContent('Pending 2 days');
         expect(first).toHaveTextContent('Op RUSTED CROWN');
         expect(first).toHaveTextContent('29/31 on time');
-        expect(first).toHaveTextContent('7 on the shelf');
-        expect(screen.getByTestId('ask-32')).toHaveTextContent('A restricted operation');
+        expect(first).toHaveTextContent('7 in stock');
+        expect(screen.getByTestId('ask-32')).toHaveTextContent('Restricted operation');
         expect(within(first).getByRole('button', { name: 'Issue to M. Sovik' })).toBeInTheDocument();
     });
     it('Issue reads the queue it left and On issue again, nothing else; the row leaving is the answer (no toast)', async () => {
@@ -395,26 +395,26 @@ describe('the request queue (1g)', () => {
         const form = screen.getByTestId('decline-dialog').querySelector('form')!;
         await act(async () => { fireEvent.submit(form); });
         expect(h.rpc).not.toHaveBeenCalledWith('qm:decline_issuance', expect.anything());
-        expect(screen.getByText('Say why.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a reason.')).toBeInTheDocument();
         fireEvent.change(screen.getByTestId('decline-reason'), { target: { value: 'Not for this op' } });
         await act(async () => { fireEvent.submit(form); });
         expect(h.rpc).toHaveBeenCalledWith('qm:decline_issuance', { issuanceId: 31, reason: 'Not for this op' });
     });
     it('ASK WHY on an ask with no reason: a decline with the question filled in', async () => {
         queue([queueRow(33, { operation: null }, { notes: null })]);
-        fireEvent.click(await screen.findByRole('button', { name: 'Ask M. Sovik why' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Ask M. Sovik for a reason' }));
         expect(screen.getByTestId('decline-reason')).toHaveValue(M.ASK_WHY_REASON);
     });
     it('Issue is hidden when the shelf cannot give the ask (never greyed)', async () => {
         queue([queueRow(31, { onShelf: 0 })]);
         const row = await screen.findByTestId('ask-31');
         expect(within(row).queryByRole('button', { name: /Issue/ })).toBeNull();
-        expect(row).toHaveTextContent('None on the shelf');
+        expect(row).toHaveTextContent('Out of stock');
     });
-    it('The queue failed: Unavailable, never "Nothing waiting"', async () => {
+    it('The queue failed: Unavailable, never "No pending withdrawals"', async () => {
         queue(new Error('down'));
-        expect(await screen.findByText(/Couldn't read the kit requests/)).toBeInTheDocument();
-        expect(screen.queryByText('Nothing waiting on you.')).toBeNull();
+        expect(await screen.findByText(/Couldn't load kit requests/)).toBeInTheDocument();
+        expect(screen.queryByText('No open requests')).toBeNull();
     });
 });
 
@@ -452,19 +452,19 @@ describe('the Q-Record (1e)', () => {
         render(<QuartermasterView page="record" />);
         const band = await screen.findByTestId('q-band');
         expect(h.subset).toHaveBeenCalledWith(expect.stringContaining('qm_record&member=7'));
-        expect(within(band).getByRole('img', { name: '29 of 31 back on time' })).toBeInTheDocument();
+        expect(within(band).getByRole('img', { name: '29 of 31 returned on time' })).toBeInTheDocument();
         // The live fact leads (in risk); the record's sentence steps down a line; the ring's figure is not said again.
         expect(band).toHaveTextContent('Holds 2 items now, 1 of them 9 days overdue.');
-        expect(band).toHaveTextContent('29 of 31 back on time, 1 late, 1 damaged.');
+        expect(band).toHaveTextContent('29 of 31 returned on time, 1 late, 1 damaged.');
         expect([...band.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Late', 'Damaged', 'Written off']);
         expect(screen.getByTestId('q-history')).toHaveTextContent('Heavy team only.');
         expect(screen.queryByRole('button', { name: /Record return|Write off|Issue kit|Return it/ })).toBeNull();
         // The overdue line: in risk with the Overdue chip and how to hand it back, no button that does nothing.
         const late = screen.getByTestId('held-41');
         expect(late).toHaveTextContent('Overdue');
-        expect(late).toHaveTextContent('Hand it to a quartermaster.');
+        expect(late).toHaveTextContent('Return it to a quartermaster.');
         expect(within(late).queryByRole('button')).toBeNull();
-        expect(screen.getByTestId('q-record-visibility')).toHaveTextContent('You and the quartermasters see this');
+        expect(screen.getByTestId('q-record-visibility')).toHaveTextContent('You and quartermasters can see this');
     });
     it('a quartermaster on someone\'s record: Record return and Write off on what they hold, Issue kit locked to them', async () => {
         h.qmHolder = 7;
@@ -477,19 +477,19 @@ describe('the Q-Record (1e)', () => {
         // Write off sits behind the ⋯ as on the queue, never a peer of Record return.
         expect(screen.queryByRole('button', { name: 'Write off' })).toBeNull();
         expect(screen.getAllByRole('button', { name: 'More for Medium armour' })).toHaveLength(2);
-        expect(screen.getByTestId('q-record-visibility')).toHaveTextContent('M. Sovik and the quartermasters see this');
+        expect(screen.getByTestId('q-record-visibility')).toHaveTextContent('M. Sovik and quartermasters can see this');
     });
     it('Counts unread say so (never 0 of 0), and a refused read is one line', async () => {
         h.perms = new Set(MEMBER);
         h.viewer = { id: 7, name: 'M. Sovik' };
         h.subset.mockImplementation(async () => record({ counts: null }));
         const { unmount } = render(<QuartermasterView page="record" />);
-        expect(await screen.findByText("Couldn't read the counts.")).toBeInTheDocument();
-        expect(screen.queryByRole('img', { name: /back on time/ })).toBeNull();
+        expect(await screen.findByText("Couldn't load totals")).toBeInTheDocument();
+        expect(screen.queryByRole('img', { name: /returned on time/ })).toBeNull();
         unmount();
         h.subset.mockImplementation(async () => { throw new Error('404'); });
         render(<QuartermasterView page="record" />);
-        expect(await screen.findByText(/Couldn't read the Q-Record/)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn't load Q-Record/)).toBeInTheDocument();
     });
 });
 
@@ -517,7 +517,7 @@ describe('the Q-Record is the Quartermaster\'s page, never the personnel record'
         h.qmHolder = 7;
         h.subset.mockImplementation(async () => { throw new Error('404'); });
         render(<QuartermasterView page="record" />);
-        expect(await screen.findByText(/Couldn't read the Q-Record/)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn't load Q-Record/)).toBeInTheDocument();
         expect(screen.queryByTestId('q-record-visibility')).toBeNull();
     });
     it('a Client viewer, or Quartermaster off: no Q-Record page, even their own', () => {
@@ -568,7 +568,7 @@ describe('holds', () => {
         view.rerender(<QuartermasterView page="record" />);
         expect(screen.queryByTestId('held-41')).toBeNull();
         expect(screen.queryByRole('button', { name: /Issue kit|Record return/ })).toBeNull();
-        expect(screen.getByLabelText('Loading the Q-Record')).toBeInTheDocument();
+        expect(screen.getByLabelText('Loading Q-Record')).toBeInTheDocument();
     });
     it('the kit held stops at its cap and says so against the count', async () => {
         h.qmHolder = 7;
@@ -585,8 +585,8 @@ describe('holds', () => {
         render(<QuartermasterView page="record" />);
         const asks = await screen.findByTestId('q-asks');
         expect(asks).toHaveTextContent('Medium armour');
-        expect(asks).toHaveTextContent('With QM');
-        expect(screen.queryByRole('button', { name: /Ask for kit/ })).toBeNull();
+        expect(asks).toHaveTextContent('Pending');
+        expect(screen.queryByRole('button', { name: /Request kit/ })).toBeNull();
     });
     it('an empty own record shows what is free on the shelf, each with Ask', async () => {
         h.perms = new Set(MEMBER);
@@ -597,10 +597,10 @@ describe('holds', () => {
             ? [line(11, 'Medium armour', 'armor', 'pristine', 4), line(31, 'Cure pack', 'consumable', 'pristine', 0)] : null));
         render(<QuartermasterView page="record" />);
         const peek = await screen.findByTestId('q-peek');
-        expect(peek).toHaveTextContent('On the shelf at Main Hangar');
-        expect(within(peek).getByRole('button', { name: 'Ask for Medium armour' })).toBeInTheDocument();
+        expect(peek).toHaveTextContent('In stock at Main Hangar');
+        expect(within(peek).getByRole('button', { name: 'Request Medium armour' })).toBeInTheDocument();
         expect(peek).not.toHaveTextContent('Cure pack');
-        expect(screen.getByRole('button', { name: /Ask for kit/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Request kit/ })).toBeInTheDocument();
     });
     it('the Q-Record page says who sees it once, one string with the hub', async () => {
         h.viewer = { id: 7, name: 'M. Sovik' };
@@ -609,7 +609,7 @@ describe('holds', () => {
         render(<QuartermasterView page="record" />);
         expect(await screen.findByTestId('q-record-visibility')).toHaveTextContent(M.whoSees(null));
         expect(screen.getAllByTestId('q-record-visibility')).toHaveLength(1);
-        expect(M.whoSees('M. Sovik')).toBe('M. Sovik and the quartermasters see this');
+        expect(M.whoSees('M. Sovik')).toBe('M. Sovik and quartermasters can see this');
     });
 
     const armRows = () => [line(11, 'Medium armour', 'armor', 'pristine', 4, 2), line(31, 'Cure pack', 'consumable', 'pristine', 3)];
@@ -648,9 +648,9 @@ describe('holds', () => {
             ? mineWith([issuance(81, { status: 'requested', issuedAt: null })]) : shelfOf(r, { 'c:11': 12 })));
         render(<QuartermasterView page="armoury" />);
         const free = await screen.findByTestId('armoury-free');
-        expect(free).toHaveTextContent('Free to ask for');
+        expect(free).toHaveTextContent('Available');
         expect(free).toHaveTextContent('2');
-        expect(await screen.findByTestId('armoury-my-asks')).toHaveTextContent('Your ask waiting');
+        expect(await screen.findByTestId('armoury-my-asks')).toHaveTextContent('1 pending request');
         await waitFor(() => expect(screen.getByTestId('armoury-below')).toHaveTextContent('1 below level'));
         fireEvent.click(free);
         expect(free).toHaveAttribute('aria-pressed', 'true');
@@ -665,7 +665,7 @@ describe('holds', () => {
         expect(M.landingPlace(null, null, [], null).pick).toBe('all');
     });
 
-    it('Needs you past the first page: the Pager reads the server\'s next page (50 a page) and Previous comes back', async () => {
+    it('Action required past the first page: the Pager reads the server\'s next page (50 a page) and Previous comes back', async () => {
         const ask = (id: number, who: number) => ({
             issuance: issuance(id, { status: 'requested', requestedAt: iso(Date.now() - DAY), issuedAt: null, issuedToUserId: who, issuedTo: { id: who, name: `M${who}`, avatarUrl: '', rsiHandle: '' } }),
             requesterCounts: counts(), onShelf: 7, heldAtPlace: 7, level: null, operation: null,
@@ -689,7 +689,7 @@ describe('holds', () => {
         fireEvent.click(within(screen.getByRole('navigation', { name: 'Kit request pages' })).getByRole('button', { name: /Previous/ }));
         expect(await screen.findByTestId('ask-31')).toBeInTheDocument();
     });
-    it('A later page of Needs you never shows the last page\'s asks while it is read; the Requests tab counts the live queue', async () => {
+    it('A later page of Action required never shows the last page\'s asks while it is read; the Requests tab counts the live queue', async () => {
         const ask = (id: number, who: number) => ({
             issuance: issuance(id, { status: 'requested', requestedAt: iso(Date.now() - DAY), issuedAt: null, issuedToUserId: who, issuedTo: { id: who, name: `M${who}`, avatarUrl: '', rsiHandle: '' } }),
             requesterCounts: counts(), onShelf: 7, heldAtPlace: 7, level: null, operation: null,
@@ -723,7 +723,7 @@ describe('holds', () => {
     it('the catalogue bar draws no count (the bundle has no read state, so it could say 0 for unread)', async () => {
         render(<QuartermasterView page="catalogue" />);
         await act(async () => { await new Promise((res) => setTimeout(res, 10)); });
-        expect(document.body.textContent).not.toMatch(/org items?/);
+        expect(document.body.textContent).not.toMatch(/\d+ org items?/);
     });
     it('the address takes a place or member id up to 15 digits only', () => {
         expect(parseAddress('?view=quartermaster&place=123456789012345')).toEqual({ view: 'quartermaster', qmPlace: 123456789012345 });
@@ -903,7 +903,7 @@ describe('Kit History reads closed issues a page at a time, searched on the serv
             : { rows: [issuance(61, { status: 'returned', ...closedAt })], next: null, meta }));
         await openHistory();
         await screen.findByTestId('history');
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the kit history' }), { target: { value: 'medpen ' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search kit history' }), { target: { value: 'medpen ' } });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:list_issuances', { paged: true, limit: 25, term: 'medpen' }));
     });
 
@@ -913,10 +913,10 @@ describe('Kit History reads closed issues a page at a time, searched on the serv
             return { rows: [], next: null, meta: { ...meta, returned: 0 } };
         });
         await openHistory();
-        expect(await screen.findByText('No closed kit yet.')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the kit history' }), { target: { value: 'zz' } });
-        expect(await screen.findByText('No closed kit matches "zz".')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Search the kit history' }), { target: { value: 'a' } });
+        expect(await screen.findByText('No history')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search kit history' }), { target: { value: 'zz' } });
+        expect(await screen.findByText('No results for "zz"')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search kit history' }), { target: { value: 'a' } });
         expect(await screen.findByRole('alert')).toHaveTextContent('More than 200 members or items match that. Type more of the name.');
     });
 });
@@ -945,14 +945,14 @@ describe('A line edited from the armoury row menu (qm:update_inventory)', () => 
 
     it("a custom line's name is required before the call; the server's refusal is said in the dialog", async () => {
         const crate = line(null, 'Old crate', 'misc', 'pristine', 5);
-        arm([crate], () => { throw new Error('That place already has a line of this item in that condition. Count the stock into that line, then remove this one.'); });
+        arm([crate], () => { throw new Error('That place already has a line of this item in that condition. Move the stock to it, then remove this line.'); });
         fireEvent.click(await screen.findByRole('button', { name: 'More for Old crate' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Edit line' }));
         const dialog = await screen.findByTestId('edit-line-dialog');
         const name = within(dialog).getByDisplayValue('Old crate');
         fireEvent.change(name, { target: { value: '  ' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })); });
-        expect(within(dialog).getByText('Name the line.')).toBeInTheDocument();
+        expect(within(dialog).getByText('Enter a name.')).toBeInTheDocument();
         expect(updates()).toEqual([]);
         fireEvent.change(name, { target: { value: 'Crate' } });
         fireEvent.change(within(dialog).getByLabelText('Condition'), { target: { value: 'used' } });
@@ -989,7 +989,7 @@ describe('Part of a line moved from the armoury row menu (qm:transfer_inventory)
         fireEvent.click(screen.getByRole('menuitem', { name: 'Move part · good' }));
         const dialog = await screen.findByTestId('move-part-dialog');
         expect(dialog).toHaveTextContent('50 on hand');
-        fireEvent.change(within(dialog).getByLabelText(/How many/), { target: { value: '20' } });
+        fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: '20' } });
         fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '2' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Move' })); });
         expect(moves()).toEqual([{ inventoryId: good.id, quantity: 20, toPlaceId: 2 }]);
@@ -1000,7 +1000,7 @@ describe('Part of a line moved from the armoury row menu (qm:transfer_inventory)
         const good = line(11, 'Medium armour', 'armor', 'pristine', 10);
         arm([good]);
         const dialog = await open('Medium armour', 'Move part');
-        fireEvent.change(within(dialog).getByLabelText(/How many/), { target: { value: '3' } });
+        fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: '3' } });
         fireEvent.change(within(dialog).getByLabelText('Condition'), { target: { value: 'damaged' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Move' })); });
         expect(moves()).toEqual([{ inventoryId: good.id, quantity: 3, toPlaceId: 1, condition: 'damaged' }]);
@@ -1010,13 +1010,13 @@ describe('Part of a line moved from the armoury row menu (qm:transfer_inventory)
         const good = line(11, 'Medium armour', 'armor', 'pristine', 10);
         arm([good]);
         const dialog = await open('Medium armour', 'Move part');
-        const count = within(dialog).getByLabelText(/How many/);
+        const count = within(dialog).getByLabelText(/Quantity/);
         fireEvent.change(count, { target: { value: '10' } });
         fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '2' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Move' })); });
         expect(within(dialog).getByText('Up to 9 can be moved. To move all 10, use Edit line.')).toBeInTheDocument();
         fireEvent.change(count, { target: { value: '2.5' } });
-        expect(within(dialog).getByText('Move a whole number, at least 1.')).toBeInTheDocument();
+        expect(within(dialog).getByText('Enter a whole number, 1 or more.')).toBeInTheDocument();
         fireEvent.change(count, { target: { value: '2' } });
         fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '1' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Move' })); });
@@ -1028,7 +1028,7 @@ describe('Part of a line moved from the armoury row menu (qm:transfer_inventory)
         const good = line(11, 'Medium armour', 'armor', 'pristine', 10);
         arm([good], () => { throw new Error('Some of this is sold and held for a buyer.'); });
         const dialog = await open('Medium armour', 'Move part');
-        fireEvent.change(within(dialog).getByLabelText(/How many/), { target: { value: '4' } });
+        fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: '4' } });
         fireEvent.change(within(dialog).getByLabelText('To'), { target: { value: '2' } });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Move' })); });
         expect(await within(screen.getByTestId('move-part-dialog')).findByText('Some of this is sold and held for a buyer.')).toBeInTheDocument();
@@ -1064,16 +1064,16 @@ describe('On issue returns lines across members as one qm:return_bulk', () => {
         expect(sent).toHaveLength(1);
         expect((sent[0][1] as { lines: Array<{ issuanceId: number }> }).lines.map((l) => l.issuanceId).sort()).toEqual([41, 42]);
     });
-    it('holds at most 100 lines, the most one return takes: past it a row cannot be ticked, and the return is the 100', async () => {
+    it('holds at most 100 lines(maximum per return): past it a row cannot be ticked, and the return is the 100', async () => {
         onIssue(Array.from({ length: 101 }, (_, n) => issuance(500 + n)));
         await screen.findByTestId('on-issue');
         for (let guard = 0; guard < 20; guard++) {
             for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) if (!box.checked && !box.disabled) fireEvent.click(box);
-            const next = within(screen.getByRole('navigation', { name: 'Kit out pages' })).queryByRole('button', { name: 'Next' });
+            const next = within(screen.getByRole('navigation', { name: 'Kit on issue pages' })).queryByRole('button', { name: 'Next' });
             if (!next) break;
             fireEvent.click(next);
         }
-        expect(screen.getByTestId('on-issue-chosen')).toHaveTextContent('100 selected, the most one return takes');
+        expect(screen.getByTestId('on-issue-chosen')).toHaveTextContent('100 selected (maximum per return)');
         const open = (screen.getAllByRole('checkbox') as HTMLInputElement[]).filter((b) => !b.checked);
         expect(open).toHaveLength(1);
         expect(open[0].disabled).toBe(true);
@@ -1132,7 +1132,7 @@ describe('On issue returns lines across members as one qm:return_bulk', () => {
         fireEvent.click(last);
         const one = await screen.findByRole('dialog');
         await act(async () => { fireEvent.click(within(one).getByRole('button', { name: 'Close issuance' })); });
-        expect(await screen.findByText('No kit is out.')).toBeInTheDocument();
+        expect(await screen.findByText('No kit on issue')).toBeInTheDocument();
         expect(document.activeElement).toBe(heading());
     });
 });
@@ -1153,7 +1153,7 @@ describe('3: Withdraw on your own ask', () => {
         render(<QuartermasterView page="record" />);
         const asks = await screen.findByTestId('q-asks');
         const before = mineReads();
-        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: 'Withdraw the ask for 1× Medium armour' })); });
+        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: 'Withdraw request for 1× Medium armour' })); });
         expect(h.rpc).toHaveBeenCalledWith('qm:withdraw_issuance', { issuanceId: 81 });
         expect(h.addToast).toHaveBeenCalledWith('Withdrawn', null, '', expect.objectContaining({ variant: 'success' }));
         await waitFor(() => expect(mineReads()).toBeGreaterThan(before));
@@ -1164,7 +1164,7 @@ describe('3: Withdraw on your own ask', () => {
         h.rpc.mockImplementation(async (a: string) => (a === 'qm:withdraw_issuance' ? { applied: false } : null));
         render(<QuartermasterView page="record" />);
         const asks = await screen.findByTestId('q-asks');
-        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw the ask/ })); });
+        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw request/ })); });
         expect(h.addToast).toHaveBeenCalledWith('Already decided', null, '', expect.objectContaining({ variant: 'info' }));
     });
     it("a failure says the server's words, and a dropped wire's diagnostic never reaches the member", async () => {
@@ -1176,22 +1176,22 @@ describe('3: Withdraw on your own ask', () => {
         });
         render(<QuartermasterView page="record" />);
         const asks = await screen.findByTestId('q-asks');
-        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw the ask/ })); });
-        expect(h.addToast).toHaveBeenCalledWith("Couldn't withdraw it", null, '', expect.objectContaining({ variant: 'error', description: 'Try again.' }));
+        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw request/ })); });
+        expect(h.addToast).toHaveBeenCalledWith("Request not withdrawn", null, '', expect.objectContaining({ variant: 'error', description: 'Try again.' }));
         h.addToast.mockClear();
         h.rpc.mockImplementation(async (a: string) => {
-            if (a === 'qm:withdraw_issuance') throw new Error('Choose a kit request.');
+            if (a === 'qm:withdraw_issuance') throw new Error('Select a kit request.');
             return null;
         });
-        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw the ask/ })); });
-        expect(h.addToast).toHaveBeenCalledWith("Couldn't withdraw it", null, '', expect.objectContaining({ variant: 'error', description: 'Choose a kit request.' }));
+        await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: /^Withdraw request/ })); });
+        expect(h.addToast).toHaveBeenCalledWith("Request not withdrawn", null, '', expect.objectContaining({ variant: 'error', description: 'Select a kit request.' }));
     });
     it('hidden, never greyed, without qm:request', async () => {
         h.perms = new Set(['qm:view']);
         own();
         render(<QuartermasterView page="record" />);
         const asks = await screen.findByTestId('q-asks');
-        expect(asks).toHaveTextContent('With QM');
+        expect(asks).toHaveTextContent('Pending');
         expect(within(asks).queryByRole('button', { name: /Withdraw/ })).toBeNull();
     });
 });

@@ -15,7 +15,7 @@ import { refusalWords } from '../ui/surface/refusalWords';
 
 /** The hull as the board projected it, for CrewCard: absent draws no part, null is No hull, a hidden hull is "A hull". */
 export const crewHullWords = (hull: DutyElementWire['hull']): string | null | undefined =>
-    hull === undefined ? undefined : hull === null ? null : (hull.hull?.name ?? hull.hull?.ship?.name ?? 'A hull');
+    hull === undefined ? undefined : hull === null ? null : (hull.hull?.name ?? hull.hull?.ship?.name ?? 'Hull');
 
 /** A member's seat and lead in words (10b, 2c): "Lead · Pilot", "Lead", "Pilot", "Crew". */
 export const seatWords = (seat: 'pilot' | 'crew', lead: boolean): string =>
@@ -57,11 +57,11 @@ export function useCrewActs(): CrewActs {
         }
     };
     const attempt = (p: Promise<DutyActTaken>): Promise<boolean> => settle(p, (e) => {
-        addToast('Duty was not changed', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+        addToast('Duty not changed', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
     });
     const said = async (p: Promise<DutyActTaken>): Promise<string | null> => {
         let words: string | null = null;
-        await settle(p, (e) => { words = refusalWords(e, 'That did not go through. Try again.'); });
+        await settle(p, (e) => { words = refusalWords(e, 'Not saved. Try again.'); });
         return words;
     };
     return {

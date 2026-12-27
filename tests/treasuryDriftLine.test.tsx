@@ -61,13 +61,13 @@ describe('the line', () => {
     it('the block unavailable, or the read failed: Unavailable and Try again, no line', async () => {
         const onRetry = vi.fn(async () => undefined);
         draw({ status: 'ok', refreshing: false, data: { alts: { state: 'unavailable' }, reviews: { state: 'unavailable' }, drift: { state: 'unavailable' } } }, onRetry);
-        expect(screen.getByText("Couldn't read the nightly check.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load nightly check")).toBeInTheDocument();
         expect(document.querySelector('[data-drift-line]')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
         cleanup();
         draw({ status: 'error' });
-        expect(screen.getByText("Couldn't read the nightly check.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load nightly check")).toBeInTheDocument();
     });
 });
 
@@ -85,7 +85,7 @@ describe('an account in drift', () => {
         expect(card.getByText('Cached').parentElement).toHaveTextContent('5,120,000');
         expect(card.getByText('Computed').parentElement).toHaveTextContent('5,120,400');
         expect(card.getByText('Delta').parentElement).toHaveTextContent('−400');
-        expect(line).toHaveTextContent('Someone with the Admin role puts it right in the Admin console, under Data & maintenance.');
+        expect(line).toHaveTextContent('Someone with the Admin role repairs it in the Admin console, under Data & maintenance.');
     });
 
     it('a tenant is offered no repair: the card holds no control', () => {

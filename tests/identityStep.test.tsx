@@ -187,7 +187,7 @@ describe('identityForm — the pure half', () => {
         expect(IDENTITY_WRITES).toEqual(['identity', 'theme']);
         expect(WRITE_LATER_IN).toEqual({ identity: 'Admin console › Branding › Identity', theme: 'Admin console › Branding › Identity' });
         for (const write of IDENTITY_WRITES) {
-            expect(WRITE_FAILED_BODY[write]).toMatch(/^What saved before it is kept\. Fix it and try again, or finish this later in /);
+            expect(WRITE_FAILED_BODY[write]).toMatch(/^Earlier changes are saved\. Try again, or finish later in /);
             expect(WRITE_FAILED_BODY[write].endsWith(`${WRITE_LATER_IN[write]}.`)).toBe(true);
             expect(WRITE_FAILED_BODY[write]).not.toMatch(/Name and logo|Colour|Public page|Identity & theme/);
         }
@@ -209,15 +209,15 @@ describe('IdentityStep — the card', () => {
         expect(eyebrow.className.split(/\s+/)).not.toContain('text-dim');
         expect(eyebrow.className.split(/\s+/)).toContain('font-mono');
         // The card title is the page's h1 — one heading register per shell (the shell has none). Kill: `<h2>`.
-        expect(screen.getByRole('heading', { level: 1, name: 'Make it look like your org' })).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { level: 2, name: 'Make it look like your org' })).toBeNull();
-        expect(screen.getByText('Everything here is changeable later from settings. Members see it the moment you finish.')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Branding' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { level: 2, name: 'Branding' })).toBeNull();
+        expect(screen.getByText('You can change this later in Admin console › Branding.')).toBeInTheDocument();
         expect(nameField().value).toBe('Jim’s Rescue');
         expect(nameField()).toBeRequired();
         expect(mottoField().value).toBe('');
         expect(accentRadios()).toHaveLength(7);
         expect(surfaceRadios()).toHaveLength(2);
-        expect(screen.getByText('Used for buttons, links, the plate and the banner glow.')).toBeInTheDocument();
+        expect(screen.getByText('Buttons, links, nameplate and banner glow')).toBeInTheDocument();
         // The two ImageFields: the label names the drop zone (Upload mode), and the zone is the kit's.
         expect(screen.getByLabelText('Icon')).toHaveAttribute('data-testid', 'image-field-zone');
         expect(screen.getByLabelText('Banner')).toHaveAttribute('data-testid', 'image-field-zone');
@@ -229,7 +229,7 @@ describe('IdentityStep — the card', () => {
         expect(saveButton()).toBeInTheDocument();
         expect(screen.getByTestId('identity-page-state').getAttribute('data-page-on')).toBe('false');
         expect(screen.getByText('Public page is off')).toBeInTheDocument();
-        expect(screen.getByText(/Finishing setup never publishes anybody/)).toBeInTheDocument();
+        expect(screen.getByText(/Visitors see the sign-in card only/)).toBeInTheDocument();
         expect(screen.getByText('Live preview')).toBeInTheDocument();
         expect(screen.getByText('Front door')).toBeInTheDocument();
         await settled();
@@ -306,9 +306,9 @@ describe('IdentityStep — the card', () => {
         expect(banner.getAttribute('data-write')).toBe('identity');
         expect(banner).toHaveTextContent(WRITE_FAILED.identity);
         expect(banner).toHaveTextContent(/heroImageUrl must be an https URL/);
-        expect(banner).toHaveTextContent(/What saved before it is kept/);
+        expect(banner).toHaveTextContent(/Earlier changes are saved/);
         expect(banner).toHaveTextContent(WRITE_FAILED_BODY.identity);
-        expect(banner).toHaveTextContent(/finish this later in Admin console › Branding › Identity\./);
+        expect(banner).toHaveTextContent(/finish later in Admin console › Branding › Identity\./);
         expect(banner).not.toHaveTextContent(/Name and logo|Public page|Identity & theme/);
         expect(h.updateIdentity).toHaveBeenCalledTimes(1);
         expect(h.updateTheme).not.toHaveBeenCalled();
@@ -337,7 +337,7 @@ describe('IdentityStep — the card', () => {
         expect(banner).toHaveTextContent(WRITE_FAILED.theme);
         expect(banner).toHaveTextContent(/theme refused/);
         expect(banner).toHaveTextContent(WRITE_FAILED_BODY.theme);
-        expect(banner).toHaveTextContent(/finish this later in Admin console › Branding › Identity\./);
+        expect(banner).toHaveTextContent(/finish later in Admin console › Branding › Identity\./);
         expect(banner).not.toHaveTextContent(/Public page/);
         expect(h.calls.map(([w]) => w)).toEqual(['identity']);
         expect(h.updateTheme).toHaveBeenCalledTimes(1);
@@ -353,7 +353,7 @@ describe('IdentityStep — the card', () => {
         expect(h.calls).toEqual([]);
         fireEvent.change(nameField(), { target: { value: '   ' } });
         fireEvent.click(saveButton());
-        expect(await screen.findByRole('alert')).toHaveTextContent(/Give the org a name/);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/Name required/);
         expect(h.calls).toEqual([]);
         expect(onContinue).not.toHaveBeenCalled();
     });

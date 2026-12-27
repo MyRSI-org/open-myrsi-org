@@ -116,7 +116,7 @@ describe('broadcastSystemAlert — off the emergency floor, away from Clients', 
     it('a spine failure or an unreadable audience is caught — the broadcast is already saved and signalled', async () => {
         h.notifyRejects = true;
         await expect(broadcastSystemAlert(SECRET, ORG)).resolves.toBeUndefined();
-        h.roles = new Error("Couldn't work out who gets it. Nothing was sent.");
+        h.roles = new Error("Couldn't load the recipients. Nothing was sent.");
         await expect(broadcastSystemAlert(SECRET, ORG)).resolves.toBeUndefined();
         expect(h.signals.filter((s) => s.event === 'system_broadcast_update')).toHaveLength(2);
     });

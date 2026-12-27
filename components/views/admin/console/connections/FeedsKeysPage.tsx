@@ -55,7 +55,7 @@ function CeilingSelect({ id, value, levels, onChange, disabled }: { id: string; 
 function Unreadable({ what, onRetry, testId }: { what: string; onRetry: () => void; testId: string }) {
     return (
         <div className="px-6 py-4">
-            <Banner tone="warn" title={`Couldn’t read ${what}.`} data-testid={testId} action={<ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>} />
+            <Banner tone="warn" title={`Couldn’t load ${what}.`} data-testid={testId} action={<ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>} />
         </div>
     );
 }
@@ -103,7 +103,7 @@ function FeedRow({ feed, levels, onChanged, onDeleted }: { feed: IntelFeedRow; l
             onChanged();
             return true;
         } catch (err) {
-            setRefusal(errWords(err, 'The feed was not changed. Try again.'));
+            setRefusal(errWords(err, 'Feed not changed. Try again.'));
             return false;
         } finally {
             setBusy(false);
@@ -116,14 +116,14 @@ function FeedRow({ feed, levels, onChanged, onDeleted }: { feed: IntelFeedRow; l
         setKey('');
         if (await change({ apiKey: sent })) {
             setReplacing(false);
-            addToast('Key replaced', null, '', { variant: 'success', description: `${feed.label} is read with the new key from its next pull.` });
+            addToast('Key replaced', null, '', { variant: 'success', description: `${feed.label} will use the new key from its next pull.` });
         }
     };
     const remove = async () => {
         // An alliance's feed goes with its sharing (both keys, both feeds, both agreements withdrawn): the partner stops reading ours too.
         const message = feedAlliance
-            ? `Sharing with ${feedAlliance.partnerName ?? 'this partner'} is withdrawn both ways, and each side signs again to resume it. The intelligence it brought in stays on file.`
-            : 'Nothing more is pulled from it. The intelligence it brought in stays on file.';
+            ? `Sharing with ${feedAlliance.partnerName ?? 'this partner'} stops both ways until each side signs again. Imported intelligence is kept.`
+            : 'Pulls stop. Imported intelligence is kept.';
         const ok = await confirm({ title: `Delete ${feed.label}?`, message, confirmText: 'Delete feed', variant: 'danger' });
         if (!ok) return;
         setBusy(true);
@@ -132,7 +132,7 @@ function FeedRow({ feed, levels, onChanged, onDeleted }: { feed: IntelFeedRow; l
             await rpcAction('intel:delete_feed', { feedId: feed.id });
             onDeleted(feed);
         } catch (err) {
-            setRefusal(errWords(err, 'The feed was not deleted. Try again.'));
+            setRefusal(errWords(err, 'Feed not deleted. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -159,12 +159,12 @@ function FeedRow({ feed, levels, onChanged, onDeleted }: { feed: IntelFeedRow; l
                     <Switch label="Advisories" checked={feed.syncWarrants} disabled={busy} onChange={(v) => { void change({ syncWarrants: v }); }} />
                     <Switch label="Bulletins" checked={feed.syncBulletins} disabled={busy} onChange={(v) => { void change({ syncBulletins: v }); }} />
                 </div>
-                <Field label="Takes in up to" id={`feed-ceiling-${feed.id}`} className="w-[220px] max-w-full">
+                <Field label="Import limit" id={`feed-ceiling-${feed.id}`} className="w-[220px] max-w-full">
                     <CeilingSelect id={`feed-ceiling-${feed.id}`} value={feed.inboundMaxClearance} levels={levels} disabled={busy} onChange={(n) => { void change({ inboundMaxClearance: n }); }} />
                 </Field>
             </div>
             {replacing && (
-                <form onSubmit={replaceKey} aria-label={`Replace the key for ${feed.label}`} className="flex flex-wrap items-end gap-3">
+                <form onSubmit={replaceKey} aria-label={`Replace key: ${feed.label}`} className="flex flex-wrap items-end gap-3">
                     <Field label="New partner key" id={`feed-key-${feed.id}`} className="min-w-[220px] flex-1 max-w-[460px]">
                         <TextInput type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} />
                     </Field>
@@ -199,13 +199,13 @@ function AddFeedForm({ onAdded, onClose }: { onAdded: () => void; onClose: () =>
             onAdded();
             onClose();
         } catch (err) {
-            setRefusal(errWords(err, 'The feed was not added. Try again.'));
+            setRefusal(errWords(err, 'Feed not added. Try again.'));
         } finally {
             setBusy(false);
         }
     };
     return (
-        <form onSubmit={submit} aria-label="Add a partner feed" className="flex flex-col gap-3 border-t border-line-2 px-6 py-4" data-testid="feed-add">
+        <form onSubmit={submit} aria-label="Add partner feed" className="flex flex-col gap-3 border-t border-line-2 px-6 py-4" data-testid="feed-add">
             <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Name" id="feed-add-label"><TextInput value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} /></Field>
                 <Field label="Feed address" id="feed-add-url"><TextInput type="url" inputMode="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
@@ -237,7 +237,7 @@ function FeedsCard({ levels, onAllianceFeedDeleted }: { levels: readonly Securit
         apiService.getStateSubset('intel_feeds')
             .then((raw: unknown) => {
                 const rows = landFeeds(raw);
-                if (!rows) throw new Error('not the feeds');
+                if (!rows) throw new Error('feeds');
                 if (live) setRead({ status: 'ready', data: rows });
             })
             .catch(() => { if (live) setRead({ status: 'error' }); });
@@ -255,32 +255,32 @@ function FeedsCard({ levels, onAllianceFeedDeleted }: { levels: readonly Securit
         setSynced(null);
         try {
             const r = (await rpcAction('intel:sync_feeds', { force: true })) as SyncResult;
-            const problems = (r.feedResults ?? []).filter((f) => f.status === 'error' || f.status === 'warning').map((f) => `${f.label ?? 'A feed'}: ${f.message ?? 'did not answer.'}`);
+            const problems = (r.feedResults ?? []).filter((f) => f.status === 'error' || f.status === 'warning').map((f) => `${f.label ?? 'Feed'}: ${f.message ?? 'did not respond.'}`);
             setSynced({ line: `Pulled ${r.totalReports ?? 0} reports, ${r.totalWarrants ?? 0} advisories and ${r.totalBulletins ?? 0} bulletins.`, problems });
             reread();
         } catch (err) {
-            setSynced({ line: errWords(err, 'The feeds were not pulled. Try again.'), problems: [] });
+            setSynced({ line: errWords(err, 'Feeds not pulled. Try again.'), problems: [] });
         } finally {
             setSyncing(false);
         }
     };
 
     const head = (
-        <CardHead title="Feeds we pull">
+        <CardHead title="Incoming feeds">
             {read.status === 'ready' && read.data.length > 0 && (
                 <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" loading={syncing} onClick={() => { void sync(); }} icon={<i className="fa-solid fa-rotate text-[11px]" aria-hidden="true" />}>Pull now</ActionButton>
             )}
             {read.status !== 'loading' && !adding && (
-                <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => setAdding(true)} icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />}>Add a feed</ActionButton>
+                <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => setAdding(true)} icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />}>Add feed</ActionButton>
             )}
         </CardHead>
     );
 
     return (
-        <Panel as="section" aria-label="Feeds we pull" padding="none" header={head} data-testid="feeds-half">
-            {read.status === 'loading' && <ConsoleSkeleton rows={3} label="Reading the feeds" delay={SKELETON_DELAY_MS} className="px-6 py-4" />}
-            {read.status === 'error' && <Unreadable what="the feeds" onRetry={reread} testId="feeds-unreadable" />}
-            {read.status === 'ready' && read.data.length === 0 && !adding && <p className={ROW_NOTE} data-testid="feeds-none">No feeds yet.</p>}
+        <Panel as="section" aria-label="Incoming feeds" padding="none" header={head} data-testid="feeds-half">
+            {read.status === 'loading' && <ConsoleSkeleton rows={3} label="Loading feeds" delay={SKELETON_DELAY_MS} className="px-6 py-4" />}
+            {read.status === 'error' && <Unreadable what="feeds" onRetry={reread} testId="feeds-unreadable" />}
+            {read.status === 'ready' && read.data.length === 0 && !adding && <p className={ROW_NOTE} data-testid="feeds-none">No feeds</p>}
             {read.status === 'ready' && read.data.length > 0 && (
                 <ul className="divide-y divide-line-2">{read.data.map((f) => <FeedRow key={f.id} feed={f} levels={levels} onChanged={reread} onDeleted={deleted} />)}</ul>
             )}
@@ -302,7 +302,7 @@ const feedAddress = (): string => (typeof window === 'undefined' ? '' : window.l
 
 function KeyRow({ k, onRevoke }: { k: ApiKeyRow; onRevoke: (k: ApiKeyRow) => void }) {
     const { rel, when } = useIntelTime();
-    const dates = [k.createdAt ? `Made ${when(k.createdAt)}` : null, k.lastUsedAt ? `Last used ${rel(k.lastUsedAt)}` : 'Never used'].filter(Boolean).join(' · ');
+    const dates = [k.createdAt ? `Created ${when(k.createdAt)}` : null, k.lastUsedAt ? `Last used ${rel(k.lastUsedAt)}` : 'Never used'].filter(Boolean).join(' · ');
     return (
         <li data-testid="key-row" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-3.5">
             <span className="text-[13.5px] font-semibold text-ink">{k.label}</span>
@@ -338,7 +338,7 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
         rpcAction('api:list_keys', {})
             .then((raw: unknown) => {
                 const rows = landKeys(raw);
-                if (!rows) throw new Error('not the keys');
+                if (!rows) throw new Error('keys');
                 if (live) setKeys({ status: 'ready', data: rows });
             })
             .catch(() => { if (live) setKeys({ status: 'error' }); });
@@ -358,13 +358,13 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
         setRefusal(null);
         try {
             const r = (await rpcAction('api:create_key', { label: label.trim() })) as { label?: unknown; rawKey?: unknown; fingerprint?: unknown };
-            if (typeof r?.rawKey !== 'string') throw new Error('The key was not created. Try again.');
+            if (typeof r?.rawKey !== 'string') throw new Error('Key not created. Try again.');
             setMinted({ label: typeof r.label === 'string' ? r.label : label.trim(), key: r.rawKey, fingerprint: fingerprintOf(r.fingerprint) });
             setLabel('');
             setMaking(false);
             reread();
         } catch (err) {
-            setRefusal(errWords(err, 'The key was not created. Try again.'));
+            setRefusal(errWords(err, 'Key not created. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -372,14 +372,14 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
     const revoke = async (k: ApiKeyRow) => {
         // Twin labels are told apart by the fingerprint the row draws, so the dialog names it too.
         const which = k.fingerprint ? `Key ${k.fingerprint}. ` : '';
-        const ok = await confirm({ title: `Revoke ${k.label}?`, message: `${which}Whoever reads your feed with it is refused from now on. This cannot be undone.`, confirmText: 'Revoke key', variant: 'danger' });
+        const ok = await confirm({ title: `Revoke ${k.label}?`, message: `${which}Anyone using it loses access to your feed. This can’t be undone.`, confirmText: 'Revoke key', variant: 'danger' });
         if (!ok) return;
         setRefusal(null);
         try {
             await rpcAction('api:delete_key', { keyId: k.id });
             reread();
         } catch (err) {
-            setRefusal(errWords(err, 'The key was not revoked. Try again.'));
+            setRefusal(errWords(err, 'Key not revoked. Try again.'));
         }
     };
     const saveCeiling = async (n: number) => {
@@ -388,12 +388,12 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
             await rpcAction('admin:update_intel_sharing_config', { config: { maxShareableClearance: n } });
             setCeiling({ status: 'ready', data: n });
         } catch (err) {
-            setRefusal(errWords(err, 'The ceiling was not changed. Try again.'));
+            setRefusal(errWords(err, 'Sharing ceiling not changed. Try again.'));
         }
     };
 
     const head = (
-        <CardHead title="Keys we issue">
+        <CardHead title="Issued keys">
             {!making && (
                 <ActionButton size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => setMaking(true)} icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />}>New key</ActionButton>
             )}
@@ -401,25 +401,25 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
     );
 
     return (
-        <Panel as="section" aria-label="Keys we issue" padding="none" header={head} data-testid="keys-half">
+        <Panel as="section" aria-label="Issued keys" padding="none" header={head} data-testid="keys-half">
             {minted && (
                 <div className="flex flex-col gap-2 border-b border-line-2 bg-accent/5 px-6 py-4" data-testid="key-minted">
                     <div data-capture="secret"><CopyValue label="New key" value={minted.key} tone="accent" /></div>
                     {minted.fingerprint && <span className="font-mono text-[11px] text-ink-2" data-testid="minted-fingerprint">{`Key ${minted.fingerprint}`}</span>}
-                    <p className="text-[12px] text-ink-2">{`Copy the key for ${minted.label} now and send it to them with your feed address. Once you close this, it cannot be shown again.`}</p>
+                    <p className="text-[12px] text-ink-2">{`Copy ${minted.label} now. It won’t be shown again.`}</p>
                     <div><ActionButton size="sm" onClick={() => setMinted(null)}>Done</ActionButton></div>
                 </div>
             )}
-            {keys.status === 'loading' && <ConsoleSkeleton rows={3} label="Reading the keys" delay={SKELETON_DELAY_MS} className="px-6 py-4" />}
-            {keys.status === 'error' && <Unreadable what="the keys" onRetry={reread} testId="keys-unreadable" />}
-            {keys.status === 'ready' && keys.data.length === 0 && <p className={ROW_NOTE} data-testid="keys-none">No keys issued.</p>}
+            {keys.status === 'loading' && <ConsoleSkeleton rows={3} label="Loading keys" delay={SKELETON_DELAY_MS} className="px-6 py-4" />}
+            {keys.status === 'error' && <Unreadable what="keys" onRetry={reread} testId="keys-unreadable" />}
+            {keys.status === 'ready' && keys.data.length === 0 && <p className={ROW_NOTE} data-testid="keys-none">No keys</p>}
             {keys.status === 'ready' && keys.data.length > 0 && (
                 <ul className="divide-y divide-line-2">{keys.data.map((k) => <KeyRow key={k.id} k={k} onRevoke={(x) => { void revoke(x); }} />)}</ul>
             )}
             {making && (
-                <form onSubmit={create} aria-label="Make a key" className="flex flex-wrap items-end gap-3 border-t border-line-2 px-6 py-4">
-                    <Field label="Who is it for?" id="key-label" className="min-w-[220px] flex-1 max-w-[360px]">
-                        <TextInput value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="The partner’s name" />
+                <form onSubmit={create} aria-label="Create key" className="flex flex-wrap items-end gap-3 border-t border-line-2 px-6 py-4">
+                    <Field label="Partner" id="key-label" className="min-w-[220px] flex-1 max-w-[360px]">
+                        <TextInput value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="Partner name" />
                     </Field>
                     <ActionButton type="submit" size="sm" loading={busy} disabled={label.trim() === ''} className="max-md:min-h-11">Make key</ActionButton>
                     <ActionButton type="button" size="sm" variant="ghost" className="max-md:min-h-11" onClick={() => { setLabel(''); setMaking(false); }}>Cancel</ActionButton>
@@ -427,14 +427,14 @@ function KeysCard({ levels, outerNonce }: { levels: readonly SecurityClearance[]
             )}
             <div className="grid items-end gap-4 border-t border-line-2 px-6 py-4 sm:grid-cols-2">
                 {address !== '' && (
-                    <div data-testid="feed-address"><CopyValue label="Your feed address" value={address} className="rounded-[10px]" /></div>
+                    <div data-testid="feed-address"><CopyValue label="Feed address" value={address} className="rounded-[10px]" /></div>
                 )}
-                {ceiling.status === 'loading' && <ConsoleSkeleton rows={2} label="Reading the sharing ceiling" delay={SKELETON_DELAY_MS} />}
+                {ceiling.status === 'loading' && <ConsoleSkeleton rows={2} label="Loading sharing ceiling" delay={SKELETON_DELAY_MS} />}
                 {ceiling.status === 'error' && (
-                    <Banner tone="warn" title="Couldn’t read the sharing ceiling." data-testid="ceiling-unreadable" action={<ActionButton variant="link" size="sm" onClick={reread}>Try again</ActionButton>} />
+                    <Banner tone="warn" title="Couldn’t load the sharing ceiling." data-testid="ceiling-unreadable" action={<ActionButton variant="link" size="sm" onClick={reread}>Try again</ActionButton>} />
                 )}
                 {ceiling.status === 'ready' && (
-                    <Field label="Highest level partners may read" id="share-ceiling" hint="Nothing marked above it leaves this org, whichever key reads.">
+                    <Field label="Sharing ceiling" id="share-ceiling" hint="Reports above this level are never shared. Bulletins are included only if posted with Share with allies.">
                         <CeilingSelect id="share-ceiling" value={ceiling.data} levels={levels} onChange={(n) => { void saveCeiling(n); }} />
                     </Field>
                 )}
@@ -455,11 +455,11 @@ export default function FeedsKeysPage({ page }: ConsolePageRenderProps) {
     const [keysNonce, setKeysNonce] = useState(0);
     const allianceFeedDeleted = useCallback(() => setKeysNonce((n) => n + 1), []);
     return (
-        <ConsolePage page={page} width="narrow" explainer="The feeds this org pulls, and the keys partners read ours with. No key is ever shown back.">
+        <ConsolePage page={page} width="narrow">
             <div className="flex flex-col gap-5" data-testid="feeds-keys-page">
                 {feeds && intelOn && <FeedsCard levels={levels} onAllianceFeedDeleted={allianceFeedDeleted} />}
                 {feeds && !intelOn && (
-                    <p className="text-[12.5px] text-mute" data-testid="feeds-off">Feeds are part of Intelligence, which is off. They come back with it.</p>
+                    <p className="text-[12.5px] text-mute" data-testid="feeds-off">Intelligence is off, so feeds are paused.</p>
                 )}
                 {keys && <KeysCard levels={levels} outerNonce={keysNonce} />}
             </div>

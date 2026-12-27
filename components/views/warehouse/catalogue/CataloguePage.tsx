@@ -72,22 +72,22 @@ export default function CataloguePage({ data, can, actions, waiting }: { data: W
                 view="warehouse-catalogue"
                 more={data.status === 'ok' ? [{ key: 'io', label: 'Import or export', icon: 'fa-arrows-rotate', onSelect: actions.importExport }] : undefined}
                 actions={data.status === 'ok' && can.admin
-                    ? <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={actions.addCommodity} className={TOOL_BUTTON}>Add a commodity</ActionButton>
+                    ? <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={actions.addCommodity} className={TOOL_BUTTON}>Add commodity</ActionButton>
                     : undefined}
             />
             <LogisticsBody tabs={<StorePageTabs view="warehouse-catalogue" counts={{ 'warehouse-withdrawals': { n: waiting, urgent: can.manage } }} />}>
-                {data.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading the catalogue" /></div>}
-                {data.status === 'unavailable' && <PageUnavailable what="the catalogue" onRetry={data.reload} />}
+                {data.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={5} label="Loading catalogue" /></div>}
+                {data.status === 'unavailable' && <PageUnavailable what="catalogue" onRetry={data.reload} />}
                 {data.status === 'ok' && (
                     <>
-                        <section aria-label="The catalogue in figures" className="lg-panel grid grid-cols-1 @min-[34rem]:grid-cols-3 gap-px overflow-hidden rounded-[13px] border border-line bg-line" data-testid="catalogue-figures">
+                        <section aria-label="Catalogue totals" className="lg-panel grid grid-cols-1 @min-[34rem]:grid-cols-3 gap-px overflow-hidden rounded-[13px] border border-line bg-line" data-testid="catalogue-figures">
                             <div className="min-w-0 bg-panel px-5 py-4 bg-linear-150 from-accent-soft to-panel to-70%">
                                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Lines</p>
                                 <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-ink">{grouped(live.length)}</p>
                                 {archivedCount > 0 && <p className="mt-1.5 font-mono text-[11px] text-dim truncate">{grouped(archivedCount)} archived</p>}
                             </div>
                             <div className="min-w-0 bg-panel px-5 py-4">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Linked to the catalogue</p>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Linked to game catalogue</p>
                                 <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-ink">{grouped(linked)}</p>
                                 {live.length > linked && <p className="mt-1.5 font-mono text-[11px] text-dim truncate">{grouped(live.length - linked)} org {live.length - linked === 1 ? 'line' : 'lines'}</p>}
                             </div>
@@ -99,15 +99,15 @@ export default function CataloguePage({ data, can, actions, waiting }: { data: W
                                     className={cx('group min-w-0 px-5 py-4 text-left transition-colors duration-150 bg-warn/8 hover:bg-warn/12 aria-pressed:bg-warn/15 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', unpriced && 'shadow-[inset_0_-2px_0_var(--sf-warn)]')}
                                     data-testid="catalogue-unpriced"
                                 >
-                                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Priced by the org</p>
+                                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Org prices set</p>
                                     <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-ink">{grouped(priced)}</p>
-                                    <p className="mt-1.5 font-mono text-[11px] text-warn truncate">{grouped(notPriced)} not priced<span className="ml-1.5 text-dim group-hover:text-ink">{unpriced ? '· Show all' : '· Show them'}</span></p>
+                                    <p className="mt-1.5 font-mono text-[11px] text-warn truncate">{grouped(notPriced)} not priced<span className="ml-1.5 text-dim group-hover:text-ink">{unpriced ? '· Show all' : '· View'}</span></p>
                                 </button>
                             ) : (
                                 <div className="min-w-0 bg-panel px-5 py-4">
-                                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Priced by the org</p>
+                                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-dim truncate">Org prices set</p>
                                     <p className="mt-2 text-[26px] font-bold leading-none tabular-nums text-ink">{grouped(priced)}</p>
-                                    {live.length > 0 && <p className="mt-1.5 font-mono text-[11px] text-ok truncate">Every line priced</p>}
+                                    {live.length > 0 && <p className="mt-1.5 font-mono text-[11px] text-ok truncate">All priced</p>}
                                 </div>
                             )}
                         </section>
@@ -125,10 +125,10 @@ export default function CataloguePage({ data, can, actions, waiting }: { data: W
                                 <span>Commodity</span><span>Category</span><span>Unit</span><span>Catalogue</span><span>Org price</span><span />
                             </div>
                             {data.catalog.length === 0 ? (
-                                <p className="px-5 py-5 text-[13px] text-mute">No commodities yet.</p>
+                                <p className="px-5 py-5 text-[13px] text-mute">No commodities</p>
                             ) : shown.length === 0 ? (
                                 <div className="flex flex-wrap items-center gap-3 px-5 py-5">
-                                    <p className="text-[13px] text-mute">Nothing matches.</p>
+                                    <p className="text-[13px] text-mute">No results</p>
                                     <ActionButton variant="link" size="sm" onClick={clearAll}>Clear all</ActionButton>
                                 </div>
                             ) : (
@@ -189,7 +189,7 @@ function CatalogueRow({ item: c, index, can, actions, onChanged }: { item: Wareh
             </div>
             <div className="flex items-center justify-end gap-1.5 @min-[60rem]:col-span-1">
                 {can.admin && !keyed && editing !== 'link' && (
-                    <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-link" />} onClick={() => edit('link')} className={TOOL_BUTTON}>Link to the catalogue</ActionButton>
+                    <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-link" />} onClick={() => edit('link')} className={TOOL_BUTTON}>Link to game catalogue</ActionButton>
                 )}
                 {can.admin && <CatalogueMenu item={c} onEdit={edit} actions={actions} onChanged={onChanged} />}
             </div>
@@ -213,7 +213,7 @@ function CatalogueMenu({ item: c, onEdit, actions, onChanged }: { item: Warehous
             addToast('Unlinked', null, '', { variant: 'success', description: c.name });
             onChanged();
         } catch (err) {
-            addToast("Couldn't change the link", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Link not saved", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         }
     };
     return (
@@ -229,8 +229,8 @@ function CatalogueMenu({ item: c, onEdit, actions, onChanged }: { item: Warehous
                 </button>
             )}
         >
-            <button type="button" role="menuitem" className={ITEM} onClick={go(() => onEdit('price'))}><i aria-hidden="true" className="fa-solid fa-tag w-3.5 text-[11px] text-dim" />{c.pricePerUnitUec != null ? 'Change the price' : 'Set a price'}</button>
-            {keyed && <button type="button" role="menuitem" className={ITEM} onClick={go(() => onEdit('link'))}><i aria-hidden="true" className="fa-solid fa-link w-3.5 text-[11px] text-dim" />Change the link</button>}
+            <button type="button" role="menuitem" className={ITEM} onClick={go(() => onEdit('price'))}><i aria-hidden="true" className="fa-solid fa-tag w-3.5 text-[11px] text-dim" />{c.pricePerUnitUec != null ? 'Edit price' : 'Set price'}</button>
+            {keyed && <button type="button" role="menuitem" className={ITEM} onClick={go(() => onEdit('link'))}><i aria-hidden="true" className="fa-solid fa-link w-3.5 text-[11px] text-dim" />Edit link</button>}
             {keyed && <button type="button" role="menuitem" className={ITEM} onClick={go(() => { void unlink(); })}><i aria-hidden="true" className="fa-solid fa-link-slash w-3.5 text-[11px] text-dim" />Unlink</button>}
             <button type="button" role="menuitem" className={ITEM} onClick={go(() => onEdit('item'))}><i aria-hidden="true" className="fa-solid fa-pen w-3.5 text-[11px] text-dim" />Edit</button>
         </Popover>
@@ -254,7 +254,7 @@ function PriceEditor({ item: c, onClose, onChanged }: { item: WarehouseCatalogIt
             value={c.pricePerUnitUec ?? null}
             format={(n) => formatAuec(n) ?? String(n)}
             parse={priceInput}
-            invalidWords="A whole number of aUEC."
+            invalidWords="Enter a whole number."
             send={(price) => rpcAction('warehouse:set_price', { catalogId: c.id, price })}
             onSaved={onChanged}
             clearLabel="Clear"
@@ -262,8 +262,8 @@ function PriceEditor({ item: c, onClose, onChanged }: { item: WarehouseCatalogIt
             testId="price-editor"
             footer={suggestion === null ? undefined : (put) => (
                 <p className="text-[12px] text-dim">
-                    The catalogue sells at <Money amount={suggestion} size="inline" tone="ink" />.{' '}
-                    <ActionButton variant="link" size="sm" onClick={() => put(suggestion)}>Use it</ActionButton>
+                    Game price <Money amount={suggestion} size="inline" tone="ink" />.{' '}
+                    <ActionButton variant="link" size="sm" onClick={() => put(suggestion)}>Use</ActionButton>
                 </p>
             )}
         />
@@ -298,27 +298,27 @@ function LinkEditor({ item: c, onClose, onChanged }: { item: WarehouseCatalogIte
         setBusy(true);
         try {
             await rpcAction('warehouse:link_commodity', { catalogId: c.id, platformCommodityId });
-            addToast('Linked to the catalogue', null, '', { variant: 'success', description: c.name });
+            addToast('Linked to game catalogue', null, '', { variant: 'success', description: c.name });
             onClose();
             onChanged();
         } catch (err) {
-            addToast("Couldn't change the link", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Link not saved", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(false);
         }
     };
     return (
-        <div className={EDITOR} role="group" aria-label={`Link ${c.name} to the catalogue`} data-testid="link-editor">
+        <div className={EDITOR} role="group" aria-label={`Link ${c.name} to game catalogue`} data-testid="link-editor">
             <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-1 basis-56 md:max-w-80">
-                    <Field label="Find the commodity">
+                    <Field label="Find commodity">
                         <TextInput type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus className={TOOL_FIELD} />
                     </Field>
                 </div>
                 <ActionButton variant="ghost" size="sm" onClick={onClose} disabled={busy} className={TOOL_BUTTON}>Close</ActionButton>
             </div>
             {results === 'failed' && <p className="text-[12px] text-warn">Couldn&apos;t search the catalogue.</p>}
-            {Array.isArray(results) && results.length === 0 && <p className="text-[12px] text-mute">No match.</p>}
+            {Array.isArray(results) && results.length === 0 && <p className="text-[12px] text-mute">No results</p>}
             {Array.isArray(results) && results.length > 0 && (
                 <ul className="max-h-56 overflow-y-auto rounded-lg border border-line bg-panel divide-y divide-line-2">
                     {results.map((r) => (
@@ -335,7 +335,7 @@ function LinkEditor({ item: c, onClose, onChanged }: { item: WarehouseCatalogIte
     );
 }
 
-/** The game catalogue's matches for the search (read-only here; a line is linked from its row). */
+/** Game catalogue's matches for the search (read-only here; a line is linked from its row). */
 function PlatformResults({ query }: { query: string }) {
     const { rpcAction } = useData();
     const debounced = useDebouncedValue(query, 300);
@@ -349,13 +349,13 @@ function PlatformResults({ query }: { query: string }) {
         return () => { live = false; };
     }, [debounced, rpcAction]);
     return (
-        <section aria-label="The game catalogue" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden">
+        <section aria-label="Game catalogue" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden">
             <p className="flex items-center gap-2 border-b border-line-2 px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
-                <i aria-hidden="true" className="fa-solid fa-globe" /> The game catalogue
+                <i aria-hidden="true" className="fa-solid fa-globe" /> Game catalogue
             </p>
-            {state === null || state.q !== debounced ? <PanelLoading rows={3} label="Searching the catalogue" />
+            {state === null || state.q !== debounced ? <PanelLoading rows={3} label="Searching catalogue" />
                 : state.rows === 'failed' ? <p className="px-5 py-4 text-[12.5px] text-warn">Couldn&apos;t search the catalogue.</p>
-                    : state.rows.length === 0 ? <p className="px-5 py-4 text-[13px] text-mute">No match.</p>
+                    : state.rows.length === 0 ? <p className="px-5 py-4 text-[13px] text-mute">No results</p>
                         : (
                             <ul className="divide-y divide-line-2">
                                 {state.rows.map((r) => (

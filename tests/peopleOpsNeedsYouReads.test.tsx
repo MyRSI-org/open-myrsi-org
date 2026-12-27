@@ -3,9 +3,9 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 
 // =============================================================================
-// People Ops > Needs you: what the page sends, and when its header says Syncing. The shell, the page and the People Ops
+// People Ops > Action required: what the page sends, and when its header says Syncing. The shell, the page and the People Ops
 // client are real; the API and the contexts are fakes, and every request the page makes is counted here.
-//  - Syncing on Needs you is its own read's alone: it clears when `people_needs_you` lands, the hr bundle still out (the page
+//  - Syncing on Action required is its own read's alone: it clears when `people_needs_you` lands, the hr bundle still out (the page
 //    draws nothing from that bundle; the other pages keep saying Syncing while it is out).
 //  - The officer count (`hr:get_eligible_officers`, a roster-wide scan) decides only whether Unclaimed folds to one line, so it
 //    is asked once the read holds an unclaimed row, never for a read with none.
@@ -119,8 +119,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Needs you: Syncing is its own read\'s', () => {
-    it('clears when the Needs you rows land, the hr bundle still out', async () => {
+describe('Action required: Syncing is its own read\'s', () => {
+    it('clears when the Action required rows land, the hr bundle still out', async () => {
         fetching.set('hr', true);
         render(view());
         await flush();
@@ -129,12 +129,12 @@ describe('Needs you: Syncing is its own read\'s', () => {
         expect(document.querySelector('[data-needs-you-band="yours"]')).not.toBeNull();
         expect(meta()).not.toContain('Syncing');
         expect(meta()).toBe('1 yours');
-        // The bundle landing changes nothing on Needs you.
+        // The bundle landing changes nothing on Action required.
         act(() => { fetching.set('hr', false); });
         expect(meta()).toBe('1 yours');
     });
 
-    it('says Syncing while the Needs you read is out, the hr bundle already in', async () => {
+    it('says Syncing while the Action required read is out, the hr bundle already in', async () => {
         render(view());
         await flush();
         expect(meta()).toContain('Syncing');
@@ -157,7 +157,7 @@ describe('Needs you: Syncing is its own read\'s', () => {
     });
 });
 
-describe('Needs you: the officer count is asked only for an unclaimed band', () => {
+describe('Action required: the officer count is asked only for an unclaimed band', () => {
     it('a caseworker whose read holds no unclaimed row: no officer scan, before or after the read lands', async () => {
         render(view());
         await flush();
@@ -233,7 +233,7 @@ describe('a boot straight onto People Ops: the reader runs once', () => {
         await land(0);
         expect(rowsDrawn()).toBe(1);
         expect(bellState()).toBe('read');
-        expect(bellItem()).toBe('1 waiting on you in People Ops');
+        expect(bellItem()).toBe('1 pending in People Ops');
         expect(count(PAGE) + count(HOME)).toBe(1);
     });
 
@@ -246,7 +246,7 @@ describe('a boot straight onto People Ops: the reader runs once', () => {
         expect(count(PAGE)).toBe(1);
         await land(0);
         expect(rowsDrawn()).toBe(1);
-        expect(bellItem()).toBe('1 waiting on you in People Ops');
+        expect(bellItem()).toBe('1 pending in People Ops');
         expect(count(PAGE) + count(HOME)).toBe(1);
     });
 
@@ -296,7 +296,7 @@ describe('a boot straight onto People Ops: the reader runs once', () => {
         expect(bellState()).toBe('failed');
     });
 
-    it('a boot onto a case, then Needs you: the boot read is not handed to the page, which reads for itself', async () => {
+    it('a boot onto a case, then Action required: the boot read is not handed to the page, which reads for itself', async () => {
         h.peopleOpsCase = uuid(5);
         h.page = null as unknown as string;
         const { rerender } = render(app(true));
@@ -321,7 +321,7 @@ describe('a boot straight onto People Ops: the reader runs once', () => {
         // Home's opening asks through the share: its own read, never the one People Ops drew (within the window or not).
         expect(count(HOME)).toBe(1);
         await land(2);
-        expect(bellItem()).toBe('3 waiting on you in People Ops');
+        expect(bellItem()).toBe('3 pending in People Ops');
     });
 });
 
@@ -332,7 +332,7 @@ describe('an in-app open of People Ops reads as it did', () => {
         await flush();
         expect(count(HOME)).toBe(1);
         await land(0);
-        expect(bellItem()).toBe('1 waiting on you in People Ops');
+        expect(bellItem()).toBe('1 pending in People Ops');
         h.view = 'people-ops';
         rerender(app(true));
         await flush();
@@ -341,6 +341,6 @@ describe('an in-app open of People Ops reads as it did', () => {
         await land(2);
         expect(rowsDrawn()).toBe(1);
         // The page's read is its own: the bell still says what its own read said.
-        expect(bellItem()).toBe('1 waiting on you in People Ops');
+        expect(bellItem()).toBe('1 pending in People Ops');
     });
 });

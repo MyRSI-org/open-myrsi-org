@@ -43,23 +43,23 @@ const repair = async () => {
 };
 
 const LEFT: ReadonlyArray<[string, string, Record<string, unknown>]> = [
-    ['Repaired, but the Client set is not identified',
+    ['Repaired. Client set not identified.',
         'Database repair complete. Repair could not identify this org\'s Client set: the set named "Client" was left as an ordinary set, because "Customers" may be the built-in Client set renamed.',
         { clientRoleUnplaced: true }],
-    ['Repaired, but the Admin check did not run',
+    ['Repaired. Admin check did not run.',
         "Database repair complete. Repair couldn't check whether this org has an Admin. Run Repair again.",
         { adminUnchecked: true }],
     // Repair names no Admin, and leaves the fixes that move permissions to the Admin role.
-    ['Repaired, but nobody holds the Admin role',
+    ['Repaired. No member holds the Admin role.',
         "Database repair complete. Nobody holds the Admin role. Whoever runs this server restarts it: a new setup code is in its log, and whoever enters it gets the Admin role.",
         { noAdmin: true }],
-    ['Repaired, but some fixes need an Admin',
+    ['Repaired in part. Some fixes need an Admin.',
         'Database repair complete. Some fixes change who holds which permissions, so they were left for an Admin to run Repair.',
         { leftForAdmin: true }],
-    ['Repaired, but the permission sets were not checked',
+    ['Repaired. Permission sets not checked.',
         "Database repair complete. Repair couldn't check whether this org's permission sets are complete, so it put none of them back to the defaults. Run Repair again.",
         { setsUnchecked: true }],
-    ['Repaired, but some fixes did not go through',
+    ['Repaired in part. Some fixes failed.',
         "Database repair complete. Repair couldn't finish every fix, so some records were left as they were. Run Repair again.",
         { stepsFailed: true }],
 ];

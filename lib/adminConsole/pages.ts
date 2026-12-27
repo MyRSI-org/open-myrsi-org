@@ -9,7 +9,7 @@
  * SIX AREAS: People, Structure, Modules, Connections, Branding, Platform, plus the Home and Analytics rail
  * destinations, which sit outside the areas. Modules is an area in its own right, not a sub-page of Platform. The
  * Broadcast area left for OPERATE › Broadcasts, the org's one voice: its notices are written there, and its links
- * page is Connections › Links members use.
+ * page is Connections › External links.
  *
  * The rail lists the areas; an area's pages are its section tabs (ConsolePage draws them on the kit ModuleHeader).
  *
@@ -93,7 +93,7 @@ export interface ConsolePage {
     /**
      * The permissions that list this page on its area's index (the area's Overview), where they are not its own
      * `anyOf`: Connections' Overview is the services' health, so Discord is listed only for the bot's holders (never for
-     * the client invite's alone) and Links members use, which has no health, never. An index opens only when it lists
+     * the client invite's alone) and External links, which has no health, never. An index opens only when it lists
      * a page for the viewer, so it is never drawn empty.
      */
     readonly indexAnyOf?: readonly string[];
@@ -140,7 +140,7 @@ export const CONSOLE_PAGES: readonly ConsolePage[] = Object.freeze([
     // What offices carry. Two blocks, each on its own permission: the owner's policy and each office's named permissions
     // (gov:admin, the office writer's own gate). The policy is the owner's kill switch, so it opens while Government is
     // off too; the offices need it on.
-    page({ id: 'structure.office_grants', area: 'structure', label: 'What offices carry', anyOf: ['admin:config:roles', 'gov:admin'], module: 'government', moduleWaivedFor: ['admin:config:roles'] }),
+    page({ id: 'structure.office_grants', area: 'structure', label: 'Office permissions', anyOf: ['admin:config:roles', 'gov:admin'], module: 'government', moduleWaivedFor: ['admin:config:roles'] }),
     // gov:admin opens it too, and sees only Government's switch and its Justice mode (each write keeps its own gate:
     // admin:update_features on admin:config:features, gov:update_feature_config and gov:set_justice_mode on gov:admin).
     page({ id: 'modules', area: 'modules', label: 'Modules', anyOf: ['admin:config:features', 'gov:admin'] }),
@@ -152,8 +152,8 @@ export const CONSOLE_PAGES: readonly ConsolePage[] = Object.freeze([
     // ceiling (admin:config:api, which keeps the page while Intelligence is off, so a key can be revoked). Listed on the Connections
     // index (its Intel feeds health card) for intel:manage alone, whose figure it is.
     page({ id: 'connections.intel', area: 'connections', label: 'Feeds and keys', anyOf: ['intel:manage', 'admin:config:api'], indexAnyOf: ['intel:manage'], module: 'intel', moduleWaivedFor: ['admin:config:api'] }),
-    // Was Broadcast › Resource links (External Tools' settings).
-    page({ id: 'connections.links', area: 'connections', label: 'Links members use', anyOf: ['admin:config:tools'], indexAnyOf: [] }),
+    // Was Broadcast › Resource links (the External links module's settings).
+    page({ id: 'connections.links', area: 'connections', label: 'External links', anyOf: ['admin:config:tools'], indexAnyOf: [] }),
     // What's working (the capability rows a member sees on the `status` view) with a remedy per part for whoever runs the org, on the
     // console's own gate. Never on the Overview (the org's own services' health): the parts are MyRSI's.
     page({ id: 'connections.status', area: 'connections', label: "What's working", anyOf: ['admin:access'], indexAnyOf: [] }),

@@ -18,10 +18,10 @@ export const STANDING_WORD: Readonly<Record<AllianceStanding, { readonly word: s
 
 /** Our reading (unilateral and private; the partner never sees it): four words that say what to do (1c). */
 export const READING_WORD: Readonly<Record<AllianceReading, { readonly word: string; readonly hue: AllianceHue; readonly says: string }>> = Object.freeze({
-    working_well: { word: 'Working well', hue: 'ok', says: 'Keep the terms, offer more' },
-    no_opinion: { word: 'No opinion', hue: 'quiet', says: 'Nothing has happened either way' },
-    needs_attention: { word: 'Needs attention', hue: 'warn', says: 'Raise it, or narrow the sharing scope' },
-    avoid: { word: 'Avoid', hue: 'risk', says: 'Members are told; sharing cannot be signed' },
+    working_well: { word: 'Working well', hue: 'ok', says: 'No issues' },
+    no_opinion: { word: 'No opinion', hue: 'quiet', says: 'No recent activity' },
+    needs_attention: { word: 'Needs attention', hue: 'warn', says: 'Review sharing or terms' },
+    avoid: { word: 'Avoid', hue: 'risk', says: "Shown to members. Sharing can't be signed." },
 });
 
 export const isStanding = (v: unknown): v is AllianceStanding => typeof v === 'string' && Object.prototype.hasOwnProperty.call(STANDING_WORD, v);
@@ -127,28 +127,28 @@ export function flowTeeth(days: readonly FlowDay[]): { readonly teeth: readonly 
 /** The comb's sentence: what crossed, both ways, over how many days. */
 export function flowWords(sent: number, received: number, days: number): string {
     const span = `${days.toLocaleString('en-GB')} ${days === 1 ? 'day' : 'days'}`;
-    if (sent === 0 && received === 0) return `Nothing crossed in ${span}`;
+    if (sent === 0 && received === 0) return `Nothing shared in ${span}`;
     return `${sent.toLocaleString('en-GB')} sent and ${received.toLocaleString('en-GB')} received in ${span}`;
 }
 
 /** Which way a term runs, from the reader's side: we give it, they give it, or both do. */
 export type TermDirection = 'ours' | 'theirs' | 'both';
 export const TERM_DIRECTION: Readonly<Record<TermDirection, { readonly arrow: string; readonly said: string }>> = Object.freeze({
-    ours: { arrow: '→', said: 'We give them this' },
-    theirs: { arrow: '←', said: 'They give us this' },
+    ours: { arrow: '→', said: 'Granted by us' },
+    theirs: { arrow: '←', said: 'Granted by them' },
     both: { arrow: '↔', said: 'Both ways' },
 });
 
 /** Each term's name and what it does in the app (1k); a written term is two orgs' words, and the app is not watching. */
 export const TERM_WORDS: Readonly<Record<TermKind, { readonly name: string; readonly effect: string }>> = Object.freeze({
-    intel_exchange: { name: 'Intelligence exchange', effect: 'Records cross under the sharing agreement, at its scope and ceiling.' },
-    partner_priority: { name: 'Queue priority', effect: 'A service request raised by their org lands as priority.' },
-    kit_on_request: { name: 'Kit on request', effect: 'They may ask for kit from the stockrooms named here.' },
-    wiki_pages: { name: 'Wiki pages', effect: 'They may read the pages named here, at their ceiling.' },
-    allied_trade: { name: 'Allied trade', effect: 'Listings open to allies are open to them.' },
-    joint_ops: { name: 'Joint operations', effect: 'Their members may take guest seats on an operation.' },
-    hull_loans: { name: 'Hull loans', effect: 'Hulls marked loanable may be lent to their members.' },
-    written: { name: 'Written term', effect: 'Two orgs agreed it. The app is not watching.' },
+    intel_exchange: { name: 'Intelligence exchange', effect: 'Shares records within the sharing agreement.' },
+    partner_priority: { name: 'Queue priority', effect: 'Their service requests are prioritised.' },
+    kit_on_request: { name: 'Kit on request', effect: 'Allows kit requests from the selected stockrooms.' },
+    wiki_pages: { name: 'Wiki pages', effect: 'Allows access to the selected pages, within the clearance ceiling.' },
+    allied_trade: { name: 'Allied trade', effect: 'Allows access to allied listings.' },
+    joint_ops: { name: 'Joint operations', effect: 'Allows guest seats on operations.' },
+    hull_loans: { name: 'Hull loans', effect: 'Allows loans of hulls marked loanable.' },
+    written: { name: 'Written term', effect: 'Not enforced by the app.' },
 });
 
 /** A term's state in words and its hue: waiting is warn, in force ok, every closed state quiet. */

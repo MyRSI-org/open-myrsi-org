@@ -117,7 +117,7 @@ function DebriefPhaseOf({ operation, readOnly = false }: DebriefPhaseProps) {
                         onClick={() => go('debrief')}
                         className="-my-2 rounded-md px-1 py-2 text-[11px] font-semibold text-dim hover:text-ink-2 motion-safe:transition-colors duration-150 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line"
                     >
-                        Back to the debrief
+                        Back to debrief
                     </button>
                 </header>
                 <div className="px-4 py-[22px] @min-[40rem]:px-6">
@@ -193,7 +193,7 @@ function DebriefPhaseOf({ operation, readOnly = false }: DebriefPhaseProps) {
                         {topLine}
                         {abilities.locked && (
                             <Banner tone="info" title={DEBRIEF_COPY.locked(lock.locksAt ? fmt.date(lock.locksAt) : null)} data-testid="debrief-locked" icon={<i className="fa-solid fa-lock" />}>
-                                Open actions can still be marked done.
+                                Open actions can still be completed.
                             </Banner>
                         )}
                         {whoFlew === 'all' && (
@@ -211,7 +211,7 @@ function DebriefPhaseOf({ operation, readOnly = false }: DebriefPhaseProps) {
                     {/* The rail (330 px, as drawn) beside the content from 56rem; under it below that, its cards
                         side by side from 40rem so each keeps the drawn rail card's width; one column on a phone. */}
                     <aside
-                        aria-label="Who flew and contributions"
+                        aria-label="Attendance and contributions"
                         className="flex min-w-0 flex-col gap-[14px] border-t border-line-2 bg-chrome px-4 py-[22px] @min-[40rem]:grid @min-[40rem]:grid-cols-2 @min-[40rem]:items-start @min-[40rem]:px-6 @min-[56rem]:flex @min-[56rem]:items-stretch @min-[56rem]:border-l @min-[56rem]:border-t-0 @min-[56rem]:px-[18px]"
                     >
                         {whoFlew !== 'all' && (
@@ -221,7 +221,7 @@ function DebriefPhaseOf({ operation, readOnly = false }: DebriefPhaseProps) {
                         <Contributions operation={operation} abilities={abilities} readOnly={readOnly} />
                         {!abilities.locked && lock.locksAt && (
                             <p className="mt-auto rounded-[12px] border border-line bg-ground px-[15px] py-[14px] text-[11px] leading-[1.55] text-dim text-pretty @min-[40rem]:col-span-2" data-testid="debrief-lock-note">
-                                Locks {fmt.date(lock.locksAt)}. After that nothing here can be edited; open actions can still be marked done.
+                                Locks {fmt.date(lock.locksAt)}. Open actions can still be completed after that.
                             </p>
                         )}
                     </aside>

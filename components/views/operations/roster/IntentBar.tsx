@@ -103,7 +103,7 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
         if (intent === mine) return;
         // Leaving the roster before go-live gives up a held seat: said before it is sent.
         if (intent !== 'in' && mine === 'in' && onRoster && seat) {
-            const ok = await confirm({ title: 'Give up your seat?', message: `${seatName} opens for someone else.`, confirmText: OPERATION_INTENT_WORDS[intent], variant: 'warning' });
+            const ok = await confirm({ title: 'Give up your seat?', message: `${seatName} becomes available to others.`, confirmText: OPERATION_INTENT_WORDS[intent], variant: 'warning' });
             if (!ok) return;
         }
         setRefusal(null);
@@ -131,7 +131,7 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
                 {seat ? (
                     <ActionButton size="sm" variant="ghost" loading={standing} onClick={() => { void standDown(); }}>Stand down</ActionButton>
                 ) : (
-                    <ActionButton size="sm" variant="link" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onGoTo('admin')}>Take a seat</ActionButton>
+                    <ActionButton size="sm" variant="link" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onGoTo('admin')}>Claim seat</ActionButton>
                 )}
                 {refusal && <p role="alert" className="basis-full text-[12px] text-risk">{refusal}</p>}
             </div>
@@ -141,7 +141,7 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid="intent-bar" data-op-home="intent" data-intent={mine ?? undefined}>
             <MonoLabel size="xs" weight="bold" tone={live ? 'ok' : 'faint'} className="tracking-[0.14em] @max-[40rem]:hidden" id={`intent-label-${operation.id}`}>
-                {live ? 'Live now' : 'Coming?'}
+                {live ? 'Live now' : 'RSVP'}
             </MonoLabel>
             <div role="group" aria-labelledby={`intent-label-${operation.id}`} className="flex min-w-0 flex-1 gap-1.5 @min-[40rem]:flex-none">
                 {OPERATION_INTENTS.map((intent) => {
@@ -170,7 +170,7 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
             {mine === 'in' && !live && (
                 roleOpen ? (
                     <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 @min-[40rem]:basis-auto" data-testid="intent-role-form">
-                        <label className="sr-only" htmlFor={`intent-role-${operation.id}`}>Role I&apos;d like</label>
+                        <label className="sr-only" htmlFor={`intent-role-${operation.id}`}>Preferred role</label>
                         <input
                             ref={roleRef}
                             id={`intent-role-${operation.id}`}
@@ -179,7 +179,7 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
                             onBlur={() => roleSave.flush()}
                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); closeRole(); } }}
                             maxLength={ROLE_REQUEST_MAX}
-                            placeholder="Role I'd like"
+                            placeholder="Preferred role"
                             autoComplete="off"
                             autoFocus
                             className={cx('min-h-9 min-w-0 flex-1 rounded-lg border border-line bg-well px-3 text-[12.5px] text-ink placeholder:text-mute @min-[40rem]:w-44', FOCUS)}
@@ -191,13 +191,13 @@ export default function IntentBar({ operation, abilities, onGoTo }: {
                     <button type="button" onClick={() => { setRoleText(role); setRoleOpen(true); }} data-testid="intent-role"
                         className={cx('inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] text-dim hover:text-ink', FOCUS)}>
                         <i className={cx('fa-solid text-[10px]', role ? 'fa-pen' : 'fa-plus')} aria-hidden="true" />
-                        <span className="truncate">{role ? `Role: ${role}` : "Role I'd like"}</span>
+                        <span className="truncate">{role ? `Role: ${role}` : 'Preferred role'}</span>
                     </button>
                 )
             )}
             {mineUnread && mine === null && !refusal && (
                 <p className="basis-full text-[12px] text-dim @min-[40rem]:basis-auto" data-testid="intent-unread">
-                    <i className="fa-solid fa-triangle-exclamation mr-1.5 text-warn" aria-hidden="true" />Couldn&apos;t read your answer.
+                    <i className="fa-solid fa-triangle-exclamation mr-1.5 text-warn" aria-hidden="true" />Couldn&apos;t load your RSVP
                 </p>
             )}
             {refusal && <p role="alert" className="basis-full text-[12px] text-risk" data-testid="intent-refusal">{refusal}</p>}

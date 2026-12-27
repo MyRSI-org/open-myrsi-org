@@ -51,7 +51,7 @@ export default function DriftLine({ read, onRetry }: { read: FinanceReadState<Fi
     const now = useNow().getTime();
     if (read.status === 'loading') return <div className={RULE}><SkeletonBar className="h-3 w-56 max-w-full" /></div>;
     const block = read.status === 'ok' ? read.data.drift : null;
-    if (!block || block.state !== 'ok') return <div className={RULE}><Unavailable what="the nightly check" onRetry={onRetry} /></div>;
+    if (!block || block.state !== 'ok') return <div className={RULE}><Unavailable what="nightly check" onRetry={onRetry} /></div>;
     // The read's "agree" stands for 26 hours: a page left open judges it again from the stamps it holds, so a check that
     // has since stopped running never goes on saying "no drift".
     const s = block.data.verdict === 'agree' ? driftSummary(block.data.accounts, now) : block.data;
@@ -66,7 +66,7 @@ export default function DriftLine({ read, onRetry }: { read: FinanceReadState<Fi
                 <div className="mt-2.5 flex flex-col gap-2.5">
                     {faults.map((a) => <DriftCard key={a.accountId} account={a} />)}
                 </div>
-                <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">Someone with the Admin role puts it right in the Admin console, under Data &amp; maintenance.</p>
+                <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">Someone with the Admin role repairs it in the Admin console, under Data &amp; maintenance.</p>
             </div>
         );
     }

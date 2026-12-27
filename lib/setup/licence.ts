@@ -7,7 +7,7 @@ import { licenceText } from './files.js';
 export const LICENCE_KEY = 'licence_accepted';
 
 /** Without this row an install has no admin and the site does not open. */
-export const LICENCE_FIRST_WORDS = 'The licence has to be agreed to first. Open this site again and follow the setup.';
+export const LICENCE_FIRST_WORDS = 'Agree to the licence first. Reload this site and follow the setup.';
 
 export interface Agreement {
     at: string;
@@ -33,7 +33,7 @@ export async function recordAgreement(a: Agreement): Promise<void> {
 async function read(organizationId: string): Promise<Partial<Agreement> | null> {
     if (!organizationId) throw new Error('licence: organizationId is required');
     const { data, error } = await supabase.from('settings').select('value').eq('organization_id', organizationId).eq('key', LICENCE_KEY).maybeSingle();
-    if (error) throw new Error('Whether the licence was agreed to could not be checked. Try again in a moment.');
+    if (error) throw new Error("Couldn't check the licence agreement. Try again in a moment.");
     const v: unknown = data?.value;
     return v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Partial<Agreement> : null;
 }

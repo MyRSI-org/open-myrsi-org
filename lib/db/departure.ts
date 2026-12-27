@@ -61,7 +61,7 @@ export const DEPARTURE_WORDS = Object.freeze({
 });
 
 /** What the unit lead and People Ops read (fyi, work, bell; generic, the directory link). */
-export const DEPARTURE_NOTICE_WORDS = Object.freeze({ title: 'A member left the organisation', body: 'Open Personnel to see who.' });
+export const DEPARTURE_NOTICE_WORDS = Object.freeze({ title: 'Member left the org', body: 'Open Personnel to see who.' });
 export const DEPARTURE_NOTICE_TYPE = 'member_departed' as const;
 export const DEPARTURE_NOTICE_SOURCE = 'personnel' as const;
 /** Who hears of a departure beside the unit lead. */

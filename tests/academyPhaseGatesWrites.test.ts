@@ -34,7 +34,7 @@ const { RenderableDenial, SecurityDenial } = await import('../lib/errors');
 const t = () => world.store.tables;
 const course = () => t().academy_courses[0];
 const caught = async (p: Promise<unknown>): Promise<unknown> => { try { await p; } catch (e) { return e; } return null; };
-const FROZEN = 'Editing is frozen until a Learning Manager decides.';
+const FROZEN = 'Editing is locked while the course is in review.';
 
 beforeEach(() => {
     resetAcademyWorld();
@@ -126,13 +126,13 @@ describe('a published course refuses a change that would fail a check, and takes
         expect((e as Error).message).toBe(words);
         expect(world.store.writes().slice(before)).toEqual([]);
     };
-    const would = (what: string) => `That change would stop this course passing its checks: ${what}.`;
+    const would = (what: string) => `This change would fail the publish checks: ${what}.`;
 
     beforeEach(() => { course().status = 'published'; });
 
     it('deleting the only lesson, or the only module', async () => {
-        await refusedWith(academy.deleteLesson(ORG, 11, U.instructor, false), would('it needs a module with a lesson in it'));
-        await refusedWith(academy.deleteModule(ORG, 1, U.instructor, false), would('it needs a module with a lesson in it'));
+        await refusedWith(academy.deleteLesson(ORG, 11, U.instructor, false), would('it needs a module with a lesson'));
+        await refusedWith(academy.deleteModule(ORG, 1, U.instructor, false), would('it needs a module with a lesson'));
         expect(t().academy_lessons.map((l) => l.id)).toEqual([11]);
     });
 
@@ -160,7 +160,7 @@ describe('a published course refuses a change that would fail a check, and takes
     });
 
     it('removing the only instructor who can run it; with a second one, the removal is taken', async () => {
-        await refusedWith(academy.removeCourseInstructor(ORG, C1, U.instructor, U.manager, true), would('it needs an instructor who can run it'));
+        await refusedWith(academy.removeCourseInstructor(ORG, C1, U.instructor, U.manager, true), would('it needs an active instructor'));
         await academy.addCourseInstructors(ORG, C1, [U.manager2], U.manager, true);
         await academy.removeCourseInstructor(ORG, C1, U.instructor, U.manager, true);
         expect(t().academy_course_instructors.map((r) => r.user_id)).toEqual([U.manager2]);
@@ -191,7 +191,7 @@ describe('a published course refuses a change that would fail a check, and takes
         t().academy_lessons = [];
         t().academy_lesson_outcomes = [];
         t().academy_sessions[0].status = 'cancelled';
-        await refusedWith(build.setCourseDelivery(ORG, C1, 'cohort', U.manager), would('it needs a module with a lesson in it'));
+        await refusedWith(build.setCourseDelivery(ORG, C1, 'cohort', U.manager), would('it needs a module with a lesson'));
         expect(world.rpcCalls).toEqual([]);
     });
 
@@ -236,7 +236,7 @@ describe('just an assessment takes no modules or lessons', () => {
         course().status = 'draft';
         course().delivery = 'assessment';
         const e = await caught(academy.createModule(ORG, C1, U.instructor, false, { title: 'M' }));
-        expect(e).toMatchObject({ clientCode: 'ASSESSMENT_NO_LESSONS', httpStatus: 409, message: 'An assessment has no lessons.' });
+        expect(e).toMatchObject({ clientCode: 'ASSESSMENT_NO_LESSONS', httpStatus: 409, message: "Assessment-only courses can't have lessons." });
         const l = await caught(academy.createLesson(ORG, 1, U.instructor, false, { title: 'L', outcomeIds: [21] }));
         expect(l).toMatchObject({ clientCode: 'ASSESSMENT_NO_LESSONS' });
         expect(t().academy_modules).toHaveLength(1);

@@ -414,7 +414,7 @@ describe('the re-judging never runs on the viewer\'s own throttle', () => {
 });
 
 describe('a cut that lands while the door is admitting', () => {
-    /** Open the org stream (GET /api/live) as member `id`. */
+    /** Open org stream (GET /api/live) as member `id`. */
     async function orgStream(id: number) {
         h.ctx = { type: 'TENANT', organizationId: ORG_A, ownerId: 'owner-auth', slug: 'x' };
         const { res, sink } = streamRes();

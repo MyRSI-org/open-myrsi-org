@@ -59,7 +59,7 @@ export default function BanWall({ notice: given, orgName, timeZone }: BanWallPro
             setNotice((n) => ({ ...n, appealStatus: 'pending', canAppeal: false, appealedAt: new Date().toISOString() }));
             setWriting(false);
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Your appeal was not sent. Try again.');
+            setError(e instanceof Error ? e.message : 'Appeal not sent. Try again.');
         } finally {
             setSubmitting(false);
         }
@@ -132,7 +132,7 @@ export default function BanWall({ notice: given, orgName, timeZone }: BanWallPro
                 </div>
 
                 <div className="flex flex-col gap-2.5" data-testid="ban-wall-routes">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="bold">What you can do from here</MonoLabel>
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Options</MonoLabel>
                     {wall.routes.map((r) => {
                         const inner = (
                             <>
@@ -169,14 +169,14 @@ export default function BanWall({ notice: given, orgName, timeZone }: BanWallPro
 
                 {writing && notice.canAppeal && (
                     <div className="rounded-[10px] border border-line bg-well px-4 py-3.5" data-testid="ban-wall-appeal">
-                        <label htmlFor="ban-appeal" className="block mb-2"><MonoLabel size="xs" tone="faint" weight="bold">Your appeal · you may submit one</MonoLabel></label>
+                        <label htmlFor="ban-appeal" className="block mb-2"><MonoLabel size="xs" tone="faint" weight="bold">Appeal · one per ban</MonoLabel></label>
                         <textarea
                             id="ban-appeal"
                             value={statement}
                             onChange={(e) => setStatement(e.target.value.slice(0, MAX_STATEMENT))}
                             rows={5}
                             disabled={submitting}
-                            placeholder="Why should this ban be reconsidered?"
+                            placeholder="Reason for the appeal"
                             className="w-full rounded-lg bg-ground border border-line p-3 font-sans text-[13px] text-ink-2 placeholder:text-mute focus:outline-hidden focus:border-line-strong resize-none"
                         />
                         <div className="flex flex-wrap items-center justify-between gap-2 mt-2">

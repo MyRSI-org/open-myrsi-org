@@ -1115,7 +1115,7 @@ describe('operation:stop_series', () => {
         world.fake.faults['operations:column:discord_event_id'] = { code: '42703', message: 'column operations.discord_event_id does not exist' };
         const res = await as(ID.cmdr, 'operation:delete', { operationId: instanceId(2) });
         expect(res.statusCode).toBe(500);
-        expect(JSON.stringify(res.body)).toContain('could not read this operation');
+        expect(JSON.stringify(res.body)).toContain("Couldn't load this operation");
         expect(JSON.stringify(res.body)).not.toContain('42703');
         expect(opRow(instanceId(2))).toBeTruthy();
     });

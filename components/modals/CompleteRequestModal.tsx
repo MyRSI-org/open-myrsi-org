@@ -107,7 +107,7 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                 onClose();
             }
         } catch (err) {
-            setRefusal(refusalWords(err, 'The request was not closed. Try again.'));
+            setRefusal(refusalWords(err, 'Request not closed. Try again.'));
             setIsLoading(false);
         }
     }, [canSubmit, currentUser, notes, isStandDown, request.id, outcome, trimmedReason, completeRequest, uecEarned, medigelConsumed, repChange, showConduct, fileIntel, onClose]);
@@ -125,8 +125,8 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                 open={isOpen && !showIntelModal}
                 onClose={onClose}
                 eyebrow={EYEBROW}
-                title="Complete the request"
-                consequence={`REF-${shortId} · ${request.serviceType}. Closes it for good and tells the client.`}
+                title="Complete request"
+                consequence={`REF-${shortId} · ${request.serviceType}. Can't be reopened. The client is notified.`}
                 tone={isStandDown ? 'warn' : 'info'}
                 dirty={dirty}
                 confirmDiscard={discardQuestion}
@@ -155,14 +155,13 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                         <Field
                             label="Reason"
                             required
-                            hint={`The client reads this. ${Math.max(0, STAND_DOWN_REASON_MAX - reason.length)} characters left.`}
-                            error={reason.length > 0 && !reasonOk ? 'A reason is one to five hundred characters.' : undefined}
+                            hint={`Visible to the client · ${Math.max(0, STAND_DOWN_REASON_MAX - reason.length)} characters left`}
+                            error={reason.length > 0 && !reasonOk ? 'Reason required, up to 500 characters' : undefined}
                         >
                             <TextArea
                                 value={reason}
                                 onChange={(e) => setReason(e.target.value)}
                                 maxLength={STAND_DOWN_REASON_MAX}
-                                placeholder="Why the crew turned around"
                                 disabled={isLoading}
                             />
                         </Field>
@@ -203,7 +202,7 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                     )}
 
                     {showConduct && (
-                        <Field label="Client conduct" control={false} hint="Nudges the client's reputation with this org.">
+                        <Field label="Client conduct" control={false} hint="Affects the client's reputation">
                             <Segmented
                                 label="Client conduct"
                                 options={CONDUCT_OPTIONS}
@@ -213,11 +212,11 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                         </Field>
                     )}
 
-                    <Field label="After-action report" hint="Goes on the mission log with the close.">
+                    <Field label="After-action report" hint="Added to the mission log">
                         <TextArea
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
-                            placeholder="The outcome, key events, and any issues…"
+                            placeholder="Outcome, key events, issues…"
                             disabled={isLoading}
                         />
                     </Field>
@@ -233,8 +232,8 @@ const CompleteRequestModal: React.FC<CompleteRequestModalProps> = ({ isOpen, onC
                                 disabled={isLoading}
                             />
                             <span className="min-w-0">
-                                <span className="block text-[13px] font-semibold text-risk-soft">File an intelligence report</span>
-                                <span className="block mt-0.5 text-[12px] text-mute">Flag this client or incident in Intelligence. The report form opens once this closes.</span>
+                                <span className="block text-[13px] font-semibold text-risk-soft">File intelligence report</span>
+                                <span className="block mt-0.5 text-[12px] text-mute">Opens the report form after closing</span>
                             </span>
                         </label>
                     )}

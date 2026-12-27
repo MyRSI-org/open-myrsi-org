@@ -34,7 +34,7 @@ import { timeBudget } from './helpers/timeBudget';
 
 beforeEach(() => { cache.clear(); _resetSearchSlots(); });
 
-const hit = (kind: SearchKind, id: string): SearchHit => ({ id, kind, title: `kestrel ${id}`, sub: '', at: null, link: `?view=intel&subject=${id}`, rung: 2, why: 'Starts the name', mine: false });
+const hit = (kind: SearchKind, id: string): SearchHit => ({ id, kind, title: `kestrel ${id}`, sub: '', at: null, link: `?view=intel&subject=${id}`, rung: 2, why: 'Name starts with', mine: false });
 
 function adapter(kind: SearchKind, mirrors: SearchMirror, read: () => Promise<SearchKindRead>): SearchAdapter {
     return { kind, mirrors, dated: false, involves: false, statements: 1, matches: ['x'], read, recheck: { statements: 1, read: async () => [] } };

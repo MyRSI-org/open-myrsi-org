@@ -76,7 +76,7 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
             statesRef.current = {};
             setStates({});
             setSheet(s);
-        }, (err) => setReadError(wordsOf(err, "Couldn't read the interview.")));
+        }, (err) => setReadError(wordsOf(err, "Couldn't load interview")));
     }, [load, interviewId, viewerId]);
     useEffect(() => { read(); }, [read]);
 
@@ -105,7 +105,7 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
                 const code = codeOf(err);
                 const stale = code === 'ANSWER_STALE' || code === 'INTERVIEW_COMPLETE';
                 putState(questionId, stale
-                    ? { status: 'stale', words: wordsOf(err, 'Your answer was saved somewhere else. Reload to see it.') }
+                    ? { status: 'stale', words: wordsOf(err, 'Answer saved on another device. Reload to see it.') }
                     : { status: 'failed', words: wordsOf(err, 'Check your connection and try again.') });
             }
         });
@@ -126,8 +126,8 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
         save(questionId, { text: drafts[questionId]?.text ?? '' });
     }, [drafts, save]);
 
-    if (readError) return <ReadFailed what="the interview" words={readError} onRetry={() => { setReadError(null); read(); }} />;
-    if (!sheet) return <SkeletonRows rows={3} ragged label="Reading the protocol" delay={SKELETON_DELAY_MS} className="px-4 py-4" />;
+    if (readError) return <ReadFailed what="interview" words={readError} onRetry={() => { setReadError(null); read(); }} />;
+    if (!sheet) return <SkeletonRows rows={3} ragged label="Loading protocol" delay={SKELETON_DELAY_MS} className="px-4 py-4" />;
 
     const questions = sheet.questions;
     const working = sheet.seat !== null && !sheet.completedAt;
@@ -137,7 +137,7 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
         const v = sheet.verdict;
         return (
             <div className="flex flex-col gap-4 px-4 py-4" data-interview-sheet="read">
-                {questions.length === 0 && <p className="text-[12.5px] text-mute">This interview has no protocol.</p>}
+                {questions.length === 0 && <p className="text-[12.5px] text-mute">No protocol</p>}
                 {questions.map((q, i) => {
                     const answers = sheet.answers.filter((a) => a.questionId === q.id);
                     return (
@@ -146,7 +146,7 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
                             <p className="text-[13.5px] font-semibold text-ink">{q.text}</p>
                             {answers.length === 0 ? <p className="text-[12.5px] text-mute">No answer</p> : answers.map((a) => (
                                 <p key={`${a.questionId}-${a.scorerId ?? 0}`} className="text-[12.5px] text-ink-2">
-                                    <span className="font-semibold text-ink">{a.scorerId ? nameOf(a.scorerId) : 'A panellist'}</span>
+                                    <span className="font-semibold text-ink">{a.scorerId ? nameOf(a.scorerId) : 'Panellist'}</span>
                                     {a.score !== null ? ` · ${a.score} of 5` : ''}
                                     {a.text ? `: ${a.text}` : ''}
                                 </p>
@@ -195,7 +195,7 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
             onCompleted();
         } catch (err) {
             const code = codeOf(err);
-            setCompleteWords({ words: wordsOf(err, "That wasn't saved. Try again."), stale: code === 'INTERVIEW_CHANGED' || code === 'INTERVIEW_COMPLETE' });
+            setCompleteWords({ words: wordsOf(err, "Not saved. Try again."), stale: code === 'INTERVIEW_CHANGED' || code === 'INTERVIEW_COMPLETE' });
         } finally {
             setCompleting(false);
         }
@@ -270,18 +270,18 @@ export default function InterviewProtocol({ interviewId, viewerId, load, act, na
             ) : (
                 <div className="flex flex-col gap-3" data-interview-verdict-form="">
                     <Segmented
-                        label="Your verdict"
+                        label="Verdict"
                         size="sm"
                         options={[{ value: 'yes', label: 'Recommend' }, { value: 'no', label: "Don't recommend" }]}
                         value={recommended}
                         onChange={(v) => setRecommended(v as 'yes' | 'no')}
                     />
-                    <Field label="One sentence for the case log" required aside={`${sentence.length} / ${SENTENCE_MAX}`}>
+                    <Field label="Summary for the case log" required aside={`${sentence.length} / ${SENTENCE_MAX}`}>
                         <TextArea rows={2} value={sentence} maxLength={SENTENCE_MAX} onChange={(e) => setSentence(e.target.value)} data-testid="interview-sentence" />
                     </Field>
                     {unsaved.length > 0 && (
                         <div className="rounded-lg border border-line-2 bg-well px-3 py-2.5" data-unsaved-answers="">
-                            <p className="text-[12.5px] text-ink-2">{held ? 'Not every answer is saved. Complete waits until they are.' : 'Saving your answers.'}</p>
+                            <p className="text-[12.5px] text-ink-2">{held ? 'Some answers are unsaved. Save them to complete.' : 'Saving answers'}</p>
                             <ul className="mt-1.5 flex flex-col gap-1 list-none">
                                 {unsaved.map(({ qq, i, s }) => (
                                     <li key={qq.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]" data-save-state={s.status} data-question={qq.id}>

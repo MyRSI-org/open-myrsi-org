@@ -2,7 +2,7 @@ import React from 'react';
 import { useFormatDate } from '../../../../contexts/AuthContext';
 import { useNavActions } from '../../../../contexts/useNavActions';
 import { judgedTrackWords, readTrackWords } from '../../../shared/ui/surface/academyMeasure';
-import { answerWords, nextDateOf } from '../../academy/learning/learningModel';
+import { nextDateOf } from '../../academy/learning/learningModel';
 import { useAcademyLearning } from '../../academy/learning/useAcademyLearning';
 import type { AcademyResume } from '../../../../lib/academyReads';
 import { SkeletonRows } from '../../../shared/ui';
@@ -19,6 +19,10 @@ import type { HomeWidgetBodyProps } from '../widgetRegistry';
  */
 const quiet = (status: string, answer: string | null) => status === 'scheduled' && answer === null;
 
+const RSVP_WORDS = { yes: 'Going', no: 'Not going', none: 'RSVP pending' } as const;
+/** "9 of 14 lessons ticked" as a meta line: the count is enough. */
+const noVerb = (words: string): string => words.replace(/ (?:ticked|judged)$/, '');
+
 function ResumeRow({ r, onOpen }: { r: AcademyResume; onOpen: () => void }) {
     return (
         <WidgetRow
@@ -27,7 +31,7 @@ function ResumeRow({ r, onOpen }: { r: AcademyResume; onOpen: () => void }) {
             icon="fa-graduation-cap"
             iconTone="accent"
             title={r.lesson ? `${r.courseTitle} · ${r.lesson.title}` : r.courseTitle}
-            meta={`${readTrackWords(r.lessonsDone, r.lessonsTotal)} · ${judgedTrackWords(r.judged.done, r.judged.total)}`.toUpperCase()}
+            meta={[readTrackWords(r.lessonsDone, r.lessonsTotal), judgedTrackWords(r.judged.done, r.judged.total)].map(noVerb).join(' · ').toUpperCase()}
             cta={{ label: r.lesson ? 'Resume' : 'Open', hot: true }}
             wrapTitle
             onOpen={onOpen}
@@ -40,11 +44,11 @@ export default function MyCoursesWidget({ now }: HomeWidgetBodyProps) {
     const fmt = useFormatDate();
     const { read, reload, againFailed } = useAcademyLearning();
 
-    if (read.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Fetching your courses" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (read.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading your courses" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
     if (read.status === 'error') {
         return (
             <div className="flex flex-col">
-                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Your courses are unavailable. Try again." onOpen={reload} />
+                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't load your courses. Try again." onOpen={reload} />
             </div>
         );
     }
@@ -52,7 +56,7 @@ export default function MyCoursesWidget({ now }: HomeWidgetBodyProps) {
     const next = dates.state === 'ok' ? nextDateOf(dates.data) : null;
     const stopped = resume.state === 'ok' ? resume.data : null;
     if (resume.state === 'ok' && stopped === null && dates.state === 'ok' && next === null) {
-        return <WidgetEmpty>{"You're not on a course."}</WidgetEmpty>;
+        return <WidgetEmpty>{"No courses in progress"}</WidgetEmpty>;
     }
     const today = fmt.date(new Date(now).toISOString());
     const tomorrow = fmt.date(new Date(now + 86_400_000).toISOString());
@@ -61,14 +65,14 @@ export default function MyCoursesWidget({ now }: HomeWidgetBodyProps) {
     return (
         <div className="flex flex-col">
             {againFailed && (
-                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Your courses couldn't be read again. Try again." onOpen={reload} />
+                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't refresh. Try again." onOpen={reload} />
             )}
             {resume.state === 'unavailable' && (
-                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Where you stopped is unavailable. Try again." onOpen={reload} />
+                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't load your progress. Try again." onOpen={reload} />
             )}
             {stopped !== null && <ResumeRow r={stopped} onOpen={() => openAcademy(null, { record: { kind: 'enrolment', id: stopped.enrollmentId } })} />}
             {dates.state === 'unavailable' && (
-                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Your dates are unavailable. Try again." onOpen={reload} />
+                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't load your dates. Try again." onOpen={reload} />
             )}
             {next !== null && next.startsAt !== null && (
                 <WidgetRow
@@ -77,7 +81,7 @@ export default function MyCoursesWidget({ now }: HomeWidgetBodyProps) {
                     icon="fa-calendar-day"
                     iconTone={quiet(next.status, next.answer) ? 'warn' : 'accent'}
                     title={`${next.courseTitle} · ${next.runTitle}`}
-                    meta={[dayOf(next.startsAt), fmt.time(next.startsAt), next.status === 'scheduled' ? answerWords(next.answer) : 'Running now'].join(' · ').toUpperCase()}
+                    meta={[dayOf(next.startsAt), fmt.time(next.startsAt), next.status === 'scheduled' ? RSVP_WORDS[next.answer ?? 'none'] : 'Live'].join(' · ').toUpperCase()}
                     onOpen={() => openAcademy('learning')}
                 />
             )}

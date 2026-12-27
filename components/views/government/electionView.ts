@@ -117,7 +117,7 @@ export function scheduleProblems(values: WindowValues, changed: ReadonlySet<Wind
     for (const key of WINDOW_KEYS) {
         if (!changed.has(key)) continue;
         const t = instant(values[key]);
-        if (t !== null && t <= nowMs) problems[key] = 'Pick a future time.';
+        if (t !== null && t <= nowMs) problems[key] = 'Enter a future time.';
     }
     for (let j = 1; j < WINDOW_KEYS.length; j++) {
         for (let i = 0; i < j; i++) {
@@ -140,7 +140,7 @@ export function scheduleProblems(values: WindowValues, changed: ReadonlySet<Wind
     return problems;
 }
 
-export const FLAG_CLEAR_PROBLEM = 'Pick a future time to clear the flag.';
+export const FLAG_CLEAR_PROBLEM = 'Enter a future time to clear the flag.';
 
 /**
  * A flagged election's schedule saves only when its pending window (as it would be saved) is
@@ -176,7 +176,7 @@ export function spanWords(ms: number): string {
     return plural(Math.round(ms / 86_400_000), 'day');
 }
 
-export const FLAG_TITLE = 'Needs an electoral officer';
+export const FLAG_TITLE = 'Officer action required';
 
 /**
  * A flag in plain words, and what clears it. `clears` is for the people who can act; a member
@@ -188,29 +188,29 @@ export function flagWords(reason: ElectionFlagReason, e: Stage): { reason: strin
     const gap = inVotingGap(e);
     switch (reason) {
         case 'missed': {
-            if (counting) return { reason: 'The count stopped while the clock was down.', clears: 'Count it again or cancel it.' };
+            if (counting) return { reason: 'The count was interrupted.', clears: 'Count again or cancel the election.' };
             const verb = e.status === ElectionStatus.Draft ? 'Open candidacy'
                 : e.status === ElectionStatus.Candidacy ? (gap ? 'Open voting' : 'Close nominations')
-                    : e.status === ElectionStatus.Voting ? 'Close the polls'
+                    : e.status === ElectionStatus.Voting ? 'Close polls'
                         : null;
-            return { reason: 'A scheduled step was missed.', clears: verb ? `${verb} or set a new time.` : 'Move it on by hand.' };
+            return { reason: 'A scheduled step was missed.', clears: verb ? `${verb} or set a new time.` : 'Start the next step manually.' };
         }
         case 'too_few_candidates':
-            return { reason: 'Fewer candidates stood than this election needs.', clears: 'Give nominations more time or cancel it.' };
+            return { reason: 'Not enough candidates.', clears: 'Extend nominations or cancel the election.' };
         case 'electorate_unknown':
             if (counting) {
-                return { reason: "No voter count was recorded when voting opened, so turnout can't be checked.", clears: 'Cancel it with a reason.' };
+                return { reason: "No voter count was recorded when voting opened, so turnout can't be checked.", clears: 'Cancel the election.' };
             }
             return {
-                reason: "The eligible voter count couldn't be read, so voting didn't open.",
+                reason: "Couldn't load the eligible voter count, so voting didn't open.",
                 clears: gap ? 'Open voting to try again.' : 'Close nominations to try again.',
             };
         case 'count_failed':
-            return { reason: "The count couldn't finish.", clears: 'Count it again or cancel it.' };
+            return { reason: 'The count failed.', clears: 'Count again or cancel the election.' };
         case 'runoff_unscheduled':
-            return { reason: 'This runoff has no schedule.', clears: 'Set when candidacy opens, or open it by hand.' };
+            return { reason: 'This runoff has no schedule.', clears: 'Set a candidacy date or open candidacy.' };
         default:
-            return { reason: 'This election has stopped.', clears: 'Move it on by hand.' };
+            return { reason: 'This election is on hold.', clears: 'Start the next step manually.' };
     }
 }
 
@@ -231,13 +231,13 @@ export interface AdvanceStep {
 export function advanceStep(e: Pick<GovernmentElection, 'status' | 'flagReason' | 'nominationsClosedAt'>): AdvanceStep | null {
     switch (e.status) {
         case ElectionStatus.Draft:
-            return { verb: 'Open candidacy', title: 'Open candidacy now?', done: 'Candidacy opened', attributed: true };
+            return { verb: 'Open candidacy', title: 'Open candidacy?', done: 'Candidacy opened', attributed: true };
         case ElectionStatus.Candidacy:
             return inVotingGap(e)
-                ? { verb: 'Open voting', title: 'Open voting now?', done: 'Voting opened', attributed: true }
-                : { verb: 'Close nominations', title: 'Close nominations now?', done: 'Nominations closed', attributed: true };
+                ? { verb: 'Open voting', title: 'Open voting?', done: 'Voting opened', attributed: true }
+                : { verb: 'Close nominations', title: 'Close nominations?', done: 'Nominations closed', attributed: true };
         case ElectionStatus.Voting:
-            return { verb: 'Close polls', title: 'Close the polls now?', done: 'Polls closed', attributed: true };
+            return { verb: 'Close polls', title: 'Close polls?', done: 'Polls closed', attributed: true };
         case ElectionStatus.Counting:
             return e.flagReason === 'count_failed' || e.flagReason === 'missed'
                 ? { verb: 'Count again', title: 'Count again?', done: 'Counted again', attributed: false }

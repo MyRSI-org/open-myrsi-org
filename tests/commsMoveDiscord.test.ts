@@ -229,11 +229,11 @@ describe('An invite onto a Discord net is joined in Discord', () => {
     it('the bell says so, and the private message (the member\'s own switch on) carries the channel\'s own address', async () => {
         await moveMembers(ORG, M.dispatcher, { targetUserIds: [M.onDuty], roomName: ROOM, reason: null });
         await noticeDeliveriesSettled();
-        expect(told()).toEqual([expect.objectContaining({ title: "You're invited to Hangar Bay", body: DISCORD_INVITE_BODY, link: 'radio' })]);
+        expect(told()).toEqual([expect.objectContaining({ title: "Invitation to join Hangar Bay", body: DISCORD_INVITE_BODY, link: 'radio' })]);
         // The bell row carries the channel's address too, so opening it opens the channel, not an empty dock.
         expect(told()[0].metadata).toEqual({ discordJoinHref: `https://discord.com/channels/${GUILD}/${HANGAR_CH}` });
         expect(dms()).toHaveLength(1);
-        expect(String((dms()[0].body as { content: string }).content)).toBe(`You're invited to Hangar Bay\nhttps://discord.com/channels/${GUILD}/${HANGAR_CH}`);
+        expect(String((dms()[0].body as { content: string }).content)).toBe(`Invitation to join Hangar Bay\nhttps://discord.com/channels/${GUILD}/${HANGAR_CH}`);
     });
 
     it('the private message is waited for to its own end, never by the clock: while Discord holds its answer the wait holds too', async () => {

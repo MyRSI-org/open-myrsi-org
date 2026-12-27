@@ -20,7 +20,7 @@ export default function AccountsBreakdown({ read, accounts, onRetry, onOpenAccou
 }) {
     if (read.status === 'loading') {
         return (
-            <div role="status" aria-label="Loading the accounts" className="flex flex-col gap-3.5">
+            <div role="status" aria-label="Loading accounts" className="flex flex-col gap-3.5">
                 <SkeletonBar className="h-3 w-40" />
                 {['a', 'b', 'c'].map((k) => <SkeletonBar key={k} className="h-4 w-full" />)}
             </div>
@@ -30,8 +30,8 @@ export default function AccountsBreakdown({ read, accounts, onRetry, onOpenAccou
     if (!held) {
         return (
             <div>
-                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Across the accounts</MonoLabel>
-                <Unavailable what="the accounts" onRetry={onRetry} className="mt-3" />
+                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">By account</MonoLabel>
+                <Unavailable what="accounts" onRetry={onRetry} className="mt-3" />
             </div>
         );
     }

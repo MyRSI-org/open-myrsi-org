@@ -84,7 +84,7 @@ describe('the answers are code of their own', () => {
         await step(1400);
         expect(document.querySelector('[data-help-panel-failed]')).toBeNull();
         // While the code is on its way the body says so (the kit's skeleton, drawn after its delay).
-        expect(screen.getByRole('status', { name: 'Loading the answers' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading answers' })).toBeInTheDocument();
         expect(document.querySelector('[data-help-answers-loading]')).not.toBeNull();
         await step(200);
         await vi.dynamicImportSettled();

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// api/index.ts holds an org's three document settings for 30 s (tests/orgPublicDoorSsr.test.ts). Every writer of one of them
-// drops that org's, and only that org's, so a new name, logo, share text or colour is on the next document. The real writers over
-// a chainable Supabase stub. Mutant: any one drop taken out (its own case goes red).
+// api/index.ts holds an org's three document settings for 30 s. Every writer of one of them drops that org's, and only that
+// org's, so a new name, logo, share text or colour is on the next document. The real writers over a chainable Supabase stub.
+// Mutant: any one drop taken out (its own case goes red).
 
 const h = vi.hoisted(() => {
     const makeBuilder = (table: string) => {

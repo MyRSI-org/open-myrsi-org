@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { makeRowStore, type RowStore, type Row } from './fixtures/upliftRowStore';
+import { makeRowStore, withDefaults, type RowStore, type Row } from './fixtures/upliftRowStore';
 
 // =============================================================================
 // Who writes the move's record outside the step. A new org (the seeder) gets its Branding copy, unlisted, and the dismissed
@@ -74,7 +74,7 @@ describe('a re-seed over an org the move has not reached', () => {
         world({ profile: { ...OLD_FACE } });
         await resetOrgDefaults(ORG);
         expect(move()).toBeUndefined();
-        expect(profile()).toEqual({ organization_id: ORG, ...OLD_FACE });
+        expect(profile()).toEqual(withDefaults('org_directory_profiles', { organization_id: ORG, ...OLD_FACE }));
         expect(store.writes().filter((c) => c.table === 'org_directory_profiles')).toEqual([]);
     });
 
@@ -82,7 +82,7 @@ describe('a re-seed over an org the move has not reached', () => {
         world({ profile: { ...OLD_FACE } });
         await seedNewOrganization(ORG);
         expect(move()).toBeUndefined();
-        expect(profile()).toEqual({ organization_id: ORG, ...OLD_FACE });
+        expect(profile()).toEqual(withDefaults('org_directory_profiles', { organization_id: ORG, ...OLD_FACE }));
     });
 
     it('a live record is left exactly as stored', async () => {
@@ -90,6 +90,6 @@ describe('a re-seed over an org the move has not reached', () => {
         world({ profile: { ...OLD_FACE }, settings: [{ organization_id: ORG, key: 'brandingMove', value: structuredClone(live) }] });
         await resetOrgDefaults(ORG);
         expect(move()).toEqual(live);
-        expect(profile()).toEqual({ organization_id: ORG, ...OLD_FACE });
+        expect(profile()).toEqual(withDefaults('org_directory_profiles', { organization_id: ORG, ...OLD_FACE }));
     });
 });

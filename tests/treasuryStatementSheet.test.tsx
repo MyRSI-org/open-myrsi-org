@@ -103,14 +103,14 @@ const openFile = async () => {
     return screen.findByTestId('statement-sheet');
 };
 const type = (figure: string) => fireEvent.change(screen.getByTestId('statement-typed'), { target: { value: figure } });
-const file = () => fireEvent.click(screen.getByRole('button', { name: 'File the statement' }));
+const file = () => fireEvent.click(screen.getByRole('button', { name: 'File statement' }));
 const fileCall = () => h.rpc.mock.calls.filter((c) => c[0] === 'finance:file_statement').map((c) => c[1] as Record<string, unknown>);
 const RADIOS = () => screen.queryAllByRole('radio');
 
 describe('on the Treasury, per alt', () => {
     it('a treasurer files; finance:view alone sees the last statement, opens it, and is offered no File', async () => {
         await view();
-        expect(screen.getByRole('button', { name: 'File a statement for LYRAR_BANK' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'File statement for LYRAR_BANK' })).toBeInTheDocument();
         cleanup();
         h.perms = ['finance:view'];
         await view();
@@ -136,12 +136,12 @@ describe('on the Treasury, per alt', () => {
     it('an account naming no alt says so; a checks read that failed says that, never "no statement yet"', async () => {
         FINANCES.value = { ...FINANCES.value, treasuryAccounts: [account, { ...account, id: 2, name: 'Spare', gameHandle: null }] };
         await view();
-        expect(within(document.querySelector('[data-real-account]') as HTMLElement).getByText('Not named')).toBeInTheDocument();
+        expect(within(document.querySelector('[data-real-account]') as HTMLElement).getByText('Not set')).toBeInTheDocument();
         cleanup();
         checksBody = { ...checks(), alts: { state: 'unavailable' } };
         await view();
         const rail = document.querySelector('[data-real-account]') as HTMLElement;
-        await within(rail).findByText("Couldn't read the statements.");
+        await within(rail).findByText("Couldn't load statements");
         expect(rail).not.toHaveTextContent('No statement yet');
         expect(screen.queryByTestId('file-statement')).toBeNull();
     });
@@ -176,9 +176,9 @@ describe('filing', () => {
         expect(RADIOS().map((r) => r.closest('label')?.textContent)).toEqual([
             'Someone spent from the alt without recording it', 'A deposit was confirmed that never actually arrived', 'A game wipe or patch reset the alt', "We don't know",
         ]);
-        expect(screen.getByTestId('statement-writes')).toHaveTextContent(/^Writes one adjustment of .*−55,000 in the correction category, signed and dated, and files the statement\.$/);
+        expect(screen.getByTestId('statement-writes')).toHaveTextContent(/^Writes one adjustment of .*−55,000 in the correction category and files the statement\.$/);
         file();
-        expect(await screen.findByText('Pick why the alt holds something else.')).toBeInTheDocument();
+        expect(await screen.findByText('Select a reason for the difference.')).toBeInTheDocument();
         expect(fileCall()).toHaveLength(0);
         fireEvent.click(screen.getByRole('radio', { name: "We don't know" }));
         fireEvent.change(screen.getByTestId('statement-note'), { target: { value: ' Fuel for the Halo run ' } });
@@ -211,7 +211,7 @@ describe('filing', () => {
         fireEvent.click(screen.getByRole('radio', { name: "We don't know" }));
         fireEvent.change(screen.getByTestId('statement-note'), { target: { value: 'x'.repeat(600) } });
         file();
-        expect(await screen.findByText(/Keep the note to \d+ characters\./)).toBeInTheDocument();
+        expect(await screen.findByText(/\d+ characters max\./)).toBeInTheDocument();
         expect(fileCall()).toHaveLength(0);
     });
 
@@ -244,32 +244,32 @@ describe('filing', () => {
         h.perms = ['finance:view', 'finance:manage', 'finance:approve'];
         checksBody = checks(alt({ waiting: { entries: 3, moneyIn: 12_000, moneyOut: 55_000 } }));
         await openFile();
-        expect(screen.getByTestId('statement-waiting')).toHaveTextContent(/^3 waiting on the desk:.*\+12,000\/.*−55,000$/);
+        expect(screen.getByTestId('statement-waiting')).toHaveTextContent(/^3 pending on The desk:.*\+12,000\/.*−55,000$/);
         type('9185000');
-        expect(screen.getByText("Clear what's waiting on the desk first.")).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'File the statement' })).toBeNull();
+        expect(screen.getByText("Clear pending entries on The desk first.")).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'File statement' })).toBeNull();
         expect(RADIOS()).toHaveLength(0);
-        fireEvent.click(screen.getByRole('button', { name: 'Open the desk' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Open The desk' }));
         expect(h.open).toHaveBeenCalledWith('desk', null);
         cleanup();
         await openFile();
         type('9,240,000');
-        expect(screen.getByRole('button', { name: 'File the statement' })).toBeInTheDocument();
-        expect(screen.queryByText("Clear what's waiting on the desk first.")).toBeNull();
+        expect(screen.getByRole('button', { name: 'File statement' })).toBeInTheDocument();
+        expect(screen.queryByText("Clear pending entries on The desk first.")).toBeNull();
     });
 
     it("the desk's link only for a finance:approve holder", async () => {
         checksBody = checks(alt({ waiting: { entries: 1, moneyIn: 12_000, moneyOut: 0 } }));
         await openFile();
         type('9185000');
-        expect(screen.getByText("Clear what's waiting on the desk first.")).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Open the desk' })).toBeNull();
+        expect(screen.getByText("Clear pending entries on The desk first.")).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Open The desk' })).toBeNull();
     });
 
     it("an alt's first statement says what it can't tell; a later one does not", async () => {
         checksBody = checks(alt({ last: null }));
         await openFile();
-        expect(screen.getByTestId('statement-first')).toHaveTextContent("First statement for this alt. It checks what the alt holds today; it can't tell what happened before.");
+        expect(screen.getByTestId('statement-first')).toHaveTextContent("First statement for this alt. Checks today's balance only.");
         cleanup();
         checksBody = checks();
         await openFile();
@@ -289,13 +289,13 @@ describe('filing', () => {
     it('a 409 in words, nothing closed: the figures are read again, the new one drawn, and the same request id is filed again', async () => {
         h.rpc.mockImplementationOnce(async () => {
             checksBody = checks(alt({ ledgerTotal: 9_300_000 }));
-            throw Object.assign(new Error('The ledger moved since you opened this. Check the figure again. (ref: abc)'), { code: 'STATEMENT_LEDGER_MOVED', status: 409 });
+            throw Object.assign(new Error('The ledger changed. Check the balance again. (ref: abc)'), { code: 'STATEMENT_LEDGER_MOVED', status: 409 });
         });
         await openFile();
         type('9,240,000');
         file();
         const refusal = await screen.findByTestId('statement-refusal');
-        expect(refusal).toHaveTextContent('The ledger moved since you opened this. Check the figure again.');
+        expect(refusal).toHaveTextContent('The ledger changed. Check the balance again.');
         expect(refusal).not.toHaveTextContent('ref:');
         await waitFor(() => expect(screen.getByTestId('statement-ledger')).toHaveTextContent('9,300,000'));
         // The figure the officer typed is now a disagreement with the figure read again.
@@ -331,7 +331,7 @@ describe('filing', () => {
             expect(filed).toHaveTextContent('Statement filed');
             expect(filed).toHaveTextContent('Corrected −55,000');
             expect(screen.queryByText('Not filed')).toBeNull();
-            expect(screen.queryByRole('button', { name: 'File the statement' })).toBeNull();
+            expect(screen.queryByRole('button', { name: 'File statement' })).toBeNull();
             expect(screen.queryByTestId('statement-typed')).toBeNull();
             const before = h.subset.mock.calls.filter((c) => c[0] === 'finance_checks').length;
             fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -357,7 +357,7 @@ describe('filing', () => {
             h.rpc.mockImplementationOnce(async () => { throw new Error('Failed to fetch'); });
             file();
             const told = await screen.findByTestId('statement-no-answer');
-            expect(told).toHaveTextContent("Couldn't tell if it was filed");
+            expect(told).toHaveTextContent("Statement may not be filed");
             expect(screen.queryByText('Not filed')).toBeNull();
             expect(screen.queryByText(/Failed to fetch/)).toBeNull();
             file();
@@ -377,7 +377,7 @@ describe('filing', () => {
             expect(await screen.findByTestId('statement-no-answer')).toBeInTheDocument();
             expect(screen.queryByText('Not filed')).toBeNull();
             expect((screen.getByTestId('statement-typed') as HTMLInputElement).value).toBe('9,185,000');
-            expect(screen.getByRole('button', { name: 'File the statement' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'File statement' })).toBeInTheDocument();
         });
 
         it('nothing is said until the re-read is in, and File answers as soon as it is said', async () => {
@@ -419,10 +419,10 @@ describe('filing', () => {
                 await waitFor(() => expect(document.querySelector('[data-last-statement]')).toHaveTextContent(`d(${OTHERS_DAY})`));
             };
             const stillCouldNotTell = () => {
-                expect(screen.getByTestId('statement-no-answer')).toHaveTextContent("Couldn't tell if it was filed");
+                expect(screen.getByTestId('statement-no-answer')).toHaveTextContent("Statement may not be filed");
                 expect(screen.queryByTestId('statement-filed-after-all')).toBeNull();
                 expect((screen.getByTestId('statement-typed') as HTMLInputElement).value).toBe('9,185,000');
-                expect(screen.getByRole('button', { name: 'File the statement' })).toBeInTheDocument();
+                expect(screen.getByRole('button', { name: 'File statement' })).toBeInTheDocument();
             };
 
             it('filed while the sheet was open, and this File wrote nothing: it could not tell, the figure stays, and pressing again sends the same request', async () => {
@@ -446,7 +446,7 @@ describe('filing', () => {
                 file();
                 await screen.findByTestId('statement-no-answer');
                 expect(screen.queryByTestId('statement-filed-after-all')).toBeNull();
-                expect(screen.getByRole('button', { name: 'File the statement' })).toBeInTheDocument();
+                expect(screen.getByRole('button', { name: 'File statement' })).toBeInTheDocument();
             });
 
             it('landing with the failed press, under another difference: it could not tell', async () => {
@@ -497,8 +497,8 @@ describe('filing', () => {
             fireEvent.click(RADIOS()[0]);
             type('0');
             const told = screen.getByTestId('statement-fits-nowhere');
-            expect(told).toHaveTextContent('Move the money into one account first.');
-            expect(screen.queryByRole('button', { name: 'File the statement' })).toBeNull();
+            expect(told).toHaveTextContent('Move the balance into one account first.');
+            expect(screen.queryByRole('button', { name: 'File statement' })).toBeNull();
             expect(RADIOS()).toHaveLength(0);
             expect(screen.queryByTestId('statement-writes')).toBeNull();
             fireEvent.submit(sheet.matches('form') ? sheet : sheet.querySelector('form') as HTMLFormElement);
@@ -580,7 +580,7 @@ describe('the review state (the review link, statement=)', () => {
         expect(screen.getByText('1,482 booked entries')).toBeInTheDocument();
         expect(screen.getByTestId('statement-unexplained')).toHaveTextContent('−55,000');
         expect(screen.getByTestId('statement-reason-read')).toHaveTextContent('Someone spent from the alt without recording it');
-        fireEvent.click(screen.getByRole('button', { name: /Open the correction/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Open correction/ }));
         expect(h.open).toHaveBeenCalledWith('ledger', 'bbbbbbbb-0000-4000-8000-000000000001');
     });
 
@@ -592,14 +592,14 @@ describe('the review state (the review link, statement=)', () => {
     it('a filer gone from the roster reads as a former member, never a lone mark', async () => {
         detailBody = row({ filedBy: 777 });
         await openReview();
-        expect(await screen.findByTestId('statement-typed-by')).toHaveTextContent('Typed by a former member');
+        expect(await screen.findByTestId('statement-typed-by')).toHaveTextContent('Typed by former member');
     });
 
     it('Close with a note, for finance:manage: an empty note refused locally, then the note sent and the sheet closed', async () => {
         await openReview();
-        const close = await screen.findByRole('button', { name: 'Close the review' });
+        const close = await screen.findByRole('button', { name: 'Close review' });
         fireEvent.click(close);
-        expect(await screen.findByText('Say what was found.')).toBeInTheDocument();
+        expect(await screen.findByText('Findings required.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(screen.getByTestId('statement-close-note'), { target: { value: ' Fuel for the Halo run. ' } });
         fireEvent.click(close);
@@ -611,7 +611,7 @@ describe('the review state (the review link, statement=)', () => {
         h.perms = ['finance:view'];
         await openReview();
         await screen.findByTestId('statement-typed-by');
-        expect(screen.queryByRole('button', { name: 'Close the review' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
         expect(screen.queryByTestId('statement-close-note')).toBeNull();
     });
 
@@ -622,37 +622,37 @@ describe('the review state (the review link, statement=)', () => {
         expect(closed).toHaveTextContent('Closed by');
         expect(closed).toHaveTextContent('Teodor Vance');
         expect(closed).toHaveTextContent('Told the crew to log it.');
-        expect(screen.queryByRole('button', { name: 'Close the review' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
         cleanup();
         detailBody = row({ difference: 0, typedTotal: 9_240_000, reason: null, correctionAccountId: null, correctionEntryId: null });
         await openReview();
         await screen.findByTestId('statement-typed-by');
-        expect(screen.queryByRole('button', { name: 'Close the review' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
         expect(screen.queryByText('Why')).toBeNull();
     });
 
     it("the server's refusal stays in its words and the row is read again", async () => {
         h.rpc.mockImplementationOnce(async () => {
             detailBody = row({ closedAt: '2026-09-16T10:00:00Z', closedBy: 4, closeNote: 'Done.' });
-            throw Object.assign(new Error('That review is already closed.'), { code: 'STATEMENT_CLOSED', status: 409 });
+            throw Object.assign(new Error('Review already closed.'), { code: 'STATEMENT_CLOSED', status: 409 });
         });
         await openReview();
-        const close = await screen.findByRole('button', { name: 'Close the review' });
+        const close = await screen.findByRole('button', { name: 'Close review' });
         fireEvent.change(screen.getByTestId('statement-close-note'), { target: { value: 'Checked.' } });
         fireEvent.click(close);
-        expect(await screen.findByText('That review is already closed.')).toBeInTheDocument();
+        expect(await screen.findByText('Review already closed.')).toBeInTheDocument();
         expect(await screen.findByTestId('statement-closed')).toHaveTextContent('Done.');
         expect(screen.getByText('Already closed')).toBeInTheDocument();
-        expect(screen.queryByText('Not closed')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Close the review' })).toBeNull();
+        expect(screen.queryByText('Review not closed')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
     });
 
-    it('a refusal with the review still open says Not closed', async () => {
+    it('a refusal with the review still open says Review not closed', async () => {
         h.rpc.mockImplementationOnce(async () => { throw Object.assign(new Error('Insufficient permissions'), { status: 403 }); });
         await openReview();
         fireEvent.change(await screen.findByTestId('statement-close-note'), { target: { value: 'Checked.' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Close the review' }));
-        expect(await screen.findByText('Not closed')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Close review' }));
+        expect(await screen.findByText('Review not closed')).toBeInTheDocument();
         expect(screen.getByText('Insufficient permissions')).toBeInTheDocument();
     });
 
@@ -660,21 +660,21 @@ describe('the review state (the review link, statement=)', () => {
         const press = async () => {
             await openReview();
             fireEvent.change(await screen.findByTestId('statement-close-note'), { target: { value: 'Checked.' } });
-            fireEvent.click(screen.getByRole('button', { name: 'Close the review' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Close review' }));
         };
 
         it.each([
             ['a dropped connection', () => new Error('Failed to fetch')],
             ['a 502', () => Object.assign(new Error('RPC action finance:close_statement failed: HTTP 502'), { status: 502 })],
-        ])('%s, the review reads closed on the re-read: it says closed, never "Not closed", and Done refreshes the Treasury', async (_what, failure) => {
+        ])('%s, the review reads closed on the re-read: it says closed, never "Review not closed", and Done refreshes the Treasury', async (_what, failure) => {
             h.rpc.mockImplementationOnce(async () => {
                 detailBody = row({ closedAt: '2026-09-16T10:00:00Z', closedBy: 3, closeNote: 'Checked.' });
                 throw failure();
             });
             await press();
-            expect(await screen.findByTestId('statement-closed-after-all')).toHaveTextContent('the review is closed');
-            expect(screen.queryByText('Not closed')).toBeNull();
-            expect(screen.queryByRole('button', { name: 'Close the review' })).toBeNull();
+            expect(await screen.findByTestId('statement-closed-after-all')).toHaveTextContent('Review closedReview closed.');
+            expect(screen.queryByText('Review not closed')).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
             const before = h.subset.mock.calls.filter((c) => c[0] === 'finance_checks').length;
             fireEvent.click(screen.getByRole('button', { name: 'Done' }));
             await waitFor(() => expect(h.open).toHaveBeenCalledWith('treasury', null, null, undefined, null));
@@ -694,17 +694,17 @@ describe('the review state (the review link, statement=)', () => {
             expect(screen.queryByTestId('statement-close-no-answer')).toBeNull();
             release();
             await screen.findByTestId('statement-close-no-answer');
-            fireEvent.click(screen.getByRole('button', { name: 'Close the review' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Close review' }));
             await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(2));
         });
 
         it('still open on the re-read: it says it could not tell, shows no raw words, and Close is still there', async () => {
             h.rpc.mockImplementationOnce(async () => { throw new Error('Failed to fetch'); });
             await press();
-            expect(await screen.findByTestId('statement-close-no-answer')).toHaveTextContent("Couldn't tell if it closed");
-            expect(screen.queryByText('Not closed')).toBeNull();
+            expect(await screen.findByTestId('statement-close-no-answer')).toHaveTextContent("Review may not be closed");
+            expect(screen.queryByText('Review not closed')).toBeNull();
             expect(screen.queryByText(/Failed to fetch/)).toBeNull();
-            fireEvent.click(screen.getByRole('button', { name: 'Close the review' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Close review' }));
             await waitFor(() => expect(h.open).toHaveBeenCalledWith('treasury', null, null, undefined, null));
         });
     });
@@ -712,7 +712,7 @@ describe('the review state (the review link, statement=)', () => {
     it('a statement that could not be read says so, with no figure', async () => {
         detailBody = new Error('Not found');
         await openReview();
-        expect(await screen.findByText("Couldn't read this statement.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load statement")).toBeInTheDocument();
         expect(screen.queryByTestId('statement-unexplained')).toBeNull();
     });
 });

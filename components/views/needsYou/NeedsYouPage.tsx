@@ -25,7 +25,7 @@ import {
  * (`useActionRequired`) and the inbox's own acts, and asks nothing new of the server: no From a person, no notice count per
  * kind past what the inbox page holds.
  *
- * Owed work sits above the notices, each grouped by kind (needsYouGroups.ts), each group drawing its three most urgent rows
+ * Actions sits above the notices, each grouped by kind (needsYouGroups.ts), each group drawing its three most urgent rows
  * and See all N, which opens that group alone, paged with the kit Pager. A group's number is drawn only where the rows held
  * are the whole: owed work while the server counts no more than the feed holds and People Ops answered; notices while the
  * inbox page ran out before it filled. Otherwise no number: never a floor dressed as a count.
@@ -33,7 +33,7 @@ import {
  * Filters: the bell's tabs, a search over the titles held, and over owed work a Kind and an Age. Rows the spine holds can be
  * chosen and marked read together; Clear read (notifications:clear_read) is offered on the notices alone, never on owed work,
  * and owed work is never removed here. Quiet by intent: one accent per card (its name), the counts plain, the week a grey
- * strip, and "All caught up" said once in a quiet card.
+ * strip, and "No pending actions" said once in a quiet card.
  *
  * Honest states, on the bell's own rules: until the inbox has answered the page draws waiting rows and no figure; a first
  * read that failed says so with Try again; "nothing" is said only once People Ops has answered too (`needsStateOf`). Under
@@ -105,7 +105,7 @@ function RaisedStrip({ items, now }: { items: readonly OwedItem[]; now: number }
     return (
         <div data-testid="needs-page-week" className="flex items-end gap-4 px-1">
             <MonoLabel size="xs" tone="mute" className="pb-[18px]">Raised this week</MonoLabel>
-            <div role="img" aria-label={`Owed work raised this week, by day: ${said}`} className="flex flex-1 items-end gap-2 sm:gap-3">
+            <div role="img" aria-label={`Actions raised this week, by day: ${said}`} className="flex flex-1 items-end gap-2 sm:gap-3">
                 {days.map((d, i) => (
                     <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-1.5" aria-hidden="true">
                         <span className="flex h-8 w-full items-end">
@@ -179,7 +179,7 @@ function GroupCard({ group, countable, open, onOpen, renderRow, size, onSize, no
                 )}
                 footer={more && !open ? (
                     <ActionButton ref={allRef} variant="link" size="sm" aria-expanded={false} onClick={() => { focusNextRef.current = 'fewer'; onOpen(group.key); }} data-testid="needs-group-all">
-                        {countable ? `See all ${grouped(n)}` : 'See the rest'}
+                        {countable ? `See all ${grouped(n)}` : 'See all'}
                     </ActionButton>
                 ) : undefined}
             >
@@ -313,7 +313,7 @@ export default function NeedsYouPage() {
             setChosen(new Set());
         } catch (e) {
             afterChoiceRef.current = null;
-            setMarkRefusal(refusalWords(e, "Couldn't mark them read. Try again."));
+            setMarkRefusal(refusalWords(e, "Not marked read. Try again."));
         } finally {
             setMarking(false);
         }
@@ -334,11 +334,11 @@ export default function NeedsYouPage() {
     const oldest = oldestAt(needsYou);
     const meta = needsState === 'read'
         ? [
-            openActionCount === 0 ? 'Nothing waiting' : partial ? `At least ${openActionCount} waiting` : `${openActionCount} waiting`,
+            openActionCount === 0 ? 'None pending' : partial ? `At least ${openActionCount} pending` : `${openActionCount} pending`,
             inboxState === 'read' && unreadCount > 0 ? `${unreadCount} unread` : null,
-            oldest !== null ? `Oldest waiting ${ageWords(Math.max(0, now - oldest))}` : null,
+            oldest !== null ? `Oldest ${ageWords(Math.max(0, now - oldest))}` : null,
         ].filter(Boolean).join(' · ')
-        : needsState === 'failed' ? 'Not counted' : undefined;
+        : needsState === 'failed' ? 'Count unavailable' : undefined;
 
     const renderRow = (item: OwedItem) => {
         const shared = {
@@ -352,7 +352,7 @@ export default function NeedsYouPage() {
             // Who is speaking (EAM · MYRSI · RELEASE), first on the row's kind line.
             voice: item.voice,
         };
-        // Owed work is never removed from here: it clears when somebody does it.
+        // Actions is never removed from here: it clears when somebody does it.
         const row = item.kind === 'action'
             ? <OwedRow {...shared} kind="action" others={item.others} cta={{ label: ctaWordOf(item.category), hot: item.critical === true }} />
             : item.kind === 'resolved'
@@ -415,7 +415,7 @@ export default function NeedsYouPage() {
         label: g.label,
         icon: iconOfKind(g.kind),
         count: g.section === 'owed' && owedWhole ? g.count : null,
-        purpose: g.section === 'owed' ? 'Owed work' : g.done ? 'The latest done' : 'Notices',
+        purpose: g.section === 'owed' ? 'Actions' : g.done ? 'Recently done' : 'Notices',
         startsGroup: i === owed.length && i > 0,
         onSelect: () => {
             // After the sheet (if it was the way here) has closed and handed its focus back.
@@ -443,7 +443,7 @@ export default function NeedsYouPage() {
                     else openMe('settings');
                 }}
             >
-                What reaches me
+                Notification settings
             </ActionButton>
         </>
     );
@@ -456,19 +456,19 @@ export default function NeedsYouPage() {
         <div className="h-full flex flex-col overflow-hidden" data-testid="needs-you-page">
             <ModuleHeader
                 icon="fa-bell-concierge"
-                title="Needs you"
+                title="Action required"
                 badge={needsState === 'read' && openActionCount > 0
                     ? <Chip tone="accent" size="sm" data-testid="needs-page-count">{partial ? `${openActionCount}+` : String(openActionCount)}</Chip>
                     : undefined}
                 meta={meta}
                 actions={actions}
                 sections={state === 'read' ? sections : []}
-                sectionsLabel="Needs you"
+                sectionsLabel="Action required"
             />
             <div className="min-h-0 flex-1 overflow-y-auto" data-page-scroll="">
                 <div className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-6 lg:p-8">
                     <FilterBar
-                        label="Filter what needs you"
+                        label="Filter required actions"
                         search={{ value: search, onChange: setSearch, placeholder: 'Search titles' }}
                         facets={[
                             ...(owedKinds.length > 0 ? [{
@@ -494,7 +494,7 @@ export default function NeedsYouPage() {
                             onChange: (key) => { setFilter(key as NeedsFilter); setOpenGroup(null); },
                             options: [
                                 { key: 'all', label: 'All', count: null },
-                                { key: 'needs', label: 'Needs you', count: needsState === 'read' && !partial ? openActionCount : null },
+                                { key: 'needs', label: 'Action required', count: needsState === 'read' && !partial ? openActionCount : null },
                                 { key: 'unread', label: 'Unread', count: inboxState === 'read' ? unreadCount : null },
                             ],
                         }}
@@ -504,18 +504,18 @@ export default function NeedsYouPage() {
 
                     {state === 'failed' && (
                         <Banner tone="warn" variant="boxed"
-                            title={"Couldn't read what needs you."}
+                            title={"Couldn't load required actions"}
                             action={<ActionButton variant="ghost" size="sm" onClick={readAgain}>Try again</ActionButton>} />
                     )}
                     {partial && filter !== 'unread' && (
                         <Banner tone="warn" variant="boxed" role="status"
-                            title={"People Ops didn't answer, so its work isn't listed."}
+                            title={"Couldn't load People Ops actions"}
                             action={<ActionButton variant="ghost" size="sm" onClick={readAgain}>Try again</ActionButton>} />
                     )}
 
                     {inboxState === 'reading' ? (
-                        <Panel as="section" padding="none" aria-label="Reading what needs you">
-                            <div role="status" aria-label="Reading what needs you" className="divide-y divide-line-2">
+                        <Panel as="section" padding="none" aria-label="Loading required actions">
+                            <div role="status" aria-label="Loading required actions" className="divide-y divide-line-2">
                                 {WAITING_ROWS.map((key) => <WaitingRow key={key} />)}
                             </div>
                         </Panel>
@@ -524,7 +524,7 @@ export default function NeedsYouPage() {
                             {owedSection && (
                                 <section aria-labelledby="needs-owed" className="space-y-3" data-section="owed">
                                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-                                        <h2 id="needs-owed" tabIndex={-1} className="rounded-sm text-[15px] font-semibold text-ink outline-none">Owed work</h2>
+                                        <h2 id="needs-owed" tabIndex={-1} className="rounded-sm text-[15px] font-semibold text-ink outline-none">Actions</h2>
                                         <span className="flex-1" />
                                         {owed.length > 0 && <MonoLabel size="xs" tone="mute">Most urgent first</MonoLabel>}
                                     </div>
@@ -538,13 +538,12 @@ export default function NeedsYouPage() {
                                         <Panel padding="lg" data-testid="needs-page-caught-up">
                                             <div className="flex flex-col items-center gap-1.5 py-4 text-center">
                                                 <i className="fa-solid fa-check text-[15px] text-mute" aria-hidden="true" />
-                                                <p className="text-[13.5px] font-medium text-ink">All caught up</p>
-                                                <p className="text-[13px] text-mute">Nothing is waiting on you.</p>
+                                                <p className="text-[13.5px] font-medium text-ink">No pending actions</p>
                                             </div>
                                         </Panel>
                                     ) : owed.length === 0 && state === 'read' ? (
                                         <p className="px-1 text-[13px] text-mute" data-testid="needs-page-nothing-owed">
-                                            {narrowed ? 'No owed work matches these filters.' : 'Nothing is waiting on you.'}
+                                            {narrowed ? 'No results' : 'No pending actions'}
                                         </p>
                                     ) : (
                                         owed.map((g) => card(g, owedWhole, owedNote(g)))
@@ -583,8 +582,8 @@ export default function NeedsYouPage() {
                             {owed.length === 0 && notices.length === 0 && !caughtUp && state === 'read' && narrowed && filter === 'unread' && (
                                 <p id="needs-empty" tabIndex={-1} className="py-8 text-center text-[13px] text-mute outline-none" data-testid="needs-page-empty">
                                     {/* One source for unread, the server's count the tab shows; none held is not "nothing" while it counts some. */}
-                                    {searching ? 'Nothing here matches that search.'
-                                        : unreadCount > 0 ? `${grouped(unreadCount)} unread past what this page holds.` : 'Nothing unread.'}
+                                    {searching ? 'No results'
+                                        : unreadCount > 0 ? `${grouped(unreadCount)} more unread not shown.` : 'No unread notices'}
                                 </p>
                             )}
                         </>
@@ -594,13 +593,13 @@ export default function NeedsYouPage() {
                         <Panel
                             as="div"
                             role="region"
-                            aria-label="Chosen rows"
+                            aria-label="Selected rows"
                             padding="sm"
                             className="sticky bottom-[max(0.75rem,var(--bar-inset-bottom))] z-10 shadow-lg"
                             data-testid="needs-chosen"
                         >
                             <div className="flex flex-wrap items-center gap-3">
-                                <span className="text-[13px] text-ink-2">{`${grouped(chosenItems.length)} chosen`}</span>
+                                <span className="text-[13px] text-ink-2">{`${grouped(chosenItems.length)} selected`}</span>
                                 <span className="flex-1" />
                                 {chosenUnreadIds.length > 0 && (
                                     <ActionButton variant="primary" size="sm" loading={marking} onClick={() => { afterChoiceRef.current = landingOfChoice(); void onMarkRead(); }}>Mark read</ActionButton>

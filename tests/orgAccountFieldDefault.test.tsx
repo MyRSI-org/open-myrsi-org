@@ -30,14 +30,14 @@ describe('Paid into', () => {
         const select = await screen.findByTestId('org-account') as HTMLSelectElement;
         expect(select.value).toBe('5');
         expect(screen.getByRole('option', { name: 'Trade account (the default)' })).toBeInTheDocument();
-        expect(screen.queryByRole('option', { name: 'Choose an account' })).toBeNull();
+        expect(screen.queryByRole('option', { name: 'Select an account' })).toBeNull();
     });
 
     it('a default since deactivated: the field asks for an account, and the one picked is sent', async () => {
         const onChange = vi.fn();
         render(<AccountField mayReadAccounts defaultId={7} value={null} onChange={onChange} />);
         const select = await screen.findByTestId('org-account') as HTMLSelectElement;
-        await waitFor(() => expect(screen.getByRole('option', { name: 'Choose an account' })).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByRole('option', { name: 'Select an account' })).toBeInTheDocument());
         expect(select.value).toBe('');
         expect(screen.queryByRole('option', { name: /Closed/ })).toBeNull();
         fireEvent.change(select, { target: { value: '5' } });

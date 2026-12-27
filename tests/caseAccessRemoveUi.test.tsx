@@ -9,8 +9,8 @@ vi.mock('../contexts/MembersContext', () => ({ useMembers: () => ({ members: [],
 import CaseFileView, { type CaseFileProps } from '../components/views/peopleOps/caseFile/CaseFileView';
 import { landPeopleCase, type CaseRead } from '../components/views/peopleOps/caseFile/caseFileModel';
 
-// Each row on a case's access list has Remove (hr:remove_from_access) for a caseworker who may write the case, hidden for anyone
-// else (never greyed); it takes them off, then the case is read again; a refusal says the server's words.
+// Each row on a case's access list has Remove (hr:remove_from_access) for a caseworker who may write the case, hidden for
+// anyone else (never greyed); it takes them off, then case is read again; a refusal says the server's words.
 
 const MIN = 60_000;
 const NOW = Date.parse('2026-10-18T12:00:00Z');
@@ -47,7 +47,7 @@ function mount(reads: CaseRead[], act: CaseFileProps['act'], can: CaseFileProps[
 
 const removes = () => screen.queryAllByTestId('case-access-remove');
 
-it('a caseworker who may write takes someone off: the act, then the case read again', async () => {
+it('a caseworker who may write takes someone off: the act, then case read again', async () => {
     const act = vi.fn(async () => ({}));
     const load = mount([full([acc(10), acc(30)]), full([acc(10)])], act);
     await screen.findByTestId('case-access');
@@ -79,10 +79,10 @@ it("no Remove on a break-glass opener's row", async () => {
 });
 
 it("a refusal says the server's words", async () => {
-    const act = vi.fn(async () => { throw new Error('They opened this case by break glass. That stays on the case.'); });
+    const act = vi.fn(async () => { throw new Error('They opened this case by break glass. That stays on case.'); });
     mount([full([acc(10), acc(30)])], act as CaseFileProps['act']);
     await screen.findByTestId('case-access');
     fireEvent.click(screen.getByTestId('case-manage-access'));
     fireEvent.click(removes()[1]);
-    expect(await screen.findByText('They opened this case by break glass. That stays on the case.')).toBeInTheDocument();
+    expect(await screen.findByText('They opened this case by break glass. That stays on case.')).toBeInTheDocument();
 });

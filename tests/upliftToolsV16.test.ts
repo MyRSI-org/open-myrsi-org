@@ -7,7 +7,7 @@ import { formatUpliftReport, upliftExitCode } from '../lib/db/uplift/report';
 import { makeRowStore, makeFakeNotify, orgRow, type Call, type Row } from './fixtures/upliftRowStore';
 
 // =============================================================================
-// tools.v16, External Tools' audience from tier words to one value
+// tools.v16, External links' audience from tier words to one value
 // =============================================================================
 // Each link is mapped once through the tier map, by the real runner over the real guarded handle. A second run writes nothing. It
 // sends no notice and owes no work. A word it cannot read is left (it reads as editors only) and reported by id. Another org's

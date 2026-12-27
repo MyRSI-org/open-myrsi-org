@@ -8,8 +8,8 @@ import { misplacedSidebarPaths } from './helpers/sidebarPaths';
 //   - the admin console has no EAM page: the second composer (uppercase, 256 characters, an arming
 //     countdown, no ping, its "Active EAM" panel stuck on the last message forever) is gone. An
 //     EAM is sent from Issue EAM (the header, the console's Home) and read in OPERATE ›
-//     Broadcasts. Notices are written on Broadcasts, and the links page is Connections' (Links
-//     members use).
+//     Broadcasts. Notices are written on Broadcasts, and the links page is Connections' (External
+//     links).
 //   - The field manual no longer describes the old EAM: the master volume does not govern it, it
 //     has no acknowledgement countdown, and there is no Initiate → confirm → Arm → Transmit.
 // The real AdminPanelView and HowItWorksNotes, rendered for a viewer who holds everything.
@@ -55,7 +55,7 @@ const HowItWorksNotes = (await import('./helpers/howItWorksAll')).default;
 afterEach(cleanup);
 
 describe('the admin console — no Broadcast area, no EAM page', () => {
-    it('a sender who writes notices and links sees Connections (Links members use), and no Broadcast, Notices or EAM — on the rail or its phone sheet', () => {
+    it('a sender who writes notices and links sees Connections (External links), and no Broadcast, Notices or EAM — on the rail or its phone sheet', () => {
         render(<AdminPanelView />);
         const rail = screen.getByRole('navigation', { name: 'Admin console' });
         // vacuity: the areas this viewer holds rendered.
@@ -86,11 +86,11 @@ describe('the field manual', () => {
         // Discord only where a channel is set: never promised unconditionally.
         expect(text).toContain('When a Discord emergency channel is set, it posts there too.');
         expect(text).not.toMatch(/It also posts to the Discord emergency channel\./);
-        expect(text).toMatch(/Org › Broadcasts shows the last one and how far it got, opens a live one by itself, and keeps each one for 90 days, with who didn't get it\./);
+        expect(text).toMatch(/Org › Broadcasts shows the last one with its delivery, opens a live one on its own page, and keeps each one for 90 days\./);
         // Every sidebar direction in the manual names the group the manifest puts that row in.
         expect(misplacedSidebarPaths(text)).toEqual([]);
         // The console places it names are the registry's own words (placeOf), never a retired area.
-        expect(text).toContain('Admin console › Connections › Links members use');
+        expect(text).toContain('Admin console › Connections › External links');
         expect(text).not.toMatch(/Broadcast › Resource links/);
     });
 });

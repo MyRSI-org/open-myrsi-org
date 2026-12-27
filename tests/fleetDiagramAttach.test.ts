@@ -88,7 +88,7 @@ describe('who may attach: the operation’s staff, not its readers', () => {
     it('without fleet:manage nothing is attached, whoever runs the operation', async () => {
         const id = await blank();
         const opsOnly = { ...A.peer, permissions: ['fleet:view', 'operations:view', 'operations:manage'] };
-        expect(await refusalOf(attach(opsOnly, id, OP))).toMatchObject({ kind: 'security', words: 'Only fleet staff can draw diagrams.' });
+        expect(await refusalOf(attach(opsOnly, id, OP))).toMatchObject({ kind: 'security', words: 'Only fleet staff can edit diagrams.' });
         expect(dRow(id).operation_id).toBeNull();
     });
 

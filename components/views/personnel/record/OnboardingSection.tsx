@@ -16,8 +16,8 @@ import RecordSection from './RecordSection';
  * writes their word for the review here, sent to the sponsor only. The member reads it and never ticks their own. A read
  * that failed says so with Try again.
  */
-export const ONBOARDING_AUDIENCE_SELF = 'You, your sponsor and People Ops';
-export const ONBOARDING_AUDIENCE_OTHER = 'The member, their sponsor and People Ops';
+export const ONBOARDING_AUDIENCE_SELF = 'Visible to you, your sponsor and People Ops';
+export const ONBOARDING_AUDIENCE_OTHER = 'Visible to the member, their sponsor and People Ops';
 
 interface OnboardingSectionProps {
     read: RecordRead<RecordOnboarding>;
@@ -47,7 +47,7 @@ export default function OnboardingSection({ read, isSelf, prefs, onRetry, enterI
             setAnswered((a) => ({ ...a, [itemId]: on }));
             onRetry();
         } catch (err) {
-            addToast(wordsOf(err, 'That item was not changed. Try again.'), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Item not changed. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(null);
         }
@@ -58,27 +58,27 @@ export default function OnboardingSection({ read, isSelf, prefs, onRetry, enterI
             <div className="flex flex-col gap-3" data-testid="record-onboarding">
                 <p className="text-[12.5px] text-ink-2" data-onboarding-state={o.started ? 'started' : 'accepted'}>
                     {!o.started
-                        ? (isSelf ? 'Your onboarding has not started yet. People Ops starts it.' : 'Their onboarding has not started yet.')
+                        ? (isSelf ? 'Not started. People Ops starts onboarding.' : 'Not started')
                         : o.endsAt
                             ? `Probation ends ${formatUserDate(o.endsAt, prefs)}.`
-                            : (isSelf ? 'Your probation is running.' : 'Their probation is running.')}
+                            : 'On probation'}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
                     {!isSelf ? (
-                        <span>You are their sponsor. Tick what they have done.</span>
+                        <span>You are their sponsor. Tick completed items.</span>
                     ) : o.sponsorUserId !== null ? (
-                        <>Your sponsor <MemberChip userId={o.sponsorUserId} density="inline" shift={null} /></>
+                        <>Sponsor <MemberChip userId={o.sponsorUserId} density="inline" shift={null} /></>
                     ) : (
-                        <span className="text-mute">No sponsor assigned yet.</span>
+                        <span className="text-mute">No sponsor assigned</span>
                     )}
                 </div>
                 <div className="min-w-0">
                     {/* Dim on purpose: a sub-head inside the card, under the card's accent header (the card-header rule). */}
                     <MonoLabel as="h4" size="xs" tone="dim" className="mb-1.5">
-                        {o.checklist.length > 0 ? `Checklist, set by the org · ${done} of ${o.checklist.length}` : 'Checklist, set by the org'}
+                        {o.checklist.length > 0 ? `Checklist · ${done} of ${o.checklist.length}` : 'Checklist'}
                     </MonoLabel>
                     {o.checklist.length === 0 ? (
-                        <p className="text-[12.5px] text-mute">The org has no checklist.</p>
+                        <p className="text-[12.5px] text-mute">No checklist</p>
                     ) : (
                         <OnboardingChecklist items={o.checklist} ticked={ticked} mayTick={o.mayTick} busyItemId={busy} onTick={(id, on) => { void tick(id, on); }} />
                     )}

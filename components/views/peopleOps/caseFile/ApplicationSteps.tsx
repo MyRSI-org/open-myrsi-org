@@ -165,11 +165,11 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
 
     return (
         <section aria-labelledby="case-procedure-title" className="flex min-w-0 flex-col gap-3" data-testid="case-procedure">
-            <MonoLabel as="h2" id="case-procedure-title" size="md" tone="mute" weight="semibold" tracking="narrow">The pipeline</MonoLabel>
-            {p.pipelineFailed && <ReadFailed what="the pipeline" onRetry={p.onRetryPipeline} />}
-            {p.cardMissing && <ReadFailed what="the application's stage" words="Couldn't place this application on the pipeline, so its stage isn't shown." onRetry={p.onRetryPipeline} />}
+            <MonoLabel as="h2" id="case-procedure-title" size="md" tone="mute" weight="semibold" tracking="narrow">Pipeline</MonoLabel>
+            {p.pipelineFailed && <ReadFailed what="pipeline" onRetry={p.onRetryPipeline} />}
+            {p.cardMissing && <ReadFailed what="application stage" words="Couldn't load the application stage" onRetry={p.onRetryPipeline} />}
             {p.pipelinePending && (
-                <div role="status" aria-label="Reading the pipeline" aria-busy="true" data-testid="case-pipeline-reading" className="py-2">
+                <div role="status" aria-label="Loading pipeline" aria-busy="true" data-testid="case-pipeline-reading" className="py-2">
                     <SkeletonRows rows={4} bar="h-16" delay={SKELETON_DELAY_MS} />
                 </div>
             )}
@@ -186,7 +186,7 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                 </nav>
             )}
             {!p.pipelinePending && (
-                <ol className="flex flex-col" aria-label="The pipeline">
+                <ol className="flex flex-col" aria-label="Pipeline">
                     {stages.map((s, i) => {
                         const st = states[i];
                         const isNow = st === 'now';
@@ -198,7 +198,7 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                         const closedHere = p.decided && st === 'done' && i === endedAt && i !== last ? { outcome: f.outcome, at: f.decidedAt } : null;
                         const summary = st === 'done'
                             ? (closedHere ? doneSummary({ stages, index: i, left: null, closedHere }) : (p.summaryOf?.(s, i) ?? doneSummary({ stages, index: i, left: filed.left.get(i) ?? null, closedHere: null })))
-                            : st === 'skipped' ? 'Not needed for a member moving' : null;
+                            : st === 'skipped' ? 'Not needed for a current member' : null;
                         const content = isNow ? p.stageContent?.(s, i, i === last && usable) : null;
                         const past = st === 'done' ? (p.pastContent?.(s, i) ?? null) : null;
                         // A passed stage opens when it has something to show: what it held, or its notes.
@@ -227,7 +227,7 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                                         </h3>
                                         <MonoLabel size="md" weight="semibold" tracking="narrow" tone={isNow ? 'accent' : st === 'outcome' ? 'ok' : st === 'done' ? 'ok' : 'mute'}
                                             className={cx('rounded-md border px-1.5 py-0.5', isNow ? 'border-accent-line' : st === 'outcome' || st === 'done' ? 'border-ok/40' : 'border-line')} data-testid={`case-step-tag-${i}`}>
-                                            {usable || !isNow ? stageTag(st, p.held, f.outcome) : (p.held ? 'Held here' : 'Now')}
+                                            {usable || !isNow ? stageTag(st, p.held, f.outcome) : (p.held ? 'On hold' : 'Now')}
                                         </MonoLabel>
                                         {isNow && since && <span className="text-[12px] text-mute" data-testid="case-step-since">{`${held ? 'Held since' : 'Since'} ${shortDate(since)}`}</span>}
                                         {isNow && due && <span className="text-[12px] text-mute" data-testid="case-step-due">{due}</span>}
@@ -240,7 +240,7 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                                         )}
                                         {passed && notes.length === 0 && !p.complete && <span className={cx('text-[12px] text-mute', !opens && 'ml-auto')}>{notesWords(0, false)}</span>}
                                     </header>
-                                    {ahead && <p className="text-[12.5px] text-mute" data-testid={`case-step-ahead-${i}`}>{st === 'not_reached' ? 'It closed before this stage.' : stageAhead(s, i === last)}</p>}
+                                    {ahead && <p className="text-[12.5px] text-mute" data-testid={`case-step-ahead-${i}`}>{st === 'not_reached' ? 'Closed before this stage.' : stageAhead(s, i === last)}</p>}
 
                                     {open && (
                                         <div id={`case-step-body-${i}`} className="flex min-w-0 flex-col gap-3">
@@ -250,7 +250,7 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                                             {content}
                                             {acts.length > 0 && (
                                                 <div className="flex flex-col gap-2" role="group" aria-labelledby={`case-step-acts-title-${i}`}>
-                                                    <MonoLabel as="h4" id={`case-step-acts-title-${i}`} size="sm" tone="dim" weight="semibold">What you can do</MonoLabel>
+                                                    <MonoLabel as="h4" id={`case-step-acts-title-${i}`} size="sm" tone="dim" weight="semibold">Actions</MonoLabel>
                                                     <div className="grid gap-2 sm:grid-cols-2" data-testid={`case-step-acts-${i}`}>
                                                         {acts.map((d) => <ActCard key={d.key} d={d} onRun={p.onDecision} />)}
                                                     </div>
@@ -261,17 +261,17 @@ export default function ApplicationSteps(p: ApplicationStepsProps) {
                                                     <MonoLabel as="h4" size="sm" tone="dim" weight="semibold">{`Notes at this step · ${notesWords(notes.length, p.complete).replace(/ notes?$/, '')}`}</MonoLabel>
                                                     {isNow && p.acting && (
                                                         <div className="flex flex-col gap-1">
-                                                            <span className="text-[12px] text-mute">Staff only, never shown to the applicant.</span>
+                                                            <span className="text-[12px] text-mute">Staff only</span>
                                                             <Composer members={p.members} post={p.post} internalOnly draft={draft} onDraft={setDraft} />
                                                         </div>
                                                     )}
-                                                    <StageNotes i={i} notes={notes} label={isNow ? 'Case log' : `On the log at ${s.name}`} p={p} />
-                                                    {isNow && notes.length === 0 && <p className="text-[12.5px] text-mute">{p.complete ? 'Nothing on the log at this step yet.' : 'Nothing at this step on the page read so far.'}</p>}
+                                                    <StageNotes i={i} notes={notes} label={isNow ? 'Case log' : `Log: ${s.name}`} p={p} />
+                                                    {isNow && notes.length === 0 && <p className="text-[12.5px] text-mute">{p.complete ? 'No entries at this stage' : 'No entries at this stage on the loaded page'}</p>}
                                                 </div>
                                             )}
                                             {isNow && p.olderControl}
                                             {past !== null && <div className="flex min-w-0 flex-col gap-3" data-testid={`case-step-past-${i}`}>{past}</div>}
-                                            {passed && <StageNotes i={i} notes={notes} label={`On the log at ${s.name}`} p={p} />}
+                                            {passed && <StageNotes i={i} notes={notes} label={`Log: ${s.name}`} p={p} />}
                                         </div>
                                     )}
                                 </article>
@@ -299,7 +299,7 @@ export function Ends({ acts, onRun, form, extra, icon }: { acts: readonly Decisi
     const shown = acts.length > 0 || filled || !!form;
     return (
         <div className={shown ? 'flex flex-col gap-2' : 'hidden'} data-testid={shown ? 'case-ends' : undefined} role={shown ? 'group' : undefined} aria-labelledby={shown ? 'case-ends-title' : undefined}>
-            {shown && <MonoLabel as="h3" id="case-ends-title" size="md" tone="mute" weight="semibold" tracking="narrow">Other ways it ends</MonoLabel>}
+            {shown && <MonoLabel as="h3" id="case-ends-title" size="md" tone="mute" weight="semibold" tracking="narrow">Other outcomes</MonoLabel>}
             <div className="grid gap-2 sm:grid-cols-3">
                 {acts.map((d) => <ActCard key={d.key} d={d} onRun={onRun} icon={icon} small />)}
                 <div ref={slotRef} className="contents">{extra}</div>

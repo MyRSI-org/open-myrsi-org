@@ -99,7 +99,7 @@ beforeEach(() => {
     h.rpcAction.mockImplementation(async (action: string) => (action === 'warehouse:get_overview' ? { openRequestCount: 0 } : []));
 });
 
-const FIRST_RUN = 'Nothing in the armoury yet.';
+const FIRST_RUN = 'No armoury stock';
 const loaded = async () => { await waitFor(() => expect(screen.queryByText(FIRST_RUN) ?? screen.queryByTestId('armoury-head')).not.toBeNull()); };
 const line = (id: number, locationId: number | null) => ({
     id, organizationId: 'org-1', catalogId: null, customName: 'Medkit', locationId, location: locationId ? { id: locationId, name: 'Main Hangar', type: 'hangar' } : undefined,
@@ -113,7 +113,7 @@ describe('Quartermaster — first run keys on "never had a place"', () => {
         render(<QuartermasterView />);
         await loaded();
         expect(screen.getByText(FIRST_RUN)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: /Add your first place/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Add place/ }));
         expect(screen.getByTestId('stub-PlaceFormModal')).toBeInTheDocument();
     });
 
@@ -146,7 +146,7 @@ describe('Quartermaster — first run keys on "never had a place"', () => {
         h.qm = qmState();
         render(<QuartermasterView />);
         await loaded();
-        expect(screen.getByRole('button', { name: /Add your first place/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Add place/ })).toBeInTheDocument();
     });
 
     it('the first-place button is on org:places:manage, hidden without it', async () => {
@@ -155,7 +155,7 @@ describe('Quartermaster — first run keys on "never had a place"', () => {
         render(<QuartermasterView />);
         await loaded();
         expect(screen.getByText(FIRST_RUN)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Add your first place/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Add place/ })).not.toBeInTheDocument();
     });
 });
 
@@ -172,7 +172,7 @@ describe('Quartermaster — places wiring', () => {
         h.qm = qmState();
         render(<QuartermasterView />);
         await loaded();
-        fireEvent.click(screen.getByRole('button', { name: /Add your first place/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Add place/ }));
         (h.qm.refreshPlaces as ReturnType<typeof vi.fn>).mockClear();
         act(() => { (h.props.PlaceFormModal as { onSaved: () => void }).onSaved(); });
         expect(h.qm.refreshPlaces).toHaveBeenCalledWith({ includeArchived: true, withUsage: false });

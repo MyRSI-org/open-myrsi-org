@@ -92,7 +92,7 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
             onClose();
         } catch (err) {
             console.error("Failed to save unit:", err);
-            setRefusal(refusalWords(err, 'Could not save the unit. Try again.'));
+            setRefusal(refusalWords(err, 'Unit not saved. Try again.'));
             setIsLoading(false);
         }
     }, [name, parentUnitId, leaderId, logoUrl, motto, description, sortOrder, hasRadioChannel, linkedChannelId, isRestricted, isEditing, unit, addUnit, updateUnit, onClose, addToast]);
@@ -142,7 +142,7 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
                 {canManageStructure && (
                     <Field label="Unit leader">
                         <Select value={leaderId} onChange={(e) => setLeaderId(e.target.value)} disabled={isLoading}>
-                            <option value="">No assigned leader</option>
+                            <option value="">No leader</option>
                             {members.map(m => <option key={m.id} value={m.id}>{m.name} ({m.rank?.name || 'Unranked'})</option>)}
                         </Select>
                     </Field>
@@ -176,18 +176,13 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
                                 disabled={isLoading}
                             />
                             <span>
-                                <span className="block text-[13px] text-ink-2">Create a radio frequency for this unit</span>
-                                <span className="mt-1 block text-[12px] text-mute">
-                                    {hasRadioChannel
-                                        ? 'A tactical radio channel will be available for this unit.'
-                                        : 'This unit will be structural only. No radio frequency will be generated.'}
-                                </span>
+                                <span className="block text-[13px] text-ink-2">Radio frequency</span>
                             </span>
                         </label>
                         {hasRadioChannel && radioChannels.length > 0 && (
-                            <Field label="Link an existing channel" hint="Optional. Links an existing channel instead of making a new one." className="mt-4">
+                            <Field label="Existing channel" hint="Optional" className="mt-4">
                                 <Select value={linkedChannelId} onChange={(e) => setLinkedChannelId(e.target.value)} disabled={isLoading}>
-                                    <option value="">Make a new frequency</option>
+                                    <option value="">New frequency</option>
                                     {radioChannels.map(ch => <option key={ch.id} value={ch.id}>{ch.name} ({ch.id})</option>)}
                                 </Select>
                             </Field>
@@ -207,10 +202,10 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
                             <span>
                                 <span className="block text-[13px] text-ink-2">
                                     <i className="fa-solid fa-lock mr-1.5 text-[11px] text-warn" aria-hidden="true" />
-                                    Restrict this unit to members only
+                                    Members only
                                 </span>
                                 <span className="mt-1 block text-[12px] leading-relaxed text-mute">
-                                    Only its members, its lead and anyone who can see every unit can read its posts. Who is in it stays listed.
+                                    Posts are visible to its members, its lead and anyone who can see all units. Its member list stays visible.
                                 </span>
                             </span>
                         </label>

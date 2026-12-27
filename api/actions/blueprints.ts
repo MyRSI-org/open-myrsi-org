@@ -371,7 +371,7 @@ export const blueprintActions = {
             resolvedBy: { by: 'user', userId }, scope: 'group',
         }).catch((err) => log.warn('claim resolve failed', { organizationId, requestId: request.id, err }));
         await notifyParties(organizationId, request, userId, 'about_me', 'Crafting request claimed',
-            `Someone has claimed your request for "${request.itemName}".`);
+            `Your request for "${request.itemName}" was claimed.`);
         return request;
     },
 
@@ -387,7 +387,7 @@ export const blueprintActions = {
         // reinstated here purely as a notification target — this is how a
         // blueprint:manage release reaches the member whose claim was taken.
         await notifyParties(organizationId, { ...request, crafterId: releasedCrafterId }, userId, 'about_me', 'Crafting request released',
-            `The request for "${request.itemName}" is back on the open board.`);
+            `The request for "${request.itemName}" is open again.`);
         return request;
     },
 
@@ -401,7 +401,7 @@ export const blueprintActions = {
     'blueprint:mark_delivered': async ({ requestId, organizationId, userId }: RequestIdPayload) => {
         const request = await db.markBlueprintRequestDelivered(requestId, userId, organizationId);
         await notifyParties(organizationId, request, userId, 'work', 'Craft delivered',
-            `"${request.itemName}" has been marked delivered. Confirm when you have it.`);
+            `"${request.itemName}" has been marked delivered. Confirm receipt.`);
         return request;
     },
 

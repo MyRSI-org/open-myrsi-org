@@ -51,7 +51,7 @@ describe('what production starts with', () => {
         for (const leaked of [FAKE_SECRET, FAKE_SERVICE_ROLE_JWT]) {
             const e = env({ SUPABASE_ANON_KEY: leaked });
             expect(bootSecretsProblems(e)).toEqual([]);
-            expect(leakedKeyWords(e)).toMatch(/sent it to every visitor[^]*restart and check that the site works\. Then, if the old key starts with sb_secret_, delete it\.[^]*turn off the legacy keys[^]*Take SUPABASE_ANON_KEY out last/);
+            expect(leakedKeyWords(e)).toMatch(/sent it to every visitor[^]*restart and check that the site works\. If the old key starts with sb_secret_, delete it\.[^]*turn off the legacy keys[^]*Remove SUPABASE_ANON_KEY last/);
             expect(leakedKeyWords(e)).not.toContain(leaked);
         }
         for (const fine of ['', 'your-anon-key', FAKE_ANON_JWT, FAKE_PUBLISHABLE]) expect(leakedKeyWords(env({ SUPABASE_ANON_KEY: fine })), fine).toBeNull();

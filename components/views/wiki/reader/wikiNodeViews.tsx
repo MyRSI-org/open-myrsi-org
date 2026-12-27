@@ -62,12 +62,12 @@ export function ReaderTableView({ node }: NodeViewProps) {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Filter rows"
-                    aria-label="Filter this table"
+                    aria-label="Filter table"
                     className={`min-h-9 max-md:min-h-11 w-48 rounded-md border border-line bg-well px-2.5 text-[12.5px] text-ink placeholder:text-mute ${FOCUS}`}
                 />
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-copy" aria-hidden="true" />} onClick={copy}>Copy</ActionButton>
                 {hidden.length > 0 && <span className="text-[11.5px] text-mute">{bodyRows - hidden.length} of {bodyRows} rows</span>}
-                {copied && <span role="status" className="text-[11.5px] text-mute">{copied === 'yes' ? 'Copied' : "Couldn't copy"}</span>}
+                {copied && <span role="status" className="text-[11.5px] text-mute">{copied === 'yes' ? 'Copied' : "Not copied"}</span>}
             </div>
             {css && <style>{css}</style>}
             <NodeViewContent<'table'> as="table" data-wk-table={tableId} />

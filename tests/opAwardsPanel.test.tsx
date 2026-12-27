@@ -185,7 +185,7 @@ describe("9g's rail points at the panel", () => {
         first.unmount();
         render(<DebriefPhase operation={op()} />);
         expect(screen.getByTestId('debrief-phase').getAttribute('data-view')).toBe('debrief');
-        expect(await screen.findByTestId('nominated-none')).toHaveTextContent('Nobody was nominated.');
+        expect(await screen.findByTestId('nominated-none')).toHaveTextContent('No nominations');
     });
 });
 
@@ -194,7 +194,7 @@ describe('who is offered', () => {
         await openPanel();
         expect(recipients()).not.toContain(-41);
         expect(screen.queryByText(/Sparrow/)).toBeNull();
-        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All who flew (3)');
+        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All attendees (3)');
         fireEvent.click(screen.getByTestId('awards-preset-all'));
         name('Held the Screen');
         issue();
@@ -234,7 +234,7 @@ describe('who is offered', () => {
 
     it('a seat log that cannot vouch offers the roster and says so, never "who flew"', async () => {
         await openPanel(op({ debrief: { ...op().debrief!, logged: false, vouched: false, whoFlew: [] } } as Partial<HydratedOperation>));
-        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('Everyone on the roster (3)');
+        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('Full roster (3)');
     });
 
     it('the one pressing is off every list and every count, nominated or not (a reading he can veto)', async () => {
@@ -243,7 +243,7 @@ describe('who is offered', () => {
         await openPanel();
         expect(recipients()).not.toContain(1);
         expect(screen.getByTestId('awards-preset-nominated')).toHaveTextContent('Nominated (2)');
-        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All who flew (3)');
+        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All attendees (3)');
         expect(running()).toContain('2 selected');
         fireEvent.click(screen.getByTestId('awards-preset-element'));
         expect(screen.getByTestId('awards-element-Escort')).toHaveTextContent('Escort (1)');
@@ -264,7 +264,7 @@ describe('a Client is never offered, by the role id', () => {
 
     it('a member on the system Client role who flew is off the list and out of All who flew', async () => {
         await openPanel(op({ participants: [P(1, 'Rhea Voss'), P(2, 'Kael Drexler'), P(3, 'Mira Sovik'), asClient(4, 'Jax Ornell')] }));
-        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All who flew (2)');
+        expect(screen.getByTestId('awards-preset-all')).toHaveTextContent('All attendees (2)');
         fireEvent.click(screen.getByTestId('awards-preset-all'));
         expect(recipients()).toEqual(expect.not.arrayContaining([4]));
         expect(screen.queryByText('Jax Ornell')).toBeNull();
@@ -349,7 +349,7 @@ describe('the list', () => {
         expect(more).toHaveTextContent('+ 10 more');
         fireEvent.click(more);
         expect(recipients()).toHaveLength(16);
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'Member 105' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search members' }), { target: { value: 'Member 105' } });
         expect(recipients()).toEqual([105]);
     });
 
@@ -374,7 +374,7 @@ describe('the list', () => {
         fireEvent.click(mark);
         expect(running()).toContain('2 selected');
         h.confirm.mockResolvedValueOnce(false);
-        fireEvent.click(screen.getByRole('button', { name: 'Drop the nomination of Kael Drexler' }));
+        fireEvent.click(screen.getByRole('button', { name: "Remove Kael Drexler's nomination" }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalled());
         expect(running()).toContain('2 selected');
     });
@@ -435,14 +435,14 @@ describe('the running line', () => {
         expect(running()).toContain('1 selected');
         expect(running()).toContain('+8 member rep each · 8 total');
         expect(screen.queryByRole('checkbox', { name: 'Award Kael Drexler' })).toBeNull();
-        expect(screen.getByText('Holds this award')).toBeInTheDocument();
+        expect(screen.getByText('Already held')).toBeInTheDocument();
         expect(screen.getByTestId('awards-where-total')).toHaveTextContent('+16');
     });
 
     it('a value that is not a whole number says so, draws no zero and is refused in the server\'s words', async () => {
         await openPanel();
         fireEvent.change(screen.getByTestId('reputation-input'), { target: { value: '-3' } });
-        expect(running()).toContain('Member rep needs a number');
+        expect(running()).toContain('Enter a member rep value');
         expect(running()).not.toContain('0 total');
         name('Held the Screen');
         issue();
@@ -531,11 +531,11 @@ describe('the press', () => {
     });
 
     it("the server's refusal is shown in its words and the form keeps what was typed", async () => {
-        h.issueFail = 'An award of that name already exists with another value or ribbon. Reuse it, or name this one differently. (ref: 1a2b)';
+        h.issueFail = 'An award with that name exists with a different value or ribbon. Use it, or choose another name. (ref: 1a2b)';
         await openPanel();
         name('Held the Screen');
         issue();
-        expect(await screen.findByRole('alert')).toHaveTextContent('An award of that name already exists with another value or ribbon. Reuse it, or name this one differently.');
+        expect(await screen.findByRole('alert')).toHaveTextContent('An award with that name exists with a different value or ribbon. Use it, or choose another name.');
         expect(screen.getByRole('alert')).not.toHaveTextContent('ref:');
         expect((screen.getByTestId('award-name') as HTMLInputElement).value).toBe('Held the Screen');
     });
@@ -543,10 +543,10 @@ describe('the press', () => {
     it('Drop asks first, then drops that nomination by id; declining keeps it', async () => {
         await openPanel();
         h.confirm.mockResolvedValueOnce(false);
-        fireEvent.click(screen.getByRole('button', { name: 'Drop the nomination of Kael Drexler' }));
+        fireEvent.click(screen.getByRole('button', { name: "Remove Kael Drexler's nomination" }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
         expect(ACTIONS('operation:drop_nomination')).toEqual([]);
-        fireEvent.click(screen.getByRole('button', { name: 'Drop the nomination of Kael Drexler' }));
+        fireEvent.click(screen.getByRole('button', { name: "Remove Kael Drexler's nomination" }));
         await waitFor(() => expect(ACTIONS('operation:drop_nomination')).toHaveLength(1));
         expect(ACTIONS('operation:drop_nomination')[0][1]).toEqual({ operationId: OP_ID, nominationId: 'n-2' });
     });
@@ -575,8 +575,8 @@ describe('honest states', () => {
         expect(screen.queryByTestId('awards-issue')).toBeNull();
         expect(screen.queryByTestId('award-drop')).toBeNull();
         expect(screen.getByTestId('ledger-subline')).not.toHaveTextContent('pending');
-        fireEvent.click(screen.getByRole('button', { name: 'Back to the debrief' }));
-        expect(await screen.findByTestId('issue-awards-pay')).toHaveTextContent('See the awards');
+        fireEvent.click(screen.getByRole('button', { name: 'Back to debrief' }));
+        expect(await screen.findByTestId('issue-awards-pay')).toHaveTextContent('View awards');
         expect(screen.queryByTestId('nominated-row')).toBeNull();
     });
 
@@ -592,14 +592,14 @@ describe('card headers', () => {
     it("every card's header in the panel and the rail is the accent", async () => {
         h.awards = read({ awards: [{ id: 1, memberId: 2, commendationId: 11, name: 'Lifesaver', ribbon: 'ok', citation: 'x', awardedAt: iso(NOW), awardedBy: 1, reputationValue: 8 }] });
         await openPanel();
-        for (const title of ['Awards & reputation', 'Issue to', 'Issued from this operation', 'Where reputation goes']) {
+        for (const title of ['Awards & reputation', 'Issue to', 'Issued awards', 'Reputation']) {
             const head = screen.getByRole('heading', { name: title });
             expect(head.className).toMatch(/\btext-accent\b/);
             expect(head.className).not.toMatch(/\btext-(ink|ink-2|mute|dim|faint)\b/);
         }
         cleanup();
         render(<DebriefPhase operation={op()} />);
-        const head = await screen.findByRole('heading', { name: 'Nominated during the op' });
+        const head = await screen.findByRole('heading', { name: 'Nominations' });
         expect(head.className).toMatch(/\btext-accent\b/);
     });
 });

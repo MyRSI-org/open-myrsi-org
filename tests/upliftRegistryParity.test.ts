@@ -114,7 +114,7 @@ describe('the real registry', () => {
         expect(releaseNoticeTagReach('console')).toEqual({ kind: 'always' });
     });
 
-    it('console.branding_one_home is the last step, for BRANDING_ONE_HOME_RELEASE (16.0 while it ships as a 16.0.x patch), under the console tag, owing nothing (the tripwire stays untouched), and it writes (the move, through apply)', () => {
+    it('console.branding_one_home is for BRANDING_ONE_HOME_RELEASE (16.0 while it ships as a 16.0.x patch), under the console tag, owing nothing (the tripwire stays untouched), and it writes (the move, through apply)', () => {
         expect(UPLIFT_STEPS.at(-1)).toMatchObject({ id: 'console.branding_one_home', release: BRANDING_ONE_HOME_RELEASE, module: 'console', rule: 'D-768', owedSources: [] });
         expect(BRANDING_ONE_HOME_RELEASE).toBe('16.0');
         expect(typeof UPLIFT_STEPS.at(-1)?.apply).toBe('function');
@@ -166,7 +166,7 @@ describe('the real registry', () => {
         const [first] = orgs[0];
         const store = makeRowStore({
             organizations: orgs.map(([id, slug]) => orgRow(id, slug)),
-            settings: orgs.filter(([, , v]) => v !== null).map(([id, , v]) => brandingRow(id, { ...(v ?? {}) })),
+            settings: [...orgs.filter(([, , v]) => v !== null).map(([id, , v]) => brandingRow(id, { ...(v ?? {}) })), { organization_id: first, key: 'publicPageConfig', value: { listed: true } }],
             release_notices: [],
             users: [{ id: 1, organization_id: first, role_id: 3, deleted_at: null }],
             roles: systemRoleRows(first, 1),
@@ -174,8 +174,14 @@ describe('the real registry', () => {
             role_permissions: [{ role_id: 3, permission_id: 900 }],
             // The first org has a channel, so the comms census drafts its notice too.
             radio_channels: [{ id: 'dispatch', organization_id: first, name: 'Dispatch', color: '#38bdf8' }],
+            // 16.1: the first org is listed and takes approaches, so its signers are told of self-hosted orgs' requests.
+            org_directory_profiles: [{ organization_id: first, is_listed: true, accepts_diplomatic_messages: true, accepts_self_hosted: null }],
         });
-        const report = await runUplift({ mode: 'dry-run', client: store.client, notify: vi.fn(), now: () => new Date(0) });
+        // Every release line that owns a step, each run as its own build ran it.
+        const lines = [...new Set(UPLIFT_STEPS.map((s) => s.release))];
+        const ran = [];
+        for (const version of lines) ran.push(...(await runUplift({ mode: 'dry-run', client: store.client, notify: vi.fn(), now: () => new Date(0), version })).orgs);
+        const report = { orgs: ran };
         const audiences = new Set(report.orgs.flatMap((o) => o.steps.flatMap((s) => s.noticeAudiences)).filter((a): a is string => a !== null));
         expect(report.orgs.every((o) => o.steps.every((s) => s.status === 'ok'))).toBe(true);
         expect(audiences.size).toBeGreaterThan(0);

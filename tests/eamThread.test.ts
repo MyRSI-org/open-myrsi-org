@@ -74,7 +74,7 @@ const { cache } = await import('../lib/cache');
 const T0 = Date.parse('2026-10-02T20:14:00.000Z');
 const MIN = 60_000;
 const DAY = 86_400_000;
-const GONE = 'That message is no longer available.';
+const GONE = 'Message no longer available.';
 const holder = (perms: string[] = ['admin:broadcast:eam'], over: Record<string, unknown> = {}) =>
     ({ id: 1, roleId: 13, permissions: perms, organizationId: ORG, auth_user_id: 'u1', tokensValidFrom: null, role: 'Dispatcher', clearanceLevel: { level: 1 }, limitingMarkers: [], ...over });
 

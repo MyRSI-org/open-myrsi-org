@@ -71,7 +71,7 @@ interface SendPayload {
 }
 
 const SHOOTING_OPTIONS = [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }] as const;
-const DESCRIPTION_HINT = 'Whatever you write here is what the responders will see.';
+const DESCRIPTION_HINT = 'Visible to responders.';
 
 /**
  * The Banner wants a bold first line. Both of `homeNotice`'s sentences continue with "You can
@@ -144,12 +144,12 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
         // The native `required` marks pass whitespace; a blank field is told, never swallowed.
         // The description itself is sent exactly as written.
         if (location.trim() === '' || description.trim() === '') {
-            addToast('Say where you are and what happened', null, '', { variant: 'error', description: 'Both fields need words.' });
+            addToast('Location and description required', null, '', { variant: 'error', description: 'Fill in both fields.' });
             return;
         }
         setSending(true);
         try {
-            // "Is anyone shooting at you?" is the one question that changes who is sent: Yes is a
+            // "Under fire" is the one question that changes who is sent: Yes is a
             // High threat AND a High urgency at filing. Urgency is triage's to change from there.
             await onSend({
                 serviceType: service,
@@ -160,7 +160,7 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
             });
             onSent();
         } catch (err) {
-            addToast('The request was not sent', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+            addToast('Request not sent', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
         } finally {
             setSending(false);
         }
@@ -172,7 +172,7 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
 
     return (
         <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4" aria-label="Send a request" data-testid="send-form">
-            <ServicePicker services={services} value={service} onChange={pick} label="What do you need?" pickup={pickupLine(medianPickup)} />
+            <ServicePicker services={services} value={service} onChange={pick} label="Service" pickup={pickupLine(medianPickup)} />
 
             {service && (
                 // The canvas frames the card in the accent and leaves the body plain (border accentBorder,
@@ -189,7 +189,6 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
                             2
                         </span>
                         <MonoLabel as="h2" size="sm" tone="ink" className="flex-1 min-w-0 truncate" data-testid="picked-service">{service}</MonoLabel>
-                        <MonoLabel size="xs" tone="dim">Change above</MonoLabel>
                     </div>
                     <div className="p-5 flex flex-col gap-4">
                         {/* The cards cut every description at three lines; the one chosen is read here in full. */}
@@ -214,16 +213,16 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
 
                         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-[14px]">
                             {/* LocationInput adopts the Field's id, so the label names the input itself. */}
-                            <Field label="Where are you?">
+                            <Field label="Location">
                                 <LocationInput value={location} onChange={setLocation} disabled={sending} />
                             </Field>
                             {/* Not a Field: the Segmented is its own named group (the radiogroup carries the
                                 question), and a Field around it would name a second group with the same words
                                 — the question read twice. The eyebrow is the visible word alone. */}
                             <div className="flex flex-col gap-1.5">
-                                <MonoLabel as="span" size="md" tone="faint" className="block">Is anyone shooting at you?</MonoLabel>
+                                <MonoLabel as="span" size="md" tone="faint" className="block">Under fire?</MonoLabel>
                                 <Segmented
-                                    label="Is anyone shooting at you?"
+                                    label="Under fire?"
                                     options={SHOOTING_OPTIONS}
                                     value={shooting}
                                     onChange={(v) => setShooting(v === 'yes' ? 'yes' : 'no')}
@@ -232,7 +231,7 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
                             </div>
                         </div>
 
-                        <Field label="What happened?" hint={DESCRIPTION_HINT}>
+                        <Field label="Description" hint={DESCRIPTION_HINT}>
                             <TextArea value={description} onChange={(e) => setDescription(e.target.value)} required disabled={sending} />
                         </Field>
 
@@ -249,7 +248,7 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
                                 className="size-4 rounded-sm accent-accent"
                             />
                             <label htmlFor={tosId} className="text-[12.5px] text-mute">I agree to the Terms of Service</label>
-                            <ActionButton variant="link" onClick={() => setTosOpen(true)}>Read them</ActionButton>
+                            <ActionButton variant="link" onClick={() => setTosOpen(true)}>Read terms</ActionButton>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-4 border-t border-line-2 pt-4">
@@ -283,7 +282,7 @@ const SendForm: React.FC<SendFormProps> = ({ services, answering, dutyMode, duty
 
 /** What the org does, when the form is not on the page: the same cards, to read, with the published line under each. */
 const ServiceCards: React.FC<{ services: ReadonlyArray<ServiceTypeConfig>; pickup: string | null }> = ({ services, pickup }) => {
-    if (services.length === 0) return <p className="text-body text-mute" data-testid="service-picker-empty">This org has not listed a service yet.</p>;
+    if (services.length === 0) return <p className="text-body text-mute" data-testid="service-picker-empty">No services listed</p>;
     return (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Services" data-testid="service-cards">
             {services.map((s) => (
@@ -316,7 +315,7 @@ const LockedPanel: React.FC<{ orgName: string }> = ({ orgName }) => (
     </Panel>
 );
 
-/* ── YOUR PAST REQUESTS — under the form, in the main column ─────────────── */
+/* ── PAST REQUESTS — under the form, in the main column ─────────────── */
 
 /**
  * The canvas's meta line is two segments: when, then what the row knows about how it ended.
@@ -360,7 +359,7 @@ const PastRequestsCard: React.FC<{
     onOpen: (r: HydratedServiceRequest) => void;
     onAll: () => void;
 }> = ({ rows, total, now, prefs, iconFor, onOpen, onAll }) => (
-    <Panel as="section" padding="none" aria-label="Your past requests" data-testid="past-requests">
+    <Panel as="section" padding="none" aria-label="Past requests" data-testid="past-requests">
         <div className="px-[18px] py-[13px] border-b border-line-2">
             <CardHeading
                 icon="fa-clock-rotate-left"
@@ -370,11 +369,11 @@ const PastRequestsCard: React.FC<{
                     </button>
                 ) : null}
             >
-                YOUR PAST REQUESTS
+                PAST REQUESTS
             </CardHeading>
         </div>
         {rows.length === 0 ? (
-            <p className="px-[18px] py-4 text-[12.5px] text-mute">Nothing yet.</p>
+            <p className="px-[18px] py-4 text-[12.5px] text-mute">No past requests</p>
         ) : (
             <ul className="divide-y divide-line-2">
                 {rows.map((r) => {
@@ -438,10 +437,9 @@ const RateCard: React.FC<{ request: HydratedServiceRequest; now: number; onRate:
             </CardHeading>
             {/* "standing" here is the org's, by name. */}
             <p className="text-[12.5px] leading-[1.6] text-mute text-pretty">
-                {request.serviceType} at {request.location}, closed {timeAgo(request.closedAt ?? request.updatedAt, now)}. Ratings decide an org's standing in the public directory.
+                {request.serviceType} at {request.location}, closed {timeAgo(request.closedAt ?? request.updatedAt, now)}. Ratings count towards the org's standing in the public directory.
             </p>
             <ActionButton className="w-full" onClick={onRate} {...dialogIntent('rate')}>Leave a rating</ActionButton>
-            <p className="text-[12px] leading-[1.5] text-dim text-pretty">Asked once. Dismiss it and it will not come back for this job.</p>
         </div>
     </Panel>
 );
@@ -600,7 +598,7 @@ const ClientHomeView: React.FC<ClientHomeViewProps> = ({ openRateRequestModal })
     const handleSent = useCallback(() => setActiveView('requests'), [setActiveView]);
     const handleDismiss = useCallback((id: string) => {
         dismissRatingAsk(id).catch((err: unknown) => {
-            addToast('The ask was not dismissed', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+            addToast('Not dismissed', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
         });
     }, [dismissRatingAsk, addToast]);
 
@@ -657,10 +655,10 @@ const ClientHomeView: React.FC<ClientHomeViewProps> = ({ openRateRequestModal })
                                     {showForm && (
                                         <span className="flex-none size-[22px] rounded-md border border-accent-line bg-accent-soft flex items-center justify-center font-mono text-[9.5px] font-bold leading-none text-accent" aria-hidden="true">1</span>
                                     )}
-                                    {showForm ? 'Choose a service' : 'What we do'}
+                                    {showForm ? 'Select a service' : 'Services'}
                                 </h2>
                                 {/* The server refuses a second open request, so the form is not offered while one is out. */}
-                                {activeRequest && canSend && <p className="text-body text-mute">You can send the next request once this one closes.</p>}
+                                {activeRequest && canSend && <p className="text-body text-mute">One open request at a time.</p>}
                             </div>
                             {showForm && answering && (
                                 // The median is the hero's to say: the lede here is the ask alone. Nobody on shift (or a reading

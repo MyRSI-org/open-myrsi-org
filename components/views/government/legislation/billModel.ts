@@ -79,17 +79,17 @@ export const VOTE_WORDS: Readonly<Record<'for' | 'against' | 'abstain', string>>
 
 /** The viewer's own cast, said back: "You voted for.", "You voted against.", "You abstained." (a bill's or an open motion's). */
 export const MY_VOTE_WORDS: Readonly<Record<'for' | 'against' | 'abstain', string>> = Object.freeze({
-    for: 'You voted for.', against: 'You voted against.', abstain: 'You abstained.',
+    for: 'You voted for', against: 'You voted against', abstain: 'You abstained',
 });
 
 /**
- * What a repeal's reason reads as: the reason in quotes; "No reason was recorded." for a direct repeal that kept none;
+ * What a repeal's reason reads as: the reason in quotes; "No reason recorded" for a direct repeal that kept none;
  * nothing when the reason was not read, and nothing for an act a passed bill repealed (023 writes no reason there on
  * purpose: the bill IS the reason, and it is named beside it).
  */
 export function repealReasonWords(reason: string | null | undefined, byBill = false): { recorded: boolean; text: string } | null {
     if (reason === undefined) return null;
-    if (reason === null || reason.trim() === '') return byBill ? null : { recorded: false, text: 'No reason was recorded.' };
+    if (reason === null || reason.trim() === '') return byBill ? null : { recorded: false, text: 'No reason recorded' };
     return { recorded: true, text: `“${reason}”` };
 }
 
@@ -113,8 +113,8 @@ export const dayWords = (n: number): string => (n === 1 ? '1 day' : `${n} days`)
 /** A chain link's words: what it does to this act, said from this act's side. */
 export function chainWords(link: Pick<GovActLink, 'action' | 'status'>): string {
     const inForce = IN_FORCE.has(link.status) || link.status === 'Repealed';
-    if (link.action === 'repeals') return inForce ? 'Repealed by' : 'A bill to repeal it';
-    return inForce ? 'Amended by' : 'A bill to amend it';
+    if (link.action === 'repeals') return inForce ? 'Repealed by' : 'Repeal bill';
+    return inForce ? 'Amended by' : 'Amendment bill';
 }
 
 type Office = Pick<GovernmentPosition, 'id' | 'name' | 'canProposeLegislation' | 'canVoteLegislation' | 'canVetoLegislation'>;
@@ -183,7 +183,7 @@ export interface BillOutlook {
     lines: OutlookLine[];
 }
 
-const yetToVote = (n: number): string => (n === 1 ? 'The one seat yet to vote' : `The ${n} seats yet to vote`);
+const yetToVote = (n: number): string => (n === 1 ? '1 vote outstanding' : `${n} votes outstanding`);
 
 /**
  * The tally counts the votes of seats whose holders have since left (`formerSeats`), the chamber and its key do not, so the
@@ -225,23 +225,23 @@ export function billOutlook(division: GovDivision, status: string): BillOutlook 
     const lines: OutlookLine[] = [];
     if (status === 'Voting') {
         lines.push(passesNow
-            ? { key: 'now', tone: 'ok', title: 'Passes if concluded now', detail: 'More for than against passes it.' }
-            : { key: 'now', tone: 'risk', title: 'Fails if concluded now', detail: f === a ? 'A tie fails.' : 'More for than against passes it.' });
+            ? { key: 'now', tone: 'ok', title: 'Passes if concluded now', detail: 'Simple majority required.' }
+            : { key: 'now', tone: 'risk', title: 'Fails if concluded now', detail: f === a ? 'A tie fails.' : 'Simple majority required.' });
         const left = notVoted;
         if (left === 0) {
-            lines.push({ key: 'settled', tone: 'mute', title: 'Every held seat has voted.' });
+            lines.push({ key: 'settled', tone: 'mute', title: 'All seats have voted' });
         } else if (f > a + left || f + left <= a) {
-            lines.push({ key: 'settled', tone: passesNow ? 'ok' : 'risk', title: 'Settled', detail: `${yetToVote(left)} cannot change it.` });
+            lines.push({ key: 'settled', tone: passesNow ? 'ok' : 'risk', title: 'Settled', detail: `${yetToVote(left)}, not enough to change it.` });
         } else {
             const detail = passesNow
-                ? (left === f - a ? `${yetToVote(left)} could tie it, and a tie fails.` : `${yetToVote(left)} could turn it.`)
-                : `${yetToVote(left)} could pass it.`;
+                ? (left === f - a ? `${yetToVote(left)}, enough to tie. A tie fails.` : `${yetToVote(left)}, enough to change it.`)
+                : `${yetToVote(left)}, enough to pass it.`;
             lines.push({ key: 'settled', tone: 'warn', title: 'Not settled', detail });
             // The fewest votes on the leading side that settle it: passing, enough for that the rest against cannot catch up;
             // failing, enough against that the rest for cannot pass it.
             const k = passesNow ? Math.floor((a + left - f) / 2) + 1 : Math.max(1, Math.ceil((f + left - a) / 2));
             const side = passesNow ? 'for' : 'against';
-            lines.push({ key: 'needs', tone: 'mute', title: k === 1 ? `One more vote ${side} settles it.` : `${k} more votes ${side} settle it.` });
+            lines.push({ key: 'needs', tone: 'mute', title: k === 1 ? `1 more vote ${side} settles it` : `${k} more votes ${side} settle it` });
         }
     }
     return { seats: division.seats.length, voted, for: f, against: a, abstain: ab, notVoted, vacant, passesNow, lines };

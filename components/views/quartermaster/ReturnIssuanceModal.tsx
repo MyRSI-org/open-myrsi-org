@@ -49,7 +49,7 @@ export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: 
             addToast('Issuance closed', <i className="fa-solid fa-check" />, 'bg-ok/10 text-ok border-ok/50');
             onSubmitted();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not record the return. Try again.'));
+            setRefusal(refusalWords(err, 'Return not recorded. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -83,7 +83,7 @@ export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: 
                 <Field
                     label="Returned quantity"
                     hint={valid && qty < issuance.quantity
-                        ? `${issuance.quantity - qty} of ${issuance.quantity} not returned. Say why in the notes.`
+                        ? `${issuance.quantity - qty} of ${issuance.quantity} not returned. Add a reason in the notes.`
                         : 'Full quantity returned.'}
                     error={valid ? undefined : `Between 0 and ${issuance.quantity}.`}
                 >

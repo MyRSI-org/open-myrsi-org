@@ -245,7 +245,7 @@ export default function MemberProfile({ person, profile, shift, now, prefs, clas
     if (person && person.commendations.length > 0) blocks.push(<Commendations key="commendations" person={person} prefs={prefs} />);
 
     if (!chip && blocks.length === 0) {
-        return <p className={cx('text-[13px] text-mute', className)}>Nothing here yet.</p>;
+        return <p className={cx('text-[13px] text-mute', className)}>No profile details</p>;
     }
 
     return (

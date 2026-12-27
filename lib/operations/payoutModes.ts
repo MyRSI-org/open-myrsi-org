@@ -16,18 +16,18 @@ export const SETTABLE_PAYOUT_MODES: readonly OperationPayoutMode[] = Object.free
 
 /** Each split's note under the pickers, in plain words (the debrief and the create wizard say the same). */
 export const PAYOUT_MODE_NOTES: Readonly<Record<OperationPayoutMode, string>> = Object.freeze({
-    equal: 'Everyone on the roster gets the same share.',
-    weighted: 'Each share follows how long they were on the roster while it ran.',
-    role: 'Shares follow the weight your org sets for each seat role.',
-    custom: 'You set every share. They must add up to 100%.',
+    equal: 'Equal shares.',
+    weighted: 'Shares follow time on the roster.',
+    role: "Shares follow each seat role's weight.",
+    custom: 'Shares are set by hand and total 100%.',
 });
 
 /** The same notes once the treasury has settled the operation: what the split was, never what an officer may still do. */
 export const PAYOUT_MODE_SETTLED_NOTES: Readonly<Record<OperationPayoutMode, string>> = Object.freeze({
-    equal: 'Everyone on the roster got the same share.',
-    weighted: 'Each share followed how long they were on the roster while it ran.',
-    role: 'Each share followed the weight of the seat role held at the close.',
-    custom: 'Every share was set by hand.',
+    equal: 'Equal shares.',
+    weighted: 'Shares followed time on the roster.',
+    role: 'Shares followed the seat role held at close.',
+    custom: 'Shares were set by hand.',
 });
 
 /** Each split's name as the pickers write it (the pass's words). */
@@ -50,5 +50,5 @@ export function isSettablePayoutMode(value: unknown): value is OperationPayoutMo
 export function payoutModeRefusedWords(): string {
     const names = SETTABLE_PAYOUT_MODES.map((m) => PAYOUT_MODE_LABELS[m]);
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names.join('');
-    return `Pick ${list} for how the take is split.`;
+    return `Select a payout split: ${list}.`;
 }

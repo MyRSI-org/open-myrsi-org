@@ -171,7 +171,7 @@ describe('a crew that ends puts nobody off duty', () => {
         expect(h.notified).toHaveLength(1);
         expect(h.notified[0]).toMatchObject({
             kind: 'fyi', category: 'ops_duty', source: 'duty', sourceId: elementId, link: 'roster',
-            title: 'Your crew was stood down', to: { users: [M.lead, M.mate, M.third] },
+            title: 'Crew stood down', to: { users: [M.lead, M.mate, M.third] },
         });
         // Generic: no callsign, no officer's name in the words.
         expect(JSON.stringify([h.notified[0].title, h.notified[0].body])).not.toMatch(/Rescue|M10/);

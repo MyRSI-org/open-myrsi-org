@@ -272,7 +272,7 @@ describe('what this browser remembers — one version at a time', () => {
         mount();
         fireEvent.click(within(band('maintenance') as HTMLElement).getByRole('button', { name: 'Dismiss' }));
         expect(kinds()).toEqual(['resolved']);
-        // The old banner pruned its own key to bare delivered ids on any dismiss in its tab.
+        // Old banner pruned its own key to bare delivered ids on any dismiss in its tab.
         localStorage.setItem(OTHER_KEY, JSON.stringify(['some-old-notice']));
         act(() => { window.dispatchEvent(new StorageEvent('storage', { key: OTHER_KEY })); });
         expect(kinds()).toEqual(['resolved']);

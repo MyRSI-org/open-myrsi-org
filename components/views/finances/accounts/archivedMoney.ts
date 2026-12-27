@@ -40,21 +40,21 @@ export const ARCHIVED_MONEY_WORDS = Object.freeze({
     /** The Treasury's line under the figures: what sits where, signed (a shortfall is said as one). */
     treasuryLine: (h: ArchivedHeld): string => {
         const where = h.count === 1 ? `${h.name ?? 'an account'} (archived)` : `${h.count} archived accounts`;
-        if (h.total < 0) return h.count === 1 ? `${where} is ${auec(h.total)} aUEC short.` : `${where} are ${auec(h.total)} aUEC short between them.`;
-        if (h.total === 0) return `${where} still hold money.`;
-        return `${auec(h.total)} aUEC of what is held sits in ${where}.`;
+        if (h.total < 0) return h.count === 1 ? `${where} is ${auec(h.total)} aUEC below zero.` : `${where} are ${auec(h.total)} aUEC below zero in total.`;
+        if (h.total === 0) return `${where} still hold a balance.`;
+        return `${auec(h.total)} aUEC of the balance is in ${where}.`;
     },
     /** The way there: Move only when something above zero can move. */
-    treasuryAction: (h: ArchivedHeld): string => (h.canMove ? 'Move or write it off' : 'Write it off'),
+    treasuryAction: (h: ArchivedHeld): string => (h.canMove ? 'Move or write off' : 'Write off'),
     /** Accounts & rules: the panel over the archived rows that still hold money. */
-    panelTitle: 'Archived, still holding money',
+    panelTitle: 'Archived with a balance',
     panelLead: (balances: ReadonlyArray<number>): string => {
-        if (balances.length !== 1) return 'Archived with money still in them. It is part of what is held.';
+        if (balances.length !== 1) return 'Archived with a balance. Counts toward the treasury balance.';
         const b = balances[0];
-        return b < 0 ? `Archived ${auec(b)} aUEC short. The shortfall comes off what is held.` : `Archived with ${auec(b)} aUEC still in it. It is part of what is held.`;
+        return b < 0 ? `Archived ${auec(b)} aUEC below zero. Deducted from the treasury balance.` : `Archived with ${auec(b)} aUEC. Counts toward the treasury balance.`;
     },
-    move: 'Move the balance',
-    writeOff: 'Write it off',
+    move: 'Move balance',
+    writeOff: 'Write off',
     /** The held caption when archived accounts hold some of it. */
     heldAcross: (active: number, archived: number): string => (active === 0
         ? `Held in ${archived} archived ${archived === 1 ? 'account' : 'accounts'}`

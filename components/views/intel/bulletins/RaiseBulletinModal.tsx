@@ -32,36 +32,48 @@ interface Props {
 
 const DEFAULT_WINDOW = 720;
 
-type PartnersRead = { status: 'off' } | { status: 'loading' } | { status: 'ready'; partners: AlliancePartner[] } | { status: 'error' };
+/** `keyCeiling`: the level partners with a plain feed key read up to, null when there is no such key. */
+type PartnersRead = { status: 'loading' } | { status: 'ready'; partners: AlliancePartner[]; keyCeiling: number | null } | { status: 'error' };
 
-const UNCHECKED_LINE = "Allies couldn't be checked, so it goes to the org only.";
+const UNCHECKED_LINE = "Couldn't load allies. Shared with the org only.";
 
 /**
- * The partners a bulletin of ours is copied to (`alliance_partners?for=bulletins`: an agreement from us, live, sending
- * bulletins, each with the level it takes), read while the form is open and Alliances is on. A failed read is `error`,
- * never "no allies".
+ * Who has a bulletin of ours, read while the form is open: the partners it goes to (`alliance_partners?for=bulletins`: an
+ * agreement from us, live, sending bulletins, each with the level it takes; with Alliances on), and whether a partner reads by
+ * a plain feed key (`intel_bulletin_key`; no alliance is needed). Either read failing is `error`, never "no allies".
  */
-function useBulletinPartners(enabled: boolean): PartnersRead {
+function useBulletinPartners(open: boolean, alliancesOn: boolean): PartnersRead {
     const [read, setRead] = useState<PartnersRead>({ status: 'loading' });
     useEffect(() => {
-        if (!enabled) return undefined;
+        if (!open) return undefined;
         let live = true;
-        apiService.getStateSubset('alliance_partners&for=bulletins')
-            .then((raw: unknown) => {
-                const answer = landAlliancePartners(raw, 'bulletins');
-                if (live) setRead(answer ? { status: 'ready', partners: answer.partners } : { status: 'error' });
+        Promise.all([
+            alliancesOn ? apiService.getStateSubset('alliance_partners&for=bulletins') : null,
+            apiService.getStateSubset('intel_bulletin_key'),
+        ])
+            .then(([partnersRaw, keyRaw]: [unknown, unknown]) => {
+                const partners = alliancesOn ? landAlliancePartners(partnersRaw, 'bulletins')?.partners : [];
+                const keyCeiling = landBulletinKey(keyRaw);
+                if (live) setRead(partners && keyCeiling !== undefined ? { status: 'ready', partners, keyCeiling } : { status: 'error' });
             })
             .catch(() => { if (live) setRead({ status: 'error' }); });
         return () => { live = false; };
-    }, [enabled]);
-    return enabled ? read : { status: 'off' };
+    }, [open, alliancesOn]);
+    return read;
+}
+
+/** `intel_bulletin_key` as it lands; undefined when the answer is not that read. */
+function landBulletinKey(raw: unknown): number | null | undefined {
+    const ceiling = (raw as { intelBulletinKey?: { ceiling?: unknown } | null } | null)?.intelBulletinKey?.ceiling;
+    return ceiling === null || (typeof ceiling === 'number' && Number.isSafeInteger(ceiling) && ceiling >= 0) ? ceiling : undefined;
 }
 
 /**
  * Raise a bulletin (Intelligence 1h): what is happening, a window it is true for, its severity on the threat scale's top
  * three, who may read it (a level at most the raiser's, the caveats they hold), an optional subject (when it has one, it
  * files on that subject's file when it ends), and the ally line, said BEFORE it is raised: a caveated bulletin is never
- * shared, and the count is the partners whose agreement takes a bulletin at the level chosen.
+ * shared, and the count is the partners whose agreement takes a bulletin at the level chosen, a partner with a plain feed
+ * key said beside them.
  */
 export default function RaiseBulletinModal({ open, onClose, subject = null, at, onRaised }: Props) {
     const { addToast } = useNotification();
@@ -70,7 +82,7 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
     const baseId = useId();
     const levels = useMemo(() => levelChoices(ladder, reader), [ladder, reader]);
     const held = useMemo(() => markerChoices(markers, reader), [markers, reader]);
-    const partnersRead = useBulletinPartners(open && moduleOn(orgMeta?.features, 'alliances'));
+    const partnersRead = useBulletinPartners(open, moduleOn(orgMeta?.features, 'alliances'));
 
     const discardQuestion = useDiscardQuestion();
     const [title, setTitle] = useState('');
@@ -94,7 +106,9 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
     const ready = title.trim() !== '' && body.trim() !== '';
     // Who takes a copy at this level (the caveat line is allyLine's own, so the count leaves caveats out).
     const allies = partnersRead.status === 'ready' ? partnersTakingBulletin(partnersRead.partners, clampLevel(level, levels), false) : 0;
-    const line = partnersRead.status === 'error' ? UNCHECKED_LINE : allyLine(allies, caveated, share && !caveated);
+    const byKey = partnersRead.status === 'ready' && partnersRead.keyCeiling !== null && clampLevel(level, levels) <= partnersRead.keyCeiling;
+    const offered = !caveated && (allies > 0 || byKey);
+    const line = partnersRead.status === 'error' ? UNCHECKED_LINE : allyLine(allies, caveated, share && !caveated, byKey);
 
     const submit = async () => {
         if (!ready || busy) return;
@@ -106,14 +120,14 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
                 title: title.trim(), body: body.trim(), severity, durationMinutes: minutes,
                 ...(location.trim() ? { location: location.trim() } : {}),
                 classificationLevel: clampLevel(level, levels), markerIds: caveats,
-                sharedWithAllies: share && !caveated && allies > 0,
+                sharedWithAllies: share && offered,
                 ...subjectPayload(about),
             }));
-            addToast('Bulletin raised', <i className="fa-solid fa-tower-broadcast" />, '', { variant: 'success', description: `Live for ${windowLabel(minutes)}.` });
+            addToast('Bulletin posted', <i className="fa-solid fa-tower-broadcast" />, '', { variant: 'success', description: `Live for ${windowLabel(minutes)}.` });
             onRaised?.();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, "The bulletin wasn't raised. Try again."));
+            setProblem(wordsOf(err, 'Bulletin not posted. Try again.'));
             setBusy(false);
         }
     };
@@ -122,10 +136,10 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
         <Modal
             open={open}
             onClose={onClose}
-            title="Raise a bulletin"
+            title="New bulletin"
             dirty={dirty}
             confirmDiscard={discardQuestion}
-            consequence="Warn the org about what is happening now, for as long as it is true."
+            consequence="Shown to the org until it ends."
             size="standard"
             onSubmit={() => { void submit(); }}
             data-testid="intel-raise-modal"
@@ -139,18 +153,18 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
             )}
         >
             <div className="flex flex-col gap-5">
-                <Field label="What's happening">
+                <Field label="Headline">
                     <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={INTEL_BULLETIN_TITLE_MAX} data-testid="intel-raise-title" />
                 </Field>
                 <Field label="Details">
                     <TextArea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={INTEL_BULLETIN_BODY_MAX} data-testid="intel-raise-body" />
                 </Field>
-                <Field label="Where (optional)">
+                <Field label="Location (optional)">
                     <TextInput value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} data-testid="intel-raise-location" />
                 </Field>
                 <ChoiceCard
                     name={`${baseId}-window`}
-                    legend="How long is this true for"
+                    legend="Duration"
                     legendStyle="label"
                     variant="chip"
                     required
@@ -158,7 +172,7 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
                     value={String(minutes)}
                     onChange={(v) => setMinutes(Number(v))}
                 />
-                <p className="-mt-3 text-[12px] text-mute">Seven days is the ceiling. Past that it is an advisory, not a bulletin.</p>
+                <p className="-mt-3 text-[12px] text-mute">Up to 7 days. For longer, issue an advisory.</p>
                 <ChoiceCard
                     name={`${baseId}-severity`}
                     legend="Severity"
@@ -169,7 +183,7 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
                     onChange={(v) => setSeverity(v as typeof severity)}
                 />
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Who sees it">
+                    <Field label="Visibility">
                         <Select value={String(clampLevel(level, levels))} onChange={(e) => setLevel(Number(e.target.value))} data-testid="intel-raise-level">
                             {levels.map((l) => <option key={l.level} value={l.level}>{l.name}</option>)}
                         </Select>
@@ -190,10 +204,10 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
                     />
                 )}
                 <div className="flex flex-col gap-1.5">
-                    <SubjectPicker value={about} onChange={setAbout} readsIndex={can('intel:view')} label="Attach to a subject (optional)" showFileLine={false} testId="intel-raise-subject" />
-                    <p className="text-[12px] text-mute">A bulletin about a lane or a station needs no subject. When it has one, it files on that subject when it ends.</p>
+                    <SubjectPicker value={about} onChange={setAbout} readsIndex={can('intel:view')} label="Subject (optional)" showFileLine={false} testId="intel-raise-subject" />
+                    <p className="text-[12px] text-mute">Filed on the subject when it ends.</p>
                 </div>
-                {allies > 0 && !caveated && (
+                {offered && (
                     <Switch checked={share} onChange={setShare} label="Share with allies" />
                 )}
                 {line && <p className="text-[12.5px] text-mute" data-testid="intel-raise-ally">{line}</p>}
@@ -202,10 +216,10 @@ export default function RaiseBulletinModal({ open, onClose, subject = null, at, 
                         startsAt={new Date(now).toISOString()}
                         segments={[{ key: 'window', label: 'Live', endsAt: new Date(goesDark).toISOString(), tone: severity === 'hostile' ? 'risk' : severity === 'caution' ? 'caution' : 'warn' }]}
                         now={now}
-                        caption={`Goes dark at ${railWhen(goesDark, now)}`}
-                        label={`Goes dark in ${windowLabel(minutes)}, at ${railWhen(goesDark, now)}`}
+                        caption={`Ends at ${railWhen(goesDark, now)}`}
+                        label={`Ends in ${windowLabel(minutes)}, at ${railWhen(goesDark, now)}`}
                     />
-                    <p className="mt-2 text-[12px] leading-[1.5] text-mute">Anyone who raised it, or an officer, can renew it for another window. Two renewals with no new sighting and only an officer can renew it.</p>
+                    <p className="mt-2 text-[12px] leading-[1.5] text-mute">The author or an officer can renew it. After two renewals without a new sighting, only an officer can.</p>
                 </div>
                 {problem && <p role="alert" className="text-[12.5px] text-risk" data-testid="intel-raise-problem">{problem}</p>}
             </div>

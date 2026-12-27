@@ -339,7 +339,7 @@ export async function createFleetBooking(input: CreateFleetBookingInput): Promis
 
     const startMs = instantMs(input.startsAt);
     const endMs = instantMs(input.endsAt);
-    if (startMs === null || endMs === null) throw new Error('Pick a start and an end time.');
+    if (startMs === null || endMs === null) throw new Error('Select a start and end time.');
     if (endMs <= startMs) throw new Error('A booking must end after it starts.');
     const nowMs = Date.now();
     if (endMs <= nowMs) throw new Error('That window has already ended.');
@@ -431,7 +431,7 @@ async function holdHull(
         .gt('ends_at', new Date(nowMs).toISOString());
     handleSupabaseError({ error: countErr, message: 'Failed to book the hull' });
     if ((ahead ?? 0) >= FLEET_BOOKING_MAX_AHEAD_PER_HULL) {
-        throw new Error(`That hull already has ${FLEET_BOOKING_MAX_AHEAD_PER_HULL} bookings ahead.`);
+        throw new Error(`That hull already has ${FLEET_BOOKING_MAX_AHEAD_PER_HULL} upcoming bookings, the maximum.`);
     }
 
     const { data, error } = await supabase.from('fleet_bookings')
@@ -754,7 +754,7 @@ async function endFleetBooking(input: EndFleetBookingInput, outcome: 'cancelled'
     if (booking.state !== 'held' && booking.state !== 'requested') throw new Error('That booking has already ended.');
     // A loan's hold ends only with its loan (fleet_end_loan on the return, or the retire). Ended here, the loan would stay open
     // and lent_out true while an operation booked the hull over the loan's window.
-    if (booking.holder_kind === 'loan') throw new Error("A loan's hold ends when the hull is returned.");
+    if (booking.holder_kind === 'loan') throw new Error("Record the loan's return to end this booking.");
 
     // A request is never released (nothing is held): cancelling or releasing one WITHDRAWS it.
     const request = booking.state === 'requested';
@@ -970,10 +970,10 @@ export const MOVE_BOOKINGS_WORDS = Object.freeze({
     clash: 'A hull on this operation is booked elsewhere then. Withdraw it or pick another time.',
     span: 'A booking can run 30 days at most.',
     window: 'An operation with hulls needs a start and an end.',
-    loan: 'A borrowed hull on this operation is not on loan then. Withdraw it or pick a time inside its loan.',
+    loan: "A borrowed hull on this operation isn't on loan at that time. Withdraw it or select a time within the loan.",
     destroyed: 'A hull on this operation was destroyed. Withdraw it first.',
-    overdue: 'A hull on this operation is out on loan and overdue. Withdraw it or wait for its return.',
-    lent: 'A hull on this operation is out on loan then. Withdraw it or pick another time.',
+    overdue: 'A hull on this operation is overdue from loan. Withdraw it first.',
+    lent: 'A hull on this operation is on loan at that time. Withdraw it or select another time.',
 });
 
 /** An operation's elements one read holds (its seat board's own cap). */

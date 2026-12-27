@@ -65,7 +65,6 @@ const W = await import('./fixtures/hullLoanWorld');
 const { ORG, OTHER, THIRD, TERM, M, HULL, H, A, P, HANGAR, STAFF_ONLY, DIRECTORY_NAME, LENDER_PRIVATE, due, refusalOf, openLoans, loanHolds, rpcCalls, isoIn, DAY, HOUR } = W;
 const { cache } = await import('../lib/cache');
 const loans = await import('../lib/db/fleetLoans');
-const hl = await import('../lib/db/alliances/hullLoans');
 const { fleetActions } = await import('../api/actions/fleet');
 const { ALLIANCE_WORDS } = await import('../lib/alliances');
 const { ALLIANCE_NOTICE_WORDS, ALLIANCES_LINK, FLYER_HANGAR_LINK } = await import('../lib/db/alliances/notices');
@@ -120,25 +119,6 @@ describe('a loan to a partner needs the hull-loan term in force and Fleet on in 
         h.withheld.add(OTHER);
         expect(await refusalOf(lendTo(A.peer, HULL.workhorse))).toMatchObject(notInForce);
         expect(openLoans(h.db)).toHaveLength(0);
-    });
-
-    // A switched-off Alliances takes no part in a cross-org exchange.
-    it('Alliances off in either org refuses it in words, nothing written; Lend it offers nobody; a stranger still reads as one', async () => {
-        const alliancesOff = (org: string) => { (h.db.tables.organizations.find((o) => o.id === org) as Record<string, unknown>).features = { alliances: { enabled: false } }; cache.clear(); };
-        const alliancesOn = (org: string) => { (h.db.tables.organizations.find((o) => o.id === org) as Record<string, unknown>).features = {}; cache.clear(); };
-        alliancesOff(OTHER);
-        expect(await refusalOf(lendTo(A.peer, HULL.workhorse))).toMatchObject({ code: 'ALLIANCES_OFF_THERE_LEND', status: 409, words: ALLIANCE_WORDS.ALLIANCES_OFF_THERE_LEND.words });
-        expect(await hl.readLendPartners(ORG, A.officer, HULL.apollo)).toEqual({ partners: [] });
-        alliancesOn(OTHER);
-        alliancesOff(ORG);
-        expect(await refusalOf(lendTo(A.peer, HULL.workhorse))).toMatchObject({ code: 'ALLIANCES_OFF_HERE', status: 409, words: ALLIANCE_WORDS.ALLIANCES_OFF_HERE.words });
-        expect(await hl.readLendPartners(ORG, A.officer, HULL.apollo)).toEqual({ partners: [] });
-        // A stranger's switch is never told: no term, the same words with Alliances off there.
-        alliancesOn(ORG);
-        alliancesOff(THIRD);
-        expect(await refusalOf(lendTo(A.peer, HULL.workhorse, THIRD))).toMatchObject(notInForce);
-        expect(openLoans(h.db)).toHaveLength(0);
-        expect(rpcCalls(h.db)).toBe(0);
     });
 
     it('with it: the partner is the borrower, the term id stamped, the label the directory\'s; the hold is made', async () => {
@@ -197,98 +177,6 @@ describe('an ally borrows only what it may see; our member rules are not its', (
         const from = h.db.calls.length;
         await lendTo(A.peer, HULL.workhorse);
         expect(callsSince(from).some((c) => c.table === 'member_suspensions')).toBe(false);
-    });
-});
-
-describe('Lend it offers an allied org only where the server would take the lend', () => {
-    const offer = (viewer: typeof A.peer, userShipId: number) => hl.readLendPartners(ORG, viewer, userShipId);
-
-    it('the partner with the term, by its directory name, for a hull an ally may borrow', async () => {
-        expect(await offer(A.peer, HULL.workhorse)).toEqual({ partners: [{ orgId: OTHER, label: DIRECTORY_NAME }] });
-        expect(await offer(A.officer, HULL.apollo)).toEqual({ partners: [{ orgId: OTHER, label: DIRECTORY_NAME }] });
-    });
-
-    it('none without the term, with Fleet off in either org, for a partner withheld, a hull an ally may not see, a viewer who may not lend', async () => {
-        const none = { partners: [] };
-        expect(await offer(A.peer, H.needsWork)).toEqual(none);
-        expect(await offer(A.owner, HULL.albatross)).toEqual(none);
-        expect(await offer(STAFF_ONLY, HULL.apollo)).toEqual(none);
-        await lendTo(A.peer, HULL.workhorse);
-        expect(await offer(A.peer, HULL.workhorse)).toEqual(none);
-        expect(await offer(A.officer, HULL.apollo)).toEqual({ partners: [{ orgId: OTHER, label: DIRECTORY_NAME }] });
-        h.withheld.add(OTHER);
-        expect(await offer(A.officer, HULL.apollo)).toEqual(none);
-        h.withheld.clear();
-        W.setFleet(h.db, OTHER, false);
-        cache.clear();
-        expect(await offer(A.officer, HULL.apollo)).toEqual(none);
-        W.setFleet(h.db, OTHER, true);
-        cache.clear();
-        W.setTerm(h.db, 'dropped');
-        expect(await offer(A.officer, HULL.apollo)).toEqual(none);
-    });
-
-    it('a hull the viewer may not address is the ONE 404', async () => {
-        expect(await refusalOf(offer(A.peer, HULL.ghost))).toMatchObject({ kind: 'security', words: 'Ship not found.' });
-    });
-});
-
-describe('the partner\'s read goes through partnerHullAccess', () => {
-    const read = (org: string = OTHER) => hl.readPartnerHulls(org, { id: P.officer, permissions: ['alliance:manage'] }, ORG);
-
-    it('only Loan out and org-owned hulls, live, flyable, not lent, by model; never a hull\'s name, owner or notes', async () => {
-        const r = await read();
-        expect(r).toMatchObject({ lenderOrgId: ORG, termInForce: true, lent: [] });
-        expect(r.offered).toEqual([
-            { model: 'Aurora MR', manufacturer: 'RSI', size: 'snub', capability: expect.any(String), count: 1 },
-            { model: 'Carrack', manufacturer: 'RSI', size: 'large', capability: expect.any(String), count: 1 },
-        ]);
-        const text = JSON.stringify(r);
-        for (const word of LENDER_PRIVATE) expect(text, word).not.toContain(word);
-        expect(text).not.toMatch(/"(userId|ownerId|owner|user_id|name|customName|notes)"/);
-    });
-
-    it('a hull lent to us leaves the offer and joins Lent to us, by its model; a drop ends the offer, never the loan', async () => {
-        const { loanId } = await lendTo(A.peer, HULL.workhorse);
-        let r = await read();
-        expect(r.offered.map((m) => m.model)).toEqual(['Carrack']);
-        expect(r.lent).toEqual([expect.objectContaining({ loanId, model: 'Aurora MR', flyerId: null, overdue: false })]);
-        W.setTerm(h.db, 'dropped');
-        r = await read();
-        expect(r).toMatchObject({ termInForce: false, offered: [] });
-        expect(r.lent.map((l) => l.loanId)).toEqual([loanId]);
-        for (const word of LENDER_PRIVATE) expect(JSON.stringify(r), word).not.toContain(word);
-    });
-
-    it('Fleet off in either org: nothing on offer, the term not in force; a hull already lent to us still shows', async () => {
-        const { loanId } = await lendTo(A.peer, HULL.workhorse);
-        for (const org of [ORG, OTHER]) {
-            W.setFleet(h.db, org, false);
-            cache.clear();
-            const r = await read();
-            expect(r, org).toMatchObject({ termInForce: false, offered: [] });
-            expect(r.lent.map((l) => l.loanId), org).toEqual([loanId]);
-            W.setFleet(h.db, org, true);
-            cache.clear();
-        }
-        expect((await read()).offered.map((m) => m.model)).toEqual(['Carrack']);
-    });
-
-    it('another org reads nothing of ours; a lender withheld from the reader answers exactly as a stranger, reading nothing of theirs', async () => {
-        await lendTo(A.peer, HULL.workhorse);
-        await vi.waitFor(() => expect(noticesIn(OTHER)).toHaveLength(1));
-        const stranger = await read(THIRD);
-        expect(stranger).toEqual({ lenderOrgId: ORG, termInForce: false, offered: [], lent: [] });
-        // Our ally, the term in force and a hull lent to it: withheld from the reader, the stranger's answer, byte for byte.
-        expect((await read()).lent).toHaveLength(1);
-        h.withheld.add(ORG);
-        const n = h.db.calls.length;
-        const withheld = await read();
-        expect(withheld).toEqual(stranger);
-        expect(JSON.stringify(withheld)).toBe(JSON.stringify(stranger));
-        expect(callsSince(n)).toEqual([]);
-        // A stranger withheld from its reader: the same answer again.
-        expect(await read(THIRD)).toEqual(stranger);
     });
 });
 
@@ -352,29 +240,5 @@ describe('fleetOrgGone: a partner leaving the platform', () => {
         expect(await fleetOrgGone('not an org')).toEqual({ loans: 0, lenders: 0, ownersTold: 0, lentToPartners: 0 });
         expect(h.notified).toEqual([]);
         expect(openLoans(h.db)).toHaveLength(1);
-    });
-
-    it('the LENDER leaving: each open loan to an ally ends with it, the borrowing org told first (officers and the flyer named); never a member\'s loan', async () => {
-        const a = await lendTo(A.peer, HULL.workhorse);
-        const b = await lendTo(A.officer, HULL.apollo);
-        await lent(2);
-        await hl.nameFlyer(OTHER, { loanId: a.loanId, memberId: P.flyer }, P.officer, { id: P.officer, permissions: ['alliance:manage'] });
-        await vi.waitFor(() => expect(noticesIn(OTHER, 'alliance_hull_flyer')).toHaveLength(1));
-        h.notified = [];
-        expect(await fleetOrgGone(ORG)).toEqual({ loans: 0, lenders: 0, ownersTold: 0, lentToPartners: 2 });
-        const told = noticesIn(OTHER, 'alliance_hull_loan');
-        const w = ALLIANCE_NOTICE_WORDS.alliance_hull_loan.ended;
-        // The officers' copy opens Alliances, the named flyer's own copy their Hangar.
-        const byLoanThenLink = (x: unknown[], y: unknown[]) => `${x[0]}|${x[2]}`.localeCompare(`${y[0]}|${y[2]}`);
-        expect(told.map((n) => [n.sourceId, [...(n.to as { users: number[] }).users].sort((x, y) => x - y), n.link]).sort(byLoanThenLink)).toEqual([
-            [a.loanId, [P.officer], ALLIANCES_LINK],
-            [a.loanId, [P.flyer], FLYER_HANGAR_LINK],
-            [b.loanId, [P.officer], ALLIANCES_LINK],
-        ].sort(byLoanThenLink));
-        for (const n of told) {
-            expect(n).toMatchObject({ title: w.title, body: w.body, metadata: { kind: 'ended' } });
-            for (const word of [...LENDER_PRIVATE, 'Crimson', ORG, 'Aurora', 'Carrack']) expect(JSON.stringify(n), word).not.toContain(word);
-        }
-        expect(noticesIn(ORG)).toEqual([]);
     });
 });

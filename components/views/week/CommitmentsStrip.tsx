@@ -14,7 +14,7 @@ import { cellFillOf, cellWordsOf, dayHeadingOf } from './weekWords';
 // =============================================================================
 
 const CELL_WORD: Readonly<Record<WeekCell['state'], string>> = Object.freeze({
-    filled: 'Something on', empty: 'Nothing on', unknown: 'Not known', pending: 'Loading',
+    filled: 'Busy', empty: 'Free', unknown: 'Unknown', pending: 'Loading',
 });
 
 /** At md a label column beside the seven days (1c); under md the days take the width. */
@@ -101,8 +101,8 @@ export default function CommitmentsStrip({ days, cells, zone, chosen, today, onC
                 </div>
             </div>
             {free && (
-                <div className={cx(OUTER, 'md:items-center')} role="img" aria-label={`You said free: ${freeWords}`} data-week-free="">
-                    <MonoLabel size="xs" tone="faint" aria-hidden="true">You said free</MonoLabel>
+                <div className={cx(OUTER, 'md:items-center')} role="img" aria-label={`Marked free: ${freeWords}`} data-week-free="">
+                    <MonoLabel size="xs" tone="faint" aria-hidden="true">Marked free</MonoLabel>
                     <div className={DAYS} aria-hidden="true">
                         {free.map((s, i) => (
                             <span key={WEEK_DAY_NAMES[i]} data-free-day={s} className="relative block h-2 overflow-hidden rounded-[3px] bg-well">

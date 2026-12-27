@@ -6,7 +6,7 @@ import { REPAIR_REPORT_MAX } from '../../../../lib/fleet/repairs';
 import { ActionButton, ChoiceCard, Field, Modal, Select, TextArea, TextInput, TypedPhraseField, useTypedPhrase } from '../../../shared/ui';
 import { useFleetRead } from '../useFleetRead';
 import { berthLabel, landBerths } from '../fleetReads';
-import { conditionWord, hullTitle, retireConfirmName, RUNG, rungSentence } from '../fleetModel';
+import { conditionWord, hullTitle, retireConfirmName, RUNG } from '../fleetModel';
 import { BlockSkeleton, Unavailable } from '../shell/states';
 import { useFleetTime } from '../fleetTime';
 import { useUpcomingOperations } from '../useUpcomingOperations';
@@ -37,6 +37,8 @@ export interface DialogProps {
     can?: Pick<FleetHullCan, 'markFlyable' | 'setPrivate'>;
     /** Why the last act did not go through, in the server's words (said in the dialog: a toast is inert under it). */
     refusal?: string | null;
+    /** A repair is live on it, which is why the condition dialog offers no Flyable. */
+    repairOpen?: boolean;
 }
 
 /** `ready` false holds the act until the dialog's own check passes (the typed name), as every typed-phrase adopter does. */
@@ -53,36 +55,37 @@ export function ClaimDialog({ hull, standing, busy, onClose, run, can, refusal }
     const name = hullTitle(hull);
     const levels = CLAIM_LEVELS.filter((l) => l !== 'private' || l === hull.claimLevel || can?.setPrivate === true);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title="Change claim level" size="wide" dirty={level !== hull.claimLevel} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title="Visibility" size="wide" dirty={level !== hull.claimLevel} confirmDiscard={discardQuestion}
             onSubmit={() => { void run('fleet:set_claim_level', { userShipId: hull.id, level }, `${name} is now ${RUNG[level].label}.`).then((ok) => ok && onClose()); }}
             footer={footer(busy, onClose, 'Save', 'claim-save')}>
-            <ChoiceCard name="hull-claim" legend="What may the org do with it" hideLegend columns={levels.length === 3 ? 3 : 4} density="compact" value={level} onChange={setLevel}
+            <ChoiceCard name="hull-claim" legend="Visibility" hideLegend columns={levels.length === 3 ? 3 : 4} density="compact" value={level} onChange={setLevel}
                 options={levels.map((l) => ({ value: l, title: RUNG[l].label, icon: RUNG[l].icon, badge: l === hull.claimLevel ? 'Now' : undefined }))} />
             <p className="mt-3 rounded-lg border-l-2 border-accent bg-accent-soft px-4 py-3 text-[13px] leading-[1.55] text-ink" aria-live="polite">
                 {/* Keyed on the rung: the note crossfades as the choice changes. */}
-                <span key={level} className="sf-enter block"><span className="font-semibold">{RUNG[level].label}.</span> {rungSentence(level, name)}</span>
+                <span key={level} className="sf-enter block"><span className="font-semibold">{RUNG[level].label}.</span> {RUNG[level].line}</span>
             </p>
             {level !== hull.claimLevel && standing !== 0 && (
                 <p className="mt-2.5 text-[12.5px] text-mute" data-testid="claim-standing">
-                    {standing === null ? 'Any booking on it stands.' : standing === 1 ? 'The booking on it stands.' : `The ${standing} bookings on it stand.`}
+                    {standing === null ? 'Existing bookings are kept.' : standing === 1 ? '1 booking is kept.' : `${standing} bookings are kept.`}
                 </p>
             )}
         </Modal>
     );
 }
 
-export function ConditionDialog({ hull, busy, onClose, run, can, refusal }: DialogProps) {
+export function ConditionDialog({ hull, busy, onClose, run, can, refusal, repairOpen }: DialogProps) {
     const discardQuestion = useDiscardQuestion();
     const [opened] = useState<HullCondition>(hull.condition === 'flyable' ? 'needs_work' : hull.condition);
     const [condition, setCondition] = useState<HullCondition>(opened);
     const name = hullTitle(hull);
     const conditions = HULL_CONDITIONS.filter((c) => c !== 'flyable' || c === hull.condition || can?.markFlyable === true);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={hull.condition === 'flyable' ? 'Report damage' : 'Set the condition'} size="standard" dirty={condition !== opened} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={hull.condition === 'flyable' ? 'Report damage' : 'Set condition'} size="standard" dirty={condition !== opened} confirmDiscard={discardQuestion}
             onSubmit={() => { void run('fleet:set_condition', { userShipId: hull.id, condition }, `${name} is ${conditionWord(condition).toLowerCase()}.`).then((ok) => ok && onClose()); }}
             footer={footer(busy, onClose, 'Save', 'condition-save')}>
-            <ChoiceCard name="hull-condition" legend="Its condition" hideLegend columns={2} value={condition} onChange={setCondition}
+            <ChoiceCard name="hull-condition" legend="Condition" hideLegend columns={2} value={condition} onChange={setCondition}
                 options={conditions.map((c) => ({ value: c, title: conditionWord(c), badge: c === hull.condition ? 'Now' : undefined, sentence: CONDITION_LINE[c] }))} />
+            {repairOpen && !conditions.includes('flyable') && <p className="mt-2.5 text-[12.5px] text-mute" data-testid="condition-repair">Close the open repair to mark it flyable.</p>}
         </Modal>
     );
 }
@@ -96,21 +99,20 @@ export function RaiseRepairDialog({ hull, busy, onClose, run, staff, refusal }: 
     const [report, setReport] = useState('');
     const text = report.trim();
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={staff ? 'Raise a repair' : 'Report damage'} size="standard" dirty={text.length > 0} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={staff ? 'Raise repair' : 'Report damage'} size="standard" dirty={text.length > 0} confirmDiscard={discardQuestion}
             onSubmit={() => { if (text) void run('fleet:raise_repair', { userShipId: hull.id, report: text }, staff ? 'Repair raised.' : 'Damage reported.').then((ok) => ok && onClose()); }}
-            footer={footer(busy, onClose, staff ? 'Raise it' : 'Report it', 'repair-raise', 'primary', text.length > 0)}>
-            <Field label="What is wrong">
+            footer={footer(busy, onClose, staff ? 'Raise' : 'Report', 'repair-raise', 'primary', text.length > 0)}>
+            <Field label="Fault">
                 <TextArea rows={4} maxLength={REPAIR_REPORT_MAX} value={report} onChange={(e) => setReport(e.target.value)} data-testid="repair-report" />
             </Field>
         </Modal>
     );
 }
 
-const CONDITION_LINE: Record<HullCondition, string> = {
-    flyable: 'Counts everywhere.',
-    needs_work: 'Still bookable. Readiness names it.',
-    in_repair: 'Out of the flyable count until it is back.',
-    destroyed: 'Out of the flyable count. Its history stays.',
+/** What a condition does beyond its name; one that does nothing more says nothing. */
+const CONDITION_LINE: Partial<Record<HullCondition, string>> = {
+    needs_work: 'Still bookable.',
+    destroyed: 'Opens an insurance claim.',
 };
 
 export function BerthDialog({ hull, busy, onClose, run, refusal }: DialogProps) {
@@ -123,11 +125,11 @@ export function BerthDialog({ hull, busy, onClose, run, refusal }: DialogProps) 
         <Modal open onClose={onClose} refusal={refusal} title="Move berth" size="standard" dirty={berth !== opened} confirmDiscard={discardQuestion}
             onSubmit={() => { void run('fleet:move_berth', { userShipId: hull.id, berthId: berth && berth !== 'none' ? Number(berth) : null }, 'Moved.').then((ok) => ok && onClose()); }}
             footer={rows ? footer(busy, onClose, 'Move', 'berth-save') : <ActionButton type="button" variant="ghost" onClick={onClose}>Close</ActionButton>}>
-            {berths.state.status === 'loading' ? <BlockSkeleton rows={2} label="Loading the berths" /> : rows === null ? <Unavailable what="the berths" onRetry={berths.reload} /> : (
-                <ChoiceCard name="hull-berth" legend="Where does it live" hideLegend variant="chip" chipCase="sentence" value={berth} onChange={setBerth}
+            {berths.state.status === 'loading' ? <BlockSkeleton rows={2} label="Loading berths" /> : rows === null ? <Unavailable what="berths" onRetry={berths.reload} /> : (
+                <ChoiceCard name="hull-berth" legend="Berth" hideLegend variant="chip" chipCase="sentence" value={berth} onChange={setBerth}
                     options={[
                         ...rows.map((b) => ({ value: String(b.id), title: `${berthLabel(b)} · ${b.occupants} of ${b.capacity}` })),
-                        { value: 'none', title: 'Somewhere else', dashed: true },
+                        { value: 'none', title: 'Unassigned', dashed: true },
                     ]} />
             )}
         </Modal>
@@ -151,7 +153,7 @@ export function ReserveDialog({ hull, busy, onClose, run, refusal }: DialogProps
     const [from, setFrom] = useState(opened.from);
     const [to, setTo] = useState(opened.to);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title="Reserve it for yourself" size="standard" dirty={from !== opened.from || to !== opened.to} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title="Reserve" size="standard" dirty={from !== opened.from || to !== opened.to} confirmDiscard={discardQuestion}
             onSubmit={() => {
                 void run('fleet:book', { userShipId: hull.id, holderKind: 'owner_reserved', startsAt: new Date(from).toISOString(), endsAt: new Date(to).toISOString() }, 'Reserved.').then((ok) => ok && onClose());
             }}
@@ -173,10 +175,10 @@ export function OperationPick({ value, onChange, day = null, label = 'Operation'
     const { ops, state, retry } = useUpcomingOperations();
     const time = useFleetTime();
     // Withheld is not a failure: the viewer is sent no operations, so there is nothing to pick and nothing to try again.
-    if (state === 'withheld') return <p className="text-[13px] text-mute" data-testid="ops-withheld">{"You can't see the operations."}</p>;
-    if (state === 'unavailable' && ops.length === 0) return <Unavailable what="the operations" onRetry={retry} />;
-    if (ops.length === 0 && state === 'loading') return <BlockSkeleton rows={1} label="Loading the operations" />;
-    if (ops.length === 0) return <p className="text-[13px] text-mute">No operation ahead has a time set.</p>;
+    if (state === 'withheld') return <p className="text-[13px] text-mute" data-testid="ops-withheld">{"You don't have access to Operations."}</p>;
+    if (state === 'unavailable' && ops.length === 0) return <Unavailable what="operations" onRetry={retry} />;
+    if (ops.length === 0 && state === 'loading') return <BlockSkeleton rows={1} label="Loading operations" />;
+    if (ops.length === 0) return <p className="text-[13px] text-mute">No scheduled operations</p>;
     const overlaps = (o: (typeof ops)[number]) => !!day && Date.parse(o.scheduledStart as string) < day.endMs && Date.parse(o.scheduledEnd as string) > day.startMs;
     const first = ops.filter(overlaps);
     const rest = ops.filter((o) => !overlaps(o));
@@ -184,7 +186,7 @@ export function OperationPick({ value, onChange, day = null, label = 'Operation'
     return (
         <Field label={label} required>
             <Select value={value} onChange={(e) => onChange(e.target.value)}>
-                <option value="">Pick an operation</option>
+                <option value="">Select an operation</option>
                 {first.length > 0 ? (
                     <>
                         <optgroup label={day?.name ?? ''}>{first.map(option)}</optgroup>
@@ -208,9 +210,9 @@ export function RequestDialog({ hull, busy, onClose, run, refusal }: DialogProps
     const [op, setOp] = useState('');
     const name = hullTitle(hull);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Request ${name}`} consequence="Its owner answers it." size="standard" dirty={op !== ''} confirmDiscard={discardQuestion}
-            onSubmit={() => { if (op) void run('fleet:request_booking', { userShipId: hull.id, operationId: op }, 'Requested. The owner has been asked.').then((ok) => ok && onClose()); }}
-            footer={footer(busy, onClose, 'Send the request', 'request-save')}>
+        <Modal open onClose={onClose} refusal={refusal} title={`Request ${name}`} consequence="Needs the owner's approval." size="standard" dirty={op !== ''} confirmDiscard={discardQuestion}
+            onSubmit={() => { if (op) void run('fleet:request_booking', { userShipId: hull.id, operationId: op }, 'Requested.').then((ok) => ok && onClose()); }}
+            footer={footer(busy, onClose, 'Request', 'request-save')}>
             <OperationPick value={op} onChange={setOp} />
         </Modal>
     );
@@ -227,7 +229,7 @@ export function BookDialog({ hull, busy, onClose, run, refusal }: DialogProps) {
                 if (!chosen?.scheduledStart || !chosen.scheduledEnd) return;
                 void run('fleet:book', { userShipId: hull.id, holderKind: 'operation', operationId: chosen.id, startsAt: chosen.scheduledStart, endsAt: chosen.scheduledEnd }, 'Booked.').then((ok) => ok && onClose());
             }}
-            footer={footer(busy, onClose, 'Book it', 'book-save')}>
+            footer={footer(busy, onClose, 'Book', 'book-save')}>
             <OperationPick value={op} onChange={setOp} />
         </Modal>
     );
@@ -235,9 +237,9 @@ export function BookDialog({ hull, busy, onClose, run, refusal }: DialogProps) {
 
 export function AskDialog({ hull, busy, onClose, run, refusal }: DialogProps) {
     return (
-        <Modal open onClose={onClose} refusal={refusal} title="Ask to pledge" consequence="The owner gets a notification." size="confirm"
-            onSubmit={() => { void run('fleet:ask_claim', { userShipId: hull.id }, 'Asked.').then((ok) => ok && onClose()); }}
-            footer={footer(busy, onClose, 'Ask', 'ask-save')}>
+        <Modal open onClose={onClose} refusal={refusal} title="Request pledge" size="confirm"
+            onSubmit={() => { void run('fleet:ask_claim', { userShipId: hull.id }, 'Requested.').then((ok) => ok && onClose()); }}
+            footer={footer(busy, onClose, 'Request', 'ask-save')}>
             <p className="text-[13.5px] text-ink-2">{hullTitle(hull)}</p>
         </Modal>
     );
@@ -252,11 +254,11 @@ export function RetireDialog({ hull, standing, busy, onClose, run, refusal }: Di
     const phrase = useTypedPhrase(name, { match: 'caseless' });
     return (
         <Modal open onClose={onClose} refusal={refusal} title={`Retire ${hullTitle(hull)}`} eyebrow="Irreversible" tone="danger" persistent size="standard" dirty={reason !== null} confirmDiscard={discardQuestion}
-            consequence={standing === null ? 'Cancels any booking on it and tells whoever made it.' : standing > 0 ? `Cancels ${standing === 1 ? 'its booking' : `its ${standing} bookings`} and tells whoever made them.` : 'It leaves every count. Its history stays.'}
+            consequence={`Removed from all counts. History is kept.${standing === null ? ' Any bookings are cancelled and their bookers notified.' : standing > 0 ? ` ${standing === 1 ? '1 booking is' : `${standing} bookings are`} cancelled and the ${standing === 1 ? 'booker' : 'bookers'} notified.` : ''}`}
             onSubmit={() => { if (reason) void phrase.act(() => run('fleet:retire_hull', { userShipId: hull.id, reason, confirmName: phrase.value }, 'Retired.').then((ok) => ok && onClose())); }}
-            footer={footer(busy, onClose, 'Retire it', 'retire-save', 'danger', phrase.armed)}>
+            footer={footer(busy, onClose, 'Retire ship', 'retire-save', 'danger', phrase.armed)}>
             <div className="flex flex-col gap-4">
-                <ChoiceCard name="hull-retire" legend="Why" legendStyle="label" variant="chip" value={reason} onChange={setReason} required
+                <ChoiceCard name="hull-retire" legend="Reason" legendStyle="label" variant="chip" value={reason} onChange={setReason} required
                     options={[{ value: 'sold', title: 'Sold' }, { value: 'destroyed', title: 'Destroyed' }]} />
                 <TypedPhraseField state={phrase} label={`Type ${name} to confirm`} required inputTestId="retire-confirm" />
             </div>

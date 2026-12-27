@@ -58,7 +58,7 @@ const SpecializationModal: React.FC<SpecializationModalProps> = ({ isOpen, onClo
             onClose();
         } catch (err) {
             console.error("Failed to save specialization tag:", err);
-            setRefusal(refusalWords(err, 'Could not save the tag. Try again.'));
+            setRefusal(refusalWords(err, 'Tag not saved. Try again.'));
             setIsLoading(false);
         }
     }, [name, description, icon, imageUrl, iconMode, isEditing, tag, addSpecializationTag, updateSpecializationTag, onClose]);

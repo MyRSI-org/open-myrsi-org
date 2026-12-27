@@ -134,17 +134,17 @@ describe('the review queue (12c)', () => {
         render(<ReviewQueuePage onRaiseBulletin={onRaise} />);
         await act(async () => { await new Promise((r) => setTimeout(r, 260)); });
         fireEvent.click(screen.getByRole('checkbox', { name: /SEC/ }));
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accept and raise a bulletin' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accept and post bulletin' })); });
         expect(onRaise).toHaveBeenCalledWith({ id: SUBJECT, kind: 'person', handle: 'DeadeyeDrayton' }, { level: 1, markerIds: [1] });
     });
 
     it('shows what accepting will do (the server\'s preview), and the other reports waiting on the same subject to compare', async () => {
         await mount([row(), row({ id: '4ec04d00-0000-4000-8000-000000000202', summary: 'Same pair, same lane.' })]);
-        expect(await within(screen.getByTestId('intel-queue-will')).findByText(/Trips a pattern/, {}, { timeout: 2000 })).toBeInTheDocument();
+        expect(await within(screen.getByTestId('intel-queue-will')).findByText(/Triggers a pattern/, {}, { timeout: 2000 })).toBeInTheDocument();
         // Beside the report, listed outright (the workbench's second column), each one a tap from focus.
-        expect(screen.getByTestId('intel-queue-duplicates')).toHaveTextContent('Also waiting on this subject · 1');
+        expect(screen.getByTestId('intel-queue-duplicates')).toHaveTextContent('Other pending reports · 1');
         expect(screen.getByTestId('intel-queue-compare')).toHaveTextContent('Same pair, same lane.');
-        fireEvent.click(screen.getByRole('button', { name: 'Review this one' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Review' }));
         expect(screen.getByTestId('intel-queue-summary')).toHaveTextContent('Same pair, same lane.');
         expect(screen.getByTestId('intel-queue-position')).toHaveTextContent('2 of 2');
     });
@@ -157,7 +157,7 @@ describe('the review queue (12c)', () => {
         fireEvent.click(screen.getByRole('checkbox', { name: /SEC/ }));
         expect(screen.queryByTestId('intel-queue-share')).toBeNull();
         fireEvent.click(screen.getByRole('checkbox', { name: /NOFORN/ }));
-        expect(screen.getByTestId('intel-queue-share')).toHaveTextContent('NOFORN blocks the alliance share outright');
+        expect(screen.getByTestId('intel-queue-share')).toHaveTextContent('Not shared with allies while NOFORN is set.');
         const will = screen.getByTestId('intel-queue-will');
         expect(await within(will).findByText('Threat assessment', {}, { timeout: 2000 })).toBeInTheDocument();
         expect(will.textContent).not.toMatch(/standing/i);
@@ -174,7 +174,7 @@ describe('the review queue (12c)', () => {
         h.reads = { 'intel_queue_count': { intelQueueCount: null } };
         render(<ReviewQueuePage onRaiseBulletin={vi.fn()} />);
         await act(async () => undefined);
-        expect(screen.getByTestId('intel-queue-unavailable')).toHaveTextContent("Couldn't read the review queue.");
+        expect(screen.getByTestId('intel-queue-unavailable')).toHaveTextContent("Couldn't load the review queue");
         expect(screen.queryByTestId('intel-queue-empty')).toBeNull();
     });
 });
@@ -188,7 +188,7 @@ describe('filing a report (12c / 1f)', () => {
         expect(levels.map((r) => r.closest('label')?.textContent)).toEqual(['Unrestricted', 'Internal']);
         fireEvent.change(screen.getByTestId('intel-file-handle'), { target: { value: 'Pirate_Pete' } });
         fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Shot at us.' } });
-        fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
         fireEvent.click(within(screen.getByTestId('intel-file-level')).getByRole('radio', { name: 'Internal' }));
         await act(async () => { fireEvent.click(screen.getByTestId('intel-file-submit')); });
         expect(h.act).toHaveBeenCalledWith('intel:file_report', expect.objectContaining({
@@ -202,11 +202,11 @@ describe('filing a report (12c / 1f)', () => {
         fireEvent.change(screen.getByTestId('intel-file-handle'), { target: { value: 'Dead' } });
         await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
         fireEvent.click(within(screen.getByTestId('intel-file-matches')).getByRole('button', { name: /DeadeyeDrayton/ }));
-        expect(screen.getByTestId('intel-file-existing')).toHaveTextContent('Already 11 records. Yours joins that file rather than starting a new one.');
+        expect(screen.getByTestId('intel-file-existing')).toHaveTextContent('Existing file, 11 records');
         // The words are the reader's count, never a count of what they cannot read: none readable, no line at all.
         expect(existingFileLine({ records: 0 })).toBeNull();
         expect(existingFileLine(null)).toBeNull();
-        expect(existingFileLine({ records: 1 })).toBe('Already 1 record. Yours joins that file rather than starting a new one.');
+        expect(existingFileLine({ records: 1 })).toBe('Existing file, 1 record');
     });
 });
 
@@ -215,7 +215,7 @@ describe('filing the org a person belongs to', () => {
     const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     const say = () => {
         fireEvent.change(screen.getByTestId('intel-file-what'), { target: { value: 'Flying with them.' } });
-        fireEvent.click(screen.getByRole('radio', { name: /I was there/ }));
+        fireEvent.click(screen.getByRole('radio', { name: /witnessed it/i }));
     };
 
     it('opened from a person\'s file it is on that person, finds the org on file and files its name', async () => {
@@ -249,7 +249,7 @@ describe('filing the org a person belongs to', () => {
         render(<FileReportModal open onClose={vi.fn()} about={{ subject: { id: SUBJECT, kind: 'person', handle: 'DeadeyeDrayton' } }} />);
         fireEvent.change(screen.getByTestId('intel-file-org-input'), { target: { value: 'NEWORG' } });
         await settle();
-        expect(screen.getByTestId('intel-file-org-none')).toHaveTextContent('The name is still kept on the record.');
+        expect(screen.getByTestId('intel-file-org-none')).toHaveTextContent('No match available to you. The name is saved as typed.');
         h.reads = {};
         fireEvent.change(screen.getByTestId('intel-file-org-input'), { target: { value: 'NEWORG2' } });
         await settle();
@@ -264,13 +264,13 @@ describe('filing the org a person belongs to', () => {
 describe('filing: the density of 1f', () => {
     it('no step repeats its title as a field label; when is "Just now" until the filer sets a time; the note says threat assessment', async () => {
         render(<FileReportModal open onClose={vi.fn()} />);
-        expect(screen.getAllByText('What happened')).toHaveLength(1);
-        expect(screen.getByRole('textbox', { name: 'What happened' })).toBe(screen.getByTestId('intel-file-what'));
+        expect(screen.getAllByText('Details')).toHaveLength(2);
+        expect(screen.getByRole('textbox', { name: 'Details' })).toBe(screen.getByTestId('intel-file-what'));
         expect(screen.queryByTestId('intel-file-when')).toBeNull();
         fireEvent.click(screen.getByTestId('intel-file-when-now'));
         expect(screen.getByTestId('intel-file-when')).toBeInTheDocument();
         expect(screen.getByTestId('intel-file-modal').textContent).not.toMatch(/standing/i);
-        expect(screen.getByTestId('intel-file-modal')).toHaveTextContent('moves no threat assessment');
+        expect(screen.getByTestId('intel-file-modal')).toHaveTextContent("Doesn't affect the threat assessment");
     });
 });
 
@@ -296,10 +296,10 @@ describe('Collection (1l)', () => {
         await act(async () => undefined);
         expect(screen.getByTestId('intel-collection-head')).toHaveTextContent('Collection · 2 open tasks');
         const [priority, standing] = screen.getAllByTestId('intel-task');
-        expect(within(priority).getByRole('button', { name: /They're still there/ })).toBeInTheDocument();
-        expect(within(priority).queryByRole('button', { name: /File against this task/ })).toBeNull();
-        expect(within(standing).getByRole('button', { name: /File against this task/ })).toBeInTheDocument();
-        expect(within(standing).queryByRole('button', { name: /They're still there/ })).toBeNull();
+        expect(within(priority).getByRole('button', { name: /Still there/ })).toBeInTheDocument();
+        expect(within(priority).getByRole('button', { name: /File report/ })).toHaveAttribute('data-testid', 'intel-task-full-report');
+        expect(within(standing).getByRole('button', { name: /File report/ })).toBeInTheDocument();
+        expect(within(standing).queryByRole('button', { name: /Still there/ })).toBeNull();
         expect(within(standing).getByTestId('intel-task-answers')).toHaveTextContent('1 report in · 1 rejected');
     });
     it('a count that could not be read draws no number (never 0)', async () => {
@@ -326,7 +326,7 @@ describe('the words the lists and the queue draw', () => {
     });
     it('the share line names only caveats the org marked as never leaving; the suggestion names nobody', () => {
         expect(shareConsequence([1], MARKERS)).toBeNull();
-        expect(shareConsequence([1, 2], MARKERS)).toBe('NOFORN blocks the alliance share outright: no ally receives it, whatever they clear.');
+        expect(shareConsequence([1, 2], MARKERS)).toBe('Not shared with allies while NOFORN is set.');
         expect(suggestedLine(row({ level: 2 }), LADDER)).toBe('Suggested: Restricted.');
         expect(suggestedLine(row({ level: 2, filer: null }), LADDER)).toBeNull();
     });

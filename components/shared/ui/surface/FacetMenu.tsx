@@ -118,8 +118,8 @@ export default function FacetMenu<V extends string | number = string>({
                     <div className="sticky -top-2 z-10 -mx-2 -mt-2 bg-panel px-2.5 pt-2 pb-2">
                         <input
                             type="search"
-                            aria-label={`Find a ${lower}`}
-                            placeholder={`Find a ${lower}`}
+                            aria-label={`Search ${lower}`}
+                            placeholder={`Search ${lower}`}
                             value={find}
                             onChange={(e) => setFind(e.target.value)}
                             // Home and End move the caret here, not the menu's focus.

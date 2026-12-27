@@ -13,6 +13,7 @@ vi.mock('../components/views/alliances/shared/useLinkRead', () => ({ useLinkRead
 vi.mock('../components/views/alliances/operations/PartnerOperationView', () => ({ default: () => null, InviteAnswer: () => <button type="button">Accept</button> }));
 
 const PartnerOperationsRail = (await import('../components/views/alliances/operations/PartnerOperationsRail')).default;
+const PartnerOperationsPage = (await import('../components/views/alliances/operations/PartnerOperationsPage')).default;
 const op = (id: string, name: string, more = {}) => ({ id, partnerId: 'p', partnerName: 'Atlas', partnerTheirName: null, accepted: true, invitedAt: '2949-01-01T00:00:00.000Z', updatedAt: null, plan: { name, status: 'Scheduled', scheduledStart: null }, ...more });
 
 beforeEach(() => { h.perms = new Set(['operations:view']); h.on = true; h.asked = []; h.read = { status: 'ready', data: [op('1', 'Long Haul'), op('2', 'Night Watch', { accepted: false })], reload: () => undefined }; });
@@ -38,10 +39,17 @@ describe('partners in the Operations rail', () => {
         expect(screen.queryByTestId('with-partners')).toBeNull();
         expect(screen.queryByTestId('partner-invite')).toBeNull();
     });
+    it('a private operation has no time and no status, as nobody here knows them', () => {
+        h.read = { status: 'ready', data: [op('1', 'Long Haul'), op('3', '', { plan: null })], reload: () => undefined };
+        render(<PartnerOperationsPage onOpen={() => undefined} />);
+        const [known, sealed] = screen.getAllByTestId('partner-operation-row').map((r) => r.closest('li')!.textContent);
+        expect(known).toBe('Long HaulAtlas · No start timeScheduled');
+        expect(sealed).toBe('Private operationAtlas');
+    });
     it('a failed read says so; none is quiet', () => {
         h.read = { status: 'unavailable', data: null, reload: () => undefined };
         const { container, unmount } = render(<PartnerOperationsRail />);
-        expect(container.textContent).toContain("our partners' operations");
+        expect(container.textContent).toContain("Couldn't load partner operations");
         unmount();
         h.read = { status: 'ready', data: [], reload: () => undefined };
         expect(render(<PartnerOperationsRail />).container.textContent).not.toMatch(/partner/i);

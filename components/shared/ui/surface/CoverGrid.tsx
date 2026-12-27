@@ -103,7 +103,7 @@ function Cell({ cell, day, line, narrow }: { cell: CoverCell | undefined; day: n
     if (cell.state === 'gap') {
         const words = (
             <>
-                <MonoLabel size="xs" tone="risk" weight="bold" className="tracking-[0.02em] whitespace-nowrap leading-none">Nobody yet</MonoLabel>
+                <MonoLabel size="xs" tone="risk" weight="bold" className="tracking-[0.02em] whitespace-nowrap leading-none">Open</MonoLabel>
                 {cell.onTake && <MonoLabel size="xs" tone="risk" weight="medium" className="tracking-[0.02em] whitespace-nowrap leading-none underline underline-offset-2">Take</MonoLabel>}
             </>
         );
@@ -166,12 +166,12 @@ export default function CoverGrid({ days, zone, lines, caption, unavailable = fa
         return (
             <p role="status" className={cx('flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-snug text-mute', className)} data-cover-grid="unavailable">
                 <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                <span>The cover couldn’t be read.</span>
+                <span>Couldn’t load cover.</span>
             </p>
         );
     }
     if (lines.length === 0) {
-        return <p className={cx('text-[12px] text-mute', className)} data-cover-grid="empty">No watches this week.</p>;
+        return <p className={cx('text-[12px] text-mute', className)} data-cover-grid="empty">No watches this week</p>;
     }
 
     const take = soonestTake(lines);
@@ -219,7 +219,7 @@ export default function CoverGrid({ days, zone, lines, caption, unavailable = fa
 
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line-2 pt-3">
                 <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-dim"><span aria-hidden="true" className={cx(SWATCH, 'border-ok/30 bg-ok/20')} />Covered</span>
-                <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-dim"><span aria-hidden="true" className={cx(SWATCH, 'border-dashed border-risk/45 bg-risk/15')} />Nobody yet</span>
+                <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-dim"><span aria-hidden="true" className={cx(SWATCH, 'border-dashed border-risk/45 bg-risk/15')} />Open</span>
                 <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-dim"><span aria-hidden="true" className={cx(SWATCH, 'border-line bg-panel-2')} />Not run</span>
                 {take && (
                     <button

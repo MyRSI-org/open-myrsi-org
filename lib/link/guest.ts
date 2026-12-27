@@ -9,6 +9,8 @@ import { shownPeople } from './people.js';
 import { nameOf, theirNameOf, type NamedRow } from './names.js';
 import { GONE, KEPT_SIZE, Malformed, answerOf, saidAs, type Said, ourAnswersOn, planOf, storableSnapshot, versionOf } from './projection.js';
 import { LINK_ANSWERS, type LinkOpPlan, type LinkOperation } from './types.js';
+import { markOpAnswer, markOpPeople, onMyrsi } from '../myrsiAlly/soon.js';
+import { isMyrsi } from '../myrsiAlly/store.js';
 
 /** Invitations of one partner nobody has said yes to, answered or taken back ones included. */
 export const INVITES_MAX = 200;
@@ -52,7 +54,7 @@ async function roomFor(partnerId: string): Promise<boolean> {
  * Stores an invitation. An operation we said yes to under another partner stays that partner's. One it took back, or one nobody here
  * has answered, gives way: a partner cannot keep another's invitation from us by naming its number first.
  */
-async function storeInvite(partnerId: string, opId: string, version: number, snapshot: Record<string, unknown> | null): Promise<boolean> {
+export async function storeInvite(partnerId: string, opId: string, version: number, snapshot: Record<string, unknown> | null): Promise<boolean> {
     const known = await heldCopy(opId);
     const others = known !== null && known.host_peer_id !== partnerId;
     if (others) log.warn('two partners name the same operation', { operationId: opId, partnerId, heldBy: known.host_peer_id, kept: known.accepted && !known.revoked_at });
@@ -114,6 +116,14 @@ const copyOf = (raw: Record<string, unknown>): { snapshot: Record<string, unknow
 
 // ── What the host tells us ─────────────────────────────────────────────────────────────────────────────────────────────
 
+/** An operation of an org on myrsi.org as it stands there. False: there is no room for it here. */
+export async function keepAllys(partnerId: string, opId: string, body: { version: number; snapshot: Record<string, unknown> }): Promise<boolean> {
+    return keep(opId, partnerId, copyOf(body), { revoked_at: null, wanted_version: 0 });
+}
+export async function dropAllys(partnerId: string, opIds: readonly string[]): Promise<void> {
+    for (const opId of opIds) await write(opId, partnerId, { ...WITHDRAWN(), wanted_version: 0 });
+}
+
 export async function invited(partnerId: string, body: Record<string, unknown>): Promise<void> {
     const opId = operationIdOf(body.op_id);
     if (!await withOperations(partnerId)) return;
@@ -160,14 +170,17 @@ function assertAnswersInvites(v: LinkViewer): void {
     if (!mayAnswerInvites(v)) throw refuse('Your role may not answer for the org.', 'authz.permission_denied', { userId: v.id ?? null }, 403);
 }
 
-const COPY_COLS = 'id, host_peer_id, snapshot, snapshot_updated_at, accepted, invited_at, peer:alliance_peers!inner(label, peer_org_name, status, pairing_state)';
+const COPY_COLS = 'id, host_peer_id, snapshot, snapshot_updated_at, accepted, invited_at, peer:alliance_peers!inner(label, peer_org_name, status, pairing_state, base_url, channels)';
 type Copy = { id: string; host_peer_id: string; snapshot: unknown; snapshot_updated_at: string | null; accepted: boolean; invited_at: string; peer: unknown };
 /** How a partner stands whose server has refused us again and again (engine.ts): what we hold of it may be long gone there. */
 export const REFUSED_STATE = 'refused';
 function shown(r: Omit<Copy, 'snapshot'>, plan: LinkOpPlan | null, viewer: LinkViewer): LinkOperation | null {
     if (!r.accepted && !mayAnswerInvites(viewer)) return null;
     if (!maySee(plan, viewer)) return null;
-    const p = one(r.peer as NamedRow | NamedRow[]);
+    type Peer = NamedRow & { base_url: string; channels: unknown };
+    const p = one(r.peer as Peer | Peer[]);
+    // Switched off with an org on myrsi.org: its list is not taken either, so what is here may be long gone there
+    if (p && isMyrsi(p) && channelsOf(p.channels).operations !== true) return null;
     return { id: r.id, partnerId: r.host_peer_id, partnerName: nameOf(p), partnerTheirName: theirNameOf(p), accepted: r.accepted, invitedAt: r.invited_at, updatedAt: r.snapshot_updated_at, plan };
 }
 
@@ -193,6 +206,14 @@ const HEAD_COLS = `${COPY_COLS.replace(' snapshot,', '')}, size:snapshot->>${KEP
 type Head = Omit<Copy, 'snapshot'> & { size?: unknown; name?: unknown; kind?: unknown; opStatus?: unknown; level?: unknown; markers?: unknown; starts?: unknown };
 /** Without its size it was not rebuilt, and nobody can say who may see it. */
 const headOf = (r: Head): LinkOpPlan | null => planOf({ name: r.name, type: r.kind, status: r.opStatus, clearanceLevel: r.size ? r.level : 'unreadable', limitingMarkers: r.markers, scheduledStart: r.starts });
+
+/** What says who may see an operation we said yes to, for whoever names our people to its host. Null: no such copy stands, or its plan is not here. */
+export async function acceptedPlan(partnerId: string, opId: string): Promise<LinkOpPlan | null> {
+    const { data, error } = await mirrors().select(HEAD_COLS).eq('organization_id', ORG).eq('id', opId).eq('host_peer_id', partnerId).eq('accepted', true).is('revoked_at', null).maybeSingle();
+    handleSupabaseError({ error, message: 'Our copy could not be read' });
+    const row = data as unknown as Head | null;
+    return row && (row.size || row.name) ? headOf(row) : null;
+}
 
 export async function listOperations(viewer: LinkViewer): Promise<LinkOperation[]> {
     await rebuildOldCopies().catch((err: unknown) => log.warn('older copies were not rebuilt', { kind: err instanceof Error ? err.name : typeof err }));
@@ -248,6 +269,7 @@ export async function readOperation(rawId: unknown, viewer: LinkViewer): Promise
 const FRESH_MS = 10_000;
 const askedAt = new Map<string, number>();
 async function refresh(opId: string, partnerId: string): Promise<void> {
+    if (await onMyrsi(partnerId)) return;
     if (Date.now() - (askedAt.get(opId) ?? 0) < FRESH_MS || !mayCall(partnerId)) return;
     if (askedAt.size > 1000) askedAt.clear();
     askedAt.set(opId, Date.now());
@@ -278,13 +300,18 @@ export async function acceptOperation(rawId: unknown, viewer: LinkViewer, fromPa
     if (fromPartner !== undefined && fromPartner !== op.partnerId) throw refuse(CHANGED_HANDS_WORDS, 'link.refused', { operationId: op.id, partnerId: op.partnerId }, 409);
     if (op.accepted) return;
     if (!await withOperations(op.partnerId)) throw refuse('Joint operations are switched off for this partner.', 'link.refused', { partnerId: op.partnerId }, 409);
+    const yes = { accepted: true, accepted_at: nowIso() };
+    if (await onMyrsi(op.partnerId)) {
+        await write(op.id, op.partnerId, yes);
+        await markOpAnswer(op.partnerId, op.id, true);
+        return operationsChanged();
+    }
     let body: Record<string, unknown> | null = null;
     try {
         const res = await callPartner(op.partnerId, `/api/alliance/op/${op.id}/accept`, { method: 'POST', body: { v: 1, op_id: op.id } });
         body = res?.ok ? objectOf(res.body) : null;
     } catch { await didNotAnswer(op.partnerId); }
     if (!body || body.op_id !== op.id) throw refuse(HOST_SILENT_WORDS, 'link.host.silent', { partnerId: op.partnerId }, 502);
-    const yes = { accepted: true, accepted_at: nowIso() };
     if (!await keep(op.id, op.partnerId, copyOf(body), yes)) await write(op.id, op.partnerId, yes);
     operationsChanged();
 }
@@ -292,7 +319,8 @@ export async function acceptOperation(rawId: unknown, viewer: LinkViewer, fromPa
 export async function declineOperation(rawId: unknown, viewer: LinkViewer): Promise<void> {
     assertAnswersInvites(viewer);
     const { op } = await copyFor(rawId, viewer);
-    await callPartner(op.partnerId, `/api/alliance/op/${op.id}/decline`, { method: 'POST', body: { v: 1, op_id: op.id } })
+    if (await onMyrsi(op.partnerId)) await markOpAnswer(op.partnerId, op.id, false);
+    else await callPartner(op.partnerId, `/api/alliance/op/${op.id}/decline`, { method: 'POST', body: { v: 1, op_id: op.id } })
         .catch((err: unknown) => log.warn('a partner was not told we declined', { operationId: op.id, kind: err instanceof Error ? err.name : typeof err }));
     const { error } = await mirrors().delete().eq('organization_id', ORG).eq('id', op.id).eq('host_peer_id', op.partnerId);
     handleSupabaseError({ error, message: 'The answer was not saved' });
@@ -313,6 +341,7 @@ export const unsentTo = (partnerId: string): boolean => unsent.has(partnerId);
 export const owesAnswers = (partnerId: string): boolean => unsent.has(partnerId) || !compared.has(partnerId);
 
 async function tellHost(partnerId: string, opId: string, body: Said & { remoteUserHandle: string }): Promise<boolean> {
+    if (await onMyrsi(partnerId)) { await markOpPeople(partnerId, opId); return true; }
     try {
         const res = await callPartner(partnerId, `/api/alliance/op/${opId}/rsvp`, { method: 'POST', body: { v: 1, op_id: opId, ...body } });
         if (res?.ok) {

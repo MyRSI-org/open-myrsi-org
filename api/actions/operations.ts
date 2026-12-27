@@ -312,7 +312,7 @@ async function removeOperation(operationId: string, userId: number, hostOrgId: s
         .eq('organization_id', hostOrgId)
         .maybeSingle();
     // A failed read is not an operation that moved on: said as what it is, with nothing removed (it hid a missing column for months).
-    if (readError) throw new Error('MyRSI could not read this operation just now. Nothing was removed. Try again.');
+    if (readError) throw new Error("Couldn't load this operation. Nothing was removed. Try again.");
     if (opts.seriesStop && (!op || (op.status !== OperationStatus.Planning && op.status !== OperationStatus.Scheduled) || op.active_start_time || op.series_detached_at)) {
         throw new Error(SERIES_WORDS.moved);
     }
@@ -431,7 +431,7 @@ async function fullOperationFor(operationId: string, user: User): Promise<Hydrat
 
 const JOIN_CODE_WORDS = 'Enter the code to see this operation.';
 /** An order's edit whose Discord announcement could not be re-rendered (the operation unread): the post keeps its old words. */
-export const ANNOUNCEMENT_UNREAD_WORDS = 'MyRSI couldn\'t update the Discord announcement just now. Save again.';
+export const ANNOUNCEMENT_UNREAD_WORDS = "Couldn't update the Discord announcement. Save again.";
 const PUBLISH_FIRST = 'Publish the operation first.';
 
 /**
@@ -1192,7 +1192,7 @@ export const operationActions = {
             // ally's officer's (the rework's allyOwn). Anyone else is refused.
             if (g.allyOwn) assertAllyOwnTarget(g, await memberOrgOf(tid), tid);
             else if (!g.flags.staff) {
-                throw refusedDenial("Removing other participants is for the operation's staff.", {
+                throw refusedDenial("Only the operation's staff can remove other participants.", {
                     auditEvent: 'authz.permission_denied',
                     fields: { organizationId: p.organizationId, userId: p.userId, operationId: g.operationId, targetUserId: tid },
                 });
@@ -1336,7 +1336,7 @@ export const operationActions = {
     'operation:remove_slot_assignment': phased('operation:remove_slot_assignment', async (p: SeatPayload, g) => {
         // A positive integer only (withGuestTargets has read plain digits and a key already): Number([4]) is 4.
         const target = p.targetUserId;
-        if (!isPersonId(target)) throw new Error('Pick who to unseat.');
+        if (!isPersonId(target)) throw new Error('Select a member.');
         if (g.allyOwn) assertAllyOwnTarget(g, await memberOrgOf(target), target);
         const slotId = await seats.leaveSeat(g.hostOrgId, g.operationId, target, p.userId);
         if (slotId !== null && target !== p.userId) await db.notifyOperationPeople(g.hostOrgId, g.operationId, [target], seatNotice(g.op.status));
@@ -1535,7 +1535,7 @@ export const operationActions = {
     // another org's person is a guest key on the roster, and their fleet record never crosses.
     'operation:get_participant_ships': async ({ operationId, userIds, userId, organizationId, user }: GetParticipantShipsPayload) => {
         // A list of members or none: anything else is a malformed ask (400 in words), never a TypeError's 500.
-        if (userIds !== undefined && userIds !== null && !Array.isArray(userIds)) throw new BadRequest('Send the members as a list.');
+        if (userIds !== undefined && userIds !== null && !Array.isArray(userIds)) throw new BadRequest('Select the members to add.');
         const { hostOrgId } = await db.verifyOperationAccess(operationId, organizationId);
         const viewer = user ?? await loadGateUserOrThrow(userId, organizationId);
         const op = await db.getFullOperationDetails(operationId, hostOrgId, viewer);

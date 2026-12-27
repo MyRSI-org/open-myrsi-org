@@ -158,13 +158,13 @@ describe("I'm in: the roster, no seat", () => {
     it('a role past 60 characters is refused in words, and nothing is written', async () => {
         const res = await as(3, 'operation:set_intent', { operationId: OP.sched, intent: 'in', role: 'x'.repeat(61) });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'OP_ROLE', message: 'Keep the role to 60 characters.' });
+        expect(res.body).toMatchObject({ code: 'OP_ROLE', message: 'Role can have up to 60 characters.' });
         expect(rowOf(OP.sched, 3)).toBeUndefined();
     });
     it('"Room for N" refuses a new row past it (409 OP_FULL); the one already on it can still change their role', async () => {
         const full = await as(2, 'operation:set_intent', { operationId: OP.full, intent: 'in' });
         expect(full.statusCode).toBe(409);
-        expect(full.body).toMatchObject({ code: 'OP_FULL', message: 'This operation has no room left.' });
+        expect(full.body).toMatchObject({ code: 'OP_FULL', message: 'This operation is full.' });
         expect(rowOf(OP.full, 2)).toBeUndefined();
         const again = await as(1, 'operation:set_intent', { operationId: OP.full, intent: 'in', role: 'Lead' });
         expect(again.statusCode, JSON.stringify(again.body)).toBe(200);
@@ -275,7 +275,7 @@ describe('the detail read: counts for all, names to the staff, the viewer\'s own
 });
 
 // An act on an operation settles on its by-id row, which is the list's row (read parity). Without the answer a signal's patch
-// turned a row's I'm in / Maybe into Open, and the calendar's panel into "Some answers could not be read."
+// turned a row's I'm in / Maybe into Open, and the calendar's panel into "Couldn't load some answers."
 describe('the by-id read (operation_detail) carries the viewer\'s own answer, as the list does', () => {
     const byId = async (userId: number) => (await getOperationById(OP.sched, h.users[userId] as never)) as unknown as Row;
     it('off the roster: the stored answer, null for none', async () => {

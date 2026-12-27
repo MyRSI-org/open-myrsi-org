@@ -9,6 +9,7 @@ import { listTreasuryDrift, readPlatformSettingsUncached, recomputeTreasuryBalan
 import { refusedDenial } from './errors.js';
 import { THE_ORG_ID } from './installation.js';
 import { closeHeldStreams, endStreamsSignedBefore } from './live/recheck.js';
+import { importHoldsTheSite } from './orgImport/going.js';
 import { cleanBareClose, MAINTENANCE_HELD_JOBS_KEY, maintenancePhase } from './maintenanceWindow.js';
 import { log as baseLog } from './log.js';
 
@@ -26,9 +27,13 @@ const stateOf = (s: PlatformSettings): ClosedState => ({
 async function settingsNow(): Promise<PlatformSettings> {
     const { settings, origin } = await readPlatformSettingsUncached();
     if (origin !== 'fresh') {
-        throw refusedDenial('The settings could not be read, so nothing was changed. Try again.', { auditEvent: 'upkeep.settings_unread', httpStatus: 503, clientCode: 'SETTINGS_UNREAD', fields: { organizationId: THE_ORG_ID } });
+        throw refusedDenial("Couldn't read the settings. Nothing was changed. Try again.", { auditEvent: 'upkeep.settings_unread', httpStatus: 503, clientCode: 'SETTINGS_UNREAD', fields: { organizationId: THE_ORG_ID } });
     }
     return settings;
+}
+/** An import closes the site and opens it again itself. */
+function notDuringImport(userId: number): void {
+    if (importHoldsTheSite()) throw refusedDenial('An import is running.', { auditEvent: 'upkeep.import_running', httpStatus: 409, clientCode: 'IMPORT_BUSY', fields: { organizationId: THE_ORG_ID, userId } });
 }
 const record = (event: string, action: string, userId: number): void => { securityAudit({ event, outcome: 'allowed', organizationId: THE_ORG_ID, actorUserId: userId, action }); };
 
@@ -42,25 +47,36 @@ export async function closeSite(userId: number, message: unknown): Promise<Close
     await mustBeAdmin(userId, 'upkeep.denied');
     const clean = cleanBareClose({ message, scope: 'platform_wide' });
     if (!clean.ok) throw new BadRequest(clean.errors[0]?.message ?? 'Change the message and try again.');
+    notDuringImport(userId);
+    await closeNow(clean.message);
+    record('upkeep.closed', 'admin:close_site', userId);
+    return stateOf(await settingsNow());
+}
+/** The close itself, for whoever has asked who is asking. */
+export async function closeNow(message: string): Promise<void> {
     const now = stateOf(await settingsNow());
     await writePlatformSettingsTogether({
-        maintenance_window: null, maintenance_mode: true, maintenance_message: clean.message, maintenance_scope: clean.scope,
+        maintenance_window: null, maintenance_mode: true, maintenance_message: message, maintenance_scope: 'platform_wide',
         maintenance_started_at: now.closed && now.since !== null ? now.since : new Date().toISOString(),
     });
-    record('upkeep.closed', 'admin:close_site', userId);
     // Open tabs and voice of everyone held end too; neither may undo the close.
     await closeHeldStreams();
     if (!now.closed) signalEverySessionEnded();
-    return stateOf(await settingsNow());
 }
 
 /** How far back a close with no known start looks for daily jobs that did not run. */
 const LOOK_BACK_MS = 7 * 86_400_000;
 export async function openSite(userId: number): Promise<ClosedState> {
     await mustBeAdmin(userId, 'upkeep.denied');
+    notDuringImport(userId);
+    if (await openNowAgain()) record('upkeep.opened', 'admin:open_site', userId);
+    return stateOf(await settingsNow());
+}
+/** The opening itself; false where the site was open. */
+export async function openNowAgain(): Promise<boolean> {
     const settings = await settingsNow();
     const now = stateOf(settings);
-    if (!now.closed) return now;
+    if (!now.closed) return false;
     const since = now.since === null ? Number.NaN : Date.parse(now.since);
     const waiting = settings[MAINTENANCE_HELD_JOBS_KEY];
     const jobs = dailyJobsFiringBetween(Number.isFinite(since) ? since : Date.now() - LOOK_BACK_MS, Date.now() + 30_000);
@@ -68,8 +84,7 @@ export async function openSite(userId: number): Promise<ClosedState> {
         maintenance_window: null, maintenance_mode: false, maintenance_started_at: null,
         [MAINTENANCE_HELD_JOBS_KEY]: [...new Set([...(Array.isArray(waiting) ? waiting.filter((n): n is string => typeof n === 'string') : []), ...jobs])],
     });
-    record('upkeep.opened', 'admin:open_site', userId);
-    return stateOf(await settingsNow());
+    return true;
 }
 
 /** Every session signed before now is refused at its next request, whoever pressed it included. */
@@ -103,7 +118,7 @@ export async function repairBalance(userId: number, accountId: unknown, stored: 
     try {
         done = await recomputeTreasuryBalance(THE_ORG_ID, accountId, stored, booked);
     } catch (e) {
-        throw refusedDenial(e instanceof Error ? e.message : 'The balance could not be recomputed. Try again.', { auditEvent: 'upkeep.balance_refused', httpStatus: 409, clientCode: 'BALANCE_REFUSED', fields: { organizationId: THE_ORG_ID, userId } });
+        throw refusedDenial(e instanceof Error ? e.message : 'Balance not changed. Try again.', { auditEvent: 'upkeep.balance_refused', httpStatus: 409, clientCode: 'BALANCE_REFUSED', fields: { organizationId: THE_ORG_ID, userId } });
     }
     securityAudit({ event: 'upkeep.balance_repaired', outcome: done.outcome, organizationId: THE_ORG_ID, actorUserId: userId, action: 'admin:repair_balance', accountId: Number(accountId) });
     return done;

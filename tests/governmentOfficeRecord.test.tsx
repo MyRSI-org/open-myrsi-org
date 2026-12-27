@@ -12,7 +12,7 @@ import { GOVERNMENT_UPDATE_EVENT } from '../lib/governmentRealtime';
 //   - every act on its own gate and where it acts, hidden never greyed: Appoint on the empty chair and Remove on the holder
 //     (gov:manage; gov:admin too for a seat with power; Appoint never where the server's delegation rule refuses the
 //     viewer), Resign on the holder's own seat only, the by-election call an electoral officer or a calling seat, Edit
-//     gov:admin; the lead verb (fill the empty seat, or schedule a term ending in 14 days) is the primary;
+//     gov:admin; the lead verb (fill the vacant seat, or schedule a term ending in 14 days) is the primary;
 //   - an abolished office is a record that offers nothing; the ONE 404 leaves; any other failure says so; a re-read that
 //     fails after a write keeps the record and says it may be out of date.
 // =============================================================================
@@ -113,7 +113,7 @@ const onOpen = vi.fn();
 async function mount(answer: unknown = rec()) {
     h.answer = answer;
     const out = render(<OfficeRecordPage officeId={3} crumbs={[{ label: 'Government' }, { label: 'Overview' }]} icon="fa-landmark" onGone={onGone} onOpen={onOpen} bodyClassName="" />);
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the office' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading office' })).toBeNull());
     return out;
 }
 const acts = () => screen.queryByTestId('office-acts');
@@ -140,7 +140,7 @@ describe('what the record says', () => {
         await mount();
         expect(h.reads).toEqual(['gov_office&id=3']);
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Quartermaster-General');
-        expect(screen.getByTestId('office-facts')).toHaveTextContent('Executive · Elected · 12-month term · One seat');
+        expect(screen.getByTestId('office-facts')).toHaveTextContent('Executive · Elected · 12-month term · 1 seat');
         expect(screen.getByTestId('office-duty').className).toContain('font-serif');
         expect(screen.getByTestId('office-mandate')).toHaveTextContent('Elected d(2026-03-19) · 68% of the vote · 74 ballots cast · QM election');
         fireEvent.click(within(screen.getByTestId('office-mandate')).getByRole('button', { name: 'QM election' }));
@@ -189,29 +189,29 @@ describe('what the record says', () => {
     it('each fact is kept whole on its line: "12-month term" never breaks at its hyphen', async () => {
         await mount();
         const parts = Array.from(screen.getByTestId('office-facts').querySelectorAll('span')).map((s) => [s.textContent, s.className]);
-        expect(parts.map(([t]) => t)).toEqual(['Executive ·', 'Elected ·', '12-month term ·', 'One seat']);
+        expect(parts.map(([t]) => t)).toEqual(['Executive ·', 'Elected ·', '12-month term ·', '1 seat']);
         expect(parts.every(([, c]) => String(c).includes('whitespace-nowrap'))).toBe(true);
     });
 
     it('the seat rule: one holder at a time, and one seat per chamber in a legislative branch', async () => {
         await mount(rec({ maxHolders: 6, branch: { id: 2, name: 'The Assembly', branchType: 'Legislative', abolished: false } }));
-        expect(screen.getByTestId('office-seat-rule')).toHaveTextContent('Up to 6 holders at a time. A member holds one seat in The Assembly at most.');
+        expect(screen.getByTestId('office-seat-rule')).toHaveTextContent('Up to 6 holders. One seat per member in The Assembly.');
     });
 
     it('an appointed holder serves at the pleasure of who appointed them', async () => {
         const r = rec({ fillMethod: 'Appointed' });
         (r.holders as { data: Array<Record<string, unknown>> }).data[0] = { holderId: 21, person: person(4, 'CPO Okonkwo'), startedAt: iso(NOW - 10 * DAY), termEndsAt: null, appointedBy: person(1, 'Cdr Vale'), mandate: null };
         await mount(r);
-        expect(screen.getByTestId('office-mandate')).toHaveTextContent('Appointed d(2026-09-05) by Cdr Vale. Serves at their pleasure.');
+        expect(screen.getByTestId('office-mandate')).toHaveTextContent('Appointed d(2026-09-05) by Cdr Vale. No fixed term.');
         // An open-ended seat: no days-left tile, no term line.
         expect(screen.queryByTestId('office-tile')).toBeNull();
         expect(screen.queryByTestId('office-term')).toBeNull();
     });
 
-    it('an empty single seat says "Empty seat" and since when, the days once (the tile); undated it says Vacant only', async () => {
+    it('an empty single seat says "Vacant seat" and since when, the days once (the tile); undated it says Vacant only', async () => {
         await mount(vacant());
         const chair = screen.getByTestId('office-empty-chair');
-        expect(chair).toHaveTextContent('Empty seat');
+        expect(chair).toHaveTextContent('Vacant seat');
         expect(chair).not.toHaveTextContent('Quartermaster-General · vacant');
         expect(within(chair).getByTestId('empty-chair-sub')).toHaveTextContent('Since d(2026-09-02)');
         expect(within(chair).queryByTestId('empty-chair-days')).toBeNull();
@@ -281,22 +281,22 @@ describe('what the record says', () => {
         const off = rec();
         off.carries.grants = { state: 'ok', data: { on: false, inForce: [] } };
         await mount(off);
-        expect(screen.getByTestId('grants-off')).toHaveTextContent('Office grants are off here');
+        expect(screen.getByTestId('grants-off')).toHaveTextContent('Office permissions are turned off for this org.');
         expect(screen.queryByTestId('grant-in-force')).toBeNull();
         cleanup();
         const unread = rec();
         unread.carries.grants = { state: 'unavailable' };
         await mount(unread);
-        expect(screen.getByTestId('office-carries')).toHaveTextContent("Couldn't check whether these permissions are in force.");
+        expect(screen.getByTestId('office-carries')).toHaveTextContent("Couldn't load whether these are in force");
         expect(screen.queryByTestId('grant-in-force')).toBeNull();
         expect(screen.queryByTestId('grant-not-in-force')).toBeNull();
     });
 
     it('a block that failed says so in its place; the record stands', async () => {
         await mount(rec({}, { holders: { state: 'unavailable' }, history: { state: 'unavailable' }, ordersInForce: { state: 'unavailable' } }));
-        expect(screen.getByTestId('office-chair')).toHaveTextContent("Who holds this office couldn't be read.");
-        expect(screen.getByTestId('office-history')).toHaveTextContent("The office's history couldn't be read.");
-        expect(screen.getByTestId('office-orders')).toHaveTextContent("Its orders in force couldn't be read.");
+        expect(screen.getByTestId('office-chair')).toHaveTextContent("Couldn't load holders");
+        expect(screen.getByTestId('office-history')).toHaveTextContent("Couldn't load previous holders");
+        expect(screen.getByTestId('office-orders')).toHaveTextContent("Couldn't load orders");
         expect(screen.getByTestId('office-carries')).toBeInTheDocument();
         // Seats not read: no Appoint (the office may be full), whatever the viewer holds.
         h.perms = ['gov:view', 'gov:manage', 'gov:admin'];
@@ -352,11 +352,11 @@ describe('every act on its own gate (hidden, never greyed)', () => {
     it('the lead verb is the primary: fill the empty seat; schedule a term ending in 14 days; otherwise nothing leads', async () => {
         h.perms = ['gov:view', 'gov:electoral_officer'];
         await mount(vacant());
-        expect(screen.getByTestId('office-call')).toHaveTextContent('Call a by-election');
+        expect(screen.getByTestId('office-call')).toHaveTextContent('Call by-election');
         expect(screen.getByTestId('office-call').className).toMatch(/from-brand-2/);
         cleanup();
         await mount();
-        expect(screen.getByTestId('office-call')).toHaveTextContent('Schedule the next election');
+        expect(screen.getByTestId('office-call')).toHaveTextContent('Schedule election');
         expect(screen.getByTestId('office-call').className).toMatch(/from-brand-2/);
         cleanup();
         const later = rec();
@@ -412,10 +412,10 @@ describe('every act on its own gate (hidden, never greyed)', () => {
         cleanup();
         h.perms = ['gov:view', 'gov:electoral_officer'];
         await mount();
-        expect(screen.getByTestId('office-call')).toHaveTextContent('Schedule the next election');
+        expect(screen.getByTestId('office-call')).toHaveTextContent('Schedule election');
         cleanup();
         await mount(vacant());
-        expect(screen.getByTestId('office-call')).toHaveTextContent('Call a by-election');
+        expect(screen.getByTestId('office-call')).toHaveTextContent('Call by-election');
         cleanup();
         await mount(vacant({ fillMethod: 'Merit' }));
         expect(screen.queryByTestId('office-call')).toBeNull();
@@ -425,7 +425,7 @@ describe('every act on its own gate (hidden, never greyed)', () => {
         h.positions = [{ id: 9, canCallElections: true }];
         h.holders = [{ userId: 5, positionId: 9, endedAt: null, termEndsAt: null }];
         await mount(vacant());
-        expect(screen.getByTestId('office-call')).toHaveTextContent('Call a by-election');
+        expect(screen.getByTestId('office-call')).toHaveTextContent('Call by-election');
     });
 
     it('Edit the office is gov:admin\'s and opens the console\'s Government page on this office', async () => {
@@ -449,7 +449,7 @@ describe('every act on its own gate (hidden, never greyed)', () => {
         h.perms = ['gov:view', 'gov:admin'];
         await mount();
         const link = within(screen.getByTestId('office-carries')).getByTestId('office-change-carries');
-        expect(link).toHaveTextContent('Change what it carries');
+        expect(link).toHaveTextContent('Edit powers in Admin');
         fireEvent.click(link);
         expect(h.openConsole).toHaveBeenCalledWith('structure.office_grants', '3');
     });
@@ -478,9 +478,9 @@ describe('every act on its own gate (hidden, never greyed)', () => {
         await mount(council);
         fireEvent.click(screen.getAllByTestId('office-appoint')[0]);
         const dialog = await screen.findByTestId('appoint-dialog');
-        expect(within(dialog).getByTestId('appoint-cut')).toHaveTextContent('This list may not include every member.');
+        expect(within(dialog).getByTestId('appoint-cut')).toHaveTextContent('List incomplete');
         fireEvent.change(within(dialog).getByTestId('appoint-search'), { target: { value: 'zzz' } });
-        expect(within(dialog).getByTestId('appoint-none')).toHaveTextContent('Nobody listed here matches that.');
+        expect(within(dialog).getByTestId('appoint-none')).toHaveTextContent('No results in this list');
         cleanup();
         // Not known complete (no meta) reads the same: never "nobody".
         h.usersMeta = null;
@@ -491,7 +491,7 @@ describe('every act on its own gate (hidden, never greyed)', () => {
 
     it('a seat rule the database refuses comes back in its words, the dialog left open', async () => {
         h.perms = ['gov:view', 'gov:manage'];
-        h.rpcFail = 'A member holds one seat in The Assembly at most.';
+        h.rpcFail = 'One seat per member in The Assembly.';
         const council = rec({ fillMethod: 'Appointed', maxHolders: 3 });
         council.carries.apex = false;
         await mount(council);
@@ -499,7 +499,7 @@ describe('every act on its own gate (hidden, never greyed)', () => {
         const dialog = await screen.findByTestId('appoint-dialog');
         fireEvent.click(within(dialog).getByRole('radio', { name: /Teodor Vance/ }));
         fireEvent.click(within(dialog).getByTestId('appoint-submit'));
-        expect(await within(dialog).findByTestId('appoint-error')).toHaveTextContent('A member holds one seat in The Assembly at most.');
+        expect(await within(dialog).findByTestId('appoint-error')).toHaveTextContent('One seat per member in The Assembly.');
         expect(h.rpc).toEqual([{ action: 'gov:appoint_holder', payload: { positionId: 3, targetUserId: 7 } }]);
         expect(screen.getByTestId('appoint-dialog')).toBeInTheDocument();
     });
@@ -526,7 +526,7 @@ describe('an abolished office, and the read\'s own states', () => {
         await waitFor(() => expect(onGone).toHaveBeenCalledTimes(1));
         cleanup();
         await mount('fail');
-        expect(screen.getByTestId('office-unavailable')).toHaveTextContent("This office couldn't be read.");
+        expect(screen.getByTestId('office-unavailable')).toHaveTextContent("Couldn't load office");
         expect(onGone).toHaveBeenCalledTimes(1);
     });
 
@@ -534,7 +534,7 @@ describe('an abolished office, and the read\'s own states', () => {
         await mount();
         h.answer = 'fail';
         await act(async () => { window.dispatchEvent(new CustomEvent(GOVERNMENT_UPDATE_EVENT, { detail: { kind: 'structure', id: 3 } })); });
-        expect(await screen.findByTestId('office-stale')).toHaveTextContent("Couldn't refresh this office. What you see may be out of date.");
+        expect(await screen.findByTestId('office-stale')).toHaveTextContent("Couldn't refresh. This may be out of date.");
         expect(screen.getByTestId('office-record')).toBeInTheDocument();
         // A bill's change is not this record's.
         const before = h.reads.length;

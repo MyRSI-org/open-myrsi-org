@@ -1288,8 +1288,6 @@ export const updatePublicPageConfig = async (config: Record<string, unknown>, or
         await assertPublicRungStep(organizationId, listed);
         return next;
     });
-    // The switch is immediate: the projection api/public.ts serves is rebuilt on the next request, not after its TTL, and
-    // either switch moves the org on or off the open web. Nothing partners read changes.
     await afterBrandingWrite(organizationId, { partners: false });
 };
 
@@ -1377,7 +1375,7 @@ export const CHAMBER_LAYOUT_MOVED_WORDS = 'Government changed while you saved. N
 export const CHAMBER_ABOLISHED_WORDS = 'That chamber has been abolished. Nothing was saved.';
 
 /** The words a switch save is refused with when the row could not be read (nothing paused or saved). */
-export const GOVERNMENT_SWITCH_UNREAD_WORDS = "Couldn't read the Government settings. Nothing was saved. Try again.";
+export const GOVERNMENT_SWITCH_UNREAD_WORDS = "Couldn't load the Government settings. Nothing was saved. Try again.";
 /** The words a switch save is refused with when another save landed between its read and its write twice (409). */
 export const GOVERNMENT_SWITCH_CHANGED_WORDS = 'The Government settings changed while you saved. Nothing was saved. Try again.';
 
@@ -1801,7 +1799,6 @@ export async function revokeConsoleApiKey(rawId: unknown, organizationId?: strin
     await revokeApiKey(id, organizationId, revokedByUserId);
 }
 
-
 // ... External Feeds ...
 export async function getTrustedFeeds(organizationId?: string) {
     if (!organizationId) throw new Error('getTrustedFeeds: organizationId is required');
@@ -1890,10 +1887,12 @@ export async function getLimitingMarkers(organizationId?: string, lists?: Promis
 
 export async function addLimitingMarker(name: string, code: string, description: string, syncRestricted: boolean, organizationId?: string) {
     if (!organizationId) throw new Error('addLimitingMarker: organizationId is required');
-    const { error } = await supabase.from('security_limiting_markers').insert({ name, code, description, sync_restricted: syncRestricted, organization_id: organizationId });
+    const { data, error } = await supabase.from('security_limiting_markers').insert({ name, code, description, sync_restricted: syncRestricted, organization_id: organizationId }).select('id').maybeSingle();
     handleSupabaseError({ error, message: 'Failed to add marker' });
 
     await broadcastReferenceUpdate(organizationId);
+    // Its id, so the page that made it draws it at once.
+    return data ? { id: data.id } : null;
 }
 
 export async function updateLimitingMarker(id: number, name: string, code: string, description: string, syncRestricted: boolean, organizationId?: string) {
@@ -2058,7 +2057,6 @@ export async function deleteServiceType(id: number, organizationId?: string) {
 
     await broadcastReferenceUpdate(organizationId);
 }
-
 
 // --- ANNOUNCEMENTS ---
 
@@ -2924,10 +2922,15 @@ export async function deleteOrganization(id: string, opts: { ownerId?: string; o
     await stillOwned();
     await fleetOrgGone(id);
     // Rely on CASCADE delete for related data (users, settings, units, etc.)
-    let doomed = supabase.from('organizations').delete().eq('id', id);
-    if (opts.ownerId) doomed = doomed.eq('owner_id', opts.ownerId);
-    if (opts.onlyUnpaidSignUp) doomed = doomed.eq('subscription_status', 'incomplete').is('stripe_subscription_id', null).eq('tier_override', false);
-    const { data: gone, error } = await doomed.select('id');
+    const deleteIt = () => {
+        let doomed = supabase.from('organizations').delete().eq('id', id);
+        if (opts.ownerId) doomed = doomed.eq('owner_id', opts.ownerId);
+        if (opts.onlyUnpaidSignUp) doomed = doomed.eq('subscription_status', 'incomplete').is('stripe_subscription_id', null).eq('tier_override', false);
+        return doomed.select('id');
+    };
+    let { data: gone, error } = await deleteIt();
+    // The cascade locks its tables in an order of its own: against another act on the same rows the database may pick this one to give way.
+    if (error?.code === '40P01') ({ data: gone, error } = await deleteIt());
     if (error) handleSupabaseError({ error, message: 'Failed to delete organization' });
     if (opts.onlyUnpaidSignUp && (gone ?? []).length === 0) throw new SignUpNoLongerUnpaid();
     if (opts.ownerId && (gone ?? []).length === 0) throw new OrgOwnerMoved();
@@ -4275,7 +4278,7 @@ async function assertUnitInOrg(unitId: number, organizationId: string | undefine
 /** A unit read that failed (never a denial). */
 export const UNIT_UNCHECKED = "This unit couldn't be checked. Try again.";
 /** The feed read failed: said, never an empty feed ("No posts yet."). */
-export const UNIT_FEED_UNREADABLE = "Couldn't load the posts. Try again.";
+export const UNIT_FEED_UNREADABLE = "Couldn't load posts. Try again.";
 export const UNIT_POST_NOT_DELETED = "This post couldn't be deleted. Try again.";
 
 /**
@@ -4708,7 +4711,7 @@ export async function broadcastSystemAlert(message: string, organizationId?: str
     try {
         // Imported when used, as ./public.js is above: ./eam.js reaches lib/secrets.ts → lib/db.ts (the
         // barrel) → this file, and a static edge closes that cycle at load time — a test that mocks this
-        // module over importOriginal (tests/publicDoor.test.ts) then waits on itself for ever.
+        // module over importOriginal then waits on itself for ever.
         const { eamAudienceRoles } = await import('./eam.js');
         const roleIds = await eamAudienceRoles(organizationId);
         if (roleIds.length > 0) {
@@ -4846,7 +4849,6 @@ export async function verifyApiKey(key: string, scope: ApiKeyScope): Promise<{ i
     return { id: data.id, organization_id: data.organization_id, scopes, alliance_id: stamp };
 }
 
-
 /** Best-effort last-used stamp; never blocks or fails authentication. */
 async function touchApiKey(id: string): Promise<void> {
     const { error } = await supabase.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', id);
@@ -4860,8 +4862,8 @@ async function touchApiKey(id: string): Promise<void> {
  */
 const MARKER_ASSOC_CHUNK = 100;
 
-/** One batch of advisory caveats at most this many rows; a full one fails the feed closed (never a truncated caveat set). */
-const WARRANT_CAVEAT_READ_CAP = 1000;
+/** One batch's caveats are at most this many rows; a full one fails the feed closed (never a truncated caveat set). */
+const CAVEAT_READ_CAP = 1000;
 
 async function fetchMarkerAssociations<T>(
     ids: string[],
@@ -4873,6 +4875,10 @@ async function fetchMarkerAssociations<T>(
         // Opaque to the caller (a partner org) — the cause is logged, not returned.
         if (error) {
             log.error('feed marker-association lookup failed', { err: error });
+            throw new Error('Feed temporarily unavailable');
+        }
+        if ((data?.length ?? 0) >= CAVEAT_READ_CAP) {
+            log.error('feed marker-association lookup hit the cap');
             throw new Error('Feed temporarily unavailable');
         }
         for (const row of (data || [])) rows.push(row);
@@ -4898,7 +4904,9 @@ function applyFilters<Q>(query: Q, filters: readonly FederableFilter[]): Q {
  *     keeps its author), an ACCEPTED report (never an unverified filing, an encounter, a decision record, a dossier record),
  *     and no request's.
  *   - An advisory: an open caution (Active or Standing, not closed), ours (no feed), unclassified, and never a notice.
- *   - A bulletin: unexpired at `nowIso`, authored here (neither an ally's push nor a feed's import).
+ *   - A bulletin: raised with "Share with allies" (fixed when it is raised, so a cursor never passes one that is shared later),
+ *     unexpired at `nowIso`, authored here (neither an ally's push nor a feed's import). One not shared is no part of a feed:
+ *     it is not counted as withheld and has no line in the ledger.
  */
 export const FEDERABLE_REPORT_FILTERS: readonly FederableFilter[] = Object.freeze([
     ['or', 'source_feed_id.is.null,created_by_id.not.is.null'],
@@ -4918,6 +4926,7 @@ export const FEDERABLE_WARRANT_FILTERS: readonly FederableFilter[] = Object.free
     ['or', 'severity.is.null,severity.neq.notice'],
 ] as const);
 export const federableBulletinFilters = (nowIso: string): readonly FederableFilter[] => [
+    ['eq', 'shared_with_allies', true],
     ['gt', 'expires_at', nowIso],
     ['is', 'source_bulletin_id', null],
     ['is', 'source_organization_name', null],
@@ -4926,20 +4935,13 @@ export const applyFederableReports = <Q>(query: Q): Q => applyFilters(query, FED
 export const applyFederableWarrants = <Q>(query: Q): Q => applyFilters(query, FEDERABLE_WARRANT_FILTERS);
 export const applyFederableBulletins = <Q>(query: Q, nowIso: string): Q => applyFilters(query, federableBulletinFilters(nowIso));
 
-export async function getPublicFeedData(since?: string, organizationId?: string, scope: FeedScope = MANUAL_FEED_SCOPE) {
-    // FAIL CLOSED: the feed is always org-scoped. Refuse to run unscoped — a missing
-    // organizationId would otherwise skip every `.eq('organization_id', …)` filter
-    // below and return EVERY org's intel (the cross-tenant class behind the original
-    // warrant-leak incident). All callers pass a key-derived org; this guards the rest.
-    if (!organizationId) {
-        throw new Error('getPublicFeedData: organizationId is required (refusing to return cross-org intel)');
-    }
-
-    // 0. Get configurable clearance threshold (default: 0 = only unclassified; no row stored is the default).
-    // A ceiling that could not be read is never level 0. Read as 0, every classified record in the window was withheld, the pull
-    // recorded `ok` and its cursor moved past them for good, and an alliance key's ledger wrote withheld-at-ceiling lines that
-    // were not so. The feed fails instead, as the list reads below do: the HTTP door answers 500, the pull is recorded `failed`
-    // with its cursor kept, and nothing is ledgered. Logged with the org id and the code alone.
+/** The org's own ceiling on what leaves (Admin, External feeds). */
+async function feedCeiling(organizationId: string): Promise<number> {
+    // Get configurable clearance threshold (default: 0 = only unclassified; no row stored is the default). A ceiling that could
+    // not be read is never level 0. Read as 0, every classified record in the window was withheld, the pull recorded `ok` and
+    // its cursor moved past them for good, and an alliance key's ledger wrote withheld-at-ceiling lines that were not so. The
+    // feed fails instead, as the list reads below do: the HTTP door answers 500, the pull is recorded `failed` with its cursor
+    // kept, and nothing is ledgered. Logged with the org id and the code alone.
     let maxShareableLevel = 0;
     const { data: setting, error: settingError } = await supabase.from('settings').select('value').eq('key', 'intelSharingConfig').eq('organization_id', organizationId).maybeSingle();
     if (settingError) {
@@ -4949,8 +4951,12 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
     if (setting?.value?.maxShareableClearance !== undefined) {
         maxShareableLevel = setting.value.maxShareableClearance;
     }
+    return maxShareableLevel;
+}
 
-    // 1. Get all limiting markers for the org with sync_restricted status.
+interface FeedMarkers { map: ReadonlyMap<string, { code: string }>; restricted: ReadonlySet<string> }
+async function feedMarkers(organizationId: string): Promise<FeedMarkers> {
+    // Get all limiting markers for the org with sync_restricted status.
     //    FAIL CLOSED on error. This read drives `restrictedMarkerIds`, and an empty set
     //    means "nothing is restricted" — so swallowing the error would federate exactly
     //    the rows a sync_restricted marker exists to withhold, silently and with a 200.
@@ -4959,11 +4965,10 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
     //    a marker dropped by truncation is a marker missing from restrictedMarkerIds,
     //    i.e. the same fail-open this block exists to prevent. 500 is ~25x the number
     //    of caveat codes an org actually defines.
-    let markersQuery = supabase.from('security_limiting_markers').select('id, code, sync_restricted')
+    const { data: allMarkers, error: markersError } = await supabase.from('security_limiting_markers').select('id, code, sync_restricted')
+        .eq('organization_id', organizationId)
         .order('id', { ascending: true })
         .limit(REF_LIST_LIMIT);
-    if (organizationId) markersQuery = markersQuery.eq('organization_id', organizationId);
-    const { data: allMarkers, error: markersError } = await markersQuery;
     if (markersError) {
         // Log the cause; do NOT put the Postgrest message in the thrown text. This error
         // surfaces to an API-key holder — another org — and on the same-platform feed path
@@ -4985,8 +4990,162 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
         log.error('feed marker lookup hit the cap; refusing to federate against a partial marker set', { organizationId, cap: REF_LIST_LIMIT });
         throw new Error('Feed temporarily unavailable');
     }
-    const markerMap = new Map(markerRows.map((m) => [m.id, m] as const));
-    const restrictedMarkerIds = new Set(markerRows.filter((m) => m.sync_restricted).map((m) => m.id));
+    return {
+        map: new Map(markerRows.map((m) => [m.id, m] as const)),
+        restricted: new Set(markerRows.filter((m) => m.sync_restricted).map((m) => m.id)),
+    };
+}
+
+interface FeedReportRow { id: string; target_id: string; subject_id: string | null; subject_type: string; classification_level: number }
+interface FeedWarrantRow { id: string; target_rsi_handle: string }
+interface FeedBulletinRow { id: string; location: string | null; classification_level: number; subject_id: string | null; subject_kind: string | null; subject_handle: string | null }
+/** A record with its outcome under the scope, its level and the codes of the caveats it carries. */
+interface JudgedRow<T> { row: T; d: RecordDecision; level: number; codes: string[] }
+
+/** Every record's outcome, for a pull (getPublicFeedData) and for the list of what an ally may have (listSharedRecords) alike. */
+async function judgeFeedRows<R extends FeedReportRow, W extends FeedWarrantRow, B extends FeedBulletinRow>(
+    organizationId: string, scope: FeedScope, maxShareableLevel: number, markers: FeedMarkers, rows: { reports: R[]; warrants: W[]; bulletins: B[] },
+): Promise<{ reports: Array<JudgedRow<R>>; warrants: Array<JudgedRow<W>>; bulletins: Array<JudgedRow<B>>; restricted: { reports: number; bulletins: number } }> {
+    const { reports, warrants, bulletins } = rows;
+    // Marker associations for all fetched reports
+    const reportIds = reports.map((r) => r.id);
+    const excludedReportIds = new Set<string>();
+    const reportMarkersMap = new Map<string, string[]>();
+
+    if (reportIds.length > 0) {
+        const associations = await fetchMarkerAssociations<{ report_id: string; marker_id: string }>(
+            reportIds,
+            batch => supabase.from('intel_report_limiting_markers').select('report_id, marker_id').in('report_id', batch)
+                .order('report_id', { ascending: true }).limit(CAVEAT_READ_CAP),
+        );
+
+        for (const { report_id, marker_id } of associations) {
+            const marker = markers.map.get(marker_id);
+            if (!marker) continue;
+
+            // Reports with sync_restricted markers are excluded from the feed entirely
+            if (markers.restricted.has(marker_id)) {
+                excludedReportIds.add(report_id);
+            } else {
+                if (!reportMarkersMap.has(report_id)) reportMarkersMap.set(report_id, []);
+                reportMarkersMap.get(report_id)!.push(marker.code);
+            }
+        }
+    }
+
+    // Marker associations for bulletins and filter restricted ones
+    const bulletinIds = bulletins.map((b) => b.id);
+    const excludedBulletinIds = new Set<string>();
+    const bulletinMarkersMap = new Map<string, string[]>();
+
+    if (bulletinIds.length > 0) {
+        const bAssociations = await fetchMarkerAssociations<{ bulletin_id: string; marker_id: string }>(
+            bulletinIds,
+            batch => supabase.from('intel_bulletin_limiting_markers').select('bulletin_id, marker_id').in('bulletin_id', batch)
+                .order('bulletin_id', { ascending: true }).limit(CAVEAT_READ_CAP),
+        );
+
+        for (const { bulletin_id, marker_id } of bAssociations) {
+            const marker = markers.map.get(marker_id);
+            if (!marker) continue;
+
+            if (markers.restricted.has(marker_id)) {
+                excludedBulletinIds.add(bulletin_id);
+            } else {
+                if (!bulletinMarkersMap.has(bulletin_id)) bulletinMarkersMap.set(bulletin_id, []);
+                bulletinMarkersMap.get(bulletin_id)!.push(marker.code);
+            }
+        }
+    }
+
+    // Every record's outcome under the key's scope (lib/db/feedScope.ts decideRecord): a sync-restricted caveat and the
+    // ceiling on every key; on an alliance key its agreement's kinds, report words and places too; and on EVERY key, a
+    // manual one included, never a record about our live member or Client (a report's subject, an advisory's target
+    // handle, a bulletin's subject). An alliance key's pull also returns each record's line, served AND withheld with its
+    // reason, for the ledger serveFeed writes. The reads behind the rules are strict: a failure is the feed's one opaque
+    // error, never a partial scope.
+    const feedClient = supabase as unknown as FeedClient;
+    const now = new Date().toISOString();
+    let reportRows: R[] = reports;
+    let ourPeople: Map<string, 'member' | 'client'>;
+    let ourAdvisoryPeople: Map<string, 'member' | 'client'>;
+    let ourBulletinPeople: Map<string, 'member' | 'client'>;
+    let words: Map<string, IntelWord> | null = null;
+    try {
+        const clientRoleId = async () => {
+            const id = (await getSystemRoles(organizationId))?.client?.id;
+            return typeof id === 'number' ? id : null;
+        };
+        // A report leaves under the subject it is on now, never the handle as filed (an officer may have moved it to the right
+        // one), and that subject is the one judged against our own people.
+        const subjects = await subjectsNow(feedClient, organizationId, reportRows.map((r) => r.subject_id));
+        const people: ReportPerson[] = [];
+        reportRows = reportRows.map((r) => {
+            const on = r.subject_id ? subjects.get(r.subject_id) : undefined;
+            people.push(on ? { id: r.id, subject_type: on.kind === 'person' ? 'Person' : null, target_id: on.handle } : r);
+            return on ? { ...r, target_id: on.handle } : r;
+        });
+        ourPeople = await reportsNamingOurPeople(feedClient, organizationId, people, clientRoleId);
+        ourAdvisoryPeople = await reportsNamingOurPeople(feedClient, organizationId,
+            warrants.map(advisoryPerson), clientRoleId);
+        ourBulletinPeople = await reportsNamingOurPeople(feedClient, organizationId, bulletins.map(bulletinPerson), clientRoleId);
+        if (scope.kind === 'alliance' && scope.agreement.sendReports && !sendsEveryWord(scope.agreement.reportWords)) {
+            words = await subjectWordsOf(feedClient, organizationId, reportRows.map((r) => r.subject_id ?? '').filter((x) => x !== ''), now);
+        }
+    } catch (err) {
+        log.error('feed scope reads failed', { organizationId, err });
+        throw new Error('Feed temporarily unavailable', { cause: err });
+    }
+
+    const judgedReports = reportRows.map((r): JudgedRow<R> => {
+        const level = r.classification_level || 0;
+        const d = decideRecord({
+            kind: 'report', level, caveat: excludedReportIds.has(r.id), caveated: excludedReportIds.has(r.id) || reportMarkersMap.has(r.id),
+            ourPerson: ourPeople.get(r.id) ?? null,
+            word: words && r.subject_id ? (words.get(r.subject_id) ?? null) : null,
+        }, scope, maxShareableLevel);
+        return { row: r, d, level, codes: reportMarkersMap.get(r.id) || [] };
+    });
+    const judgedBulletins = bulletins.map((b): JudgedRow<B> => {
+        const level = b.classification_level || 0;
+        const hasPlace = typeof b.location === 'string' && b.location.trim() !== '';
+        const d = decideRecord({
+            kind: 'bulletin', level, caveat: excludedBulletinIds.has(b.id), caveated: excludedBulletinIds.has(b.id) || bulletinMarkersMap.has(b.id),
+            hasPlace, ourPerson: ourBulletinPeople.get(b.id) ?? null,
+        }, scope, maxShareableLevel);
+        return { row: b, d, level, codes: bulletinMarkersMap.get(b.id) || [] };
+    });
+
+    // A caveated advisory never federates (its caveat is our label: no partner can honour it on the v15 shape).
+    const caveatedWarrantIds = new Set<string>();
+    if (warrants.length > 0) {
+        const wAssociations = await fetchMarkerAssociations<{ warrant_id: string }>(
+            warrants.map((w) => w.id),
+            batch => supabase.from('warrant_limiting_markers').select('warrant_id').in('warrant_id', batch)
+                .order('warrant_id', { ascending: true }).limit(CAVEAT_READ_CAP),
+        );
+        for (const { warrant_id } of wAssociations) caveatedWarrantIds.add(warrant_id);
+    }
+    // Every advisory the query returns is level 0 (classification_level = 0 in SQL).
+    const judgedWarrants = warrants.map((w): JudgedRow<W> => ({
+        row: w, level: 0, codes: [],
+        d: decideRecord({ kind: 'advisory', level: 0, caveat: caveatedWarrantIds.has(w.id), ourPerson: ourAdvisoryPeople.get(w.id) ?? null }, scope, maxShareableLevel),
+    }));
+    return { reports: judgedReports, warrants: judgedWarrants, bulletins: judgedBulletins, restricted: { reports: excludedReportIds.size, bulletins: excludedBulletinIds.size } };
+}
+
+export async function getPublicFeedData(since?: string, organizationId?: string, scope: FeedScope = MANUAL_FEED_SCOPE) {
+    // FAIL CLOSED: the feed is always org-scoped. Refuse to run unscoped — a missing
+    // organizationId would otherwise skip every `.eq('organization_id', …)` filter
+    // below and return EVERY org's intel (the cross-tenant class behind the original
+    // warrant-leak incident). All callers pass a key-derived org; this guards the rest.
+    if (!organizationId) {
+        throw new Error('getPublicFeedData: organizationId is required (refusing to return cross-org intel)');
+    }
+
+    // 0 and 1. The org's ceiling and its markers: a failed read fails the feed.
+    const maxShareableLevel = await feedCeiling(organizationId);
+    const markers = await feedMarkers(organizationId);
 
     // 2. Query reports, warrants, and active bulletins
     // DON'T RE-FEDERATE WHAT WE RECEIVED. Re-exporting an imported row hands org A's
@@ -5012,11 +5171,9 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
     // together mean "authored here", which is the only thing we federate onward.
     let bulletinsQuery = applyFederableBulletins(supabase.from('intel_bulletins').select('id, title, body, threat_level, location, expires_at, classification_level, created_at, subject_id, subject_kind, subject_handle'), new Date().toISOString());
 
-    if (organizationId) {
-        reportsQuery = reportsQuery.eq('organization_id', organizationId);
-        warrantsQuery = warrantsQuery.eq('organization_id', organizationId);
-        bulletinsQuery = bulletinsQuery.eq('organization_id', organizationId);
-    }
+    reportsQuery = reportsQuery.eq('organization_id', organizationId);
+    warrantsQuery = warrantsQuery.eq('organization_id', organizationId);
+    bulletinsQuery = bulletinsQuery.eq('organization_id', organizationId);
     if (since) {
         reportsQuery = reportsQuery.gt('created_at', since);
         warrantsQuery = warrantsQuery.gt('created_at', since);
@@ -5043,122 +5200,26 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
     const reports = reportsResult.data || [];
     const bulletins = bulletinsResult.data || [];
 
-    // 3. Get marker associations for all fetched reports
-    const reportIds = reports.map((r) => r.id);
-    const excludedReportIds = new Set<string>();
-    const reportMarkersMap = new Map<string, string[]>();
+    // 3. Every record's outcome.
+    const judged = await judgeFeedRows(organizationId, scope, maxShareableLevel, markers, { reports, warrants: warrantsResult.data || [], bulletins });
 
-    if (reportIds.length > 0) {
-        const associations = await fetchMarkerAssociations<{ report_id: string; marker_id: string }>(
-            reportIds,
-            batch => supabase.from('intel_report_limiting_markers').select('report_id, marker_id').in('report_id', batch),
-        );
-
-        for (const { report_id, marker_id } of associations) {
-            const marker = markerMap.get(marker_id);
-            if (!marker) continue;
-
-            // Reports with sync_restricted markers are excluded from the feed entirely
-            if (restrictedMarkerIds.has(marker_id)) {
-                excludedReportIds.add(report_id);
-            } else {
-                if (!reportMarkersMap.has(report_id)) reportMarkersMap.set(report_id, []);
-                reportMarkersMap.get(report_id)!.push(marker.code);
-            }
-        }
-    }
-
-    // 3b. Get marker associations for bulletins and filter restricted ones
-    const bulletinIds = bulletins.map((b) => b.id);
-    const excludedBulletinIds = new Set<string>();
-    const bulletinMarkersMap = new Map<string, string[]>();
-
-    if (bulletinIds.length > 0) {
-        const bAssociations = await fetchMarkerAssociations<{ bulletin_id: string; marker_id: string }>(
-            bulletinIds,
-            batch => supabase.from('intel_bulletin_limiting_markers').select('bulletin_id, marker_id').in('bulletin_id', batch),
-        );
-
-        for (const { bulletin_id, marker_id } of bAssociations) {
-            const marker = markerMap.get(marker_id);
-            if (!marker) continue;
-
-            if (restrictedMarkerIds.has(marker_id)) {
-                excludedBulletinIds.add(bulletin_id);
-            } else {
-                if (!bulletinMarkersMap.has(bulletin_id)) bulletinMarkersMap.set(bulletin_id, []);
-                bulletinMarkersMap.get(bulletin_id)!.push(marker.code);
-            }
-        }
-    }
-
-    // 4. Every record's outcome under the key's scope (lib/db/feedScope.ts decideRecord): a sync-restricted caveat and the
-    //    ceiling on every key; on an alliance key its agreement's kinds, report words and places too; and on EVERY key, a
-    //    manual one included, never a record about our live member or Client (a report's subject, an advisory's target
-    //    handle, a bulletin's subject). An alliance key's pull also returns each record's line, served AND withheld with
-    //    its reason, for the ledger serveFeed writes. The reads behind the rules are strict: a failure is the feed's one
-    //    opaque error, never a partial scope.
-    const feedClient = supabase as unknown as FeedClient;
-    const now = new Date().toISOString();
-    let reportRows = reports as Array<typeof reports[number] & { subject_id?: string | null }>;
-    let ourPeople: Map<string, 'member' | 'client'>;
-    let ourAdvisoryPeople: Map<string, 'member' | 'client'>;
-    let ourBulletinPeople: Map<string, 'member' | 'client'>;
-    let words: Map<string, IntelWord> | null = null;
-    try {
-        const clientRoleId = async () => {
-            const id = (await getSystemRoles(organizationId))?.client?.id;
-            return typeof id === 'number' ? id : null;
-        };
-        // A report leaves under the subject it is on now, never the handle as filed (an officer may have moved it to the right
-        // one), and that subject is the one judged against our own people.
-        const subjects = await subjectsNow(feedClient, organizationId, reportRows.map((r) => r.subject_id));
-        const people: ReportPerson[] = [];
-        reportRows = reportRows.map((r) => {
-            const on = r.subject_id ? subjects.get(r.subject_id) : undefined;
-            people.push(on ? { id: r.id, subject_type: on.kind === 'person' ? 'Person' : null, target_id: on.handle } : r);
-            return on ? { ...r, target_id: on.handle } : r;
-        });
-        ourPeople = await reportsNamingOurPeople(feedClient, organizationId, people, clientRoleId);
-        ourAdvisoryPeople = await reportsNamingOurPeople(feedClient, organizationId,
-            ((warrantsResult.data || []) as Array<{ id: string; target_rsi_handle?: string | null }>).map(advisoryPerson), clientRoleId);
-        ourBulletinPeople = await reportsNamingOurPeople(feedClient, organizationId, bulletins.map(bulletinPerson), clientRoleId);
-        if (scope.kind === 'alliance' && scope.agreement.sendReports && !sendsEveryWord(scope.agreement.reportWords)) {
-            words = await subjectWordsOf(feedClient, organizationId, reportRows.map((r) => r.subject_id ?? '').filter((x) => x !== ''), now);
-        }
-    } catch (err) {
-        log.error('feed scope reads failed', { organizationId, err });
-        throw new Error('Feed temporarily unavailable', { cause: err });
-    }
-
+    // 4. The answer, and an alliance key's lines for the ledger serveFeed writes.
     const ledger: ShareLedgerEntry[] = [];
     const line = (kind: ShareRecordKind, recordId: string, level: number, d: RecordDecision) => {
         ledger.push({ kind, recordId, level: Math.max(0, Math.trunc(level)), outcome: d.outcome, reason: d.reason });
     };
 
     const enrichedReports: Array<Record<string, unknown>> = [];
-    for (const r of reportRows) {
-        const level = r.classification_level || 0;
-        const d = decideRecord({
-            kind: 'report', level, caveat: excludedReportIds.has(r.id), caveated: excludedReportIds.has(r.id) || reportMarkersMap.has(r.id),
-            ourPerson: ourPeople.get(r.id) ?? null,
-            word: words && r.subject_id ? (words.get(r.subject_id) ?? null) : null,
-        }, scope, maxShareableLevel);
+    for (const { row: r, d, level, codes } of judged.reports) {
         line('report', r.id, level, d);
         if (d.outcome !== 'sent') continue;
         // The wire's v15 shape: the subject's internal id stays home.
         const { subject_id: _subjectId, ...wire } = r;
-        enrichedReports.push({ ...wire, limiting_markers: reportMarkersMap.get(r.id) || [] });
+        enrichedReports.push({ ...wire, limiting_markers: codes });
     }
 
     const enrichedBulletins: Array<Record<string, unknown>> = [];
-    for (const b of bulletins) {
-        const level = b.classification_level || 0;
-        const hasPlace = typeof b.location === 'string' && b.location.trim() !== '';
-        const d = decideRecord({
-            kind: 'bulletin', level, caveat: excludedBulletinIds.has(b.id), caveated: excludedBulletinIds.has(b.id) || bulletinMarkersMap.has(b.id),
-            hasPlace, ourPerson: ourBulletinPeople.get(b.id) ?? null,
-        }, scope, maxShareableLevel);
+    for (const { row: b, d, level, codes } of judged.bulletins) {
         line('bulletin', b.id, level, d);
         if (d.outcome !== 'sent') continue;
         // The wire's v15 shape: the subject stays home.
@@ -5166,30 +5227,12 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
         enrichedBulletins.push({
             ...wire,
             ...(d.reason === 'places_stripped' ? { location: null } : {}),
-            limiting_markers: bulletinMarkersMap.get(b.id) || [],
+            limiting_markers: codes,
         });
     }
 
-    // 4b. A caveated advisory never federates (its caveat is our label: no partner can honour it on the v15 shape).
-    const warrantRows = (warrantsResult.data || []) as Array<{ id: string }>;
-    // Capped per batch, and a full batch fails the feed closed: a truncated read could miss a caveat and federate it.
-    const caveatedWarrantIds = new Set<string>();
-    if (warrantRows.length > 0) {
-        const wAssociations = await fetchMarkerAssociations<{ warrant_id: string }>(
-            warrantRows.map((w) => w.id),
-            async (batch) => {
-                const r = await supabase.from('warrant_limiting_markers').select('warrant_id').in('warrant_id', batch)
-                    .order('warrant_id', { ascending: true }).limit(WARRANT_CAVEAT_READ_CAP);
-                if (!r.error && (r.data?.length ?? 0) >= WARRANT_CAVEAT_READ_CAP) return { data: null, error: { message: 'warrant caveat read saturated' } };
-                return { data: r.data, error: r.error };
-            },
-        );
-        for (const { warrant_id } of wAssociations) caveatedWarrantIds.add(warrant_id);
-    }
-    // Every advisory the query returns is level 0 (classification_level = 0 in SQL).
     const sentWarrants: Array<{ id: string }> = [];
-    for (const w of warrantRows) {
-        const d = decideRecord({ kind: 'advisory', level: 0, caveat: caveatedWarrantIds.has(w.id), ourPerson: ourAdvisoryPeople.get(w.id) ?? null }, scope, maxShareableLevel);
+    for (const { row: w, d } of judged.warrants) {
         line('advisory', w.id, 0, d);
         if (d.outcome === 'sent') sentWarrants.push(w);
     }
@@ -5203,10 +5246,10 @@ export async function getPublicFeedData(since?: string, organizationId?: string,
             maxShareableLevel: ceilingOf(scope, maxShareableLevel),
             totalReportsBeforeFilter: reports.length,
             totalBulletinsBeforeFilter: bulletins.length,
-            reportsExcludedByMarker: excludedReportIds.size,
-            reportsExcludedByClearance: Math.max(0, reportsWithheld - excludedReportIds.size),
-            bulletinsExcludedByMarker: excludedBulletinIds.size,
-            bulletinsExcludedByClearance: Math.max(0, bulletins.length - excludedBulletinIds.size - enrichedBulletins.length),
+            reportsExcludedByMarker: judged.restricted.reports,
+            reportsExcludedByClearance: Math.max(0, reportsWithheld - judged.restricted.reports),
+            bulletinsExcludedByMarker: judged.restricted.bulletins,
+            bulletinsExcludedByClearance: Math.max(0, bulletins.length - judged.restricted.bulletins - enrichedBulletins.length),
         },
         ...(scope.kind === 'alliance' ? { ledger } : {}),
     };

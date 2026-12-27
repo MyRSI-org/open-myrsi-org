@@ -187,7 +187,7 @@ describe("an accepted ally's officer: add, seat, unseat, remove and answer for t
         const leave = await as(4, 'operation:leave', { operationId: OP.done, targetUserId: 9 });
         expect(leave.statusCode).not.toBe(200);
         expect(leave.statusCode).toBe(403);
-        expect(leave.body?.message).toBe("Removing other participants is for the operation's staff.");
+        expect(leave.body?.message).toBe("Only the operation's staff can remove other participants.");
         expect(rowOf(OP.done, 9)).toMatchObject({ attendance_status: 'No Show' });
         (h.fake.tables.operation_participants as Row[]).splice((h.fake.tables.operation_participants as Row[]).findIndex((p) => p.operation_id === OP.done && p.user_id === 9), 1);
         const add = await as(4, 'operation:add_participant', { operationId: OP.done, targetUserId: 9 });

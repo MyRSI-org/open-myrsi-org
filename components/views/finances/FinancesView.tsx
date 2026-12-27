@@ -189,11 +189,11 @@ export default function FinancesView() {
         setExporting(true);
         try {
             const res = await rpcAction('finance:export_csv', { limit: LEDGER_EXPORT_LIMIT });
-            if (!isLedgerExportResult(res)) throw new Error('The file did not arrive.');
+            if (!isLedgerExportResult(res)) throw new Error('File not received.');
             downloadLedgerCsv(res);
             addToast('Exported', null, '', { variant: 'success', description: exportedWords(res) });
         } catch (err) {
-            addToast('The export did not run', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast('Export failed', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setExporting(false);
         }
@@ -247,11 +247,11 @@ export default function FinancesView() {
                 Export
             </ActionButton>
             {can.withdraw && !can.deposit && (
-                <ActionButton variant="ghost" size="sm" className={BAR_ACTION} onClick={() => setDialog('withdraw')} data-testid="request-withdrawal-open">Request a withdrawal</ActionButton>
+                <ActionButton variant="ghost" size="sm" className={BAR_ACTION} onClick={() => setDialog('withdraw')} data-testid="request-withdrawal-open">Request withdrawal</ActionButton>
             )}
             {can.deposit && (
                 <ActionButton variant="primary" size="sm" className={BAR_ACTION} onClick={() => setDialog('deposit')} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="record-deposit-open">
-                    Record a deposit
+                    Record deposit
                 </ActionButton>
             )}
             <MoreMenu onWithdraw={can.withdraw && can.deposit ? () => setDialog('withdraw') : undefined} onExport={() => { void exportAll(); }} exporting={exporting} />
@@ -270,7 +270,7 @@ export default function FinancesView() {
             {moneyPage ? (
                 <Page shell={shell} />
             ) : bundleState === 'loading' ? (
-                <div className="flex-1 px-4 py-6 md:px-6"><div className={FINANCE_BODY}><BlockSkeleton rows={6} label="Loading the treasury" /></div></div>
+                <div className="flex-1 px-4 py-6 md:px-6"><div className={FINANCE_BODY}><BlockSkeleton rows={6} label="Loading treasury" /></div></div>
             ) : bundleState === 'failed' ? (
                 <TreasuryUnavailable onRetry={refresh} />
             ) : firstRun ? (
@@ -340,7 +340,7 @@ function MoreMenu({ onWithdraw, onExport, exporting }: { onWithdraw?: () => void
                     data-testid="request-withdrawal-open"
                 >
                     <i className="fa-solid fa-arrow-up text-[10px] text-risk" aria-hidden="true" />
-                    Request a withdrawal
+                    Request withdrawal
                 </button>
             )}
         </Popover>

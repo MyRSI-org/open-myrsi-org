@@ -41,7 +41,7 @@ describe('StatementRow', () => {
         expect(member.className).toContain('border-accent-line');
         expect(within(member).getByText('The member').className).toContain('text-accent');
         expect(within(member).getByText('· 13 Sep · edited')).toBeInTheDocument();
-        expect(within(former).getByText('A former member')).toBeInTheDocument();
+        expect(within(former).getByText('Former member')).toBeInTheDocument();
         expect(former.className).not.toContain('border-accent-line');
     });
 
@@ -109,7 +109,7 @@ describe('BenchCard', () => {
             <BenchCard judges={[{ id: 'r', person: RAGHUNATHAN, office: 'Judge', termEnds: null }, { id: 'f', person: null, office: 'Judge', termEnds: 'Mar 26' }]} checks={[]} eligibleCount={2} />,
         );
         const [, former] = Array.from(container.querySelectorAll('[data-bench-judge]')) as HTMLElement[];
-        expect(former).toHaveTextContent('A former member');
+        expect(former).toHaveTextContent('Former member');
         expect(former.querySelector('[data-former-avatar]')).not.toBeNull();
     });
 });

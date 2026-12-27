@@ -7,7 +7,7 @@ import {
 } from '../lib/releaseNotices';
 import { linkTargetView } from '../lib/addressable';
 import {
-    BRIEFING_FOLD_LINK, BRIEFING_FOLD_TITLE, briefingLead, briefingMoreLine, briefingRows, briefingViewerAllowed, numberWord, openActionSubjects,
+    BRIEFING_FOLD_LINK, briefingFoldTitle, briefingMoreLine, briefingRows, briefingViewerAllowed, openActionSubjects,
 } from '../lib/releaseBriefing';
 import type { ReleaseNotice } from '../types';
 
@@ -82,7 +82,7 @@ describe('the tag faces', () => {
             expect(releaseTagIcon(tagForModuleKey(m.key))).toBe(m.icon);
         }
         expect(releaseTagLabel('hr')).toBe('People Ops');
-        expect(releaseTagLabel('external_tools')).toBe('External Tools');
+        expect(releaseTagLabel('external_tools')).toBe('External links');
     });
 
     it('an unregistered tag has no face (the reader drops such rows); the fallbacks never throw', () => {
@@ -188,12 +188,12 @@ const notice = (over: Partial<ReleaseNotice> = {}): ReleaseNotice => ({
 });
 
 describe('briefingRows', () => {
-    it('five drawn, in the server\'s order; past five, four and ONE row that names the rest (nothing falls off the card)', () => {
+    it('five drawn, in the server\'s order; past five, four and ONE row that counts the rest and names the first two (nothing falls off the card)', () => {
         const all = Array.from({ length: 8 }, (_, i) => notice({ id: `n-${i}`, title: `Change ${i}` }));
         const out = briefingRows(all, new Set());
         expect(out.shown.map((r) => r.notice.id)).toEqual(['n-0', 'n-1', 'n-2', 'n-3', 'fold:n-4']);
         expect(out.shown[4].notice).toMatchObject({
-            title: BRIEFING_FOLD_TITLE, body: 'Change 4. Change 5. Change 6. Change 7.', module: 'duty', link: BRIEFING_FOLD_LINK, owed: false, subject: null,
+            title: '4 more changes', body: 'Change 4. Change 5.', module: 'duty', link: BRIEFING_FOLD_LINK, owed: false, subject: null,
         });
         expect(out.shown[4].alsoInNotices).toBe(false);
         expect(out.more).toBe(0);
@@ -222,15 +222,12 @@ describe('briefingRows', () => {
         })).toEqual([]);
     });
 
-    it('a fold body past the row limit names the rest as a count', () => {
+    it('the fold counts every row behind it and names two, inside the row limit however long the titles', () => {
         const long = Array.from({ length: 14 }, (_, i) => notice({ id: `l-${i}`, title: `Change ${String(i).padStart(2, '0')} ${'with a good many words'.repeat(3)}` }));
-        const { body } = briefingRows(long, new Set()).shown[4].notice;
+        const { title, body } = briefingRows(long, new Set()).shown[4].notice;
+        expect(title).toBe(briefingFoldTitle(10));
         expect(body.length).toBeLessThanOrEqual(RELEASE_NOTICE_BODY_MAX);
-        expect(body.startsWith('Change 04 ')).toBe(true);
-        const named = (body.match(/Change \d\d/g) ?? []).length;
-        expect(named).toBeGreaterThan(0);
-        expect(named).toBeLessThan(10);
-        expect(body.endsWith(`. ${briefingMoreLine(10 - named)}`)).toBe(true);
+        expect(body.match(/Change \d\d/g)).toEqual(['Change 04', 'Change 05']);
     });
 
     it('owed work never folds: owed rows keep their own place, and owed rows past the card are counted', () => {
@@ -272,22 +269,9 @@ describe('briefingRows', () => {
 });
 
 describe('the words', () => {
-    it('The headline counts the viewer\'s own rows in words up to the card\'s five, then no count, no name', () => {
-        expect(briefingLead(1)).toBe("One thing changed that you'll notice.");
-        expect(briefingLead(4)).toBe("Four things changed that you'll notice.");
-        expect(briefingLead(5)).toBe("Five things changed that you'll notice.");
-        // Past the card's five, no count: a large figure beside five rows is not credible.
-        expect(briefingLead(6)).toBe("Here's what changed for you.");
-        expect(briefingLead(10)).toBe("Here's what changed for you.");
-        expect(briefingLead(12)).toBe("Here's what changed for you.");
-    });
-
     it('The overflow', () => {
-        expect(briefingMoreLine(2)).toBe('And two more.');
-        expect(briefingMoreLine(1)).toBe('And one more.');
-        expect(briefingMoreLine(11)).toBe('And 11 more.');
-        expect(numberWord(0)).toBe('zero');
-        expect(numberWord(2.5)).toBe('2.5');
+        expect(briefingMoreLine(2)).toBe('2 more');
+        expect(briefingMoreLine(11)).toBe('11 more');
     });
 });
 

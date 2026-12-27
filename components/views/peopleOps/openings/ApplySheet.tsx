@@ -52,14 +52,14 @@ export function ApplySheet({ open, opening, shortfall, policy, noHandle = false,
             reset();
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "That application wasn't sent. Try again."));
+            setRefusal(wordsOf(err, "Application not sent. Try again."));
         } finally {
             setBusy(false);
         }
     };
     const consequence = short && shortfall
-        ? `You meet ${shortfall.met} of ${shortfall.of}. ${shortfall.short.join(', ')} ${shortfall.short.length === 1 ? 'is' : 'are'} flagged on your application, not hidden, and the recruiter sees the same.`
-        : opening ? 'It goes to the recruiters, who see what you see here.' : 'A general application: say what you would rather do.';
+        ? `You meet ${shortfall.met} of ${shortfall.of}. ${shortfall.short.join(', ')} ${shortfall.short.length === 1 ? 'is' : 'are'} flagged on your application.`
+        : opening ? 'Sent to the recruiters.' : 'General application.';
     return (
         <Modal
             open={open} onClose={close} size="standard" title={opening ? `Apply: ${opening.title}` : 'Apply without an opening'}
@@ -67,22 +67,22 @@ export function ApplySheet({ open, opening, shortfall, policy, noHandle = false,
             dirty={(statement !== '' || sponsor !== '') && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="apply-sheet"
             footer={(
                 <>
-                    <ActionButton variant="ghost" onClick={close}>Not now</ActionButton>
+                    <ActionButton variant="ghost" onClick={close}>Cancel</ActionButton>
                     {noHandle
                         ? <p className="self-center text-xs text-mute" data-testid="add-handle-first">{ADD_HANDLE_FIRST}</p>
-                        : <ActionButton variant="primary" type="submit" loading={busy} data-testid="apply-submit">{short ? 'Send it anyway' : 'Send application'}</ActionButton>}
+                        : <ActionButton variant="primary" type="submit" loading={busy} data-testid="apply-submit">{short ? 'Send anyway' : 'Send application'}</ActionButton>}
                 </>
             )}
         >
             <div className="flex flex-col gap-3">
-                <Field label={opening ? 'Why you' : 'What you would like to do'} aside={`${statement.length.toLocaleString('en-GB')} / ${STATEMENT_MAX.toLocaleString('en-GB')}`}>
+                <Field label={opening ? 'Why you\'re suited' : 'Preferred role'} aside={`${statement.length.toLocaleString('en-GB')} / ${STATEMENT_MAX.toLocaleString('en-GB')}`}>
                     <TextArea rows={4} value={statement} maxLength={STATEMENT_MAX} onChange={(e) => setStatement(e.target.value)} data-testid="apply-statement" />
                 </Field>
                 {asks && (
                     <Field
                         label="Referred by"
                         required={policy?.sponsorship === 'required'}
-                        hint={policy?.sponsorship === 'required' ? 'The member who sponsors you, by their exact RSI handle.' : 'Optional: the member who sent you, by their exact RSI handle.'}
+                        hint={policy?.sponsorship === 'required' ? 'Your sponsor\'s exact RSI handle.' : 'Optional. Exact RSI handle of the member who referred you.'}
                     >
                         <TextInput value={sponsor} maxLength={60} onChange={(e) => setSponsor(e.target.value)} data-testid="apply-sponsor" />
                     </Field>

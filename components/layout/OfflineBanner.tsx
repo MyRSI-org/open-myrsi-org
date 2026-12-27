@@ -2,7 +2,7 @@ import React from 'react';
 import Banner from '../shared/ui/surface/Banner';
 import { useOnline } from '../../hooks/useOnline';
 
-export const OFFLINE_WORDS = "You're offline. Nothing was changed.";
+export const OFFLINE_WORDS = "You're offline. No changes made.";
 
 /**
  * The shell's own strip in the top stack while the browser says it has no network. It names the state and promises nothing

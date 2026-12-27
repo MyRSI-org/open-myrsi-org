@@ -147,7 +147,7 @@ describe('Month · Week · Day (#8 returns)', () => {
         render(<OperationsCentre />);
         toScale('Week');
         // The grid's head (the phone's day list carries the same button; the container query shows one).
-        fireEvent.click(screen.getAllByRole('button', { name: 'Wed 16 Sep, show the day' })[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Wed 16 Sep, day view' })[0]);
         expect(within(screen.getByRole('radiogroup', { name: 'Calendar scale' })).getByRole('radio', { name: 'Day' })).toBeChecked();
         expect(nav()).toHaveTextContent('Wed 16 Sep 2026');
         expect(screen.getByTestId('time-grid')).toHaveAttribute('data-op-home', 'calendar-day');
@@ -156,7 +156,7 @@ describe('Month · Week · Day (#8 returns)', () => {
         fireEvent.click(within(nav()).getByRole('button', { name: 'Previous day' }));
         expect(nav()).toHaveTextContent('Tue 15 Sep 2026');
         toScale('Month');
-        fireEvent.click(screen.getAllByRole('button', { name: 'Thu 17 Sep, show the day' })[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Thu 17 Sep, day view' })[0]);
         expect(nav()).toHaveTextContent('Thu 17 Sep 2026');
     });
 
@@ -301,7 +301,7 @@ describe('the status from the calendar (#9 returns): the staff\'s popover, nobod
         toScale('Day');
         fireEvent.click(screen.getByTestId('calendar-op'));
         const pop = await screen.findByTestId('calendar-popover');
-        expect(within(pop).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Close', 'Open the operation', 'Add to calendar']);
+        expect(within(pop).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Close', 'View operation', 'Add to calendar']);
         expect(within(pop).queryByTestId('calendar-move')).toBeNull();
     });
 
@@ -344,7 +344,7 @@ describe('the staff move an operation\'s time from the calendar (the order\'s ow
         fireEvent.change(within(form).getByLabelText('Time, 24-hour'), { target: { value: 'soon' } });
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Move' })); });
         expect(h.updateDetails).not.toHaveBeenCalled();
-        expect(screen.getByTestId('calendar-refusal')).toHaveTextContent('Give a date and a 24-hour time, like 20:00.');
+        expect(screen.getByTestId('calendar-refusal')).toHaveTextContent('Enter a date and a 24-hour time, e.g. 20:00.');
         h.updateDetails.mockRejectedValueOnce(new Error("A hull it holds is booked elsewhere then."));
         fireEvent.change(within(form).getByLabelText('Time, 24-hour'), { target: { value: '21:00' } });
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Move' })); });
@@ -363,7 +363,7 @@ describe('the staff move an operation\'s time from the calendar (the order\'s ow
         dragOverAt(target, yOf(19 * 60));
         expect(within(target).getByTestId('calendar-ghost')).toHaveTextContent('Move to 19:00');
         await dropAt(target, yOf(19 * 60));
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Move OP LANTERN?', message: 'It moves to Thu 17 Sep 19:00. Everyone sees the new time.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Move OP LANTERN?', message: 'New time: Thu 17 Sep 19:00.' }));
         expect(h.updateDetails).toHaveBeenCalledWith(lan.id, { scheduledStart: '2026-09-17T19:00:00.000Z', scheduledEnd: '2026-09-17T21:00:00.000Z' });
 
         h.updateDetails.mockRejectedValueOnce(new Error('The order froze at go-live.'));
@@ -379,7 +379,7 @@ describe('the staff move an operation\'s time from the calendar (the order\'s ow
         render(<OperationsCentre />);
         toScale('Month');
         fireEvent.dragStart(screen.getAllByTestId('month-op')[0]);
-        const cell = screen.getAllByRole('gridcell').find((c) => within(c).queryByRole('button', { name: 'Mon 21 Sep, show the day' })) as HTMLElement;
+        const cell = screen.getAllByRole('gridcell').find((c) => within(c).queryByRole('button', { name: 'Mon 21 Sep, day view' })) as HTMLElement;
         await act(async () => { fireEvent.drop(cell); });
         expect(h.updateDetails).not.toHaveBeenCalled();
         fireEvent.dragStart(screen.getAllByTestId('month-op')[0]);
@@ -517,12 +517,12 @@ describe('the review: keyboard, screen readers, the late op, the empty page', ()
         h.ops = [lantern()];
         render(<OperationsCentre />);
         toScale('Day');
-        expect(await screen.findByTestId('calendar-empty')).toHaveTextContent('Nothing on this day.');
+        expect(await screen.findByTestId('calendar-empty')).toHaveTextContent('No events');
         fireEvent.click(within(nav()).getByRole('button', { name: 'Next day' }));
         expect(screen.queryByTestId('calendar-empty')).toBeNull();
         toScale('Week');
         fireEvent.click(within(nav()).getByRole('button', { name: 'Next week' }));
-        expect(await screen.findByTestId('calendar-empty')).toHaveTextContent('Nothing on this week.');
+        expect(await screen.findByTestId('calendar-empty')).toHaveTextContent('No events');
     });
 });
 

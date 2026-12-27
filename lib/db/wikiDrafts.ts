@@ -38,8 +38,8 @@ export const WIKI_DRAFTS_MAX = 20;
 /** A claim older than this is not read (the editor heartbeats every 30 s). */
 export const WIKI_EDIT_CLAIM_LIVE_MS = 90_000;
 export const WIKI_DRAFT_GONE_WORDS = 'That draft is not available.';
-export const WIKI_DRAFTS_FULL_WORDS = `You can keep ${WIKI_DRAFTS_MAX} drafts at most. Discard one and save again.`;
-export const WIKI_DRAFT_TOO_LARGE_WORDS = 'This draft is too large to keep. Shorten it and save again.';
+export const WIKI_DRAFTS_FULL_WORDS = `You can have ${WIKI_DRAFTS_MAX} drafts at most. Discard one and try again.`;
+export const WIKI_DRAFT_TOO_LARGE_WORDS = 'This draft is too large. Shorten it and try again.';
 export const WIKI_DRAFT_BAD_WORDS = 'That is not a draft the wiki keeps.';
 export const WIKI_DRAFT_EDIT_WORDS = 'You need permission to edit wiki pages to keep a draft of one.';
 export const WIKI_DRAFT_ADD_WORDS = 'You need permission to add wiki pages to keep a draft of a new one.';

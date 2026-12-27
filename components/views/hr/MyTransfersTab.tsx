@@ -46,7 +46,7 @@ const MyTransfersTab: React.FC = () => {
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <h2 className="m-0 text-[15px] font-semibold text-ink">My posting</h2>
-                <ActionButton size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-right-left" />} onClick={() => openMeRequest('transfer')}>Request a transfer</ActionButton>
+                <ActionButton size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-right-left" />} onClick={() => openMeRequest('transfer')}>Request transfer</ActionButton>
             </div>
 
             <Panel padding="sm">
@@ -59,14 +59,14 @@ const MyTransfersTab: React.FC = () => {
 
             <HrSection id="my-transfers-history" icon="fa-clock-rotate-left" title="Transfer history">
                 {myTransfers.length === 0 && !hrRead.transfers ? (
-                    <NotYetRead what="Your transfers" testId="my-transfers-unread" />
+                    <NotYetRead what="transfers" testId="my-transfers-unread" />
                 ) : (
                     <RowTable<TransferRequest>
                         caption="Transfer history"
                         columns={columns}
                         rows={myTransfers}
                         rowKey={(tr) => tr.id}
-                        emptyState="No transfers yet"
+                        emptyState="No transfers"
                     />
                 )}
             </HrSection>

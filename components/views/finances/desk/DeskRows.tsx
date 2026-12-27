@@ -166,6 +166,7 @@ export function PendingRow({ entry, accountName, selected, onSelect, busy, leavi
                             tone="warn"
                             question={`${verbs.confirmTitle}?`}
                             consequence={verbs.confirmMessage}
+                            confirmLabel={verbs.confirmText}
                             busy={busy}
                             onConfirm={() => { void answer(); }}
                             onKeep={() => setAsking(false)}

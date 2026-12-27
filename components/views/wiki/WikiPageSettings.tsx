@@ -83,8 +83,8 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
                         value={value.template}
                         onChange={(template) => onChange({ template })}
                     />
-                    <p className="m-0 -mt-2 text-[12px] text-mute">A template changes the frame above the words, never the words.</p>
-                    <Field label="Summary" hint="One or two lines under the title." aside={`${value.summary.length}/${WIKI_SUMMARY_MAX}`}>
+                    <p className="m-0 -mt-2 text-[12px] text-mute">The template sets the page header and layout.</p>
+                    <Field label="Summary" hint="Shown under the title." aside={`${value.summary.length}/${WIKI_SUMMARY_MAX}`}>
                         <TextArea value={value.summary} rows={2} maxLength={WIKI_SUMMARY_MAX} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onChange({ summary: e.target.value })} />
                     </Field>
                     {value.template !== 'reference' && (
@@ -92,7 +92,7 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
                             label="Cover"
                             feature="wiki"
                             preview="landscape"
-                            dropLabel="Drop a cover image"
+                            dropLabel="Upload cover image"
                             value={value.coverImageUrl}
                             onChange={(coverImageUrl) => onChange({ coverImageUrl })}
                         />
@@ -119,11 +119,11 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
                         ))}
                         {value.facts.length < WIKI_FACTS_MAX && (
                             <ActionButton variant="ghost" size="sm" className="self-start" icon={<i className="fa-solid fa-plus" aria-hidden="true" />} onClick={() => onChange({ facts: [...value.facts, { label: '', value: '', key: `f${value.facts.reduce((m, x) => Math.max(m, Number(x.key.slice(1)) || 0), 0) + 1}` }] })}>
-                                Add a fact
+                                Add fact
                             </ActionButton>
                         )}
                     </div>
-                    <Field label="Reading time" hint="In minutes. Leave it empty to count it from the words.">
+                    <Field label="Reading time" hint="Minutes. Calculated from the text if empty.">
                         <TextInput inputMode="numeric" value={value.readingMinutes} maxLength={3} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange({ readingMinutes: e.target.value })} className="max-w-[120px]" />
                     </Field>
                 </div>
@@ -167,14 +167,14 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
                     </fieldset>
                 )}
                 <div className="flex flex-col gap-2" data-wiki-settings-stamp="">
-                    <p className={LABEL}>As it stamps on the page</p>
+                    <p className={LABEL}>Preview</p>
                     <p className="m-0 rounded-md border border-line-2 bg-well px-3 py-2 font-mono text-[11.5px] font-semibold uppercase tracking-[0.1em] text-ink">{stamp}</p>
                 </div>
                 <WikiClassifyPanel level={value.classificationLevel} caveatIds={value.markerIds} />
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <Field label="Parent page" hint={value.menuStructureLocked ? 'Its place is locked. Unlock it below to move it.' : undefined}>
+                    <Field label="Parent page" hint={value.menuStructureLocked ? 'Position locked.' : undefined}>
                         <Select value={value.parentPageId ?? ''} disabled={value.menuStructureLocked} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange({ parentPageId: e.target.value || null })}>
-                            <option value="">At the top</option>
+                            <option value="">Top level</option>
                             {parents.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
                         </Select>
                     </Field>
@@ -187,8 +187,8 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
                 <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line-2 bg-well p-3">
                     <input type="checkbox" checked={value.menuStructureLocked} onChange={(e) => onChange({ menuStructureLocked: e.target.checked })} className="mt-0.5 size-4 accent-accent" />
                     <span className="min-w-0">
-                        <span className="block text-[12.5px] font-semibold text-ink">Lock its place</span>
-                        <span className="mt-0.5 block text-[12px] leading-snug text-mute">It cannot be moved under another page. It can still be reordered beside its siblings.</span>
+                        <span className="block text-[12.5px] font-semibold text-ink">Lock position</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-mute">Prevents moving it under another page.</span>
                     </span>
                 </label>
             )}
@@ -197,7 +197,7 @@ const WikiPageSettings: React.FC<WikiPageSettingsProps> = ({ value, onChange, pa
 };
 
 /**
- * The page as a house rule. Show this in Help, the screen it is pinned to and the answers on that screen it sits under (at most
+ * The page as a house rule. Show in Help, the screen it is pinned to and the answers on that screen it sits under (at most
  * five). The help panel shows it to anyone cleared to read the page (the Wiki's read rule).
  */
 function HouseRuleFields({ value, onChange }: { value: WikiSettingsValue; onChange: (patch: Partial<WikiSettingsValue>) => void }) {
@@ -211,21 +211,21 @@ function HouseRuleFields({ value, onChange }: { value: WikiSettingsValue; onChan
             <label className="flex cursor-pointer items-start gap-3">
                 <input type="checkbox" checked={show} onChange={(e) => onChange({ showInHelp: e.target.checked })} className="mt-0.5 size-4 accent-accent" />
                 <span className="min-w-0">
-                    <span className="block text-[12.5px] font-semibold text-ink">Show this in Help</span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-mute">It shows in that screen&apos;s help panel, to anyone cleared to read this page.</span>
+                    <span className="block text-[12.5px] font-semibold text-ink">Show in Help</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-mute">Shown in that screen&apos;s help panel to members with access to this page.</span>
                 </span>
             </label>
             {show && (
-                <Field label="Pin it to a screen">
+                <Field label="Screen">
                     <Select value={screen} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange({ helpScreen: e.target.value, helpAnswers: [] })}>
-                        <option value="">Choose a screen</option>
+                        <option value="">Select a screen</option>
                         {HOUSE_RULE_SCREENS.map((v) => <option key={v} value={v}>{houseRuleScreenLabel(v)}</option>)}
                     </Select>
                 </Field>
             )}
             {show && offered.length > 0 && (
                 <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                    <legend className={`${LABEL} mb-2`}>The answers it sits under</legend>
+                    <legend className={`${LABEL} mb-2`}>Help answers</legend>
                     {offered.map((id) => {
                         const on = chosen.includes(id);
                         const full = !on && chosen.length >= HOUSE_RULE_ANSWERS_MAX;

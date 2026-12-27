@@ -101,7 +101,7 @@ describe('People Ops: a word keeps its hue', () => {
         h.transfers = [{ id: 't1', userId: 7, status, reason: 'Closer to the yard', createdAt: '2026-11-01T00:00:00.000Z', targetUnit: { name: 'Hauling' } }];
         render(<MyTransfersTab />);
         for (const c of chipsOf(status)) expect(c).toHaveClass(hue);
-        fireEvent.click(screen.getByRole('button', { name: 'Request a transfer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Request transfer' }));
         expect(h.openMeRequest).toHaveBeenCalledWith('transfer');
     });
 
@@ -116,10 +116,10 @@ describe('People Ops: a word keeps its hue', () => {
         expect(container.querySelector(`.${rail}.absolute`)).not.toBeNull();
     });
 
-    it('Request a transfer and Create vacancy meet the phone target; a long department keeps its whole name readable', () => {
+    it('Request transfer and Create vacancy meet the phone target; a long department keeps its whole name readable', () => {
         h.transfers = [];
         const transfers = render(<MyTransfersTab />);
-        expect(screen.getByRole('button', { name: 'Request a transfer' })).toHaveClass('max-md:min-h-11');
+        expect(screen.getByRole('button', { name: 'Request transfer' })).toHaveClass('max-md:min-h-11');
         transfers.unmount();
         const long = 'Interstellar Logistics and Salvage Operations Wing';
         h.jobs = [{ id: 'j1', title: 'Loadmaster', department: long, description: '', status: JobPostingStatus.Open }];
@@ -150,7 +150,7 @@ describe('People Ops: a word keeps its hue', () => {
         h.read = { answered: true, applicants: true, interviews: true };
         const empty = render(<MyApplicationsTab />);
         expect(empty.container.querySelector('i.text-warn')).toBeNull();
-        expect(screen.getByText('No applications yet')).toBeInTheDocument();
+        expect(screen.getByText('No applications')).toBeInTheDocument();
     });
 });
 
@@ -168,7 +168,7 @@ describe('My applications and My posting are the kit table', () => {
         const phone = within(files).getAllByRole('row')[1].querySelector('[data-phone-line]') as HTMLElement;
         expect(phone).toHaveClass('sm:hidden');
         expect(phone).toHaveTextContent('2026-11-01T00:00:00.000Z');
-        expect(phone).toHaveTextContent('Not assigned yet');
+        expect(phone).toHaveTextContent('Unassigned');
         apps.unmount();
         h.transfers = [{ id: 't1', userId: 7, status: TransferRequestStatus.Pending, reason: 'Closer to the yard', createdAt: '2026-11-01T00:00:00.000Z', targetUnit: { name: 'Hauling' } }];
         const posting = render(<MyTransfersTab />);
@@ -199,7 +199,7 @@ describe('My applications and My posting are the kit table', () => {
         h.transfers = [];
         h.read = { answered: true, applicants: true, interviews: true, transfers: true } as typeof h.read;
         render(<MyTransfersTab />);
-        expect(within(screen.getByRole('table', { name: 'Transfer history' })).getByText('No transfers yet')).toBeInTheDocument();
+        expect(within(screen.getByRole('table', { name: 'Transfer history' })).getByText('No transfers')).toBeInTheDocument();
     });
 });
 

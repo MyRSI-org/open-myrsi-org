@@ -12,11 +12,11 @@
 //     included; manual keys keep the org's ceiling (intelSharingConfig) and nothing else of an agreement.
 //   - reportsNamingOurPeople / subjectWordsOf: the reads the rules need, each org-scoped and STRICT (a failed or cut read
 //     throws: the pull fails closed, never an over-share).
-//   - FeedGateFacts: the scheduled pull may hand in the agreement and our reading as it read them for a chunk of feeds at most 60 s earlier
-//     (lib/db/sweeps/federationFacts.ts). A fact it does not hold is read here as on every serve. Either way the row goes through the SAME
-//     checks and pure deciders (pairsVerdict, partnerOfPair, agreementVerdict, scopeVerdict), so the HTTP door and the scheduled pull cannot
-//     judge one row two ways (tests/feedGateTwoDoorParity.test.ts). The pairs naming the key are read on every serve on both doors: the key
-//     is known only once verifyApiKey has run.
+//   - FeedGateFacts: the scheduled pull may hand in the agreement and our reading as it read them for a chunk of feeds at most 60 s
+//     earlier (lib/db/sweeps/federationFacts.ts). A fact it does not hold is read here as on every serve. Either way the row goes through
+//     the SAME checks and pure deciders (pairsVerdict, partnerOfPair, agreementVerdict, scopeVerdict), so the HTTP door and the scheduled
+//     pull cannot judge one row two ways. The pairs naming the key are read on every serve on both doors: the key is known only once
+//     verifyApiKey has run.
 // The client is injected (the callers' suites mock different layers, as feedGate's own comment says), so nothing here
 // imports the service client.
 
@@ -292,7 +292,7 @@ export function decideRecord(facts: RecordFacts, scope: FeedScope, orgCeiling: n
     // Nothing widens what an Avoid partner receives, so no caveat travels to them, whatever its setting (a caveat's
     // sync_restricted turned off afterwards would otherwise send what it held back).
     if (scope.kind === 'alliance' && scope.avoid && facts.caveated) return withheld('caveat');
-    if (!Number.isFinite(facts.level) || facts.level > ceilingOf(scope, orgCeiling)) return withheld('ceiling');
+    if (!Number.isFinite(facts.level) || !(facts.level <= ceilingOf(scope, orgCeiling))) return withheld('ceiling');
     if (agreement && facts.kind === 'report' && !sendsEveryWord(agreement.reportWords)) {
         if (!facts.word || !agreement.reportWords.includes(facts.word)) return withheld('word_off');
     }

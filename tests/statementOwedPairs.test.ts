@@ -150,7 +150,7 @@ describe('every path that resolves it', () => {
 
     it('a close needs a note, and an agreeing statement has no review to close', async () => {
         const { statement } = await disagree();
-        expect(await closeStatement(ORG, OTHER_TREASURER, { statementId: statement.id, note: '  ' }).catch((e) => (e as Error).message)).toBe('Say what was found.');
+        expect(await closeStatement(ORG, OTHER_TREASURER, { statementId: statement.id, note: '  ' }).catch((e) => (e as Error).message)).toBe('Findings required.');
         expect(open()).toHaveLength(2);
         const agreed = await fileStatement(ORG, FILER, { handle: 'LYRAR_BANK', ledgerTotal: 945_000, typed: 945_000, requestId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' });
         const refused = await closeStatement(ORG, OTHER_TREASURER, { statementId: agreed.statement.id, note: 'x' }).catch((e) => e);

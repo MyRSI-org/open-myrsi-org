@@ -81,7 +81,7 @@ describe('the seat log states (what could not be read is never a zero)', () => {
         const o = op({ debrief: debrief() });
         const lock = lockStateOf(o, NOW);
         expect(debriefHeadline({ closedAt: o.activeEndTime, debrief: o.debrief, seatLog: 'logged', lock, now: NOW, formatDate: fmtDate }))
-            .toEqual(['Closed 12m ago', 'ran 1h 58m', '13 took a seat', `locks ${fmtDate(lock.locksAt as string)} (14 days)`]);
+            .toEqual(['Closed 12m ago', 'ran 1h 58m', '13 seated', `locks ${fmtDate(lock.locksAt as string)} (14 days)`]);
         const unreadable = op({ debrief: debrief({ facts: null, logged: false }) });
         expect(debriefHeadline({ closedAt: unreadable.activeEndTime, debrief: unreadable.debrief, seatLog: 'unavailable', lock, now: NOW, formatDate: fmtDate }).join(' · '))
             .not.toMatch(/took a seat|ran /);
@@ -333,7 +333,7 @@ describe('review: an operation whose seats the log cannot vouch for says nothing
 
     it('closed before v16, nothing stored: the paragraph keeps to the run time and the phases', () => {
         const before = op({ debriefLocksAt: null, aarSummary: undefined, debrief: debrief({ logged: false, facts: emptyLog }) });
-        expect(emptyLog.paragraph).toContain('Nobody took a seat.');
+        expect(emptyLog.paragraph).toContain('No seats were claimed.');
         expect(whatHappenedText(before)).toBe('The operation ran for 1h 58m. 2 of 3 phases were completed.');
         expect(whatHappenedText(before)).not.toMatch(/seat/i);
     });
@@ -393,7 +393,7 @@ describe('review: the order chips are drawn in, and the contributions count', ()
 
     it('9g\'s words for the count, and nothing for none', () => {
         expect([contributedWords(0), contributedWords(1), contributedWords(2), contributedWords(3), contributedWords(12)])
-            .toEqual([null, 'One has.', 'Two have.', 'Three have.', '12 have.']);
+            .toEqual([null, '1 so far.', '2 so far.', '3 so far.', '12 so far.']);
     });
 });
 

@@ -109,7 +109,7 @@ describe('the Index band: the figures on top, each honest', () => {
         await settle();
         expect(cell('under-watch')).toHaveTextContent('28of 214 subjects on file');
         expect(cell('hostile')).toHaveTextContent('Hostile6');
-        expect(cell('stale')).toHaveTextContent('Going stale9');
+        expect(cell('stale')).toHaveTextContent('Stale9Dropping within 7 days');
         expect(cell('records')).toHaveTextContent('Records452');
         expect(cell('above')).toHaveTextContent('Above your clearance3');
         // The live bulletins ride inside the band.
@@ -123,7 +123,7 @@ describe('the Index band: the figures on top, each honest', () => {
         h.fail.intel_index = 500;
         render(<IndexHarness verifier />);
         await settle();
-        for (const key of ['under-watch', 'hostile', 'stale', 'awaiting', 'records', 'above']) expect(cell(key)).toHaveTextContent('Not counted');
+        for (const key of ['under-watch', 'hostile', 'stale', 'awaiting', 'records', 'above']) expect(cell(key)).toHaveTextContent('Unavailable');
         expect(screen.queryByTestId('intel-watch-bar')).toBeNull();
         expect(band().textContent).not.toMatch(/Hostile0|Records0|clearance0/);
     });
@@ -174,7 +174,7 @@ describe('the band keeps the focus and shows what is pressed', () => {
         expect(seg).toHaveAccessibleName('Caution, 10 subjects');
         expect(seg).toHaveAttribute('aria-pressed', 'true');
 
-        const uw = screen.getByRole('button', { name: /^Under watch, 28 of 214 subjects on file$/ });
+        const uw = screen.getByRole('button', { name: /^Watch, 28 of 214 subjects on file$/ });
         uw.focus();
         fireEvent.click(uw);
         expect(uw.isConnected).toBe(true);
@@ -192,7 +192,7 @@ describe('the band keeps the focus and shows what is pressed', () => {
         fireEvent.click(within(screen.getByTestId('intel-watch-bar')).getByRole('button', { name: 'Hostile, 6 subjects' }));
         await settle();
         expect(screen.queryByTestId('intel-watch-bar')).toBeNull();
-        expect(cell('under-watch')).toHaveTextContent('Not counted');
+        expect(cell('under-watch')).toHaveTextContent('Unavailable');
     });
 
     it('nothing between a segment and its cell clips the focus ring drawn outside it', async () => {
@@ -208,7 +208,7 @@ describe('the band keeps the focus and shows what is pressed', () => {
     it('pressed, Under watch takes the pressed look of the other figures; its name says Under watch', async () => {
         render(<IndexHarness />);
         await settle();
-        const uw = screen.getByRole('button', { name: /^Under watch, 28 of 214 subjects on file$/ });
+        const uw = screen.getByRole('button', { name: /^Watch, 28 of 214 subjects on file$/ });
         expect(cell('under-watch').className).not.toMatch(/bg-accent-soft/);
         fireEvent.click(uw);
         await settle();
@@ -253,14 +253,14 @@ describe('the table: grouped by threat word, the next step said for every row', 
         expect(within(groups[1]).getByRole('list').querySelectorAll('[data-subject-row]')).toHaveLength(2);
         const next = (n: number) => (document.querySelector(`[data-subject-row="${uuid(n)}"] [data-index-col="next"]`) as HTMLElement).textContent ?? '';
         expect(next(1)).toMatch(/ · Held$/);
-        expect(next(2)).toMatch(new RegExp(`Steps down D:${SOON.slice(0, 10)}$`));
+        expect(next(2)).toMatch(new RegExp(`Drops D:${SOON.slice(0, 10)}$`));
         expect(next(3)).toMatch(/Withheld$/);
         // A word under watch with no step and no advisory open (an officer's override): Held too, its cause unnamed.
         expect(next(4)).toMatch(/ · Held$/);
         expect(nextStepOf({ word: 'hostile', clearsAll: false, nextStepAt: null })).toEqual({ kind: 'withheld' });
         // The withheld line sits at the foot of the table, before the Pager.
         const foot = screen.getByTestId('intel-index-above');
-        expect(foot).toHaveTextContent('3 subjects are above your clearance and not listed.');
+        expect(foot).toHaveTextContent('3 subjects hidden (above your clearance)');
         const pager = screen.getByRole('navigation', { name: 'Index pages' });
         expect(foot.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
@@ -327,21 +327,21 @@ describe('By place: the bodies and landing zones', () => {
         const figs = screen.getByTestId('intel-places-figures');
         expect(figs).toHaveTextContent('Records14');
         expect(figs).toHaveTextContent('Last 7 days5');
-        expect(figs).toHaveTextContent('Places5');
+        expect(figs).toHaveTextContent('Records14With a locationLast 7 days5Locations5');
         cleanup();
         h.fail.intel_places = 500;
         await draw();
-        expect(within(screen.getByTestId('intel-places-figures')).getAllByText('Not counted')).toHaveLength(3);
+        expect(within(screen.getByTestId('intel-places-figures')).getAllByText('Unavailable')).toHaveLength(3);
         expect(screen.queryByTestId('intel-places-map')).toBeNull();
     });
 
     it('the list form: the same places, the rolled ones listed under their drawn place, each opening the Index on itself', async () => {
         await draw();
         const list = screen.getByTestId('intel-places-list');
-        fireEvent.click(within(list).getByRole('button', { name: 'Show the places within Crusader' }));
+        fireEvent.click(within(list).getByRole('button', { name: 'Show locations within Crusader' }));
         const yela = list.querySelector('[data-place="3"]') as HTMLElement;
         expect(within(yela).getByTestId('intel-place-open')).toHaveTextContent('2 records here');
-        fireEvent.click(within(yela).getByRole('button', { name: 'Show the places within Yela' }));
+        fireEvent.click(within(yela).getByRole('button', { name: 'Show locations within Yela' }));
         const rolled = [...yela.querySelectorAll('[data-place-rolled]')] as HTMLElement[];
         expect(rolled.map((r) => r.getAttribute('data-place-rolled'))).toEqual(['4', '5']);
         // The station at Yela is a place of its own in the list, and the orbit is rolled into Stanton.

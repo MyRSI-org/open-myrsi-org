@@ -94,8 +94,8 @@ function RunPhaseOf({ operation, abilities, timeZone, onGoTo, close, fit = true 
                 <Panel padding="lg" data-testid="run-closed">
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13.5px] text-ink-2">
                         <i className="fa-solid fa-flag-checkered text-dim" aria-hidden="true" />
-                        <span className="flex-1">The operation has closed. This is how it was left.</span>
-                        <ActionButton variant="link" size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onGoTo('debrief')}>Open the debrief</ActionButton>
+                        <span className="flex-1">Operation closed. Final state shown.</span>
+                        <ActionButton variant="link" size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={() => onGoTo('debrief')}>View debrief</ActionButton>
                     </p>
                 </Panel>
                 <BoardHost operation={operation} abilities={abilities} place="live" />
@@ -107,9 +107,9 @@ function RunPhaseOf({ operation, abilities, timeZone, onGoTo, close, fit = true 
     const seated = !!seatOf(operation, abilities.meId);
     const ledger = panel === 'ledger' && abilities.runStaff && operation.tracksUec;
     const other = panel === 'seat' ? (
-        <SeatDrawer operation={operation} title="Seat someone" onClose={closePanel} holderAction={wall.holderAction} />
+        <SeatDrawer operation={operation} title="Assign seat" onClose={closePanel} holderAction={wall.holderAction} />
     ) : panel === 'take-seat' ? (
-        <SeatDrawer operation={operation} title="Take a seat" seated={seated} onClose={closePanel} />
+        <SeatDrawer operation={operation} title="Claim seat" seated={seated} onClose={closePanel} />
     ) : ledger ? (
         <section aria-labelledby="live-ledger" className="rounded-[13px] border border-accent-line bg-panel px-4 py-4 @min-[40rem]:px-5 motion-safe:animate-rise" data-testid="live-ledger">
             <div className="mb-3.5 flex flex-wrap items-center gap-3">

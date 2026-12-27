@@ -373,17 +373,17 @@ function neverSent(e: unknown): boolean {
 function unconfirmedWords(endpoint: CommandEndpoint): string {
     return endpoint === 'acars'
         // Nothing on the board shows a sent alert, so only a person on the shard can say.
-        ? 'Star Comms did not confirm this, so the alert may already be out. Check with someone on the shard before you send it again.'
-        : 'Star Comms did not confirm this, so it may have gone through. Refresh to check before you try again.';
+        ? 'Star Comms did not confirm this. The alert may already be out: check with someone on the shard before sending it again.'
+        : 'Star Comms did not confirm this. It may have gone through: refresh to check before trying again.';
 }
 
 function refusedWords(endpoint: CommandEndpoint, status: number): string {
     if (status === 401 || status === 403) {
         return `Star Comms refused this. An admin can check in the Admin console, under Connections that the Owner API Key still works and has the write:${endpoint} scope.`;
     }
-    if (status === 429) return 'Star Comms is limiting how often this can be done. Wait a moment, then try again.';
+    if (status === 429) return 'Star Comms rate limit reached. Wait a moment, then try again.';
     if (status === 404 && endpoint === 'assignments') return 'Star Comms no longer has that net or operator. Refresh, then try again.';
-    return 'Star Comms did not accept this, so nothing was changed. Refresh, then try again.';
+    return 'Star Comms did not accept this. No changes made. Refresh, then try again.';
 }
 
 /**
@@ -413,7 +413,7 @@ async function commandShard(creds: ShardCreds, organizationId: string, endpoint:
         if (mayHaveLanded) throw new StarCommsUnconfirmed(unconfirmedWords(endpoint));
         throw new Error(addressRefused
             ? "MyRSI can't use the saved Star Comms Shard Base URL. An admin can change it in the Admin console, under Connections."
-            : 'MyRSI could not reach Star Comms, so nothing was sent. Try again shortly.');
+            : "Couldn't reach Star Comms. Nothing was sent. Try again shortly.");
     }
     if (res.status >= 200 && res.status < 300) {
         if (asRecord(parseShardJson(res.body)).ok !== false) return;
@@ -438,7 +438,7 @@ export async function setStarCommsOperation(organizationId: string | undefined, 
  */
 export function starCommsAlertTypeOf(v: unknown): StarCommsAlertType {
     if (v === undefined) return STARCOMMS_DEFAULT_ALERT_TYPE;
-    if (!isStarCommsAlertType(v)) throw new Error('Choose an alert type.');
+    if (!isStarCommsAlertType(v)) throw new Error('Select an alert type.');
     return v;
 }
 

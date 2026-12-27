@@ -67,7 +67,7 @@ export interface DiagramActor extends FleetViewer {
 export const DIAGRAM_NOT_FOUND = 'Diagram not found.';
 export const DIAGRAM_GROUP_NOT_FOUND = 'Command group not found.';
 export const DIAGRAM_OPERATION_NOT_FOUND = 'Operation not found.';
-const STAFF_ONLY = 'Only fleet staff can draw diagrams.';
+const STAFF_ONLY = 'Only fleet staff can edit diagrams.';
 
 /** The columns each writer reads (and builder 2's readers reuse: read-parity). */
 export const DIAGRAM_COLS = 'id, name, kind, is_template, from_template, operation_id, archived_at';
@@ -560,7 +560,7 @@ export async function renameDiagram(input: { organizationId: string; actor: Diag
 }
 
 /** Archive's own words for an operation's diagram the actor reads but does not run. */
-export const DIAGRAM_ARCHIVE_NOT_RUN = 'Only someone who runs that operation can archive its diagram.';
+export const DIAGRAM_ARCHIVE_NOT_RUN = "Only that operation's leads can archive its diagram.";
 
 /**
  * May the actor archive the diagram on this operation (one they read in full: assertDiagramInOrg hides the rest)? A
@@ -903,7 +903,7 @@ export async function setNodeWant(input: { organizationId: string; actor: Diagra
 // ── Attach ──────────────
 
 /** One answer for an operation the actor does not run: missing, another org's, or not theirs to run (no oracle). */
-export const DIAGRAM_OP_NOT_RUN = 'Only someone who runs that operation can attach a diagram to it.';
+export const DIAGRAM_OP_NOT_RUN = "Only that operation's leads can attach a diagram to it.";
 
 /**
  * An operation of THIS org the actor RUNS (`isOperationStaff`: operations:manage in the host org, or its owner; never
@@ -974,7 +974,7 @@ export type BookAllActor = DiagramActor & FleetBookingActor;
 function bookAllRefusal(e: unknown): { words: string; code?: string } {
     if (e instanceof RenderableDenial) return { words: e.message, code: e.clientCode };
     if (e instanceof Error && !isOpaqueServerError(e) && !(e.cause !== undefined && isOpaqueServerError(e.cause))) return { words: e.message };
-    return { words: 'This ship could not be booked.' };
+    return { words: 'Ship not booked.' };
 }
 
 /**

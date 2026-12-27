@@ -148,7 +148,7 @@ export default function PlacesPanel({ module, onShowUsage, onPick, selectedId = 
 
             {placesStatus === 'error' && (
                 <Banner tone="risk" variant="boxed"
-                    title={<>Places didn&apos;t load.</>}
+                    title={<>Couldn&apos;t load places</>}
                     action={<ActionButton variant="ghost" size="sm" onClick={() => { void reload(); }}>Try again</ActionButton>} />
             )}
 
@@ -156,15 +156,15 @@ export default function PlacesPanel({ module, onShowUsage, onPick, selectedId = 
                 <div className="rounded-[13px] border border-line bg-panel px-5 py-6 flex items-center gap-4">
                     <i aria-hidden="true" className="fa-solid fa-map-location-dot text-[20px] text-accent" />
                     <div>
-                        <p className="text-[14px] font-semibold text-ink">{hadPlaces ? 'Every place is archived' : 'No places yet'}</p>
-                        {canManage && <p className="text-[12.5px] text-mute mt-0.5">{hadPlaces ? 'Restore one or add a new one.' : 'Add one to hold stock.'}</p>}
+                        <p className="text-[14px] font-semibold text-ink">{hadPlaces ? 'All places are archived' : 'No places'}</p>
+                        {canManage && <p className="text-[12.5px] text-mute mt-0.5">{hadPlaces ? 'Restore or add a place.' : 'Add a place to store stock.'}</p>}
                     </div>
                 </div>
             )}
 
             {usageMissing && (
                 <Banner tone="warn" variant="boxed"
-                    title={<>Couldn&apos;t check what each place holds.</>}
+                    title={<>Couldn&apos;t load place contents</>}
                     action={<ActionButton variant="ghost" size="sm" onClick={() => { void reload(); }}>Try again</ActionButton>} />
             )}
 

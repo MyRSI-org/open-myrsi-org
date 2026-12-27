@@ -24,7 +24,7 @@ export function SponsorWordRead({ word, sponsorUserId, prefs }: { word: Onboardi
                     </figcaption>
                 </figure>
             ) : (
-                <p className="text-[12.5px] text-mute" data-testid="sponsor-word-none">No word from their sponsor yet.</p>
+                <p className="text-[12.5px] text-mute" data-testid="sponsor-word-none">No sponsor comment</p>
             )}
         </div>
     );
@@ -36,8 +36,8 @@ export function SponsorWordEditor({ trackId, word, onReload }: { trackId: string
         <div data-testid="sponsor-word-editor" className="min-w-0">
             <AutoField
                 kind="area"
-                label="Your word for their review"
-                hint="For whoever reviews their onboarding. They do not see it."
+                label="Sponsor comment"
+                hint="Visible to the reviewer, not to the member."
                 record={trackId}
                 value={word?.text ?? ''}
                 maxLength={SPONSOR_WORD_LIMIT}

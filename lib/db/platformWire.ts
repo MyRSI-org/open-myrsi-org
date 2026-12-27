@@ -39,12 +39,16 @@ export interface PlatformOrgDirectoryRow {
 /** A Desk figure: a count, or 'unavailable' when the server could not count it. */
 export type DeskFigure = number | 'unavailable';
 
-/** platform:desk_counts: the open-report figures, each a head count in SQL. */
+/** platform:desk_counts: the open-report figures and the self-hosted cards waiting, each a head count in SQL. */
 export interface DeskCounts {
     /** Open ToS content reports. */
     contentReports: DeskFigure;
     /** Open reports in the platform's marketplace queue. */
     marketplaceReports: DeskFigure;
+    /** Self-hosted orgs' cards nobody has judged yet. */
+    selfHostedCards: DeskFigure;
+    /** Listed orgs' names and pictures nobody has looked at yet. */
+    directory: DeskFigure;
 }
 
 /**
@@ -143,6 +147,8 @@ export interface SystemHealth {
     stripe: { lastEventAt: string | null; lastEventType: string | null } | null;
     platformBot: { configured: boolean };
     secretsEncryption: { configured: boolean };
+    /** The key an org's export is sealed with. False: exports go out unsealed, and no server imports one. */
+    exportSeal: { configured: boolean };
     build: { deployId: string };
     /** Render as UNKNOWN, never as "nothing failed". */
     sweeps: SweepHealth | null;

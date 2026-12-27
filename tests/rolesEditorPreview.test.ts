@@ -167,7 +167,7 @@ describe('admin:preview_role_permissions', () => {
     });
 
     // Manage Intelligence includes Verify Intelligence. Unticking Verify on a role that keeps Manage moves nobody, and the
-    // editor says Manage still covers it.
+    // editor says Manage includes it.
     it('unticking intel:verify on a role that keeps intel:manage: nobody loses it, intel:manage covers it', async () => {
         store.tables.permissions.push(
             { id: 31, name: 'intel:verify', description: 'Accept and review intel', category: 'Intel' },

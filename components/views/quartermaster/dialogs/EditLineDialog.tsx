@@ -46,7 +46,7 @@ export default function EditLineDialog({ line, name, places, placesStatus, onClo
     }, [places, line.locationId, line.location]);
     const showPlace = placesStatus === 'ready';
 
-    const nameProblem = custom && !lineName.trim() ? 'Name the line.' : null;
+    const nameProblem = custom && !lineName.trim() ? 'Enter a name.' : null;
     const patch: Record<string, unknown> = {};
     if (custom && lineName.trim() !== (line.customName ?? '')) patch.customName = lineName.trim();
     if (showPlace && placeId !== (line.locationId ?? null)) patch.locationId = placeId;
@@ -66,7 +66,7 @@ export default function EditLineDialog({ line, name, places, placesStatus, onClo
             onDone();
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'Could not save the line. Try again.'));
+            setRefusal(refusalWords(err, 'Line not saved. Try again.'));
         } finally {
             setBusy(false);
         }

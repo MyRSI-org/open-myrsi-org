@@ -29,19 +29,19 @@ describe('Decline: the reason, the line they read, the date they may apply again
         const onDone = vi.fn();
         act.mockImplementation(async () => reply({ reapplyAfter: '2026-11-01T12:00:00.000Z' }));
         render(<DeclineDialog open applicant={{ caseId: CASE, name: 'Jeneth Okorie', stageId: STAGE }} cooldownDays={14} now={NOW} act={act} onDone={onDone} onClose={vi.fn()} />);
-        expect(screen.getByTestId('decline-dialog-cooldown')).toHaveTextContent('They may apply again from 1 Nov 2026.');
+        expect(screen.getByTestId('decline-dialog-cooldown')).toHaveTextContent('They can apply again from 1 Nov 2026.');
         expect(screen.getByTestId('decline-dialog-submit')).toBeDisabled();
         fireEvent.change(screen.getByTestId('decline-dialog-reason'), { target: { value: 'No handle verification.' } });
         fireEvent.change(screen.getByTestId('decline-dialog-shown'), { target: { value: 'Verify your handle and apply again.' } });
         fireEvent.click(screen.getByTestId('decline-dialog-submit'));
-        await waitFor(() => expect(onDone).toHaveBeenCalledWith('Declined. They may apply again from 1 Nov 2026.'));
+        await waitFor(() => expect(onDone).toHaveBeenCalledWith('Declined. They can apply again from 1 Nov 2026.'));
         expect(act).toHaveBeenCalledTimes(1);
         expect(act).toHaveBeenCalledWith('hr:decline_application', { caseId: CASE, reason: 'No handle verification.', shown: 'Verify your handle and apply again.', baseStageId: STAGE });
     });
 
     it('a viewer who cannot read the cooldown is told the date comes after; no cooldown is "whenever"', () => {
-        expect(cooldownWords(null, NOW)).toBe("The organisation's cooldown sets when they may apply again. The date is shown once you decline.");
-        expect(cooldownWords(0, NOW)).toBe('They may apply again whenever they like.');
+        expect(cooldownWords(null, NOW)).toBe("They can apply again after the org's cooldown.");
+        expect(cooldownWords(0, NOW)).toBe('They can apply again at any time.');
     });
 
     it('a refusal is the server\'s words, and nothing closes', async () => {
@@ -63,14 +63,14 @@ describe('Accept: the seat said before the click, the backfill asked', () => {
         expect(screen.getByTestId('accept-dialog-capacity')).toHaveTextContent('They take one of your 2 spare member seats (18 of 20 seats used).');
         unmount();
         render(<AcceptDialog open applicant={external} memberCount={20} memberLimit={20} act={act} onDone={vi.fn()} onClose={vi.fn()} />);
-        expect(screen.getByTestId('accept-dialog-capacity')).toHaveTextContent('You have no spare member seats (20 of 20 seats used). Accepting them is refused until one frees up.');
+        expect(screen.getByTestId('accept-dialog-capacity')).toHaveTextContent('No free member seats (20 of 20 seats used). Free one to accept.');
         expect(act).not.toHaveBeenCalled();
     });
 
     it('no limit, no account yet, and a member moving each say so', () => {
-        expect(capacityWords({ internal: false, hasAccount: true, count: 5, limit: null })).toBe('They take a member seat. Your organisation has no member limit.');
-        expect(capacityWords({ internal: false, hasAccount: false, count: 5, limit: 20 })).toBe('They have no account here yet, so no member seat is taken now.');
-        expect(capacityWords({ internal: true, hasAccount: true, count: 20, limit: 20 })).toBe("They're already a member, so no member seat is taken.");
+        expect(capacityWords({ internal: false, hasAccount: true, count: 5, limit: null })).toBe('Uses a member seat. No member limit.');
+        expect(capacityWords({ internal: false, hasAccount: false, count: 5, limit: 20 })).toBe('No account in this org. Uses no member seat yet.');
+        expect(capacityWords({ internal: true, hasAccount: true, count: 20, limit: 20 })).toBe("Already a member. Uses no member seat.");
     });
 
     it('a member moving: the position they leave is asked before the click, sent, and the backfill asked after', async () => {
@@ -81,17 +81,17 @@ describe('Accept: the seat said before the click, the backfill asked', () => {
             applicant={{ ...external, internal: true, positions: [{ id: 7, name: 'Dispatcher' }, { id: 8, name: 'Medic' }] }}
             memberCount={20} memberLimit={20} act={act} onAdvertise={onAdvertise} onDone={vi.fn()} onClose={vi.fn()}
         />);
-        expect(screen.getByTestId('accept-dialog-backfill')).toHaveTextContent('It falls vacant. You are asked next whether to advertise it; nothing is published for you.');
+        expect(screen.getByTestId('accept-dialog-backfill')).toHaveTextContent('It becomes vacant. You can advertise it next.');
         fireEvent.change(screen.getByTestId('accept-dialog-vacate'), { target: { value: '7' } });
         fireEvent.click(screen.getByTestId('accept-dialog-submit'));
         await waitFor(() => expect(screen.getByTestId('accept-backfill')).toBeInTheDocument());
         expect(act).toHaveBeenCalledWith('hr:accept_application', { caseId: CASE, baseStageId: STAGE, vacatePositionId: 7 });
-        expect(screen.getByText('Dispatcher is vacant now')).toBeInTheDocument();
+        expect(screen.getByText('Dispatcher is now vacant')).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('accept-backfill-advertise'));
         expect(onAdvertise).toHaveBeenCalledTimes(1);
     });
 
-    it('without the vacancy permission the backfill question offers no Post a vacancy (hidden, never greyed)', async () => {
+    it('without the vacancy permission the backfill question offers no Post vacancy (hidden, never greyed)', async () => {
         act.mockImplementation(async () => reply({ backfill: { positionId: 7, positionName: 'Dispatcher', advertise: null } }));
         render(<AcceptDialog open applicant={{ ...external, internal: true, positions: [{ id: 7, name: 'Dispatcher' }] }} memberCount={1} memberLimit={20} act={act} onDone={vi.fn()} onClose={vi.fn()} />);
         fireEvent.change(screen.getByTestId('accept-dialog-vacate'), { target: { value: '7' } });
@@ -113,7 +113,7 @@ describe('Accept: the seat said before the click, the backfill asked', () => {
 describe('the lifted-ban line', () => {
     const ban = { liftedAt: '2026-08-03T10:00:00Z', liftReason: 'appeal upheld', reason: 'Griefing in the hangar' };
     it('says the lift to the recruiter, and the ban\'s own reason only to an admin:user:ban holder', () => {
-        expect(liftedBanWords(ban, false)).toBe('Banned here before, lifted 3 Aug 2026, appeal upheld');
-        expect(liftedBanWords(ban, true)).toBe("Banned here before, lifted 3 Aug 2026, appeal upheld. The ban's reason: Griefing in the hangar");
+        expect(liftedBanWords(ban, false)).toBe('Previously banned, lifted 3 Aug 2026, appeal upheld');
+        expect(liftedBanWords(ban, true)).toBe("Previously banned, lifted 3 Aug 2026, appeal upheld. The ban's reason: Griefing in the hangar");
     });
 });

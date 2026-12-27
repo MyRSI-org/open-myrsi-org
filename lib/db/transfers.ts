@@ -86,7 +86,7 @@ export const TRANSFER_POST_WORDS = Object.freeze({ title: 'A transfer is ready t
  * they can see the transfer (Me › Requests for one they asked for, else their own record); a lead's is the member's record.
  */
 export const TRANSFER_DECLINED_WORDS = Object.freeze({
-    member: Object.freeze({ title: 'Your transfer was declined', body: 'You stay where you are.' }),
+    member: Object.freeze({ title: 'Transfer declined', body: 'You stay in your unit.' }),
     lead: Object.freeze({ title: 'A transfer was declined', body: "A member's move to or from your unit won't go ahead. Open their record to see who." }),
 });
 /**

@@ -38,7 +38,7 @@ describe('four things only', () => {
             ['declinedLine', 'holder', 'id', 'queuePlace', 'reapplyAfter', 'stage', 'stages', 'status', 'waitingOnCapacity'],
         );
         const { container } = show(wire);
-        expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Rhea Voss is reading it.');
+        expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Rhea Voss is reviewing it.');
         const rail = screen.getByTestId('applicant-rail');
         for (const s of STAGES) expect(rail).toHaveTextContent(s);
         expect(rail.querySelector('[aria-current="step"]')).toHaveTextContent('Read');
@@ -51,13 +51,13 @@ describe('four things only', () => {
 
     it('nobody holding it reads as nobody; no place is no number (never a guess)', () => {
         show({ ...base, holder: null, queuePlace: null });
-        expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Nobody has picked it up yet.');
+        expect(screen.getByTestId('applicant-holder')).toHaveTextContent('Unassigned');
         expect(screen.queryByTestId('applicant-queue')).toBeNull();
     });
 
     it('Waiting on capacity is drawn only when the server says so', () => {
         show({ ...base, waitingOnCapacity: true });
-        expect(screen.getByTestId('applicant-capacity')).toHaveTextContent('Waiting on capacity.');
+        expect(screen.getByTestId('applicant-capacity')).toHaveTextContent('On hold: the org is full. You keep your place.');
         cleanup();
         show({ ...base, waitingOnCapacity: null });
         expect(screen.queryByTestId('applicant-capacity')).toBeNull();
@@ -67,10 +67,10 @@ describe('four things only', () => {
 describe('the decline line and the cooldown date', () => {
     const declined = { ...base, status: 'Declined', holder: null, queuePlace: null, declinedLine: 'Come back when you can fly two nights a week.' };
 
-    it('the line written for them and "You may apply again from <date>", and no way to apply before it', () => {
+    it('the line written for them and "You can apply again from <date>", and no way to apply before it', () => {
         show({ ...declined, reapplyAfter: '2026-11-03T00:00:00.000Z' });
         expect(screen.getByTestId('applicant-declined-line')).toHaveTextContent('Come back when you can fly two nights a week.');
-        expect(screen.getByTestId('applicant-reapply')).toHaveTextContent(/You may apply again from 3 Nov 2026/);
+        expect(screen.getByTestId('applicant-reapply')).toHaveTextContent(/You can apply again from 3 Nov 2026/);
         expect(screen.queryByTestId('apply-to-join')).toBeNull();
         expect(screen.queryByTestId('applicant-withdraw')).toBeNull();
     });
@@ -89,7 +89,7 @@ describe('the decline line and the cooldown date', () => {
         expect(railOf(landMyApplication({ ...declined, status: 'Withdrawn' })!)).toBeNull();
         show({ ...declined, reapplyAfter: '2026-11-03T00:00:00.000Z' });
         expect(screen.queryByTestId('applicant-rail')).toBeNull();
-        expect(screen.getByTestId('applicant-declined')).toHaveTextContent('Not this time');
+        expect(screen.getByTestId('applicant-declined')).toHaveTextContent('Declined');
         const accepted = railOf(landMyApplication({ ...declined, status: 'Accepted' })!);
         expect(accepted?.current).toBe('3');
         expect(accepted?.done).toEqual(['0', '1', '2', '3']);

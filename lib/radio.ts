@@ -499,7 +499,7 @@ function redactUpstreamError(e: unknown): { kind: string; status?: number } {
 }
 
 /** Said when a voice action names a listen mark that is neither talking nor listening. */
-export const LISTEN_REFUSED_WORDS = 'Say whether you are talking or listening on that net.';
+export const LISTEN_REFUSED_WORDS = 'Select talk or listen.';
 
 /** The mark a token carries: `talk` unless the caller asked to listen. Anything else is refused. */
 function listenOrTalk(listen: unknown): VoiceListen {
@@ -528,7 +528,7 @@ export async function generateRadioToken(userId: string, room: string, organizat
         safeUrl = safeRadioUrl(wsUrl);
     } catch (e) {
         log.error('radio url rejected by ssrf guard', { organizationId, err: redactUpstreamError(e) });
-        throw new Error('Radio is not configured correctly. Someone with the Admin role can check it in the Admin console, under Connections › Radio.', { cause: e });
+        throw new Error('Radio is not configured correctly. Someone with the Admin role can check the LiveKit URL.', { cause: e });
     }
 
     // Best-effort: set auto-cleanup timeouts on the room. LiveKit auto-creates rooms
@@ -641,7 +641,7 @@ async function readOrgRowsById<R extends { id: string | number }>(
 /** Thrown when the org's own records behind the room filter cannot be read. A fixed message. */
 class RoomMatchUnavailable extends Error {
     constructor() {
-        super('MyRSI could not check the LiveKit rooms. Try again.');
+        super("Couldn't load the LiveKit rooms. Try again.");
         this.name = 'RoomMatchUnavailable';
     }
 }
@@ -1252,7 +1252,7 @@ export async function judgeRoom(organizationId: string, userId: number, room: un
 }
 
 /** Said when one member sends voice actions faster than any dock does. */
-export const VOICE_TOO_FAST_WORDS = 'That was a lot of radio changes at once. Wait a moment and try again.';
+export const VOICE_TOO_FAST_WORDS = 'Too many radio changes. Wait a moment and try again.';
 
 const isPositiveInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 
@@ -1388,9 +1388,9 @@ export async function liveKitIdentitiesOf(
 // --- The listening mark -----------------------------------------------------------
 
 /** Said when the member is not in that LiveKit room (yet, or any more). */
-export const NOT_ON_NET_WORDS = 'You\'re not on that net right now.';
+export const NOT_ON_NET_WORDS = 'You\'re not on that net.';
 /** Said when LiveKit could not change the mark (never its text). */
-export const LISTEN_UNCHANGED_WORDS = 'LiveKit didn\'t change that. Try again.';
+export const LISTEN_UNCHANGED_WORDS = 'LiveKit didn\'t accept the change. Try again.';
 
 /**
  * radio:set_listen — mark the CALLER talking or listening on a room they are on: the floor as the
@@ -1410,7 +1410,7 @@ export async function setListen(organizationId: string, userId: number, roomName
         safeUrl = safeRadioUrl(config.url);
     } catch (e) {
         log.error('radio url rejected by ssrf guard', { organizationId: grant.hostOrgId, err: redactUpstreamError(e) });
-        throw new Error('Radio is not configured correctly. Someone with the Admin role can check it in the Admin console, under Connections › Radio.', { cause: e });
+        throw new Error('Radio is not configured correctly. Someone with the Admin role can check the LiveKit URL.', { cause: e });
     }
     try {
         const { identity, other } = await liveKitIdentitiesOf(organizationId, member, grant.ref, grant.hostOrgId);
@@ -1434,15 +1434,15 @@ export async function setListen(organizationId: string, userId: number, roomName
 // --- Directives: one attributed order for 1–25 members ----------------------------
 
 /** What an actor is told when a move is refused for anything about the target or the net. One sentence for every reason, so it is no oracle. */
-export const MOVE_REFUSED_WORDS = 'They can\'t join that net, so they were not moved.';
+export const MOVE_REFUSED_WORDS = 'Not moved: that member can\'t join the net.';
 /** An operation's net is joined from the operation (radio:op_auth); it is never a move target in 16.0. */
-export const MOVE_OP_NET_WORDS = 'Members join an operation\'s net from the operation, so they were not moved.';
+export const MOVE_OP_NET_WORDS = 'Not moved: members join an operation\'s net from the operation.';
 /** An actor who neither manages comms nor leads a unit, a Client, or a member outside the org. */
 export const MOVE_NOT_AUTHORIZED_WORDS = 'You are not authorized to move members between nets.';
 /** A unit lead naming someone outside every unit they lead. */
-export const MOVE_NOT_YOUR_UNIT_WORDS = 'You can move only the members of a unit you lead.';
+export const MOVE_NOT_YOUR_UNIT_WORDS = 'You can only move members of units you lead.';
 /** A unit lead naming a net they could not join themselves. */
-export const MOVE_ACTOR_CANNOT_HEAR_WORDS = 'You can move people only onto a net you can join.';
+export const MOVE_ACTOR_CANNOT_HEAR_WORDS = 'You can only move members to a net you can join.';
 
 /** A refusal of the whole order for its net. */
 function refuseOrder(organizationId: string, actorId: number, reason: string, words: string = MOVE_REFUSED_WORDS): never {
@@ -1498,7 +1498,7 @@ export async function moveMembers(
 
     // 2. The order's shape, before anything about a member is read.
     const targets = parseMoveTargets({ targetUserIds: input.targetUserIds });
-    if (targets === null) throw new Error('Pick 1 to 25 members to move.');
+    if (targets === null) throw new Error('Select 1 to 25 members to move.');
     const roomName = input.roomName;
     // A Discord voice net's room (`discord-voice-<channel>`), carried by the bot, not LiveKit.
     const discordChannel = discordChannelOfRoom(roomName);
@@ -1685,7 +1685,7 @@ export async function callNet(organizationId: string, senderId: number, roomName
 // --- Get their attention: one person, one net ---------------------
 
 /** One sentence for every refusal about the member or the net, so it is no oracle (as a move's). */
-export const HAIL_REFUSED_WORDS = 'They can\'t join that net, so nobody was told.';
+export const HAIL_REFUSED_WORDS = 'Not sent: that member can\'t join the net.';
 /** The notice's subject words. */
 export const COMMS_HAIL_SOURCE = 'comms_hail';
 
@@ -1715,7 +1715,7 @@ export async function hailMember(
     if (await isClientCaller(organizationId, actor)) refused('actor_client', MOVE_NOT_AUTHORIZED_WORDS);
     if (!commsMoveLimiter.check(`${organizationId}:${actorId}`).ok) throw new Error(VOICE_TOO_FAST_WORDS);
     const target = input.targetUserId;
-    if (!isPositiveInt(target)) throw new Error('Pick the member to call.');
+    if (!isPositiveInt(target)) throw new Error('Select a member to call.');
     if (target === actorId) refused('self');
     const roomName = input.roomName;
     const discordChannel = discordChannelOfRoom(roomName);
@@ -1816,7 +1816,7 @@ export async function rebootRadioNetwork(organizationId?: string) {
         safeUrl = safeRadioUrl(wsUrl);
     } catch (e) {
         log.error('radio url rejected by ssrf guard', { organizationId, err: redactUpstreamError(e) });
-        throw new Error('Radio is not configured correctly. Someone with the Admin role can check it in the Admin console, under Connections › Radio.', { cause: e });
+        throw new Error('Radio is not configured correctly. Someone with the Admin role can check the LiveKit URL.', { cause: e });
     }
 
     try {

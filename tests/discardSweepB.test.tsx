@@ -100,9 +100,9 @@ const CASES: ReadonlyArray<Case> = [
     ['NewRunDialog', 'New run', (close) => <NewRunDialog open courseId="c1" onClose={close} onCreated={noop} />],
     ['EditRunDialog', 'Edit run', (close) => <EditRunDialog run={{ id: 'r1', title: 'Intake 4', startsAt: null, endsAt: null, location: null, capacity: null } as never} onClose={close} onSaved={noop} />],
     ['ServiceTypeDialog', /./, (close) => <ServiceTypeDialog type={null} onClose={close} />],
-    ['BranchForm', /./, (close) => <BranchForm target={{ mode: 'create' }} onClose={close} onSaved={noop} />],
-    ['OfficeForm', /./, (close) => <OfficeForm target={{ mode: 'create', branchId: null }} structure={{ branches: [], offices: [], unplaced: [] } as never} onClose={close} onSaved={noop} />],
-    ['OverrideDialog', /Override the threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />,
+    ['BranchForm', /./, (close) => <BranchForm target={{ mode: 'create' }} write={async () => ({})} onClose={close} onSaved={noop} />],
+    ['OfficeForm', /./, (close) => <OfficeForm target={{ mode: 'create', branchId: null }} structure={{ branches: [], offices: [], unplaced: [] } as never} write={async () => ({})} onClose={close} onSaved={noop} />],
+    ['OverrideDialog', /Override threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />,
         typeInto(/Why|Reason/i)],
     ['MakeOfferDialog', /./, (close) => <MakeOfferDialog listing={{ id: 'l1', title: 'Agricium', quantity: 10, price: 100, priceType: 'per_unit', kind: 'item', legs: [] } as never} open asking={false} onClose={close} onSent={noop} />,
         async (d) => {
@@ -112,15 +112,15 @@ const CASES: ReadonlyArray<Case> = [
             return () => expect(area).toHaveValue('Can collect at Lorville');
         }],
     ['ReportListingDialog', 'Report this listing', (close) => <ReportListingDialog target={{ kind: 'listing', id: 'l1' }} title="Agricium" open onClose={close} />],
-    ['ReasonDialog (case)', 'Close the case', (close) => <ReasonDialog open title="Close the case" consequence="It closes." label="Why" submitLabel="Close" required max={500} run={act0} onDone={noop} onClose={close} testId="case-close" />],
-    ['FindingDialog', 'Record a finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />],
-    ['VettingDialog', /Refuse the clearance/, (close) => <VettingDialog open decision="refused" file={caseFile as never} writesClearance clearances={[{ id: 2, name: 'Secret' }]} act={act0 as never} onDone={noop} onClose={close} />],
-    ['AppealDialog', /Decline the appeal/, (close) => <AppealDialog open decision="declined" appealId={4} act={act0 as never} onDone={noop} onClose={close} />],
+    ['ReasonDialog (case)', 'Close case', (close) => <ReasonDialog open title="Close case" consequence="It closes." label="Why" submitLabel="Close" required max={500} run={act0} onDone={noop} onClose={close} testId="case-close" />],
+    ['FindingDialog', 'Record finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />],
+    ['VettingDialog', /Refuse clearance/, (close) => <VettingDialog open decision="refused" file={caseFile as never} writesClearance clearances={[{ id: 2, name: 'Secret' }]} act={act0 as never} onDone={noop} onClose={close} />],
+    ['AppealDialog', /Decline appeal/, (close) => <AppealDialog open decision="declined" appealId={4} act={act0 as never} onDone={noop} onClose={close} />],
     ['OpenCaseSheet', /./, (close) => <OpenCaseSheet open onClose={close} members={[{ id: 20, name: 'Ann' }, { id: 21, name: 'Bo' }]} onOpened={noop} />,
         async (d) => {
             const statement = within(d).getByTestId('people-open-case-statement');
-            fireEvent.change(statement, { target: { value: 'What happened' } });
-            return () => expect(statement).toHaveValue('What happened');
+            fireEvent.change(statement, { target: { value: 'Details' } });
+            return () => expect(statement).toHaveValue('Details');
         }],
     ['VerdictDialog', /Extend probation: Ann/, (close) => <VerdictDialog verdict="extend" trackId="t1" memberName="Ann" mayRecordDeparture={false} onClose={close} onDone={noop} />],
     ['ApplySheet', /./, (close) => <ApplySheet open opening={{ id: 'v1', title: 'Rescue Pilot' }} shortfall={null} policy={null} act={act0 as never} onDone={noop} onClose={close} />],
@@ -129,7 +129,7 @@ const CASES: ReadonlyArray<Case> = [
     // Shape D
     ['NewDiagramDialog (D)', 'New diagram', (close) => <NewDiagramDialog products={null} orgTemplates={[]} fromOperation={false} busy={false} onClose={close} run={(async () => null) as never} onCreated={noop} />,
         typeInto(/Name/)],
-    ['GroupFormDialog (D)', 'Create a group', (close) => <GroupFormDialog group={null} parentId={null} groups={[]} busy={false} onClose={close} onSave={noop} />, typeInto(/Name/)],
+    ['GroupFormDialog (D)', 'Create group', (close) => <GroupFormDialog group={null} parentId={null} groups={[]} busy={false} onClose={close} onSave={noop} />, typeInto(/Name/)],
     ['BerthDialog (D)', 'New berth', (close) => <BerthDialog berth={null} busy={false} onClose={close} onSave={noop} onDelete={noop} />, typeInto(/Name/, 'Bay 4')],
     ['CreateNetModal (D)', /./, (close) => <CreateNetModal livekitReady onClose={close} onCreate={async () => undefined} />, typeInto(/Name/, 'Tac 2')],
     ['EditNetModal (D)', /Hangar Bay/, (close) => <EditNetModal net={net as never} units={[]} roles={[]} permissions={[]} canEditUnits={false} onClose={close} onSaveDetails={async () => undefined} onSaveList={async () => undefined} onSaved={noop} readChannels={async () => ({ ok: true, guildName: 'G', botOn: false, categories: [], channels: [] })} />,
@@ -174,7 +174,7 @@ describe('the discard sweep, shapes B and D: a dialog holding input asks the kit
             h.confirm.mockImplementationOnce(async () => false);
             await esc(dialog);
             expect(h.confirm).toHaveBeenCalledTimes(1);
-            expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+            expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
             expect(onClose).not.toHaveBeenCalled();
             expect(dialog).toBeInTheDocument();
             stillThere();
@@ -192,8 +192,8 @@ describe('the discard sweep, shapes B and D: a dialog holding input asks the kit
 describe('the transfer proposal (a dialog the record block opens)', () => {
     it('typed, Esc asks and Keep holds; Discard closes it', async () => {
         render(<ProposeTransferBlock memberId={20} memberName="Ann" currentUnitId={1} units={[{ id: 1, name: 'Home' }, { id: 2, name: 'Wing' }]} />);
-        fireEvent.click(screen.getByRole('button', { name: /Propose a transfer/ }));
-        const dialog = await screen.findByRole('dialog', { name: /Propose a transfer for Ann/ });
+        fireEvent.click(screen.getByRole('button', { name: /Propose transfer/ }));
+        const dialog = await screen.findByRole('dialog', { name: /Propose transfer: Ann/ });
         const why = firstField(dialog);
         fireEvent.change(why, { target: { value: 'Needs a pilot' } });
         h.confirm.mockImplementationOnce(async () => false);
@@ -215,11 +215,11 @@ const pickRadio = (name: RegExp) => (d: HTMLElement) => { fireEvent.click(within
 
 // That field alone asks before Esc drops it.
 const PICKS: ReadonlyArray<[name: string, title: string | RegExp, draw: (close: () => void) => ReactNode, pick: (d: HTMLElement) => void]> = [
-    ['OverrideDialog: the word', /Override the threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />, pickSelect(0)],
-    ['OverrideDialog: the level', /Override the threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />, pickSelect(1)],
-    ['FindingDialog: the finding', 'Record a finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { const r = within(d).getAllByRole('radio'); fireEvent.click(r[r.length - 1]); }],
-    ['FindingDialog: the reason shown', 'Record a finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { fireEvent.change(within(d).getByRole('textbox', { name: /What they read/ }), { target: { value: 'Shown words' } }); }],
-    ['VettingDialog: the level', /Grant the clearance/, (close) => <VettingDialog open decision="granted" file={caseFile as never} writesClearance clearances={[{ id: 2, name: 'Secret' }]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { fireEvent.change(within(d).getByTestId('case-vetting-level'), { target: { value: '2' } }); }],
+    ['OverrideDialog: the word', /Override threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />, pickSelect(0)],
+    ['OverrideDialog: the level', /Override threat assessment/, (close) => <OverrideDialog subjectId="s1" handle="Wolf" assessment={{ state: 'checked', word: 'watch' } as never} access={{ maxLevel: 2 } as never} onClose={close} onDone={noop} />, pickSelect(1)],
+    ['FindingDialog: the finding', 'Record finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { const r = within(d).getAllByRole('radio'); fireEvent.click(r[r.length - 1]); }],
+    ['FindingDialog: the reason shown', 'Record finding', (close) => <FindingDialog open file={caseFile as never} baseStage="statement_taken" can={() => false} finances={false} government={false} ranks={[]} units={[]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { fireEvent.change(within(d).getByRole('textbox', { name: /Line to the subject/ }), { target: { value: 'Shown words' } }); }],
+    ['VettingDialog: the level', /Grant clearance/, (close) => <VettingDialog open decision="granted" file={caseFile as never} writesClearance clearances={[{ id: 2, name: 'Secret' }]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { fireEvent.change(within(d).getByTestId('case-vetting-level'), { target: { value: '2' } }); }],
     ['OpenCaseSheet: the tier', /./, (close) => <OpenCaseSheet open onClose={close} members={[{ id: 20, name: 'Ann' }]} onOpened={noop} />, pickRadio(/Sealed/)],
     ['AddApplicantSheet: the source', /./, (close) => <AddApplicantSheet open openings={[{ id: 'v1', title: 'Rescue Pilot' }]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { const s = within(d).getByTestId('add-applicant-source') as HTMLSelectElement; fireEvent.change(s, { target: { value: [...s.options].find((o) => o.value !== s.value)?.value } }); }],
     ['AddApplicantSheet: the opening', /./, (close) => <AddApplicantSheet open openings={[{ id: 'v1', title: 'Rescue Pilot' }]} act={act0 as never} onDone={noop} onClose={close} />, (d) => { fireEvent.change(within(d).getByTestId('add-applicant-opening'), { target: { value: 'v1' } }); }],

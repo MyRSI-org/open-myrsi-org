@@ -16,10 +16,10 @@ export interface QuickOption { key: string; label: string; statuses: readonly st
 /** Bills: a bill in passage, or one that did not pass (the statute book holds the acts). Drafts are the viewer's own. */
 export const BILL_QUICK: readonly QuickOption[] = [
     { key: 'all', label: 'All', statuses: null },
-    { key: 'drafts', label: 'Your drafts', statuses: ['Draft'] },
-    { key: 'floor', label: 'On the floor', statuses: ['Proposed', 'Debate'] },
+    { key: 'drafts', label: 'Drafts', statuses: ['Draft'] },
+    { key: 'floor', label: 'Open', statuses: ['Proposed', 'Debate'] },
     { key: 'voting', label: 'Voting', statuses: ['Voting'] },
-    { key: 'fell', label: 'Did not pass', statuses: ['Failed', 'Vetoed', 'Withdrawn'] },
+    { key: 'fell', label: 'Not passed', statuses: ['Failed', 'Vetoed', 'Withdrawn'] },
 ];
 
 /** The statute book: acts in force (passed, or amended since) and those repealed, struck through. */

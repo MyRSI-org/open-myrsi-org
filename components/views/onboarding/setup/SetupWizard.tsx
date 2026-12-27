@@ -36,7 +36,7 @@ import { type AuthedSetupStep, initialAuthedStep, SETUP_WIZARD_COPY } from './se
 // admin is never trapped in the wizard — everything it would have asked is in Admin. A refusal
 // keeps them here with the message; nothing else changes.
 
-const messageOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'The server did not answer.');
+const messageOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'The server did not respond.');
 
 export default function SetupWizard() {
     const { currentUser, logout } = useSession();

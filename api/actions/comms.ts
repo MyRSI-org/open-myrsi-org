@@ -125,7 +125,7 @@ export const moveAction = async ({ organizationId, userId, targetUserIds, target
     const targets = db.parseMoveTargets({ targetUserIds, targetUserId });
     if (targets === null) throw new BadRequest('Pick 1 to 25 members to move.');
     if (typeof roomName !== 'string' || roomName.length === 0 || roomName.length > ROOM_NAME_MAX) {
-        throw new BadRequest('Pick a net to move them to.');
+        throw new BadRequest('Select a net.');
     }
     const why = normaliseMoveReason(reason);
     if (!why.ok) throw new BadRequest(EAM_BODY_REFUSALS[why.refusal]);

@@ -146,10 +146,10 @@ describe('whose move it is', () => {
         expect(n).toMatchObject({ prefix: 'Waiting on ', userId: 20, step: 'Now · step 1 of 3' });
         expect(n.due).toBe(`Response due ${'09 Dec'} · 2 days left`);
     });
-    it("else it is the owner's, and \"Your move\" to the owner", () => {
-        expect(base({}, {})).toMatchObject({ userId: 10, suffix: "'s move" });
-        expect(base({}, { selfId: 10 })).toMatchObject({ prefix: 'Your move', userId: null });
-        expect(base({ ownerId: null }, {}).prefix).toBe('Nobody owns it yet');
+    it("else it is the owner's, and \"Your turn\" to the owner", () => {
+        expect(base({}, {})).toMatchObject({ userId: 10, suffix: "'s turn" });
+        expect(base({}, { selfId: 10 })).toMatchObject({ prefix: 'Your turn', userId: null });
+        expect(base({ ownerId: null }, {}).prefix).toBe('Unassigned');
     });
     it('a transfer waits on the lead whose stage it is, then the owner posts', () => {
         expect(base({ kind: 'transfer', ladderStage: 'gaining_unit' }, {}).prefix).toBe("Waiting on the gaining unit's lead");
@@ -174,18 +174,18 @@ describe('a conduct case on the screen', () => {
         await screen.findByTestId('case-header');
         expect(stepsOnScreen()).toEqual(['Reported', 'Statement taken', 'Finding']);
         expect(document.querySelector('[data-step-state="now"] h3')).toHaveTextContent('Statement taken');
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your move');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn');
         expect(screen.getByTestId('case-now')).toHaveTextContent('Now · step 2 of 3');
         cleanup();
         show(land(raw({ ownerId: 31 })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent("'s move");
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent("·'s turn");
     });
 
     it('a reader who may not act still sees whose move it is, and no act, no composer', async () => {
         show(land(raw({}, { canWrite: false })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent(/move/);
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent(/turn/);
         expect(acts()).toEqual([]);
         expect(screen.queryByTestId('case-composer')).toBeNull();
         expect(screen.queryByTestId('case-ends')).toBeNull();
@@ -261,7 +261,7 @@ describe('a conduct case on the screen', () => {
         const entries = [entry('ch', { action: 'chase', createdAt: ago(3 * DAY), message: 'Chased.' }), entry('ask', { action: 'response_asked', createdAt: ago(5 * DAY) })];
         const { act } = show(land(raw({}, { entries })), ['hr:recruiter']);
         await screen.findByTestId('case-header');
-        expect(screen.getByTestId('case-last-chased')).toHaveTextContent('Last chased');
+        expect(screen.getByTestId('case-last-chased')).toHaveTextContent('Last reminder');
         expect(screen.getByTestId('case-now-move')).toHaveTextContent('Waiting on');
         fireEvent.click(screen.getByTestId('case-chase'));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:chase', { caseId: CASE_ID }));
@@ -287,9 +287,9 @@ describe('an application on its own file', () => {
         const { act } = show(land(appRaw('on_hold')), ['hr:recruiter'], { application: support('s0') });
         await waitFor(() => expect(stepsOnScreen()).toEqual(['Review', 'Screening', 'Conversation', 'Decision']));
         expect(document.querySelector('[data-step-state="now"] h3')).toHaveTextContent('Review');
-        expect(screen.getByTestId('case-step-tag-0')).toHaveTextContent('Held here');
+        expect(screen.getByTestId('case-step-tag-0')).toHaveTextContent('On hold');
         expect(screen.getByTestId('case-hold-reason')).toHaveTextContent('On hold: Waiting on Polaris.');
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('to resume or decline');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn: resume or decline');
         expect(acts()).toEqual(['application_resume', 'application_decline']);
         fireEvent.click(document.querySelector('[data-decision="application_resume"]') as HTMLElement);
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:resume', { caseId: CASE_ID }));
@@ -358,7 +358,7 @@ describe('an application on its own file', () => {
         show(land(appRaw('declined')), ['hr:recruiter'], { application: support('s2', {}, { outcome: 'declined' }) });
         await waitFor(() => expect(stepsOnScreen()).toEqual(['Review', 'Screening', 'Conversation', 'Decision']));
         expect(screen.getByTestId('case-decided')).toHaveTextContent('Declined');
-        expect(screen.queryByText(/Couldn't place this application/)).toBeNull();
+        expect(screen.queryByText(/Couldn't load the application stage/)).toBeNull();
         expect(acts()).toEqual([]);
     });
 
@@ -367,14 +367,14 @@ describe('an application on its own file', () => {
         show(land(appRaw('accepted')), ['hr:recruiter'], { application: support('s0', { readPipeline }) });
         await waitFor(() => expect(readPipeline).toHaveBeenCalled());
         await waitFor(() => expect(stepsOnScreen()).toEqual(['Review', 'Screening', 'Conversation', 'Decision']));
-        expect(screen.queryByText(/Couldn't place this application/)).toBeNull();
+        expect(screen.queryByText(/Couldn't load the application stage/)).toBeNull();
         expect(acts()).toEqual([]);
     });
 
     it('an application with command, its card read, is offered no Move, Accept or Decline (the Recruitment writers refuse each as decided)', async () => {
         show(land(appRaw('referred_command')), ['hr:recruiter'], { application: support('s3', {}, { outcome: 'referred_command' }) });
         await waitFor(() => expect(stepsOnScreen()).toEqual(['Review', 'Screening', 'Conversation', 'Decision']));
-        expect(screen.queryByText(/Couldn't place this application/)).toBeNull();
+        expect(screen.queryByText(/Couldn't load the application stage/)).toBeNull();
         for (const key of ['application_next', 'application_accept', 'application_decline', 'application_resume']) expect(acts(), key).not.toContain(key);
     });
 
@@ -391,7 +391,7 @@ describe('an application on its own file', () => {
 
 describe('a transfer', () => {
     const lead = (action: string) => entry(action, { action, kind: 'stage', message: `${action} endorsed by Ash Kerrigan.` });
-    it('hides Post the move until both leads have answered; the manager is offered the answer (and Decline) before', async () => {
+    it('hides Post move until both leads have answered; the manager is offered the answer (and Decline) before', async () => {
         show(land(raw({ kind: 'transfer', ladderStage: 'gaining_unit' }, { entries: [lead('transfer_losing')] })), ['hr:recruiter', 'hr:manager']);
         await screen.findByTestId('case-header');
         expect(stepsOnScreen()).toEqual(['Requested', 'Losing unit', 'Gaining unit', 'Posted']);
@@ -428,7 +428,7 @@ describe('a transfer', () => {
     });
 
     // A lead's decline on the log of a case still open (its decline in flight, or its case write failed) is never posted over
-    // and never answered; Decline the move finishes that decline (lib/db/transfers.ts finishDecline).
+    // and never answered; Decline move finishes that decline (lib/db/transfers.ts finishDecline).
     const declined = (action: string) => entry(`${action}-no`, { action, kind: 'decision', message: `${action} declined by Ash Kerrigan. Reason: No berth.` });
     it("offers no Post over a gaining lead's decline on the log: Decline (which finishes it) and Close", async () => {
         show(land(raw({ kind: 'transfer', ladderStage: 'gaining_unit' }, { entries: [declined('transfer_gaining'), lead('transfer_losing')] })), ['hr:recruiter', 'hr:manager']);
@@ -476,7 +476,7 @@ describe('The server\'s facts, not a log that may be short', () => {
     it('Decline is not offered while the pipeline read failed, nor when the card was not found, and says why', async () => {
         show(land(appRaw2(null)), ['hr:recruiter'], { application: sup(null) });
         await screen.findByTestId('case-header');
-        await waitFor(() => expect(screen.getByText(/Couldn't place this application/)).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText(/Couldn't load the application stage/)).toBeInTheDocument());
         expect(acts()).not.toContain('application_decline');
         expect(acts()).not.toContain('application_next');
         cleanup();
@@ -497,7 +497,7 @@ describe('The server\'s facts, not a log that may be short', () => {
 
     it('A card not found among known stages is not drawn as "step 1 of N"', async () => {
         show(land(appRaw2(null)), ['hr:recruiter'], { application: sup(null) });
-        await waitFor(() => expect(screen.getByText(/Couldn't place this application/)).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText(/Couldn't load the application stage/)).toBeInTheDocument());
         expect(screen.getByTestId('case-now')).not.toHaveTextContent(/step 1 of/);
         expect(stepsOnScreen()).toEqual(['Application']);
     });
@@ -548,7 +548,7 @@ describe('The server\'s facts, not a log that may be short', () => {
 
     it('LOW: an interviews read that fails says so', async () => {
         show(land(appRaw2(null)), ['hr:recruiter'], { application: sup(cardRow, { loadInterviews: async () => { throw new Error('no'); } }) });
-        expect(await screen.findByTestId('case-interviews-line')).toHaveTextContent("couldn't be read");
+        expect(await screen.findByTestId('case-interviews-line')).toHaveTextContent("Couldn't load");
     });
 
     it('look 2, 3: no empty "Other ways it ends", and no "0 entries" on a step not reached', async () => {

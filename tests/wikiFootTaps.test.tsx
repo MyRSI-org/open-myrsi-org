@@ -3,11 +3,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 
 // =============================================================================
-// The two taps. This helped and Out of date sit fixed to the foot; a tap marks, a tap again takes it back, and the counts
+// The two taps. Helpful and Out of date sit fixed to the foot; a tap marks, a tap again takes it back, and the counts
 // drawn are the server's answer, never a guess. After Out of date one optional question with three answers: Skip leaves
-// the flag counted with no reason; "Something specific is wrong…" opens a note. A failed tap says so and leaves the
-// counts as they were. Editors (wiki:edit_page; the server sends the reasons to them alone) see how many flagged it and
-// why, never who.
+// the flag counted with no reason; "Error in the page…" opens a note. A failed tap says so and leaves the counts as they
+// were. Editors (wiki:edit_page; the server sends the reasons to them alone) see how many flagged it and why, never who.
 // =============================================================================
 
 vi.mock('../contexts/MembersContext', () => ({ useMembers: () => ({ securityClearances: [], limitingMarkers: [] }) }));
@@ -38,12 +37,12 @@ function mount(d: WikiPageDetail, h: WikiReaderHandlers, canEdit = false) {
 }
 const tap = (kind: 'helped' | 'stale') => document.querySelector(`[data-wiki-tap="${kind}"]`) as HTMLButtonElement;
 
-describe('This helped', () => {
+describe('Helpful', () => {
     it('marks, then takes the mark back; each count drawn is the server\'s answer', async () => {
         const h: WikiReaderHandlers = { mark: vi.fn(async () => marks(24, 0, true, false)), unmark: vi.fn(async () => marks(23, 0, false, false)) };
         mount(detail(), h);
         await screen.findByText('Convoy words.');
-        expect(tap('helped')).toHaveTextContent('This helped23 people');
+        expect(tap('helped')).toHaveTextContent('Helpful23 people');
         expect(tap('helped')).toHaveAttribute('aria-pressed', 'false');
         await act(async () => { fireEvent.click(tap('helped')); });
         expect(h.mark).toHaveBeenCalledWith(ID, 'helped', undefined);
@@ -60,7 +59,7 @@ describe('This helped', () => {
         mount(detail(), h);
         await screen.findByText('Convoy words.');
         await act(async () => { fireEvent.click(tap('helped')); });
-        expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save your mark: That page is not available.");
+        expect(screen.getByRole('alert')).toHaveTextContent("Not saved: That page is not available.");
         expect(tap('helped')).toHaveTextContent('23 people');
         expect(tap('helped')).toHaveAttribute('aria-pressed', 'false');
     });
@@ -71,17 +70,17 @@ describe('Out of date and its one question', () => {
         const h: WikiReaderHandlers = { mark: vi.fn(async () => marks(23, 1, false, true)), unmark: vi.fn() };
         mount(detail(), h);
         await screen.findByText('Convoy words.');
-        expect(tap('stale')).toHaveTextContent('Out of dateTap to flag');
+        expect(tap('stale')).toHaveTextContent('Out of dateFlag');
         await act(async () => { fireEvent.click(tap('stale')); });
         expect(h.mark).toHaveBeenCalledTimes(1);
         expect(h.mark).toHaveBeenLastCalledWith(ID, 'stale', undefined);
         expect(tap('stale')).toHaveTextContent('1 person');
-        const sheet = screen.getByRole('group', { name: 'Why is it out of date?' });
+        const sheet = screen.getByRole('group', { name: 'Reason' });
         expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(
-            ['The game changed', "We don't do it this way any more", 'Something specific is wrong…', 'Skip'],
+            ['Game changed', "Procedure changed", 'Error in the page…', 'Skip'],
         );
         fireEvent.click(within(sheet).getByRole('button', { name: 'Skip' }));
-        expect(screen.queryByRole('group', { name: 'Why is it out of date?' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Reason' })).toBeNull();
         expect(h.mark).toHaveBeenCalledTimes(1);
     });
 
@@ -90,21 +89,21 @@ describe('Out of date and its one question', () => {
         mount(detail(), h);
         await screen.findByText('Convoy words.');
         await act(async () => { fireEvent.click(tap('stale')); });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: "We don't do it this way any more" })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Procedure changed" })); });
         expect(h.mark).toHaveBeenLastCalledWith(ID, 'stale', { reason: 'not_how_we_do_it' });
-        expect(screen.queryByRole('group', { name: 'Why is it out of date?' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Reason' })).toBeNull();
 
         // Taking it back and flagging again asks again; this time the reader writes what is wrong.
         (h.unmark as ReturnType<typeof vi.fn>).mockResolvedValue(marks(23, 0, false, false));
         await act(async () => { fireEvent.click(tap('stale')); });
         expect(h.unmark).toHaveBeenCalledWith(ID, 'stale');
-        expect(tap('stale')).toHaveTextContent('Tap to flag');
+        expect(tap('stale')).toHaveTextContent('Flag');
         await act(async () => { fireEvent.click(tap('stale')); });
-        fireEvent.click(screen.getByRole('button', { name: 'Something specific is wrong…' }));
-        fireEvent.change(screen.getByRole('textbox', { name: 'What is wrong' }), { target: { value: '  net changed to RESCUE NET  ' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Error in the page…' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Details' }), { target: { value: '  net changed to RESCUE NET  ' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send' })); });
         expect(h.mark).toHaveBeenLastCalledWith(ID, 'stale', { reason: 'specific', note: 'net changed to RESCUE NET' });
-        await waitFor(() => expect(screen.queryByRole('group', { name: 'Why is it out of date?' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('group', { name: 'Reason' })).toBeNull());
     });
 
     it('the note is held to 280 characters', async () => {
@@ -112,8 +111,8 @@ describe('Out of date and its one question', () => {
         mount(detail(), h);
         await screen.findByText('Convoy words.');
         await act(async () => { fireEvent.click(tap('stale')); });
-        fireEvent.click(screen.getByRole('button', { name: 'Something specific is wrong…' }));
-        const box = screen.getByRole('textbox', { name: 'What is wrong' }) as HTMLTextAreaElement;
+        fireEvent.click(screen.getByRole('button', { name: 'Error in the page…' }));
+        const box = screen.getByRole('textbox', { name: 'Details' }) as HTMLTextAreaElement;
         fireEvent.change(box, { target: { value: 'x'.repeat(400) } });
         expect(box.value).toHaveLength(280);
         expect(screen.getByText('0 left')).toBeInTheDocument();
@@ -131,9 +130,9 @@ describe('what editors are told', () => {
         mount(detail({ staleCount: 3, staleReasons: reasons }), { mark: vi.fn(), unmark: vi.fn(), markChecked }, true);
         await screen.findByText('Convoy words.');
         const box = document.querySelector('[data-wiki-editor-reasons]') as HTMLElement;
-        expect(box).toHaveTextContent('3 people flagged it out of date');
-        expect(box).toHaveTextContent("We don't do it this way any more · 2");
-        expect(box).toHaveTextContent('Something specific is wrong · 1');
+        expect(box).toHaveTextContent('3 people flagged this out of date');
+        expect(box).toHaveTextContent("Procedure changed · 2");
+        expect(box).toHaveTextContent('Error in the page · 1');
         expect(box).toHaveTextContent('net changed to RESCUE NET weeks ago');
         expect(box).not.toHaveTextContent(/member/);
         await act(async () => { fireEvent.click(within(box).getByRole('button', { name: 'Mark as checked' })); });

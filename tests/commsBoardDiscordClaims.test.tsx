@@ -121,7 +121,7 @@ describe('a Discord row: a zero and "Nobody on it" only while live', () => {
         render(<DispatchCenterView />);
         await advance(1);
         expect(within(rowIn('group-discord', 'Rescue')).getByTestId('row-count').textContent).toBe('0');
-        expect(within(rowIn('group-discord', 'Rescue')).getByTestId('nobody-on-it')).toHaveTextContent('Nobody on it');
+        expect(within(rowIn('group-discord', 'Rescue')).getByTestId('nobody-on-it')).toHaveTextContent('Empty');
         expect(within(rowIn('group-discord', 'Hangar Bay')).getByTestId('row-count').textContent).toBe('2');
 
         // The next poll hangs; past DISPATCH_STALE_MS this tab's reading is "as of" on both carriers.
@@ -130,7 +130,7 @@ describe('a Discord row: a zero and "Nobody on it" only while live', () => {
         for (const [id, name] of [['group-livekit', 'Ops'], ['group-discord', 'Rescue']] as const) {
             const row = rowIn(id, name);
             expect(within(row).getByTestId('row-count').textContent).toBe('·');
-            expect(within(within(row).getByTestId('row-count')).getByRole('img', { name: 'not known' })).toBeInTheDocument();
+            expect(within(within(row).getByTestId('row-count')).getByRole('img', { name: 'unknown' })).toBeInTheDocument();
             expect(within(row).queryByTestId('nobody-on-it')).toBeNull();
         }
         expect(within(rowIn('group-discord', 'Hangar Bay')).getByTestId('row-count').textContent).toBe('2');
@@ -148,7 +148,7 @@ describe('a unit card\'s comms chip reads the Discord group too', () => {
         // The board draws Ann on Hangar Bay; her card says the same, never "Not on these nets".
         expect(within(rowIn('group-discord', 'Hangar Bay')).getAllByTestId('occupant')).toHaveLength(1);
         expect(within(unitOf('Ann')).getByTestId('unit-comms')).toHaveTextContent('Hangar Bay');
-        expect(within(unitOf('Bob')).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(unitOf('Bob')).getByTestId('unit-comms')).toHaveTextContent('Not connected');
         expect(within(unitOf('Cid')).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
     });
 
@@ -159,7 +159,7 @@ describe('a unit card\'s comms chip reads the Discord group too', () => {
         expect(within(group('group-discord')).getByTestId('discord-unavailable')).toBeInTheDocument();
         expect(within(unitOf('Ann')).queryByTestId('unit-comms')).toBeNull();
         expect(within(unitOf('Bob')).queryByTestId('unit-comms')).toBeNull();
-        expect(screen.queryByText('Not on these nets')).toBeNull();
+        expect(screen.queryByText('Not connected')).toBeNull();
         expect(within(unitOf('Cid')).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
     });
 
@@ -168,7 +168,7 @@ describe('a unit card\'s comms chip reads the Discord group too', () => {
         render(<DispatchCenterView />);
         await advance(1);
         expect(screen.queryByTestId('group-discord')).toBeNull();
-        expect(within(unitOf('Ann')).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(unitOf('Ann')).getByTestId('unit-comms')).toHaveTextContent('Not connected');
         expect(within(unitOf('Cid')).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
     });
 });

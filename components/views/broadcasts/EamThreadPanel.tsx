@@ -47,7 +47,7 @@ export default function EamThreadPanel({ eamId, lines = null, personLink = 'reco
             <MonoLabel as="h3" id={headingId} size="xs" tone="accent">Thread</MonoLabel>
 
             {list.status === 'loading' && (
-                <div aria-busy="true" aria-label="Loading the thread" className="flex flex-col gap-3">
+                <div aria-busy="true" aria-label="Loading thread" className="flex flex-col gap-3">
                     <span className={`${SKELETON_LINE} w-1/3`} aria-hidden="true" />
                     <span className={`${SKELETON_LINE} w-2/3`} aria-hidden="true" />
                 </div>
@@ -57,7 +57,7 @@ export default function EamThreadPanel({ eamId, lines = null, personLink = 'reco
                 <p role="alert" className="text-[12.5px] text-ink-2" data-testid="eam-thread-gone">{THREAD_GONE}</p>
             ) : (
                 <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-risk">
-                    <span>Couldn&apos;t load the thread.</span>
+                    <span>Couldn&apos;t load thread</span>
                     <ActionButton variant="link" size="sm" onClick={list.retry}>Try again</ActionButton>
                 </div>
             ))}
@@ -66,7 +66,7 @@ export default function EamThreadPanel({ eamId, lines = null, personLink = 'reco
                 <>
                     {list.refreshFailed && (
                         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-warn">
-                            <span>Couldn&apos;t load the newest lines.</span>
+                            <span>Couldn&apos;t refresh. This may be out of date.</span>
                             <ActionButton variant="link" size="sm" onClick={list.reload}>Try again</ActionButton>
                         </div>
                     )}
@@ -78,7 +78,7 @@ export default function EamThreadPanel({ eamId, lines = null, personLink = 'reco
                                     <EamPersonName person={line.sender} link={personLink} />
                                     <time dateTime={line.at} className="font-mono text-[11.5px] tabular-nums text-dim">{formatUserDateTime(line.at, fmt.prefs)}</time>
                                 </div>
-                                <p className="text-[13.5px] leading-snug text-ink whitespace-pre-line break-words">{line.body}</p>
+                                <p className="max-w-[46rem] text-[13.5px] leading-snug text-ink whitespace-pre-line break-words">{line.body}</p>
                             </li>
                         ))}
                     </ol>

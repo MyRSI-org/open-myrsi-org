@@ -23,7 +23,7 @@ interface SearchGroupProps {
 /** What Standing orders covered: in force only unless the reader asked for the ended ones too. */
 const ORDER_SCOPE_WORDS = {
     inForce: { desk: 'In force only, by default', phone: 'In force only' },
-    ended: { desk: 'Ended orders too', phone: 'Ended too' },
+    ended: { desk: 'Ended orders included', phone: 'Ended included' },
 } as const;
 
 /**
@@ -59,7 +59,7 @@ export default function SearchGroup({ group, selected, canOpen, onOpen, onRetry,
             {orders && answered && (
                 <div className="flex justify-end border-b border-line px-4 py-1.5 md:px-[18px]">
                     <ActionButton variant="link" size="sm" aria-pressed={endedOrders} onClick={() => onEndedOrders(!endedOrders)}>
-                        {endedOrders ? 'In force only' : 'Show ended orders too'}
+                        {endedOrders ? 'In force only' : 'Include ended orders'}
                     </ActionButton>
                 </div>
             )}

@@ -19,7 +19,7 @@ export interface OpRefusal {
 
 const CHECKLIST_KEYS: readonly string[] = ['start', 'mission', 'seat', 'comms', 'payout'];
 
-export function opRefusalOf(e: unknown, fallback = 'That did not go through. Try again.'): OpRefusal {
+export function opRefusalOf(e: unknown, fallback = 'Not saved. Try again.'): OpRefusal {
     const err = (e && typeof e === 'object' ? e : {}) as { code?: unknown; body?: { message?: unknown; missing?: unknown } };
     const code = typeof err.code === 'string' && err.code ? err.code : null;
     const bodyMessage = typeof err.body?.message === 'string' && err.body.message ? err.body.message : null;

@@ -44,7 +44,7 @@ describe('getEamMessage — one message by id, through the viewer\'s own recipie
     });
 
     it("the server's one 404 is null", async () => {
-        answer = { status: 404, body: { message: 'That message is no longer available.' } };
+        answer = { status: 404, body: { message: 'Message no longer available.' } };
         await expect(apiService.getEamMessage(ID)).resolves.toBeNull();
     });
 
@@ -68,7 +68,7 @@ describe('getEamDelivery — who did not get one message, a keyset page at a tim
     });
 
     it("the server's one 404 is null; any other failure throws", async () => {
-        answer = { status: 404, body: { message: 'That message is no longer available.' } };
+        answer = { status: 404, body: { message: 'Message no longer available.' } };
         await expect(apiService.getEamDelivery(ID, null)).resolves.toBeNull();
         for (const status of [500, 403]) {
             answer = { status, body: { message: 'Database Error' } };

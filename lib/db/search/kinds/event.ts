@@ -11,7 +11,7 @@ import type { SearchAdapter } from '../registry.js';
 import type { SearchHit, SearchRecord } from '../../../search/kinds.js';
 
 /** Who an event is for, in the tab's words (components/views/events/eventsModel.ts AUDIENCE_WORDS; a unit by no name here). */
-const AUDIENCE_WORDS: Readonly<Record<string, string>> = Object.freeze({ org: 'Everyone in the org', unit: 'A unit', allies: 'Allies too' });
+const AUDIENCE_WORDS: Readonly<Record<string, string>> = Object.freeze({ org: 'Org', unit: 'Unit', allies: 'Org and allies' });
 
 /** An event as the search draws it and the recents re-check names it. */
 const eventRecordOf = (e: EventSearchRow): SearchRecord => ({

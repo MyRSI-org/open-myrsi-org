@@ -114,7 +114,7 @@ export default function BookingsPage({ shell }: { shell: FleetShellApi }) {
     const weekWords = `Week of ${WEEK_OF.format(weekStart)}`;
     // The week is said once, on the stepper over the grid; the head counts the hulls and the asks.
     const summary = ok && hulls.length > 0
-        ? [`${hulls.length} shared ${hulls.length === 1 ? 'hull' : 'hulls'}`, waiting.length > 0 ? `${waiting.length} waiting` : null].filter(Boolean).join(' · ')
+        ? [`${hulls.length} shared ${hulls.length === 1 ? 'hull' : 'hulls'}`, waiting.length > 0 ? `${waiting.length} pending` : null].filter(Boolean).join(' · ')
         : null;
     const gridDrawn = ok && hulls.length > 0 && rows.length > 0;
     const weekHead = (
@@ -124,7 +124,7 @@ export default function BookingsPage({ shell }: { shell: FleetShellApi }) {
                 <h2 className="min-w-[9.5rem] text-center text-[17px] font-bold tracking-[-0.01em] text-ink" aria-live="polite" data-testid="bookings-week">{weekWords}</h2>
                 {offset < WEEK_LIMIT ? <NavButton label="Next week" icon="fa-chevron-right" onClick={() => go(offset + 1)} /> : <span className="size-9 max-md:size-11" aria-hidden="true" />}
             </div>
-            {offset !== 0 && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => go(0)}>Back to this week</ActionButton>}
+            {offset !== 0 && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => go(0)}>This week</ActionButton>}
         </div>
     );
 
@@ -132,12 +132,12 @@ export default function BookingsPage({ shell }: { shell: FleetShellApi }) {
         <div className="px-4 py-5 md:px-6 md:py-6" data-testid="fleet-page-bookings">
             <OfficerFrame icon="fa-calendar-days" title="Bookings" summary={summary && <span data-testid="bookings-meta">{summary}</span>} testId="bookings-frame" bodyClassName="flex flex-col gap-4">
             {(loading || !ok) && weekHead}
-            {loading ? <BlockSkeleton rows={7} label="Loading the week" className="rounded-xl border border-line bg-panel p-5" />
-                : !ok ? <OfficerUnavailable what="the bookings" onRetry={reload} testId="bookings-unavailable" />
+            {loading ? <BlockSkeleton rows={7} label="Loading bookings" className="rounded-xl border border-line bg-panel p-5" />
+                : !ok ? <OfficerUnavailable what="bookings" onRetry={reload} testId="bookings-unavailable" />
                     : hulls.length === 0 ? (
-                        <OfficerEmpty icon="fa-rocket" line="No hull is shared with the org yet." testId="bookings-empty"
+                        <OfficerEmpty icon="fa-rocket" line="No shared hulls" testId="bookings-empty"
                             action={shell.has('fleet:manage_own') ? { label: 'Register a hull', onClick: () => shell.open('register') }
-                                : shell.has('fleet:view') ? { label: 'See all hulls', onClick: () => shell.open('hulls') } : null} />
+                                : shell.has('fleet:view') ? { label: 'View all hulls', onClick: () => shell.open('hulls') } : null} />
                     ) : (
                         <>
                             {waiting.length > 0 && (
@@ -150,13 +150,13 @@ export default function BookingsPage({ shell }: { shell: FleetShellApi }) {
                                 {rows.length === 0 ? (
                                     filters.state === 'week' && !filters.q.trim() && !filters.cap && !filters.berth ? (
                                         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel px-5 py-5 text-[13.5px] text-mute" data-testid="bookings-quiet">
-                                            Nothing is booked, requested or lent this week.
-                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => patch({ state: 'all' })}>Show every hull</ActionButton>
+                                            No bookings this week
+                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => patch({ state: 'all' })}>All hulls</ActionButton>
                                         </p>
                                     ) : (
                                         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel px-5 py-5 text-[13.5px] text-mute" data-testid="bookings-no-match">
-                                            No hull matches.
-                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => withViewTransition(() => setFilters(NO_BOOKING_FILTERS))}>Clear the filters</ActionButton>
+                                            No results
+                                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => withViewTransition(() => setFilters(NO_BOOKING_FILTERS))}>Clear filters</ActionButton>
                                         </p>
                                     )
                                 ) : (
@@ -184,9 +184,9 @@ export default function BookingsPage({ shell }: { shell: FleetShellApi }) {
             {cell && (
                 <CellDialog hull={cell.hull} day={cell.day} busy={busy !== null} onClose={() => setCell(null)}
                     onRequest={(operationId) => act<FleetBooking>(`cell-${cell.hull.id}`, 'fleet:request_booking', { userShipId: cell.hull.id, operationId },
-                        (res) => (res?.state === 'held' ? `${hullTitle(cell.hull)} is booked.` : `Requested ${hullTitle(cell.hull)}. Its owner has been asked.`))
+                        (res) => (res?.state === 'held' ? `${hullTitle(cell.hull)} booked.` : `${hullTitle(cell.hull)} requested.`))
                         .then((r) => { if (r) reload(); return r !== null; })}
-                    onAskPledge={() => act(`ask-${cell.hull.id}`, 'fleet:ask_claim', { userShipId: cell.hull.id }, 'Asked.').then((r) => r !== null)} />
+                    onAskPledge={() => act(`ask-${cell.hull.id}`, 'fleet:ask_claim', { userShipId: cell.hull.id }, 'Requested.').then((r) => r !== null)} />
             )}
             {openBooking && (
                 <BookingDialog booking={openBooking} hull={openBooking.userShipId !== null ? byId.get(openBooking.userShipId) ?? null : null}
@@ -214,10 +214,10 @@ function BookingsBar({ filters, counts, shown, total, onPatch, onClear }: {
     return (
         <FilterBar
             label="Filter the week"
-            search={{ value: filters.q, onChange: (v) => onPatch({ q: v.slice(0, 80) }), placeholder: 'Find a hull, owner or maker' }}
+            search={{ value: filters.q, onChange: (v) => onPatch({ q: v.slice(0, 80) }), placeholder: 'Search hulls, owners, makers' }}
             facets={facets}
             quick={{
-                label: 'What the hull has this week', options: counts.state, value: filters.state, defaultValue: DEFAULT_BOOKING_STATE,
+                label: 'Status', options: counts.state, value: filters.state, defaultValue: DEFAULT_BOOKING_STATE,
                 onChange: (k) => onPatch({ state: k as BookingStateKey }),
                 tone: (k) => (k === 'requested' ? 'warn' : k === 'out' ? 'info' : k === 'reserved' ? 'neutral' : 'accent'),
             }}
@@ -255,7 +255,7 @@ function Waiting({ rows, byId, time, nowMs, busy, meId, has, onOpen, onEnd, onAn
     return (
         <section aria-labelledby="waiting-head" className="sf-enter rounded-xl border border-accent-line bg-linear-to-br from-accent-soft to-panel p-4 md:p-5" data-testid="bookings-waiting">
             <MonoLabel as="h2" id="waiting-head" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">
-                {`Waiting on an answer · ${rows.length}`}
+                {`Pending approval · ${rows.length}`}
             </MonoLabel>
             <ul className="mt-2 flex flex-col divide-y divide-line-2">
                 {rows.map((b, i) => {
@@ -269,7 +269,7 @@ function Waiting({ rows, byId, time, nowMs, busy, meId, has, onOpen, onEnd, onAn
                                 <span className="block text-[14px] text-ink"><span className="font-bold">{hull ? hullTitle(hull) : 'A hull'}</span><span className="text-ink-2"> · {opLabel(b)}</span></span>
                                 <span className="mt-0.5 block text-[12.5px] text-mute">
                                     {time.span(b.startsAt, b.endsAt)}
-                                    {b.requestedUntil && <> · <span className={soon ? 'text-warn' : undefined}>{mine ? 'answer by' : 'lapses'} {time.short(b.requestedUntil)}</span></>}
+                                    {b.requestedUntil && <> · <span className={soon ? 'text-warn' : undefined}>{mine ? 'due' : 'expires'} {time.short(b.requestedUntil)}</span></>}
                                 </span>
                             </button>
                             <span className="ml-auto flex shrink-0 items-center gap-2">
@@ -293,7 +293,7 @@ function Waiting({ rows, byId, time, nowMs, busy, meId, has, onOpen, onEnd, onAn
                 <button type="button" onClick={() => withViewTransition(() => setMore((m) => !m))} aria-expanded={more} data-testid="bookings-waiting-more"
                     className="md:hidden mt-1 inline-flex min-h-11 items-center gap-2 rounded-sm text-[13px] font-medium text-accent outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line">
                     <i className={cx('fa-solid fa-chevron-down text-[10px] transition-transform duration-150', more && 'rotate-180')} aria-hidden="true" />
-                    {more ? 'Show the first only' : `${folded} more waiting`}
+                    {more ? 'Show less' : `${folded} more`}
                 </button>
             )}
         </section>

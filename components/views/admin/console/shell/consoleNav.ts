@@ -17,12 +17,12 @@ export interface AreaDress {
 
 /** 1b's glyphs and lines; Modules in the same register. */
 export const AREA_DRESS: Readonly<Record<ConsoleAreaId, AreaDress>> = Object.freeze({
-    people: { icon: 'fa-users', purpose: 'Who is in the org, and who is locked out' },
-    structure: { icon: 'fa-sitemap', purpose: 'The shape of the org and who can do what' },
-    modules: { icon: 'fa-toggle-on', purpose: 'What this org runs' },
-    connections: { icon: 'fa-plug', purpose: 'Services this org talks to, and the links members use' },
-    public: { icon: 'fa-eye', purpose: 'What strangers and clients see' },
-    platform: { icon: 'fa-cube', purpose: 'Capacity, service types, the data itself and the audit log' },
+    people: { icon: 'fa-users', purpose: 'Members, clients, bans and permission sets' },
+    structure: { icon: 'fa-sitemap', purpose: 'Units, ranks, positions and credentials' },
+    modules: { icon: 'fa-toggle-on', purpose: 'Features and their settings' },
+    connections: { icon: 'fa-plug', purpose: 'Discord, radio, AI, feeds and links' },
+    public: { icon: 'fa-eye', purpose: 'Identity, public page and client terms' },
+    platform: { icon: 'fa-cube', purpose: 'Capacity, service types, data and audit log' },
 });
 
 export interface PageDress {
@@ -32,44 +32,44 @@ export interface PageDress {
 }
 
 export const PAGE_DRESS: Readonly<Record<ConsolePageId, PageDress>> = Object.freeze({
-    home: { icon: 'fa-house', sentence: 'What needs you, and each area you hold.' },
-    'people.members': { icon: 'fa-users', sentence: 'Everyone with a service record.' },
-    'people.clients': { icon: 'fa-address-book', sentence: 'Everyone who files requests with the org.' },
-    'people.bans': { icon: 'fa-gavel', sentence: 'Who is locked out, and the appeals waiting.' },
-    'people.sets': { icon: 'fa-key', sentence: 'What each permission set lets its holders do.' },
-    'people-asks': { icon: 'fa-hand', sentence: 'Members asking for something they cannot open, and why.' },
-    'people.recruiting': { icon: 'fa-filter', sentence: 'How someone becomes a member: the stages, sponsorship and the wait after a decline.' },
-    'people.onboarding': { icon: 'fa-hourglass-half', sentence: 'Probation, the new member’s checklist, and how each kind of case starts.' },
-    'people.protocols': { icon: 'fa-clipboard-question', sentence: 'The questions an interview is run from.' },
-    structure: { icon: 'fa-sitemap', sentence: 'Units, ranks, positions and the vocabulary the org runs on.' },
-    'structure.units': { icon: 'fa-people-group', sentence: 'Where people sit.' },
+    home: { icon: 'fa-house', sentence: 'Action required and your areas' },
+    'people.members': { icon: 'fa-users', sentence: 'Roster and service records' },
+    'people.clients': { icon: 'fa-address-book', sentence: 'Client records and reputation' },
+    'people.bans': { icon: 'fa-gavel', sentence: 'Active bans and pending appeals' },
+    'people.sets': { icon: 'fa-key', sentence: 'Permissions by role' },
+    'people-asks': { icon: 'fa-hand', sentence: 'Member requests for access' },
+    'people.recruiting': { icon: 'fa-filter', sentence: 'Pipeline stages, sponsorship and cooldown' },
+    'people.onboarding': { icon: 'fa-hourglass-half', sentence: 'Probation, checklist and case defaults' },
+    'people.protocols': { icon: 'fa-clipboard-question', sentence: 'Interview question sets' },
+    structure: { icon: 'fa-sitemap', sentence: 'Units, ranks, positions and credentials' },
+    'structure.units': { icon: 'fa-people-group', sentence: 'Unit tree and postings' },
     // Structure's glyphs are 2a's: the ribbon for ranks, the card for positions, the shielded member for
     // classification, the seal for credentials.
-    'structure.ranks': { icon: 'fa-award', sentence: 'How senior someone is, as one ordered ladder.' },
-    'structure.positions': { icon: 'fa-id-badge', sentence: 'The job someone does, and what it asks for.' },
-    'structure.classification': { icon: 'fa-user-shield', sentence: 'Your names for the six clearance levels, and the markers.' },
-    'structure.credentials': { icon: 'fa-certificate', sentence: 'Certifications, commendations and specialisations.' },
-    'structure.government': { icon: 'fa-landmark', sentence: 'Branches, offices and elections.' },
-    'structure.office_grants': { icon: 'fa-key', sentence: 'The permissions an office gives whoever holds it, while they hold it.' },
-    modules: { icon: 'fa-toggle-on', sentence: 'Switch on what your org does.' },
-    connections: { icon: 'fa-plug', sentence: 'What this org is connected to, and whether it is working.' },
-    'connections.discord': { icon: 'fa-comments', sentence: 'Where alerts are posted, and how roles map.' },
-    'connections.radio': { icon: 'fa-walkie-talkie', sentence: 'The voice server the org talks on.' },
-    'connections.ai': { icon: 'fa-microchip', sentence: 'Whether AI is on, and the model it uses.' },
-    'connections.intel': { icon: 'fa-key', sentence: 'Partner feeds this org reads, and the keys partners read yours with.' },
-    'connections.links': { icon: 'fa-toolbox', sentence: 'The outside tools your members use.' },
-    'connections.status': { icon: 'fa-signal', sentence: 'Each part of MyRSI as your members meet it, and what to do while one is down.' },
-    'public.name': { icon: 'fa-signature', sentence: 'Who the org is, set once for everyone who meets it: name, logo, banner, About, tags, links and colour.' },
-    'public.page': { icon: 'fa-globe', sentence: 'What anyone with the address sees before they sign in.' },
-    'public.legal': { icon: 'fa-scale-balanced', sentence: 'What clients see: your Terms of Service and the Discord invite they are sent to.' },
-    'public.sounds': { icon: 'fa-volume-high', sentence: 'What members hear: the sounds the app plays, emergency messages included.' },
-    'public.preview': { icon: 'fa-link', sentence: 'How a shared link to your page looks, and the icons browsers show.' },
-    'platform.capacity': { icon: 'fa-users-viewfinder', sentence: 'How many members and clients there are.' },
-    'platform.servicetypes': { icon: 'fa-list-check', sentence: 'The kinds of request clients and members can file.' },
-    'platform.data': { icon: 'fa-database', sentence: 'Take a copy, fetch the lists of the game, or delete old records.' },
-    'platform.support': { icon: 'fa-inbox', sentence: 'What members reported, and your answer.' },
-    'platform.audit': { icon: 'fa-clock-rotate-left', sentence: 'Every saved change to the console, signed and kept.' },
-    analytics: { icon: 'fa-chart-column', sentence: 'How the org has been doing.' },
+    'structure.ranks': { icon: 'fa-award', sentence: 'Rank ladder' },
+    'structure.positions': { icon: 'fa-id-badge', sentence: 'Positions, requirements and vacancies' },
+    'structure.classification': { icon: 'fa-user-shield', sentence: 'Clearance levels and limiting markers' },
+    'structure.credentials': { icon: 'fa-certificate', sentence: 'Certifications, commendations and specialisations' },
+    'structure.government': { icon: 'fa-landmark', sentence: 'Branches, offices and elections' },
+    'structure.office_grants': { icon: 'fa-key', sentence: 'Permissions granted by office' },
+    modules: { icon: 'fa-toggle-on', sentence: 'Features and their settings' },
+    connections: { icon: 'fa-plug', sentence: 'Connection status' },
+    'connections.discord': { icon: 'fa-comments', sentence: 'Alert channels, role mapping and bot commands' },
+    'connections.radio': { icon: 'fa-walkie-talkie', sentence: 'Voice server and push-to-talk' },
+    'connections.ai': { icon: 'fa-microchip', sentence: 'AI features and model' },
+    'connections.intel': { icon: 'fa-key', sentence: 'Partner feeds and API keys' },
+    'connections.links': { icon: 'fa-toolbox', sentence: 'Third-party tools' },
+    'connections.status': { icon: 'fa-signal', sentence: 'Service status and workarounds' },
+    'public.name': { icon: 'fa-signature', sentence: 'Name, logo, banner, About, tags, links and colour' },
+    'public.page': { icon: 'fa-globe', sentence: 'Public page content and visibility' },
+    'public.legal': { icon: 'fa-scale-balanced', sentence: 'Terms of Service and client Discord invite' },
+    'public.sounds': { icon: 'fa-volume-high', sentence: 'Alert sounds' },
+    'public.preview': { icon: 'fa-link', sentence: 'Link previews and icons' },
+    'platform.capacity': { icon: 'fa-users-viewfinder', sentence: 'Members and clients' },
+    'platform.servicetypes': { icon: 'fa-list-check', sentence: 'Request types' },
+    'platform.data': { icon: 'fa-database', sentence: 'Backup, game data and purge' },
+    'platform.support': { icon: 'fa-inbox', sentence: 'Reports from members' },
+    'platform.audit': { icon: 'fa-clock-rotate-left', sentence: 'Console change log' },
+    analytics: { icon: 'fa-chart-column', sentence: 'Requests, operations and growth' },
 });
 
 /** The rail's Home and Analytics glyphs (the two destinations outside the areas). */
@@ -146,17 +146,6 @@ export function firstName(name: string | null | undefined): string {
     return trimmed.split(/\s+/)[0];
 }
 
-const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'] as const;
-
-/**
- * 1c's headline for a viewer who holds part of the console: "Two things are yours, Ana". Counted in
- * areas, the rail's own unit; past seven it reads as digits (it never does: there are six).
- */
-export function scopedHeadline(areas: number, name: string): string {
-    const word = areas >= 0 && areas < NUMBER_WORDS.length ? NUMBER_WORDS[areas] : String(areas);
-    return areas === 1 ? `${word} thing is yours, ${name}` : `${word} things are yours, ${name}`;
-}
-
 /** "a, b and c" — the plain list a sentence wants. */
 export function inWords(items: readonly string[]): string {
     if (items.length <= 1) return items[0] ?? '';
@@ -189,8 +178,8 @@ export function daysAgo(days: number): string {
 
 /** The footnote's second sentence: how many OTHER people hold the permission. */
 export function othersSentence(others: number | 'many'): string {
-    if (others === 'many') return 'Many other people hold it.';
-    if (others === 0) return 'Nobody else holds it.';
-    if (others === 1) return 'One other person holds it.';
-    return `${grouped(others)} other people hold it.`;
+    if (others === 'many') return 'Also held by many others.';
+    if (others === 0) return 'No other holders.';
+    if (others === 1) return '1 other holder.';
+    return `${grouped(others)} other holders.`;
 }

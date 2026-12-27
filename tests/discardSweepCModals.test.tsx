@@ -49,11 +49,11 @@ const operation = { id: 'op1', name: 'Night Run' } as never;
 const participant = { userId: 5, attendanceStatus: 'Registered', user: { id: 5, name: 'Pilot Five' } } as never;
 
 const CASES: ReadonlyArray<DiscardCase> = [
-    ['AddCostModal', 'Record cost', (close) => <AddCostModal isOpen onClose={close} operation={operation} />],
-    ['AddCostModal, the category alone', 'Record cost', (close) => <AddCostModal isOpen onClose={close} operation={operation} />, pickSelect()],
-    ['AddUecModal', 'Record take', (close) => <AddUecModal isOpen onClose={close} operation={operation} />],
+    ['AddCostModal', 'Add cost', (close) => <AddCostModal isOpen onClose={close} operation={operation} />],
+    ['AddCostModal, the category alone', 'Add cost', (close) => <AddCostModal isOpen onClose={close} operation={operation} />, pickSelect()],
+    ['AddUecModal', 'Add income', (close) => <AddUecModal isOpen onClose={close} operation={operation} />],
     ['ExternalToolModal', 'New link', (close) => <ExternalToolModal isOpen onClose={close} />],
-    ['CreateJobModal', 'Post a vacancy', (close) => <CreateJobModal isOpen onClose={close} />],
+    ['CreateJobModal', 'Post vacancy', (close) => <CreateJobModal isOpen onClose={close} />],
     ['ScheduleInterviewModal', 'Schedule interview', (close) => <ScheduleInterviewModal isOpen onClose={close} applicant={null as never} />, setField((d) => d.querySelector<HTMLElement>('input[type=datetime-local]') as HTMLElement, '2030-01-01T10:00')],
     ['ManageParticipantModal', 'Attendance', (close) => <ManageParticipantModal isOpen onClose={close} operationId="op1" participant={participant} />, pickSelect()],
 ];
@@ -68,7 +68,7 @@ describe('the discard sweep, shape C (shared modals): a form holding input asks 
         await expectDiscardQuestion(h.confirm, title, draw, drive, second);
     });
 
-    it('Delete your account holds a typed confirm phrase only: Esc closes it at once', async () => {
-        await expectClosesAtOnce(h.confirm, 'Delete your account', (close) => <DeleteAccountModal isOpen onClose={close} />);
+    it('Delete account holds a typed confirm phrase only: Esc closes it at once', async () => {
+        await expectClosesAtOnce(h.confirm, 'Delete account', (close) => <DeleteAccountModal isOpen onClose={close} />);
     });
 });

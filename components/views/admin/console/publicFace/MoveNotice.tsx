@@ -43,7 +43,7 @@ export default function MoveNotice({ move, reread }: { move: NonNullable<Brandin
             await undoBrandingMove(row.field);
             await reread();
         } catch (e) {
-            setRefused((r) => ({ ...r, [row.field]: refusalText(e, 'Nothing changed. Try again in a moment.') }));
+            setRefused((r) => ({ ...r, [row.field]: refusalText(e, 'Not saved. Try again.') }));
             // Put back, and only the notice's own row could not be marked: what the page draws is read again.
             if (partSavedCodeOf(e) !== null) void reread();
         } finally {
@@ -60,7 +60,7 @@ export default function MoveNotice({ move, reread }: { move: NonNullable<Brandin
             await dismissBrandingMove();
             await reread();
         } catch (e) {
-            setRefused((r) => ({ ...r, done: refusalText(e, 'Nothing changed. Try again in a moment.') }));
+            setRefused((r) => ({ ...r, done: refusalText(e, 'Not saved. Try again.') }));
         } finally {
             setBusy(null);
         }
@@ -82,7 +82,7 @@ export default function MoveNotice({ move, reread }: { move: NonNullable<Brandin
             padding="rows"
             footer={(
                 <div className="flex flex-wrap items-center gap-3">
-                    <span className="flex-1 text-[12px] text-mute">{MOVE_WORDS.footer}</span>
+                    <span className="flex-1" />
                     {refused.done && <span role="alert" className="text-[12px] text-risk" data-testid="move-done-refused">{refused.done}</span>}
                     <ActionButton variant="primary" size="sm" loading={busy === 'done'} disabled={busy !== null} onClick={() => { void done(); }} className="max-md:min-h-11" data-testid="move-done">
                         {MOVE_WORDS.done}
@@ -108,7 +108,7 @@ export default function MoveNotice({ move, reread }: { move: NonNullable<Brandin
                                     {refused[row.field] && <p role="alert" className="text-[12px] text-risk" data-testid="move-row-refused">{refused[row.field]}</p>}
                                 </div>
                             </div>
-                            <ul className="flex flex-wrap gap-1" aria-label="Who saw it">
+                            <ul className="flex flex-wrap gap-1" aria-label="Visible to">
                                 {row.audiences.map((a) => <li key={a}><Chip tone="neutral" size="sm">{AUDIENCE_WORDS[a]}</Chip></li>)}
                             </ul>
                             <span className="flex justify-start @min-[46rem]:justify-end">

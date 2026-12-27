@@ -143,14 +143,13 @@ export function CouldNotCheck({ words, onRetry, busy }: { words: string; onRetry
  * The change rail (People › Permission sets' rail, in this page's terms): what changed, who it changes, the states the
  * reader must know, the server's refusal, and Save / Discard. Beside the list from 1024; inside the sheet under it.
  */
-export function ChangeRail({ idBase, prefix, changed, changes, emptyHint, preview, affected, children, refusal, canSave, saving, onSave, onDiscard, footnote }: {
+export function ChangeRail({ idBase, prefix, changed, changes, preview, affected, children, refusal, canSave, saving, onSave, onDiscard, footnote }: {
     idBase: string;
     /** The block's test-id prefix (`policy`, `office`). */
     prefix: string;
     changed: number;
     /** One ChangeLine per change, in words. */
     changes: ReactNode;
-    emptyHint: string;
     /** The preview's state for this draft: being worked out, refused (its words), or landed. */
     preview: { status: 'idle' | 'loading' | 'error' | 'ok'; words?: string };
     /** How many people the save changes, once the preview has said (null: not known). */
@@ -169,13 +168,11 @@ export function ChangeRail({ idBase, prefix, changed, changes, emptyHint, previe
             <section className="px-4 py-4" aria-labelledby={`${idBase}-diff`}>
                 {/* Faint while nothing has changed: the head is the state's own word, the accent once there is a change. */}
                 <MonoLabel as="h3" id={`${idBase}-diff`} size="xs" weight="bold" tone={changed > 0 ? 'accent' : 'faint'}>{changedWords(changed)}</MonoLabel>
-                {changed === 0
-                    ? <p className="mt-2 text-[12.5px] leading-[1.5] text-mute">{emptyHint}</p>
-                    : <ul className="mt-2.5 flex flex-col gap-1.5">{changes}</ul>}
+                {changed > 0 && <ul className="mt-2.5 flex flex-col gap-1.5">{changes}</ul>}
             </section>
             {changed > 0 && (
                 <section className="px-4 py-4" aria-labelledby={`${idBase}-who`} aria-live="polite" data-testid={`${prefix}-preview`}>
-                    <MonoLabel as="h3" id={`${idBase}-who`} size="xs" weight="bold" tone="accent">Who it changes</MonoLabel>
+                    <MonoLabel as="h3" id={`${idBase}-who`} size="xs" weight="bold" tone="accent">Members affected</MonoLabel>
                     {affected !== null && (
                         <p className="mt-1.5 flex items-baseline gap-2" data-testid={`${prefix}-preview-count`}>
                             {/* The space keeps "2 members" one phrase to a screen reader; the flex gap draws it. */}
@@ -184,7 +181,7 @@ export function ChangeRail({ idBase, prefix, changed, changes, emptyHint, previe
                         </p>
                     )}
                     <div className="mt-2.5 flex flex-col gap-2.5">
-                        {preview.status === 'loading' && <ConsoleSkeleton rows={2} label="Working out who this changes" delay={SKELETON_DELAY_MS} />}
+                        {preview.status === 'loading' && <ConsoleSkeleton rows={2} label="Loading impact" delay={SKELETON_DELAY_MS} />}
                         {preview.status === 'error' && <StateLine icon="fa-circle-xmark" tone="risk" testId={`${prefix}-preview-refused`}>{preview.words}</StateLine>}
                         {children}
                     </div>
@@ -235,7 +232,7 @@ export function RailLayout({ children, rail, changed, affected, sheetTitle, pref
     return (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-6">{children}</div>
-            <aside aria-label="What this save changes" className="self-start max-lg:hidden lg:sticky lg:top-4">{rail}</aside>
+            <aside aria-label="Changes" className="self-start max-lg:hidden lg:sticky lg:top-4">{rail}</aside>
             {changed > 0 && (
                 <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-accent-line bg-chrome/95 px-4 py-3 pb-[max(0.75rem,var(--bar-inset-bottom))] md:-mx-6 lg:hidden" data-testid={`${prefix}-bar`}>
                     <span className="text-[13px] font-semibold text-ink">{changedWords(changed)}</span>

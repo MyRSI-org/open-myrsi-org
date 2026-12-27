@@ -84,7 +84,7 @@ export function useFleetPaint(slice: unknown, reload: () => void, berthWarnings:
     // A refusal for the dialog still open is its line; for one closed while the act was out, a toast.
     const refuseDialog = useCallback((seq: number, words: string) => {
         if (seq === opening.current) setDialogRefusal(words);
-        else addToast('That did not go through', null, '', { variant: 'error', description: words });
+        else addToast('Action failed', null, '', { variant: 'error', description: words });
     }, [addToast]);
 
     const run = useCallback<FleetRun>(async (action, payload, done) => {
@@ -106,7 +106,7 @@ export function useFleetPaint(slice: unknown, reload: () => void, berthWarnings:
 
     const bandRun = useCallback<FleetRun>(async (action, payload, done) => {
         const res = await send(action, payload, undefined, false);
-        if (!res.ok) { addToast('That did not go through', null, '', { variant: 'error', description: res.words }); return false; }
+        if (!res.ok) { addToast('Action failed', null, '', { variant: 'error', description: res.words }); return false; }
         if (OFF_SCREEN.has(action)) addToast(done, null, '', { variant: 'success' });
         return true;
     }, [send, addToast]);

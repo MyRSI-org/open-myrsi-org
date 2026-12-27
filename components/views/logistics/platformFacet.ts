@@ -8,8 +8,8 @@ import { withViewTransition } from '../../../lib/motion';
  */
 export function platformFacet(on: boolean, set: (on: boolean) => void): BarFacet {
     return {
-        key: 'platform', name: 'Game catalogue', icon: 'fa-globe', anyLabel: 'Not searched', value: on ? 'on' : null,
-        options: [{ value: 'on', label: 'Searched too' }],
+        key: 'platform', name: 'Game catalogue', icon: 'fa-globe', anyLabel: 'Hidden', value: on ? 'on' : null,
+        options: [{ value: 'on', label: 'Included' }],
         onChange: (v: string | number | null) => withViewTransition(() => set(v !== null)),
     };
 }

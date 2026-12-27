@@ -21,7 +21,7 @@ function PlaceRow({ name, children }: { name: string; children: React.ReactNode 
 function PlaceSearch({ onPick, onTyped, onSettled, autoFocus }: { onPick: (p: FilePlace) => void; onTyped: (p: FilePlace) => void; onSettled: () => void; autoFocus?: boolean }) {
     return (
         <CatalogueSearch
-            label="Where"
+            label="Location"
             autoFocus={autoFocus}
             onPick={(loc: PlatformLocation) => onPick({ key: loc.id, name: loc.path ?? loc.name })}
             onQuery={(t) => onTyped(t.trim() ? { text: t.trim().slice(0, INTEL_PLACE_TEXT_MAX) } : null)}
@@ -50,7 +50,7 @@ export default function PlaceStep({ place, onPlace }: { place: FilePlace; onPlac
                 onTyped={(p) => { setTyping(true); onPlace(p); }}
                 onSettled={() => setTyping(false)}
             />
-            {place && <p className="px-1 text-[12px] text-mute" data-testid="intel-file-place-typed">Kept as typed unless you pick a place.</p>}
+            {place && <p className="px-1 text-[12px] text-mute" data-testid="intel-file-place-typed">Saved as typed unless you select a location.</p>}
         </div>
     );
 }
@@ -77,9 +77,9 @@ export function RecordPlaceStep({ place, recorded, onPlace }: { place: FilePlace
             <div className="flex flex-col gap-1.5" onKeyDown={holdEnter}>
                 <PlaceSearch autoFocus onPick={settle} onTyped={(p) => onPlace(p ?? kept)} onSettled={() => { setKept(null); setActed(true); }} />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 max-sm:pb-1.5 text-[12px] text-mute" data-testid="intel-place-kept">
-                    <p className="min-w-0 break-words">{typed ? `Kept as typed unless you pick a place. It replaces ${nameOf(kept)}.` : `${nameOf(kept)} stays unless you pick or type another.`}</p>
-                    <ActionButton variant="link" size="sm" onClick={() => settle(kept)}>{typed ? 'Keep the old one' : 'Keep it'}</ActionButton>
-                    {!typed && <ActionButton variant="link" size="sm" onClick={() => settle(null)}>Remove it</ActionButton>}
+                    <p className="min-w-0 break-words">{typed ? `Saved as typed unless you select a location. Replaces ${nameOf(kept)}.` : `${nameOf(kept)} is kept unless replaced.`}</p>
+                    <ActionButton variant="link" size="sm" onClick={() => settle(kept)}>{typed ? 'Keep current' : 'Keep'}</ActionButton>
+                    {!typed && <ActionButton variant="link" size="sm" onClick={() => settle(null)}>Remove</ActionButton>}
                 </div>
             </div>
         );
@@ -87,8 +87,8 @@ export function RecordPlaceStep({ place, recorded, onPlace }: { place: FilePlace
     if (!place) {
         return (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-well px-3 py-[11px] text-[13px] text-ink" data-testid="intel-place-removed">
-                <span className="min-w-0 break-words">{`${nameOf(recorded)} is taken off when you save.`}</span>
-                <ActionButton variant="link" size="sm" autoFocus={acted} onClick={() => settle(recorded)}>Keep it</ActionButton>
+                <span className="min-w-0 break-words">{`${nameOf(recorded)} is removed on save.`}</span>
+                <ActionButton variant="link" size="sm" autoFocus={acted} onClick={() => settle(recorded)}>Undo</ActionButton>
             </p>
         );
     }

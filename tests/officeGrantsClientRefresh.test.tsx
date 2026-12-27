@@ -6,12 +6,12 @@ import { _resetRealtimeHealth } from '../lib/realtimeHealth';
 // =============================================================================
 // The client half of the office grant fan-out (lib/db/government/internal.ts fanOut*)
 // =============================================================================
-// The real DataCoreProvider and the real SessionProvider. The server tells a member to re-read their own record three
-// ways: `user_update { userId }` (one member), `{ userIds }` (a chunk of named members, past 25) and `{ self: true }` (no
-// id: the office policy or Government's switch moved). The last two move only the named members' OWN permissions, never a
-// roster row, so nobody refetches `main` for them and only the named (or, for `self`, every) tab reads itself. The
-// session reads itself again at officeGrantsUntil. Another member's Manage tab (From offices) hears the events that name
-// nobody too, through the real provider.
+// The real DataCoreProvider and the real SessionProvider. The server tells a member to re-read their own record three ways:
+// `user_update { userId }` (one member), `{ userIds }` (a chunk of named members, past 25) and `{ self: true }` (no id: the
+// office policy or Government's switch moved). The last two move only the named members' OWN permissions, never a roster row,
+// so nobody refetches `main` for them and only the named (or, for `self`, every) tab reads itself. The session reads itself
+// again at officeGrantsUntil. Another member's Manage tab (Office permissions) hears the events that name nobody too, through
+// the real provider.
 
 interface FakeChannel {
     name: string;
@@ -169,7 +169,7 @@ describe('officeGrantsUntil: the session reads itself when the giving seat ends'
     });
 });
 
-describe("From offices on another member's Manage tab hears the events that name nobody", () => {
+describe("Office permissions on another member's Manage tab hears the events that name nobody", () => {
     const MEMBER = 41;
     const reads = () => h.subsetReads.filter((q) => q === `member_office_grants&id=${MEMBER}`).length;
     const bootWithBlock = async () => {

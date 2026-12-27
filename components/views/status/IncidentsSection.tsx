@@ -73,7 +73,7 @@ export default function IncidentsSection() {
             {lines === null ? (
                 read === 'failed' ? (
                     <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] border border-line bg-panel px-[18px] py-3">
-                        <p className="text-[13px] text-ink-2">Couldn’t read incidents.</p>
+                        <p className="text-[13px] text-ink-2">Couldn’t load incidents.</p>
                         <ActionButton variant="link" size="sm" onClick={retry}>Try again</ActionButton>
                     </div>
                 ) : (
@@ -87,7 +87,7 @@ export default function IncidentsSection() {
                         rowKey={(l) => l.id}
                         density="compact"
                         caption={`Resolved incidents, last ${RESOLVED_INCIDENTS_DAYS} days`}
-                        emptyState={`No resolved incidents in the last ${RESOLVED_INCIDENTS_DAYS} days.`}
+                        emptyState={`No resolved incidents in the last ${RESOLVED_INCIDENTS_DAYS} days`}
                         renderExpanded={(l) => (
                             <dl className="grid gap-y-2">
                                 <div>

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import type { LimitingMarker, SecurityClearance, StructureClearanceRow } from '../../../../../types';
-import { useData } from '../../../../../contexts/DataContext';
+import type { StructureSend } from '../../../../../contexts/landing';
 import { useMembers } from '../../../../../contexts/MembersContext';
 import { useNavActions } from '../../../../../contexts/useNavActions';
 import { useNotification } from '../../../../../contexts/NotificationContext';
@@ -34,8 +34,7 @@ type RowStatus = { state: 'saving' } | { state: 'saved' } | { state: 'error'; wo
 export default function ClassificationPage({ page }: ConsolePageRenderProps) {
     const ctx = useViewGateContext();
     const { setActiveView } = useNavActions();
-    const { securityClearances = [], limitingMarkers = [] } = useMembers();
-    const { rpcAction, refreshMainState } = useData();
+    const { securityClearances = [], limitingMarkers = [], sendStructure } = useMembers();
     const { addToast, confirm } = useNotification();
 
     // Re-read on the slices realtime refreshes, the roster among them: a clearance granted on a record elsewhere moves
@@ -50,32 +49,44 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
     const levels = useMemo(() => [...securityClearances].sort((a, b) => a.level - b.level), [securityClearances]);
     const countFor = (id: number): StructureClearanceRow | null => counts?.find((c) => c.id === id) ?? null;
 
-    const [drafts, setDrafts] = useState<Record<number, string>>({});
+    const [shown, setShown] = useState<Record<number, string>>({});
+    // The names as typed right now, for a save that answers while the next one is being typed.
+    const draftsRef = useRef<Record<number, string>>({});
+    const setDrafts = (next: (d: Record<number, string>) => Record<number, string>) => {
+        draftsRef.current = next(draftsRef.current);
+        setShown(draftsRef.current);
+    };
     const [status, setStatus] = useState<Record<number, RowStatus | undefined>>({});
+    /** The level whose field has the focus now. */
+    const focusRef = useRef<number | null>(null);
     const [focusLevel, setFocusLevel] = useState<number | null>(null);
     // Enter saves and the blur that follows would save again: one write per level at a time.
     const savingRef = useRef(new Set<number>());
 
     const saveLevel = async (c: SecurityClearance) => {
-        const draft = drafts[c.id];
-        if (draft === undefined || savingRef.current.has(c.id)) return;
-        const name = draft.trim();
-        if (name === c.name) {
-            setDrafts((d) => { const n = { ...d }; delete n[c.id]; return n; });
-            return;
-        }
-        savingRef.current.add(c.id);
-        setStatus((s) => ({ ...s, [c.id]: { state: 'saving' } }));
-        try {
-            await rpcAction('admin:update_clearance', { id: c.id, name, description: c.description ?? '' });
-            await refreshMainState();
-            setDrafts((d) => { const n = { ...d }; delete n[c.id]; return n; });
+        if (savingRef.current.has(c.id)) return;
+        let held = c.name;
+        for (let draft = draftsRef.current[c.id]; draft !== undefined; draft = draftsRef.current[c.id]) {
+            const name = draft.trim();
+            if (name === held) {
+                setDrafts((d) => { const n = { ...d }; delete n[c.id]; return n; });
+                return;
+            }
+            savingRef.current.add(c.id);
+            setStatus((s) => ({ ...s, [c.id]: { state: 'saving' } }));
+            try {
+                // The answer lands the name here; the counts and the rest follow behind it.
+                await sendStructure('admin:update_clearance', { id: c.id, name, description: c.description ?? '' });
+            } catch (err) {
+                setStatus((s) => ({ ...s, [c.id]: { state: 'error', words: refusalWords(err, 'Name not saved.') } }));
+                return;
+            } finally {
+                savingRef.current.delete(c.id);
+            }
             setStatus((s) => ({ ...s, [c.id]: { state: 'saved' } }));
-            void retry();
-        } catch (err) {
-            setStatus((s) => ({ ...s, [c.id]: { state: 'error', words: refusalWords(err, 'The name was not saved.') } }));
-        } finally {
-            savingRef.current.delete(c.id);
+            held = name;
+            // Typed again and left while this one was out: the newer name goes now. Still being typed, its own blur sends it.
+            if (draftsRef.current[c.id] !== draft && focusRef.current === c.id) { setStatus((s) => ({ ...s, [c.id]: undefined })); return; }
         }
     };
 
@@ -87,31 +98,30 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="Six levels in a fixed order, with names you choose."
         >
             <div className="@container">
                 <div className="grid gap-x-8 gap-y-8 @[1080px]:grid-cols-[minmax(0,1fr)_340px]">
                     <div className="flex min-w-0 flex-col gap-9">
                         <section aria-label="Levels" className="flex flex-col" data-testid="levels">
-                            <SectionHead rule title="Levels" right={counts ? <span className="text-[11.5px] text-faint">{withReports ? 'holders · live reports' : 'holders'}</span> : undefined} className="mb-2" />
+                            <SectionHead rule title="Levels" right={counts ? <span className="text-[11.5px] text-faint">{withReports ? 'holders · reports' : 'holders'}</span> : undefined} className="mb-2" />
                             {countsFailed && <ConsoleUnavailable onRetry={retry} className="mb-1" />}
                             {levels.map((c) => {
                                 const row = countFor(c.id);
                                 const st = status[c.id];
-                                const value = drafts[c.id] ?? c.name;
+                                const value = shown[c.id] ?? c.name;
                                 return (
                                     // 2e: one row per level under a hairline, the row being named tinted while its field has focus.
                                     <div key={c.id} className="group/level grid grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-line-2 px-2 py-2 transition-[background-color] duration-150 last:border-b-0 has-[input:focus]:bg-accent-soft/50 @[520px]:grid-cols-[34px_minmax(0,1fr)_112px]" data-level={c.level}>
                                         <span className="font-mono text-[11px] text-faint group-has-[input:focus]/level:text-accent">{`L${c.level}`}</span>
                                         <TextInput
                                             value={value}
-                                            aria-label={`Name of level ${c.level}`}
-                                            placeholder={`Shows as “Level ${c.level}”`}
+                                            aria-label={`Level name: ${c.level}`}
+                                            placeholder={`Shown as “Level ${c.level}”`}
                                             maxLength={60}
                                             autoComplete="off"
-                                            onFocus={() => setFocusLevel(c.level)}
+                                            onFocus={() => { focusRef.current = c.id; setFocusLevel(c.level); }}
                                             onChange={(e) => { const v = e.target.value; setDrafts((d) => ({ ...d, [c.id]: v })); setStatus((s) => ({ ...s, [c.id]: undefined })); }}
-                                            onBlur={() => { void saveLevel(c); }}
+                                            onBlur={() => { focusRef.current = null; void saveLevel(c); }}
                                             onKeyDown={(e) => {
                                                 if (e.key === 'Enter') { e.preventDefault(); void saveLevel(c); }
                                                 if (e.key === 'Escape') { setDrafts((d) => { const n = { ...d }; delete n[c.id]; return n; }); }
@@ -131,15 +141,15 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
                                     </div>
                                 );
                             })}
-                            {levels.length === 0 && <p className="text-[12.5px] text-mute">This org has no clearance levels.</p>}
+                            {levels.length === 0 && <p className="text-[12.5px] text-mute">No clearance levels</p>}
                         </section>
-                        <MarkersSection markers={limitingMarkers} rpcAction={rpcAction} refresh={refreshMainState} addToast={addToast} confirm={confirm} />
+                        <MarkersSection markers={limitingMarkers} send={sendStructure} addToast={addToast} confirm={confirm} />
                     </div>
 
-                    <aside className="flex min-w-0 flex-col gap-4" aria-label="How it renders">
+                    <aside className="flex min-w-0 flex-col gap-4" aria-label="Preview">
                         <Panel padding="none" data-testid="classification-preview">
                             <div className="px-4 pt-4 pb-1">
-                                <MonoLabel as="h2" size="xs" tone="accent" weight="bold">How it renders in Intelligence</MonoLabel>
+                                <MonoLabel as="h2" size="xs" tone="accent" weight="bold">Preview</MonoLabel>
                             </div>
                             <div className="flex flex-col gap-3 px-4 py-3">
                                 {topNamed && blockingMarker && (
@@ -147,17 +157,17 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
                                         <div aria-hidden="true" className="sf-tape sf-tape-risk h-1.5 opacity-80" />
                                         <div className="px-3.5 py-3">
                                             <div className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-risk">{`${topNamed.name} (${blockingMarker.code})`}</div>
-                                            <div className="mt-1 text-[13px] font-semibold text-ink">A report filed at L{topNamed.level}</div>
-                                            <div className="mt-1 text-[11.5px] text-mute">Never sent to a partner</div>
+                                            <div className="mt-1 text-[13px] font-semibold text-ink">Report at L{topNamed.level}</div>
+                                            <div className="mt-1 text-[11.5px] text-mute">Never sent to partners</div>
                                         </div>
                                     </div>
                                 )}
                                 {previewLevel && (
                                     <div className="rounded-[10px] border border-line bg-panel px-3.5 py-3">
                                         <div className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-accent">{previewLevel.name.trim() || `Level ${previewLevel.level}`}</div>
-                                        <div className="mt-1 text-[13px] font-semibold text-ink">A report filed at L{previewLevel.level}</div>
+                                        <div className="mt-1 text-[13px] font-semibold text-ink">Report at L{previewLevel.level}</div>
                                         {countFor(previewLevel.id) && (
-                                            <div className="mt-1 text-[11.5px] text-mute">{`${plural(countFor(previewLevel.id)?.holders ?? 0, 'member', 'members')} can read this by clearance`}</div>
+                                            <div className="mt-1 text-[11.5px] text-mute">{`${plural(countFor(previewLevel.id)?.holders ?? 0, 'member', 'members')} cleared to read`}</div>
                                         )}
                                     </div>
                                 )}
@@ -166,7 +176,7 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
                                         {(() => {
                                             const reports = countFor(previewLevel.id)?.reports;
                                             const what = typeof reports === 'number' ? `all ${grouped(reports)} live ${reports === 1 ? 'report' : 'reports'}` : 'every report';
-                                            return `Renaming L${previewLevel.level} changes the header on ${what} at that level.`;
+                                            return `Renaming level ${previewLevel.level} updates ${what}.`;
                                         })()}
                                     </p>
                                 )}
@@ -174,11 +184,11 @@ export default function ClassificationPage({ page }: ConsolePageRenderProps) {
                         </Panel>
                         <Panel padding="none">
                             <div className="px-4 pt-4 pb-1">
-                                <MonoLabel as="h2" size="xs" tone="accent" weight="bold">Who gets a clearance</MonoLabel>
+                                <MonoLabel as="h2" size="xs" tone="accent" weight="bold">Granting clearance</MonoLabel>
                             </div>
                             <div className="flex flex-col gap-3 px-4 py-3">
                                 <p className="text-[12.5px] leading-[1.55] text-ink-2">
-                                    Not here. Clearance is granted through a vetting case in People Ops.
+                                    Clearance is granted through a vetting case in People Ops.
                                 </p>
                                 {canHr && (
                                     <div>
@@ -213,10 +223,9 @@ type WriteOutcome = 'saved' | 'declined' | 'failed';
  * has it NOW: another admin's change made while the form is open is sent back as theirs, never as a stale copy — a block
  * they switched on included.
  */
-function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
+function MarkersSection({ markers, send, addToast, confirm }: {
     markers: readonly LimitingMarker[];
-    rpcAction: (action: string, payload?: unknown) => Promise<unknown>;
-    refresh: () => Promise<unknown> | void;
+    send: StructureSend;
     addToast: AddToast;
     confirm: Confirm;
 }) {
@@ -239,12 +248,12 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
     const write = async (m: LimitingMarker | null, d: MarkerDraft): Promise<WriteOutcome> => {
         const code = d.code.trim().toUpperCase();
         const name = d.name.trim();
-        if (code === '' || name === '') { setError('A marker needs a code and a name.'); return 'failed'; }
+        if (code === '' || name === '') { setError('Code and name required.'); return 'failed'; }
         // Lifting a block lets marked reports reach allied orgs: asked first, whichever control lifts it.
         if (m && m.syncRestricted && !d.syncRestricted) {
             const ok = await confirm({
-                title: `Let reports marked ${m.code} be shared?`,
-                message: 'Partners you share reports with could receive the ones that carry it.',
+                title: `Allow sharing of ${m.code} reports?`,
+                message: 'Partners you share reports with could receive these.',
                 confirmText: 'Allow sharing',
                 variant: 'warning',
             });
@@ -255,11 +264,10 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
         setError(null);
         try {
             const body = { name, code, description: d.description.trim(), syncRestricted: d.syncRestricted };
-            await rpcAction(m ? 'admin:update_marker' : 'admin:add_marker', m ? { id: m.id, ...body } : body);
-            await refresh();
+            await send(m ? 'admin:update_marker' : 'admin:add_marker', m ? { id: m.id, ...body } : body);
             return 'saved';
         } catch (err) {
-            setError(refusalWords(err, 'The marker was not saved. Try again.'));
+            setError(refusalWords(err, 'Marker not saved. Try again.'));
             return 'failed';
         } finally {
             setBusy(null);
@@ -268,13 +276,13 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
 
     const toggle = async (m: LimitingMarker, next: boolean) => {
         const outcome = await write(m, { ...markerValues(m), syncRestricted: next });
-        if (outcome === 'failed') addToast(`${m.code} was not changed`, null, '', { variant: 'error' });
+        if (outcome === 'failed') addToast(`${m.code} not changed`, null, '', { variant: 'error' });
     };
 
     const remove = async (m: LimitingMarker) => {
         const ok = await confirm({
             title: `Delete ${m.code}?`,
-            message: 'Reports that carry it lose it, and a partner that relies on the code may show them differently. This cannot be undone.',
+            message: 'Removed from all reports. Partners may show them differently. This can’t be undone.',
             confirmText: 'Delete',
             variant: 'danger',
         });
@@ -282,13 +290,12 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
         setBusy(m.id);
         setError(null);
         try {
-            await rpcAction('admin:delete_marker', { id: m.id });
-            await refresh();
+            await send('admin:delete_marker', { id: m.id });
             setEditing(null);
             setEdits({});
             addToast(`Deleted ${m.code}`, null, '', { variant: 'success' });
         } catch (err) {
-            setError(refusalWords(err, 'The marker was not deleted. Try again.'));
+            setError(refusalWords(err, 'Marker not deleted. Try again.'));
         } finally {
             setBusy(null);
         }
@@ -311,12 +318,12 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
                         <TextInput value={draft.name} onChange={(e) => edit({ name: e.target.value })} maxLength={80} autoComplete="off" />
                     </Field>
                 </div>
-                <Field label="What it means" hint="Said under the marker wherever it is chosen.">
+                <Field label="Description">
                     <TextInput value={draft.description} onChange={(e) => edit({ description: e.target.value })} maxLength={200} autoComplete="off" />
                 </Field>
                 <Switch
                     label="Blocks sharing"
-                    hint={draft.syncRestricted ? 'Reports carrying it are never sent to a partner.' : 'Reports carrying it can be shared with allied orgs.'}
+                    hint={draft.syncRestricted ? 'Never sent to partners.' : 'Can be sent to partners.'}
                     checked={draft.syncRestricted}
                     onChange={(next) => edit({ syncRestricted: next })}
                     tone="risk"
@@ -339,7 +346,7 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
                 right={editing !== 'new' ? <ActionButton variant="ghost" size="sm" onClick={() => startEdit(null)} className="max-md:min-h-11">New marker</ActionButton> : undefined}
             />
             <p className="max-w-[600px] text-[12.5px] leading-[1.55] text-mute">
-                A marker narrows who a classified report can reach, on top of its level. It renders in brackets after the level name.
+                Restricts who can read a classified report, in addition to its level.
             </p>
             {editing === 'new' && form(null)}
             {error && editing === null && <p role="alert" className="text-[12.5px] text-risk">{error}</p>}
@@ -368,7 +375,7 @@ function MarkersSection({ markers, rpcAction, refresh, addToast, confirm }: {
                         )}
                     </li>
                 ))}
-                {sorted.length === 0 && editing !== 'new' && <li className="py-3 text-[12.5px] text-mute">No markers yet.</li>}
+                {sorted.length === 0 && editing !== 'new' && <li className="py-3 text-[12.5px] text-mute">No markers</li>}
             </ul>
         </section>
     );

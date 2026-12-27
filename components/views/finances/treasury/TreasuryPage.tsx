@@ -103,7 +103,7 @@ export default function TreasuryPage({ shell }: FinancePageProps) {
                         </div>
                     </section>
                     {needs('band', 'px-4 py-5 md:px-6 @5xl/fin:hidden')}
-                    <section aria-label="Where it went" className="animate-rise px-4 py-6 md:px-6 [animation-delay:60ms]">
+                    <section aria-label="Spending" className="animate-rise px-4 py-6 md:px-6 [animation-delay:60ms]">
                         <WhereItWent
                             read={position.read}
                             onRetry={position.retry}

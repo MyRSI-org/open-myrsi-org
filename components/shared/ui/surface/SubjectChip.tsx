@@ -224,7 +224,7 @@ function RecordMeta({ r }: { r: SubjectPeekRecord }) {
                     <span aria-hidden="true">·</span>
                     <span data-peek-record-waiting="" className="inline-flex items-center gap-1 text-warn">
                         <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
-                        Waiting for an officer
+                        Pending review
                     </span>
                 </>
             )}
@@ -251,7 +251,7 @@ function PeekBody({ subject, peek, actions, onOpenFile }: { subject: SubjectChip
             {marking && (
                 <span data-peek-marking="" className="-mx-3.5 -mt-3.5 flex min-w-0 items-center gap-2 rounded-t-[12px] border-b border-line-2 bg-ground-2 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">
                     <i aria-hidden="true" className="fa-solid fa-shield-halved text-[10px] text-dim" />
-                    <span className="text-dim">Reading at</span>
+                    <span className="text-dim">Clearance</span>
                     <span className="min-w-0 truncate font-semibold text-ink"><Marking text={marking} /></span>
                 </span>
             )}
@@ -270,7 +270,7 @@ function PeekBody({ subject, peek, actions, onOpenFile }: { subject: SubjectChip
             </span>
             {advisory && (
                 <span data-peek-advisory="" className={cx('block rounded-[8px] border px-3 py-2.5', ADVISORY_TONE[aTone])}>
-                    <span className={cx('block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em]', ADVISORY_WORD[aTone])}>What to do</span>
+                    <span className={cx('block font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em]', ADVISORY_WORD[aTone])}>Instruction</span>
                     <span className="mt-1 block text-dialog leading-snug text-ink">{advisory.instruction}</span>
                     {advisory.signed != null && <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-mute">{advisory.signed}</span>}
                 </span>
@@ -289,7 +289,7 @@ function PeekBody({ subject, peek, actions, onOpenFile }: { subject: SubjectChip
             {recent.length > 0 && (
                 <span className="block rounded-[8px] border border-line">
                     <span className="flex items-baseline justify-between gap-2 border-b border-line-2 px-2.5 py-1.5">
-                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink-2">Two most recent</span>
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink-2">Recent records</span>
                         {peek?.more && <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">{peek.more}</span>}
                     </span>
                     {recent.map((r) => (
@@ -312,7 +312,7 @@ function PeekBody({ subject, peek, actions, onOpenFile }: { subject: SubjectChip
                     className="inline-flex min-h-10 flex-[1_1_12rem] items-center justify-center gap-1.5 rounded-[8px] bg-accent px-3 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line"
                 >
                     <i aria-hidden="true" className="fa-solid fa-folder-open text-[11px]" />
-                    Open the full file
+                    Open file
                 </button>
                 {actions.map((a) => (
                     <button
@@ -481,7 +481,7 @@ function LinkedSubject({ subject, density, peek, peeks, actions, open: openFile,
                     ref={panelRef}
                     id={peekId}
                     role="group"
-                    aria-label={`${subject.handle} at a glance`}
+                    aria-label={`${subject.handle} summary`}
                     data-subject-peek=""
                     popover={native ? 'manual' : undefined}
                     className={cx(

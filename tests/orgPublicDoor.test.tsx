@@ -167,7 +167,7 @@ describe('the door’s words and reads (doorCopy)', () => {
 
     it('the answering word: true ⇒ ANSWERING NOW with the pulse, false ⇒ NOBODY ON DUTY RIGHT NOW without, null ⇒ no chip', () => {
         expect(answeringChip(true)).toEqual({ label: 'Answering now', tone: 'ok', pulse: true });
-        expect(answeringChip(false)).toEqual({ label: 'Nobody on duty right now', tone: 'neutral', pulse: false });
+        expect(answeringChip(false)).toEqual({ label: 'No one on duty', tone: 'neutral', pulse: false });
         expect(answeringChip(null)).toBeNull();
         expect(answeringChip(undefined)).toBeNull();
     });
@@ -217,15 +217,15 @@ describe('the door’s words and reads (doorCopy)', () => {
         for (const purpose of ['client_services', 'recruiting', 'presence', 'both'] as const) {
             expect(signInBody({ enabled: false, purpose })).toBe('Sign in with Discord to submit a service request, join the org, or access restricted areas.');
         }
-        expect(signInBody({ enabled: true, purpose: 'client_services' })).toBe('Clients sign in to file and track a request. Members sign in to reach the ops deck.');
-        expect(signInBody({ enabled: true, purpose: 'recruiting', hasOpenings: true })).toBe('Sign in to apply for an opening. Members sign in to reach the ops deck.');
-        expect(signInBody({ enabled: true, purpose: 'recruiting', hasOpenings: false })).toBe('Members sign in to reach the ops deck.');
+        expect(signInBody({ enabled: true, purpose: 'client_services' })).toBe('Clients sign in to file and track requests. Members sign in to the dashboard.');
+        expect(signInBody({ enabled: true, purpose: 'recruiting', hasOpenings: true })).toBe('Sign in to apply for an opening. Members sign in to the dashboard.');
+        expect(signInBody({ enabled: true, purpose: 'recruiting', hasOpenings: false })).toBe('Members sign in to the dashboard.');
         expect(signInBody({ enabled: true, purpose: 'recruiting' })).not.toMatch(/apply/);
         expect(signInBody({ enabled: true, purpose: 'both', hasOpenings: true })).toMatch(/or to apply for an opening/);
-        expect(signInBody({ enabled: true, purpose: 'both', hasOpenings: false })).toBe('Clients sign in to file and track a request. Members sign in to reach the ops deck.');
+        expect(signInBody({ enabled: true, purpose: 'both', hasOpenings: false })).toBe('Clients sign in to file and track requests. Members sign in to the dashboard.');
         expect(signInBody({ enabled: true, purpose: 'presence' })).not.toMatch(/Clients/);
         // One foot for both: the first-timer line; never "ask for a link" (the visitor already holds it).
-        expect(signInFoot()).toBe('First time here? After Discord you’ll link your RSI handle. Takes about a minute.');
+        expect(signInFoot()).toBe('First sign-in: you’ll verify your RSI handle after Discord.');
     });
 
     it('Every refusal names who can fix it and carries a title; the BANNED rows promise only what the notice carries', () => {
@@ -233,7 +233,7 @@ describe('the door’s words and reads (doorCopy)', () => {
             expect(r.who.length).toBeGreaterThan(0);
             expect(r.title.length).toBeGreaterThan(0);
         }
-        expect(REFUSALS.org_unlisted.who).toMatch(/Nobody/);
+        expect(REFUSALS.org_unlisted.who).toMatch(/admins/);
         // The notice carries a reason and a duration; no date, no officer.
         const banned = `${REFUSALS.banned.what} ${REFUSALS.banned.do} ${REFUSALS.banned.who}`;
         expect(banned).not.toMatch(/officer/i);
@@ -272,7 +272,7 @@ describe('one shell, two modes', () => {
         expect(within(main).getByRole('heading', { name: 'Services' })).toBeInTheDocument();
         expect(within(main).getByRole('heading', { level: 3, name: 'Medical Evac' })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /Sign in to request/i })).toBeInTheDocument();
-        expect(within(main).getByRole('heading', { name: 'What clients say' })).toBeInTheDocument();
+        expect(within(main).getByRole('heading', { name: 'Testimonials' })).toBeInTheDocument();
         expect(within(main).getByText(/They found me in eleven minutes/)).toBeInTheDocument();
         // The attribution date as the canvas draws it (the mono label uppercases it), never ISO.
         expect(screen.getByTestId('door-testimonial-attribution')).toHaveTextContent('· Verified client · 09 Sep 2955');
@@ -444,7 +444,7 @@ describe('one shell, two modes', () => {
         ));
         renderDoor();
         await waitFor(() => expect(screen.getByTestId('door-shell')).toHaveAttribute('data-door-mode', 'on'));
-        expect(screen.getAllByTestId('door-answering')[0]).toHaveTextContent(/Nobody on duty right now/i);
+        expect(screen.getAllByTestId('door-answering')[0]).toHaveTextContent(/No one on duty/i);
     });
 });
 
@@ -456,7 +456,7 @@ describe('the pass’s density, pinned where jsdom can see it', () => {
         const page = renderDoor();
         noDoubles();
         // The section eyebrows, the notices eyebrow and the sign-in eyebrow are bold, and only bold.
-        for (const name of ['About', 'Services', 'Openings', 'What clients say', 'At a glance', 'Elsewhere', "From Jim's Rescue", 'Sign in']) {
+        for (const name of ['About', 'Services', 'Openings', 'Testimonials', 'Statistics', 'Links', "From Jim's Rescue", 'Sign in']) {
             const heading = screen.getByRole('heading', { name });
             expect(classesOf(heading)).toContain('font-bold');
             expect(classesOf(heading)).not.toContain('font-medium');
@@ -521,7 +521,7 @@ describe('the pass’s density, pinned where jsdom can see it', () => {
         const payload = normalizeDoorPayload(onPayload())!;
         render(<DoorShell payload={payload} slug="lyra" preview />);
         expect(classesOf(screen.getByTestId('door-shell'))).not.toContain('min-h-dvh');
-        expect(screen.getByTestId('door-preview-strip')).toHaveTextContent(/Preview · what a visitor sees/i);
+        expect(screen.getByTestId('door-preview-strip')).toHaveTextContent(/Preview · visitor view/i);
         // The preview's sign-in is drawn inert: no button anywhere, nothing to click.
         expect(screen.queryByRole('button', { name: /Discord/i })).toBeNull();
         expect(screen.getByTestId('door-signin-button').tagName).toBe('SPAN');
@@ -563,7 +563,7 @@ describe('the pass’s density, pinned where jsdom can see it', () => {
         const row = noticeIn(screen.getByTestId('door-notices'));
         expect(row.querySelector('[data-signed-line]')?.textContent).toMatch(/^Posted \S/);
         expect(row.textContent).not.toMatch(/Posted by|Jim's Rescue/);
-        expect(row).toHaveTextContent(/Up until/);
+        expect(row).toHaveTextContent(/Until/);
         expect(row.textContent).not.toMatch(/Mira Sovik/);
         expect(row.textContent).not.toMatch(/EXPIRES/);
     });
@@ -590,7 +590,7 @@ describe('the answering chip (1e — a word, never a number)', () => {
         win.__PUBLIC_PAGE__ = onPayload({ answering: false });
         renderDoor();
         const chip = screen.getAllByTestId('door-answering')[0];
-        expect(chip).toHaveTextContent(/Nobody on duty right now/i);
+        expect(chip).toHaveTextContent(/No one on duty/i);
         expect(chip).toHaveAttribute('data-answering', 'false');
         expect(chip.className).toMatch(/text-mute/);
         expect(chip.className).not.toMatch(/animate-pulse-live/);
@@ -619,7 +619,7 @@ describe('what the purpose governs', () => {
         expect(within(main).getByText('Cutlass Red pilot')).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /Sign in to apply/i })).toBeInTheDocument();
         expect(within(main).queryByRole('heading', { name: 'Services' })).toBeNull();
-        expect(within(main).queryByRole('heading', { name: 'What clients say' })).toBeNull();
+        expect(within(main).queryByRole('heading', { name: 'Testimonials' })).toBeNull();
         expect(screen.queryByTestId('door-answering')).toBeNull();
         const anchors = screen.getByTestId('door-anchors');
         expect(within(anchors).queryByRole('link', { name: 'Services' })).toBeNull();
@@ -628,7 +628,7 @@ describe('what the purpose governs', () => {
         expect(screen.getByTestId('door-stats')).toBeInTheDocument();
         expect(screen.getByTestId('door-links')).toBeInTheDocument();
         // With an opening on the page, the card invites the application.
-        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Sign in to apply for an opening. Members sign in to reach the ops deck.');
+        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Sign in to apply for an opening. Members sign in to the dashboard.');
     });
 
     it('Recruiting with no Open posting draws no OPENINGS — and the card does not invite an application the page shows no way into', () => {
@@ -636,7 +636,7 @@ describe('what the purpose governs', () => {
         renderDoor();
         expect(screen.queryByRole('heading', { name: 'Openings' })).toBeNull();
         expect(screen.queryByRole('button', { name: /Sign in to apply/i })).toBeNull();
-        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Members sign in to reach the ops deck.');
+        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Members sign in to the dashboard.');
         expect(screen.getByTestId('door-signin-body').textContent).not.toMatch(/apply/i);
     });
 
@@ -646,7 +646,7 @@ describe('what the purpose governs', () => {
         const main = screen.getByTestId('door-main');
         expect(within(main).getByRole('heading', { name: 'Services' })).toBeInTheDocument();
         expect(within(main).getByRole('heading', { name: 'Openings' })).toBeInTheDocument();
-        expect(within(main).getByRole('heading', { name: 'What clients say' })).toBeInTheDocument();
+        expect(within(main).getByRole('heading', { name: 'Testimonials' })).toBeInTheDocument();
         expect(screen.getAllByTestId('door-answering').length).toBeGreaterThan(0);
         expect(screen.getByTestId('door-signin-body')).toHaveTextContent(/or to apply/);
     });
@@ -654,7 +654,7 @@ describe('what the purpose governs', () => {
     it('both with no Open posting: the card speaks of requests only', () => {
         win.__PUBLIC_PAGE__ = onPayload({ purpose: 'both', openings: [], answering: true });
         renderDoor();
-        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track a request. Members sign in to reach the ops deck.');
+        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track requests. Members sign in to the dashboard.');
         expect(screen.getByTestId('door-signin-body').textContent).not.toMatch(/apply/i);
     });
 
@@ -666,9 +666,9 @@ describe('what the purpose governs', () => {
         expect(noticeIn(main)).toBeInTheDocument();
         expect(within(main).queryByRole('heading', { name: 'Services' })).toBeNull();
         expect(within(main).queryByRole('heading', { name: 'Openings' })).toBeNull();
-        expect(within(main).queryByRole('heading', { name: 'What clients say' })).toBeNull();
+        expect(within(main).queryByRole('heading', { name: 'Testimonials' })).toBeNull();
         expect(screen.queryByTestId('door-answering')).toBeNull();
-        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Members sign in to reach the ops deck.');
+        expect(screen.getByTestId('door-signin-body')).toHaveTextContent('Members sign in to the dashboard.');
     });
 
     it('client_services: no OPENINGS even when the server sent rows it should not have', () => {
@@ -682,7 +682,7 @@ describe('what the purpose governs', () => {
         win.__PUBLIC_PAGE__ = onPayload({ modules: { stats: false, testimonials: false, services: false, links: false } });
         renderDoor();
         expect(screen.queryByRole('heading', { name: 'Services' })).toBeNull();
-        expect(screen.queryByRole('heading', { name: 'What clients say' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Testimonials' })).toBeNull();
         expect(screen.queryByTestId('door-stats')).toBeNull();
         expect(screen.queryByTestId('door-links')).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
@@ -727,8 +727,8 @@ describe('the sign-in card (the LoginView auth error, carried)', () => {
         renderDoor();
         const card = screen.getByTestId('door-signin-card');
         expect(card).toHaveAttribute('data-door-card-mode', 'on');
-        expect(within(card).getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track a request. Members sign in to reach the ops deck.');
-        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/link your RSI handle/);
+        expect(within(card).getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track requests. Members sign in to the dashboard.');
+        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/verify your RSI handle/);
         expect(within(card).getByRole('button', { name: /Continue with Discord/i })).toBeInTheDocument();
         expect(within(card).queryByRole('link', { name: 'Terms' })).toBeNull();
     });
@@ -739,7 +739,7 @@ describe('the sign-in card (the LoginView auth error, carried)', () => {
         const card = screen.getByTestId('door-signin-card');
         expect(card).toHaveAttribute('data-door-card-mode', 'off');
         expect(within(card).getByTestId('door-signin-body')).toHaveTextContent('Sign in with Discord to submit a service request, join the org, or access restricted areas.');
-        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/link your RSI handle/);
+        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/verify your RSI handle/);
         expect(card.textContent).not.toMatch(/already inside|ask them for a link|not listed/i);
     });
 
@@ -752,8 +752,8 @@ describe('the sign-in card (the LoginView auth error, carried)', () => {
         expect(screen.queryByTestId('door-answering')).toBeNull();
         const card = screen.getByTestId('door-signin-card');
         expect(card).toHaveAttribute('data-door-card-mode', 'on');
-        expect(within(card).getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track a request. Members sign in to reach the ops deck.');
-        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/link your RSI handle/);
+        expect(within(card).getByTestId('door-signin-body')).toHaveTextContent('Clients sign in to file and track requests. Members sign in to the dashboard.');
+        expect(within(card).getByTestId('door-signin-foot')).toHaveTextContent(/verify your RSI handle/);
         expect(card.textContent).not.toMatch(/private/i);
         expect(card.textContent).not.toMatch(/not listed/i);
         // The notices still ride along under the card.
@@ -902,9 +902,9 @@ describe('when the door does not open', () => {
         expect(card).toHaveTextContent(REFUSALS.org_offline.what);
         expect(card).toHaveTextContent(REFUSALS.org_offline.do);
         expect(card).toHaveTextContent(REFUSALS.org_offline.who);
-        expect(card).toHaveTextContent(/What happened/i);
-        expect(card).toHaveTextContent(/What you can do/i);
-        expect(card).toHaveTextContent(/Who can fix it/i);
+        expect(card).toHaveTextContent(/Status/i);
+        expect(card).toHaveTextContent(/Options/i);
+        expect(card).toHaveTextContent(/Contact/i);
         // The sign-in card is REPLACED, not joined; nothing on the page signs in.
         expect(screen.queryByTestId('door-signin-card')).toBeNull();
         expect(screen.queryByTestId('door-band-signin')).toBeNull();
@@ -942,8 +942,8 @@ describe('when the door does not open', () => {
         const body = screen.getByTestId('door-banned-body');
         expect(body).toHaveTextContent('Repeated no-shows on accepted contracts.');
         expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringContaining('/api/public?resource=page&slug=')]);
-        fireEvent.click(within(body).getByRole('button', { name: /Appeal this ban/i }));
-        fireEvent.change(within(body).getByLabelText(/Your appeal/i), { target: { value: 'I was stranded myself.' } });
+        fireEvent.click(within(body).getByRole('button', { name: /Appeal ban/i }));
+        fireEvent.change(within(body).getByLabelText(/Appeal/i), { target: { value: 'I was stranded myself.' } });
         land({ ok: true, status: 200, json: async () => onPayload() });
         await waitFor(() => expect(screen.getByTestId('door-name')).toHaveTextContent("Jim's Rescue"));
         // The org's name and notices, never the page: the face does not jump under the reader, and the words typed are still there.
@@ -951,7 +951,7 @@ describe('when the door does not open', () => {
         expect(shell()).toHaveAttribute('data-door-mode', 'off');
         expect(screen.queryByTestId('door-main')).toBeNull();
         expect(screen.queryByTestId('door-hero')).toBeNull();
-        expect(within(screen.getByTestId('door-banned-body')).getByLabelText(/Your appeal/i)).toHaveValue('I was stranded myself.');
+        expect(within(screen.getByTestId('door-banned-body')).getByLabelText(/Appeal/i)).toHaveValue('I was stranded myself.');
         expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('resource=page'))).toHaveLength(1);
     });
 
@@ -974,11 +974,11 @@ describe('when the door does not open', () => {
         const card = screen.getByTestId('door-refusal-card');
         expect(card).toHaveAttribute('data-refusal', 'banned');
         expect(within(card).getByTestId('ban-wall-kind')).toHaveTextContent("Org ban · Jim's Rescue");
-        expect(within(card).getByRole('heading', { name: "Jim's Rescue has locked you out." })).toBeInTheDocument();
+        expect(within(card).getByRole('heading', { name: "You are banned from Jim's Rescue." })).toBeInTheDocument();
         noDoubles();
         const body = within(card).getByTestId('door-banned-body');
         expect(body).toHaveTextContent('Repeated no-shows on accepted contracts.');
-        expect(body).toHaveTextContent('Permanent. This ban has no end date.');
+        expect(body).toHaveTextContent('Permanent');
         expect(screen.queryByTestId('door-signin-card')).toBeNull();
         expect(screen.queryByTestId('door-band-signin')).toBeNull();
         // 16b draws the wall across the door's one column, not in the sign-in card's 420px.
@@ -988,16 +988,16 @@ describe('when the door does not open', () => {
         // The three routes, and no fourth (16c): appeal once, delete the account, sign out.
         expect(within(body).getAllByRole('button').map((b) => b.getAttribute('data-route')).filter(Boolean)).toEqual(['appeal', 'delete', 'signout']);
         // The appeal: one, self-scoped, through ban:submit_appeal.
-        fireEvent.click(within(body).getByRole('button', { name: /Appeal this ban/i }));
-        const ta = within(body).getByLabelText(/Your appeal/i);
+        fireEvent.click(within(body).getByRole('button', { name: /Appeal ban/i }));
+        const ta = within(body).getByLabelText(/Appeal/i);
         fireEvent.change(ta, { target: { value: 'I was stranded myself.' } });
         h.rpcAction.mockResolvedValueOnce({});
         fireEvent.click(within(body).getByRole('button', { name: /Submit appeal/i }));
         return waitFor(() => {
             expect(h.rpcAction).toHaveBeenCalledWith('ban:submit_appeal', { statement: 'I was stranded myself.' });
-            expect(body).toHaveTextContent('Your appeal is open.');
+            expect(body).toHaveTextContent('Appeal open.');
             expect(body).toHaveTextContent(/Appeal submitted/);
-            expect(within(body).queryByRole('button', { name: /Appeal this ban/i })).toBeNull();
+            expect(within(body).queryByRole('button', { name: /Appeal ban/i })).toBeNull();
         });
     });
 
@@ -1021,11 +1021,11 @@ describe('when the door does not open', () => {
             win.__PUBLIC_PAGE__ = offPayload();
             renderDoor({ refusal: { kind: 'banned', notice: { ...banNotice, expiresAt: '2026-09-21T13:30:05.000Z', canAppeal: false, appealStatus: 'rejected' } } });
             const body = screen.getByTestId('door-banned-body');
-            expect(within(body).getByTestId('ban-wall-clock')).toHaveTextContent('1 hour, 30 minutes left on this org’s clock.');
+            expect(within(body).getByTestId('ban-wall-clock')).toHaveTextContent('1 hour, 30 minutes left. After that, check again.');
             act(() => { vi.advanceTimersByTime(60_000); });
             expect(within(body).getByTestId('ban-wall-clock')).toHaveTextContent('1 hour, 29 minutes left');
             expect(body).toHaveTextContent(/Appeal declined/);
-            expect(within(body).queryByRole('button', { name: /Appeal this ban/i })).toBeNull();
+            expect(within(body).queryByRole('button', { name: /Appeal ban/i })).toBeNull();
             fireEvent.click(within(body).getByRole('button', { name: /Sign out/i }));
             expect(h.logout).toHaveBeenCalledTimes(1);
         } finally {

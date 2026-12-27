@@ -34,7 +34,7 @@ const ops = await import('../lib/db/ops');
 const { cache } = await import('../lib/cache');
 const { OPERATION_PAYOUT_MODES, SETTABLE_PAYOUT_MODES, payoutModeRefusedWords } = await import('../lib/operations/payoutModes');
 
-const WORDS = 'Pick Even, By time, By role weight or Custom for how the take is split.';
+const WORDS = 'Select a payout split: Even, By time, By role weight or Custom.';
 const writes = () => h.fake.calls.filter((c) => c.verb !== 'select');
 const reads = () => h.fake.calls.filter((c) => c.verb === 'select');
 

@@ -31,25 +31,23 @@ import { useReportTonightVote } from '../tonightVote';
  * and the bell on the pages after (components/layout/ShellGovernment.tsx).
  */
 
-/** "Closes in 2 days", "Closes in 5 hours", "Voting is open" (no close recorded). A meta line, so no full stop. */
+/** "Closes in 2 days", "Closes in 5 hours", "Voting open" (no close recorded). A meta line, so no full stop. */
 function closesWords(closesAt: string | null, nowMs: number): string {
-    if (!closesAt) return 'Voting is open';
+    if (!closesAt) return 'Voting open';
     const left = Date.parse(closesAt) - nowMs;
-    if (!Number.isFinite(left) || left <= 0) return 'Voting closes now';
+    if (!Number.isFinite(left) || left <= 0) return 'Closing now';
     return `Closes in ${spanWords(left)}`;
 }
 
 function owedTitle(v: GovOwedVote): string {
-    if (v.kind === 'election') return `You haven't voted in the ${v.title}`;
-    if (v.kind === 'motion') return `You haven't voted on the motion ${v.title}`;
-    return `You haven't voted on ${v.title}`;
+    return `${v.kind === 'election' ? 'Election' : v.kind === 'motion' ? 'Motion' : 'Vote'}: ${v.title}`;
 }
 
-/** "1 more vote waiting", "2 more orders"; a list cut at its window says "24+ more", never a count it cannot vouch for. */
-const more = (n: number, one: string, many: string, opts: { cut?: boolean; waiting?: boolean } = {}): string | null => {
+/** "1 more vote", "2 more orders"; a list cut at its window says "24+ more", never a count it cannot vouch for. */
+const more = (n: number, one: string, many: string, opts: { cut?: boolean } = {}): string | null => {
     if (n <= 0) return null;
     const noun = n === 1 && !opts.cut ? one : many;
-    return `${n}${opts.cut ? '+' : ''} more ${noun}${opts.waiting ? ' waiting' : ''}`;
+    return `${n}${opts.cut ? '+' : ''} more ${noun}`;
 };
 const line = (...parts: Array<string | null | undefined>): string => parts.filter((p): p is string => !!p).join(' · ');
 
@@ -81,11 +79,11 @@ export default function GovernmentWidget({ now }: HomeWidgetBodyProps) {
     const soonest = owedVotes?.find((v) => v.closesAt !== null && Date.parse(v.closesAt) > now) ?? null;
     useReportTonightVote(soonest ? { key: `${soonest.kind}-${soonest.id}`, title: soonest.title, closesAt: soonest.closesAt, target: owedTarget(soonest) } : null);
 
-    if (state.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Fetching what needs you" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (state.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading Government" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
     if (state.status !== 'ok') {
         return (
             <WidgetEmpty>
-                <span data-testid="gov-strip-failed">{"Government couldn't be read just now. "}</span>
+                <span data-testid="gov-strip-failed">{"Couldn't load Government. "}</span>
                 <button type="button" className="font-semibold text-accent hover:underline" onClick={() => { void reload(); }}>Try again</button>
             </WidgetEmpty>
         );
@@ -97,7 +95,7 @@ export default function GovernmentWidget({ now }: HomeWidgetBodyProps) {
         && (court === null || (court.state === 'ok' && court.data.length === 0))
         && c.changedForMe.state === 'ok' && c.changedForMe.data.rows.length === 0
         && c.decided.state === 'ok' && c.decided.data.length === 0;
-    if (nothing) return <WidgetEmpty>Nothing in Government needs you, and nothing has been decided yet.</WidgetEmpty>;
+    if (nothing) return <WidgetEmpty>No votes, orders or decisions</WidgetEmpty>;
 
     return (
         <div className="flex flex-col" data-testid="gov-strip">
@@ -137,7 +135,7 @@ function dueWords(dueAt: string | null, nowMs: number): string | null {
 function NeedsMe({ block, court, nowMs, onOpen }: { block: GovBlock<GovOwedVote[]>; court: GovBlock<GovJusticeOwed[]> | null; nowMs: number; onOpen: (t: GovTarget) => void }) {
     const owed = court?.state === 'ok' ? court.data : [];
     const courtFailed = court?.state === 'unavailable'
-        ? <Failed words="Couldn't check what the court needs from you." testId="gov-strip-court-unavailable" />
+        ? <Failed words="Couldn't load your cases" testId="gov-strip-court-unavailable" />
         : null;
     const firstCase = owed[0];
     if (firstCase) {
@@ -150,16 +148,16 @@ function NeedsMe({ block, court, nowMs, onOpen }: { block: GovBlock<GovOwedVote[
                     icon="fa-gavel"
                     iconTone="warn"
                     title={justiceOwedWords(firstCase.kind, firstCase.ref)}
-                    meta={line(dueWords(firstCase.dueAt, nowMs), rest > 0 ? `${rest} more waiting` : null)}
+                    meta={line(dueWords(firstCase.dueAt, nowMs), rest > 0 ? `${rest} more pending` : null)}
                     wrapTitle
-                    cta={{ label: 'Open the case', hot: true }}
+                    cta={{ label: 'Open case', hot: true }}
                     onOpen={() => onOpen(caseTarget(firstCase.caseId))}
                 />
-                {block.state !== 'ok' && <Failed words="Couldn't check the votes you owe." testId="gov-strip-needs-unavailable" />}
+                {block.state !== 'ok' && <Failed words="Couldn't load your votes" testId="gov-strip-needs-unavailable" />}
             </>
         );
     }
-    if (block.state !== 'ok') return <><Failed words="Couldn't check the votes you owe." testId="gov-strip-needs-unavailable" />{courtFailed}</>;
+    if (block.state !== 'ok') return <><Failed words="Couldn't load your votes" testId="gov-strip-needs-unavailable" />{courtFailed}</>;
     const first = block.data[0];
     if (!first) return courtFailed;
     return (
@@ -178,7 +176,7 @@ function NeedsVote({ first, more: rest, nowMs, onOpen }: { first: GovOwedVote; m
             icon="fa-check-to-slot"
             iconTone="warn"
             title={owedTitle(first)}
-            meta={line(closesWords(first.closesAt, nowMs), more(rest, 'vote', 'votes', { waiting: true }))}
+            meta={line(closesWords(first.closesAt, nowMs), more(rest, 'vote', 'votes'))}
             wrapTitle
             cta={{ label: 'Vote', hot: true }}
             onOpen={() => onOpen(owedTarget(first))}
@@ -187,7 +185,7 @@ function NeedsVote({ first, more: rest, nowMs, onOpen }: { first: GovOwedVote; m
 }
 
 function ChangedForMe({ block, day, onOpen }: { block: GovBlock<GovList<GovOrderRow>>; day: (iso: string) => string; onOpen: (t: GovTarget) => void }) {
-    if (block.state !== 'ok') return <Failed words="Couldn't check the orders that apply to you." testId="gov-strip-changed-unavailable" />;
+    if (block.state !== 'ok') return <Failed words="Couldn't load new orders" testId="gov-strip-changed-unavailable" />;
     const first = block.data.rows[0];
     if (!first) return null;
     return (
@@ -196,17 +194,17 @@ function ChangedForMe({ block, day, onOpen }: { block: GovBlock<GovList<GovOrder
             rail="info"
             icon="fa-gavel"
             iconTone="info"
-            title={first.appliesToAll ? 'A new order applies to everyone' : 'A new order applies to your unit'}
+            title={first.appliesToAll ? 'New order for everyone' : 'New order for your unit'}
             meta={line(first.title, first.issuedAt ? `issued ${day(first.issuedAt)}` : null, more(block.data.rows.length - 1, 'order', 'orders', { cut: block.data.meta?.saturated === true }))}
             wrapTitle
-            cta={{ label: 'Read it' }}
+            cta={{ label: 'Read' }}
             onOpen={() => onOpen(orderTarget(first.id))}
         />
     );
 }
 
 function Decided({ block, day, onOpen }: { block: GovBlock<GovDecided[]>; day: (iso: string) => string; onOpen: (t: GovTarget) => void }) {
-    if (block.state !== 'ok') return <Failed words="Couldn't check what was decided." testId="gov-strip-decided-unavailable" />;
+    if (block.state !== 'ok') return <Failed words="Couldn't load decisions" testId="gov-strip-decided-unavailable" />;
     const first = block.data[0];
     if (!first) return null;
     const words = decidedWords(first);

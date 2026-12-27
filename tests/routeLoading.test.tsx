@@ -118,7 +118,7 @@ describe('offline', () => {
         online = false;
         act(() => { window.dispatchEvent(new Event('offline')); });
         expect(screen.getByRole('alert')).toHaveTextContent(OFFLINE_WORDS);
-        expect(OFFLINE_WORDS).toBe("You're offline. Nothing was changed.");
+        expect(OFFLINE_WORDS).toBe("You're offline. No changes made.");
         online = true;
         act(() => { window.dispatchEvent(new Event('online')); });
         expect(container).toBeEmptyDOMElement();

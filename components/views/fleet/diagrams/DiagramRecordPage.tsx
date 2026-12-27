@@ -113,9 +113,9 @@ export default function DiagramRecordPage({ diagramId, as = 'formation', shell }
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={FLEET_BODY} data-fleet-body="">
                     <div className="px-4 py-5 md:px-6 md:py-6 flex flex-col gap-4">
-                        {read.state.status === 'loading' ? <BlockSkeleton rows={5} label="Loading the diagram" />
+                        {read.state.status === 'loading' ? <BlockSkeleton rows={5} label="Loading diagram" />
                             : read.state.status === 'missing' ? <p className="py-10 text-[15px] font-semibold text-ink" data-testid="diagram-missing">Diagram not found.</p>
-                                : view === null ? <Unavailable what="the diagram" onRetry={read.reload} />
+                                : view === null ? <Unavailable what="diagram" onRetry={read.reload} />
                                     : <DiagramBody view={view} manage={manage} shell={shell} run={run} busy={busy} onRetry={read.reload} want={want} shown={shown} reading={reading} onPick={pick} rename={manage ? rename : null} editing={manage && mode === 'edit'} onMode={manage ? setMode : undefined} />}
                     </div>
                 </div>
@@ -142,7 +142,7 @@ function DiagramBody({ view, manage, shell, run, busy, onRetry, want, shown, rea
     const glance = useMemo(() => (editing ? null : shown === 'formation' ? glanceOfFormation(view) : laid ? glanceOfPlaces(laid.places, laid.outside.map((t) => t.tile), laid.withheld) : null), [editing, shown, view, laid]);
     const placeThem = manage ? () => (shown === 'command' ? shell.open('setup', null, { tab: 'groups' }) : shell.open('hulls', null, { berth: 'none' })) : undefined;
     let drawing: React.ReactNode;
-    if (!editing && shown === 'formation' && !glance) drawing = <Unavailable what="the diagram" onRetry={onRetry} />;
+    if (!editing && shown === 'formation' && !glance) drawing = <Unavailable what="diagram" onRetry={onRetry} />;
     else if (!editing && glance) {
         const outside = glance.rows.some((r) => r.key === 'outside');
         // Each reading's tree keeps its layout for the tab (glanceMemory): a hull's record and Back, Edit layout and back.
@@ -153,13 +153,13 @@ function DiagramBody({ view, manage, shell, run, busy, onRetry, want, shown, rea
                 <GlanceTree key={shown} tree={glance} label={`${view.name}, ${DIAGRAM_READING_WORDS[shown]}`} rootName={brandingConfig?.name?.trim() || view.name}
                     rootLine={`${view.name} · ${DIAGRAM_READING_WORDS[shown]}`} onOpenHull={(id) => shell.open(null, id)}
                     memoryKey={memoryKey}
-                    act={outside && placeThem ? <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={placeThem} data-testid="reading-place-them">Place them</ActionButton> : undefined} />
+                    act={outside && placeThem ? <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={placeThem} data-testid="reading-place-them">Place hulls</ActionButton> : undefined} />
             </div>
         );
     } else if (shown === 'formation') drawing = <DiagramCanvas view={view} manage={manage} has={shell.has} meId={shell.meId} run={run} busy={busy} onRetry={onRetry} />;
-    else if (reading.state.status === 'loading') drawing = <BlockSkeleton rows={4} label="Loading the reading" />;
+    else if (reading.state.status === 'loading') drawing = <BlockSkeleton rows={4} label="Loading reading" />;
     else if (reading.state.status === 'missing') drawing = <p className="py-6 text-[15px] font-semibold text-ink" data-testid="diagram-missing">Diagram not found.</p>;
-    else if (!laid) drawing = <Unavailable what={shown === 'command' ? 'the chain of command' : 'the berths'} onRetry={reading.reload} />;
+    else if (!laid) drawing = <Unavailable what={shown === 'command' ? 'chain of command' : 'berths'} onRetry={reading.reload} />;
     else {
         drawing = (
             <ReadingTree label={`${view.name} · ${DIAGRAM_READING_WORDS[shown]}`} places={laid.places} outside={laid.outside} withheld={laid.withheld}

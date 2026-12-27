@@ -710,7 +710,7 @@ describe('A single-subject batch reads as one change', () => {
 // No lead notice about a member who has no record to open
 // =============================================================================
 // tellMembers dropped a subject now on the Client role (a same-save demotion) or departed, but tellLeads
-// checked only the LEADS: the old unit's lead read "A member left your unit / Open their record to see
+// checked only the LEADS: the old unit's lead read "Member left your unit / Open their record to see
 // who." with a link to a record that 404s (a Client has no personnel file), and a bulk move that swept up
 // a departed member counted them. The subject is judged the same way for the leads now.
 describe('The leads are told only about a member with a record', () => {
@@ -747,21 +747,21 @@ describe('The leads are told only about a member with a record', () => {
 // The profile notice says what happened
 // =============================================================================
 describe('A record field its own; a mixed save its own pair', () => {
-    it('personnel:clear_profile_field (source profile_clear): "Your profile was edited" / "…what was removed and by whom."', async () => {
+    it('personnel:clear_profile_field (source profile_clear): "Profile edited by an officer" / "…what was removed and by whom."', async () => {
         await recordChange({ organizationId: ORG, userId: 10, kind: 'profile', field: 'intro', fromLabel: null, toLabel: null, actorUserId: OFFICER, source: 'profile_clear' });
-        expect(notesFor(10)).toEqual([expect.objectContaining({ title: 'Your profile was edited', body: 'Your record shows what was removed and by whom.' })]);
-        expect(PROFILE_CLEARED_WORDS).toEqual({ title: 'Your profile was edited', body: 'Your record shows what was removed and by whom.' });
+        expect(notesFor(10)).toEqual([expect.objectContaining({ title: 'Profile edited by an officer', body: 'See your record.' })]);
+        expect(PROFILE_CLEARED_WORDS).toEqual({ title: 'Profile edited by an officer', body: 'See your record.' });
         expectGeneric(notes());
     });
 
     it('a record field an officer SET (job title) is not a removal: it reads the record words, never "removed"', async () => {
         await recordChange({ organizationId: ORG, userId: 10, kind: 'profile', field: 'job_title', fromLabel: null, toLabel: null, actorUserId: OFFICER, source: 'admin' });
-        expect(notesFor(10)).toEqual([expect.objectContaining({ title: 'Your record was updated', body: 'Your record shows the change and who made it.' })]);
+        expect(notesFor(10)).toEqual([expect.objectContaining({ title: 'Record updated', body: 'See your record.' })]);
         expect(String(notesFor(10)[0].body)).not.toMatch(/removed/);
     });
 
     it('the mixed pair is its own words, and none of them repeats "changed … changed"', () => {
-        expect(MEMBER_NOTICE_WORDS_MIXED).toEqual({ title: 'Your record was updated', body: 'Your record shows the changes and who made them.' });
+        expect(MEMBER_NOTICE_WORDS_MIXED).toEqual({ title: 'Record updated', body: 'See your record.' });
         for (const w of [...Object.values(MEMBER_NOTICE_WORDS), MEMBER_NOTICE_WORDS_MIXED, PROFILE_CLEARED_WORDS]) {
             expect(`${w.title} ${w.body}`.match(/\bchanged\b/g)?.length ?? 0, w.title).toBeLessThan(2);
         }

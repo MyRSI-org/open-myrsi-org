@@ -184,8 +184,8 @@ export interface WeekAnswer {
 }
 
 /** The owed tag's verb by the owed row's source. */
-export const WEEK_OWED_VERBS: Readonly<Record<string, string>> = Object.freeze({ government: 'Vote', operation: 'Answer' });
-export const WEEK_OWED_VERB_ELSE = 'Needs you';
+export const WEEK_OWED_VERBS: Readonly<Record<string, string>> = Object.freeze({ government: 'Vote', operation: 'Reply' });
+export const WEEK_OWED_VERB_ELSE = 'Action required';
 /**
  * The owed-vote types (lib/db/sweeps/watch.ts GOVERNMENT_VOTE_TYPES names the same three). VOTE is "you have not
  * voted": a Government row of any other type (an officer's certify or flag) is "Needs you".
@@ -199,9 +199,9 @@ export const weekOwedVerbOf = (source: unknown, type: unknown): string => {
 
 /** The words the server refuses in and the page draws. */
 export const WEEK_WORDS = Object.freeze({
-    unreadable: "Your week couldn't be read.",
-    rateLimited: 'Too many reads of the week in a minute. Wait a moment, then try again.',
-    payload: "This week couldn't be read. Reload and try again.",
-    noUnit: 'My unit needs a unit and the roster.',
-    unitTooLarge: 'Your unit has too many units under it to show by unit. Choose Mine or The org.',
+    unreadable: "Couldn't load your week.",
+    rateLimited: 'Too many requests. Wait a moment, then try again.',
+    payload: "Couldn't load this week. Reload and try again.",
+    noUnit: 'My unit requires a unit and roster access.',
+    unitTooLarge: 'Too many sub-units to filter by unit. Select Mine or Org.',
 });

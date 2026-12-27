@@ -53,7 +53,7 @@ describe('the reach before the send', () => {
         expect(screen.getByText('Sent as Jenk0')).toBeInTheDocument();
         const reach = screen.getByRole('group', { name: /3 people/ });
         expect(reach).toHaveTextContent('On Rescue 1 now');
-        expect(reach).toHaveTextContent('It stays pinned on Rescue 1 for 2 hours.');
+        expect(reach).toHaveTextContent('Pinned to Rescue 1 for 2 hours.');
         expect(within(reach).getByRole('button', { name: 'Send to 3' })).toBeInTheDocument();
     });
 
@@ -62,7 +62,7 @@ describe('the reach before the send', () => {
         render(<AllStationsComposer net={NET} onClose={vi.fn()} />);
         await settle();
         type('Anyone on?');
-        expect(screen.getByText('Nobody')).toBeInTheDocument();
+        expect(screen.getByText('None')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /send/i })).toBeNull();
         expect(screen.queryByText(/stays pinned/)).toBeNull();
     });
@@ -71,7 +71,7 @@ describe('the reach before the send', () => {
         h.callReach.mockRejectedValueOnce(new Error('HTTP 503'));
         render(<AllStationsComposer net={NET} onClose={vi.fn()} />);
         await settle();
-        expect(screen.getByText("Couldn't count who's on Rescue 1.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't count members on Rescue 1.")).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /send/i })).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Count again' })); });
         await settle();
@@ -136,7 +136,7 @@ describe('the message', () => {
         expect(screen.getByTestId('all-stations-counter')).toHaveTextContent('139 / 140');
         type('x'.repeat(141));
         expect(field().value).toHaveLength(139);
-        expect(screen.getByText('Keep it to 140 characters.')).toBeInTheDocument();
+        expect(screen.getByText('Use 140 characters at most.')).toBeInTheDocument();
         type(`${'x'.repeat(138)}🚀`);
         expect(screen.getByTestId('all-stations-counter')).toHaveTextContent('139 / 140');
     });
@@ -145,7 +145,7 @@ describe('the message', () => {
         render(<AllStationsComposer net={NET} onClose={vi.fn()} />);
         await settle();
         type('Regroup\u0007now');
-        expect(screen.getByText('It has a hidden character. Type it again.')).toBeInTheDocument();
+        expect(screen.getByText('The message has a hidden character. Retype it.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Send to 3' })).toBeDisabled();
         expect(h.callNet).not.toHaveBeenCalled();
     });
@@ -159,7 +159,7 @@ describe('the send', () => {
         type('  Medevac inbound   to pad 2.  ');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send to 3' })); });
         expect(h.callNet).toHaveBeenCalledWith('radio-req-SR-K3F9QZ', 'Medevac inbound to pad 2.');
-        expect(h.addToast).toHaveBeenCalledWith('Sent to 3 people on Rescue 1', null, '', { variant: 'success', description: 'It stays pinned on the net for 2 hours.' });
+        expect(h.addToast).toHaveBeenCalledWith('Sent to 3 people on Rescue 1', null, '', { variant: 'success', description: 'Pinned to the net for 2 hours.' });
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 

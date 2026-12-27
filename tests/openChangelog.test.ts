@@ -8,16 +8,17 @@ const lines = RELEASES.flatMap((r) => r.lines.map((l) => ({ version: r.version, 
 const newest = RELEASES[0];
 
 describe('the change log', () => {
-    it('starts with the version this build is, then 15.x as one list, newest first', () => {
+    it('starts with the version this build is, then the other v16 releases, then 15.x as one list, newest first', () => {
         expect(newest.version).toBe(APP_VERSION);
-        expect(RELEASES[1].version).toBe(PREVIOUS_FROM);
+        expect(RELEASES.find((r) => !r.version.startsWith('16.'))?.version).toBe(PREVIOUS_FROM);
         for (let i = 1; i < RELEASES.length; i += 1) expect(compareVersions(RELEASES[i - 1].version, RELEASES[i].version), RELEASES[i].version).toBeGreaterThan(0);
     });
 
     it('names each v16 line once, and says it in one short sentence', () => {
-        const keys = newest.lines.map((l) => l.key);
+        const v16 = lines.filter((l) => l.version.startsWith('16.'));
+        const keys = v16.map((l) => l.key);
         expect(new Set(keys).size).toBe(keys.length);
-        for (const l of newest.lines) {
+        for (const l of v16) {
             expect(l.key, l.lead).toMatch(/^open-/);
             expect(l.lead).toMatch(/\.$/);
             expect(l.lead.length, l.lead).toBeLessThanOrEqual(70);

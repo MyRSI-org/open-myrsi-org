@@ -354,7 +354,7 @@ export async function updateGovernmentBranch(branchId: number, updates: Partial<
  * STALE_LIST, with nothing written: a sibling added, abolished or moved in between, a partial list, or an abolished id.
  * A foreign id stays a cross-org denial (asserted first). It is a read then a write, not one transaction (no migration).
  */
-export const GOV_REORDER_STALE_WORDS = 'The order changed while you were moving it. It was read again: try the move again.';
+export const GOV_REORDER_STALE_WORDS = 'The order changed while you were moving it. Try again.';
 
 function staleGovOrder(organizationId: string, kind: 'branches' | 'offices', branchId: number | null): RenderableDenial {
     return new RenderableDenial(GOV_REORDER_STALE_WORDS, {

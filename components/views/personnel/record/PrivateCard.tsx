@@ -17,8 +17,8 @@ import { withdrawnLinesOf } from './recordFormat';
  * summary.
  */
 export const PRIVATE_TITLE = 'Private';
-export const CLEARANCE_AUDIENCE_SELF = 'You and clearance officers only';
-export const CLEARANCE_AUDIENCE_OTHER = 'The member and clearance officers only';
+export const CLEARANCE_AUDIENCE_SELF = 'Visible to you and clearance officers';
+export const CLEARANCE_AUDIENCE_OTHER = 'Visible to the member and clearance officers';
 export const CONDUCT_FOLD = 'Conduct record';
 export const CLEARANCE_FOLD = 'Clearance history';
 export const NOTES_FOLD = 'Personnel notes';
@@ -92,7 +92,7 @@ export default function PrivateCard({ record, prefs, onRetry, enterIndex, opener
                     title={CONDUCT_FOLD}
                     open={conduct.length > 0 || withdrawn.length > 0}
                     summary={conduct.length === 0 && withdrawn.length > 0 ? plural(withdrawn.length, 'withdrawn line', 'withdrawn lines') : conduct.length === 0 ? (
-                        <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="fa-solid fa-circle-check text-ok text-[11px]" />Nothing on record</span>
+                        <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="fa-solid fa-circle-check text-ok text-[11px]" />None</span>
                     ) : plural(conduct.length, 'entry', 'entries')}
                 >
                     <ConductBody
@@ -110,14 +110,14 @@ export default function PrivateCard({ record, prefs, onRetry, enterIndex, opener
                     id="record-clearance"
                     title={CLEARANCE_FOLD}
                     open={historyFailed || (history?.length ?? 0) > 0}
-                    summary={historyFailed ? "Couldn't read" : plural(history?.length ?? 0, 'change', 'changes')}
+                    summary={historyFailed ? "Couldn't load" : plural(history?.length ?? 0, 'change', 'changes')}
                 >
                     {historyFailed ? (
                         <ReadFailed words={UNAVAILABLE_LINE} onRetry={onRetry} data-clearance-history="unavailable" />
                     ) : history && history.length > 0 ? (
                         <ClearanceHistoryList history={history} prefs={prefs} />
                     ) : (
-                        <p className="text-[13px] text-mute">No changes on record.</p>
+                        <p className="text-[13px] text-mute">No changes</p>
                     )}
                 </Fold>
             )}

@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render as rtlRender, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 
 // =============================================================================
-// Maintenance › Loans: the open loans as LoanCards, overdue first; the header's "N out · N overdue" from the read's
-// exact counts; Record the return, Nudge <name> and Extend the loan each only where the row's `can` allows it AND the
-// viewer holds fleet:manage_own (hidden, never greyed); a carried loan's Name them and It's back; the return dialog's
-// three choices and their sentences, the berth pre-filled; returned in 30 days below; a failed read is Unavailable in
-// words, never 0 or "nothing out"; each write re-reads.
+// Maintenance › Loans: the open loans as LoanCards, overdue first; the header's "N out · N overdue" from the read's exact
+// counts; Record return, Nudge <name> and Extend loan each only where the row's `can` allows it AND the viewer holds
+// fleet:manage_own (hidden, never greyed); a carried loan's Add borrower and It's back; the return dialog's three choices
+// and their sentences, the berth pre-filled; returned in 30 days below; a failed read is Unavailable in words, never 0 or
+// "nothing out"; each write re-reads.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -124,20 +124,20 @@ describe('Maintenance › Loans', () => {
         expect(screen.getByText('3 out · 1 overdue')).toBeInTheDocument();
         // The facts, and the carried loan's "Not recorded" where nothing was recorded (never a blank).
         expect(within(card(L_CARRIED)).getAllByText('Not recorded')).toHaveLength(5);
-        expect(within(card(L_LATE)).getByText(/Handover note from the owner/)).toHaveAttribute('data-capture', 'classified');
-        expect(screen.getByTestId(`returned-${L_BACK}`)).toHaveTextContent('Needs work');
+        expect(within(card(L_LATE)).getByText(/Owner's handover note/)).toHaveAttribute('data-capture', 'classified');
+        expect(screen.getByTestId(`returned-${L_BACK}`)).toHaveTextContent('NOMADheld by BBBea BorrowNeeds work2026-12-22');
     });
 
-    it('the three acts on an issued loan, Name them and It’s back on a carried one, for a holder of both permissions', async () => {
+    it('the three acts on an issued loan, Add borrower and Mark returned on a carried one, for a holder of both permissions', async () => {
         await show();
-        expect(acts(L_LATE)).toEqual(['Record the return', 'Nudge Bea Borrow', 'Extend the loan']);
-        expect(acts(L_CARRIED)).toEqual(['Name them', 'It’s back']);
+        expect(acts(L_LATE)).toEqual(['Record return', 'Remind Bea Borrow', 'Extend loan']);
+        expect(acts(L_CARRIED)).toEqual(['Add borrower', 'Mark returned']);
     });
 
     it('each act is hidden (not greyed) where the row’s flag says no', async () => {
         h.subsets.fleet_loans = loans({ open: { status: 'ok', counts: { out: 1, overdue: 0 }, withheld: 0, rows: [{ hull: hull(31, 'FREELANCER'), loan: loan(L_SOON, 31), can: { ...ALL, nudgeLoan: false } }] } });
         await show();
-        expect(acts(L_SOON)).toEqual(['Record the return', 'Extend the loan']);
+        expect(acts(L_SOON)).toEqual(['Record return', 'Extend loan']);
         cleanup();
         h.subsets.fleet_loans = loans({ open: { status: 'ok', counts: { out: 1, overdue: 0 }, withheld: 0, rows: [{ hull: hull(31, 'FREELANCER'), loan: loan(L_SOON, 31), can: NONE }] } });
         await show();
@@ -152,29 +152,29 @@ describe('Maintenance › Loans', () => {
         for (const id of [L_LATE, L_SOON, L_CARRIED]) expect(acts(id), id).toEqual([]);
     });
 
-    it('a failed read is Unavailable in words: no count, no "Nothing out", no header fact', async () => {
+    it('a failed read is Unavailable in words: no count, no "No loans", no header fact', async () => {
         h.subsets.fleet_loans = 500;
         await show();
-        expect(screen.getByText('Couldn\'t read the loans.')).toBeInTheDocument();
-        expect(screen.queryByText(/\bout\b · |Nothing out|Nothing is out on loan|^0/)).toBeNull();
+        expect(screen.getByText('Couldn\'t load loans')).toBeInTheDocument();
+        expect(screen.queryByText(/\bout\b · |No active loans|^0/)).toBeNull();
         cleanup();
         h.subsets.fleet_loans = loans({ open: { status: 'unavailable' } });
         await show();
-        expect(screen.getByText('Couldn\'t read the loans out.')).toBeInTheDocument();
-        expect(screen.queryByText('Nothing is out on loan.')).toBeNull();
+        expect(screen.getByText('Couldn\'t load loans out')).toBeInTheDocument();
+        expect(screen.queryByText('No active loans')).toBeNull();
         expect(screen.queryByText(/out · /)).toBeNull();
         // Empty only on a success.
         cleanup();
         h.subsets.fleet_loans = loans({ open: { status: 'ok', counts: { out: 0, overdue: 0 }, withheld: 0, rows: [] } });
         await show();
-        expect(screen.getByTestId('loans-none')).toHaveTextContent('Nothing is out on loan.');
-        expect(screen.getByText('Nothing out')).toBeInTheDocument();
+        expect(screen.getByTestId('loans-none')).toHaveTextContent('No active loans');
+        expect(screen.getByText('No loans')).toBeInTheDocument();
     });
 
     it('a loan on a hull the viewer may not open is counted, never named', async () => {
         h.subsets.fleet_loans = loans({ open: { status: 'ok', counts: { out: 2, overdue: 0 }, withheld: 1, rows: [{ hull: hull(31, 'FREELANCER'), loan: loan(L_SOON, 31), can: ALL }] } });
         await show();
-        expect(screen.getByTestId('loans-withheld')).toHaveTextContent('1 more loan is on a hull you can’t open.');
+        expect(screen.getByTestId('loans-withheld')).toHaveTextContent('1 more on a hidden hull');
     });
 
     it("who held a returned loan carries the chip's link and card, as the open loan's holder does (the roster card everywhere)", async () => {
@@ -187,17 +187,17 @@ describe('Maintenance › Loans', () => {
 });
 
 describe('the acts and their writes', () => {
-    it('Record the return: the three choices, each with its sentence; the berth pre-filled; the write, then a re-read', async () => {
+    it('Record return: the three choices, each saying what else it does; the berth pre-filled; the write, then a re-read', async () => {
         await show();
-        fireEvent.click(within(card(L_LATE)).getByRole('button', { name: 'Record the return' }));
+        fireEvent.click(within(card(L_LATE)).getByRole('button', { name: 'Record return' }));
         await settle();
         const dialog = screen.getByRole('dialog');
         expect(within(dialog).getByTestId('return-berth')).toHaveValue('101');
-        expect(within(dialog).getByTestId('return-sentence')).toHaveTextContent(/as it left/i);
+        expect(within(dialog).getByTestId('return-sentence')).toBeEmptyDOMElement();
         fireEvent.click(within(dialog).getByRole('radio', { name: /Needs work/ }));
-        expect(within(dialog).getByTestId('return-sentence')).toHaveTextContent('Needs work raises a repair against the hull and names Bea Borrow on it.');
-        fireEvent.click(within(dialog).getByRole('radio', { name: /Did not/ }));
-        expect(within(dialog).getByTestId('return-sentence')).toHaveTextContent('Did not starts an insurance claim and takes the hull out of every count until it is settled.');
+        expect(within(dialog).getByTestId('return-sentence')).toHaveTextContent('Raises a repair and names Bea Borrow on it.');
+        fireEvent.click(within(dialog).getByRole('radio', { name: /Not returned/ }));
+        expect(within(dialog).getByTestId('return-sentence')).toHaveTextContent('Marks the ship destroyed and opens an insurance claim.');
         fireEvent.change(within(dialog).getByTestId('return-berth'), { target: { value: '102' } });
         const before = h.reads.filter((q) => q === 'fleet_loans').length;
         await act(async () => { fireEvent.click(within(dialog).getByTestId('return-save')); });
@@ -208,10 +208,10 @@ describe('the acts and their writes', () => {
 
     it('Nudge and Extend send their own writes; the extension stays within 30 days', async () => {
         await show();
-        await act(async () => { fireEvent.click(within(card(L_LATE)).getByRole('button', { name: 'Nudge Bea Borrow' })); });
+        await act(async () => { fireEvent.click(within(card(L_LATE)).getByRole('button', { name: 'Remind Bea Borrow' })); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:nudge_loan', { loanId: L_LATE });
-        fireEvent.click(within(card(L_SOON)).getByRole('button', { name: 'Extend the loan' }));
+        fireEvent.click(within(card(L_SOON)).getByRole('button', { name: 'Extend loan' }));
         await settle();
         const dialog = screen.getByRole('dialog');
         await act(async () => { fireEvent.click(within(dialog).getByTestId('extend-save')); });
@@ -223,9 +223,9 @@ describe('the acts and their writes', () => {
         expect(ahead).toBeLessThanOrEqual(30 * DAY);
     });
 
-    it('a carried loan: It’s back ends it as it left', async () => {
+    it('a carried loan: Mark returned ends it as it left', async () => {
         await show();
-        await act(async () => { fireEvent.click(within(card(L_CARRIED)).getByRole('button', { name: 'It’s back' })); });
+        await act(async () => { fireEvent.click(within(card(L_CARRIED)).getByRole('button', { name: 'Mark returned' })); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:return_loan', { loanId: L_CARRIED, outcome: 'as_left' });
     });

@@ -35,7 +35,7 @@ describe('FigureCard with a count (a whole by its states)', () => {
         expect(group.querySelector('[data-cell="work"] [data-figure-card="neutral"]')).not.toBeNull();
         expect(group.querySelector('[data-cell="gone"] [data-figure-count]')).toBeNull();
         // ...and says so in words, never an empty card.
-        expect(group.querySelector('[data-cell="gone"]')).toHaveTextContent('DestroyedNot counted');
+        expect(group.querySelector('[data-cell="gone"]')).toHaveTextContent('DestroyedUnavailable');
         expect(within(group).queryAllByRole('button')).toHaveLength(0);
     });
 
@@ -43,7 +43,7 @@ describe('FigureCard with a count (a whole by its states)', () => {
         const onSelect = vi.fn();
         render(<Group onSelect={onSelect} selected="work" />);
         expect(screen.getByRole('button', { name: 'Needs work 0' })).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByRole('button', { name: 'Destroyed not counted' })).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByRole('button', { name: 'Destroyed unavailable' })).toHaveAttribute('aria-pressed', 'false');
         fireEvent.click(screen.getByRole('button', { name: 'Flyable 22' }));
         expect(onSelect).toHaveBeenCalledWith('flyable');
         // A button holds no heading.

@@ -30,8 +30,8 @@ const PHASE_STATE_WORDS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 const KIND_OPTIONS = [
-    { value: 'sequential', label: 'In order (advanced on the wall)' },
-    { value: 'contingency', label: 'If needed (outside the order)' },
+    { value: 'sequential', label: 'Sequential' },
+    { value: 'contingency', label: 'Contingency' },
 ] as const;
 const PRIORITY_OPTIONS = Object.values(TaskPriority).map((p) => ({ value: p as string, label: p as string }));
 
@@ -121,7 +121,7 @@ export function ExecutionSection({ operation, abilities, orders, timeZone }: {
         >
             <RowRefusal words={orderRefusal} className="mb-3" />
             {groups.length === 0 && open?.kind !== 'new-phase' ? (
-                <p className="text-[13px] italic text-dim">{edit ? 'No phases yet.' : 'No phases written.'}</p>
+                <p className="text-[13px] italic text-dim">No phases</p>
             ) : (
                 <ol className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(168px,1fr))]" data-testid="plan-phases">
                     {groups.map((g) => {
@@ -158,7 +158,7 @@ export function ExecutionSection({ operation, abilities, orders, timeZone }: {
                                     <MonoLabel size="xs" weight="bold" tone={running ? 'accent' : 'faint'} className="tracking-[0.14em] shrink-0">
                                         {g.phase ? `Phase ${index + 1}` : 'General'}
                                     </MonoLabel>
-                                    {g.phase?.phaseType === 'contingency' && <MonoLabel size="xs" tone="warn">If needed</MonoLabel>}
+                                    {g.phase?.phaseType === 'contingency' && <MonoLabel size="xs" tone="warn">Contingency</MonoLabel>}
                                     <span className="flex-1" aria-hidden="true" />
                                     {firstTime !== undefined && <span className="font-mono text-[10px] tabular-nums text-dim">{clock24(firstTime, timeZone)}</span>}
                                     {edit && g.phase && (
@@ -178,12 +178,12 @@ export function ExecutionSection({ operation, abilities, orders, timeZone }: {
                                     <PhaseFields phase={g.phase} write={write} onDone={close} />
                                 ) : (
                                     <>
-                                        <h3 className="mt-2.5 text-[14px] font-bold leading-snug text-ink break-words">{g.phase ? g.phase.name : 'Not in a phase'}</h3>
+                                        <h3 className="mt-2.5 text-[14px] font-bold leading-snug text-ink break-words">{g.phase ? g.phase.name : 'No phase'}</h3>
                                         {g.phase?.description && <p className="mt-1.5 text-[12px] leading-relaxed text-mute break-words">{g.phase.description}</p>}
                                     </>
                                 )}
                                 {phaseKey && asking === phaseKey && g.phase && (
-                                    <InlineAsk className="mt-3" question={`Delete ${g.phase.name}?`} consequence="Its tasks and milestones stay, without a phase." confirmLabel="Delete"
+                                    <InlineAsk className="mt-3" question={`Delete ${g.phase.name}?`} consequence="Its tasks and milestones are kept without a phase." confirmLabel="Delete"
                                         onConfirm={() => remove(phaseKey, 'operation:delete_phase', { phaseId: (g.phase as OperationPhase).id })} onKeep={() => setAsking(null)} />
                                 )}
                                 {phaseKey && <RowRefusal words={paint.refusals.get(phaseKey)} className="mt-2" />}
@@ -291,12 +291,12 @@ function PhaseMenu({ phase, first, last, onEdit, onMove, onAddTask, onAddMilesto
             )}
         >
             <ul className="flex flex-col">
-                <li><button type="button" role="menuitem" className={item} onClick={pick(onEdit)}>Edit the phase</button></li>
-                <li><button type="button" role="menuitem" className={item} onClick={pick(onAddTask)}>Add a task</button></li>
-                <li><button type="button" role="menuitem" className={item} onClick={pick(onAddMilestone)}>Add a milestone</button></li>
-                {!first && <li><button type="button" role="menuitem" className={item} onClick={pick(() => onMove(-1))}>Move earlier</button></li>}
-                {!last && <li><button type="button" role="menuitem" className={item} onClick={pick(() => onMove(1))}>Move later</button></li>}
-                <li><button type="button" role="menuitem" className={cx(item, 'text-risk hover:text-risk')} onClick={pick(onDelete)}>Delete the phase</button></li>
+                <li><button type="button" role="menuitem" className={item} onClick={pick(onEdit)}>Edit phase</button></li>
+                <li><button type="button" role="menuitem" className={item} onClick={pick(onAddTask)}>Add task</button></li>
+                <li><button type="button" role="menuitem" className={item} onClick={pick(onAddMilestone)}>Add milestone</button></li>
+                {!first && <li><button type="button" role="menuitem" className={item} onClick={pick(() => onMove(-1))}>Move up</button></li>}
+                {!last && <li><button type="button" role="menuitem" className={item} onClick={pick(() => onMove(1))}>Move down</button></li>}
+                <li><button type="button" role="menuitem" className={cx(item, 'text-risk hover:text-risk')} onClick={pick(onDelete)}>Delete phase</button></li>
             </ul>
         </Popover>
     );
@@ -324,11 +324,11 @@ function PhaseFields({ phase, write, onDone }: { phase: OperationPhase; write: W
     return (
         <FieldSaveGroupContext value={row.report}>
         <div className="mt-3 flex flex-col gap-3" data-testid="phase-open">
-            <AutoField label="Name" record={record} value={phase.name} maxLength={120} required send={named('Name the phase.', (name) => update({ name }))} />
-            <AutoField kind="area" label="What happens" record={record} value={phase.description ?? ''} maxLength={1000} rows={3}
-                hint="A member whose phase this is reads it as their job when nobody wrote them a task."
+            <AutoField label="Name" record={record} value={phase.name} maxLength={120} required send={named('Enter a name.', (name) => update({ name }))} />
+            <AutoField kind="area" label="Description" record={record} value={phase.description ?? ''} maxLength={1000} rows={3}
+                hint="Shown to assigned members who have no task."
                 send={(text) => update({ description: text.trim() || null })} />
-            <PickField label="Kind" record={record} value={phase.phaseType ?? 'sequential'} options={KIND_OPTIONS} send={(phaseType) => update({ phaseType })} />
+            <PickField label="Type" record={record} value={phase.phaseType ?? 'sequential'} options={KIND_OPTIONS} send={(phaseType) => update({ phaseType })} />
             <RowFoot onDone={row.done} />
         </div>
         </FieldSaveGroupContext>
@@ -336,7 +336,7 @@ function PhaseFields({ phase, write, onDone }: { phase: OperationPhase; write: W
 }
 
 function phaseOptions(phases: readonly OperationPhase[]) {
-    return [{ value: '', label: 'Not in a phase' }, ...phases.map((p) => ({ value: String(p.id), label: p.name }))];
+    return [{ value: '', label: 'No phase' }, ...phases.map((p) => ({ value: String(p.id), label: p.name }))];
 }
 
 /** A task open in place: the words on a pause, who has it, its phase and its priority as picked. */
@@ -351,12 +351,12 @@ function TaskFields({ task, phases, operation, write, onDone, onDelete }: {
         <FieldSaveGroupContext value={row.report}>
         <div className="flex flex-col gap-3">
             <AutoField label="Task" record={record} value={task.title} maxLength={200} required
-                hint="The member it is given to reads it as their job while its phase runs."
-                send={named('Write the task.', (title) => update({ title }))} />
+                hint="Shown to the assignee during its phase."
+                send={named('Enter a task.', (title) => update({ title }))} />
             <AutoField kind="area" label="Details" record={record} value={task.description ?? ''} maxLength={1000} rows={2} send={(text) => update({ description: text.trim() || null })} />
             <div className="grid gap-3 sm:grid-cols-3">
-                <PickField label="Given to" record={record} value={task.assignedUserId ? String(task.assignedUserId) : ''}
-                    options={[{ value: '', label: 'Nobody yet' }, ...roster.map((p) => ({ value: String(p.userId), label: p.user.name }))]}
+                <PickField label="Assignee" record={record} value={task.assignedUserId ? String(task.assignedUserId) : ''}
+                    options={[{ value: '', label: 'Unassigned' }, ...roster.map((p) => ({ value: String(p.userId), label: p.user.name }))]}
                     send={(v) => update({ assignedUserId: v ? Number(v) : null })} />
                 <PickField label="Phase" record={record} value={task.phaseId ? String(task.phaseId) : ''} options={phaseOptions(phases)} send={(v) => update({ phaseId: v ? Number(v) : null })} />
                 <PickField label="Priority" record={record} value={task.priority ?? TaskPriority.Normal} options={PRIORITY_OPTIONS} send={(priority) => update({ priority })} />
@@ -373,7 +373,7 @@ function wallOf(ms: number, timeZone?: string | null): { date: string; time: str
     const p = zonedParts(ms, timeZone);
     return { date: `${p.year}-${pad2(p.month)}-${pad2(p.day)}`, time: `${pad2(p.hour)}:${pad2(p.minute)}` };
 }
-const WHEN_WORDS = 'Give the milestone a date and a 24-hour time, like 20:15.';
+const WHEN_WORDS = 'Enter a date and a 24-hour time, e.g. 20:15.';
 
 /**
  * A milestone's time, saved as one value on Enter or leaving either box once both parse (never on a pause). A time that does
@@ -423,7 +423,7 @@ function MilestoneFields({ entry, phases, timeZone, write, onDone, onDelete }: {
     return (
         <FieldSaveGroupContext value={row.report}>
         <div className="flex flex-col gap-3">
-            <AutoField label="Milestone" record={record} value={entry.label} maxLength={200} required send={named('Name the milestone.', (label) => update({ label }))} />
+            <AutoField label="Milestone" record={record} value={entry.label} maxLength={200} required send={named('Enter a name.', (label) => update({ label }))} />
             <WhenField record={record} iso={entry.scheduledTime} timeZone={timeZone} send={(scheduledTime) => update({ scheduledTime })} />
             <PickField label="Phase" record={record} value={entry.phaseId ? String(entry.phaseId) : ''} options={phaseOptions(phases)} send={(v) => update({ phaseId: v ? Number(v) : null })} />
             <AutoField label="Notes" record={record} value={entry.notes ?? ''} maxLength={300} send={(text) => update({ notes: text.trim() || null })} />
@@ -475,24 +475,24 @@ function NewPhaseRow({ sortOrder, operationId, rpc, onClose }: { sortOrder: numb
     const nameRef = useRef<HTMLInputElement>(null);
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!name.trim()) { setError('Name the phase.'); nameRef.current?.focus(); return; }
+        if (!name.trim()) { setError('Enter a name.'); nameRef.current?.focus(); return; }
         void create('operation:add_phase', { name: name.trim(), description: description.trim() || null, phaseType: kind, sortOrder });
     };
     return (
-        <form className="flex flex-col gap-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="A new phase">
+        <form className="flex flex-col gap-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="New phase">
             <MonoLabel size="xs" weight="bold" tone="accent" className="tracking-[0.14em]">New phase</MonoLabel>
             <Field label="Name" required error={error}>
                 <TextInput ref={nameRef} autoFocus value={name} onChange={(e) => { setName(e.target.value); setError(null); }} maxLength={120} autoComplete="off" placeholder="Form up at Grim HEX" />
             </Field>
-            <Field label="What happens" hint="A member whose phase this is reads it as their job when nobody wrote them a task.">
+            <Field label="Description" hint="Shown to assigned members who have no task.">
                 <TextArea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={2} />
             </Field>
-            <Field label="Kind">
+            <Field label="Type">
                 <Select value={kind} onChange={(e) => setKind(e.target.value)}>
                     {KIND_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Select>
             </Field>
-            <NewRowFoot busy={busy} addLabel="Add the phase" onCancel={onClose} />
+            <NewRowFoot busy={busy} addLabel="Add phase" onCancel={onClose} />
         </form>
     );
 }
@@ -506,21 +506,21 @@ function NewTaskRow({ phaseId, operation, rpc, onClose }: { phaseId: number; ope
     const roster = (operation.participants ?? []).filter((p) => !p.timeLeft && p.user);
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!title.trim()) { setError('Write the task.'); titleRef.current?.focus(); return; }
+        if (!title.trim()) { setError('Enter a task.'); titleRef.current?.focus(); return; }
         void create('operation:add_task', {
             title: title.trim(), description: null, priority, assignedUserId: assignee ? Number(assignee) : null, phaseId,
             taskType: 'primary', sortOrder: (operation.tasks ?? []).length,
         });
     };
     return (
-        <form className="mt-3 flex flex-col gap-3 rounded-lg border border-dashed border-accent-line bg-panel px-3 py-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="A new task" data-testid="new-task">
+        <form className="mt-3 flex flex-col gap-3 rounded-lg border border-dashed border-accent-line bg-panel px-3 py-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="New task" data-testid="new-task">
             <Field label="Task" required error={error}>
                 <TextInput ref={titleRef} autoFocus value={title} onChange={(e) => { setTitle(e.target.value); setError(null); }} maxLength={200} autoComplete="off" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Given to">
+                <Field label="Assignee">
                     <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-                        <option value="">Nobody yet</option>
+                        <option value="">Unassigned</option>
                         {roster.map((p) => <option key={p.userId} value={p.userId}>{p.user.name}</option>)}
                     </Select>
                 </Field>
@@ -530,7 +530,7 @@ function NewTaskRow({ phaseId, operation, rpc, onClose }: { phaseId: number; ope
                     </Select>
                 </Field>
             </div>
-            <NewRowFoot busy={busy} addLabel="Add the task" onCancel={onClose} />
+            <NewRowFoot busy={busy} addLabel="Add task" onCancel={onClose} />
         </form>
     );
 }
@@ -544,13 +544,13 @@ function NewMilestoneRow({ phaseId, operation, timeZone, rpc, onClose }: { phase
     const labelRef = useRef<HTMLInputElement>(null);
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!label.trim()) { setError('Name the milestone.'); labelRef.current?.focus(); return; }
+        if (!label.trim()) { setError('Enter a name.'); labelRef.current?.focus(); return; }
         const at = wallTimeToIso(date, normalizeClock(time), timeZone);
         if (!at) { setError(WHEN_WORDS); return; }
         void create('operation:add_schedule_entry', { label: label.trim(), scheduledTime: at, notes: null, phaseId, sortOrder: (operation.scheduleEntries ?? []).length });
     };
     return (
-        <form className="mt-3 flex flex-col gap-3 rounded-lg border border-dashed border-accent-line bg-panel px-3 py-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="A new milestone" data-testid="new-milestone">
+        <form className="mt-3 flex flex-col gap-3 rounded-lg border border-dashed border-accent-line bg-panel px-3 py-3" onSubmit={submit} onKeyDown={escapes(onClose, busy)} aria-label="New milestone" data-testid="new-milestone">
             <Field label="Milestone" required error={error}>
                 <TextInput ref={labelRef} autoFocus value={label} onChange={(e) => { setLabel(e.target.value); setError(null); }} maxLength={200} autoComplete="off" placeholder="Waypoint 3 reached" />
             </Field>
@@ -560,7 +560,7 @@ function NewMilestoneRow({ phaseId, operation, timeZone, rpc, onClose }: { phase
                     <TextInput value={time} onChange={(e) => setTime(e.target.value)} onBlur={(e) => setTime(normalizeClock(e.target.value))} inputMode="numeric" placeholder="20:15" maxLength={5} autoComplete="off" className="font-mono" />
                 </Field>
             </div>
-            <NewRowFoot busy={busy} addLabel="Add the milestone" onCancel={onClose} />
+            <NewRowFoot busy={busy} addLabel="Add milestone" onCancel={onClose} />
         </form>
     );
 }

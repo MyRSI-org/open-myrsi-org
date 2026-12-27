@@ -33,8 +33,8 @@ const BUTTON_TOUCH = 'max-md:min-h-11';
 
 /** What went wrong with the bot since it was turned on, in words, with the way back. Lane B's worker sets both. */
 const STATE_WORDS: Readonly<Partial<Record<NonNullable<DiscordBotRead['state']>, string>>> = {
-    url_lost: 'Discord dropped this server’s address, so commands aren’t reaching it. Check again puts it back.',
-    token_rejected: `Discord refused the bot token. Save a new one under Discord keys, then check again.`,
+    url_lost: 'Discord lost this server’s address, so commands aren’t arriving. Check again to restore it.',
+    token_rejected: `Discord refused the bot token. Save a new one under Discord keys.`,
 };
 
 /** On, with a token or guild id that cannot be read: the route decides on the row and the finish needs only the interaction's own token, so nothing here has stopped them. */
@@ -67,7 +67,7 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
             setPasteAddress(answer.pasteAddress ?? null);
             await retry();
         } catch (e) {
-            setFailed(refusalText(e, 'The bot was not turned on. Try again in a moment.'));
+            setFailed(refusalText(e, 'Bot not turned on. Try again.'));
             await retry();
         } finally {
             setActing(null);
@@ -82,7 +82,7 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
             setDiscordLeft(answer.discordLeft === true);
             await retry();
         } catch (e) {
-            setFailed(refusalText(e, 'The bot was not turned off. Try again in a moment.'));
+            setFailed(refusalText(e, 'Bot not turned off. Try again.'));
             await retry();
         } finally {
             setActing(null);
@@ -97,14 +97,14 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
         const bot = read.data;
         const discordLeftNote = discordLeft && !bot.enabled && (
             <p className="pt-3 text-[12.5px] leading-[1.55] text-mute text-pretty" data-testid="bot-discord-left">
-                The bot is off. Discord didn’t finish taking its commands away, so they may still show in your server. Each one only says it can’t be used.
+                The bot is off. Its commands may still show in your server but won’t run.
             </p>
         );
         // A row can outlive the token. Off, there is nothing to press; on, the commands still answer, so Turn off stays and Check again, which needs the token, does not.
         if (!bot.configured && !bot.enabled) {
             return (
                 <>
-                    <p className="py-3 text-[13px] leading-[1.55] text-mute" data-testid="bot-no-token">Commands can be turned on once the bot is in your server. Someone with the Admin role adds its keys below.</p>
+                    <p className="py-3 text-[13px] leading-[1.55] text-mute" data-testid="bot-no-token">No bot in your server. Someone with the Admin role adds its keys below.</p>
                     {failedLine}
                     {discordLeftNote}
                 </>
@@ -113,14 +113,14 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
         const stateWords = bot.enabled && !bot.configured ? UNREADABLE_WORDS : bot.enabled && bot.state ? STATE_WORDS[bot.state] : undefined;
         return (
             <>
-                {stateWords && <Banner tone="warn" variant="boxed" title="The bot needs a look" className="mt-1.5" data-testid="bot-state">{stateWords}</Banner>}
+                {stateWords && <Banner tone="warn" variant="boxed" title="Bot problem" className="mt-1.5" data-testid="bot-state">{stateWords}</Banner>}
                 <div className={ROW} data-testid="bot-switch">
                     <div className={ROW_TEXT}>
                         <span className={ROW_TITLE}>{bot.enabled ? 'On' : 'Off'}</span>
                         <p className={ROW_HINT}>
                             {bot.enabled
-                                ? 'Members can use /onduty, /offduty, /nets, /dispatch and /move in your server. Each reply goes to the member alone, and says only what the app would show them.'
-                                : 'Turn it on and members can go on duty, see their nets, claim a request and move someone from Discord. Replies go to the member alone.'}
+                                ? 'Commands: /onduty, /offduty, /nets, /dispatch, /move. Replies are visible only to the member.'
+                                : 'Adds /onduty, /offduty, /nets, /dispatch and /move to your server. Replies are visible only to the member.'}
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -137,8 +137,8 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
                 </div>
 
                 {pasteAddress && (
-                    <Banner tone="warn" variant="boxed" title="Discord wouldn’t take the address from us" className="mt-3" data-testid="bot-paste">
-                        <span className="block">Paste this under General Information, Interactions Endpoint URL, in the Discord Developer Portal, then try again here.</span>
+                    <Banner tone="warn" variant="boxed" title="Set the address in Discord" className="mt-3" data-testid="bot-paste">
+                        <span className="block">In the Discord Developer Portal, paste this under General Information › Interactions Endpoint URL, then try again.</span>
                         <CopyValue label="Address" value={pasteAddress} className="mt-2" />
                     </Banner>
                 )}
@@ -147,8 +147,8 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
                 {!(bot.enabled && bot.configured) && bot.inviteHref && (
                     <div className={ROW} data-testid="bot-reinvite">
                         <div className={ROW_TEXT}>
-                            <span className={ROW_TITLE}>In your server</span>
-                            <p className={ROW_HINT}>Re-inviting the bot adds what’s missing and keeps what it has.</p>
+                            <span className={ROW_TITLE}>Bot permissions</span>
+                            <p className={ROW_HINT}>Re-invite the bot to add missing permissions.</p>
                             <ReinviteLink href={bot.inviteHref} />
                         </div>
                     </div>
@@ -160,8 +160,8 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
                         <PickerRow
                             testId="bot-log-channel"
                             title="Log channel"
-                            hint="Everyone who can read that channel reads these lines."
-                            label="The channel the comms log posts to"
+                            hint="Visible to everyone who can read the channel."
+                            label="Comms log channel"
                             none="Not posted"
                             options={channels.map((c) => ({ id: c.id, name: `#${c.name}` }))}
                             value={cfg.commsLogChannelId ?? ''}
@@ -170,9 +170,9 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
                         <PickerRow
                             testId="bot-op-category"
                             title="Op category"
-                            hint="Published operations get a voice channel of their own under this category."
-                            label="The category operation channels are made in"
-                            none="No channels made"
+                            hint="Each published operation gets a voice channel here."
+                            label="Category for operation channels"
+                            none="No channels"
                             options={categories}
                             value={cfg.opChannelCategoryId ?? ''}
                             onSave={(value) => onSave('opChannelCategoryId', value)}
@@ -181,9 +181,6 @@ export default function BotSection({ channels, categories, cfg, onSave }: BotSec
                     </>
                 )}
 
-                <p className="pt-3.5 text-[12.5px] leading-[1.55] text-mute text-pretty" data-testid="bot-mandate">
-                    The bot answers these commands, carries out orders from the app and posts where you tell it to. It never carries audio, never reads messages, never acts as a person and never reaches a second server.
-                </p>
             </>
         );
     })();
@@ -207,7 +204,7 @@ function ReinviteLink({ href }: { href: string }) {
             className={`mt-2.5 ${BUTTON_TOUCH}`}
             trailing={<i className="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true" />}
         >
-            Re-invite the bot
+            Re-invite bot
         </ActionButton>
     );
 }
@@ -217,12 +214,12 @@ function Checklist({ bot }: { bot: DiscordBotRead }) {
     return (
         <div className={ROW} data-testid="bot-checklist">
             <div className={ROW_TEXT}>
-                <span className={ROW_TITLE}>In your server</span>
-                <p className={ROW_HINT}>What the bot’s roles allow. Re-inviting it adds what’s missing and keeps what it has.</p>
+                <span className={ROW_TITLE}>Bot permissions</span>
+                <p className={ROW_HINT}>Re-invite the bot to add missing permissions.</p>
                 {bot.inviteHref && <ReinviteLink href={bot.inviteHref} />}
             </div>
             {bot.checklist === null ? (
-                <p className="min-w-0 flex-1 basis-[240px] text-[13px] leading-[1.5] text-mute" data-testid="bot-checklist-unread">Couldn’t read what the bot can do. Check again in a moment.</p>
+                <p className="min-w-0 flex-1 basis-[240px] text-[13px] leading-[1.5] text-mute" data-testid="bot-checklist-unread">Couldn’t load the bot’s permissions.</p>
             ) : (
                 <ul className="flex min-w-0 flex-1 basis-[240px] flex-col gap-1.5">
                     {CHECKLIST_WORDS.map(({ key, word }) => {
@@ -262,7 +259,7 @@ function PickerRow({ testId, title, hint, label, none, options, value, onSave }:
         try {
             await onSave(next);
         } catch (e) {
-            setError(refusalText(e, 'It was not changed. Try again.'));
+            setError(refusalText(e, 'Not changed. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -297,7 +294,7 @@ function KeepOpChannels({ checked, onSaved }: { checked: boolean; onSaved: () =>
             await rpcAction('comms:bot_settings', { keepOpChannels: next });
             await onSaved();
         } catch (e) {
-            setError(refusalText(e, 'It was not changed. Try again.'));
+            setError(refusalText(e, 'Not changed. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -307,7 +304,7 @@ function KeepOpChannels({ checked, onSaved }: { checked: boolean; onSaved: () =>
             <Switch
                 layout="title"
                 label="Keep op channels"
-                hint="Don’t offer to remove an operation’s voice channel when it ends."
+                hint="Skips the prompt to remove an operation’s voice channel when it ends."
                 checked={checked}
                 disabled={saving}
                 onChange={(next) => { void flip(next); }}

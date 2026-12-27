@@ -71,7 +71,7 @@ export function rosterOf(op: HydratedOperation, meId: number | null, seats: Seat
             const mark = p.attendanceStatus && p.attendanceStatus !== 'Registered' ? p.attendanceStatus : null;
             return {
                 userId: p.userId,
-                name: p.user?.name ?? 'A member',
+                name: p.user?.name ?? 'Member',
                 avatarUrl: p.user?.avatarUrl,
                 organizationId: orgId,
                 seatWords: seatOfUser.get(p.userId) ?? null,
@@ -160,7 +160,7 @@ export function answersOf(op: HydratedOperation): { maybe: Array<{ userId: numbe
     if (!people || op.intentsUnavailable) return null;
     const named = (intent: 'maybe' | 'cant') => people
         .filter((p) => p.intent === intent)
-        .map((p) => ({ userId: p.userId, name: p.name ?? 'A member', avatarUrl: p.avatarUrl ?? undefined }))
+        .map((p) => ({ userId: p.userId, name: p.name ?? 'Member', avatarUrl: p.avatarUrl ?? undefined }))
         .sort((a, b) => a.name.localeCompare(b.name));
     return { maybe: named('maybe'), cant: named('cant') };
 }

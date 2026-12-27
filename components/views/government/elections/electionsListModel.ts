@@ -118,7 +118,7 @@ export function mayCallElection(
 export function outcomeLine(row: Pick<GovElectionRow, 'status' | 'countOutcome' | 'winners'>): string | null {
     const names = (row.winners ?? []).map((p) => (p && p.name ? p.name : 'a former member'));
     const named = names.length === 0 ? null : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    if (row.status === 'Counted') return named ? `${named} won the count. Waiting to be certified.` : 'Counted. Waiting to be certified.';
+    if (row.status === 'Counted') return named ? `${named} won. Pending certification.` : 'Pending certification';
     if (row.status === 'Concluded' && row.countOutcome === 'elected' && named) return `Elected: ${named}`;
     if (row.status === 'Void' && row.countOutcome === 'elected') return 'Voided';
     if (!row.countOutcome) return row.status === 'Concluded' && named ? `Elected: ${named}` : null;
@@ -128,11 +128,11 @@ export function outcomeLine(row: Pick<GovElectionRow, 'status' | 'countOutcome' 
 /** What a decided row says about its outcome, in words (a void's reason is the record's). */
 export const OUTCOME_WORDS: Readonly<Record<string, string>> = {
     elected: 'Elected',
-    runoff: 'Went to a runoff',
+    runoff: 'Runoff',
     no_quorum: 'Below quorum',
     no_votes: 'No valid votes',
     inconclusive: 'No clear winner',
-    tie: 'A tie',
+    tie: 'Tie',
 };
 
 /** Each elected office's empty seats (live seats only), by office id. */

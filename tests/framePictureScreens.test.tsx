@@ -156,7 +156,7 @@ describe('My reports: the picture opens on the member\'s own report', () => {
         fireEvent.click(within(rowOf('r-1')).getByRole('button', { name: 'Picture' }));
         expect(await within(rowOf('r-1')).findByText(FRAME_WORDS.gone)).toBeInTheDocument();
         expect(rowOf('r-1').querySelector('[data-report-picture], img')).toBeNull();
-        fireEvent.click(within(rowOf('r-1')).getByRole('button', { name: 'Hide the picture' }));
+        fireEvent.click(within(rowOf('r-1')).getByRole('button', { name: 'Hide picture' }));
         h.getStateSubset.mockRejectedValueOnce(new Error('down'));
         fireEvent.click(within(rowOf('r-1')).getByRole('button', { name: 'Picture' }));
         expect(await within(rowOf('r-1')).findByText(FRAME_WORDS.unavailable)).toBeInTheDocument();

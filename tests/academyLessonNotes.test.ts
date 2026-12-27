@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // =============================================================================
-// The player's My notes. The REAL writers against the row store (tests/fixtures/academyWorld.ts). A note is the member's
+// The player's Notes. The REAL writers against the row store (tests/fixtures/academyWorld.ts). A note is the member's
 // own (the dispatcher-forced userId), on a lesson of this org (the opaque cross-org denial otherwise), of a course they
 // hold an enrolment on that is not withdrawn (the ONE 404's words otherwise); 1 to 4,000 characters, never blank,
 // refused in words before anything is written; a second save replaces the first; it tells nobody.
@@ -35,7 +35,7 @@ beforeEach(() => {
     t.academy_lessons.push({ id: FOREIGN_LESSON, module_id: 9, title: 'Theirs', sort_order: 1 });
 });
 
-describe('My notes: the member\'s own, on a course they are on', () => {
+describe('Notes: the member\'s own, on a course they are on', () => {
     it('saves a note, and a second save replaces it: one row, theirs, in this org; nobody is told', async () => {
         await saveLessonNote(ORG, U.student, LESSON, '  Seal first, then stabilise.  ');
         expect(notes()).toHaveLength(1);

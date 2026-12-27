@@ -16,8 +16,8 @@ export const BOT_SOMETHING_WRONG = 'Something went wrong. Try the app.';
 export const BOT_TOO_FAST = 'Too many commands. Try again in a minute.';
 
 /** /nets or /dispatch whose read failed: never a zero, never an empty list. */
-export const BOT_NETS_UNREAD = "Couldn't read your nets. Try the app.";
-export const BOT_QUEUE_UNREAD = "Couldn't read the queue. Try the app.";
+export const BOT_NETS_UNREAD = "Couldn't load your nets. Try the app.";
+export const BOT_QUEUE_UNREAD = "Couldn't load the queue. Try the app.";
 
 /** A row whose client the app's caution rail asks a reason for. The bot takes no reason, so the claim happens in the app. */
 export const BOT_NEEDS_REASON = 'This one needs a reason. Open it in MyRSI.';

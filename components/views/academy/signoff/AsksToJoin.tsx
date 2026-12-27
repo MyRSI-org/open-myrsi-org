@@ -10,11 +10,11 @@ import type { AcademyEnrollmentRequest } from '../../../../types';
 import { AcademyCard, AcademySkeleton, AcademyUnavailable, PersonChip } from '../learning/learningParts';
 
 /**
- * Sign-off's "Every ask to join": members asking for a place on a run they cannot join themselves, read through
+ * Sign-off's "Join requests": members asking for a place on a run they cannot join themselves, read through
  * `academy:list_enrollment_requests` (the one v15 read a mounted screen still needs; the instruction reader sends an
  * instructor only their own runs' asks). Moved off the retired v15 Sign-off tab onto the shared tokens, its card header in
- * the accent. Give a place and Decline (with an optional reason the learner sees) send `academy:decide_enrollment_request`;
- * the server re-checks the run (assertCanRunSession). The decision stands in the row's place of its two acts from the press
+ * the accent. Approve and Decline (with an optional reason the learner sees) send `academy:decide_enrollment_request`; the
+ * server re-checks the run (assertCanRunSession). The decision stands in the row's place of its two acts from the press
  * (the row stays, so nothing moves up under the finger) until a read that began after the answer lands, or comes back with
  * the refusal's words. The count is the read's. A failed read says so with Try again, never "Nobody is waiting".
  */
@@ -27,9 +27,9 @@ function waitedFor(iso: string | null | undefined, now: number = Date.now()): { 
     if (!iso) return { text: '', stale: false };
     const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
     if (!Number.isFinite(days)) return { text: '', stale: false };
-    if (days < 1) return { text: 'asked today', stale: false };
-    if (days === 1) return { text: 'asked 1 day ago', stale: false };
-    return { text: `asked ${days} days ago`, stale: days > 7 };
+    if (days < 1) return { text: 'requested today', stale: false };
+    if (days === 1) return { text: 'requested 1 day ago', stale: false };
+    return { text: `requested ${days} days ago`, stale: days > 7 };
 }
 
 export default function AsksToJoin() {
@@ -73,7 +73,7 @@ export default function AsksToJoin() {
         });
         if (res.ok) {
             setReason(r.id, null);
-            addToast(approve ? 'Place given' : 'Ask declined', null, '', { variant: 'success' });
+            addToast(approve ? 'Request approved' : 'Request declined', null, '', { variant: 'success' });
             return;
         }
         // Refused: the row's own form (a decline's, with the reason that was written) comes back as it was.
@@ -82,13 +82,13 @@ export default function AsksToJoin() {
 
     const count = rows && !failed ? rows.length.toLocaleString('en-GB') : undefined;
     return (
-        <AcademyCard title="Every ask to join" icon="fa-door-open" aside={count} data-testid="signoff-asks">
+        <AcademyCard title="Join requests" icon="fa-door-open" aside={count} data-testid="signoff-asks">
             {!rows
-                ? <AcademySkeleton rows={2} label="Loading the asks to join" />
+                ? <AcademySkeleton rows={2} label="Loading join requests" />
                 : failed
-                    ? <AcademyUnavailable what="the asks to join" onRetry={() => void load()} data-testid="asks-unavailable" />
+                    ? <AcademyUnavailable what="join requests" onRetry={() => void load()} data-testid="asks-unavailable" />
                     : rows.length === 0
-                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute">Nobody is waiting for a place.</p>
+                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute">No join requests</p>
                         : (
                             <ul className="divide-y divide-line-2">
                                 {rows.map((r) => {
@@ -114,7 +114,7 @@ export default function AsksToJoin() {
                                                     ? (
                                                         <p className={cx('inline-flex items-center gap-1.5 text-[12.5px] max-md:min-h-11 md:justify-end', decided === 'given' ? 'text-ok' : 'text-mute')} data-testid="ask-decided">
                                                             <i className={cx('fa-solid text-[11px]', decided === 'given' ? 'fa-circle-check' : 'fa-circle-xmark')} aria-hidden="true" />
-                                                            {decided === 'given' ? 'Place given' : 'Declined'}
+                                                            {decided === 'given' ? 'Request approved' : 'Declined'}
                                                         </p>
                                                     )
                                                     : (
@@ -123,22 +123,22 @@ export default function AsksToJoin() {
                                                                 Decline
                                                             </ActionButton>
                                                             <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => void decide(r, true)}>
-                                                                Give a place
+                                                                Approve
                                                             </ActionButton>
                                                         </div>
                                                     )}
                                             </div>
                                             {reason !== undefined && !decided && (
                                                 <div className="flex flex-col gap-2 border-t border-line-2 pt-2.5">
-                                                    <Field label="Why (optional)" hint={`${r.student?.name || 'They'} will see it.`}>
+                                                    <Field label="Reason (optional)" hint={`${r.student?.name || 'They'} can see this.`}>
                                                         <TextArea value={reason} rows={2} onChange={(e) => setReason(r.id, e.target.value.slice(0, 500))}
-                                                            placeholder="This intake is full. I'll add you to the next one." />
+                                                            placeholder="This intake is full. You're on the list for the next one." />
                                                     </Field>
                                                     <div className="flex flex-wrap items-center justify-end gap-2">
                                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setReason(r.id, null)}>Cancel</ActionButton>
                                                         <ActionButton variant="danger" size="sm" className="max-md:min-h-11"
                                                             onClick={() => void decide(r, false, reason)}>
-                                                            Decline the ask
+                                                            Decline request
                                                         </ActionButton>
                                                     </div>
                                                 </div>

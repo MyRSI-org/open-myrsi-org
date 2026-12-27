@@ -132,28 +132,28 @@ describe('the hull record edited in place', () => {
     it('the star is a switch that paints at once and sends only isPrimary', async () => {
         const rpc = held();
         await show();
-        const star = screen.getByRole('switch', { name: 'Your primary hull' });
+        const star = screen.getByRole('switch', { name: 'Primary hull' });
         expect(star).toHaveAttribute('aria-checked', 'false');
         await act(async () => { fireEvent.click(star); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:update_hull', { userShipId: 1184, updates: { isPrimary: true } });
-        expect(screen.getByRole('switch', { name: 'Your primary hull' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('switch', { name: 'Primary hull' })).toHaveAttribute('aria-checked', 'true');
         await rpc.refuse(new Error('Only its owner may star it.'));
-        expect(screen.getByRole('switch', { name: 'Your primary hull' })).toHaveAttribute('aria-checked', 'false');
-        expect(within(header()).getByRole('alert')).toHaveTextContent('Your primary hull did not change. Only its owner may star it.');
+        expect(screen.getByRole('switch', { name: 'Primary hull' })).toHaveAttribute('aria-checked', 'false');
+        expect(within(header()).getByRole('alert')).toHaveTextContent('Primary hull not changed. Only its owner may star it.');
         expect(h.toast).not.toHaveBeenCalled();
     });
 
     it('the berth is a pick in the header: it moves at once, the record is read once after, and a refusal puts it back with the server\'s words', async () => {
         const rpc = held();
         await show();
-        const pick = () => screen.getByRole('combobox', { name: 'Berthed' }) as HTMLSelectElement;
+        const pick = () => screen.getByRole('combobox', { name: 'Berth' }) as HTMLSelectElement;
         expect(pick().value).toBe('none');
         await act(async () => { fireEvent.change(pick(), { target: { value: '7' } }); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:move_berth', { userShipId: 1184, berthId: 7 });
         expect(pick().value).toBe('7');
         await rpc.refuse(new Error('Hangar A is closed.'));
         expect(pick().value).toBe('none');
-        expect(within(header()).getByRole('alert')).toHaveTextContent('It did not move. Hangar A is closed.');
+        expect(within(header()).getByRole('alert')).toHaveTextContent('Berth not changed. Hangar A is closed.');
         expect(h.toast).not.toHaveBeenCalled();
 
         // The next move lands: one read of the record after it, no toast, the warning said under the facts.
@@ -179,10 +179,10 @@ describe('the hull record edited in place', () => {
         expect(h.rpc).not.toHaveBeenCalled();
         // A date input typed by keyboard reports each year digit as a whole date: none of them is sent while it is typed.
         for (const v of ['0002-05-15', '0020-05-15', '0202-05-15', '2027-05-15']) {
-            await act(async () => { fireEvent.change(screen.getByLabelText('Cover runs to'), { target: { value: v } }); });
+            await act(async () => { fireEvent.change(screen.getByLabelText('Cover until'), { target: { value: v } }); });
         }
         expect(h.rpc).not.toHaveBeenCalled();
-        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover runs to')); });
+        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover until')); });
         await settle();
         expect(h.rpc.mock.calls.filter(([a]) => a === 'fleet:set_cover')).toEqual([['fleet:set_cover', { userShipId: 1184, lti: false, coverUntil: '2027-05-15' }]]);
     });
@@ -190,12 +190,12 @@ describe('the hull record edited in place', () => {
     it('a cover date the server would refuse is never sent and is said under the box; Enter saves a real one', async () => {
         await show();
         await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Cover' }), { target: { value: 'date' } }); });
-        const box = () => screen.getByLabelText('Cover runs to');
+        const box = () => screen.getByLabelText('Cover until');
         await act(async () => { fireEvent.change(box(), { target: { value: '2955-10-14' } }); });
         await act(async () => { fireEvent.blur(box()); });
         await settle();
         expect(h.rpc).not.toHaveBeenCalled();
-        expect(screen.getByTestId('hull-cover-range')).toHaveTextContent('Pick a date from 2000 to 2199.');
+        expect(screen.getByTestId('hull-cover-range')).toHaveTextContent('Enter a date from 2000 to 2199.');
         expect(box()).toHaveAttribute('aria-invalid', 'true');
         await act(async () => { fireEvent.change(box(), { target: { value: '2027-05-15' } }); });
         expect(screen.queryByTestId('hull-cover-range')).toBeNull();
@@ -208,19 +208,19 @@ describe('the hull record edited in place', () => {
         const rpc = held();
         await show();
         await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Cover' }), { target: { value: 'date' } }); });
-        await act(async () => { fireEvent.change(screen.getByLabelText('Cover runs to'), { target: { value: '2027-05-15' } }); });
-        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover runs to')); });
+        await act(async () => { fireEvent.change(screen.getByLabelText('Cover until'), { target: { value: '2027-05-15' } }); });
+        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover until')); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_cover', { userShipId: 1184, lti: false, coverUntil: '2027-05-15' });
         await rpc.refuse(new Error('It is retired.'));
-        expect(within(header()).getByRole('alert')).toHaveTextContent('The cover did not change. It is retired.');
-        expect(screen.getByLabelText('Cover runs to')).toHaveValue('2027-05-15');
+        expect(within(header()).getByRole('alert')).toHaveTextContent('Cover not changed. It is retired.');
+        expect(screen.getByLabelText('Cover until')).toHaveValue('2027-05-15');
         expect(screen.getByRole('combobox', { name: 'Cover' })).toHaveValue('date');
     });
 
     it('a whole cover date typed and not yet left is sent when the record unmounts; a half typed one is not', async () => {
         const first = await show();
         await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Cover' }), { target: { value: 'date' } }); });
-        await act(async () => { fireEvent.change(screen.getByLabelText('Cover runs to'), { target: { value: '2028-01-31' } }); });
+        await act(async () => { fireEvent.change(screen.getByLabelText('Cover until'), { target: { value: '2028-01-31' } }); });
         expect(h.rpc).not.toHaveBeenCalled();
         await act(async () => { first.unmount(); });
         await settle();
@@ -228,15 +228,15 @@ describe('the hull record edited in place', () => {
         h.rpc.mockClear();
         const second = await show();
         await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Cover' }), { target: { value: 'date' } }); });
-        await act(async () => { fireEvent.change(screen.getByLabelText('Cover runs to'), { target: { value: '0202-01-31' } }); });
+        await act(async () => { fireEvent.change(screen.getByLabelText('Cover until'), { target: { value: '0202-01-31' } }); });
         await act(async () => { second.unmount(); });
         await settle();
         expect(h.rpc).not.toHaveBeenCalled();
     });
 
-    it('a move from the Berthed pick reads the berths again, so each option counts what the berth now holds', async () => {
+    it('a move from the Berth pick reads the berths again, so each option counts what the berth now holds', async () => {
         await show();
-        const pick = () => screen.getByRole('combobox', { name: 'Berthed' }) as HTMLSelectElement;
+        const pick = () => screen.getByRole('combobox', { name: 'Berth' }) as HTMLSelectElement;
         expect([...pick().options].map((o) => o.textContent)).toContain('Hangar A · 3 of 8');
         h.subsets.fleet_hull = record({ berthId: 7 }, { berth: { status: 'ok', berth: { id: 7, name: 'Hangar A', site: null } } });
         h.subsets.fleet_berths = { ...berths, berths: { status: 'ok', rows: [{ ...berths.berths.rows[0], occupants: 4 }] } };
@@ -246,7 +246,7 @@ describe('the hull record edited in place', () => {
         expect([...pick().options].map((o) => o.textContent)).toContain('Hangar A · 4 of 8');
         // A star (no berth changes) reads no berths.
         const reads = h.reads.filter((q) => q.startsWith('fleet_berths')).length;
-        await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Your primary hull' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'Primary hull' })); });
         await settle();
         expect(h.reads.filter((q) => q.startsWith('fleet_berths')).length).toBe(reads);
     });
@@ -260,10 +260,10 @@ describe('the hull record edited in place', () => {
     const moves = () => h.rpc.mock.calls.filter(([a]) => a === 'fleet:move_berth').map(([, p]) => (p as { berthId: number | null }).berthId);
     const covers = () => h.rpc.mock.calls.filter(([a]) => a === 'fleet:set_cover').map(([, p]) => p);
 
-    it('a keyboard walk through the Berthed pick holds each step and moves once, on Enter or on leaving; Escape puts it back', async () => {
+    it('a keyboard walk through the Berth pick holds each step and moves once, on Enter or on leaving; Escape puts it back', async () => {
         h.subsets.fleet_berths = { ...berths, berths: { status: 'ok', rows: [berths.berths.rows[0], { ...berths.berths.rows[0], id: 8, name: 'Hangar B', sortOrder: 1, occupants: 1 }] } };
         await show();
-        const pick = () => screen.getByRole('combobox', { name: 'Berthed' }) as HTMLSelectElement;
+        const pick = () => screen.getByRole('combobox', { name: 'Berth' }) as HTMLSelectElement;
         await stepTo(pick(), 'ArrowDown', '7');
         await stepTo(pick(), 'ArrowDown', '8');
         await settle();
@@ -319,19 +319,19 @@ describe('the hull record edited in place', () => {
         expect(pick().value).toBe('lti');
         // The box left empty.
         await act(async () => { fireEvent.change(pick(), { target: { value: 'date' } }); });
-        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover runs to')); });
+        await act(async () => { fireEvent.blur(screen.getByLabelText('Cover until')); });
         await settle();
         expect(pick().value).toBe('lti');
-        expect(screen.queryByLabelText('Cover runs to')).toBeNull();
+        expect(screen.queryByLabelText('Cover until')).toBeNull();
         // The pick left before the box was used.
         await act(async () => { fireEvent.change(pick(), { target: { value: 'date' } }); });
         await act(async () => { fireEvent.blur(pick(), { relatedTarget: document.body }); });
         await settle();
         expect(pick().value).toBe('lti');
-        expect(screen.queryByLabelText('Cover runs to')).toBeNull();
+        expect(screen.queryByLabelText('Cover until')).toBeNull();
         // Moving from the pick into the box keeps it open.
         await act(async () => { fireEvent.change(pick(), { target: { value: 'date' } }); });
-        await act(async () => { fireEvent.blur(pick(), { relatedTarget: screen.getByLabelText('Cover runs to') }); });
+        await act(async () => { fireEvent.blur(pick(), { relatedTarget: screen.getByLabelText('Cover until') }); });
         expect(pick().value).toBe('date');
         expect(h.rpc).not.toHaveBeenCalled();
     });
@@ -339,7 +339,7 @@ describe('the hull record edited in place', () => {
     it('a cover date cleared and left: the box shows the date the record still holds, and nothing is sent', async () => {
         h.subsets.fleet_hull = record({ coverUntil: '2027-05-15' });
         await show();
-        const box = () => screen.getByLabelText('Cover runs to') as HTMLInputElement;
+        const box = () => screen.getByLabelText('Cover until') as HTMLInputElement;
         expect(box().value).toBe('2027-05-15');
         await act(async () => { fireEvent.change(box(), { target: { value: '' } }); });
         expect(box().value).toBe('');
@@ -354,40 +354,40 @@ describe('the hull record edited in place', () => {
         let refuse: (e: Error) => void = () => undefined;
         h.rpc.mockImplementation(() => new Promise((_res, rej) => { refuse = rej; }));
         await show();
-        const rail = () => within(screen.getByRole('complementary', { name: 'What you can do' }));
-        await act(async () => { fireEvent.click(rail().getByRole('button', { name: /Reserve it for yourself/ })); });
+        const rail = () => within(screen.getByRole('complementary', { name: 'Actions' }));
+        await act(async () => { fireEvent.click(rail().getByRole('button', { name: /Reserve/ })); });
         await act(async () => { fireEvent.click(screen.getByTestId('reserve-save')); });
         await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })); });
         await settle();
         expect(screen.queryByRole('dialog')).toBeNull();
         await act(async () => { refuse(new Error('Those dates overlap a booking.')); });
         await settle();
-        expect(h.toast).toHaveBeenCalledWith('That did not go through', null, '', { variant: 'error', description: 'Those dates overlap a booking.' });
-        await act(async () => { fireEvent.click(rail().getByRole('button', { name: /Reserve it for yourself/ })); });
+        expect(h.toast).toHaveBeenCalledWith('Action failed', null, '', { variant: 'error', description: 'Those dates overlap a booking.' });
+        await act(async () => { fireEvent.click(rail().getByRole('button', { name: /Reserve/ })); });
         await settle();
         expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
     });
 
-    it('Change claim level closes as it paints the header, before the server answers; a refusal takes it back in the header', async () => {
+    it('Visibility closes as it paints the header, before the server answers; a refusal takes it back in the header', async () => {
         const rpc = held();
         await show();
-        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'What you can do' })).getByRole('button', { name: /Change claim level/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'Actions' })).getByRole('button', { name: /Visibility/ })); });
         await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('radio', { name: /^Pledge/ })); });
         await act(async () => { fireEvent.click(screen.getByTestId('claim-save')); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_claim_level', { userShipId: 1184, level: 'pledged' });
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByRole('button', { name: /^Claim level Pledge\./ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Visibility: Pledged\./ })).toBeInTheDocument();
         await rpc.refuse(new Error('A repair is open on it.'));
-        expect(screen.getByRole('button', { name: /^Claim level Visible\./ })).toBeInTheDocument();
-        expect(within(header()).getByRole('alert')).toHaveTextContent('The claim level did not change. A repair is open on it.');
+        expect(screen.getByRole('button', { name: /^Visibility: Visible\./ })).toBeInTheDocument();
+        expect(within(header()).getByRole('alert')).toHaveTextContent('Visibility not changed. A repair is open on it.');
         expect(h.toast).not.toHaveBeenCalled();
     });
 
     it('a dialog that waits (Reserve) says a refusal inside itself, never in a toast, and stays open', async () => {
         h.rpc.mockRejectedValue(new Error('Those dates overlap a booking.'));
         await show();
-        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'What you can do' })).getByRole('button', { name: /Reserve it for yourself/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'Actions' })).getByRole('button', { name: /Reserve/ })); });
         await act(async () => { fireEvent.click(screen.getByTestId('reserve-save')); });
         await settle();
         expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Those dates overlap a booking.');
@@ -413,11 +413,11 @@ describe('the hull record edited in place', () => {
         h.subsets.fleet_hull = record({ mine: false, claimLevel: 'pledged', loadoutNotes: undefined }, { can: { ...OWNER, setClaim: false, edit: false, retire: false, book: false } });
         await show();
         expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-        expect(screen.queryByRole('switch', { name: 'Your primary hull' })).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Primary hull' })).toBeNull();
         expect(screen.queryByRole('combobox', { name: 'Cover' })).toBeNull();
         expect(screen.getByTestId('hull-title')).toHaveTextContent('ALBATROSS');
         // Staff may move the berth (reportOrMove): the pick is theirs too.
-        expect(screen.getByRole('combobox', { name: 'Berthed' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Berth' })).toBeInTheDocument();
     });
 });
 
@@ -444,9 +444,9 @@ describe('the hangar paints its rows', () => {
         expect(h.rpc).toHaveBeenCalledWith('fleet:set_condition', { userShipId: 9001, condition: 'needs_work' });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(within(row()).getByRole('button', { name: /^Condition: Needs work\./ })).toBeInTheDocument();
-        await rpc.refuse(new Error('It is out on loan.'));
+        await rpc.refuse(new Error('Currently on loan'));
         expect(within(row()).getByRole('button', { name: /^Condition: Flyable\./ })).toBeInTheDocument();
-        expect(within(row()).getByTestId('row-refusal')).toHaveTextContent('The condition did not change. It is out on loan.');
+        expect(within(row()).getByTestId('row-refusal')).toHaveTextContent('Condition not changed. Currently on loan');
         expect(h.toast).not.toHaveBeenCalled();
     });
 });

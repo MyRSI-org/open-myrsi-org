@@ -164,7 +164,7 @@ describe('The open statement reviews in Needs a person', () => {
         cleanup();
         h.subset.mockImplementation(checksWith({ state: 'unavailable' }));
         await view();
-        expect(await screen.findAllByText("Couldn't read the statements to review.")).not.toHaveLength(0);
+        expect(await screen.findAllByText("Couldn't load statements to review")).not.toHaveLength(0);
         expect(tile()).toBeNull();
     });
 
@@ -201,8 +201,8 @@ describe('the shell: every control on its own permission, hidden never greyed', 
         expect(within(rail).getAllByRole('button').map((b) => b.textContent)).toEqual([
             expect.stringContaining('Deposits to confirm'), expect.stringContaining('Withdrawals to pay'), expect.stringContaining('Payouts to send'),
         ]);
-        // A restricted operation keeps its amount and count, never its name.
-        expect(rail).toHaveTextContent('A restricted operation');
+        // Restricted operation keeps its amount and count, never its name.
+        expect(rail).toHaveTextContent('Restricted operation');
         expect(rail).not.toHaveTextContent('Operations to settle');
     });
     it('the desk tab\'s badge is the desk\'s own focal count (a ready operation counts for finance:manage)', async () => {
@@ -241,12 +241,12 @@ describe('the shell: every control on its own permission, hidden never greyed', 
         h.perms = ['finance:view', 'finance:withdraw_request'];
         await view();
         expect(screen.queryByTestId('record-deposit-open')).toBeNull();
-        expect(screen.getByTestId('request-withdrawal-open')).toHaveTextContent('Request a withdrawal');
+        expect(screen.getByTestId('request-withdrawal-open')).toHaveTextContent('Request withdrawal');
     });
     it('without finance:view the view says so in words, prints no permission and reads nothing', async () => {
         h.perms = ['finance:deposit'];
         render(<FinancesView />);
-        expect(screen.getByText("You can't open the treasury.")).toBeInTheDocument();
+        expect(screen.getByText("You don't have access to the treasury.")).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent('finance:');
         expect(pageLinks()).toBeNull();
         expect(h.subset).not.toHaveBeenCalled();
@@ -267,31 +267,31 @@ describe('the shell: every control on its own permission, hidden never greyed', 
         h.finances = { ...h.finances, treasuryAccounts: [] };
         positionBody = position({ held: ok({ total: 0, accounts: [] }) });
         await view();
-        expect(screen.getByText('A treasurer sets it up.')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Open the treasury/ })).toBeNull();
+        expect(screen.getByText('A treasurer can set it up.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Open treasury/ })).toBeNull();
         // A setup screen, not a module page: the module's header with no sections, one h1 (the header's).
         expect(pageLinks()).toBeNull();
         expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Finances']);
         cleanup();
         h.perms = ['finance:view', 'finance:manage'];
         await view();
-        expect(screen.getByRole('button', { name: /Open the treasury/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Open treasury/ })).toBeInTheDocument();
     });
     it('a bundle that failed is never "not set up": no first run, the treasury says it could not load', async () => {
         // DataContext swallows the bundle's failure: the accounts stay empty while the treasury holds accounts.
         h.perms = ['finance:view', 'finance:manage'];
         h.finances = { ...h.finances, treasuryAccounts: [] };
         await view();
-        expect(await screen.findByText("Couldn't read the treasury.")).toBeInTheDocument();
-        expect(screen.queryByText('A treasurer sets it up.')).toBeNull();
-        expect(screen.queryByRole('button', { name: /Open the treasury/ })).toBeNull();
+        expect(await screen.findByText("Couldn't load treasury")).toBeInTheDocument();
+        expect(screen.queryByText('A treasurer can set it up.')).toBeNull();
+        expect(screen.queryByRole('button', { name: /Open treasury/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull();
         cleanup();
         // The position failed too: still unavailable, never first run.
         positionBody = new Error('down');
         await view();
-        expect(await screen.findByText("Couldn't read the treasury.")).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Open the treasury/ })).toBeNull();
+        expect(await screen.findByText("Couldn't load treasury")).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Open treasury/ })).toBeNull();
     });
     it('the bar\'s actions reach the touch target on a phone, level with More', async () => {
         h.perms = ['finance:view', 'finance:deposit', 'finance:withdraw_request'];
@@ -325,18 +325,18 @@ describe('the Treasury', () => {
     it('a failed read says so and draws no figure, never a zero', async () => {
         positionBody = new Error('down');
         await view();
-        expect(await screen.findByText("Couldn't read the position.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load balances")).toBeInTheDocument();
         expect(screen.queryByTestId('available-figure')).toBeNull();
-        expect(screen.getByText("Couldn't read the thirty-day net.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load 30-day net")).toBeInTheDocument();
     });
     it('an unavailable block is unavailable, never a zero; HELD keeps the focal place; the rest still draws', async () => {
         positionBody = position({ available: { state: 'unavailable' }, depositsWaiting: { state: 'unavailable' } });
         h.perms = ['finance:view', 'finance:approve'];
         await view();
-        expect(await screen.findByText("Couldn't read what is available.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load available balance")).toBeInTheDocument();
         expect(screen.getByTestId('held-figure')).toHaveTextContent('9,240,000');
         expect(screen.queryByTestId('available-figure')).toBeNull();
-        expect(screen.getAllByText("Couldn't read everything waiting on the desk.").length).toBeGreaterThan(0);
+        expect(screen.getAllByText("Couldn't load pending entries").length).toBeGreaterThan(0);
         expect(document.querySelector('[data-where-it-went]')).toHaveTextContent('Repairs');
     });
     it('nothing committed is plain text, never a way into an empty page', async () => {
@@ -351,16 +351,16 @@ describe('the Treasury', () => {
         positionBody = position({ comb: ok({ weeks: [] }) });
         await view();
         await waitFor(() => expect(document.querySelector('[data-thirty-day-net]')).not.toBeNull());
-        expect(screen.queryByText("Couldn't read the weekly comb.")).toBeNull();
+        expect(screen.queryByText("Couldn't load weekly chart")).toBeNull();
         cleanup();
         positionBody = position({ comb: { state: 'unavailable' } });
         await view();
-        expect(await screen.findByText("Couldn't read the weekly comb.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load weekly chart")).toBeInTheDocument();
     });
     it('recent entries: a bundle with no overview says it could not load, never "nothing recorded"', async () => {
         h.finances = { ...h.finances, financesOverview: null };
         await view();
-        expect(await screen.findByText("Couldn't read the recent entries.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load recent entries")).toBeInTheDocument();
         expect(screen.queryByText(/Nothing recorded yet/)).toBeNull();
     });
     it('a category part is a button: the keyboard opens the ledger filtered to it', async () => {
@@ -403,7 +403,7 @@ describe('Committed (1i)', () => {
         h.nav = { page: 'committed', entry: null };
         await view();
         const page = await waitFor(() => { const el = document.querySelector('[data-finance-page="committed"]') as HTMLElement; expect(el).toHaveTextContent('2 withdrawal requests'); return el; });
-        expect(page).toHaveTextContent('A restricted operation · 11 payouts owed');
+        expect(page).toHaveTextContent('Restricted operation · 11 payouts owed');
         expect(within(page).getByText('Requested')).toBeInTheDocument();
         expect(within(page).getByText('Owed')).toBeInTheDocument();
         expect(within(page).queryByRole('button', { name: /The desk/ })).toBeNull();
@@ -417,7 +417,7 @@ describe('Committed (1i)', () => {
         positionBody = position({ committed: ok({ total: 0, lines: [] }), available: ok(9_240_000) });
         h.nav = { page: 'committed', entry: null };
         await view();
-        expect(await screen.findByText('Nothing is promised out.')).toBeInTheDocument();
+        expect(await screen.findByText('No commitments')).toBeInTheDocument();
         expect(screen.queryByText(/is available\.$/)).toBeNull();
     });
     it('THE SUM leads the page with AVAILABLE as its figure; no explainer card, no reserve sentence', async () => {
@@ -427,7 +427,7 @@ describe('Committed (1i)', () => {
         expect(await screen.findByTestId('committed-available')).toHaveTextContent('7,659,500');
         const page = document.querySelector('[data-finance-page="committed"]') as HTMLElement;
         const sections = page.querySelectorAll('section');
-        expect(sections[0]).toHaveAttribute('aria-label', 'The sum');
+        expect(sections[0]).toHaveAttribute('aria-label', 'Total');
         expect(page).not.toHaveTextContent('Somebody is expecting this money');
         expect(page).not.toHaveTextContent('counts as available');
     });
@@ -448,7 +448,7 @@ describe('the Ledger (1e)', () => {
     it('a failed read says so; an exact zero says nothing matches', async () => {
         ledgerPage = new Error('down');
         await view();
-        expect(await screen.findByText("Couldn't read the ledger.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load ledger")).toBeInTheDocument();
         cleanup();
         ledgerPage = { entries: [], total: 0, next: null, partners: [], order: 'created' };
         h.perms = ['finance:view', 'finance:deposit'];
@@ -456,9 +456,9 @@ describe('the Ledger (1e)', () => {
         // An empty org: the next step and who takes it, the alt named; no filter bar over nothing.
         const empty = await screen.findByTestId('ledger-empty');
         // A depositor who cannot confirm is not told it comes to them to confirm.
-        expect(empty).toHaveTextContent('Nothing recorded yet. Deposits go to LYRAR_BANK.');
+        expect(empty).toHaveTextContent('No entries. Deposits go to LYRAR_BANK.Record deposit');
         expect(empty).not.toHaveTextContent('for you to confirm');
-        expect(within(empty).getByRole('button', { name: /Record a deposit/ })).toBeInTheDocument();
+        expect(within(empty).getByRole('button', { name: /Record deposit/ })).toBeInTheDocument();
         expect(document.querySelector('[data-filter-count]')).toBeNull();
         expect(screen.queryByRole('button', { name: /^Type / })).toBeNull();
     });
@@ -475,7 +475,7 @@ describe('the Ledger (1e)', () => {
         });
         await act(async () => { fireEvent.click(olderButton()); });
         await waitFor(() => expect(firstReads()).toBe(before + 1));
-        expect(screen.queryByText("Couldn't read older entries.")).toBeNull();
+        expect(screen.queryByText("Couldn't load older entries")).toBeNull();
         // Any other failure says so, with Try again.
         h.subset.mockImplementation(async (q: string) => {
             if (q.includes('&before=')) throw Object.assign(new Error('down'), { status: 500 });
@@ -484,7 +484,7 @@ describe('the Ledger (1e)', () => {
             return null;
         });
         await act(async () => { fireEvent.click(olderButton()); });
-        expect(await screen.findByText("Couldn't read older entries.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load older entries")).toBeInTheDocument();
     });
     it('an entry named by the address is read once, however often the shell renders', async () => {
         const id = 'aaaaaaaa-aaaa-4aaa-8aaa-00000000abcd';
@@ -543,7 +543,7 @@ describe('the Ledger (1e)', () => {
         ledgerPage = { entries: [w], total: 1, next: null, partners: [], order: 'created' };
         h.nav = { page: 'ledger', entry: w.id };
         await view();
-        expect(await screen.findByTestId('ledger-title')).toHaveTextContent('A restricted operation');
+        expect(await screen.findByTestId('ledger-title')).toHaveTextContent('Restricted operation');
         expect(screen.queryByRole('button', { name: /^Reverse/ })).toBeNull();
     });
     it('opened, a row reads as two lines of facts, not a grid of labels', async () => {
@@ -587,9 +587,9 @@ describe('the Ledger (1e)', () => {
         h.nav = { page: 'treasury', entry: null };
         h.finances = { ...h.finances, treasuryLedger: rows };
         await view();
-        const recent = await waitFor(() => { const el = document.querySelector('[data-recent-entries]') as HTMLElement; expect(el).toHaveTextContent('A restricted operation'); return el; });
-        expect(recent).toHaveTextContent('An operation that has since been deleted');
-        expect(recent).toHaveTextContent('An earlier operation');
+        const recent = await waitFor(() => { const el = document.querySelector('[data-recent-entries]') as HTMLElement; expect(el).toHaveTextContent('Restricted operation'); return el; });
+        expect(recent).toHaveTextContent('Deleted operation');
+        expect(recent).toHaveTextContent('Earlier operation');
         expect(recent).toHaveTextContent('Halo Sweep');
         expect(document.body).not.toHaveTextContent('Rhee');
         cleanup();
@@ -598,11 +598,11 @@ describe('the Ledger (1e)', () => {
         ledgerPage = { entries: rows, total: 4, next: null, partners: [], order: 'created' };
         await view();
         await waitFor(() => expect(screen.getAllByTestId('ledger-title').map((t) => t.textContent)).toEqual([
-            'A restricted operation', 'An operation that has since been deleted', 'An earlier operation', 'Halo Sweep',
+            'Restricted operation', 'Deleted operation', 'Earlier operation', 'Halo Sweep',
         ]));
         expect(document.body).not.toHaveTextContent('Rhee');
     });
-    it('Export this view carries the view\'s filters', async () => {
+    it('Export view carries the view\'s filters', async () => {
         h.rpc.mockImplementation(async () => ({ csv: 'a', filename: 'l.csv' }));
         URL.createObjectURL = vi.fn(() => 'blob:x');
         URL.revokeObjectURL = vi.fn();
@@ -611,7 +611,7 @@ describe('the Ledger (1e)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Category Any' }));
         fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Unsorted' }));
         await waitFor(() => expect(h.subset).toHaveBeenCalledWith('finance_ledger&category=unsorted&limit=25'));
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Export this view/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Export view/ })); });
         expect(h.rpc).toHaveBeenCalledWith('finance:export_csv', expect.objectContaining({ category: 'unsorted', limit: 5000 }));
     });
 });
@@ -629,7 +629,7 @@ describe('the claim (1c)', () => {
         const ref = depositReference('lyrar', 3, 1, 840_000, 2);
         expect(await screen.findByTestId('deposit-reference')).toHaveTextContent(ref);
         expect(within(document.querySelector('dialog[open]') as HTMLElement).getByText('LYRAR_BANK')).toBeInTheDocument();
-        expect(screen.getByText('5 people can confirm this.')).toBeInTheDocument();
+        expect(screen.getByText('5 members can confirm this.')).toBeInTheDocument();
         fireEvent.click(screen.getByText('Op earnings'));
         expect(screen.getByTestId('op-earnings-note')).toBeInTheDocument();
         await act(async () => { fireEvent.submit(document.querySelector('dialog form') as HTMLFormElement); });
@@ -646,7 +646,7 @@ describe('the claim (1c)', () => {
         expect(document.querySelector('dialog[open]')).not.toBeNull();
         // It takes the banner's place, sits with the reference, and offers the way out.
         expect(screen.queryByText(/already made/)).toBeNull();
-        expect(refusal.closest('section')).toHaveTextContent('Send it to this account');
+        expect(refusal.closest('section')).toHaveTextContent('Send to this account');
         fireEvent.click(within(refusal).getByTestId('deposit-use-own'));
         expect(screen.getByTestId('deposit-own-reference')).toBeInTheDocument();
         expect(screen.queryByTestId('deposit-refusal')).toBeNull();
@@ -675,7 +675,7 @@ describe('the claim (1c)', () => {
         expect(pick).toHaveTextContent('Teodor Vance');
         expect(pick).not.toHaveTextContent('A Client');
         expect(pick).not.toHaveTextContent('Mara Left');
-        expect(pick).not.toHaveTextContent('This list may not include every member.');
+        expect(pick).not.toHaveTextContent('List may be incomplete.');
         fireEvent.change(within(pick).getByRole('searchbox'), { target: { value: 'ghostl' } });
         fireEvent.click(within(pick).getByRole('radio'));
         fireEvent.change(amount, { target: { value: '840000' } });
@@ -689,11 +689,11 @@ describe('the claim (1c)', () => {
         await screen.findByTestId('available-figure');
         fireEvent.click(screen.getByTestId('request-withdrawal-open'));
         fireEvent.change(await screen.findByTestId('withdrawal-amount'), { target: { value: '95000' } });
-        fireEvent.change(screen.getByRole('textbox', { name: /What it is for/ }), { target: { value: 'Medical kit restock' } });
+        fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: 'Medical kit restock' } });
         const behalf = screen.getByTestId('withdrawal-behalf');
         fireEvent.click(within(behalf).getByRole('radio', { name: 'Someone else' }));
         const pick = within(behalf).getByTestId('withdrawal-member');
-        expect(pick).toHaveTextContent('This list may not include every member.');
+        expect(pick).toHaveTextContent('List may be incomplete.');
         fireEvent.change(within(pick).getByRole('searchbox'), { target: { value: 'vance' } });
         fireEvent.click(within(pick).getByRole('radio'));
         await act(async () => { fireEvent.submit(document.querySelector('dialog[open] form') as HTMLFormElement); });
@@ -705,7 +705,7 @@ describe('the claim (1c)', () => {
         await screen.findByTestId('available-figure');
         fireEvent.click(screen.getByTestId('request-withdrawal-open'));
         fireEvent.change(await screen.findByTestId('withdrawal-amount'), { target: { value: '95000' } });
-        fireEvent.change(screen.getByRole('textbox', { name: /What it is for/ }), { target: { value: 'Medical kit restock' } });
+        fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: 'Medical kit restock' } });
         const behalf = screen.getByTestId('withdrawal-behalf');
         fireEvent.click(within(behalf).getByRole('radio', { name: 'Someone else' }));
         fireEvent.click(within(within(behalf).getByTestId('withdrawal-member')).getByRole('radio'));
@@ -722,14 +722,14 @@ describe('the claim (1c)', () => {
         await screen.findByTestId('available-figure');
         fireEvent.click(screen.getByTestId('request-withdrawal-open'));
         fireEvent.change(await screen.findByTestId('withdrawal-amount'), { target: { value: '95000' } });
-        fireEvent.change(screen.getByRole('textbox', { name: /What it is for/ }), { target: { value: 'Medical kit restock' } });
+        fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), { target: { value: 'Medical kit restock' } });
         const behalf = screen.getByTestId('withdrawal-behalf');
         fireEvent.click(within(behalf).getByRole('radio', { name: 'Someone else' }));
         expect(within(behalf).queryByTestId('withdrawal-behalf-problem')).toBeNull();
         await act(async () => { fireEvent.submit(document.querySelector('dialog[open] form') as HTMLFormElement); });
         expect(h.rpc.mock.calls.find(([a]) => a === 'finance:submit_withdrawal')).toBeUndefined();
         expect(h.toast).not.toHaveBeenCalled();
-        expect(within(behalf).getByTestId('withdrawal-behalf-problem')).toHaveTextContent('Pick who it is for.');
+        expect(within(behalf).getByTestId('withdrawal-behalf-problem')).toHaveTextContent('Select a member.');
         fireEvent.click(within(within(behalf).getByTestId('withdrawal-member')).getByRole('radio'));
         expect(within(behalf).queryByTestId('withdrawal-behalf-problem')).toBeNull();
         await act(async () => { fireEvent.submit(document.querySelector('dialog[open] form') as HTMLFormElement); });
@@ -744,7 +744,7 @@ describe('the claim (1c)', () => {
         fireEvent.click(within(behalf).getByRole('radio', { name: 'Someone else' }));
         await act(async () => { fireEvent.submit(document.querySelector('dialog form') as HTMLFormElement); });
         expect(h.rpc.mock.calls.find(([a]) => a === 'finance:submit_deposit')).toBeUndefined();
-        expect(within(behalf).getByTestId('deposit-behalf-problem')).toHaveTextContent('Pick who it is for.');
+        expect(within(behalf).getByTestId('deposit-behalf-problem')).toHaveTextContent('Select a member.');
         fireEvent.click(within(behalf).getByRole('radio', { name: /^Me/ }));
         expect(within(behalf).queryByTestId('deposit-behalf-problem')).toBeNull();
         await act(async () => { fireEvent.submit(document.querySelector('dialog form') as HTMLFormElement); });
@@ -853,7 +853,7 @@ describe('Finances on the module header, the ledger on the one filter bar and pa
         h.nav = { page: 'ledger', entry: null };
         await view();
         await ledgerCount();
-        const bar = screen.getByRole('search', { name: 'Filter the ledger' });
+        const bar = screen.getByRole('search', { name: 'Filter ledger' });
         for (const name of ['Account Any', 'Type Any', 'Status Any', 'Month Any', 'Category Any', 'Who Anyone']) {
             expect(within(bar).getByRole('button', { name })).toHaveAttribute('aria-haspopup', 'menu');
         }
@@ -935,7 +935,7 @@ describe('Finances on the module header, the ledger on the one filter bar and pa
         h.nav = { page: 'ledger', entry: null };
         ledgerPage = Object.assign(new Error('conflict'), { status: 409 });
         render(<FinancesView />);
-        expect(await screen.findByText("Couldn't read the ledger.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load ledger")).toBeInTheDocument();
         const n = ledgerReads().length;
         await new Promise((r) => setTimeout(r, 30));
         expect(ledgerReads()).toHaveLength(n);
@@ -988,7 +988,7 @@ describe('polish 5b: the Ledger at 1e density', () => {
     it('keeps the search, the six filters, the order, the count and the Pager exactly', async () => {
         await view();
         const count = await ledgerCount();
-        const bar = screen.getByRole('search', { name: 'Filter the ledger' });
+        const bar = screen.getByRole('search', { name: 'Filter ledger' });
         expect(within(bar).getByLabelText('Search reference, memo or member')).toBeInTheDocument();
         for (const name of ['Account Any', 'Type Any', 'Status Any', 'Month Any', 'Category Any', 'Who Anyone']) {
             expect(within(bar).getByRole('button', { name })).toHaveAttribute('aria-haspopup', 'menu');
@@ -997,7 +997,7 @@ describe('polish 5b: the Ledger at 1e density', () => {
         const pager = screen.getByRole('navigation', { name: 'Ledger pages' });
         expect(pager.querySelector('p')?.textContent).toBe('Page 1 · 1,482 entries');
         expect(within(pager).getByRole('button', { name: /Older/ })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Export this view/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Export view/ })).toBeInTheDocument();
     });
 });
 

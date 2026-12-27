@@ -130,12 +130,12 @@ describe('the record and the hub read it as Withdrawn', () => {
         lastChasedAt: null, chaseCount: 0, isOverdue: false, createdAt: '', updatedAt: '', ...x,
     } as QmIssuance);
     it('closed by the member with the fixed words: Withdrawn, no quoted reason; a quartermaster\'s decline stays Declined with its words', () => {
-        expect(historyLine(declined({}))).toMatchObject({ what: 'Asked for 1× Medkit', word: 'Withdrawn', note: null });
+        expect(historyLine(declined({}))).toMatchObject({ what: 'Requested 1× Medkit', word: 'Withdrawn', note: null });
         expect(outcomeWord(declined({ closedByUserId: ID.qm }))).toBe('Declined');
         expect(historyLine(declined({ closedByUserId: ID.qm, declineReason: 'Heavy team only.' }))).toMatchObject({ word: 'Declined', note: 'Heavy team only.' });
         // A member's own decline words that are not the fixed ones stay a decline (a quartermaster declining their own ask).
         expect(outcomeWord(declined({ declineReason: 'Not needed after all.' }))).toBe('Declined');
-        // Whoever asked for them, taking it back.
+        // The requester for them, taking it back.
         expect(outcomeWord(declined({ requestedByUserId: ID.qm, closedByUserId: ID.qm }))).toBe('Withdrawn');
     });
 });

@@ -201,7 +201,7 @@ describe('more matches than the picker shows are said, never read as every match
         render(<Harness />);
         fireEvent.change(screen.getByTestId('pick-handle'), { target: { value: 'ace' } });
         await waitFor(() => expect(offered()).toHaveLength(5), { timeout: timeBudget(3000) });
-        expect(screen.getByTestId('pick-more')).toHaveTextContent('Not every match is shown. Type more to narrow them.');
+        expect(screen.getByTestId('pick-more')).toHaveTextContent('More matches exist. Refine your search.');
         expect(screen.getByTestId('pick-more')).not.toHaveTextContent(/newest/i);
     });
 

@@ -175,7 +175,7 @@ describe('the write is guarded as well as the check', () => {
         delete (h as any).election;
         (h as any).election = original;
         expect(err).toBeInstanceOf(Error);
-        expect(String(err.message)).toBe('This election has moved on. Reload to see where it is.');
+        expect(String(err.message)).toBe('This election has changed. Reload and try again.');
     });
 
     it('refuses an election that is not in the caller org', async () => {

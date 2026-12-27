@@ -93,7 +93,7 @@ const CommendationModal: React.FC<CommendationModalProps> = ({ isOpen, onClose, 
             onClose();
         } catch (err) {
             console.error("Failed to save commendation:", err);
-            setRefusal(refusalWords(err, 'Could not save the commendation. Try again.'));
+            setRefusal(refusalWords(err, 'Commendation not saved. Try again.'));
             setIsLoading(false);
         }
     }, [name, description, icon, imageUrl, iconMode, worth, valueText, ribbon, isEditing, commendation, addCommendation, updateCommendation, onClose]);
@@ -162,7 +162,7 @@ const CommendationModal: React.FC<CommendationModalProps> = ({ isOpen, onClose, 
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         rows={3}
-                        placeholder="e.g. Awarded for exceptional bravery in the face of overwhelming odds."
+                        placeholder="e.g. Awarded for exceptional bravery."
                         className="resize-none"
                         disabled={isLoading}
                     />

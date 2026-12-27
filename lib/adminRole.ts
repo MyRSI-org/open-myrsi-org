@@ -13,7 +13,7 @@ export async function isAdmin(userId: number): Promise<boolean> {
 
 export async function mustBeAdmin(userId: number, auditEvent: string): Promise<void> {
     if (!(await isAdmin(userId))) {
-        throw refusedDenial('Only someone with the Admin role can do this.', { auditEvent, clientCode: 'ADMIN_ROLE_ONLY', fields: { organizationId: THE_ORG_ID, userId } });
+        throw refusedDenial('Admin role required.', { auditEvent, clientCode: 'ADMIN_ROLE_ONLY', fields: { organizationId: THE_ORG_ID, userId } });
     }
 }
 

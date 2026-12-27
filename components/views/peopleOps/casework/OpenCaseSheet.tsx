@@ -42,9 +42,9 @@ type Kind = 'conduct' | 'vetting' | 'transfer';
 type TierChoice = 'default' | 'restricted' | 'sealed';
 
 const KIND_WORDS: Readonly<Record<Kind, { label: string; consequence: string; submit: string; refused: string }>> = Object.freeze({
-    conduct: { label: 'Conduct', consequence: 'A conduct case about a member. You own it.', submit: 'Open the case', refused: "The case wasn't opened. Try again." },
-    vetting: { label: 'Vetting', consequence: "A vetting case about a member's clearance. You own it.", submit: 'Open the case', refused: "The case wasn't opened. Try again." },
-    transfer: { label: 'Transfer', consequence: "Each unit's lead answers, then People Ops posts or declines it. They can see it on their record.", submit: 'Propose the transfer', refused: 'The transfer was not proposed. Try again.' },
+    conduct: { label: 'Conduct', consequence: 'Assigned to you.', submit: 'Open case', refused: "Case not opened. Try again." },
+    vetting: { label: 'Vetting', consequence: "Assigned to you.", submit: 'Open case', refused: "Case not opened. Try again." },
+    transfer: { label: 'Transfer', consequence: "Needs both unit leads, then People Ops. Visible to the member on their record.", submit: 'Propose transfer', refused: 'Transfer not proposed. Try again.' },
 });
 
 /** The level a member holds, where the roster carries it (null: not shown to this viewer). */
@@ -138,7 +138,7 @@ export default function OpenCaseSheet({ open, onClose, members, onOpened, initia
         <Modal
             open={open}
             onClose={close}
-            title="Open a case"
+            title="Open case"
             consequence={words.consequence}
             size="standard"
             dirty={dirty && !busy}
@@ -176,7 +176,7 @@ export default function OpenCaseSheet({ open, onClose, members, onOpened, initia
                     <>
                         {open && (
                             <MemberPick
-                                label="Complainant" hint="Leave it as nobody when the org raises it itself." name="open-case-complainant" testId="people-open-case-complainant"
+                                label="Complainant" hint="Leave empty if the org raised it." name="open-case-complainant" testId="people-open-case-complainant"
                                 members={sorted} mayBeCut={roster.mayBeCut} unread={roster.unread} exclude={subjectId === null ? [] : [subjectId]}
                                 value={complainant === '' ? null : Number(complainant)} onPick={(id) => setComplainant(String(id))}
                                 nobody={{ label: 'Nobody', onPick: () => setComplainant('') }}
@@ -184,21 +184,21 @@ export default function OpenCaseSheet({ open, onClose, members, onOpened, initia
                         )}
                         {complainant !== '' && (
                             <Switch
-                                label="Withhold their name from the subject"
+                                label="Hide name from the subject"
                                 checked={withhold}
                                 onChange={setWithhold}
-                                consequence={withhold ? 'The subject never sees who complained.' : 'The subject sees who complained when they are asked to respond.'}
+                                consequence={withhold ? 'The complainant is not shown to the subject.' : 'The subject sees the complainant when a response is requested.'}
                             />
                         )}
                         <div className="flex flex-col gap-1.5">
                             <span className="block font-mono font-medium text-[10.5px] tracking-[0.14em] uppercase text-faint" id="open-case-tier">Tier</span>
                             <Segmented
                                 label="Tier"
-                                options={[{ value: 'default', label: "Org's default" }, { value: 'restricted', label: 'Restricted' }, { value: 'sealed', label: 'Sealed' }]}
+                                options={[{ value: 'default', label: "Org default" }, { value: 'restricted', label: 'Restricted' }, { value: 'sealed', label: 'Sealed' }]}
                                 value={tier}
                                 onChange={(v) => setTier(v as TierChoice)}
                             />
-                            <p className="text-[12px] text-mute">A tier only rises once the case is open.</p>
+                            <p className="text-[12px] text-mute">A tier can&apos;t be lowered after opening.</p>
                         </div>
                         <Field label="First statement" required aside={`${statement.length.toLocaleString('en-GB')} / ${OPEN_CASE_STATEMENT_MAX.toLocaleString('en-GB')}`}>
                             <TextArea rows={5} value={statement} maxLength={OPEN_CASE_STATEMENT_MAX} onChange={(e) => setStatement(e.target.value)} data-capture="classified" data-testid="people-open-case-statement" />
@@ -209,11 +209,11 @@ export default function OpenCaseSheet({ open, onClose, members, onOpened, initia
                     <>
                         <Field label="Level under consideration" required>
                             <Select value={target} onChange={(e) => setTarget(e.target.value)} data-capture="classified" data-testid="people-open-case-level">
-                                <option value="">{levelChoices.length > 0 ? 'Choose a level' : 'No level above theirs'}</option>
+                                <option value="">{levelChoices.length > 0 ? 'Select level' : 'No level above theirs'}</option>
                                 {levelChoices.map((c) => <option key={c.id} value={String(c.id)}>{c.label}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Why" required hint="The case's first entry. Internal: they don't see it." aside={`${why.length.toLocaleString('en-GB')} / ${OUTCOME_REASON_MAX.toLocaleString('en-GB')}`}>
+                        <Field label="Why" required hint="First log entry. Not visible to the subject." aside={`${why.length.toLocaleString('en-GB')} / ${OUTCOME_REASON_MAX.toLocaleString('en-GB')}`}>
                             <TextArea rows={3} value={why} maxLength={OUTCOME_REASON_MAX} onChange={(e) => setWhy(e.target.value)} data-capture="classified" data-testid="people-open-case-why" />
                         </Field>
                     </>
@@ -222,11 +222,11 @@ export default function OpenCaseSheet({ open, onClose, members, onOpened, initia
                     <>
                         <Field label="To" required>
                             <Select value={target} onChange={(e) => setTarget(e.target.value)} data-testid="people-open-case-unit">
-                                <option value="">Choose a unit</option>
+                                <option value="">Select unit</option>
                                 {unitChoices.map((u) => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Why" required hint="Both units' leads read it." aside={`${why.length.toLocaleString('en-GB')} / ${TRANSFER_REASON_MAX.toLocaleString('en-GB')}`}>
+                        <Field label="Why" required hint="Visible to both unit leads." aside={`${why.length.toLocaleString('en-GB')} / ${TRANSFER_REASON_MAX.toLocaleString('en-GB')}`}>
                             <TextArea rows={3} value={why} maxLength={TRANSFER_REASON_MAX} onChange={(e) => setWhy(e.target.value)} data-capture="classified" data-testid="people-open-case-why" />
                         </Field>
                     </>

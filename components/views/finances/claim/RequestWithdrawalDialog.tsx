@@ -51,8 +51,8 @@ export default function RequestWithdrawalDialog({ available, balances = null, on
     const target = targets ? (targets.find((t) => t.id === accountId) ?? targets[0] ?? null) : null;
     const selfId = currentUser?.id ?? null;
     const trimmed = reason.trim();
-    const amountProblem = !amount || amount <= 0 ? 'Enter the amount, in whole aUEC.' : null;
-    const reasonProblem = !trimmed ? 'Say what it is for.' : trimmed.length > LEDGER_NOTE_MAX ? `Keep it to ${LEDGER_NOTE_MAX} characters.` : null;
+    const amountProblem = !amount || amount <= 0 ? 'Enter an amount in whole aUEC.' : null;
+    const reasonProblem = !trimmed ? 'Reason required.' : trimmed.length > LEDGER_NOTE_MAX ? `${LEDGER_NOTE_MAX} characters max.` : null;
     const whoProblem = behalfProblem(behalf);
     const leaves = available !== null && amount ? available - amount : null;
     const balance = target && balances ? balances.get(target.id) ?? null : null;
@@ -72,10 +72,10 @@ export default function RequestWithdrawalDialog({ available, balances = null, on
                 category: category ?? undefined,
                 counterpartyUserId: behalfIdOf(behalf),
             });
-            addToast('Requested', null, '', { variant: 'success', description: 'An officer pays it in game and marks it paid.' });
+            addToast('Requested', null, '', { variant: 'success', description: 'An officer pays it in game, then marks it paid.' });
             onDone();
         } catch (err) {
-            setError(err instanceof Error ? err.message.replace(/\s*\(ref: [^)]*\)$/, '') : 'The request was not sent.');
+            setError(err instanceof Error ? err.message.replace(/\s*\(ref: [^)]*\)$/, '') : 'Request not sent.');
         } finally {
             setBusy(false);
         }
@@ -86,28 +86,28 @@ export default function RequestWithdrawalDialog({ available, balances = null, on
             open
             onClose={onClose}
             size="standard"
-            title="Request a withdrawal"
+            title="Request withdrawal"
             dirty={amountText.length > 0 || reason.length > 0 || accountId !== null || category !== null || behalf.other}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
             data-testid="request-withdrawal"
             footer={(
                 <div className="flex w-full flex-wrap items-center gap-3">
-                    {confirmers !== null && confirmers > 0 && <p className="mr-auto text-[12px] text-mute">{confirmers === 1 ? 'One person can pay this.' : `${confirmers} people can pay this.`}</p>}
+                    {confirmers !== null && confirmers > 0 && <p className="mr-auto text-[12px] text-mute">{confirmers === 1 ? '1 member can pay this.' : `${confirmers} members can pay this.`}</p>}
                     <ActionButton variant="ghost" size="sm" onClick={onClose} className="ml-auto">Cancel</ActionButton>
-                    {targets && targets.length > 0 && <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Request it</ActionButton>}
+                    {targets && targets.length > 0 && <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Request withdrawal</ActionButton>}
                 </div>
             )}
         >
-            {my.read.status === 'loading' && <BlockSkeleton rows={4} label="Loading the accounts" />}
-            {my.read.status === 'error' && <Unavailable what="the accounts" onRetry={my.retry} />}
+            {my.read.status === 'loading' && <BlockSkeleton rows={4} label="Loading accounts" />}
+            {my.read.status === 'error' && <Unavailable what="accounts" onRetry={my.retry} />}
             {data && (!targets ? (
-                data.depositTargets === null ? <p className="text-[13px] text-ink-2">You can't request withdrawals.</p> : <Unavailable what="the accounts" onRetry={my.retry} />
+                data.depositTargets === null ? <p className="text-[13px] text-ink-2">You can't request withdrawals.</p> : <Unavailable what="accounts" onRetry={my.retry} />
             ) : targets.length === 0 || !target ? (
-                <p className="text-[13px] text-ink-2">There is no open account to request from.</p>
+                <p className="text-[13px] text-ink-2">No open account to request from.</p>
             ) : (
                 <div className="flex flex-col gap-5">
-                    {error && <Banner tone="risk" variant="boxed" title="Not requested" role="alert">{error}</Banner>}
+                    {error && <Banner tone="risk" variant="boxed" title="Request not sent" role="alert">{error}</Banner>}
                     <div>
                         <p aria-hidden="true" className="mb-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">Amount</p>
                         <label className={cx('flex items-baseline gap-3 rounded-[10px] border bg-well px-4 py-3 transition-[border-color] duration-150 focus-within:border-accent-line', tried && amountProblem ? 'border-risk/45' : 'border-line')}>
@@ -143,7 +143,7 @@ export default function RequestWithdrawalDialog({ available, balances = null, on
                             </p>
                         )}
                     </div>
-                    <Field label="What it is for" required error={tried && reasonProblem ? reasonProblem : undefined} hint={`${trimmed.length} / ${LEDGER_NOTE_MAX}`}>
+                    <Field label="Reason" required error={tried && reasonProblem ? reasonProblem : undefined} hint={`${trimmed.length} / ${LEDGER_NOTE_MAX}`}>
                         <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Medical kit restock" />
                     </Field>
                     <ChoiceCard

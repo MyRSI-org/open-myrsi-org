@@ -29,9 +29,9 @@ const ok = <T,>(b: FinanceBlock<T>): T | null => (b.state === 'ok' ? b.data : nu
 function reachWords(from: Preset, to: Preset, count: number): string {
     const n = count.toLocaleString('en-GB');
     const verb = (one: string, many: string) => `${n} ${count === 1 ? one : many}`;
-    if (to === 'open_books') return `${verb('member gains', 'members gain')} the ledger.`;
-    if (from === 'open_books') return to === 'summary_only' ? `${verb('member loses', 'members lose')} the ledger and ${count === 1 ? 'keeps' : 'keep'} the totals.` : `${verb('member loses', 'members lose')} the ledger.`;
-    return to === 'summary_only' ? `${verb('member gains', 'members gain')} the totals.` : `${verb('member loses', 'members lose')} the totals.`;
+    if (to === 'open_books') return `${verb('member gains', 'members gain')} ledger access.`;
+    if (from === 'open_books') return to === 'summary_only' ? `${verb('member loses', 'members lose')} ledger access and ${count === 1 ? 'keeps' : 'keep'} totals.` : `${verb('member loses', 'members lose')} ledger access.`;
+    return to === 'summary_only' ? `${verb('member gains', 'members gain')} access to totals.` : `${verb('member loses', 'members lose')} access to totals.`;
 }
 
 const HOLDER_ROWS: ReadonlyArray<{ key: keyof FinanceBooks['holders']; words: string }> = [
@@ -63,10 +63,10 @@ export default function WhoSeesTheMoney({ books, onSaved }: { books: FinanceRead
     const readPreset = member?.preset ?? null;
 
     const panel = (body: React.ReactNode) => (
-        <RulePanel id="who-sees" icon="fa-eye" title="Who sees the money" enter={1}>{body}</RulePanel>
+        <RulePanel id="who-sees" icon="fa-eye" title="Ledger visibility" enter={1}>{body}</RulePanel>
     );
-    if (read.status === 'loading') return panel(<BlockSkeleton rows={4} label="Loading who sees the money" />);
-    if (read.status === 'error' || !data) return panel(<Unavailable what="who sees the money" onRetry={books.retry} />);
+    if (read.status === 'loading') return panel(<BlockSkeleton rows={4} label="Loading ledger visibility" />);
+    if (read.status === 'error' || !data) return panel(<Unavailable what="ledger visibility" onRetry={books.retry} />);
 
     const others = ok(data.otherReadingSets);
     const current: Preset | null = switched && switched.over === readPreset ? switched.to : readPreset;
@@ -133,7 +133,7 @@ export default function WhoSeesTheMoney({ books, onSaved }: { books: FinanceRead
             // Part-way, the Member set already lost the ledger and the summary did not switch on: Officers only, said so,
             // and the card reads the truth again.
             if (setWritten) {
-                setSaveError({ words: "Members no longer read the ledger, but the summary didn't switch on. Load it again and switch once more.", stale: true });
+                setSaveError({ words: "Members no longer have ledger access, but the summary wasn't enabled. Reload and switch again.", stale: true });
                 onSaved();
             } else {
                 setSaveError(saveRefusal(err));
@@ -151,11 +151,11 @@ export default function WhoSeesTheMoney({ books, onSaved }: { books: FinanceRead
             <div className="grid grid-cols-1 gap-5 @4xl/fin:grid-cols-[minmax(0,1fr)_300px] @4xl/fin:gap-7">
                 <div className="min-w-0">
                     {!member ? (
-                        <Unavailable what="the preset" onRetry={books.retry} />
+                        <Unavailable what="visibility" onRetry={books.retry} />
                     ) : data.mayChange ? (
                         <ChoiceCard<Preset>
                             name="books-preset"
-                            legend="Who sees the money?"
+                            legend="Ledger visibility"
                             hideLegend
                             columns={1}
                             value={current}
@@ -219,18 +219,18 @@ export default function WhoSeesTheMoney({ books, onSaved }: { books: FinanceRead
                                 <ActionButton variant="primary" className="max-md:min-h-11" loading={saving} onClick={() => { void save(); }} data-testid="books-save">Switch</ActionButton>
                             )}
                             {stale && (
-                                <ActionButton variant="primary" className="max-md:min-h-11" onClick={() => { setSaveError(null); void ask(change.to); }} data-testid="books-reread">Load it again</ActionButton>
+                                <ActionButton variant="primary" className="max-md:min-h-11" onClick={() => { setSaveError(null); void ask(change.to); }} data-testid="books-reread">Reload</ActionButton>
                             )}
                         </div>
                     )}
                     data-testid="books-confirm"
                 >
-                    {change.stage === 'reading' && <BlockSkeleton rows={3} label="Working out who it reaches" />}
-                    {change.stage === 'failed' && <Banner tone="risk" variant="boxed" title="Couldn't work it out" role="alert">{change.message}</Banner>}
+                    {change.stage === 'reading' && <BlockSkeleton rows={3} label="Loading affected members" />}
+                    {change.stage === 'failed' && <Banner tone="risk" variant="boxed" title="Couldn't load affected members" role="alert">{change.message}</Banner>}
                     {change.stage === 'ready' && (
                         <div className="flex flex-col gap-3.5">
                             {refusal ? (
-                                <Banner tone="warn" variant="boxed" title={refusal.stale ? 'It changed' : 'Not possible here'} role="alert" data-testid="books-refusal">{refusal.words}</Banner>
+                                <Banner tone="warn" variant="boxed" title={refusal.stale ? 'Settings changed' : 'Not available'} role="alert" data-testid="books-refusal">{refusal.words}</Banner>
                             ) : (
                                 <>
                                     <p className="text-[14px] font-semibold text-ink" data-testid="books-reach">{reachWords(change.from, change.to, change.count)}</p>

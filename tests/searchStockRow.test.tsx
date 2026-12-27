@@ -13,7 +13,7 @@ import { searchDepotEntry, type SearchHit } from '../lib/search/kinds';
 
 const hit = (over: Partial<SearchHit> = {}): SearchHit => ({
     id: 'kit-81', kind: 'stock', title: 'Medigel, 214 units across 3 depots', sub: 'Area18 180 · Everus 28 · Port Tressler 6, below its floor', at: null,
-    link: '?view=quartermaster&item=81', rung: 2, why: 'Starts the name', mine: false, status: 'quartermaster', marks: ['below'],
+    link: '?view=quartermaster&item=81', rung: 2, why: 'Name starts with', mine: false, status: 'quartermaster', marks: ['below'],
     places: [searchDepotEntry({ place: 'Area18', figure: '180', below: false }), searchDepotEntry({ place: 'Everus', figure: '28', below: false }), searchDepotEntry({ place: 'Port Tressler', figure: '6', below: true })],
     ...over,
 });

@@ -23,12 +23,13 @@ export function stripActive(html: string): string {
 
 /** The print page: a whole HTML document holding only the constitution. */
 export function constitutionPrintHtml(governmentName: string, bodyHtml: string): string {
-    const name = escapeHtml(governmentName.trim() || 'The government');
+    // An org that never named its government: the document is headed by what it is.
+    const name = escapeHtml(governmentName.trim());
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${name} · Constitution</title>
+<title>${name ? `${name} · ` : ''}Constitution</title>
 <style>
   :root { color-scheme: light; }
   @page { margin: 22mm 20mm; }
@@ -49,7 +50,7 @@ export function constitutionPrintHtml(governmentName: string, bodyHtml: string):
 </style>
 </head>
 <body>
-<header><p>Constitution</p><h1>${name}</h1></header>
+<header>${name ? `<p>Constitution</p><h1>${name}</h1>` : '<h1>Constitution</h1>'}</header>
 <main>${stripActive(bodyHtml)}</main>
 </body>
 </html>`;

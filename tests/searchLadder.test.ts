@@ -57,7 +57,7 @@ describe('ordering: rung first, age only inside a rung, the nudge inside its run
         expect(isRecentlyMine(true, new Date(now - (LADDER_MINE_DAYS + 1) * 86_400_000).toISOString(), now)).toBe(false);
         expect(isRecentlyMine(false, new Date(now).toISOString(), now)).toBe(false);
         expect(isRecentlyMine(true, 'not a date', now)).toBe(false);
-        expect(ladderWhy(2, false)).toBe('Starts the name');
+        expect(ladderWhy(2, false)).toBe('Name starts with');
         expect(ladderWhy(1, true)).toBe('Exact match; yours, changed in the last 30 days');
     });
 });

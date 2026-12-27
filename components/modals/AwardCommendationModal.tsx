@@ -111,7 +111,7 @@ const AwardCommendationModal: React.FC<AwardCommendationModalProps> = ({ isOpen,
             return;
         }
         if (awarded < ids.length) {
-            addToast(`Awarded to ${awarded} of ${ids.length}`, null, '', { variant: 'warning', description: 'The rest are not in the org.' });
+            addToast(`Awarded to ${awarded} of ${ids.length}`, null, '', { variant: 'warning', description: 'The others are not in the org.' });
         }
         onClose();
     };
@@ -142,7 +142,7 @@ const AwardCommendationModal: React.FC<AwardCommendationModalProps> = ({ isOpen,
             <div className="flex flex-col gap-4">
                 <CitationField value={reason} onChange={setReason} disabled={isLoading} />
                 <div className="flex flex-col gap-2">
-                    <p className="text-[12.5px] text-mute">Select members to award this commendation to.</p>
+                    <p className="text-[12.5px] text-mute">Select members.</p>
                     {/* Never the presser: the server refuses a commendation to yourself, and with it the whole call. */}
                     <ul className="flex flex-col overflow-hidden rounded-lg border border-line" aria-label="Members">
                         {members.filter((member) => member.id !== currentUser?.id).map(member => {

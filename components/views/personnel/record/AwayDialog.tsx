@@ -34,7 +34,7 @@ const AWAY_WATCH_COUNT_DELAY_MS = 300;
 
 /** The line before Save. */
 const awayWatchWords = (n: number): string =>
-    n === 1 ? 'Your watch in that time will be opened.' : `Your ${n.toLocaleString('en-GB')} watches in that time will be opened.`;
+    n === 1 ? 'Your watch in this period will be opened.' : `Your ${n.toLocaleString('en-GB')} watches in this period will be opened.`;
 
 export default function AwayDialog({ current, onClose, onChanged }: AwayDialogProps) {
     const { rpcAction } = useDataCore();
@@ -118,8 +118,8 @@ export default function AwayDialog({ current, onClose, onChanged }: AwayDialogPr
     const status = current === null
         ? null
         : running
-            ? `You are away until ${awayDayWords(current.endsOn, now)}.`
-            : `You are away from ${awayDayWords(current.startsOn, now)} until ${awayDayWords(current.endsOn, now)}.`;
+            ? `Away until ${awayDayWords(current.endsOn, now)}.`
+            : `Away from ${awayDayWords(current.startsOn, now)} until ${awayDayWords(current.endsOn, now)}.`;
 
     return (
         <Modal
@@ -128,7 +128,7 @@ export default function AwayDialog({ current, onClose, onChanged }: AwayDialogPr
             title={current ? 'Away' : 'Set away'}
             dirty={startsOn !== (current?.startsOn ?? today) || endsOn !== (current?.endsOn ?? '')}
             confirmDiscard={discardQuestion}
-            consequence="Members see your last day on your chip, your record and the roster. Never a reason."
+            consequence="Members can see your return date."
             size="confirm"
             busy={busy !== null}
             refusal={refusal}
@@ -162,7 +162,7 @@ export default function AwayDialog({ current, onClose, onChanged }: AwayDialogPr
                     </Field>
                 </div>
                 {watchCount === null && (
-                    <p className="text-[12.5px] text-warn" role="status" data-testid="away-watches">Couldn’t check your watches</p>
+                    <p className="text-[12.5px] text-warn" role="status" data-testid="away-watches">Couldn’t check watches</p>
                 )}
                 {typeof watchCount === 'number' && watchCount > 0 && (
                     <p className="text-[12.5px] text-ink-2" role="status" data-testid="away-watches">{awayWatchWords(watchCount)}</p>

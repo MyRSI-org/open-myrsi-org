@@ -16,7 +16,7 @@ import { useIntelTime } from './useIntelTime';
 /** A notice naming the viewer: every decision on a report sends one, and it reaches a filer whose stream carries no `intel_update`. */
 const MY_NOTICES = 'app:realtime:notification-update';
 /** A review state as the filer reads it: a waiting one says who it waits for. */
-const stateWord = (s: IntelReviewState): string => (s === 'unverified' ? 'Waiting for an officer' : REVIEW_WORD[s]);
+const stateWord = (s: IntelReviewState): string => (s === 'unverified' ? 'Pending review' : REVIEW_WORD[s]);
 
 /**
  * The filer's page's reports (`intel_my_reports`, intel:create): what the reader filed themselves, newest first, each with the handle they filed it under, when, what came of it and, on a rejected
@@ -53,11 +53,11 @@ export default function FilerReports({ moved }: { moved: number }) {
     }, []);
     const first = pages.status === 'loading' && pages.rows.length === 0;
     return (
-        <section className="mt-4 w-full max-w-[44rem]" aria-label="Your reports" data-testid="filer-reports">
-            <div ref={headRef} tabIndex={-1}><SectionHead as="h3" title="Your reports" /></div>
-            {first && <IntelSkeleton rows={3} label="Loading your reports" className="mt-2" />}
+        <section className="mt-4 w-full max-w-[44rem]" aria-label="My reports" data-testid="filer-reports">
+            <div ref={headRef} tabIndex={-1}><SectionHead as="h3" title="My reports" /></div>
+            {first && <IntelSkeleton rows={3} label="Loading reports" className="mt-2" />}
             {pages.status === 'ready' && pages.rows.length === 0 && (
-                <EmptyNote density="line" className="mt-2" words="Nothing filed yet. What you file shows here, with what came of it." data-testid="filer-reports-empty" />
+                <EmptyNote density="line" className="mt-2" words="No reports filed" data-testid="filer-reports-empty" />
             )}
             {pages.rows.length > 0 && (
                 <Panel padding="none" className="mt-2">
@@ -76,7 +76,7 @@ export default function FilerReports({ moved }: { moved: number }) {
                     busy={pages.status === 'loading'}
                     noun="reports"
                     nounOne="report"
-                    order="newest first"
+                    order="Newest first"
                     words="time"
                     onPage={(p) => (p > pages.page ? pages.older() : pages.newer())}
                     size={size}
@@ -98,7 +98,7 @@ function ReportItem({ r, when }: { r: IntelMyReport; when: (iso: string) => stri
                 <MonoLabel size="xs" tone={REVIEW_TONE[r.state]} weight="semibold" data-my-report-state={r.state}>{stateWord(r.state)}</MonoLabel>
             </p>
             <p className="mt-1 text-[13px] font-semibold leading-snug text-ink break-words">{r.handle}</p>
-            {r.state === 'rejected' && r.reason && <p className="mt-1 text-[12.5px] leading-snug text-ink-2 break-words" data-testid="filer-report-reason">{`Why it was rejected: ${r.reason}`}</p>}
+            {r.state === 'rejected' && r.reason && <p className="mt-1 text-[12.5px] leading-snug text-ink-2 break-words" data-testid="filer-report-reason">{`Rejected: ${r.reason}`}</p>}
         </li>
     );
 }

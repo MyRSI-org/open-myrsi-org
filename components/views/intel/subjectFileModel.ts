@@ -18,19 +18,19 @@ const rank = (w: IntelWord): number => WORD_ORDER.indexOf(w);
 
 /** Why the word moved, in words (the change log's cause; one the screen does not know reads as a recompute). */
 const CAUSE_WORD: Readonly<Record<string, string>> = Object.freeze({
-    accept: 'On an acceptance',
-    decay: 'Stepped down with time',
+    accept: 'Report accepted',
+    decay: 'Decayed',
     override: 'Set by an officer',
-    clear: 'An officer cleared the override',
-    advisory: 'On an advisory',
-    record: 'On a record',
-    feed: 'On a partner report',
-    commercial: 'On a request decision',
-    purge: 'After a record was removed',
-    tier: "On a source's tier",
-    recompute: 'On a recompute',
+    clear: 'Override cleared by an officer',
+    advisory: 'Advisory',
+    record: 'Record',
+    feed: 'Partner report',
+    commercial: 'Request decision',
+    purge: 'Record removed',
+    tier: 'Source tier change',
+    recompute: 'Recalculated',
 });
-export const causeWords = (cause: string): string => CAUSE_WORD[cause] ?? 'On a recompute';
+export const causeWords = (cause: string): string => CAUSE_WORD[cause] ?? 'Recalculated';
 
 export type MoveWay = 'up' | 'down' | 'set';
 /** Up toward Hostile, down away from it, or set (the first word the subject was given). */
@@ -62,9 +62,9 @@ export function lastMoveLine(changes: readonly WordChange[], word: IntelWord, wh
  * withheld; an officer's override said as set; and no assessment on file said as such. Never a number that was not sent.
  */
 export function heroDetail(a: IntelAssessment): string {
-    if (a.state !== 'checked') return 'No assessment on file yet';
+    if (a.state !== 'checked') return 'No assessment';
     if (a.override) return 'Set by an officer';
-    if (a.score === null) return 'Computed · the score is above your clearance';
+    if (a.score === null) return 'Computed · score above your clearance';
     const t = THRESHOLD[a.word];
     return t !== undefined ? `Computed · score ${a.score}, the threshold is ${t}` : `Computed · score ${a.score}`;
 }
@@ -188,6 +188,6 @@ export function stepChartWords(c: StepChart, when: (iso: string) => string): str
     const day = (t: number) => when(new Date(t).toISOString());
     const parts = c.moves.map((m) => `${m.from ? `${WORD_LABEL[m.from]} to ${WORD_LABEL[m.to]}` : `assessed at ${WORD_LABEL[m.to]}`} on ${day(m.at)}`);
     const ahead = c.segments.filter((s) => s.ahead && s.from > c.now).map((s) => `${WORD_LABEL[s.word]} from ${day(s.from)}`);
-    const past = parts.length > 0 ? `Over the last 30 days: ${parts.join(', ')}.` : 'No move in the last 30 days.';
+    const past = parts.length > 0 ? `Over the last 30 days: ${parts.join(', ')}.` : 'No change in the last 30 days.';
     return ahead.length > 0 ? `${past} Ahead: ${ahead.join(', ')}.` : past;
 }

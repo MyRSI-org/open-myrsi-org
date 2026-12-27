@@ -102,6 +102,8 @@ vi.mock('../components/views/government/constitution/printConstitution', async (
 const { NavigationProvider, useNavigation } = await import('../contexts/NavigationContext');
 const { SubsetWatchContext } = await import('../contexts/useWatchSubset');
 const { countingWatch } = await import('./helpers/countingWatch');
+const { governmentSaves, orderSet } = await import('../components/views/admin/console/structure/government/governmentSaves');
+const { readOrder } = await import('../lib/readRetry');
 const AdminPanelView = (await import('../components/views/admin/AdminPanelView')).default;
 await import('../components/views/admin/console/registry/structure');
 const { constitutionPrintHtml } = await import('../components/views/government/constitution/printConstitution');
@@ -202,6 +204,8 @@ const ADMIN = ['gov:view', 'gov:participate', 'gov:manage', 'gov:admin', 'admin:
 const refusal = (message: string, code: string, status = 409) => Object.assign(new Error(`${message} (ref: r-1)`), { code, status });
 const rpcCalls = (action: string) => h.rpc.mock.calls.filter(([a]) => a === action).map(([, p]) => p as Record<string, unknown>);
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+/** The run's one re-read has landed: this server answers the same structure always, so the row is back where it was. */
+const settled = () => waitFor(() => expect(governmentSaves.get()).toMatchObject({ entries: [], held: false }), { timeout: timeBudget(5000) });
 const drag = (el: Element, type: 'dragstart' | 'dragover' | 'drop', clientY = 0) => {
     const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
     Object.defineProperty(ev, 'dataTransfer', { value: { effectAllowed: '', dropEffect: '', setData: () => undefined } });
@@ -241,7 +245,8 @@ beforeAll(async () => {
     cleanup();
 }, timeBudget(90_000));
 beforeEach(arrange);
-afterEach(cleanup);
+// One queue a tab: each test starts with a clean one.
+afterEach(() => { cleanup(); governmentSaves.reset(); });
 
 const openPage = async (item: string | null = null) => {
     render(<Console page="structure.government" item={item} />);
@@ -308,22 +313,22 @@ describe('the console Government page (off LegacyMount)', () => {
         h.perms = new Set(['gov:admin', 'admin:config:features']);
         const { default: Page } = await import('../components/views/admin/console/structure/government/GovernmentConsolePage');
         render(<NavigationProvider><Page page="structure.government" item={null} /></NavigationProvider>);
-        expect(screen.getByTestId('gov-console-no-view')).toHaveTextContent('You can change the government but not read it');
+        expect(screen.getByTestId('gov-console-no-view')).toHaveTextContent('Read permission missing');
         await flush();
         expect(h.readLog.filter((r) => r.startsWith('gov_overview'))).toEqual([]);
         expect(h.refreshGovernment).not.toHaveBeenCalled();
-        expect(screen.queryByText(/Couldn.t read/i)).toBeNull();
+        expect(screen.queryByText(/Couldn.t load/i)).toBeNull();
     });
 
     it('a strict read that failed says so and never opens the founding flow; a structure block unavailable too', async () => {
         h.reads.set('gov_overview', () => { throw Object.assign(new Error('down'), { status: 500 }); });
         render(<Console page="structure.government" />);
-        await screen.findByText(/Couldn.t read/i);
+        await screen.findByText(/Couldn.t load/i);
         expect(screen.queryByTestId('founding-flow')).toBeNull();
         cleanup();
         h.reads.set('gov_overview', () => overview(null));
         render(<Console page="structure.government" />);
-        await screen.findByText(/Couldn.t read/i);
+        await screen.findByText(/Couldn.t load/i);
         expect(screen.queryByTestId('founding-flow')).toBeNull();
     });
 });
@@ -346,7 +351,7 @@ describe('founding', () => {
         const council = flow.querySelector('[data-choice="council_elected"] [data-template-facts]');
         expect(council).toHaveTextContent('3 branches · 4 offices · 3 elected');
         expect(flow.querySelector('[data-choice="direct_democracy"] [data-template-facts]')).toHaveTextContent('no legislature');
-        expect(flow.querySelector('[data-choice="custom"] [data-template-facts]')).toHaveTextContent('Empty');
+        expect(flow.querySelector('[data-choice="custom"] [data-template-facts]')).toHaveTextContent('No offices');
     });
 
     it('the last step says what it creates and that offices carry no permissions; Found sends the preview\'s base', async () => {
@@ -354,9 +359,9 @@ describe('founding', () => {
         const flow = await screen.findByTestId('founding-flow');
         fireEvent.click(within(flow).getByText('Council (elected)'));
         fireEvent.click(screen.getByTestId('founding-continue'));
-        expect(await screen.findByTestId('founding-before')).toHaveTextContent('This creates 4 offices in 3 branches, of which 3 are elected.');
-        expect(screen.getByTestId('founding-before')).toHaveTextContent('Its offices start with no permissions. If you attach some to an office, whoever holds it holds them too');
-        expect(screen.getByTestId('founding-sections')).toHaveTextContent('Members see');
+        expect(await screen.findByTestId('founding-before')).toHaveTextContent('4 offices in 3 branches, 3 elected.');
+        expect(screen.getByTestId('founding-before')).toHaveTextContent('Offices start with no permissions. Permissions attached to an office are held by whoever holds it');
+        expect(screen.getByTestId('founding-sections')).toHaveTextContent('Sections:');
         expect(screen.queryByTestId('restructure-typed')).toBeNull();
         fireEvent.click(screen.getByTestId('founding-apply'));
         await flush();
@@ -370,7 +375,7 @@ describe('restructure: the typed count is the preview\'s own number', () => {
     const openRestructure = async () => {
         await openPage();
         fireEvent.click(screen.getByTestId('gov-console-restructure'));
-        const dialog = await screen.findByRole('dialog', { name: 'Restructure the government' });
+        const dialog = await screen.findByRole('dialog', { name: 'Restructure government' });
         fireEvent.click(within(dialog).getByText('Single leader (elected)'));
         fireEvent.click(within(dialog).getByTestId('founding-continue'));
         await within(dialog).findByTestId('restructure-offices');
@@ -379,8 +384,8 @@ describe('restructure: the typed count is the preview\'s own number', () => {
 
     it('names each holder\'s fate, what it cancels and what carries on, each linked by its address', async () => {
         const dialog = await openRestructure();
-        expect(within(dialog).getByTestId('restructure-lead')).toHaveTextContent('It ends the seat Cdr Vale holds.');
-        expect(within(dialog).getByTestId('restructure-starts')).toHaveTextContent('It abolishes 2 offices. Their history is kept. The new office starts empty: it waits for an election.');
+        expect(within(dialog).getByTestId('restructure-lead')).toHaveTextContent('Cdr Vale loses their seat.');
+        expect(within(dialog).getByTestId('restructure-starts')).toHaveTextContent('2 offices abolished. History is kept. The new office starts empty: it waits for an election.');
         expect(within(dialog).getByTestId('restructure-offices')).toHaveTextContent('Cdr Vale loses the seat');
         // The commit band is the dialog's footer, never inside the scrolling body (nothing scrolls under it).
         expect(within(dialog).getByTestId('founding-commit')).toBeInTheDocument();
@@ -411,7 +416,7 @@ describe('restructure: the typed count is the preview\'s own number', () => {
         expect(rpcCalls('gov:apply_template')).toEqual([{ templateId: 'single_leader', baseVersion: 'v1.11-12.101', adoptTabs: false }]);
         // Restructured: the dialog closes and the page opens on Offices, where the empty chairs are filled.
         await waitFor(() => expect(where()).toBe('structure.government:offices'));
-        expect(screen.queryByRole('dialog', { name: 'Restructure the government' })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: 'Restructure government' })).toBeNull();
     });
 
     it('the template\'s sections are never offered when they would change nothing', async () => {
@@ -426,7 +431,7 @@ describe('restructure: the typed count is the preview\'s own number', () => {
     it('adopting the template\'s sections is offered when they differ, off by default, and sent only when chosen', async () => {
         h.reads.set('gov_restructure_preview', () => previewOf({ tabs: { current: null, template: ['overview', 'elections', 'constitution'] } }));
         const dialog = await openRestructure();
-        expect(within(dialog).getByTestId('restructure-adopt-tabs')).toHaveTextContent('The template shows Overview, Elections, Constitution.');
+        expect(within(dialog).getByTestId('restructure-adopt-tabs')).toHaveTextContent('Template: Overview, Elections, Constitution.');
         const adopt = within(within(dialog).getByTestId('restructure-adopt-tabs')).getByRole('switch');
         expect(adopt).toHaveAttribute('aria-checked', 'false');
         fireEvent.click(adopt);
@@ -443,7 +448,7 @@ describe('restructure: the typed count is the preview\'s own number', () => {
         h.reads.set('gov_restructure_preview', () => previewOf({ baseVersion: 'v1.11-12-13.101', offices: [...previewOf().offices, { id: 13, name: 'Herald', branchName: 'Executive', link: '?view=government&office=13', holders: [] }] }));
         fireEvent.change(within(dialog).getByTestId('restructure-typed'), { target: { value: '2' } });
         fireEvent.click(within(dialog).getByTestId('founding-apply'));
-        expect(await within(dialog).findByTestId('founding-notice')).toHaveTextContent('It was read again');
+        expect(await within(dialog).findByTestId('founding-notice')).toHaveTextContent('Review the updated changes.');
         await waitFor(() => expect(within(dialog).getByText('Type 3 to confirm')).toBeInTheDocument());
         expect(h.readLog.filter((r) => r.startsWith('gov_restructure_preview')).length).toBe(before + 1);
         expect(within(dialog).getByTestId('restructure-typed')).toHaveValue('');
@@ -456,7 +461,7 @@ describe('restructure: the typed count is the preview\'s own number', () => {
     it('a vote under way says why before the click, linked, with no confirm', async () => {
         h.reads.set('gov_restructure_preview', () => previewOf({ busy: [{ kind: 'motion', id: 4, title: 'Censure motion', status: 'Voting', link: '?view=government&page=motions&motion=4' }] }));
         const dialog = await openRestructure();
-        expect(within(dialog).getByTestId('restructure-blocked')).toHaveTextContent('A vote is under way. Conclude, cancel or certify it first.');
+        expect(within(dialog).getByTestId('restructure-blocked')).toHaveTextContent('1 open vote. Conclude, cancel or certify it first.');
         expect(within(dialog).getByTestId('restructure-blocked')).toHaveTextContent('Censure motion');
         expect(within(dialog).queryByTestId('founding-apply')).toBeNull();
         expect(within(dialog).queryByTestId('restructure-typed')).toBeNull();
@@ -465,8 +470,8 @@ describe('restructure: the typed count is the preview\'s own number', () => {
     it('the Government view\'s Restructure opens this same flow (founding false, no second title)', async () => {
         const { default: Wizard } = await import('../components/views/government/GovernmentSetupWizard');
         render(<NavigationProvider><Wizard founding={false} titled={false} onComplete={() => undefined} /></NavigationProvider>);
-        expect(screen.queryByRole('heading', { name: 'Restructure the government' })).toBeNull();
-        expect(screen.getByTestId('founding-continue')).toHaveTextContent('See what it would change');
+        expect(screen.queryByRole('heading', { name: 'Restructure government' })).toBeNull();
+        expect(screen.getByTestId('founding-continue')).toHaveTextContent('Review changes');
     });
 });
 
@@ -481,17 +486,17 @@ describe('Offices (1c, the structure part)', () => {
         expect(within(president).getByTestId('gov-office-powers')).toHaveTextContent('Can veto · Calls elections · Issues orders');
         expect(president).toHaveTextContent('Cdr Vale');
         const treasurer = rows.find((r) => r.getAttribute('data-row-id') === '12') as HTMLElement;
-        expect(within(treasurer).getByTestId('gov-office-powers')).toHaveTextContent('No seat powers: a title.');
+        expect(within(treasurer).getByTestId('gov-office-powers')).toHaveTextContent('No seat powers');
         expect(treasurer.querySelector('[data-empty-chair]')).toHaveAttribute('data-tone', 'risk');
-        expect(screen.getByTestId('gov-unbranched')).toHaveTextContent('Offices in no branch');
+        expect(screen.getByTestId('gov-unbranched')).toHaveTextContent('Unassigned offices');
     });
 
     it('No offices are set up: said only on a read that succeeded, with a way to start', async () => {
         h.reads.set('gov_overview', () => overview(structure({ branches: [], unbranched: [] })));
         await openPage('offices');
-        expect(await screen.findByTestId('gov-offices-empty')).toHaveTextContent('No offices are set up');
-        fireEvent.click(screen.getByRole('button', { name: 'Start from a shape' }));
-        expect(await screen.findByRole('dialog', { name: 'Restructure the government' })).toBeInTheDocument();
+        expect(await screen.findByTestId('gov-offices-empty')).toHaveTextContent('No offices');
+        fireEvent.click(screen.getByRole('button', { name: 'Use template' }));
+        expect(await screen.findByRole('dialog', { name: 'Restructure government' })).toBeInTheDocument();
     });
 
     it('a new office never sends permissions_granted or gov:elected_official', async () => {
@@ -500,7 +505,7 @@ describe('Offices (1c, the structure part)', () => {
         const form = await screen.findByTestId('office-form');
         fireEvent.change(within(form).getByTestId('office-form-name'), { target: { value: 'Herald of Arms' } });
         // One noun (F verify round): the power to issue says "orders", as the Government section does.
-        expect(form.querySelector('[data-power="issue"]')).toHaveTextContent('Drafts orders and puts them in force.');
+        expect(form.querySelector('[data-power="issue"]')).toHaveTextContent('Drafts and issues orders.');
         for (const key of ['propose', 'vote', 'issue']) fireEvent.click(within(form.querySelector(`[data-power="${key}"]`) as HTMLElement).getByRole('switch'));
         fireEvent.click(screen.getByTestId('office-form-save'));
         await flush();
@@ -535,7 +540,7 @@ describe('Offices (1c, the structure part)', () => {
         expect(judge).toHaveTextContent('Can judge');
         expect(screen.queryByTestId('office-form-apex')).toBeNull();
         fireEvent.click(within(judge).getByRole('switch'));
-        expect(screen.getByTestId('office-form-apex')).toHaveTextContent('Only a government administrator seats someone here.');
+        expect(screen.getByTestId('office-form-apex')).toHaveTextContent('Only a government administrator can seat someone. Not elected while Appointed.');
         fireEvent.click(screen.getByTestId('office-form-save'));
         await flush();
         const [call] = rpcCalls('gov:create_position');
@@ -555,7 +560,7 @@ describe('Offices (1c, the structure part)', () => {
         expect(judge).toHaveAttribute('aria-checked', 'true');
         expect(screen.queryByTestId('office-form-judge-off')).toBeNull();
         fireEvent.click(judge);
-        expect(screen.getByTestId('office-form-judge-off')).toHaveTextContent('Its holders leave the bench of any case being heard');
+        expect(screen.getByTestId('office-form-judge-off')).toHaveTextContent('Its holders leave any bench they sit on, and those cases redraw.');
         fireEvent.click(screen.getByTestId('office-form-save'));
         await flush();
         expect(rpcCalls('gov:update_position')).toEqual([{ positionId: 12, updates: { canJudge: false } }]);
@@ -573,7 +578,7 @@ describe('Offices (1c, the structure part)', () => {
         expect(await screen.findByTestId('office-form')).toBeInTheDocument();
         cleanup();
         render(<Console page="structure.government" item="999" />);
-        expect(await screen.findByTestId('gov-office-gone')).toHaveTextContent("That office isn't in the government any more.");
+        expect(await screen.findByTestId('gov-office-gone')).toHaveTextContent("Office not found");
         expect(screen.queryByTestId('office-form')).toBeNull();
     });
 
@@ -595,19 +600,87 @@ describe('reorder: drag, keyboard and the buttons are the same call, with the or
         const row = (id: string) => (screen.getAllByTestId('gov-office-row').find((r) => r.getAttribute('data-row-id') === id) as HTMLElement);
         await screen.findAllByTestId('gov-office-row');
         fireEvent.click(within(row('11')).getByRole('button', { name: 'Move President down' }));
-        await flush();
+        await settled();
         fireEvent.keyDown(row('11'), { key: 'ArrowDown', altKey: true });
-        await flush();
+        await settled();
         act(() => drag(within(row('11')).getByTestId('gov-drag-handle'), 'dragstart'));
         const target = row('12');
         Object.defineProperty(target, 'getBoundingClientRect', { value: () => ({ top: 0, height: 40, left: 0, right: 100, bottom: 40, width: 100 }) });
         act(() => drag(target, 'dragover', 30));
         act(() => drag(target, 'drop', 30));
-        await flush();
+        await settled();
         const calls = rpcCalls('gov:reorder_positions');
         expect(calls).toHaveLength(3);
         for (const c of calls) expect(c).toEqual({ branchId: 1, orderedIds: [12, 11, 13], baseIds: [11, 12, 13] });
         expect(screen.getByTestId('gov-announce')).toHaveTextContent('President moved to 2 of 3.');
+    });
+
+    it('a second and a third move while the first is still out: drawn at once, each sent with the order the server then holds', async () => {
+        await openPage('offices');
+        await screen.findAllByTestId('gov-office-row');
+        const answers: Array<() => void> = [];
+        h.rpc.mockImplementation(() => new Promise((done) => { answers.push(() => done({})); }));
+        const row = (id: string) => (screen.getAllByTestId('gov-office-row').find((r) => r.getAttribute('data-row-id') === id) as HTMLElement);
+        const drawn = () => screen.getAllByTestId('gov-office-row').map((r) => r.getAttribute('data-row-id')).filter((id) => ['11', '12', '13'].includes(id ?? ''));
+        fireEvent.click(within(row('11')).getByRole('button', { name: 'Move President down' }));
+        expect(drawn()).toEqual(['12', '11', '13']);
+        fireEvent.click(within(row('11')).getByRole('button', { name: 'Move President down' }));
+        expect(drawn()).toEqual(['12', '13', '11']);
+        fireEvent.click(within(row('13')).getByRole('button', { name: /^Move .* up$/ }));
+        expect(drawn()).toEqual(['13', '12', '11']);
+        expect(rpcCalls('gov:reorder_positions')).toHaveLength(1);
+        await act(async () => { answers.shift()?.(); });
+        await act(async () => { answers.shift()?.(); });
+        // The two behind the first went as one, and neither is stale by this page's own doing.
+        expect(rpcCalls('gov:reorder_positions')).toEqual([
+            { branchId: 1, orderedIds: [12, 11, 13], baseIds: [11, 12, 13] },
+            { branchId: 1, orderedIds: [13, 12, 11], baseIds: [12, 11, 13] },
+        ]);
+        expect(screen.queryByTestId('gov-stale')).toBeNull();
+    });
+
+    it('an order made before another admin’s reorder landed is refused, never put over theirs', async () => {
+        const row = (id: number) => ({ id });
+        const chart = (ids: number[]) => ({ branches: [], unbranched: ids.map(row) }) as unknown as Parameters<typeof governmentSaves.land>[0];
+        governmentSaves.reset();
+        governmentSaves.land(chart([1, 2, 3]), readOrder());
+        let done: () => void = () => {};
+        void governmentSaves.write('The change', () => new Promise<void>((r) => { done = r; }), () => true);
+        const sent = vi.fn(async () => ({}));
+        const out = governmentSaves.add(orderSet({ key: 'unbranched', branchId: null, ids: [1, 2, 3] } as Parameters<typeof orderSet>[0], [2, 1, 3], sent));
+        governmentSaves.land(chart([3, 1, 2]), readOrder());
+        done();
+        expect(await out).toMatchObject({ ok: false, refusal: { stale: true } });
+        expect(sent).not.toHaveBeenCalled();
+        governmentSaves.reset();
+    });
+
+    it('an order made over one that was refused is still sent, and once saved the refusal it covers is gone', async () => {
+        const chart = { branches: [], unbranched: [1, 2, 3].map((id) => ({ id })) } as unknown as Parameters<typeof governmentSaves.land>[0];
+        const set = (ids: number[]) => ({ key: 'unbranched', branchId: null, ids }) as Parameters<typeof orderSet>[0];
+        governmentSaves.reset();
+        governmentSaves.land(chart, readOrder());
+        let refuseIt: () => void = () => {};
+        const first = governmentSaves.add(orderSet(set([1, 2, 3]), [2, 1, 3], () => new Promise((_, no) => { refuseIt = () => no(refusal('Not now.', 'BUSY')); })));
+        const sent = vi.fn(async () => ({}));
+        const second = governmentSaves.add(orderSet(set([2, 1, 3]), [2, 3, 1], sent));
+        refuseIt();
+        expect(await first).toMatchObject({ ok: false });
+        expect(await second).toMatchObject({ ok: true, sent: true });
+        expect(sent).toHaveBeenCalledWith('gov:reorder_positions', { branchId: null, orderedIds: [2, 3, 1], baseIds: [1, 2, 3] });
+        expect(governmentSaves.get().refusals).toEqual([]);
+        governmentSaves.reset();
+    });
+
+    it('a branch form closed before its refusal: the page says it', async () => {
+        await openPage('offices');
+        let refuseIt: () => void = () => {};
+        h.rpc.mockImplementation(() => new Promise((_, no) => { refuseIt = () => no(refusal('A branch has that name.', 'TAKEN')); }));
+        const out = governmentSaves.write('The new branch “Guard”', () => h.rpc('gov:create_branch', {}), () => false);
+        const thrown = expect(out).rejects.toThrow('A branch has that name.');
+        await act(async () => { refuseIt(); });
+        await thrown;
+        expect(await screen.findByTestId('save-refusals')).toHaveTextContent('The new branch “Guard” not saved');
     });
 
     it('the branches and the offices in no branch are their own sets', async () => {
@@ -624,9 +697,9 @@ describe('reorder: drag, keyboard and the buttons are the same call, with the or
     it('STALE_LIST is said in the server\'s words and the structure read again', async () => {
         await openPage('offices');
         const before = h.readLog.filter((r) => r === 'gov_overview').length;
-        h.rpc.mockRejectedValueOnce(refusal('The order changed while you were moving it. It was read again: try the move again.', 'STALE_LIST'));
+        h.rpc.mockRejectedValueOnce(refusal('The order was changed by someone else and has been reloaded. Try again.', 'STALE_LIST'));
         fireEvent.click(within((await screen.findAllByTestId('gov-branch-group'))[0]).getByRole('button', { name: 'Move Executive down' }));
-        expect(await screen.findByTestId('gov-stale')).toHaveTextContent('The order changed while you were moving it.');
+        expect(await screen.findByTestId('gov-stale')).toHaveTextContent('The order was changed by someone else and has been reloaded. Try again.Dismiss');
         await waitFor(() => expect(h.readLog.filter((r) => r === 'gov_overview').length).toBeGreaterThan(before));
     });
 });
@@ -730,26 +803,26 @@ describe('Setup and the Constitution draw only an answer the bundle gave', () =>
         await openPage('constitution');
         expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
         expect(screen.queryByTestId('constitution-empty')).toBeNull();
-        expect(screen.queryByText(/Draft the constitution/)).toBeNull();
-        expect(screen.queryByText(/Couldn.t read/i)).toBeNull();
+        expect(screen.queryByText(/Draft constitution/)).toBeNull();
+        expect(screen.queryByText(/Couldn.t load/i)).toBeNull();
         await release();
         // Settled with nothing: a failure said as one, never an empty constitution whose Draft would write over the real one.
-        expect(await screen.findByText(/Couldn.t read/i)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load/i)).toBeInTheDocument();
         expect(screen.queryByTestId('constitution-empty')).toBeNull();
-        expect(screen.queryByText(/Draft the constitution/)).toBeNull();
+        expect(screen.queryByText(/Draft constitution/)).toBeNull();
         expect(screen.queryByTestId('wiki-editor-editable')).toBeNull();
         expect(rpcCalls('gov:update_constitution')).toEqual([]);
     });
 
-    it('Setup shows a skeleton while the bundle reads, never "Couldn\'t read" before it settled', async () => {
+    it('Setup shows a skeleton while the bundle reads, never "Couldn\'t load" before it settled', async () => {
         h.config = null;
         const release = holdBundle();
         await openPage();
         expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
-        expect(screen.queryByText(/Couldn.t read/i)).toBeNull();
+        expect(screen.queryByText(/Couldn.t load/i)).toBeNull();
         expect(screen.queryByTestId('gov-setup')).toBeNull();
         await release();
-        expect(await screen.findByText(/Couldn.t read/i)).toBeInTheDocument();
+        expect(await screen.findByText(/Couldn.t load/i)).toBeInTheDocument();
     });
 
     it('the Constitution in the console is the page column, its name not repeated, Print and Edit together', async () => {
@@ -778,7 +851,7 @@ describe('the office form: legacy bounds, the icon, the place', () => {
         fireEvent.change(within(again).getByTestId('office-form-seats'), { target: { value: '151' } });
         fireEvent.click(screen.getByTestId('office-form-save'));
         await flush();
-        expect(within(again).getByText('From 1 to 100 seats.')).toBeInTheDocument();
+        expect(within(again).getByText('1 to 100 seats.')).toBeInTheDocument();
         expect(rpcCalls('gov:update_position')).toEqual([]);
     });
 
@@ -821,7 +894,8 @@ describe('Offices: moving by the arrows and opening an office', () => {
         await flush();
         expect(document.activeElement).toBe(within(row('11')).getByRole('button', { name: 'Move President down' }));
         expect(row('11')).toHaveAttribute('data-moved');
-        // At the top it can only move down: the focus takes the arrow that is left (the server's re-read has the new order).
+        await settled();
+        // Top level it can only move down: the focus takes the arrow that is left (the server's re-read has the new order).
         h.reads.set('gov_overview', () => {
             const st = structure();
             const ex = st.branches[0];
@@ -855,7 +929,7 @@ describe('Offices: moving by the arrows and opening an office', () => {
 describe('Setup: the console\'s one save row, and the switch for one who cannot open Modules', () => {
     it('Save is always there, says nothing is unsaved until something is', async () => {
         await openPage();
-        expect(screen.getByTestId('section-status')).toHaveTextContent('Nothing unsaved.');
+        expect(screen.getByTestId('section-status')).toHaveTextContent('No changes');
         expect(screen.getByRole('button', { name: 'Save setup' })).toBeDisabled();
         fireEvent.change(screen.getByTestId('gov-setup-name'), { target: { value: 'The Verse Republic' } });
         expect(screen.getByTestId('section-status')).toHaveTextContent(/1 unsaved/);
@@ -895,9 +969,9 @@ describe('offices that stand with no government saved', () => {
         const tabs = within(screen.getByTestId('gov-console-tabs'));
         // No government row to write a constitution to: that tab waits for the name.
         expect(tabs.getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Setup', 'Offices', 'Chambers']);
-        expect(await screen.findByTestId('gov-setup-unnamed')).toHaveTextContent('The government has no name yet');
+        expect(await screen.findByTestId('gov-setup-unnamed')).toHaveTextContent('No government name');
         expect(screen.getByTestId('gov-setup-name')).toHaveValue('');
-        expect(screen.queryByText(/Couldn.t read/i)).toBeNull();
+        expect(screen.queryByText(/Couldn.t load/i)).toBeNull();
         fireEvent.click(tabs.getByRole('tab', { name: 'Offices' }));
         const rows = await screen.findAllByTestId('gov-office-row');
         expect(rows.map((r) => r.getAttribute('data-row-id'))).toContain('11');
@@ -924,18 +998,18 @@ describe('offices that stand with no government saved', () => {
     it('Restructure is a founding over them: it names each holder, says what it ends, and asks for the typed count', async () => {
         await openPage();
         fireEvent.click(screen.getByTestId('gov-console-restructure'));
-        const dialog = await screen.findByRole('dialog', { name: 'Restructure the government' });
+        const dialog = await screen.findByRole('dialog', { name: 'Restructure government' });
         fireEvent.click(within(dialog).getByText('Single leader (elected)'));
         fireEvent.click(within(dialog).getByTestId('founding-continue'));
         const block = await within(dialog).findByTestId('restructure-offices');
-        expect(block).toHaveTextContent('What it replaces');
-        expect(within(dialog).getByTestId('restructure-lead')).toHaveTextContent('It ends the seat Cdr Vale holds.');
-        expect(within(dialog).getByTestId('restructure-starts')).toHaveTextContent('It abolishes 2 offices. Their history is kept.');
+        expect(block).toHaveTextContent('Replaced offices');
+        expect(within(dialog).getByTestId('restructure-lead')).toHaveTextContent('Cdr Vale loses their seat.');
+        expect(within(dialog).getByTestId('restructure-starts')).toHaveTextContent('2 offices abolished. History is kept.');
         expect(block).toHaveTextContent('Cdr Vale loses the seat');
         // What it creates is still said.
-        expect(within(dialog).getByTestId('founding-creates')).toHaveTextContent(/^This creates [0-9]+ offices? in [0-9]+ branch/);
+        expect(within(dialog).getByTestId('founding-creates')).toHaveTextContent(/[0-9]+ offices? in [0-9]+ branch/);
         const apply = within(dialog).getByTestId('founding-apply');
-        expect(apply).toHaveTextContent('Found the government');
+        expect(apply).toHaveTextContent('Create government');
         expect(apply).toBeDisabled();
         expect(within(dialog).getByText('Type 2 to confirm')).toBeInTheDocument();
         fireEvent.click(apply);
@@ -954,7 +1028,7 @@ describe('offices that stand with no government saved', () => {
         render(<NavigationProvider><Wizard founding onComplete={() => undefined} /></NavigationProvider>);
         fireEvent.click(screen.getByText('Council (elected)'));
         fireEvent.click(screen.getByTestId('founding-continue'));
-        expect(await screen.findByTestId('restructure-lead')).toHaveTextContent('It ends the seat Cdr Vale holds.');
+        expect(await screen.findByTestId('restructure-lead')).toHaveTextContent('Cdr Vale loses their seat.');
         expect(screen.getByTestId('founding-apply')).toBeDisabled();
         fireEvent.change(screen.getByTestId('restructure-typed'), { target: { value: '2' } });
         expect(screen.getByTestId('founding-apply')).not.toBeDisabled();
@@ -975,7 +1049,7 @@ describe('offices that stand with no government saved', () => {
         render(<NavigationProvider><Wizard founding onComplete={() => undefined} /></NavigationProvider>);
         fireEvent.click(screen.getByText('Council (elected)'));
         fireEvent.click(screen.getByTestId('founding-continue'));
-        expect(await screen.findByTestId('restructure-blocked')).toHaveTextContent('A vote is under way.');
+        expect(await screen.findByTestId('restructure-blocked')).toHaveTextContent('1 open vote.');
         expect(screen.queryByTestId('founding-apply')).toBeNull();
     });
 });
@@ -983,8 +1057,8 @@ describe('offices that stand with no government saved', () => {
 describe('Setup says what a hidden section keeps', () => {
     it('a section turned off leaves the menu, and its records still open from a link', async () => {
         await openPage();
-        const sections = screen.getByRole('region', { name: 'Sections members see' });
-        expect(sections).toHaveTextContent('its records still open from a link, so a vote under way can still be cast');
+        const sections = screen.getByRole('region', { name: 'Visible sections' });
+        expect(sections).toHaveTextContent('Direct links to their records still work.');
     });
 });
 
@@ -1008,19 +1082,19 @@ describe('restructure asks before a picked template is dropped', () => {
     it('untouched, Esc closes; a template picked, Esc asks and Keep holds the pick', async () => {
         await openPage();
         fireEvent.click(screen.getByTestId('gov-console-restructure'));
-        const quiet = await screen.findByRole('dialog', { name: 'Restructure the government' });
+        const quiet = await screen.findByRole('dialog', { name: 'Restructure government' });
         h.confirm.mockClear();
         await act(async () => { fireEvent(quiet, new Event('cancel', { cancelable: true })); });
-        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Restructure the government' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Restructure government' })).toBeNull());
         expect(h.confirm).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByTestId('gov-console-restructure'));
-        const dialog = await screen.findByRole('dialog', { name: 'Restructure the government' });
+        const dialog = await screen.findByRole('dialog', { name: 'Restructure government' });
         fireEvent.click(within(dialog).getByText('Single leader (elected)'));
         h.confirm.mockResolvedValueOnce(false);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?' });
         expect(dialog).toBeInTheDocument();
     });
 });
@@ -1101,7 +1175,7 @@ describe('Chambers: the read under it and the save', () => {
         expect(rpcCalls('gov:update_feature_config')).toEqual([]);
     });
 
-    it("a bundle read that settled without the layouts says Couldn't read, and draws no chamber", async () => {
+    it("a bundle read that settled without the layouts says Couldn't load, and draws no chamber", async () => {
         h.layouts = undefined;
         h.reads.set('gov_overview', () => overview(twoChambers()));
         await openPage('chambers');

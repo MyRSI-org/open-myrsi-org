@@ -166,9 +166,9 @@ export function useHomeLayout(): HomeLayoutSession {
             setOptimistic(null);
             setSaving(false);
         }).catch((e: unknown) => {
-            toastRef.current('Your arrangement was not saved', null, '', {
+            toastRef.current('Layout not saved', null, '', {
                 variant: 'error',
-                description: e instanceof Error ? e.message : 'The page is back to the last saved arrangement.',
+                description: e instanceof Error ? e.message : 'Last saved layout restored.',
             });
             if (!mountedRef.current) return;
             setOptimistic(null);
@@ -194,9 +194,9 @@ export function useHomeLayout(): HomeLayoutSession {
         const d = draftRef.current;
         if (!d || sameHomeLayout(d, effectiveRef.current)) return;
         updateRef.current(d).catch((e: unknown) => {
-            toastRef.current('Your arrangement was not saved', null, '', {
+            toastRef.current('Layout not saved', null, '', {
                 variant: 'error',
-                description: e instanceof Error ? e.message : 'The page is back to the last saved arrangement.',
+                description: e instanceof Error ? e.message : 'Last saved layout restored.',
             });
         });
     }, []);

@@ -61,8 +61,8 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
         if (standingDown !== null) return;
         const asLead = leads(crew);
         const ok = await confirm({
-            title: `Stand down ${crew.callsign ?? 'the crew'}?`,
-            message: asLead ? 'Everyone in it stays on duty.' : 'Everyone in it stays on duty and is told.',
+            title: `Stand down ${crew.callsign ?? 'crew'}?`,
+            message: asLead ? 'Members stay on duty.' : 'Members stay on duty and are notified.',
             confirmText: 'Stand down',
             variant: 'danger',
         });
@@ -71,7 +71,7 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
         try {
             await (await (asLead ? standDownCrew(crew.id) : standDownCrewAsOfficer(crew.id)))?.board;
         } catch (e: unknown) {
-            addToast('The crew did not stand down', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
+            addToast('Crew not stood down', null, '', { variant: 'error', description: e instanceof Error ? e.message : 'Try again.' });
         } finally {
             setStandingDown(null);
         }
@@ -80,7 +80,7 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
     if (elementsUnknown) {
         return (
             <PageBody className="pt-4 pb-6 md:pt-5" data-testid="dispatch-crews">
-                <ReadFailed density="band" words="Crews couldn't be read." onRetry={refreshDuty} data-testid="dispatch-crews-unknown" />
+                <ReadFailed density="band" words="Couldn't load crews" onRetry={refreshDuty} data-testid="dispatch-crews-unknown" />
             </PageBody>
         );
     }
@@ -103,7 +103,7 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
                             listCrews={false}
                         />
                     ) : (
-                        <p className="text-[12.5px] text-mute" data-testid="dispatch-crews-off-duty">Go on duty to form or join a crew.</p>
+                        <p className="text-[12.5px] text-mute" data-testid="dispatch-crews-off-duty">Go on duty to join a crew</p>
                     )}
                 </section>
             )}
@@ -128,7 +128,7 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
                                             state={crew.state}
                                             taskedOn={taskedOn.get(crew.id) ?? null}
                                         />
-                                        <ul className="mt-3 flex flex-col gap-1.5" aria-label={`Who is in ${crew.callsign ?? 'the crew'}`} data-testid="dispatch-crew-members">
+                                        <ul className="mt-3 flex flex-col gap-1.5" aria-label={`Members of ${crew.callsign ?? 'the crew'}`} data-testid="dispatch-crew-members">
                                             {members.map((m) => {
                                                 const shift = shiftById.get(m.shiftId) ?? null;
                                                 const user = shift ? usersById.get(shift.userId) : undefined;
@@ -137,7 +137,7 @@ export default function CrewsTab({ taskedOn }: CrewsTabProps) {
                                                         <div className="min-w-0 flex-1">
                                                             {shift
                                                                 ? <MemberChip userId={shift.userId} person={user ? toChipData(user) : undefined} density="inline" shift={shift} now={now} />
-                                                                : <span className="text-[12.5px] text-mute">A member</span>}
+                                                                : <span className="text-[12.5px] text-mute">Member</span>}
                                                         </div>
                                                         <MonoLabel size="xs" tone={m.isLead ? 'accent' : 'dim'} weight="semibold" className="shrink-0 tracking-[0.08em]">{seatWords(m.seat, m.isLead)}</MonoLabel>
                                                     </li>

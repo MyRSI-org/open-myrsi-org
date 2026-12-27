@@ -5,8 +5,8 @@ import { listWords, resultWords } from './searchWords';
 
 // =============================================================================
 // The four kinds of nothing. Only one is a true negative: every group searched on the server and nothing matched. Recent
-// records only is bounded; did not answer is ours and retryable, and the rows that did answer stay on screen; switched
-// off is the org's own choice, never a plan.
+// records only is bounded; did not answer is ours and retryable, and the rows that did answer stay on screen; turned off
+// is the org's own choice, never a plan.
 // =============================================================================
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -25,7 +25,7 @@ export interface EmptyKindsProps {
     failed: readonly string[];
     onRetry?: () => void;
     retrying?: boolean;
-    /** Modules switched off, with what they hold ("Intelligence", "subjects and reports"). */
+    /** Modules turned off, with what they hold ("Intelligence", "subjects and reports"). */
     off: ReadonlyArray<{ module: string; things: string }>;
     /** Part of the search failed before this viewer was ever answered for it: no group can be named. */
     unnamed?: boolean;
@@ -52,28 +52,28 @@ export default function EmptyKinds({ term, results, everywhere, recent, failed, 
     const cards: React.ReactNode[] = [];
     if (unnamed && failed.length === 0) {
         cards.push(
-            <Card key="failed" kind="failed" eyebrow="We could not look" icon="fa-plug-circle-xmark" tone="text-risk" heading="Part of the search did not answer">
-                <span>{`It did not answer in time. ${results > 0 ? 'These results are incomplete' : 'This is not an empty result'} for a reason that is ours, not yours. `}</span>
+            <Card key="failed" kind="failed" eyebrow="Unavailable" icon="fa-plug-circle-xmark" tone="text-risk" heading="Some results unavailable">
+                <span>{`Part of the search failed. ${results > 0 ? 'These results are incomplete.' : 'There may be matches.'} `}</span>
                 {onRetry && <ActionButton variant="link" size="sm" onClick={onRetry} loading={retrying}>Try again</ActionButton>}
             </Card>,
         );
     }
     if (!beside && nothing && !unnamed) {
         cards.push(
-            <Card key="nothing" kind="nothing" eyebrow="There is nothing to look in" icon="fa-toggle-off" heading="Nothing here can be searched">
-                Your access does not reach any of the records search looks in.
+            <Card key="nothing" kind="nothing" eyebrow="No access" icon="fa-toggle-off" heading="No searchable records">
+                Your permissions don&apos;t include any searchable records.
             </Card>,
         );
     }
     if (failed.length > 0) {
         const n = failed.length;
-        const heading = results > 0 ? `${resultWords(results)}, ${numberWord(n)} ${n === 1 ? 'type' : 'types'} did not answer` : `${listWords(failed)} did not answer`;
+        const heading = results > 0 ? `${resultWords(results)}, ${numberWord(n)} ${n === 1 ? 'type' : 'types'} unavailable` : `${listWords(failed)} unavailable`;
         cards.push(
-            <Card key="failed" kind="failed" eyebrow="We could not look" icon="fa-plug-circle-xmark" tone="text-risk" heading={heading}>
-                <span>{`${listWords(failed)} did not answer in time. ${results > 0 ? 'These results are incomplete' : 'This is not an empty result'} for a reason that is ours, not yours. `}</span>
+            <Card key="failed" kind="failed" eyebrow="Unavailable" icon="fa-plug-circle-xmark" tone="text-risk" heading={heading}>
+                <span>{`Couldn't search ${listWords(failed)}. ${results > 0 ? 'These results are incomplete.' : 'There may be matches.'} `}</span>
                 {onRetry && (
                     <ActionButton variant="link" size="sm" onClick={onRetry} loading={retrying}>
-                        {n === 1 ? `Try ${failed[0]} again` : `Try those ${numberWord(n)} again`}
+                        {n === 1 ? `Try ${failed[0]} again` : 'Try again'}
                     </ActionButton>
                 )}
             </Card>,
@@ -81,23 +81,23 @@ export default function EmptyKinds({ term, results, everywhere, recent, failed, 
     }
     if (!beside && recent.length > 0) {
         cards.push(
-            <Card key="recent" kind="recent" eyebrow="We looked at some of it" icon="fa-clock-rotate-left" heading="Nothing in recent records">
-                {`Only recent records were searched in ${listWords(recent)}. Filter by date in the module's own list to look further back.`}
+            <Card key="recent" kind="recent" eyebrow="Recent records only" icon="fa-clock-rotate-left" heading="No matches in recent records">
+                {`Only recent records were searched in ${listWords(recent)}. For older records, filter by date in the module's list.`}
             </Card>,
         );
     }
     if (!beside && off.length > 0) {
         const one = off.length === 1;
         cards.push(
-            <Card key="off" kind="off" eyebrow="There is nothing to look in" icon="fa-toggle-off" heading={`${listWords(off.map((o) => o.module))} ${one ? 'is' : 'are'} switched off`}>
-                {`So ${listWords(off.map((o) => o.things))} ${one && !/s$/.test(off[0].things) ? 'is' : 'are'} not searched. Your org has not switched ${one ? 'this module' : 'these modules'} on.`}
+            <Card key="off" kind="off" eyebrow="Module off" icon="fa-toggle-off" heading={`${listWords(off.map((o) => o.module))} ${one ? 'is' : 'are'} turned off`}>
+                {`Not searched: ${listWords(off.map((o) => o.things))}.`}
             </Card>,
         );
     }
     if (!beside && !unnamed && failed.length === 0 && recent.length === 0 && everywhere.length > 0) {
         cards.unshift(
-            <Card key="everywhere" kind="everywhere" eyebrow="We looked everywhere" icon="fa-magnifying-glass" heading={`Nothing matches “${term.trim()}”`}>
-                {`Searched on the server: ${listWords(everywhere)}.`}
+            <Card key="everywhere" kind="everywhere" eyebrow="No results" icon="fa-magnifying-glass" heading={`No results for “${term.trim()}”`}>
+                {`Searched: ${listWords(everywhere)}.`}
             </Card>,
         );
     }

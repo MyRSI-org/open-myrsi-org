@@ -66,23 +66,23 @@ export interface ManagePanelProps {
 }
 
 /** The consequence lines Manage states before each act. */
-export const SIGN_OUT_CONSEQUENCE = 'Every session they have ends now, and alerts stop on their devices. They can sign straight back in, then turn alerts on again.';
-export const DEMOTE_CONSEQUENCE = 'Their permission set becomes Client. Rank, unit and records stay.';
-export const BAN_CONSEQUENCE = "They're locked out at once and see your reason. They can appeal once.";
+export const SIGN_OUT_CONSEQUENCE = 'Ends all sessions and removes their alert devices. They can sign in again.';
+export const DEMOTE_CONSEQUENCE = 'Changes their permission set to Client. Rank, unit and records are kept.';
+export const BAN_CONSEQUENCE = "Locked out immediately. They see the reason and can appeal once.";
 /** The departure in one line beside its act; its dialog lists every consequence before the confirm. */
-export const DEPARTURE_CONSEQUENCE = 'They leave the org: their access ends and their record stays.';
+export const DEPARTURE_CONSEQUENCE = 'Ends their access. Their record is kept.';
 /** A conduct entry a judgment wrote is withdrawn only by a successful appeal. */
 export const JUDGMENT_ENTRY_WORDS = 'Withdrawn only on appeal';
 
 type Detail = { id: number; user: User | null; failed: boolean };
 
 /** A withdrawn commendation leaves a line in the member's history. */
-export const COMMENDATION_REVOKE_MESSAGE = 'It comes off their record and they are told. Their history shows you withdrew it.';
+export const COMMENDATION_REVOKE_MESSAGE = 'Removed from their record. They are notified, and their history shows you withdrew it.';
 /** Said before the click. */
 export const CERTIFICATION_REVOKE_MESSAGE = COMMENDATION_REVOKE_MESSAGE;
 /** Personnel notes are on the member's own record; admin notes are staff only. */
-export const PERSONNEL_NOTES_HINT = 'The member reads these on their record.';
-export const ADMIN_NOTES_HINT = 'Staff only.';
+export const PERSONNEL_NOTES_HINT = 'Visible to the member.';
+export const ADMIN_NOTES_HINT = 'Staff only';
 
 const toDateInput = (iso: string | null | undefined) => (iso ? iso.substring(0, 10) : '');
 const idOf = (v: { id: number } | null | undefined) => (v ? String(v.id) : '');
@@ -148,7 +148,7 @@ function Stack({ name, children, spread = false }: { name: string; children: Rea
 }
 
 /** The member's details could not be read: said in the block that waits on them, with Try again. */
-export const DETAIL_FAILED = "Couldn't read their details.";
+export const DETAIL_FAILED = "Couldn't load member details";
 function DetailFailed({ onRetry }: { onRetry: () => void }) {
     return (
         <ReadFailed words={DETAIL_FAILED} onRetry={onRetry} />
@@ -236,7 +236,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
     const thenOpen = (open: (u: User) => void) => () => { if (detail) open(detail); };
 
     const clearProfileField = async (field: 'callsign' | 'intro' | 'week_note', noun: string) => {
-        const ok = await confirm({ title: `Remove their ${noun}?`, message: 'They will be told who removed it.', confirmText: 'Remove', variant: 'danger' });
+        const ok = await confirm({ title: `Remove ${noun}?`, message: 'They are notified and see who removed it.', confirmText: 'Remove', variant: 'danger' });
         if (!ok) return;
         try {
             await rpcAction('personnel:clear_profile_field', { targetUserId: subject.id, field });
@@ -245,13 +245,13 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
     };
 
     const clearTheirDuty = async () => {
-        const ok = await confirm({ title: 'Clear their duty?', message: `${subject.name} will be taken off duty and told.`, confirmText: 'Clear duty' });
+        const ok = await confirm({ title: 'Clear duty?', message: `${subject.name} is taken off duty and notified.`, confirmText: 'Clear duty' });
         if (!ok) return;
-        try { await (await clearDuty(subject.id))?.board; } catch (e) { fail('Duty was not cleared')(e); }
+        try { await (await clearDuty(subject.id))?.board; } catch (e) { fail('Duty not cleared')(e); }
     };
 
     const signOutEverywhere = async () => {
-        const ok = await confirm({ title: 'Sign them out everywhere?', message: SIGN_OUT_CONSEQUENCE, confirmText: 'Sign out everywhere', variant: 'danger' });
+        const ok = await confirm({ title: 'Sign out everywhere?', message: SIGN_OUT_CONSEQUENCE, confirmText: 'Sign out everywhere', variant: 'danger' });
         if (!ok) return;
         try {
             await rpcAction('admin:revoke_user_sessions', { targetUserId: subject.id });
@@ -270,7 +270,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
             if (res?.updated !== 1) {
                 // Skipped: most often another officer made them a client a moment ago, so "still on their set" could be
                 // untrue. Say only what is known, and read the record again so the page shows where they are now.
-                addToast('Not demoted', null, '', { variant: 'error', description: `Nothing changed for ${subject.name}. Their record has been read again.` });
+                addToast('Not demoted', null, '', { variant: 'error', description: `No change to ${subject.name}. Record reloaded.` });
                 retry();
                 return;
             }
@@ -305,7 +305,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
 
     // withdrawn, never deleted. A judgment's entry is refused in words (only its appeal withdraws it).
     const withdrawConduct = async (entryId: number) => {
-        const ok = await confirm({ title: 'Withdraw this conduct entry?', message: 'It comes off their record. Their history shows you withdrew it.', confirmText: 'Withdraw', variant: 'danger' });
+        const ok = await confirm({ title: 'Withdraw conduct entry?', message: 'Removed from their record. Their history shows you withdrew it.', confirmText: 'Withdraw', variant: 'danger' });
         if (!ok) return;
         try {
             await rpcAction('admin:withdraw_conduct_entry', { entryId });
@@ -393,7 +393,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
                 {comms.length > 0 && (
                     <RevokeList title="Commendations" rows={comms} refusalOf={(id) => awardActs.refusals.get(awardKey('commendation', id))} onRevoke={(id, name) => { void revoke('commendation', id, name); }} />
                 )}
-                {!mayAward && !revokable && <p className="text-[12.5px] text-mute">Nothing to revoke.</p>}
+                {!mayAward && !revokable && <p className="text-[12.5px] text-mute">None</p>}
             </ManageBlock>,
         );
     }
@@ -407,7 +407,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
             <ManageBlock key="conduct" title="Conduct" enterIndex={next()}>
                 {detail && <span className="contents" {...dialogIntent('conduct')}><ManageButton icon="fa-plus" onClick={thenOpen(openAddConductEntryModal)}>Add conduct entry</ManageButton></span>}
                 {detailFailed && <DetailFailed onRetry={reload} />}
-                {conductEmpty && <p className="text-[12.5px] text-mute">Nothing on record.</p>}
+                {conductEmpty && <p className="text-[12.5px] text-mute">No entries</p>}
                 {conduct.length > 0 && (
                     <ul className={BLOCK_LIST}>
                         {conduct.map((c) => (
@@ -541,13 +541,13 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
                         )}
                         {canBan && (
                             <div className={ACT_CELL}>
-                                <ManageButton icon="fa-user-slash" tone="danger" onClick={() => setBanning(true)}>Ban from this org</ManageButton>
+                                <ManageButton icon="fa-user-slash" tone="danger" onClick={() => setBanning(true)}>Ban</ManageButton>
                                 <p className="px-2.5 text-[12px] leading-[1.5] text-mute">{BAN_CONSEQUENCE}</p>
                             </div>
                         )}
                         {canDeparture && (
                             <div className={ACT_CELL}>
-                                <ManageButton icon="fa-door-open" tone="danger" onClick={() => setDeparting(true)}>Record a departure</ManageButton>
+                                <ManageButton icon="fa-door-open" tone="danger" onClick={() => setDeparting(true)}>Record departure</ManageButton>
                                 <p className="px-2.5 text-[12px] leading-[1.5] text-mute">{DEPARTURE_CONSEQUENCE}</p>
                             </div>
                         )}
@@ -561,7 +561,7 @@ export default function ManagePanel({ onDemoted, reportsEmpty = true, wasOpened 
                     onClose={() => setDeparting(false)}
                     onDone={() => {
                         setDeparting(false);
-                        addToast('Departure recorded', null, '', { variant: 'success', description: `${subject.name} has left the org. Their record stays.` });
+                        addToast('Departure recorded', null, '', { variant: 'success', description: `${subject.name} has left the org. Their record is kept.` });
                         // A departed member's record is one 404 to every reader: reading it again closes it.
                         retry();
                     }}
@@ -784,13 +784,13 @@ function StandingBlock({ user, canRank, canRole, clientRoleId, roles, ranks, uni
                     )}
                     {addable.length > 0 && (
                         <Select value="" onChange={(e) => { if (e.target.value) setPositions([...heldIds, Number(e.target.value)]); }}>
-                            <option value="">{held.length === 0 ? 'None. Add a position' : 'Add a position'}</option>
+                            <option value="">{held.length === 0 ? 'None. Add position' : 'Add position'}</option>
                             {addable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </Select>
                     )}
                 </div>
             </Field>
-            <Field label="Tenure start" hint="Blank uses the day they joined." className="@2xs/block:col-span-2 @3xl/block:col-span-1">
+            <Field label="Tenure start" hint="Defaults to the join date." className="@2xs/block:col-span-2 @3xl/block:col-span-1">
                 <TextInput type="date" value={form.tenure} onChange={set('tenure')} />
             </Field>
             </div>
@@ -911,9 +911,9 @@ const OWED_CLEARANCE_ACTION = 'admin:write_owed_clearance';
 
 /** The owed grant's line on the record. The level alone: never the vetting's reasons. */
 const OWED_CLEARANCE_RECORD_WORDS = Object.freeze({
-    unknown: "A vetting was granted, but its level couldn't be found. Set it here.",
-    unread: "Couldn't check for an owed clearance.",
-    above: 'It is above your own clearance, so you cannot set it.',
+    unknown: "Vetting granted, but its level wasn't found. Set it here.",
+    unread: "Couldn't check for pending clearance.",
+    above: 'Above your own clearance, so you can\'t set it.',
 });
 
 /**
@@ -930,12 +930,12 @@ function OwedClearanceLine({ owed, onSet }: { owed: NonNullable<PersonnelRecord[
     }
     const g = owed.data;
     const line = g.level === null ? OWED_CLEARANCE_RECORD_WORDS.unknown
-        : `${g.held ? `They already hold ${g.level.name}.` : `Their vetting granted ${g.level.name}.`}${g.mayGrant ? '' : ` ${OWED_CLEARANCE_RECORD_WORDS.above}`}`;
+        : `${g.held ? `Already holds ${g.level.name}.` : `Vetting granted ${g.level.name}.`}${g.mayGrant ? '' : ` ${OWED_CLEARANCE_RECORD_WORDS.above}`}`;
     const set = async (levelId: number) => {
         setSending(true);
         try {
             const wrote = await onSet(levelId);
-            addToast(wrote === 'held' ? 'Closed. They already hold it.' : 'Clearance set.', null, '', { variant: 'success' });
+            addToast(wrote === 'held' ? 'Closed. Already held.' : 'Clearance set.', null, '', { variant: 'success' });
         } catch (e) {
             addToast('Not set', null, '', { variant: 'error', description: refusalWords(e, 'Try again.') });
         } finally {

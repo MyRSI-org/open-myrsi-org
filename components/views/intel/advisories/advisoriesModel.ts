@@ -28,8 +28,8 @@ export function reviewClock(a: Pick<IntelAdvisoryRow, 'open' | 'foreign' | 'crea
     const fill = ms <= 0 ? 1 : span > 0 ? Math.max(0, Math.min(1, (now - from) / span)) : 0;
     if (ms > 0) {
         const d = Math.floor(ms / DAY_MS);
-        return { due: a.reviewDueAt, words: d === 0 ? 'Under a day left' : `${d} ${d === 1 ? 'day' : 'days'} left`, fill, past: false };
+        return { due: a.reviewDueAt, words: d === 0 ? 'Due today' : `${d} ${d === 1 ? 'day' : 'days'} left`, fill, past: false };
     }
     const p = Math.floor(-ms / DAY_MS);
-    return { due: a.reviewDueAt, words: p === 0 ? 'Past due' : `${p} ${p === 1 ? 'day' : 'days'} past due`, fill, past: true };
+    return { due: a.reviewDueAt, words: p === 0 ? 'Overdue' : `${p} ${p === 1 ? 'day' : 'days'} overdue`, fill, past: true };
 }

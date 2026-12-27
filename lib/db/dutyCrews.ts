@@ -166,7 +166,7 @@ function rpcRefusal(fn: string, organizationId: string, userId: number, error: {
         return new SecurityDenial(CREW_WORDS.crewNotFound, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId } });
     }
     log.error('duty crew write failed', { organizationId, userId, fn, code: error.code });
-    return new Error('MyRSI couldn\'t change your crew just now. Try again.');
+    return new Error('Couldn\'t change your crew. Try again.');
 }
 
 /** A crew's net: a standing or unit net the setter can hear, stored as its name; never an op or request net. */
@@ -521,8 +521,8 @@ export async function standDownCrewByOfficer(input: { organizationId: string; el
             source: 'duty',
             sourceId: el.id,
             type: 'duty_crew_stood_down',
-            title: 'Your crew was stood down',
-            body: 'A dispatcher stood your crew down. You are still on duty.',
+            title: 'Crew stood down',
+            body: 'You are still on duty.',
             link: 'roster',
             metadata: { standDownBy: actorId },
         }).catch((err) => log.warn('crew stand-down notice failed', { organizationId, elementId: el.id, err }));

@@ -189,7 +189,7 @@ describe('the guest reads, acknowledges and records it from their own org, while
         h.db.tables.operations[0].status = 'Concluded';
         expect(await getLiveEamsFor(OTHER_ORG, GUEST, T0 + MIN)).toEqual([]);
         expect(await getEamFor(OTHER_ORG, GUEST, eamId, T0 + MIN)).toBeNull();
-        await expect(ackEam(OTHER_ORG, GUEST.id, { eamId, rev: 1 }, T0 + MIN)).rejects.toThrow('That message is no longer available.');
+        await expect(ackEam(OTHER_ORG, GUEST.id, { eamId, rev: 1 }, T0 + MIN)).rejects.toThrow('Message no longer available.');
     });
 
     it("another org's rows never cost a member their own org's live list: past one read, or a failed read, the guest half is left out", async () => {
@@ -247,8 +247,8 @@ describe('the guest reads, acknowledges and records it from their own org, while
         expect(await recordEamReceipt(OTHER_ORG, GUEST.id, { eamId, state: 'seen' })).toEqual({ app: 'seen' });
         const row = recipientsOf(h.db, eamId).find((r) => r.user_id === 30);
         expect(row).toMatchObject({ acked_rev: 1, app: 'seen', organization_id: ORG });
-        await expect(ackEam(OTHER_ORG, 34, { eamId, rev: 1 }, T0 + MIN)).rejects.toThrow('That message is no longer available.');
-        await expect(recordEamReceipt(OTHER_ORG, 34, { eamId, state: 'seen' })).rejects.toThrow('That message is no longer available.');
+        await expect(ackEam(OTHER_ORG, 34, { eamId, rev: 1 }, T0 + MIN)).rejects.toThrow('Message no longer available.');
+        await expect(recordEamReceipt(OTHER_ORG, 34, { eamId, state: 'seen' })).rejects.toThrow('Message no longer available.');
     });
 });
 

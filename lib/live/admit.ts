@@ -267,7 +267,7 @@ export async function admitResolvedMember(input: {
     try {
         platformBan = await platformRead;
     } catch {
-        return { ok: false, status: 503, body: { success: false, code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.' } };
+        return { ok: false, status: 503, body: { success: false, code: 'BAN_CHECK_UNAVAILABLE', message: "Couldn't check account status. Try again." } };
     }
     if (platformBan) {
         securityAudit({ event: 'authz.platform_ban.denied', outcome: 'denied', actorUserId: user.id, actorIp, action, organizationId: ctx.organizationId });
@@ -280,7 +280,7 @@ export async function admitResolvedMember(input: {
         try {
             activeBan = await banRead;
         } catch {
-            return { ok: false, status: 503, body: { success: false, code: 'BAN_CHECK_UNAVAILABLE', message: 'Unable to verify account status. Please try again.' } };
+            return { ok: false, status: 503, body: { success: false, code: 'BAN_CHECK_UNAVAILABLE', message: "Couldn't check account status. Try again." } };
         }
         if (activeBan && !input.banExempt) {
             securityAudit({
@@ -313,7 +313,7 @@ export async function admitResolvedMember(input: {
         try {
             enforcement = await loader.getOrgEnforcement(enforcedOrgId);
         } catch {
-            return { ok: false, status: 503, body: { success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: 'Unable to verify organization status. Please try again.' } };
+            return { ok: false, status: 503, body: { success: false, code: 'ENFORCEMENT_CHECK_UNAVAILABLE', message: "Couldn't check org status. Try again." } };
         }
         const suspended = enforcement.suspended || (ctx.type === 'TENANT' && ctx.suspended === true);
         if (suspended && !input.enforcement.suspendExempt) {

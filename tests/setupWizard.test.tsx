@@ -120,17 +120,17 @@ describe('the words and the pure helpers', () => {
         expect(initialAuthedStep(false)).toBe('identity');
     });
     it('the lede says the truth for all four org states', () => {
-        expect(doneLede({ fresh: true, pageOn: false })).toBe('An empty org, ready to recruit. The public page is still off.');
-        expect(doneLede({ fresh: false, pageOn: false })).toBe('Your members are already here. The public page is still off.');
-        expect(doneLede({ fresh: true, pageOn: true })).toBe('An empty org, ready to recruit. The public page is on. Visitors already see it.');
-        expect(doneLede({ fresh: false, pageOn: true })).toBe('Your members are already here. The public page is on. Visitors already see it.');
+        expect(doneLede({ fresh: true, pageOn: false })).toBe('No members yet. Public page off.');
+        expect(doneLede({ fresh: false, pageOn: false })).toBe('Members added. Public page off.');
+        expect(doneLede({ fresh: true, pageOn: true })).toBe('No members yet. Public page on.');
+        expect(doneLede({ fresh: false, pageOn: true })).toBe('Members added. Public page on.');
     });
     it('the rows name the three steps and the public page, each with an Admin location', () => {
         // The identity step's two halves keep a row each, both on Identity, each with its own permission.
         expect(DONE_ROWS.map(r => r.key)).toEqual(['identity', 'colour', 'alerts', 'modules', 'publicPage']);
         for (const row of DONE_ROWS) expect(row.where).toBe(placeOf(row.page));
         for (const row of DONE_ROWS) expect(row.where).toMatch(/^Admin console › /);
-        expect(DONE_ROWS.find(r => r.key === 'publicPage')?.note).toBe('What the page is for and the cards it carries. Turn it on when you’ve written an About.');
+        expect(DONE_ROWS.find(r => r.key === 'publicPage')?.note).toBe('Purpose and sections. Publish it once you have an About.');
     });
 
     // The stated location must be the REAL one; the name, the logo, the tagline and the banner are Identity's; the Public
@@ -139,7 +139,7 @@ describe('the words and the pure helpers', () => {
         const byKey = Object.fromEntries(DONE_ROWS.map(r => [r.key, r]));
         expect(byKey.identity.where).toBe('Admin console › Branding › Identity');
         expect(byKey.colour.where).toBe('Admin console › Branding › Identity');
-        expect(byKey.colour.note).toBe('The accent and the ground, on Identity.');
+        expect(byKey.colour.note).toBe('Accent and background, on Identity.');
         expect(byKey.alerts.where).toBe('Admin console › Connections › Discord');
         expect(byKey.modules.where).toBe('Admin console › Modules');
         expect(byKey.publicPage.where).toBe('Admin console › Branding › Public page');
@@ -219,10 +219,10 @@ describe('DONE — step 6 of 6', () => {
         expect(within(done).getByTestId('done-step-eyebrow')).toHaveTextContent('STEP 6 OF 6');
         // The card's title is the page's h1 (one heading register per shell).
         const title = within(done).getByRole('heading', { level: 1 });
-        expect(title).toHaveTextContent('Your org is set up.');
+        expect(title).toHaveTextContent('Setup complete');
         expect(done).toHaveAttribute('aria-labelledby', title.id);
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-        expect(within(done).getByTestId('done-step-lede')).toHaveTextContent('An empty org, ready to recruit. The public page is still off.');
+        expect(within(done).getByTestId('done-step-lede')).toHaveTextContent('No members yet. Public page off.');
         expect(done.getAttribute('data-page-on')).toBe('false');
         expect(done.hasAttribute('data-fresh')).toBe(true);
         expect(railState()).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);
@@ -232,7 +232,7 @@ describe('DONE — step 6 of 6', () => {
 
     it('lists the rows in order (the identity step\'s two pages each with its own, ), each linking to Admin, and the foot', () => {
         toDone();
-        const list = screen.getByRole('list', { name: 'Where each thing lives now' });
+        const list = screen.getByRole('list', { name: 'Settings' });
         const rows = within(list).getAllByRole('listitem');
         expect(rows.map(r => r.getAttribute('data-testid'))).toEqual(['done-row-identity', 'done-row-colour', 'done-row-alerts', 'done-row-modules', 'done-row-publicPage']);
         expect(rows[0]).toHaveTextContent('Identity');
@@ -243,8 +243,8 @@ describe('DONE — step 6 of 6', () => {
         expect(within(rows[3]).getByRole('button', { name: 'Admin console › Modules' })).toBeInTheDocument();
         // The page's REAL place, with the two fields that live there.
         expect(within(rows[4]).getByRole('button', { name: 'Admin console › Branding › Public page' })).toBeInTheDocument();
-        expect(rows[4]).toHaveTextContent('What the page is for and the cards it carries. Turn it on when you’ve written an About.');
-        expect(screen.getByTestId('done-step-foot')).toHaveTextContent('FINISHING SETUP PUBLISHED NOBODY · THE PUBLIC PAGE IS A SEPARATE SWITCH');
+        expect(rows[4]).toHaveTextContent('Purpose and sections. Publish it once you have an About.');
+        expect(screen.getByTestId('done-step-foot')).toHaveTextContent('THE PUBLIC PAGE IS SWITCHED ON SEPARATELY');
     });
 
     it('a row link opens ITS console page and releases the hold', () => {
@@ -259,14 +259,14 @@ describe('DONE — step 6 of 6', () => {
 
     it('GO TO THE DASHBOARD sets the dashboard view and releases the hold', () => {
         toDone();
-        fireEvent.click(screen.getByRole('button', { name: 'Go to the dashboard' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Open dashboard' }));
         expect(h.setActiveView).toHaveBeenCalledWith('dashboard');
         expect(isSetupWizardHeld()).toBe(false);
     });
 
     it('says that people who sign in arrive as Clients, and where they are made members', () => {
         toDone();
-        expect(screen.getByTestId('done-step-arrivals')).toHaveTextContent('People who sign in arrive as Clients. Make them members in Admin console › People › Clients.');
+        expect(screen.getByTestId('done-step-arrivals')).toHaveTextContent('New sign-ins are Clients. Promote them to members in Admin console › People › Clients.');
     });
 
     it('a row whose page the viewer cannot open is its place in words, not a link (hide, never disable)', () => {
@@ -293,16 +293,16 @@ describe('DONE — step 6 of 6', () => {
         const words = screen.getAllByTestId('done-row-where');
         expect(words).toHaveLength(DONE_ROWS.length);
         expect(words[0]).toHaveTextContent('Admin console › Branding › Identity');
-        expect(screen.getByRole('button', { name: 'Go to the dashboard' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open dashboard' })).toBeInTheDocument();
     });
 
     it('an org claimed with members and a page already on gets the honest lede and foot', () => {
         h.setupState = { startedAt: 'x', fresh: false };
         h.publicPage = { enabled: true };
         toDone();
-        expect(screen.getByTestId('done-step-lede')).toHaveTextContent('Your members are already here. The public page is on. Visitors already see it.');
+        expect(screen.getByTestId('done-step-lede')).toHaveTextContent('Members added. Public page on.');
         expect(screen.getByTestId('done-step').getAttribute('data-page-on')).toBe('true');
-        expect(screen.getByTestId('done-step-foot')).toHaveTextContent('THE PUBLIC PAGE WAS ALREADY ON · FINISHING SETUP CHANGED NOTHING ABOUT THAT');
+        expect(screen.getByTestId('done-step-foot')).toHaveTextContent('THE PUBLIC PAGE IS ON');
     });
 });
 
@@ -355,7 +355,7 @@ describe('FINISH LATER — the quiet header link', () => {
         await flush();
         const banner = screen.getByTestId('setup-finish-later-failed');
         expect(banner.getAttribute('role')).toBe('alert');
-        expect(banner).toHaveTextContent('Setup couldn’t be marked finished.');
+        expect(banner).toHaveTextContent('Setup not finished.');
         expect(banner).toHaveTextContent('Setup has not been started for this organization.');
         expect(step('alerts')).toBeInTheDocument();
         expect(h.refreshMain).not.toHaveBeenCalled();

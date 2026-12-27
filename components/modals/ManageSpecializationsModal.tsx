@@ -45,7 +45,7 @@ const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({
             onClose();
         } catch (err) {
             console.error("Failed to update specializations:", err);
-            setRefusal(refusalWords(err, 'Could not save your specialisations. Try again.'));
+            setRefusal(refusalWords(err, 'Specialisations not saved. Try again.'));
         } finally {
             setIsLoading(false);
         }
@@ -62,7 +62,7 @@ const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({
             confirmDiscard={discardQuestion}
             refusal={refusal}
             title="My specialisations"
-            consequence="Pick up to four that best show your main skills."
+            consequence="Up to four."
             footer={(
                 <>
                     <p className={cx('mr-auto self-center font-mono text-[11px] uppercase tracking-[0.12em]', limitReached ? 'text-warn' : 'text-mute')} aria-live="polite">
@@ -107,7 +107,7 @@ const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({
                     })}
                 </ul>
             ) : (
-                <p className="py-4 text-center text-[12.5px] text-mute">No specialisations are set up yet.</p>
+                <p className="py-4 text-center text-[12.5px] text-mute">No specialisations</p>
             )}
         </Modal>
     );

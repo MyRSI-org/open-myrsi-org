@@ -66,41 +66,41 @@ export interface NoticeWords { title: string; body: string }
  * PROFILE_CLEARED_WORDS.
  */
 export const MEMBER_NOTICE_WORDS: Readonly<Record<RecordEventKind, NoticeWords>> = Object.freeze({
-    rank: { title: 'Your rank changed', body: 'Your record shows the change and who made it.' },
-    unit: { title: 'You moved unit', body: 'Your record shows the move and who made it.' },
-    position: { title: 'Your position changed', body: 'Your record shows the change and who made it.' },
-    profile: { title: 'Your record was updated', body: 'Your record shows the change and who made it.' },
-    commendation: { title: 'A commendation was withdrawn', body: 'Your record shows which one and who withdrew it.' },
+    rank: { title: 'Rank changed', body: 'See your record.' },
+    unit: { title: 'Moved unit', body: 'See your record.' },
+    position: { title: 'Position changed', body: 'See your record.' },
+    profile: { title: 'Record updated', body: 'See your record.' },
+    commendation: { title: 'Commendation withdrawn', body: 'See your record.' },
     // A withdrawn certificate, told as a withdrawn commendation is (bell only, the line names which and who).
-    certification: { title: 'A certificate was withdrawn', body: 'Your record shows which one and who withdrew it.' },
+    certification: { title: 'Certificate withdrawn', body: 'See your record.' },
     // An away line is the member's own act (source `self`), so it tells nobody; the words exist for the Record type.
-    away: { title: 'Your away changed', body: 'Your record shows the change and who made it.' },
+    away: { title: 'Away changed', body: 'See your record.' },
     // Written after the member is moved to the Client role, so it tells nobody (no personnel notice reaches a
     // Client); the departure's own notice goes to the unit lead and People Ops (lib/db/departure.ts).
-    departure: { title: 'Your departure was recorded', body: 'Your record shows the change and who made it.' },
+    departure: { title: 'Departure recorded', body: 'See your record.' },
     // A withdrawn conduct entry (bell only, like every personnel notice but an award).
-    conduct_withdrawn: { title: 'A conduct entry was withdrawn', body: 'Your record shows which one and who withdrew it.' },
+    conduct_withdrawn: { title: 'Conduct entry withdrawn', body: 'See your record.' },
     // The hire's own line when a departed member is accepted again. It tells nobody (tellMembers skips it): the
     // acceptance's notice is the one the member reads.
-    rejoin: { title: 'You rejoined', body: 'Your record shows the change and who made it.' },
+    rejoin: { title: 'Rejoined', body: 'See your record.' },
 });
 
 /** An officer cleared a field of the member's profile (personnel:clear_profile_field). */
-export const PROFILE_CLEARED_WORDS: NoticeWords = { title: 'Your profile was edited', body: 'Your record shows what was removed and by whom.' };
+export const PROFILE_CLEARED_WORDS: NoticeWords = { title: 'Profile edited by an officer', body: 'See your record.' };
 
 /** A member told about more than one kind of change in one save or bulk call. */
-export const MEMBER_NOTICE_WORDS_MIXED: NoticeWords = { title: 'Your record was updated', body: 'Your record shows the changes and who made them.' };
+export const MEMBER_NOTICE_WORDS_MIXED: NoticeWords = { title: 'Record updated', body: 'See your record.' };
 
 /** What a unit's lead reads when one member moves (the link opens that member's record). */
-export const LEAD_JOINED_WORDS: NoticeWords = { title: 'A member joined your unit', body: 'Open their record to see who.' };
-export const LEAD_LEFT_WORDS: NoticeWords = { title: 'A member left your unit', body: 'Open their record to see who.' };
+export const LEAD_JOINED_WORDS: NoticeWords = { title: 'Member joined your unit', body: 'Open their record to see who.' };
+export const LEAD_LEFT_WORDS: NoticeWords = { title: 'Member left your unit', body: 'Open their record to see who.' };
 /** A bulk move: one notice per lead, a count and no name; the link opens the Personnel directory. */
 export const LEAD_BULK_BODY = 'Open Personnel to see who.';
 export const leadBulkWords = (direction: 'joined' | 'left', n: number): NoticeWords => (n === 1
     ? { title: direction === 'joined' ? LEAD_JOINED_WORDS.title : LEAD_LEFT_WORDS.title, body: LEAD_BULK_BODY }
     : { title: `${n} members ${direction} your unit`, body: LEAD_BULK_BODY });
 
-export const COMMENDED_WORDS: NoticeWords = { title: 'You were commended', body: 'Read it on your record.' };
+export const COMMENDED_WORDS: NoticeWords = { title: 'New commendation', body: 'See your record.' };
 
 // ── Links, sources, types ───────────────────────────────────────────────────────────────────────
 

@@ -43,7 +43,7 @@ export default function AppealCaseRecord({ appealId, onBack }: { appealId: numbe
     const titled = read.status === 'ok' && read.data.caseId !== null && read.data.titled;
     const body = read.status === 'loading' ? <ConsoleSkeleton rows={6} />
         : read.status === 'error' ? <ConsoleUnavailable onRetry={retry} />
-            : read.data.caseId === null ? <p className="text-[13px] text-mute" role="status">You can&apos;t read this appeal&apos;s case.</p>
+            : read.data.caseId === null ? <p className="text-[13px] text-mute" role="status">You don&apos;t have access to this appeal&apos;s case.</p>
                 : <CaseFilePage caseId={read.data.caseId} load={load} readOnly bar={false} />;
     return (
         <ConsoleRecord page="people.bans" name={subject ? `Appeal from ${subject}` : 'Appeal'} onBack={onBack} heading={!titled} footnote={false}>

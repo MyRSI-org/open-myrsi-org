@@ -108,10 +108,10 @@ const expectNoOccupancyClaim = () => {
     for (const card of screen.queryAllByTestId('net-row')) {
         const count = within(card).getByTestId('row-count');
         expect(count.textContent).toBe('·');
-        expect(within(count).getByRole('img', { name: 'not known' })).toBeInTheDocument();
+        expect(within(count).getByRole('img', { name: 'unknown' })).toBeInTheDocument();
     }
     expect(screen.queryAllByTestId('unit-comms')).toEqual([]);
-    expect(screen.queryByText('Not on these nets')).toBeNull();
+    expect(screen.queryByText('Not connected')).toBeNull();
 };
 
 beforeEach(() => {
@@ -147,7 +147,7 @@ describe('LiveKit unavailable: one line, no counts', () => {
     it.each([
         ['refused', /LiveKit rejected the saved API Key or API Secret\. An admin can update them in the Admin console, under Connections\.$/],
         ['address_refused', /MyRSI can't use the saved LiveKit Server URL\. An admin can change it in the Admin console, under Connections\.$/],
-        ['settings_unreadable', /MyRSI couldn't read the saved LiveKit settings\.$/],
+        ['settings_unreadable', /MyRSI couldn't load the saved LiveKit settings\.$/],
         ['unreadable', /LiveKit may be down or having problems right now\.$/],
         ['over_limit', /LiveKit lists more rooms than MyRSI can check at once\.$/],
     ] as [CarrierFailure, RegExp][])('%s ⇒ its own words, still no counts', async (reason, words) => {
@@ -164,7 +164,7 @@ describe('LiveKit unavailable: one line, no counts', () => {
         await advance(1);
         // Past the skeleton's delay (200 ms): the wait is drawn.
         await advance(200);
-        expect(screen.getByRole('status', { name: 'Checking the nets' })).toHaveAttribute('data-testid', 'comms-loading');
+        expect(screen.getByRole('status', { name: 'Loading nets' })).toHaveAttribute('data-testid', 'comms-loading');
         expect(screen.queryAllByTestId('net-row')).toEqual([]);
         expectNoOccupancyClaim();
     });
@@ -214,7 +214,7 @@ describe('a refusal: the board is not the viewer\'s', () => {
         h.rpcAction.mockRejectedValue(httpError(status));
         render(<DispatchCenterView />);
         await advance(1);
-        expect(screen.getByText('The comms board is not yours to see.')).toBeInTheDocument();
+        expect(screen.getByText("You don't have access to comms.")).toBeInTheDocument();
         expect(strip()).toBeNull();
         expect(screen.queryByRole('button', { name: /refresh comms/i })).toBeNull();
         expect(screen.queryAllByTestId('row-count')).toEqual([]);
@@ -235,9 +235,9 @@ describe('a live reading', () => {
         expect(within(netOf('Dispatch') as HTMLElement).getByTestId('row-count')).toHaveTextContent('1');
         expect(within(netOf('Dispatch') as HTMLElement).getByTestId('occupant-pill')).toHaveTextContent('Ann');
         expect(within(netOf('Ops') as HTMLElement).getByTestId('row-count')).toHaveTextContent('0');
-        expect(within(netOf('Ops') as HTMLElement).getByText('Nobody on it')).toBeInTheDocument();
+        expect(within(netOf('Ops') as HTMLElement).getByText('Empty')).toBeInTheDocument();
         expect(within(unitOf('Ann') as HTMLElement).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
-        expect(within(unitOf('Bob') as HTMLElement).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(unitOf('Bob') as HTMLElement).getByTestId('unit-comms')).toHaveTextContent('Not connected');
     });
 
     it('counts are LiveKit\'s: names not read keep the count; an identity off a complete roster is the dashed claim', async () => {
@@ -249,7 +249,7 @@ describe('a live reading', () => {
         await advance(1);
         const dispatch = netOf('Dispatch') as HTMLElement;
         expect(within(dispatch).getByTestId('row-count')).toHaveTextContent('3');
-        expect(within(dispatch).getByTestId('names-missing')).toHaveTextContent("Couldn't get the names from LiveKit");
+        expect(within(dispatch).getByTestId('names-missing')).toHaveTextContent("Couldn't load names from LiveKit");
         expect(within(dispatch).queryByText(/nobody on it/i)).toBeNull();
         const ops = netOf('Ops') as HTMLElement;
         expect(within(ops).getByTestId('row-count')).toHaveTextContent('2');
@@ -403,7 +403,7 @@ describe('a live reading', () => {
         h.rpcAction.mockResolvedValue(boardUnconfigured(NETS));
         render(<DispatchCenterView />);
         await advance(1);
-        expect(screen.getByText('No voice server. Nobody has set one up.')).toBeInTheDocument();
+        expect(screen.getByText('No voice server set up')).toBeInTheDocument();
         expect(screen.queryAllByTestId('net-row')).toEqual([]);
         expect(strip()).toBeNull();
         await advance(30_000);

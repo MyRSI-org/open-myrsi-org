@@ -6,7 +6,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
 
 // =============================================================================
-// Open a case asks the kind first and offers only the kinds the viewer can use. Conduct as before; Vetting with the org's
+// Open case asks the kind first and offers only the kinds the viewer can use. Conduct as before; Vetting with the org's
 // levels, on hr:open_vetting; Transfer with the units (passed for hr:manager alone), on hr:propose_transfer (the units
 // other than the member's own). A refusal is shown in the writer's words.
 // =============================================================================
@@ -59,11 +59,11 @@ describe('vetting on hr:open_vetting', () => {
         render(<OpenCaseSheet open onClose={vi.fn()} members={MEMBERS} onOpened={vi.fn()} levels={LEVELS} />);
         fireEvent.click(screen.getByRole('radio', { name: 'Vetting' }));
         pickMember('people-open-case-subject', 11);
-        expect(options('people-open-case-level')).toEqual(['Choose a level', 'L5 Top Secret']);
+        expect(options('people-open-case-level')).toEqual(['Select level', 'L5 Top Secret']);
         pickMember('people-open-case-subject', 12);
-        expect(options('people-open-case-level')).toEqual(['Choose a level', 'L5 Top Secret (renewal)']);
+        expect(options('people-open-case-level')).toEqual(['Select level', 'L5 Top Secret (renewal)']);
         pickMember('people-open-case-subject', 13);
-        expect(options('people-open-case-level')).toEqual(['Choose a level', 'L1 Official', 'L3 Secret', 'L5 Top Secret']);
+        expect(options('people-open-case-level')).toEqual(['Select level', 'L1 Official', 'L3 Secret', 'L5 Top Secret']);
         expect(screen.queryByTestId('people-open-case-statement')).toBeNull();
         expect(screen.queryByTestId('people-open-case-complainant')).toBeNull();
     });
@@ -104,8 +104,8 @@ describe('transfer on hr:propose_transfer', () => {
         render(<OpenCaseSheet open onClose={vi.fn()} members={MEMBERS} onOpened={onOpened} levels={LEVELS} units={UNITS} />);
         fireEvent.click(screen.getByRole('radio', { name: 'Transfer' }));
         pickMember('people-open-case-subject', 11);
-        expect(options('people-open-case-unit')).toEqual(['Choose a unit', 'Anchor', 'Flight']);
-        expect(screen.getByTestId('people-open-case-submit')).toHaveTextContent('Propose the transfer');
+        expect(options('people-open-case-unit')).toEqual(['Select unit', 'Anchor', 'Flight']);
+        expect(screen.getByTestId('people-open-case-submit')).toHaveTextContent('Propose transfer');
         fireEvent.change(screen.getByTestId('people-open-case-unit'), { target: { value: '8' } });
         fireEvent.change(screen.getByTestId('people-open-case-why'), { target: { value: 'Flight needs a pilot.' } });
         fireEvent.click(screen.getByTestId('people-open-case-submit'));

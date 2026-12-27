@@ -81,9 +81,9 @@ export function sittingWords(row: PeopleInterviewRow, viewerId: number, nameOf: 
 export function panelLine(row: PeopleInterviewRow, viewerId: number, nameOf: (id: number) => string): string | null {
     const others = [...new Set([row.interviewerId, ...row.panelIds].filter((id): id is number => typeof id === 'number' && id !== viewerId))].map(nameOf);
     if (others.length === 0) return null;
-    if (others.length === 1) return `${others[0]} is scoring the same protocol in parallel. You will both see the combined sheet at the end.`;
+    if (others.length === 1) return `${others[0]} is also scoring. Results are combined on completion.`;
     const who = others.length === 2 ? `${others[0]} and ${others[1]}` : `${others[0]}, ${others[1]} and ${others.length - 2} more`;
-    return `${who} are scoring the same protocol in parallel. You will all see the combined sheet at the end.`;
+    return `${who} are also scoring. Results are combined on completion.`;
 }
 
 /** Where one question's answer stands. */
@@ -115,5 +115,5 @@ export function saveWords(s: SaveState, now: number): string | null {
  */
 export function seatOffWords(names: readonly string[], canChange: boolean): string {
     const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return `${who} can no longer sit on this interview.${canChange ? ' Reschedule to change who sits on it.' : ''}`;
+    return `${who} can no longer sit on this panel.${canChange ? ' Reschedule to change the panel.' : ''}`;
 }

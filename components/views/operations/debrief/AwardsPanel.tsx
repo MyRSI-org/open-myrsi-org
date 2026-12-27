@@ -197,7 +197,7 @@ function AwardsForm({ operation, data, clientRoleId, meId }: { operation: Hydrat
     };
 
     const drop = async (r: AwardRecipient) => {
-        const ok = await confirm({ title: `Drop the nomination of ${r.name}?`, message: 'It cannot be made again once the operation has closed.', confirmText: 'Drop', variant: 'warning' });
+        const ok = await confirm({ title: `Remove ${r.name}'s nomination?`, message: "Nominations can't be added after the operation closes.", confirmText: 'Remove', variant: 'warning' });
         if (!ok) return;
         setDropping(String(r.userId));
         setNotice(null);
@@ -302,12 +302,12 @@ function MakeCard({ data, preview, ribbon, picked, name, valueText, catalogue, b
                 <RibbonPreview name={preview} ribbon={ribbon} icon={picked?.icon} imageUrl={picked?.imageUrl} />
                 {picked ? (
                     <div className="flex w-full min-w-0 flex-1 flex-col gap-2" data-testid="awards-picked">
-                        <MonoLabel size="xs" tone="faint" weight="bold" className={FIELD_LABEL}>From the catalogue</MonoLabel>
+                        <MonoLabel size="xs" tone="faint" weight="bold" className={FIELD_LABEL}>Catalogue</MonoLabel>
                         <p className="text-[14px] font-semibold text-ink break-words">{picked.name}</p>
                         {picked.description && <p className="text-[12px] leading-relaxed text-mute">{picked.description}</p>}
                         <p className="font-mono text-[12px] font-bold tabular-nums text-accent">+{grouped(picked.reputationValue)} member rep</p>
                         <button type="button" onClick={() => onPick(picked)} className={cx('self-start font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent hover:text-accent-hover rounded-sm', FOCUS)}>
-                            Make a new one
+                            New award
                         </button>
                     </div>
                 ) : (
@@ -325,17 +325,17 @@ function MakeCard({ data, preview, ribbon, picked, name, valueText, catalogue, b
                                 <ReputationStepper value={valueText} onChange={onValue} disabled={busy} />
                             </div>
                         </div>
-                        <div role="group" aria-label="Where this award lives" className="flex flex-wrap gap-[7px]">
-                            <ScopeChip on={!catalogue} onPress={() => onCatalogue(false)} testId="award-this-op">This op only</ScopeChip>
+                        <div role="group" aria-label="Scope" className="flex flex-wrap gap-[7px]">
+                            <ScopeChip on={!catalogue} onPress={() => onCatalogue(false)} testId="award-this-op">This operation</ScopeChip>
                             {/* Its own permission: drawn only for a catalogue holder, hidden for anyone else. */}
-                            {data.mayCatalogue && <ScopeChip on={catalogue} onPress={() => onCatalogue(true)} testId="award-catalogue">Add to org catalogue</ScopeChip>}
+                            {data.mayCatalogue && <ScopeChip on={catalogue} onPress={() => onCatalogue(true)} testId="award-catalogue">Org catalogue</ScopeChip>}
                         </div>
                     </div>
                 )}
             </div>
             {data.catalogue.length > 0 && (
                 <div className="mt-[15px] border-t border-accent-line pt-[15px]" data-testid="awards-catalogue">
-                    <MonoLabel as="div" size="xs" tone="faint" weight="bold" className={FIELD_LABEL}>Or reuse from the org&apos;s catalogue</MonoLabel>
+                    <MonoLabel as="div" size="xs" tone="faint" weight="bold" className={FIELD_LABEL}>Existing awards</MonoLabel>
                     <ul className="mt-[11px] flex flex-wrap gap-[7px]">
                         {chips.map((c) => (
                             <li key={c.id} className="min-w-0 max-w-full">
@@ -416,7 +416,7 @@ function Picker({ operation, rows, selected, holders, mode, nominatedIds, flewId
             <div role="group" aria-label="Issue to" className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
                 {nominatedIds.length > 0 && <PresetLink on={mode === 'nominated'} onPress={() => onMode('nominated')} testId="awards-preset-nominated">Nominated ({grouped(nominatedIds.length)})</PresetLink>}
                 {/* The seat log could not vouch for who flew: this is the roster, and it says so. */}
-                <PresetLink on={mode === 'all'} onPress={() => onMode('all')} testId="awards-preset-all">{known ? 'All who flew' : 'Everyone on the roster'} ({grouped(flewIds.length)})</PresetLink>
+                <PresetLink on={mode === 'all'} onPress={() => onMode('all')} testId="awards-preset-all">{known ? 'All attendees' : 'Full roster'} ({grouped(flewIds.length)})</PresetLink>
                 {elements.length > 0 && <PresetLink on={mode === 'element'} onPress={() => onMode('element')} testId="awards-preset-element">By element</PresetLink>}
             </div>
             {mode === 'element' && (
@@ -433,14 +433,14 @@ function Picker({ operation, rows, selected, holders, mode, nominatedIds, flewId
             )}
             {whole && (rows.length > OPS_SEARCH_AT || term !== '') && (
                 <FilterBar
-                    label="Find a member to award"
+                    label="Search members"
                     className="mt-3"
-                    search={{ value: term, onChange: setTerm, placeholder: 'Name', label: 'Find a member' }}
+                    search={{ value: term, onChange: setTerm, placeholder: 'Name', label: 'Search members' }}
                     count={{ shown: shown.length, total: rows.length, noun: 'members', nounOne: 'member', narrowedOnly: true }}
                     onClearAll={() => setTerm('')}
                 />
             )}
-            {shown.length === 0 ? <p className="mt-3 text-[12.5px] text-dim">Nobody matches.</p> : (
+            {shown.length === 0 ? <p className="mt-3 text-[12.5px] text-dim">No results</p> : (
                 <ul key={whole ? paged.page : 'glance'} className="mt-3.5 grid grid-cols-1 gap-2 @min-[26rem]/awards:grid-cols-2 motion-safe:animate-rise" aria-label="Members">
                     {(whole ? paged.rows : rows.slice(0, OPS_GLANCE)).map((r) => (
                         <RecipientRow
@@ -479,7 +479,7 @@ function Picker({ operation, rows, selected, holders, mode, nominatedIds, flewId
                     size={pageSize}
                     onSize={setPageSize}
                     focusRef={headRef}
-                    label="Members to award, pages"
+                    label="Member pages"
                     className="mt-3"
                 />
             )}
@@ -534,7 +534,7 @@ function RecipientRow({ row, on, holds, busy, dropping, onToggle, onDrop }: {
             <span className="min-w-0 flex-1">
                 <MemberChip userId={row.userId} person={{ id: row.userId, name: row.name, avatarUrl: row.avatarUrl }} density="inline" link="none" peek={false} className="min-w-0" />
                 <span className={cx('mt-1 block truncate font-mono text-[9px] uppercase tracking-[0.04em]', nominated ? 'text-accent' : 'text-dim')}>
-                    {holds ? 'Holds this award' : nominated ? nominatedByWords(row, (id) => memberById.get(id)?.name ?? null) : row.where || 'No seat'}
+                    {holds ? 'Already held' : nominated ? nominatedByWords(row, (id) => memberById.get(id)?.name ?? null) : row.where || 'No seat'}
                 </span>
                 {row.nominations.map((n) => <span key={n.id} className="mt-1 block text-[11px] leading-snug text-mute break-words">{n.why}</span>)}
             </span>
@@ -543,11 +543,11 @@ function RecipientRow({ row, on, holds, busy, dropping, onToggle, onDrop }: {
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onDrop(); }}
                     disabled={busy || dropping}
-                    aria-label={`Drop the nomination of ${row.name}`}
+                    aria-label={`Remove ${row.name}'s nomination`}
                     data-testid="award-drop"
                     className={cx('flex-none self-start rounded-sm font-mono text-[9px] uppercase tracking-[0.1em] text-dim hover:text-risk max-sm:min-h-11 max-sm:px-2', FOCUS)}
                 >
-                    Drop
+                    Remove
                 </button>
             )}
         </li>
@@ -559,7 +559,7 @@ function RecipientRow({ row, on, holds, busy, dropping, onToggle, onDrop }: {
 function Issued({ operation, data }: { operation: HydratedOperation; data: OperationAwards }) {
     const lines = issuedLines(data.awards);
     return (
-        <DebriefPanel title="Issued from this operation" data-testid="awards-issued">
+        <DebriefPanel title="Issued awards" data-testid="awards-issued">
             {lines.length === 0 ? <QuietLine>{AWARD_COPY.noneIssued}</QuietLine> : (
                 <ul className="flex flex-col gap-3">
                     {lines.map((l) => (
@@ -585,20 +585,20 @@ function Issued({ operation, data }: { operation: HydratedOperation; data: Opera
 
 function WhereItGoes({ total }: { total: number }) {
     return (
-        <DebriefPanel title="Where reputation goes" data-testid="awards-where">
+        <DebriefPanel title="Reputation" data-testid="awards-where">
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[190px] flex-1 rounded-[10px] border border-ok/28 bg-ok/5 px-3.5 py-[13px]">
                     <MonoLabel as="div" size="xs" tone="ok" weight="bold" className="tracking-[0.12em]">Member reputation · internal</MonoLabel>
                     <div className="mt-[11px] flex items-baseline gap-2">
                         <span className="font-mono text-[20px] font-bold leading-none tabular-nums text-ok" data-testid="awards-where-total">+{grouped(total)}</span>
-                        <MonoLabel size="xs" tone="faint">This op</MonoLabel>
+                        <MonoLabel size="xs" tone="faint">This operation</MonoLabel>
                     </div>
-                    <p className="mt-2.5 text-[11px] leading-normal text-mute text-pretty">Only the member sees their total.</p>
+                    <p className="mt-2.5 text-[11px] leading-normal text-mute text-pretty">Total visible to the member only</p>
                 </div>
                 <div className="min-w-[190px] flex-1 rounded-[10px] border border-line bg-ground px-3.5 py-[13px]">
                     <MonoLabel as="div" size="xs" tone="dim" weight="bold" className="tracking-[0.12em]">Client reputation · public</MonoLabel>
                     <div className="mt-[11px] font-mono text-[15px] font-bold leading-[20px] text-mute">Unchanged</div>
-                    <p className="mt-2.5 text-[11px] leading-normal text-mute text-pretty">Only clients rating real service requests move this.</p>
+                    <p className="mt-2.5 text-[11px] leading-normal text-mute text-pretty">Changed only by client ratings</p>
                 </div>
             </div>
         </DebriefPanel>
@@ -616,7 +616,7 @@ export function NominatedRail({ operation, read, onIssue }: { operation: Hydrate
     if (read.status === 'off') return null;
     if (read.status !== 'ok') {
         return (
-            <DebriefPanel title="Nominated during the op" dense data-testid="nominated-rail">
+            <DebriefPanel title="Nominations" dense data-testid="nominated-rail">
                 {read.status === 'unavailable'
                     ? <QuietLine icon="fa-circle-exclamation">{AWARD_COPY.unavailable}</QuietLine>
                     : <SkeletonRows rows={2} ragged label={AWARD_COPY.reading} delay={SKELETON_DELAY_MS} />}
@@ -628,9 +628,9 @@ export function NominatedRail({ operation, read, onIssue }: { operation: Hydrate
     // Once locked nothing can be issued or dropped, so nothing is shown as waiting. The holder's own nomination is not theirs to act on, or to read: the nominated are told nothing.
     const waiting = data.open ? data.nominations.filter((n) => n.memberId !== currentUser?.id) : [];
     return (
-        <Panel tone="accent" padding="none" as="section" aria-label="Nominated during the op" data-testid="nominated-rail">
+        <Panel tone="accent" padding="none" as="section" aria-label="Nominations" data-testid="nominated-rail">
             <div className="px-[17px] py-4">
-                <MonoLabel as="h2" size="xs" weight="bold" tone="accent" className="tracking-[0.18em]">Nominated during the op</MonoLabel>
+                <MonoLabel as="h2" size="xs" weight="bold" tone="accent" className="tracking-[0.18em]">Nominations</MonoLabel>
                 {waiting.length === 0 ? (
                     data.open && <p className="mt-[13px] text-[12px] text-mute" data-testid="nominated-none">{AWARD_COPY.noNominations}</p>
                 ) : (
@@ -647,7 +647,7 @@ export function NominatedRail({ operation, read, onIssue }: { operation: Hydrate
                     </ul>
                 )}
                 <ActionButton icon={<i className="fa-solid fa-medal" />} onClick={onIssue} className="mt-[13px] w-full" data-testid="issue-awards-pay">
-                    {!data.open ? 'See the awards' : operation.tracksUec ? 'Issue awards & pay' : 'Issue awards'}
+                    {!data.open ? 'View awards' : operation.tracksUec ? 'Issue awards & pay' : 'Issue awards'}
                 </ActionButton>
             </div>
         </Panel>

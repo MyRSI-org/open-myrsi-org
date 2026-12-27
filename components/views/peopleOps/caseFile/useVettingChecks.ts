@@ -11,7 +11,7 @@ import {
  * (a vetting case, a caseworker viewer), again when the case is decided; saves only what changed, with `base`.
  */
 
-export const VETTING_UNREAD_WORDS = "The vetting record couldn't be read.";
+export const VETTING_UNREAD_WORDS = "Couldn't load vetting record";
 
 export interface VettingChecksInput {
     caseId: string;
@@ -83,7 +83,7 @@ export function useVettingChecks({ caseId, decided, canWrite, act, enabled, onSa
         const read = answer.read;
         act('hr:update_application_data', { id: caseId, data: changes, base: read.base }).then(
             () => { setAnswer({ state: 'read', read: vettingAfterSave(read, changes) }); onSaved?.(); },
-            (err: unknown) => setRefusal(wordsOf(err, "Your changes couldn't be saved. Try again.")),
+            (err: unknown) => setRefusal(wordsOf(err, "Changes not saved. Try again.")),
         ).finally(() => { savingRef.current = false; setSaving(false); });
     };
     const setCheck = useCallback((key: VettingCheckKey, state: CheckState) => setForm((f) => (f ? { ...f, checks: { ...f.checks, [key]: state } } : f)), []);

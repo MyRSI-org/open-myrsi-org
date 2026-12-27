@@ -17,6 +17,7 @@ import { intelReaderOf } from '../../../intelReader.js';
 import { standingWordOf, type CautionPartner, type CautionPartnerLine } from '../../../allianceReads.js';
 import { countedFacesOf, livePairsOf, memberLinesOf, otherOf, requireOrgId } from './common.js';
 import { clearedAffiliationsOf, readPartnerSight } from './intelSight.js';
+import { namedAs } from './partners.js';
 import { log as baseLog } from '../../../log.js';
 
 const log = baseLog.child({ module: 'db.alliances.reads.cautionPartner' });
@@ -43,7 +44,7 @@ export async function readCautionPartner(organizationId: string, request: Cautio
         const active = (await livePairsOf(org)).filter((p) => p.status === 'Active');
         if (active.length === 0) return undefined;
         const standingOf = new Map(active.map((p) => [otherOf(p, org), p.type]));
-        const faces = await countedFacesOf([...standingOf.keys()]);
+        const faces = await countedFacesOf(org, [...standingOf.keys()]);
         const reader = intelReaderOf(viewer);
 
         const picked: Array<{ orgId: string; source: CautionPartnerLine['source'] }> = [];
@@ -65,7 +66,7 @@ export async function readCautionPartner(organizationId: string, request: Cautio
 
         const sight = await readPartnerSight(org, reader, picked.map(({ orgId }) => {
             const f = faces.get(orgId);
-            return { orgId, name: f?.name ?? '', code: f?.code ?? '' };
+            return f ? namedAs(orgId, f) : { orgId, name: '', code: '' };
         }));
         const shown = picked.filter((p) => !sight.withheld.has(p.orgId));
         if (shown.length === 0) return undefined;

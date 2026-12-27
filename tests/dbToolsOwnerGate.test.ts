@@ -64,7 +64,7 @@ const h = vi.hoisted(() => {
     const rpcAction = async (action: string) => {
         state.calls.push(action);
         if (action === 'admin:db:check') return [{ check: 'Users Missing Role', status: 'WARNING', count: 1, action: 'Repairable' }];
-        if (action === 'admin:site_state') return null;
+        if (action === 'admin:site_state' || action === 'admin:myrsi_link') return null;
         if (action === 'admin:db:repair') return { message: 'Repaired.' };
         if (action === 'admin:data_purge_preview') {
             return {
@@ -159,7 +159,7 @@ describe('the console and the map agree (Health check · Data & maintenance)', (
         expect(screen.queryByTestId('reset-panel')).toBeNull();
 
         // vacuity: the console made every call in the family, and the purge's two — and the map lets this viewer make each.
-        expect([...new Set(h.state.calls)].sort()).toEqual([...DB_TOOLS, 'admin:data_purge', 'admin:data_purge_preview', 'admin:saved_keys', 'admin:connection_keys', 'admin:site_state'].sort());
+        expect([...new Set(h.state.calls)].sort()).toEqual([...DB_TOOLS, 'admin:data_purge', 'admin:data_purge_preview', 'admin:saved_keys', 'admin:connection_keys', 'admin:site_state', 'admin:import_state'].sort());
         for (const action of new Set(h.state.calls)) {
             expect(permissionSatisfied([...h.state.held], fullPermissionMap[action]), action).toBe(true);
         }

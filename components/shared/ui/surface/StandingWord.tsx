@@ -15,7 +15,7 @@ export type StandingWordProps =
     | { reading: AllianceReading | null; says?: boolean; standing?: never; since?: never; now?: never; className?: string };
 
 export const READING_NOT_SET = 'Not set';
-export const NOT_KNOWN = 'Not known';
+export const NOT_KNOWN = 'Unknown';
 
 export default function StandingWord(props: StandingWordProps) {
     if ('reading' in props && props.reading !== undefined) {
@@ -36,7 +36,7 @@ export default function StandingWord(props: StandingWordProps) {
                     <span className="block text-note font-medium leading-[1.2] text-ink-2">{w.word}</span>
                     {says && <span className="mt-[2px] block text-note leading-[1.4] text-dim">{w.says}</span>}
                 </span>
-                <span className="sr-only">, our reading</span>
+                <span className="sr-only">, assessment</span>
             </span>
         );
     }

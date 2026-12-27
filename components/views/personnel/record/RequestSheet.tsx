@@ -22,20 +22,20 @@ interface RequestSheetProps {
 
 const WORDS: Readonly<Record<RequestSheetKind, { head: string; to: string; choose: string; why: string; note: string; max: number }>> = Object.freeze({
     transfer: {
-        head: 'Request a transfer', to: 'To', choose: 'Choose a unit', why: 'Why (seen by both unit leads)',
-        note: 'Your unit lead sees this first. You can withdraw at any stage.', max: TRANSFER_REASON_MAX,
+        head: 'Request transfer', to: 'To', choose: 'Select unit', why: 'Reason (visible to both unit leads)',
+        note: 'Goes to your unit lead first. You can withdraw at any stage.', max: TRANSFER_REASON_MAX,
     },
     clearance: {
-        head: 'Request clearance', to: 'Level', choose: 'Choose a level', why: 'Why (seen by People Ops)',
-        note: 'People Ops vets it. You may be asked for a statement.', max: OUTCOME_REASON_MAX,
+        head: 'Request clearance', to: 'Level', choose: 'Select level', why: 'Reason (visible to People Ops)',
+        note: 'Reviewed by People Ops. You may be asked for a statement.', max: OUTCOME_REASON_MAX,
     },
 });
 
 /** A member with no unit: no losing stage, so the lead of the unit they pick answers first and is the one lead who reads why. */
 const NO_UNIT_TRANSFER = Object.freeze({
     ...WORDS.transfer,
-    why: "Why (seen by that unit's lead)",
-    note: 'The lead of the unit you pick sees this first. You can withdraw at any stage.',
+    why: "Reason (visible to the unit lead)",
+    note: 'Goes to the unit\'s lead first. You can withdraw at any stage.',
 });
 
 export default function RequestSheet({ kind, onClose, onFiled }: RequestSheetProps) {
@@ -68,7 +68,7 @@ export default function RequestSheet({ kind, onClose, onFiled }: RequestSheetPro
             else await peopleOpsAct('hr:request_clearance', { levelId: Number(target), reason: why.trim() });
             onFiled();
         } catch (err) {
-            setRefusal(wordsOf(err, 'Your request was not sent. Try again.'));
+            setRefusal(wordsOf(err, 'Request not sent. Try again.'));
         } finally {
             setBusy(false);
         }

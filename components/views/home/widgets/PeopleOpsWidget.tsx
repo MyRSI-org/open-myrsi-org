@@ -56,15 +56,15 @@ export default function PeopleOpsWidget({ now }: HomeWidgetBodyProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tick, askNeeds]);
 
-    if (state.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Fetching People Ops" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (state.status === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading People Ops" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
     if (state.status === 'error') {
         return (
             <div className="flex flex-col">
-                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't read People Ops. Try again." onOpen={() => setTick((t) => t + 1)} />
+                <WidgetRow data-testid="widget-row" rail="mute" icon="fa-circle-exclamation" iconTone="warn" title="Couldn't load People Ops. Try again." onOpen={() => setTick((t) => t + 1)} />
             </div>
         );
     }
-    if (state.yours === 0 && state.openings.length === 0) return <WidgetEmpty>Nothing in People Ops waits on you, and no seat is open.</WidgetEmpty>;
+    if (state.yours === 0 && state.openings.length === 0) return <WidgetEmpty>No openings</WidgetEmpty>;
     // Five rows in all (1a): the count takes one of them.
     const shown = state.openings.slice(0, state.yours > 0 ? HOME_ROW_CAP - 1 : HOME_ROW_CAP);
     return (
@@ -75,8 +75,8 @@ export default function PeopleOpsWidget({ now }: HomeWidgetBodyProps) {
                     rail={state.overdue > 0 ? 'risk' : 'warn'}
                     icon="fa-inbox"
                     iconTone={state.overdue > 0 ? 'risk' : 'warn'}
-                    title={`${state.yours.toLocaleString('en-GB')}${state.floor ? '+' : ''} waiting on you`}
-                    meta={state.overdue > 0 ? `${state.overdue.toLocaleString('en-GB')} OVERDUE` : 'NEEDS YOU'}
+                    title={`${state.yours.toLocaleString('en-GB')}${state.floor ? '+' : ''} pending`}
+                    meta={state.overdue > 0 ? `${state.overdue.toLocaleString('en-GB')} OVERDUE` : undefined}
                     onOpen={() => openPeopleOps('needs-you')}
                 />
             )}

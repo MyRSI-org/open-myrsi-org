@@ -160,7 +160,7 @@ export default function PlatformNotice({
             )}
             {terms !== null && (
                 <a href={terms} target="_blank" rel="noopener noreferrer" className={cx(LINK, FOCUS, 'rounded-[4px]')}>
-                    Read the full terms{' '}
+                    View full terms{' '}
                     <span className="sr-only">(opens in a new tab)</span>
                 </a>
             )}
@@ -171,7 +171,7 @@ export default function PlatformNotice({
             )}
             {opener !== null && (
                 <button type="button" onClick={() => opener.onOpen()} className={cx(LINK, FOCUS, 'rounded-[4px]')}>
-                    See what changed for you
+                    View changes
                     <span aria-hidden="true">→</span>
                 </button>
             )}

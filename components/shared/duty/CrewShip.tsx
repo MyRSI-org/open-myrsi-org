@@ -40,8 +40,8 @@ export function CrewShip({ element, prefs, canSet }: {
     if (element.hull === undefined || (solo && set === null && !mayChange)) return null;
 
     const hull = set?.hull ?? null;
-    const name = set ? hull?.name ?? hull?.ship?.name ?? 'A ship' : null;
-    const owner = hull ? (hull.orgOwned ? 'The org’s' : hull.mine ? 'Yours' : hull.owner ? `${hull.owner.name}’s` : null) : null;
+    const name = set ? hull?.name ?? hull?.ship?.name ?? 'Ship' : null;
+    const owner = hull ? (hull.orgOwned ? 'Org' : hull.mine ? 'Yours' : hull.owner ? `${hull.owner.name}’s` : null) : null;
     const due = element.standsDownAt ? `, now due at ${formatUserTime(element.standsDownAt, prefs)}` : '';
 
     const toggle = () => {
@@ -61,7 +61,7 @@ export function CrewShip({ element, prefs, canSet }: {
     const submit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (pick) void send(Number(pick));
-        else setRefusal('Pick a ship.');
+        else setRefusal('Select a ship.');
     };
     const options = (org: boolean) => (ships.status === 'ok' ? ships.rows.filter((r) => r.org === org) : [])
         .map((r) => <option key={r.id} value={r.id}>{r.label}</option>);
@@ -88,23 +88,21 @@ export function CrewShip({ element, prefs, canSet }: {
                 )}
             </div>
             {mayChange && open && (
-                <form onSubmit={submit} aria-label="Set the ship" className="flex flex-col gap-2.5 rounded-[8px] border border-line bg-panel-2 p-3" data-testid="crew-ship-form">
+                <form onSubmit={submit} aria-label="Set ship" className="flex flex-col gap-2.5 rounded-[8px] border border-line bg-panel-2 p-3" data-testid="crew-ship-form">
                     <p className="text-[12px] leading-[1.5] text-ink-2" data-testid="crew-ship-books">
-                        {`Setting a ship books it until ${solo ? 'you go off duty' : 'the crew stands down'}${due}. Nobody else can book it until then. ${solo
-                            ? 'It is freed sooner if you form or join a crew.'
-                            : 'Your own ship is freed sooner if you leave the crew or go off duty.'}`}
+                        {`Books the ship until ${solo ? 'you go off duty' : 'the crew stands down'}${due}. ${solo ? 'Forming or joining a crew releases it.' : 'Your own ship is released if you leave the crew or go off duty.'}`}
                     </p>
-                    {ships.status === 'loading' && <SkeletonRows rows={1} bar="h-11" label="Loading the ships" />}
-                    {ships.status === 'unavailable' && <ReadFailed words="The ships couldn’t be read." onRetry={load} />}
-                    {ships.status === 'ok' && ships.rows.length === 0 && <p className="text-[12.5px] text-mute">{set ? 'There is no other ship to set.' : 'There is no ship to set.'}</p>}
+                    {ships.status === 'loading' && <SkeletonRows rows={1} bar="h-11" label="Loading ships" />}
+                    {ships.status === 'unavailable' && <ReadFailed words="Couldn’t load ships." onRetry={load} />}
+                    {ships.status === 'ok' && ships.rows.length === 0 && <p className="text-[12.5px] text-mute">{set ? 'No other ships available' : 'No ships available'}</p>}
                     {ships.status === 'ok' && ships.rows.length > 0 && (
-                        <Field label="Ship" error={refusal ?? undefined} hint={ships.first !== null ? `The list shows the first ${ships.first} ships.` : undefined} data-capture="classified">
+                        <Field label="Ship" error={refusal ?? undefined} hint={ships.first !== null ? `First ${ships.first} ships only` : undefined} data-capture="classified">
                             <Select value={pick} onChange={(e) => { setPick(e.target.value); setRefusal(null); }}>
-                                <option value="">Pick a ship</option>
+                                <option value="">Select a ship</option>
                                 {orgs.length > 0 ? (
                                     <>
                                         {own.length > 0 && <optgroup label="Yours">{own}</optgroup>}
-                                        <optgroup label="The org’s">{orgs}</optgroup>
+                                        <optgroup label="Org">{orgs}</optgroup>
                                     </>
                                 ) : own}
                             </Select>
@@ -112,9 +110,9 @@ export function CrewShip({ element, prefs, canSet }: {
                     )}
                     {refusal !== null && !(ships.status === 'ok' && ships.rows.length > 0) && <p role="alert" className="text-[12px] text-risk">{refusal}</p>}
                     <div className="flex flex-wrap justify-end gap-2">
-                        {set && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void send(null); }}>Take it off</ActionButton>}
+                        {set && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { void send(null); }}>Remove</ActionButton>}
                         {ships.status === 'ok' && ships.rows.length > 0 && (
-                            <ActionButton type="submit" variant="primary" size="sm" className="max-md:min-h-11" loading={busy} disabled={busy}>Book and set</ActionButton>
+                            <ActionButton type="submit" variant="primary" size="sm" className="max-md:min-h-11" loading={busy} disabled={busy}>Set</ActionButton>
                         )}
                     </div>
                 </form>
@@ -140,9 +138,9 @@ export function CrewSeat({ crew, myShiftId }: { crew: DutyElementWire; myShiftId
     return (
         <div className="flex flex-col gap-1.5" data-testid="crew-seat">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <span aria-hidden="true" className="text-[12.5px] text-ink-2">Your seat</span>
+                <span aria-hidden="true" className="text-[12.5px] text-ink-2">Seat</span>
                 <Segmented
-                    label="Your seat"
+                    label="Seat"
                     size="sm"
                     value={asked ?? seat}
                     onChange={(v) => { void choose(v); }}

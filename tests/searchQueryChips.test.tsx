@@ -88,7 +88,7 @@ describe('Did you mean beside a module switched off', () => {
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [])));
         await land(callFor(h.calls, 'request'), answer(group('wiki', 'server', [])));
         await land(callFor(h.calls, 'ledger'), answer(group('listing', 'off', [])));
-        expect(document.querySelector('[data-empty-kinds]')?.textContent).toContain('Nothing matches');
+        expect(document.querySelector('[data-empty-kinds]')?.textContent).toContain('No results for');
         expect(screen.getByTestId('search-did-you-mean').textContent).toBe('Did you mean okonkwo?');
     });
 
@@ -122,6 +122,6 @@ describe('@ and the roster the server reads', () => {
         await fail(callFor(h.calls, 'member'));
         await land(callFor(h.calls, 'request'), answer(group('request', 'server', [])));
         await land(callFor(h.calls, 'ledger'), answer());
-        expect(announced()).toContain('Part of the search did not answer.');
+        expect(announced()).toContain('Some results unavailable.');
     });
 });

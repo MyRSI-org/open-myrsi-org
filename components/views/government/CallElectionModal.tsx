@@ -100,8 +100,8 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
 
     const submit = async () => {
         const found: FormProblems = {};
-        if (!title.trim()) found.title = 'Give it a title.';
-        if (!position) found.position = 'Pick an office.';
+        if (!title.trim()) found.title = 'Enter a title.';
+        if (!position) found.position = 'Select an office.';
         const winners = wholeNumber(maxWinners);
         if (winners === null || winners < 1) found.maxWinners = 'At least 1.';
         else if (position && winners > position.maxHolders) {
@@ -142,7 +142,7 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
             await onSubmit(data, kind);
             onClose();
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'The election was not created. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Election not created. Try again.');
         } finally {
             setBusy(false);
         }
@@ -152,7 +152,7 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
         <Modal
             open
             onClose={onClose}
-            title={byElection ? 'Call a by-election' : 'Call an election'}
+            title={byElection ? 'Call by-election' : 'Call election'}
             dirty={dirty}
             confirmDiscard={discardQuestion}
             onSubmit={() => { void submit(); }}
@@ -167,13 +167,13 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
                 {(vacant.size > 0 || initialKind === 'by-election') && (
                     <ChoiceCard<ElectionKind>
                         name="election-kind"
-                        legend="What it fills"
+                        legend="Fills"
                         legendStyle="label"
                         value={kind}
                         onChange={(k) => { setKind(k); setPositionId(''); clear('position'); clear('maxWinners'); }}
                         options={[
-                            { value: 'election', title: 'The office', sentence: 'Every seat it wins replaces a holder when it is certified.' },
-                            { value: 'by-election', title: 'A vacant seat', sentence: "A by-election fills an empty seat for the rest of its term. Nobody's seat ends." },
+                            { value: 'election', title: 'Whole office', sentence: 'Current holders are replaced when the result is certified.' },
+                            { value: 'by-election', title: 'Vacant seat', sentence: "By-election for the rest of the term. Current holders keep their seats." },
                         ]}
                     />
                 )}
@@ -190,7 +190,7 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
                     label="Office"
                     required
                     error={problems.position}
-                    hint={elected.length === 0 && !officesUnread ? (byElection ? 'No elected office has an empty seat.' : 'No office is filled by election yet.') : undefined}
+                    hint={elected.length === 0 && !officesUnread ? (byElection ? 'No vacant elected seats' : 'No elected offices') : undefined}
                 >
                     <Select
                         value={positionId === '' ? '' : String(positionId)}
@@ -203,14 +203,14 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
                             return (
                                 <option key={p.id} value={p.id}>
                                     {byElection
-                                        ? `${p.name} (${empty} empty seat${empty === 1 ? '' : 's'})`
+                                        ? `${p.name} (${empty} vacant seat${empty === 1 ? '' : 's'})`
                                         : `${p.name} (${p.maxHolders} seat${p.maxHolders === 1 ? '' : 's'})`}
                                 </option>
                             );
                         })}
                     </Select>
                 </Field>
-                {officesUnread && <Unavailable what="the offices" onRetry={onRetryOffices} className="-mt-2" data-testid="call-offices-unread" />}
+                {officesUnread && <Unavailable what="offices" onRetry={onRetryOffices} className="-mt-2" data-testid="call-offices-unread" />}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field label="Method">
                         <Select value={electionType} onChange={(e) => setElectionType(e.target.value)} disabled={busy}>
@@ -272,13 +272,13 @@ const CallElectionModal: React.FC<CallElectionModalProps> = ({ positions, holder
                             disabled={busy}
                             className={CHECKBOX}
                         />
-                        Allow a runoff
+                        Allow runoff
                     </label>
                 </div>
                 <div className="pt-2 border-t border-line-2 space-y-3">
                     <div>
                         <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Schedule</MonoLabel>
-                        <p className="mt-1 text-[12px] text-mute">Blank steps wait for an electoral officer.</p>
+                        <p className="mt-1 text-[12px] text-mute">Steps left blank are started by an electoral officer.</p>
                     </div>
                     <ScheduleFields
                         keys={WINDOW_KEYS}

@@ -97,7 +97,7 @@ describe('Events tab: the rows', () => {
         const nav = mount();
         const rows = await screen.findAllByTestId('event-row-open');
         expect(rows.map((r) => r.textContent)).toEqual(['Friday pub night', 'Wolf Pack race']);
-        expect(screen.getAllByTestId('event-row-for').map((x) => x.textContent)).toEqual(['Everyone in the org', 'Wolf Pack']);
+        expect(screen.getAllByTestId('event-row-for').map((x) => x.textContent)).toEqual(['Org', 'Wolf Pack']);
         expect(screen.getAllByTestId('event-row-answer').map((x) => x.textContent)).toEqual(['Going', 'No reply']);
         expect(screen.getByText('Daymar')).toBeTruthy();
         expect(rows[1].getAttribute('href')).toBe(`?view=event-detail&event=${EV_B}`);
@@ -116,7 +116,7 @@ describe('Events tab: the rows', () => {
         expect(await screen.findByText('Last week race')).toBeTruthy();
         expect(screen.queryByTestId('events-allies')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Cancelled' }));
-        expect((await screen.findByTestId('events-empty')).textContent).toContain('Nothing cancelled.');
+        expect((await screen.findByTestId('events-empty')).textContent).toContain('No cancelled events');
         expect(eventsReads()).toEqual(['events&filter=upcoming', 'events&filter=past', 'events&filter=cancelled']);
     });
 
@@ -184,7 +184,7 @@ describe('Events tab: From allies', () => {
         const was = h.answer;
         h.answer = (s) => (s === 'events&filter=upcoming' ? evList([evRow()], null, null) : was(s));
         mount();
-        expect((await screen.findByTestId('events-allies-unavailable')).textContent).toBe("Events from allies couldn't be loaded.");
+        expect((await screen.findByTestId('events-allies-unavailable')).textContent).toBe("Couldn't load allied events");
         cleanup();
         h.answer = (s) => (s === 'events&filter=upcoming' ? evList([evRow()]) : was(s));
         mount();
@@ -198,7 +198,7 @@ describe('Events tab: honest and live', () => {
         h.fail.add('events&');
         mount();
         const unavailable = await screen.findByTestId('events-unavailable');
-        expect(unavailable.textContent).toContain("Couldn't read the events.");
+        expect(unavailable.textContent).toContain("Couldn't load the events");
         expect(screen.queryByTestId('events-empty')).toBeNull();
         h.fail.clear();
         fireEvent.click(within(unavailable).getByRole('button', { name: 'Try again' }));
@@ -226,7 +226,7 @@ describe('Events tab: honest and live', () => {
         await act(async () => { await new Promise((r) => setTimeout(r, SKELETON_DELAY_MS + 50)); });
         expect(screen.getAllByTestId('event-row-open').length).toBeGreaterThan(0);
         expect(screen.queryByTestId('events-loading')).toBeNull();
-        expect(screen.queryByRole('status', { name: 'Loading the events' })).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Loading events' })).toBeNull();
         release();
         expect(await screen.findByText('Renamed pub night')).toBeTruthy();
         expect(eventsReads()).toEqual(['events&filter=upcoming', 'events&filter=upcoming']);

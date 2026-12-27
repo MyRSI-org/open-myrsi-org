@@ -93,7 +93,7 @@ const MotionsTab: React.FC<MotionsTabProps> = ({ onViewMotion, embedded = false,
     const rows = pages.rows;
     const filtered = isListFiltered(filter);
     const clearAll = () => { setTyped(''); setFilter(NO_LIST_FILTER); };
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every motion." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all motions." : null;
 
     return (
         <div className="flex flex-col gap-4" data-testid="motions-page">
@@ -118,14 +118,14 @@ const MotionsTab: React.FC<MotionsTabProps> = ({ onViewMotion, embedded = false,
 
             {pages.status === 'error' && rows.length === 0 && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="motions-unavailable">
-                    <Unavailable what="the motions" words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what="motions" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
-            {pages.status === 'loading' && rows.length === 0 && <BlockSkeleton rows={6} label="Loading the motions" className="rounded-xl border border-line bg-panel p-5" />}
+            {pages.status === 'loading' && rows.length === 0 && <BlockSkeleton rows={6} label="Loading motions" className="rounded-xl border border-line bg-panel p-5" />}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="motions-empty">
                     <i className="fa-solid fa-scale-balanced text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No motions match.' : 'No motions have been raised yet.'}
+                    {filtered ? 'No results' : 'No motions'}
                 </p>
             )}
 
@@ -195,7 +195,7 @@ function MotionRowItem({ row, index, canVote, nowMs, when, onOpen }: {
             {voting && canVote && row.hasVoted !== undefined && (
                 <p className={cx('text-[12px] font-medium', row.hasVoted ? 'text-ok' : 'text-warn')} data-testid="motion-row-voted">
                     <i className={cx('fa-solid mr-1.5', row.hasVoted ? 'fa-check' : 'fa-circle-exclamation')} aria-hidden="true" />
-                    {row.hasVoted ? "You've voted" : "You haven't voted"}
+                    {row.hasVoted ? "Voted" : "Not voted"}
                 </p>
             )}
         </li>

@@ -61,7 +61,7 @@ describe('publishChecks: the same five, in the card order', () => {
         const a: PublishCheckInput = { ...GOOD, delivery: 'assessment', modules: [] };
         expect(stateOf(a)).toEqual({ lessons: 'not_needed', competency: 'pass', instructor: 'pass', linked: 'not_needed', certificate: 'pass' });
         expect(passesPublishChecks(publishChecks(a))).toBe(true);
-        expect(NOT_NEEDED_WORDS).toBe('Not needed: just an assessment');
+        expect(NOT_NEEDED_WORDS).toBe('Not required for assessment-only courses');
         const bad = publishChecks({ ...a, outcomes: [], instructors: [], certificate: { exists: false } });
         expect(bad.filter((k) => k.state === 'fail').map((k) => k.key)).toEqual(['competency', 'instructor', 'certificate']);
     });
@@ -69,8 +69,8 @@ describe('publishChecks: the same five, in the card order', () => {
     it('the refusal names each failing check, in order', () => {
         const none = publishChecks({ delivery: 'cohort', modules: [], outcomes: [], instructors: [], certificate: { exists: false } });
         expect(passesPublishChecks(none)).toBe(false);
-        expect(publishRefusalWords(none)).toBe("This course can't be published yet: it needs a module with a lesson in it; "
-            + 'it needs a required competency; it needs an instructor who can run it; the certification it awards no longer exists.');
+        expect(publishRefusalWords(none)).toBe("This course can't be published yet: it needs a module with a lesson; "
+            + 'it needs a required competency; it needs an active instructor; the certification it awards no longer exists.');
     });
 });
 
@@ -114,8 +114,8 @@ describe('courseDuration: summed, and says what it could not sum', () => {
     it('an untimed lesson is counted as untimed, never as 0', () => {
         const d = courseDuration('self_paced', [{ estimatedMinutes: 40 }, { estimatedMinutes: null }, { estimatedMinutes: undefined }]);
         expect(d).toEqual({ kind: 'partial', minutes: 40, untimed: 2 });
-        expect(durationWords(d)).toBe('At least 40m: 2 lessons have no time given');
-        expect(durationWords({ kind: 'partial', minutes: 60, untimed: 1 })).toBe('At least 1h: 1 lesson has no time given');
+        expect(durationWords(d)).toBe('At least 40m, 2 lessons have no duration');
+        expect(durationWords({ kind: 'partial', minutes: 60, untimed: 1 })).toBe('At least 1h, 1 lesson has no duration');
     });
     it('no lesson timed: unknown, not 0', () => {
         const d = courseDuration('cohort', [{ estimatedMinutes: null }]);

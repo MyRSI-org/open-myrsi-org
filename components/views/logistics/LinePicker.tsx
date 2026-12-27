@@ -63,8 +63,8 @@ export default function LinePicker({
     const total = `${grouped(options.length)}${cut ? '+' : ''}`;
     const said = status !== 'ok' ? null
         : options.length === 0 ? (cut ? cutEmptyWords : emptyWords)
-            : shown.length < options.length ? `The first ${shown.length} of ${total}. Type to narrow it.`
-                : cut ? `${total} to pick from. Type to narrow it.` : `${total} to pick from.`;
+            : shown.length < options.length ? `First ${shown.length} of ${total}. Type to filter.`
+                : cut ? `${total} items. Type to filter.` : `${total} items.`;
     return (
         <div className="flex flex-col gap-3" data-testid={testId}>
             <KitSearch
@@ -81,11 +81,11 @@ export default function LinePicker({
             <p role="status" aria-live="polite" className="min-h-[1.25rem] text-[12px] text-mute">
                 {said}
             </p>
-            {status === 'loading' && <SkeletonRows rows={4} bar="h-11 rounded-[10px]" label="Loading the list" delay={SKELETON_DELAY_MS} />}
+            {status === 'loading' && <SkeletonRows rows={4} bar="h-11 rounded-[10px]" label="Loading items" delay={SKELETON_DELAY_MS} />}
             {status === 'unavailable' && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
                     <StatusChip word="Unavailable" size="sm" />
-                    <span className="text-mute">Couldn&apos;t read the list.</span>
+                    <span className="text-mute">Couldn&apos;t load items</span>
                     <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                 </div>
             )}

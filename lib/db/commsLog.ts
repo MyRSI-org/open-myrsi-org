@@ -47,7 +47,7 @@ const OP_RECORD_COPY_SELECT_049 = 'id, at, kind, net_name, actor_id, subject_id,
 export const OP_RECORD_SELECT = 'source_line_id, at, kind, net_name, from_net_name, actor_id, subject_id, reached, words';
 
 /** Said when a log read fails: never an empty day. */
-export const COMMS_LOG_UNREADABLE_WORDS = 'MyRSI couldn\'t read the comms log just now. Try again.';
+export const COMMS_LOG_UNREADABLE_WORDS = 'Couldn\'t load the comms log. Try again.';
 
 /** 049's bounds. */
 const NET_NAME_MAX = 80;

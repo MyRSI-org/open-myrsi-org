@@ -811,7 +811,7 @@ describe('7. the debrief never claims "nobody sat" when the seat log cannot vouc
         await close(OP.upgrade);
         const written = String(op(OP.upgrade).aar_summary);
         expect(written).toMatch(/^The operation ran for 2h\.?/);
-        expect(written).not.toMatch(/took a seat|never took a seat/i);
+        expect(written).not.toMatch(/took a seat|never seated/i);
         expect([mark(OP.upgrade, 2), mark(OP.upgrade, 6)]).toEqual(['Registered', 'Registered']);
         expect((await debriefOf(OP.upgrade)).logged).toBe(false);
     });
@@ -823,9 +823,9 @@ describe('7. the debrief never claims "nobody sat" when the seat log cannot vouc
         const res = await as(1, 'operation:generate_aar_summary', { operationId: OP.upgrade });
         expect(res.statusCode, JSON.stringify(res.body)).toBe(200);
         const facts = String(h.aiInputs[0]?.facts);
-        expect(facts).not.toMatch(/Nobody took a seat|never took a seat/);
+        expect(facts).not.toMatch(/Nobody seated|never seated/);
         expect(facts).toMatch(/^The operation ran for 2h\./);
-        expect(facts).toContain("Seats weren't logged before v16.");
+        expect(facts).toContain('No seat log before v16');
     });
 
     it('a log that saw some seats but not a hold taken before it (015) does not vouch: `logged` is false', async () => {
@@ -844,7 +844,7 @@ describe('7. the debrief never claims "nobody sat" when the seat log cannot vouc
         h.fake.tables.operation_seat_events.push(claim(OP.logged, 571, 2, goLive));
         h.fake.tables.operation_participants.push(participant(OP.logged, 2), participant(OP.logged, 6));
         await close(OP.logged);
-        expect(String(op(OP.logged).aar_summary)).toMatch(/1 member took a seat\. 1 member on the roster never took a seat\./);
+        expect(String(op(OP.logged).aar_summary)).toMatch(/1 member took a seat\. 1 member on the roster had no seat\./);
         expect([mark(OP.logged, 2), mark(OP.logged, 6)]).toEqual(['Attended', 'Registered']);
         expect((await debriefOf(OP.logged)).logged).toBe(true);
     });

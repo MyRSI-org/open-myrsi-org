@@ -50,11 +50,11 @@ afterEach(cleanup);
 
 async function toTheSplit() {
     render(<CreateOperationView />);
-    await click(/From scratch/);
+    await click(/Blank/);
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'OP LANTERN' } });
     await click(/^Next/);
     await click(/^Next/);
-    return screen.getByRole('radiogroup', { name: 'How the take is split' });
+    return screen.getByRole('radiogroup', { name: 'Payout split' });
 }
 
 describe('the create wizard\'s split', () => {
@@ -67,12 +67,12 @@ describe('the create wizard\'s split', () => {
         const group = await toTheSplit();
         expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Even', 'By time', 'By role weight', 'Custom']);
         const note = () => screen.getByTestId('create-split-note').textContent;
-        expect(note()).toBe('Everyone on the roster gets the same share. Nobody is paid until the treasury settles it.');
+        expect(note()).toBe('Equal shares. Nobody is paid until the treasury settles it.');
         fireEvent.click(within(group).getByRole('radio', { name: 'By role weight' }));
         expect(within(group).getByRole('radio', { name: 'By role weight' })).toHaveAttribute('aria-checked', 'true');
-        expect(note()).toBe('Shares follow the weight your org sets for each seat role. Nobody is paid until the treasury settles it.');
+        expect(note()).toBe('Shares follow each seat role\'s weight. Nobody is paid until the treasury settles it.');
         fireEvent.keyDown(within(group).getByRole('radio', { name: 'By role weight' }), { key: 'ArrowRight' });
-        expect(note()).toBe('You set every share. They must add up to 100%. Nobody is paid until the treasury settles it.');
+        expect(note()).toBe('Shares are set by hand and total 100%. Nobody is paid until the treasury settles it.');
     });
 
     it('the draft sends the word picked: By role weight is role', async () => {

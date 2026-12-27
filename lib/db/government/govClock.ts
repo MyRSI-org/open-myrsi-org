@@ -70,12 +70,12 @@ export const positionSubjectId = positionSubject;
 
 // ── Notice words (generic: nothing about which record, whose, or why) ─────────────────────────────
 
-export const MOTION_FLAG_TITLE = 'A motion is waiting to be concluded';
-export const MOTION_FLAG_BODY = 'Its vote time ran out. Conclude or cancel it.';
-export const BILL_STALLED_TITLE = `A bill has been in voting for ${BILL_STALL_DAYS} days`;
-export const BILL_STALLED_BODY = 'You have not voted on it yet.';
-export const TERM_ENDING_TITLE = `A term of office ends within ${TERM_WARNING_DAYS} days`;
-export const TERM_ENDING_BODY = 'Decide who holds it next.';
+export const MOTION_FLAG_TITLE = 'Motion voting ended';
+export const MOTION_FLAG_BODY = 'Conclude or cancel the motion.';
+export const BILL_STALLED_TITLE = `Bill in voting for ${BILL_STALL_DAYS} days`;
+export const BILL_STALLED_BODY = "You haven't voted.";
+export const TERM_ENDING_TITLE = `Term ends within ${TERM_WARNING_DAYS} days`;
+export const TERM_ENDING_BODY = 'Choose the next holder.';
 
 // ── Tick helpers ─────────────────────────────────────────────────────────────────────────────────
 

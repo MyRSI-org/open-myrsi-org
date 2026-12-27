@@ -67,7 +67,7 @@ function Party({ label, face, acted, ownOrgName, record }: {
             <TraderMark face={face} ownOrgName={ownOrgName} className="max-w-full" />
             {face.kind === 'org' && acted && (
                 <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-mute" data-testid={`contract-${label.toLowerCase()}-acted`}>
-                    <span>Acted for it:</span>
+                    <span>Acting member:</span>
                     <TraderMark face={acted} ownOrgName={ownOrgName} />
                 </p>
             )}
@@ -156,7 +156,7 @@ export default function ContractPage({ id }: { id: string }) {
 
     const back = () => openMarketplace('contracts');
     const view = load.state === 'ready' ? load.view : null;
-    const crumbs = [{ label: MARKETPLACE_NAV.label, onClick: back }, { label: view ? `Contract ${view.reference.replace(/^MKT-/, '')}` : 'A contract' }];
+    const crumbs = [{ label: MARKETPLACE_NAV.label, onClick: back }, { label: view ? `Contract ${view.reference.replace(/^MKT-/, '')}` : 'Contract' }];
 
     const act = async (key: string, action: string, payload: Record<string, unknown>, done: string) => {
         if (busy) return false;
@@ -247,7 +247,7 @@ export default function ContractPage({ id }: { id: string }) {
             if (!page || !Array.isArray(page.messages)) throw new Error();
             setLaterGot((l) => ({ nonce, messages: [...(l?.nonce === nonce ? l.messages : []), ...page.messages], next: page.next }));
         } catch {
-            addToast("Couldn't read the rest of the conversation. Try again.", null, '', { variant: 'error' });
+            addToast("Couldn't load the rest of the conversation. Try again.", null, '', { variant: 'error' });
         } finally {
             setLoadingLater(false);
         }
@@ -259,7 +259,7 @@ export default function ContractPage({ id }: { id: string }) {
                 <PageBar icon={MARKETPLACE_NAV.icon} crumbs={crumbs} pageGutter />
                 <PageBody className="py-5">
                     <div className="rounded-[11px] border border-line bg-panel">
-                        {load.state === 'loading' && <MarketSkeleton rows={6} label="Loading the contract" />}
+                        {load.state === 'loading' && <MarketSkeleton rows={6} label="Loading contract" />}
                         {load.state === 'failed' && <MarketUnavailable what="this contract" onRetry={retry} data-testid="contract-unavailable" />}
                         {load.state === 'gone' && <p role="status" className="px-4 py-3.5 text-[13px] text-mute" data-testid="contract-gone">{MARKETPLACE_WORDS.RECORD_GONE.words}</p>}
                     </div>
@@ -287,14 +287,14 @@ export default function ContractPage({ id }: { id: string }) {
     // An offer still waiting on the viewer's negotiable listing is weighed against its guide before Accept (`guide`).
     const guide = view.guide;
     const figures: { label: string; value: string; id?: string }[] = [
-        { label: 'Quantity', value: terms.quantity !== null ? count(terms.quantity) : 'Not stated' },
-        { label: guide ? 'Offered' : 'Total', value: terms.totalUec !== null ? `${uec(terms.totalUec)} aUEC` : guide ? 'No figure named' : 'No aUEC', id: 'contract-total' },
-        ...(guide ? [{ label: 'Your guide', value: guide.uec !== null ? `${uec(guide.uec)} aUEC` : 'None set', id: 'contract-guide' }] : []),
+        { label: 'Quantity', value: terms.quantity !== null ? count(terms.quantity) : 'Not set' },
+        { label: guide ? 'Offered' : 'Total', value: terms.totalUec !== null ? `${uec(terms.totalUec)} aUEC` : guide ? 'Not set' : 'No aUEC', id: 'contract-total' },
+        ...(guide ? [{ label: 'Guide price', value: guide.uec !== null ? `${uec(guide.uec)} aUEC` : 'Not set', id: 'contract-guide' }] : []),
     ];
     const reasonOk = reason.trim().length > 0 && reason.trim().length <= CANCEL_REASON_MAX;
     // Each side's Trading record: the other side's by this contract; the viewer's own side only where they stand as a member.
     const recordOf = (side: 'seller' | 'buyer', face: TraderFace): { words: string; open: () => void } | null => {
-        if (side !== view.standing.side) return hasRecord(face) ? { words: 'Their trading record', open: () => openMarketplace(null, { record: { kind: 'counterparty', id: view.id } }) } : null;
+        if (side !== view.standing.side) return hasRecord(face) ? { words: 'Trading record', open: () => openMarketplace(null, { record: { kind: 'counterparty', id: view.id } }) } : null;
         return view.standing.asOrg ? null : { words: 'Your trading record', open: () => openMarketplace('record') };
     };
 
@@ -323,7 +323,7 @@ export default function ContractPage({ id }: { id: string }) {
                             </div>
 
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                                <MarketCard title="Agreed terms" icon="fa-file-signature" aside="Frozen at propose" data-testid="contract-terms">
+                                <MarketCard title="Terms" icon="fa-file-signature" data-testid="contract-terms">
                                     <div className="flex flex-col gap-4 px-4 py-4">
                                         {terms.note && (
                                             <p className="whitespace-pre-wrap font-serif text-[15px] leading-[1.65] text-ink" data-capture={terms.note.capture} data-testid="contract-terms-note">{terms.note.text}</p>
@@ -343,14 +343,14 @@ export default function ContractPage({ id }: { id: string }) {
                                                             {c.notes && <span data-capture={c.notes.capture}>{`, ${c.notes.text}`}</span>}
                                                         </span>
                                                         <span className="font-mono text-[11px] tabular-nums text-dim">{`× ${count(c.quantity)}`}</span>
-                                                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-dim">On trust</span>
+                                                        <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-dim">Not verified</span>
                                                     </li>
                                                 ))}
                                             </ul>
                                         )}
                                     </div>
                                 </MarketCard>
-                                <MarketCard title="Who is trading" icon="fa-handshake" data-testid="contract-parties">
+                                <MarketCard title="Parties" icon="fa-handshake" data-testid="contract-parties">
                                     <div className="grid grid-cols-2 gap-4 px-4 py-4">
                                         <Party label="Seller" face={view.seller} acted={actedFor(view.acts, 'seller')} ownOrgName={ownOrgName} record={recordOf('seller', view.seller)} />
                                         <Party label="Buyer" face={view.buyer} acted={actedFor(view.acts, 'buyer')} ownOrgName={ownOrgName} record={recordOf('buyer', view.buyer)} />
@@ -375,7 +375,7 @@ export default function ContractPage({ id }: { id: string }) {
                                                         <span className="flex items-center gap-2" data-testid="stage-money">
                                                             <span className={cx('font-mono text-[10px] uppercase tracking-[0.06em]', TONE_TEXT[money.tone])}>{money.word}</span>
                                                             {money.retry && (
-                                                                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === `retry-${s.id}`} onClick={() => { void act(`retry-${s.id}`, 'marketplace:retry_stage_money', { stageId: s.id }, 'Payment line written'); }}>Retry</ActionButton>
+                                                                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === `retry-${s.id}`} onClick={() => { void act(`retry-${s.id}`, 'marketplace:retry_stage_money', { stageId: s.id }, 'Payment recorded'); }}>Retry</ActionButton>
                                                             )}
                                                         </span>
                                                     )}
@@ -387,7 +387,7 @@ export default function ContractPage({ id }: { id: string }) {
                             )}
 
                             {view.milestones.length > 0 && (
-                                <MarketCard title="Also agreed" icon="fa-list-check" data-testid="contract-milestones">
+                                <MarketCard title="Milestones" icon="fa-list-check" data-testid="contract-milestones">
                                     <ul className="flex flex-col">
                                         {view.milestones.map((m) => (
                                             <li key={m.id} className="flex items-center gap-3 border-b border-line-2 px-4 py-3 last:border-b-0">
@@ -397,7 +397,7 @@ export default function ContractPage({ id }: { id: string }) {
                                                     {m.description && <span className="mt-0.5 block text-[12px] text-mute" data-capture={m.description.capture}>{m.description.text}</span>}
                                                 </span>
                                                 {live && view.standing.side === 'seller' && (
-                                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === `milestone-${m.id}`} onClick={() => { void act(`milestone-${m.id}`, 'marketplace:toggle_milestone', { milestoneId: m.id }, m.completedAt ? 'Marked not done' : 'Marked done'); }}>
+                                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={busy === `milestone-${m.id}`} onClick={() => { void act(`milestone-${m.id}`, 'marketplace:toggle_milestone', { milestoneId: m.id }, m.completedAt ? 'Milestone reopened' : 'Milestone done'); }}>
                                                         {m.completedAt ? 'Not done' : 'Done'}
                                                     </ActionButton>
                                                 )}
@@ -412,7 +412,7 @@ export default function ContractPage({ id }: { id: string }) {
                                     <div className="flex flex-col gap-4 px-4 py-4">
                                         {view.ratings.map((r) => (
                                             <div key={r.id} className="flex flex-col gap-1" data-testid="contract-rating">
-                                                <p className="font-mono text-[11px] tabular-nums text-ink-2">{`${'★'.repeat(r.stars)}${'☆'.repeat(Math.max(0, 5 - r.stars))} · ${r.raterSide === view.standing.side ? 'Your side' : `The ${r.raterSide}`}`}</p>
+                                                <p className="font-mono text-[11px] tabular-nums text-ink-2">{`${'★'.repeat(r.stars)}${'☆'.repeat(Math.max(0, 5 - r.stars))} · ${r.raterSide === view.standing.side ? 'You' : `The ${r.raterSide}`}`}</p>
                                                 {r.feedback && <p className="text-[12.5px] text-mute" data-capture={r.feedback.capture}>{r.feedback.text}</p>}
                                             </div>
                                         ))}
@@ -423,7 +423,7 @@ export default function ContractPage({ id }: { id: string }) {
                                                 onSubmit={(e) => { e.preventDefault(); if (stars > 0) void act('rate', 'marketplace:rate_contract', { stars, feedback: ratingWords.trim() || null }, 'Rated'); }}
                                             >
                                                 <fieldset className="flex flex-col gap-2">
-                                                    <legend className="text-[12.5px] font-semibold text-ink">How did the other side do?</legend>
+                                                    <legend className="text-[12.5px] font-semibold text-ink">Rating</legend>
                                                     <div className="flex gap-1" role="radiogroup" aria-label="Stars">
                                                         {[1, 2, 3, 4, 5].map((n) => (
                                                             <button
@@ -436,7 +436,7 @@ export default function ContractPage({ id }: { id: string }) {
                                                         ))}
                                                     </div>
                                                 </fieldset>
-                                                <Field label="In a few words" aside={`${ratingWords.length} of ${RATING_WORDS_MAX}`}>
+                                                <Field label="Comment" aside={`${ratingWords.length} of ${RATING_WORDS_MAX}`}>
                                                     <TextArea value={ratingWords} rows={2} maxLength={RATING_WORDS_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setRatingWords(ev.target.value)} data-capture="classified" />
                                                 </Field>
                                                 <ActionButton variant="primary" size="md" type="submit" className="self-end max-md:min-h-11" loading={busy === 'rate'} disabled={stars === 0} data-testid="contract-rate-send">Rate</ActionButton>
@@ -447,9 +447,9 @@ export default function ContractPage({ id }: { id: string }) {
                             )}
                         </div>
 
-                        <aside className="flex min-w-0 flex-col gap-5" aria-label="Next, the conversation and ending it" data-testid="contract-side">
+                        <aside className="flex min-w-0 flex-col gap-5" aria-label="Contract actions" data-testid="contract-side">
                             {next.kind !== 'none' && (
-                                <MarketCard title="What happens next" icon="fa-forward" data-testid="contract-next">
+                                <MarketCard title="Next step" icon="fa-forward" data-testid="contract-next">
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4">
                                         {next.kind === 'act' && (
                                             <>
@@ -468,10 +468,10 @@ export default function ContractPage({ id }: { id: string }) {
                                 </MarketCard>
                             )}
 
-                            <MarketCard title="The conversation" icon="fa-comments" data-testid="contract-conversation">
+                            <MarketCard title="Messages" icon="fa-comments" data-testid="contract-conversation">
                                 <div className="flex flex-col gap-4 px-4 py-4">
                                     {messages.length === 0 && message.sent.length === 0
-                                        ? <p className="text-[12.5px] text-mute" data-testid="contract-no-messages">No messages yet.</p>
+                                        ? <p className="text-[12.5px] text-mute" data-testid="contract-no-messages">No messages</p>
                                         : <ol className="flex flex-col gap-3.5">{messages.map((m) => <Message key={m.id} m={m} ownOrgName={ownOrgName} />)}{moreAfter === null && sentNow}</ol>}
                                     {moreAfter !== null && (
                                         <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" loading={loadingLater} onClick={() => { void showLater(moreAfter); }}>Show later messages</ActionButton>
@@ -479,7 +479,7 @@ export default function ContractPage({ id }: { id: string }) {
                                     {moreAfter !== null && sentNow.length > 0 && <ol className="flex flex-col gap-3.5">{sentNow}</ol>}
                                     {open ? (
                                         <form className="flex flex-col gap-2.5 border-t border-line-2 pt-4" onSubmit={(e) => { void send(e); }} data-testid="contract-compose">
-                                            <Field label="Write to the other side" aside={`${draft.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
+                                            <Field label="Message" aside={`${draft.length} of ${MESSAGE_BODY_MAX.toLocaleString('en-GB')}`}>
                                                 <TextArea value={draft} rows={2} maxLength={MESSAGE_BODY_MAX} readOnly={message.busy} aria-busy={message.busy || undefined} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(ev.target.value)} data-capture="classified" data-testid="contract-message-input" />
                                             </Field>
                                             <ActionButton variant="primary" size="md" type="submit" className="self-end max-md:min-h-11" disabled={draft.trim() === ''} data-testid="contract-message-send">Send</ActionButton>
@@ -491,16 +491,16 @@ export default function ContractPage({ id }: { id: string }) {
                             </MarketCard>
 
                             {view.cancelOutcome && (
-                                <MarketCard title="Ending it early" icon="fa-circle-stop" data-testid="contract-ending">
+                                <MarketCard title="Cancellation" icon="fa-circle-stop" data-testid="contract-ending">
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4">
                                         <p className="min-w-0 flex-1 basis-[260px] text-[13px] leading-snug text-ink-2" data-testid="contract-ending-words">{view.cancelOutcome.words}</p>
-                                        <ActionButton variant="danger" size="md" className="max-md:min-h-11" onClick={() => { setCancelRefusal(null); setEnding(true); }} data-testid="contract-cancel">Cancel, with a reason</ActionButton>
+                                        <ActionButton variant="danger" size="md" className="max-md:min-h-11" onClick={() => { setCancelRefusal(null); setEnding(true); }} data-testid="contract-cancel">Cancel contract</ActionButton>
                                     </div>
                                 </MarketCard>
                             )}
                             {view.status === 'cancelled' && (
-                                <MarketCard title="Ended early" icon="fa-circle-stop" aside={dayWords(view.cancelledAt) ?? undefined} data-testid="contract-ended">
-                                    <p className="px-4 py-4 text-[13px] leading-snug text-ink-2" data-capture={view.cancelReason?.capture ?? 'classified'}>{view.cancelReason?.text ?? 'No reason was recorded.'}</p>
+                                <MarketCard title="Cancelled" icon="fa-circle-stop" aside={dayWords(view.cancelledAt) ?? undefined} data-testid="contract-ended">
+                                    <p className="px-4 py-4 text-[13px] leading-snug text-ink-2" data-capture={view.cancelReason?.capture ?? 'classified'}>{view.cancelReason?.text ?? 'No reason recorded'}</p>
                                 </MarketCard>
                             )}
                         </aside>
@@ -529,12 +529,12 @@ export default function ContractPage({ id }: { id: string }) {
                     }}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy === 'cancel'} onClick={() => setEnding(false)}>Keep it</ActionButton>
-                            <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'cancel'} disabled={!reasonOk} data-testid="contract-cancel-confirm">Cancel the contract</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy === 'cancel'} onClick={() => setEnding(false)}>Keep contract</ActionButton>
+                            <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === 'cancel'} disabled={!reasonOk} data-testid="contract-cancel-confirm">Cancel contract</ActionButton>
                         </>
                     )}
                 >
-                    <Field label="Why" required hint={MARKETPLACE_WORDS.CANCEL_NEEDS_REASON.words} aside={`${reason.length} of ${CANCEL_REASON_MAX}`}>
+                    <Field label="Reason" required hint={MARKETPLACE_WORDS.CANCEL_NEEDS_REASON.words} aside={`${reason.length} of ${CANCEL_REASON_MAX}`}>
                         <TextArea ref={reasonRef} value={reason} rows={3} maxLength={CANCEL_REASON_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setReason(ev.target.value)} data-capture="classified" data-testid="contract-cancel-reason" />
                     </Field>
                 </Modal>

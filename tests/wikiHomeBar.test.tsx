@@ -75,7 +75,7 @@ beforeEach(() => {
 describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column beside the home', () => {
     it('a reader: Jump in the bar, no Edit home anywhere, and the welcome block holds no button of the bar\'s', async () => {
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         expect(within(bar()).getByRole('button', { name: 'Jump' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Edit home' })).toBeNull();
         expect(within(welcome()).queryByRole('button', { name: 'Jump' })).toBeNull();
@@ -84,7 +84,7 @@ describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column be
     it('an editor: Edit home in the bar opens the home\'s editor; Back shuts it and the button returns', async () => {
         h.perms = new Set(['wiki:view', 'wiki:edit_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         expect(within(welcome()).queryByRole('button', { name: 'Edit home' })).toBeNull();
         fireEvent.click(editHome() as HTMLElement);
         await waitFor(() => expect(document.querySelector('[data-wiki-home-start-here]')).not.toBeNull());
@@ -96,13 +96,13 @@ describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column be
 
     it('Edit home is one of the bar\'s other acts: a phone folds it into More (the row keeps Pages, Jump and New page); a reader has no More', async () => {
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         expect(bar().querySelector('[data-module-more]')).toBeNull();
         cleanup();
 
         h.perms = new Set(['wiki:view', 'wiki:edit_page', 'wiki:add_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         const more = bar().querySelector('[data-module-more]') as HTMLElement;
         expect(more).not.toBeNull();
         fireEvent.click(more);
@@ -115,14 +115,14 @@ describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column be
     it('Edit home is Home\'s alone: another section draws none, and leaving Home shuts the editor', async () => {
         h.perms = new Set(['wiki:view', 'wiki:edit_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         fireEvent.click(editHome() as HTMLElement);
         await waitFor(() => expect(document.querySelector('[data-wiki-home-start-here]')).not.toBeNull());
         const sections = screen.getByRole('navigation', { name: 'Wiki' });
         fireEvent.click(within(sections).getByRole('button', { name: /Wanted/ }));
         await waitFor(() => expect(editHome()).toBeNull());
         fireEvent.click(within(sections).getByRole('button', { name: /Home/ }));
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         expect(document.querySelector('[data-wiki-home-start-here]')).toBeNull();
         expect(editHome()).not.toBeNull();
     });
@@ -135,7 +135,7 @@ describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column be
         }
         window.history.replaceState({}, '', '/?view=wiki');
         render(<NavigationProvider><AddressableRecords /><Shell /><JumpHome /></NavigationProvider>);
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         fireEvent.click(editHome() as HTMLElement);
         await waitFor(() => expect(document.querySelector('[data-wiki-home-start-here]')).not.toBeNull());
         fireEvent.click(screen.getByRole('button', { name: 'jump home' }));
@@ -146,13 +146,13 @@ describe('Jump and Edit home sit in the Wiki\'s module bar, never in a column be
     it('New page from the bar shuts the home\'s editor: back from New page, Home opens as read, not mid-edit', async () => {
         h.perms = new Set(['wiki:view', 'wiki:edit_page', 'wiki:add_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         fireEvent.click(editHome() as HTMLElement);
         await waitFor(() => expect(document.querySelector('[data-wiki-home-start-here]')).not.toBeNull());
         fireEvent.click(within(bar()).getByRole('button', { name: 'New page' }));
         const back = await screen.findByRole('button', { name: 'Back' });
         fireEvent.click(back);
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         expect(document.querySelector('[data-wiki-home-start-here]')).toBeNull();
         expect(editHome()).not.toBeNull();
     });
@@ -162,7 +162,7 @@ describe('The Wiki bar is one kit size, and its home editor sits under the bar h
     it('Jump, New page and Edit home are one ActionButton size (the reader bar), never Edit home the smaller', async () => {
         h.perms = new Set(['wiki:view', 'wiki:edit_page', 'wiki:add_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         const size = (name: string) => within(bar()).getByRole('button', { name }).className.split(/\s+/).filter((c) => /^(?:px|py|rounded)-|^text-\[/.test(c)).sort().join(' ');
         expect(size('Jump')).toBe(size('Edit home'));
         expect(size('New page')).toBe(size('Edit home'));
@@ -171,10 +171,10 @@ describe('The Wiki bar is one kit size, and its home editor sits under the bar h
     it('the home editor heading is a section of the page (h2), the bar "Wiki" the one h1', async () => {
         h.perms = new Set(['wiki:view', 'wiki:edit_page']);
         mountAt('/?view=wiki');
-        await screen.findByText('What people use');
+        await screen.findByText('Most helpful');
         fireEvent.click(editHome() as HTMLElement);
         await waitFor(() => expect(document.querySelector('[data-wiki-home-start-here]')).not.toBeNull());
         expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Wiki']);
-        expect(screen.getByRole('heading', { level: 2, name: 'Edit the home page' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: 'Edit home page' })).toBeInTheDocument();
     });
 });

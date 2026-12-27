@@ -52,6 +52,8 @@ const services = (await import('../api/services')).default;
 const { fullPermissionMap, CLIENT_DENIED_ACTIONS, CLIENT_DENIED_NAMESPACES, perUserActionLimiter } = await import('../api/services');
 const { CONSOLE_ACTION_NAMES } = await import('../api/actions/console');
 const { UPKEEP_ACTION_NAMES } = await import('../api/actions/upkeep');
+const { MYRSI_LINK_ACTION_NAMES } = await import('../api/actions/myrsiLink');
+const { ORG_IMPORT_ACTION_NAMES } = await import('../api/actions/orgImport');
 const { CONNECTION_KEY_ACTION_NAMES } = await import('../api/actions/connectionKeys');
 const { OPEN_ACTION_NAMES } = await import('../api/actions/open');
 const { SAVED_KEY_ACTION_NAMES } = await import('../api/actions/savedKeys');
@@ -94,7 +96,7 @@ beforeEach(() => {
 describe('CLIENT_DENIED_ACTIONS', () => {
     const RADIO_ACTIONS = ['admin:add_radio_channel', 'admin:update_radio_channel', 'admin:delete_radio_channel', 'admin:update_radio_config'];
     // tests/academyClientGate.test.ts pairs them with the console subsets).
-    const CONSOLE_ACTIONS = [...CONSOLE_ACTION_NAMES, ...OPEN_ACTION_NAMES, ...SAVED_KEY_ACTION_NAMES, ...CONNECTION_KEY_ACTION_NAMES, ...UPKEEP_ACTION_NAMES];
+    const CONSOLE_ACTIONS = [...CONSOLE_ACTION_NAMES, ...OPEN_ACTION_NAMES, ...SAVED_KEY_ACTION_NAMES, ...CONNECTION_KEY_ACTION_NAMES, ...UPKEEP_ACTION_NAMES, ...MYRSI_LINK_ACTION_NAMES, ...ORG_IMPORT_ACTION_NAMES];
     const VOICE_STAFF_ACTIONS = ['radio:reboot', 'radio:status', 'starcomms:status', 'starcomms:roster', 'starcomms:operation', 'starcomms:acars', 'starcomms:assign'];
     const OFFICE_POLICY_ACTIONS = ['admin:preview_office_grant_policy', 'admin:update_office_grant_policy'];
     // Tasking an element (request:manage_responders; `request:` cannot be denied whole, a Client files there).
@@ -124,7 +126,7 @@ describe('CLIENT_DENIED_ACTIONS', () => {
     // The org's report desk (marketplace:admin; tests/marketplaceClientGate.test.ts, and moderation.ts refuses the Client
     // role by id again).
     const REPORT_DESK_ACTIONS = ['marketplace:report_desk', 'marketplace:put_under_review', 'marketplace:decide_report', 'marketplace:report_contract_view'];
-    // Test it on someone reads a member's office grants (the office line), withheld from a Client by role id.
+    // Test on member reads a member's office grants (the office line), withheld from a Client by role id.
     const ROLE_TEST_ACTIONS = ['admin:test_role_change'];
     // The request lock's key, never a Client's (tests/clientRequestLockDispatch.test.ts).
     const LOCK_LIFT_ACTIONS = ['admin:lift_request_lock'];

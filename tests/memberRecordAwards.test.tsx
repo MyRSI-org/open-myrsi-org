@@ -164,7 +164,7 @@ describe('the Awards tab: the training record link, on the reader\'s answer', ()
         h.status = 500;
         await showAwards();
         expect(link()).toBeNull();
-        expect(screen.getByTestId('awards-training-record-unavailable')).toHaveTextContent("Couldn't read the training record.");
+        expect(screen.getByTestId('awards-training-record-unavailable')).toHaveTextContent("Couldn't load the training record");
         h.status = 200;
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await act(async () => { await new Promise((r) => setTimeout(r, 0)); });

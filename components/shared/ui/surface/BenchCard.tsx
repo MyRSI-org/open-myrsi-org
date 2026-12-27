@@ -63,7 +63,7 @@ export default function BenchCard({ judges, checks, eligibleCount, className = '
                                         <i className="fa-solid fa-user text-[11px]" />
                                     </span>
                                     <span className="flex min-w-0 flex-col gap-1">
-                                        <span className="text-[13px] font-semibold text-mute">A former member</span>
+                                        <span className="text-[13px] font-semibold text-mute">Former member</span>
                                         <MonoLabel size="xs" tone="accent">{seatWords(j)}</MonoLabel>
                                     </span>
                                 </span>
@@ -72,7 +72,7 @@ export default function BenchCard({ judges, checks, eligibleCount, className = '
                 ))}
             </ul>
             {checks.length > 0 && (
-                <ul className="flex flex-col gap-1.5" aria-label="Checks for every judge" data-bench-checks="">
+                <ul className="flex flex-col gap-1.5" aria-label="Judge checks" data-bench-checks="">
                     {checks.map((c) => (
                         <li key={c} className="flex items-start gap-2.5">
                             <i className="fa-solid fa-check mt-[3px] w-3 text-[9px] text-ok" aria-hidden="true" />

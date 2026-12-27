@@ -358,7 +358,7 @@ describe('a member cannot raise a request against themselves', () => {
     it('refuses when the requester is the only member offering the item', async () => {
         soleOffer();
         await expect(createBlueprintRequest({ itemName: 'Bespoke Widget' }, OWNER, ORG))
-            .rejects.toThrow(/nobody else/i);
+            .rejects.toThrow(/no other member/i);
     });
 
     it('allows it for a DIFFERENT member', async () => {
@@ -378,7 +378,7 @@ describe('a member cannot raise a request against themselves', () => {
     it('applies on the catalog-pinned path too', async () => {
         h.state.rows.blueprints = h.state.rows.blueprints.filter(r => r.id !== 2);
         await expect(createBlueprintRequest({ itemName: 'Ballista', qmCatalogId: 100 }, OWNER, ORG))
-            .rejects.toThrow(/nobody else/i);
+            .rejects.toThrow(/no other member/i);
     });
 });
 
@@ -454,7 +454,7 @@ describe('the craftable list SHOWS the viewer’s own offers, marked unrequestab
 describe('requests may only be raised for an item somebody offers to craft', () => {
     it('refuses an item nobody has offered', async () => {
         await expect(createBlueprintRequest({ itemName: 'Secret Prototype' }, OTHER_MEMBER, ORG))
-            .rejects.toThrow(/offering to craft/i);
+            .rejects.toThrow(/no other member/i);
         expect(h.state.inserted.blueprint_requests || []).toHaveLength(0);
     });
 
@@ -464,7 +464,7 @@ describe('requests may only be raised for an item somebody offers to craft', () 
         // attacker's string as the item name.
         for (const probe of ['%', '_______', 'Ball%', '*', 'Ball*']) {
             await expect(createBlueprintRequest({ itemName: probe }, OTHER_MEMBER, ORG))
-                .rejects.toThrow(/offering to craft/i);
+                .rejects.toThrow(/no other member/i);
         }
         expect(h.state.inserted.blueprint_requests || []).toHaveLength(0);
     });

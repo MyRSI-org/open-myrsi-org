@@ -251,10 +251,10 @@ describe('Field', () => {
         it('a bare input draws no box of its own (its caller draws the frame) and still adopts the Field', () => {
             render(
                 <Field label="Focus tags" control={false} error="Too long">
-                    <TextInput bare aria-label="Add a tag" className="h-[30px]" />
+                    <TextInput bare aria-label="Add tag" className="h-[30px]" />
                 </Field>,
             );
-            const input = screen.getByRole('textbox', { name: 'Add a tag' });
+            const input = screen.getByRole('textbox', { name: 'Add tag' });
             expect(input.className).not.toContain('border-line');
             expect(input.className).not.toContain('bg-well');
             expect(input.className).toContain('bg-transparent');

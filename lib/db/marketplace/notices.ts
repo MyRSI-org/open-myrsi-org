@@ -111,20 +111,20 @@ export function marketplaceNoticeLink(type: MarketplaceNoticeType, sourceId: str
 
 /** The words of every notice. Fixed: nothing a member wrote, no title, amount, name or org. */
 export const MARKETPLACE_NOTICE_WORDS = {
-    offer: { title: 'An offer to answer', body: 'Someone made an offer on a listing. Open the Marketplace to answer it.' },
-    confirm: { title: 'Confirm what arrived', body: 'Every stage of a contract is delivered. Confirm receipt once it has arrived.' },
-    accepted: { title: 'An offer was accepted', body: 'The other side accepted. Work can begin.' },
-    stage_delivered: { title: 'A stage was delivered', body: 'The other side delivered a stage of a contract.' },
-    completed: { title: 'A contract is complete', body: 'The other side confirmed receipt. Leave a rating when you can.' },
-    cancelled: { title: 'A contract was cancelled', body: 'The other side cancelled a contract. The contract says why.' },
+    offer: { title: 'An offer to answer', body: 'Someone made an offer on a listing.' },
+    confirm: { title: 'Confirm receipt', body: 'Every stage of a contract is delivered. Confirm receipt.' },
+    accepted: { title: 'Offer accepted', body: 'The other side accepted your offer.' },
+    stage_delivered: { title: 'Stage delivered', body: 'The other side delivered a stage of a contract.' },
+    completed: { title: 'Contract complete', body: 'The other side confirmed receipt. You can rate them now.' },
+    cancelled: { title: 'Contract cancelled', body: 'The other side cancelled. The reason is on the contract.' },
     withdrawn: { title: 'An offer was withdrawn', body: 'An offer was withdrawn. The contract says why.' },
     rated: { title: 'A rating was left', body: 'The other side rated a contract.' },
     message: { title: 'A new message', body: 'The other side wrote on a contract.' },
-    expiring: { title: 'A listing expires soon', body: 'A listing expires within a day. Renew or close it in the Marketplace.' },
-    payment_due: { title: 'A sale is waiting for payment', body: 'A Marketplace sale is on the treasury desk as money expected.' },
+    expiring: { title: 'Listing expires soon', body: 'A listing expires within a day. Renew or close it in the Marketplace.' },
+    payment_due: { title: 'Sale awaiting payment', body: 'A Marketplace sale is on the treasury desk as money expected.' },
     payment_to_reject: { title: 'A payment to reject', body: 'A cancelled Marketplace contract left a payment waiting. Reject it on the treasury desk.' },
-    report: { title: 'A report to decide', body: 'A listing or a contract was reported. Decide it on the Reports desk.' },
-    report_decided: { title: 'Your report was decided', body: 'A moderator decided a report you made. Their words are on your reports.' },
+    report: { title: 'Report to review', body: 'A listing or contract was reported. Review it on the Reports desk.' },
+    report_decided: { title: 'Your report was decided', body: 'A moderator decided your report. See your reports.' },
 } as const;
 
 export const OFFER_TYPE = 'marketplace_offer' as const;

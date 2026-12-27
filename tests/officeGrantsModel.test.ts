@@ -10,7 +10,7 @@ import {
 import type { CataloguedPermission, OfficeGrantsEditorRead } from '../lib/officeGrantContracts';
 
 // =============================================================================
-// What offices carry: the page's gate and the rules for what it OFFERS (pure). Each rule mirrors a server rule so
+// Office permissions: the page's gate and the rules for what it OFFERS (pure). Each rule mirrors a server rule so
 // nobody is shown a choice the save would refuse; the server stays the guard (tests/officeGrantReads*.test.ts,
 // tests/officeGrantPolicyWriter.test.ts, tests/officeGrantsDelegation.test.ts).
 // =============================================================================
@@ -128,7 +128,7 @@ describe('one office', () => {
             // Even if a stale released list named it.
             expect(namedState(n, { ...editor, released: [...editor.released, { name: n, label: null, category: null }] }), n).toBe('never');
         }
-        expect(NAMED_TAG.never.words).toBe('Can never be given: take it off to save');
+        expect(NAMED_TAG.never.words).toBe('Not allowed: remove it to save');
         // The office record's own words for a permission that gives, and one that does not.
         expect(NAMED_TAG.gives.words).toBe('In force');
         expect(NAMED_TAG.off.words).toBe('Not in force');

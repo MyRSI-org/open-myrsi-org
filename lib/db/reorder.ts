@@ -66,7 +66,7 @@ function orderRefusal(label: string | OrderNoun, fault: 'missing' | 'tooMany' | 
 export function normalizeOrder(raw: unknown, label: string | OrderNoun, max: number = MAX_REORDER): number[] {
     if (!Array.isArray(raw) || raw.length === 0) throw new Error(orderRefusal(label, 'missing', max));
     if (raw.length > max) throw new Error(orderRefusal(label, 'tooMany', max));
-    const ids = raw.filter((n): n is number => Number.isInteger(n) && (n as number) > 0);
+    const ids = raw.filter((n): n is number => Number.isSafeInteger(n) && (n as number) > 0);
     if (ids.length !== raw.length) throw new Error(orderRefusal(label, 'notId', max));
     if (new Set(ids).size !== ids.length) throw new Error(orderRefusal(label, 'duplicate', max));
     return ids;

@@ -7,7 +7,7 @@
 export type Refused = Error & { code?: string; status?: number; body?: Record<string, unknown> };
 
 /** STALE_PREVIEW in the console's words: from the save's 409, or seen first in a preview of a set that moved (the roles editor and Finances' Who sees the money). */
-export const SET_CHANGED_WORDS = 'This permission set changed while you were editing. Load it again to see the change, then make yours.';
+export const SET_CHANGED_WORDS = 'This permission set was changed by someone else. Reload and reapply your changes.';
 
 export function refusalCode(err: unknown): string | null {
     const code = (err as Refused | null)?.code;
@@ -39,10 +39,10 @@ export function memberCapWords(err: unknown): string | null {
     try {
         const info = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1)) as { currentCount?: unknown; limit?: unknown };
         if (typeof info.currentCount === 'number' && typeof info.limit === 'number') {
-            return `Your org is at its member capacity: ${info.currentCount} of ${info.limit} members. Free a seat first.`;
+            return `At member capacity: ${info.currentCount} of ${info.limit} members. Free a seat first.`;
         }
     } catch {
         // fall through to the sentence without numbers
     }
-    return 'Your org is at its member capacity. Free a seat first.';
+    return 'At member capacity. Free a seat first.';
 }

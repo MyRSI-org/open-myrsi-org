@@ -6,9 +6,9 @@ import type { WikiViewerCtx } from '../lib/db/wikiGate';
 // =============================================================================
 // Required reading counts toward the LESSON's time, not the course total alone. The REAL course and enrolment readers
 // against the row store, each lesson carrying its required minutes for THIS reader beside the author's, so the course
-// page's module lines and the player's header and rail add up to the course's "Time to get through". requiredReadingMinutes
-// itself (the pages a reader may read, each once a lesson) is pinned in wikiLessonLinks.test.ts; here it answers per
-// reader, and the reader it is asked for is the viewer's own.
+// page's module lines and the player's header and rail add up to the course's "Duration". requiredReadingMinutes itself
+// (the pages a reader may read, each once a lesson) is pinned in wikiLessonLinks.test.ts; here it answers per reader, and
+// the reader it is asked for is the viewer's own.
 // =============================================================================
 
 const rr = vi.hoisted(() => ({ readers: [] as unknown[] }));
@@ -60,7 +60,7 @@ describe("a lesson's required reading counts toward the lesson's time (1q)", () 
         const lessons = course.outline.find((m) => m.id === 71)!.lessons;
         expect(timed(lessons)).toEqual([[711, 8, 4], [712, null, 6], [713, 15, null]]);
         expect(rr.readers).toEqual([READER]);
-        // One screen's numbers agree: the outline's lessons, summed the one way, are the course's "Time to get through".
+        // One screen's numbers agree: the outline's lessons, summed the one way, are the course's "Duration".
         const all = course.outline.flatMap((m) => m.lessons).map((l) => ({ estimatedMinutes: l.minutes, requiredMinutes: l.requiredMinutes }));
         expect(courseDuration('cohort', all)).toEqual(course.duration);
         expect(course.duration).toEqual({ kind: 'partial', minutes: 33, untimed: 1 });

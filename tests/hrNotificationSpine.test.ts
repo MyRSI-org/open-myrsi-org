@@ -150,7 +150,7 @@ describe('notifyHRStaff — a new case file', () => {
         expect(permission).toBe('hr:recruiter'); // the HR staff = whoever the hr:recruiter gate lets through
         expect(payload.title).toBe('New Case File');
         expect(payload.tag).toBe('hr-alert');     // the row's type, as before
-        expect(payload.body).toBe('A new application is waiting for pickup.');
+        expect(payload.body).toBe('New application, unassigned.');
         expect(payload.body).not.toContain(APPLICANT_NAME);
         expect(payload.notice).toEqual({ category: 'work', source: 'hr', sourceId: app?.id, link: 'hr' });
         expect((payload.notice as { kind?: string }).kind).toBeUndefined();
@@ -170,7 +170,7 @@ describe('notifyHRStaff — an internal job application', () => {
         const { permission, payload, org } = lastStaffPush();
         expect(org).toBe(ORG);
         expect(permission).toBe('hr:recruiter');
-        expect(payload.body).toBe('A new application for a posted job is waiting.');
+        expect(payload.body).toBe('New application for a posted vacancy.');
         expect(payload.body).not.toContain(JOB_TITLE);
         expect(payload.body).not.toContain('Staff 20');
         const app = h.rows.hr_applications[0];
@@ -262,7 +262,7 @@ describe('assignRecruiter — the single-recipient row carries the same subject'
         const [input] = h.notify.mock.calls[0] as unknown as [Record<string, unknown>];
         expect(input).toMatchObject({
             organizationId: ORG, to: { users: [STAFF[0]] }, kind: 'fyi', category: 'work', source: 'hr_case', sourceId: 'app-1',
-            title: 'A case was given to you', body: 'By Recruiter', push: false, signal: 'none',
+            title: 'Case assigned to you', body: 'By Recruiter', push: false, signal: 'none',
         });
         expect(`${input.title} ${input.body}`).not.toMatch(/APP|app-1/);
     });

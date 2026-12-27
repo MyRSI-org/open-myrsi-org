@@ -70,8 +70,8 @@ export default function WordOverTime({ chart, when }: { chart: StepChart; when: 
     return (
         <figure className="flex min-w-0 flex-col gap-2" data-testid="subject-word-over-time">
             <figcaption className="flex items-baseline justify-between gap-3">
-                <MonoLabel size="xs" tone="faint">The word over time</MonoLabel>
-                <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">{ahead ? 'Last 30 days and ahead' : 'Last 30 days'}</MonoLabel>
+                <MonoLabel size="xs" tone="faint">Assessment history</MonoLabel>
+                <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">{ahead ? 'Last 30 days and forecast' : 'Last 30 days'}</MonoLabel>
             </figcaption>
             <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-2">
                 <ol aria-hidden="true" className="flex flex-col">

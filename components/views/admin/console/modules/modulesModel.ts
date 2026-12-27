@@ -12,7 +12,7 @@ import { grouped } from '../shell/consoleNav';
 export type FiguresState = 'loading' | 'ok' | 'error';
 
 /** "How many people" said when the count could not be had — never a zero. */
-export const NOT_COUNTED = 'How many people that is could not be counted.';
+export const NOT_COUNTED = 'Couldn\'t count them.';
 
 /**
  * The people who hold `perm`, as part 4 says them: counted from the server's holders, named where it could not count —
@@ -26,7 +26,7 @@ function holdersConsequence(perm: string, audience: string, what: string, holder
         return { count: holders.data, who: `everyone holding ${perm}`, what };
     }
     if (holders && holders.state === 'ok' && holders.data === 'many') {
-        return { audience, gains: 'it', not: 'That is more people than this page counts.' };
+        return { audience, gains: 'it', not: 'Too many to count.' };
     }
     if (holders === undefined && figures !== 'ok') return { audience, gains: 'it' };
     return { audience, gains: 'it', not: NOT_COUNTED };
@@ -39,7 +39,7 @@ function holdersConsequence(perm: string, audience: string, what: string, holder
 export function moduleConsequence(spec: ModuleSpec, row: ConsoleModuleRow | undefined, figures: FiguresState = 'ok'): SettingConsequence {
     // No row: the figures were not read (yet), so neither who can open it nor how many are known. Said, never guessed.
     // Still out, or the whole read failed (the page's notice says so once): named, never counted, never repeated.
-    const audience = `Everyone who can open ${spec.name}`;
+    const audience = `Members with access to ${spec.name}`;
     if (row === undefined) return figures === 'ok' ? { audience, gains: 'it', not: NOT_COUNTED } : { audience, gains: 'it' };
     const perm = row.viewPermission;
     if (perm === null) return { audience: 'Every member', gains: spec.name };
@@ -57,7 +57,7 @@ export const DUTY_CONTROL_PERMISSION = 'user:toggle_duty';
 export function dutyConsequence(duty: ConsoleModules['duty'], figures: FiguresState): SettingConsequence {
     const perm = duty?.permission ?? DUTY_CONTROL_PERMISSION;
     // An answer that carries no duty block (a server before it) is no count: said in words, as a failed read is.
-    return holdersConsequence(perm, 'Everyone with the duty control', 'the duty control', duty?.holders, figures);
+    return holdersConsequence(perm, 'Members with the duty control', 'the duty control', duty?.holders, figures);
 }
 
 /**
@@ -81,27 +81,27 @@ export interface DutyModeRow {
 export const DUTY_MODE_ROWS: readonly DutyModeRow[] = [
     {
         mode: 'off', name: 'Off', plus: false, who: 'Industrial, trading',
-        member: 'Nothing. No duty control, no roster, no duty column anywhere.',
-        gets: 'A simpler app. Work is planned as operations and people sign up in advance.',
-        demand: 'Nothing.',
+        member: 'No duty status.',
+        gets: 'Work is planned through operation sign-ups.',
+        demand: 'None.',
     },
     {
-        mode: 'availability', name: 'Availability', plus: false, who: 'The default',
-        member: 'One tap: what they are up for, until when. No obligation, no rota, no crew.',
-        gets: 'A live list of who can take a call and what they can do.',
-        demand: 'Nothing ongoing. Members keep it current by using it.',
+        mode: 'availability', name: 'Availability', plus: false, who: 'Default',
+        member: 'Set availability and an end time.',
+        gets: 'Live list of available members and roles.',
+        demand: 'None.',
     },
     {
         mode: 'elements', name: 'Elements', plus: true, who: 'PMC, escort, large rescue orgs',
-        member: 'The same tap, plus Form a crew or Join Rescue 1 when it matters.',
-        gets: 'Dispatch tasks a crew with a hull and a net instead of guessing who arrived together.',
-        demand: 'Somebody has to form them. Nothing breaks if nobody does: it falls back to availability.',
+        member: 'Availability, plus forming and joining crews.',
+        gets: 'Dispatch can task crews with a hull and net.',
+        demand: 'Low. Members form crews. Without them, it works as Availability.',
     },
     {
         mode: 'watches', name: 'Watches', plus: true, who: 'Military roleplay',
-        member: 'Claims a watch in advance and is expected to be there.',
-        gets: 'Cover you can see a week out, handovers, and who was on when it happened.',
-        demandLead: 'Real work.', demand: 'Somebody publishes the rota and chases the gaps, every week.',
+        member: 'Claim watches in advance.',
+        gets: 'A week of cover, handovers and watch history.',
+        demandLead: 'High.', demand: 'A rota to publish and fill every week.',
     },
 ];
 
@@ -122,16 +122,16 @@ export function downgradeFacts(from: DutyMode, to: DutyMode, preview: DutyModePr
     if (downgradeNeedsPreview(from, to)) {
         if (!preview || preview.unavailable) return null;
         if (modeAtLeast(from, 'elements') && !modeAtLeast(to, 'elements')) {
-            facts.push(preview.liveCrews === 0 ? 'No crew is formed.' : `${plural(preview.liveCrews, 'crew stands', 'crews stand')} down.`);
+            facts.push(preview.liveCrews === 0 ? 'No active crews.' : `${plural(preview.liveCrews, 'crew stands', 'crews stand')} down.`);
         }
         if (modeAtLeast(from, 'watches') && !modeAtLeast(to, 'watches')) {
             facts.push(preview.slotsNext7Days === 0
-                ? 'No watch is set for the next week.'
+                ? 'No watches in the next week.'
                 : `${plural(preview.slotsNext7Days, 'watch', 'watches')} in the next week ${preview.slotsNext7Days === 1 ? 'is' : 'are'} hidden.`);
             if (preview.openGaps > 0) facts.push(`${plural(preview.openGaps, 'open gap closes', 'open gaps close')}.`);
         }
     }
-    facts.push('Nothing is deleted.');
+    facts.push('No data is deleted.');
     return facts;
 }
 
@@ -141,7 +141,7 @@ export function downgradeFacts(from: DutyMode, to: DutyMode, preview: DutyModePr
  */
 export function dutyControlLine(consequence: SettingConsequence, on: boolean, where: 'row' | 'confirm'): string {
     if ('count' in consequence) {
-        if (consequence.count === 0) return 'No one gains or loses anything by this.';
+        if (consequence.count === 0) return 'No members affected.';
         const would = where === 'row' ? 'would ' : '';
         const verb = on ? 'lose' : 'gain';
         const one = where === 'row' ? 'person' : `person ${verb}s`;
@@ -298,11 +298,11 @@ export function parentConfirmNote(features: Features, parent: ModuleSpec, childr
     if (moduleOn(features, parent.key)) {
         const going = children.filter((c) => moduleOn(features, c.key)).map((c) => c.name);
         if (going.length === 0) return undefined;
-        return `${namesList(going)} ${going.length === 1 ? 'goes' : 'go'} with it.`;
+        return `${namesList(going)} ${going.length === 1 ? 'turns off' : 'turn off'} too.`;
     }
     const back = children.filter((c) => ownSwitchOn(features, c)).map((c) => c.name);
     if (back.length === 0) return undefined;
-    return `${namesList(back)} ${back.length === 1 ? 'comes' : 'come'} back with it.`;
+    return `${namesList(back)} ${back.length === 1 ? 'turns on' : 'turn on'} too.`;
 }
 
 /**
@@ -310,7 +310,7 @@ export function parentConfirmNote(features: Features, parent: ModuleSpec, childr
  * it is off (hidden, never greyed), so this is where an owner looking for Warehouse finds it.
  */
 export function parentExplainer(parent: ModuleSpec, children: readonly ModuleSpec[], on: boolean): string {
-    return on || children.length === 0 ? parent.does : `${parent.does} Holds ${namesList(children.map((c) => c.name))}.`;
+    return on || children.length === 0 ? parent.does : `${parent.does} Includes ${namesList(children.map((c) => c.name))}.`;
 }
 
 /**
@@ -331,7 +331,7 @@ export function childConfirmNote(features: Features, child: ModuleSpec, parent: 
     if (!moduleOn(features, child.key)) return undefined;
     if (typeof features?.[parent.key]?.enabled === 'boolean') return undefined;
     const others = children.filter((c) => c.key !== child.key && ownSwitchOn(features, c));
-    return others.length === 0 ? `${parent.name} goes off with it.` : undefined;
+    return others.length === 0 ? `${parent.name} turns off too.` : undefined;
 }
 
 /**

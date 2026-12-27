@@ -5,8 +5,8 @@ import { answer, callFor, group, hit, land, typeTerm, uuid, type RpcCall } from 
 
 // =============================================================================
 // The query you can check, on the page. The tokens drawn as chips, the query restated; a chip and `type:` one state
-// (the term); `@` names someone only from the roster the viewer reads; "Show me why" on a row; "Did you mean" only on
-// the true negative, only from names the browser holds.
+// (the term); `@` names someone only from the roster the viewer reads; "Match details" on a row; "Did you mean" only
+// on the true negative, only from names the browser holds.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ describe('the query, drawn and restated (27i)', () => {
         // 27i: the field says how many tokens it holds; a plain search draws no count.
         expect(screen.getByTestId('search-token-count').textContent).toBe('4 tokens');
         expect(screen.getByTestId('search-restated').textContent).toContain(
-            'Ships whose record mentions the exact phrase “aaron halo”, involving Mireille Okonkwo, since 1 March. Hulls carry no date, so nothing is searched.');
+            'Ships whose record mentions the exact phrase “aaron halo”, involving Mireille Okonkwo, since 1 March. Hulls have no date, so nothing is searched.');
         expect(h.calls).toEqual([]);
         expect(screen.getByTestId('search-out-of-scope')).toBeTruthy();
     });
@@ -63,7 +63,7 @@ describe('the query, drawn and restated (27i)', () => {
     it('an empty scope asked nothing: it says why, naming only the tokens it holds, and never announces a count', async () => {
         mount();
         await typeTerm('type:ship kestrel since:march');
-        const why = 'Nothing can be searched for this. Remove the type or the date to look further.';
+        const why = 'No records match these filters. Remove the type or the date to widen the search.';
         expect(screen.getByTestId('search-token-count').textContent).toBe('2 tokens');
         expect(screen.getByTestId('search-out-of-scope').textContent).toBe(why);
         expect(screen.getByTestId('search-announcement').textContent).toBe(why);
@@ -74,10 +74,10 @@ describe('the query, drawn and restated (27i)', () => {
     it('the empty scope names only the tokens whose removal opens it: a handle naming nobody, or one that opens nothing, is not named', async () => {
         mount();
         await typeTerm('type:ship kestrel since:march @nobody');
-        expect(screen.getByTestId('search-out-of-scope').textContent).toBe('Nothing can be searched for this. Remove the type or the date to look further.');
+        expect(screen.getByTestId('search-out-of-scope').textContent).toBe('No records match these filters. Remove the type or the date to widen the search.');
         // Hulls neither carry a date nor show who they involve: only taking the type out opens anything.
         await typeTerm('type:ship kestrel since:march @okonkwo');
-        expect(screen.getByTestId('search-out-of-scope').textContent).toBe('Nothing can be searched for this. Remove the type to look further.');
+        expect(screen.getByTestId('search-out-of-scope').textContent).toBe('No records match these filters. Remove the type to widen the search.');
         expect(h.calls).toEqual([]);
     });
 
@@ -91,7 +91,7 @@ describe('the query, drawn and restated (27i)', () => {
             { q: 'kestrel @okonkwo since:march', kinds: ['stock', 'listing', 'contract', 'ledger'], zone: 'UTC' },
         ]);
         expect(screen.getByTestId('search-restated').textContent).toBe(
-            'What this is asking' + 'Records mentioning “kestrel”, involving Mireille Okonkwo, since 1 March. Only requests, operations, contracts, orders and blueprints show who they involve, so nothing else is searched. Records without a date are left out.');
+            'Search scope' + 'Records mentioning “kestrel”, involving Mireille Okonkwo, since 1 March. Only requests, operations, contracts, orders and blueprints can be filtered by member. Nothing else is searched. Records without a date are excluded.');
     });
 
     it('without the roster, @ is words: marked, restated as a word, and every band asked', async () => {
@@ -146,14 +146,14 @@ describe('a chip and type: are one state', () => {
     });
 });
 
-describe('Show me why', () => {
+describe('Match details', () => {
     it('a row says why it is where it is, in one line, on demand', async () => {
         mount();
         await typeTerm('kestrel');
-        await land(callFor(h.calls, 'member'), answer(group('member', 'server', [hit('member', '8', 'Pilot Ann', { why: 'Starts the name; yours, changed in the last 30 days' })])));
-        expect(screen.queryByText('Starts the name; yours, changed in the last 30 days.')).toBeNull();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show me why' })); });
-        expect(screen.getByText('Starts the name; yours, changed in the last 30 days.')).toBeTruthy();
+        await land(callFor(h.calls, 'member'), answer(group('member', 'server', [hit('member', '8', 'Pilot Ann', { why: 'Name starts with; yours, changed in the last 30 days' })])));
+        expect(screen.queryByText('Name starts with; yours, changed in the last 30 days.')).toBeNull();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Match details' })); });
+        expect(screen.getByText('Name starts with; yours, changed in the last 30 days.')).toBeTruthy();
     });
 });
 

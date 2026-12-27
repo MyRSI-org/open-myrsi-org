@@ -128,7 +128,7 @@ describe("transferInventory: the function's refusals, in words", () => {
         expect([e.httpStatus, e.clientCode, e.message]).toEqual([409, 'TRANSFER_KEEP_ONE', 'Up to 49 can be moved. To move all 50, use Edit line.']);
         h.db.tables.v_qm_inventory_with_qty[0].quantity_on_hand = 1;
         const one = await refusal(move({ quantity: 1 }));
-        expect(one.message).toBe('One on hand stays on the line, so none can be moved. To move the line, use Edit line.');
+        expect(one.message).toBe('At least one must stay on the line. To move the line, use Edit line.');
     });
 
     it('held for a buyer is 409 HELD_FOR_BUYER in its words', async () => {

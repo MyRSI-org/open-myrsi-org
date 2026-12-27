@@ -144,7 +144,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('a settled operation — settled and paid read from the ledger', () => {
     it('says it is settled, by whom, and shows each share\'s paid state from the mirror', () => {
         render(<LedgerPayout operation={op()} />);
-        expect(screen.getByTestId('op-settled')).toHaveTextContent(`Settled d(${SETTLED_AT}) by Quartermaster Rhee. The payouts wait on the treasury desk.`);
+        expect(screen.getByTestId('op-settled')).toHaveTextContent(`Settled d(${SETTLED_AT}) by Quartermaster Rhee. Payouts pending at the treasury.`);
         expect(state(1)).toHaveTextContent(`Paid d(${PAID_AT}) by Quartermaster Rhee`);
         expect(state(2)).toHaveTextContent('Not paid');
         // A guest's desk payout is not mirrored here: the row says who they are, never a paid state.
@@ -257,9 +257,9 @@ describe('a guest as the server sends them: their key and label, no org on their
 // sentence about the org's weights today over a split already paid on the weights at its close.
 describe('the note under the split says what it was once settled', () => {
     it.each([
-        ['role', 'Each share followed the weight of the seat role held at the close.', 'Shares follow the weight your org sets for each seat role.'],
-        ['custom', 'Every share was set by hand.', 'You set every share. They must add up to 100%.'],
-        ['equal', 'Everyone on the roster got the same share.', 'Everyone on the roster gets the same share.'],
+        ['role', 'Shares followed the seat role held at close.', "Shares follow each seat role's weight."],
+        ['custom', 'Shares were set by hand.', 'Shares are set by hand and total 100%.'],
+        ['equal', 'Equal shares.', 'Equal shares.'],
     ] as const)('%s: settled, the past; before, what it does', (payoutMode, settledNote, liveNote) => {
         render(<LedgerPayout operation={op({ payoutMode })} />);
         expect(screen.getByTestId('payout-mode-note')).toHaveTextContent(settledNote);
@@ -275,7 +275,7 @@ describe('the split', () => {
             render(<LedgerPayout operation={loss} />);
             for (const id of [1, 2, 3]) expect(screen.getByTestId(`op-payout-row-${id}`)).not.toHaveTextContent(/[-−]\s?\d/);
             expect(screen.getByTestId('ledger-net')).toHaveTextContent('−500,000');
-            expect(screen.getByText('A loss splits nothing.')).toBeInTheDocument();
+            expect(screen.getByText('No payout on a loss')).toBeInTheDocument();
             cleanup();
         }
     });
@@ -297,8 +297,8 @@ describe('the split', () => {
 
     it('the staff of a live op record take and costs and choose the split; the payouts are an estimate, with no paid column', async () => {
         render(<LedgerPayout operation={unsettled({ status: OperationStatus.Active, settleReadyAt: null, activeEndTime: undefined })} />);
-        expect(screen.getByRole('button', { name: 'Record take' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Record cost' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add income' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add cost' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Estimate' })).toBeInTheDocument();
         expect(screen.queryAllByTestId('op-payout-state')).toHaveLength(0);
         await act(async () => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Split model' })).getByRole('radio', { name: 'By time' })); });
@@ -336,7 +336,7 @@ describe('Settle: the treasury\'s, shown only to finance:manage with Finances on
     it('drawn for treasury authority with Finances on, in the host org, for a ready op', () => {
         render(<LedgerPayout operation={ready()} />);
         expect(screen.getByTestId('settle-open')).toHaveTextContent('Settle 3 payouts…');
-        expect(screen.queryByText('Ready to settle. The treasury settles it.')).toBeNull();
+        expect(screen.queryByText('Awaiting treasury settlement')).toBeNull();
     });
 
     it('without finance:manage it is not drawn, and the op reads ready for the treasury', () => {
@@ -344,7 +344,7 @@ describe('Settle: the treasury\'s, shown only to finance:manage with Finances on
         render(<LedgerPayout operation={ready()} />);
         expect(screen.queryByTestId('settle-open')).toBeNull();
         expect(screen.queryByRole('button', { name: /Settle/ })).toBeNull();
-        expect(screen.getByText('Ready to settle. The treasury settles it.')).toBeInTheDocument();
+        expect(screen.getByText('Awaiting treasury settlement')).toBeInTheDocument();
     });
 
     it('with Finances off it is not drawn', () => {
@@ -387,7 +387,7 @@ describe('Finances off: the paid mark by hand, a tick per line and the count', (
         expect(tickOf(3)).toBeNull();
         expect(state(3)).toHaveTextContent(/^Allied guest$/);
         expect(screen.getByTestId('paid-count')).toHaveTextContent('1 of 2 paid');
-        expect(screen.queryByText('Ready to settle. The treasury settles it.')).toBeNull();
+        expect(screen.queryByText('Awaiting treasury settlement')).toBeNull();
         expect(screen.queryByTestId('settle-open')).toBeNull();
     });
 
@@ -513,7 +513,7 @@ describe('the settle modal: \'s preview, then \'s settle at that plan', () => {
         expect(row).toHaveTextContent('Vance (JIM)');
         expect(row).toHaveTextContent('Guest');
         expect(within(row).queryByRole('link')).toBeNull();
-        expect(within(modal).getByText(/Their share rounds to nothing: Allied guest\./)).toBeInTheDocument();
+        expect(within(modal).getByText(/Share rounds to 0: Allied guest\./)).toBeInTheDocument();
     });
 
     it('A reader who may not open the record reads the payee as text', async () => {
@@ -830,10 +830,10 @@ describe('review: Record take / Record cost go with the right that opened them',
     it('an open Record take closes when a read lands the money closed (here: the op settled)', () => {
         const live = unsettled({ status: OperationStatus.Active, settleReadyAt: null, activeEndTime: undefined });
         const { rerender } = render(<LedgerPayout operation={live} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Record take' }));
-        expect(screen.getByRole('dialog', { name: /Record take/ })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Add income' }));
+        expect(screen.getByRole('dialog', { name: /Add income/ })).toBeInTheDocument();
         rerender(<LedgerPayout operation={{ ...live, status: OperationStatus.Concluded, settleReadyAt: READY_AT, settledAt: SETTLED_AT }} />);
-        expect(screen.queryByRole('dialog', { name: /Record take/ })).toBeNull();
+        expect(screen.queryByRole('dialog', { name: /Add income/ })).toBeNull();
     });
 });
 
@@ -869,7 +869,7 @@ describe('A settled op\'s rows come from the basis it was settled on, never the 
             },
         })} />);
         expect(screen.getByRole('columnheader', { name: 'Payout' })).toBeInTheDocument();
-        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners take 10% for each hull off the top before the split.');
+        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners receive 10% per hull before the split.');
         expect(row(1).getByTestId('payout-role')).toHaveTextContent('Pilot · ×1.5');
         expect(row(2).getByTestId('payout-role')).toHaveTextContent('No role · ×1');
         // 2,990,000: 299,000 for Ander's hull, 2,691,000 split 15 : 10 : 10.

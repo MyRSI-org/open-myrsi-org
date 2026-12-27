@@ -20,7 +20,7 @@
 // the partner board's advisory count and the request's caution read through the same two rules.
 // =============================================================================
 
-import { escapeRegexLiteral, quoteFilterValue } from '../../../pgrest.js';
+import { chunkedByFilter, escapeRegexLiteral, quoteFilterValue } from '../../../pgrest.js';
 import type { IntelReader } from '../../../intelReader.js';
 import { shownWordOf } from '../../../intelAssessment.js';
 import {
@@ -33,9 +33,15 @@ import {
 import { readListedSubjects, readSubjectSight, STANDING_COLS, toStoredStanding, type StandingRaw } from './subject.js';
 
 /** An org as a lookup matches it: an id of the caller's and the words its subject may be filed under. */
-export interface NamedOrg { orgId: string; name: string; code: string }
+export interface NamedOrg {
+    orgId: string;
+    name: string;
+    code: string;
+    /** Other names it had here (an ally on a self-hosted server names itself): withholding asks by each, nothing else does. */
+    alsoNamed?: readonly string[];
+}
 
-/** Words one lookup asks about at once (one `.or()` tree). */
+/** Orgs or words one lookup asks about at once (one `.or()` tree), if its address holds them. */
 const LOOKUP_CHUNK = 25;
 /** Subject ids one read asks about at once (one `in` list). */
 const ID_CHUNK = 100;
@@ -100,7 +106,7 @@ const chunked = <T,>(xs: readonly T[], n: number): T[][] => {
 async function flyingForRecords(org: string, reader: IntelReader, blocked: BlockedSources, orgs: readonly NamedOrg[]): Promise<Map<string, Map<string, number>>> {
     const out = new Map<string, Map<string, number>>();
     const blockedTree = recordsBlockedTree(blocked);
-    for (const chunk of chunked(orgs, LOOKUP_CHUNK)) {
+    for (const chunk of chunkedByFilter(orgs, (o) => wordsOf(o).map(affiliationIs), LOOKUP_CHUNK)) {
         const words = chunk.flatMap((o) => wordsOf(o).map((w) => ({ orgId: o.orgId, w })));
         if (words.length === 0) continue;
         const named = `or(${words.map(({ w }) => affiliationIs(w)).join(',')})`;
@@ -204,7 +210,7 @@ async function readSubjectRows(org: string, ids: readonly string[]): Promise<Sub
 /** The ORG subjects whose handle_key matches each of these names (the database matches; each row attributed back). */
 async function orgSubjectsNamed(org: string, names: readonly string[]): Promise<Map<string, SubjectLite[]>> {
     const out = new Map<string, SubjectLite[]>();
-    for (const chunk of chunked(names, LOOKUP_CHUNK)) {
+    for (const chunk of chunkedByFilter(names, (n) => [handleKeyIs(n)], LOOKUP_CHUNK)) {
         const tree = chunk.map(handleKeyIs).join(',');
         let cursor: string | null = null;
         for (let page = 0; ; page++) {

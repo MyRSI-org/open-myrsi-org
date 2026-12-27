@@ -136,7 +136,7 @@ const { tellGuestSeatTaken } = await import('../lib/db/opGuests');
 const { operationActions } = await import('../api/actions/operations');
 const { resetClearanceFloors } = await import('../lib/db/clearanceLapse');
 
-const NOTICE = { type: 'operation_live', title: 'Your operation is live', body: 'Open it to see your job.', tab: 'live' as const, push: true };
+const NOTICE = { type: 'operation_live', title: 'Your operation is live', body: 'See your assignment.', tab: 'live' as const, push: true };
 const told = () => h.notices.flatMap((n) => n.users).sort((a, b) => a - b);
 
 beforeEach(() => {

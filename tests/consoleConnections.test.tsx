@@ -11,9 +11,9 @@ import { DISCORD_BOT_NOT_CONFIGURED_MESSAGE } from '../lib/discordConfigKeys';
 import { fullPermissionMap } from '../api/services';
 
 // =============================================================================
-//   - health in WORDS beside each service the viewer opens, from config plus the two live checks made on open
-//     (the bot's channel list, LiveKit's answer); a check that did not come back is "Couldn't read this." and
-//     Try again, never Healthy; "status checked HH:MM" is this tab's receipt time.
+//   - health in WORDS beside each service the viewer opens, from config plus the two live checks made on
+//     open (the bot's channel list, LiveKit's answer); a check that did not come back is "Couldn't load
+//     this" and Try again, never Healthy; "status checked HH:MM" is this tab's receipt time.
 //   - routing rows from ALERT_ROUTES, each change ONE key, a saved channel the bot cannot see is "Channel missing"
 //     and re-routable in place; the routing is drawn only for admin:config:discord.
 //   - the portal rail names credentials and renders none — no credential field anywhere.
@@ -207,7 +207,7 @@ describe('Connections — health, in words, for the services the viewer opens', 
         h.starCommsConfig = { configured: true };
         renderIndex();
         await waitFor(() => expect(within(card('Radio')).getByTestId('health-word')).toHaveTextContent('Off'));
-        expect(within(card('Radio')).getByTestId('health-line')).toHaveTextContent('Star Comms is set up, but its module is switched off in Modules. There is no LiveKit server.');
+        expect(within(card('Radio')).getByTestId('health-line')).toHaveTextContent('Star Comms is set up but its module is off. No LiveKit server.');
         expect(within(card('Radio')).queryByRole('link', { name: /Set up on the server/ })).toBeNull();
         expect(screen.getByTestId('portal-row-radio')).toHaveTextContent('Star Comms · set up');
         expect(h.rpcLog.map((r) => r.action)).not.toContain('starcomms:status');
@@ -223,7 +223,7 @@ describe('Connections — health, in words, for the services the viewer opens', 
         expect(screen.getByTestId('portal-row-radio')).toHaveTextContent('LiveKit and Star Comms · set up');
     });
 
-    it('A Star Comms read that did not come back is "Couldn\'t read this." on Radio, never a voice server said to be missing', async () => {
+    it('A Star Comms read that did not come back is "Couldn\'t load this" on Radio, never a voice server said to be missing', async () => {
         h.features = { intel: { enabled: true }, starcomms: { enabled: true } };
         h.starCommsThrow = true;
         renderIndex();
@@ -320,13 +320,13 @@ describe('Connections — health, in words, for the services the viewer opens', 
         expect(h.rpcLog.slice(2).map((r) => r.action).sort()).toEqual(['discord:list_channels_admin', 'radio:status']);
     });
 
-    it('A channel check that did not come back is "Couldn\'t read this." with Try again — never Healthy, never an empty route list', async () => {
+    it('A channel check that did not come back is "Couldn\'t load this" with Try again — never Healthy, never an empty route list', async () => {
         h.channelsThrow = true;
         renderIndex();
         await waitFor(() => expect(card('Discord')).toHaveAttribute('data-state', 'failed'));
-        expect(within(card('Discord')).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(card('Discord')).getByText("Couldn't load this")).toBeInTheDocument();
         expect(within(card('Discord')).queryByText('Healthy')).toBeNull();
-        expect(within(screen.getByTestId('routing')).getByText("Couldn't read this.")).toBeInTheDocument();
+        expect(within(screen.getByTestId('routing')).getByText("Couldn't load this")).toBeInTheDocument();
         expect(within(screen.getByTestId('routing')).queryByRole('combobox')).toBeNull();
         // Try again reads both again.
         h.channelsThrow = false;
@@ -350,10 +350,10 @@ describe('Connections — health, in words, for the services the viewer opens', 
         renderIndex();
         await waitFor(() => expect(within(card('Discord')).getByTestId('health-word')).toHaveTextContent('Not set up'));
         expect(within(card('Discord')).queryByRole('link')).toBeNull();
-        expect(screen.getByTestId('routing')).toHaveTextContent('Alerts can be routed once the bot is in your server.');
+        expect(screen.getByTestId('routing')).toHaveTextContent('Connect the Discord bot to route alerts.');
     });
 
-    it('Radio: LiveKit unreachable is Unavailable in the carrier\'s words; a failed read is "Couldn\'t read this."', async () => {
+    it('Radio: LiveKit unreachable is Unavailable in the carrier\'s words; a failed read is "Couldn\'t load this"', async () => {
         h.radio = { configured: true, source: 'unavailable', checkedAt: '2026-10-03T19:10:00.000Z', reason: 'unreachable' };
         const v = renderIndex();
         await waitFor(() => expect(within(card('Radio')).getByTestId('health-word')).toHaveTextContent('Unavailable'));
@@ -365,7 +365,7 @@ describe('Connections — health, in words, for the services the viewer opens', 
         expect(within(card('Radio')).queryByText('Healthy')).toBeNull();
     });
 
-    it('AI with its own key switched off is Off; with no key, Not set up; a home read that failed is "Couldn\'t read this."', async () => {
+    it('AI with its own key switched off is Off; with no key, Not set up; a home read that failed is "Couldn\'t load this"', async () => {
         h.aiConfig = { enabled: false };
         const v = renderIndex();
         await waitFor(() => expect(within(card('AI')).getByTestId('health-word')).toHaveTextContent('Off'));
@@ -434,7 +434,7 @@ describe('Connections — routing from the one vocabulary, one key per change', 
         renderIndex();
         const craft = await screen.findByTestId('route-craft');
         // The canvas org: crafting has no channel of its own and inherits the request channel the bot lost.
-        expect(within(craft).getByTestId('route-inherits')).toHaveTextContent('→ inherits the request channel, which the bot can’t see');
+        expect(within(craft).getByTestId('route-inherits')).toHaveTextContent('→ inherits the request channel (not visible to the bot)');
         const select = within(craft).getByRole('combobox', { name: `${ROUTE_ID.craft.name} channel` }) as HTMLSelectElement;
         expect(select.value).toBe('');
         expect(select.selectedOptions[0].textContent).toBe('Same as requests');
@@ -486,7 +486,7 @@ describe('Connections — no credential anywhere', () => {
 describe('Connections › Discord (1j)', () => {
     it('says which server the bot answered from, and repairs a lost channel in place with one write', async () => {
         renderDiscord();
-        await waitFor(() => expect(screen.getByText('Jim’s Rescue', { selector: 'strong' }).parentElement).toHaveTextContent(/Connected to Jim’s Rescue · the bot can post to 5 channels\.$/));
+        await waitFor(() => expect(screen.getByText('Jim’s Rescue', { selector: 'strong' }).parentElement).toHaveTextContent(/Connected to Jim’s Rescue · can post to 5 channels\.$/));
         // The page's own check only: the bot's list past its cache, never LiveKit (Radio's page asks that).
         expect(h.rpcLog).toEqual([{ action: 'discord:list_channels_admin', payload: { forceRefresh: true } }]);
         const repair = screen.getByTestId('discord-repair');
@@ -504,7 +504,7 @@ describe('Connections › Discord (1j)', () => {
         const repair = await screen.findByTestId('discord-repair');
         expect(repair).toHaveTextContent('The channel for new service request and crafting request isn’t in the bot’s list');
         expect(repair).not.toHaveTextContent('2 channels');
-        expect(repair).toHaveTextContent('It was deleted, or the bot lost access to it. New service request and Crafting request aren’t being posted to Discord until they point at a channel that works');
+        expect(repair).toHaveTextContent('Deleted, or the bot lost access. New service request and Crafting request aren’t being posted to Discord until they point at a channel that works');
     });
 
     it('two lost channels are said as two', async () => {
@@ -513,7 +513,7 @@ describe('Connections › Discord (1j)', () => {
         const repair = await screen.findByTestId('discord-repair');
         expect(repair).toHaveTextContent('2 channels aren’t in the bot’s list');
         // Crafting falls back to the lost request channel, so it is named with them.
-        expect(repair).toHaveTextContent('They were deleted, or the bot lost access to them. New service request, Intel bulletin and Crafting request aren’t being posted');
+        expect(repair).toHaveTextContent('Deleted, or the bot lost access. New service request, Intel bulletin and Crafting request aren’t being posted');
     });
 
     it('no repair panel when every saved channel is reachable', async () => {
@@ -583,7 +583,7 @@ describe('Connections › Discord (1j)', () => {
         const eam = await screen.findByTestId('route-eam');
         const ping = within(eam).getByRole('combobox', { name: 'Also ping' }) as HTMLSelectElement;
         expect(ping.value).toBe('209999999999999999');
-        expect(ping.selectedOptions[0]?.textContent).toBe('A role not in the fetched list');
+        expect(ping.selectedOptions[0]?.textContent).toBe('Unlisted role');
     });
 
     it('a role mapped to a rank wears its insignia beside the words', async () => {
@@ -605,7 +605,7 @@ describe('Connections › Discord (1j)', () => {
         const command = await screen.findByTestId(`mapping-${CANVAS_DISCORD_ROLES[0].id}`);
         expect(within(command).queryByRole('button')).toBeNull();
         expect(within(command).getByTestId('mapping-words')).toHaveTextContent('Director · Deputy');
-        expect(screen.getByTestId('role-mapping')).toHaveTextContent('A role that hands out a permission set is changed only by someone holding admin:user:update_role.');
+        expect(screen.getByTestId('role-mapping')).toHaveTextContent('Changing a role that grants a permission set requires admin:user:update_role.');
         const medical = screen.getByTestId(`mapping-${CANVAS_DISCORD_ROLES[1].id}`);
         fireEvent.click(within(medical).getByRole('button'));
         expect(within(medical).getByRole('combobox', { name: 'Rank' })).toBeInTheDocument();
@@ -632,7 +632,7 @@ describe('Connections › Discord (1j)', () => {
         const medical = await screen.findByTestId(`mapping-${CANVAS_DISCORD_ROLES[1].id}`);
         fireEvent.click(within(medical).getByRole('button'));
         fireEvent.change(within(medical).getByRole('combobox', { name: 'Permission set' }), { target: { value: '3' } });
-        expect(await within(medical).findByRole('alert')).toHaveTextContent('You can’t map a Discord role to a permission set above your own.');
+        expect(await within(medical).findByRole('alert')).toHaveTextContent('You can’t map a role to a permission set above your own.');
     });
 
     it('Fetch server roles and Sync all members; a fetch that fails says so', async () => {
@@ -647,7 +647,7 @@ describe('Connections › Discord (1j)', () => {
     it('no roles fetched yet says so, never an empty grid', async () => {
         h.synced = [];
         renderDiscord();
-        expect(await screen.findByTestId('no-roles')).toHaveTextContent('No roles fetched yet.');
+        expect(await screen.findByTestId('no-roles')).toHaveTextContent('No roles fetched');
     });
 });
 
@@ -665,16 +665,16 @@ describe('connectionsModel — the rules, pure', () => {
         expect(model.discordHealth(canvasChannelList(), { ...CANVAS_DISCORD_CONFIG, craftingRequestChannelId: CANVAS_CHANNELS.opsFeed }).line).toBe('2 of 3 channels reachable. Not posting: New service request.');
         expect(model.missingRoutes(model.routeViews(CANVAS_DISCORD_CONFIG, null))).toEqual([]);
         expect(model.discordHealth(canvasChannelList(), {}).word).toBe('Healthy');
-        expect(model.discordHealth(canvasChannelList(), {}).line).toBe('Connected to Jim’s Rescue. Nothing posts to a channel yet.');
+        expect(model.discordHealth(canvasChannelList(), {}).line).toBe('Connected to Jim’s Rescue. No channels set.');
     });
 
     it('mappingRefusal turns the escalation guard\'s refusals into sentences and passes anything else through', () => {
-        expect(model.mappingRefusal('Forbidden: only Admins can assign the Admin role')).toBe('Only someone on the Admin set can hand out the Admin set.');
-        expect(model.mappingRefusal('Forbidden: missing admin:user:update_role permission')).toBe('Mapping a permission set needs admin:user:update_role.');
+        expect(model.mappingRefusal('Forbidden: only Admins can assign the Admin role')).toBe('Only Admins can grant the Admin set.');
+        expect(model.mappingRefusal('Forbidden: missing admin:user:update_role permission')).toBe('Requires admin:user:update_role.');
         // The server's refusal of a rank-only write over a stored set (tests/rankMappingSetGuard.test.ts feeds the
         // handler's own thrown words through this, so a reworded guard turns that file red).
         expect(model.mappingRefusal('Forbidden: this Discord role hands out a permission set; changing it needs admin:user:update_role'))
-            .toBe('This role hands out a permission set now, so changing it needs admin:user:update_role.');
+            .toBe('This role grants a permission set. Changing it requires admin:user:update_role.');
         expect(model.mappingRefusal('Something else.')).toBe('Something else.');
     });
 });
@@ -711,12 +711,12 @@ describe('Connections › Discord: the page of the bot alone', () => {
 
 });
 
-describe('Connections › Discord › Notices by kind (the notice group of ALERT_ROUTES)', () => {
+describe('Connections › Discord › Notice channels (the notice group of ALERT_ROUTES)', () => {
     it('five rows from the notice group, each its kind and sentence, one key per change; the routing above keeps the module rows', async () => {
         h.discordConfig = { ...CANVAS_DISCORD_CONFIG, noticeWorkChannelId: CANVAS_CHANNELS.hrPrivate };
         renderDiscord();
         const notices = await screen.findByTestId('notice-routing');
-        expect(within(notices).getByRole('heading', { name: 'Notices by kind' })).toBeInTheDocument();
+        expect(within(notices).getByRole('heading', { name: 'Notice channels' })).toBeInTheDocument();
         const rows = within(notices).getAllByTestId(/^route-(request|op|eam|intel|craft|appeal|notice_[a-z_]+)$/);
         expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual(NOTICE_ROUTES.map((r) => `route-${r.id}`));
         for (const route of NOTICE_ROUTES) {
@@ -751,9 +751,9 @@ describe('Connections › Discord › Notices by kind (the notice group of ALERT
         expect(row).toHaveTextContent('Emergency messages');
         expect(within(row).getByTestId('notice-emergency-channel')).toHaveTextContent('#announcements');
         expect(within(row).queryByRole('combobox')).toBeNull();
-        fireEvent.click(within(row).getByRole('button', { name: 'Change the emergency message’s channel' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Change emergency message channel' }));
         expect(document.activeElement).toBe(screen.getByRole('combobox', { name: `${ROUTE_ID.eam.name} channel` }));
-        expect(within(row).getByTestId('notice-emergency-words')).toHaveTextContent('Always posted in full to the emergency message’s own channel.');
+        expect(within(row).getByTestId('notice-emergency-words')).toHaveTextContent('Uses the emergency message channel');
     });
 
     it('with no emergency channel set, the row never says "Always posted" beside "Not posted"', async () => {
@@ -761,7 +761,7 @@ describe('Connections › Discord › Notices by kind (the notice group of ALERT
         renderDiscord();
         const row = await screen.findByTestId('notice-route-emergency');
         expect(within(row).getByTestId('notice-emergency-channel')).toHaveTextContent('Not posted');
-        expect(within(row).getByTestId('notice-emergency-words')).toHaveTextContent('Posted in full to the emergency message’s own channel once it has one.');
+        expect(within(row).getByTestId('notice-emergency-words')).toHaveTextContent('Uses the emergency message channel (not set)');
         expect(row).not.toHaveTextContent('Always posted');
     });
 
@@ -770,12 +770,12 @@ describe('Connections › Discord › Notices by kind (the notice group of ALERT
         const v = renderDiscord();
         await settle();
         expect(screen.queryByTestId('notice-routing')).toBeNull();
-        expect(screen.queryByText('Notices by kind')).toBeNull();
+        expect(screen.queryByText('Notice channels')).toBeNull();
         v.unmount();
         h.perms = new Set(OWNER);
         h.channels = { channels: [], error: DISCORD_BOT_NOT_CONFIGURED_MESSAGE, guildId: null, guildName: null };
         const w = renderDiscord();
-        await waitFor(() => expect(screen.getByTestId('routing')).toHaveTextContent('Alerts can be routed once the bot is in your server.'));
+        await waitFor(() => expect(screen.getByTestId('routing')).toHaveTextContent('Connect the Discord bot to route alerts.'));
         expect(screen.queryByTestId('notice-routing')).toBeNull();
         w.unmount();
         h.channelsThrow = true;

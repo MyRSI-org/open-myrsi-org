@@ -53,31 +53,31 @@ function Lists() {
         try {
             land(await callRef.current('admin:fetch_catalogue_lists', {}));
         } catch (e) {
-            setRefusal(refusalWords(e, 'The lists could not be fetched. Try again.'));
+            setRefusal(refusalWords(e, 'Update failed. Try again.'));
         } finally {
             setAsking(false);
         }
     };
     return (
-        <section aria-label="Lists of the game" className="flex flex-col gap-3" data-testid="game-lists">
-            <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Lists of the game</MonoLabel>
+        <section aria-label="Game data" className="flex flex-col gap-3" data-testid="game-lists">
+            <MonoLabel as="h2" size="xs" tone="accent" className="flex items-center gap-3 after:h-px after:flex-1 after:bg-line-2">Game data</MonoLabel>
             <Panel padding="md"><div className="flex flex-col gap-3">
-                <p className="text-[12.5px] leading-[1.5] text-mute">Ships, items, commodities and places to pick from. Fetch them again after a game patch. It takes a few minutes and carries on if you leave this page.</p>
-                {state === null ? <p className="text-[12.5px] text-mute">{unread ? 'The lists could not be read. Reload the page to try again.' : 'Loading'}</p> : (
+                <p className="text-[12.5px] leading-[1.5] text-mute">Ships, items, commodities and places. Update after each game patch. Runs in the background for a few minutes.</p>
+                {state === null ? <p className="text-[12.5px] text-mute">{unread ? "Couldn't load game data. Reload the page." : 'Loading'}</p> : (
                     <ul className="flex flex-col">
                         {state.lists.map((l) => (
                             <li key={l.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 border-b border-line-2 py-2 last:border-b-0" data-testid={`game-list-${l.id}`}>
                                 <span className="min-w-[110px] text-[13.5px] font-semibold text-ink">{NAMES[l.id].name}</span>
-                                <span className="text-[12.5px] tabular-nums text-ink-2">{l.count === null ? 'Could not be counted' : l.count === 0 ? 'None yet' : l.count.toLocaleString('en-GB')}</span>
-                                <span className="basis-full text-[12.5px] text-mute">{running === l.id ? `Fetching from ${NAMES[l.id].from}` : l.last?.words ?? `From ${NAMES[l.id].from}.`}</span>
+                                <span className="text-[12.5px] tabular-nums text-ink-2">{l.count === null ? 'Count unavailable' : l.count === 0 ? 'None' : l.count.toLocaleString('en-GB')}</span>
+                                <span className="basis-full text-[12.5px] text-mute">{running === l.id ? `Updating from ${NAMES[l.id].from}` : l.last?.words ?? `From ${NAMES[l.id].from}.`}</span>
                             </li>
                         ))}
                     </ul>
                 )}
-                {state !== null && !state.uexKey && <p className="text-[12.5px] leading-[1.5] text-ink-2" data-testid="needs-uex-key">Items, commodities and places need a free key from UEX. Someone with the Admin role adds it below.</p>}
+                {state !== null && !state.uexKey && <p className="text-[12.5px] leading-[1.5] text-ink-2" data-testid="needs-uex-key">Items, commodities and places require a free UEX key, added below by an Admin.</p>}
                 {refusal !== null && <p role="alert" className="text-[12.5px] text-risk">{refusal}</p>}
                 <div>
-                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={asking || running !== null} onClick={() => { void start(); }}>{running !== null ? 'Fetching' : 'Fetch the lists'}</ActionButton>
+                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={asking || running !== null} onClick={() => { void start(); }}>{running !== null ? 'Updating' : 'Update'}</ActionButton>
                 </div>
                 <ListEntries />
             </div></Panel>

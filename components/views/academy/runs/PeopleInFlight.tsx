@@ -12,12 +12,12 @@ import { useRosterPages } from './useRosterPages';
 import { landRun, lessonsWords, mayRunSession, stallWords } from './runModel';
 
 /**
- * People in flight: a self-paced course's one hidden run is never drawn as a run; its roster is this list of learners on the
- * course's Run phase, read through `academy_run` (the reader orders the page by stall: the longest since a tick first), each
- * with their lessons ticked and how long since the last. The "Accepting new people" Switch for whoever passes the run's gate
- * (`mayRunSession`: a Learning Manager or a holder, as the reader says), hidden otherwise. Assess them opens the verdict grid
- * in place (no attendance: a self-paced run has no night); it is not offered when the only learner on it is the viewer, whom
- * someone else assesses (a Learning Manager excepted).
+ * Learners: a self-paced course's one hidden run is never drawn as a run; its roster is this list of learners on the
+ * course's Run phase, read through `academy_run` (the reader orders the page by stall: the longest since a tick first),
+ * each with their lessons ticked and how long since the last. The "Accepting new people" Switch for whoever passes the
+ * run's gate (`mayRunSession`: a Learning Manager or a holder, as the reader says), hidden otherwise. Assess opens the
+ * verdict grid in place (no attendance: a self-paced run has no night); it is not offered when the only learner on it is
+ * the viewer, whom someone else assesses (a Learning Manager excepted).
  *
  * The hidden run is the course record's (the v15 staff bundle it was found in is retired). A course with none while someone
  * is in flight says Unavailable in words with Try again (the course read again), never an empty list; with nobody in flight
@@ -28,10 +28,10 @@ export default function PeopleInFlight({ staff, canManage, reload }: { staff: Co
     const nobody = counts.state === 'ok' && counts.data.inFlight === 0;
     if (staff.hiddenRun) return <InFlight sessionId={staff.hiddenRun} canManage={canManage} />;
     return (
-        <AcademyCard title="People in flight" icon="fa-person-walking" data-testid="people-in-flight">
+        <AcademyCard title="Learners" icon="fa-person-walking" data-testid="people-in-flight">
             {nobody
-                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="in-flight-none">Nobody is on it.</p>
-                : <AcademyUnavailable what="the people in flight" onRetry={reload} data-testid="in-flight-unavailable" />}
+                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="in-flight-none">No learners</p>
+                : <AcademyUnavailable what="learners" onRetry={reload} data-testid="in-flight-unavailable" />}
         </AcademyCard>
     );
 }
@@ -47,12 +47,12 @@ function InFlight({ sessionId, canManage }: { sessionId: string; canManage: bool
     const [now] = useState(() => Date.now());
     return (
         <div className="flex flex-col gap-3">
-            <AcademyCard title="People in flight" icon="fa-person-walking" aside={run ? run.counts.taken.toLocaleString('en-GB') : undefined} data-testid="people-in-flight">
+            <AcademyCard title="Learners" icon="fa-person-walking" aside={run ? run.counts.taken.toLocaleString('en-GB') : undefined} data-testid="people-in-flight">
                 {run && mayRun && <EnrolmentSwitch run={run} reload={reload} className="border-b border-line-2" />}
-                {read.status === 'loading' && <AcademySkeleton rows={3} label="Loading the people in flight" />}
-                {(read.status === 'error' || read.status === 'gone') && <AcademyUnavailable what="the people in flight" onRetry={reload} data-testid="in-flight-unavailable" />}
+                {read.status === 'loading' && <AcademySkeleton rows={3} label="Loading learners" />}
+                {(read.status === 'error' || read.status === 'gone') && <AcademyUnavailable what="learners" onRetry={reload} data-testid="in-flight-unavailable" />}
                 {run && (run.roster.rows.length === 0 && pages.page === 1
-                    ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="in-flight-none">Nobody is on it.</p>
+                    ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="in-flight-none">No learners</p>
                     : (
                         <ul className="divide-y divide-line-2 sf-stagger" data-testid="in-flight-list">
                             {run.roster.rows.map((l) => (
@@ -64,17 +64,17 @@ function InFlight({ sessionId, canManage }: { sessionId: string; canManage: bool
                             ))}
                         </ul>
                     ))}
-                {run && <RosterPager run={run} pages={pages} label="People in flight pages" />}
+                {run && <RosterPager run={run} pages={pages} label="Learners pages" />}
                 {run && mayRun && others && (
                     <div className="border-t border-line-2 px-4 py-2.5">
                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" aria-expanded={assessing} data-testid="in-flight-assess" onClick={() => setAssessing((a) => !a)}>
-                            {assessing ? 'Close the assessment' : 'Assess them'}
+                            {assessing ? 'Close assessment' : 'Assess'}
                         </ActionButton>
                     </div>
                 )}
             </AcademyCard>
             {run && mayRun && others && assessing && (
-                <AcademyCard title="Assess them" icon="fa-clipboard-check" data-testid="in-flight-assessment">
+                <AcademyCard title="Assess" icon="fa-clipboard-check" data-testid="in-flight-assessment">
                     <VerdictGrid run={run} mayRun={mayRun} reload={reload} paged={pages.page > 1 || run.roster.next !== null} />
                 </AcademyCard>
             )}

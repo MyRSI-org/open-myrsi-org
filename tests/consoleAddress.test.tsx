@@ -128,7 +128,7 @@ describe('the boot', () => {
         await waitFor(() => expect(where()).toBe('admin:home:'));
         // The address is rewritten an effect after the page settles: under the gate's load it lags one render.
         await waitFor(() => expect(here()).toBe('/?view=admin'));
-        expect(addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.objectContaining({ description: 'It is outside what you can see.' }));
+        expect(addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.objectContaining({ description: "No access." }));
     });
 
     it('a viewer the console does not open for stays on the dashboard', async () => {
@@ -188,7 +188,7 @@ describe('Back and Forward', () => {
         gate.perms = new Set(['admin:config:tools']);
         await click('go-dashboard'); // a render, so the gate sees the new permissions
         await back();
-        await waitFor(() => expect(addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.anything()));
+        await waitFor(() => expect(addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.anything()));
         await waitFor(() => expect(where()).toBe('dashboard:modules:'));
         await waitFor(() => expect(here()).toBe('/?view=dashboard'));
     });
@@ -209,7 +209,7 @@ describe('a notification link', () => {
         await waitFor(() => expect(where()).toBe('dashboard:home:'));
         await click('link-modules');
         expect(where()).toBe('dashboard:home:');
-        expect(addToast).toHaveBeenCalledWith("That can't be opened from here. It may be outside what you can see.", null, '', { variant: 'warning' });
+        expect(addToast).toHaveBeenCalledWith("Couldn't open this link. You may not have access.", null, '', { variant: 'warning' });
     });
 });
 
@@ -275,7 +275,7 @@ describe('old addresses: read as their new place, the entry replaced, never a 40
         await waitFor(() => expect(where()).toBe('admin:home:'));
         // The address is rewritten an effect after the page settles: under the gate's load it lags one render.
         await waitFor(() => expect(here()).toBe('/?view=admin'));
-        expect(addToast).toHaveBeenCalledWith('That page could not be opened', expect.anything(), '', expect.objectContaining({ description: 'It is outside what you can see.' }));
+        expect(addToast).toHaveBeenCalledWith("Couldn't open page", expect.anything(), '', expect.objectContaining({ description: "No access." }));
     });
 
     it('Back onto an old entry (made before the change) lands on its new page and corrects that entry in place', async () => {
@@ -311,6 +311,6 @@ describe('old addresses: read as their new place, the entry replaced, never a 40
         await waitFor(() => expect(where()).toBe('dashboard:home:'));
         await click('link-old-metadata');
         expect(where()).toBe('dashboard:home:');
-        expect(addToast).toHaveBeenCalledWith("That can't be opened from here. It may be outside what you can see.", null, '', { variant: 'warning' });
+        expect(addToast).toHaveBeenCalledWith("Couldn't open this link. You may not have access.", null, '', { variant: 'warning' });
     });
 });

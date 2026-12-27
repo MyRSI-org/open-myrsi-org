@@ -98,27 +98,27 @@ export function NewDiagramDialog({ products, orgTemplates, initial, fromOperatio
                 {start === 'template' && (
                     <Field label="Template">
                         <Select value={template} onChange={(e) => { setTemplate(e.target.value); follow(templateName(e.target.value)); }} data-testid="diagram-template">
-                            <option value="">Pick a template</option>
+                            <option value="">Select a template</option>
                             {products && products.length > 0 && (
-                                <optgroup label="Ready to fill">
+                                <optgroup label="Standard">
                                     {products.map((t) => <option key={t.key} value={`template:${t.key}`}>{`${t.name} · ${DIAGRAM_KIND_WORDS[t.kind]}`}</option>)}
                                 </optgroup>
                             )}
                             {orgTemplates.length > 0 && (
-                                <optgroup label="Your org's">
+                                <optgroup label="Org">
                                     {orgTemplates.map((t) => <option key={t.id} value={`diagram:${t.id}`}>{`${t.name} · ${DIAGRAM_KIND_WORDS[t.kind]}`}</option>)}
                                 </optgroup>
                             )}
                         </Select>
                     </Field>
                 )}
-                {start === 'operation' && (ops.state === 'loading' ? <BlockSkeleton rows={1} label="Loading the operations" />
-                    : ops.state === 'withheld' ? <p className="text-[12.5px] text-mute" data-testid="ops-withheld">{"You can't see the operations."}</p>
-                    : ops.state === 'unavailable' && ops.open.length === 0 ? <Unavailable what="the operations" onRetry={ops.retry} />
-                        : ops.open.length === 0 ? <p className="text-[12.5px] text-mute" data-testid="diagram-no-ops">No operation open to draw from.</p> : (
+                {start === 'operation' && (ops.state === 'loading' ? <BlockSkeleton rows={1} label="Loading operations" />
+                    : ops.state === 'withheld' ? <p className="text-[12.5px] text-mute" data-testid="ops-withheld">{"You don't have access to Operations."}</p>
+                    : ops.state === 'unavailable' && ops.open.length === 0 ? <Unavailable what="operations" onRetry={ops.retry} />
+                        : ops.open.length === 0 ? <p className="text-[12.5px] text-mute" data-testid="diagram-no-ops">No open operations</p> : (
                             <Field label="Operation">
                                 <Select value={operation} onChange={(e) => { setOperation(e.target.value); follow(ops.open.find((o) => o.id === e.target.value)?.name ?? null); }} data-testid="diagram-operation">
-                                    <option value="">Pick an operation</option>
+                                    <option value="">Select an operation</option>
                                     {ops.open.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                                 </Select>
                                 {ops.state === 'unavailable' && <RefreshFailed onRetry={ops.retry} />}
@@ -161,7 +161,7 @@ export function SaveTemplateDialog({ diagram, busy, onClose, run }: DialogBase &
         return left ? `Saved as a template. ${left}` : 'Saved as a template.';
     };
     return (
-        <Modal open onClose={onClose} title={`Save ${diagram.name} as a template`} size="confirm" dirty={name !== diagram.name} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} title={`Save ${diagram.name} as template`} size="confirm" dirty={name !== diagram.name} confirmDiscard={discardQuestion}
             onSubmit={() => { if (ready) void run<{ leftOut?: unknown }>('fleet:save_template', { diagramId: diagram.id, name: name.trim() }, said).then((res) => { if (res) onClose(); }); }}
             footer={footer(busy, onClose, 'Save as template', 'diagram-template-save', ready)}>
             <Field label="Template name" required>
@@ -182,16 +182,16 @@ export function AttachDialog({ diagram, runsAll, meId, busy, onClose, run }: Dia
     const [operation, setOperation] = useState('');
     const chosen = mine.find((o) => o.id === operation) ?? null;
     return (
-        <Modal open onClose={onClose} title={`Make ${diagram.name} an operation's ORBAT`} size="confirm" dirty={operation !== ''} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} title={`Attach ${diagram.name} as ORBAT`} size="confirm" dirty={operation !== ''} confirmDiscard={discardQuestion}
             onSubmit={() => { if (chosen) void run('fleet:attach_diagram', { diagramId: diagram.id, operationId: chosen.id }, `Attached to ${chosen.name}.`).then((res) => { if (res) onClose(); }); }}
             footer={footer(busy, onClose, 'Attach', 'diagram-attach-save', chosen !== null)}>
-            {ops.state === 'loading' ? <BlockSkeleton rows={1} label="Loading the operations" />
-                : ops.state === 'withheld' ? <p className="text-[12.5px] text-mute" data-testid="ops-withheld">{"You can't see the operations."}</p>
-                : ops.state === 'unavailable' && mine.length === 0 ? <Unavailable what="the operations" onRetry={ops.retry} />
-                    : mine.length === 0 ? <p className="text-[12.5px] text-mute" data-testid="diagram-attach-none">No operation you run is open.</p> : (
+            {ops.state === 'loading' ? <BlockSkeleton rows={1} label="Loading operations" />
+                : ops.state === 'withheld' ? <p className="text-[12.5px] text-mute" data-testid="ops-withheld">{"You don't have access to Operations."}</p>
+                : ops.state === 'unavailable' && mine.length === 0 ? <Unavailable what="operations" onRetry={ops.retry} />
+                    : mine.length === 0 ? <p className="text-[12.5px] text-mute" data-testid="diagram-attach-none">No open operations you run</p> : (
                         <Field label="Operation" required>
                             <Select value={operation} onChange={(e) => setOperation(e.target.value)} data-testid="diagram-attach-operation">
-                                <option value="">Pick an operation</option>
+                                <option value="">Select an operation</option>
                                 {mine.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                             </Select>
                             {ops.state === 'unavailable' && <RefreshFailed onRetry={ops.retry} />}
@@ -218,7 +218,7 @@ export function AddGroupDialog({ diagram, area, busy, onClose, run }: DialogBase
     const [purpose, setPurpose] = useState('');
     const ready = elementNameOf(name) !== null && elementPurposeOf(purpose) !== null;
     return (
-        <Modal open onClose={onClose} title="Add a group" size="confirm" dirty={name !== '' || purpose !== ''} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} title="Add group" size="confirm" dirty={name !== '' || purpose !== ''} confirmDiscard={discardQuestion}
             onSubmit={() => { if (ready) void run('fleet:add_element', { diagramId: diagram.id, name: name.trim(), purpose: purpose.trim(), ...area }, 'Group added.').then((res) => { if (res) onClose(); }); }}
             footer={footer(busy, onClose, 'Add', 'diagram-group-save', ready)}>
             <Field label="Name" required>

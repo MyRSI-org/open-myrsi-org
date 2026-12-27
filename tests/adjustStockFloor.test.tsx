@@ -45,12 +45,12 @@ describe('Adjust stock', () => {
         open(3);
         fireEvent.click(screen.getByText('Loss / shrinkage'));
         type('Change by', '-4');
-        expect(screen.getByText(/Would take stock below zero \(current 3\)/)).toBeTruthy();
+        expect(screen.getByText(/Stock can't go below 0 \(current 3\)/)).toBeTruthy();
         expect(apply().disabled).toBe(true);
         type('Change by', '-3');
-        fireEvent.change(screen.getByPlaceholderText('What happened?'), { target: { value: 'Lost in transit' } });
-        h.rpc = async () => { throw new Error('Fewer are on hand now than this shows. Close this and open the line again.'); };
+        fireEvent.change(screen.getByPlaceholderText('Notes'), { target: { value: 'Lost in transit' } });
+        h.rpc = async () => { throw new Error('Stock has changed. Reopen the line and try again.'); };
         fireEvent.click(apply());
-        expect(await screen.findByText('Fewer are on hand now than this shows. Close this and open the line again.')).toBeTruthy();
+        expect(await screen.findByText('Stock has changed. Reopen the line and try again.')).toBeTruthy();
     });
 });

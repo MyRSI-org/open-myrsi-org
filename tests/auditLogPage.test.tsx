@@ -125,25 +125,25 @@ describe('Audit log lines', () => {
         expect(said(lineOf('a4'))).toContain('Jim Halloran purged 1,847 service requests older than 90 days');
         expect(lineOf('a4').textContent).not.toContain('deleted old records');
 
-        // A signer the roster does not carry is "A member", never their id.
-        expect(lineOf('a5').textContent).toContain('A member changed a unit');
+        // A signer the roster does not carry is "Member", never their id.
+        expect(lineOf('a5').textContent).toContain('Member changed a unit');
         expect(lineOf('a5').textContent).not.toContain('99');
 
         expect(reads()).toEqual(['audit_log']);
     });
 
-    it('a failed read says it could not load, never "Nothing has been recorded yet."', async () => {
+    it('a failed read says it could not load, never "No entries"', async () => {
         h.getStateSubset.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
         mount();
         await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument());
         expect(document.querySelector('[data-audit-empty]')).toBeNull();
-        expect(screen.queryByText('Nothing has been recorded yet.')).toBeNull();
+        expect(screen.queryByText('No entries')).toBeNull();
     });
 
     it('an empty log that was read says so', async () => {
         h.getStateSubset.mockResolvedValue(answer([]));
         mount();
-        await waitFor(() => expect(screen.getByText('Nothing has been recorded yet.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No entries')).toBeInTheDocument());
     });
 });
 
@@ -167,7 +167,7 @@ describe('Audit log filters and pages are the server\'s', () => {
 
         h.getStateSubset.mockResolvedValue(answer([]));
         fireEvent.click(screen.getAllByRole('button', { name: 'Clear all' }).find((b) => b.offsetParent !== undefined)!);
-        await waitFor(() => expect(screen.getByText('Nothing has been recorded yet.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No entries')).toBeInTheDocument());
         expect(reads()[reads().length - 1]).toBe('audit_log');
     });
 
@@ -177,7 +177,7 @@ describe('Audit log filters and pages are the server\'s', () => {
         await waitFor(() => expect(lineOf('a1')).toBeTruthy());
         fireEvent.click(screen.getAllByRole('button', { name: /^Area/ })[0]);
         fireEvent.click(await screen.findByRole('menuitemradio', { name: /^Outside the console/ }));
-        await waitFor(() => expect(screen.getByText('No lines match these filters.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No results')).toBeInTheDocument());
         expect(reads()).toContain('audit_log&area=portal');
     });
 

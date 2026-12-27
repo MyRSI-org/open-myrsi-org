@@ -1,7 +1,7 @@
 import { NAV_GROUPS } from '../../lib/navManifest';
 
 /**
- * Directions on screen ("Find it in Org › Broadcasts.") name a sidebar row by the group it sits in. This reads every
+ * Directions on screen ("Listed in Org › Broadcasts.") name a sidebar row by the group it sits in. This reads every
  * "Group › Row" in some words whose row is one of the manifest's group rows and answers each that names another group,
  * as written ("Operate › Broadcasts"), so a move in the sidebar cannot leave a direction pointing at a group that no
  * longer holds the row. A path inside another path ("Admin console › People › Bans") is the console's, never the

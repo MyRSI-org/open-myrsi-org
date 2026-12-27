@@ -6,9 +6,9 @@ import { render, screen, within, waitFor, act, fireEvent } from '@testing-librar
 // Instruction, read from `academy_instruction` alone.
 //   - Oldest first: the four kinds of owed work are one queue, each line from when it came to be owed, never the bands'
 //     order.
-//   - Each line says what it is holding up, and draws its verbs (Give a place, unless the run is full; Decline with a
-//     reason, which is required; Open the grid; Nudge the N; Open the draft).
-//   - Empty only on a success: "Nothing is waiting on you" only when every band was read; a band that was not is
+//   - Each line says what it is holding up, and draws its verbs (Approve, unless the run is full; Decline with a
+//     reason, which is required; Enter verdicts; Nudge the N; Edit draft).
+//   - Empty only on a success: "No pending actions" only when every band was read; a band that was not is
 //     Unavailable in words, and a failed read is Unavailable, never an empty queue.
 // =============================================================================
 
@@ -65,7 +65,7 @@ function answerOf(more: Record<string, unknown> = {}) {
         },
     };
 }
-const settle = () => waitFor(() => expect(screen.queryByRole('status', { name: 'Loading what waits on you' })).toBeNull());
+const settle = () => waitFor(() => expect(screen.queryByRole('status', { name: 'Loading actions' })).toBeNull());
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
 const lines = () => screen.queryAllByTestId('owed-line');
 const lineOf = (kind: string, n = 0) => lines().filter((l) => l.getAttribute('data-kind') === kind)[n];
@@ -88,8 +88,8 @@ describe('oldest first', () => {
         // The 9-day ask, the run that ended 6 days ago, the draft back 2 days, the 1-day ask, then the run whose last day
         // began 20 hours ago: never the bands' order (both asks first).
         expect(lines().map((l) => l.getAttribute('data-kind'))).toEqual(['ask', 'verdicts', 'returned', 'ask', 'confirm']);
-        expect(screen.getByTestId('instruction-head')).toHaveTextContent('5 things are waiting on you');
-        expect(within(lineOf('ask')).getByTestId('owed-age')).toHaveTextContent('9dWaiting');
+        expect(screen.getByTestId('instruction-head')).toHaveTextContent('5 actions pending');
+        expect(within(lineOf('ask')).getByTestId('owed-age')).toHaveTextContent('9dPending');
         expect(within(lineOf('confirm')).getByTestId('owed-age')).toHaveTextContent(/^[34]hTo start$/);
     });
 });
@@ -98,16 +98,16 @@ describe('each line\'s block and its verbs', () => {
     it('says what it is holding up', async () => {
         render(<InstructionPage />);
         await settle();
-        expect(within(lineOf('ask')).getByTestId('owed-block')).toHaveTextContent('Their place waits on your answer.');
-        expect(within(lineOf('ask', 1)).getByTestId('owed-block')).toHaveTextContent('Full: free a place before you give one.');
-        expect(within(lineOf('verdicts')).getByTestId('owed-block')).toHaveTextContent('2 members cannot be certified until you give their verdicts.');
+        expect(within(lineOf('ask')).queryByTestId('owed-block')).toBeNull();
+        expect(within(lineOf('ask', 1)).getByTestId('owed-block')).toHaveTextContent('Full. Free a seat before approving.');
+        expect(within(lineOf('verdicts')).getByTestId('owed-block')).toHaveTextContent('2 members cannot be certified until their verdicts are entered.');
         expect(lineOf('verdicts')).toHaveTextContent('Mira Sovik');
-        expect(within(lineOf('confirm')).getByTestId('owed-block')).toHaveTextContent('3 have not answered.');
+        expect(within(lineOf('confirm')).getByTestId('owed-block')).toHaveTextContent('3 have not responded.');
         expect(lineOf('confirm')).toHaveTextContent('11 of 14 confirmed');
-        expect(within(lineOf('returned')).getByTestId('owed-block')).toHaveTextContent('It stays a draft until you send it again.');
+        expect(within(lineOf('returned')).getByTestId('owed-block')).toHaveTextContent('Resubmit it for review.');
     });
 
-    it('Give a place on a run with seats, never on a full one; Decline needs its reason', async () => {
+    it('Approve on a run with seats, never on a full one; Decline needs its reason', async () => {
         render(<InstructionPage />);
         await settle();
         expect(within(lineOf('ask', 1)).queryByTestId('owed-give')).toBeNull();
@@ -118,7 +118,7 @@ describe('each line\'s block and its verbs', () => {
         // Empty, the platform's required holds the form; blank, the server's words say why.
         fireEvent.change(screen.getByTestId('decline-reason'), { target: { value: '   ' } });
         await click(screen.getByTestId('decline-confirm'));
-        expect(screen.getByText('Tell them why. The member reads these words.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a reason. The member can see it.')).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(screen.getByTestId('decline-reason'), { target: { value: ' No seats this intake. ' } });
         await click(screen.getByTestId('decline-confirm'));
@@ -134,13 +134,13 @@ describe('each line\'s block and its verbs', () => {
         expect(within(lineOf('ask', 1)).queryByTestId('owed-message')).toBeNull();
     });
 
-    it('Open the grid, Nudge the 3, Open the draft', async () => {
+    it('Enter verdicts, Remind 3, Edit draft', async () => {
         render(<InstructionPage />);
         await settle();
         await click(within(lineOf('verdicts')).getByTestId('owed-open-grid'));
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'run', id: RUN, tab: 'grid' } });
         expect(within(lineOf('verdicts')).getByTestId('owed-open-grid')).toHaveAttribute('href', `?view=academy&run=${RUN}&tab=grid`);
-        await click(within(lineOf('confirm')).getByRole('button', { name: 'Nudge the 3' }));
+        await click(within(lineOf('confirm')).getByRole('button', { name: 'Remind 3' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:nudge_unconfirmed', { sessionId: RUN2 });
         await click(within(lineOf('returned')).getByTestId('owed-open-draft'));
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'course', id: COURSE, phase: 'build' } });
@@ -152,7 +152,7 @@ describe('empty only on a success', () => {
         h.answer = answerOf({ asks: ok([]), verdicts: ok([]), confirmations: ok([]), returned: ok([]) });
         render(<InstructionPage />);
         await settle();
-        expect(screen.getByTestId('instruction-none')).toHaveTextContent('Nothing is waiting on you.');
+        expect(screen.getByTestId('instruction-none')).toHaveTextContent('No required actions');
         expect(screen.queryByTestId('instruction-band-unavailable')).toBeNull();
     });
 
@@ -160,7 +160,7 @@ describe('empty only on a success', () => {
         h.answer = answerOf({ asks: { state: 'unavailable' }, verdicts: ok([]), confirmations: ok([]), returned: ok([]) });
         const { unmount } = render(<InstructionPage />);
         await settle();
-        expect(screen.getByTestId('instruction-band-unavailable')).toHaveTextContent("Couldn't read the asks to join.");
+        expect(screen.getByTestId('instruction-band-unavailable')).toHaveTextContent("Couldn't load join requests");
         expect(screen.queryByTestId('instruction-none')).toBeNull();
         expect(screen.queryByTestId('instruction-head')).toBeNull();
         unmount();
@@ -168,8 +168,8 @@ describe('empty only on a success', () => {
         h.answer = answerOf({ verdicts: ok([{ sessionId: RUN }]) });
         render(<InstructionPage />);
         await settle();
-        expect(screen.getByTestId('instruction-band-unavailable')).toHaveTextContent("Couldn't read the verdicts still to give.");
-        expect(screen.getByTestId('instruction-head')).toHaveTextContent('At least 4 things are waiting on you');
+        expect(screen.getByTestId('instruction-band-unavailable')).toHaveTextContent("Couldn't load pending verdicts");
+        expect(screen.getByTestId('instruction-head')).toHaveTextContent('At least 4 actions pending');
     });
 
     it('a failed read is Unavailable with Try again, never an empty queue', async () => {
@@ -188,7 +188,7 @@ describe('The nudge is not offered inside a day of the last (the server refuses 
         sessionId: RUN2, runTitle: 'Night lift', courseId: COURSE, courseTitle: 'SAR II', startsAt: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(), silent: 3, of: 14, nudgedAt,
     }]);
 
-    it('nudged two hours ago: no Nudge, Open the run still there; nudged 25 hours ago: Nudge the 3', async () => {
+    it('nudged two hours ago: no Nudge, View run still there; nudged 25 hours ago: Remind 3', async () => {
         h.answer = answerOf({ confirmations: confirmWith(ago(2 * 60 * 60 * 1000)) });
         const { unmount } = render(<InstructionPage />);
         await settle();
@@ -198,7 +198,7 @@ describe('The nudge is not offered inside a day of the last (the server refuses 
         h.answer = answerOf({ confirmations: confirmWith(ago(DAY + 60 * 60 * 1000)) });
         render(<InstructionPage />);
         await settle();
-        expect(within(lineOf('confirm')).getByRole('button', { name: 'Nudge the 3' })).toBeInTheDocument();
+        expect(within(lineOf('confirm')).getByRole('button', { name: 'Remind 3' })).toBeInTheDocument();
     });
 
     it('once pressed, the line read again carries the nudge and the button goes', async () => {
@@ -209,7 +209,7 @@ describe('The nudge is not offered inside a day of the last (the server refuses 
         });
         render(<InstructionPage />);
         await settle();
-        await click(within(lineOf('confirm')).getByRole('button', { name: 'Nudge the 3' }));
+        await click(within(lineOf('confirm')).getByRole('button', { name: 'Remind 3' }));
         await waitFor(() => expect(within(lineOf('confirm')).queryByTestId('owed-nudge')).toBeNull());
         expect(h.rpc).toHaveBeenCalledTimes(1);
     });

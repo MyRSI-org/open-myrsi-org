@@ -69,7 +69,7 @@ export default function SubjectStrip({ requests }: { requests: readonly Hydrated
         <section aria-label="Subject strip" className="shrink-0 border-b border-line-2 bg-panel" data-testid="subject-strip">
             <header className="flex h-10 items-center gap-2.5 border-b border-line-2 bg-chrome px-4">
                 <i className="fa-solid fa-tower-broadcast text-[11px] text-accent" aria-hidden="true" />
-                <MonoLabel as="h3" size="sm" tone="accent" className="min-w-0 flex-1 truncate">Subjects on live incidents</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent" className="min-w-0 flex-1 truncate">Incident subjects</MonoLabel>
                 <MonoLabel size="xs" tone="faint" className="tabular-nums">{rows.length}</MonoLabel>
             </header>
             <ul>

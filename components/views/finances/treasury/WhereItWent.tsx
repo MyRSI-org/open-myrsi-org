@@ -18,13 +18,13 @@ export default function WhereItWent({ read, onRetry, onOpenCategory }: {
     onRetry: () => Promise<void>;
     onOpenCategory?: (category: string) => void;
 }) {
-    const head = <SectionHead title="Where it went · last 30 days" />;
+    const head = <SectionHead title="Spending · last 30 days" />;
     if (read.status === 'loading') {
         return <div>{head}<SkeletonBar className="mt-4 h-[30px] w-full" /></div>;
     }
     const block = read.status === 'ok' ? read.data.whereItWent : null;
     if (!block || block.state !== 'ok') {
-        return <div>{head}<Unavailable what="where the money went" onRetry={onRetry} className="mt-3" /></div>;
+        return <div>{head}<Unavailable what="spending" onRetry={onRetry} className="mt-3" /></div>;
     }
     const out = block.data.lines.filter((l) => l.moneyOut > 0);
     const moneyIn = block.data.lines.reduce((t, l) => t + Math.max(0, l.moneyIn), 0);
@@ -32,18 +32,18 @@ export default function WhereItWent({ read, onRetry, onOpenCategory }: {
     return (
         <div data-where-it-went="">
             <SectionHead
-                title="Where it went · last 30 days"
+                title="Spending · last 30 days"
                 right={total > 0 ? <span className="font-mono text-[11px] text-mute">Out <Money amount={total} size="inline" tone="ink" /></span> : undefined}
             />
             {out.length === 0 ? (
                 <p className="mt-3 text-[13px] text-ink-2">
-                    Nothing went out in the last 30 days.
+                    No spending in the last 30 days
                     {moneyIn > 0 && <> <Money amount={moneyIn} size="inline" tone="ok" unit /> came in.</>}
                 </p>
             ) : (
                 <CategoryBar
                     className="mt-4"
-                    caption="Money out by category, last 30 days"
+                    caption="Spending by category, last 30 days"
                     format={(v) => compactAuec(v) ?? ''}
                     exact={(v) => `${formatAuec(v) ?? ''} aUEC`}
                     segments={out.map((l) => ({

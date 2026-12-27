@@ -1,13 +1,13 @@
 // @vitest-environment node
-// The org's chain-of-command recusal scope (Admin console › People › Onboarding and cases). "Whole chain" (the default) or
-// "Direct lead only". It governs People Ops casework wherever case recusal is decided: caseAccess, the bulk reads (the
-// register, Needs you), give and claim, the open-case refusal, the interview seats (vetting's opener in
-// tests/caseOpenVetting.test.ts, a ban appeal in tests/banAppealCase.test.ts), and a tripwire: no People Ops file reaches
-// Justice's unscoped recusalOf. The read is STRICT (a failed read refuses, as the recusal read does) and fails to the
-// stricter rule (no row, or any value but 'direct', is the whole chain). Parties and the case's own relations recuse under
-// both. Justice's recusalOf never reads it. The write is hr:update_settings (hr:admin), validated, org-scoped, audited once
-// and signalled. Mutation-proved (lane report): with recusalScopeOf answering 'direct' for an unknown value, "an unknown
-// value is the whole chain" turns red. The Direct-lead rule's own matrix is tests/recusalDirectLead.test.ts.
+// The org's chain-of-command recusal scope (Admin console › People › Onboarding and cases). "Whole chain" (the default) or "Direct
+// lead only". It governs People Ops casework wherever case recusal is decided: caseAccess, the bulk reads (the register, Action
+// required), give and claim, the open-case refusal, the interview seats (vetting's opener in tests/caseOpenVetting.test.ts, a ban
+// appeal in tests/banAppealCase.test.ts), and a tripwire: no People Ops file reaches Justice's unscoped recusalOf. The read is
+// STRICT (a failed read refuses, as the recusal read does) and fails to the stricter rule (no row, or any value but 'direct', is
+// the whole chain). Parties and the case's own relations recuse under both. Justice's recusalOf never reads it. The write is
+// hr:update_settings (hr:admin), validated, org-scoped, audited once and signalled. Mutation-proved (lane report): with
+// recusalScopeOf answering 'direct' for an unknown value, "an unknown value is the whole chain" turns red. The Direct-lead rule's
+// own matrix is tests/recusalDirectLead.test.ts.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -221,7 +221,7 @@ describe('every People Ops path honours the scope', () => {
         expect((await readCaseAccess(ORG, CASE.routine, lead))?.access).toMatchObject({ level: 'full', why: 'caseworker' });
     });
 
-    it('the bulk read (the register, Needs you): the same answer', async () => {
+    it('the bulk read (the register, Action required): the same answer', async () => {
         const routine = rows('hr_applications', { id: CASE.routine }) as never;
         expect((await readCaseAccessMany(ORG, lead, routine)).get(CASE.routine)).toMatchObject({ level: 'withheld', why: 'recused' });
         setScope({ scope: 'direct' });

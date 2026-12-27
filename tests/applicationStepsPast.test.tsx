@@ -179,7 +179,7 @@ const SHEET_DONE: InterviewSheetView = {
 const kit = (): InterviewKit => ({
     loadSheet: vi.fn(async () => SHEET_DONE),
     protocolOf: () => ({ name: 'Joining chat', questions: 1 }),
-    nameOf: (id: number) => ({ 8: 'Lead Officer', [ME]: 'Pilot Ten' } as Record<number, string>)[id] ?? 'A member',
+    nameOf: (id: number) => ({ 8: 'Lead Officer', [ME]: 'Pilot Ten' } as Record<number, string>)[id] ?? 'Member',
     loadInterviewers: vi.fn(async () => []),
     confirm: vi.fn(async () => true),
     onReschedule: vi.fn(),
@@ -207,7 +207,7 @@ function show(read: CaseRead, held: string[], over: Partial<CaseFileProps> = {})
 }
 const R = ['hr:recruiter'];
 
-describe('the case file: what each done stage held', () => {
+describe('case file: what each done stage held', () => {
     it('at Decision: Screening opens to the background it was screened on, read only when opened; Interview to its result', async () => {
         const loadDetail = vi.fn(async () => ({ id: APPLICANT, name: 'Wren Castell', reputation: 42, createdAt: '2026-03-01T00:00:00Z', certifications: [], commendations: [] } as unknown as User));
         const loadCasework = vi.fn(async () => []);

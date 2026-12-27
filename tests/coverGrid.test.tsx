@@ -92,7 +92,7 @@ describe('the gaps are the point: the loudest thing on the week', () => {
         const med = cellsOf('Medical');
         expect(med.map((c) => c.getAttribute('data-cover-cell'))).toEqual(['covered', 'covered', 'gap', 'gap', 'covered', 'not-run', 'not-run']);
         for (const gap of med.filter((c) => c.getAttribute('data-cover-cell') === 'gap')) {
-            expect(gap).toHaveTextContent('Nobody yet');
+            expect(gap).toHaveTextContent('Open');
             expect(gap.querySelector('.border-dashed.border-risk\\/45')).not.toBeNull();
         }
         for (const covered of med.filter((c) => c.getAttribute('data-cover-cell') === 'covered')) expect(covered.querySelector('.border-risk\\/45')).toBeNull();
@@ -150,7 +150,7 @@ describe('Take: on a gap only, and the running no-show from 15 minutes in', () =
         const { rerender } = render(<CoverTab {...p} />);
         const wed = () => cellsOf('Medical')[2];
         expect(wed()).toHaveAttribute('data-cover-cell', 'gap');
-        expect(wed()).toHaveTextContent('Nobody yet');
+        expect(wed()).toHaveTextContent('Open');
         expect(within(wed()).queryByRole('button')).toBeNull();
         rerender(<CoverTab {...p} now={at('2026-10-21T19:16:00Z')} />);
         const take = within(wed()).getByRole('button', { name: 'Take Wednesday, Medical 19:00 to 23:00' });
@@ -163,7 +163,7 @@ describe('Take: on a gap only, and the running no-show from 15 minutes in', () =
     it('a viewer who may not claim (the keeper without user:toggle_duty) is offered no Take and no Drop', () => {
         render(<CoverTab {...props({ canClaim: false, now: at('2026-10-21T19:16:00Z') })} />);
         expect(screen.queryByRole('button', { name: /^(Take|Drop)/ })).toBeNull();
-        expect(cellsOf('Medical')[3]).toHaveTextContent('Nobody yet');
+        expect(cellsOf('Medical')[3]).toHaveTextContent('Open');
     });
 });
 
@@ -228,7 +228,7 @@ describe('Unavailable, never "no gaps"', () => {
     ])('%s says Unavailable in words and draws no cell and no count', (_name, read) => {
         render(<CoverTab {...props({ read })} />);
         expect(screen.getByRole('status')).toHaveTextContent('Unavailable');
-        expect(screen.getByRole('status')).toHaveTextContent('The cover couldn’t be read.');
+        expect(screen.getByRole('status')).toHaveTextContent('Couldn’t load cover.');
         expect(document.querySelector('[data-cover-cell]')).toBeNull();
         expect(screen.queryByTestId('cover-gaps')).toBeNull();
         expect(document.body.textContent).not.toMatch(/no gaps|0 gaps|Nobody yet/i);

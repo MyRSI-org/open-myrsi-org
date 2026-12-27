@@ -12,10 +12,10 @@ import { ARRIVAL_DOOR_KEY, REPUTATION_EXPLAINER, formatPickupMinutes, homeNotice
 // Rendered against mocked contexts, the way the request detail and the queue are, and pinned
 // by driving the UI — never by reading source. What is pinned:
 //   - the service is a card grid with radio semantics and there is no <select> anywhere; the
-//     chosen card is what `createRequest` receives; "Is anyone shooting at you?" Yes files a
+//     chosen card is what `createRequest` receives; "Under fire" Yes files a
 //     High threat AND a High urgency, No files None / Medium;
 //   - Nobody on duty and duty-off each get their own notice sentence and "Send it anyway";
-//     somebody on duty gets no notice and "Send the request"
+//     somebody on duty gets no notice and "Send request"
 //   - the send is disabled until the terms are agreed (the form's own validity), a failed send
 //     toasts and the form stays, a sent request lands the client on My requests;
 //   - an active request is a live card on the org's face and the form leaves; a reputation of 10 or
@@ -123,7 +123,7 @@ vi.mock('../contexts/NotificationContext', () => ({
 }));
 // The location field searches the platform over RPC as you type (its own pins are
 // tests/locationInput.test.tsx); a plain input is enough here — one that adopts the Field's id
-// the way the real one does, so the label "Where are you?" names it.
+// the way the real one does, so the label "Location" names it.
 vi.mock('../components/ui/LocationInput', async () => {
     const { useFieldControl } = await import('../components/shared/ui/surface/Field');
     const Stub = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
@@ -149,7 +149,7 @@ const openRateRequestModal = vi.fn();
 const renderHome = ({ pick = true }: { pick?: boolean } = {}) => {
     const out = render(<ClientHomeView openRateRequestModal={openRateRequestModal} />);
     if (pick) {
-        const group = screen.queryByRole('radiogroup', { name: 'What do you need?' });
+        const group = screen.queryByRole('radiogroup', { name: 'Service' });
         const first = group ? within(group).queryAllByRole('radio')[0] : undefined;
         if (first && first.getAttribute('aria-checked') !== 'true') fireEvent.click(first);
     }
@@ -162,14 +162,14 @@ const SERVICES = [
     { id: 3, name: 'Retired thing', icon: 'fa-x', color: '', description: 'Not offered any more.', isActive: false },
 ];
 
-const picker = () => screen.getByRole('radiogroup', { name: 'What do you need?' });
-const shooting = () => screen.getByRole('radiogroup', { name: 'Is anyone shooting at you?' });
-const sendButton = () => screen.getByRole('button', { name: /Send the request|Send it anyway/ });
+const picker = () => screen.getByRole('radiogroup', { name: 'Service' });
+const shooting = () => screen.getByRole('radiogroup', { name: 'Under fire?' });
+const sendButton = () => screen.getByRole('button', { name: /Send request|Send anyway/ });
 
 /** Location, description and the terms — the three the form needs before it will send. */
 function fillForm(location = 'Daymar · canyon south of SCD-1', description = 'Suit oxygen is critical, maybe fifteen minutes.') {
-    fireEvent.change(screen.getByLabelText('Where are you?'), { target: { value: location } });
-    fireEvent.change(screen.getByLabelText('What happened?'), { target: { value: description } });
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: location } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: description } });
     fireEvent.click(screen.getByLabelText('I agree to the Terms of Service'));
 }
 
@@ -183,7 +183,7 @@ function splitAtSeam(notice: string): [string, string] {
 function textOutsideTheAllowedSentences(): string {
     return document.body.textContent!
         .replace(REPUTATION_EXPLAINER, '')
-        .replace(/Ratings decide an org's standing in the public directory\./, '');
+        .replace(/Ratings count towards the org's standing in the public directory\./, '');
 }
 
 /** What `/api/public?resource=stats` answers: the org's public stats, or the bare 404 an org with its page or stats module off gets. */
@@ -229,7 +229,7 @@ afterEach(() => {
 describe('the form — a card grid, never a dropdown', () => {
     it('offers the active services as radio cards under Choose a service, with no <select> anywhere and no pickup line without a published number', () => {
         const { container } = renderHome();
-        expect(screen.getByRole('heading', { level: 2, name: 'Choose a service' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: 'Select a service' })).toBeInTheDocument();
         // The page's one h1 welcomes the signed-in client.
         expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Welcome, Tala Renn']);
         expect(within(screen.getByTestId('org-hero')).getByRole('heading', { level: 1 })).toBeInTheDocument();
@@ -252,10 +252,9 @@ describe('the form — a card grid, never a dropdown', () => {
         renderHome();
         fireEvent.click(within(picker()).getByRole('radio', { name: /Medical evac/ }));
         expect(within(picker()).getByRole('radio', { name: /Medical evac/ })).toHaveAttribute('aria-checked', 'true');
-        // The panel's header names the pick and says where to change it — the canvas's one line.
+        // The panel's header names the pick and is its heading.
         const panel = screen.getByRole('region', { name: 'Your request' });
         expect(within(panel).getByTestId('picked-service')).toHaveTextContent('Medical evac');
-        expect(within(panel).getByText('Change above')).toBeInTheDocument();
 
         fillForm();
         fireEvent.click(sendButton());
@@ -295,7 +294,7 @@ describe('the form — a card grid, never a dropdown', () => {
         expect(document.activeElement).toBe(cards[1]);
     });
 
-    it('"Is anyone shooting at you?" Yes ⇒ threat High AND urgency High', async () => {
+    it('"Under fire" Yes ⇒ threat High AND urgency High', async () => {
         renderHome();
         fireEvent.click(within(shooting()).getByRole('radio', { name: 'Yes' }));
         expect(within(shooting()).getByRole('radio', { name: 'Yes' })).toHaveAttribute('aria-checked', 'true');
@@ -311,7 +310,7 @@ describe('the form — a card grid, never a dropdown', () => {
         fireEvent.click(sendButton());
         await waitFor(() => expect(h.createRequest).toHaveBeenCalledTimes(1));
         expect(h.createRequest.mock.calls[0][0].description).toBe('  two ships down\n\n  please hurry  ');
-        expect(screen.getByText('Whatever you write here is what the responders will see.')).toBeInTheDocument();
+        expect(screen.getByText('Visible to responders.')).toBeInTheDocument();
     });
 
     it('the send is disabled until the terms are agreed, and "Read them" opens the org\'s terms in a dialog', () => {
@@ -323,7 +322,7 @@ describe('the form — a card grid, never a dropdown', () => {
         const dialog = document.querySelector('dialog');
         if (!(dialog instanceof HTMLDialogElement)) throw new Error('no <dialog> rendered');
         expect(dialog.open).toBe(false);
-        fireEvent.click(screen.getByRole('button', { name: 'Read them' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Read terms' }));
         expect(dialog.open).toBe(true);
         expect(within(dialog).getByRole('heading', { name: 'Terms of Service' })).toBeInTheDocument();
         expect(within(dialog).getByText('kind')).toBeInTheDocument();
@@ -335,30 +334,30 @@ describe('the form — a card grid, never a dropdown', () => {
         fillForm();
         fireEvent.click(sendButton());
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toBe('The request was not sent');
+        expect(h.addToast.mock.calls[0][0]).toBe('Request not sent');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'The org is not accepting requests.' });
         expect(h.setActiveView).not.toHaveBeenCalled();
         expect(screen.getByTestId('send-form')).toBeInTheDocument();
-        expect(screen.getByLabelText('Where are you?')).toHaveValue('Daymar · canyon south of SCD-1');
+        expect(screen.getByLabelText('Location')).toHaveValue('Daymar · canyon south of SCD-1');
     });
 
     // Every question is one named control — the Field's own label lands on the location input
     // (no placeholder-as-name, no named group around an unnamed input), and the shooting
     // question is the radiogroup's name alone, not a group named the same wrapped around it —
     // a screen reader hears each question once.
-    it('names each question once: "Where are you?" is the input\'s label, the shooting question is the radiogroup\'s name and no group repeats it', () => {
+    it('names each question once: "Location" is the input\'s label, the shooting question is the radiogroup\'s name and no group repeats it', () => {
         renderHome();
-        const where = screen.getByLabelText('Where are you?');
+        const where = screen.getByLabelText('Location');
         expect(where.tagName).toBe('INPUT');
-        expect(screen.getByText('Where are you?').tagName).toBe('LABEL');
-        expect(screen.getByText('Where are you?')).toHaveAttribute('for', where.id);
+        expect(screen.getByText('Location').tagName).toBe('LABEL');
+        expect(screen.getByText('Location')).toHaveAttribute('for', where.id);
 
         const group = shooting();
         expect(group).toHaveAttribute('role', 'radiogroup');
-        expect(screen.queryByRole('group', { name: 'Is anyone shooting at you?' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Under fire?' })).toBeNull();
         expect(screen.getAllByRole('radiogroup')).toHaveLength(2);
         // The visible eyebrow is still there, the one line over the rail.
-        expect(screen.getByText('Is anyone shooting at you?')).toBeInTheDocument();
+        expect(screen.getByText('Under fire?')).toBeInTheDocument();
     });
 
     // Re-read against the 4a markup: the storefront's form wears the accent on its FRAME only —
@@ -416,9 +415,9 @@ describe('the form — a card grid, never a dropdown', () => {
     it('an org that has listed no service shows the one line and no form panel', () => {
         h.serviceTypes = [SERVICES[2]];
         renderHome();
-        expect(screen.getByTestId('service-picker-empty')).toHaveTextContent('This org has not listed a service yet.');
-        expect(screen.queryByRole('radiogroup', { name: 'What do you need?' })).toBeNull();
-        expect(screen.queryByRole('button', { name: /Send the request|Send it anyway/ })).toBeNull();
+        expect(screen.getByTestId('service-picker-empty')).toHaveTextContent('No services listed');
+        expect(screen.queryByRole('radiogroup', { name: 'Service' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Send request|Send anyway/ })).toBeNull();
     });
 });
 
@@ -471,7 +470,7 @@ describe('the request in two steps: step 1 alone until the client picks, then st
         expect(cards.map((c) => c.tabIndex)).toEqual([0, -1]);
         expect(stepTwo()).toBeNull();
         expect(screen.queryByRole('region', { name: 'Your request' })).toBeNull();
-        expect(screen.queryByRole('button', { name: /Send the request|Send it anyway/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Send request|Send anyway/ })).toBeNull();
         expect(screen.queryByTestId('duty-notice')).toBeNull();
     });
 
@@ -549,12 +548,12 @@ describe('the one duty reading — the lede, the notice, the send button and its
         expect(notice).toHaveAttribute('role', 'alert');
         // Title + body together are the substrate's sentence, whole.
         const [title, body] = splitAtSeam(homeNotice('availability', ORG));
-        expect(title).toBe(`No crews are on duty at ${ORG} right now.`);
+        expect(title).toBe(`No crews are on duty at ${ORG}.`);
         expect(within(notice).getByText(title)).toBeInTheDocument();
         expect(within(notice).getByText(body)).toBeInTheDocument();
         expect(screen.queryByRole('link')).toBeNull();
 
-        expect(sendButton()).toHaveTextContent('Send it anyway');
+        expect(sendButton()).toHaveTextContent('Send anyway');
         expect(document.body.textContent?.split(sendHelp(false).slice(0, 40)).length).toBe(2);
     });
 
@@ -564,10 +563,10 @@ describe('the one duty reading — the lede, the notice, the send button and its
         renderHome();
         const notice = screen.getByTestId('duty-notice');
         const [title, body] = splitAtSeam(homeNotice('off', ORG));
-        expect(title).toBe(`${ORG} does not run duty shifts, so nobody is waiting for this.`);
+        expect(title).toBe(`${ORG} does not use duty shifts.`);
         expect(within(notice).getByText(title)).toBeInTheDocument();
         expect(within(notice).getByText(body)).toBeInTheDocument();
-        expect(sendButton()).toHaveTextContent('Send it anyway');
+        expect(sendButton()).toHaveTextContent('Send anyway');
         // Nobody answering is said once up top (the hero's card) and once in step 2 (the notice), so the lede under Choose
         // a service and the line by the send button are not drawn.
         expect(screen.queryByTestId('home-lede')).toBeNull();
@@ -579,22 +578,22 @@ describe('the one duty reading — the lede, the notice, the send button and its
         h.onDutyCount = 0;
         h.publicPageConfig = { enabled: true, referral: true };
         renderHome();
-        expect(screen.getByTestId('duty-notice')).toHaveTextContent(`Couldn't read who is on duty at ${ORG}.`);
+        expect(screen.getByTestId('duty-notice')).toHaveTextContent(`Couldn't load who is on duty at ${ORG}.`);
         // Nobody answering is said once up top (the hero's card) and once in step 2 (the notice), so the lede under Choose
         // a service and the line by the send button are not drawn.
         expect(screen.queryByTestId('home-lede')).toBeNull();
         expect(screen.queryByTestId('send-help')).toBeNull();
-        expect(sendButton()).toHaveTextContent('Send the request');
+        expect(sendButton()).toHaveTextContent('Send request');
         expect(screen.queryByTestId('referral-line')).toBeNull();
         expect(document.body.textContent).not.toMatch(/No crews are on duty|Nobody is on shift|No crews on duty|comes on shift/);
     });
 
-    it('somebody on duty: no notice, "Send the request", the on-duty helper, the answering lede', () => {
+    it('somebody on duty: no notice, "Send request", the on-duty helper, the answering lede', () => {
         renderHome();
         expect(screen.queryByTestId('duty-notice')).toBeNull();
-        expect(sendButton()).toHaveTextContent('Send the request');
+        expect(sendButton()).toHaveTextContent('Send request');
         expect(screen.getByTestId('send-help')).toHaveTextContent(sendHelp(true));
-        expect(screen.getByTestId('home-lede')).toHaveTextContent('Pick what went wrong and the nearest crew gets it.');
+        expect(screen.getByTestId('home-lede')).toHaveTextContent('Select a service.');
     });
 
     it('nobody on duty still SENDS — the warning is not a refusal', async () => {
@@ -615,7 +614,7 @@ describe('the published number — read once from the public stats, drawn only w
         await waitFor(() => expect(pickupLines()).toEqual(['TYPICALLY 12 MIN', 'TYPICALLY 12 MIN']));
         expect(screen.getByTestId('median-sentence')).toHaveTextContent('Median pickup over the last 90 days is 12 minutes.');
         expect(within(screen.getByTestId('org-hero')).getByTestId('median-sentence')).toBeInTheDocument();
-        expect(screen.getByTestId('home-lede')).toHaveTextContent(/^Pick what went wrong and the nearest crew gets it\.$/);
+        expect(screen.getByTestId('home-lede')).toHaveTextContent(/^Select a service\.$/);
         // The read is the org's PUBLIC stats — the same resource the front door shows — with no
         // session on it; the median and the track record (call 4) are taken from it, nothing else.
         expect(h.fetch).toHaveBeenCalledTimes(1);
@@ -629,7 +628,7 @@ describe('the published number — read once from the public stats, drawn only w
         renderHome();
         await waitFor(() => expect(pickupLines()).toHaveLength(2));
         fireEvent.click(within(picker()).getByRole('radio', { name: /Medical evac/ }));
-        fireEvent.change(screen.getByLabelText('Where are you?'), { target: { value: 'Yela' } });
+        fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Yela' } });
         expect(pickupLines()).toEqual(['TYPICALLY 12 MIN', 'TYPICALLY 12 MIN']);
         expect(h.fetch).toHaveBeenCalledTimes(1);
     });
@@ -647,7 +646,7 @@ describe('the published number — read once from the public stats, drawn only w
         // Let the response land before asserting the absence.
         await new Promise((resolve) => setTimeout(resolve, 20));
         expect(pickupLines()).toEqual([]);
-        expect(screen.getByTestId('home-lede')).toHaveTextContent(/^Pick what went wrong and the nearest crew gets it\.$/);
+        expect(screen.getByTestId('home-lede')).toHaveTextContent(/^Select a service\.$/);
         expect(screen.queryByTestId('median-sentence')).toBeNull();
         expect(document.body.textContent).not.toMatch(/typically|median/i);
     });
@@ -734,7 +733,7 @@ describe('referral — the org\'s switch, and only where nobody is answering', (
             renderHome();
             expect(within(screen.getByTestId('duty-notice')).queryByRole('link')).toBeNull();
             expect(line()).toBeNull();
-            expect(sendButton()).toHaveTextContent('Send it anyway');
+            expect(sendButton()).toHaveTextContent('Send anyway');
             cleanup();
         }
     });
@@ -840,7 +839,7 @@ describe('the left column follows the viewer\'s permissions (hide, never disable
         expect(screen.queryByTestId('send-form')).toBeNull();
         expect(screen.queryByTestId('home-lede')).toBeNull();
         expect(screen.queryByRole('region', { name: 'Requests locked' })).toBeNull();
-        expect(screen.getByRole('region', { name: 'Your reputation here' })).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'Your reputation' })).toBeInTheDocument();
         expect(document.querySelectorAll('button:disabled')).toHaveLength(0);
     });
 
@@ -856,7 +855,7 @@ describe('the left column follows the viewer\'s permissions (hide, never disable
         fillForm('   ', '  ');
         fireEvent.click(sendButton());
         expect(h.createRequest).not.toHaveBeenCalled();
-        expect(h.addToast).toHaveBeenCalledWith('Say where you are and what happened', null, '', expect.objectContaining({ variant: 'error' }));
+        expect(h.addToast).toHaveBeenCalledWith('Location and description required', null, '', expect.objectContaining({ variant: 'error' }));
     });
 });
 
@@ -865,8 +864,8 @@ describe('the left column\'s other two states', () => {
         const open = req({ id: 'SR-OPEN01', status: ServiceRequestStatus.Accepted, createdAt: at(-20 * MIN), updatedAt: at(-10 * MIN), acceptedAt: at(-10 * MIN), closedAt: null, location: 'Yela' });
         h.rows = [open, req({ id: 'SR-OLD001' })];
         renderHome();
-        const panel = screen.getByRole('region', { name: 'Your open request' });
-        expect(panel).toHaveTextContent('A crew has taken it.');
+        const panel = screen.getByRole('region', { name: 'Open request' });
+        expect(panel).toHaveTextContent('Crew assigned.');
         expect(panel).toHaveTextContent('Medical evac · Yela');
         expect(panel).toHaveTextContent('REF-OPEN01');
         expect(within(panel).getByText('Accepted')).toBeInTheDocument();
@@ -874,15 +873,15 @@ describe('the left column\'s other two states', () => {
         // The crew count is the org's answer, on its face; the card is the request's.
         expect(within(screen.getByTestId('org-hero')).getByTestId('crew-chip')).toHaveTextContent('3 crews on duty');
         expect(screen.queryByTestId('send-form')).toBeNull();
-        expect(screen.queryByRole('radiogroup', { name: 'What do you need?' })).toBeNull();
+        expect(screen.queryByRole('radiogroup', { name: 'Service' })).toBeNull();
         // The lede is the form's ("Pick what went wrong…"); it points at nothing here.
         expect(screen.queryByTestId('home-lede')).toBeNull();
-        expect(screen.getByTestId('what-we-do')).toHaveTextContent('You can send the next request once this one closes.');
+        expect(screen.getByTestId('what-we-do')).toHaveTextContent('One open request at a time.');
         // With no form to fill the cards only say what the org does: no invitation to choose, no step mark.
-        expect(screen.getByRole('heading', { level: 2, name: 'What we do' })).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { level: 2, name: 'Choose a service' })).toBeNull();
+        expect(screen.getByRole('heading', { level: 2, name: 'Services' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { level: 2, name: 'Select a service' })).toBeNull();
 
-        fireEvent.click(within(panel).getByRole('button', { name: 'Open the request' }));
+        fireEvent.click(within(panel).getByRole('button', { name: 'Open request' }));
         expect(h.viewRequestDetails).toHaveBeenCalledWith(open);
     });
 
@@ -891,8 +890,8 @@ describe('the left column\'s other two states', () => {
         h.onDutyCount = 0;
         h.rows = [req({ id: 'SR-Q00001', status: ServiceRequestStatus.Submitted, queuedReason: 'duty_off', closedAt: null })];
         renderHome();
-        const panel = screen.getByRole('region', { name: 'Your open request' });
-        expect(panel).toHaveTextContent('Nobody is on shift yet. It will wait.');
+        const panel = screen.getByRole('region', { name: 'Open request' });
+        expect(panel).toHaveTextContent('Pending. No crew available.');
         expect(within(panel).queryByTestId('crew-chip')).toBeNull();
         expect(within(panel).getByText('Queued')).toBeInTheDocument();
     });
@@ -906,7 +905,7 @@ describe('the left column\'s other two states', () => {
         expect(screen.queryByTestId('home-lede')).toBeNull();
         expect(textOutsideTheAllowedSentences()).not.toMatch(/standing/i);
         // The right column is still theirs.
-        expect(screen.getByRole('region', { name: 'Your reputation here' })).toBeInTheDocument();
+        expect(screen.getByRole('region', { name: 'Your reputation' })).toBeInTheDocument();
     });
 
     it('a reputation of 11 is not locked', () => {
@@ -942,7 +941,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         // Somebody else's row never counts, whatever the slice holds.
         h.rows = [...history(), req({ id: 'SR-THEIRS', clientId: 8, serviceType: 'Escort', location: 'Elsewhere' })];
         renderHome();
-        const card = screen.getByRole('region', { name: 'Your past requests' });
+        const card = screen.getByRole('region', { name: 'Past requests' });
         const rows = within(card).getAllByRole('listitem');
         expect(rows).toHaveLength(3);
         expect(rows[0]).toHaveTextContent('Ship recovery · Yela');
@@ -975,7 +974,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
     it('the stars are role="img"; the meta carries a <time> and the absolute value, and the reason is never CSS-uppercased', () => {
         h.rows = history();
         renderHome();
-        const rows = within(screen.getByRole('region', { name: 'Your past requests' })).getAllByRole('listitem');
+        const rows = within(screen.getByRole('region', { name: 'Past requests' })).getAllByRole('listitem');
         expect(within(rows[0]).getByRole('img', { name: 'Rated 4 of 5' })).toBeInTheDocument();
         const meta = within(rows[1]).getByTestId('past-meta');
         const time = meta.querySelector('time');
@@ -995,8 +994,8 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         h.rows = [req({ id: 'SR-RATEME', status: ServiceRequestStatus.Success })];
         renderHome();
         const form = screen.getByTestId('send-form');
-        const past = screen.getByRole('region', { name: 'Your past requests' });
-        const reputation = screen.getByRole('region', { name: 'Your reputation here' });
+        const past = screen.getByRole('region', { name: 'Past requests' });
+        const reputation = screen.getByRole('region', { name: 'Your reputation' });
         const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
         expect(follows(form, past)).toBe(true);
         expect(follows(reputation, past)).toBe(true);
@@ -1007,8 +1006,8 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
     it('with an open request the history is still in the rail, after the live card', () => {
         h.rows = [req({ id: 'SR-OPEN01', status: ServiceRequestStatus.Accepted, closedAt: null }), ...history()];
         renderHome();
-        const open = screen.getByRole('region', { name: 'Your open request' });
-        const past = screen.getByRole('region', { name: 'Your past requests' });
+        const open = screen.getByRole('region', { name: 'Open request' });
+        const past = screen.getByRole('region', { name: 'Past requests' });
         expect(Boolean(open.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
         expect(past.parentElement).toBe(screen.getByTestId('client-rail'));
     });
@@ -1020,7 +1019,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
             req({ id: 'SR-CCCCCC', status: ServiceRequestStatus.Success, createdAt: at(-20 * DAY), closedAt: at(-19 * DAY), rated: true, clientRating: 5 }),
         ];
         renderHome();
-        const rows = within(screen.getByRole('region', { name: 'Your past requests' })).getAllByRole('listitem');
+        const rows = within(screen.getByRole('region', { name: 'Past requests' })).getAllByRole('listitem');
         const words = within(rows[0]).getByTestId('past-feedback');
         expect(words).toHaveTextContent('Calm, quick, professional.');
         expect(words).toHaveClass('font-serif');
@@ -1030,15 +1029,15 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
     it('an open row in the three reads its open word and when it was sent', () => {
         h.rows = [req({ id: 'SR-OPEN01', status: ServiceRequestStatus.InProgress, createdAt: at(-30 * MIN), closedAt: null }), ...history()];
         renderHome();
-        const rows = within(screen.getByRole('region', { name: 'Your past requests' })).getAllByRole('listitem');
+        const rows = within(screen.getByRole('region', { name: 'Past requests' })).getAllByRole('listitem');
         expect(rows[0]).toHaveTextContent('Sent 30m ago');
         expect(within(rows[0]).getByText('En route')).toBeInTheDocument();
     });
 
     it('YOUR PAST REQUESTS empty: "Nothing yet." and no ALL button', () => {
         renderHome();
-        const card = screen.getByRole('region', { name: 'Your past requests' });
-        expect(card).toHaveTextContent('Nothing yet.');
+        const card = screen.getByRole('region', { name: 'Past requests' });
+        expect(card).toHaveTextContent('No past requests');
         expect(within(card).queryByRole('button')).toBeNull();
     });
 
@@ -1047,8 +1046,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         h.rows = [pending, ...history()];
         renderHome();
         const card = screen.getByRole('region', { name: 'Rate your last job' });
-        expect(card).toHaveTextContent('Fuel and repair at Lorville, closed 2d ago. Ratings decide an org\'s standing in the public directory.');
-        expect(card).toHaveTextContent('Asked once. Dismiss it and it will not come back for this job.');
+        expect(card).toHaveTextContent('Fuel and repair at Lorville, closed 2d ago. Ratings count towards the org\'s standing in the public directory.');
 
         const started = watchDialogCode();
         fireEvent.pointerDown(within(card).getByRole('button', { name: 'Leave a rating' }));
@@ -1080,11 +1078,11 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Not yours.' });
     });
 
-    it('YOUR REPUTATION HERE: the score, the band, the marker at the score, the summary and the explainer', () => {
+    it('YOUR REPUTATION: the score, the band, the marker at the score, the summary and the explainer', () => {
         h.rows = history();
         renderHome();
-        const card = screen.getByRole('region', { name: 'Your reputation here' });
-        expect(within(card).getByRole('heading', { name: 'YOUR REPUTATION HERE' })).toBeInTheDocument();
+        const card = screen.getByRole('region', { name: 'Your reputation' });
+        expect(within(card).getByRole('heading', { name: 'YOUR REPUTATION' })).toBeInTheDocument();
         expect(within(card).getByTestId('reputation-readout')).toHaveTextContent('92 / 100 · TRUSTED');
         const meter = within(card).getByRole('meter', { name: 'Reputation' });
         expect(meter).toHaveAttribute('aria-valuenow', '92');
@@ -1110,10 +1108,10 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         expect(suffix).not.toHaveClass('text-ok');
     });
 
-    it('YOUR REPUTATION HERE with no history and the default score: NEW, a dash, no marker', () => {
+    it('YOUR REPUTATION with no history and the default score: NEW, a dash, no marker', () => {
         h.currentUser = { ...client, reputation: 50 };
         renderHome();
-        const card = screen.getByRole('region', { name: 'Your reputation here' });
+        const card = screen.getByRole('region', { name: 'Your reputation' });
         expect(within(card).getByTestId('reputation-readout')).toHaveTextContent('· / 100 · NEW');
         expect(within(card).queryByTestId('reputation-marker')).toBeNull();
         expect(card).toHaveTextContent('No requests yet.');
@@ -1125,7 +1123,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         h.currentUser = { ...client, reputation: 10 };
         renderHome();
         expect(screen.getByRole('region', { name: 'Requests locked' })).toBeInTheDocument();
-        const card = screen.getByRole('region', { name: 'Your reputation here' });
+        const card = screen.getByRole('region', { name: 'Your reputation' });
         expect(within(card).getByTestId('reputation-readout')).toHaveTextContent('10 / 100 · POOR');
         expect(within(card).getByTestId('reputation-marker')).toHaveStyle({ left: '10%' });
     });
@@ -1134,7 +1132,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
     // as one spaced row, not pinned to the four bands' floors.
     it('the band words are the track\'s legend: POOR · NEUTRAL · TRUSTED in one spaced row, none positioned', () => {
         renderHome();
-        const bands = within(screen.getByRole('region', { name: 'Your reputation here' })).getByTestId('reputation-bands');
+        const bands = within(screen.getByRole('region', { name: 'Your reputation' })).getByTestId('reputation-bands');
         expect(Array.from(bands.children).map((c) => c.textContent)).toEqual(['POOR', 'NEUTRAL', 'TRUSTED']);
         expect(bands).toHaveClass('justify-between');
         for (const word of Array.from(bands.children)) {
@@ -1143,7 +1141,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         }
     });
 
-    it('YOUR REPUTATION HERE bands a low score POOR', () => {
+    it('YOUR REPUTATION bands a low score POOR', () => {
         h.currentUser = { ...client, reputation: 18 };
         h.rows = history();
         renderHome();
@@ -1162,7 +1160,7 @@ describe('YOUR PAST REQUESTS (main column) and the rail', () => {
         renderHome();
         const rail = screen.getByTestId('client-rail');
         const names = Array.from(rail.children).map((el) => el.getAttribute('aria-label'));
-        expect(names).toEqual(['Rate your last job', 'Your reputation here', 'Membership', 'Your past requests', 'Help']);
+        expect(names).toEqual(['Rate your last job', 'Your reputation', 'Membership', 'Past requests', 'Help']);
     });
 });
 
@@ -1177,7 +1175,7 @@ describe('announcements', () => {
         // The real card (tests/orgNotice.test.tsx pins it): one row per notice, headline as its heading.
         const notices = [...document.querySelectorAll<HTMLElement>('[data-org-notice]')];
         expect(notices.map((n) => n.querySelector('h3')?.textContent)).toEqual(['Fuel is free this weekend']);
-        const heading = screen.getByRole('heading', { level: 2, name: 'Choose a service' });
+        const heading = screen.getByRole('heading', { level: 2, name: 'Select a service' });
         expect(Boolean(notices[0].compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
         // The client home speaks as the org: the row sits under From {org} and says only when it was posted, never the poster.
         expect(notices[0].querySelector('[data-signed-line]')?.textContent).toMatch(/^Posted \S/);
@@ -1314,7 +1312,7 @@ describe('direction A: the org\'s front desk', () => {
         h.face = { ...FACE };
         renderHome();
         await faceLanded();
-        expect(screen.getByRole('heading', { level: 2, name: 'Choose a service' })).not.toHaveClass('font-serif');
+        expect(screen.getByRole('heading', { level: 2, name: 'Select a service' })).not.toHaveClass('font-serif');
         expect(screen.getByTestId('home-lede')).not.toHaveClass('font-serif');
         expect(screen.getByTestId('org-answering').querySelector('.font-serif')).toBeNull();
     });
@@ -1347,20 +1345,20 @@ describe('direction A: the org\'s front desk', () => {
             phone(true);
             h.rows = [req({ id: 'SR-OPEN01', status: ServiceRequestStatus.InProgress, closedAt: null })];
             renderHome();
-            expect(before(screen.getByRole('region', { name: 'Your open request' }), screen.getByTestId('org-hero'))).toBe(true);
+            expect(before(screen.getByRole('region', { name: 'Open request' }), screen.getByTestId('org-hero'))).toBe(true);
         });
 
         it('a desk with an open request: the face first, the card on its bottom edge', () => {
             phone(false);
             h.rows = [req({ id: 'SR-OPEN01', status: ServiceRequestStatus.InProgress, closedAt: null })];
             renderHome();
-            expect(before(screen.getByTestId('org-hero'), screen.getByRole('region', { name: 'Your open request' }))).toBe(true);
+            expect(before(screen.getByTestId('org-hero'), screen.getByRole('region', { name: 'Open request' }))).toBe(true);
         });
 
         it('a phone with nothing open: the face leads, and there is no card', () => {
             phone(true);
             renderHome();
-            expect(screen.queryByRole('region', { name: 'Your open request' })).toBeNull();
+            expect(screen.queryByRole('region', { name: 'Open request' })).toBeNull();
             expect(screen.getByTestId('client-home').firstElementChild).toBe(screen.getByTestId('org-hero'));
         });
     });
@@ -1377,13 +1375,13 @@ describe('direction A: the org\'s front desk', () => {
             ] as never,
         })];
         renderHome();
-        const card = screen.getByRole('region', { name: 'Your open request' });
+        const card = screen.getByRole('region', { name: 'Open request' });
         expect(within(card).getByTestId('crew-line')).toHaveTextContent('Kael Drexler');
         expect(within(card).getByTestId('crew-line')).toHaveTextContent('On the way since 11:45');
         const words = within(card).getByTestId('last-words');
         expect(words.querySelector('blockquote')).toHaveTextContent('Pop a flare when you hear engines.');
         expect(words.querySelector('blockquote')).toHaveClass('font-serif');
-        expect(words).toHaveTextContent('Kael Drexler said to you · 4m ago');
+        expect(words).toHaveTextContent('Kael Drexler message · 4m ago');
         expect(card.querySelector('.animate-pulse-live')).not.toBeNull();
     });
 

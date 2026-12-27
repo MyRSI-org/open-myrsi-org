@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import {
     marketplaceV16Step, marketplaceCensus, marketplaceV16Notices, reportDeskBody, sellAsOrgBody, LISTING_PAGE, MARKETPLACE_UPLIFT_MARK,
     ORG_SELLING_KEY, REPORT_DESK_KEY, SELL_AS_ORG_KEY, MODULES_PAGE_LINK, REPORTS_LINK, LISTINGS_LINK,

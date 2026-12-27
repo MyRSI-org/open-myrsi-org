@@ -80,7 +80,7 @@ describe('the owed tag tells nothing past the week\'s records', () => {
             { link: null, source: 'support', type: 'x' },
         ];
         expect(await ask(VIEWERS.member, ['owed'])).toBe(plain);
-        expect(JSON.parse(plain).owed).toEqual([{ link: `?view=operation-detail&operation=${OP}`, verb: 'Answer' }]);
+        expect(JSON.parse(plain).owed).toEqual([{ link: `?view=operation-detail&operation=${OP}`, verb: 'Reply' }]);
     });
 
     it('past 100 owed rows the tag is null, whatever the rows past it are', async () => {

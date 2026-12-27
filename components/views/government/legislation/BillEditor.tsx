@@ -55,7 +55,7 @@ export default function BillEditor({ offices, editing, onClose, onSaved, page }:
     const [sponsor, setSponsor] = useState<number | ''>(editing ? storedSponsor : (offices.length === 1 ? offices[0].id : ''));
     // The stored sponsor stays a choice even when its author no longer holds it: kept as it is unless they change it.
     const keptSponsor = editing && editing.sponsorOfficeId !== null && !offices.some((o) => o.id === editing.sponsorOfficeId)
-        ? { id: editing.sponsorOfficeId, name: editing.sponsorOfficeName || 'The office it names now' }
+        ? { id: editing.sponsorOfficeId, name: editing.sponsorOfficeName || 'Current office' }
         : null;
     const [amendment, setAmendment] = useState(editing?.isConstitutionalAmendment ?? false);
     const [parentId, setParentId] = useState<number | ''>('');
@@ -69,7 +69,7 @@ export default function BillEditor({ offices, editing, onClose, onSaved, page }:
     const leave = useLeaveForm(dirty && !busy, discardQuestion, onClose);
 
     const submit = async () => {
-        if (!title.trim()) { setError('Give the bill a title.'); return; }
+        if (!title.trim()) { setError('Enter a title.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -98,13 +98,13 @@ export default function BillEditor({ offices, editing, onClose, onSaved, page }:
                 onSaved(typeof created?.id === 'number' ? created.id : null);
             }
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'The bill was not saved. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Bill not saved. Try again.');
         } finally {
             setBusy(false);
         }
     };
 
-    const formTitle = editing ? 'Edit your draft' : 'Draft a bill';
+    const formTitle = editing ? 'Edit draft' : 'Draft bill';
     const consequence = editing ? 'Only you can see a draft until you propose it.' : 'It stays a draft, seen only by you, until you propose it.';
     const footer = (
         <>
@@ -119,7 +119,7 @@ export default function BillEditor({ offices, editing, onClose, onSaved, page }:
                     <TextInput value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={busy} placeholder="An Act concerning salvage" />
                 </Field>
                 {(offices.length > 0 || keptSponsor) && (
-                    <Field label="Sponsoring office" hint={keptSponsor && sponsor === keptSponsor.id ? "You no longer hold this office. It stays unless you change it." : 'One of your own offices that can propose bills.'}>
+                    <Field label="Sponsoring office" hint={keptSponsor && sponsor === keptSponsor.id ? "You no longer hold this office." : 'Offices you hold that can propose bills'}>
                         <Select value={sponsor === '' ? '' : String(sponsor)} onChange={(e) => setSponsor(e.target.value ? Number(e.target.value) : '')} disabled={busy} data-testid="bill-editor-sponsor">
                             <option value="">None</option>
                             {keptSponsor && <option value={keptSponsor.id}>{keptSponsor.name}</option>}
@@ -127,31 +127,31 @@ export default function BillEditor({ offices, editing, onClose, onSaved, page }:
                         </Select>
                     </Field>
                 )}
-                <Field label="Summary" hint="One or two lines, shown in the lists.">
+                <Field label="Summary" hint="Shown in lists">
                     <TextArea value={summary} maxLength={600} onChange={(e) => setSummary(e.target.value)} disabled={busy} />
                 </Field>
-                <Field label="The text" control={false}>
+                <Field label="Text" control={false}>
                     <div className="rounded-lg border border-line bg-well">
                         <WikiEditor profile="wiki" uploadFeature="legislation" content={initialBody} editable onChange={(json) => { bodyRef.current = json; setBodyChanged(JSON.stringify(json) !== JSON.stringify(initialBody)); }} />
                     </div>
                 </Field>
                 {!editing && (
                     <div className="flex flex-col gap-3 rounded-lg border border-line-2 px-3.5 py-3" data-testid="bill-editor-parent">
-                        <Field label="Amends or repeals an act (optional)" hint={acts.state === 'ok' && acts.cut ? ACTS_CUT_WORDS : undefined}>
+                        <Field label="Act affected (optional)" hint={acts.state === 'ok' && acts.cut ? ACTS_CUT_WORDS : undefined}>
                             {acts.state === 'unavailable'
-                                ? <p className="text-[12.5px] text-mute" data-testid="bill-editor-acts-unavailable">{"The acts in force couldn't be read, so this bill can't name one now."}</p>
+                                ? <p className="text-[12.5px] text-mute" data-testid="bill-editor-acts-unavailable">{"Couldn't load acts in force"}</p>
                                 : (
                                     <Select value={parentId === '' ? '' : String(parentId)} onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : '')} disabled={busy || acts.state === 'loading'}>
-                                        <option value="">{acts.state === 'loading' ? 'Reading the acts in force' : 'A new act'}</option>
+                                        <option value="">{acts.state === 'loading' ? 'Loading acts' : 'None (new act)'}</option>
                                         {acts.state === 'ok' && acts.rows.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
                                     </Select>
                                 )}
                         </Field>
                         {parentId !== '' && (
                             <Segmented
-                                label="What this bill does to it"
+                                label="Effect"
                                 size="sm"
-                                options={[{ value: 'amends', label: 'Amends it' }, { value: 'repeals', label: 'Repeals it' }]}
+                                options={[{ value: 'amends', label: 'Amend' }, { value: 'repeals', label: 'Repeal' }]}
                                 value={action}
                                 onChange={(v: string) => setAction(v === 'repeals' ? 'repeals' : 'amends')}
                             />

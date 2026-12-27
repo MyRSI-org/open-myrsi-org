@@ -102,9 +102,9 @@ export default function WhTransferStockDialog({ isOpen, fromStock, activePlaceId
     const validQty = Number.isFinite(qtyNum) && qtyNum > 0 && qtyNum <= fromStock.quantityOnHand;
 
     let validationError: string | null = null;
-    if (!toStockId) validationError = 'Pick a destination.';
-    else if (!Number.isFinite(qtyNum) || qtyNum <= 0) validationError = 'Quantity must be a positive number.';
-    else if (qtyNum > fromStock.quantityOnHand) validationError = `Cannot transfer more than ${fromStock.quantityOnHand} on hand.`;
+    if (!toStockId) validationError = 'Select a destination.';
+    else if (!Number.isFinite(qtyNum) || qtyNum <= 0) validationError = 'Quantity must be above 0.';
+    else if (qtyNum > fromStock.quantityOnHand) validationError = `Only ${fromStock.quantityOnHand} on hand.`;
 
     const handleSubmit = async () => {
         if (validationError || !validQty) return;
@@ -124,7 +124,7 @@ export default function WhTransferStockDialog({ isOpen, fromStock, activePlaceId
             onSubmitted();
             onClose();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not transfer the stock. Try again.'));
+            setRefusal(refusalWords(err, 'Stock not transferred. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -164,13 +164,13 @@ export default function WhTransferStockDialog({ isOpen, fromStock, activePlaceId
                 <SkeletonRows rows={3} bar="h-14 rounded-[8px]" label="Loading destinations" delay={SKELETON_DELAY_MS} />
             ) : candidatesFailed ? (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-risk/30 bg-risk/5 px-3 py-2 text-[12.5px] text-ink">
-                    <span><i className="fa-solid fa-triangle-exclamation mr-2 text-risk" aria-hidden="true" />Destinations didn't load.</span>
+                    <span><i className="fa-solid fa-triangle-exclamation mr-2 text-risk" aria-hidden="true" />Couldn't load destinations</span>
                     <ActionButton size="sm" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>Try again</ActionButton>
                 </div>
             ) : candidates.length === 0 ? (
                 <p className="rounded-lg border border-warn/30 bg-warn/5 px-3 py-2 text-[12.5px] text-ink">
                     <i className="fa-solid fa-triangle-exclamation mr-2 text-warn" aria-hidden="true" />
-                    No other place holds this commodity yet. Add a stock line at another place first.
+                    No other place stocks this commodity. Add a stock line there first.
                 </p>
             ) : (
                 <div className="flex flex-col gap-4">
@@ -197,7 +197,7 @@ export default function WhTransferStockDialog({ isOpen, fromStock, activePlaceId
                             rows={2}
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
-                            placeholder="Hauler, contract, why it moved"
+                            placeholder="Hauler, contract or reason"
                             className="resize-none"
                         />
                     </Field>

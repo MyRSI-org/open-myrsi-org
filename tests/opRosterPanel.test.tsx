@@ -138,7 +138,7 @@ describe("the roster: I'm in, seated or not; Maybe and Can't in their own lists"
         expect(within(screen.getByTestId('roster-cant')).getByText('Bex Roan')).toBeInTheDocument();
         // Seat fill and "in without a seat" read the roster: Kael and the ally's pilot.
         expect(screen.getByTestId('roster-seats')).toHaveTextContent('2 / 3');
-        expect(screen.getByTestId('roster-seats')).toHaveTextContent('2 in without a seat');
+        expect(screen.getByTestId('roster-seats')).toHaveTextContent('2 without a seat');
     });
 
     it('a member sees the roster and the counts, never the answers by name', () => {
@@ -152,7 +152,7 @@ describe("the roster: I'm in, seated or not; Maybe and Can't in their own lists"
         renderA(lantern({ intents: undefined, intentsUnavailable: true }));
         expect(screen.getByTestId('roster-intents')).toHaveTextContent('4 of 12 in');
         expect(screen.getByTestId('roster-intents')).not.toHaveTextContent('0 maybe');
-        expect(screen.getByTestId('roster-answers-unread')).toHaveTextContent("Couldn't read the Maybe and Can't answers.");
+        expect(screen.getByTestId('roster-answers-unread')).toHaveTextContent("Couldn't load Maybe and Can't RSVPs");
         expect(screen.queryByTestId('roster-answers')).toBeNull();
     });
 
@@ -185,10 +185,10 @@ describe('Room for N returns (#55): the staff set it; the join refuses past it',
         const tile = screen.getByTestId('roster-room');
         expect(tile).toHaveAttribute('data-op-home', 'room-for');
         fireEvent.click(within(tile).getByTestId('room-for'));
-        const dialog = await screen.findByRole('dialog', { name: 'Room for' });
+        const dialog = await screen.findByRole('dialog', { name: 'Capacity' });
         // No Save; the number goes on leaving it, once it parses.
         expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull();
-        const input = within(dialog).getByLabelText('Room for');
+        const input = within(dialog).getByLabelText('Capacity');
         fireEvent.change(input, { target: { value: '600' } });
         await act(async () => { fireEvent.blur(input); });
         expect(within(dialog).getByText('Enter a whole number from 1 to 500')).toBeInTheDocument();
@@ -219,7 +219,7 @@ describe('ready before go-live returns (#25) on your own row', () => {
         const me = screen.getByTestId('roster-me');
         expect(me).toHaveAttribute('data-op-home', 'prelive-ready');
         expect(me).toHaveTextContent("You're in · Nightjar · Seat 2 · Scanner");
-        const ready = within(me).getByRole('button', { name: 'Mark me ready' });
+        const ready = within(me).getByRole('button', { name: 'Mark ready' });
         expect(ready).toHaveAttribute('aria-pressed', 'false');
         await act(async () => { fireEvent.click(ready); });
         expect(h.ops.toggleParticipantReady).toHaveBeenCalledWith('op-1');
@@ -254,8 +254,8 @@ describe('add and seat in one step (#35): one picker, the server\'s list', () =>
         expect(h.ops.addOperationParticipant).toHaveBeenCalledWith('op-1', 40);
         expect(within(rows[1]).getByRole('status')).toHaveTextContent('Added');
         // Add and seat in one step: the seat menu on Ida's row.
-        fireEvent.click(within(picker).getByRole('button', { name: 'Seat Ida Merrow' }));
-        const menu = await screen.findByRole('menu', { name: 'Seat Ida Merrow' });
+        fireEvent.click(within(picker).getByRole('button', { name: 'Assign seat to Ida Merrow' }));
+        const menu = await screen.findByRole('menu', { name: 'Assign seat to Ida Merrow' });
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: /Nightjar · Seat 3 · Turret/ })); });
         expect(h.ops.assignSeat).toHaveBeenCalledWith('op-1', 13, 41);
         expect(within(rows[2]).getByRole('status')).toHaveTextContent('Seated: Nightjar · Seat 3 · Turret');
@@ -263,19 +263,19 @@ describe('add and seat in one step (#35): one picker, the server\'s list', () =>
 
     it('a refusal stays on its row in the server\'s words; a failed read offers nobody and Retry asks again', async () => {
         eligibleAre([40]);
-        h.ops.addOperationParticipant.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'OP_FULL', body: { message: 'This operation has no room left.' } }));
+        h.ops.addOperationParticipant.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'OP_FULL', body: { message: 'This operation is full.' } }));
         renderA(lantern());
         fireEvent.click(screen.getByTestId('roster-add'));
         const picker = await screen.findByRole('dialog', { name: 'Add people' });
         await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Add Gideon Tal' })); });
-        expect(within(picker).getByRole('alert')).toHaveTextContent('This operation has no room left.');
+        expect(within(picker).getByRole('alert')).toHaveTextContent('This operation is full.');
         cleanup();
         h.rpc.mockReset();
         h.rpc.mockRejectedValueOnce(new Error('HTTP 502')).mockResolvedValue({ seat: [40], saturated: false });
         renderA(lantern());
         fireEvent.click(screen.getByTestId('roster-add'));
         const again = await screen.findByRole('dialog', { name: 'Add people' });
-        expect(await within(again).findByText("Couldn't check who can join.")).toBeInTheDocument();
+        expect(await within(again).findByText("Couldn't load eligible members")).toBeInTheDocument();
         expect(within(again).queryAllByTestId('add-people-row')).toEqual([]);
         await act(async () => { fireEvent.click(within(again).getByRole('button', { name: 'Try again' })); });
         expect(await within(again).findByRole('button', { name: 'Add Gideon Tal' })).toBeInTheDocument();
@@ -283,14 +283,14 @@ describe('add and seat in one step (#35): one picker, the server\'s list', () =>
 
     it('a roster row seats someone already in (the same menu), unseats them, and the staff take someone off after a confirm', async () => {
         renderA(lantern());
-        fireEvent.click(within(row('Kael Drexler')).getByRole('button', { name: 'Seat Kael Drexler' }));
-        const menu = await screen.findByRole('menu', { name: 'Seat Kael Drexler' });
+        fireEvent.click(within(row('Kael Drexler')).getByRole('button', { name: 'Assign seat to Kael Drexler' }));
+        const menu = await screen.findByRole('menu', { name: 'Assign seat to Kael Drexler' });
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: /Seat 3 · Turret/ })); });
         expect(h.ops.assignSeat).toHaveBeenCalledWith('op-1', 13, 2);
-        await act(async () => { fireEvent.click(within(row('Mira Sovik')).getByRole('button', { name: 'Unseat Mira Sovik' })); });
+        await act(async () => { fireEvent.click(within(row('Mira Sovik')).getByRole('button', { name: "Release Mira Sovik's seat" })); });
         expect(h.ops.unassignSeat).toHaveBeenCalledWith('op-1', 3);
-        expect(within(row('Rhea Voss')).queryByRole('button', { name: 'Take Rhea Voss off' })).toBeNull();
-        await act(async () => { fireEvent.click(within(row('Kael Drexler')).getByRole('button', { name: 'Take Kael Drexler off' })); });
+        expect(within(row('Rhea Voss')).queryByRole('button', { name: 'Remove Rhea Voss' })).toBeNull();
+        await act(async () => { fireEvent.click(within(row('Kael Drexler')).getByRole('button', { name: 'Remove Kael Drexler' })); });
         expect(h.confirm).toHaveBeenCalled();
         expect(h.ops.removeOperationParticipant).toHaveBeenCalledWith('op-1', 2);
     });
@@ -304,7 +304,7 @@ describe('add and seat in one step (#35): one picker, the server\'s list', () =>
     it('a live deputy adds and seats, but neither marks nor takes anyone off', () => {
         renderA(lantern({ viewer: DEPUTY }), 6);
         expect(screen.getByTestId('roster-add')).toBeInTheDocument();
-        expect(within(row('Kael Drexler')).getByRole('button', { name: 'Seat Kael Drexler' })).toBeInTheDocument();
+        expect(within(row('Kael Drexler')).getByRole('button', { name: 'Assign seat to Kael Drexler' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Attendance for|^Take .* off$/ })).toBeNull();
     });
 });
@@ -314,8 +314,8 @@ describe("an accepted ally's officer: their own org's members only, until the cl
         h.members = [{ id: 9, name: 'Ally Pilot', organizationId: ALLY }, { id: 51, name: 'Ally Gunner', organizationId: ALLY }];
         eligibleAre([9, 51]);
         renderA(lantern({ viewer: ALLY_OFFICER }), 50, ALLY);
-        expect(within(row('Ally Pilot')).getByRole('button', { name: 'Seat Ally Pilot' })).toBeInTheDocument();
-        expect(within(row('Ally Pilot')).getByRole('button', { name: 'Take Ally Pilot off' })).toBeInTheDocument();
+        expect(within(row('Ally Pilot')).getByRole('button', { name: 'Assign seat to Ally Pilot' })).toBeInTheDocument();
+        expect(within(row('Ally Pilot')).getByRole('button', { name: 'Remove Ally Pilot' })).toBeInTheDocument();
         for (const name of ['Rhea Voss', 'Kael Drexler', 'Mira Sovik']) {
             expect(within(row(name)).queryByRole('button')).toBeNull();
         }
@@ -340,7 +340,7 @@ describe('seat requests (#39) and Paid from the treasury (#42)', () => {
         const op = lantern();
         op.shipSlots = op.shipSlots!.map((s) => (s.id === 13 ? { ...s, askFirst: true, assignments: [applied(13, 2)] } as never : s));
         renderA(op);
-        expect(screen.getByTestId('roster-asks-waiting')).toHaveTextContent('1 seat request is waiting');
+        expect(screen.getByTestId('roster-asks-waiting')).toHaveTextContent('1 seat request');
         const asks = screen.getByTestId('seat-asks');
         expect(asks).toHaveAttribute('data-op-home', 'seat-asks');
         await act(async () => { fireEvent.click(within(asks).getByRole('button', { name: 'Approve Kael Drexler: Nightjar · Seat 3 · Turret' })); });
@@ -362,13 +362,13 @@ describe('seat requests (#39) and Paid from the treasury (#42)', () => {
 describe('logistics and the ledger on A', () => {
     it('the staff add a need while it runs (live class); removing one stays before go-live; the ledger is open for the staff', () => {
         renderA(lantern({ status: OperationStatus.Active, tracksUec: true, logistics: [{ id: 7, operationId: 'op-1', itemName: 'Med pens', quantityNeeded: 4, quantityFulfilled: 1, category: 'medical' } as never] }));
-        expect(screen.getByRole('button', { name: /Add a need/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Add item/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Remove Med pens' })).toBeNull();
         expect(screen.getByTestId('ledger-payout')).toBeInTheDocument();
         cleanup();
         renderA(lantern({ viewer: MEMBER, tracksUec: true }), 2);
         expect(screen.queryByTestId('ledger-payout')).toBeNull();
-        expect(screen.queryByRole('button', { name: /Add a need/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Add item/ })).toBeNull();
     });
 });
 
@@ -391,7 +391,7 @@ describe('The next step is always there, and nothing is offered that leads nowhe
     it('"N in without a seat" narrows a short roster and leaves the way back to All', async () => {
         renderA(lantern());
         expect(screen.getAllByTestId('roster-row')).toHaveLength(4);
-        fireEvent.click(within(screen.getByTestId('roster-seats')).getByRole('button', { name: '2 in without a seat' }));
+        fireEvent.click(within(screen.getByTestId('roster-seats')).getByRole('button', { name: '2 without a seat' }));
         expect(screen.getAllByTestId('roster-row')).toHaveLength(2);
         fireEvent.click(screen.getByRole('button', { name: /^All/ }));
         expect(screen.getAllByTestId('roster-row')).toHaveLength(4);
@@ -405,8 +405,8 @@ describe('The next step is always there, and nothing is offered that leads nowhe
         await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Add Gideon Tal' })); });
         const [gideon] = within(picker).getAllByTestId('add-people-row');
         expect(within(gideon).getByRole('status')).toHaveTextContent('Added');
-        fireEvent.click(within(gideon).getByRole('button', { name: 'Seat Gideon Tal' }));
-        const menu = await screen.findByRole('menu', { name: 'Seat Gideon Tal' });
+        fireEvent.click(within(gideon).getByRole('button', { name: 'Assign seat to Gideon Tal' }));
+        const menu = await screen.findByRole('menu', { name: 'Assign seat to Gideon Tal' });
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: /Seat 3 · Turret/ })); });
         expect(h.ops.assignSeat).toHaveBeenCalledWith('op-1', 13, 40);
         expect(within(gideon).getByRole('status')).toHaveTextContent('Seated: Nightjar · Seat 3 · Turret');
@@ -431,15 +431,15 @@ describe('The next step is always there, and nothing is offered that leads nowhe
     it('a seat filled while its picker is open offers nobody more, and says why', async () => {
         eligibleAre([2, 40]);
         const { rerender } = renderA(lantern());
-        fireEvent.click(screen.getByRole('button', { name: 'Seat someone: Seat 3 · Turret on Nightjar' }));
-        const picker = await screen.findByRole('dialog', { name: /Seat someone/ });
-        expect(await within(picker).findByRole('button', { name: 'Seat Gideon Tal here' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Assign seat: Seat 3 · Turret on Nightjar' }));
+        const picker = await screen.findByRole('dialog', { name: /Assign seat/ });
+        expect(await within(picker).findByRole('button', { name: 'Assign Gideon Tal here' })).toBeInTheDocument();
         const filled = lantern();
         filled.shipSlots = filled.shipSlots!.map((s) => (s.id === 13 ? { ...s, assignments: [held(13, 2)] } as never : s));
         rerender(<AdminSection operation={filled} abilities={abilitiesOf(filled, { id: 1, organizationId: ORG })} orders={[]} timeZone="UTC" />);
-        const again = screen.getByRole('dialog', { name: /Seat someone/ });
+        const again = screen.getByRole('dialog', { name: /Assign seat/ });
         expect(within(again).queryByRole('button', { name: /here$/ })).toBeNull();
-        expect(within(again).getByText('This seat is full.')).toBeInTheDocument();
+        expect(within(again).getByText('Seat taken')).toBeInTheDocument();
     });
 
     it("the org's roster unread is said, never \"everyone is on it\"", async () => {
@@ -449,8 +449,8 @@ describe('The next step is always there, and nothing is offered that leads nowhe
         renderA(lantern());
         fireEvent.click(screen.getByTestId('roster-add'));
         const picker = await screen.findByRole('dialog', { name: 'Add people' });
-        expect(await within(picker).findByText("Couldn't read the members.")).toBeInTheDocument();
-        expect(within(picker).queryByText('Everyone who can join is on it.')).toBeNull();
+        expect(await within(picker).findByText("Couldn't load the members")).toBeInTheDocument();
+        expect(within(picker).queryByText('All eligible members added')).toBeNull();
     });
 
     it("an ally's officer who asked for a seat sees their own request to withdraw, never an Approve on it", async () => {
@@ -458,7 +458,7 @@ describe('The next step is always there, and nothing is offered that leads nowhe
         op.participants = [...op.participants, person(50, 'Ally Officer', {}, ALLY) as never];
         op.shipSlots = op.shipSlots!.map((s) => (s.id === 13 ? { ...s, askFirst: true, assignments: [applied(13, 50), applied(13, 9)] } as never : s));
         renderA(op, 50, ALLY);
-        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('You asked for Nightjar · Seat 3 · Turret');
+        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('Nightjar · Seat 3 · Turret · pendingWithdraw');
         expect(screen.queryByRole('button', { name: /^Approve Ally Officer/ })).toBeNull();
         expect(within(screen.getByTestId('seat-asks')).getByRole('button', { name: 'Approve Ally Pilot: Nightjar · Seat 3 · Turret' })).toBeInTheDocument();
         await act(async () => { fireEvent.click(within(screen.getByTestId('seat-my-ask')).getByRole('button', { name: 'Withdraw' })); });
@@ -469,7 +469,7 @@ describe('The next step is always there, and nothing is offered that leads nowhe
 describe('After the close the board is a record; your own row only when it has a step', () => {
     it('a member\'s seat after the close offers no Leave (the server refuses it), empty seats are not Open, no "short"', () => {
         renderA(lantern({ viewer: MEMBER, status: OperationStatus.Concluded, intents: { counts: { in: 4, maybe: 2, cant: 1 } } }), 3);
-        expect(screen.queryByRole('button', { name: /Leave this seat/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Release seat/ })).toBeNull();
         expect(screen.queryByText(/leave this seat/i)).toBeNull();
         expect(screen.queryByText(/seats? short/)).toBeNull();
         expect(screen.queryByText('Open')).toBeNull();
@@ -493,7 +493,7 @@ describe('Finding people, and adding someone missed after the close', () => {
         fireEvent.click(screen.getByTestId('roster-add'));
         const picker = await screen.findByRole('dialog', { name: 'Add people' });
         await within(picker).findByRole('button', { name: 'Add Gideon Tal' });
-        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'hornet' } });
+        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'hornet' } });
         const rows = within(picker).getAllByTestId('add-people-row');
         expect(rows).toHaveLength(1);
         expect(rows[0]).toHaveTextContent('Ida Merrow');
@@ -552,7 +552,7 @@ describe('Add people: Unit and Rank filters, every match reachable, and Add all 
         const picker = await openPicker();
         // Gideon, Ida, then Pilot 100..137: 40 rows and the rest said.
         expect(within(picker).getAllByTestId('add-people-row')).toHaveLength(40);
-        expect(within(picker).getByText('7 more. Find them by name, unit or rank.')).toBeInTheDocument();
+        expect(within(picker).getByText('7 more. Search by name, unit or rank.')).toBeInTheDocument();
         // One added keeps its row and its place, and the cap still draws 40 more: Pilot 138 is reached.
         await act(async () => { fireEvent.click(within(picker).getByRole('button', { name: 'Add Gideon Tal' })); });
         const after = within(picker).getAllByTestId('add-people-row');
@@ -600,7 +600,7 @@ describe('Add people: Unit and Rank filters, every match reachable, and Add all 
         let release: () => void = () => undefined;
         h.ops.addOperationParticipant
             .mockImplementationOnce(() => new Promise<undefined>((resolve) => { release = () => resolve(undefined); }))
-            .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'OP_FULL', body: { message: 'This operation has no room left.' } }));
+            .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'OP_FULL', body: { message: 'This operation is full.' } }));
         renderA(lantern());
         const picker = await openPicker();
         // Nothing narrows the list: no Add all (never an arbitrary 40 of the org).
@@ -622,7 +622,7 @@ describe('Add people: Unit and Rank filters, every match reachable, and Add all 
         expect(document.activeElement).toBe(within(picker).getByTestId('add-people-batch'));
         const [p100, p101, p102] = within(picker).getAllByTestId('add-people-row');
         expect(within(p100).getByRole('status')).toHaveTextContent('Added');
-        expect(within(p101).getByRole('alert')).toHaveTextContent('This operation has no room left.');
+        expect(within(p101).getByRole('alert')).toHaveTextContent('This operation is full.');
         expect(within(p102).getByRole('status')).toHaveTextContent('Added');
         // Only the one refused is left to add, so no Add all for one row; a seat stays the row's own act.
         expect(within(picker).queryByRole('button', { name: /^Add all/ })).toBeNull();
@@ -661,7 +661,7 @@ describe('Add people: Unit and Rank filters, every match reachable, and Add all 
         expect(h.ops.addOperationParticipant.mock.calls.map((c) => c[1])).toEqual([100]);
         // While the first is going: Pilot 101 is added by hand, then a search narrows the list to Pilot 103 (and Pilot 100, in hand).
         await act(async () => { fireEvent.click(within(picker).getByRole('button', { name: 'Add Pilot 101' })); });
-        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'pilot 103' } });
+        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'pilot 103' } });
         await act(async () => { release(); });
         await waitFor(() => expect(within(picker).getByTestId('add-people-batch')).toHaveTextContent(/added\.$/));
         // Pilot 101 went once (by hand); Pilot 102, hidden by the search, never went.
@@ -693,11 +693,11 @@ describe('the roster on the kit filter bar and page footer', () => {
         const extra = Array.from({ length: n }, (_, i) => person(100 + i, `Crew ${String(i + 1).padStart(2, '0')}`));
         return { ...base, participants: [...base.participants, ...extra] } as HydratedOperation;
     };
-    const quick = (name: RegExp) => within(screen.getByRole('search', { name: 'Filter the roster' })).getByRole('button', { name });
+    const quick = (name: RegExp) => within(screen.getByRole('search', { name: 'Filter roster' })).getByRole('button', { name });
 
     it('past six rows: the counted quick row; past twelve a search; 25 a page with the Pager, no Show more', () => {
         renderA(crowded(30));
-        expect(screen.getByRole('search', { name: 'Filter the roster' })).toBeInTheDocument();
+        expect(screen.getByRole('search', { name: 'Filter roster' })).toBeInTheDocument();
         expect(quick(/^All 34$/)).toHaveAttribute('aria-pressed', 'true');
         expect(quick(/^No seat 32$/)).toBeInTheDocument();
         expect(screen.getAllByTestId('roster-row')).toHaveLength(25);
@@ -707,18 +707,18 @@ describe('the roster on the kit filter bar and page footer', () => {
         fireEvent.click(within(pager).getByRole('button', { name: /Next/ }));
         expect(screen.getAllByTestId('roster-row')).toHaveLength(9);
         expect(screen.queryByRole('button', { name: /Show (all|more)/ })).toBeNull();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find on the roster' }), { target: { value: 'kael' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search roster' }), { target: { value: 'kael' } });
         expect(screen.getAllByTestId('roster-row')).toHaveLength(1);
-        expect(screen.getByRole('search', { name: 'Filter the roster' })).toHaveTextContent('1 of 34');
+        expect(screen.getByRole('search', { name: 'Filter roster' })).toHaveTextContent('1 of 34');
     });
 
     it('six rows or fewer: no bar (a tile still sets one, and its way back); twelve or fewer: no search', () => {
         renderA(lantern());
-        expect(screen.queryByRole('search', { name: 'Filter the roster' })).toBeNull();
+        expect(screen.queryByRole('search', { name: 'Filter roster' })).toBeNull();
         cleanup();
         renderA(crowded(5));
-        expect(screen.getByRole('search', { name: 'Filter the roster' })).toBeInTheDocument();
-        expect(screen.queryByRole('searchbox', { name: 'Find on the roster' })).toBeNull();
+        expect(screen.getByRole('search', { name: 'Filter roster' })).toBeInTheDocument();
+        expect(screen.queryByRole('searchbox', { name: 'Search roster' })).toBeNull();
     });
 
     it("the Org facet shows only while an ally's member is on the roster, and narrows to that org", () => {
@@ -731,7 +731,7 @@ describe('the roster on the kit filter bar and page footer', () => {
         cleanup();
         const solo = crowded(4, { isJoint: false, alliedOrgs: [] } as Partial<HydratedOperation>);
         renderA({ ...solo, participants: solo.participants.filter((p) => p.userId !== 9) } as HydratedOperation);
-        expect(screen.getByRole('search', { name: 'Filter the roster' })).toBeInTheDocument();
+        expect(screen.getByRole('search', { name: 'Filter roster' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Org / })).toBeNull();
     });
 
@@ -747,31 +747,31 @@ describe('the roster on the kit filter bar and page footer', () => {
     it("a member's search never reaches the Maybe and Can't names, even ones the read carried", () => {
         renderA(crowded(12, { viewer: MEMBER } as Partial<HydratedOperation>), 2);
         expect(screen.queryByTestId('roster-answers')).toBeNull();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find on the roster' }), { target: { value: 'tam' } });
-        expect(screen.getByTestId('roster-no-match')).toHaveTextContent('Nobody matches.');
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search roster' }), { target: { value: 'tam' } });
+        expect(screen.getByTestId('roster-no-match')).toHaveTextContent('No results');
         expect(document.body).not.toHaveTextContent('Tam Corrin');
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find on the roster' }), { target: { value: 'bex' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search roster' }), { target: { value: 'bex' } });
         expect(document.body).not.toHaveTextContent('Bex Roan');
         // The staff read them by name, beside the roster (never as roster rows, never narrowed by its search).
         cleanup();
         renderA(crowded(12));
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find on the roster' }), { target: { value: 'tam' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search roster' }), { target: { value: 'tam' } });
         expect(screen.queryAllByTestId('roster-row')).toHaveLength(0);
         expect(within(screen.getByTestId('roster-maybe')).getByText('Tam Corrin')).toBeInTheDocument();
     });
 
     it('Nobody matches: one way back, the bar\'s Clear all (no second clear in other words)', () => {
         renderA(crowded(12));
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Find on the roster' }), { target: { value: 'zzz' } });
-        expect(screen.getByTestId('roster-no-match')).toHaveTextContent('Nobody matches.');
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search roster' }), { target: { value: 'zzz' } });
+        expect(screen.getByTestId('roster-no-match')).toHaveTextContent('No results');
         expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
-        fireEvent.click(within(screen.getByRole('search', { name: 'Filter the roster' })).getAllByRole('button', { name: 'Clear all' })[0]);
+        fireEvent.click(within(screen.getByRole('search', { name: 'Filter roster' })).getAllByRole('button', { name: 'Clear all' })[0]);
         expect(screen.getAllByTestId('roster-row')).toHaveLength(16);
     });
 
     it('the bar names the order drawn: the lead and the deputies first, then by name', () => {
         renderA(crowded(4));
-        expect(screen.getByRole('search', { name: 'Filter the roster' })).toHaveTextContent(/lead and deputies first, then by name/i);
+        expect(screen.getByRole('search', { name: 'Filter roster' })).toHaveTextContent(/Lead, deputies, then by name/i);
     });
 
     it('a Not ready filter goes with its pill when a status move stops showing ready', () => {
@@ -781,7 +781,7 @@ describe('the roster on the kit filter bar and page footer', () => {
         expect(screen.getAllByTestId('roster-row')).toHaveLength(7);
         const planning = { ...op, status: OperationStatus.Planning } as HydratedOperation;
         rerender(<AdminSection operation={planning} abilities={abilitiesOf(planning, { id: h.me, organizationId: h.org })} orders={[]} timeZone="UTC" />);
-        expect(within(screen.getByRole('search', { name: 'Filter the roster' })).queryByRole('button', { name: /^Not ready/ })).toBeNull();
+        expect(within(screen.getByRole('search', { name: 'Filter roster' })).queryByRole('button', { name: /^Not ready/ })).toBeNull();
         expect(screen.getAllByTestId('roster-row')).toHaveLength(8);
     });
 

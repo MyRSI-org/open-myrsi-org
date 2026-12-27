@@ -140,7 +140,7 @@ it("the org's Rank row wears the rank's insignia beside its name", () => {
     expect(worn?.closest('[data-rank-insignia]')?.parentElement).toHaveTextContent('Chief Petty Officer');
 });
 
-// The same shape in the VIEWER (MemberProfile: "See it as others do", and another member's Profile
+// The same shape in the VIEWER (MemberProfile: "Preview", and another member's Profile
 // tab inside the record): its blocks split in two at the md VIEWPORT, so inside the record's main
 // column in the HR / Admin mounts (viewport − 288 sidebar − 240 inner nav − 48 gutters − 324 rail)
 // a 1280 window drew two 183 px blocks. It now splits by its own width.

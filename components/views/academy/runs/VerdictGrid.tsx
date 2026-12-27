@@ -68,7 +68,7 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
     }
     const shown = (line: AcademyRosterLine, outcomeId: number) => pending.get(key(line.enrollmentId, outcomeId)) ?? verdictOn(line, outcomeId);
     const by = currentUser?.name ?? 'you';
-    const fail = (err: unknown) => addToast(errWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+    const fail = (err: unknown) => addToast(errWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
 
     /** One write at a time for the column and Recommend; a cell saves on its own. */
     const once = async (k: string, fn: () => Promise<void>, onFail: (err: unknown) => void = fail) => {
@@ -97,8 +97,8 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
             // The server's count, or no count at all: never the browser's own guess at what landed.
             const assessed = typeof res?.assessed === 'number' ? res.assessed : null;
             const left = plan.left + (typeof res?.notPresent === 'number' ? res.notPresent : 0);
-            addToast(assessed === null ? `All competent on ${comp.title} sent. The grid is read again.`
-                : `${count(assessed)} judged competent on ${comp.title}${left > 0 ? ` · ${count(left)} not there, left as they were` : ''}${ownLeftWords(plan.own.competent, res)}`, null, '', { variant: 'success' });
+            addToast(assessed === null ? `All marked competent: ${comp.title}`
+                : `${count(assessed)} marked competent: ${comp.title}${left > 0 ? ` · ${count(left)} absent, not marked` : ''}${ownLeftWords(plan.own.competent, res)}`, null, '', { variant: 'success' });
             setLast({ verdict: 'competent', competency: comp.title, whom: assessed === null ? 'the column' : `${count(assessed)} ${assessed === 1 ? 'learner' : 'learners'}`, at: new Date().toISOString(), note: null });
             reload();
         });
@@ -107,22 +107,22 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
         setClearRefusal(null);
         const res = await rpcAction('academy:clear_outcomes', { sessionId: run.id, outcomeId: c.id, enrollmentIds: c.ids }) as { cleared?: unknown } | null;
         const n = typeof res?.cleared === 'number' ? res.cleared : null;
-        addToast(n === null ? `Verdicts on ${c.title} cleared. The grid is read again.` : `${count(n)} ${n === 1 ? 'verdict' : 'verdicts'} on ${c.title} cleared${ownLeftWords(c.own, res)}`, null, '', { variant: 'success' });
+        addToast(n === null ? `Verdicts cleared: ${c.title}` : `${count(n)} ${n === 1 ? 'verdict' : 'verdicts'} cleared: ${c.title}${ownLeftWords(c.own, res)}`, null, '', { variant: 'success' });
         setClearing(null);
         reload();
-    }, (err) => setClearRefusal(errWords(err) ?? "That didn't go through. Try again."));
+    }, (err) => setClearRefusal(errWords(err) ?? "Not saved. Try again."));
     const ready = readyIds(rows);
     const recommend = () => once('recommend', async () => {
         const res = await rpcAction('academy:recommend_enrollments_bulk', { sessionId: run.id, enrollmentIds: ready }) as { recommended?: unknown; skipped?: unknown } | null;
         const done = typeof res?.recommended === 'number' ? res.recommended : null;
         const skipped = typeof res?.skipped === 'number' ? res.skipped : 0;
-        addToast(done === null ? 'Recommendations sent. The grid is read again.'
-            : `${count(done)} recommended for certification${skipped > 0 ? ` · ${count(skipped)} not taken` : ''}${ownLeftWords(false, res)}`, null, '', { variant: 'success' });
+        addToast(done === null ? 'Recommendations sent'
+            : `${count(done)} recommended for certification${skipped > 0 ? ` · ${count(skipped)} skipped` : ''}${ownLeftWords(false, res)}`, null, '', { variant: 'success' });
         reload();
     });
 
-    if (comps.length === 0) return <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="grid-no-competencies">This course has no competencies to judge.</p>;
-    if (rows.length === 0) return <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="grid-none">Nobody is on it yet.</p>;
+    if (comps.length === 0) return <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="grid-no-competencies">No competencies</p>;
+    if (rows.length === 0) return <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="grid-none">No learners</p>;
 
     return (
         <div data-testid="verdict-grid">
@@ -130,7 +130,7 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
                 <table className="w-full border-collapse text-left max-md:block">
                     <thead className={cx('max-md:block', !mayRun && 'max-md:hidden')}>
                         <tr className="border-b border-line-2 max-md:flex max-md:flex-col max-md:divide-y max-md:divide-line-2">
-                            <th scope="col" className={cx(HEAD, 'px-4 py-2 align-bottom max-md:hidden md:min-w-[260px] md:sticky md:left-0 md:z-base md:bg-panel')}>{marking ? 'Learner · on the night' : 'Learner'}</th>
+                            <th scope="col" className={cx(HEAD, 'px-4 py-2 align-bottom max-md:hidden md:min-w-[260px] md:sticky md:left-0 md:z-base md:bg-panel')}>{marking ? 'Learner · attendance' : 'Learner'}</th>
                             {comps.map((c) => {
                                 const plan = mayRun ? columnPlan(rows, run, c.id, shown, held) : null;
                                 return (
@@ -146,7 +146,7 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
                                             <span className="flex flex-wrap gap-x-3 md:mt-1">
                                                 {plan.competent.length > 0 && (
                                                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" loading={busy === `all-${c.id}`} data-testid="column-all-competent"
-                                                        aria-label={`All competent on ${c.title}`} onClick={() => void allCompetent(c)}>
+                                                        aria-label={`Mark all competent: ${c.title}`} onClick={() => void allCompetent(c)}>
                                                         All competent
                                                     </ActionButton>
                                                 )}
@@ -224,7 +224,7 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
 
             {last && (
                 <div className="flex flex-col gap-1 border-t border-line-2 px-4 py-3" data-testid="grid-signed-line">
-                    <p className={HEAD}>What the last cell wrote</p>
+                    <p className={HEAD}>Last entry</p>
                     <SignedLine verb={`${WORD[last.verdict]} · ${last.competency} · ${last.whom} · judged by`} name={by} when={fmt(last.at)} />
                     {last.note && <p data-capture="classified" className="text-[12px] italic text-ink-2">{`“${last.note}”`}</p>}
                 </div>
@@ -236,11 +236,11 @@ export default function VerdictGrid({ run, mayRun, reload, paged = run.roster.ne
                     onSubmit={(e) => { e.preventDefault(); void clear(clearing); }}
                     footer={(
                         <>
-                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy === `clear-${clearing.id}`} onClick={() => setClearing(null)}>Keep them</ActionButton>
+                            <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy === `clear-${clearing.id}`} onClick={() => setClearing(null)}>Cancel</ActionButton>
                             <ActionButton variant="danger" size="md" type="submit" className="max-md:min-h-11" loading={busy === `clear-${clearing.id}`} data-testid="column-clear-confirm">Clear</ActionButton>
                         </>
                     )}>
-                    <p className="text-[13px] leading-relaxed text-ink-2">{`${count(clearing.ids.length)} ${clearing.ids.length === 1 ? 'verdict goes' : 'verdicts go'}, with ${clearing.ids.length === 1 ? 'its note' : 'their notes'}.${clearing.own ? ' Yours stays.' : ''}`}</p>
+                    <p className="text-[13px] leading-relaxed text-ink-2">{`${count(clearing.ids.length)} ${clearing.ids.length === 1 ? 'verdict' : 'verdicts'} will be deleted, with ${clearing.ids.length === 1 ? 'its note' : 'their notes'}.${clearing.own ? ' Your own is kept.' : ''}`}</p>
                 </Modal>
             )}
         </div>

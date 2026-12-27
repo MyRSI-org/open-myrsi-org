@@ -1,5 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+
+// The steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
+
 import {
     eamReceiveChangesStep, EAM_RECEIVE_AUDIENCE, EAM_RECEIVE_BODY, EAM_RECEIVE_TITLE,
 } from '../lib/db/uplift/steps/eamNotes';
@@ -15,7 +19,7 @@ import { UpliftStepError } from '../lib/db/uplift/types';
 import type { UpliftOrg, UpliftStep } from '../lib/db/uplift/types';
 import { RELEASE_BRIEFING_ITEM_CAP, releaseBodyPlain, releaseBodyRuns, releaseNoticeDraftProblems, releaseNoticeTagReach } from '../lib/releaseNotices';
 import type { ReleaseNoticeDraft } from '../lib/releaseNotices';
-import { BRIEFING_FOLD_TITLE, briefingMoreLine, briefingRows } from '../lib/releaseBriefing';
+import { briefingFoldTitle, briefingRows } from '../lib/releaseBriefing';
 import type { ReleaseNotice } from '../types';
 import { permissionSatisfied } from '../lib/permissionImplications';
 import { EAM_LIVE_MS, EAM_RECEIVE_PERMISSION, EAM_STOOD_DOWN_SHOW_MS } from '../lib/eam';
@@ -335,11 +339,9 @@ describe('The seeded roles and the card', () => {
             // Vacuity: each of the three reads more than the card draws (the review counted 8, 17 and 23).
             expect(notices.length, role).toBeGreaterThan(RELEASE_BRIEFING_ITEM_CAP);
             const fold = shown[RELEASE_BRIEFING_ITEM_CAP - 1].notice;
-            expect(fold.title, role).toBe(BRIEFING_FOLD_TITLE);
             const past = notices.slice(RELEASE_BRIEFING_ITEM_CAP - 1);
-            const named = past.filter((n) => fold.body.includes(n.title)).length;
-            if (named < past.length) expect(fold.body.endsWith(` ${briefingMoreLine(past.length - named)}`), role).toBe(true);
-            expect(named, role).toBeGreaterThan(0);
+            expect(fold.title, role).toBe(briefingFoldTitle(past.length));
+            expect(past.filter((n) => fold.body.includes(n.title)).map((n) => n.title), role).toEqual(past.slice(0, 2).map((n) => n.title));
         }
     });
 
@@ -413,7 +415,7 @@ describe('the noun guard: no member-visible title needs a system noun', () => {
     });
 
     it('the guard bites: a title with a system noun is caught', () => {
-        for (const t of ['Your radio channels became nets', 'Six more modules can be switched off', 'Your duty lease', 'The platform changed']) {
+        for (const t of ['Your radio channels became nets', 'Six more modules can be switched off', 'Your duty lease', 'Platform changed']) {
             expect(t).toMatch(NOUNS);
         }
     });

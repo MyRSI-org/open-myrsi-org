@@ -110,7 +110,7 @@ function useSightingForm(context: EncounterContext | undefined, testId: string, 
             if (keep) keepSightingDraft(null);
             return { id: typeof r?.id === 'string' ? r.id : null, handle: handleOf() };
         } catch (err) {
-            setProblem(wordsOf(err, "It wasn't logged. Try again."));
+            setProblem(wordsOf(err, 'Not logged. Try again.'));
             setBusy(false);
             return null;
         }
@@ -119,9 +119,9 @@ function useSightingForm(context: EncounterContext | undefined, testId: string, 
     const fields = (
         <div className="flex flex-col gap-4" onKeyDown={holdEnter}>
             {fromSuggestion && suggest ? (
-                <section aria-label="Who it was" className="flex flex-col gap-2.5" data-testid={`${testId}-suggested`} data-hue={suggestHue}>
+                <section aria-label="Subject" className="flex flex-col gap-2.5" data-testid={`${testId}-suggested`} data-hue={suggestHue}>
                     <div className={cx('flex flex-col gap-3 rounded-[11px] border px-3.5 py-3.5', SUGGEST_PANEL[suggestHue])} data-testid={`${testId}-suggested-card`}>
-                        <h3 className={cx('font-mono text-[9.5px] font-bold uppercase leading-none tracking-[0.16em]', suggestText)}>We think it was</h3>
+                        <h3 className={cx('font-mono text-[9.5px] font-bold uppercase leading-none tracking-[0.16em]', suggestText)}>Suggested match</h3>
                         <SubjectChip density="card" link="none" peek={false} subject={{ id: suggest.id, handle: suggest.handle, kind: suggest.kind, ...(suggest.standing !== undefined ? { standing: suggest.standing } : {}) }} />
                         {suggest.why && <p className={cx('text-[12.5px] leading-[1.5] text-pretty', suggestText)}>{suggest.why}</p>}
                     </div>
@@ -134,7 +134,7 @@ function useSightingForm(context: EncounterContext | undefined, testId: string, 
                             onClick={() => setConfirmed(true)}
                             data-testid={`${testId}-confirm`}
                         >
-                            Yes, that was them
+                            Confirm
                         </ActionButton>
                         <ActionButton variant="ghost" className="w-full" icon={<i className="fa-solid fa-magnifying-glass text-[11px]" aria-hidden="true" />} onClick={() => { setOnSuggestion(false); setConfirmed(false); }}>
                             Someone else
@@ -149,7 +149,7 @@ function useSightingForm(context: EncounterContext | undefined, testId: string, 
             )}
             <ChoiceCard
                 name={`${baseId}-what`}
-                legend="What happened"
+                legend="Details"
                 legendStyle="label"
                 variant="chip"
                 chipCase="sentence"
@@ -157,12 +157,12 @@ function useSightingForm(context: EncounterContext | undefined, testId: string, 
                 value={what}
                 onChange={(v) => setWhat(v)}
             />
-            <TextArea value={line} onChange={(e) => setLine(e.target.value)} rows={2} maxLength={INTEL_SUMMARY_MAX - 40} placeholder="Add a line if you want (optional)" aria-label="Add a line" />
+            <TextArea value={line} onChange={(e) => setLine(e.target.value)} rows={2} maxLength={INTEL_SUMMARY_MAX - 40} placeholder="Note (optional)" aria-label="Add note" />
             <div className="flex flex-col gap-1.5">
                 <PlaceStep place={place} onPlace={(p) => { setPlace(p); setPlaceKept(false); }} />
                 {place && placeKept && context?.placeFrom && <MonoLabel as="p" size="xs" tone="faint" className="tracking-[0.08em]" data-testid={`${testId}-place-from`}>{context.placeFrom}</MonoLabel>}
             </div>
-            <p className="text-center text-[11.5px] text-faint">No classification, no threat level. It goes live as unverified and waits for an officer.</p>
+            <p className="text-center text-[11.5px] text-faint">Published as unverified, pending officer review.</p>
         </div>
     );
     const dirty = who.picked !== null || who.handle !== '' || what !== null || line !== '' || confirmed || onSuggestion !== (suggest !== null) || !placeKept;
@@ -189,7 +189,7 @@ export default function LogSightingModal({ open, onClose, onLogged, context }: {
     const submit = async () => {
         const done = await form.submit();
         if (!done) return;
-        addToast('Encounter logged', <i className="fa-solid fa-fingerprint" />, '', { variant: 'success', description: 'It waits for an officer to accept it.' });
+        addToast('Encounter logged', <i className="fa-solid fa-fingerprint" />, '', { variant: 'success', description: 'Pending officer review.' });
         onLogged?.();
         onClose();
     };
@@ -198,7 +198,7 @@ export default function LogSightingModal({ open, onClose, onLogged, context }: {
         <Modal
             open={open}
             onClose={onClose}
-            title="Log an encounter"
+            title="Log encounter"
             dirty={form.dirty}
             confirmDiscard={discardQuestion}
             eyebrow="Intelligence"
@@ -210,7 +210,7 @@ export default function LogSightingModal({ open, onClose, onLogged, context }: {
             bodyClassName="max-sm:max-h-none"
             footer={(
                 <ActionButton variant="primary" type="submit" loading={form.busy} disabled={!form.ready} className="w-full" icon={<i className="fa-solid fa-paper-plane text-[11px]" aria-hidden="true" />} data-testid="intel-sighting-submit">
-                    File it
+                    File
                 </ActionButton>
             )}
         >
@@ -272,12 +272,12 @@ export function SightingCard({ onLogged }: { onLogged?: () => void }) {
         setUndoing(true);
         try {
             await intelAct('intel:withdraw_report', { reportId: id });
-            addToast('Encounter taken back', null, '', { variant: 'success', description: 'It stays on the file as withdrawn.' });
+            addToast('Encounter withdrawn', null, '', { variant: 'success', description: 'Kept on the file as withdrawn.' });
             show(null);
             onLogged?.();
         } catch (err) {
             // Where else it can be taken back is said only to a member who can open the subject's file (intel:view).
-            setRefused(wordsOf(err, can('intel:view') ? "It was not taken back. Try again, or withdraw it from the subject's file." : 'It was not taken back. Try again.'));
+            setRefused(wordsOf(err, can('intel:view') ? "Not withdrawn. Try again, or withdraw it from the subject's file." : 'Not withdrawn. Try again.'));
         } finally {
             setUndoing(false);
         }
@@ -291,7 +291,7 @@ export function SightingCard({ onLogged }: { onLogged?: () => void }) {
         >
             <div className="mb-3.5 flex items-center gap-2">
                 <i className="fa-solid fa-fingerprint text-[12px] text-accent" aria-hidden="true" />
-                <MonoLabel as="h3" id={headId} size="sm" tone="accent" weight="bold">Log a sighting</MonoLabel>
+                <MonoLabel as="h3" id={headId} size="sm" tone="accent" weight="bold">Log sighting</MonoLabel>
             </div>
             <div ref={bodyRef}>
                 {receipt ? (
@@ -329,7 +329,7 @@ function DockedSighting({ onLogged }: { onLogged: (r: LoggedSighting) => void })
             {form.fields}
             {form.problem && <p role="alert" className="text-[12.5px] text-risk" data-testid="intel-sighting-card-problem">{form.problem}</p>}
             <ActionButton variant="primary" type="submit" loading={form.busy} disabled={!form.ready} className="w-full" icon={<i className="fa-solid fa-paper-plane text-[11px]" aria-hidden="true" />} data-testid="intel-sighting-card-submit">
-                File it
+                File
             </ActionButton>
         </form>
     );

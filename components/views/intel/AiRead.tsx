@@ -39,8 +39,8 @@ export default function AiRead({ read, when, onGenerate = null, run = { state: '
             <div className="flex flex-col gap-3 px-3.5 py-3">
                 {running && (
                     <div className="flex flex-col gap-2" data-ai-running="">
-                        <p className="text-[12.5px] text-ink-2">Writing the summary</p>
-                        <IntelSkeleton rows={2} label="Writing the summary" />
+                        <p className="text-[12.5px] text-ink-2">Generating summary</p>
+                        <IntelSkeleton rows={2} label="Generating summary" />
                     </div>
                 )}
                 {failed && !failed.notSetUp && <IntelUnavailable what="the summary" words={failed.words} onRetry={onGenerate ?? undefined} testId="ai-read-failed" />}
@@ -53,10 +53,10 @@ export default function AiRead({ read, when, onGenerate = null, run = { state: '
                 {read && !running && (
                     <>
                         <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink">{read.summary}</p>
-                        <p className="text-[11px] text-faint">Written from records you clear. It does not set the threat assessment.</p>
+                        <p className="text-[11px] text-faint">Based on records you have clearance for. Doesn&apos;t affect the threat assessment.</p>
                     </>
                 )}
-                {!read && !running && !failed && <p className="text-[12.5px] text-mute" data-ai-empty="">No summary you can read yet.</p>}
+                {!read && !running && !failed && <p className="text-[12.5px] text-mute" data-ai-empty="">No summary</p>}
             </div>
         </section>
     );

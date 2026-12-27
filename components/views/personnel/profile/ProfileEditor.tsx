@@ -281,7 +281,7 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
             <div className="grid gap-[14px] items-start @3xl/editor:grid-cols-[minmax(0,320px)_minmax(0,1fr)] min-w-0">
                 {person && (
                     <section aria-labelledby={orgTitleId} className="flex flex-col gap-2.5 min-w-0">
-                        <MonoLabel as="h3" id={orgTitleId} size="xs" tone="accent" weight="bold">Set by the org</MonoLabel>
+                        <MonoLabel as="h3" id={orgTitleId} size="xs" tone="accent" weight="bold">Set by org</MonoLabel>
                         <dl className="rounded-[13px] border border-line bg-panel overflow-hidden">
                             <IssuedRow
                                 label="Rank"
@@ -313,7 +313,7 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                         <div className={CARD} data-testid="profile-card-callsign">
                             <SelfTextField
                                 label="Callsign"
-                                hint="2 to 24 letters or numbers. Shown with your name."
+                                hint="2 to 24 letters or numbers."
                                 stored={storedCallsign}
                                 problem={callsignProblemOf}
                                 same={trimmedIs(storedCallsign)}
@@ -327,8 +327,8 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                         {/* About you */}
                         <div className={CARD} data-testid="profile-card-intro">
                             <SelfTextField
-                                label="About you"
-                                hint="One line. 160 characters."
+                                label="About"
+                                hint="Max 160 characters."
                                 stored={own.raw.intro ?? ''}
                                 problem={tooLong(INTRO_MAX)}
                                 same={trimmedIs(own.raw.intro ?? '')}
@@ -348,7 +348,7 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                                     onChange={(next) => weekDays.pick(encodeWeek(sevenDays(next)))}
                                     describedBy={weekHintId}
                                 />
-                                <div id={weekHintId} className="text-[12px] text-mute">Tap a day once for usually, twice for sometimes.</div>
+                                <div id={weekHintId} className="text-[12px] text-mute">Tap once for usually, twice for sometimes.</div>
                                 {weekDays.line}
                             </div>
                             <SelfTextField
@@ -366,7 +366,7 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                         <div className={CARD} data-testid="profile-card-languages">
                             <SelfTextField
                                 label="Languages"
-                                hint="Separate them with commas. Up to 8."
+                                hint="Up to 8, separated by commas."
                                 stored={storedLanguages.join(', ')}
                                 problem={(text) => (languagesSame(text) ? null : parseLanguages(text).problem)}
                                 same={languagesSame}
@@ -380,7 +380,7 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                         <div className={CARD} data-testid="profile-card-craft">
                             <SelfTextField
                                 label="Craft"
-                                hint="What you do. One line, 120 characters."
+                                hint="Max 120 characters."
                                 stored={own.raw.craft ?? ''}
                                 problem={tooLong(CRAFT_MAX)}
                                 same={trimmedIs(own.raw.craft ?? '')}
@@ -397,10 +397,10 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                                     <h4 id={tzTitleId} className={cx(TITLE, 'flex-1')}>Timezone</h4>
                                     {offsetNow && <span className="font-mono text-[12px] text-ink tabular-nums" data-testid="profile-offset">{offsetNow}</span>}
                                 </div>
-                                <div className="text-[12px] text-mute">Shows your offset, like UTC+1.</div>
+                                <div className="text-[12px] text-mute">Shown as your UTC offset.</div>
                                 {!own.hasTimezone && (
                                     <p className="text-[12px] text-ink-2" data-testid="profile-tz-missing">
-                                        Set your app timezone in{' '}
+                                        Change your time zone in{' '}
                                         {onOpenSettings
                                             ? <ActionButton variant="link" onClick={onOpenSettings} className="align-baseline">Settings</ActionButton>
                                             : 'Settings'}
@@ -411,7 +411,6 @@ export default function ProfileEditor({ own, person, timezone, now, onSaved, onO
                             {switchRow(tzShown)}
                         </section>
                     </div>
-                    <p className="text-[12px] text-mute">Nothing here is required.</p>
                 </section>
             </div>
         </div>

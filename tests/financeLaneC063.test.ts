@@ -33,7 +33,7 @@ const ORG = '00000000-0000-4000-8000-000000000001';
 const OTHER = '00000000-0000-4000-8000-000000000002';
 const ACTOR = 7;
 const R1 = '10000000-0000-4000-8000-0000000000c1';
-const ALREADY_SENT = 'This adjustment was already sent. Look at the ledger before recording another.';
+const ALREADY_SENT = 'This adjustment was already sent. Check the ledger before recording another.';
 const CEILING = { code: '23514', message: 'new row for relation "treasury_accounts" violates check constraint "treasury_accounts_balance_safe"' };
 
 function world(): TreasuryDb {

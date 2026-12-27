@@ -108,7 +108,7 @@ describe('the console address follows what is drawn — replaced, never pushed',
         setUrl('/?view=admin&page=home&item=setup');
         const length = window.history.length;
         mount();
-        await screen.findByRole('heading', { level: 1, name: 'One thing is yours, Jim' });
+        await screen.findByRole('heading', { level: 1, name: /^Good \w+, Jim$/ });
         await waitFor(() => expect(here()).toBe('/?view=admin'));
         expect(where()).toBe('admin:home:');
         // The boot entry was corrected, not added to.
@@ -120,7 +120,7 @@ describe('the console address follows what is drawn — replaced, never pushed',
         h.reads.set('console_home', () => scopedHome());
         setUrl('/?view=admin');
         mount();
-        await screen.findByRole('heading', { level: 1, name: 'One thing is yours, Jim' });
+        await screen.findByRole('heading', { level: 1, name: /^Good \w+, Jim$/ });
         const length = window.history.length;
         await click('open-setup');
         await waitFor(() => expect(here()).toBe('/?view=admin'));

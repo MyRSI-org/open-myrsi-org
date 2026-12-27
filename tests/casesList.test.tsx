@@ -127,7 +127,7 @@ describe('honest states', () => {
     it('a read that failed is Unavailable with Try again, never "none"', async () => {
         h.answer = () => { throw Object.assign(new Error('down'), { status: 503 }); };
         mount();
-        expect(await screen.findByTestId('justice-cases-unavailable')).toHaveTextContent("Couldn't read the cases.");
+        expect(await screen.findByTestId('justice-cases-unavailable')).toHaveTextContent("Couldn't load cases");
         expect(screen.queryByTestId('justice-cases-empty')).toBeNull();
         h.answer = () => page([row(1)]);
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -144,9 +144,9 @@ describe('honest states', () => {
     it('"none" only on a read that succeeded: no cases yet, or none that match', async () => {
         h.answer = () => page([], null, { hearing: 0, decided: 0, concluded: 0, lapsed: 0, ended: 0 });
         mount();
-        expect(await screen.findByTestId('justice-cases-empty')).toHaveTextContent('No cases have been heard yet.');
+        expect(await screen.findByTestId('justice-cases-empty')).toHaveTextContent('No cases');
         fireEvent.click(within(screen.getByRole('group', { name: 'Filter by stage' })).getByText('Lapsed'));
         await waitFor(() => expect(lastParams().get('stage')).toBe('lapsed'));
-        expect(await screen.findByText('No cases match.')).toBeInTheDocument();
+        expect(await screen.findByText('No results')).toBeInTheDocument();
     });
 });

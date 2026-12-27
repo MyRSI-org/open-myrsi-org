@@ -12,7 +12,7 @@ import AppealDialog from './AppealDialog';
 /**
  * The judgment record's body (Government 24t, lower), over `gov_judgment?id=` (the reader decides who may: gov:view or
  * anyone in the case). The document in the serif, framed, a framed SignedLine per judge who signed it and each dissent on
- * its own line; "What the app did", each line with its state ("Couldn't carry this out: <why>" where it failed);
+ * its own line; "Automatic", each line with its state ("Couldn't carry this out: <why>" where it failed);
  * "Recommendations", each desk's line Owed, Accepted or Refused with the signed reason; and the appeal block (that it was
  * replaced is always said; the replacing judgment, the appealed one and an appeal lodged only when the read names them),
  * with Appeal (./AppealDialog.tsx) for whoever the read says may, while the window is open by the clock. A lapse has no
@@ -43,10 +43,10 @@ function ActionLine({ a, fmt }: { a: GovJudgmentAction; fmt: ReturnType<typeof u
                 <Chip tone={state.tone} size="sm">{state.words}</Chip>
             </span>
             <span className="text-[12px] leading-snug text-mute">{`${a.words}.`}</span>
-            {failed && <span className="text-[12.5px] leading-snug text-risk" data-testid="action-failed">{`Couldn't carry this out: ${a.answer ?? 'no reason was recorded.'}`}</span>}
+            {failed && <span className="text-[12.5px] leading-snug text-risk" data-testid="action-failed">{`Failed: ${a.answer ?? 'no reason recorded'}`}</span>}
             {refused && (
                 <span className="text-[12.5px] leading-snug text-ink-2" data-testid="action-refused">
-                    <span className="font-serif">{a.answer ? `"${a.answer}"` : 'No reason was recorded.'}</span>
+                    <span className="font-serif">{a.answer ? `"${a.answer}"` : 'No reason recorded'}</span>
                     <span className="text-mute">{` Refused by ${nameOf(a.answeredBy)}${a.answeredAt ? ` · ${fmt.date(a.answeredAt)}` : ''}`}</span>
                 </span>
             )}
@@ -92,7 +92,7 @@ export default function JudgmentBody({ record, onOpenJudgment, onOpenCase }: Jud
                             action={appeal.replacedBy ? link('Read it', onOpenJudgment && (() => onOpenJudgment((appeal.replacedBy as { id: string }).id)), 'judgment-replaced-by') : undefined}
                             data-testid="judgment-replaced"
                         >
-                            It stays on the record. It is no longer in force.
+                            On record. No longer in force.
                         </Banner>
                     </div>
                 )}
@@ -117,9 +117,9 @@ export default function JudgmentBody({ record, onOpenJudgment, onOpenCase }: Jud
                     )}
                 </div>
 
-                <Part title="The judgment" testId="judgment-document">
+                <Part title="Judgment" testId="judgment-document">
                     <div className="rounded-xl border border-line-strong bg-linear-to-br from-well to-panel px-5 py-4" data-capture="classified">
-                        <p className="whitespace-pre-wrap break-words font-serif text-[16px] leading-[1.65] text-ink" data-testid="judgment-text">{j.body ?? LAPSE_WORDS.hearing}</p>
+                        <p className="max-w-[46rem] whitespace-pre-wrap break-words font-serif text-[16px] leading-[1.65] text-ink" data-testid="judgment-text">{j.body ?? LAPSE_WORDS.hearing}</p>
                     </div>
                     {signers.length > 0 && (
                         <div className="grid gap-2 sm:grid-cols-2" data-testid="judgment-signers">
@@ -132,25 +132,25 @@ export default function JudgmentBody({ record, onOpenJudgment, onOpenCase }: Jud
 
                 {dissents.map((s) => (
                     <Part key={`${s.person?.id ?? 'former'}-${s.signedAt}`} title="Dissent" testId="judgment-dissent">
-                        <p className="whitespace-pre-wrap break-words font-serif text-[15px] leading-[1.65] text-ink-2" data-capture="classified">{s.dissent ?? ''}</p>
+                        <p className="max-w-[46rem] whitespace-pre-wrap break-words font-serif text-[15px] leading-[1.65] text-ink-2" data-capture="classified">{s.dissent ?? ''}</p>
                         <SignedLine variant="framed" verb="Dissent by" name={nameOf(s.person)} when={`${s.officeLabel} · ${fmt.date(s.signedAt)}`} />
                     </Part>
                 ))}
             </article>
 
-            <aside className="flex min-w-0 flex-col bg-panel-2 max-lg:border-t max-lg:border-line-2" aria-label="What this judgment did">
-                <Part title="What the app did" testId="judgment-did">
+            <aside className="flex min-w-0 flex-col bg-panel-2 max-lg:border-t max-lg:border-line-2" aria-label="Effects">
+                <Part title="Automatic" testId="judgment-did">
                     {did.length === 0
-                        ? <p className="text-[12.5px] text-mute">Nothing. The finding is the judgment.</p>
+                        ? <p className="text-[12.5px] text-mute">None</p>
                         : <ul className="flex flex-col gap-2">{did.map((a) => <ActionLine key={a.id} a={a} fmt={fmt} />)}</ul>}
                 </Part>
                 <Part title="Recommendations" testId="judgment-recommended">
                     {recommended.length === 0
-                        ? <p className="text-[12.5px] text-mute">None.</p>
+                        ? <p className="text-[12.5px] text-mute">None</p>
                         : <ul className="flex flex-col gap-2">{recommended.map((a) => <ActionLine key={a.id} a={a} fmt={fmt} />)}</ul>}
                 </Part>
                 {(appeal.lodged || appeal.appealOf || mayAppeal) && (
-                    <Part title="The appeal" testId="judgment-appeal">
+                    <Part title="Appeal" testId="judgment-appeal">
                         {mayAppeal && j.appealDueAt && (
                             <div className="flex flex-col gap-2" data-testid="judgment-appeal-open">
                                 <p className="text-[12.5px] text-ink-2">{`You can appeal until ${fmt.date(j.appealDueAt)} · ${appealLeftWords(j.appealDueAt, nowMs)}.`}</p>

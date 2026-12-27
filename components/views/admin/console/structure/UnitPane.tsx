@@ -27,12 +27,13 @@ export interface UnitPaneProps {
     members: readonly User[];
     ranks: readonly Rank[];
     reads: ConsoleRead<StructureReads>;
-    busy: boolean;
     onMove: (step: -1 | 1) => void;
     onMoveUnder: (parentId: number | null) => void;
     onEdit: () => void;
     onDelete: () => void;
     deleteError: string | null;
+    /** Its details or its place refused, in words, with the form to open again. */
+    refused: React.ReactNode;
     onOpenRoster: (() => void) | null;
     onMoveMembers: (() => void) | null;
 }
@@ -40,7 +41,7 @@ export interface UnitPaneProps {
 const MEMBERS_SHOWN = 4;
 
 export default function UnitPane({
-    unit, units, logoUrl, members, ranks, reads, busy, onMove, onMoveUnder, onEdit, onDelete, deleteError, onOpenRoster, onMoveMembers,
+    unit, units, logoUrl, members, ranks, reads, onMove, onMoveUnder, onEdit, onDelete, deleteError, refused, onOpenRoster, onMoveMembers,
 }: UnitPaneProps) {
     const parentId = treeParentOf(units, unit);
     const parent = parentId === null ? null : units.find((u) => u.id === parentId) ?? null;
@@ -79,12 +80,12 @@ export default function UnitPane({
                     {unit.description && <p className="mt-1.5 max-w-[640px] text-[13.5px] leading-[1.55] text-ink-2">{unit.description}</p>}
                     <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={`Move ${unit.name}`}>
                         {at > 0 && (
-                            <ActionButton variant="ghost" size="sm" disabled={busy} onClick={() => onMove(-1)} icon={<i className="fa-solid fa-arrow-up text-[10px]" />} className="max-md:min-h-11">
+                            <ActionButton variant="ghost" size="sm" onClick={() => onMove(-1)} icon={<i className="fa-solid fa-arrow-up text-[10px]" />} className="max-md:min-h-11">
                                 Move up
                             </ActionButton>
                         )}
                         {at >= 0 && at < siblings.length - 1 && (
-                            <ActionButton variant="ghost" size="sm" disabled={busy} onClick={() => onMove(1)} icon={<i className="fa-solid fa-arrow-down text-[10px]" />} className="max-md:min-h-11">
+                            <ActionButton variant="ghost" size="sm" onClick={() => onMove(1)} icon={<i className="fa-solid fa-arrow-down text-[10px]" />} className="max-md:min-h-11">
                                 Move down
                             </ActionButton>
                         )}
@@ -96,7 +97,7 @@ export default function UnitPane({
                             placement="bottom-start"
                             className="max-h-[320px] w-64 overflow-y-auto"
                             trigger={(p) => (
-                                <ActionButton variant="ghost" size="sm" disabled={busy} trailing={<i className="fa-solid fa-chevron-down text-[9px]" />} className="max-md:min-h-11" {...p}>
+                                <ActionButton variant="ghost" size="sm" trailing={<i className="fa-solid fa-chevron-down text-[9px]" />} className="max-md:min-h-11" {...p}>
                                     Move under…
                                 </ActionButton>
                             )}
@@ -132,20 +133,21 @@ export default function UnitPane({
             </header>
 
             <div className="flex flex-col gap-7 px-4 py-5 md:px-6">
+                {refused}
                 <div className="grid grid-cols-2 gap-3 @[900px]:grid-cols-4" data-testid="unit-tiles">
                     <Fact frame="quiet" size="md" mono label="Members" sub="posted here">{grouped(unit.members)}</Fact>
                     <Fact frame="quiet" label="Unit lead">
                         {lead
                             ? <MemberChip userId={lead.id} person={{ id: lead.id, name: lead.name }} density="inline" className="max-w-full text-[14px] font-semibold" />
-                            : <span className="text-[13px] text-mute">{unit.leaderId === null ? 'Nobody yet' : 'Not on your roster'}</span>}
+                            : <span className="text-[13px] text-mute">{unit.leaderId === null ? 'None' : 'Not on your roster'}</span>}
                     </Fact>
-                    <Fact frame="quiet" size="md" mono label="Positions here" sub="bound to it">{grouped(unit.positions)}</Fact>
-                    <Fact frame="quiet" size="md" mono label="Unit posts" sub={posts && posts.count !== null ? 'deleted with the unit' : reads.read.status === 'loading' ? undefined : 'couldn’t be counted'}>
+                    <Fact frame="quiet" size="md" mono label="Positions" sub="linked">{grouped(unit.positions)}</Fact>
+                    <Fact frame="quiet" size="md" mono label="Unit posts" sub={posts && posts.count !== null ? 'deleted with the unit' : reads.read.status === 'loading' ? undefined : 'not counted'}>
                         {posts && posts.count !== null ? grouped(posts.count) : '·'}
                     </Fact>
                 </div>
 
-                <ReadersPanel reads={reads} noun="unit" label="What reads this unit" />
+                <ReadersPanel reads={reads} noun="unit" label="Used by" />
 
                 <section aria-label="Members" className="flex flex-col gap-3">
                     <SectionHead
@@ -159,7 +161,7 @@ export default function UnitPane({
                         ) : undefined}
                     />
                     {unit.members === 0 ? (
-                        <p className="text-[12.5px] text-mute">Nobody is posted here.</p>
+                        <p className="text-[12.5px] text-mute">No members</p>
                     ) : (
                         <ul className="flex flex-wrap items-center gap-2" data-testid="unit-members">
                             {shown.map((m) => (
@@ -174,7 +176,7 @@ export default function UnitPane({
                     )}
                 </section>
 
-                <DeleteUnit unit={unit} reads={reads} busy={busy} onDelete={onDelete} error={deleteError} />
+                <DeleteUnit unit={unit} reads={reads} onDelete={onDelete} error={deleteError} />
             </div>
         </div>
     );
@@ -188,7 +190,7 @@ function emphasised(text: string, phrase: string): React.ReactNode {
 }
 
 /** The delete, stated before the click. */
-function DeleteUnit({ unit, reads, busy, onDelete, error }: { unit: StructureUnitRow; reads: ConsoleRead<StructureReads>; busy: boolean; onDelete: () => void; error: string | null }) {
+function DeleteUnit({ unit, reads, onDelete, error }: { unit: StructureUnitRow; reads: ConsoleRead<StructureReads>; onDelete: () => void; error: string | null }) {
     const data = reads.read.status === 'ok' ? reads.read.data : null;
     if (reads.read.status === 'loading') return null;
     const blocked = data ? blockingPhrases(data, unit.name) : [];
@@ -203,7 +205,7 @@ function DeleteUnit({ unit, reads, busy, onDelete, error }: { unit: StructureUni
                         <strong className="font-semibold text-ink">Delete is blocked</strong>
                         {` while ${andList(blocked)}. ${data ? unitDeleteWayOut(data) : 'Move them first.'} When it does run: `}
                         {emphasised(runs ?? '', 'kept but unlinked')}
-                        {' Nobody leaves the org.'}
+                        {' Members stay in the org.'}
                     </span>
                 </p>
                 {error && <p role="alert" className="mt-2 text-[12.5px] text-risk">{error}</p>}
@@ -216,10 +218,10 @@ function DeleteUnit({ unit, reads, busy, onDelete, error }: { unit: StructureUni
                 <p className="min-w-0 flex-1 basis-[300px] text-[12.5px] leading-[1.55] text-mute">
                     <MonoLabel size="xs" tone="faint" className="mr-2">Delete</MonoLabel>
                     {data
-                        ? `${blockUnknown(data) ? 'Some of what could hold it couldn’t be counted. ' : ''}${runs} Nobody leaves the org.`
-                        : 'What a delete would touch couldn’t be read. The delete checks again before anything goes.'}
+                        ? `${blockUnknown(data) ? 'Couldn’t check all usage. ' : ''}${runs} Members stay in the org.`
+                        : 'Couldn’t check usage. It is checked again on delete.'}
                 </p>
-                <ActionButton variant="danger" size="sm" loading={busy} onClick={onDelete} className="max-md:min-h-11">{`Delete ${unit.name}`}</ActionButton>
+                <ActionButton variant="danger" size="sm" onClick={onDelete} className="max-md:min-h-11">{`Delete ${unit.name}`}</ActionButton>
             </div>
             {error && <p role="alert" className="mt-2 text-[12.5px] text-risk">{error}</p>}
         </Panel>
@@ -237,18 +239,18 @@ export function UnassignedPane({ count, members, onOpenRoster }: { count: number
                 <div className="min-w-0 flex-1">
                     <h2 className="text-[20px] font-semibold leading-tight text-ink">Unassigned</h2>
                     <p className="mt-1.5 max-w-[640px] text-[13.5px] leading-[1.55] text-ink-2">
-                        Not a real unit: the members with none. Unit announcements, unit nets and unit-scoped operations skip them until they have one.
+                        Not reached by unit announcements, unit nets or unit operations.
                     </p>
                 </div>
             </header>
-            <section aria-label="Members with no unit" className="flex flex-col gap-3">
+            <section aria-label="Unassigned members" className="flex flex-col gap-3">
                 <SectionHead
                     rule
                     title={count === null ? 'Members' : `Members · ${grouped(count)}`}
                     right={onOpenRoster ? <ActionButton variant="ghost" size="sm" onClick={onOpenRoster} className="max-md:min-h-11">Open in roster</ActionButton> : undefined}
                 />
                 {count === 0 ? (
-                    <p className="text-[12.5px] text-mute">Everyone has a unit.</p>
+                    <p className="text-[12.5px] text-mute">No unassigned members</p>
                 ) : (
                     <ul className="flex flex-wrap items-center gap-2">
                         {shown.map((m) => (
@@ -261,7 +263,7 @@ export function UnassignedPane({ count, members, onOpenRoster }: { count: number
                         {count !== null && count > shown.length && <li className="rounded-full border border-line px-3 py-1.5 text-[12px] text-mute">{`+${grouped(count - shown.length)} more`}</li>}
                     </ul>
                 )}
-                {count !== null && count > 0 && <p className="text-[12px] text-faint">{`${plural(count, 'member has', 'members have')} no unit. Give them one from the roster.`}</p>}
+                {count !== null && count > 0 && <p className="text-[12px] text-faint">{`${plural(count, 'member has', 'members have')} no unit. Assign units from the roster.`}</p>}
             </section>
         </div>
     );

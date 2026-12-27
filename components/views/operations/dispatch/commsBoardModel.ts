@@ -132,8 +132,8 @@ export const notLinkedWords = (n: number): string => `${n} not linked`;
 /** The Discord group's line when the worker cannot see: no count, no names, the time MyRSI checked. */
 export function discordUnavailableSentence(reason: 'lost' | 'unread', checkedAt: string): string {
     return reason === 'lost'
-        ? `We've lost our connection to Discord. Checked ${checkedAt}.`
-        : `MyRSI couldn't check Discord just now. Checked ${checkedAt}.`;
+        ? `Discord disconnected. Last checked ${checkedAt}.`
+        : `Couldn't reach Discord. Last checked ${checkedAt}.`;
 }
 
 /** The comms-plan providers a written net's carrier opens through (lib/commsPlanLinks.ts); others have no link. */
@@ -312,13 +312,13 @@ export const discordPlacesEveryone = (rows: readonly BoardRow[]): boolean => row
  * only from a LiveKit reading that placed everyone and, while Discord is watched, a live reading of every Discord net (DispatchCenterView's
  * `commsFor`).
  */
-export const NOT_ON_THESE_NETS = 'Not on these nets';
+export const NOT_ON_THESE_NETS = 'Not connected';
 
 /**
  * Under the LiveKit group's line, whenever LiveKit cannot be read: never only with a cut pending, so it says nothing about
  * anyone. The removal lands when the minute pass next reaches LiveKit.
  */
-export const CUT_UNCONFIRMED_WORDS = "LiveKit can't be reached, so MyRSI can't confirm who has left a net. It tries again every minute.";
+export const CUT_UNCONFIRMED_WORDS = "Couldn't reach LiveKit. Some listed members may have left. Retrying every minute.";
 
 // ── Who may do what (hide, don't disable: a control the viewer may not use is never drawn) ───────────
 
@@ -454,16 +454,16 @@ export function moveLines(results: readonly CommsMoveResult[], nameOf: (userId: 
         const who = nameList(names);
         switch (outcome) {
             case 'moved':
-                lines.push({ outcome, tone: 'ok', text: `Moved ${who} to ${netName}. They're on duty.` });
+                lines.push({ outcome, tone: 'ok', text: `Moved ${who} to ${netName}` });
                 break;
             case 'asked':
-                lines.push({ outcome, tone: 'accent', text: `Asked ${who} to join ${netName}. They're off duty.` });
+                lines.push({ outcome, tone: 'accent', text: `Asked ${who} to join ${netName} (off duty)` });
                 break;
             case 'invited':
-                lines.push({ outcome, tone: 'accent', text: `Invited ${who} to ${netName}. They're not on voice.` });
+                lines.push({ outcome, tone: 'accent', text: `Invited ${who} to ${netName} (not on voice)` });
                 break;
             case 'refused':
-                lines.push({ outcome, tone: 'risk', text: `${who} can't join that net, so they were not moved.` });
+                lines.push({ outcome, tone: 'risk', text: `${who} can't join that net. Not moved.` });
                 break;
         }
     }

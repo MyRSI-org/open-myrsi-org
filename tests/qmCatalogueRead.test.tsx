@@ -37,7 +37,7 @@ vi.mock('../components/views/quartermaster/CreateInventoryModal', () => ({
 }));
 
 const { default: QuartermasterView } = await import('../components/views/quartermaster/QuartermasterView');
-const NONE = /No items of the org.s own yet\.|None of the org.s items match\./;
+const NONE = /No org items|No results/;
 
 beforeEach(() => { h.status = 'loading'; h.catalog = []; h.refresh.mockClear(); });
 afterEach(cleanup);
@@ -45,13 +45,13 @@ afterEach(cleanup);
 describe("the org's catalogue", () => {
     it('waits, then says it failed with Try again, then says none', () => {
         const { rerender } = render(<QuartermasterView page="catalogue" />);
-        expect(screen.getByLabelText("Reading the org's items")).toBeInTheDocument();
+        expect(screen.getByLabelText("Loading org items")).toBeInTheDocument();
         expect(document.body.textContent).not.toMatch(NONE);
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'rifle' } });
         expect(document.body.textContent).not.toMatch(NONE);
         h.status = 'error';
         rerender(<QuartermasterView page="catalogue" />);
-        expect(document.body).toHaveTextContent("Couldn't read the org's items.");
+        expect(document.body).toHaveTextContent("Couldn't load org items");
         expect(document.body.textContent).not.toMatch(NONE);
         h.refresh.mockClear();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

@@ -315,9 +315,9 @@ describe('the account rules', () => {
 
     it('an account with money, or with anything waiting on it, is never archived; an empty one is', async () => {
         (h.db.account(1) as Row).balance_cached = 5;
-        expect(await refusal(F.updateTreasuryAccount(ORG, { id: 1, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: 'Move its balance out first.' });
+        expect(await refusal(F.updateTreasuryAccount(ORG, { id: 1, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: 'Move the balance out first.' });
         (h.db.account(1) as Row).balance_cached = 0;
-        expect(await refusal(F.updateTreasuryAccount(ORG, { id: 1, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: "Clear what's waiting on it first." });
+        expect(await refusal(F.updateTreasuryAccount(ORG, { id: 1, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: "Clear its pending entries first." });
         // No pending row on account 2: archived.
         await F.createTreasuryAccount(ORG, { name: 'Ops fund', type: 'ops' });
         const made = (await F.listTreasuryAccounts(ORG)).find((a) => a.name === 'Ops fund');
@@ -329,7 +329,7 @@ describe('the account rules', () => {
     it('the alt is an RSI handle or nothing; the name is 1–60; refused, never cut', async () => {
         expect(await refusal(F.createTreasuryAccount(ORG, { name: 'A', gameHandle: 'not a handle' }))).toEqual({ error: "Type the alt's in-game handle: letters, digits, _ and -, up to 60." });
         expect(await refusal(F.createTreasuryAccount(ORG, { name: 'x'.repeat(61) }))).toEqual({ error: "Keep the account's name to 60 characters." });
-        expect(await refusal(F.createTreasuryAccount(ORG, { name: '   ' }))).toEqual({ error: 'Name the account.' });
+        expect(await refusal(F.createTreasuryAccount(ORG, { name: '   ' }))).toEqual({ error: 'Name required.' });
         const ok = await F.createTreasuryAccount(ORG, { name: 'Bank', gameHandle: ' LYRAR_BANK ' });
         expect(ok.gameHandle).toBe('LYRAR_BANK');
     });
@@ -454,7 +454,7 @@ describe('holds', () => {
         // The archive is ONE call under the account's row lock: the claim already waiting refuses it, and the server writes
         // no account row of its own (no archive-then-put-back).
         const accountWrites = h.db.writes('treasury_accounts').length;
-        expect(await outcome(F.updateTreasuryAccount(ORG, { id: ops.id, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: "Clear what's waiting on it first." });
+        expect(await outcome(F.updateTreasuryAccount(ORG, { id: ops.id, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: "Clear its pending entries first." });
         expect(h.db.rpcs('finance_archive_account').map((c) => c.args)).toEqual([{ p_org: ORG, p_account: ops.id }]);
         expect(h.db.writes('treasury_accounts')).toHaveLength(accountWrites);
         expect(h.db.account(ops.id)?.is_active).not.toBe(false);

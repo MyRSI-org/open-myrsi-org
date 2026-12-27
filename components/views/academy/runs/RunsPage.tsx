@@ -55,8 +55,8 @@ export default function RunsPage() {
     const open = (r: AcademyRunRow) => openAcademy(null, { record: { kind: 'run', id: r.id } });
     const columns: Column<AcademyRunRow>[] = [
         {
-            key: 'when', header: 'When', width: '170px', phone: true,
-            render: (r) => <span className="font-mono text-[12px] tabular-nums text-ink-2">{r.startsAt ? fmt(r.startsAt) : 'No date yet'}</span>,
+            key: 'when', header: 'Date', width: '170px', phone: true,
+            render: (r) => <span className="font-mono text-[12px] tabular-nums text-ink-2">{r.startsAt ? fmt(r.startsAt) : 'No date'}</span>,
         },
         {
             key: 'run', header: 'Run', width: 'minmax(0,2.2fr)', phone: true,
@@ -69,14 +69,14 @@ export default function RunsPage() {
                 </span>
             ),
         },
-        { key: 'where', header: 'Where', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="text-[12.5px] text-ink-2">{r.location ?? 'No place set'}</span> },
+        { key: 'where', header: 'Location', width: 'minmax(0,1fr)', hideBelow: 'md', render: (r) => <span className="text-[12.5px] text-ink-2">{r.location ?? 'No location'}</span> },
         { key: 'seats', header: 'Seats', width: '140px', phone: true, render: (r) => <span className="text-[12.5px] text-ink-2" data-testid="run-row-seats">{seatsTakenWords(r)}</span> },
     ];
 
     return (
         <div className="flex flex-col gap-4" data-testid="academy-runs">
             <FilterBar
-                label="Filter the runs"
+                label="Filter runs"
                 quick={{
                     label: 'Runs',
                     options: ACADEMY_RUN_TABS.map((t) => ({ key: t, label: RUN_TAB_WORDS[t], count: null })),
@@ -96,16 +96,16 @@ export default function RunsPage() {
 
             {failedFirst && (
                 <div className="rounded-[11px] border border-line bg-panel">
-                    <AcademyUnavailable what="the runs" onRetry={pages.retry} data-testid="runs-unavailable" />
+                    <AcademyUnavailable what="runs" onRetry={pages.retry} data-testid="runs-unavailable" />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading the runs" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading runs" /></div>
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="runs-empty">
                     <i className="fa-solid fa-users-rectangle text-[16px] text-faint" aria-hidden="true" />
-                    {filter.courseId ? 'No runs match.' : RUN_TAB_NONE[filter.tab]}
+                    {filter.courseId ? 'No results' : RUN_TAB_NONE[filter.tab]}
                 </p>
             )}
 

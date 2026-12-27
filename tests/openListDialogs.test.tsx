@@ -14,14 +14,14 @@ beforeEach(() => {
     h.rpc.mockReset().mockImplementation(async (a: string) => (a === 'admin:list_entries' ? { fields: [{ key: 'name', label: 'Name', kind: 'text', required: true }], rows, more: false, canAdd: false, canMerge: true } : { added: 2 }));
 });
 const asked = () => (h.confirm.mock.calls.at(-1)?.[0] as { message: string }).message;
-const choose = async (list: string) => { render(<ListEntries />); fireEvent.change(screen.getByLabelText('Change an entry of'), { target: { value: list } }); await screen.findByText('Boats'); };
-const remove = async (name: string) => { fireEvent.click(screen.getByRole('button', { name: `Change ${name}` })); fireEvent.click(await screen.findByRole('button', { name: 'Delete' })); await waitFor(() => expect(h.confirm).toHaveBeenCalled()); };
+const choose = async (list: string) => { render(<ListEntries />); fireEvent.change(screen.getByLabelText('Edit entries'), { target: { value: list } }); await screen.findByText('Boats'); };
+const remove = async (name: string) => { fireEvent.click(screen.getByRole('button', { name: `Edit ${name}` })); fireEvent.click(await screen.findByRole('button', { name: 'Delete' })); await waitFor(() => expect(h.confirm).toHaveBeenCalled()); };
 
 it.each([
-    ['market', 'Boats', 'Every category under it goes too. Listings in any of them are left without a category.'],
-    ['market', 'Oars', 'Its listings are left without a category.'],
-    ['places', 'Boats', 'It can no longer be picked. A star system takes every place in it along. A fetch may bring it back.'],
-    ['ships', 'Boats', 'It can no longer be picked. A fetch may bring it back.'],
+    ['market', 'Boats', 'Its subcategories are deleted too. Affected listings lose their category.'],
+    ['market', 'Oars', 'Its listings lose their category.'],
+    ['places', 'Boats', 'It can no longer be selected. Deleting a star system deletes every place in it. The next update may restore it.'],
+    ['ships', 'Boats', 'It can no longer be selected. The next update may restore it.'],
 ])('deleting from %s, %s: what goes with it is said first', async (list, name, words) => {
     await choose(list);
     await remove(name);
@@ -29,23 +29,23 @@ it.each([
     expect(h.rpc.mock.calls.map(([a]) => a)).not.toContain('admin:delete_list_entry');
 });
 it.each([
-    ['ships', 'Boats goes. Hulls, operations and operation templates change over. Links to it on wiki pages stop working.'],
-    ['items', 'Boats goes. Stock, blueprints and trades change over. Open requests for it are closed, and links to it on wiki pages stop working.'],
-    ['commodities', 'Boats goes. Stock, blueprints and trades change over.'],
+    ['ships', 'Boats is deleted. Hulls, operations and operation templates move to the kept entry. Wiki links to it stop working.'],
+    ['items', 'Boats is deleted. Stock, blueprints and trades move to the kept entry. Open requests for it are closed. Wiki links to it stop working.'],
+    ['commodities', 'Boats is deleted. Stock, blueprints and trades move to the kept entry.'],
 ])('joining two %s: what changes over and what does not', async (list, words) => {
     await choose(list);
-    fireEvent.click(screen.getByRole('button', { name: 'Change Boats' }));
-    fireEvent.change(await screen.findByLabelText('Find the one to keep'), { target: { value: 'Oars' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep Oars' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Boats' }));
+    fireEvent.change(await screen.findByLabelText('Entry to keep'), { target: { value: 'Oars' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Merge into Oars' }));
     await waitFor(() => expect(h.confirm).toHaveBeenCalled());
     expect(asked()).toBe(words);
 });
 it('the starting categories are put back from their own list, once asked', async () => {
     await choose('market');
     h.confirm.mockResolvedValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Put back the starting ones' }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('2 put back', null, '', { variant: 'success' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore default categories' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('2 restored', null, '', { variant: 'success' }));
     expect(h.rpc).toHaveBeenCalledWith('admin:restore_market_categories', {});
 });
-it('no other list offers them', async () => { await choose('ships'); expect(screen.queryByRole('button', { name: 'Put back the starting ones' })).toBeNull(); });
+it('no other list offers them', async () => { await choose('ships'); expect(screen.queryByRole('button', { name: 'Restore default categories' })).toBeNull(); });

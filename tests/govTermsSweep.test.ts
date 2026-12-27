@@ -131,8 +131,8 @@ describe('the 14-day warning', () => {
     it('the body is generic: no name, no office, no date', async () => {
         await tickTerms(tick());
         for (const n of h.notices) {
-            expect(String(n.title)).toBe('A term of office ends within 14 days');
-            expect(String(n.body)).toBe('Decide who holds it next.');
+            expect(String(n.title)).toBe('Term ends within 14 days');
+            expect(String(n.body)).toBe('Choose the next holder.');
         }
     });
 });

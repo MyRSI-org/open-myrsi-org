@@ -17,12 +17,12 @@ describe('the Justice words', () => {
 
     it('Judgments are published to whoever can open Government, said before a Dispute', () => {
         expect(JUDGMENTS_PUBLISHED_WORDS).toMatch(/published/);
-        expect(JUDGMENTS_PUBLISHED_WORDS).toMatch(/every member who can open Government/);
+        expect(JUDGMENTS_PUBLISHED_WORDS).toMatch(/all members with Government access/);
     });
 
     it('what a hearing waits on, and an owed act of a judgment, readable or not', () => {
-        expect(justiceOwedWords('answer', '2026-04')).toBe('Case 2026-04 waits on your answer');
-        expect(justiceOwedWords('turn', '2026-04')).toBe('Case 2026-04 waits on your statement');
+        expect(justiceOwedWords('answer', '2026-04')).toBe('Case 2026-04: answer due');
+        expect(justiceOwedWords('turn', '2026-04')).toBe('Case 2026-04: statement due');
         expect(justiceOwedWords('sign', '2026-04')).toBe('Case 2026-04: sign or dissent the draft judgment');
         expect(justiceOwedWords('judgment', '2026-04')).toBe('Case 2026-04: judgment due');
         expect(judgmentOrderedWords('seat_removal', '2026-03')).toBe('Unseat the holder, as judgment 2026-03 ordered');

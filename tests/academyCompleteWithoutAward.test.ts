@@ -189,7 +189,7 @@ describe('certify_enrollments_bulk: de-duplicated, in-org first, one result per 
         expect(res.results).toEqual([
             { enrollmentId: 'e1', outcome: 'not_awarded' },
             { enrollmentId: 'e2', outcome: 'not_awarded' },
-            { enrollmentId: 'e3', refused: 'ABSENT_NOT_READY', words: 'This learner was marked absent from this run.' },
+            { enrollmentId: 'e3', refused: 'ABSENT_NOT_READY', words: 'This learner was marked absent.' },
             { enrollmentId: 'e4', outcome: 'already' },
             { enrollmentId: 'e5', refused: 'RECORD_GONE', words: 'That is no longer available.' },
         ]);
@@ -273,7 +273,7 @@ describe('a learner who can award never awards their own certificate', () => {
     it('bulk with the award: their own row refused in words, the rest awarded', async () => {
         const res = await certifyEnrollmentsBulk(ORG, ['e1', 'e2'], true, U.student, true);
         expect(res.results).toEqual([
-            { enrollmentId: 'e1', refused: 'SELF_AWARD', words: 'Someone else awards your own certificate.' },
+            { enrollmentId: 'e1', refused: 'SELF_AWARD', words: "You can't award your own certificate." },
             { enrollmentId: 'e2', outcome: 'awarded' },
         ]);
         expect(enr('e1')).toMatchObject({ status: 'in_progress', awarded_at: null });

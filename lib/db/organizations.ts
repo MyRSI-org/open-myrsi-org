@@ -824,7 +824,7 @@ export function assertFeaturesPatch(patch: unknown, organizationId: string): Rec
 }
 
 /** A module save whose read of the stored switches failed (or found no org): nothing is written. */
-export const FEATURES_UNREAD_WORDS = 'The module switches could not be read, so nothing was saved. Try again.';
+export const FEATURES_UNREAD_WORDS = 'Modules not saved. Couldn\'t load the current settings. Try again.';
 /** A module save that lost every compare-and-set to other saves landing at once: nothing is written. */
 export const FEATURES_MOVED_WORDS = 'The module switches were being changed at the same time, so nothing was saved. Try again.';
 /** Reads and compare-and-sets one module save makes before it gives up (FEATURES_MOVED_WORDS). */

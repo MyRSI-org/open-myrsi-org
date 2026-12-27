@@ -6,6 +6,7 @@ import MemberPickEmpty from '../../../../shared/MemberPickEmpty';
 import { rosterUnread } from '../../../../shared/rosterUnread';
 import { ActionButton, MemberChip, Modal, TextInput } from '../../../../shared/ui';
 import { cx } from '../../../../shared/ui/surface/cx';
+import { useMounted } from './useStillHere';
 import { grouped, plural, refusalWords } from './structureModel';
 
 /**
@@ -22,10 +23,12 @@ export default function MoveMembersDialog({ unitId, unitName, members, onClose, 
     members: readonly User[];
     onClose: () => void;
     /** One chunk: answers what the server moved. */
-    onMove: (ids: number[]) => Promise<{ updated: number; skipped: number }>;
+    /** `there`: this dialog is still open to say a refusal itself. */
+    onMove: (ids: number[], there: () => boolean) => Promise<{ updated: number; skipped: number }>;
 }) {
     const { rosterState } = useMembers();
     const noRoster = rosterUnread(rosterState, members.length);
+    const mounted = useMounted();
     const [query, setQuery] = useState('');
     const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set());
     const [busy, setBusy] = useState(false);
@@ -54,14 +57,14 @@ export default function MoveMembersDialog({ unitId, unitName, members, onClose, 
         let skipped = 0;
         try {
             for (let i = 0; i < ids.length; i += CHUNK) {
-                const r = await onMove(ids.slice(i, i + CHUNK));
+                const r = await onMove(ids.slice(i, i + CHUNK), mounted);
                 updated += r.updated;
                 skipped += r.skipped;
             }
             setResult({ updated, skipped });
         } catch (err) {
             // Some chunks may have gone: say what is known, never a confident total.
-            setError(`${updated > 0 ? `${plural(updated, 'member was', 'members were')} moved before this failed. ` : ''}${refusalWords(err, 'The move did not finish. Try again.')}`);
+            setError(`${updated > 0 ? `${plural(updated, 'member was', 'members were')} moved before the error. ` : ''}${refusalWords(err, 'Move failed. Try again.')}`);
         } finally {
             setBusy(false);
         }
@@ -71,8 +74,8 @@ export default function MoveMembersDialog({ unitId, unitName, members, onClose, 
         return (
             <Modal open onClose={onClose} title={`Moved to ${unitName}`} size="confirm" footer={<ActionButton onClick={onClose}>Done</ActionButton>}>
                 <p className="text-[13px] leading-[1.55] text-ink-2" role="status">
-                    {`${plural(result.updated, 'member is', 'members are')} now posted to ${unitName}.`}
-                    {result.skipped > 0 ? ` ${plural(result.skipped, 'was', 'were')} not moved: already there or no longer on the roster.` : ''}
+                    {`${plural(result.updated, 'member is', 'members are')} posted to ${unitName}.`}
+                    {result.skipped > 0 ? ` ${plural(result.skipped, 'was', 'were')} not moved: already there or not on the roster.` : ''}
                 </p>
             </Modal>
         );
@@ -85,7 +88,7 @@ export default function MoveMembersDialog({ unitId, unitName, members, onClose, 
             dirty={picked.size > 0 && !busy}
             confirmDiscard={discardQuestion}
             title={`Move members to ${unitName}`}
-            consequence="Each leaves their current unit. The move goes on their record and they are told."
+            consequence="Replaces their current unit. Recorded and notified."
             size="standard"
             footer={(
                 <>
@@ -98,9 +101,9 @@ export default function MoveMembersDialog({ unitId, unitName, members, onClose, 
         >
             <div className="flex flex-col gap-3" data-testid="move-members">
                 {error && <p role="alert" className="rounded-lg border border-risk/30 bg-risk/7 px-3 py-2 text-[12.5px] text-risk">{error}</p>}
-                <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a member" aria-label="Find a member" autoComplete="off" />
+                <TextInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search members" aria-label="Search members" autoComplete="off" />
                 <ul className="flex max-h-[360px] flex-col overflow-y-auto rounded-lg border border-line" aria-label="Members">
-                    {noRoster ? <li className="px-3 py-3"><MemberPickEmpty testId="move-unread" /></li> : listed.length === 0 && <li className="px-3 py-4 text-[12.5px] text-mute">{q ? 'Nobody by that name.' : 'Everyone on the roster is already here.'}</li>}
+                    {noRoster ? <li className="px-3 py-3"><MemberPickEmpty testId="move-unread" /></li> : listed.length === 0 && <li className="px-3 py-4 text-[12.5px] text-mute">{q ? 'No results' : 'All members are already here'}</li>}
                     {listed.map((m) => {
                         const on = picked.has(m.id);
                         return (

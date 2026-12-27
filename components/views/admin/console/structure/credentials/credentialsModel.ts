@@ -22,7 +22,7 @@ export interface CredentialKindDef {
     /** The name column's header. */
     title: string;
     /** The page's one line while this kind is on screen. */
-    explainer: string;
+    explainer?: string;
     fallbackIcon: string;
     /** The count column's header: who holds it, as each kind is said. */
     heldHeader: string;
@@ -32,17 +32,17 @@ export const CREDENTIAL_KINDS: readonly CredentialKindDef[] = [
     {
         key: 'certifications', label: 'Certifications', permission: 'admin:config:certifications', awardPermission: 'admin:award:certification',
         importKind: 'certifications', one: 'certification', many: 'certifications', title: 'Certification',
-        explainer: 'Qualifications awarded through training and assessment. A position or a course can ask for one.', fallbackIcon: 'fa-solid fa-certificate', heldHeader: 'Holders',
+        fallbackIcon: 'fa-solid fa-certificate', heldHeader: 'Holders',
     },
     {
         key: 'commendations', label: 'Commendations', permission: 'admin:config:commendations', awardPermission: 'admin:award:commendation',
         importKind: 'commendations', one: 'commendation', many: 'commendations', title: 'Commendation',
-        explainer: 'Honours awarded to members. Each carries member reputation.', fallbackIcon: 'fa-solid fa-medal', heldHeader: 'Awarded',
+        explainer: 'Each award adds member reputation.', fallbackIcon: 'fa-solid fa-medal', heldHeader: 'Awarded',
     },
     {
         key: 'specialisations', label: 'Specialisations', permission: 'admin:config:specializations', awardPermission: null,
         importKind: 'specializations', one: 'specialisation', many: 'specialisations', title: 'Specialisation',
-        explainer: 'What a member focuses on. A position or a course can ask for one.', fallbackIcon: 'fa-solid fa-tag', heldHeader: 'Members',
+        fallbackIcon: 'fa-solid fa-tag', heldHeader: 'Members',
     },
 ];
 

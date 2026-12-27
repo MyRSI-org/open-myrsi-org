@@ -35,7 +35,7 @@ function SearchField({ label, q, setQ, prefix, searchRef }: { label: string; q: 
 }
 
 function Unavailable({ prefix }: { prefix: string }) {
-    return <p role="status" className="text-[12.5px] text-mute" data-testid={`${prefix}-list-unavailable`}>The member list is unavailable.</p>;
+    return <p role="status" className="text-[12.5px] text-mute" data-testid={`${prefix}-list-unavailable`}>Couldn't load the member list</p>;
 }
 
 function More({ more }: { more: number }) {
@@ -76,7 +76,7 @@ export function MemberTickList({ label, exclude, ticks, max, prefix, searchRef, 
                     </>
                 )}
             <More more={found.more} />
-            {full && <p role="status" className="text-[12px] text-mute" data-testid={`${prefix}-full`}>{`${max.toLocaleString('en-GB')} at most in one go.`}</p>}
+            {full && <p role="status" className="text-[12px] text-mute" data-testid={`${prefix}-full`}>{`${max.toLocaleString('en-GB')} max at a time.`}</p>}
         </div>
     );
 }

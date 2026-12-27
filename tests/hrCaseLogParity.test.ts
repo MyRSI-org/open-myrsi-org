@@ -34,7 +34,7 @@ describe('everyone the CLIENT lets through, the SERVER lets through', () => {
         }
     });
 
-    it('the dispatcher really gates the case-file read on that permission', () => {
+    it('the dispatcher really gates case-file read on that permission', () => {
         // Ties the constant to the live map. Without this the two could agree with each other and
         // both disagree with what api/services.ts actually enforces. hr:get_application_logs retired
         // with the v15 application file (the log rides people_case); the vetting record's read
@@ -52,7 +52,7 @@ describe('everyone the CLIENT lets through, the SERVER lets through', () => {
 });
 
 describe('the ladder does not widen further than intended', () => {
-    it('hr:view does NOT satisfy the case-log gate', () => {
+    it('hr:view does NOT satisfy case-log gate', () => {
         // hr:view is a seeded MEMBER default covering self-service career management.
         // If it climbed the ladder, every member in the org could read the staff audit
         // trail on their own case file — which is the thing the gate exists for.

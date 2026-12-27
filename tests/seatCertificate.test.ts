@@ -330,7 +330,7 @@ describe('claim_seat: warn in words, the seat left free; a confirm takes it and 
         expect(held(SEAT.open)).toEqual([MEMBER]);
         const lines = changeLines();
         expect(lines).toHaveLength(1);
-        expect(lines[0]).toMatchObject({ author_id: MEMBER, log_entry: 'Member decided to take Open seat without SAR.', operation_id: OP.sched, section: 'admin' });
+        expect(lines[0]).toMatchObject({ author_id: MEMBER, log_entry: 'Member claimed Open seat without SAR.', operation_id: OP.sched, section: 'admin' });
     });
 
     it('it is never a refusal in effect: only the true flag confirms, and it can never be forged for another member', async () => {
@@ -367,7 +367,7 @@ describe('claim_seat: warn in words, the seat left free; a confirm takes it and 
         expect(res.statusCode).toBe(409);
         expect(res.body).toMatchObject({ code: 'SEAT_NEEDS_CERT', message: SEAT_CERT_WORDS.stale('SAR') });
         expect((await as(MEMBER, 'operation:claim_seat', { ...CLAIM, acceptUncertified: true })).statusCode).toBe(200);
-        expect(changeLines()[0].log_entry).toBe('Member decided to take Open seat with SAR needing review.');
+        expect(changeLines()[0].log_entry).toBe('Member claimed Open seat with SAR needing review.');
         // A review clears it: reviewed since the interval's start, within it.
         h.fake.tables.user_certifications[0].reviewed_at = iso(-24);
         h.fake.tables.operation_slot_assignments = [];
@@ -420,7 +420,7 @@ describe('claim_seat: warn in words, the seat left free; a confirm takes it and 
             { id: 601, operation_id: OP.sched, parent_slot_id: 600, label: 'Seat 2', seat_role: 'Medic', capacity: 1, required_certification_id: SAR },
         );
         expect((await as(MEMBER, 'operation:claim_seat', { operationId: OP.sched, slotId: 601, acceptUncertified: true })).statusCode).toBe(200);
-        expect(changeLines()[0].log_entry).toBe('Member decided to take Seat 2 · Medic on Nightjar without SAR.');
+        expect(changeLines()[0].log_entry).toBe('Member claimed Seat 2 · Medic on Nightjar without SAR.');
     });
 });
 
@@ -432,7 +432,7 @@ describe('an officer who seats a member short of it decided it', () => {
         expect(res.statusCode, JSON.stringify(res.body)).toBe(200);
         expect(held(SEAT.open)).toEqual([MEMBER]);
         expect(changeLines()).toHaveLength(1);
-        expect(changeLines()[0]).toMatchObject({ author_id: CMDR, log_entry: 'Cmdr decided to seat Member in Open seat without SAR.' });
+        expect(changeLines()[0]).toMatchObject({ author_id: CMDR, log_entry: 'Cmdr assigned Member to Open seat without SAR.' });
     });
 
     it('assign_slot: a holder, the Academy off, or an ally\'s member: no line', async () => {
@@ -458,7 +458,7 @@ describe('an officer who seats a member short of it decided it', () => {
         const res = await as(CMDR, 'operation:answer_seat_request', { operationId: OP.sched, askId: (ask.body as { data: { askId: number } }).data.askId, approve: true });
         expect(res.statusCode, JSON.stringify(res.body)).toBe(200);
         expect(changeLines()).toHaveLength(1);
-        expect(changeLines()[0]).toMatchObject({ author_id: CMDR, log_entry: 'Cmdr decided to seat Member in Ask seat without SAR.' });
+        expect(changeLines()[0]).toMatchObject({ author_id: CMDR, log_entry: 'Cmdr assigned Member to Ask seat without SAR.' });
     });
 });
 

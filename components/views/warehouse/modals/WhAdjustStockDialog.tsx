@@ -24,10 +24,10 @@ interface ReasonOption {
 }
 
 const REASON_OPTIONS: ReasonOption[] = [
-    { key: 'restock',     label: 'Restock',           description: 'New stock arrived (mining haul, refinery output, purchase).', serverReason: 'restock',     deltaSign: 'positive', destructive: false, notesRequired: false },
-    { key: 'adjust',      label: 'Correction',        description: 'Fix a count error. Can go up or down.',                       serverReason: 'adjust',      deltaSign: 'either',   destructive: false, notesRequired: false },
-    { key: 'loss',        label: 'Loss',              description: 'Stock missing without explanation.',                          serverReason: 'loss',        deltaSign: 'negative', destructive: true,  notesRequired: true  },
-    { key: 'destruction', label: 'Destruction',       description: 'Stock destroyed (combat, accident, expiry).',                 serverReason: 'destruction', deltaSign: 'negative', destructive: true,  notesRequired: true  },
+    { key: 'restock',     label: 'Restock',           description: 'Mining haul, refinery output or purchase.', serverReason: 'restock',     deltaSign: 'positive', destructive: false, notesRequired: false },
+    { key: 'adjust',      label: 'Correction',        description: 'Corrects a miscount, up or down.',                       serverReason: 'adjust',      deltaSign: 'either',   destructive: false, notesRequired: false },
+    { key: 'loss',        label: 'Loss',              description: 'Missing stock.',                          serverReason: 'loss',        deltaSign: 'negative', destructive: true,  notesRequired: true  },
+    { key: 'destruction', label: 'Destruction',       description: 'Combat, accident or expiry.',                 serverReason: 'destruction', deltaSign: 'negative', destructive: true,  notesRequired: true  },
 ];
 
 interface Props {
@@ -94,7 +94,7 @@ export default function WhAdjustStockDialog({ isOpen, stock, onClose, onSubmitte
     let validationError: string | null = null;
     if (computedDelta == null) validationError = 'Enter a number.';
     else if (computedDelta === 0) validationError = 'Delta must be non-zero.';
-    else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock delta must be positive.';
+    else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock must be positive.';
     else if (reason.deltaSign === 'negative' && computedDelta > 0) validationError = `${reason.label} delta must be negative.`;
     else if (projectedTotal != null && projectedTotal < 0) validationError = `Would take stock below zero (current ${currentQty}).`;
     else if (reason.notesRequired && !notes.trim()) validationError = `Notes are required for ${reason.label.toLowerCase()}.`;
@@ -104,7 +104,7 @@ export default function WhAdjustStockDialog({ isOpen, stock, onClose, onSubmitte
         if (reason.destructive) {
             const confirmed = await confirm({
                 title: `Confirm ${reason.label}`,
-                message: `Record ${Math.abs(computedDelta)} ${unit} of ${itemName}${quality} as ${reason.label.toLowerCase()}? This is logged to the movement ledger.`,
+                message: `Record ${Math.abs(computedDelta)} ${unit} of ${itemName}${quality} as ${reason.label.toLowerCase()}? Recorded in the movement ledger.`,
                 confirmText: reason.label,
                 variant: 'danger',
             });
@@ -126,7 +126,7 @@ export default function WhAdjustStockDialog({ isOpen, stock, onClose, onSubmitte
             onSubmitted();
             onClose();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not adjust the stock. Try again.'));
+            setRefusal(refusalWords(err, 'Stock not adjusted. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -168,10 +168,10 @@ export default function WhAdjustStockDialog({ isOpen, stock, onClose, onSubmitte
                     <span className="font-mono text-2xl font-semibold text-ink">{currentQty} <span className="text-[12px] font-normal text-mute">{unit}</span></span>
                 </div>
 
-                <Segmented label="How to adjust" options={MODES} value={mode} onChange={(v) => setMode(v as 'delta' | 'set')} className="w-full" />
+                <Segmented label="Adjustment" options={MODES} value={mode} onChange={(v) => setMode(v as 'delta' | 'set')} className="w-full" />
 
                 {mode === 'delta' ? (
-                    <Field label="Change by" hint="A minus takes stock away.">
+                    <Field label="Change by" hint="Use a minus sign to decrease.">
                         <TextInput type="number" value={deltaInput} onChange={(e) => setDeltaInput(e.target.value)} placeholder="1000 or -200" className="font-mono" />
                     </Field>
                 ) : (
@@ -214,7 +214,7 @@ export default function WhAdjustStockDialog({ isOpen, stock, onClose, onSubmitte
                         rows={2}
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder={reason.notesRequired ? 'What happened' : 'Context for the movement ledger'}
+                        placeholder={reason.notesRequired ? 'Notes' : 'Details'}
                         className="resize-none"
                     />
                 </Field>

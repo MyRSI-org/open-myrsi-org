@@ -17,7 +17,7 @@ import { grouped } from '../shell/consoleNav';
 import type { ConsolePageRenderProps } from '../registry/types';
 
 /**
- * Connections › Links members use (was External Tools, then Broadcast › Resource links): the outside tools members use, by
+ * Connections › External links (was External Tools, then Broadcast › Resource links): the outside tools members use, by
  * category, each going to everyone or to the holders of one permission, said beside it in the server's words and picked in
  * its own dialog. The list wears the kit FilterBar (search, then Category and Audience as round menus, each choice counted
  * with the other filters applied) and pages on the kit Pager (25 a page by default). It is ONE table with a group row
@@ -28,7 +28,7 @@ import type { ConsolePageRenderProps } from '../registry/types';
  * nobody adds a link twice.
  */
 const GENERAL = 'General';
-const UNREAD_WORDS = "The links could not be read: this org's Client role couldn't be identified, or the read failed. They have not been changed.";
+const UNREAD_WORDS = "Couldn't load links";
 
 /** A row of the page: a category's head (`continued` when the page starts inside it) or a link. */
 type Item = { kind: 'category'; name: string; continued: boolean } | { kind: 'link'; tool: ExternalTool };
@@ -47,7 +47,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
     const { openExternalToolModal } = useModalActions();
     const { setActiveView } = useNavActions();
     const ctx = useViewGateContext();
-    // A config page links to the module it configures — External Tools, the members' launcher — only for a viewer
+    // A config page links to the module it configures — External links, the members' launcher — only for a viewer
     // who can open it (the module on, the view's own gate).
     const openTools = canOpenView('external-tools', ctx) ? () => setActiveView('external-tools') : undefined;
     const [search, setSearch] = useState('');
@@ -94,13 +94,13 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
     const paged = usePagedRows(shown, pageSize, `${term}|${category ?? ''}|${audience ?? ''}`);
 
     const remove = async (tool: ExternalTool) => {
-        if (!(await confirm({ title: 'Delete this link?', message: `“${tool.title}” comes off everyone’s tools.`, confirmText: 'Delete', variant: 'danger' }))) return;
+        if (!(await confirm({ title: 'Delete link?', message: `“${tool.title}” is removed for everyone.`, confirmText: 'Delete', variant: 'danger' }))) return;
         setRefusal(null);
         try {
             await deleteExternalTool(tool.id);
         } catch (e) {
             // The row stays (it only leaves on the refresh after a delete): said, never a silent no-op.
-            setRefusal(`“${tool.title}” was not deleted. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`“${tool.title}” not deleted. ${refusalText(e, 'Try again.')}`);
         }
     };
 
@@ -123,7 +123,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
             if (a === b) await reorderExternalTool(tool.id, direction === 'up' ? a - 1 : a + 1);
             else await Promise.all([reorderExternalTool(tool.id, b), reorderExternalTool(other.id, a)]);
         } catch (e) {
-            setRefusal(refusalText(e, 'That link was not moved. Try again.'));
+            setRefusal(refusalText(e, 'Link not moved. Try again.'));
         } finally {
             setMoving(null);
         }
@@ -237,8 +237,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="The outside tools your members use, by category, each going to everyone or to the holders of one permission."
-            module={{ label: 'External Tools', onOpen: openTools }}
+            module={{ label: 'External links', onOpen: openTools }}
             actions={externalToolsUnread ? undefined : (
                 <ActionButton variant="primary" size="sm" onClick={() => openExternalToolModal()} className="max-md:min-h-11" icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />}>
                     New link
@@ -248,7 +247,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
             <div className="flex flex-col gap-5">
                 {externalToolsUnread && (
                     <div className="flex flex-col items-start gap-1" data-testid="links-unread">
-                        <CarrierUnavailable sentence={externalTools.length > 0 ? `${UNREAD_WORDS} This list may be out of date.` : UNREAD_WORDS} />
+                        <CarrierUnavailable sentence={externalTools.length > 0 ? `${UNREAD_WORDS} List may be out of date.` : UNREAD_WORDS} />
                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void refreshExternalTools(); }}>Try again</ActionButton>
                     </div>
                 )}
@@ -268,7 +267,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
                 </h2>
                 {shown.length === 0 ? (!externalToolsUnread || narrowed) && (
                     <div className="rounded-[12px] border border-line bg-panel px-6 py-10 text-center">
-                        <p className="text-[13px] text-dim">{narrowed ? 'No link matches these filters.' : 'No links yet.'}</p>
+                        <p className="text-[13px] text-dim">{narrowed ? 'No results' : 'No links'}</p>
                         {narrowed && <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={clearAll}>Clear filters</ActionButton>}
                     </div>
                 ) : (
@@ -276,7 +275,7 @@ export default function LinksPage({ page }: ConsolePageRenderProps) {
                         {/* A new page rises in (keyed on the page; folded under reduced motion), so a move is seen. */}
                         <div key={paged.page} className="animate-rise" data-links-page={paged.page}>
                             <RowTable<Item>
-                                caption="Links members use"
+                                caption="External links"
                                 columns={externalToolsUnread ? columns.filter((c) => c.key !== 'order' && c.key !== 'actions') : columns}
                                 rows={items}
                                 rowKey={(i) => (i.kind === 'category' ? `c-${i.name}` : `l-${i.tool.id}`)}

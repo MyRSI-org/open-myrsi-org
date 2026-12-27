@@ -139,7 +139,7 @@ describe("the console's page", () => {
         await flush();
         expect(document.querySelectorAll('[data-capability]')).toHaveLength(5);
         expect(within(rowEl('voice')).getByText(PART_REMEDIES.voice.trouble)).toBeTruthy();
-        expect(rowEl('voice').querySelector('[data-remedy]')!.textContent).toContain('What to do:');
+        expect(rowEl('voice').querySelector('[data-remedy]')!.textContent).toContain('Workaround:');
         expect(within(rowEl('eam')).getByText(LINE_REMEDIES.eam_discord_gone!)).toBeTruthy();
         expect(rowEl('rest').querySelector('[data-state]')!.textContent).toBe('NORMAL');
         expect(rowEl('rest').querySelector('[data-remedy]')).toBeNull();
@@ -160,7 +160,7 @@ describe("the console's page", () => {
         // Above the board in the page's order.
         expect(open.compareDocumentPosition(rowEl('voice')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(rowEl('rest').querySelector('[data-incident-link]')).toBeNull();
-        const link = within(rowEl('voice')).getByRole('button', { name: 'See the incident' });
+        const link = within(rowEl('voice')).getByRole('button', { name: 'View incident' });
         fireEvent.click(link);
         expect(document.activeElement).toBe(open.querySelector('[data-incident-id="n-incident"]'));
         expect(rowEl('presence').querySelector('[data-incident-link]')).not.toBeNull();

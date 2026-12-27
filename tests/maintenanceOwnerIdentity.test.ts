@@ -217,11 +217,12 @@ describe('no new path: every writer of the column and every signing site', () =>
         expect(tally('issueRsiVerification', callsOf('issueRsiVerification'))).toEqual({ 'api/actions/auth.ts': 1 });
     });
 
-    it('`discord_id` is written in three object literals: createUser\'s row, and two ban tables that are not users', { timeout: timeBudget(30_000) }, () => {
+    it('`discord_id` is written in four object literals: createUser\'s row, two ban tables and the block of a self-hosted org, none of them users', { timeout: timeBudget(30_000) }, () => {
         const literal = (n: ts.Node) =>
             (ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) && n.name.text === 'discord_id'
             && ts.isObjectLiteralExpression(n.parent);
-        expect(tally('discord_id', literal)).toEqual({ 'lib/db/users.ts': 1, 'lib/db/bans.ts': 1, 'lib/db/system.ts': 1 });
+        // lib/orgImport/run.ts: who was ticked for the import, handed to the database's own function, which compares it with the row of the file.
+        expect(tally('discord_id', literal)).toEqual({ 'lib/db/users.ts': 1, 'lib/db/bans.ts': 1, 'lib/db/system.ts': 1, 'lib/orgImport/run.ts': 1 });
     });
 
     it('nothing assigns the column by property', { timeout: timeBudget(30_000) }, () => {

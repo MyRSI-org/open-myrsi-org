@@ -72,7 +72,7 @@ const crossOrg = (organizationId: string, fields: Record<string, unknown>): Secu
 });
 
 function askClosed(organizationId: string, askId: string): RenderableDenial {
-    return new RenderableDenial('The org is no longer asking for this.', {
+    return new RenderableDenial('This supply request is closed.', {
         auditEvent: 'logistics.supply.ask_closed', clientCode: 'SUPPLY_ASK_CLOSED', httpStatus: 409, outcome: 'refused',
         fields: { organizationId, askId },
     });
@@ -99,7 +99,7 @@ async function oweSupplyOffer(organizationId: string, store: LogisticsSupplyStor
         sourceId: offerId,
         type: SUPPLY_NOTICE_TYPE,
         title: 'A member offered supplies',
-        body: 'Open the rebuild list to take it in or decline it.',
+        body: 'Receive or decline it in the rebuild list.',
         link: 'logistics-short',
         excludeUserIds: [memberId],
         push: { tag: `logistics-supply-${offerId}`, data: { view: 'logistics-short' } },
@@ -181,8 +181,8 @@ function tellSupplyAsked(organizationId: string, store: LogisticsSupplyStore, ac
             source: SUPPLY_ASKED_TYPE,
             sourceId: subject,
             type: SUPPLY_ASKED_TYPE,
-            title: 'The org is asking members to bring supplies',
-            body: 'Open Logistics to see what you could bring.',
+            title: 'New supply request',
+            body: 'View open supply requests in Logistics.',
             link: 'logistics',
             excludeUserIds: [actorId, ...told],
             push: false,
@@ -195,7 +195,7 @@ function tellSupplyAsked(organizationId: string, store: LogisticsSupplyStore, ac
 /** The ask, in this org and of this store, or the denial: a by-id read never reaches another org's row, a twin never another store's. */
 async function askForStore(organizationId: string, store: LogisticsSupplyStore, rawAskId: unknown): Promise<AskFacts> {
     let askId: string;
-    try { askId = requireUuid(rawAskId, 'askId'); } catch { throw new BadRequest('That ask could not be read.'); }
+    try { askId = requireUuid(rawAskId, 'askId'); } catch { throw new BadRequest("Couldn't load that request."); }
     const { data, error } = await supabase.from('logistics_supply_asks').select(ASK_FACTS)
         .eq('id', askId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error, message: 'Failed to load the ask' });
@@ -209,7 +209,7 @@ async function askForStore(organizationId: string, store: LogisticsSupplyStore, 
 
 async function offerForStore(organizationId: string, store: LogisticsSupplyStore, rawOfferId: unknown): Promise<{ offer: OfferFacts; ask: AskFacts }> {
     let offerId: string;
-    try { offerId = requireUuid(rawOfferId, 'offerId'); } catch { throw new BadRequest('That offer could not be read.'); }
+    try { offerId = requireUuid(rawOfferId, 'offerId'); } catch { throw new BadRequest("Couldn't load that offer."); }
     const { data, error } = await supabase.from('logistics_supply_offers').select(OFFER_FACTS)
         .eq('id', offerId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error, message: 'Failed to load the offer' });
@@ -237,14 +237,14 @@ async function lineOf(organizationId: string, store: LogisticsSupplyStore, input
     if (store === 'kit') {
         const catalogId = idOf(input.catalogId);
         const placeId = idOf(input.placeId);
-        if (catalogId === null) throw new BadRequest('Pick the item from the catalogue.');
-        if (placeId === null) throw new BadRequest('Pick the place it goes to.');
+        if (catalogId === null) throw new BadRequest('Select an item from the catalogue.');
+        if (placeId === null) throw new BadRequest('Select a destination.');
         await assertQmCatalogInOrg(organizationId, catalogId);
         await assertPlaceLive(organizationId, placeId);
         return { qm_catalog_id: catalogId, location_id: placeId, warehouse_stock_id: null, stockId: null };
     }
     const stockId = idOf(input.stockId);
-    if (stockId === null) throw new BadRequest('Pick the stock line.');
+    if (stockId === null) throw new BadRequest('Select a stock line.');
     const { data, error } = await supabase.from('warehouse_stock').select('id, location_id, catalog_id')
         .eq('id', stockId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error, message: 'Failed to load the stock line' });
@@ -255,7 +255,7 @@ async function lineOf(organizationId: string, store: LogisticsSupplyStore, input
     const { data: line, error: lineErr } = await supabase.from('warehouse_catalog').select('archived_at')
         .eq('id', stock.catalog_id).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error: lineErr, message: 'Failed to load the commodity' });
-    if ((line as { archived_at?: string | null } | null)?.archived_at) throw new BadRequest('That commodity is archived. Restore it to ask for it.');
+    if ((line as { archived_at?: string | null } | null)?.archived_at) throw new BadRequest('That commodity is archived. Restore it first.');
     return { qm_catalog_id: null, location_id: null, warehouse_stock_id: stockId, stockId };
 }
 
@@ -276,7 +276,7 @@ export async function askSupply(organizationId: string, store: LogisticsSupplySt
         created_by: actorId,
     }).select('id').single();
     if (error?.code === '23505') {
-        throw new RenderableDenial('The org is already asking for this.', {
+        throw new RenderableDenial('There is already an open request for this.', {
             auditEvent: 'logistics.supply.already_asked', clientCode: 'SUPPLY_ALREADY_ASKED', httpStatus: 409, outcome: 'refused',
             fields: { organizationId },
         });
@@ -365,10 +365,10 @@ export async function closeSupplyAsk(organizationId: string, store: LogisticsSup
     if (!organizationId) throw new Error('closeSupplyAsk: organizationId is required');
     const ask = await askForStore(organizationId, store, rawAskId);
     const closed = await closeAsks(organizationId, { id: ask.id }, {
-        closedBy: actorId, words: 'The org stopped asking for this.', resolvedBy: { by: 'user', userId: actorId },
+        closedBy: actorId, words: 'The supply request was closed.', resolvedBy: { by: 'user', userId: actorId },
     });
     if (closed.asks.length === 0) return { applied: false, offersClosed: 0 };
-    await tellOfferers(organizationId, closed.members.filter((id) => id !== actorId), 'A supply offer was closed', 'The org stopped asking for something you offered. Open it to read why.');
+    await tellOfferers(organizationId, closed.members.filter((id) => id !== actorId), 'A supply offer was closed', 'A supply request you made an offer on was closed.');
     signalStore(organizationId, store, ask.warehouse_stock_id);
     return { applied: true, offersClosed: closed.offers.length };
 }
@@ -391,14 +391,14 @@ export async function closeSupplyOffersOfMember(organizationId: string, memberId
     return { offers: swept.offers };
 }
 
-const LINE_GONE_WORDS = 'What the org asked for left the stores.';
+const LINE_GONE_WORDS = 'The requested stock was removed.';
 type LineGoneReason = 'line_deleted' | 'line_archived';
 
 async function closeLine(organizationId: string, narrow: Readonly<Record<string, string | number>>, reason: LineGoneReason = 'line_deleted'): Promise<void> {
     const closed = await closeAsks(organizationId, narrow, {
         closedBy: null, words: LINE_GONE_WORDS, resolvedBy: { by: 'system', reason }, strict: true,
     });
-    await tellOfferers(organizationId, closed.members, 'A supply offer was closed', 'Something you offered left the stores. Open it to read why.');
+    await tellOfferers(organizationId, closed.members, 'A supply offer was closed', 'An item you offered was removed from stock.');
 }
 
 /** A catalogue row's delete, BEFORE the row goes: the key's CASCADE would take the ask and leave a row naming a live offer. Strict: a failure stops the delete. */
@@ -450,7 +450,7 @@ export async function offerSupply(organizationId: string, store: LogisticsSupply
         status: 'offered',
     }).select('id').single();
     if (error?.code === '23505') {
-        throw new RenderableDenial('You have already offered this. Withdraw it to change it.', {
+        throw new RenderableDenial('You already have an offer on this. Withdraw it first.', {
             auditEvent: 'logistics.supply.already_offered', clientCode: 'SUPPLY_ALREADY_OFFERED', httpStatus: 409, outcome: 'refused',
             fields: { organizationId, askId: ask.id },
         });
@@ -489,7 +489,7 @@ async function assertAskTakesStock(organizationId: string, ask: AskFacts): Promi
         .eq('id', placeId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error, message: 'Failed to load the place' });
     if ((data as { archived_at?: string | null } | null)?.archived_at) {
-        throw new RenderableDenial('That place has been archived, so the org cannot take this in for now.', {
+        throw new RenderableDenial('The destination is archived.', {
             auditEvent: 'logistics.supply.place_archived', clientCode: 'SUPPLY_PLACE_ARCHIVED', httpStatus: 409, outcome: 'refused',
             fields: { organizationId, askId: ask.id },
         });
@@ -511,7 +511,7 @@ async function assertCommodityLive(organizationId: string, ask: AskFacts): Promi
         .eq('id', catalogId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error: lineErr, message: 'Failed to load the commodity' });
     if ((line as { archived_at?: string | null } | null)?.archived_at) {
-        throw new RenderableDenial('That commodity has been archived, so the org cannot take this in.', {
+        throw new RenderableDenial('That commodity is archived.', {
             auditEvent: 'logistics.supply.line_archived', clientCode: 'SUPPLY_LINE_ARCHIVED', httpStatus: 409, outcome: 'refused',
             fields: { organizationId, askId: ask.id },
         });
@@ -586,14 +586,14 @@ export async function receiveSupplyOffer(organizationId: string, store: Logistic
         if (backErr || ((back ?? []) as unknown[]).length === 0) log.error('a failed receive did not go back', { organizationId, offerId: offer.id, code: backErr?.code });
         // 075: a line that is full stays full until units are taken off it, so the manager reads that and not a passing failure.
         if (err instanceof RenderableDenial && err.clientCode === 'STOCK_LINE_FULL') throw err;
-        throw new RenderableDenial('The stock could not be added, so this offer is still waiting. Nothing changed.', {
+        throw new RenderableDenial('Stock not added. The offer is still open.', {
             auditEvent: 'logistics.supply.not_added', clientCode: 'SUPPLY_NOT_ADDED', httpStatus: 409, outcome: 'refused',
             fields: { organizationId, offerId: offer.id },
         });
     }
     await resolveQuietly(organizationId, offer.id, { by: 'user', userId: actorId });
     if (claimed.member_id !== null && claimed.member_id !== actorId) {
-        await tellOfferers(organizationId, [claimed.member_id], 'Supplies received', 'What you offered was taken in.');
+        await tellOfferers(organizationId, [claimed.member_id], 'Supplies received', 'Your supply offer was received.');
     }
     signalStore(organizationId, store, ask.warehouse_stock_id);
     return { applied: true };
@@ -603,7 +603,7 @@ export async function receiveSupplyOffer(organizationId: string, store: Logistic
 export async function declineSupplyOffer(organizationId: string, store: LogisticsSupplyStore, actorId: number, rawOfferId: unknown, rawReason: unknown): Promise<{ applied: boolean }> {
     if (!organizationId) throw new Error('declineSupplyOffer: organizationId is required');
     const problem = reasonProblem(rawReason, DECLINE_REASON_MAX);
-    if (problem) throw new BadRequest(problem === 'Say why.' ? 'Say why the offer is declined.' : problem);
+    if (problem) throw new BadRequest(problem === 'Say why.' ? 'Enter a reason for declining.' : problem);
     const { offer, ask } = await offerForStore(organizationId, store, rawOfferId);
     const { data, error } = await supabase.from('logistics_supply_offers')
         .update({ status: 'declined', decline_reason: String(rawReason).trim(), updated_at: new Date().toISOString() })
@@ -614,7 +614,7 @@ export async function declineSupplyOffer(organizationId: string, store: Logistic
     if (!moved) return { applied: false };
     await resolveQuietly(organizationId, offer.id, { by: 'user', userId: actorId });
     if (moved.member_id !== null && moved.member_id !== actorId) {
-        await tellOfferers(organizationId, [moved.member_id], 'Supply offer declined', 'An offer of yours was declined. Open it to read why.');
+        await tellOfferers(organizationId, [moved.member_id], 'Supply offer declined', 'Your supply offer was declined. View it for the reason.');
     }
     signalStore(organizationId, store, ask.warehouse_stock_id);
     return { applied: true };

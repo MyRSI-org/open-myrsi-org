@@ -81,7 +81,7 @@ const SURFACES: ReadonlyArray<readonly [string, (viewer: Viewer, id: string) => 
         if (viewer.id !== REPORTER.id) expect(frame).toEqual({ state: 'withheld', words: FRAME_WORDS.reach });
         return false;
     }],
-    ["the lanes' hasFrame (Send the picture too)", async (viewer, id) => {
+    ["the lanes' hasFrame (Include screenshot)", async (viewer, id) => {
         const rows = (await readTriageLanes(ORG, { lane: 'app', after: null }, viewer)).supportTriage.app?.rows ?? [];
         const r = rows.find((x) => x.id === id);
         expect(r).toBeDefined();

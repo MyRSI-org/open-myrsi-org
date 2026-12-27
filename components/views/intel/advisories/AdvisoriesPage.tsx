@@ -54,7 +54,7 @@ export default function AdvisoriesPage({ facets }: { facets?: readonly BarFacet[
     useIntelRefresh(refresh, 'intel');
 
     const filtered = state !== 'open' || q !== '';
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "That search couldn't be used. Clear it to see every advisory." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? 'Invalid search. Clear it to see all advisories.' : null;
     // The review clocks and Keep's due rule run on the kit's shared minute clock, so an open page turns past due on time.
     const now = useNow(CLOCK_MS);
 
@@ -63,16 +63,16 @@ export default function AdvisoriesPage({ facets }: { facets?: readonly BarFacet[
             <h2 id={`${baseId}-head`} ref={headRef} tabIndex={-1} className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-accent" data-testid="intel-advisories-head">{advisoryHeading(count, state, q !== '')}</h2>
             <FilterBar
                 label="Filter advisories"
-                search={{ value: typed, onChange: setTyped, placeholder: 'Handle or words', label: 'Search advisories', maxLength: SEARCH_MAX }}
+                search={{ value: typed, onChange: setTyped, placeholder: 'Handle or keyword', label: 'Search advisories', maxLength: SEARCH_MAX }}
                 facets={facets}
                 quick={{
-                    label: 'Show advisories',
+                    label: 'Status',
                     options: STATES.map((s) => ({ key: s.key, label: s.label, count: null })),
                     value: state,
                     defaultValue: 'open',
                     onChange: (k) => setState(k as State),
                 }}
-                count={{ shown: null, noun: 'advisories', nounOne: 'advisory', order: 'newest first', narrowedOnly: true }}
+                count={{ shown: null, noun: 'advisories', nounOne: 'advisory', order: 'Newest first', narrowedOnly: true }}
                 onClearAll={() => { setTyped(''); setState('open'); }}
             />
 
@@ -82,12 +82,12 @@ export default function AdvisoriesPage({ facets }: { facets?: readonly BarFacet[
                 </div>
             )}
             {pages.status === 'loading' && pages.rows.length === 0 && (
-                <BlockSkeleton rows={6} label="Loading the advisories" className="rounded-xl border border-line bg-panel p-5" />
+                <BlockSkeleton rows={6} label="Loading advisories" className="rounded-xl border border-line bg-panel p-5" />
             )}
             {pages.status === 'ready' && pages.rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="intel-advisories-empty">
                     <i className="fa-solid fa-triangle-exclamation text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No advisories match.' : 'No advisory you can read is open.'}
+                    {filtered ? 'No results' : 'No open advisories available to you'}
                 </p>
             )}
             {(pages.rows.length > 0 || pages.page > 1) && (
@@ -152,14 +152,14 @@ export function AdvisoryItem({ a, ladder, can, now, onAmend, onChanged, showSubj
             setMode('none');
             onChanged();
         } catch (err) {
-            addToast(wordsOf(err, "That didn't go through. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not saved. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(false);
         }
     };
 
     const meta = [
-        a.foreign ? (a.sourceLabel ? `From ${a.sourceLabel}` : 'From a partner') : a.issuedBy?.name ? `Signed by ${a.issuedBy.name}` : null,
+        a.foreign ? (a.sourceLabel ? `From ${a.sourceLabel}` : 'Partner') : a.issuedBy?.name ? `Issued by ${a.issuedBy.name}` : null,
         formatUserDate(a.createdAt),
         !a.open && a.closedAt ? `Rescinded ${formatUserDate(a.closedAt)}${a.closedReason ? `: ${a.closedReason}` : ''}` : null,
     ].filter((x): x is string => typeof x === 'string' && x !== '');
@@ -176,7 +176,7 @@ export function AdvisoryItem({ a, ladder, can, now, onAmend, onChanged, showSubj
                             ? <SubjectChip subject={{ id: a.subject.id, handle: a.subject.handle, kind: a.subject.kind }} density="inline" />
                             : <span className="font-mono text-[13.5px] font-semibold text-ink">{a.handle}</span>)}
                         {!a.open && <StatusChip word="Rescinded" size="sm" />}
-                        {a.open && due && !a.foreign && <StatusChip word="Past due" size="sm" />}
+                        {a.open && due && !a.foreign && <StatusChip word="Overdue" size="sm" />}
                     </div>
                     {a.instruction && <p className="text-[15px] font-semibold leading-[1.5] text-ink">{a.instruction}</p>}
                     <p className="text-[13px] leading-[1.55] text-mute">{a.reason}</p>
@@ -184,7 +184,7 @@ export function AdvisoryItem({ a, ladder, can, now, onAmend, onChanged, showSubj
                 </div>
                 {clock && <ReviewClockBlock clock={clock} />}
                 <div className="flex flex-wrap gap-2 sm:basis-full sm:justify-end" data-testid="intel-advisory-acts">
-                    {acts.keep && <ActionButton size="sm" variant="ok" disabled={busy} aria-expanded={mode === 'keep'} onClick={() => setMode(mode === 'keep' ? 'none' : 'keep')}>Keep</ActionButton>}
+                    {acts.keep && <ActionButton size="sm" variant="ok" disabled={busy} aria-expanded={mode === 'keep'} onClick={() => setMode(mode === 'keep' ? 'none' : 'keep')}>Renew</ActionButton>}
                     {acts.amend && <ActionButton size="sm" variant="ghost" disabled={busy} onClick={onAmend}>Amend</ActionButton>}
                     {acts.rescind && <ActionButton size="sm" variant="ghost" disabled={busy} aria-expanded={mode === 'rescind'} onClick={() => setMode(mode === 'rescind' ? 'none' : 'rescind')}>Rescind</ActionButton>}
                     <ActionButton size="sm" variant="link" aria-expanded={mode === 'notes'} onClick={() => setMode(mode === 'notes' ? 'none' : 'notes')}>Notes</ActionButton>
@@ -194,29 +194,29 @@ export function AdvisoryItem({ a, ladder, can, now, onAmend, onChanged, showSubj
             {mode === 'notes' && <AdvisoryNotes id={a.id} mayWrite={manage} />}
             {mode === 'delete' && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-risk/40 bg-risk/5 px-3 py-2" data-testid="intel-advisory-delete">
-                    <span className="flex-1 text-[12.5px] text-ink">Delete it with its notes? Rescinding keeps it as history instead.</span>
-                    <ActionButton size="sm" variant="danger" loading={busy} onClick={() => { void run('intel:delete_advisory', {}, 'Advisory deleted'); }}>Delete for good</ActionButton>
+                    <span className="flex-1 text-[12.5px] text-ink">Permanently delete with its notes? Rescinding keeps it as history.</span>
+                    <ActionButton size="sm" variant="danger" loading={busy} onClick={() => { void run('intel:delete_advisory', {}, 'Advisory deleted'); }}>Delete</ActionButton>
                     <ActionButton size="sm" variant="ghost" onClick={() => setMode('none')}>Cancel</ActionButton>
                 </div>
             )}
             {mode === 'rescind' && (
                 <form className="mt-3 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) void run('intel:rescind_advisory', { reason: reason.trim() }, 'Advisory rescinded'); }} data-testid="intel-advisory-rescind">
-                    <Field label="Why it is rescinded" hint="It stays on the subject's file as history.">
+                    <Field label="Reason" hint="Kept on the subject's file as history.">
                         <TextInput value={reason} onChange={(e) => setReason(e.target.value)} maxLength={INTEL_REASON_MAX} />
                     </Field>
                     <div className="flex gap-2">
-                        <ActionButton type="submit" size="sm" variant="danger" loading={busy} disabled={reason.trim() === ''}>Rescind it</ActionButton>
+                        <ActionButton type="submit" size="sm" variant="danger" loading={busy} disabled={reason.trim() === ''}>Rescind</ActionButton>
                         <ActionButton size="sm" variant="ghost" onClick={() => setMode('none')}>Cancel</ActionButton>
                     </div>
                 </form>
             )}
             {mode === 'keep' && (
-                <form className="mt-3 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void run('intel:keep_advisory', { reviewDueAt: reviewInstant(day) }, 'Advisory kept'); }} data-testid="intel-advisory-keep">
-                    <Field label="Next review by">
+                <form className="mt-3 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void run('intel:keep_advisory', { reviewDueAt: reviewInstant(day) }, 'Advisory renewed'); }} data-testid="intel-advisory-keep">
+                    <Field label="Next review">
                         <TextInput type="date" value={day} min={dayValue(now, 1)} max={dayValue(now, ADVISORY_REVIEW_MAX_DAYS)} onChange={(e) => setDay(e.target.value)} />
                     </Field>
                     <div className="flex gap-2">
-                        <ActionButton type="submit" size="sm" variant="ok" loading={busy}>Keep it</ActionButton>
+                        <ActionButton type="submit" size="sm" variant="ok" loading={busy}>Renew</ActionButton>
                         <ActionButton size="sm" variant="ghost" onClick={() => setMode('none')}>Cancel</ActionButton>
                     </div>
                 </form>
@@ -271,31 +271,31 @@ function AdvisoryNotes({ id, mayWrite }: { id: string; mayWrite: boolean }) {
             setText('');
             setNonce((n) => n + 1);
         } catch (err) {
-            addToast(wordsOf(err, "The note wasn't added. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Note not added. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(false);
         }
     };
     return (
         <div className="mt-3 flex flex-col gap-2 rounded-lg border border-line bg-well p-3" data-testid="intel-advisory-notes">
-            {notes === 'loading' && <BlockSkeleton rows={2} label="Loading the notes" />}
+            {notes === 'loading' && <BlockSkeleton rows={2} label="Loading notes" />}
             {notes === 'failed' && <Unavailable what="the notes" onRetry={() => { setNotes('loading'); setNonce((n) => n + 1); }} />}
             {typeof notes === 'object' && (
                 <>
-                    {notes.carriedNote && <p className="text-[13px] leading-[1.55] text-ink"><MonoLabel size="xs" tone="faint" className="mr-2">Carried note</MonoLabel>{notes.carriedNote}</p>}
+                    {notes.carriedNote && <p className="text-[13px] leading-[1.55] text-ink"><MonoLabel size="xs" tone="faint" className="mr-2">Migrated note</MonoLabel>{notes.carriedNote}</p>}
                     {notes.notes.map((n) => (
                         <p key={n.id} className="text-[13px] leading-[1.55] text-ink">
-                            <MonoLabel size="xs" tone="faint" className="mr-2">{`${n.author?.name ?? 'A member'} · ${formatUserDate(n.createdAt)}`}</MonoLabel>{n.content}
+                            <MonoLabel size="xs" tone="faint" className="mr-2">{`${n.author?.name ?? 'Member'} · ${formatUserDate(n.createdAt)}`}</MonoLabel>{n.content}
                         </p>
                     ))}
-                    {!notes.carriedNote && notes.notes.length === 0 && <p className="text-[12.5px] text-mute">No field notes yet.</p>}
-                    {notes.notesMeta.saturated && <p className="text-[12px] text-mute">Showing the newest notes.</p>}
+                    {!notes.carriedNote && notes.notes.length === 0 && <p className="text-[12.5px] text-mute">No field notes</p>}
+                    {notes.notesMeta.saturated && <p className="text-[12px] text-mute">Newest notes only</p>}
                 </>
             )}
             {mayWrite && (
                 <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-                    <TextArea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={INTEL_ADVISORY_NOTE_MAX} aria-label="Add a field note" />
-                    <ActionButton type="submit" size="sm" variant="ghost" loading={busy} disabled={text.trim() === ''} className="self-start">Add the note</ActionButton>
+                    <TextArea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={INTEL_ADVISORY_NOTE_MAX} aria-label="Field note" />
+                    <ActionButton type="submit" size="sm" variant="ghost" loading={busy} disabled={text.trim() === ''} className="self-start">Add note</ActionButton>
                 </form>
             )}
         </div>

@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import {
     dutyStep, DUTY_MEMBER_TITLE, DUTY_MEMBER_BODY, DUTY_ADMIN_ON_TITLE, DUTY_ADMIN_OFF_TITLE, DUTY_ADMIN_OFF_BODY,
     dutyAdminOnBody, DUTY_MEMBER_AUDIENCE, DUTY_ADMIN_AUDIENCE, DUTY_ADMIN_LINK_LABEL, DUTY_SETTING_PLACE,

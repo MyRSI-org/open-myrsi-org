@@ -5,7 +5,7 @@ import { render, screen, act, within, fireEvent, waitFor } from '@testing-librar
 // =============================================================================
 // A tree that could not be read is said, on every screen that counts from it. Home's By what you came for reads the
 // reader's tree; when its read fails and no tree is held, it says the list is unavailable with Try again (as the rail
-// does), never "No page has a template yet.". The Wiki keeps no finder of its own; its Jump is the app's Jump to. Driven
+// does), never "No pages with a template". The Wiki keeps no finder of its own; its Jump is the app's Jump to. Driven
 // through the real WikiView and WikiProvider, with refreshWiki reporting the failure the way DataContext does (onFailed).
 // =============================================================================
 
@@ -56,7 +56,7 @@ const A = '5d000000-0000-4000-8000-0000000000a1';
 const row = (id: string, title: string, template: string) => ({ id, parentPageId: null, title, classificationLevel: 0, sortOrder: 0, limitingMarkers: [], updatedAt: '2026-10-20T00:00:00Z', template });
 
 const mount = () => render(<NavigationProvider><WikiView /></NavigationProvider>);
-const doors = () => screen.getByRole('region', { name: 'By what you came for' });
+const doors = () => screen.getByRole('region', { name: 'Page types' });
 /** The rail (and its phone sheet) say the list is unavailable: the rule Home must match. */
 const railSaysUnavailable = () => waitFor(() => expect(document.querySelector('[data-wiki-tree-unavailable]')).not.toBeNull());
 
@@ -68,13 +68,13 @@ beforeEach(() => {
     h.treeHeld = null;
 });
 
-describe('Home: By what you came for counts from the tree', () => {
-    it('a failed tree read is unavailable with Try again, never "No page has a template yet."; Try again reads it again', async () => {
+describe('Home: Page types counts from the tree', () => {
+    it('a failed tree read is unavailable with Try again, never "No pages with a template"; Try again reads it again', async () => {
         mount();
         await railSaysUnavailable();
-        await waitFor(() => expect(within(doors()).getByText('By what you came for is unavailable.')).toBeInTheDocument());
-        expect(within(doors()).queryByText('No page has a template yet.')).toBeNull();
-        expect(within(doors()).queryByText('No pages yet')).toBeNull();
+        await waitFor(() => expect(within(doors()).getByText("Couldn't load page types")).toBeInTheDocument());
+        expect(within(doors()).queryByText('No pages with a template')).toBeNull();
+        expect(within(doors()).queryByText('No pages')).toBeNull();
 
         h.treeFails = false;
         h.pages = [row(A, 'Alpha page', 'doctrine')];
@@ -82,7 +82,7 @@ describe('Home: By what you came for counts from the tree', () => {
         await act(async () => { fireEvent.click(within(doors()).getByRole('button', { name: 'Try again' })); });
         expect(h.treeReads).toBe(reads + 1);
         await waitFor(() => expect(within(doors()).getByText('1 page')).toBeInTheDocument());
-        expect(within(doors()).queryByText('By what you came for is unavailable.')).toBeNull();
+        expect(within(doors()).queryByText("Couldn't load page types")).toBeNull();
     });
 
     it('a list not read yet says neither that it is empty nor that it is unavailable; read and empty, it says so', async () => {
@@ -91,18 +91,18 @@ describe('Home: By what you came for counts from the tree', () => {
         h.treeHeld = new Promise<void>((r) => { land = r; });
         mount();
         await waitFor(() => expect(document.querySelector('[data-wiki-tree-loading]')).not.toBeNull());
-        expect(screen.queryByText('No pages yet.')).toBeNull();
+        expect(screen.queryByText('No pages')).toBeNull();
         expect(document.querySelector('[data-wiki-tree-unavailable]')).toBeNull();
         await act(async () => { land(); });
-        await waitFor(() => expect(screen.getAllByText('No pages yet.').length).toBeGreaterThan(0));
+        await waitFor(() => expect(screen.getAllByText('No pages').length).toBeGreaterThan(0));
         expect(document.querySelector('[data-wiki-tree-loading]')).toBeNull();
     });
 
     it('a tree that was read and holds no template still says so in its own words', async () => {
         h.treeFails = false;
         mount();
-        await waitFor(() => expect(within(doors()).getByText('No page has a template yet.')).toBeInTheDocument());
-        expect(within(doors()).queryByText('By what you came for is unavailable.')).toBeNull();
+        await waitFor(() => expect(within(doors()).getByText('No pages with a template')).toBeInTheDocument());
+        expect(within(doors()).queryByText("Couldn't load page types")).toBeNull();
     });
 });
 

@@ -216,7 +216,7 @@ describe('a new place that stores ciphertext', () => {
         };
         for (const dir of ['lib', 'api']) walk(dir);
         // alliances, intel, intelSources: trusted_intel_feeds.api_key. system: the settings blobs, and the feeds' key.
-        expect(callers.sort()).toEqual(['lib/db/alliances.ts', 'lib/db/intel.ts', 'lib/db/intelSources.ts', 'lib/db/secretRotation.ts', 'lib/db/system.ts', 'lib/link/partners.ts', 'lib/savedKeys.ts', 'lib/connectionKeys.ts'].sort());
+        expect(callers.sort()).toEqual(['lib/db/intel.ts', 'lib/db/intelSources.ts', 'lib/db/secretRotation.ts', 'lib/db/system.ts', 'lib/link/partners.ts', 'lib/myrsiLink/store.ts', 'lib/savedKeys.ts', 'lib/connectionKeys.ts'].sort());
     });
 });
 

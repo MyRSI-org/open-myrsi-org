@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import {
     commsCensusStep, deriveCommsCensus, probeCommsTables, commsCensusOutcome, commsNetsNotice, commsNetsBody, commsNetsTitle,
     COMMS_AUDIENCE, COMMS_LINK, COMMS_LINK_LABEL, COMMS_NETS_BODY_TAIL, COMMS_NETS_CARRY, CHANNEL_READ_CAP,

@@ -585,7 +585,9 @@ export async function getConsoleHome(organizationId: string, viewer: ConsoleView
 
     const home: ConsoleHome = { pages, needsHuman: { items, unavailable }, areas };
     if (counts) home.counts = counts;
-    if (keepsSetup) home.setup = await setup();
+    // A release line with no decisions of its own (16.1) has no set-up list: nothing is sent, so Home draws none.
+    const list = keepsSetup ? await setup() : null;
+    if (list && (list.state !== 'ok' || list.data.total > 0)) home.setup = list;
     return home;
 }
 
@@ -664,7 +666,7 @@ interface ModuleFigure { one: string; many: string; count: (organizationId: stri
  * Per module (lib/modules.ts MODULES): the permission that shows it — whose holders are the people a switch reaches,
  * 1m's "the consequence, in people" — and what it is doing RIGHT NOW, counted from its own records (1m "Right now:"),
  * read only while it is on. No figure for Intelligence, Alliances (a pact is a row of two orgs), Government (a seat's
- * life is a read-time rule) or the connectors; External Tools has no permission (everyone sees them).
+ * life is a read-time rule) or the connectors; External links has no permission (everyone sees them).
  */
 // `countsClients`: the module's view permission is one the Client set holds by default (lib/clientRolePermissions.ts: they
 // trade and request crafting), so its holders count the Clients too while its Client sub-switch lets them in (`client_visible`

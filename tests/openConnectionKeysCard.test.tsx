@@ -15,7 +15,7 @@ beforeEach(() => { h.rpc.mockReset(); h.confirm.mockClear(); h.may = true; });
 
 describe('the card for the keys of a service', () => {
     it('says what is set where, sends only what was typed, and empties the fields after', async () => {
-        h.rpc.mockImplementation(async (a: string) => (a === 'admin:connection_keys' ? keys('none') : { keys: keys('saved'), test: { ok: true, words: 'LiveKit is answering.' } }));
+        h.rpc.mockImplementation(async (a: string) => (a === 'admin:connection_keys' ? keys('none') : { keys: keys('saved'), test: { ok: true, words: 'LiveKit is responding.' } }));
         const changed = vi.fn();
         render(<ConnectionKeys services={['livekit']} onChanged={changed} />);
         const card = within(await screen.findByTestId('keys-livekit'));
@@ -27,16 +27,16 @@ describe('the card for the keys of a service', () => {
         expect(secret).toHaveAttribute('type', 'password');
         fireEvent.change(secret, { target: { value: 'typed' } });
         fireEvent.click(save);
-        expect(await card.findByRole('status')).toHaveTextContent('Saved. LiveKit is answering.');
+        expect(await card.findByRole('status')).toHaveTextContent('Saved. LiveKit is responding.');
         expect(h.rpc).toHaveBeenCalledWith('admin:save_connection_keys', { service: 'livekit', values: { apiSecret: 'typed' } });
         expect(card.getByLabelText('API secret')).toHaveValue('');
         expect(changed).toHaveBeenCalledTimes(1);
     });
     it('asks before it removes, and says a refusal in the server\'s words', async () => {
-        h.rpc.mockImplementation(async (a: string) => { if (a === 'admin:connection_keys') return keys('saved'); throw new Error('Turn the bot off first, then remove it.'); });
+        h.rpc.mockImplementation(async (a: string) => { if (a === 'admin:connection_keys') return keys('saved'); throw new Error('Turn the bot off before, then remove it.'); });
         render(<ConnectionKeys services={['livekit']} />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Remove the keys' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent('Turn the bot off first');
+        fireEvent.click(await screen.findByRole('button', { name: 'Remove keys' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Turn the bot off before');
         expect(h.confirm).toHaveBeenCalledTimes(1);
     });
     it('draws nothing for anyone else', async () => {

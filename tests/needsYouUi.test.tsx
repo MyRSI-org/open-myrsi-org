@@ -3,11 +3,11 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 
 // =============================================================================
-// Needs you, rendered over what `people_needs_you` answers. A lead or a sponsor sees their own rows and nothing else (no
+// Action required, rendered over what `people_needs_you` answers. A lead or a sponsor sees their own rows and nothing else (no
 // unclaimed band, no Claim, no org month); a caseworker's unclaimed cases carry Claim, red past the SLA; Claim is hidden
-// without the permission; one HR officer collapses Unclaimed to a line; Yours is oldest first with ONE verb a row and
-// pages at 25. In the shell: the section's count is the viewer's own work, red only when some of it is overdue and never
-// pulsing, and the header's facts are facts only.
+// without the permission; one HR officer collapses Unclaimed to a line; Yours is oldest first with ONE verb a row and pages at
+// 25. In the shell: the section's count is the viewer's own work, red only when some of it is overdue and never pulsing, and
+// the header's facts are facts only.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -75,7 +75,7 @@ const rowsOf = (band: string) => Array.from(document.querySelectorAll(`[data-nee
 afterEach(cleanup);
 beforeEach(() => { h.perms = ['hr:view', 'hr:recruiter']; });
 
-describe('Needs you: a lead or a sponsor sees their own rows only', () => {
+describe('Action required: a lead or a sponsor sees their own rows only', () => {
     it('draws their owed rows and interviews, and no unclaimed band, Claim or org month', () => {
         render(<NeedsYouPage {...props(LEAD, { canClaim: false })} />);
         expect(rowsOf('yours').map((r) => r.getAttribute('data-needs-you-row'))).toEqual(['owed:2', 'owed:1', `interview:${uuid(101)}`]);
@@ -101,7 +101,7 @@ describe('Needs you: a lead or a sponsor sees their own rows only', () => {
     });
 });
 
-describe('Needs you: the unclaimed band', () => {
+describe('Action required: the unclaimed band', () => {
     it('Claim on each unclaimed case, oldest first; past the SLA the age is red', async () => {
         const onClaim = vi.fn(async () => undefined);
         render(<NeedsYouPage {...props(CASEWORKER, { onClaim })} />);
@@ -171,7 +171,7 @@ describe('Needs you: the unclaimed band', () => {
     });
 });
 
-describe('Needs you: order and paging', () => {
+describe('Action required: order and paging', () => {
     it('Yours reads oldest first and pages at 25', () => {
         const many = landNeedsYou({ peopleNeedsYou: { owed: band(Array.from({ length: 30 }, (_, i) => owed(i + 1, 'hr_sponsor', i))), interviews: band([]), owned: null, unclaimed: null, month: null } });
         render(<NeedsYouPage {...props(many)} />);
@@ -184,7 +184,7 @@ describe('Needs you: order and paging', () => {
     });
 });
 
-describe('Needs you in the shell: the count and the facts', () => {
+describe('Action required in the shell: the count and the facts', () => {
     const shellRead = (overdue: boolean) => ({ peopleNeedsYou: {
         owed: band([owed(1, 'hr_case_response', 1)]), interviews: band([]),
         owned: band([caseRow(5, 3, overdue)]), unclaimed: band([caseRow(6, 2)]), month: null,
@@ -221,7 +221,7 @@ describe('Needs you in the shell: the count and the facts', () => {
     });
 });
 
-describe("Needs you: a withheld case's id never reaches the page", () => {
+describe("Action required: a withheld case's id never reaches the page", () => {
     it('keys a withheld row by its place, so neither its id nor the reference a fine names it by is drawn', () => {
         const wid = (n: number) => `ab12cd${n}-0000-4000-8000-0000000000${n}`;
         // As a careless server might send it: a handle (what a withheld row carries) and a stray id, never landed or drawn.

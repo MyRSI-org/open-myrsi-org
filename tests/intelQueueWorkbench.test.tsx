@@ -193,7 +193,7 @@ describe('Move to another subject', () => {
         await mount();
         h.act.mockImplementation(async (action: string) => { if (action === 'intel:move_report') throw new Error('refused'); return preview('watch', 'caution'); });
         await openMove('Deadeye_D');
-        expect(screen.getByTestId('intel-move-modal')).toHaveTextContent("The report wasn't moved. Try again.");
+        expect(screen.getByTestId('intel-move-modal')).toHaveTextContent("Not moved. Try again.");
         expect(screen.getByTestId('intel-move-handle')).toHaveValue('Deadeye_D');
     });
 
@@ -214,11 +214,11 @@ describe('Move to another subject', () => {
         h.act.mockImplementation(async (action: string) => {
             if (action !== 'intel:reject_report') return preview('watch', 'caution');
             h.reads = { ...h.reads, intel_queue: { ...QUEUE.intel_queue, intelQueue: [row({ subjectId: TO })], intelQueueSubjects: [{ id: TO, kind: 'person', handle: 'Deadeye_D' }] } };
-            throw Object.assign(new Error('This report changed while you were reviewing it. Look again.'), { status: 409, code: 'REPORT_MOVED' });
+            throw Object.assign(new Error('This report changed while you were reviewing it. Reload and try again.'), { status: 409, code: 'REPORT_MOVED' });
         });
-        fireEvent.click(screen.getByRole('button', { name: 'Reject with a reason' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
         fireEvent.change(within(screen.getByTestId('intel-queue-report').closest('section') ?? document.body).getAllByRole('textbox').at(-1) as HTMLElement, { target: { value: 'No such handle.' } });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Reject it' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Reject report' })); });
         await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
         expect(h.act).toHaveBeenCalledWith('intel:reject_report', { reportId: row().id, fromSubjectId: SUBJECT, reason: 'No such handle.' });
         expect(within(screen.getByTestId('intel-queue-report')).getByTestId('subject-chip')).toHaveTextContent('Deadeye_D');
@@ -245,7 +245,7 @@ describe('the workbench in two columns', () => {
     it('the other waiting reports carry a figure only when every queue page is loaded; while a further page waits, none', async () => {
         await mount();
         const heading = () => within(screen.getByTestId('intel-queue-duplicates')).getByRole('heading');
-        expect(heading()).toHaveTextContent('Also waiting on this subject · 1');
+        expect(heading()).toHaveTextContent('Other pending reports · 1');
         cleanup();
         h.reads = {
             ...h.reads,
@@ -253,10 +253,10 @@ describe('the workbench in two columns', () => {
             'intel_queue': { ...QUEUE.intel_queue, intelQueueNext: 'eyJhdCI6IngifQ' },
         };
         await mount();
-        expect(heading().textContent).toBe('Also waiting on this subject');
-        expect(within(screen.getByTestId('intel-queue-duplicates')).getAllByRole('button', { name: 'Review this one' })).toHaveLength(1);
+        expect(heading().textContent).toBe('Other pending reports');
+        expect(within(screen.getByTestId('intel-queue-duplicates')).getAllByRole('button', { name: 'Review' })).toHaveLength(1);
         expect(alsoWaitingHeading(4, true)).not.toMatch(/\d/);
-        expect(alsoWaitingHeading(1200, false)).toBe('Also waiting on this subject · 1,200');
+        expect(alsoWaitingHeading(1200, false)).toBe('Other pending reports · 1,200');
     });
 
     it('below lg, one column in document order: the report, the classification, what accepting will do, then the acts', async () => {
@@ -284,7 +284,7 @@ describe('the queue read again while a report is being reviewed (16.0.7)', () =>
     const next = async () => { fireEvent.click(screen.getByRole('button', { name: 'Next report' })); await settle(); };
     const writeQuestion = () => {
         fireEvent.click(screen.getByRole('button', { name: 'Ask Maeve a question' }));
-        fireEvent.change(screen.getByRole('textbox', { name: /Your question/ }), { target: { value: 'Which moon' } });
+        fireEvent.change(screen.getByRole('textbox', { name: /Question/ }), { target: { value: 'Which moon' } });
     };
 
     it('one decided elsewhere before it: the report on the second page stays in focus with the words being written', async () => {
@@ -298,7 +298,7 @@ describe('the queue read again while a report is being reviewed (16.0.7)', () =>
         await act(async () => { h.refresh?.(); });
         await settle();
         expect(screen.getByTestId('intel-queue-report')).toHaveTextContent('Report 3');
-        expect(screen.getByRole('textbox', { name: /Your question/ })).toHaveValue('Which moon');
+        expect(screen.getByRole('textbox', { name: /Question/ })).toHaveValue('Which moon');
     });
 
     it('a read again that fails keeps the report and the words, said as out of date; Try again clears it', async () => {
@@ -311,12 +311,12 @@ describe('the queue read again while a report is being reviewed (16.0.7)', () =>
         await act(async () => { h.refresh?.(); });
         await settle();
         expect(screen.queryByTestId('intel-queue-unavailable')).toBeNull();
-        expect(screen.getByRole('textbox', { name: /Your question/ })).toHaveValue('Which moon');
+        expect(screen.getByRole('textbox', { name: /Question/ })).toHaveValue('Which moon');
         fails = false;
         fireEvent.click(within(screen.getByTestId('intel-queue-stale')).getByRole('button', { name: 'Try again' }));
         await settle();
         expect(screen.queryByTestId('intel-queue-stale')).toBeNull();
-        expect(screen.getByRole('textbox', { name: /Your question/ })).toHaveValue('Which moon');
+        expect(screen.getByRole('textbox', { name: /Question/ })).toHaveValue('Which moon');
     });
 });
 
@@ -371,11 +371,11 @@ describe('the desk, each item only for who may act on it', () => {
         const onCollection = vi.fn();
         await mount(onCollection);
         const desk = screen.getByTestId('intel-queue-desk');
-        expect(within(desk).getByTestId('intel-desk-questions')).toHaveTextContent('2 questions wait on your reports');
-        expect(within(desk).getByTestId('intel-desk-task')).toHaveTextContent("You're on: Is the carrier still at Grim HEX?");
+        expect(within(desk).getByTestId('intel-desk-questions')).toHaveTextContent('2 questions on your reports');
+        expect(within(desk).getByTestId('intel-desk-task')).toHaveTextContent("Assigned: Is the carrier still at Grim HEX?");
         // An unclassified task carries no marking.
         expect(within(desk).queryByTestId('intel-desk-task-level')).toBeNull();
-        expect(within(desk).getByTestId('intel-desk-eyes')).toHaveTextContent('2 asks for eyes');
+        expect(within(desk).getByTestId('intel-desk-eyes')).toHaveTextContent('2 sighting requests');
         fireEvent.click(within(desk).getByTestId('intel-desk-collection'));
         expect(onCollection).toHaveBeenCalledTimes(1);
         // The answer is the filer's own list, opened in place.
@@ -392,7 +392,7 @@ describe('the desk, each item only for who may act on it', () => {
         await mount();
         expect(screen.queryByTestId('intel-desk-questions')).toBeNull();
         expect(screen.queryByTestId('intel-desk-task')).toBeNull();
-        expect(screen.getByTestId('intel-desk-eyes')).toHaveTextContent('2 asks for eyes');
+        expect(screen.getByTestId('intel-desk-eyes')).toHaveTextContent('2 sighting requests');
         expect(h.asked.some((q) => q.startsWith('intel_my_questions') || q.startsWith('intel_tasks'))).toBe(false);
     });
 
@@ -408,7 +408,7 @@ describe('the desk, each item only for who may act on it', () => {
     it('past one page of asks no number is drawn; a read that failed draws no line; none waiting draws no desk', async () => {
         h.reads = { ...h.reads, 'intel_eyes': { intelEyes: [{ id: 'e1' }], intelEyesNext: 'e1' }, 'intel_my_questions': new Error('down') };
         await mount();
-        expect(screen.getByTestId('intel-desk-eyes')).toHaveTextContent('Asks for eyes wait');
+        expect(screen.getByTestId('intel-desk-eyes')).toHaveTextContent('Sighting requests pending');
         expect(screen.getByTestId('intel-desk-eyes').textContent).not.toMatch(/\d/);
         expect(screen.queryByTestId('intel-desk-questions')).toBeNull();
         cleanup();
@@ -427,7 +427,7 @@ describe('the desk, each item only for who may act on it', () => {
         expect(screen.queryByTestId('intel-desk-eyes')).toBeNull();
         expect(eyesLine(0, true)).toBeNull();
         expect(eyesLine(0, false)).toBeNull();
-        expect(eyesLine(3, false)).toBe('3 asks for eyes');
+        expect(eyesLine(3, false)).toBe('3 sighting requests');
     });
 
     it('a classified task is never quoted without its marking: the level rides beside the question, as on its Collection card', async () => {
@@ -435,7 +435,7 @@ describe('the desk, each item only for who may act on it', () => {
         h.reads = { ...h.reads, 'intel_tasks': { intelTasks: [task({ level: 3 })], intelTasksNext: null } };
         await mount();
         const line = screen.getByTestId('intel-desk-task');
-        expect(line).toHaveTextContent("You're on: Is the carrier still at Grim HEX?");
+        expect(line).toHaveTextContent("Assigned: Is the carrier still at Grim HEX?");
         expect(within(line).getByTestId('intel-desk-task-level')).toHaveTextContent('Confidential');
     });
 
@@ -466,7 +466,7 @@ describe('the desk, each item only for who may act on it', () => {
 describe('the keyboard on the bench', () => {
     it('"Review this one" hands focus to the report it brings in; Next and Previous leave focus where it was', async () => {
         await mount();
-        const button = screen.getByRole('button', { name: 'Review this one' });
+        const button = screen.getByRole('button', { name: 'Review' });
         button.focus();
         await act(async () => { fireEvent.click(button); });
         expect(screen.getByTestId('intel-queue-summary')).toHaveTextContent('Same pair, same lane.');
@@ -486,14 +486,14 @@ describe('Accept and raise a bulletin: only for an officer who may raise one', (
         h.perms = new Set(['intel:view', 'intel:verify']);
         await mount();
         expect(screen.getByTestId('intel-queue-accept')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Accept and raise a bulletin/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Accept and post bulletin/ })).toBeNull();
     });
 
     it('with intel:create it is there, and it accepts, then opens the raise on the subject', async () => {
         const onRaise = vi.fn();
         render(<ReviewQueuePage onRaiseBulletin={onRaise} onCollection={null} />);
         await act(async () => { await new Promise((r) => setTimeout(r, 260)); });
-        await act(async () => { screen.getByRole('button', { name: /Accept and raise a bulletin/ }).click(); });
+        await act(async () => { screen.getByRole('button', { name: /Accept and post bulletin/ }).click(); });
         expect(h.act.mock.calls.map((c) => c[0])).toContain('intel:accept_report');
         expect(onRaise).toHaveBeenCalledWith(expect.objectContaining({ id: SUBJECT }), expect.anything());
     });
@@ -504,7 +504,7 @@ describe('Accept and raise a bulletin: only for an officer who may raise one', (
         h.act.mockImplementation(async (action: string) => (action === 'intel:preview_accept' ? preview('watch', 'caution') : answer()));
         render(<ReviewQueuePage onRaiseBulletin={onRaise} onCollection={null} />);
         await act(async () => { await new Promise((r) => setTimeout(r, 260)); });
-        await act(async () => { screen.getByRole('button', { name: /Accept and raise a bulletin/ }).click(); });
+        await act(async () => { screen.getByRole('button', { name: /Accept and post bulletin/ }).click(); });
         return onRaise;
     };
 
@@ -516,13 +516,13 @@ describe('Accept and raise a bulletin: only for an officer who may raise one', (
         // Accepted, and the subject could not be read back: no form under a guessed name, and it says so.
         h.toast.mockReset();
         expect(await acceptAndRaise(() => ({ subjectId: TO, subject: null, acceptedByFiler: false }))).not.toHaveBeenCalled();
-        expect(JSON.stringify(h.toast.mock.calls)).toContain('no bulletin was opened');
+        expect(JSON.stringify(h.toast.mock.calls)).toContain('Create the bulletin from Bulletins.');
     });
 
     it('sends the subject it shows; a report moved meanwhile is refused, and the queue is read again with the new subject in focus', async () => {
         const onRaise = await acceptAndRaise(() => {
             h.reads = { ...h.reads, intel_queue: { ...QUEUE.intel_queue, intelQueue: [row({ subjectId: TO })], intelQueueSubjects: [{ id: TO, kind: 'person', handle: 'Deadeye_D' }] } };
-            throw Object.assign(new Error('This report changed while you were reviewing it. Look again.'), { status: 409, code: 'REPORT_MOVED' });
+            throw Object.assign(new Error('This report changed while you were reviewing it. Reload and try again.'), { status: 409, code: 'REPORT_MOVED' });
         });
         await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
         expect(h.act).toHaveBeenCalledWith('intel:accept_report', expect.objectContaining({ reportId: row().id, fromSubjectId: SUBJECT }));
@@ -540,12 +540,12 @@ describe('the report in focus carries its questions and its evidence', () => {
         await mount();
         const list = screen.getByTestId('asked-questions');
         expect(within(list).getByTestId('asked-question-answer')).toHaveTextContent('Answer: Yela, twice.');
-        expect(document.querySelector('[data-asked-question="2"]')).toHaveTextContent('Not answered yet.');
+        expect(document.querySelector('[data-asked-question="2"]')).toHaveTextContent('Unanswered');
         const reads = () => h.asked.filter((r) => r.startsWith('intel_record&')).length;
         const before = reads();
         fireEvent.click(screen.getByRole('button', { name: /Ask Maeve a question/ }));
-        fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'Which moon?' } });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send the question' })); });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: 'Which moon?' } });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send question' })); });
         expect(reads()).toBe(before + 1);
     });
 

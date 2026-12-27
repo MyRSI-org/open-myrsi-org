@@ -73,7 +73,7 @@ export default function YourCrewCard({ crew, shiftById, myShiftId, prefs, now, c
 
                 <div className="grid gap-4 @2xl/crew:grid-cols-2">
                     <div className="min-w-0">
-                        <p className={EYEBROW}>{`Who is in it · ${crew.members.length}`}</p>
+                        <p className={EYEBROW}>{`Members · ${crew.members.length}`}</p>
                         <ul className="mt-2 flex flex-col gap-1.5" data-testid="your-crew-members">
                             {members.map((m) => {
                                 const shift = shiftById(m.shiftId);
@@ -82,7 +82,7 @@ export default function YourCrewCard({ crew, shiftById, myShiftId, prefs, now, c
                                         <div className="min-w-0 flex-1">
                                             {shift
                                                 ? <MemberChip userId={shift.userId} density="inline" shift={shift} now={now} />
-                                                : <span className="text-[12.5px] text-mute">A member</span>}
+                                                : <span className="text-[12.5px] text-mute">Member</span>}
                                         </div>
                                         <MonoLabel size="xs" tone={m.isLead ? 'accent' : 'dim'} weight="semibold" className="shrink-0 tracking-[0.08em]">{seatWords(m.seat, m.isLead)}</MonoLabel>
                                     </li>
@@ -93,7 +93,7 @@ export default function YourCrewCard({ crew, shiftById, myShiftId, prefs, now, c
                     </div>
                     {(crew.hull !== undefined || crew.net) && (
                         <div className="min-w-0">
-                            <p className={EYEBROW}>What it is flying</p>
+                            <p className={EYEBROW}>Hull</p>
                             <div className="mt-2 flex flex-col gap-1.5">
                                 <CrewShip element={crew} prefs={prefs} canSet={canHoldShift} />
                                 {crew.net && (

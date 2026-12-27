@@ -34,18 +34,18 @@ export function CellDialog({ hull, day, busy, onClose, onRequest, onAskPledge }:
     const end = new Date(day); end.setDate(end.getDate() + 1);
     if (!direct && hull.claimLevel === 'visible') {
         return (
-            <Modal open onClose={onClose} title={`${name} is Visible`} size="confirm" consequence="Its owner gets a notification."
+            <Modal open onClose={onClose} title={`Request pledge: ${name}`} size="confirm" consequence="Not pledged, so it can't be booked yet."
                 onSubmit={() => { void onAskPledge().then((ok) => ok && onClose()); }}
-                footer={<><ActionButton type="button" variant="ghost" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" variant="primary" loading={busy} data-testid="cell-ask">Ask to pledge</ActionButton></>}>
+                footer={<><ActionButton type="button" variant="ghost" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" variant="primary" loading={busy} data-testid="cell-ask">Request</ActionButton></>}>
                 {null}
             </Modal>
         );
     }
     return (
         <Modal open onClose={onClose} title={`${direct ? 'Book' : 'Request'} ${name}`} size="standard" eyebrow={dayName.format(day)}
-            consequence={direct ? undefined : 'Its owner answers it.'} dirty={op !== ''} confirmDiscard={discardQuestion}
+            consequence={direct ? undefined : "Needs the owner's approval."} dirty={op !== ''} confirmDiscard={discardQuestion}
             onSubmit={() => { if (op) void onRequest(op).then((ok) => ok && onClose()); }}
-            footer={<><ActionButton type="button" variant="ghost" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" variant="primary" loading={busy} data-testid="cell-request">{direct ? 'Book it' : 'Send the request'}</ActionButton></>}>
+            footer={<><ActionButton type="button" variant="ghost" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" variant="primary" loading={busy} data-testid="cell-request">{direct ? 'Book' : 'Request'}</ActionButton></>}>
             <OperationPick value={op} onChange={setOp} day={{ startMs: day.getTime(), endMs: end.getTime(), name: dayName.format(day) }} />
         </Modal>
     );
@@ -77,12 +77,12 @@ export function BookingDialog({ booking, hull, can, busy, onClose, onOpenOp, onE
     const answer = request && booking.mineToAnswer && can.answer;
     const close = (p: Promise<boolean>) => { void p.then((ok) => ok && onClose()); };
     return (
-        <Modal open onClose={onClose} title={hull ? hullTitle(hull) : 'A hull'} eyebrow={reserved ? 'Reserved by its owner' : opLabel(booking)} size="standard"
+        <Modal open onClose={onClose} title={hull ? hullTitle(hull) : 'A hull'} eyebrow={reserved ? 'Reserved by owner' : opLabel(booking)} size="standard"
             footer={(
                 <>
                     {can.end && !answer && (
                         <ActionButton type="button" variant="ghost" loading={busy === `end-${booking.id}`} onClick={() => close(onEnd())} data-testid="booking-end">
-                            {request ? 'Withdraw the request' : reserved ? 'Cancel the reservation' : 'Cancel the booking'}
+                            {request ? 'Withdraw request' : reserved ? 'Cancel reservation' : 'Cancel booking'}
                         </ActionButton>
                     )}
                     {answer && (

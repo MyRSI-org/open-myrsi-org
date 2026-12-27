@@ -15,6 +15,8 @@ const { api, peers } = vi.hoisted(() => ({
     },
 }));
 vi.mock('../services/apiService', () => ({ default: api }));
+const forced = vi.hoisted(() => vi.fn());
+vi.mock('../lib/forcedExit', () => ({ leaveByForce: forced, leavingByForce: () => false }));
 vi.mock('../services/platformStatus', () => ({ STATUS_POLL_MS: 30_000, fetchPlatformStatus: async () => null }));
 vi.mock('../contexts/DataContext', () => ({
     useData: () => ({
@@ -54,6 +56,7 @@ beforeEach(() => {
     api.getInitialState.mockReset().mockResolvedValue({ currentUser: me });
     api.rpc.mockReset().mockResolvedValue({});
     api.tellStandingLost.mockReset();
+    forced.mockReset();
     for (const k of ['error', 'warn', 'log'] as const) vi.spyOn(console, k).mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -100,10 +103,20 @@ describe('a boot read in an open tab', () => {
         api.getInitialState.mockResolvedValue({ currentUser: me, platformSettings: { force_logout_timestamp: '2020-01-01T00:00:00.000Z' } });
         await read();
         expect(api.tellStandingLost).not.toHaveBeenCalled();
+        expect(forced).not.toHaveBeenCalled();
         api.getInitialState.mockResolvedValue({ currentUser: me, platformSettings: { force_logout_timestamp: new Date(Date.now() + 60_000).toISOString() } });
         await read();
         expect(api.tellStandingLost).toHaveBeenCalledTimes(1);
+        // The tab leaves whatever is unsaved in it: nobody is asked (lib/forcedExit.ts).
+        expect(forced).toHaveBeenCalledTimes(1);
     });
+});
+
+it('Sign out is the member\'s own act: a save still out is asked about', async () => {
+    await signedIn();
+    await act(async () => { probe.latest?.logout(); });
+    await waitFor(() => expect(probe.latest?.currentUser).toBeNull());
+    expect(forced).not.toHaveBeenCalled();
 });
 
 it('Sign out is told as it is pressed, the revocation not sent yet and the member still here', async () => {

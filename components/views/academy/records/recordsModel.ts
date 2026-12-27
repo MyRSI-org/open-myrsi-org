@@ -118,11 +118,11 @@ export function currencyWords(row: CurrencyRow): string {
     if (row.dueSoon > 0 || row.lapsed === 0) parts.push(`${n(row.dueSoon)} ${row.dueSoon === 1 ? 'holder' : 'holders'} due`);
     if (row.lapsed > 0) parts.push(`${n(row.lapsed)} lapsed`);
     parts.push(`${n(row.holders)} held`);
-    parts.push(row.refreshMonths === 1 ? 'every month' : `every ${n(row.refreshMonths)} months`);
+    parts.push(row.refreshMonths === 1 ? 'monthly' : `every ${n(row.refreshMonths)} months`);
     return parts.join(' · ');
 }
 
-export const DUE_STATE_WORDS: Readonly<Record<AcademyDueState, string>> = Object.freeze({ due: 'Due soon', lapsed: 'Lapsed', all: 'Every holder' });
+export const DUE_STATE_WORDS: Readonly<Record<AcademyDueState, string>> = Object.freeze({ due: 'Due soon', lapsed: 'Lapsed', all: 'All holders' });
 export const isDueState = (v: unknown): v is AcademyDueState => (ACADEMY_DUE_STATES as readonly unknown[]).includes(v);
 /** Review opens on whoever has lapsed when anyone has, else on who is due. */
 export const reviewState = (row: Pick<CurrencyRow, 'lapsed'>): AcademyDueState => (row.lapsed > 0 ? 'lapsed' : 'due');
@@ -130,8 +130,8 @@ export const reviewState = (row: Pick<CurrencyRow, 'lapsed'>): AcademyDueState =
 /** Band 3's "Certified" sub line: this 90 days against the 90 before (two exact counts). */
 export function certifiedDeltaWords(w: Pick<WorkingBand, 'completedLast90' | 'completedPrior90'>): { words: string; tone: 'ok' | 'warn' | 'mute' } {
     const d = w.completedLast90 - w.completedPrior90;
-    if (d === 0) return { words: 'Same as the 90 days before', tone: 'mute' };
-    return d > 0 ? { words: `+${n(d)} on the 90 days before`, tone: 'ok' } : { words: `${n(d)} on the 90 days before`, tone: 'warn' };
+    if (d === 0) return { words: 'No change vs previous 90 days', tone: 'mute' };
+    return d > 0 ? { words: `+${n(d)} vs previous 90 days`, tone: 'ok' } : { words: `${n(d)} vs previous 90 days`, tone: 'warn' };
 }
 
 /** How long the oldest finished, not signed off, has waited ("oldest 31 days"); none when the reader sent no date. */

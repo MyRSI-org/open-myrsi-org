@@ -8,8 +8,8 @@ import { landPageDraft } from './wikiAuthoringModel';
 
 /**
  * The draft line. Opening a page's editor reads the member's OWN draft of it (`wiki_drafts&page=`, which shows a member only their drafts of pages they may still read):
- * "You have a draft from 2 days ago: Open it, Discard". Open it puts the draft's words in the editor (the save then names the DRAFT's version and the classification its
- * words were read at, WikiPageEditor); Discard removes it. Nothing is drawn when there is none; a read that failed says so, never "no draft".
+ * "You have a draft from 2 days ago: Open draft, Discard". Open draft puts the draft's words in the editor (the save then names the DRAFT's version and the
+ * classification its words were read at, WikiPageEditor); Discard removes it. Nothing is drawn when there is none; a read that failed says so, never "no draft".
  */
 export interface WikiDraftLineProps {
     pageId: string;
@@ -50,7 +50,7 @@ export default function WikiDraftLine({ pageId, pageUpdatedAt, date, onOpen, onD
     if (state.kind === 'failed') {
         return (
             <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-mute" data-wiki-draft-line="failed">
-                <span>Couldn&apos;t check for a draft of yours.</span>
+                <span>Couldn&apos;t load your draft</span>
                 <ActionButton variant="ghost" size="sm" onClick={() => setNonce((n) => n + 1)}>Try again</ActionButton>
             </div>
         );
@@ -75,7 +75,7 @@ export default function WikiDraftLine({ pageId, pageUpdatedAt, date, onOpen, onD
             <i className="fa-regular fa-file-lines text-accent" aria-hidden="true" />
             <span>You have a draft from {ago}{older ? ', and the page was saved after it' : ''}.</span>
             <span className="flex items-center gap-2">
-                <ActionButton variant="ghost" size="sm" onClick={() => { onOpen(draft); setDone(true); }}>Open it</ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => { onOpen(draft); setDone(true); }}>Open draft</ActionButton>
                 <ActionButton variant="ghost" size="sm" loading={busy} onClick={() => { void discard(); }}>Discard</ActionButton>
             </span>
             {error && <span role="alert" className="basis-full text-risk">{error}</span>}

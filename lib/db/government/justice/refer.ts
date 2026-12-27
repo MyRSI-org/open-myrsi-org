@@ -415,7 +415,7 @@ async function openSetting(organizationId: string, fields: Record<string, unknow
 
 /**
  * The case being heard on this subject, with its live bench, or null. Strict, and every failure is the referral's own
- * "Couldn't check who can be named" 503: a hearing's "Couldn't read the case" would say there is one.
+ * "Couldn't check who can be named" 503: a hearing's "Couldn't load the case" would say there is one.
  */
 async function openCaseOn(organizationId: string, key: string, fields: Record<string, unknown>): Promise<CaseRead | null> {
     const { data, error } = await supabase.from('government_cases')
@@ -506,7 +506,7 @@ async function undoOpen(organizationId: string, caseId: string): Promise<void> {
     }
 }
 
-const ALLEGATION_WORDS = `Say what the case is about, in up to ${ALLEGATION_MAX} characters.`;
+const ALLEGATION_WORDS = `Enter an allegation of up to ${ALLEGATION_MAX} characters.`;
 
 /**
  * gov:refer_case. `opts.rng` is a test's only: the draw is crypto.randomInt. The mode and the switch are read before

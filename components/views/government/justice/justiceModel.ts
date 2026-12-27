@@ -45,7 +45,7 @@ export const ROLE_WORDS: Readonly<Record<StatementRole, string>> = Object.freeze
     reply: 'Reply',
     bench: 'The bench',
     answer: 'The answer',
-    proceed: 'The bench proceeded',
+    proceed: 'Turn skipped',
 });
 /** The viewer's own part on a row of Your cases, in the hearing's words. */
 export const CASE_PART_WORDS: Readonly<Record<CasePart, string>> = Object.freeze({
@@ -136,7 +136,7 @@ export const myCasesQuery = (after: string | null): string => (after ? `gov_my_c
 export const STAGE_TONE: Readonly<Record<CaseStage, ChipTone>> = Object.freeze({ hearing: 'warn', decided: 'accent', concluded: 'ok', lapsed: 'neutral', ended: 'neutral' });
 
 /** What the court cannot stop, said once at the foot of Cases and of the mode setting. */
-export const SHOW_TRIAL_WORDS = 'Publicity and one appeal are the only real checks against a show trial. Recusal is enforced, but nothing here stops a leadership referring a critic to a bench it appointed.';
+export const SHOW_TRIAL_WORDS = "Safeguards are publicity, recusal and one appeal. They don't prevent leadership referring a critic to a bench it appointed.";
 
 /** Cases' filter: the search, the stage partition ('all' or one stage) and the Kind facet. */
 export interface CasesFilter { q: string; stage: CaseStage | 'all'; kind: JusticeCaseKind | null }

@@ -86,7 +86,7 @@ function SeatRolesForm({ sent }: { sent: boolean }) {
         return (
             <div data-testid="seat-roles" aria-label="Seat roles and hull allowance">
                 {head('Seat roles and hull allowance')}
-                <p className="mt-1.5 text-[12px] leading-[1.5] text-mute" role="status">Couldn&apos;t read the seat roles or the hull allowance.</p>
+                <p className="mt-1.5 text-[12px] leading-[1.5] text-mute" role="status">Couldn&apos;t load seat roles or the hull allowance</p>
             </div>
         );
     }
@@ -128,7 +128,7 @@ function SeatRolesForm({ sent }: { sent: boolean }) {
             await refreshMainState();
             setRows(null);
             setAllowance(null);
-            addToast('Seat roles and allowance saved', null, '', { variant: 'success', description: 'Operations whose debrief is still open split on them from now on. A locked debrief keeps its split.' });
+            addToast('Seat roles and allowance saved', null, '', { variant: 'success', description: 'Applies to open debriefs. Locked debriefs are unchanged.' });
         } catch (err) {
             setError(refusalWords(err));
         } finally {
@@ -143,15 +143,15 @@ function SeatRolesForm({ sent }: { sent: boolean }) {
             <section aria-label="Seat roles">
                 {head('Seat roles')}
                 <p className="mt-1.5 text-[12px] leading-[1.5] text-mute">
-                    Under By role weight, each member&apos;s share follows the weight of their seat&apos;s role. A role not on the list weighs {weightWords(DEFAULT_ROLE_TENTHS)}.
+                    Used by the role weight payout. Unlisted roles weigh {weightWords(DEFAULT_ROLE_TENTHS)}.
                 </p>
                 {rows === null && known.roles === null && (
                     <p className="mt-1 text-[12px] leading-[1.5] text-ink-2" role="status" data-testid="seat-roles-unread">
-                        Couldn&apos;t read the seat roles. Saving a list replaces them.
+                        Couldn&apos;t load seat roles. Saving replaces the existing list.
                     </p>
                 )}
                 {shown.length === 0 && known.roles !== null && (
-                    <p className="mt-2 text-[12px] leading-[1.5] text-dim" data-testid="seat-roles-none">No seat roles yet. Every member weighs {weightWords(DEFAULT_ROLE_TENTHS)}.</p>
+                    <p className="mt-2 text-[12px] leading-[1.5] text-dim" data-testid="seat-roles-none">No seat roles. All members weigh {weightWords(DEFAULT_ROLE_TENTHS)}.</p>
                 )}
                 {shown.length > 0 && (
                     <ol className="mt-3 flex flex-col gap-2" data-testid="seat-roles-list">
@@ -200,11 +200,11 @@ function SeatRolesForm({ sent }: { sent: boolean }) {
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                     {shown.length < SEAT_ROLES_MAX && (
                         <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => edit([...shown, { key: newKey(), label: '', weight: weightText(DEFAULT_ROLE_TENTHS) }])}>
-                            Add a role
+                            Add role
                         </ActionButton>
                     )}
                     <span className="text-[11.5px] text-dim">
-                        {weightWords(ROLE_TENTHS_MIN)} to {weightWords(ROLE_TENTHS_MAX)} · at most {SEAT_ROLES_MAX} roles
+                        {weightWords(ROLE_TENTHS_MIN)} to {weightWords(ROLE_TENTHS_MAX)} · max {SEAT_ROLES_MAX} roles
                     </span>
                 </div>
             </section>
@@ -212,18 +212,18 @@ function SeatRolesForm({ sent }: { sent: boolean }) {
             <section aria-label="Hull allowance">
                 {head('Hull allowance')}
                 <p className="mt-1.5 text-[12px] leading-[1.5] text-mute">
-                    Ship owners take a share of the pool for each hull they bring, off the top before the split. All hulls together never take more than half, and Custom shares never take it.
+                    Paid to ship owners per hull before the split, up to half the pool. Not used with a custom split.
                 </p>
                 {shownAllowance === null && (
                     <p className="mt-1 text-[12px] leading-[1.5] text-ink-2" role="status" data-testid="hull-allowance-unread">
-                        Couldn&apos;t read the hull allowance. Choosing one replaces it.
+                        Couldn&apos;t load the hull allowance. Saving replaces it.
                     </p>
                 )}
                 <Segmented
                     className="mt-3"
                     size="sm"
                     label="Hull allowance"
-                    options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'A share per hull' }]}
+                    options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'Per hull' }]}
                     value={shownAllowance === null ? '' : shownAllowance.on ? 'on' : 'off'}
                     onChange={(v) => setOn(v === 'on')}
                 />

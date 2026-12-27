@@ -416,7 +416,6 @@ export function sameFleetQuery(a: FleetListQuery | undefined, b: FleetListQuery 
     return pa.toString() === pb.toString();
 }
 
-
 /**
  * Government is one view with pages: `?view=government&page=bills`, and a record on its page:
  * `?view=government&page=elections&election=12`, `&bill=`, `&motion=`, `&order=<uuid>`, `&office=`, and Justice's

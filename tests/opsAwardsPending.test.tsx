@@ -36,7 +36,7 @@ describe('AWARDS PENDING', () => {
         const card = await screen.findByTestId('awards-pending');
         expect(h.subset).toHaveBeenCalledWith('ops_awards_pending');
         expect(within(card).getByTestId('awards-pending-count')).toHaveTextContent('2');
-        expect(card).toHaveTextContent('THRESHER closed 4d ago and 2 crew were nominated.');
+        expect(card).toHaveTextContent('THRESHER closed 4d ago. 2 nominations pending.');
         expect(card).toHaveTextContent('Issue or drop them before the debrief locks.');
         fireEvent.click(within(card).getByRole('button', { name: 'Review nominations: THRESHER' }));
         expect(onReview).toHaveBeenCalledWith('op-1');
@@ -54,8 +54,8 @@ describe('AWARDS PENDING', () => {
         const card = await screen.findByTestId('awards-pending');
         expect(within(card).getAllByTestId('awards-pending-row')).toHaveLength(2);
         expect(within(card).getByTestId('awards-pending-count')).toHaveTextContent('3+');
-        expect(card).toHaveTextContent('1 crew member was nominated');
-        expect(card).toHaveTextContent('More are waiting.');
+        expect(card).toHaveTextContent('1 nomination pending');
+        expect(card).toHaveTextContent('More pending.');
     });
 
     it('without the permission (no prop) there is no card and no read', async () => {

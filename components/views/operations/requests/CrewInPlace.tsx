@@ -14,7 +14,7 @@ interface CrewInPlaceProps {
     canRemove: boolean;
     /** `request:set_lead`. */
     canSetLead: boolean;
-    /** The viewer, when they are on this active request's crew: their own row carries Leave the crew. */
+    /** The viewer, when they are on this active request's crew: their own row carries Leave crew. */
     leaver?: number | null;
     /** After the server took the viewer's leave (they may no longer read the request). */
     onLeft?: () => void;
@@ -26,7 +26,7 @@ const ROW_ACT = 'shrink-0 rounded-[5px] px-1.5 py-1 font-mono text-[10px] upperc
 /**
  * The request record's crew, edited in place. Each person on the crew is a row with their chip, the lead marked in words,
  * and the acts the viewer may make on it: Make lead (`request:set_lead`) and Remove (the crew permission or the lead's
- * bypass, the server's rule); the viewer's own row carries Leave the crew instead of Remove (`request:leave_crew`, any
+ * bypass, the server's rule); the viewer's own row carries Leave crew instead of Remove (`request:leave_crew`, any
  * responder's, asked first). Each act paints at once through `useCrewPaint` and the line above moves with it; a refusal
  * takes the paint back and says the server's words here. Adding someone is the picker (Responders), the one part that stays
  * a dialog. Where a crew was tasked, its people sit under its callsign, then the rest; from `responderElements` alone, which
@@ -57,15 +57,15 @@ export default function CrewInPlace({ request, lineOf, canRemove, canSetLead, le
 
     const leave = async (memberId: number) => {
         const confirmed = await confirm({
-            title: 'Leave the crew?',
+            title: 'Leave crew?',
             message: crew.length > 1
-                ? `You come off this request and the rest of the crew stay on it.${memberId === leadId ? ' It has no lead until somebody is named.' : ''}`
+                ? `The crew stays assigned.${memberId === leadId ? ' The request will have no lead.' : ''}`
                 // A lead need not be on the crew.
                 : leadId !== null && leadId !== memberId
-                    ? 'You come off this request and its lead stays on it.'
-                    : 'You are the only one on this request. It stays open with nobody on it.',
-            confirmText: 'Leave the crew',
-            cancelText: 'Stay on it',
+                    ? 'The lead stays assigned.'
+                    : 'The request will have no crew.',
+            confirmText: 'Leave crew',
+            cancelText: 'Stay',
             variant: 'danger',
         });
         if (!confirmed) return;
@@ -85,7 +85,7 @@ export default function CrewInPlace({ request, lineOf, canRemove, canSetLead, le
                 )}
                 {m.id === leaver ? (
                     <button type="button" className={`${ROW_ACT} hover:text-risk`} onClick={() => { void leave(m.id); }}>
-                        Leave the crew
+                        Leave crew
                     </button>
                 ) : canRemove && (
                     <button type="button" className={`${ROW_ACT} hover:text-risk`} aria-label={`Remove ${m.name} from the crew`} onClick={() => { void change({ kind: 'remove', memberId: m.id }); }}>

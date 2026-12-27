@@ -74,11 +74,11 @@ describe('every stage drawn, in every state', () => {
     it('each tag in words', () => {
         expect(['now', 'done', 'next', 'last', 'later', 'skipped', 'not_reached'].map((s) => stageTag(s as never, false, null)))
             .toEqual(['Now', 'Done', 'Next', 'Last', 'Later', 'Not needed', 'Not reached']);
-        expect(stageTag('now', true, 'on_hold')).toBe('Held here');
+        expect(stageTag('now', true, 'on_hold')).toBe('On hold');
         expect(stageTag('outcome', false, 'accepted')).toBe('Accepted');
     });
     it("the Now line's verb is the stage's", () => {
-        expect([0, 1, 2].map((i) => stageVerb(STAGES[i], false))).toEqual(['read what they wrote', 'screen them', 'hold the interview']);
+        expect([0, 1, 2].map((i) => stageVerb(STAGES[i], false))).toEqual(['review the application', 'screen them', 'hold the interview']);
         expect(stageVerb(STAGES[3], true)).toBe('decide');
     });
 });
@@ -161,8 +161,8 @@ describe('the forward act, named by the stage after', () => {
         decisionsFor({ ...base, application: { next, final: false, nextFinal }, canSchedule }).find((d) => d.key === 'application_next');
     it('a conversation is "Invite to interview"; the last stage is "Ready to decide"; any other is "Move to <name>"; each the filled one', () => {
         expect(forward({ id: 's2', name: 'Interview', stageType: 'conversation' }, false, true)).toMatchObject({ label: 'Invite to interview', tone: 'primary', consequence: 'Moves them to Interview and opens the booking form.' });
-        expect(forward({ id: 's2', name: 'Interview', stageType: 'conversation' })?.consequence).toBe('Moves them to Interview, where the interview is booked and held.');
-        expect(forward({ id: 's3', name: 'Decision', stageType: 'decision' }, true)).toMatchObject({ label: 'Ready to decide', consequence: 'Moves it to Decision, where you accept or decline.' });
+        expect(forward({ id: 's2', name: 'Interview', stageType: 'conversation' })?.consequence).toBe('Moves them to Interview.');
+        expect(forward({ id: 's3', name: 'Decision', stageType: 'decision' }, true)).toMatchObject({ label: 'Ready to decide', consequence: 'Moves it to Decision.' });
         expect(forward({ id: 's1', name: 'Screening', stageType: 'screening' })).toMatchObject({ label: 'Move to Screening', tone: 'primary' });
     });
     it('none for one who may not: no recruiter, or no write', () => {
@@ -194,9 +194,9 @@ describe('the Decide box: one payload, one confirm line, one reading of the answ
         expect(declined.sponsorCarried).toBe(false);
         expect(declined.rest).toEqual(['They declined to sponsor, so no sponsor is set.', 'Their 30-day probation starts today and ends 9 Jan 2027.']);
         expect(acceptConfirmWords({ name: 'Wren', subject: { internal: false, hasAccount: false }, vacateName: null, placed: { unit: null, rank: null, clearance: null }, decide: null, now: NOW }).rest)
-            .toEqual(['They have no account here yet, so no onboarding opens and no probation starts.']);
+            .toEqual(['No account in this org yet, so onboarding and probation don\'t start.']);
         expect(acceptConfirmWords({ name: 'Wren', subject: { internal: true, hasAccount: true }, vacateName: 'Medic', placed: { unit: null, rank: null, clearance: null }, decide: null, now: NOW }))
-            .toMatchObject({ lead: 'Wren moves into the opening now', rest: ['They leave Medic, and you are asked next whether to advertise it.'] });
+            .toMatchObject({ lead: 'Wren takes the opening now', rest: ['Leaves Medic. You can advertise it next.'] });
     });
     it("the answer: what was done, and each part not done in words", () => {
         const a = acceptAnswerOf({ trackId: 't1', probationEndsAt: '2027-01-09T12:00:00Z', sponsorUserId: 5, placed: ['unit'], notApplied: ['rank', 'clearance', 'bogus'], sponsorNotCarried: null, backfill: null });
@@ -255,7 +255,7 @@ describe('What the file says about a reopen, the probation and facts it could no
         const none = { unit: null, rank: null, clearance: null };
         expect(acceptConfirmWords({ name: 'Wren', subject: joining, vacateName: null, placed: none, decide: null, now: NOW }).rest).toEqual(['Their probation starts today.']);
         expect(acceptConfirmWords({ name: 'Wren', subject: { internal: false, hasAccount: false }, vacateName: null, placed: none, decide: null, now: NOW }).rest)
-            .toEqual(['They have no account here yet, so no onboarding opens and no probation starts.']);
+            .toEqual(['No account in this org yet, so onboarding and probation don\'t start.']);
         expect(acceptConfirmWords({ name: 'Wren', subject: { internal: true, hasAccount: true }, vacateName: null, placed: none, decide: null, now: NOW }).rest.join(' ')).not.toMatch(/probation/);
     });
 

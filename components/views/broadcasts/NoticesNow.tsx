@@ -37,9 +37,9 @@ export default function NoticesNow({ notices, orgName, orgIconUrl, prefs, now, o
             <Panel as="section" padding="none" aria-labelledby={emptyHeadingId} data-testid="notices-now" className={`min-w-0 ${className}`}>
                 <div className="flex items-center gap-2.5 border-b border-line-2 px-[18px] py-3">
                     <OrgPlate iconUrl={orgIconUrl} />
-                    <MonoLabel as="h2" id={emptyHeadingId} size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Notices up now</MonoLabel>
+                    <MonoLabel as="h2" id={emptyHeadingId} size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Live notices</MonoLabel>
                 </div>
-                <p className="px-[18px] py-5 text-[13.5px] text-ink-2" data-testid="notices-now-empty">No notice is up now.</p>
+                <p className="px-[18px] py-5 text-[13.5px] text-ink-2" data-testid="notices-now-empty">No live notices</p>
             </Panel>
         );
     }
@@ -51,7 +51,7 @@ export default function NoticesNow({ notices, orgName, orgIconUrl, prefs, now, o
             orgIconUrl={orgIconUrl}
             prefs={prefs}
             now={now}
-            title="Notices up now"
+            title="Live notices"
             shown={Number.POSITIVE_INFINITY}
             data-testid="notices-now"
             className={`min-w-0 ${className}`}
@@ -63,7 +63,7 @@ export default function NoticesNow({ notices, orgName, orgIconUrl, prefs, now, o
                 if (!n) return null;
                 return (
                     <>
-                        <ul aria-label="Who sees it" className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <ul aria-label="Audience" className="flex min-w-0 flex-wrap items-center gap-1.5">
                             {n.audience.map((a) => <li key={a}><Chip tone="neutral" size="sm">{audienceWord(a)}</Chip></li>)}
                         </ul>
                         <div className="ml-auto flex flex-wrap items-center gap-2">

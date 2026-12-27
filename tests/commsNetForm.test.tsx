@@ -11,7 +11,7 @@ vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typ
 // The net form's Discord channel is PICKED from the guild's channels the bot lists, never typed. Executed against the real
 // EditNetModal.
 //   - the channels of the net's kind, under their Discord categories; a channel another net carries is not offered, its own is;
-//   - "A join link only. MyRSI doesn't watch the channel." only while the bot is off (never when on, never when unknown);
+//   - "Join link only. Presence isn't tracked." only while the bot is off (never when on, never when unknown);
 //   - on a Discord voice net with the bot on, the note the channel will carry is shown before the save;
 //   - a failed read says so with Try again, never an empty picker; a saved channel the bot no longer lists stays bound.
 //   - the server's refusal words stand in the form ("That channel already carries Hangar Bay.").
@@ -94,14 +94,14 @@ describe('the channel is picked, never typed', () => {
         const gone = '700000000000000099';
         const { onSaveDetails } = await mount(net({ discordChannelId: gone }), async () => read());
         expect(picker().value).toBe(gone);
-        expect(offered()).toContain('A channel MyRSI can\'t find');
+        expect(offered()).toContain('Unknown channel');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
         expect(onSaveDetails).not.toHaveBeenCalled();
     });
 });
 
 describe('the words follow the bot', () => {
-    const JOIN_ONLY = 'A join link only. MyRSI doesn\'t watch the channel.';
+    const JOIN_ONLY = 'Join link only. Presence isn\'t tracked.';
 
     it('the bot off: "A join link only" and no note; on: the picker\'s rule and the note the channel carries', async () => {
         await mount(net({ discordChannelId: BAY }), async () => read({ botOn: false }));
@@ -129,7 +129,7 @@ describe('a picker that could not be read says so', () => {
         const { readChannels } = await mount(net(), async () => { if (fail) throw new Error('down'); return read(); });
         expect(screen.queryByTestId('channel-picker')).toBeNull();
         const unread = screen.getByTestId('channel-unread');
-        expect(unread).toHaveTextContent('MyRSI couldn\'t read your Discord server just now.');
+        expect(unread).toHaveTextContent("Couldn't load the Discord server");
         fail = false;
         await act(async () => { fireEvent.click(within(unread).getByRole('button', { name: 'Try again' })); });
         expect(readChannels).toHaveBeenCalledTimes(2);
@@ -154,8 +154,8 @@ describe('a picker that could not be read says so', () => {
 
 describe('the pure half', () => {
     it('channelHint: the join-link sentence only while off', () => {
-        expect(channelHint('discord_voice', false)).toBe('A join link only. MyRSI doesn\'t watch the channel.');
-        expect(channelHint('livekit', false)).toBe('A join link only. MyRSI doesn\'t watch the channel.');
+        expect(channelHint('discord_voice', false)).toBe('Join link only. Presence isn\'t tracked.');
+        expect(channelHint('livekit', false)).toBe('Join link only. Presence isn\'t tracked.');
         expect(channelHint('discord_voice', true)).not.toMatch(/join link/);
         expect(channelHint('discord_voice', null)).toBeUndefined();
     });
@@ -171,11 +171,11 @@ describe('the pure half', () => {
 });
 
 // =============================================================================
-// 1g "Who may hear it" (small-drawn 1/2): on a net with a Discord channel, each role on the saved hear list and the Discord role
+// 1g "Discord access" (small-drawn 1/2): on a net with a Discord channel, each role on the saved hear list and the Discord role
 // the role map grants it, synced or not, read through comms:net_discord_roles. Never drawn without a channel; a failed read says so.
 // =============================================================================
 
-describe('Who may hear it', () => {
+describe('Discord access', () => {
     const ROLES = [{ id: 103, name: 'Dispatcher' }, { id: 150, name: 'Quartermaster' }] as never;
     const mountRoles = async (n: CommsNet, readDiscordRoles?: () => Promise<NetDiscordRolesRead>) => {
         await act(async () => {
@@ -199,7 +199,7 @@ describe('Who may hear it', () => {
         const reader = vi.fn(async () => ANSWER);
         await mountRoles(net({ discordChannelId: BAY }), reader);
         const block = screen.getByTestId('net-who-hears');
-        expect(within(block).getByText('Who may hear it')).toBeTruthy();
+        expect(within(block).getByText('Discord access')).toBeTruthy();
         const rows = within(block).getAllByRole('listitem').map((li) => li.textContent);
         expect(rows).toEqual(['DispatcherDispatchSyncedA Discord roleNot synced', 'QuartermasterNo Discord role']);
         expect(reader).toHaveBeenCalledTimes(1);
@@ -239,10 +239,10 @@ describe('Who may hear it', () => {
         const reader = vi.fn<() => Promise<NetDiscordRolesRead>>().mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ roles: [] });
         await mountRoles(net({ discordChannelId: BAY }), reader);
         const block = screen.getByTestId('net-who-hears');
-        expect(block.textContent).toContain("MyRSI couldn't read the Discord role map.");
+        expect(block.textContent).toContain("Couldn't load the Discord role map");
         await act(async () => { fireEvent.click(within(block).getByRole('button', { name: 'Try again' })); });
         expect(reader).toHaveBeenCalledTimes(2);
-        expect(screen.getByTestId('net-who-hears').textContent).toContain('No named role is expected to listen, so no Discord role is mapped to this net.');
+        expect(screen.getByTestId('net-who-hears').textContent).toContain('No Discord roles mapped to this net.');
     });
 });
 

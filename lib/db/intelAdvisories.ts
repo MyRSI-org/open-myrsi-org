@@ -75,7 +75,7 @@ export async function advisoryReadableBy(organizationId: string, rawId: unknown,
 /** Every advisory act needs intel:view too (advisories are read in Intelligence, the 09-19 annex). */
 function assertReadsIntelligence(actor: IntelActor): void {
     if (!permissionSatisfied(actor.permissions as string[] | null | undefined, 'intel:view')) {
-        throw intelRefusal('Advisories are in Intelligence: you need to be able to read Intelligence to act on one.', 'INTEL_VIEW_REQUIRED', 403);
+        throw intelRefusal('Advisories require access to Intelligence.', 'INTEL_VIEW_REQUIRED', 403);
     }
 }
 
@@ -94,7 +94,7 @@ function reviewDueOf(raw: unknown, now: number): string {
     return t;
 }
 
-const REASON_WORDS = { missing: 'Say why.', tooLong: `A reason is ${INTEL_ADVISORY_REASON_MAX} characters at most.`, code: 'BAD_REASON' };
+const REASON_WORDS = { missing: 'Enter a reason.', tooLong: `A reason is ${INTEL_ADVISORY_REASON_MAX} characters at most.`, code: 'BAD_REASON' };
 const INSTRUCTION_WORDS = { missing: '', tooLong: `An instruction is ${INTEL_INSTRUCTION_MAX} characters at most.`, code: 'BAD_INSTRUCTION' };
 
 export type ReadableAdvisory = AdvisoryRow & { markers: number[]; open: boolean };
@@ -173,7 +173,7 @@ async function addMarkers(organizationId: string, advisoryId: string, add: reado
 // (lib/db/intelRecords.ts): the row locked, a compare-and-set on the level and caveats this amend judged, the caveats and
 // the row written together, so a crossing write lands wholly before it (a 409 in words, nothing written) or after it.
 
-const ADVISORY_MOVED_WORDS = 'This advisory changed while you were saving it. Look again.';
+const ADVISORY_MOVED_WORDS = 'This advisory changed while you were saving. Reload and try again.';
 const ADVISORY_CLOSED_WORDS = 'This advisory was rescinded: it can no longer be amended.';
 
 /** The columns an amend may write beside the level and the caveats (the function's allowlist). */
@@ -332,7 +332,7 @@ export async function amendAdvisory(organizationId: string, actor: IntelActor, p
 export async function rescindAdvisory(organizationId: string, actor: IntelActor, p: { advisoryId?: unknown; reason?: unknown }): Promise<{ id: string }> {
     const adv = await readableAdvisory(organizationId, p.advisoryId, actor);
     await assertNoAdvisoryAboutActor(organizationId, actor, [adv]);
-    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Say why it is rescinded.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
+    const reason = lineOf(p.reason, INTEL_REASON_MAX, { missing: 'Enter a reason.', tooLong: `A reason is ${INTEL_REASON_MAX} characters at most.`, code: 'BAD_REASON' }) as string;
     if (!adv.open) throw intelRefusal('This advisory was already rescinded.', 'ADVISORY_CLOSED', 409);
     const now = new Date().toISOString();
     const { data, error } = await supabase.from('warrants').update({
@@ -376,7 +376,7 @@ export async function deleteAdvisory(organizationId: string, actor: IntelActor, 
 /** A field note on an advisory (warrant:manage + intel:view, reading it). warrant_notes has no org: its parent is asserted. */
 export async function addAdvisoryNote(organizationId: string, actor: IntelActor, p: { advisoryId?: unknown; content?: unknown }): Promise<{ id: string }> {
     const adv = await readableAdvisory(organizationId, p.advisoryId, actor);
-    const content = textOf(p.content, INTEL_ADVISORY_NOTE_MAX, { missing: 'Write the note.', tooLong: `A note is ${INTEL_ADVISORY_NOTE_MAX} characters at most.`, code: 'BAD_NOTE' }) as string;
+    const content = textOf(p.content, INTEL_ADVISORY_NOTE_MAX, { missing: 'Enter a note.', tooLong: `A note is ${INTEL_ADVISORY_NOTE_MAX} characters at most.`, code: 'BAD_NOTE' }) as string;
     const { data, error } = await supabase.from('warrant_notes').insert({ warrant_id: adv.id, author_id: actor.id, content }).select('id').single();
     if (error) throw error;
     broadcastSubject(organizationId, adv.subject_id);

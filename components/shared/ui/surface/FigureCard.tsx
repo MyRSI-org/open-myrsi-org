@@ -73,7 +73,7 @@ export default function FigureCard({
                 {count.toLocaleString('en-GB')}
             </span>
         ) : (
-            <span className="block text-[13.5px] font-semibold leading-[34px] text-faint" data-figure-uncounted="">Not counted</span>
+            <span className="block text-[13.5px] font-semibold leading-[34px] text-faint" data-figure-uncounted="">Unavailable</span>
         )
         : figure;
     const body = (
@@ -96,7 +96,7 @@ export default function FigureCard({
     );
     const data = { 'data-figure-card': tone, 'data-focal': focal || undefined };
     if (selectable) {
-        const name = typeof label === 'string' && count !== undefined ? `${label} ${count === null ? 'not counted' : count}` : undefined;
+        const name = typeof label === 'string' && count !== undefined ? `${label} ${count === null ? 'unavailable' : count}` : undefined;
         return (
             <button
                 type="button"

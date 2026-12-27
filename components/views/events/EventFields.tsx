@@ -12,8 +12,8 @@ export interface EventDraft {
 }
 
 /** The public switch's words (1b): its name, and what it does when on. */
-export const PUBLIC_SWITCH_LABEL = 'Also show it on our public page';
-export const PUBLIC_SWITCH_HINT = 'An open day or a charity drive turns it on; a pub night does not.';
+export const PUBLIC_SWITCH_LABEL = 'Show on public page';
+export const PUBLIC_SWITCH_HINT = 'Visible without signing in';
 
 type PlacesRead = { status: 'loading' } | { status: 'ready'; places: Array<{ id: number; name: string }> } | { status: 'error' };
 
@@ -39,14 +39,14 @@ function PlacePick({ onPick }: { onPick: (name: string) => void }) {
         return () => { live = false; };
     }, []);
     if (read.status === 'loading') return null;
-    if (read.status === 'error') return <p role="status" className="text-[11.5px] text-mute" data-testid="event-places-unavailable">{"Our places couldn't be loaded."}</p>;
+    if (read.status === 'error') return <p role="status" className="text-[11.5px] text-mute" data-testid="event-places-unavailable">{"Couldn't load org locations"}</p>;
     if (read.places.length === 0) return null;
     return (
-        <Select aria-label="Pick one of our places" value="" onChange={(e) => {
+        <Select aria-label="Select an org location" value="" onChange={(e) => {
             const picked = read.places.find((p) => String(p.id) === e.target.value);
             if (picked) onPick(picked.name);
         }} data-testid="event-place-pick">
-            <option value="">One of our places</option>
+            <option value="">Org location</option>
             {read.places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
     );
@@ -66,14 +66,14 @@ export default function EventFields({ draft, onDraft, canPickPlace, showPublic, 
 }) {
     return (
         <>
-            <Field label="What is it" required>
+            <Field label="Name" required>
                 <TextInput value={draft.title} maxLength={EVENT_TITLE_MAX} onChange={(e) => onDraft({ ...draft, title: e.target.value })} placeholder="Friday pub night" data-testid="event-title" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="When" required>
+                <Field label="Start" required>
                     <TextInput type="datetime-local" value={draft.when} min={minWhen} onChange={(e) => onDraft({ ...draft, when: e.target.value })} data-testid="event-when" />
                 </Field>
-                <Field label="Where" required>
+                <Field label="Location" required>
                     <TextInput value={draft.place} maxLength={EVENT_PLACE_MAX} onChange={(e) => onDraft({ ...draft, place: e.target.value })} placeholder="Area18, ArcCorp" data-testid="event-place" />
                 </Field>
             </div>

@@ -53,7 +53,7 @@ describe("a bill's act the server refuses", () => {
         await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
         expect(h.rpc).toHaveBeenCalledWith('gov:start_legislation_debate', { legislationId: 31 });
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast.mock.calls[0][0]).toBe('Nothing changed');
+        expect(h.addToast.mock.calls[0][0]).toBe('No changes made');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'Only a proposed bill can be opened for debate.' });
         expect(screen.queryByTestId('bill-debate-open')).toBeNull();
     });

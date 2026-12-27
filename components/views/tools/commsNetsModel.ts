@@ -114,8 +114,8 @@ export const isUnusable = (net: CommsNet): boolean => net.unusable === true;
 export function unusableWords(net: CommsNet): string {
     const id = net.channelSlug ?? (net.key.startsWith(CHANNEL_KEY_TAG) ? net.key.slice(CHANNEL_KEY_TAG.length) : '');
     return id.startsWith(UNIT_ROOM_TAG) || id.startsWith(REQUEST_ROOM_TAG) || SAFE_SLUG_RE.test(id)
-        ? 'Can\'t be used: its id reads as a unit or request room. Delete it and make a new one.'
-        : 'Can\'t be used: its id has a character a net can\'t use. Delete it and make a new one.';
+        ? 'Unusable: its id matches a unit or request room. Delete it and create a new net.'
+        : 'Unusable: its id has an unsupported character. Delete it and create a new net.';
 }
 
 /** The standing nets that work, top first. A stable sort, so the server's order breaks a tie. */
@@ -219,7 +219,7 @@ export function carrierSentence(carrier: CommsCarrier): string {
                 ? 'A Discord text channel. This net keeps the link to it.'
                 : 'Voice runs in Discord. This net keeps the join link.';
         case 'starcomms':
-            return 'Voice runs on Star Comms. This net is the written record.';
+            return 'Voice runs on Star Comms. This net is for reference.';
         case 'elsewhere':
             return 'MyRSI can\'t see inside this one. It\'s written down so everyone dials the same thing.';
     }
@@ -231,7 +231,7 @@ export function carrierSentence(carrier: CommsCarrier): string {
  */
 export function carrierNote(net: CommsNet): string {
     const sentence = carrierSentence(net.carrier);
-    return net.scope === 'standing' ? `${sentence} A net keeps its carrier. To use another, make a new net.` : sentence;
+    return net.scope === 'standing' ? `${sentence} The carrier can't be changed. To use another, create a new net.` : sentence;
 }
 
 // ── Unit nets: what the radio shows, and who can change the unit ─────────────────────────────────
@@ -244,8 +244,8 @@ const UNITS_PLACE = placeOf('structure.units');
 
 /** The unit-nets section's intro, with the way to switch one that this viewer can take. */
 export const unitNetsIntro = (canEditUnits: boolean): string => (canEditUnits
-    ? `Listed by unit. A unit's net is switched on or off in ${UNITS_PLACE}.`
-    : `Listed by unit. Someone who manages units switches a unit's net on or off in ${UNITS_PLACE}.`);
+    ? `Turn a unit's net on or off in ${UNITS_PLACE}.`
+    : `Listed by unit. A unit manager turns a unit's net on or off in ${UNITS_PLACE}.`);
 
 /**
  * A unit net's name line in the edit dialog: the name the radio shows today (never a claim that it
@@ -256,7 +256,7 @@ export function unitNameNote(net: CommsNet, uses: string | null | undefined, can
     const shown = onRadio ? `Shown as ${onRadio} on the radio. ` : '';
     return `${shown}${canEditUnits
         ? `Rename the unit in ${UNITS_PLACE} to rename its net.`
-        : `Someone who manages units can rename it in ${UNITS_PLACE}.`}`;
+        : `A unit manager can rename it in ${UNITS_PLACE}.`}`;
 }
 
 // ── The form: which written fields a carrier shows, the draft, its problems, the patch ──────────
@@ -312,7 +312,7 @@ export function draftOf(net: CommsNet): NetDraft {
 export type DraftProblems = Partial<Record<keyof NetDraft, string>>;
 
 const L = COMMS_NET_LIMITS;
-const tooLong = (max: number): string => `Keep it to ${max} characters.`;
+const tooLong = (max: number): string => `${max} characters at most.`;
 const PORT_RE = /^\d{1,5}$/;
 
 /**
@@ -324,7 +324,7 @@ export function draftProblems(d: NetDraft, fields: readonly NetField[], needsNam
     const found: DraftProblems = {};
     if (needsName) {
         const name = d.name.trim();
-        if (!name) found.name = 'Give it a name.';
+        if (!name) found.name = 'Enter a name.';
         else if (name.length > L.nameMax) found.name = tooLong(L.nameMax);
     }
     if (d.purpose.trim().length > L.purposeMax) found.purpose = tooLong(L.purposeMax);
@@ -340,11 +340,11 @@ export function draftProblems(d: NetDraft, fields: readonly NetField[], needsNam
                 break;
             case 'address':
                 if (v.length > L.addressMax) found.address = tooLong(L.addressMax);
-                else if (/\s/.test(v)) found.address = 'An address has no spaces.';
+                else if (/\s/.test(v)) found.address = "The address can't contain spaces.";
                 break;
             case 'port': {
                 const n = PORT_RE.test(v) ? Number(v) : NaN;
-                if (!(n >= L.portMin && n <= L.portMax)) found.port = `A port is a number from ${L.portMin} to ${L.portMax}.`;
+                if (!(n >= L.portMin && n <= L.portMax)) found.port = `The port must be a number from ${L.portMin} to ${L.portMax}.`;
                 break;
             }
             case 'url':
@@ -435,7 +435,7 @@ export const STALE_LIST = 'STALE_LIST';
  * it is gone and the other person's version is on screen. Until that fresh copy lands (a re-read
  * that failed), the server's own sentence stays, which asks for the reload.
  */
-export const STALE_LIST_RELOADED = 'Someone changed this list while you had it open. It now shows their version; make your change again.';
+export const STALE_LIST_RELOADED = 'Someone else changed this list. The latest version is shown. Make your change again.';
 
 /** One list to save: replaced whole, with the keys of the list it was edited FROM (the base). */
 export interface AccessSave {
@@ -547,8 +547,8 @@ export function blockerLines(b: DeleteBlockers, way: WayOut): string[] {
     const lines: string[] = [];
     if (b.startNet) {
         lines.push(way.otherLiveKitNets > 0
-            ? 'People start on this net. Make another LiveKit net the start net first.'
-            : 'People start on this net. Make a new LiveKit net and make it the start net first.');
+            ? 'This is the start net. Set another LiveKit net as the start net first.'
+            : 'This is the start net. Create another LiveKit net and set it as the start net first.');
     }
     const n = b.linkedUnits;
     if (n > 0) {
@@ -559,7 +559,7 @@ export function blockerLines(b: DeleteBlockers, way: WayOut): string[] {
             : `${n} units use this as their unit net${named ? `: ${names}` : ''}.`;
         const out = way.canEditUnits
             ? `Change ${n === 1 ? 'its' : 'their'} linked channel in ${UNITS_PLACE} first.`
-            : `Someone who manages units can unlink ${n === 1 ? 'it' : 'them'} in ${UNITS_PLACE}.`;
+            : `A unit manager can unlink ${n === 1 ? 'it' : 'them'} in ${UNITS_PLACE}.`;
         lines.push(`${who} ${out}`);
     }
     return lines;

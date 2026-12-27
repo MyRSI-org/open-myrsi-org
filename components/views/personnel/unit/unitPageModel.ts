@@ -56,13 +56,13 @@ export function availableNow(shifts: readonly DutyShiftWire[], now: number): num
 /** One gap of a seat's bar, in words. Ids stay ids: the words name the kind. */
 export function gapWords(g: RequirementGap): string {
     switch (g.kind) {
-        case 'unit': return 'Sits in another unit';
-        case 'rank': return 'Rank below the bar';
+        case 'unit': return 'Different unit';
+        case 'rank': return 'Below minimum rank';
         // Held but past its refresh interval: the gap says so rather than "short".
-        case 'certification': return g.stale === true ? 'A certification (needs review)' : 'A certification';
-        case 'specialisation': return 'A specialisation';
+        case 'certification': return g.stale === true ? 'Certification (needs review)' : 'Certification';
+        case 'specialisation': return 'Specialisation';
         case 'tenure_days': return `${g.days} days served`;
-        default: return 'A requirement';
+        default: return 'Requirement';
     }
 }
 

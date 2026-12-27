@@ -63,12 +63,12 @@ export default function OnDutyNowWidget({ now }: HomeWidgetBodyProps) {
         return out;
     }, [shifts, allUsers, now]);
 
-    if (dutyMode === 'off') return <WidgetEmpty>This org does not run shifts.</WidgetEmpty>;
-    if (dutyUnknown === true) return <WidgetEmpty>Couldn&apos;t read duty.</WidgetEmpty>;
+    if (dutyMode === 'off') return <WidgetEmpty>Shifts are off in this org.</WidgetEmpty>;
+    if (dutyUnknown === true) return <WidgetEmpty>Duty status unavailable</WidgetEmpty>;
 
     if (units.length === 0) {
-        if (onDutyCount > 0) return <WidgetEmpty>{onDutyCount} on duty. Names are not yours to see.</WidgetEmpty>;
-        return <WidgetEmpty>Nobody is on duty.</WidgetEmpty>;
+        if (onDutyCount > 0) return <WidgetEmpty>{onDutyCount} on duty · names restricted</WidgetEmpty>;
+        return <WidgetEmpty>No one on duty</WidgetEmpty>;
     }
 
     const { shown } = capRows(units);

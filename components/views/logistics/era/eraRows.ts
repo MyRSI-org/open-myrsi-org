@@ -10,7 +10,7 @@ export function holdingLine(f: LogisticsEraFigures): string | undefined {
     if (f.kit_units > 0) parts.push(plural(f.kit_units, 'kit item', 'kit items'));
     if (f.scu > 0) parts.push(`${grouped(f.scu)} SCU`);
     else if (f.stock_units > 0) parts.push(plural(f.stock_units, 'unit of stock', 'units of stock'));
-    return parts.length > 0 ? `You hold ${parts.join(' and ')}` : undefined;
+    return parts.length > 0 ? `Current stock: ${parts.join(' and ')}` : undefined;
 }
 
 /** The confirm's three rows from the live figures (019 logistics_era_counts): zeroed, kept, handed over. */
@@ -27,11 +27,11 @@ export function eraRows(f: LogisticsEraFigures): EraConfirmRow[] {
         {
             tone: 'risk',
             icon: 'fa-arrow-down-long',
-            title: zero.length > 0 ? `${zero.join(' and ')} to zero` : 'Nothing held to zero',
-            detail: zero.length > 0 ? 'One ledger entry per line, reason wipe' : undefined,
+            title: zero.length > 0 ? `${zero.join(' and ')} to zero` : 'No stock to zero',
+            detail: zero.length > 0 ? 'One ledger entry per line, reason: wipe' : undefined,
         },
         { tone: 'ok', icon: 'fa-shield-halved', title: 'Q-Records, places, catalogue and levels kept', detail: kept.length > 0 ? kept.join(' · ') : undefined },
-        { tone: 'neutral', icon: 'fa-list-check', title: 'A rebuild list from your own levels', detail: holdingLine(f) },
+        { tone: 'neutral', icon: 'fa-list-check', title: 'Rebuild list generated from stock levels', detail: holdingLine(f) },
     ];
 }
 

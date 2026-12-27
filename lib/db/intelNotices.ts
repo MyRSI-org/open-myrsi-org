@@ -69,8 +69,8 @@ export const INTEL_NOTICE_TYPES = Object.freeze({
 
 /** The source-drifted notice's words: generic (no source, rate or reason on the bell; Sources says which and why). */
 export const SOURCE_DRIFTED_WORDS = Object.freeze({
-    title: 'A source dropped a tier',
-    body: 'It kept disagreeing with what we confirmed ourselves. Sources says which, and why.',
+    title: 'Source tier lowered',
+    body: 'Its records disagreed with confirmed reports. See Sources.',
 });
 
 /**
@@ -331,7 +331,7 @@ export function noticeReviewed(organizationId: string, a: { filerId: number | nu
         category: 'about_me',
         type: a.accepted ? INTEL_NOTICE_TYPES.accepted : INTEL_NOTICE_TYPES.rejected,
         title: a.accepted ? 'Your report was accepted' : 'Your report was not accepted',
-        body: a.accepted ? 'It now counts toward the threat assessment.' : 'The reason is on your report.',
+        body: a.accepted ? 'It now affects the threat assessment.' : 'The reason is on your report.',
         link: await filerLink(organizationId, a.filerId as number, a.subjectId),
         push: false,
         signal: 'audience',
@@ -352,7 +352,7 @@ export function noticeReopened(organizationId: string, a: { filerId: number | nu
         category: 'about_me',
         type: INTEL_NOTICE_TYPES.reopened,
         title: 'Your report is back for review',
-        body: 'An officer reopened it. It moves nothing until it is decided again.',
+        body: "An officer reopened it. It isn't counted until decided.",
         link: await filerLink(organizationId, a.filerId as number, a.subjectId),
         push: false,
         signal: 'audience',
@@ -419,8 +419,8 @@ export function noticeEyesAsked(organizationId: string, a: { eyesId: string; sub
             source: INTEL_NOTICE_SOURCES.eyes,
             sourceId: a.eyesId,
             type: INTEL_NOTICE_TYPES.eyes,
-            title: 'Eyes asked on a file',
-            body: 'Answer it with a task, or dismiss it.',
+            title: 'Sighting requested',
+            body: 'Create a task or dismiss it.',
             link: '?view=intel&page=collection',
             push: false,
             excludeUserIds: [a.actorId],
@@ -465,8 +465,8 @@ export function noticeTaskPosted(organizationId: string, a: { taskId: string; le
         kind: 'fyi',
         category: 'ops_duty',
         type: INTEL_NOTICE_TYPES.taskPosted,
-        title: 'A collection task was posted',
-        body: 'Take it if you can get eyes on it.',
+        title: 'New collection task',
+        body: 'Available on Collection.',
         link: '?view=intel&page=collection',
         push: false,
         excludeUserIds: [a.actorId],
@@ -564,7 +564,7 @@ export async function noticeAdvisoryReviewDue(organizationId: string, a: { advis
             sourceId: a.advisoryId,
             type: INTEL_NOTICE_TYPES.advisoryReview,
             title: 'An advisory is due for review',
-            body: 'Keep it, amend it or rescind it.',
+            body: 'Renew, amend or rescind it.',
             link: subjectLink(a.subjectId),
             push: false,
             signal: 'audience',
@@ -594,7 +594,7 @@ export async function noticeAdvisoryReviewDue(organizationId: string, a: { advis
  * rule), signalled to INTEL_SIGNAL_AUDIENCE's whole audience. Read again once the rows exist: a bulletin renewed, ended or
  * deleted meanwhile is closed. Answers how many were told; never throws.
  */
-export async function noticeBulletinFlagged(organizationId: string, b: { bulletinId: string; level: number; markers: readonly number[] }): Promise<number> {
+export async function noticeBulletinFlagged(organizationId: string, b: { bulletinId: string; level: number; markers: readonly number[]; fromAnotherOrg: boolean }): Promise<number> {
     let told = 0;
     await quietly('bulletin flagged', organizationId, async () => {
         const cleared = await clearedReadersOf(organizationId, { level: b.level, markers: b.markers }, 'intel:verify');
@@ -608,8 +608,9 @@ export async function noticeBulletinFlagged(organizationId: string, b: { bulleti
             source: INTEL_NOTICE_SOURCES.bulletin,
             sourceId: b.bulletinId,
             type: INTEL_NOTICE_TYPES.bulletinIndefinite,
-            title: 'A bulletin needs a window',
-            body: 'Renew it with a window of up to 7 days, or end it.',
+            title: 'Bulletin has no expiry',
+            // A feed's import is never renewed here (lib/db/intelBulletins.ts assertMayRun).
+            body: b.fromAnotherOrg ? 'It came from another org. End it when it is out of date.' : 'Renew it for up to 7 days, or end it.',
             link: '?view=intel&page=bulletins',
             push: false,
             signal: 'audience',

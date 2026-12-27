@@ -93,7 +93,7 @@ const BulkProgressDisplay: React.FC<Props> = ({
 
             {state === 'running' && total > batch && (
                 <p className="text-[12px] text-mute">
-                    {`Applies in batches of ${batch}.`} Cancel stops sending further batches; ones already sent will have completed.
+                    {`Applied in batches of ${batch}.`} Cancelling keeps completed batches.
                 </p>
             )}
         </div>

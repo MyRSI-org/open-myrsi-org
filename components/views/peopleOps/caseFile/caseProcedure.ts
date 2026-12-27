@@ -172,11 +172,11 @@ export function nowOf(i: NowInput): NowView {
     const base: NowView = { step: stepWords, prefix: '', userId: null, name: null, suffix: '', due: null, overdue: false };
     if (proc.decided) return { ...base, prefix: i.outcomeWords, suffix: '' };
     if (proc.court) return { ...base, prefix: i.courtRef ? `With the court · case ${i.courtRef}` : 'With the court' };
-    if (f.outcome === 'referred_command') return { ...base, prefix: 'With command. Waiting on their decision' };
+    if (f.outcome === 'referred_command') return { ...base, prefix: 'With command, awaiting a decision' };
     const owner = (): NowView => {
-        if (f.ownerId === null) return { ...base, prefix: 'Nobody owns it yet' };
-        if (f.ownerId === i.selfId) return { ...base, prefix: 'Your move' };
-        return { ...base, userId: f.ownerId, suffix: "'s move" };
+        if (f.ownerId === null) return { ...base, prefix: 'Unassigned' };
+        if (f.ownerId === i.selfId) return { ...base, prefix: 'Your turn' };
+        return { ...base, userId: f.ownerId, suffix: "'s turn" };
     };
     const dueOf = (iso: string | null, what: string) => {
         const text = dueLine(iso, i.now, what);
@@ -199,7 +199,7 @@ export function nowOf(i: NowInput): NowView {
         }
         case 'application':
             if (i.held && f.ownerId !== null) {
-                return f.ownerId === i.selfId ? { ...base, prefix: 'Your move, to resume or decline' } : { ...base, userId: f.ownerId, suffix: "'s move, to resume or decline" };
+                return f.ownerId === i.selfId ? { ...base, prefix: 'Your turn: resume or decline' } : { ...base, userId: f.ownerId, suffix: "'s turn: resume or decline" };
             }
             return owner();
         default:
@@ -211,10 +211,10 @@ export function nowOf(i: NowInput): NowView {
 
 /** What happens at a vetting step not reached yet: one line under its dim row. */
 const VETTING_AHEAD: Readonly<Record<string, string>> = Object.freeze({
-    requested: 'The ask is read and the case taken on.',
-    references_out: 'Their references are asked for and read.',
-    panel: 'The panel works through the checks.',
-    sign_off: 'Grant the clearance or refuse it.',
+    requested: 'Review the request and take the case.',
+    references_out: 'Request and review references.',
+    panel: 'The panel completes the checks.',
+    sign_off: 'Grant or refuse clearance.',
 });
 /** The line under a step not reached yet, by the kind's rung; null where the kind says none. */
 export function stepAhead(kind: CaseKind, key: string): string | null {
@@ -223,7 +223,7 @@ export function stepAhead(kind: CaseKind, key: string): string | null {
 
 /** A vetting case's move on the Now line ("Your move: finish the checks"), by its rung; null for any other kind. */
 const VETTING_VERB: Readonly<Record<string, string>> = Object.freeze({
-    requested: 'take it on', references_out: 'read the references', panel: 'finish the checks', sign_off: 'grant or refuse',
+    requested: 'take the case', references_out: 'review references', panel: 'complete the checks', sign_off: 'grant or refuse',
 });
 export function stepVerb(kind: CaseKind, rung: string | null): string | null {
     return kind === 'vetting' && rung ? VETTING_VERB[rung] ?? null : null;

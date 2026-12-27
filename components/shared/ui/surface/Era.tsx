@@ -64,7 +64,7 @@ export interface EraMarkProps extends Omit<React.HTMLAttributes<HTMLElement>, 'c
     className?: string;
 }
 
-const FIXED_COPY = 'If your org was wiped, starting an era now is cleaner than correcting stock item by item. If it wasn’t, ignore this. Nothing happens.';
+const FIXED_COPY = 'If the patch wiped your org, start a new era instead of correcting stock item by item.';
 
 const grouped = (n: number): string => n.toLocaleString('en-GB');
 
@@ -163,7 +163,7 @@ export default function EraOffer({
             header={
                 <div className="flex flex-col gap-2">
                     <MonoLabel as="h2" size="xs" tone="accent" id={eyebrowId}>
-                        Start a new era · Offered, never automatic
+                        Start a new era
                     </MonoLabel>
                     {trigger != null && (
                         <p className="text-[13px] text-ink-2">
@@ -198,7 +198,7 @@ export default function EraOffer({
         >
             <div className="grid gap-5 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
-                    <MonoLabel as="h3" size="xs" tone="accent" id={survivesId}>What survives</MonoLabel>
+                    <MonoLabel as="h3" size="xs" tone="accent" id={survivesId}>Kept</MonoLabel>
                     <ul aria-labelledby={survivesId} className="flex flex-col gap-1.5 pl-4 list-disc marker:text-ok text-[12.5px] text-ink-2">
                         {survives.length === 0 ? (
                             <li className="list-none -ml-4 text-mute">·</li>
@@ -208,7 +208,7 @@ export default function EraOffer({
                     </ul>
                 </div>
                 <div className="flex flex-col gap-2">
-                    <MonoLabel as="h3" size="xs" tone="accent" id={changesId}>What changes · as signed entries, never deletions</MonoLabel>
+                    <MonoLabel as="h3" size="xs" tone="accent" id={changesId}>Changed</MonoLabel>
                     <ul aria-labelledby={changesId} className="flex flex-col gap-1.5 pl-4 list-disc marker:text-warn text-[12.5px] text-ink-2">
                         {visibleChanges.length === 0 ? (
                             <li className="list-none -ml-4 text-mute">·</li>
@@ -329,7 +329,7 @@ export function EraConfirm({
                     ))}
                 </ul>
                 <div className="px-5 sm:px-6 pt-5 grid gap-3 sm:grid-cols-2">
-                    <Field label="Name the era">
+                    <Field label="Era name">
                         <TextInput value={name} placeholder="Alpha 4.3" onChange={(e) => setName(e.target.value)} maxLength={nameMax} autoComplete="off" disabled={busy} />
                     </Field>
                     <TypedPhraseField state={typed} label={`Type ${phrase}`} capitals disabled={busy} inputClassName="uppercase" />

@@ -87,56 +87,56 @@ export const FINDING_CHOICES = [
 
 /** What each finding means, said under the choice (the third is 24t's "no sanction" sentence). */
 export const FINDING_SENTENCE: Readonly<Record<JudgmentFinding, string>> = Object.freeze({
-    not_proven: 'The case is not made out. Nothing follows from it.',
-    proven: 'The case is made out. Choose what follows from it below.',
-    proven_no_sanction: 'The rule was broken and the reason was good. Saying so publicly is the whole remedy.',
+    not_proven: 'No sanctions apply.',
+    proven: 'Sanctions are selected below.',
+    proven_no_sanction: 'The rule was broken with good reason. The finding is published without a sanction.',
 });
 
 export const APPEAL_CHOICES = [
-    { value: 'upheld', label: 'Uphold the judgment' },
-    { value: 'replaced', label: 'Replace it' },
+    { value: 'upheld', label: 'Uphold' },
+    { value: 'replaced', label: 'Replace' },
 ] as const;
 
 export const APPEAL_SENTENCE: Readonly<Record<AppealOutcome, string>> = Object.freeze({
-    upheld: 'The first judgment stands, with everything it did.',
-    replaced: 'The first judgment is replaced, never deleted. What it did is put right, then this finding takes its place.',
+    upheld: 'The original judgment and its effects stand.',
+    replaced: 'The original stays on record. Its effects are reversed and this finding applies.',
 });
 
 // ── A judgment's lines ───────────────────────────────────────────────────────────
 
 /** Each kind's name on a line (the court's own kinds and the put-right kinds included). */
 export const SANCTION_LABEL: Readonly<Record<SanctionKind, string>> = Object.freeze({
-    conduct: 'An entry on the conduct record',
-    fine: 'A sum owed to the treasury',
-    suspension: 'Suspension of a privilege',
-    seat_removal: 'Removal from an office',
-    order_revoke: 'Revoke the order',
-    election_void: 'Void the election',
-    org_removal: 'Removal from the org',
-    rank_demotion: 'Demotion in rank',
-    unit_transfer: 'Transfer out of a unit',
-    reseat: 'A seat given back',
-    ban_review: 'A removal reviewed',
-    rank_restore: 'A rank given back',
-    fine_refund: 'A fine paid back',
+    conduct: 'Conduct record entry',
+    fine: 'Fine',
+    suspension: 'Privilege suspension',
+    seat_removal: 'Removal from office',
+    order_revoke: 'Order revocation',
+    election_void: 'Election void',
+    org_removal: 'Removal from org',
+    rank_demotion: 'Rank demotion',
+    unit_transfer: 'Unit transfer',
+    reseat: 'Seat restored',
+    ban_review: 'Removal review',
+    rank_restore: 'Rank restored',
+    fine_refund: 'Fine refunded',
 });
-export const labelOf = (kind: string): string => (SANCTION_LABEL as Readonly<Record<string, string>>)[kind] ?? 'A line of the judgment';
+export const labelOf = (kind: string): string => (SANCTION_LABEL as Readonly<Record<string, string>>)[kind] ?? 'Judgment item';
 
 /** The court's own lines (a challenge's revoke or void), in the recommendations column. */
 export const COURT_LINE: Readonly<Record<'order_revoke' | 'election_void', { icon: string; consequence: string }>> = Object.freeze({
-    order_revoke: { icon: 'fa-file-circle-xmark', consequence: 'Sent to the government administrator to revoke.' },
-    election_void: { icon: 'fa-box-archive', consequence: 'Sent to the electoral officers to void.' },
+    order_revoke: { icon: 'fa-file-circle-xmark', consequence: 'Assigned to the government administrator.' },
+    election_void: { icon: 'fa-box-archive', consequence: 'Assigned to electoral officers.' },
 });
 
 /** Who answers a desk's line, in words (a permission is never shown). */
 export const DESK_WORDS: Readonly<Record<string, string>> = Object.freeze({
-    'gov:admin': 'The government administrator',
-    'gov:manage': 'Whoever manages the government',
-    'gov:electoral_officer': 'The electoral officers',
-    'admin:user:ban': 'Whoever can ban members',
-    'admin:user:update': 'Whoever can change ranks',
+    'gov:admin': 'Government administrator',
+    'gov:manage': 'Government managers',
+    'gov:electoral_officer': 'Electoral officers',
+    'admin:user:ban': 'Members who can ban',
+    'admin:user:update': 'Members who can change ranks',
 });
-export const deskWords = (desk: string | null): string => (desk ? DESK_WORDS[desk] ?? 'Its desk' : "The unit's leads");
+export const deskWords = (desk: string | null): string => (desk ? DESK_WORDS[desk] ?? 'Assigned desk' : 'Unit leads');
 
 /** A line goes to somebody who must act: it has a desk, or it is a transfer. */
 export const goesToDesk = (l: { kind: string; desk: string | null; mode?: string }): boolean =>
@@ -154,7 +154,7 @@ export function lineSummary(lines: readonly PreviewLine[]): { now: PreviewLine[]
 export function draftRefusalWords(lines: readonly PreviewLine[]): string | null {
     const codes = [...new Set(lines.flatMap((l) => (l.refused ? [l.refused] : [])))];
     if (codes.length === 0) return null;
-    return `${codes.map((c) => JUSTICE_WORDS[c].words).join(' ')} This version can't be signed. Write a new version.`;
+    return `${codes.map((c) => JUSTICE_WORDS[c].words).join(' ')} This version can't be signed. Create a new version.`;
 }
 
 // ── The court's picks, as the writer reads them ──────────────────────────────────
@@ -243,7 +243,7 @@ export function actionStateOf(a: Pick<GovJudgmentAction, 'state' | 'mode'>): { w
         case 'withdrawn': return { words: 'Withdrawn', tone: 'neutral' };
         case 'undone': return { words: 'Undone', tone: 'neutral' };
         case 'owed': return { words: 'Owed', tone: 'warn' };
-        case 'due': return { words: a.mode === 'owes' ? 'Owed' : 'Waiting to be carried out', tone: 'warn' };
+        case 'due': return { words: a.mode === 'owes' ? 'Owed' : 'Pending', tone: 'warn' };
         default: return { words: 'Planned', tone: 'neutral' };
     }
 }

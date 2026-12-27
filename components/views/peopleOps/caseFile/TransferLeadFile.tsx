@@ -28,7 +28,7 @@ const CAPTURE = { 'data-capture': 'classified' } as const;
 const ACT_ICON: Readonly<Record<string, string>> = { transfer_lead_endorse: 'fa-check', transfer_lead_decline: 'fa-xmark' };
 const actIcon = (d: Decision): string => ACT_ICON[d.key] ?? 'fa-circle-dot';
 /** A lead view whose re-read no longer answers them: the transfer was decided, or it no longer waits on a unit they lead. */
-export const LEAD_ENDED_WORDS = 'This transfer is no longer open to you.';
+export const LEAD_ENDED_WORDS = 'You no longer have access to this transfer.';
 
 export interface TransferLeadFileProps {
     read: LeadCaseRead;
@@ -77,7 +77,7 @@ export default function TransferLeadFile({ read, now, act, reread, onToast, ende
                 setDone(read);
                 reread();
             },
-            (err: unknown) => setRefusal(wordsOf(err, "That answer wasn't sent. Try again.")),
+            (err: unknown) => setRefusal(wordsOf(err, "Answer not sent. Try again.")),
         ).finally(() => setBusy(false));
     };
     const run = (d: Decision) => {
@@ -91,8 +91,8 @@ export default function TransferLeadFile({ read, now, act, reread, onToast, ende
         return <p className="py-8 text-[15px] font-semibold text-ink" role="status" data-testid="case-lead-ended">{LEAD_ENDED_WORDS}</p>;
     }
 
-    const member = v.member.name || v.member.handle || 'A member';
-    const move = `${v.fromUnit ?? 'No unit'} → ${v.toUnit ?? 'A unit'}`;
+    const member = v.member.name || v.member.handle || 'Member';
+    const move = `${v.fromUnit ?? 'No unit'} → ${v.toUnit ?? 'Unit'}`;
     const last = steps.length - 1;
     const dossier = v.why !== null || v.losingComments !== null;
 
@@ -103,7 +103,7 @@ export default function TransferLeadFile({ read, now, act, reread, onToast, ende
             <div className="flex flex-col gap-2" data-testid="case-lead-acts">
                 {form === null && (
                     <div className="flex flex-col gap-2" role="group" aria-labelledby="case-lead-acts-title">
-                        <MonoLabel as="h4" id="case-lead-acts-title" size="sm" tone="dim" weight="semibold">What you can do</MonoLabel>
+                        <MonoLabel as="h4" id="case-lead-acts-title" size="sm" tone="dim" weight="semibold">Actions</MonoLabel>
                         <div className="grid gap-2 sm:grid-cols-2">
                             {leadActsOf(stage).map((d) => <ActCard key={d.key} d={d} onRun={busy ? () => undefined : run} icon={actIcon} />)}
                         </div>
@@ -141,8 +141,8 @@ export default function TransferLeadFile({ read, now, act, reread, onToast, ende
 
             <div className={cx('grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4', dossier && 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
                 <section aria-labelledby="case-lead-steps-title" className="flex min-w-0 flex-col gap-3" data-testid="case-procedure" data-layout="checklist">
-                    <MonoLabel as="h2" id="case-lead-steps-title" size="md" tone="mute" weight="semibold" tracking="narrow">The steps</MonoLabel>
-                    <ol className="flex flex-col" aria-label="The steps">
+                    <MonoLabel as="h2" id="case-lead-steps-title" size="md" tone="mute" weight="semibold" tracking="narrow">Stages</MonoLabel>
+                    <ol className="flex flex-col" aria-label="Stages">
                         {steps.map((s, i) => {
                             const isNow = s.state === 'now';
                             const dim = s.state === 'ahead' || s.state === 'skipped';
@@ -182,7 +182,7 @@ export default function TransferLeadFile({ read, now, act, reread, onToast, ende
                 </section>
 
                 {dossier && (
-                    <aside aria-label="What they have said" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:self-start" data-testid="case-dossier">
+                    <aside aria-label="Answers" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:self-start" data-testid="case-dossier">
                         {v.why !== null && (
                             <Panel as="section" padding="sm" aria-labelledby="case-lead-why-title" data-testid="case-lead-why" {...CAPTURE}>
                                 <MonoLabel as="h2" id="case-lead-why-title" size="md" tone="mute" weight="semibold" tracking="narrow" className="mb-2">Their reason</MonoLabel>

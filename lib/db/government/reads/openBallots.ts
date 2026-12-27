@@ -4,7 +4,8 @@
 // differ by exactly that member's registry row and that ballot (or, for a secret motion, its running tally and the
 // motion's updated_at), so diffing them names a secret vote. A ballot can change only while its poll is in Voting
 // (022's gov_cast_ballot refuses an election in any other status, and castMotionVote a motion), so.
-//   - while an election in the org is in Voting, the election ballots and the election registry are not exported;
+//   - while an election in the org is in Voting, the election ballots and the election registry are not exported. Nor while
+//     it is in Counting: its votes are in and no office is filled, and a server that took it over could not finish it;
 //   - while a secret motion in the org is in Voting, the motions (their running tally), the motion ballots and the
 //     motion registry are not exported.
 // The export is REFUSED in words, never cut: a silently partial file is the failure the exporter exists to avoid
@@ -14,7 +15,7 @@
 import { supabase } from '../../common.js';
 
 /** What the owner reads (the portal forwards a plain Error's words). */
-export const OPEN_BALLOTS_WORDS = 'An election or a secret vote is open. You can export this organization once voting closes.';
+export const OPEN_BALLOTS_WORDS = 'An election or a secret vote is open. You can export this organization once the voting has closed and the votes are counted.';
 
 /** The refusal (a plain Error subclass: the portal forwards its words). */
 export class OpenBallotsRefusal extends Error {
@@ -35,7 +36,7 @@ export function isBallotTable(table: string): boolean {
 }
 
 export interface OpenBallots {
-    /** An election in Voting. */
+    /** An election in Voting or in Counting. */
     elections: boolean;
     /** A secret motion in Voting. */
     secretMotions: boolean;
@@ -50,14 +51,14 @@ async function countOf(query: PromiseLike<HeadCount>, label: string): Promise<nu
     return count;
 }
 
-/** The org's polls that can still change, as two head counts (strict: a failed read throws). */
+/** The org's polls that can still change or are being counted, as two head counts (strict: a failed read throws). */
 export async function readOpenBallots(organizationId: string): Promise<OpenBallots> {
     if (!organizationId) throw new Error('readOpenBallots: organizationId is required');
     const [elections, secretMotions] = await Promise.all([
         countOf(supabase.from('government_elections')
             .select('id', { count: 'exact', head: true })
             .eq('organization_id', organizationId)
-            .eq('status', 'Voting'), 'the open elections'),
+            .in('status', ['Voting', 'Counting']), 'the open elections'),
         countOf(supabase.from('government_motions')
             .select('id', { count: 'exact', head: true })
             .eq('organization_id', organizationId)

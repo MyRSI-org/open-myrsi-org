@@ -602,6 +602,24 @@
     }
   }
 }
+/* The installed iOS app's foot (the bottom bar stood a clock's height above the screen's edge). With the clock drawn over the
+   page, iOS opens the app one status bar short and grows it to the whole screen only when the document is that tall. Measured
+   on iOS 27.3, a 956px screen: 894 with a document of 100dvh, 956 within 0.3s with one of 100vh, `fixed` and dvh following it.
+   So the document is a full screen tall (`100vh` here is the whole screen: an installed app has no browser bars), and under the
+   shell, whose panes do the scrolling, it cannot scroll while the app grows. Not in a light org's app: its clock has a bar of
+   its own, where 100vh would run past the foot. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    body:not([data-org-ground='light']) {
+      min-height: 100vh;
+    }
+    :root:has(body:not([data-org-ground='light']) [data-shell-root]),
+    body:not([data-org-ground='light']):has([data-shell-root]) {
+      height: 100vh;
+      overflow: hidden;
+    }
+  }
+}
 /* Landscape: the notch sides, for every page at once (the frame used to letterbox them before cover). */
 body {
   padding-left: var(--shell-inset-left);
@@ -2148,3 +2166,26 @@ button.shell-pill[data-tone='solid-risk']:hover { color: var(--sf-ground); backg
 }
 :root[data-transition='reading'] [data-fly] { view-transition-name: var(--fly); }
 
+/* Home on a wide page (MemberHome `@container/home`, WidgetGrid): equal columns, two, three or four by the room the widgets
+   have, each widget at its own height (--widget-rows, measured) under the one above it. The column is the widget's place in
+   the member's order, so the order reads across the top and a widget that loads late never changes column. Below 100rem the
+   twelve-column rows stand as they are. */
+@container home (min-width: 100rem) {
+  .home-widget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 4px; grid-auto-flow: dense; row-gap: 0; align-items: start; }
+  .home-widget-grid > [data-widget] { grid-column: auto / span 1; grid-row: auto / span var(--widget-rows, 48); }
+  .home-widget-grid > [data-widget]:nth-child(2n + 1) { grid-column-start: 1; }
+  .home-widget-grid > [data-widget]:nth-child(2n) { grid-column-start: 2; }
+  @container widgets (min-width: 95rem) {
+    .home-widget-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .home-widget-grid > [data-widget]:nth-child(3n + 1) { grid-column-start: 1; }
+    .home-widget-grid > [data-widget]:nth-child(3n + 2) { grid-column-start: 2; }
+    .home-widget-grid > [data-widget]:nth-child(3n) { grid-column-start: 3; }
+  }
+  @container widgets (min-width: 138rem) {
+    .home-widget-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .home-widget-grid > [data-widget]:nth-child(4n + 1) { grid-column-start: 1; }
+    .home-widget-grid > [data-widget]:nth-child(4n + 2) { grid-column-start: 2; }
+    .home-widget-grid > [data-widget]:nth-child(4n + 3) { grid-column-start: 3; }
+    .home-widget-grid > [data-widget]:nth-child(4n) { grid-column-start: 4; }
+  }
+}

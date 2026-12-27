@@ -173,7 +173,7 @@ export default function CaseworkRegister({ load, now, canOpen, onOpen, onOpenWit
                     <span className="flex min-w-0 flex-col" data-withheld-person="">
                         <span className="flex min-w-0 items-center gap-1.5 text-faint">
                             <i className="fa-solid fa-lock shrink-0 text-[10px] text-alert" aria-hidden="true" />
-                            <span className="truncate text-[12.5px] font-medium">{rec ? HIDDEN_WHILE_RECUSED : 'A case exists'}</span>
+                            <span className="truncate text-[12.5px] font-medium">{rec ? HIDDEN_WHILE_RECUSED : 'Restricted case'}</span>
                         </span>
                         <span className="truncate text-[11.5px] text-mute" data-withheld-why={rec ? '' : undefined} {...(rec ? CAPTURE : {})}>
                             {/* The plain row's tier stays until the Access column takes it at lg. */}
@@ -208,8 +208,8 @@ export default function CaseworkRegister({ load, now, canOpen, onOpen, onOpenWit
     const state = filter.state;
     const kindValue = filter.kind ?? 'all';
     const empty = filter.kind
-        ? `No ${state === 'open' ? 'open' : 'decided'} ${caseKindWord(filter.kind).toLowerCase()} cases you can read.`
-        : state === 'open' ? 'No open cases.' : 'Nothing decided yet.';
+        ? `No ${state === 'open' ? 'open' : 'decided'} ${caseKindWord(filter.kind).toLowerCase()} cases visible to you.`
+        : state === 'open' ? 'No open cases' : 'No decided cases';
 
     return (
         <section aria-labelledby="casework-head" className="flex min-w-0 flex-col gap-4" data-casework-register="">
@@ -223,7 +223,7 @@ export default function CaseworkRegister({ load, now, canOpen, onOpen, onOpenWit
                     onChange: (k) => setFilter((f) => ({ ...f, kind: k === 'all' ? null : k as CaseKind })),
                     defaultValue: 'all',
                 }}
-                count={{ shown: null, noun: 'cases', nounOne: 'case', order: state === 'open' ? 'overdue first, then oldest' : 'newest first', narrowedOnly: true }}
+                count={{ shown: null, noun: 'cases', nounOne: 'case', order: state === 'open' ? 'Overdue first, then oldest' : 'newest first', narrowedOnly: true }}
                 view={(
                     <Segmented
                         label="Cases shown"
@@ -236,9 +236,9 @@ export default function CaseworkRegister({ load, now, canOpen, onOpen, onOpenWit
                 onClearAll={() => setFilter(OPEN)}
             />
             {pages.status === 'error' && rows.length === 0 ? (
-                <ReadFailed what="the casework register" onRetry={pages.retry} />
+                <ReadFailed what="casework register" onRetry={pages.retry} />
             ) : pages.status === 'loading' && rows.length === 0 ? (
-                <SkeletonRows rows={6} bar="h-9" label="Reading the register" delay={SKELETON_DELAY_MS} className="py-8" />
+                <SkeletonRows rows={6} bar="h-9" label="Loading register" delay={SKELETON_DELAY_MS} className="py-8" />
             ) : (
                 <>
                     <RowTable<CaseRegisterEntry>
@@ -266,7 +266,7 @@ export default function CaseworkRegister({ load, now, canOpen, onOpen, onOpenWit
                             onClose={() => setOverriding(null)}
                         />
                     )}
-                    {pages.status === 'error' && <ReadFailed what="the next page" onRetry={pages.retry} />}
+                    {pages.status === 'error' && <ReadFailed what="next page" onRetry={pages.retry} />}
                     <Pager
                         page={pages.page}
                         pages={null}

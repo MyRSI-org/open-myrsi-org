@@ -108,7 +108,7 @@ describe('academy_request: written with every path that resolves it', () => {
 
     it.each([true, false])('a decision (approve %s) resolves it for everyone, named to the decider, and tells the member', async (approve) => {
         const id = await ask();
-        await academy.decideEnrollmentRequest(ORG, id, approve, U.instructor, false, approve ? null : 'Not this time');
+        await academy.decideEnrollmentRequest(ORG, id, approve, U.instructor, false, approve ? null : 'Declined');
         expect(openOwed('academy_request', id)).toEqual([]);
         expect(rowsOf('academy_request', id)[0].resolved_by).toBe(`user:${U.instructor}`);
         expect(askRow().status).toBe(approve ? 'approved' : 'denied');
@@ -418,8 +418,8 @@ describe('academy_course_review: written with every path that resolves it', () =
 
     it('nothing else resolves it: an edit is refused in review, and an archive refused for an open run leaves it owed', async () => {
         await submitted();
-        await expect(academy.updateCourse(ORG, C1, U.instructor, false, { title: 'x' })).rejects.toThrow('Editing is frozen');
-        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow('Finish or cancel its runs first.');
+        await expect(academy.updateCourse(ORG, C1, U.instructor, false, { title: 'x' })).rejects.toThrow('Editing is locked');
+        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow("Finish or cancel the course's runs first.");
         expect(openOwed('academy_course_review', C1)).toHaveLength(2);
         expect(course().status).toBe('pending_approval');
     });
@@ -428,9 +428,9 @@ describe('academy_course_review: written with every path that resolves it', () =
 describe('the course archived resolves its asks and its recommendations', () => {
     it('refused while a dated run is scheduled or running: nothing closes', async () => {
         const id = await ask();
-        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow('Finish or cancel its runs first.');
+        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow("Finish or cancel the course's runs first.");
         session().status = 'in_progress';
-        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow('Finish or cancel its runs first.');
+        await expect(academy.setCourseArchived(ORG, C1, true)).rejects.toThrow("Finish or cancel the course's runs first.");
         expect(openOwed('academy_request', id)).toHaveLength(1);
         expect(course().status).toBe('published');
     });

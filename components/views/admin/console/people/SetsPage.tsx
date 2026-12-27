@@ -27,7 +27,7 @@ import { openRosterWith } from './rosterState';
  * SYSTEM; and no edit, rename or delete; there is no Owner set. A custom set may be deleted while nobody holds it; a held
  * one says so on its row with the way out, and the server still refuses one held since the list was read, in its words.
  */
-export const CLIENT_SET_SENTENCE = 'The client permission set can’t be given member powers, because clients don’t count against your member capacity.';
+export const CLIENT_SET_SENTENCE = 'The Client set can’t have member permissions.';
 
 type Overview = { status: 'loading' } | { status: 'ok'; data: RolesOverview } | { status: 'error' };
 type SetRow = RolesOverview['roles'][number];
@@ -80,7 +80,7 @@ function SetsList({ page }: { page: ConsolePageRenderProps['page'] }) {
     const remove = async (set: SetRow) => {
         // A held set has no Delete (its row says why); the confirm below says nobody holds it, which is only true at 0.
         if (set.holderCount > 0) return;
-        const ok = await confirm({ title: `Delete ${set.name}?`, message: 'The set goes for good. Nobody holds it, so nobody loses anything.', confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: `Delete ${set.name}?`, message: 'This can’t be undone. No members hold it.', confirmText: 'Delete', variant: 'danger' });
         if (!ok) return;
         try {
             await deleteRole(set.id);
@@ -107,7 +107,7 @@ function SetsList({ page }: { page: ConsolePageRenderProps['page'] }) {
                         {s.lock === 'client' ? <Chip size="sm" tone="warn">System · locked</Chip> : s.isSystem ? <Chip size="sm" tone="warn">System</Chip> : null}
                     </span>
                     <span className={cx('mt-0.5 text-[12px] leading-[1.45]', s.lock === 'client' ? 'text-mute' : 'text-dim')}>
-                        {s.lock === 'client' ? CLIENT_SET_SENTENCE : (s.description || 'No description.')}
+                        {s.lock === 'client' ? CLIENT_SET_SENTENCE : (s.description || 'No description')}
                     </span>
                     {!s.isSystem && s.holderCount > 0 && (
                         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-[1.45]" data-testid="set-delete-blocked">
@@ -151,7 +151,7 @@ function SetsList({ page }: { page: ConsolePageRenderProps['page'] }) {
             render: (s) => (
                 <span className="inline-flex items-center justify-end gap-0.5">
                     {s.lock === 'client' ? (
-                        <button type="button" className={ICON_BUTTON} aria-label={`See what ${s.name} can do`} onClick={() => setItem(String(s.id))}>
+                        <button type="button" className={ICON_BUTTON} aria-label={`View ${s.name}`} onClick={() => setItem(String(s.id))}>
                             <i className="fa-solid fa-lock text-[12px] text-warn" aria-hidden="true" />
                         </button>
                     ) : (
@@ -177,7 +177,7 @@ function SetsList({ page }: { page: ConsolePageRenderProps['page'] }) {
     return (
         <ConsolePage
             page={page}
-            explainer="Every member holds exactly one permission set. A set is a list of permissions."
+            explainer="One set per member."
             actions={<ActionButton size="sm" icon={<i className="fa-solid fa-plus text-[11px]" />} className="max-md:min-h-11" onClick={() => setEditing('new')}>New permission set</ActionButton>}
             refreshKey={roles}
         >
@@ -193,7 +193,7 @@ function SetsList({ page }: { page: ConsolePageRenderProps['page'] }) {
                     caption="Permission sets"
                     onRowClick={(s) => setItem(String(s.id))}
                     rowClassName={() => 'h-auto min-h-14 py-2'}
-                    emptyState="No permission sets yet."
+                    emptyState="No permission sets"
                 />
             )}
             {editing !== null && (

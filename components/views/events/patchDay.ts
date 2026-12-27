@@ -18,9 +18,9 @@ export async function fetchPatchOffer(): Promise<PatchOffer | null> {
 export function patchFigureRows(f: LogisticsEraFigures): Array<{ what: string; figure: string }> {
     return [
         { what: 'Kit held by members', figure: `${grouped(f.kit_units)} ${f.kit_units === 1 ? 'item' : 'items'}` },
-        { what: 'Stock in the stores', figure: f.scu > 0 ? `${grouped(f.scu)} SCU` : `${grouped(f.stock_units)} ${f.stock_units === 1 ? 'unit' : 'units'}` },
-        { what: 'Open issuances, closed as wiped', figure: grouped(f.issuances) },
-        { what: 'Open withdrawals, denied', figure: grouped(f.withdrawals) },
-        { what: 'Stock-linked listings, paused', figure: grouped(f.listings) },
+        { what: 'Warehouse stock', figure: f.scu > 0 ? `${grouped(f.scu)} SCU` : `${grouped(f.stock_units)} ${f.stock_units === 1 ? 'unit' : 'units'}` },
+        { what: 'Open issuances (closed as wiped)', figure: grouped(f.issuances) },
+        { what: 'Open withdrawals (denied)', figure: grouped(f.withdrawals) },
+        { what: 'Stock-linked listings (paused)', figure: grouped(f.listings) },
     ];
 }

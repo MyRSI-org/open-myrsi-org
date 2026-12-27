@@ -54,7 +54,7 @@ function AssigneePicker({ operation, value, onPick }: { operation: HydratedOpera
         <Popover
             open={open}
             onOpenChange={(next) => { if (next) { setOpen(true); eligible.ask(); } else close(); }}
-            label="Who it lands on"
+            label="Assignee"
             role="dialog"
             placement="bottom-start"
             className="w-72"
@@ -63,7 +63,7 @@ function AssigneePicker({ operation, value, onPick }: { operation: HydratedOpera
                     {...t}
                     type="button"
                     id={field.id ?? t.id}
-                    aria-label={picked ? `Who it lands on: ${picked.name}` : 'Who it lands on'}
+                    aria-label={picked ? `Assignee: ${picked.name}` : 'Assignee'}
                     aria-describedby={field.describedBy}
                     aria-invalid={field.invalid || undefined}
                     data-testid="debrief-assignee"
@@ -71,7 +71,7 @@ function AssigneePicker({ operation, value, onPick }: { operation: HydratedOpera
                 >
                     {picked
                         ? <MemberChip userId={picked.id} person={toChipData(picked)} density="inline" link="none" className="min-w-0 flex-1" />
-                        : <span className="flex-1 text-faint">Pick someone</span>}
+                        : <span className="flex-1 text-faint">Select a member</span>}
                     <i className="fa-solid fa-chevron-down text-[9px] text-dim" aria-hidden="true" />
                 </button>
             )}
@@ -79,10 +79,10 @@ function AssigneePicker({ operation, value, onPick }: { operation: HydratedOpera
             <div className="flex flex-col gap-2 p-1">
                 {/* Its own id and never invalid: inside the Field it would otherwise take the trigger's. Enter never sends the form. */}
                 <TextInput id={searchId} aria-invalid={false} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                    placeholder="Find a member" aria-label="Find a member" autoComplete="off" className="py-2" />
+                    placeholder="Search members" aria-label="Search members" autoComplete="off" className="py-2" />
                 <ul className="flex max-h-64 flex-col overflow-y-auto" aria-label="Members">
-                    <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Checking who can take it" failed="Couldn't check who can take it." />
-                    {allowed !== null && choices.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'Nobody matches.' : 'Nobody can take it.'} />}
+                    <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Loading eligible members" failed="Couldn't load eligible members" />
+                    {allowed !== null && choices.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'No results' : 'No eligible members'} />}
                     {choices.map(({ m, onOp }) => (
                         <li key={m.id}>
                             <button type="button" onClick={() => { onPick(m.id); close(); }} aria-pressed={m.id === value}
@@ -182,7 +182,7 @@ export default function DebriefActions({ operation, abilities, readOnly }: { ope
         const who = nameOf(entry.assigneeId);
         const ok = await confirm({
             title: 'Withdraw this action?',
-            message: who ? `It comes off the debrief and off ${who}'s list.` : 'It comes off the debrief.',
+            message: who ? `Removed from the debrief and ${who}'s list.` : 'Removed from the debrief.',
             confirmText: 'Withdraw',
             variant: 'danger',
         });
@@ -271,7 +271,7 @@ export default function DebriefActions({ operation, abilities, readOnly }: { ope
                             className={cx('flex w-full items-center gap-[10px] rounded-[9px] border border-dashed border-line-strong px-[13px] py-3 text-left text-[12.5px] font-medium text-mute hover:border-accent-line hover:text-ink motion-safe:transition-colors duration-150', FOCUS)}
                         >
                             <i className="fa-solid fa-plus text-[11px] text-dim" aria-hidden="true" />
-                            Add an action and assign it
+                            Add action
                         </button>
                     </li>
                 )}
@@ -281,7 +281,7 @@ export default function DebriefActions({ operation, abilities, readOnly }: { ope
                     <Field label="Action" hint={`${text.length} / ${OPERATION_TEXT_LIMITS.action}`}>
                         <TextInput value={text} onChange={(e) => setText(e.target.value)} maxLength={OPERATION_TEXT_LIMITS.action} autoComplete="off" autoFocus />
                     </Field>
-                    <Field label="Who it lands on" error={error ?? undefined}>
+                    <Field label="Assignee" error={error ?? undefined}>
                         <AssigneePicker operation={operation} value={assigneeId} onPick={(id) => { setAssigneeId(id); setError(null); }} />
                     </Field>
                     <div className="flex justify-end gap-2">

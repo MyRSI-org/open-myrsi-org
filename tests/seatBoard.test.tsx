@@ -106,8 +106,8 @@ const eligibleAre = (seat: number[], saturated = false) => h.rpc.mockImplementat
 /** Opens "Seat someone" on Nightjar's open Seat 2 (a scanner seat nobody holds). */
 const openSeatTwoPicker = async () => {
     const nightjar = screen.getAllByTestId('seat-element').find((el) => el.getAttribute('data-element') === '3') as HTMLElement;
-    fireEvent.click(within(within(nightjar).getAllByTestId('seat-open')[0]).getByRole('button', { name: /^Seat someone: / }));
-    return screen.findByRole('dialog', { name: /Seat someone: Seat 2 · Scanner on Nightjar/ });
+    fireEvent.click(within(within(nightjar).getAllByTestId('seat-open')[0]).getByRole('button', { name: /^Assign seat: / }));
+    return screen.findByRole('dialog', { name: /Assign seat: Seat 2 · Scanner on Nightjar/ });
 };
 
 beforeEach(() => {
@@ -138,7 +138,7 @@ describe('a member claims, moves and leaves', () => {
         render(<SeatBoard operation={operation()} mode="plan" />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Claim: Seat 2 · Scanner on Nightjar' })); });
         expect(h.claimSeat).toHaveBeenCalledWith('op-1', 32);
-        expect(within(nightjar()).getByRole('button', { name: 'Your seat: Seat 2 · Scanner on Nightjar. Leave this seat' })).toBeInTheDocument();
+        expect(within(nightjar()).getByRole('button', { name: 'Your seat: Seat 2 · Scanner on Nightjar. Release seat' })).toBeInTheDocument();
         // The seat is the answer; no success line.
         expect(screen.getByTestId('seat-notice')).toHaveTextContent('');
         expect(refreshes).toEqual(['op-1']);
@@ -198,18 +198,18 @@ describe('a member claims, moves and leaves', () => {
         const element = screen.getAllByTestId('seat-element').find((el) => el.getAttribute('data-element') === '2') as HTMLElement;
         expect(within(element).getAllByText('Taken')).toHaveLength(2);
         expect(within(element).queryByRole('button', { name: /Claim|Move here/ })).toBeNull();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Your seat: Seat 2 · Turret on Vanduul-Bait. Leave this seat' })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You stay on the operation without a seat.' }));
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Your seat: Seat 2 · Turret on Vanduul-Bait. Release seat' })); });
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You stay on the roster.' }));
         expect(h.releaseSeat).toHaveBeenCalledWith('op-1');
     });
 
     it('during RUN, leaving keeps you on the operation and an open seat is "Take this seat"', async () => {
         render(<SeatBoard operation={operation({ status: OperationStatus.Active }, { 21: 36, 22: 5, 23: 8, 31: 9 })} mode="live" />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Your seat:/ })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You stay on the operation; your seat time stops.' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'Your seat time stops. You stay on the roster.' }));
         cleanup();
         render(<SeatBoard operation={operation({ status: OperationStatus.Active })} mode="live" />);
-        expect(screen.getByRole('button', { name: 'Take this seat: Seat 2 · Scanner on Nightjar' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Claim seat: Seat 2 · Scanner on Nightjar' })).toBeInTheDocument();
     });
 
     it('a refusal is the server\'s sentence, without the reference', async () => {
@@ -222,9 +222,9 @@ describe('a member claims, moves and leaves', () => {
 
     it('a concluded operation offers no claim at all', () => {
         render(<SeatBoard operation={operation({ status: OperationStatus.Concluded })} mode="plan" />);
-        expect(screen.queryByRole('button', { name: /Claim|Move here|Take this seat/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Claim|Move here|Claim seat/ })).toBeNull();
         // Review: and no element says it is claimable.
-        expect(screen.queryByText(/Claimable now/i)).toBeNull();
+        expect(screen.queryByText(/Open/i)).toBeNull();
         expect(screen.getAllByTestId('seat-element').find((el) => el.getAttribute('data-element') === '2')).toHaveTextContent('2/3 held');
         expect(screen.queryByTestId('seat-hole')).toBeNull();
     });
@@ -233,7 +233,7 @@ describe('a member claims, moves and leaves', () => {
 describe('the commander seats and unseats; a member sees none of it', () => {
     it('a member has no Seat someone, no Unseat, no element tools', () => {
         render(<SeatBoard operation={operation()} mode="plan" />);
-        expect(screen.queryByRole('button', { name: /^Seat someone: / })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Assign seat: / })).toBeNull();
         expect(screen.queryByTestId('seat-unseat')).toBeNull();
         expect(screen.queryByRole('button', { name: /Add element/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /Add seat/ })).toBeNull();
@@ -246,13 +246,13 @@ describe('the commander seats and unseats; a member sees none of it', () => {
         const picker = await openSeatTwoPicker();
         await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: /Ida Merrow/ })); });
         expect(h.assignSeat).toHaveBeenCalledWith('op-1', 32, 44);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Unseat Lena Brandt' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: "Release Lena Brandt's seat" })); });
         expect(h.unassignSeat).toHaveBeenCalledWith('op-1', 9);
     });
 
     it('a RUN deputy seats people while it runs and adds seats for a late arrival; removing one is not theirs', () => {
         render(<SeatBoard operation={operation({ status: OperationStatus.Active, viewer: { staff: false, deputy: true, onRoster: true } })} mode="live" />);
-        expect(screen.getAllByRole('button', { name: /^Seat someone: / }).length).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: /^Assign seat: / }).length).toBeGreaterThan(0);
         expect(screen.getByRole('button', { name: /Add element/ })).toBeInTheDocument();
         expect(screen.getAllByRole('button', { name: /Add seat/ }).length).toBe(2);
         expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
@@ -262,7 +262,7 @@ describe('the commander seats and unseats; a member sees none of it', () => {
         render(<SeatBoard operation={operation({ viewer: { staff: true, deputy: false, onRoster: true } })} mode="plan" />);
         expect(screen.getByRole('button', { name: /Add element/ })).toBeInTheDocument();
         expect(screen.getAllByRole('button', { name: /Add seat/ }).length).toBe(2);
-        expect(screen.getAllByRole('button', { name: /^Remove the seat/ }).length).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: /^Remove seat/ }).length).toBeGreaterThan(0);
         cleanup();
         // Live: adding goes on (each change is logged on the server); nothing that ran is removed.
         render(<SeatBoard operation={operation({ status: OperationStatus.Active, viewer: { staff: true, deputy: false, onRoster: true } })} mode="plan" />);
@@ -270,7 +270,7 @@ describe('the commander seats and unseats; a member sees none of it', () => {
         expect(screen.getAllByRole('button', { name: /Add seat/ }).length).toBe(2);
         expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
         await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Add seat/ })[1]); });
-        const form = await screen.findByRole('dialog', { name: 'Add a seat to Nightjar' });
+        const form = await screen.findByRole('dialog', { name: 'Add seat to Nightjar' });
         fireEvent.change(within(form).getByRole('textbox', { name: 'Seat role' }), { target: { value: 'Medic' } });
         await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Add seat' })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:add_ship_slot', { operationId: 'op-1', data: { label: 'Seat 5', seatRole: 'Medic', parentSlotId: 3, capacity: 1, sortOrder: 4 } });
@@ -298,41 +298,41 @@ describe('hulls', () => {
         h.hangar = { hulls: { status: 'ok', rows: [hull(11, 'ALBATROSS'), hull(12, 'OLD GLORY', { archived: { at: null, reason: 'sold' } }), hull(13, 'SECOND WIND', { condition: 'needs_work' })] }, ahead: { status: 'ok', rows: [] }, summary: { status: 'ok' }, lentToYou: { status: 'ok', rows: [] } };
         render(<SeatBoard operation={operation()} mode="plan" />);
         expect(h.reads).toEqual([]);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Bring a hull/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add hull/ })); });
         await act(async () => { await Promise.resolve(); });
         expect(h.reads).toEqual(['fleet_hangar']);
         const items = screen.getAllByRole('menuitem').map((m) => m.textContent);
-        expect(items).toEqual([expect.stringContaining('Bring ALBATROSS'), expect.stringContaining('Bring SECOND WIND')]);
+        expect(items).toEqual([expect.stringContaining('Add ALBATROSS'), expect.stringContaining('Add SECOND WIND')]);
         expect(items[1]).toMatch(/Needs work/);
-        expect(screen.queryByText("Couldn't read the hulls lent to you.")).toBeNull();
+        expect(screen.queryByText("Couldn't load hulls lent to you")).toBeNull();
         cleanup();
         // A borrower with no hull of their own whose loans could not be read is told so, never "no hull".
         h.hangar = { hulls: { status: 'ok', rows: [] }, ahead: { status: 'ok', rows: [] }, summary: { status: 'ok' }, lentToYou: { status: 'unavailable' } };
         render(<SeatBoard operation={operation()} mode="plan" />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Bring a hull/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add hull/ })); });
         await act(async () => { await Promise.resolve(); });
-        expect(screen.getByText("Couldn't read the hulls lent to you.")).toBeInTheDocument();
-        expect(screen.queryByText('You have no hull to bring.')).toBeNull();
+        expect(screen.getByText("Couldn't load hulls lent to you")).toBeInTheDocument();
+        expect(screen.queryByText('No hulls available')).toBeNull();
         cleanup();
         h.hangar = null;
         h.reads = [];
         render(<SeatBoard operation={operation()} mode="plan" />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Bring a hull/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Add hull/ })); });
         await act(async () => { await Promise.resolve(); });
-        expect(screen.getByText("Couldn't read your hangar.")).toBeInTheDocument();
-        expect(screen.queryByText('You have no hull to bring.')).toBeNull();
+        expect(screen.getByText("Couldn't load your hangar")).toBeInTheDocument();
+        expect(screen.queryByText('No hulls available')).toBeNull();
     });
 
     it('Bring a hull needs fleet:manage_own and Fleet on; Withdraw is the hull owner\'s or the staff\'s', () => {
         render(<SeatBoard operation={operation()} mode="plan" />);
-        expect(screen.queryByRole('button', { name: /Bring a hull/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Add hull/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Withdraw hull' })).toBeNull();
         cleanup();
         h.perms.add('fleet:manage_own');
         h.features = { fleet: { enabled: true } };
         render(<SeatBoard operation={operation()} mode="plan" />);
         // Nightjar has no hull: it can take one. Vanduul-Bait's hull is held.
-        expect(screen.getAllByRole('button', { name: /Bring a hull/ })).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: /Add hull/ })).toHaveLength(1);
         cleanup();
         h.me = 9; // the hull's owner
         render(<SeatBoard operation={operation()} mode="plan" />);
@@ -343,8 +343,8 @@ describe('hulls', () => {
 describe('the fill panel names the hole, never a rate', () => {
     it('the emptiest element and who is in without a seat', () => {
         render(<SeatBoard operation={operation()} mode="plan" />);
-        expect(screen.getByTestId('seat-hole')).toHaveTextContent('Nightjar is 3 short.');
-        expect(screen.getByTestId('seat-hole')).toHaveTextContent('In, no seat yet: 2');
+        expect(screen.getByTestId('seat-hole')).toHaveTextContent('Nightjar: 3 open.');
+        expect(screen.getByTestId('seat-hole')).toHaveTextContent('No seat: 2');
         expect(screen.getByTestId('seat-hole')).toHaveTextContent('Ida Merrow');
         expect(screen.getByTestId('seat-hole')).not.toHaveTextContent(/rate|%/i);
     });
@@ -396,7 +396,7 @@ describe('the fill panel names the hole, never a rate', () => {
         op.participants = [...op.participants, guest] as HydratedOperation['participants'];
         render(<SeatBoard operation={op} mode="plan" />);
         expect(await within(screen.getByTestId('seat-hole')).findByText('31 sorties')).toBeInTheDocument();
-        expect(screen.getByTestId('seat-hole')).toHaveTextContent('In, no seat yet: 3');
+        expect(screen.getByTestId('seat-hole')).toHaveTextContent('No seat: 3');
         expect(sortieAsks()[0][1]).toEqual({ operationId: 'op-1', memberIds: [5, 44] });
         expect(screen.getAllByTestId('seat-sorties')).toHaveLength(1);
         // The pass's second line (the Operations sweep): under the name, never beside it in faint grey.
@@ -439,14 +439,14 @@ describe('review — hulls are the host org\'s, and an unreadable one is said', 
         // id the Vanduul-Bait hull names: a cross-org click would be refused and audited, so nothing is drawn.
         h.me = 9;
         render(<SeatBoard operation={operation({ organizationId: 'org-host' })} mode="plan" />);
-        expect(screen.queryByRole('button', { name: /Bring a hull/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Add hull/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Withdraw hull' })).toBeNull();
         // The ally's member still claims.
         expect(screen.getAllByRole('button', { name: /^Move here:|^Claim:/ }).length).toBeGreaterThan(0);
         cleanup();
         // The host's own member, the same flags: both are there.
         render(<SeatBoard operation={operation()} mode="plan" />);
-        expect(screen.getAllByRole('button', { name: /Bring a hull/ })).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: /Add hull/ })).toHaveLength(1);
         expect(screen.getByRole('button', { name: 'Withdraw hull' })).toBeInTheDocument();
     });
 
@@ -457,9 +457,9 @@ describe('review — hulls are the host org\'s, and an unreadable one is said', 
         (op.shipSlots as unknown as Array<Record<string, unknown>>).find((s) => s.id === 3)!.hull = null;
         render(<SeatBoard operation={op} mode="plan" />);
         const nightjar = screen.getAllByTestId('seat-element').find((el) => el.getAttribute('data-element') === '3') as HTMLElement;
-        expect(within(nightjar).getByTestId('hull-unknown')).toHaveTextContent("Couldn't read the hull");
+        expect(within(nightjar).getByTestId('hull-unknown')).toHaveTextContent("Couldn't load the hull");
         expect(nightjar).not.toHaveTextContent(/No hull yet/i);
-        expect(within(nightjar).queryByRole('button', { name: /Bring a hull/ })).toBeNull();
+        expect(within(nightjar).queryByRole('button', { name: /Add hull/ })).toBeNull();
         expect(within(nightjar).queryByRole('button', { name: 'Withdraw hull' })).toBeNull();
     });
 
@@ -503,9 +503,9 @@ describe('review — a shared seat members hold takes no named seats', () => {
 describe('review — seats the detail could not read', () => {
     it('says so with Try again: never "No seats on this operation yet", never an open seat to claim', async () => {
         render(<SeatBoard operation={operation({ seatsUnavailable: true, shipSlots: [] })} mode="plan" />);
-        expect(screen.getByTestId('seats-unavailable')).toHaveTextContent("Couldn't read the seats.");
+        expect(screen.getByTestId('seats-unavailable')).toHaveTextContent("Couldn't load seats");
         expect(screen.queryByText(/No seats on this operation yet/)).toBeNull();
-        expect(screen.queryByRole('button', { name: /Claim|Move here|Take this seat/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Claim|Move here|Claim seat/ })).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(refreshes).toEqual(['op-1']);
     });
@@ -523,7 +523,7 @@ describe('"Seat someone" offers only who the server would seat (operation:get_el
         expect(await within(picker).findByRole('button', { name: /Ida Merrow/ })).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Lena Brandt|Mira Sovik|Gideon Tal/ })).toBeNull();
         // A member off the roster is found by name only when the server would seat them.
-        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Find a member' }), { target: { value: 'Gid' } });
+        fireEvent.change(within(picker).getByRole('searchbox', { name: 'Search members' }), { target: { value: 'Gid' } });
         expect(within(picker).queryByRole('button', { name: /Gideon Tal/ })).toBeNull();
     });
 
@@ -531,7 +531,7 @@ describe('"Seat someone" offers only who the server would seat (operation:get_el
         h.rpc.mockRejectedValueOnce(new Error('HTTP 502')).mockResolvedValue({ seat: [44], deputy: [44], saturated: false });
         render(<SeatBoard operation={operation({ viewer: STAFF })} mode="plan" />);
         const picker = await openSeatTwoPicker();
-        expect(await within(picker).findByText("Couldn't check who can sit here.")).toBeInTheDocument();
+        expect(await within(picker).findByText("Couldn't load eligible members")).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Ida Merrow/ })).toBeNull();
         await act(async () => { fireEvent.click(within(picker).getByRole('button', { name: 'Try again' })); });
         expect(await within(picker).findByRole('button', { name: /Ida Merrow/ })).toBeInTheDocument();
@@ -565,19 +565,19 @@ describe("Ask-first seats: a member asks, command answers", () => {
     it('a member asks for an Ask-first seat (operation:request_seat), never claims it', async () => {
         render(<SeatBoard operation={askFirstOp()} mode="plan" />);
         expect(screen.queryByRole('button', { name: 'Claim: Seat 2 · Scanner on Nightjar' })).toBeNull();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ask for this seat: Seat 2 · Scanner on Nightjar' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Request seat: Seat 2 · Scanner on Nightjar' })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:request_seat', { operationId: 'op-1', slotId: 32 });
         expect(h.claimSeat).not.toHaveBeenCalled();
-        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('You asked for Nightjar · Seat 2 · Scanner.');
+        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('Nightjar · Seat 2 · Scanner');
     });
 
     it('their open request is said with Withdraw (operation:withdraw_seat_request); no second ask is offered meanwhile', async () => {
         const op = askFirstOp({}, [5]);
         op.shipSlots = (op.shipSlots ?? []).map((s) => (s.id === 33 ? { ...s, askFirst: true } : s));
         render(<SeatBoard operation={op} mode="plan" />);
-        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('You asked for Nightjar · Seat 2 · Scanner. Waiting for an answer.');
+        expect(screen.getByTestId('seat-my-ask')).toHaveTextContent('Nightjar · Seat 2 · Scanner · pending');
         // One open request at a time: Seat 3 asks first too, and offers no ask while this one waits.
-        expect(screen.queryByRole('button', { name: /Ask for this seat: Seat 3/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Request seat: Seat 3/ })).toBeNull();
         await act(async () => { fireEvent.click(within(screen.getByTestId('seat-my-ask')).getByRole('button', { name: 'Withdraw' })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:withdraw_seat_request', { operationId: 'op-1' });
         expect(screen.queryByTestId('seat-my-ask')).toBeNull();
@@ -623,19 +623,19 @@ describe("Ask-first seats: a member asks, command answers", () => {
     it('the staff turn Ask first on and off per seat (operation:update_ship_slot); a member has no toggle', async () => {
         h.rpc.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'SEAT_HAS_ASKS', body: { message: 'Answer the requests on this seat first.' } }));
         render(<SeatBoard operation={askFirstOp({ viewer: STAFF_V }, [44])} mode="plan" />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ask first: Seat 3 · Turret on Nightjar' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Approval required: Seat 3 · Turret on Nightjar' })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:update_ship_slot', { operationId: 'op-1', slotId: 33, data: { askFirst: true } });
-        expect(screen.getByRole('button', { name: 'Ask first: Seat 3 · Turret on Nightjar' })).toHaveAttribute('aria-pressed', 'true');
-        const on = screen.getByRole('button', { name: 'Ask first: Seat 2 · Scanner on Nightjar' });
+        expect(screen.getByRole('button', { name: 'Approval required: Seat 3 · Turret on Nightjar' })).toHaveAttribute('aria-pressed', 'true');
+        const on = screen.getByRole('button', { name: 'Approval required: Seat 2 · Scanner on Nightjar' });
         expect(on).toHaveAttribute('aria-pressed', 'true');
         await act(async () => { fireEvent.click(on); });
         expect(h.rpc).toHaveBeenLastCalledWith('operation:update_ship_slot', { operationId: 'op-1', slotId: 32, data: { askFirst: false } });
         expect(within(nightjar()).getByRole('alert')).toHaveTextContent('Answer the requests on this seat first.');
-        expect(screen.getByRole('button', { name: 'Ask first: Seat 2 · Scanner on Nightjar' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'Approval required: Seat 2 · Scanner on Nightjar' })).toHaveAttribute('aria-pressed', 'true');
         cleanup();
         render(<SeatBoard operation={askFirstOp()} mode="plan" />);
         expect(screen.queryByTestId('seat-ask-toggle')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Ask for this seat: Seat 2 · Scanner on Nightjar' })).toHaveTextContent('Ask first');
+        expect(screen.getByRole('button', { name: 'Request seat: Seat 2 · Scanner on Nightjar' })).toHaveTextContent('Approval required');
     });
 });
 
@@ -644,7 +644,7 @@ describe("add and seat in one step, places, and an ally's officer", () => {
         eligibleAre([40, 44]);
         render(<SeatBoard operation={operation({ viewer: STAFF_V })} mode="plan" />);
         const picker = await openSeatTwoPicker();
-        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Seat Gideon Tal here' })); });
+        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Assign Gideon Tal here' })); });
         expect(h.assignSeat).toHaveBeenCalledWith('op-1', 32, 40);
         expect(await within(picker).findByText('Seated: Nightjar · Seat 2 · Scanner')).toBeInTheDocument();
     });
@@ -655,20 +655,20 @@ describe("add and seat in one step, places, and an ally's officer", () => {
         h.assignSeat.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
         render(<SeatBoard operation={operation({ viewer: STAFF_V })} mode="plan" />);
         const picker = await openSeatTwoPicker();
-        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Seat Gideon Tal here' })); });
+        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Assign Gideon Tal here' })); });
         expect(within(picker).getByText('Seated: Nightjar · Seat 2 · Scanner')).toBeInTheDocument();
         expect(within(picker).getByTestId('add-people-full')).toBeInTheDocument();
         await act(async () => { refuse(Object.assign(new Error('x'), { code: 'SEAT_FULL', body: { message: 'That seat was just taken.' } })); });
         expect(within(picker).queryByText('Seated: Nightjar · Seat 2 · Scanner')).toBeNull();
         expect(within(picker).getByRole('alert')).toHaveTextContent('That seat was just taken.');
-        expect(within(picker).getByRole('button', { name: 'Seat Gideon Tal here' })).toBeInTheDocument();
+        expect(within(picker).getByRole('button', { name: 'Assign Gideon Tal here' })).toBeInTheDocument();
     });
 
     it('closing the picker reads nothing more: each add already read the operation again', async () => {
         eligibleAre([40, 44]);
         render(<SeatBoard operation={operation({ viewer: STAFF_V })} mode="plan" />);
         const picker = await openSeatTwoPicker();
-        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Seat Gideon Tal here' })); });
+        await act(async () => { fireEvent.click(await within(picker).findByRole('button', { name: 'Assign Gideon Tal here' })); });
         expect(refreshes).toEqual(['op-1']);
         await act(async () => { fireEvent.click(within(picker).getByRole('button', { name: 'Done' })); });
         expect(refreshes).toEqual(['op-1']);
@@ -678,9 +678,9 @@ describe("add and seat in one step, places, and an ally's officer", () => {
         const op = operation({ status: OperationStatus.Active, viewer: STAFF_V });
         op.shipSlots = [...(op.shipSlots ?? []), { ...slot(4, 'Solo fighters', { capacity: 2 }), assignments: [held(4, 44)] } as never];
         render(<SeatBoard operation={op} mode="live" />);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add a place to Solo fighters' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Increase seats on Solo fighters' })); });
         expect(h.rpc).toHaveBeenCalledWith('operation:update_ship_slot', { operationId: 'op-1', slotId: 4, data: { capacity: 3 } });
-        expect(screen.getByRole('button', { name: 'Take a place off Solo fighters' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Reduce seats on Solo fighters' })).toBeInTheDocument();
     });
 
     it("an ally's officer seats and unseats their own org's members only, and builds nothing", () => {
@@ -690,10 +690,10 @@ describe("add and seat in one step, places, and an ally's officer", () => {
         // Mira Sovik (8) is the officer's own; Gideon Tal (36) and Lena Brandt (9) are the host's.
         op.participants = op.participants.map((p) => ({ ...p, user: { ...p.user, organizationId: p.userId === 8 ? 'org-ally' : 'org-1' } })) as never;
         render(<SeatBoard operation={op} mode="plan" />);
-        expect(screen.getByRole('button', { name: 'Unseat Mira Sovik' })).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Unseat Gideon Tal' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Unseat Lena Brandt' })).toBeNull();
-        expect(screen.getAllByRole('button', { name: /^Seat someone: / }).length).toBeGreaterThan(0);
+        expect(screen.getByRole('button', { name: "Release Mira Sovik's seat" })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: "Release Gideon Tal's seat" })).toBeNull();
+        expect(screen.queryByRole('button', { name: "Release Lena Brandt's seat" })).toBeNull();
+        expect(screen.getAllByRole('button', { name: /^Assign seat: / }).length).toBeGreaterThan(0);
         expect(screen.queryByRole('button', { name: /Add element|Add seat/ })).toBeNull();
         expect(screen.queryByTestId('seat-ask-toggle')).toBeNull();
     });
@@ -725,7 +725,7 @@ describe('a seat that needs a certificate', () => {
     it('wears a chip while the Academy is on', () => {
         academyOn();
         render(<SeatBoard operation={needing()} mode="plan" />);
-        expect(screen.getByTestId('seat-certificate')).toHaveTextContent('Needs SAR');
+        expect(screen.getByTestId('seat-certificate')).toHaveTextContent('Requires SAR');
     });
 
     it('with the Academy off nothing of it is drawn: no chip, no picker, no read', async () => {
@@ -745,7 +745,7 @@ describe('a seat that needs a certificate', () => {
         h.confirm.mockResolvedValue(true);
         render(<SeatBoard operation={needing()} mode="plan" />);
         await act(async () => { fireEvent.click(claimButton()); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: "This seat needs SAR, and you don't hold it.", confirmText: 'Take the seat' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: "This seat needs SAR, and you don't hold it.", confirmText: 'Claim seat' }));
         expect(h.claimSeat.mock.calls).toEqual([['op-1', 32], ['op-1', 32, undefined, { acceptUncertified: true }]]);
         expect(within(nightjar()).getByTestId('seat-mine')).toBeInTheDocument();
         expect(within(nightjar()).queryByRole('alert')).toBeNull();
@@ -777,7 +777,7 @@ describe('a seat that needs a certificate', () => {
         h.rpc.mockResolvedValue(undefined);
         render(<SeatBoard operation={operation({ viewer: { staff: true, deputy: false, onRoster: true } as never })} mode="plan" />);
         fireEvent.click(screen.getAllByTestId('seat-certificate-control')[0]);
-        fireEvent.change(screen.getByRole('combobox', { name: /Needs a certificate/ }), { target: { value: '71' } });
+        fireEvent.change(screen.getByRole('combobox', { name: /Certificate required|Required certificate/ }), { target: { value: '71' } });
         await act(async () => { await Promise.resolve(); });
         expect(h.rpc).toHaveBeenCalledWith('operation:update_ship_slot', { operationId: 'op-1', slotId: 21, data: { requiredCertificationId: 71 } });
     });

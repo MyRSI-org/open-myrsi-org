@@ -291,7 +291,7 @@ export async function updateCourse(organizationId: string, courseId: string, use
         // product rule the UI states: delivery mode is chosen once, at creation. A Learning Manager changes it through
         // academy:set_course_delivery (academy_set_delivery, which never writes `access` and locks once anyone has
         // enrolled); this instruct-gated path still refuses it.
-        throw new Error('How a course runs cannot be changed here. A Learning Manager changes it.');
+        throw new Error('Only a Learning Manager can change the format.');
     }
     const { data, error } = await supabase.from('academy_courses').update(patch)
         .eq('id', courseId).eq('organization_id', org).select(COURSE_COLS).single();
@@ -463,7 +463,7 @@ export async function rejectCourse(organizationId: string, courseId: string, use
     // back to draft and its authors were told nothing about what to fix. An optional
     // field would be skipped under time pressure and the complaint would return.
     const reviewNote = sanitizeReviewNote(note);
-    if (!reviewNote) throw new Error('Tell the authors why the course is being returned. A reason is required.');
+    if (!reviewNote) throw new Error('Enter a reason for returning the course.');
     const { error } = await supabase.from('academy_courses').update({ status: 'draft', updated_at: new Date().toISOString() })
         .eq('id', courseId).eq('organization_id', org);
     handleSupabaseError({ error, message: 'Failed to reject course' });
@@ -1171,10 +1171,10 @@ async function claimSeat(
 }
 
 /** The same refusal to a learner re-enrolling themselves (no database 069 yet). */
-const SELF_REJOIN_WORDS = 'You finished or were marked on this run before leaving it, and taking a place again would clear that, so it is closed to you for now.';
+const SELF_REJOIN_WORDS = "You already have results on this run, so you can't rejoin it.";
 
 /** The same refusal on an ask, said to the instructor deciding it. */
-const REJOIN_ASK_WORDS = 'This member finished or was marked on this run before being withdrawn. A place would clear that, so decline and point them to another run.';
+const REJOIN_ASK_WORDS = 'This member already has results on this run. Decline the request and suggest another run.';
 
 /**
  * Whether ANY of these members was withdrawn from this run after finishing or being marked on it (a completion, a signature, an award, a
@@ -1207,7 +1207,7 @@ export async function selfEnroll(organizationId: string, sessionId: string, stud
     const session = await loadSessionInOrg(org, sessionId);
     const course = await loadCourseInOrg(org, session.courseId);
     if (course.status !== 'published' || course.access !== 'open') throw new SecurityDenial('This course is not open for self-enrolment.', { auditEvent: 'authz.permission_denied', fields: { organizationId: org, sessionId } });
-    if (!session.enrollmentOpen || session.status === 'completed' || session.status === 'cancelled') throw new Error('This session is not accepting enrolments.');
+    if (!session.enrollmentOpen || session.status === 'completed' || session.status === 'cancelled') throw new Error('This run is not accepting enrolments.');
     // Capacity is enforced INSIDE the claim, under the session lock — checking it out
     // here as well would just be a friendlier-failing duplicate of a race.
     // Without 069 a learner's own re-enrol onto a run they finished or were marked on would run 033's wiping claim: refused in
@@ -1223,7 +1223,7 @@ export async function selfEnroll(organizationId: string, sessionId: string, stud
     const settled = await approveAsksOnRun(org, sessionId, [studentId], studentId);
     if (outcome === 'already') {
         if (settled > 0) signalAcademy(org, { kind: 'run', sessionId });
-        throw new Error('You are already enrolled in this session.');
+        throw new Error("You're already enrolled in this run.");
     }
     // No notice. The member took the seat themselves, and the actor is never told of their own act.
 }
@@ -1381,14 +1381,14 @@ export async function requestEnrollment(organizationId: string, sessionId: strin
     // self-paced course is assignment-only, and refusing the request outright left it
     // as the one course shape nobody could ask about at all.
     if (session.isImplicit && course.access === 'open') {
-        throw new Error('This course is self-paced and open. You can start it from the catalogue whenever you like.');
+        throw new Error('This course is open for enrolment. Start it from the catalogue.');
     }
-    if (session.status === 'completed' || session.status === 'cancelled') throw new Error('That session has already finished.');
+    if (session.status === 'completed' || session.status === 'cancelled') throw new Error('This run has already finished.');
 
     // Already on it? Then there is nothing to ask for.
     const { data: existing } = await supabase.from('academy_enrollments')
         .select('id, status').eq('organization_id', org).eq('session_id', sessionId).eq('student_id', studentId).maybeSingle();
-    if (existing && existing.status !== 'withdrawn') throw new Error('You are already enrolled in this session.');
+    if (existing && existing.status !== 'withdrawn') throw new Error("You're already enrolled in this run.");
 
     const { data: asked, error } = await supabase.from('academy_enrollment_requests').insert({
         organization_id: org,
@@ -1398,7 +1398,7 @@ export async function requestEnrollment(organizationId: string, sessionId: strin
         message: sanitizeRequestText(message, MAX_REQUEST_MESSAGE),
     }).select('id').single();
     // The partial unique index (pending only) is the real duplicate guard.
-    if (error && error.code === '23505') throw new Error('You have already asked for a place on this session.');
+    if (error && error.code === '23505') throw new Error("You've already requested to join this run.");
     handleSupabaseError({ error, message: 'Failed to request a place' });
     if (!asked) throw new Error('Failed to request a place');
     signalAcademy(org, { kind: 'run', sessionId });
@@ -1417,14 +1417,14 @@ export async function withdrawEnrollmentRequest(organizationId: string, requestI
         // Not yours ⇒ you must be able to run the session it targets.
         await assertCanRunSession(org, request.sessionId, actorUserId, canManage);
     }
-    if (request.status !== 'pending') throw new Error('That request has already been decided.');
+    if (request.status !== 'pending') throw new Error('This request has already been decided.');
     // Claim-first on `pending`: a decision racing the withdrawal wins or loses whole, so one of them settles the ask.
     const { data: withdrawn, error } = await supabase.from('academy_enrollment_requests')
         .update({ status: 'withdrawn', decided_at: new Date().toISOString() })
         .eq('id', requestId).eq('organization_id', org).eq('status', 'pending')
         .select('id');
     handleSupabaseError({ error, message: 'Failed to withdraw the request' });
-    if (((withdrawn ?? []) as unknown[]).length === 0) throw new Error('That request has already been decided.');
+    if (((withdrawn ?? []) as unknown[]).length === 0) throw new Error('This request has already been decided.');
     signalAcademy(org, { kind: 'run', sessionId: request.sessionId });
     // Nobody owes a decision on a withdrawn ask. Withdrawn by staff, the member hears it was closed.
     await resolveAsk(org, requestId, { by: 'system', reason: 'withdrawn' });
@@ -1452,7 +1452,7 @@ export async function decideEnrollmentRequest(
     const org = req(organizationId, 'decideEnrollmentRequest');
     const request = await loadRequestInOrg(org, requestId);
     const session = await assertCanRunSession(org, request.sessionId, actorUserId, canManage);
-    if (request.status !== 'pending') throw new Error('That request has already been decided.');
+    if (request.status !== 'pending') throw new Error('This request has already been decided.');
     // A decline needs a reason, 1 to 500 characters, never cut. The member reads it in the app in the instructor's
     // words; it is never in a notice or a push (tellAskDecided).
     let declineReason: string | null = null;
@@ -1464,7 +1464,7 @@ export async function decideEnrollmentRequest(
     }
 
     if (approve) {
-        if (session.status === 'completed' || session.status === 'cancelled') throw new Error('That session has already finished.');
+        if (session.status === 'completed' || session.status === 'cancelled') throw new Error('This run has already finished.');
         await assertEnrollableStudents(org, request.sessionId, [request.studentId]);
         const keepsRecord = await seatKeepsRecord();
         if (!keepsRecord && await anyKeptOnRejoin(org, request.sessionId, [request.studentId])) throw academyRefusal(org, 'REJOIN_KEEPS_RECORD', { requestId }, REJOIN_ASK_WORDS);
@@ -1483,7 +1483,7 @@ export async function decideEnrollmentRequest(
         decided_at: new Date().toISOString(),
     }).eq('id', requestId).eq('organization_id', org).eq('status', 'pending').select('id');
     handleSupabaseError({ error, message: 'Failed to record the decision' });
-    if (((decided ?? []) as unknown[]).length === 0) throw new Error('That request has already been decided.');
+    if (((decided ?? []) as unknown[]).length === 0) throw new Error('This request has already been decided.');
     signalAcademy(org, { kind: 'run', sessionId: request.sessionId });
 
     // The decision is the owed work done, for every instructor told (by the decider).

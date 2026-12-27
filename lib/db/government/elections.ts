@@ -128,8 +128,8 @@ function electionNotFound(organizationId: string, electionId: number): SecurityD
 /** A reason a person gives (cancel, void): required, trimmed, at most GOV_REASON_MAX characters. */
 function requireReason(reason: unknown): string {
     const text = typeof reason === 'string' ? reason.trim() : '';
-    if (!text) throw new Error('Give a reason.');
-    if (text.length > GOV_REASON_MAX) throw new Error(`Keep the reason to ${GOV_REASON_MAX} characters.`);
+    if (!text) throw new Error('Enter a reason.');
+    if (text.length > GOV_REASON_MAX) throw new Error(`The reason can be ${GOV_REASON_MAX} characters at most.`);
     return text;
 }
 
@@ -253,7 +253,7 @@ const instantOf = (iso: string | null | undefined): number | null => {
 function scheduleProblem(schedule: Schedule, changed: ReadonlySet<WindowColumn>, nowMs: number): string | null {
     for (const col of changed) {
         const t = instantOf(schedule[col]);
-        if (t !== null && t <= nowMs) return 'A new time has to be in the future.';
+        if (t !== null && t <= nowMs) return 'Enter a future time.';
     }
     for (let j = 1; j < WINDOW_FIELDS.length; j++) {
         for (let i = 0; i < j; i++) {
@@ -684,7 +684,7 @@ export async function updateElection(electionId: number, updates: Partial<Govern
 // The manual advance
 // ---------------------------------------------------------------------------
 
-const movedOn = () => new Error('This election has moved on. Reload to see where it is.');
+const movedOn = () => new Error('This election has changed. Reload and try again.');
 
 /**
  * A person moves the election one step on, through the SAME transitions the clock uses
@@ -825,7 +825,7 @@ export async function withdrawCandidacy(electionId: number, userId: number, orga
         .is('withdrawn_at', null)
         .select('id');
     handleSupabaseError({ error, message: 'Failed to withdraw candidacy' });
-    if (!data || data.length === 0) throw new Error('You are not standing in this election.');
+    if (!data || data.length === 0) throw new Error("You aren't a candidate in this election.");
     broadcastGovernmentUpdate(organizationId, 'election', electionId);
 }
 
@@ -974,7 +974,7 @@ export async function castElectionVote(
     // A change that finds no earlier ballot under this voter's pseudonym (one a v15 write lost, or a key changed
     // mid-election): refused, so an old ballot never counts beside the new one.
     if (error?.code === 'P0001' && error.message === 'ballot_unmatched') {
-        throw new Error('Your earlier ballot could not be matched, so it was not changed. Ask an electoral officer.');
+        throw new Error("Couldn't match your earlier ballot. It was not changed. Contact an electoral officer.");
     }
     if (error?.code === 'P0001' && error.message === 'not_a_member') {
         throw new SecurityDenial('You are not a member of this organization.', {

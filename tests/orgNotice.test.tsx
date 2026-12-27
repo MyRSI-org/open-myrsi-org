@@ -167,10 +167,10 @@ describe('Read all', () => {
 
 describe('when it comes down', () => {
     it.each([
-        ['later today', 3 * HOUR, /^Up until today 15:00$/],
-        ['within the week', 4 * 24 * HOUR + 6 * HOUR, /^Up until Fri 18:00$/],
-        ['past the week', 10 * 24 * HOUR, /^Up until 2026-10-15 12:00$/],
-        ['already passed', -HOUR, /^Came down 2026-10-05 11:00$/],
+        ['later today', 3 * HOUR, /^Until today 15:00$/],
+        ['within the week', 4 * 24 * HOUR + 6 * HOUR, /^Until Fri 18:00$/],
+        ['past the week', 10 * 24 * HOUR, /^Until 2026-10-15 12:00$/],
+        ['already passed', -HOUR, /^Ended 2026-10-05 11:00$/],
     ])('%s', (_label, offset, words) => {
         const { container } = card({ expiryDate: at(offset) });
         expect(container.querySelector('[data-notice-until]')?.textContent).toMatch(words);
@@ -196,7 +196,7 @@ describe('the group', () => {
     it('one panel from the org: the plate, "From {org}", "{n} up now", rows not boxes', () => {
         const { container } = render(<OrgNoticeGroup notices={many(2)} orgName="Jim's Rescue" prefs={UTC} now={NOW} />);
         const region = screen.getByRole('region', { name: "From Jim's Rescue" });
-        expect(within(region).getByText('2 up now')).toBeInTheDocument();
+        expect(within(region).getByText('2 active')).toBeInTheDocument();
         expect(container.querySelectorAll('[data-org-notices]')).toHaveLength(1);
         expect(region.querySelectorAll('[data-org-notice]')).toHaveLength(2);
         expect(within(region).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Notice 1', 'Notice 2']);
@@ -224,7 +224,7 @@ describe('the group', () => {
         render(<OrgNoticeGroup notices={many(5)} orgName="Jim's Rescue" prefs={UTC} now={NOW} />);
         const region = screen.getByRole('region', { name: "From Jim's Rescue" });
         expect(region.querySelectorAll('[data-org-notice]')).toHaveLength(3);
-        expect(within(region).getByText('5 up now')).toBeInTheDocument();
+        expect(within(region).getByText('5 active')).toBeInTheDocument();
         const more = screen.getByRole('button', { name: 'Show 2 more' });
         expect(more).toHaveAttribute('aria-expanded', 'false');
         expect(more).toHaveAttribute('aria-controls', region.querySelector('ul')?.id);
@@ -439,16 +439,16 @@ describe('the Broadcasts desk\'s rows', () => {
         const body = document.querySelector('[data-notice-body]');
         expect(body).toHaveClass('line-clamp-2');
         expect(body).not.toHaveClass('line-clamp-3');
-        expect(document.querySelector('[data-notice-until]')).toHaveTextContent('No end');
+        expect(document.querySelector('[data-notice-until]')).toHaveTextContent('No expiry');
         cleanup();
         render(<OrgNotice notice={notice({ expiryDate: undefined })} orgName="Jim's Rescue" prefs={UTC} now={NOW} />);
         expect(document.querySelector('[data-notice-until]')).toBeNull();
     });
 
     it('a named group shows the bare count beside its title, never "{n} up now" twice', () => {
-        render(<OrgNoticeGroup notices={[notice({ id: 'a' }), notice({ id: 'b' })]} orgName="Jim's Rescue" prefs={UTC} now={NOW} title="Notices up now" />);
-        const region = screen.getByRole('region', { name: 'Notices up now' });
-        expect(region.textContent).not.toContain('2 up now');
+        render(<OrgNoticeGroup notices={[notice({ id: 'a' }), notice({ id: 'b' })]} orgName="Jim's Rescue" prefs={UTC} now={NOW} title="Live notices" />);
+        const region = screen.getByRole('region', { name: 'Live notices' });
+        expect(region.textContent).not.toContain('2 active');
         expect(within(region).getByText('2')).toBeInTheDocument();
     });
 });

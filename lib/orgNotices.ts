@@ -229,15 +229,15 @@ export interface NoticeReach {
 
 /** The composer's footer line: who it shows to, and that nobody is pinged. */
 export function reachSentence({ people, signIn, notYours = false }: NoticeReach, picked: boolean): string {
-    if (!picked) return 'Pick who sees it. Nobody is pinged.';
+    if (!picked) return 'Select an audience. No notification is sent.';
     const app = people === null
-        ? 'Shows to the people you picked the next time they open the app'
-        : people > 0 ? `Shows to ${peopleWords(people)} the next time they open the app` : null;
-    const yours = notYours ? ' Not on your own home.' : '';
-    if (app && signIn) return `${app}, and on your sign-in screen.${yours} Nobody is pinged.`;
-    if (app) return `${app}.${yours} Nobody is pinged.`;
-    if (signIn) return `Shows on your sign-in screen.${yours} Nobody is pinged.`;
-    return 'Nobody holds that role yet. Nobody is pinged.';
+        ? 'Visible to the selected audience'
+        : people > 0 ? `Visible to ${peopleWords(people)}` : null;
+    const yours = notYours ? ' Not shown on your own Dashboard.' : '';
+    if (app && signIn) return `${app} and on the sign-in screen.${yours} No notification is sent.`;
+    if (app) return `${app}.${yours} No notification is sent.`;
+    if (signIn) return `Visible on the sign-in screen.${yours} No notification is sent.`;
+    return 'No members have that role. No notification is sent.';
 }
 
 /** At most this many audience words on one notice, each at most this long (a role name). */

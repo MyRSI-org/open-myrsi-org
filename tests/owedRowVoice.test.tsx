@@ -109,7 +109,7 @@ describe('the needs-you rail: the voice word at the start of the one meta line',
     it('the owed release row carries RELEASE first in its meta line; the rail never draws a kind line', () => {
         fixture();
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
+        const rail = screen.getByRole('region', { name: 'Action required' });
         const owed = within(rail).getByText('6 hull placements couldn’t be moved').closest('[role="listitem"]') as HTMLElement;
         const meta = owed.querySelector('[data-owed-meta]') as HTMLElement;
         expect(meta.firstElementChild).toHaveAttribute('data-voice', 'build');
@@ -121,7 +121,7 @@ describe('the needs-you rail: the voice word at the start of the one meta line',
     it('only owed work reaches the rail: the EAM (an fyi) and the module notice are not on it', () => {
         fixture();
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
+        const rail = screen.getByRole('region', { name: 'Action required' });
         expect(within(rail).queryByText('Emergency message from Kael Drexler')).toBeNull();
         expect(within(rail).getAllByRole('listitem')).toHaveLength(1);
     });

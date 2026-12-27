@@ -76,9 +76,9 @@ describe('the query values', () => {
         expect(parseGovSearch('  fuel  ')).toEqual({ q: 'fuel' });
         expect(parseGovSearch('   ')).toEqual({ q: null });
         expect(parseGovSearch('x'.repeat(80))).toEqual({ q: 'x'.repeat(80) });
-        expect(parseGovSearch('x'.repeat(81))).toEqual({ problem: 'Keep the search to 80 characters.' });
-        expect(parseGovSearch('a\u2028b')).toEqual({ problem: 'Search with plain text.' });
-        expect(parseGovSearch(['a'])).toEqual({ problem: 'Search with plain text.' });
+        expect(parseGovSearch('x'.repeat(81))).toEqual({ problem: 'The search can be 80 characters at most.' });
+        expect(parseGovSearch('a\u2028b')).toEqual({ problem: 'Search accepts plain text only.' });
+        expect(parseGovSearch(['a'])).toEqual({ problem: 'Search accepts plain text only.' });
     });
 
     it('an order scope is one of three', () => {

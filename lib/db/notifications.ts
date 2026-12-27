@@ -125,7 +125,7 @@ function tolerateSpineLag<T>(query: PromiseLike<SpineQueryResult<T>>, label: str
 /**
  * A table not migrated yet (42P01) or an embed the schema cache cannot place (PGRST200, PGRST201). Never PGRST205: PostgREST answers
  * it for every table at once when its schema cache fails to reload over a healthy database, and read as no rows that is an empty
- * inbox for every member (lib/db/missingRelation.ts, tests/missingRelationGuard.test.ts): it throws like any other failure.
+ * inbox for every member: it throws like any other failure.
  */
 const INBOX_TABLE_LAG = new Set(['42P01', 'PGRST200', 'PGRST201']);
 

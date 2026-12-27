@@ -56,12 +56,12 @@ export function certifyVerb(row: Pick<RecommendedRow, 'certificate'>, awarder: b
 
 /** For a manager without the award: who can issue it, said where the row is. */
 export const issuerWords = (certificate: string): string =>
-    `Completes the course without ${certificate}. A member with Award Certification issues it.`;
+    `Completes the course without awarding ${certificate}. A member with Award Certification can award it.`;
 
 /** The bulk verb: "Certify the 3 selected" for an awarder; anyone else completes without awarding. */
 export function bulkWords(n: number, awarder: boolean): string {
     const count = n.toLocaleString('en-GB');
-    return awarder ? `Certify the ${count} selected` : `Complete the ${count} selected without awarding`;
+    return awarder ? `Certify ${count} selected` : `Complete ${count} selected without awarding`;
 }
 
 /** `certify_enrollments_bulk`'s answer: each row refused, in the server's words; null when it is not that shape. */
@@ -70,7 +70,7 @@ export function refusalsOf(raw: unknown): { completed: number; refused: Array<{ 
     const refused: Array<{ enrollmentId: string; words: string }> = [];
     for (const r of raw.results) {
         if (!isObj(r) || !isStr(r.enrollmentId)) return null;
-        if ('refused' in r) refused.push({ enrollmentId: r.enrollmentId, words: isStr(r.words) && r.words ? r.words : "Couldn't complete this one. Try again." });
+        if ('refused' in r) refused.push({ enrollmentId: r.enrollmentId, words: isStr(r.words) && r.words ? r.words : "Not completed. Try again." });
     }
     return { completed: raw.completed, refused };
 }

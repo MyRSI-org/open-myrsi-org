@@ -77,11 +77,11 @@ describe('Home\'s Marketplace widget reads contracts, then the shelf', () => {
         const answered = h.rpcAction.getMockImplementation()!;
         h.rpcAction.mockImplementation(async (action: string, payload: unknown) => { await held; return answered(action, payload); });
         render(<MarketplaceWidget size="S" now={NOW} />);
-        expect(await screen.findByRole('status', { name: 'Fetching your contracts' })).toBeInTheDocument();
+        expect(await screen.findByRole('status', { name: 'Loading your contracts' })).toBeInTheDocument();
         expect(rows()).toHaveLength(0);
         land();
         await waitFor(() => expect(rows()).toHaveLength(2));
-        expect(screen.queryByRole('status', { name: 'Fetching your contracts' })).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Loading your contracts' })).toBeNull();
         expect(calls('marketplace:contracts')).toEqual([['marketplace:contracts', { scope: 'mine', band: 'live', limit: 5 }]]);
         expect(calls('marketplace:shelf')).toHaveLength(0);
         expect(v15Reads()).toHaveLength(0);
@@ -107,7 +107,7 @@ describe('Home\'s Marketplace widget reads contracts, then the shelf', () => {
         const [stock, word] = rows();
         expect(stock).toHaveTextContent('SELLING · 88 EACH · PORT OLISAR');
         expect(within(stock).getByText('STOCK').className).toMatch(/text-ok/);
-        expect(within(word).getByText('HIS WORD').className).not.toMatch(/text-ok/);
+        expect(within(word).getByText('UNVERIFIED').className).not.toMatch(/text-ok/);
         fireEvent.click(word);
         expect(h.openMarketplace).toHaveBeenCalledWith(null, { record: { kind: 'listing', id: UUID(4) } });
     });
@@ -124,8 +124,8 @@ describe('Home\'s Marketplace widget reads contracts, then the shelf', () => {
         h.permissions = ['marketplace:contract'];
         answer(page([]), page([]));
         const { container } = render(<MarketplaceWidget size="S" now={NOW} />);
-        await waitFor(() => expect(screen.getByText(/Nothing is listed\./)).toBeInTheDocument());
-        oneLine(container, 'Nothing is listed.');
+        await waitFor(() => expect(screen.getByText(/No listings/)).toBeInTheDocument());
+        oneLine(container, 'No listings');
         expect(container).toHaveTextContent(/AS OF t\(/);
     });
 
@@ -133,22 +133,22 @@ describe('Home\'s Marketplace widget reads contracts, then the shelf', () => {
         h.permissions = ['marketplace:contract'];
         answer(new Error('500'), page([]));
         const first = render(<MarketplaceWidget size="S" now={NOW} />);
-        await waitFor(() => expect(screen.getByText('Your contracts could not be fetched.')).toBeInTheDocument());
-        oneLine(first.container, 'Your contracts could not be fetched.');
+        await waitFor(() => expect(screen.getByText("Couldn't load your contracts")).toBeInTheDocument());
+        oneLine(first.container, "Couldn't load your contracts");
         expect(calls('marketplace:shelf')).toHaveLength(0);
         first.unmount();
 
         h.rpcAction.mockReset();
         answer([], page([]));
         const second = render(<MarketplaceWidget size="S" now={NOW} />);
-        await waitFor(() => expect(screen.getByText('Your contracts could not be fetched.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Couldn't load your contracts")).toBeInTheDocument());
         second.unmount();
 
         h.rpcAction.mockReset();
         answer(page([]), new Error('500'));
         const third = render(<MarketplaceWidget size="S" now={NOW} />);
-        await waitFor(() => expect(screen.getByText('The listings could not be fetched.')).toBeInTheDocument());
-        oneLine(third.container, 'The listings could not be fetched.');
-        expect(screen.queryByText(/Nothing is listed/)).toBeNull();
+        await waitFor(() => expect(screen.getByText("Couldn't load listings")).toBeInTheDocument());
+        oneLine(third.container, "Couldn't load listings");
+        expect(screen.queryByText(/No listings/)).toBeNull();
     });
 });

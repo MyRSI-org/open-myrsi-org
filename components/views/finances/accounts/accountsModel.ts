@@ -10,23 +10,23 @@ export const ACCOUNT_TYPE_ORDER: readonly TreasuryAccountType[] = ['general', 'r
 
 /** 1h, one sentence each (the drawing's, cut to what the account is for). */
 export const ACCOUNT_TYPE_SENTENCE: Readonly<Record<TreasuryAccountType, string>> = {
-    general: 'The org alt. Money arrives here and leaves from here.',
-    reserve: 'Money set aside, like insurance cover or a hull fund.',
-    ops: 'A float an ops officer spends from: fuel, consumables, small repairs.',
-    project: 'A pot with an end date, like a contract or a build.',
+    general: 'The org alt, for deposits and payments.',
+    reserve: 'Money set aside: insurance cover, hull fund.',
+    ops: 'Operating float: fuel, consumables, small repairs.',
+    project: 'A fund with an end date: a contract, a build.',
 };
 
 /** 1f — what each category holds, in one line. */
 export const CATEGORY_SENTENCE: Readonly<Record<LedgerCategory, string>> = {
-    op_earnings: "A member's cut of a run, paid into the org.",
-    cargo_sale: "Commodities sold off the org's own stock.",
-    contract: 'A client paid for work.',
-    dues_gifts: 'Subscriptions, donations, a member funding the reserve.',
-    fine: 'A fine an officer confirmed, paid into the org.',
-    payout: 'The org paying a member: an op share, a bounty.',
-    repairs: 'Getting a hull flyable again.',
+    op_earnings: "Member's share of a run, paid to the org.",
+    cargo_sale: "Commodities sold from org stock.",
+    contract: 'Client payments.',
+    dues_gifts: 'Subscriptions, donations, member funding.',
+    fine: 'Confirmed fines paid to the org.',
+    payout: 'Payments to members: op shares, bounties.',
+    repairs: 'Hull repairs.',
     insurance: 'Claims and cover.',
-    kit_supply: 'What the armoury and the stockrooms buy, fuel and consumables included.',
+    kit_supply: 'Armoury and stockroom purchases, fuel and consumables.',
     correction: 'Reversals and adjustments.',
 };
 
@@ -46,7 +46,7 @@ export type AdjustmentFailure = { kind: 'refused' | 'sent' | 'lost'; words: stri
 export function adjustmentFailure(err: unknown): AdjustmentFailure {
     const { code, status } = (err ?? {}) as { code?: unknown; status?: unknown };
     const said = (err instanceof Error ? err.message : '').replace(/\s*\(ref: [^)]*\)\s*$/, '').trim();
-    if (code === 'ADJUSTMENT_DONE') return { kind: 'sent', words: said || 'This adjustment was already sent. Look at the ledger before recording another.' };
+    if (code === 'ADJUSTMENT_DONE') return { kind: 'sent', words: said || 'This adjustment was already sent. Check the ledger before recording another.' };
     if (typeof status === 'number' && status >= 400 && status < 500) return { kind: 'refused', words: said || 'Try again.' };
     return { kind: 'lost', words: ADJUSTMENT_UNREAD };
 }
@@ -69,8 +69,8 @@ export function altInput(raw: string): { value: string | null; problem: string |
 
 export function nameProblem(raw: string): string | null {
     const t = raw.trim();
-    if (!t) return 'Name the account.';
-    if (t.length > TREASURY_ACCOUNT_NAME_MAX) return `Keep it to ${TREASURY_ACCOUNT_NAME_MAX} characters.`;
+    if (!t) return 'Name required.';
+    if (t.length > TREASURY_ACCOUNT_NAME_MAX) return `${TREASURY_ACCOUNT_NAME_MAX} characters max.`;
     return null;
 }
 
@@ -122,18 +122,18 @@ export function presetGrants(current: readonly string[], preset: Preset): string
 export const PRESET_WORDS: Readonly<Record<Preset, { title: string; sentence: string; consequence: string }>> = {
     open_books: {
         title: 'Open books',
-        sentence: 'Every member reads the whole ledger, including who was paid what.',
-        consequence: 'Members still record deposits and ask for withdrawals.',
+        sentence: 'Members see the full ledger, including individual payments.',
+        consequence: 'Members can record deposits and request withdrawals.',
     },
     summary_only: {
         title: 'Summary only',
-        sentence: "Members see the totals, the categories and their own entries. Other people's amounts are withheld.",
-        consequence: "On an operation's debrief a member sees their own payout, and everyone else's reads Withheld.",
+        sentence: "Members see totals, categories and their own entries. Other members' amounts are withheld.",
+        consequence: "On an operation's debrief, members see only their own payout.",
     },
     officers_only: {
         title: 'Officers only',
-        sentence: 'Members keep their own money on their record and can still record deposits.',
-        consequence: "On an operation's debrief a member sees their own payout, and everyone else's reads Withheld.",
+        sentence: 'Members see their own entries and can record deposits.',
+        consequence: "On an operation's debrief, members see only their own payout.",
     },
 };
 
@@ -145,11 +145,11 @@ export const nearCap = (length: number, max: number): string | undefined => (len
 
 /** What the panel says; the tests import these. */
 export const SERVICE_FEE_WORDS = Object.freeze({
-    label: 'Account for service fees',
+    label: 'Service fee account',
     none: 'None',
-    hintNone: 'No account is chosen, so a completed job\'s aUEC earned is not booked.',
-    hintChosen: 'A completed job\'s aUEC earned lands on the desk as money owed to this account.',
-    hintArchived: 'This account is archived, so nothing is booked until you choose another.',
+    hintNone: 'No account selected. Completed jobs\' aUEC isn\'t booked.',
+    hintChosen: 'Completed jobs\' aUEC goes to The desk as owed to this account.',
+    hintArchived: 'This account is archived. Nothing is booked until you select another.',
     saved: 'Service fee account saved',
     notSaved: 'Service fee account not saved',
 });

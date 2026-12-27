@@ -118,7 +118,7 @@ describe('the hero: the threat assessment in the header', () => {
         const hero = screen.getByRole('region', { name: 'Threat assessment' });
         expect(within(hero).getByTestId('subject-standing')).toHaveAttribute('data-standing', 'not-checked');
         expect(hero).toHaveTextContent('Not checked');
-        expect(hero).toHaveTextContent('No assessment on file yet');
+        expect(hero).toHaveTextContent('No assessment');
         expect(hero.querySelector('[role="meter"], [data-size]')).toBeNull();
         expect(hero.textContent).not.toMatch(/\b0\b/);
         expect(screen.queryByTestId('subject-word-over-time')).toBeNull();
@@ -129,7 +129,7 @@ describe('the hero: the threat assessment in the header', () => {
         renderFile();
         await settle();
         const hero = screen.getByRole('region', { name: 'Threat assessment' });
-        expect(hero).toHaveTextContent('Computed · the score is above your clearance');
+        expect(hero).toHaveTextContent('Computed · score above your clearance');
         expect(hero.querySelector('[data-size]')).toBeNull();
         expect(hero.textContent).not.toMatch(/\b0\b/);
         expect(heroDetail(checked({ score: null }))).not.toMatch(/\d/);
@@ -289,22 +289,22 @@ describe('the record: one timeline', () => {
         renderFile({ tab: 'record' });
         await settle();
         expect([...document.querySelectorAll('[data-move]')].map((e) => e.getAttribute('data-move'))).toEqual(['set']);
-        expect(document.querySelector('[data-move]')).toHaveTextContent('On an advisory');
-        expect(screen.queryByText('Nothing on this file is yours to read yet.')).toBeNull();
+        expect(document.querySelector('[data-move]')).toHaveTextContent('Advisory');
+        expect(screen.queryByText('No records available to you')).toBeNull();
         cleanup();
         // The assessment draws no timeline at all (owner, 7 Dec): no move, no record, no withheld row; the newest record is
         // named in words, here none yet, and leads to The record.
         renderFile();
         await settle();
         expect(document.querySelector('[data-move], [data-record], [data-withheld-entry], [data-timeline]')).toBeNull();
-        expect(screen.getByTestId('subject-newest')).toHaveTextContent('None yet');
+        expect(screen.getByTestId('subject-newest')).toHaveTextContent('None');
         expect(screen.getByTestId('subject-open-record')).toBeInTheDocument();
         cleanup();
         // No record, no withheld row and no move: The record says so.
         h.answers.intel_subject = { intelSubject: file({ records: 0 }) };
         renderFile({ tab: 'record' });
         await settle();
-        expect(screen.getByText('Nothing on this file is yours to read yet.')).toBeInTheDocument();
+        expect(screen.getByText('No records available to you')).toBeInTheDocument();
     });
 
     it('the record and the assessment are apart: the timeline is The record\'s alone, the assessment holds the working and the advisories', async () => {
@@ -338,7 +338,7 @@ describe('the record: one timeline', () => {
         await settle();
         const order = [...document.querySelectorAll('[data-record], [data-move], [data-moves-cut]')].map((e) => e.getAttribute('data-record') ?? (e.hasAttribute('data-moves-cut') ? 'cut' : 'move'));
         expect(order).toEqual([...Array<string>(INTEL_CHANGES_SHOWN).fill('move'), 'cut', 'old1', 'old2']);
-        expect(document.querySelector('[data-moves-cut]')).toHaveTextContent('Earlier moves of the threat assessment are not shown');
+        expect(document.querySelector('[data-moves-cut]')).toHaveTextContent('Earlier threat assessment changes not shown');
         cleanup();
         // Fewer than the most the file sends, the oldest moving from a word: changes above the reader filled the read's window,
         // or hid the move before it. The words are said all the same.
@@ -387,7 +387,7 @@ describe('nothing withheld is named', () => {
         renderFile({ tab: 'record' });
         await settle();
         const held = document.querySelector('[data-withheld-entry]') as HTMLElement;
-        expect(held).toHaveTextContent('Under a caveat you do not hold');
+        expect(held).toHaveTextContent('Caveat not held');
         expect(held).toHaveTextContent('Secret');
         for (const s of ['Holding at the inner ring', 'Rin Calloway', 'VANTAREACH', 'r1', SUBJ]) expect(held.outerHTML).not.toContain(s);
         cleanup();
@@ -395,8 +395,8 @@ describe('nothing withheld is named', () => {
         h.answers.intel_subject_associates = { intelAssociates: [associate(1, 'corvane_x', 6), associate(2, 'tessaly', 3), associate(3, 'brann_o', 2)], intelAssociatesNext: null, intelAssociatesTotal: 3, intelAssociatesWithheld: 3 };
         renderFile({ tab: 'associates' });
         await settle();
-        expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^3 more are withheld from you\.$/);
-        expect(screen.getByTestId('associates-total')).toHaveTextContent('3 you can open');
+        expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^3 more withheld$/);
+        expect(screen.getByTestId('associates-total')).toHaveTextContent('3 available');
         // The weight rule is each row's own records against the page's strongest: full, half and a third.
         expect(document.querySelector('[data-associate-weight="6"]')).toHaveStyle({ width: '100%' });
         expect(document.querySelector('[data-associate-weight="3"]')).toHaveStyle({ width: '50%' });
@@ -426,7 +426,7 @@ describe('the acts, by who may use them', () => {
         h.answers.intel_subject_records = { intelSubjectRecords: [record({ id: 'ra', state: 'accepted' }), record({ id: 'ru', state: 'unverified', occurredAt: iso(HOUR) })], intelSubjectRecordsNext: null };
         renderFile({ onFile: () => undefined, onBulletin: () => undefined, override: { maxLevel: 3 }, canReopen: true });
         await settle();
-        expect(names(bar())).toEqual(['Copy handle', 'Watch', 'Raise bulletin', 'File report']);
+        expect(names(bar())).toEqual(['Copy handle', 'Watch', 'New bulletin', 'File report']);
         const working = document.querySelector('[data-verdict-working]') as HTMLElement;
         expect(within(working).getByTestId('verdict-override')).toBeInTheDocument();
         expect(bar().querySelector('[data-testid="verdict-override"]')).toBeNull();

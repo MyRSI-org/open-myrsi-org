@@ -208,7 +208,7 @@ describe('the count is said, and so is any group that did not answer', () => {
         await land(callFor(h.calls, 'ledger'), answer());
         expect(announced()).toBe('');
         await land(callFor(h.calls, 'request'), answer(group('request', 'server', [REQ]), group('wiki', 'failed')));
-        expect(announced()).toBe('3 results across 2 types. Wiki did not answer.');
+        expect(announced()).toBe('3 results across 2 types. Wiki unavailable.');
         expect(screen.getByText('Recovery')).toBeInTheDocument();
         expect(groupLine('wiki')).toHaveTextContent('Did not answer');
     });
@@ -220,7 +220,7 @@ describe('the count is said, and so is any group that did not answer', () => {
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [ANN])));
         await land(callFor(h.calls, 'ledger'), answer());
         await fail(callFor(h.calls, 'request'));
-        expect(announced()).toBe('1 result across 1 type. Service requests and Wiki did not answer.');
+        expect(announced()).toBe('1 result across 1 type. Service requests and Wiki unavailable.');
     });
 
     it('a kind of Intelligence failing leaves the other kind\'s rows on screen, counted as a floor, with Retry for the failed kind alone', async () => {
@@ -236,9 +236,9 @@ describe('the count is said, and so is any group that did not answer', () => {
         expect(screen.getByText('Kestrel_Actual')).toBeInTheDocument();
         expect(groupLine('intel').getAttribute('data-group-provenance')).toBe('failed');
         expect(groupLine('intel')).toHaveTextContent('2+');
-        const chips = screen.getByRole('group', { name: 'Show results from' });
+        const chips = screen.getByRole('group', { name: 'Date' });
         expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['All 2+', 'Intelligence 2+']);
-        expect(announced()).toBe('2 results across 1 type. Intelligence did not answer.');
+        expect(announced()).toBe('2 results across 1 type. Intelligence unavailable.');
         const before = h.calls.length;
         await act(async () => { fireEvent.click(within(groupLine('intel')).getByRole('button', { name: 'Try again' })); });
         expect(h.calls.slice(before).map((c) => c.payload)).toEqual([{ q: 'kestrel', kinds: ['subject'] }]);
@@ -271,9 +271,9 @@ describe('Try again asks only the kinds that did not answer', () => {
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [ANN])));
         await land(callFor(h.calls, 'request'), answer(group('request', 'failed'), group('wiki', 'failed')));
         const card = document.querySelector<HTMLElement>('[data-empty-kind="failed"]') as HTMLElement;
-        expect(card).toHaveTextContent('1 result, two types did not answer');
+        expect(card).toHaveTextContent('1 result, two types unavailable');
         const before = h.calls.length;
-        await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Try those two again' })); });
+        await act(async () => { fireEvent.click(within(card).getByRole('button', { name: 'Try again' })); });
         expect(h.calls.slice(before).map((c) => c.payload.kinds)).toEqual([['request', 'wiki']]);
     });
 });
@@ -286,7 +286,7 @@ describe('the chips', () => {
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [])));
         await land(callFor(h.calls, 'ledger'), answer());
         await land(callFor(h.calls, 'request'), answer(group('request', 'server', twenty, { truncated: true }), group('wiki', 'failed'), group('subject', 'off')));
-        const chips = screen.getByRole('group', { name: 'Show results from' });
+        const chips = screen.getByRole('group', { name: 'Date' });
         const names = within(chips).getAllByRole('button').map((b) => b.textContent);
         expect(names).toEqual(['All 20+', 'People 0', 'Requests 20+', 'Intelligence', 'Wiki']);
         expect(groupLine('requests')).toHaveTextContent('First 20 shown, more match');
@@ -298,7 +298,7 @@ describe('the chips', () => {
         await land(callFor(h.calls, 'member'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
         await land(callFor(h.calls, 'request'), answer(group('wiki', 'server', [PAGE])));
-        const chips = screen.getByRole('group', { name: 'Show results from' });
+        const chips = screen.getByRole('group', { name: 'Date' });
         expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['All 1', 'Wiki 1']);
         expect(document.querySelector('[data-search-group="people"]')).toBeNull();
     });
@@ -311,7 +311,7 @@ describe('a 429 says so in words', () => {
         await typeTerm('kraken');
         await land(callFor(h.calls, 'member'), answer(group('member', 'server', [ANN])));
         await fail(callFor(h.calls, 'request'), Object.assign(new Error('x'), { status: 429, code: 'SEARCH_RATE_LIMITED' }));
-        expect(screen.getByTestId('search-rate-limited')).toHaveTextContent('Too many searches in a minute. Wait a moment, then search again.');
+        expect(screen.getByTestId('search-rate-limited')).toHaveTextContent('Too many searches. Wait a moment, then try again.');
         expect(groupLine('requests').getAttribute('data-group-provenance')).toBe('failed');
         expect(screen.getByText('Pilot Ann')).toBeInTheDocument();
     });
@@ -335,7 +335,7 @@ it('the page element the keys listen on is the page', () => {
     expect(pageEl().getAttribute('data-testid')).toBe('search-page');
 });
 
-describe('Standing orders: in force only, by default; "Show ended orders too"', () => {
+describe('Standing orders: in force only, by default; "Include ended orders"', () => {
     const SO14 = hit('order', uuid(14), 'Salvage in contested space', { mono: 'SO-14', status: 'In force' });
     const SO09 = hit('order', uuid(9), 'Salvage claims', { mono: 'SO-09', status: 'Revoked' });
     const BAND_A = ['member', 'event', 'hull', 'course', 'law', 'order', 'partner', 'blueprint'];
@@ -350,12 +350,12 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         expect(h.calls.some((c) => 'ended' in c.payload)).toBe(false);
         expect(screen.queryByText('SO-09')).toBeNull();
 
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show ended orders too' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Include ended orders' })); });
         const asked = h.calls[h.calls.length - 1];
         expect(asked.payload).toEqual({ q: 'salvage', kinds: ['order'], ended: true });
         await land(asked, answer(group('order', 'server', [SO14, SO09])));
         expect(screen.getByText('SO-09')).toBeInTheDocument();
-        expect(groupLine('orders')).toHaveTextContent('Ended orders too');
+        expect(groupLine('orders')).toHaveTextContent('Ended orders included');
         expect(screen.getByRole('button', { name: 'In force only' })).toHaveAttribute('aria-pressed', 'true');
 
         await typeTerm('claims');
@@ -370,11 +370,11 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         await land(callFor(h.calls, 'request'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
         const card = document.querySelector<HTMLElement>('[data-empty-kind="everywhere"]') as HTMLElement;
-        expect(card).toHaveTextContent('Searched on the server: People.');
+        expect(card).toHaveTextContent('Searched: People.');
         expect(document.querySelector('[data-search-group="people"]')).toBeNull();
         expect(groupLine('orders')).toHaveTextContent('In force only, by default');
 
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show ended orders too' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Include ended orders' })); });
         const asked = h.calls[h.calls.length - 1];
         expect(asked.payload).toEqual({ q: 'so-09', kinds: ['order'], ended: true });
         await land(asked, answer(group('order', 'server', [SO09])));
@@ -390,7 +390,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         await land(callFor(h.calls, 'ledger'), answer());
         expect(screen.getByText('Pilot Ann salvage')).toBeInTheDocument();
         expect(groupLine('orders')).toHaveTextContent('In force only, by default');
-        expect(screen.getByRole('button', { name: 'Show ended orders too' })).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByRole('button', { name: 'Include ended orders' })).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('on, a later term with no order keeps the switch; turning it off asks in force again, and later calls drop ended', async () => {
@@ -399,7 +399,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         await land(callFor(h.calls, 'member'), answer(group('member', 'server'), group('order', 'server', [SO14])));
         await land(callFor(h.calls, 'request'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show ended orders too' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Include ended orders' })); });
         await land(h.calls[h.calls.length - 1], answer(group('order', 'server', [SO14, SO09])));
 
         await typeTerm('kestrel');
@@ -407,13 +407,13 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         await land(callFor(h.calls, 'member'), answer(group('member', 'server'), group('order', 'server', [])));
         await land(callFor(h.calls, 'request'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
-        expect(groupLine('orders')).toHaveTextContent('Ended orders too');
+        expect(groupLine('orders')).toHaveTextContent('Ended orders included');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'In force only' })); });
         const asked = h.calls[h.calls.length - 1];
         expect(asked.payload).toEqual({ q: 'kestrel', kinds: ['order'] });
         await land(asked, answer(group('order', 'server', [])));
         expect(groupLine('orders')).toHaveTextContent('In force only, by default');
-        expect(screen.getByRole('button', { name: 'Show ended orders too' })).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByRole('button', { name: 'Include ended orders' })).toHaveAttribute('aria-pressed', 'false');
 
         await typeTerm('claims');
         expect(callFor(h.calls, 'member').payload).toEqual({ q: 'claims', kinds: BAND_A });
@@ -429,7 +429,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         h.calls.length = 0;
         await typeTerm('type:order salvage');
         await land(callFor(h.calls, 'order'), answer(group('order', 'server', [SO14])));
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show ended orders too' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Include ended orders' })); });
         const asked = h.calls[h.calls.length - 1];
         expect(asked.payload).toMatchObject({ kinds: ['order'], ended: true });
         await land(asked, answer(group('order', 'server', [SO14, SO09])));
@@ -444,7 +444,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         expect(h.calls.map((c) => c.payload)).toEqual([{ q: 'salvage', kinds: BAND_A, ended: true }]);
         await land(h.calls[0], answer(group('member', 'server'), group('order', 'server', [SO14, SO09])));
         expect(screen.getByText('SO-09')).toBeInTheDocument();
-        expect(groupLine('orders')).toHaveTextContent('Ended orders too');
+        expect(groupLine('orders')).toHaveTextContent('Ended orders included');
         expect(screen.getByText('Recovery')).toBeInTheDocument();
     });
 
@@ -454,7 +454,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
         await land(callFor(h.calls, 'member'), answer(group('member', 'server'), group('order', 'server', [SO14])));
         await land(callFor(h.calls, 'request'), answer());
         await land(callFor(h.calls, 'ledger'), answer());
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show ended orders too' })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Include ended orders' })); });
         await land(h.calls[h.calls.length - 1], answer(group('order', 'server', [SO14, SO09])));
 
         await typeTerm('type:order salvage');
@@ -468,7 +468,7 @@ describe('Standing orders: in force only, by default; "Show ended orders too"', 
     it('a viewer who does not read the orders has no switch', async () => {
         mount();
         await answered();
-        expect(screen.queryByRole('button', { name: 'Show ended orders too' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Include ended orders' })).toBeNull();
     });
 });
 

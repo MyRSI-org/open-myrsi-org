@@ -43,12 +43,12 @@ export const newInstallProblems = (env: Env = process.env): string[] =>
 /** 15.x sent this key to every visitor. When it is a secret one, whoever kept it can read and change the whole database. */
 export const leakedKeyWords = (env: Env = process.env): string | null =>
     isSecretSupabaseKeyProblem(supabaseKeyProblem(env.SUPABASE_ANON_KEY, env.SUPABASE_SERVICE_ROLE_KEY))
-        ? 'SUPABASE_ANON_KEY holds a secret key, and version 15 sent it to every visitor. Whoever kept it can read and change your whole database. Make a new secret key, put it in SUPABASE_SERVICE_ROLE_KEY, restart and check that the site works. Then, if the old key starts with sb_secret_, delete it. If it is the older service_role key (it starts with eyJ), turn off the legacy keys in Supabase: that is the only way to end it. Take SUPABASE_ANON_KEY out last. This line goes away then, but only ending the key in Supabase makes you safe.'
+        ? 'SUPABASE_ANON_KEY holds a secret key, and version 15 sent it to every visitor. Anyone who kept it can read and change your whole database. Create a new secret key, set it as SUPABASE_SERVICE_ROLE_KEY, restart and check that the site works. If the old key starts with sb_secret_, delete it. If it starts with eyJ (the older service_role key), turn off the legacy keys in Supabase: that is the only way to revoke it. Remove SUPABASE_ANON_KEY last. This message then goes away, but only revoking the key in Supabase makes you safe.'
         : null;
 
 /** Sign-in cookies that travel unprotected, or null. */
 export const openCookieWords = (): string | null => (cookiesGoUnprotected()
-    ? 'Sign-in cookies are not marked Secure, so somebody on the same network could take over a session. Give this site an https address and set APP_URL to it. If it has one already and SESSION_COOKIE_SECURE is 0, take that setting out.'
+    ? 'Sign-in cookies are not marked Secure, so someone on the same network could take over a session. Give this site an https address and set APP_URL to it. If it already has one and SESSION_COOKIE_SECURE is 0, remove that setting.'
     : null);
 
 /** Throws the first reason production will not start. */

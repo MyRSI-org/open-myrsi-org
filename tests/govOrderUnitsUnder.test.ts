@@ -95,7 +95,7 @@ describe('the create writer: and the units under it', () => {
         for (let i = 0; i < 50; i++) h.db.tables.units.push({ id: 1000 + i, organization_id: ORG, name: `Det ${i}`, parent_unit_id: 70 });
         const e = await refusal(orders.createGovernmentOrder({ ...base, status: 'active', unitIds: [70], includeSubUnits: true }, MINISTER, ORG));
         expect(e).toBeInstanceOf(RenderableDenial);
-        expect(e).toMatchObject({ clientCode: 'SCOPE_TOO_MANY', httpStatus: 400, message: 'With the units under them, that is more than 50 units. Name fewer.' });
+        expect(e).toMatchObject({ clientCode: 'SCOPE_TOO_MANY', httpStatus: 400, message: 'Over 50 units including subunits. Select fewer.' });
         expect(h.db.writes()).toEqual([]);
     });
 

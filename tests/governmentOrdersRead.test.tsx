@@ -6,7 +6,7 @@ import { GOVERNMENT_UPDATE_EVENT } from '../lib/governmentRealtime';
 // =============================================================================
 // Standing orders on their server list (`gov_orders?scope=`), inside the Government shell.
 //   - the page tab is the scope: In force, All orders, My drafts (in SQL; a draft is its author's alone);
-//   - a read that FAILED is said ("Couldn't read the orders"), never an empty list; Try again reads again.
+//   - a read that FAILED is said ("Couldn't load orders"), never an empty list; Try again reads again.
 //   - "Applies to" is the order's explicit scope: Everyone, or its units by their snapshot labels.
 //   - a revoked order stays, struck through, with its reason.
 //   - another officer's change reaches the open list through the relay (an order's kind, or the coalesced call that names
@@ -149,7 +149,7 @@ describe('a read that failed', () => {
     it('says so, never the empty list\'s words', async () => {
         h.answer = Object.assign(new Error('boom'), { status: 500 });
         render(<OrdersTab filter="active" embedded />);
-        expect(await screen.findByTestId('orders-unreadable')).toHaveTextContent("Couldn't read the orders.");
+        expect(await screen.findByTestId('orders-unreadable')).toHaveTextContent("Couldn't load orders");
         expect(screen.queryByTestId('orders-empty')).toBeNull();
     });
 
@@ -166,7 +166,7 @@ describe('a read that failed', () => {
     it('an empty scope that WAS read says so in its own words', async () => {
         h.answer = page([]);
         render(<OrdersTab filter="active" embedded />);
-        expect(await screen.findByTestId('orders-empty')).toHaveTextContent('No order is in force.');
+        expect(await screen.findByTestId('orders-empty')).toHaveTextContent('No orders in force');
     });
 });
 
@@ -253,7 +253,7 @@ describe('and the units under it', () => {
         const editor = await screen.findByTestId('order-editor');
         fireEvent.change(within(editor).getAllByRole('textbox')[1], { target: { value: 'Kit returns' } });
         fireEvent.change(within(editor).getAllByRole('textbox')[3], { target: { value: 'Return every medical kit within 48 hours.' } });
-        fireEvent.click(within(editor).getByRole('radio', { name: /Named units/ }));
+        fireEvent.click(within(editor).getByRole('radio', { name: /Selected units/ }));
         return editor;
     };
 
@@ -268,7 +268,7 @@ describe('and the units under it', () => {
         fireEvent.click(within(editor).getByRole('checkbox', { name: /Logistics/ }));
         fireEvent.click(within(editor).getByRole('checkbox', { name: /Medical det./ }));
         expect(within(editor).getByTestId('order-editor-under')).toHaveTextContent('And the units under it');
-        expect(within(editor).getByTestId('order-editor-under-names')).toHaveTextContent('It also binds Field medics and Triage, each named on the order as you save or issue it.');
+        expect(within(editor).getByTestId('order-editor-under-names')).toHaveTextContent('Also applies to Field medics and Triage.');
         fireEvent.click(within(editor).getByTestId('order-editor-under-check'));
         fireEvent.click(screen.getByTestId('order-editor-issue'));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(1));

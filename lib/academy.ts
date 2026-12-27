@@ -15,13 +15,13 @@ import type { AcademyCourseStatus, AcademyEnrollmentStatus, AcademyOutcomeVerdic
 export const ACADEMY_DELIVERIES = ['cohort', 'self_paced', 'assessment'] as const;
 export type AcademyDelivery = typeof ACADEMY_DELIVERIES[number];
 export const DELIVERY_WORDS: Readonly<Record<AcademyDelivery, string>> = {
-    cohort: 'Cohort', self_paced: 'Self-paced', assessment: 'Just an assessment',
+    cohort: 'Cohort', self_paced: 'Self-paced', assessment: 'Assessment only',
 };
 
 /** academy_enrollments_rsvp_check: a learner's answer to a dated run. */
 export const ACADEMY_RSVP = ['yes', 'no'] as const;
 export type AcademyRsvp = typeof ACADEMY_RSVP[number];
-export const RSVP_WORDS: Readonly<Record<AcademyRsvp, string>> = { yes: "I'll be there", no: "Can't make it" };
+export const RSVP_WORDS: Readonly<Record<AcademyRsvp, string>> = { yes: 'Attending', no: "Not attending" };
 
 /** academy_enrollments_attendance_check: what the run's instructor marked. */
 export const ACADEMY_ATTENDANCE = ['present', 'late', 'absent', 'excused'] as const;
@@ -84,87 +84,87 @@ export const CERTIFY_BATCH_MAX = 50;
  * get_course, get_session, get_enrollment, get_catalog_course, list_recommended and the four report_* actions, 400 in
  * RETIRED_ACTION_WORDS), after authentication and before any gate.
  */
-export const ACADEMY_RETIRED_WORDS = 'The Academy was updated. Reload to see it.';
+export const ACADEMY_RETIRED_WORDS = 'The Academy has been updated. Reload the page.';
 
 export const ACADEMY_WORDS = {
-    DELIVERY_LOCKED: { status: 409, words: 'People have enrolled, so how this course runs is locked.' },
-    DELIVERY_HAS_MODULES: { status: 409, words: 'An assessment has no lessons. Remove the modules first.' },
+    DELIVERY_LOCKED: { status: 409, words: 'The format is locked once members have enrolled.' },
+    DELIVERY_HAS_MODULES: { status: 409, words: "Assessment-only courses can't have lessons. Remove the modules first." },
     DELIVERY_HAS_RUNS: { status: 409, words: "Cancel this course's runs first." },
     PUBLISH_CHECKS: { status: 409, words: "This course can't be published yet:" },
-    COURSE_IN_REVIEW: { status: 409, words: 'Editing is frozen until a Learning Manager decides.' },
-    WOULD_FAIL_CHECK: { status: 409, words: 'That change would stop this course passing its checks:' },
-    NOT_YET_NEEDS_NOTE: { status: 400, words: 'Say what it was based on. A not yet needs a note.' },
-    DECLINE_NEEDS_REASON: { status: 400, words: 'Tell them why. The member reads these words.' },
+    COURSE_IN_REVIEW: { status: 409, words: 'Editing is locked while the course is in review.' },
+    WOULD_FAIL_CHECK: { status: 409, words: 'This change would fail the publish checks:' },
+    NOT_YET_NEEDS_NOTE: { status: 400, words: 'A Not yet verdict requires a note.' },
+    DECLINE_NEEDS_REASON: { status: 400, words: 'Enter a reason. The member can see it.' },
     NOT_RECOMMENDABLE: { status: 409, words: 'A required competency is still outstanding.' },
-    CANT_CLEAR: { status: 409, words: 'This learner has been recommended. Their verdicts stand.' },
+    CANT_CLEAR: { status: 409, words: 'Verdicts are locked once a learner is recommended.' },
     NOT_YOUR_RUN: { status: 403, words: "Only this run's instructors can do that." },
-    NUDGED: { status: 409, words: 'They were nudged in the last day.' },
-    ARCHIVE_RUNS_OPEN: { status: 409, words: 'Finish or cancel its runs first.' },
+    NUDGED: { status: 409, words: 'A reminder was already sent in the last 24 hours.' },
+    ARCHIVE_RUNS_OPEN: { status: 409, words: "Finish or cancel the course's runs first." },
     RECORD_GONE: { status: 404, words: 'That is no longer available.' },
     /** A module or lesson written on a course that is just an assessment. */
-    ASSESSMENT_NO_LESSONS: { status: 409, words: 'An assessment has no lessons.' },
+    ASSESSMENT_NO_LESSONS: { status: 409, words: "Assessment-only courses can't have lessons." },
     // The run side.
     /** An answer, attendance, a nudge or a rerun asked of a self-paced course's run, which has no date. */
-    NO_DATE: { status: 409, words: 'A self-paced course has no date, so there is nothing to answer, mark or run again.' },
+    NO_DATE: { status: 409, words: 'Not available on self-paced courses.' },
     /** An answer or a nudge once the run has started or finished. */
-    ANSWERS_CLOSED: { status: 409, words: 'This run has started, so answers are closed.' },
+    ANSWERS_CLOSED: { status: 409, words: 'RSVPs closed when the run started.' },
     RUN_CANCELLED: { status: 409, words: 'This run was cancelled.' },
     /** Add members on a run that has finished (a cancelled one is RUN_CANCELLED). */
     RUN_FINISHED: { status: 409, words: 'This run has finished.' },
     /** A run given an end that is not after its start (New run, Edit run). */
-    RUN_ENDS_FIRST: { status: 400, words: 'A run ends after it starts.' },
+    RUN_ENDS_FIRST: { status: 400, words: 'The end must be after the start.' },
     /** The seat claim found no place left: Add members with nobody put on, Take a seat, or an ask given a place. */
-    RUN_FULL: { status: 409, words: 'That run is full. Free a place first.' },
+    RUN_FULL: { status: 409, words: 'This run is full.' },
     /** Staff putting back a learner withdrawn from this run after finishing or being marked on it (033's rejoin would clear it). */
-    REJOIN_KEEPS_RECORD: { status: 409, words: 'Someone you picked finished or was marked on this run before being withdrawn. Putting them back would clear that, so add them to another run.' },
+    REJOIN_KEEPS_RECORD: { status: 409, words: 'A selected member already has results on this run. Add them to another run to keep them.' },
     /** Run it again on a course that is not published. */
-    COURSE_NOT_RUNNING: { status: 409, words: 'Only a published course can be run.' },
-    MINUTES_BESIDE_PRESENT: { status: 400, words: 'Minutes there go beside present or late only, from 0 to 1,440.' },
+    COURSE_NOT_RUNNING: { status: 409, words: 'Only published courses can be run.' },
+    MINUTES_BESIDE_PRESENT: { status: 400, words: 'Minutes apply to Present or Late only, from 0 to 1,440.' },
     NOTE_TOO_LONG: { status: 400, words: 'A note is at most 1,000 characters.' },
     REASON_TOO_LONG: { status: 400, words: 'A reason is at most 500 characters.' },
-    BAD_VALUE: { status: 400, words: 'That is not one of the choices.' },
-    TOO_MANY: { status: 400, words: 'Too many at once.' },
+    BAD_VALUE: { status: 400, words: 'Invalid option.' },
+    TOO_MANY: { status: 400, words: 'Too many selected.' },
     /** The single certify of a learner marked absent (readyToRecommend's third rule). */
-    ABSENT_NOT_READY: { status: 409, words: 'This learner was marked absent from this run.' },
+    ABSENT_NOT_READY: { status: 409, words: 'This learner was marked absent.' },
     /** A verdict written or cleared on a completed enrolment (the recommended one is CANT_CLEAR). */
-    COMPLETED_STANDS: { status: 409, words: 'This learner has completed the course. Their verdicts stand.' },
+    COMPLETED_STANDS: { status: 409, words: 'Verdicts are locked once the course is completed.' },
     /** assertEnrollableStudents could not place the Client role or read the members: it refuses, never guesses. */
-    ENROL_CHECK_UNAVAILABLE: { status: 503, words: "Couldn't check who can be enrolled." },
+    ENROL_CHECK_UNAVAILABLE: { status: 503, words: "Couldn't check enrolment eligibility. Try again." },
     /** assertTeacherRows could not place the Client role, or a members or instructors read failed: nobody is made an instructor (fail closed). */
-    TEACH_CHECK_UNAVAILABLE: { status: 503, words: "Couldn't check who can teach." },
+    TEACH_CHECK_UNAVAILABLE: { status: 503, words: "Couldn't check instructor permissions. Try again." },
     /** A teacher or run instructor picked who does not hold academy:instruct (role, ladder or office). */
-    CANT_TEACH: { status: 409, words: 'Someone you picked cannot instruct in the Academy, so they cannot teach.' },
+    CANT_TEACH: { status: 409, words: "A selected member doesn't have permission to instruct." },
     /** award_completed on an enrolment that is not a completion of a course awarding a certificate. */
-    NOTHING_TO_AWARD: { status: 409, words: 'This completion has no certificate to award.' },
+    NOTHING_TO_AWARD: { status: 409, words: 'This course awards no certificate.' },
     /** Nobody awards a certificate to themselves, on any award path (lib/db/system.ts awardCertification too). */
-    SELF_AWARD: { status: 403, words: 'Someone else awards your own certificate.' },
+    SELF_AWARD: { status: 403, words: "You can't award your own certificate." },
     // An instructor never assesses their own enrolment (`isHeldOwn`).
     /** A verdict given or cleared on it. */
-    SELF_ASSESS: { status: 403, words: 'Someone else assesses you.' },
+    SELF_ASSESS: { status: 403, words: "You can't assess yourself." },
     /** Attendance marked on it. */
-    SELF_ATTENDANCE: { status: 403, words: 'Someone else marks your attendance.' },
+    SELF_ATTENDANCE: { status: 403, words: "You can't mark your own attendance." },
     /** Recommended for certification. */
-    SELF_RECOMMEND: { status: 403, words: 'Someone else recommends you for certification.' },
+    SELF_RECOMMEND: { status: 403, words: "You can't recommend yourself." },
     /** A course's certificate relinked or cleared, or the course deleted, while an award it owes could not be read or closed: nothing changed. */
-    OWED_AWARDS_UNCLOSED: { status: 503, words: "Couldn't close the awards this course still owes. Nothing was changed. Try again." },
+    OWED_AWARDS_UNCLOSED: { status: 503, words: "Couldn't close the course's outstanding certificates. Nothing was changed. Try again." },
     /** A withdraw, single or bulk, while an award owed on a completion it names would not close: nobody withdrawn. */
-    AWARD_OWED_UNCLOSED: { status: 503, words: "Couldn't close a certificate still owed on a completion. Nobody was withdrawn. Try again." },
+    AWARD_OWED_UNCLOSED: { status: 503, words: "Couldn't close an outstanding certificate. Nobody was withdrawn. Try again." },
     /** One row of a bulk certify that failed for a reason other than a refusal (logged). */
-    CERTIFY_FAILED: { status: 503, words: "Couldn't complete this one. Try again." },
+    CERTIFY_FAILED: { status: 503, words: "Not completed. Try again." },
     /** A lesson note that is blank or over LESSON_NOTE_MAX (the player's My notes). */
     LESSON_NOTE_BAD: { status: 400, words: 'A note is 1 to 4,000 characters.' },
     // A member's own announcement of a certificate, in the org's About me channel.
     /** A certificate the member does not hold now: never held, another member's, or withdrawn. */
-    CERT_NOT_HELD: { status: 409, words: 'You do not hold this certificate.' },
+    CERT_NOT_HELD: { status: 409, words: "You don't hold this certificate." },
     /** Announced already, or being announced by a request still posting: once per holding. */
-    CERT_ANNOUNCED: { status: 409, words: 'This certificate has been announced.' },
-    ANNOUNCE_NO_CHANNEL: { status: 409, words: 'Nothing was posted. No channel is set for About me notices.' },
-    ANNOUNCE_NO_BOT: { status: 409, words: 'Nothing was posted. No Discord bot is set up.' },
-    ANNOUNCE_FAILED: { status: 503, words: 'The post failed. Try again.' },
+    CERT_ANNOUNCED: { status: 409, words: 'This certificate has already been announced.' },
+    ANNOUNCE_NO_CHANNEL: { status: 409, words: 'Not posted. No channel is set for About me notices.' },
+    ANNOUNCE_NO_BOT: { status: 409, words: 'Not posted. No Discord bot is set up.' },
+    ANNOUNCE_FAILED: { status: 503, words: 'Not posted. Try again.' },
     /** Discord may have the post (its answer was lost after the request went): kept as announced, never posted twice. */
-    ANNOUNCE_UNCONFIRMED: { status: 503, words: 'Discord did not confirm the post. It may be in the About me channel, so it is marked announced.' },
+    ANNOUNCE_UNCONFIRMED: { status: 503, words: "Discord didn't confirm the post. Marked as announced. Check the About me channel." },
     /** The Client role could not be placed: nothing is posted (fail closed). */
-    ANNOUNCE_UNCHECKED: { status: 503, words: "Couldn't check who can announce. Nothing was posted." },
+    ANNOUNCE_UNCHECKED: { status: 503, words: "Couldn't check permissions. Nothing was posted." },
 } as const satisfies Record<string, { status: 400 | 403 | 404 | 409 | 503; words: string }>;
 export type AcademyRefusal = keyof typeof ACADEMY_WORDS;
 
@@ -174,21 +174,21 @@ export const PUBLISH_CHECK_KEYS = ['lessons', 'competency', 'instructor', 'linke
 export type PublishCheckKey = typeof PUBLISH_CHECK_KEYS[number];
 /** Each check as the Build card names it (13e). */
 export const PUBLISH_CHECK_LABELS: Readonly<Record<PublishCheckKey, string>> = {
-    lessons: 'At least one module with a lesson in it',
-    competency: 'A competency an instructor can sign off',
-    instructor: 'An instructor who can actually run it',
+    lessons: 'At least one module with a lesson',
+    competency: 'A required competency',
+    instructor: 'An active instructor',
     linked: 'Every lesson maps to a competency',
-    certificate: 'The certification it awards still exists',
+    certificate: 'Certificate is available',
 };
 /** What a failing check says in the refusal and on the card. */
 const PUBLISH_CHECK_FAILS: Readonly<Record<PublishCheckKey, string>> = {
-    lessons: 'it needs a module with a lesson in it',
+    lessons: 'it needs a module with a lesson',
     competency: 'it needs a required competency',
-    instructor: 'it needs an instructor who can run it',
+    instructor: 'it needs an active instructor',
     linked: 'every lesson must teach a competency',
     certificate: 'the certification it awards no longer exists',
 };
-export const NOT_NEEDED_WORDS = 'Not needed: just an assessment';
+export const NOT_NEEDED_WORDS = 'Not required for assessment-only courses';
 
 export type PublishCheckState = 'pass' | 'fail' | 'not_needed';
 export interface PublishCheck {
@@ -353,10 +353,10 @@ export function durationWords(d: CourseDuration): string {
     const lessons = (n: number) => (n === 1 ? '1 lesson has' : `${n} lessons have`);
     switch (d.kind) {
         case 'summed': return minutesWords(d.minutes);
-        case 'partial': return `At least ${minutesWords(d.minutes)}: ${lessons(d.untimed)} no time given`;
-        case 'unknown': return 'Not known: no lesson has a time given';
-        case 'no_lessons': return 'No lessons yet';
-        case 'assessment': return 'Just an assessment, on the run\'s date';
+        case 'partial': return `At least ${minutesWords(d.minutes)}, ${lessons(d.untimed)} no duration`;
+        case 'unknown': return 'No duration';
+        case 'no_lessons': return 'No lessons';
+        case 'assessment': return 'Assessment only, on the run date';
     }
 }
 

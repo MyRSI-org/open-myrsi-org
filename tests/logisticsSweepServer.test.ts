@@ -102,7 +102,7 @@ describe('updateCatalogItem, the Catalogue Edit\'s write', () => {
         for (const name of ['   ', 'x'.repeat(101)]) {
             const e = await caught(qm.updateCatalogItem(ORG, { id: 500, name }));
             expect(e.httpStatus).toBe(400);
-            expect(e.message).toMatch(/^(Name the item\.|An item's name is 100 characters at most\.)$/);
+            expect(e.message).toMatch(/^(Enter a name\.|The name can be 100 characters at most\.)$/);
         }
         expect(h.db.writes('quartermaster_catalog')).toEqual([]);
         expect((await qm.updateCatalogItem(ORG, { id: 500, name: 'x'.repeat(100) })).name).toHaveLength(100);
@@ -138,7 +138,7 @@ describe("updateInventoryItem, the armoury's Edit line", () => {
         for (const edit of [{ id: 80, locationId: 2 }, { id: 82, condition: 'pristine' as const }, { id: 90, customName: ' Crate ' }]) {
             const e = await caught(qm.updateInventoryItem(ORG, edit));
             expect([e.httpStatus, e.clientCode], JSON.stringify(edit)).toEqual([409, 'LINE_EXISTS']);
-            expect(e.message).toBe('That place already has a line of this item in that condition. Count the stock into that line, then remove this one.');
+            expect(e.message).toBe('That place already has a line of this item in that condition. Move the stock to it, then remove this line.');
         }
         expect(h.db.writes('quartermaster_inventory')).toEqual([]);
     });
@@ -156,7 +156,7 @@ describe("updateInventoryItem, the armoury's Edit line", () => {
         seed('quartermaster_inventory', [line(80), line(83, { location_id: 2, condition: 'used' })]);
         h.db.leaseBusy = true;
         const e = await caught(qm.updateInventoryItem(ORG, { id: 80, locationId: 2 }));
-        expect([e.httpStatus, e.clientCode, e.message]).toEqual([409, 'LINE_BUSY', 'That line is being changed just now. Try again.']);
+        expect([e.httpStatus, e.clientCode, e.message]).toEqual([409, 'LINE_BUSY', 'Another change is saving. Try again.']);
         expect(h.db.writes('quartermaster_inventory')).toEqual([]);
         // An edit that moves nothing (the notes) waits on nobody.
         await qm.updateInventoryItem(ORG, { id: 80, notes: 'Kept here' });
@@ -187,7 +187,7 @@ describe("updateInventoryItem, the armoury's Edit line", () => {
 
     it("a custom line's name is required; a catalogue line takes the item's name", async () => {
         seed('quartermaster_inventory', [line(80), line(90, { catalog_id: null, custom_name: 'Old crate' })]);
-        expect((await caught(qm.updateInventoryItem(ORG, { id: 90, customName: '  ' }))).message).toBe('Name the line.');
+        expect((await caught(qm.updateInventoryItem(ORG, { id: 90, customName: '  ' }))).message).toBe('Enter a name.');
         expect((await caught(qm.updateInventoryItem(ORG, { id: 80, customName: 'Renamed' }))).clientCode).toBe('LINE_NAME');
         expect(h.db.writes('quartermaster_inventory')).toEqual([]);
         await qm.updateInventoryItem(ORG, { id: 90, customName: 'Salvage crate' });
@@ -251,7 +251,7 @@ describe("updateInventoryItem, the armoury's Edit line", () => {
             seed('quartermaster_inventory', [line(90, { catalog_id: null, custom_name: 'Medpen' })]);
             seed('quartermaster_levels', [level(300), level(303, { custom_name: 'Med pen', min_level: 5 })]);
             const e = await caught(qm.updateInventoryItem(ORG, { id: 90, customName: 'Med pen' }));
-            expect([e.httpStatus, e.clientCode, e.message]).toEqual([409, 'LEVEL_EXISTS', "That name already has a level kept at this place. Clear this item's level, then rename the line."]);
+            expect([e.httpStatus, e.clientCode, e.message]).toEqual([409, 'LEVEL_EXISTS', "That name already has a level at this place. Clear this item's level first."]);
             expect([h.db.writes('quartermaster_inventory'), h.db.writes('quartermaster_levels')]).toEqual([[], []]);
         });
 

@@ -221,11 +221,11 @@ export default function LedgerPage({ shell }: FinancePageProps) {
         setExporting(true);
         try {
             const res = await rpcAction('finance:export_csv', exportPayload(filter, currentUser?.id ?? null));
-            if (!isLedgerExportResult(res)) throw new Error('The file did not arrive.');
+            if (!isLedgerExportResult(res)) throw new Error('File not received.');
             downloadLedgerCsv(res);
             addToast('Exported', null, '', { variant: 'success', description: exportedWords(res) });
         } catch (err) {
-            addToast('The export did not run', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast('Export failed', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setExporting(false);
         }
@@ -306,8 +306,8 @@ export default function LedgerPage({ shell }: FinancePageProps) {
                 </div>
             )}
 
-            {!ready && !firstFailed && <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={8} label="Loading the ledger" /></div>}
-            {firstFailed && <div className="px-4 py-6 md:px-6"><Unavailable what="the ledger" onRetry={pages.retry} /></div>}
+            {!ready && !firstFailed && <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={8} label="Loading ledger" /></div>}
+            {firstFailed && <div className="px-4 py-6 md:px-6"><Unavailable what="ledger" onRetry={pages.retry} /></div>}
             {ready && (
                 total === 0 ? (
                     nothingYet ? (
@@ -318,13 +318,13 @@ export default function LedgerPage({ shell }: FinancePageProps) {
                             <p className="mt-4 max-w-[560px] text-[14px] leading-[1.55] text-ink-2">
                                 {alt
                                     ? shell.can.approve
-                                        ? <>Nothing recorded yet. When a member sends aUEC to <span className="font-mono font-semibold text-accent">{alt}</span> and records it here, it appears for you to confirm.</>
-                                        : <>Nothing recorded yet. Deposits go to <span className="font-mono font-semibold text-accent">{alt}</span>.</>
-                                    : 'Nothing recorded yet. When a member records a deposit, it appears here.'}
+                                        ? <>No entries. Deposits to <span className="font-mono font-semibold text-accent">{alt}</span> appear here once recorded.</>
+                                        : <>No entries. Deposits go to <span className="font-mono font-semibold text-accent">{alt}</span>.</>
+                                    : 'No entries'}
                             </p>
                             {shell.can.deposit && (
                                 <ActionButton variant="primary" size="sm" className="mt-4 max-md:min-h-11" onClick={shell.openDeposit} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />}>
-                                    Record a deposit
+                                    Record deposit
                                 </ActionButton>
                             )}
                         </div>
@@ -337,9 +337,9 @@ export default function LedgerPage({ shell }: FinancePageProps) {
                         />
                     ) : (
                         <div className="px-4 py-10 md:px-6 text-[13px] text-ink-2 animate-rise" data-testid="ledger-empty">
-                            Nothing matches these filters.
+                            No results
                             <ActionButton variant="link" size="sm" onClick={() => applyFilter(EMPTY_LEDGER_FILTER)} className="ml-2 max-md:min-h-11">
-                                Clear the filters
+                                Clear filters
                             </ActionButton>
                         </div>
                     )
@@ -373,11 +373,11 @@ export default function LedgerPage({ shell }: FinancePageProps) {
             {ready && total !== 0 && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 md:px-6">
                     {!booking && filter.account && filter.status !== 'booked' && (
-                        <span className="text-[12px] text-mute">Pick Booked to see the balance after each entry.</span>
+                        <span className="text-[12px] text-mute">Balances are shown with the Booked filter.</span>
                     )}
                     {/* A search turns the balance walk off (it needs the whole account): say so where the column went. */}
                     {!booking && filter.account && filter.status === 'booked' && filter.q && !filter.type && !filter.category && filter.who === null && (
-                        <span className="text-[12px] text-mute" data-testid="ledger-balance-search-hint">Clear the search to see the balance after each entry.</span>
+                        <span className="text-[12px] text-mute" data-testid="ledger-balance-search-hint">Balances are hidden during a search.</span>
                     )}
                     <ActionButton
                         variant="ghost"
@@ -387,7 +387,7 @@ export default function LedgerPage({ shell }: FinancePageProps) {
                         loading={exporting}
                         icon={<i className="fa-solid fa-file-arrow-down text-[11px]" aria-hidden="true" />}
                     >
-                        Export this view
+                        Export view
                     </ActionButton>
                 </div>
             )}
@@ -433,7 +433,7 @@ function SearchEmpty({ searched, onClearSearch, onClearAll, onRetry }: {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onClearSearch} icon={<i className="fa-solid fa-xmark text-[10px]" aria-hidden="true" />}>
-                    Clear the search
+                    Clear search
                 </ActionButton>
                 {onClearAll && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onClearAll}>Clear all filters</ActionButton>}
                 {searched.gaps?.includes('reads') && <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onRetry}>Try again</ActionButton>}

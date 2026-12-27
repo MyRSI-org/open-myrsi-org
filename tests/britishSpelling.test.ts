@@ -49,7 +49,7 @@ function filesOf(files: string[], dirs: string[], deep: boolean): string[] {
 const justiceFiles = () => filesOf(FILES, DIRS, false);
 
 // The Academy's member screens (Learning, the Catalogue, the course page, the player and its dialog, their words), Home's
-// My courses, the member relay and My notes' refusals.
+// My courses, the member relay and Notes' refusals.
 const ACADEMY_MEMBER_DIRS = ['components/views/academy/learning', 'components/views/academy/course', 'components/views/academy/player', 'components/views/academy/record'];
 // The Awards tab's certificates (Needs review) and Credentials' editor (the refresh interval).
 const ACADEMY_MEMBER_FILES = [
@@ -57,8 +57,8 @@ const ACADEMY_MEMBER_FILES = [
     'components/views/personnel/record/CertificationsSection.tsx', 'components/modals/CertificationModal.tsx',
 ];
 // The Academy's staff screens: Courses and New course, the course workspace (Build, Run, Record) and the shell's view
-// (its model holds the v15 tab ids, which are keys, not copy). Runs, the run, the verdict grid and people in flight;
-// Instruction and Sign-off. Records and the training record.
+// (its model holds the v15 tab ids, which are keys, not copy). Runs, the run, the verdict grid and learners; Instruction
+// and Sign-off. Records and the training record.
 const ACADEMY_STAFF_DIRS = [
     'components/views/academy/courses', 'components/views/academy/workspace', 'components/views/academy/runs',
     'components/views/academy/instruction', 'components/views/academy/signoff',

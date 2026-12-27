@@ -45,7 +45,7 @@ export default function SetDetailsDialog({ set, onClose }: { set: Pick<Role, 'id
             title={creating ? 'New permission set' : `${set.name} · details`}
             dirty={name !== (set?.name ?? '') || description !== (set?.description ?? '')}
             confirmDiscard={discardQuestion}
-            consequence={creating ? 'It starts with no permissions. Give it some in the editor.' : undefined}
+            consequence={creating ? 'Starts with no permissions. Add them in the editor.' : undefined}
             size="standard"
             onSubmit={(e) => { e.preventDefault(); void save(); }}
             footer={(
@@ -57,13 +57,13 @@ export default function SetDetailsDialog({ set, onClose }: { set: Pick<Role, 'id
         >
             <div className="flex flex-col gap-4">
                 {system ? (
-                    <p className="text-[13px] text-mute">{`${set?.name} is a system set: its name stays.`}</p>
+                    <p className="text-[13px] text-mute">{`${set?.name} is a system set and can't be renamed.`}</p>
                 ) : (
                     <Field label="Name">
                         <TextInput value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
                     </Field>
                 )}
-                <Field label="What it is for" hint="One line, shown under its name in the list.">
+                <Field label="Description">
                     <TextArea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
                 </Field>
                 {refused !== null && <p role="alert" className="text-[12.5px] text-risk">{refused}</p>}

@@ -23,9 +23,9 @@ import type { OwedItem } from '../hooks/useActionRequired';
 //   - editing is a mode with buttons: the controls appear, the links go, the tray sits
 //     between the rail and the grid, DONE writes ONE layout only when something changed,
 //     hide removes and the tray's ADD row offers it back.
-//   - the tray's four rows never share a word: a permission-gated widget names who holds it and offers the
-//     ask, a switched-off module is "<Module> is off" with "Turn it on →" only for admin:access, an empty
-//     row is not drawn, and neither is ever on the page.
+//   - the tray's four rows never share a word: a permission-gated widget names who holds it and offers
+//     the ask, a switched-off module is "<Module> is off" with "Turn on →" only for admin:access, an
+//     empty row is not drawn, and neither is ever on the page.
 //   - a stored key the viewer cannot open is skipped at render and written back UNCHANGED;
 //   - a refused write is a risk toast and the page reverts; an unmount mid-arrange still
 //     commits the draft;
@@ -226,7 +226,7 @@ const everyFeature = () => { h.features = { marketplace: { enabled: true }, acad
 
 const band = () => screen.getByTestId('home-band');
 const crew = () => screen.getByTestId('crew-strip');
-const rail = () => screen.getByRole('region', { name: 'Needs you' });
+const rail = () => screen.getByRole('region', { name: 'Action required' });
 const grid = () => screen.getByTestId('widget-grid');
 const placedKeys = () => Array.from(grid().querySelectorAll('section[data-widget]')).map((s) => s.getAttribute('data-widget'));
 /** Each placed widget's packed span, in DOM order — read from the class Tailwind sees, and cross-checked against `data-span`. */
@@ -239,16 +239,18 @@ const placedSpans = (): number[] => Array.from(grid().querySelectorAll('section[
 });
 /** A stored layout over the given keys, in that order (sizes are ignored by the page). */
 const layoutOf = (keys: string[]): HomeLayout => ({ v: 1, widgets: keys.map((key) => ({ key: key as HomeLayout['widgets'][number]['key'], size: 'S' })) });
+/** A layout without the On duty now widget: only then does the page draw the duty strip. */
+const noDutyWidget = () => { h.currentUser = viewer({ homeLayout: layoutOf(['assigned_work', 'operations', 'open_queue', 'intel']) }); };
 const widget = (title: string) => screen.getByRole('region', { name: proseTitle(title) });
 const editButton = () => screen.getByRole('button', { name: /edit layout|^done$/i });
-const tray = () => screen.getByRole('region', { name: 'Your layout' });
+const tray = () => screen.getByRole('region', { name: 'Layout' });
 const trayRow = (tag: string) => within(tray()).getByRole('group', { name: tag });
 const lastWrite = (): HomeLayout | null => (h.updateHomeLayout.mock.calls.at(-1)?.[0] ?? null);
 
 beforeEach(() => {
     h.permissions = new Set();
     h.currentUser = viewer();
-    // Alliances is on unless switched off, and WHO WE FLY WITH is every member's: off here so the arrangement tests keep
+    // Alliances is on unless switched off, and ALLIANCES is every member's: off here so the arrangement tests keep
     // their two every-member widgets; everyFeature() and the tray test turn it on.
     h.features = { alliances: { enabled: false } };
     h.governmentsEnabled = false;
@@ -338,7 +340,7 @@ describe('the band — the Bridge home on what Home already reads', () => {
         render(<MemberHome />);
         const line = screen.getByTestId('band-live');
         expect(line).toHaveTextContent('7 on duty');
-        expect(line).toHaveTextContent('Operation Lantern launches in 2 h 11');
+        expect(line).toHaveTextContent('Operation Lantern starts in 2 h 11');
         expect(line).not.toHaveTextContent('Operation Far');
         expect(line).not.toHaveTextContent('Operation Now');
         fireEvent.click(within(line).getByRole('button', { name: 'Operation Lantern' }));
@@ -365,17 +367,17 @@ describe('the band — the Bridge home on what Home already reads', () => {
         expect(band()).not.toHaveTextContent('Operation Lantern');
     });
 
-    it('a duty board that could not be read says so, never 0 nor No shift set; nobody on duty is said in words', () => {
+    it('a duty board that could not be read says so, never 0 nor Off duty; nobody on duty is said in words', () => {
         h.dutyUnknown = true;
         render(<MemberHome />);
-        expect(screen.getByTestId('band-live')).toHaveTextContent("Couldn't read duty");
-        expect(band()).not.toHaveTextContent(/0 on duty|No shift set/);
+        expect(screen.getByTestId('band-live')).toHaveTextContent('Duty status unavailable');
+        expect(band()).not.toHaveTextContent(/0 on duty|Off duty/);
         expect(screen.queryByTestId('band-duty-state')).toBeNull();
         cleanup();
         h.dutyUnknown = false;
         h.onDutyCount = 0;
         render(<MemberHome />);
-        expect(screen.getByTestId('band-live')).toHaveTextContent('Nobody on duty');
+        expect(screen.getByTestId('band-live')).toHaveTextContent('No one on duty');
     });
 
     it('mode off: no duty words at all in the band', () => {
@@ -386,7 +388,7 @@ describe('the band — the Bridge home on what Home already reads', () => {
         expect(band()).not.toHaveTextContent(/duty|shift/i);
     });
 
-    it('the viewer\'s own duty state: on duty with the page\'s one live pulse and the end; off it, No shift set and no pulse', () => {
+    it('the viewer\'s own duty state: on duty with the page\'s one live pulse and the end; off it, Off duty and no pulse', () => {
         h.shifts = [liveShift(5)];
         render(<MemberHome />);
         expect(band()).toHaveAttribute('data-live', 'true');
@@ -397,18 +399,19 @@ describe('the band — the Bridge home on what Home already reads', () => {
         render(<MemberHome />);
         expect(band()).toHaveAttribute('data-live', 'false');
         expect(screen.queryByTestId('duty-pulse')).toBeNull();
-        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('No shift set');
+        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('Off duty');
     });
 
     it('the four stats are gone from the band, and it holds no control but the next operation\'s link', () => {
         h.permissions = new Set(['request:dispatch']);
         h.shifts = [liveShift(5)];
         render(<MemberHome />);
-        for (const name of [/NEEDS YOU/, /ASSIGNED/, /ON DUTY ·/, /OPEN QUEUE/]) expect(within(band()).queryByRole('group', { name })).toBeNull();
+        for (const name of [/ACTION REQUIRED/, /ASSIGNED/, /ON DUTY ·/, /OPEN QUEUE/]) expect(within(band()).queryByRole('group', { name })).toBeNull();
         expect(within(band()).queryAllByRole('button')).toHaveLength(0);
     });
 
-    it('Edit layout sits over the widgets, after Needs you: DONE when editing, the tray under it', () => {
+    it('Edit layout sits over the widgets, after Action required: DONE when editing, the tray under it', () => {
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
         render(<MemberHome />);
         const button = editButton();
         expect(within(band()).queryByRole('button', { name: /edit layout/i })).toBeNull();
@@ -433,15 +436,15 @@ describe('the band — the Bridge home on what Home already reads', () => {
 });
 
 // =============================================================================
-// Needs you (the Bridge: capped at three on Home, the page's Urgent rows first, the door to the page)
+// Action required (the Bridge: capped at three on Home, the page's Urgent rows first, the door to the page)
 // =============================================================================
 
-describe('Needs you on Home', () => {
+describe('Action required on Home', () => {
     it('each tile is the rail\'s words in a card: tile and age · title · one meta line · the open word, hot when critical, no Remove', () => {
         const open = vi.fn();
         h.needsYou = [
             owed({ key: 'c-req-1', title: 'Medical · In-Progress', detail: 'REF-9F4D2E · CRITICAL · YOU ARE LEAD', category: 'ops_duty', critical: true, open }),
-            owed({ key: 'n-2', title: 'A deposit is awaiting confirmation', detail: '3 people can do this · nobody has yet', category: 'work', others: 2, remove: vi.fn() }),
+            owed({ key: 'n-2', title: 'A deposit is awaiting confirmation', detail: 'Assigned to 3 people', category: 'work', others: 2, remove: vi.fn() }),
             owed({ key: 'n-3', title: 'A notice with no category' }),
         ];
         render(<MemberHome />);
@@ -459,17 +462,17 @@ describe('Needs you on Home', () => {
         fireEvent.click(within(rows[0]).getByRole('button'));
         expect(open).toHaveBeenCalledTimes(1);
         expect(within(rows[1]).getByText('REVIEW')).toHaveAttribute('data-cta', 'plain');
-        expect(rows[1].querySelector('[data-owed-meta]')).toHaveTextContent(/^3 people can do this · nobody has yet$/);
+        expect(rows[1].querySelector('[data-owed-meta]')).toHaveTextContent(/^Assigned to 3 people$/);
         expect(rows[2].querySelector('[data-tile-tone="mute"]')).not.toBeNull();
         expect(within(r).queryByText('Action')).toBeNull();
         expect(within(r).queryByRole('button', { name: 'Remove' })).toBeNull();
         // Three or fewer: no more tile.
         expect(within(r).queryByTestId('needs-you-more')).toBeNull();
         // The heading is the card-header accent, in sentence case.
-        expect(within(r).getByRole('heading', { name: 'Needs you' }).className).toMatch(/\btext-accent\b/);
+        expect(within(r).getByRole('heading', { name: 'Action required' }).className).toMatch(/\btext-accent\b/);
     });
 
-    it('is capped at three, urgent first then the feed\'s order, and "N more on Needs you" opens the page', () => {
+    it('is capped at three, urgent first then the feed\'s order, and "N more" opens the page', () => {
         h.needsYou = [
             ...Array.from({ length: 5 }, (_, i) => owed({ key: `n-${i}`, title: `Filed ${i}`, category: 'work' })),
             owed({ key: 'c-1', title: 'Medical Evac at Daymar', category: 'ops_duty', critical: true, origin: 'computed' }),
@@ -480,7 +483,7 @@ describe('Needs you on Home', () => {
         const tiles = within(r).getAllByRole('listitem').filter((el) => el.getAttribute('data-owed-variant') === 'tile');
         expect(tiles.map((t) => within(t).getByText(/^(Filed \d|Medical Evac at Daymar)$/).textContent)).toEqual(['Medical Evac at Daymar', 'Filed 0', 'Filed 1']);
         const more = within(r).getByTestId('needs-you-more');
-        expect(more).toHaveTextContent('3more on Needs you');
+        expect(more).toHaveTextContent('3more');
         expect(more).toHaveAttribute('href', '?view=needs-you');
         fireEvent.click(more);
         expect(h.setActiveView).toHaveBeenCalledWith('needs-you');
@@ -510,7 +513,7 @@ describe('Needs you on Home', () => {
         expect(tiles()[0]).toHaveTextContent('You were asked to crew a request');
         expect(tiles()[1]).toHaveTextContent('Deposit pending review');
         expect(tiles()[2]).toHaveTextContent('A count is ready to certify');
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent('1more on Needs you');
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent('1more');
         // The page's first group leads with that row (the most pressing kind first, its urgent row first): Home and the page agree.
         const owedGroups = needsYouGroups(h.needsYou, [], { filter: 'needs', search: '' }).owed;
         expect(owedGroups[0].items[0].key).toBe('crew');
@@ -519,12 +522,12 @@ describe('Needs you on Home', () => {
         // feed's order, ahead of the older routine rows.
         h.needsYou = [
             ...h.needsYou.slice(0, 3),
-            owed({ key: 'watch', title: 'A watch needs cover', category: 'ops_duty', others: 4, at: at(2) }),
+            owed({ key: 'watch', title: 'Watch needs cover', category: 'ops_duty', others: 4, at: at(2) }),
             owed({ key: 'eam', title: 'An emergency message to acknowledge', category: 'emergency', others: 9, at: at(1) }),
         ];
         h.openActionCount = 5;
         render(<MemberHome />);
-        expect(tiles()[0]).toHaveTextContent('A watch needs cover');
+        expect(tiles()[0]).toHaveTextContent('Watch needs cover');
         expect(tiles()[1]).toHaveTextContent('An emergency message to acknowledge');
         expect(tiles()[2]).toHaveTextContent('Deposit pending review');
     });
@@ -535,9 +538,9 @@ describe('Needs you on Home', () => {
         // useActionRequired: the spine's open actions first, oldest first, then the computed rows. Three older watches that need
         // cover (ops_duty, urgent by category), then a crewed Critical request (computed, critical, ops_duty).
         h.needsYou = [
-            owed({ key: 'n-w1', title: 'A watch needs cover 1', category: 'ops_duty', others: 4, at: at(30) }),
-            owed({ key: 'n-w2', title: 'A watch needs cover 2', category: 'ops_duty', others: 4, at: at(20) }),
-            owed({ key: 'n-w3', title: 'A watch needs cover 3', category: 'ops_duty', others: 4, at: at(10) }),
+            owed({ key: 'n-w1', title: 'Watch needs cover 1', category: 'ops_duty', others: 4, at: at(30) }),
+            owed({ key: 'n-w2', title: 'Watch needs cover 2', category: 'ops_duty', others: 4, at: at(20) }),
+            owed({ key: 'n-w3', title: 'Watch needs cover 3', category: 'ops_duty', others: 4, at: at(10) }),
             owed({ key: 'c-req-SR1', title: 'Medical Evac · Accepted', category: 'ops_duty', critical: true, origin: 'computed', at: at(0.2) }),
         ];
         h.openActionCount = 4;
@@ -545,9 +548,9 @@ describe('Needs you on Home', () => {
         expect(tiles()).toHaveLength(3);
         expect(tiles()[0]).toHaveTextContent('Medical Evac · Accepted');
         expect(within(tiles()[0]).getByText('OPEN')).toHaveAttribute('data-cta', 'hot');
-        expect(tiles()[1]).toHaveTextContent('A watch needs cover 1');
-        expect(tiles()[2]).toHaveTextContent('A watch needs cover 2');
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more on Needs you$/);
+        expect(tiles()[1]).toHaveTextContent('Watch needs cover 1');
+        expect(tiles()[2]).toHaveTextContent('Watch needs cover 2');
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more$/);
         cleanup();
         // People Ops with something overdue (computed, critical, category work, no stamp) leads a crew ask, a seat ask and an
         // emergency message, which keep the feed's order behind it.
@@ -555,13 +558,13 @@ describe('Needs you on Home', () => {
             owed({ key: 'n-s1', title: 'You were asked to crew a request', category: 'ops_duty', others: 0, at: at(30) }),
             owed({ key: 'n-s2', title: 'A seat needs you', category: 'ops_duty', others: 0, at: at(20) }),
             owed({ key: 'n-e1', title: 'An emergency message to acknowledge', category: 'emergency', others: 9, at: at(10) }),
-            owed({ key: 'c-people-ops', title: '2 waiting on you in People Ops', detail: '1 overdue', category: 'work', critical: true, origin: 'computed', at: '' }),
+            owed({ key: 'c-people-ops', title: '2 pending in People Ops', detail: '1 overdue', category: 'work', critical: true, origin: 'computed', at: '' }),
         ];
         render(<MemberHome />);
-        expect(tiles()[0]).toHaveTextContent('2 waiting on you in People Ops');
+        expect(tiles()[0]).toHaveTextContent('2 pending in People Ops');
         expect(tiles()[1]).toHaveTextContent('You were asked to crew a request');
         expect(tiles()[2]).toHaveTextContent('A seat needs you');
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more on Needs you$/);
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more$/);
     });
 
     it('review fix: the count and the more tile are the server\'s whole owed figure past the inbox\'s 100 rows, a floor while People Ops failed', () => {
@@ -569,12 +572,12 @@ describe('Needs you on Home', () => {
         h.openActionCount = 140;
         render(<MemberHome />);
         expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent(/^140$/);
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^137more on Needs you$/);
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^137more$/);
         cleanup();
         h.peopleNeedsState = 'failed';
         render(<MemberHome />);
         expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent(/^140\+$/);
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^137\+more on Needs you$/);
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^137\+more$/);
         cleanup();
         // A server count behind the rows held never draws fewer than the rows: four held, a count of 2, one more.
         h.peopleNeedsState = 'read';
@@ -582,7 +585,7 @@ describe('Needs you on Home', () => {
         h.openActionCount = 2;
         render(<MemberHome />);
         expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent(/^4$/);
-        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more on Needs you$/);
+        expect(within(rail()).getByTestId('needs-you-more')).toHaveTextContent(/^1more$/);
     });
 
     it('without a cap (the view\'s other callers) every row is listed on rail rows, with no door', () => {
@@ -595,41 +598,25 @@ describe('Needs you on Home', () => {
         expect(within(r).queryByTestId('needs-you-open')).toBeNull();
     });
 
-    it('stays when empty and says so', () => {
+    it('nothing owed: the whole section is gone, heading, count and link', () => {
         render(<MemberHome />);
-        const r = rail();
-        expect(within(r).getByText('Nothing is waiting on you.')).toBeInTheDocument();
-        expect(within(r).getByTestId('needs-you-count')).toHaveTextContent('0');
-        expect(within(r).queryAllByRole('listitem')).toHaveLength(0);
+        expect(screen.queryByRole('region', { name: 'Action required' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Action required' })).toBeNull();
+        expect(screen.queryByTestId('needs-you-count')).toBeNull();
+        expect(screen.queryByTestId('needs-you-open')).toBeNull();
+        expect(document.body.textContent).not.toMatch(/Nothing is waiting/);
     });
 
-    it('signature touch 06: the answered empty draws its horizon and the band\'s next operation, which opens; none before the read lands', () => {
-        h.permissions = new Set(['operations:view']);
-        h.currentUser = viewer({ organizationId: 'org-1' });
-        // Sooner, and never named (review fix 1): a PIN stub off the viewer's roster, a marked invite and an unaccepted ally link.
-        h.operations = [
-            { id: 'pin-1', name: '', withheld: 'code', status: 'Scheduled', scheduledStart: new Date(Date.now() + HOUR).toISOString(), participants: [] },
-            { id: 'inv-1', name: 'Marked invite', organizationId: 'org-2', invitation: 'pending', status: 'Scheduled', scheduledStart: new Date(Date.now() + 1.25 * HOUR).toISOString(), participants: [] },
-            { id: 'ally-1', name: 'Allied sweep', organizationId: 'org-2', alliedOrgs: [{ organizationId: 'org-1', accepted: false }], status: 'Scheduled', scheduledStart: new Date(Date.now() + 1.5 * HOUR).toISOString(), participants: [] },
-            { id: 'op-soon', name: 'Operation Lantern', status: 'Scheduled', scheduledStart: new Date(Date.now() + 2 * HOUR).toISOString(), participants: [] },
-        ];
+    it('a failed read with nothing held is never "nothing": the section stands with Couldn\'t load this and Try again', () => {
+        h.loaded = false;
+        h.readFailed = true;
         render(<MemberHome />);
         const r = rail();
-        expect(r.querySelector('[data-empty-drawing="horizon"]')).not.toBeNull();
-        const next = within(r).getByTestId('needs-you-next');
-        expect(next).toHaveTextContent(/^Next up: Operation Lantern at .+\.$/);
-        fireEvent.click(within(next).getByRole('button', { name: 'Operation Lantern' }));
-        expect(h.viewOperationDetails).toHaveBeenCalledWith(expect.objectContaining({ id: 'op-soon' }));
-        cleanup();
-        h.opsLoaded = false;
-        render(<MemberHome />);
-        expect(rail().querySelector('[data-empty-drawing="horizon"]')).not.toBeNull();
-        expect(within(rail()).queryByTestId('needs-you-next')).toBeNull();
-        cleanup();
-        h.opsLoaded = true;
-        h.operations = [];
-        render(<MemberHome />);
-        expect(within(rail()).queryByTestId('needs-you-next')).toBeNull();
+        expect(within(r).getByRole('heading', { name: 'Action required' })).toBeInTheDocument();
+        expect(within(r).getByText("Couldn't load required actions")).toBeInTheDocument();
+        expect(within(r).queryByTestId('needs-you-count')).toBeNull();
+        fireEvent.click(within(r).getByRole('button', { name: 'Try again' }));
+        expect(h.readAgain).toHaveBeenCalledTimes(1);
     });
 
     it('before the inbox has answered: three waiting tiles, no figure, no "nothing"', () => {
@@ -650,7 +637,7 @@ describe('Needs you on Home', () => {
         h.needsYou = [owed({ key: 'c-req-1', title: 'Medical · In-Progress' })];
         render(<MemberHome />);
         const r = rail();
-        expect(within(r).getByText("Couldn't read what needs you.")).toBeInTheDocument();
+        expect(within(r).getByText("Couldn't load required actions")).toBeInTheDocument();
         expect(within(r).getByText('Medical · In-Progress')).toBeInTheDocument();
         expect(within(r).queryByTestId('needs-you-count')).toBeNull();
         fireEvent.click(within(r).getByRole('button', { name: 'Try again' }));
@@ -665,7 +652,7 @@ describe('Needs you on Home', () => {
         cleanup();
         h.peopleNeedsState = 'failed';
         render(<MemberHome />);
-        expect(within(rail()).getByText("Couldn't read what needs you.")).toBeInTheDocument();
+        expect(within(rail()).getByText("Couldn't load required actions")).toBeInTheDocument();
         expect(within(rail()).queryByTestId('needs-you-count')).toBeNull();
         expect(document.body.textContent).not.toMatch(/Nothing is waiting/);
     });
@@ -697,6 +684,8 @@ describe('Needs you on Home', () => {
     });
 
     it('sits under the band and above the crew strip and the grid', () => {
+        noDutyWidget();
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
         h.onDutyCount = 1;
         render(<MemberHome />);
         expect(band().compareDocumentPosition(rail()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -712,6 +701,18 @@ describe('Needs you on Home', () => {
 describe('On duty now — the crew strip', () => {
     const member = (id: number, name: string): User => ({ id, name, avatarUrl: null } as unknown as User);
     const shiftOf = (userId: number, capability: string | null, state: DutyShiftWire['state'] = 'available'): DutyShiftWire => ({ ...liveShift(userId), capability, state });
+    beforeEach(noDutyWidget);
+
+    it('is drawn only while the On duty now widget is not on the page: one list of who is on', () => {
+        h.onDutyCount = 3;
+        h.shiftsWithheld = true;
+        render(<MemberHome />);
+        expect(crew()).toBeInTheDocument();
+        cleanup();
+        h.currentUser = viewer({ homeLayout: layoutOf(['on_duty_now', 'intel']) });
+        render(<MemberHome />);
+        expect(screen.queryByTestId('crew-strip')).toBeNull();
+    });
 
     it('one member chip per live shift, grouped by the shift\'s declared capability, largest first, Others last; the count is the reading', () => {
         h.users = [member(1, 'Moss'), member(2, 'Vex'), member(3, 'Arden'), member(4, 'Rook'), member(6, 'Tal'), member(7, 'Wren'), member(8, 'Kite'), member(9, 'Hale')];
@@ -721,16 +722,16 @@ describe('On duty now — the crew strip', () => {
         h.onDutyCount = 7;
         render(<MemberHome />);
         const c = crew();
-        expect(within(c).getByTestId('crew-count')).toHaveTextContent('7 on shift');
+        expect(within(c).getByTestId('crew-count')).toHaveTextContent('7');
         const groups = within(c).getAllByRole('group');
-        expect(groups.map((g) => g.getAttribute('data-crew-group'))).toEqual(['Dispatch', 'Medic', 'Others']);
+        expect(groups.map((g) => g.getAttribute('data-crew-group'))).toEqual(['Dispatch', 'Medic', 'Other']);
         expect(groups[0]).toHaveTextContent('Dispatch · 2');
         const dispatch = within(groups[0]).getAllByTestId('crew-member');
         expect(dispatch[0]).toHaveTextContent('Moss');
         expect(dispatch[1]).toHaveTextContent('Vex');
         expect(dispatch[1]).toHaveTextContent('Tasked');
         expect(groups[1]).toHaveTextContent('Medic · 2');
-        expect(groups[2]).toHaveTextContent('Others · 3');
+        expect(groups[2]).toHaveTextContent('Other · 3');
         expect(c).not.toHaveTextContent('Hale');
         expect(within(c).getAllByTestId('crew-member')).toHaveLength(7);
     });
@@ -746,20 +747,21 @@ describe('On duty now — the crew strip', () => {
         expect(crewGroups(h.shifts, h.users, Date.now())[0].label).toBeNull();
     });
 
-    it('honest states: names withheld say so, nobody is said, an unread board says so, and an org without shifts draws no strip', () => {
+    it('honest states: names withheld say so, an unread board says so and never looks like nobody, and an org without shifts or with nobody on duty draws no strip', () => {
         h.onDutyCount = 3;
         h.shiftsWithheld = true;
         render(<MemberHome />);
-        expect(crew()).toHaveTextContent('3 on duty. Names are not yours to see.');
+        expect(crew()).toHaveTextContent('On duty3Names restricted');
         cleanup();
         h.shiftsWithheld = false;
         h.onDutyCount = 0;
         render(<MemberHome />);
-        expect(crew()).toHaveTextContent('Nobody is on duty.');
+        // Read, and nobody is on: no strip at all.
+        expect(screen.queryByTestId('crew-strip')).toBeNull();
         cleanup();
         h.dutyUnknown = true;
         render(<MemberHome />);
-        expect(crew()).toHaveTextContent("Couldn't read duty.");
+        expect(crew()).toHaveTextContent('Duty status unavailable');
         expect(within(crew()).queryByTestId('crew-count')).toBeNull();
         cleanup();
         h.dutyUnknown = false;
@@ -768,19 +770,58 @@ describe('On duty now — the crew strip', () => {
         expect(screen.queryByTestId('crew-strip')).toBeNull();
     });
 
-    it('A roster read that failed says so with Try again, one being read draws a skeleton, never "not yours to see"', () => {
+    it('A roster read that failed says so with Try again, one being read draws a skeleton, never "restricted"', () => {
         h.onDutyCount = 3;
         h.rosterState = 'missing';
         render(<MemberHome />);
-        expect(crew()).toHaveTextContent("3 on duty. Couldn't read their names.");
-        expect(crew()).not.toHaveTextContent('not yours to see');
+        expect(crew()).toHaveTextContent("On duty3Couldn't load names");
+        expect(crew()).not.toHaveTextContent('restricted');
         fireEvent.click(within(screen.getByTestId('crew-names-failed')).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRoster).toHaveBeenCalledTimes(1);
         cleanup();
         h.rosterState = 'pending';
         render(<MemberHome />);
-        expect(crew()).not.toHaveTextContent('not yours to see');
+        expect(crew()).not.toHaveTextContent('restricted');
         expect(within(crew()).getByRole('status')).toBeInTheDocument();
+    });
+});
+
+// =============================================================================
+// A wide page: the fixed sections stand in a column of their own beside the widgets (styles/surfaces.css .home-widget-grid)
+// =============================================================================
+
+describe('the wide layout\'s two columns', () => {
+    const fixed = () => screen.getByTestId('home-fixed');
+    const main = () => screen.getByTestId('home-widgets');
+
+    it('holds the briefing, Action required, On duty and the notices, before the widgets in the page\'s order', () => {
+        h.permissions = everyWidgetPerm();
+        h.onDutyCount = 1;
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
+        h.announcements = [{ id: 'a1', title: 'For members', body: 'Read me', author: 'Ops', type: 'Information', audience: ['Member'], publishDate: LONG_AGO }];
+        h.currentUser = viewer({ permissions: ['request:accept'], homeLayout: layoutOf(['assigned_work', 'operations']) });
+        render(<MemberHome />);
+        for (const part of [rail(), crew(), screen.getByRole('region', { name: 'From Lyra Org' })]) expect(fixed()).toContainElement(part);
+        expect(main()).toContainElement(grid());
+        expect(fixed()).not.toContainElement(grid());
+        expect(band()).not.toContainElement(fixed());
+        expect(fixed().compareDocumentPosition(main()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // The visual order is the DOM's: nothing is moved by CSS `order`.
+        expect(`${fixed().className} ${main().className}`).not.toMatch(/\border-/);
+    });
+
+    it('with nothing to show the column has no child at all, so `empty:hidden` hands its room to the widgets', () => {
+        render(<MemberHome />);
+        expect(fixed()).toBeEmptyDOMElement();
+        expect(fixed().className).toMatch(/\bempty:hidden\b/);
+    });
+
+    it('the widgets keep the member\'s order in the DOM and each measures the rows it takes', () => {
+        render(<MemberHome />);
+        expect(grid()).toHaveClass('home-widget-grid');
+        const frames = [...grid().querySelectorAll<HTMLElement>(':scope > [data-widget]')];
+        expect(frames.length).toBeGreaterThan(1);
+        for (const el of frames) expect(el.style.getPropertyValue('--widget-rows')).toMatch(/^\d+$/);
     });
 });
 
@@ -789,7 +830,7 @@ describe('On duty now — the crew strip', () => {
 // =============================================================================
 
 describe('parity with the home before the Bridge', () => {
-    it('the strip\'s four figures, Needs you, the notices, the tray and the grid each live on, in the page\'s order', () => {
+    it('the strip\'s four figures, Action required, the notices, the tray and the grid each live on, in the page\'s order', () => {
         h.permissions = everyWidgetPerm();
         everyFeature();
         h.onDutyCount = 2;
@@ -797,16 +838,16 @@ describe('parity with the home before the Bridge', () => {
         h.announcements = [{ id: 'a1', title: 'For members', body: 'Read me', author: 'Ops', type: 'Information', audience: ['Member'], publishDate: LONG_AGO }];
         h.currentUser = viewer({ permissions: ['request:accept'] });
         render(<MemberHome />);
-        // NEEDS YOU: the section's count and its door.
+        // ACTION REQUIRED: the section's count and its door.
         expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent('1');
         expect(within(rail()).getByTestId('needs-you-open')).toHaveAttribute('href', '?view=needs-you');
-        // ASSIGNED and OPEN QUEUE: their widgets, placed by default; ON DUTY: the band's line, the crew strip and its widget.
+        // ASSIGNED and OPEN QUEUE: their widgets, placed by default; ON DUTY: the band's line and its widget (the crew strip stands in only without it).
         expect(placedKeys()).toEqual(expect.arrayContaining(['assigned_work', 'open_queue', 'on_duty_now']));
         expect(screen.getByTestId('band-live')).toHaveTextContent('2 on duty');
-        expect(within(crew()).getByTestId('crew-count')).toHaveTextContent('2 on shift');
-        // The notices between the crew strip and the grid.
+        expect(screen.queryByTestId('crew-strip')).toBeNull();
+        // The notices between Action required and the grid.
         const notices = screen.getByRole('region', { name: 'From Lyra Org' });
-        expect(crew().compareDocumentPosition(notices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(rail().compareDocumentPosition(notices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(notices.compareDocumentPosition(grid()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         // Edit layout and the tray.
         fireEvent.click(editButton());
@@ -847,7 +888,7 @@ describe('the grid and the frame', () => {
         expect(screen.queryByRole('complementary')).toBeNull();
         expect(screen.queryByRole('region', { name: 'Radio' })).toBeNull();
         expect(screen.queryByRole('radiogroup')).toBeNull();
-        expect(screen.queryByRole('region', { name: 'Your layout' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Layout' })).toBeNull();
         expect(screen.queryByRole('button', { name: /add a widget/i })).toBeNull();
         expect(editButton()).toHaveAttribute('aria-pressed', 'false');
     });
@@ -867,15 +908,15 @@ describe('the grid and the frame', () => {
         expect(proseTitle('PEOPLE OPS')).toBe('People Ops');
         expect(proseTitle('INTEL & CAUTIONS')).toBe('Intel & cautions');
         // No foot sentence anywhere.
-        expect(screen.queryByText(/, live\.$|as of|not yours to see\./i)).toBeNull();
+        expect(screen.queryByText(/, live\.$|as of|restricted\./i)).toBeNull();
     });
 
     it('the header link opens the spec view through the navigation', () => {
         h.permissions = everyWidgetPerm();
         render(<MemberHome />);
-        fireEvent.click(within(widget('OPEN QUEUE')).getByRole('button', { name: 'Queue' }));
+        fireEvent.click(within(widget('OPEN QUEUE')).getByRole('button', { name: 'View all: Open queue' }));
         expect(h.setActiveView).toHaveBeenCalledWith('requests');
-        fireEvent.click(within(widget('MY ASSIGNED WORK')).getByRole('button', { name: 'All' }));
+        fireEvent.click(within(widget('MY ASSIGNED WORK')).getByRole('button', { name: 'View all: My assigned work' }));
         expect(h.setActiveView).toHaveBeenLastCalledWith('requests');
     });
 
@@ -898,14 +939,14 @@ describe('the grid and the frame', () => {
     it('a header link is rendered only when the viewer can open its view (the sidebar gate) .', () => {
         const frameProps = { span: 5 as const, size: 'S' as const, now: Date.now(), arranging: false, isFirst: true, isLast: true, onMoveUp: vi.fn(), onMoveDown: vi.fn(), onHide: vi.fn() };
         // A spec pointing at the Duty Roster, which is gated on user:toggle_duty.
-        const spec = { ...HOME_WIDGETS.on_duty_now, link: { label: 'ROSTER →', view: 'roster' } };
+        const spec = { ...HOME_WIDGETS.on_duty_now, link: { view: 'roster' } };
         render(<WidgetFrame spec={spec} {...frameProps} />);
-        expect(screen.queryByRole('button', { name: 'Roster' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'View all: On duty now' })).toBeNull();
         cleanup();
 
         h.permissions = new Set(['user:toggle_duty']);
         render(<WidgetFrame spec={spec} {...frameProps} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Roster' }));
+        fireEvent.click(screen.getByRole('button', { name: 'View all: On duty now' }));
         expect(h.setActiveView).toHaveBeenCalledWith('roster');
     });
 
@@ -999,6 +1040,7 @@ describe('the grid packs the member\'s order into full rows', () => {
 
 describe('edit mode', () => {
     it('EDIT LAYOUT shows the grip and the up · down · hide buttons, hides the links and the count, opens the tray between the rail and the grid; DONE with nothing changed writes nothing', () => {
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
         h.onDutyCount = 4;
         h.features = { ...h.features, externalTools: { enabled: false } };   // Else the links widget is every member's third
         render(<MemberHome />);
@@ -1021,20 +1063,19 @@ describe('edit mode', () => {
         // The tray: one panel, in edit mode only, between the rail and the grid.
         const t = tray();
         expect(t.className).toMatch(/border-dashed/);
-        expect(within(t).getByText('YOUR LAYOUT')).toBeInTheDocument();
-        expect(within(t).getByText('Reorder or hide the widgets below. The duty strip and Needs you stay put.')).toBeInTheDocument();
+        expect(within(t).getByText('LAYOUT')).toBeInTheDocument();
         expect(rail().compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(t.compareDocumentPosition(grid()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(within(t).queryByRole('button', { name: /close/i })).toBeNull();
         expect(within(t).queryByRole('radiogroup')).toBeNull();
-        expect(within(trayRow('ADD')).getByText('EVERY WIDGET IS ON YOUR DASHBOARD')).toBeInTheDocument();
+        expect(within(trayRow('ADD')).getByText('ALL WIDGETS ADDED')).toBeInTheDocument();
 
         fireEvent.click(editButton());
         expect(editButton()).toHaveAttribute('aria-pressed', 'false');
         expect(h.updateHomeLayout).not.toHaveBeenCalled();
-        expect(screen.queryByRole('region', { name: 'Your layout' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Layout' })).toBeNull();
         expect(first.querySelector('header .fa-grip-vertical')).toBeNull();
-        expect(within(widget('MY ASSIGNED WORK')).getByRole('button', { name: 'All' })).toBeInTheDocument();
+        expect(within(widget('MY ASSIGNED WORK')).getByRole('button', { name: 'View all: My assigned work' })).toBeInTheDocument();
         expect(within(widget('ON DUTY NOW')).getByTestId('widget-count')).toHaveTextContent('4');
     });
 
@@ -1169,8 +1210,8 @@ describe('edit mode', () => {
         const chip = within(add).getByRole('button', { name: 'Add On duty now' });
         expect(chip.querySelector('.fa-plus')).not.toBeNull();
         expect(chip.querySelector('.fa-user-shield')).not.toBeNull();
-        expect(within(add).queryByText('EVERY WIDGET IS ON YOUR DASHBOARD')).toBeNull();
-        const shown = trayRow('ON YOUR HOME');
+        expect(within(add).queryByText('ALL WIDGETS ADDED')).toBeNull();
+        const shown = trayRow('ADDED');
         expect(within(shown).getByText('My assigned work')).toBeInTheDocument();
         expect(within(shown).queryByText('On duty now')).toBeNull();
         expect(within(shown).queryByRole('button')).toBeNull();   // shown chips carry no action
@@ -1178,8 +1219,8 @@ describe('edit mode', () => {
         fireEvent.click(chip);
         expect(placedKeys()).toEqual(['assigned_work', 'on_duty_now']);
         expect(within(trayRow('ADD')).queryByRole('button', { name: 'Add On duty now' })).toBeNull();
-        expect(within(trayRow('ADD')).getByText('EVERY WIDGET IS ON YOUR DASHBOARD')).toBeInTheDocument();
-        expect(within(trayRow('ON YOUR HOME')).getByText('On duty now')).toBeInTheDocument();
+        expect(within(trayRow('ADD')).getByText('ALL WIDGETS ADDED')).toBeInTheDocument();
+        expect(within(trayRow('ADDED')).getByText('On duty now')).toBeInTheDocument();
 
         fireEvent.click(editButton());
         expect(h.updateHomeLayout).toHaveBeenCalledTimes(1);
@@ -1187,7 +1228,7 @@ describe('edit mode', () => {
         // not a permission), the hidden one is gone from the array, the re-added one is appended at S.
         const rest = DEFAULT_HOME_LAYOUT.widgets.filter((w) => w.key !== 'on_duty_now');
         expect(lastWrite()).toEqual({ v: 1, widgets: [...rest, { key: 'on_duty_now', size: 'S' }] });
-        expect(screen.queryByRole('region', { name: 'Your layout' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Layout' })).toBeNull();
         await act(async () => undefined);
     });
 });
@@ -1200,27 +1241,27 @@ describe("An ask's answer opens Arrange once (?view=dashboard&arrange=1)", () =>
     it('a request waiting when the home mounts opens the tray, once; a request while the home is up opens it at once', async () => {
         requestHomeArrange();
         render(<MemberHome />);
-        await waitFor(() => expect(screen.getByRole('region', { name: 'Your layout' })).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByRole('region', { name: 'Layout' })).toBeInTheDocument());
         cleanup();
 
         // Spent: the next mount is the plain home.
         render(<MemberHome />);
         await act(async () => {});
-        expect(screen.queryByRole('region', { name: 'Your layout' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Layout' })).toBeNull();
         await act(async () => { requestHomeArrange(); });
-        await waitFor(() => expect(screen.getByRole('region', { name: 'Your layout' })).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByRole('region', { name: 'Layout' })).toBeInTheDocument());
     });
 });
 
 describe('the tray — absence and permission never share a word', () => {
-    it('a permission-gated widget is under SOMEBODY ELSE HOLDS THESE, held by named members with Ask for access, never a plan, and never on the page', async () => {
+    it('a permission-gated widget is under NO ACCESS, held by named members with Ask for access, never a plan, and never on the page', async () => {
         // Every module is ON for the org, but the viewer holds no permission at all.
         everyFeature();
         render(<MemberHome />);
         expect(screen.queryByRole('region', { name: 'MARKETPLACE' })).toBeNull();
         expect(screen.queryByTestId('body-marketplace')).toBeNull();
         fireEvent.click(editButton());
-        const held = trayRow('SOMEBODY ELSE HOLDS THESE');
+        const held = trayRow('NO ACCESS');
         expect(within(held).getByText('Marketplace')).toBeInTheDocument();
         expect(within(held).getByText('Open queue')).toBeInTheDocument();
         // Each names who holds it and offers the ask; the group word is a Client's alone.
@@ -1233,47 +1274,47 @@ describe('the tray — absence and permission never share a word', () => {
         expect(tray().textContent).not.toMatch(/plan/i);
         expect(tray().textContent).not.toMatch(/upgrade/i);
         expect(within(trayRow('ADD')).queryByText('Marketplace')).toBeNull();
-        expect(screen.queryByRole('group', { name: "YOUR ORG HASN'T TURNED THESE ON" })).toBeNull();   // an empty row is not drawn
+        expect(screen.queryByRole('group', { name: 'MODULE OFF' })).toBeNull();   // an empty row is not drawn
     });
 
-    it('a switched-off module is under YOUR ORG HASN\'T TURNED THESE ON — even for a viewer who holds the permission — with "Turn it on →" only for whoever can open Modules', () => {
+    it('a switched-off module is under MODULE OFF — even for a viewer who holds the permission — with "Turn on →" only for whoever can open Modules', () => {
         h.permissions = everyWidgetPerm();
         h.features = { marketplace: { enabled: false } };   // academy absent = off; government off
         render(<MemberHome />);
         expect(screen.queryByRole('region', { name: 'MARKETPLACE' })).toBeNull();
         expect(screen.queryByRole('region', { name: 'GOVERNMENT' })).toBeNull();
         fireEvent.click(editButton());
-        const off = trayRow("YOUR ORG HASN'T TURNED THESE ON");
+        const off = trayRow('MODULE OFF');
         expect(within(off).getByText('Marketplace is off')).toBeInTheDocument();
         expect(within(off).getByText('Academy is off')).toBeInTheDocument();
         expect(within(off).getByText('Government is off')).toBeInTheDocument();
         expect(within(off).queryByRole('button', { name: /turn/i })).toBeNull();
-        expect(screen.queryByRole('group', { name: 'SOMEBODY ELSE HOLDS THESE' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'NO ACCESS' })).toBeNull();
         cleanup();
 
         // admin:access alone opens the console but not Modules — no switch to send them to.
         h.permissions = new Set(['marketplace:view', 'admin:access']);
         render(<MemberHome />);
         fireEvent.click(editButton());
-        expect(within(trayRow("YOUR ORG HASN'T TURNED THESE ON")).queryByRole('button', { name: /turn .* on/i })).toBeNull();
+        expect(within(trayRow('MODULE OFF')).queryByRole('button', { name: /turn .* on/i })).toBeNull();
         cleanup();
 
         h.permissions = new Set(['marketplace:view', 'admin:config:features']);
         render(<MemberHome />);
         fireEvent.click(editButton());
-        const links = within(trayRow("YOUR ORG HASN'T TURNED THESE ON")).getAllByRole('button', { name: /turn .* on/i });
+        const links = within(trayRow('MODULE OFF')).getAllByRole('button', { name: /turn .* on/i });
         expect(links.length).toBeGreaterThan(0);
-        expect(links[0]).toHaveTextContent('Turn it on →');
+        expect(links[0]).toHaveTextContent('Turn on →');
         fireEvent.click(links[0]);
         expect(h.openConsole).toHaveBeenCalledWith('modules');
     });
 
-    it('"Turn it on →" only where Modules draws the viewer that switch (Government on gov:admin, the rest on admin:config:features)', () => {
+    it('"Turn on →" only where Modules draws the viewer that switch (Government on gov:admin, the rest on admin:config:features)', () => {
         h.features = { marketplace: { enabled: false } };   // academy absent = off; government off
         h.permissions = new Set(['marketplace:view', 'gov:view', 'gov:admin']);
         render(<MemberHome />);
         fireEvent.click(editButton());
-        const off = trayRow("YOUR ORG HASN'T TURNED THESE ON");
+        const off = trayRow('MODULE OFF');
         expect(within(off).queryByRole('button', { name: 'Turn Marketplace on in the Admin console' })).toBeNull();
         expect(within(off).queryByRole('button', { name: 'Turn Academy on in the Admin console' })).toBeNull();
         expect(within(off).getByRole('button', { name: 'Turn Government on in the Admin console' })).toBeInTheDocument();
@@ -1282,7 +1323,7 @@ describe('the tray — absence and permission never share a word', () => {
         h.permissions = new Set(['marketplace:view', 'gov:view', 'admin:config:features']);
         render(<MemberHome />);
         fireEvent.click(editButton());
-        const off2 = trayRow("YOUR ORG HASN'T TURNED THESE ON");
+        const off2 = trayRow('MODULE OFF');
         expect(within(off2).getByRole('button', { name: 'Turn Marketplace on in the Admin console' })).toBeInTheDocument();
         expect(within(off2).queryByRole('button', { name: 'Turn Government on in the Admin console' })).toBeNull();
     });
@@ -1294,9 +1335,9 @@ describe('the tray — absence and permission never share a word', () => {
         fireEvent.click(editButton());
         const items = Array.from(tray().querySelectorAll('[data-tray-item]')).map((el) => el.getAttribute('data-tray-item'));
         expect([...items].sort()).toEqual(['assigned_work', 'external_tools', 'government', 'intel', 'marketplace', 'my_courses', 'on_duty_now', 'open_queue', 'operations', 'recruitment']);
-        expect(trayRow('ON YOUR HOME').querySelectorAll('[data-tray-item]')).toHaveLength(5);   // assigned, on duty, operations, recruitment, we also use
-        expect(within(trayRow('SOMEBODY ELSE HOLDS THESE')).getByText('My courses')).toBeInTheDocument();   // academy on, no academy:view
-        expect(within(trayRow("YOUR ORG HASN'T TURNED THESE ON")).getByText('Marketplace is off')).toBeInTheDocument();
+        expect(trayRow('ADDED').querySelectorAll('[data-tray-item]')).toHaveLength(5);   // assigned, on duty, operations, recruitment, we also use
+        expect(within(trayRow('NO ACCESS')).getByText('My courses')).toBeInTheDocument();   // academy on, no academy:view
+        expect(within(trayRow('MODULE OFF')).getByText('Marketplace is off')).toBeInTheDocument();
     });
 });
 
@@ -1338,8 +1379,8 @@ describe('a stored layout with a key the viewer cannot open', () => {
         render(<MemberHome />);
         fireEvent.click(editButton());
         expect(within(trayRow('ADD')).queryByText('Marketplace')).toBeNull();
-        expect(within(trayRow('ON YOUR HOME')).queryByText('Marketplace')).toBeNull();
-        expect(within(trayRow('SOMEBODY ELSE HOLDS THESE')).getByText('Marketplace')).toBeInTheDocument();
+        expect(within(trayRow('ADDED')).queryByText('Marketplace')).toBeNull();
+        expect(within(trayRow('NO ACCESS')).getByText('Marketplace')).toBeInTheDocument();
     });
 });
 
@@ -1359,7 +1400,7 @@ describe('committing the arrangement', () => {
         expect(placedKeys()).toEqual(['on_duty_now', 'assigned_work']);
         // …then the refusal lands.
         await waitFor(() => expect(h.addToast).toHaveBeenCalledTimes(1));
-        expect(h.addToast.mock.calls[0][0]).toBe('Your arrangement was not saved');
+        expect(h.addToast.mock.calls[0][0]).toBe('Layout not saved');
         expect(h.addToast.mock.calls[0][3]).toMatchObject({ variant: 'error', description: 'The arrangement was refused.' });
         await waitFor(() => expect(placedKeys()).toEqual(['assigned_work', 'on_duty_now']));
     });
@@ -1403,7 +1444,8 @@ describe('the release briefing', () => {
         notices: [{ id: 'n1', module: 'notices', title: 'Notices go away when somebody deals with them', body: 'B', link: null, linkLabel: null, owed: false, subject: null, writtenAt: LONG_AGO }],
     };
 
-    it('sits under the band and above Needs you', () => {
+    it('sits under the band and above Action required', () => {
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
         h.releaseBriefing = DAY_ONE;
         render(<MemberHome />);
         const card = screen.getByRole('status', { name: 'What changed for you · v16.0' });
@@ -1430,7 +1472,8 @@ describe('the release briefing', () => {
 });
 
 describe('the notices and the entry point', () => {
-    it('renders the org\'s notices addressed to the viewer, unexpired, one quiet line each that opens the notice, above the grid and below Needs you', () => {
+    it('renders the org\'s notices addressed to the viewer, unexpired, one quiet line each that opens the notice, above the grid and below Action required', () => {
+        h.needsYou = [owed({ key: 'n-1', title: 'A report waits' })];
         h.announcements = [
             { id: 'a1', title: 'For members', body: 'Read me', author: 'Ops', type: 'Information', audience: ['Member'], publishDate: LONG_AGO },
             { id: 'a2', title: 'For admins', body: 'Not you', author: 'Ops', type: 'Information', audience: ['Admin'], publishDate: LONG_AGO },
@@ -1442,7 +1485,7 @@ describe('the notices and the entry point', () => {
         // ONE panel from the org (the kit OrgNoticeGroup, lines): each notice one line, its poster on it; the line opens it.
         const notices = screen.getByRole('region', { name: 'From Lyra Org' });
         expect(within(notices).getByText('For members')).toBeInTheDocument();
-        expect(within(notices).getByText('1 up now')).toBeInTheDocument();
+        expect(within(notices).getByText('1 active')).toBeInTheDocument();
         const line = within(notices).getByRole('button', { name: /For members/ });
         expect(line).toHaveAttribute('aria-expanded', 'false');
         expect(line).toHaveTextContent(/Ops · /);
@@ -1473,7 +1516,7 @@ describe('the notices and the entry point', () => {
         expect(within(notices).getByText('For members')).toBeInTheDocument();
         expect(within(notices).getByText('For admins')).toBeInTheDocument();
         expect(within(notices).queryByText('For clients')).toBeNull();
-        expect(within(notices).getByText('2 up now')).toBeInTheDocument();
+        expect(within(notices).getByText('2 active')).toBeInTheDocument();
         // The two share one panel, so the narrow one says who it is for; the one every member reads carries no mark.
         const rows = Array.from(notices.querySelectorAll('[data-notice-line]'));
         expect(rows.find((r) => r.textContent?.includes('For admins'))?.querySelector('[data-notice-tag]')).toHaveTextContent('Admins only');
@@ -1585,15 +1628,15 @@ describe('OwedRow — the rail variant (design 1a)', () => {
 
     it('rail folds an action\'s diffusion into the meta: alone when there is no detail, after the detail otherwise, and never twice', () => {
         const { rerender } = render(<OwedRow kind="action" variant="rail" title="Owed" at={NOW - HOUR} now={NOW} onOpen={() => undefined} others={17} />);
-        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^18 people can do this · nobody has yet$/);
+        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^Assigned to 18 people$/);
         expect(screen.queryByText(/YOURS/)).toBeNull();
 
         rerender(<OwedRow kind="action" variant="rail" title="Owed" detail="Daymar" at={NOW - HOUR} now={NOW} onOpen={() => undefined} others={2} />);
-        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^Daymar · 3 people can do this · nobody has yet$/);
+        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^Daymar · Assigned to 3 people$/);
 
         // useActionRequired already writes the diffusion line INTO the detail: it is not repeated.
-        rerender(<OwedRow kind="action" variant="rail" title="Owed" detail="18 people can do this · nobody has yet" at={NOW - HOUR} now={NOW} onOpen={() => undefined} others={17} />);
-        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^18 people can do this · nobody has yet$/);
+        rerender(<OwedRow kind="action" variant="rail" title="Owed" detail="Assigned to 18 people" at={NOW - HOUR} now={NOW} onOpen={() => undefined} others={17} />);
+        expect(document.querySelector('[data-owed-meta]')).toHaveTextContent(/^Assigned to 18 people$/);
 
         // An action nobody else can clear, with no detail: no meta line at all — the title stands alone.
         rerender(<OwedRow kind="action" variant="rail" title="Owed" at={NOW - HOUR} now={NOW} onOpen={() => undefined} />);
@@ -1629,10 +1672,10 @@ describe('the notices read ROLE grants, never an office\'s', () => {
     });
 });
 // =============================================================================
-// Needs you's door to the Needs-you page, while it is still being read too
+// Action required's door to the Needs-you page, while it is still being read too
 // =============================================================================
 
-describe("Needs you's door opens the Needs-you page", () => {
+describe("Action required's door opens the Needs-you page", () => {
     it('the heading door is there while the figure is being read, and draws no figure', () => {
         h.loaded = false;
         render(<MemberHome />);

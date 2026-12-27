@@ -39,14 +39,14 @@ export function ApplicantCard({ application: a, orgName, now, act, loadOpenings,
     const [choosing, setChoosing] = useState(false);
     const withdraw = async () => {
         if (!a) return;
-        const ok = await confirm({ title: 'Withdraw your application?', message: 'It closes now. You may apply again later.', confirmText: 'Withdraw', variant: 'danger' });
+        const ok = await confirm({ title: 'Withdraw application?', message: 'It closes now. You can apply again later.', confirmText: 'Withdraw', variant: 'danger' });
         if (!ok) return;
         try {
             await act('hr:withdraw_request', { caseId: a.id });
             onToast('Application withdrawn.', 'success');
             onChanged();
         } catch (err) {
-            onToast(wordsOf(err, "That wasn't withdrawn. Try again."), 'error');
+            onToast(wordsOf(err, "Not withdrawn. Try again."), 'error');
         }
     };
 
@@ -74,7 +74,7 @@ export function ApplicantCard({ application: a, orgName, now, act, loadOpenings,
                 {holder && <p className="text-[15px] font-semibold leading-snug text-ink" data-testid="applicant-holder">{holder}</p>}
                 {!holder && state !== 'declined' && <p className="text-[15px] font-semibold leading-snug text-ink" data-testid="applicant-outcome">{a.status}</p>}
                 {rail ? (
-                    <StepRail variant="passage" className="mt-3" steps={rail.steps} current={rail.current} done={rail.done} label="Your application's stages" data-testid="applicant-rail" />
+                    <StepRail variant="passage" className="mt-3" steps={rail.steps} current={rail.current} done={rail.done} label="Application stages" data-testid="applicant-rail" />
                 ) : (
                     open && a.stage && <MonoLabel as="p" size="xs" tone="mute" className="mt-1.5" data-testid="applicant-stage">{a.stage}</MonoLabel>
                 )}
@@ -86,7 +86,7 @@ export function ApplicantCard({ application: a, orgName, now, act, loadOpenings,
             {open && a.waitingOnCapacity === true && (
                 <p className="flex items-start gap-2 text-xs leading-[1.5] text-mute" data-testid="applicant-capacity">
                     <i className="fa-solid fa-hourglass-half text-[11px] mt-[3px] text-warn" aria-hidden="true" />
-                    Waiting on capacity. The organisation is full for now; your place holds.
+                    On hold: the org is full. You keep your place.
                 </p>
             )}
             {state === 'declined' && (
@@ -94,13 +94,13 @@ export function ApplicantCard({ application: a, orgName, now, act, loadOpenings,
                 <div className="overflow-hidden rounded-xl border border-risk/40 bg-risk/5" data-testid="applicant-declined">
                     <p className="flex items-center gap-2 border-b border-risk/30 px-3.5 py-2.5">
                         <i className="fa-solid fa-circle-xmark text-[12px] text-risk" aria-hidden="true" />
-                        <MonoLabel size="xs" tone="ink" weight="bold">Not this time</MonoLabel>
+                        <MonoLabel size="xs" tone="ink" weight="bold">Declined</MonoLabel>
                     </p>
                     <div className="flex flex-col gap-3 px-3.5 py-3">
                         {a.declinedLine && (
                             <p className="rounded-r-lg border-l-2 border-risk bg-well px-3 py-2.5 text-[13px] leading-[1.6] text-ink text-pretty whitespace-pre-line" data-testid="applicant-declined-line">{a.declinedLine}</p>
                         )}
-                        {waiting && <Chip tone="neutral" size="sm" boxed className="self-start" data-testid="applicant-reapply">You may apply again from {reapplyDate(waiting)}</Chip>}
+                        {waiting && <Chip tone="neutral" size="sm" boxed className="self-start" data-testid="applicant-reapply">You can apply again from {reapplyDate(waiting)}</Chip>}
                     </div>
                 </div>
             )}
@@ -140,10 +140,10 @@ function ClientApply({ open, orgName, act, load, noHandle, onClose, onDone }: { 
     return (
         <>
             <Modal open={open && chosen === null} onClose={onClose} size="standard" title={`Apply to join ${orgName}`} data-testid="client-apply"
-                footer={<ActionButton variant="ghost" onClick={onClose}>Not now</ActionButton>}
+                footer={<ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>}
             >
-                {read.status === 'loading' && <SkeletonRows rows={3} bar="h-16 rounded-lg" label="Reading the openings" delay={SKELETON_DELAY_MS} />}
-                {read.status === 'error' && <ReadFailed what="the openings" onRetry={fetchOpenings} />}
+                {read.status === 'loading' && <SkeletonRows rows={3} bar="h-16 rounded-lg" label="Loading openings" delay={SKELETON_DELAY_MS} />}
+                {read.status === 'error' && <ReadFailed what="openings" onRetry={fetchOpenings} />}
                 {read.status === 'ready' && (
                     <div className="flex flex-col gap-3">
                         {rows.length > 0 && (
@@ -160,7 +160,7 @@ function ClientApply({ open, orgName, act, load, noHandle, onClose, onDone }: { 
                                             {(o.commitment || facts.length > 0) && <MonoLabel as="p" size="xs" tone="mute" className="mt-2">{[o.commitment, ...facts].filter(Boolean).join(' · ')}</MonoLabel>}
                                             <div className="mt-2.5 flex flex-wrap items-center gap-2">
                                                 {o.readerLabel && <span className="flex-1 min-w-0 text-xs text-mute">Read by {o.readerLabel}</span>}
-                                                <ActionButton variant="primary" size="sm" className="ml-auto max-md:min-h-11" onClick={() => setChosen({ id: o.id, title: o.title })} data-testid="client-apply-opening">Apply for this</ActionButton>
+                                                <ActionButton variant="primary" size="sm" className="ml-auto max-md:min-h-11" onClick={() => setChosen({ id: o.id, title: o.title })} data-testid="client-apply-opening">Apply</ActionButton>
                                             </div>
                                         </li>
                                     );
@@ -169,11 +169,11 @@ function ClientApply({ open, orgName, act, load, noHandle, onClose, onDone }: { 
                         )}
                         {general && (
                             <div className="flex flex-wrap items-center gap-3" data-testid="client-apply-general">
-                                <p className="flex-1 min-w-[180px] text-xs leading-[1.55] text-mute">{rows.length > 0 ? 'None of these you? Send a general application and say what you would rather do.' : 'Send a general application and say what you would like to do.'}</p>
+                                <p className="flex-1 min-w-[180px] text-xs leading-[1.55] text-mute">{rows.length > 0 ? 'Or send a general application.' : 'Send a general application.'}</p>
                                 <ActionButton variant={rows.length > 0 ? 'ghost' : 'primary'} size="sm" className="max-md:min-h-11" onClick={() => setChosen('general')}>Apply without an opening</ActionButton>
                             </div>
                         )}
-                        {rows.length === 0 && !general && <p className="text-[13px] text-mute" data-testid="client-apply-none">{orgName} is not taking applications right now.</p>}
+                        {rows.length === 0 && !general && <p className="text-[13px] text-mute" data-testid="client-apply-none">{orgName} is not taking applications.</p>}
                     </div>
                 )}
             </Modal>

@@ -58,11 +58,11 @@ export const BACKED_OF: Readonly<Record<WhatChoice, 'stock' | 'armoury' | 'build
 export const goodsOrService = (w: WhatChoice): 'goods' | 'service' => (w === 'service' ? 'service' : 'goods');
 
 export const WHAT_WORDS: Readonly<Record<WhatChoice, { title: string; icon: string }>> = Object.freeze({
-    stock: { title: 'From the warehouse', icon: 'fa-warehouse' },
-    armoury: { title: 'From the armoury', icon: 'fa-boxes-stacked' },
-    build: { title: 'Something we build', icon: 'fa-hammer' },
-    service: { title: 'A service', icon: 'fa-handshake' },
-    goods: { title: 'Just describe it', icon: 'fa-pen' },
+    stock: { title: 'Warehouse stock', icon: 'fa-warehouse' },
+    armoury: { title: 'Armoury stock', icon: 'fa-boxes-stacked' },
+    build: { title: 'Built to order', icon: 'fa-hammer' },
+    service: { title: 'Service', icon: 'fa-handshake' },
+    goods: { title: 'Other goods', icon: 'fa-pen' },
 });
 
 export const TITLE_MIN = 3;
@@ -80,7 +80,7 @@ export const listingTypeOf = (what: 'goods' | 'service', dir: Direction): 'sell'
 
 export type PriceChoice = 'fixed' | 'per_unit' | 'hourly' | 'negotiable';
 export const PRICE_WORDS: Readonly<Record<PriceChoice, string>> = Object.freeze({
-    per_unit: 'Each', fixed: 'For the lot', hourly: 'An hour', negotiable: 'Negotiable',
+    per_unit: 'Each', fixed: 'Total', hourly: 'Per hour', negotiable: 'Negotiable',
 });
 /** The price kinds that make sense for what is listed: goods are priced each or for the lot, a service by the hour too. */
 export const priceChoices = (what: 'goods' | 'service'): PriceChoice[] => (what === 'goods' ? ['per_unit', 'fixed', 'negotiable'] : ['fixed', 'hourly', 'negotiable']);
@@ -114,13 +114,13 @@ export interface MemberListingDraft {
 
 /** Why it cannot be published yet; null when it can. */
 export function draftProblem(d: MemberListingDraft): string | null {
-    if (d.title.trim().length < TITLE_MIN) return `Give it a title of at least ${TITLE_MIN} characters.`;
-    if (d.categoryId === null) return 'Choose a category.';
-    if (d.what === 'goods' && (!Number.isSafeInteger(d.quantity) || d.quantity < 1)) return 'List at least one.';
+    if (d.title.trim().length < TITLE_MIN) return `Title needs at least ${TITLE_MIN} characters.`;
+    if (d.categoryId === null) return 'Select a category.';
+    if (d.what === 'goods' && (!Number.isSafeInteger(d.quantity) || d.quantity < 1)) return 'Quantity must be at least 1.';
     if (d.price.trim() !== '') {
         const n = Number(d.price);
-        if (!Number.isSafeInteger(n) || n < 0) return 'A price is a whole number of aUEC.';
-    } else if (d.priceType !== 'negotiable') return 'Name a price, or make it negotiable.';
+        if (!Number.isSafeInteger(n) || n < 0) return 'Price must be a whole number of aUEC.';
+    } else if (d.priceType !== 'negotiable') return 'Enter a price, or set it to Negotiable.';
     return null;
 }
 
@@ -178,7 +178,7 @@ export function warehouseLineOf(s: WarehouseLineIn): PickLine {
     const level = s.minLevel ?? null;
     const spare = onHand - held;
     const free = Math.max(0, spare - (level ?? 0));
-    const blocked = free > 0 ? null : level !== null && level > 0 && spare > 0 ? `Below the org's own level of ${grouped(level)}` : 'Nothing free to list';
+    const blocked = free > 0 ? null : level !== null && level > 0 && spare > 0 ? `Below the org's reserve level of ${grouped(level)}` : 'None available';
     return { id: s.id, name: s.catalog?.name ?? 'Unnamed stock', place: s.location?.name ?? null, onHand, held, free, blocked };
 }
 
@@ -190,7 +190,7 @@ export function armouryLineOf(i: ArmouryLineIn): PickLine {
     const onHand = Number(i.quantityOnHand ?? 0);
     const held = Number(i.quantityHeld ?? 0);
     const free = Math.max(0, onHand - held);
-    const blocked = free > 0 ? null : held > 0 ? `All ${grouped(held)} held for buyers` : 'Nothing on hand';
+    const blocked = free > 0 ? null : held > 0 ? `All ${grouped(held)} reserved` : 'None on hand';
     return { id: i.id, name: i.catalog?.name ?? i.customName ?? 'Unnamed kit', place: i.location?.name ?? null, onHand, held, free, blocked };
 }
 
@@ -226,25 +226,25 @@ const wholeIn = (raw: string, min: number, max: number): number | null => {
 
 /** Why the org's listing cannot be published yet; null when it can. Asked before anything is sent, as its writer asks. */
 export function orgDraftProblem(d: OrgListingDraft): string | null {
-    if (d.title.trim().length < TITLE_MIN) return `Give it a title of at least ${TITLE_MIN} characters.`;
-    if (d.categoryId === null) return 'Choose a category.';
+    if (d.title.trim().length < TITLE_MIN) return `Title needs at least ${TITLE_MIN} characters.`;
+    if (d.categoryId === null) return 'Select a category.';
     if (d.what === 'stock' || d.what === 'armoury') {
-        if (d.line === null) return 'Pick the stock.';
-        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1) return 'List at least one.';
-        if (d.quantity > d.line.free) return `At most ${grouped(d.line.free)} can be listed from that line.`;
+        if (d.line === null) return 'Select the stock.';
+        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1) return 'Quantity must be at least 1.';
+        if (d.quantity > d.line.free) return `Only ${grouped(d.line.free)} available on that line.`;
     } else if (d.what === 'build') {
-        if (d.blueprintId === null) return 'Pick what we build.';
-        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1 || d.quantity > BUILD_QUANTITY_MAX) return `A build is 1 to ${grouped(BUILD_QUANTITY_MAX)}.`;
-        if (wholeIn(d.leadTimeDays, LEAD_TIME_DAYS_MIN, LEAD_TIME_DAYS_MAX) === null) return `The lead time is ${LEAD_TIME_DAYS_MIN} to ${LEAD_TIME_DAYS_MAX} days.`;
-        if (wholeIn(d.buildCapacity, BUILD_CAPACITY_MIN, BUILD_CAPACITY_MAX) === null) return `Open builds at a time is ${BUILD_CAPACITY_MIN} to ${BUILD_CAPACITY_MAX}.`;
-        if (d.suppliesNote.trim().length > BUYER_SUPPLIES_NOTE_MAX) return `What the buyer supplies is at most ${BUYER_SUPPLIES_NOTE_MAX} characters.`;
+        if (d.blueprintId === null) return 'Select a blueprint.';
+        if (!Number.isSafeInteger(d.quantity) || d.quantity < 1 || d.quantity > BUILD_QUANTITY_MAX) return `Quantity must be 1 to ${grouped(BUILD_QUANTITY_MAX)}.`;
+        if (wholeIn(d.leadTimeDays, LEAD_TIME_DAYS_MIN, LEAD_TIME_DAYS_MAX) === null) return `Lead time must be ${LEAD_TIME_DAYS_MIN} to ${LEAD_TIME_DAYS_MAX} days.`;
+        if (wholeIn(d.buildCapacity, BUILD_CAPACITY_MIN, BUILD_CAPACITY_MAX) === null) return `Concurrent builds must be ${BUILD_CAPACITY_MIN} to ${BUILD_CAPACITY_MAX}.`;
+        if (d.suppliesNote.trim().length > BUYER_SUPPLIES_NOTE_MAX) return `Buyer supplies: at most ${BUYER_SUPPLIES_NOTE_MAX} characters.`;
     } else if (d.what === 'goods' && (!Number.isSafeInteger(d.quantity) || d.quantity < 1)) {
-        return 'List at least one.';
+        return 'Quantity must be at least 1.';
     }
     if (d.price.trim() !== '') {
         const n = Number(d.price);
-        if (!Number.isSafeInteger(n) || n < 0) return 'A price is a whole number of aUEC.';
-    } else if (d.priceType !== 'negotiable') return 'Name a price, or make it negotiable.';
+        if (!Number.isSafeInteger(n) || n < 0) return 'Price must be a whole number of aUEC.';
+    } else if (d.priceType !== 'negotiable') return 'Enter a price, or set it to Negotiable.';
     return null;
 }
 

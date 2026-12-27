@@ -138,7 +138,7 @@ export default function ModuleHeader({ icon, title, meta, badge, actions, more =
                 {compact ? (
                     <span className="flex min-w-0 items-center gap-2">
                         <span className="sr-only">{`${title} · `}<span data-module-section-total="">{`${sections.length} sections`}</span>{', '}</span>
-                        <span className="truncate text-row text-ink">{here?.label ?? 'Choose a section'}</span>
+                        <span className="truncate text-row text-ink">{here?.label ?? 'Select section'}</span>
                         {here && <SectionMarks section={here} />}
                     </span>
                 ) : (
@@ -147,7 +147,7 @@ export default function ModuleHeader({ icon, title, meta, badge, actions, more =
                                the label line, never beside the count by the section's name.  */}
                         <span className="block text-[11px] font-medium text-faint">{`${title} · `}<span data-module-section-total="">{`${sections.length} sections`}</span></span>
                         <span className="mt-px flex min-w-0 items-center gap-2">
-                            <span className="truncate text-[15px] font-semibold text-ink">{here?.label ?? 'Choose a section'}</span>
+                            <span className="truncate text-[15px] font-semibold text-ink">{here?.label ?? 'Select section'}</span>
                             {here && <SectionMarks section={here} />}
                         </span>
                     </span>

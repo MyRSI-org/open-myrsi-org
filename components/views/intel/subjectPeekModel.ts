@@ -22,7 +22,7 @@ export function subjectPeekView(p: IntelPeek, rel: (iso: string) => string, mark
     return {
         ...(typeof marking === 'string' && marking.trim() !== '' ? { marking } : {}),
         advisory: p.advisory
-            ? { instruction: p.advisory.instruction ?? 'An advisory stands on this subject.', signed: `Advisory · ${SEVERITY_WORD[p.advisory.severity]}`, tone: 'caution' }
+            ? { instruction: p.advisory.instruction ?? 'Open advisory', signed: `Advisory · ${SEVERITY_WORD[p.advisory.severity]}`, tone: 'caution' }
             : null,
         facts: [
             { label: 'Last seen', value: p.lastAt ? rel(p.lastAt) : 'Never' },
@@ -36,7 +36,7 @@ export function subjectPeekView(p: IntelPeek, rel: (iso: string) => string, mark
             const meta = retracted ? `${k.word} · ${rel(r.at)} · ${retracted}` : `${k.word} · ${rel(r.at)}`;
             return { key: r.id, text: r.summary, icon: k.icon, meta, by: r.by, waiting: r.state === 'unverified' };
         }),
-        more: more > 0 ? `${more.toLocaleString('en-GB')} more in the file` : null,
+        more: more > 0 ? `${more.toLocaleString('en-GB')} more on file` : null,
     };
 }
 

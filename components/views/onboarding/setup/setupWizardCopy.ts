@@ -23,8 +23,8 @@ export const initialAuthedStep = (completed: boolean): AuthedSetupStep => (compl
 export const SETUP_WIZARD_COPY = {
     /** The quiet header link — completes setup as skipped so a returning admin is never trapped. */
     finishLater: 'Finish later in Admin →',
-    finishLaterFailed: 'Setup couldn’t be marked finished.',
-    finishLaterFailedBody: 'Nothing else changed. Try again, or keep going through the steps.',
+    finishLaterFailed: 'Setup not finished.',
+    finishLaterFailedBody: 'Try again, or continue through the steps.',
 } as const;
 
 // ---------------------------------------------------------------------------------------
@@ -58,21 +58,21 @@ export interface DoneRow {
 const doneRow = (r: Omit<DoneRow, 'where'>): DoneRow => ({ ...r, where: placeOf(r.page) });
 export const DONE_ROWS: readonly DoneRow[] = Object.freeze([
     doneRow({ key: 'identity', icon: 'fa-signature', name: 'Identity', page: 'public.name', permission: 'admin:config:branding', note: 'The name, logo, tagline, banner, About and links.' }),
-    doneRow({ key: 'colour', icon: 'fa-palette', name: 'Colour', page: 'public.name', permission: 'admin:config:theme', note: 'The accent and the ground, on Identity.' }),
-    doneRow({ key: 'alerts', icon: 'fa-bell', name: 'Alerts', page: 'connections.discord', permission: 'admin:config:discord', note: 'Channels, ping roles and the per-service overrides.' }),
-    doneRow({ key: 'modules', icon: 'fa-toggle-on', name: 'Modules', page: 'modules', note: 'Switch anything on or off. Records are kept either way.' }),
-    doneRow({ key: 'publicPage', icon: 'fa-globe', name: 'Public page', page: 'public.page', note: 'What the page is for and the cards it carries. Turn it on when you’ve written an About.' }),
+    doneRow({ key: 'colour', icon: 'fa-palette', name: 'Colour', page: 'public.name', permission: 'admin:config:theme', note: 'Accent and background, on Identity.' }),
+    doneRow({ key: 'alerts', icon: 'fa-bell', name: 'Alerts', page: 'connections.discord', permission: 'admin:config:discord', note: 'Channels, ping roles and service type overrides.' }),
+    doneRow({ key: 'modules', icon: 'fa-toggle-on', name: 'Modules', page: 'modules', note: 'Turn modules on or off. Records are kept.' }),
+    doneRow({ key: 'publicPage', icon: 'fa-globe', name: 'Public page', page: 'public.page', note: 'Purpose and sections. Publish it once you have an About.' }),
 ]);
 
 export const DONE_COPY = {
-    title: 'Your org is set up.',
-    whereEyebrow: 'WHERE EACH THING LIVES NOW',
-    whereLabel: 'Where each thing lives now',
-    primary: 'Go to the dashboard',
+    title: 'Setup complete',
+    whereEyebrow: 'SETTINGS',
+    whereLabel: 'Settings',
+    primary: 'Open dashboard',
     /** What happens to the people the address is shared with: said here, as nobody is told when one arrives. */
-    arrivals: `People who sign in arrive as Clients. Make them members in ${placeOf('people.clients')}.`,
-    footPageOff: 'FINISHING SETUP PUBLISHED NOBODY · THE PUBLIC PAGE IS A SEPARATE SWITCH',
-    footPageOn: 'THE PUBLIC PAGE WAS ALREADY ON · FINISHING SETUP CHANGED NOTHING ABOUT THAT',
+    arrivals: `New sign-ins are Clients. Promote them to members in ${placeOf('people.clients')}.`,
+    footPageOff: 'THE PUBLIC PAGE IS SWITCHED ON SEPARATELY',
+    footPageOn: 'THE PUBLIC PAGE IS ON',
 } as const;
 
 /**
@@ -82,7 +82,7 @@ export const DONE_COPY = {
  * or with its page already on.
  */
 export function doneLede(input: { fresh: boolean; pageOn: boolean }): string {
-    const who = input.fresh ? 'An empty org, ready to recruit.' : 'Your members are already here.';
-    const page = input.pageOn ? 'The public page is on. Visitors already see it.' : 'The public page is still off.';
+    const who = input.fresh ? 'No members yet.' : 'Members added.';
+    const page = input.pageOn ? 'Public page on.' : 'Public page off.';
     return `${who} ${page}`;
 }

@@ -63,8 +63,8 @@ export const BAN_APPEAL_WORDS = Object.freeze({
 
 /** The owed notices: generic, a route key and the appeal id only. */
 export const BAN_APPEAL_NOTICES = Object.freeze({
-    filed: { title: 'A ban appeal was filed', body: 'Open it to review.' },
-    referred: { title: 'A ban appeal was referred to you', body: 'Open it to decide.' },
+    filed: { title: 'Ban appeal filed', body: 'Open it to review.' },
+    referred: { title: 'Ban appeal referred to you', body: 'Open it to decide.' },
 } as const);
 const NOTICE_LINK = 'admin';
 const DESK = { permission: BAN_APPEAL_PERMISSION } as const;

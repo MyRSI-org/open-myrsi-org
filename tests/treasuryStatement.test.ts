@@ -159,7 +159,7 @@ describe('disagreeing: ONE confirmed CORRECTION of exactly typed − ledger', ()
     });
 
     it('that word names the way through and assumes no picker: an alt with one active account has none', () => {
-        expect(STATEMENT_WORDS.short).toContain('move the money into one');
+        expect(STATEMENT_WORDS.short).toContain('Move the balance into one');
         expect(STATEMENT_WORDS.short).not.toMatch(/pick/i);
     });
 

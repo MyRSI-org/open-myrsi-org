@@ -54,27 +54,27 @@ export default function ReportedContractDialog({ reportId, onClose }: { reportId
 
     const side = (s: ReportedSide) => (s.isOrg
         ? <OrgActorMark name={ownOrgName} />
-        : s.memberId !== null ? <MemberChip userId={s.memberId} density="inline" /> : <span className="text-[12px] text-mute">A former member</span>);
-    const who = (id: number | null) => (id !== null ? <MemberChip userId={id} density="inline" /> : <span className="text-[12px] text-mute">A former member</span>);
+        : s.memberId !== null ? <MemberChip userId={s.memberId} density="inline" /> : <span className="text-[12px] text-mute">Former member</span>);
+    const who = (id: number | null) => (id !== null ? <MemberChip userId={id} density="inline" /> : <span className="text-[12px] text-mute">Former member</span>);
 
-    const title = load.state === 'ok' ? `Contract ${load.view.contract.reference}` : 'The reported contract';
+    const title = load.state === 'ok' ? `Contract ${load.view.contract.reference}` : 'Reported contract';
     return (
         <Modal open onClose={onClose} size="wide" title={title} eyebrow="Read-only" footer={<ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onClose}>Close</ActionButton>}>
-            {load.state === 'loading' && <MarketSkeleton rows={5} label="Loading the contract" />}
+            {load.state === 'loading' && <MarketSkeleton rows={5} label="Loading contract" />}
             {load.state === 'unavailable' && <MarketUnavailable what="the contract" onRetry={() => setNonce((n) => n + 1)} data-testid="reported-contract-unavailable" />}
             {load.state === 'ok' && (() => {
                 const { contract: c, stages, milestones, acts, messages } = load.view;
                 const ended = c.cancelledAt !== null;
                 return (
                     <div className="flex flex-col gap-4" data-testid="reported-contract">
-                        <MarketCard title="Agreed terms" icon="fa-file-signature" aside={statusWords(c.status)}>
+                        <MarketCard title="Terms" icon="fa-file-signature" aside={statusWords(c.status)}>
                             <div className="flex flex-col gap-3 px-4 py-3.5">
                                 <p className="font-serif text-[16px] leading-snug text-ink">{c.title}</p>
                                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] sm:grid-cols-4">
-                                    <div><dt className="text-dim">Kind</dt><dd className="text-ink-2">{kindWord(c.kind)}</dd></div>
+                                    <div><dt className="text-dim">Type</dt><dd className="text-ink-2">{kindWord(c.kind)}</dd></div>
                                     <div><dt className="text-dim">Quantity</dt><dd className="font-mono tabular-nums text-ink-2">{c.quantity !== null ? count(c.quantity) : 'Not counted'}</dd></div>
-                                    <div><dt className="text-dim">Agreed</dt><dd className="font-mono tabular-nums text-ink-2">{c.agreedPriceUec !== null ? `${uec(c.agreedPriceUec)} aUEC` : 'No aUEC'}</dd></div>
-                                    <div><dt className="text-dim">Proposed</dt><dd className="text-ink-2">{dayWords(c.proposedAt) ?? 'Not recorded'}</dd></div>
+                                    <div><dt className="text-dim">Total</dt><dd className="font-mono tabular-nums text-ink-2">{c.agreedPriceUec !== null ? `${uec(c.agreedPriceUec)} aUEC` : 'No aUEC'}</dd></div>
+                                    <div><dt className="text-dim">Proposed</dt><dd className="text-ink-2">{dayWords(c.proposedAt) ?? 'Unknown'}</dd></div>
                                 </dl>
                                 {c.termsNote && <p className="text-[13px] leading-relaxed text-ink-2 whitespace-pre-wrap" data-capture="classified">{c.termsNote}</p>}
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -82,7 +82,7 @@ export default function ReportedContractDialog({ reportId, onClose }: { reportId
                                     <div className="flex min-w-0 flex-col gap-1"><span className="text-[11.5px] text-dim">Buyer</span>{side(c.buyer)}</div>
                                 </div>
                                 {ended && c.cancelReason && (
-                                    <p className="text-[12.5px] text-mute"><span className="text-dim">Why it ended: </span><span data-capture="classified">{c.cancelReason}</span></p>
+                                    <p className="text-[12.5px] text-mute"><span className="text-dim">Cancellation reason: </span><span data-capture="classified">{c.cancelReason}</span></p>
                                 )}
                             </div>
                         </MarketCard>
@@ -113,8 +113,8 @@ export default function ReportedContractDialog({ reportId, onClose }: { reportId
                             </MarketCard>
                         )}
 
-                        <MarketCard title="Who did what" icon="fa-clock-rotate-left">
-                            {acts.length === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">Nothing recorded.</p> : (
+                        <MarketCard title="Activity" icon="fa-clock-rotate-left">
+                            {acts.length === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">No activity</p> : (
                                 <ol className="divide-y divide-line-2">
                                     {acts.map((a) => (
                                         <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[12.5px]" data-testid="reported-act">
@@ -128,8 +128,8 @@ export default function ReportedContractDialog({ reportId, onClose }: { reportId
                             )}
                         </MarketCard>
 
-                        <MarketCard title="The conversation" icon="fa-comments">
-                            {messages.length === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">No messages.</p> : (
+                        <MarketCard title="Messages" icon="fa-comments">
+                            {messages.length === 0 ? <p className="px-4 py-3 text-[12.5px] text-mute">No messages</p> : (
                                 <ol className="divide-y divide-line-2">
                                     {messages.map((m) => (
                                         <li key={m.id} className="flex flex-col gap-1 px-4 py-2.5" data-testid="reported-message">
@@ -141,7 +141,7 @@ export default function ReportedContractDialog({ reportId, onClose }: { reportId
                             )}
                             {load.view.nextMessage !== null && (
                                 <div className="border-t border-line-2 px-4 py-2.5">
-                                    {more === 'failed' && <MarketUnavailable what="the later messages" className="px-0 py-1" />}
+                                    {more === 'failed' && <MarketUnavailable what="later messages" className="px-0 py-1" />}
                                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" loading={more === 'busy'} onClick={() => { void later(); }}>Later messages</ActionButton>
                                 </div>
                             )}

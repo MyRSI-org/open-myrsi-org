@@ -57,7 +57,7 @@ vi.mock('../services/apiService', () => ({ default: {
     getStateSubset: async () => ({ alliancePartners: { for: 'joint_ops', partners: [] } }),
 } }));
 vi.mock('../components/ui/LocationInput', () => ({
-    default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <input aria-label="Where" value={value} onChange={(e) => onChange(e.target.value)} />,
+    default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <input aria-label="Location" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
 
 const { default: CreateOperationView } = await import('../components/views/operations/create/CreateOperationView');
@@ -115,8 +115,8 @@ describe('the template step over templates not read', () => {
         h.templates = [];
         h.templatesRead = 'failed';
         render(<CreateOperationView />);
-        expect(screen.getByRole('button', { name: /From scratch/ })).toBeInTheDocument();
-        expect(screen.getByTestId('template-unread')).toHaveTextContent("Couldn't read the templates.");
+        expect(screen.getByRole('button', { name: /Blank/ })).toBeInTheDocument();
+        expect(screen.getByTestId('template-unread')).toHaveTextContent("Couldn't load the templatesTry again");
         fireEvent.click(within(screen.getByTestId('template-unread')).getByRole('button', { name: 'Try again' }));
         expect(h.refreshOperations).toHaveBeenCalledTimes(1);
         cleanup();
@@ -140,18 +140,18 @@ describe('refusals in words, before anything is sent', () => {
     it('a draft needs a name', async () => {
         render(<CreateOperationView />);
         await click('Save as draft');
-        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Name the operation.');
+        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Enter a name.');
         expect(h.createOperation).not.toHaveBeenCalled();
     });
 
     it('publishing names every gap the server would', async () => {
         render(<CreateOperationView />);
-        await click(/From scratch/);
+        await click(/Blank/);
         type(/^Name/, 'OP LANTERN');
         await click(/^Next/);
         await click(/^Next/);
         await click('Publish');
-        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Not ready to publish: no start time, no mission line, no seat, no comms net.');
+        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Not ready to publish: no start time, no mission, no seat, no comms net.');
         expect(h.createOperation).not.toHaveBeenCalled();
         // The rail shows the same lines.
         const checklist = screen.getByTestId('create-checklist');
@@ -162,7 +162,7 @@ describe('refusals in words, before anything is sent', () => {
         render(<CreateOperationView />);
         type(/^Name/, 'OP NOW');
         await click('Go live now');
-        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Not ready to go live: no mission line.');
+        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Not ready to go live: no mission.');
         expect(h.createOperation).not.toHaveBeenCalled();
     });
 
@@ -172,7 +172,7 @@ describe('refusals in words, before anything is sent', () => {
         await click(/^Next/);
         fireEvent.click(screen.getByRole('radio', { name: 'Code required' }));
         await click('Save as draft');
-        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Set the code members will need.');
+        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Set a join code.');
         expect(h.createOperation).not.toHaveBeenCalled();
     });
 });
@@ -190,7 +190,7 @@ describe('template first', () => {
         expect(screen.getByLabelText('Element 1 name')).toHaveValue('Nightjar');
         expect(screen.getAllByTestId('net-draft')).toHaveLength(1);
         await click('Change');
-        await click(/From scratch/);
+        await click(/Blank/);
         await click(/^Next/);
         await click(/^Next/);
         expect(screen.queryAllByTestId('element-draft')).toHaveLength(0);
@@ -203,11 +203,11 @@ describe('one operation:create', () => {
         h.createOperation.mockResolvedValue({ id: 'op-new', name: 'Night SAR sweep' });
         render(<CreateOperationView />);
         await click(/Night SAR sweep/);
-        type(/Mission line/, 'Sweep the belt.');
+        type(/Mission/, 'Sweep the belt.');
         await click(/^Next/);
         type('Starts', '2026-09-15');
         type('At', '20:00');
-        fireEvent.change(screen.getByLabelText('Runs for'), { target: { value: '90' } });
+        fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '90' } });
         h.rpc.mockImplementation(async (action: string) => (action === 'operation:get_eligible_deputies' ? { deputy: [6], saturated: false } : null));
         fireEvent.click(screen.getByRole('button', { name: '+ Deputy' }));
         await screen.findByRole('button', { name: /Kael Drexler/ });
@@ -246,7 +246,7 @@ describe('one operation:create', () => {
         h.getOperation.mockResolvedValue({ id: 'op-draft', name: 'Night SAR sweep' });
         render(<CreateOperationView />);
         await click(/Night SAR sweep/);
-        type(/Mission line/, 'Sweep the belt.');
+        type(/Mission/, 'Sweep the belt.');
         await click(/^Next/);
         type('Starts', '2026-09-15');
         type('At', '20:00');
@@ -271,7 +271,7 @@ describe('Repeats: when the wizard ends in Publish', () => {
     const toWhen = async () => {
         render(<CreateOperationView />);
         await click(/Night SAR sweep/);
-        type(/Mission line/, 'Sweep the belt.');
+        type(/Mission/, 'Sweep the belt.');
         await click(/^Next/);
         type('Starts', '2026-09-22');
         type('At', '20:00');
@@ -328,7 +328,7 @@ describe('Repeats: when the wizard ends in Publish', () => {
         await toWhen();
         await click('Save as draft');
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('The Discord post was not made', null, '', expect.objectContaining({ variant: 'warning', description: 'That channel is not a Discord channel, so nothing was posted.' }));
+        expect(h.addToast).toHaveBeenCalledWith('Discord post not created', null, '', expect.objectContaining({ variant: 'warning', description: 'That channel is not a Discord channel, so nothing was posted.' }));
         expect(h.viewOperationDetails).toHaveBeenCalledTimes(1);
         cleanup();
         h.addToast.mockClear();
@@ -392,7 +392,7 @@ describe('Repeats: when the wizard ends in Publish', () => {
         type('Starts', '2026-09-14');
         repeats('1');
         await toPublish();
-        expect(screen.getByTestId('create-refusal')).toHaveTextContent('Its start time has passed. Move it first.');
+        expect(screen.getByTestId('create-refusal')).toHaveTextContent('The start time has passed. Change it first.');
         expect(h.createOperation).not.toHaveBeenCalled();
     });
 
@@ -401,7 +401,7 @@ describe('Repeats: when the wizard ends in Publish', () => {
         await toWhen();
         repeats('1');
         await toPublish();
-        expect(h.addToast.mock.calls[0][0]).toBe('Published, but it will not repeat');
+        expect(h.addToast.mock.calls[0][0]).toBe('Published without repeating');
         expect(h.addToast.mock.calls[0][3].description).toBe('This operation is already part of a series.');
         expect(h.viewOperationDetails).toHaveBeenCalledTimes(1);
     });
@@ -432,16 +432,16 @@ describe('The deputy picker offers only who the server would name (operation:get
     const toWhen = async () => {
         render(<CreateOperationView />);
         await click(/Night SAR sweep/);
-        type(/Mission line/, 'Sweep the belt.');
+        type(/Mission/, 'Sweep the belt.');
         await click(/^Next/);
     };
 
-    it('asks as it opens, and a member the server leaves out (a Client, say) is not offered', async () => {
+    it('requests as it opens, and a member the server leaves out (a Client, say) is not offered', async () => {
         h.rpc.mockImplementation(async (action: string) => (action === 'operation:get_eligible_deputies' ? { deputy: [6], saturated: false } : null));
         await toWhen();
         expect(h.rpc.mock.calls.some(([a]) => a === 'operation:get_eligible_deputies')).toBe(false);
         fireEvent.click(screen.getByRole('button', { name: '+ Deputy' }));
-        const picker = await screen.findByRole('dialog', { name: 'Add a deputy' });
+        const picker = await screen.findByRole('dialog', { name: 'Add deputy' });
         expect(await within(picker).findByRole('button', { name: /Kael Drexler/ })).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Client Kade/ })).toBeNull();
         expect(h.rpc).toHaveBeenCalledWith('operation:get_eligible_deputies', {});
@@ -451,8 +451,8 @@ describe('The deputy picker offers only who the server would name (operation:get
         h.rpc.mockImplementation(async (action: string) => { if (action === 'operation:get_eligible_deputies') throw new Error('HTTP 502'); return null; });
         await toWhen();
         fireEvent.click(screen.getByRole('button', { name: '+ Deputy' }));
-        const picker = await screen.findByRole('dialog', { name: 'Add a deputy' });
-        expect(await within(picker).findByText("Couldn't check who can be a deputy.")).toBeInTheDocument();
+        const picker = await screen.findByRole('dialog', { name: 'Add deputy' });
+        expect(await within(picker).findByText("Couldn't load eligible members")).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Kael Drexler|Client Kade/ })).toBeNull();
         expect(within(picker).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     });
@@ -515,11 +515,11 @@ describe('review — the page while it works', () => {
         render(<CreateOperationView />);
         type(/^Name/, 'OP LANTERN');
         await click(/^Next/);
-        fireEvent.click(screen.getByRole('switch', { name: /Post an announcement/ }));
+        fireEvent.click(screen.getByRole('switch', { name: /Announcement/ }));
         await act(async () => { await Promise.resolve(); });
         // Typing elsewhere on the page re-renders it while the read is in flight.
-        type('Where', 'Yela');
-        type('Where', 'Yela belt');
+        type('Location', 'Yela');
+        type('Location', 'Yela belt');
         await act(async () => { await Promise.resolve(); });
         expect(h.rpc.mock.calls.filter(([action]) => action === 'discord:list_guild_channels')).toHaveLength(1);
     });

@@ -96,7 +96,7 @@ const SyncUsersModal: React.FC<SyncUsersModalProps> = ({ isOpen, onClose }) => {
             land(await callRef.current('admin:sync_all_member_roles', {}));
         } catch (err) {
             if (mountedRef.current) {
-                setRefusal(refusalWords(err, 'The sync could not be started.'));
+                setRefusal(refusalWords(err, 'Couldn\'t start sync.'));
                 // A run going elsewhere (409) is read, so the dialog shows it running, never "Ready to start".
                 setReadNo((n) => n + 1);
             }
@@ -113,7 +113,7 @@ const SyncUsersModal: React.FC<SyncUsersModalProps> = ({ isOpen, onClose }) => {
         } catch (err) {
             if (mountedRef.current) {
                 setStopping(false);
-                setRefusal(refusalWords(err, 'The sync could not be stopped.'));
+                setRefusal(refusalWords(err, 'Couldn\'t stop sync.'));
             }
         }
     };
@@ -129,7 +129,7 @@ const SyncUsersModal: React.FC<SyncUsersModalProps> = ({ isOpen, onClose }) => {
             busy={starting}
             size="wide"
             title="Sync members from Discord"
-            consequence="Updates the display name, avatar and rank of every member from Discord. It carries on if you close this."
+            consequence="Updates every member's display name, avatar and rank. Continues in the background."
             refusal={refusal}
             footer={elsewhere ? (
                 <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
@@ -182,7 +182,7 @@ const SyncUsersModal: React.FC<SyncUsersModalProps> = ({ isOpen, onClose }) => {
                         </p>
                     )}
                     {status?.cut && total !== null && (
-                        <p className="m-0 text-[13px] text-mute">More members than one sync takes: the first {total} are synced.</p>
+                        <p className="m-0 text-[13px] text-mute">Over the limit for one sync: the first {total} are synced.</p>
                     )}
                 </div>
             )}

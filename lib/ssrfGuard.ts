@@ -306,16 +306,25 @@ export interface ShardResponse { status: number; body: string }
  * cut mid-body is an error. Used by the Star Comms client (Phase 1+). Never follows a
  * 3xx Location (an open-redirect on the shard host can't be used to reach
  * internal space).
+ *
+ * A name lookup cannot be cancelled: past the deadline the caller has its answer while the lookup still runs, in one of the few
+ * places this process has for them. `onLookup` is handed a promise that settles once it is over (it never rejects), for a caller
+ * that must not start another before then.
  */
 export function safeShardFetch(
     rawUrl: string,
-    opts: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; deadlineMs?: number; maxBytes?: number; allowAnyHttpsPort?: boolean } = {},
+    opts: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; deadlineMs?: number; maxBytes?: number; allowAnyHttpsPort?: boolean; onLookup?: (over: Promise<void>) => void } = {},
 ): Promise<ShardResponse> {
     const url = assertPublicShardUrl(rawUrl, { allowAnyHttpsPort: opts.allowAnyHttpsPort });
-    const { method = 'GET', headers = {}, body, timeoutMs = 10_000, deadlineMs = timeoutMs * 2, maxBytes = 1_000_000 } = opts;
+    const { method = 'GET', headers = {}, body, timeoutMs = 10_000, deadlineMs = timeoutMs * 2, maxBytes = 1_000_000, onLookup } = opts;
+    const lookup: typeof pinnedSafeLookup = !onLookup ? pinnedSafeLookup : (hostname, options, callback) => {
+        let done: () => void = () => undefined;
+        onLookup(new Promise<void>((r) => { done = r; }));
+        pinnedSafeLookup(hostname, options, (...a) => { done(); callback(...a); });
+    };
     let deadline: ReturnType<typeof setTimeout> | undefined;
     return new Promise<ShardResponse>((resolve, reject) => {
-        const req = httpsRequest(url, { method, headers, lookup: pinnedSafeLookup as unknown as LookupFunction, timeout: timeoutMs }, res => {
+        const req = httpsRequest(url, { method, headers, lookup: lookup as unknown as LookupFunction, timeout: timeoutMs }, res => {
             const status = res.statusCode || 0;
             if (status >= 300 && status < 400) { res.destroy(); reject(new Error('Shard returned a redirect. Refusing to follow.')); return; }
             const chunks: Buffer[] = [];

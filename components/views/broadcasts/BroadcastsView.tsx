@@ -325,7 +325,7 @@ function EamHalf({ children }: { children: (now: React.ReactNode, log: React.Rea
                         </span>
                     )}
                     {canClose && (
-                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={close} aria-label="Close this message">
+                        <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={close} aria-label="Close message">
                             Close
                         </ActionButton>
                     )}
@@ -362,12 +362,12 @@ function EamHalf({ children }: { children: (now: React.ReactNode, log: React.Rea
             </div>
             {changed && log.page > 1 && (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line-2 bg-accent-soft px-[18px] py-2 animate-rise" data-testid="eam-log-changed">
-                    <span className="text-[12.5px] text-ink">The log has changed since this page was read.</span>
-                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={showNewest}>Show the newest</ActionButton>
+                    <span className="text-[12.5px] text-ink">The log has changed.</span>
+                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={showNewest}>Show newest</ActionButton>
                 </div>
             )}
             {firstLoading && (
-                <div aria-busy="true" aria-label="Loading the log" className="flex flex-col gap-3 px-[18px] py-4">
+                <div aria-busy="true" aria-label="Loading log" className="flex flex-col gap-3 px-[18px] py-4">
                     <span className={`${SKELETON_LINE} w-1/2`} aria-hidden="true" />
                     <span className={`${SKELETON_LINE} w-2/3`} aria-hidden="true" />
                     <span className={`${SKELETON_LINE} w-3/5`} aria-hidden="true" />
@@ -375,11 +375,11 @@ function EamHalf({ children }: { children: (now: React.ReactNode, log: React.Rea
             )}
             {firstFailed && (
                 <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[18px] py-4 text-[12.5px] text-risk">
-                    <span>Couldn&apos;t load the log.</span>
+                    <span>Couldn&apos;t load log</span>
                     <ActionButton variant="link" size="sm" onClick={log.retry}>Try again</ActionButton>
                 </div>
             )}
-            {logEmpty && <p className="px-[18px] py-4 text-[13px] text-mute" data-testid="eam-log-empty">None sent yet.</p>}
+            {logEmpty && <p className="px-[18px] py-4 text-[13px] text-mute" data-testid="eam-log-empty">No emergency messages</p>}
             {!firstLoading && !firstFailed && !logEmpty && (
                 <>
                     {/* A new page rises in (keyed on the page; folded under reduced motion), so a move is seen. */}
@@ -388,7 +388,7 @@ function EamHalf({ children }: { children: (now: React.ReactNode, log: React.Rea
                     </div>
                     {olderFailed && (
                         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-2 px-[18px] py-3 text-[12.5px] text-warn">
-                            <span>Couldn&apos;t load older messages.</span>
+                            <span>Couldn&apos;t load older messages</span>
                             <ActionButton variant="link" size="sm" onClick={log.retry}>Try again</ActionButton>
                         </div>
                     )}

@@ -5,10 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 // =============================================================================
 // The tray's held row, against a mocked server. Every state the row draws, from the two reads it sends when the tray opens
 // (one permission_holders for every held name, one my_access_asks).
-//   - "Held by" and up to five MemberChips, "and others" past them; "Nobody holds this yet." only on a whole empty
-//     answer; "Could not read who holds this." on a failed read or a name the server could not read, and no Ask then.
+//   - "Held by" and up to five MemberChips, "and others" past them; "No holders" only on a whole empty
+//     answer; "Couldn't load holders" on a failed read or a name the server could not read, and no Ask then.
 //   - none: Ask for access opens a required reason IN PLACE (no dialog) and Send; open: "Asked 3 Nov." and Withdraw;
-//     declined: its words and Ask again, or "You can ask again on 10 Nov."; a withdrawal still cooling: the day only;
+//     declined: its words and Ask again, or "Ask again from 10 Nov"; a withdrawal still cooling: the day only;
 //   - a failed my_access_asks: "Could not read your requests." and no Ask;
 //   - an act asks the inbox to read again and the row reads again; a notice naming the viewer reads again;
 //   - a Client (by the role id) sends no read and sees the group word alone: no name, no button.
@@ -114,20 +114,20 @@ describe('who holds it', () => {
         expect(within(row('recruitment')).getByText('and others')).toBeInTheDocument();
     });
 
-    it('says "Nobody holds this yet." only on a whole empty answer, and still offers the ask', async () => {
+    it('says "No holders" only on a whole empty answer, and still offers the ask', async () => {
         holders['hr:view'] = ok([]);
         mount();
         await settled();
-        expect(within(row('recruitment')).getByText('Nobody holds this yet.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText('No holders')).toBeInTheDocument();
         expect(within(row('recruitment')).getByRole('button', { name: 'Ask for access' })).toBeInTheDocument();
     });
 
-    it('a failed read says "Could not read who holds this." and hides Ask; so does a name the server could not read', async () => {
+    it("a failed read says it couldn't load holders and hides Ask; so does a name the server could not read", async () => {
         holdersFail = true;
         mount();
         await settled();
-        expect(within(row('recruitment')).getByText('Could not read who holds this.')).toBeInTheDocument();
-        expect(within(row('recruitment')).queryByText('Nobody holds this yet.')).toBeNull();
+        expect(within(row('recruitment')).getByText("Couldn't load holders")).toBeInTheDocument();
+        expect(within(row('recruitment')).queryByText('No holders')).toBeNull();
         expect(within(row('recruitment')).queryByRole('button', { name: 'Ask for access' })).toBeNull();
         cleanup();
 
@@ -135,7 +135,7 @@ describe('who holds it', () => {
         holders['request:triage'] = { state: 'unavailable' };
         mount([QUEUE]);
         await settled('open_queue');
-        expect(within(row('open_queue')).getByText('Could not read who holds this.')).toBeInTheDocument();
+        expect(within(row('open_queue')).getByText("Couldn't load holders")).toBeInTheDocument();
         expect(row('open_queue').querySelectorAll('[data-member-chip]')).toHaveLength(0);
         expect(within(row('open_queue')).queryByRole('button', { name: 'Ask for access' })).toBeNull();
     });
@@ -149,7 +149,7 @@ describe('the ask', () => {
         await settled();
         fireEvent.click(within(row('recruitment')).getByRole('button', { name: 'Ask for access' }));
         expect(screen.queryByRole('dialog')).toBeNull();
-        const reason = within(row('recruitment')).getByLabelText('Why do you need it?');
+        const reason = within(row('recruitment')).getByLabelText('Reason');
         // The reason being typed never goes into a report's picture.
         expect(reason.closest('[data-held-form]')).toHaveAttribute('data-capture', 'secret');
         expect(reason).toBeRequired();
@@ -163,7 +163,7 @@ describe('the ask', () => {
         await act(async () => { fireEvent.click(within(row('recruitment')).getByRole('button', { name: 'Send' })); });
         expect(h.rpc).toHaveBeenCalledWith('personnel:ask_access', { key: 'recruitment', reason: 'I run our recruiting nights.' });
         expect(refreshed).toHaveBeenCalledTimes(1);
-        await waitFor(() => expect(within(row('recruitment')).getByText('Asked 3 Nov. Whoever can give it has been told.')).toBeInTheDocument());
+        await waitFor(() => expect(within(row('recruitment')).getByText('Asked 3 Nov')).toBeInTheDocument());
         expect(reads('my_access_asks')).toHaveLength(2);
         expect(within(row('recruitment')).queryByRole('button', { name: 'Ask for access' })).toBeNull();
         window.removeEventListener(INBOX_REFRESH_EVENT, refreshed);
@@ -175,7 +175,7 @@ describe('the ask', () => {
         mount();
         await settled();
         fireEvent.click(within(row('recruitment')).getByRole('button', { name: 'Ask for access' }));
-        fireEvent.change(within(row('recruitment')).getByLabelText('Why do you need it?'), { target: { value: 'Recruiting' } });
+        fireEvent.change(within(row('recruitment')).getByLabelText('Reason'), { target: { value: 'Recruiting' } });
         await act(async () => { fireEvent.click(within(row('recruitment')).getByRole('button', { name: 'Send' })); });
         expect(within(row('recruitment')).getByRole('alert')).toHaveTextContent('You already asked.');
         // Sweep: a refusal can mean the ask moved, so the row reads again (mutant: drop isAskRefusal's onMoved, red here).
@@ -200,21 +200,21 @@ describe('the ask', () => {
         asks = [{ id: 'a7', key: 'recruitment', status: 'open', at: '2026-11-03T09:00:00.000Z' }];
         mount();
         await settled();
-        expect(within(row('recruitment')).getByText('Asked 3 Nov. Whoever can give it has been told.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText('Asked 3 Nov')).toBeInTheDocument();
         asks = [];
         await act(async () => { fireEvent.click(within(row('recruitment')).getByRole('button', { name: 'Withdraw' })); });
         expect(h.rpc).toHaveBeenCalledWith('personnel:withdraw_access_ask', { id: 'a7' });
         await waitFor(() => expect(within(row('recruitment')).getByRole('button', { name: 'Ask for access' })).toBeInTheDocument());
     });
 
-    it('a decline reads its words, then "You can ask again on" its day while it cools, or Ask again once it has', async () => {
+    it('a decline reads its words, then "Ask again from" its day while it cools, or Ask again once it has', async () => {
         asks = [{ id: 'a2', key: 'recruitment', status: 'declined', at: '2026-11-03T09:00:00.000Z', words: 'Ask your unit lead first.', askAgainAt: '2026-11-10T09:00:00.000Z' }];
         mount();
         await settled();
         expect(within(row('recruitment')).getByText('Declined 3 Nov: Ask your unit lead first.')).toBeInTheDocument();
         // The words are the asker's and the giver's alone, so a report's picture leaves them out.
         expect(within(row('recruitment')).getByText('Declined 3 Nov: Ask your unit lead first.')).toHaveAttribute('data-capture', 'secret');
-        expect(within(row('recruitment')).getByText('You can ask again on 10 Nov.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText('Ask again from 10 Nov')).toBeInTheDocument();
         expect(within(row('recruitment')).queryByRole('button', { name: /ask/i })).toBeNull();
         cleanup();
 
@@ -229,14 +229,14 @@ describe('the ask', () => {
         asks = [{ id: 'a3', key: 'recruitment', status: 'withdrawn', at: '2026-11-05T09:00:00.000Z', askAgainAt: '2026-11-06T09:00:00.000Z' }];
         mount();
         await settled();
-        expect(within(row('recruitment')).getByText('You can ask again on 6 Nov.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText('Ask again from 6 Nov')).toBeInTheDocument();
         expect(within(row('recruitment')).queryByRole('button', { name: /ask/i })).toBeNull();
         cleanup();
 
         asksFail = true;
         mount();
         await settled();
-        expect(within(row('recruitment')).getByText('Could not read your requests.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText("Couldn't load your asks")).toBeInTheDocument();
         expect(within(row('recruitment')).queryByRole('button', { name: /ask/i })).toBeNull();
     });
 
@@ -257,7 +257,7 @@ describe('a Client', () => {
         mount([PEOPLE_OPS, QUEUE]);
         await act(async () => {});
         expect(h.getStateSubset).not.toHaveBeenCalled();
-        expect(within(row('recruitment')).getByText('Held by members of People Ops.')).toBeInTheDocument();
+        expect(within(row('recruitment')).getByText('Held by members of People Ops')).toBeInTheDocument();
         expect(row('recruitment').querySelectorAll('[data-member-chip]')).toHaveLength(0);
         expect(screen.queryByRole('button', { name: /ask|withdraw/i })).toBeNull();
     });

@@ -300,7 +300,7 @@ interface SettleAccount { id: number; name: string; balance: number }
 
 /** The account to pay from: in this org (else a cross-org denial) and active. */
 async function readAccount(organizationId: string, accountId: number): Promise<SettleAccount> {
-    if (!Number.isSafeInteger(accountId) || accountId <= 0) throw new Error('Choose an account to pay from.');
+    if (!Number.isSafeInteger(accountId) || accountId <= 0) throw new Error('Select an account.');
     const { data, error } = await supabase.from('treasury_accounts')
         .select('id, name, balance_cached, is_active')
         .eq('id', accountId)
@@ -349,7 +349,7 @@ function refuseIfBlocked(plan: SettlementPlan, organizationId: string, actor: Se
 }
 
 const stalePreview = (organizationId: string, actor: SettlementActor, operationId: string) =>
-    new RenderableDenial('The numbers changed since you opened this. Review them again.', {
+    new RenderableDenial('The figures changed. Review them again.', {
         auditEvent: 'authz.finance.settle_stale_refused',
         outcome: 'refused',
         clientCode: 'STALE_PREVIEW',
@@ -508,7 +508,7 @@ async function explainRefusal(
     if (planVersionOf(plan) !== planVersion) throw stalePreview(organizationId, actor, operationId);
     await readAccount(organizationId, accountId);
     log.warn('settlement refused by the database with no reason found', { organizationId, operationId, accountId, userId: actor.id });
-    throw new RenderableDenial("The settlement couldn't be written. Nothing was recorded.", {
+    throw new RenderableDenial("Not settled. Nothing was recorded.", {
         auditEvent: 'authz.finance.settle_refused',
         outcome: 'refused',
         clientCode: 'SETTLE_REFUSED',
@@ -566,7 +566,7 @@ async function announceSettlement(organizationId: string, plan: SettlementPlan, 
                 sourceId: operationId,
                 type: PAYOUTS_OWED_TYPE,
                 title: 'Operation payouts waiting',
-                body: "A settled operation's payouts are waiting on the treasury desk.",
+                body: "A settled operation has payouts to send. Open The desk.",
                 // Owed work opens the desk.
                 link: FINANCE_DESK_LINK,
             });
@@ -584,7 +584,7 @@ async function announceSettlement(organizationId: string, plan: SettlementPlan, 
     const told = plan.payouts.filter((p) => p.payee === 'member');
     if (told.length > 0) {
         const byUser = new Map(told.map((p) => [p.userId, p]));
-        const title = 'An operation was settled';
+        const title = 'Operation settled';
         try {
             await notify({
                 organizationId,

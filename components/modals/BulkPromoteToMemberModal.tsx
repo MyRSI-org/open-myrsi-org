@@ -45,7 +45,7 @@ const BulkPromoteToMemberModal: React.FC<Props> = ({ selectedUsers, onClose }) =
                 setStats(res?.data ?? res);
             } catch (e: any) {
                 if (cancelled) return;
-                setStatsError(e?.message || 'Failed to load member stats');
+                setStatsError(e?.message || 'Couldn\'t load member count');
             }
         })();
         return () => { cancelled = true; };
@@ -92,7 +92,7 @@ const BulkPromoteToMemberModal: React.FC<Props> = ({ selectedUsers, onClose }) =
     return (
         <BulkActionShell
             title="Promote to Member"
-            subtitle="They move to the Member permission set and get a service record. Their requests stay attached."
+            subtitle="They get the Member permission set and a service record."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -113,7 +113,7 @@ const BulkPromoteToMemberModal: React.FC<Props> = ({ selectedUsers, onClose }) =
                 </div>
             )}
             {!stats && !statsError && (
-                <SkeletonRows rows={1} bar="h-14 rounded-lg" label="Loading current member stats" delay={SKELETON_DELAY_MS} />
+                <SkeletonRows rows={1} bar="h-14 rounded-lg" label="Loading member count" delay={SKELETON_DELAY_MS} />
             )}
             {stats && !isRunning && !isFinished && (
                 <div className="grid grid-cols-3 gap-2">

@@ -220,7 +220,7 @@ describe('lib/moduleNav.ts: Intelligence is an addressed module now', () => {
     });
 
     it('the header\'s flows on the permission their flow is written on', () => {
-        expect(INTEL_NAV.actions?.map((a) => a.label)).toEqual(['File report', 'Raise bulletin', 'Issue advisory', 'Post a task', 'Log sighting']);
+        expect(INTEL_NAV.actions?.map((a) => a.label)).toEqual(['File report', 'New bulletin', 'Issue advisory', 'New task', 'Log sighting']);
         expect(visibleActions(INTEL_NAV, ctxOf(['intel:view'])).map((a) => a.key)).toEqual([]);
         expect(visibleActions(INTEL_NAV, ctxOf(['intel:view', 'intel:create'])).map((a) => a.key)).toEqual(['file', 'bulletin', 'sighting']);
         expect(visibleActions(INTEL_NAV, ctxOf(['intel:view', 'intel:verify'])).map((a) => a.key)).toEqual(['task']);
@@ -647,7 +647,7 @@ describe('the shell', () => {
     it('The Index and the watch board share ONE switch, the page tabs above both, and a switch is a history step', () => {
         const { unmount } = render(<IntelView />);
         const tabs = screen.getByTestId('intel-board-tabs');
-        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Index', 'Watch board', 'By place']);
+        expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Index', 'Watch board', 'Locations']);
         expect(within(tabs).getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
         // Neither body draws a switch of its own: the strip is the shell's, outside both.
         expect(within(screen.getByTestId('body-hub')).queryByRole('tab')).toBeNull();
@@ -674,13 +674,13 @@ describe('the shell', () => {
 
     it('By place is the third page of the section: its tab opens it, a place opens the Index on it, and the place rides the address', () => {
         const { unmount } = render(<IntelView />);
-        fireEvent.click(within(screen.getByTestId('intel-board-tabs')).getByRole('tab', { name: 'By place' }));
+        fireEvent.click(within(screen.getByTestId('intel-board-tabs')).getByRole('tab', { name: 'Locations' }));
         expect(h.openIntel).toHaveBeenCalledWith('places');
         unmount();
         h.nav.intelPage = 'places';
         h.nav.intelLanding = false;
         const second = render(<IntelView />);
-        expect(within(screen.getByTestId('intel-board-tabs')).getByRole('tab', { name: 'By place' })).toHaveAttribute('aria-selected', 'true');
+        expect(within(screen.getByTestId('intel-board-tabs')).getByRole('tab', { name: 'Locations' })).toHaveAttribute('aria-selected', 'true');
         fireEvent.click(screen.getByTestId('body-places'));
         expect(h.openIntel).toHaveBeenCalledWith('index', { place: 3 });
         second.unmount();
@@ -733,7 +733,7 @@ describe('the shell', () => {
         render(<IntelView />);
         await act(async () => undefined);
         expect(h.replaceIntel).not.toHaveBeenCalledWith('index', expect.objectContaining({ subject: expect.anything() }));
-        expect(h.addToast.mock.calls.at(-1)?.[0]).toBe('No file on that handle yet');
+        expect(h.addToast.mock.calls.at(-1)?.[0]).toBe('No file for that handle');
     });
 
     it('a flow ⌘K named opens once, where the header would offer it, and is cleared', () => {
@@ -773,7 +773,7 @@ describe('the shell', () => {
         h.client = true;
         h.perms = new Set(['intel:view', 'intel:create', 'warrant:view']);
         render(<IntelView />);
-        expect(screen.getByTestId('intel-refused')).toHaveTextContent("You can't open Intelligence.");
+        expect(screen.getByTestId('intel-refused')).toHaveTextContent("You don't have access to Intelligence.");
         expect(screen.queryByTestId('body-hub')).toBeNull();
         expect(screen.queryByRole('note')).toBeNull();
     });

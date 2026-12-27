@@ -4,10 +4,10 @@ import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testi
 
 // =============================================================================
 // The judgment record (Government 24t, lower) over its own strict read (`gov_judgment?id=`), rendered. The document in
-// the serif with a framed signature per judge who signed and each dissent on its own line; "What the app did" with each
-// line's state ("Couldn't carry this out: <why>" where it failed) and "Recommendations" with each desk's answer (Owed,
-// Accepted, Refused with the signed reason); a judgment an appeal replaced always says so. The record re-reads on a relay
-// naming its own id AND on a judgment relay naming none (a closed hearing's), never on another's.
+// the serif with a framed signature per judge who signed and each dissent on its own line; "Automatic" with each line's
+// state ("Failed: <why>" where it failed) and "Recommendations" with each desk's answer (Owed, Accepted, Refused with
+// the signed reason); a judgment an appeal replaced always says so. The record re-reads on a relay naming its own id AND
+// on a judgment relay naming none (a closed hearing's), never on another's.
 // =============================================================================
 
 const JUDGMENT = '7b8c9d0e-1f2a-4b3c-8d4e-5f6071829304';
@@ -31,7 +31,7 @@ import { GOVERNMENT_UPDATE_EVENT } from '../lib/governmentRealtime';
 
 const person = (id: number, name: string) => ({ id, name, avatarUrl: null });
 const action = (over: Record<string, unknown>) => ({
-    id: `a-${String(over.kind)}`, kind: 'conduct', mode: 'does', state: 'done', words: 'Recorded on their conduct record now', desk: null,
+    id: `a-${String(over.kind)}`, kind: 'conduct', mode: 'does', state: 'done', words: 'Added to their conduct record', desk: null,
     answeredAt: null, answeredBy: null, answer: null, ...over,
 });
 const record = (over: { judgment?: Record<string, unknown>; appeal?: Record<string, unknown>; [k: string]: unknown } = {}) => {
@@ -98,16 +98,16 @@ describe("each line and each desk's answer", () => {
         h.answer = () => record({
             actions: [
                 action({ kind: 'conduct' }),
-                action({ kind: 'fine', state: 'failed', words: 'On the treasury desk as a receivable', answer: "Finances was off, so the fine wasn't put on the treasury desk." }),
-                action({ kind: 'org_removal', mode: 'owes', state: 'owed', words: 'Sent to whoever can ban members', desk: 'admin:user:ban' }),
-                action({ kind: 'seat_removal', mode: 'owes', state: 'accepted', words: 'Sent to the government administrator', desk: 'gov:admin', answeredAt: '2026-09-17T10:00:00Z', answeredBy: person(3, 'Adm Kell') }),
-                action({ kind: 'rank_demotion', mode: 'owes', state: 'refused', words: 'Sent to whoever can change ranks', desk: 'admin:user:update', answeredAt: '2026-09-18T10:00:00Z', answeredBy: person(4, 'Cpt Rhee'), answer: 'Already demoted last month.' }),
+                action({ kind: 'fine', state: 'failed', words: 'Added to the treasury desk as a receivable', answer: "Finances was off, so the fine wasn't put on the treasury desk." }),
+                action({ kind: 'org_removal', mode: 'owes', state: 'owed', words: 'Assigned to members who can ban', desk: 'admin:user:ban' }),
+                action({ kind: 'seat_removal', mode: 'owes', state: 'accepted', words: 'Assigned to the government administrator', desk: 'gov:admin', answeredAt: '2026-09-17T10:00:00Z', answeredBy: person(3, 'Adm Kell') }),
+                action({ kind: 'rank_demotion', mode: 'owes', state: 'refused', words: 'Assigned to members who can change ranks', desk: 'admin:user:update', answeredAt: '2026-09-18T10:00:00Z', answeredBy: person(4, 'Cpt Rhee'), answer: 'Already demoted last month.' }),
             ],
         });
         mount();
         const did = await screen.findByTestId('judgment-did');
-        expect(within(did).getByText('An entry on the conduct record').closest('li')).toHaveAttribute('data-action-state', 'done');
-        expect(within(did).getByTestId('action-failed')).toHaveTextContent("Couldn't carry this out: Finances was off, so the fine wasn't put on the treasury desk.");
+        expect(within(did).getByText('Conduct record entry').closest('li')).toHaveAttribute('data-action-state', 'done');
+        expect(within(did).getByTestId('action-failed')).toHaveTextContent("Failed: Finances was off, so the fine wasn't put on the treasury desk.");
         const rec = screen.getByTestId('judgment-recommended');
         const line = (kind: string) => rec.querySelector(`[data-action-line="${kind}"]`) as HTMLElement;
         expect(line('org_removal')).toHaveTextContent('Owed');

@@ -21,8 +21,8 @@ function NewLines({ paged }: { paged: HeldPages<unknown, OperationLogEntry> }) {
     if (paged.page === 1 || paged.arrived === 0) return null;
     return (
         <div className="flex items-center justify-between gap-3 border-b border-line-2 bg-accent-soft px-4 py-2 motion-safe:animate-rise" data-testid="log-new" role="status">
-            <span className="text-[12.5px] text-ink">{paged.arrived === 1 ? 'A new line arrived.' : `${paged.arrived} new lines arrived.`}</span>
-            <ActionButton variant="link" size="sm" onClick={paged.showNew} className="max-md:min-h-11">Show them</ActionButton>
+            <span className="text-[12.5px] text-ink">{paged.arrived === 1 ? '1 new entry' : `${paged.arrived} new entries`}</span>
+            <ActionButton variant="link" size="sm" onClick={paged.showNew} className="max-md:min-h-11">Show</ActionButton>
         </div>
     );
 }
@@ -86,7 +86,7 @@ function PostBox({ operationId, placeholder, onPosted, top = false }: {
     const [error, setError] = useState<string | null>(null);
     const send = async () => {
         const body = text.trim();
-        if (!body) { setError('Write something to log.'); return; }
+        if (!body) { setError('Enter a log entry.'); return; }
         setBusy(true);
         setError(null);
         try {
@@ -120,7 +120,7 @@ function PostBox({ operationId, placeholder, onPosted, top = false }: {
 }
 
 /** The page's operation without its detail read (the log is the detail's alone): never "Nothing logged yet". */
-export const LOG_UNAVAILABLE_WORDS = "The log couldn't be read.";
+export const LOG_UNAVAILABLE_WORDS = "Couldn't load the log";
 
 /**
  * The commander wall's ops log: every line, or the orders, or the status changes (the kit filter bar's quick row, counted), a
@@ -153,8 +153,8 @@ export function WallLog({ operation, timeZone, canPost, markNew = false }: { ope
                     {fresh > 0 && <span className={NEW_BADGE} data-testid="wall-log-new">{fresh} new</span>}
                 </span>
                 <FilterBar
-                    label="Filter the ops log"
-                    search={total > OPS_SEARCH_AT || term !== '' ? { value: term, onChange: setTerm, placeholder: 'Search the log', label: 'Search the ops log' } : undefined}
+                    label="Filter ops log"
+                    search={total > OPS_SEARCH_AT || term !== '' ? { value: term, onChange: setTerm, placeholder: 'Search', label: 'Search ops log' } : undefined}
                     quick={{
                         label: 'Show',
                         options: [
@@ -170,11 +170,11 @@ export function WallLog({ operation, timeZone, canPost, markNew = false }: { ope
                     onClearAll={clearAll}
                 />
             </div>
-            {canPost && <PostBox operationId={operation.id} placeholder="Log an entry…" onPosted={paged.showNew} top />}
+            {canPost && <PostBox operationId={operation.id} placeholder="New entry…" onPosted={paged.showNew} top />}
             <NewLines paged={paged} />
             {paged.total === 0 ? (
                 <p className="px-4 py-6 text-[12.5px] text-dim">
-                    {operation.logUnavailable ? LOG_UNAVAILABLE_WORDS : term.trim() !== '' ? 'Nothing logged matches.' : filter !== 'all' ? 'Nothing logged of that kind.' : 'Nothing logged yet.'}
+                    {operation.logUnavailable ? LOG_UNAVAILABLE_WORDS : term.trim() !== '' ? 'No results' : filter !== 'all' ? 'No entries of this type' : 'No entries'}
                 </p>
             ) : (
                 <>
@@ -266,16 +266,16 @@ export function WhatChanged({ operation, timeZone, nowMs, canPost }: { operation
     return (
         <section aria-labelledby="what-changed" data-op-home="ops-log" className="flex flex-1 flex-col rounded-[13px] border border-line bg-panel" data-testid="what-changed">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 border-b border-line-2">
-                <MonoLabel as="h3" id="what-changed" tabIndex={-1} size="xs" weight="bold" tone="accent" className="tracking-[0.16em] outline-hidden">What changed</MonoLabel>
-                {lastLook !== null && <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">since you last looked · {spanWords(nowMs - lastLook)}</MonoLabel>}
+                <MonoLabel as="h3" id="what-changed" tabIndex={-1} size="xs" weight="bold" tone="accent" className="tracking-[0.16em] outline-hidden">Changes</MonoLabel>
+                {lastLook !== null && <MonoLabel size="xs" tone="faint" className="tracking-[0.08em]">since your last visit · {spanWords(nowMs - lastLook)}</MonoLabel>}
                 <span className="flex-1" aria-hidden="true" />
                 {fresh > 0 && <span className={NEW_BADGE} data-testid="what-changed-new">{fresh} new</span>}
             </div>
             {all && <NewLines paged={paged} />}
             {lines.length === 0 ? (
-                <p className="px-4 py-6 text-[12.5px] text-dim">{operation.logUnavailable ? LOG_UNAVAILABLE_WORDS : 'Nothing logged yet.'}</p>
+                <p className="px-4 py-6 text-[12.5px] text-dim">{operation.logUnavailable ? LOG_UNAVAILABLE_WORDS : 'No entries'}</p>
             ) : (
-                <ol key={all ? paged.page : 'glance'} className={cx(all && 'motion-safe:animate-rise')} aria-label="What changed, newest first">
+                <ol key={all ? paged.page : 'glance'} className={cx(all && 'motion-safe:animate-rise')} aria-label="Changes, newest first">
                     {shown.map((l) => <LogLine key={l.id} line={l} timeZone={timeZone} fresh={isFresh(l)} />)}
                 </ol>
             )}
@@ -296,7 +296,7 @@ export function WhatChanged({ operation, timeZone, nowMs, canPost }: { operation
                     size={size}
                     onSize={setSize}
                     focusRef={headRef}
-                    label="What changed pages"
+                    label="Change pages"
                 />
             )}
             <span className="flex-1" aria-hidden="true" />

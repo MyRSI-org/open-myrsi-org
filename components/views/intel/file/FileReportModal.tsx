@@ -68,11 +68,11 @@ export default function FileReportModal({ open, onClose, task = null, onFiled, h
                 suggestedLevel: form.level,
                 ...(task ? { taskId: task.id } : {}),
             });
-            addToast('Report filed', <i className="fa-solid fa-file-shield" />, '', { variant: 'success', description: 'It waits for an officer to accept it.' });
+            addToast('Report filed', <i className="fa-solid fa-file-shield" />, '', { variant: 'success', description: 'Pending officer review.' });
             onFiled?.();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, "Your report wasn't filed. Try again."));
+            setProblem(wordsOf(err, 'Report not filed. Try again.'));
             setBusy(false);
         }
     };
@@ -82,7 +82,7 @@ export default function FileReportModal({ open, onClose, task = null, onFiled, h
             open={open}
             onClose={onClose}
             testId="intel-file"
-            title="File a report"
+            title="File report"
             initialFocusRef={about?.onAffiliation ? orgRef : undefined}
             dirty={who.picked?.id !== start.picked?.id || who.handle !== start.handle || who.kind !== start.kind || form.touched}
             eyebrow={task ? 'Answering a task' : 'Intelligence'}
@@ -102,27 +102,27 @@ export default function FileReportModal({ open, onClose, task = null, onFiled, h
             }}
             when={{ empty: 'Just now', clear: 'Now', preview: 'Just now' }}
             level={{
-                legend: 'Suggest a classification',
+                legend: 'Suggested classification',
                 offered: true,
                 markers: [],
                 hint: taskLevel > 0 ? (
                     <p className="text-[12px] text-faint" data-testid="intel-file-level-task">
-                        {form.level === taskLevel ? 'Same as the task.' : `The task is ${levelName(taskLevel, ladder)}.`} The officer who accepts it sets the real level.
+                        {form.level === taskLevel ? 'Same as the task.' : `Task level: ${levelName(taskLevel, ladder)}`} The reviewing officer sets the final level.
                     </p>
-                ) : <p className="text-[12px] text-faint">Optional. The officer who accepts it sets the real level.</p>,
+                ) : <p className="text-[12px] text-faint">Optional. The reviewing officer sets the final level.</p>,
             }}
-            preview={{ heading: 'As the officer will read it', state: 'Unverified', tone: 'warn' }}
+            preview={{ heading: 'Preview', state: 'Unverified', tone: 'warn' }}
             note={{
-                heading: 'When you file',
+                heading: 'On filing',
                 body: (
                     <>
-                        <p>It goes live to the org at once, marked <b className="font-mono font-semibold text-warn">UNVERIFIED</b>.</p>
-                        <p>It moves no threat assessment until an officer accepts it.{stays ? ` ${stays}` : ''}</p>
+                        <p>Published to the org, marked <b className="font-mono font-semibold text-warn">UNVERIFIED</b>.</p>
+                        <p>Doesn&apos;t affect the threat assessment until accepted.{stays ? ` ${stays}` : ''}</p>
                     </>
                 ),
             }}
             classified={taskLevel > 0}
-            act={{ label: 'File it', icon: 'fa-paper-plane', keys: 'files it' }}
+            act={{ label: 'File', icon: 'fa-paper-plane', keys: 'files it' }}
             ready={ready}
             busy={busy}
             problem={problem}

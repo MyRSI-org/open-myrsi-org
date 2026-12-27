@@ -3,7 +3,7 @@
 // written. A referral to command is owed to the break-glass holders free of the case at the time it is referred; one recused
 // SINCE keeps the row, and it now says so: `recused` with the handle the Override takes when it would lift it for them, or
 // null when it would not. Never the recusal's source. A holder still free reads today's row. Driven over the row store
-// through the real referral, the real Needs you read and the real Override.
+// through the real referral, the real Action required read and the real Override.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('../lib/db/common', async (o) => (await import('./fixtures/peopleOpsCaseWorld')).mockCommon(await o()));
@@ -25,7 +25,7 @@ const as = (userId: number, permissions: string[] = HELD[userId] ?? []) => ({ us
 const GLASS_ONLY = ['hr:case:break_glass'];
 const GLASS_AND_OVERRIDE = ['hr:case:break_glass', 'hr:case:override_recusal'];
 
-/** The referral's owed row for the break-glass holder, on the spine as Needs you reads it (the world's notify only records). */
+/** The referral's owed row for the break-glass holder, on the spine as Action required reads it (the world's notify only records). */
 async function referred(): Promise<void> {
     await C.referToCommand(ORG, CASE.routine, as(U.owner));
     expect(W.notices).toEqual([expect.objectContaining({ to: { users: [U.glass] }, source: 'hr_case_referral', sourceId: CASE.routine })]);
@@ -81,7 +81,7 @@ describe('a referral to command is re-judged when read', () => {
         expect(await owedRow(GLASS_AND_OVERRIDE)).not.toHaveProperty('recused');
     });
 
-    // Home's count leaves out a row no act of theirs moves, and the bell opens a judged row on Needs you, never its case (which reads
+    // Home's count leaves out a row no act of theirs moves, and the bell opens a judged row on Action required, never its case (which reads
     // withheld to them: "That case wasn't found."). It still marks nothing Open.
     it('Home\'s read (no marks) judges it too, and marks nothing Open', async () => {
         await referred();

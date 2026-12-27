@@ -72,7 +72,7 @@ export function shareConsequence(caveatIds: readonly number[], markers: readonly
         .filter((m): m is MarkerDef => m !== undefined && m.blocksShare === true)
         .map((m) => (m.code.trim() !== '' ? m.code : m.name));
     if (codes.length === 0) return null;
-    return `${codes.join(' and ')} ${codes.length === 1 ? 'blocks' : 'block'} the alliance share outright: no ally receives it, whatever they clear.`;
+    return `Not shared with allies while ${codes.join(' and ')} ${codes.length === 1 ? 'is' : 'are'} set.`;
 }
 
 /** "Suggested: Restricted." (1f), naming nobody: an officer's edit may have set it, and the row cannot say. A partner's import suggested nothing. */
@@ -96,7 +96,7 @@ export function clampLevel(level: number, choices: readonly LevelDef[]): number 
 export function existingFileLine(row: Pick<IntelIndexRow, 'records'> | null | undefined): string | null {
     const n = row?.records ?? 0;
     if (!Number.isSafeInteger(n) || n <= 0) return null;
-    return `Already ${n.toLocaleString('en-GB')} ${n === 1 ? 'record' : 'records'}. Yours joins that file rather than starting a new one.`;
+    return `Existing file, ${n.toLocaleString('en-GB')} ${n === 1 ? 'record' : 'records'}`;
 }
 
 /**
@@ -105,25 +105,25 @@ export function existingFileLine(row: Pick<IntelIndexRow, 'records'> | null | un
  * or a member who does not read the Index), never under a file picked or suggested from the record, a picker that takes only
  * a file on record, or a screen that only reads.
  */
-export const NEW_FILE_RULE = 'For in-game matters only. Identify people by RSI handle and organisations by name, nothing more. Never use a file to harass anyone, or to target anyone in real life.';
+export const NEW_FILE_RULE = 'In-game matters only. Identify people by RSI handle and orgs by name. Never use a file to harass anyone or target them in real life.';
 
 export const SURENESS_CHOICES = [
-    { value: 'first_hand', title: 'I was there: this happened to me', badge: 'First hand' },
-    { value: 'second_hand', title: 'Someone in the org told me', badge: 'Second hand' },
-    { value: 'rumour', title: 'Heard it around: worth checking', badge: 'Rumour' },
+    { value: 'first_hand', title: 'I witnessed it', badge: 'First hand' },
+    { value: 'second_hand', title: 'Reported to me', badge: 'Second hand' },
+    { value: 'rumour', title: 'Unconfirmed', badge: 'Rumour' },
 ] as const;
 /** The same three asked about the filer: an officer's edit of a report someone else filed. */
 export const FILER_SURENESS_CHOICES = [
-    { value: 'first_hand', title: 'They were there: it happened to them', badge: 'First hand' },
-    { value: 'second_hand', title: 'Someone else told them', badge: 'Second hand' },
-    { value: 'rumour', title: 'They heard it around: worth checking', badge: 'Rumour' },
+    { value: 'first_hand', title: 'Witnessed it', badge: 'First hand' },
+    { value: 'second_hand', title: 'Reported to them', badge: 'Second hand' },
+    { value: 'rumour', title: 'Unconfirmed', badge: 'Rumour' },
 ] as const;
 export type SurenessChoice = typeof SURENESS_CHOICES[number]['value'];
 
 export const SURENESS_WORDS: Readonly<Record<SurenessChoice, string>> = Object.freeze({ first_hand: 'First hand', second_hand: 'Second hand', rumour: 'Rumour' });
 
 /** The one-tap words of a field filing (1l). */
-export const ENCOUNTER_WORDS = ['Interdicted us', 'Shot at us', 'Demanded payment', 'Just sighted', 'Helped us'] as const;
+export const ENCOUNTER_WORDS = ['Interdiction', 'Attack', 'Extortion', 'Sighting', 'Assistance'] as const;
 
 /** What an encounter says: the word tapped, then the line typed; the server's own words when neither ("Sighting logged."). */
 export function encounterWhat(word: string | null, line: string): string | undefined {
@@ -147,7 +147,7 @@ export function startWith(word: string, text: string, max: number): string {
  */
 export function staysLine(row: Pick<IntelIndexRow, 'handle' | 'word'> | null | undefined): string | null {
     if (!row || !isStandingKey(row.word)) return null;
-    return `${row.handle} stays ${STANDING_WORDS[row.word]} until then.`;
+    return `${row.handle} stays ${STANDING_WORDS[row.word]} until reviewed.`;
 }
 
 /**
@@ -156,7 +156,7 @@ export function staysLine(row: Pick<IntelIndexRow, 'handle' | 'word'> | null | u
  * every required one done: none).
  */
 export function filingSteps(done: readonly boolean[], sureAsked = true): Array<{ label: string; done: boolean; current: boolean }> {
-    const labels = ['Who', 'What', 'Where', 'How sure'];
+    const labels = ['Subject', 'Details', 'Location', 'Reliability'];
     const next = (sureAsked ? [0, 1, 3] : [0, 1]).find((i) => done[i] !== true) ?? -1;
     return labels.map((label, i) => ({ label, done: done[i] === true, current: i === next }));
 }
@@ -171,7 +171,7 @@ export function sameSubjectWaiting(rows: readonly IntelRecordRow[], row: IntelRe
 
 /** The duplicate compare's heading: the number only when every queue page is loaded; while a further page waits, none. */
 export function alsoWaitingHeading(shown: number, more: boolean): string {
-    const head = 'Also waiting on this subject';
+    const head = 'Other pending reports';
     return more ? head : `${head} · ${shown.toLocaleString('en-GB')}`;
 }
 
@@ -198,15 +198,15 @@ export function standingStop(word: unknown): number | null {
  */
 export function eyesLine(shown: number, more: boolean): string | null {
     if (shown <= 0) return null;
-    if (more) return 'Asks for eyes wait';
-    return `${shown.toLocaleString('en-GB')} ${shown === 1 ? 'ask' : 'asks'} for eyes`;
+    if (more) return 'Sighting requests pending';
+    return `${shown.toLocaleString('en-GB')} sighting ${shown === 1 ? 'request' : 'requests'}`;
 }
 
 /** The desk's questions on the reader's own reports: the number read, "at least" when the read was cut. */
 export function questionsLine(shown: number, cut: boolean): string | null {
     if (shown <= 0) return null;
     const n = shown.toLocaleString('en-GB');
-    const what = shown === 1 && !cut ? 'question waits' : 'questions wait';
+    const what = shown === 1 && !cut ? 'question' : 'questions';
     return `${cut ? `At least ${n}` : n} ${what} on your reports`;
 }
 
@@ -260,14 +260,15 @@ export function bulletinActs(b: Pick<IntelBulletinRow, 'live' | 'own' | 'fromAll
 
 /**
  * The ally line on the Raise form: whether allies will receive it, said BEFORE it is raised. A caveated bulletin is never
- * shared (the copy would carry no caveat), so the switch is not offered with caveats on.
+ * shared (the copy would carry no caveat), so the switch is not offered with caveats on. `byKey`: a partner reads our
+ * bulletins at this level by a plain feed key, which is no ally to count.
  */
-export function allyLine(activeAllies: number, caveated: boolean, shared: boolean): string | null {
-    if (activeAllies <= 0) return null;
-    if (caveated) return 'With caveats on, allies will not receive it.';
-    return shared
-        ? `Shared with ${activeAllies === 1 ? 'your ally' : `your ${activeAllies} allies`} as well.`
-        : 'Allies will not receive it.';
+export function allyLine(activeAllies: number, caveated: boolean, shared: boolean, byKey = false): string | null {
+    if (activeAllies <= 0 && !byKey) return null;
+    if (caveated) return 'Not shared with allies while caveats are set.';
+    if (!shared) return 'Not shared with allies.';
+    if (activeAllies <= 0) return 'Shared by feed key.';
+    return `Shared with ${activeAllies === 1 ? '1 ally' : `${activeAllies} allies`}${byKey ? ' and by feed key' : ''}.`;
 }
 
 // ── Advisories ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -373,7 +374,7 @@ export function agreementWords(s: Pick<IntelSourceRow, 'agreementRate' | 'agreem
         const pct = Math.round(Math.max(0, Math.min(1, s.agreementRate)) * 100);
         return s.agreementOverlap !== null ? `${pct}% agreed over ${s.agreementOverlap.toLocaleString('en-GB')} subjects` : `${pct}% agreed`;
     }
-    if (s.agreementAt === null) return 'Not measured yet';
+    if (s.agreementAt === null) return 'Not measured';
     const shared = s.agreementOverlap;
     if (s.agreementAt !== undefined && shared !== null && Number.isSafeInteger(shared) && shared >= 0) return `Not enough overlap (${shared.toLocaleString('en-GB')} shared)`;
     return 'Not enough overlap';
@@ -411,7 +412,7 @@ export interface SourceLine {
 export function sourceLines(rows: readonly IntelSourceRow[], feeds: readonly IntelFeedRow[]): SourceLine[] {
     const out: SourceLine[] = rows.map((r) => ({
         key: `tier-${r.id}`,
-        name: r.partnerName ?? r.feed?.label ?? 'A partner no longer linked',
+        name: r.partnerName ?? r.feed?.label ?? 'Former partner',
         kind: r.feed ? 'feed' : 'partner',
         tier: r.tier,
         tiered: true,

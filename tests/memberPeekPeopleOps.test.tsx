@@ -10,9 +10,9 @@ import type { PeopleInterviewRow } from '../lib/peopleOpsReads';
 // Each person People Ops shows by id carries the chip's own link to the record and its card on hover and focus, on the
 // chip's gate (a member on the roster, for a viewer who may open records), and nowhere else:
 //   - the Casework register: the subject (a member) and the owner;
-//   - the case file: who wrote a log entry, and the owner on a case read as its row;
+//   - case file: who wrote a log entry, and the owner on a case read as its row;
 //   - Recruitment's list: the applicant (a member who applied; a Client applicant is the name alone) and the recruiter;
-//   - the interviews (the page's and the case's): each other member sitting, "you" left as words.
+//   - interviews (the page's and case's): each other member sitting, "you" left as words.
 // A viewer who may not open member records gets every name as it was, no link and no card.
 
 const h = vi.hoisted(() => ({ canOpen: true, viewMemberProfile: vi.fn(), replacePeopleOps: vi.fn() }));
@@ -79,7 +79,7 @@ describe('the Casework register', () => {
         return onOpen;
     };
 
-    it('the subject who is a member and the owner carry the link and the card; the press on the name opens the record, not the case', async () => {
+    it('the subject who is a member and the owner carry the link and the card; the press on the name opens the record, not case', async () => {
         const onOpen = await show();
         const subject = link('Ilya Brandt') as HTMLElement;
         expect(subject).not.toBeNull();
@@ -101,7 +101,7 @@ describe('the Casework register', () => {
     });
 });
 
-describe('the case file', () => {
+describe('case file', () => {
     const base = { caseId: uuid(5), now: NOW, selfId: ME, can: (p: string) => p === 'hr:recruiter', act: vi.fn(async () => ({})), onPeopleOps: vi.fn(), onCasework: vi.fn(), members: [], clearances: [], ranks: [], units: [], finances: true, government: true };
 
     it('who wrote a log entry carries the link and the card', async () => {
@@ -161,9 +161,9 @@ describe("Recruitment's list", () => {
     });
 });
 
-describe('the interviews', () => {
+describe('interviews', () => {
     const names: Record<number, string> = { [ME]: 'Pilot Seven', [BRANDT]: 'Brandt', [OWNER]: 'Olga Owner' };
-    const nameOf = (id: number) => names[id] ?? 'A member';
+    const nameOf = (id: number) => names[id] ?? 'Member';
     const iv = (over: Partial<PeopleInterviewRow> = {}): PeopleInterviewRow => ({
         id: uuid(501), withheld: false, applicationId: uuid(5), candidateName: 'Nils Aberg', scheduledAt: '2026-10-18T20:30:00Z',
         completedAt: null, status: 'Scheduled', templateId: 3, interviewerId: ME, panelIds: [BRANDT], mayWrite: true, mayView: true, ...over,
@@ -185,7 +185,7 @@ describe('the interviews', () => {
         expect(within(line).getAllByRole('link')).toHaveLength(1);
     });
 
-    it("the case's interviews name the lead and the panel in the link and the card", async () => {
+    it("case's interviews name the lead and the panel in the link and the card", async () => {
         inRoster(
             <CaseInterviews caseId={uuid(5)} load={vi.fn(async () => [iv({ interviewerId: OWNER, panelIds: [BRANDT] })])} loadSheet={vi.fn()} act={vi.fn()} viewerId={ME}
                 can={(p) => p === 'hr:recruiter'} now={NOW} timeZone="UTC" protocolOf={() => ({ name: 'Joining chat', questions: 1 })} nameOf={nameOf}

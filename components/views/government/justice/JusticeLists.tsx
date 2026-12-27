@@ -91,7 +91,7 @@ export function JudgmentsPage({ onOpenJudgment }: { onOpenJudgment: (id: string)
     const shown = counts ? (filter.finding === 'all' ? all : counts[filter.finding]) : null;
     const filtered = isJudgmentsFiltered(filter);
     const clearAll = () => { setTyped(''); setFilter(NO_JUDGMENTS_FILTER); };
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every judgment." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all judgments." : null;
 
     const facets: BarFacet[] = [{
         key: 'kind', name: 'Kind', icon: 'fa-shapes', value: filter.kind,
@@ -153,16 +153,16 @@ export function JudgmentsPage({ onOpenJudgment }: { onOpenJudgment: (id: string)
 
             {failedFirst && (
                 <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="justice-judgments-unavailable">
-                    <Unavailable what="the judgments" words={refusal} onRetry={refusal ? undefined : pages.retry} />
+                    <Unavailable what="judgments" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <BlockSkeleton rows={6} label="Loading the judgments" className="rounded-xl border border-line bg-panel p-5" />
+                <BlockSkeleton rows={6} label="Loading judgments" className="rounded-xl border border-line bg-panel p-5" />
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="justice-judgments-empty">
                     <i className="fa-solid fa-scroll text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No judgments match.' : 'No judgments have been entered yet.'}
+                    {filtered ? 'No results' : 'No judgments'}
                 </p>
             )}
 

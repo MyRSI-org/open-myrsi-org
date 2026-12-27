@@ -11,11 +11,11 @@ const row = (over: Record<string, unknown> = {}) => ({
     actor: { id: 1, name: 'D. Okonkwo' }, party: { id: 7, name: '=cmd|calc' }, place: { id: 1, name: '@Hangar' }, eraId: null, ...over,
 });
 
-describe('the movements CSV', () => {
+describe('movements CSV', () => {
     it('states its window, defuses member text and keeps units numeric', () => {
         const lines = movementsCsv([row()], 'Movements, last 30 days').split('\r\n');
         expect(lines[0]).toBe('"Movements, last 30 days"');
-        expect(lines[1]).toBe('"When (UTC)","Kind","What happened","Units","From","To","Where","Note","Source"');
+        expect(lines[1]).toBe('"When (UTC)","Kind","Movement","Units","From","To","Location","Note","Source"');
         expect(lines[2]).toContain(`"'=cmd|calc"`);
         expect(lines[2]).toContain(`"'@Hangar"`);
         expect(lines[2]).toContain('"-1"');

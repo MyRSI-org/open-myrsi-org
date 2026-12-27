@@ -64,7 +64,7 @@ export function DeclineDialog({ open, applicant, cooldownDays, now, act, onDone,
             setShown('');
             onDone(declineToastWords(res));
         } catch (err) {
-            setRefusal(wordsOf(err, "That wasn't declined. Try again."));
+            setRefusal(wordsOf(err, "Not declined. Try again."));
         } finally {
             setBusy(false);
         }
@@ -73,7 +73,7 @@ export function DeclineDialog({ open, applicant, cooldownDays, now, act, onDone,
         <Modal
             open={open && applicant !== null} onClose={close} size="standard" tone="warn"
             title={applicant ? `Decline ${applicant.name}?` : 'Decline'}
-            consequence="It closes. You write the line they read; the reason stays with staff."
+            consequence="Closes the application. The reason is staff only."
             dirty={(reason !== '' || shown !== '') && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="decline-dialog"
             footer={(
                 <>
@@ -177,29 +177,29 @@ export function AcceptDialog({ open, applicant, memberCount, memberLimit, act, o
             }
         } catch (err) {
             const code = codeOf(err);
-            setRefusal(wordsOf(err, code === 'HIRE_AT_CAP' ? 'The organisation is at its member limit.' : "That wasn't accepted. Try again."));
+            setRefusal(wordsOf(err, code === 'HIRE_AT_CAP' ? 'The org is at its member limit.' : "Not accepted. Try again."));
         } finally {
             setBusy(false);
         }
     };
 
     if (backfill) {
-        const name = backfill.positionName ?? 'The position they left';
+        const name = backfill.positionName ?? 'Their former position';
         return (
             <Modal
-                open={open} onClose={close} size="standard" title={`${name} is vacant now`}
-                consequence="Nothing has been advertised. Post a vacancy if you want it filled."
+                open={open} onClose={close} size="standard" title={`${name} is now vacant`}
+                consequence="Not advertised."
                 data-testid="accept-backfill"
                 footer={(
                     <>
-                        <ActionButton variant="ghost" onClick={close} data-testid="accept-backfill-later">Not now</ActionButton>
-                        {onAdvertise && <ActionButton variant="primary" onClick={() => { close(); onAdvertise(); }} data-testid="accept-backfill-advertise">Post a vacancy</ActionButton>}
+                        <ActionButton variant="ghost" onClick={close} data-testid="accept-backfill-later">Skip</ActionButton>
+                        {onAdvertise && <ActionButton variant="primary" onClick={() => { close(); onAdvertise(); }} data-testid="accept-backfill-advertise">Post vacancy</ActionButton>}
                     </>
                 )}
             >
                 <div className="flex flex-col gap-3">
                     {result && <AcceptOutcome ids="accept-dialog" answer={result.answer} names={result.names} sponsorName={result.sponsorName} />}
-                    <p className="text-[13px] text-ink-2">Advertise the backfill?</p>
+                    <p className="text-[13px] text-ink-2">Advertise position?</p>
                 </div>
             </Modal>
         );
@@ -209,7 +209,7 @@ export function AcceptDialog({ open, applicant, memberCount, memberLimit, act, o
         return (
             <Modal
                 open={open} onClose={close} size="standard" title="Accepted"
-                consequence="The decision stands. What did not happen is listed here."
+                consequence="The decision is recorded. These steps failed:"
                 data-testid="accept-result-dialog"
                 footer={<ActionButton variant="primary" onClick={close} data-testid="accept-result-done">Done</ActionButton>}
             >
@@ -225,7 +225,7 @@ export function AcceptDialog({ open, applicant, memberCount, memberLimit, act, o
             title={applicant ? `Accept ${applicant.name}?` : 'Accept'}
             dirty={vacate !== '' || placement.unitId !== '' || placement.rankId !== '' || placement.clearanceId !== ''}
             confirmDiscard={discardQuestion}
-            consequence={internal ? 'They move into the opening, and the application closes as accepted.' : 'They join as a member, and the application closes as accepted.'}
+            consequence={internal ? 'Takes the opening. The application closes as accepted.' : 'Joins as a member. The application closes as accepted.'}
             onSubmit={() => { void submit(); }} data-testid="accept-dialog"
             footer={(
                 <>
@@ -285,7 +285,7 @@ export function AddApplicantSheet({ open, openings, act, onDone, onClose }: AddA
             reset();
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "They weren't added. Try again."));
+            setRefusal(wordsOf(err, "Not added. Try again."));
         } finally {
             setBusy(false);
         }
@@ -293,7 +293,7 @@ export function AddApplicantSheet({ open, openings, act, onDone, onClose }: AddA
     return (
         <Modal
             open={open} onClose={close} size="standard" title="Add applicant"
-            consequence="They start on the first stage, with you as their recruiter."
+            consequence="Added to the first stage, assigned to you."
             dirty={dirty && !busy} confirmDiscard={discardQuestion} onSubmit={() => { void submit(); }} data-testid="add-applicant"
             footer={(
                 <>
@@ -306,10 +306,10 @@ export function AddApplicantSheet({ open, openings, act, onDone, onClose }: AddA
                 <Field label="Name" required>
                     <TextInput value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="add-applicant-name" />
                 </Field>
-                <Field label="RSI handle" required hint="Their exact handle. An account with it is linked.">
+                <Field label="RSI handle" required hint="Exact handle. Links an existing account.">
                     <TextInput value={handle} maxLength={60} onChange={(e) => setHandle(e.target.value)} data-testid="add-applicant-handle" />
                 </Field>
-                <Field label="Where they came from">
+                <Field label="Source">
                     <Select value={source} onChange={(e) => setSource(e.target.value as CaseSource)} data-testid="add-applicant-source">
                         {ADD_SOURCES.map((s) => <option key={s} value={s}>{SOURCE_WORDS[s]}</option>)}
                     </Select>

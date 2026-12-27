@@ -181,7 +181,7 @@ describe('the client is told at each step My requests shows them', () => {
         ['completed', S.Success, undefined, 'Request completed', 'Your request was completed.'],
         ['could not complete (Failed)', S.Failed, undefined, 'Request not completed', 'The crew could not complete your request.'],
         ['could not complete (game error)', S.GameError, undefined, 'Request not completed', 'The crew could not complete your request.'],
-        ['turned around (Aborted, with a reason)', S.Aborted, REASON, 'Request stood down', 'Your request was stood down.'],
+        ['aborted it (Aborted, with a reason)', S.Aborted, REASON, 'Request stood down', 'Your request was stood down.'],
     ] as Array<[string, S, string | undefined, string, string]>)('the close by the crew, %s: one notice in the client\'s words', async (_what, outcome, reason, title, body) => {
         seed(S.InProgress, { lead_responder_id: CREW });
         await completeRequest(REQ, { outcome, notes: 'Two down, both stable', reason, uecEarned: 25000 } as never, CREW, ORG);

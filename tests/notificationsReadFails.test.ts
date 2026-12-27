@@ -2,10 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // =============================================================================
-// The inbox reads (the page and Needs you) were safeFetch, so any failed read answered [] and the bell and Needs you said
-// nothing was owed over a read that failed. They read strictly now: the spine's lag and a table not migrated yet are
-// still no rows; any other failure rejects with our words and its code, and subset=notifications answers an error. The
-// real readers (lib/db/notifications.ts) over a Supabase stub, through api/query.ts's real subset.
+// The inbox reads (the page and Action required) were safeFetch, so any failed read answered [] and the bell and Action required said
+// nothing was owed over a read that failed. They read strictly now: the spine's lag and a table not migrated yet are still no rows;
+// any other failure rejects with our words and its code, and subset=notifications answers an error. The real readers
+// (lib/db/notifications.ts) over a Supabase stub, through api/query.ts's real subset.
 // =============================================================================
 
 const ORG = '11111111-1111-4111-8111-111111111111';

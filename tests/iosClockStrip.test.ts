@@ -94,6 +94,28 @@ describe("the installed iOS app's clock: a dark chrome strip under it for a memb
             }
         };
         walk(built, false);
-        expect(all).toEqual([SELECTOR]);
+        expect(all).toEqual([SELECTOR, FOOT, SHELL_FOOT]);
+    });
+});
+
+// The app's foot: iOS opens the installed app a status bar short and grows it only for a document a full screen tall. Killed by:
+// dropping either condition (a browser tab's 100vh runs under its bars), the light org's exclusion (its app is that much shorter
+// for good, so the page would scroll), dvh in place of vh (what the bug shortens).
+const LIGHT_ORG_OUT = "body:not([data-org-ground='light'])";
+const FOOT = LIGHT_ORG_OUT;
+const SHELL_FOOT = `:root:has(${LIGHT_ORG_OUT} [data-shell-root]), ${LIGHT_ORG_OUT}:has([data-shell-root])`;
+
+describe("the installed iOS app's foot: the document is a full screen tall, so the bottom bar meets the screen's edge", () => {
+    it.each([[FOOT, ['min-height: 100vh']], [SHELL_FOOT, ['height: 100vh', 'overflow: hidden']]])('%s', (selector, wanted) => {
+        const hits = rulesFor(selector);
+        expect(hits).toHaveLength(1);
+        const [{ within, body }] = hits;
+        expect(within.some((w) => /^@media \(display-mode: ?standalone\)$/.test(w)), within.join(' | ')).toBe(true);
+        expect(within.some((w) => /^@supports \(-webkit-touch-callout: ?none\)$/.test(w)), within.join(' | ')).toBe(true);
+        expect(body.split(';').map((d) => d.trim()).filter(Boolean)).toEqual(wanted);
+    });
+
+    it('the member shell is what the rule names', () => {
+        expect(readFileSync(join(ROOT, 'DashboardApp.tsx'), 'utf8')).toMatch(/h-dvh[^"]*" data-shell-root=""/);
     });
 });

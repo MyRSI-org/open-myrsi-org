@@ -37,7 +37,7 @@ export default function InterviewResult(p: InterviewResultProps) {
                 {result.completedAt && <span className="text-[12px] text-mute">{`Held ${shortDate(result.completedAt)}`}</span>}
                 {row && row.mayView && p.sheet && p.loadSheet && (
                     <ActionButton variant="link" size="sm" className="ml-auto max-md:min-h-11" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="case-interview-read-sheet">
-                        {open ? 'Close the sheet' : 'Read the sheet'}
+                        {open ? 'Hide sheet' : 'View sheet'}
                     </ActionButton>
                 )}
             </div>

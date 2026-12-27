@@ -24,39 +24,39 @@ export interface PartRemedy {
 
 export const PART_REMEDIES: Readonly<Record<CapabilityKey, PartRemedy>> = Object.freeze({
     voice: {
-        trouble: "Move tonight's talk to your org's own comms, such as a Discord voice channel, and tell members where to meet.",
-        unchecked: "Check the voice server under Connections › Radio. Until it answers, move talk to your org's own comms.",
-        notSetUp: 'To talk in MyRSI, set up a voice server under Connections › Radio.',
+        trouble: "Use another voice channel, such as Discord, and tell members where.",
+        unchecked: "Check the voice server under Connections › Radio. Use another voice channel until it responds.",
+        notSetUp: 'Set up a voice server under Connections › Radio.',
     },
     presence: {
-        trouble: "Tell members the board's net lists may be wrong for now, and ask who is on a net over voice.",
-        unchecked: "Treat the board's net lists as a guess until we can check again, and ask on voice.",
-        notSetUp: 'The board shows who is on a net once voice is set up under Connections › Radio.',
+        trouble: "Net lists on the board may be wrong. Confirm by voice.",
+        unchecked: "Net lists on the board may be wrong. Confirm by voice.",
+        notSetUp: 'Requires a voice server. Set one up under Connections › Radio.',
     },
     moves: {
-        trouble: 'Ask members to change net themselves, and say on voice where each one should be.',
-        unchecked: 'Ask members to change net themselves until we can check again.',
-        notSetUp: 'Moving people between nets needs voice, set up under Connections › Radio.',
+        trouble: 'Members must change net themselves.',
+        unchecked: 'Members must change net themselves until this is checked again.',
+        notSetUp: 'Requires a voice server. Set one up under Connections › Radio.',
     },
     eam: {
-        trouble: 'Emergency messages still reach anyone with MyRSI open. Put urgent calls out on Discord or voice too, and ask members to keep MyRSI open.',
-        unchecked: 'A send may fail right now. Put urgent calls out on Discord or voice, and try the message again in a few minutes.',
+        trouble: 'Emergency messages only reach members with MyRSI open. Repeat urgent calls on Discord or voice.',
+        unchecked: 'Sending may fail. Use Discord or voice for urgent calls and try again in a few minutes.',
         notSetUp: null,
     },
     rest: {
-        trouble: 'Ask members to hold off saving changes, and to note anything urgent outside MyRSI until saving is back.',
-        unchecked: 'If pages stop loading, the trouble is on our side. Try again in a few minutes.',
+        trouble: 'Saving may fail. Hold off on changes until this is restored.',
+        unchecked: 'If pages stop loading, try again in a few minutes.',
         notSetUp: null,
     },
 });
 
 /** Voice on Star Comms alone: MyRSI doesn't check it. */
-export const STAR_COMMS_REMEDY = "MyRSI doesn't check Star Comms. If it fails, tell members where to meet instead.";
+export const STAR_COMMS_REMEDY = "Not monitored by MyRSI.";
 
 /** Lines the org itself can put right, each with its fix. */
 export const LINE_REMEDIES: Readonly<Partial<Record<CapabilityLineKind, string>>> = Object.freeze({
-    eam_discord_gone: 'Choose a new emergency channel under Connections › Discord.',
-    eam_discord_no_bot: 'To post emergency messages to Discord too, turn the bot on under Connections › Discord.',
+    eam_discord_gone: 'Pick a new emergency channel under Connections › Discord.',
+    eam_discord_no_bot: 'Turn the bot on under Connections › Discord to post emergency messages there.',
 });
 
 const hasNotice = (row: CapabilityRow): boolean => row.lines.some((l) => l.kind === 'notice');

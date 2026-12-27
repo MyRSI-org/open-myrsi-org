@@ -101,13 +101,13 @@ export default function OnboardingPage({ load, now, refreshSignal = 0, onFacts }
     };
 
     if (pages.status === 'error' && rows.length === 0) return <ReadFailed what="onboarding" onRetry={pages.retry} />;
-    if (pages.status === 'loading' && rows.length === 0) return <SkeletonRows rows={3} bar="h-16 rounded-xl" label="Reading onboarding" delay={SKELETON_DELAY_MS} className="py-8" />;
+    if (pages.status === 'loading' && rows.length === 0) return <SkeletonRows rows={3} bar="h-16 rounded-xl" label="Loading onboarding" delay={SKELETON_DELAY_MS} className="py-8" />;
 
     return (
         <section className="flex flex-col gap-3 min-w-0" data-testid="onboarding-page" aria-labelledby="onboarding-head">
             <h2 id="onboarding-head" ref={headRef} tabIndex={-1} className="sr-only">Onboarding</h2>
             {rows.length === 0 && pages.page === 1 && (
-                <p className="py-8 text-[13px] text-mute" data-testid="onboarding-empty">Nobody is in onboarding.</p>
+                <p className="py-8 text-[13px] text-mute" data-testid="onboarding-empty">No members in onboarding</p>
             )}
             {focal && (
                 <FocalCard
@@ -115,14 +115,14 @@ export default function OnboardingPage({ load, now, refreshSignal = 0, onFacts }
                     now={now}
                     checklist={checklist}
                     sponsorName={nameOf(focal.sponsorUserId)}
-                    memberName={nameOf(focal.userId) ?? 'This member'}
+                    memberName={nameOf(focal.userId) ?? 'Member'}
                     mayAct={mayAct(focal)}
                     mayTick={focal.userId !== selfId && (manager || (selfId !== null && focal.sponsorUserId === selfId))}
                     selfIsSponsor={selfId !== null && focal.sponsorUserId === selfId && focal.userId !== selfId}
                     onReload={refresh}
                     busy={busy}
                     prefs={fmt.prefs}
-                    onTick={(item, ticked) => { void act(`tick:${item}`, 'hr:tick_checklist', { trackId: focal.id, itemId: item, ticked }, ticked ? 'Ticked.' : 'Unticked.', 'That item was not changed. Try again.'); }}
+                    onTick={(item, ticked) => { void act(`tick:${item}`, 'hr:tick_checklist', { trackId: focal.id, itemId: item, ticked }, ticked ? 'Ticked.' : 'Unticked.', 'Item not changed. Try again.'); }}
                     onVerdict={(v) => setVerdict({ track: focal, verdict: v })}
                     onSponsor={() => setSponsoring(focal)}
                 />
@@ -162,7 +162,7 @@ export default function OnboardingPage({ load, now, refreshSignal = 0, onFacts }
                                     size="sm"
                                     className="max-md:min-h-11"
                                     loading={busy === `start:${t.id}`}
-                                    onClick={() => { void act(`start:${t.id}`, 'hr:start_onboarding', { trackId: t.id }, 'Onboarding started.', 'Onboarding was not started. Try again.'); }}
+                                    onClick={() => { void act(`start:${t.id}`, 'hr:start_onboarding', { trackId: t.id }, 'Onboarding started.', 'Onboarding not started. Try again.'); }}
                                 >
                                     Start onboarding
                                 </ActionButton>
@@ -171,7 +171,7 @@ export default function OnboardingPage({ load, now, refreshSignal = 0, onFacts }
                     ))}
                 </div>
             )}
-            {pages.status === 'error' && rows.length > 0 && <ReadFailed what="the next page" onRetry={pages.retry} />}
+            {pages.status === 'error' && rows.length > 0 && <ReadFailed what="next page" onRetry={pages.retry} />}
             {(pages.hasOlder || pages.page > 1) && (
                 <Pager
                     page={pages.page}
@@ -198,7 +198,7 @@ export default function OnboardingPage({ load, now, refreshSignal = 0, onFacts }
                         setVerdict(null);
                         const said = r.verdict === 'confirm' ? 'Confirmed as a full member.'
                             : r.verdict === 'extend' ? 'Probation extended.'
-                                : r.departure === 'owed' ? 'Verdict recorded. Their departure is owed to someone who may record it.' : 'They have left the org. Their record stays.';
+                                : r.departure === 'owed' ? 'Verdict recorded. The departure still has to be recorded by someone with permission.' : 'Left the org. Record kept.';
                         addToast(said, null, '', { variant: 'success' });
                         refresh();
                     }}
@@ -262,9 +262,9 @@ function FocalCard({ track, now, checklist, sponsorName, memberName, mayAct, may
             </header>
             <div className="grid gap-4 border-t border-line-2 px-4 py-4 md:px-5 md:grid-cols-2">
                 <div className="min-w-0">
-                    <MonoLabel as="h4" size="xs" tone="dim" className="mb-2">{checklist.length > 0 ? `Checklist, set by the org · ${done} of ${checklist.length}` : 'Checklist, set by the org'}</MonoLabel>
+                    <MonoLabel as="h4" size="xs" tone="dim" className="mb-2">{checklist.length > 0 ? `Checklist · ${done} of ${checklist.length}` : 'Checklist'}</MonoLabel>
                     {checklist.length === 0 ? (
-                        <p className="text-[12.5px] text-mute">The org has no checklist.</p>
+                        <p className="text-[12.5px] text-mute">No checklist</p>
                     ) : (
                         <OnboardingChecklist
                             items={checklist}
@@ -280,7 +280,7 @@ function FocalCard({ track, now, checklist, sponsorName, memberName, mayAct, may
                     {track.sponsorUserId !== null ? (
                         <SignedLine variant="framed" verb="Sponsored by" name={sponsorName ?? 'a member'} />
                     ) : (
-                        <p className="text-[13px] text-risk" data-testid="onboarding-no-sponsor">No sponsor assigned.</p>
+                        <p className="text-[13px] text-risk" data-testid="onboarding-no-sponsor">No sponsor assigned</p>
                     )}
                     {mayAct && (
                         <ActionButton variant={track.sponsorUserId === null ? 'danger' : 'ghost'} size="sm" className="self-start max-md:min-h-11" onClick={onSponsor}>
@@ -300,7 +300,7 @@ function FocalCard({ track, now, checklist, sponsorName, memberName, mayAct, may
                     <ActionButton variant="ok" size="sm" className="max-md:min-h-11" onClick={() => onVerdict('confirm')}>{VERDICT_WORDS.confirm.label}</ActionButton>
                     {extendOffered(track) && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => onVerdict('extend')}>{VERDICT_WORDS.extend.label}</ActionButton>}
                     <ActionButton variant="danger" size="sm" className="max-md:min-h-11" onClick={() => onVerdict('part_ways')}>{VERDICT_WORDS.part_ways.label}</ActionButton>
-                    <span className="basis-full md:basis-auto md:ml-auto text-[12px] text-faint">{`Each verdict takes a reason. ${memberName} and their sponsor are told.`}</span>
+                    <span className="basis-full md:basis-auto md:ml-auto text-[12px] text-faint">{`Needs a reason. ${memberName} and their sponsor are notified.`}</span>
                 </footer>
             )}
         </article>
@@ -311,7 +311,7 @@ function FocalCard({ track, now, checklist, sponsorName, memberName, mayAct, may
 function ActsReadBack({ userId }: { userId: number }) {
     const { status, record } = usePersonnelRecord(userId);
     if (status === 'loading') return <div aria-hidden="true" className="h-8 w-64 max-w-full rounded-md bg-well animate-pulse" />;
-    if (!record) return <p className="text-[12px] text-mute" data-testid="onboarding-acts-failed">Couldn&apos;t read what they have done.</p>;
+    if (!record) return <p className="text-[12px] text-mute" data-testid="onboarding-acts-failed">Couldn&apos;t load activity</p>;
     const ops = record.counts.operations;
     const figures: { key: string; value: number | null; label: string }[] = [
         ...(ops ? [{ key: 'ops', value: ops.state === 'ok' ? ops.data : null, label: 'Ops flown' }] : []),
@@ -324,7 +324,7 @@ function ActsReadBack({ userId }: { userId: number }) {
             {figures.map((f) => (
                 <div key={f.key} className="flex flex-col-reverse gap-0.5">
                     <dt className="font-mono text-[9.5px] tracking-[0.14em] uppercase text-faint">{f.label}</dt>
-                    <dd className="text-[15px] font-semibold text-ink tabular-nums">{f.value === null ? 'Not read' : f.value.toLocaleString('en-GB')}</dd>
+                    <dd className="text-[15px] font-semibold text-ink tabular-nums">{f.value === null ? 'Not loaded' : f.value.toLocaleString('en-GB')}</dd>
                 </div>
             ))}
         </dl>

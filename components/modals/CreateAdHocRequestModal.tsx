@@ -53,7 +53,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
 
     const handleSubmit = useCallback(async () => {
         if (rsiHandle.includes(',') || rsiHandle.trim().split(/\s+/).length > 1) {
-            setHandleError('One handle only. Add the others under Additional party members.');
+            setHandleError('One handle only. Add others as party members.');
             return;
         }
 
@@ -83,7 +83,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
 
             } catch (err) {
                 console.error("Failed to create ad-hoc request:", err);
-                setRefusal(refusalWords(err, 'Could not log the request. Try again.'));
+                setRefusal(refusalWords(err, 'Request not logged. Try again.'));
             } finally {
                 setIsLoading(false);
             }
@@ -102,7 +102,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
             confirmDiscard={confirmDiscard}
             refusal={refusal}
             eyebrow="Manual entry"
-            title="Log an ad hoc request"
+            title="Log ad-hoc request"
             onSubmit={() => { void handleSubmit(); }}
             footer={(
                 <>
@@ -113,7 +113,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
         >
             <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <Field label="Primary client handle" hint="One handle only." error={handleError ?? undefined} required>
+                    <Field label="Client handle" error={handleError ?? undefined} required>
                         <TextInput
                             type="text"
                             value={rsiHandle}
@@ -153,7 +153,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
 
                 {/* Party members */}
                 <section className="flex flex-col gap-3 rounded-lg border border-line bg-well/40 p-4" aria-labelledby="adhoc-party">
-                    <h3 id="adhoc-party" className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">Additional party members</h3>
+                    <h3 id="adhoc-party" className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">Party members</h3>
                     <div className="flex gap-2">
                         <TextInput
                             type="text"
@@ -182,7 +182,7 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
                                 </button>
                             </li>
                         ))}
-                        {partyHandles.length === 0 && <li className="text-[12px] text-mute">No additional members added.</li>}
+                        {partyHandles.length === 0 && <li className="text-[12px] text-mute">None added</li>}
                     </ul>
 
                     <TextInput
@@ -190,8 +190,8 @@ const CreateAdHocRequestModal: React.FC<CreateAdHocRequestModalProps> = ({ isOpe
                         value={partyInfo}
                         maxLength={REQUEST_PARTY_INFO_MAX}
                         onChange={(e) => setPartyInfo(e.target.value)}
-                        placeholder="Party status or context (e.g. all injured)"
-                        aria-label="Party status or context"
+                        placeholder="e.g. all injured, 1 ship"
+                        aria-label="Party status"
                         autoComplete="off"
                         disabled={isLoading}
                     />

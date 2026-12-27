@@ -13,9 +13,9 @@ const ITEM_MAX = 160;
 const NOTES_MAX = 2000;
 const checkItem: TextCheck = (t) => ({
     value: t.trim(),
-    problem: !t.trim() ? 'Name the item.' : t.trim().length > ITEM_MAX ? `Keep it to ${ITEM_MAX} characters.` : null,
+    problem: !t.trim() ? 'Enter a name.' : t.trim().length > ITEM_MAX ? `${ITEM_MAX} characters max.` : null,
 });
-const checkNotes: TextCheck = (t) => ({ value: t.trim(), problem: t.trim().length > NOTES_MAX ? `Keep it to ${NOTES_MAX.toLocaleString('en-GB')} characters.` : null });
+const checkNotes: TextCheck = (t) => ({ value: t.trim(), problem: t.trim().length > NOTES_MAX ? `${NOTES_MAX.toLocaleString('en-GB')} characters max.` : null });
 
 /**
  * A blueprint edited in its opened row (its owner, or blueprint:manage), never a dialog with Save. The item and the notes
@@ -50,8 +50,8 @@ export default function BlueprintEditor({ blueprint: bp, onChanged, onClose }: {
             {(linked || catalogue) && (
                 <div className="-mt-1 flex flex-wrap items-center gap-2">
                     {linked
-                        ? <ActionButton variant="link" size="sm" onClick={() => { setFinding(false); link.commit(null); }}>Unlink from the catalogue</ActionButton>
-                        : <ActionButton variant="link" size="sm" aria-expanded={finding} onClick={() => setFinding((f) => !f)}>Link to the catalogue</ActionButton>}
+                        ? <ActionButton variant="link" size="sm" onClick={() => { setFinding(false); link.commit(null); }}>Unlink from catalogue</ActionButton>
+                        : <ActionButton variant="link" size="sm" aria-expanded={finding} onClick={() => setFinding((f) => !f)}>Link to catalogue</ActionButton>}
                     <SaveLine state={link.state} onRetry={link.retry} />
                 </div>
             )}

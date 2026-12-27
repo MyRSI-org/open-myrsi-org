@@ -22,12 +22,12 @@ export default function MeLearning() {
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" href={academyPageLink('learning')}
                     icon={<i className="fa-solid fa-graduation-cap" aria-hidden="true" />}
                     onClick={placeClick(() => openAcademy('learning'))} data-testid="me-learning-open">
-                    Open Learning
+                    View Learning
                 </ActionButton>
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" href={academyPageLink('catalogue')}
                     icon={<i className="fa-solid fa-book-open-reader" aria-hidden="true" />}
                     onClick={placeClick(() => openAcademy('catalogue'))} data-testid="me-learning-catalogue">
-                    Browse the catalogue
+                    Browse catalogue
                 </ActionButton>
             </div>
             <TrainingRecordOf memberId={currentUser.id} own />

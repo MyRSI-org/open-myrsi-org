@@ -6,10 +6,10 @@ import { render, cleanup, act, fireEvent, screen } from '@testing-library/react'
 
 // =============================================================================
 // People Ops' first load carries neither the case file, nor Manage › People, nor My unit: each is code of its own
-// (lib/preloadable.tsx). Each starts when it is about to be opened, never before: a row that opens a case (the pointer resting
-// on, a focus in or a press on the bodies of Needs you, Casework and Recruitment's board), the Manage section's tab, the My unit
-// tab; and a boot straight onto a case address starts the case file as People Ops' own code lands. Only code moves: nothing is
-// read for it. Each mocked module below counts when its code is asked for.
+// (lib/preloadable.tsx). Each starts when it is about to be opened, never before: a row that opens a case (the pointer resting on, a
+// focus in or a press on the bodies of Action required, Casework and Recruitment's board), the Manage section's tab, the My unit tab;
+// and a boot straight onto a case address starts the case file as People Ops' own code lands. Only code moves: nothing is read for it.
+// Each mocked module below counts when its code is asked for.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -104,7 +104,7 @@ describe('People Ops loads without the three parts', () => {
     });
 
 
-    it('Needs you drawn: none of the three is asked for', async () => {
+    it('Action required drawn: none of the three is asked for', async () => {
         const PeopleOpsView = await loadView();
         render(<PeopleOpsView />);
         await flush();

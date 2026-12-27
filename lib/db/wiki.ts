@@ -512,7 +512,7 @@ export async function readWikiExportPages(organizationId: string, viewer: WikiVi
     if (!organizationId) throw new Error('readWikiExportPages: organizationId is required');
     const cols = 'id, parent_page_id, title, slug, content, classification_level, sort_order, template, wiki_page_limiting_markers(marker:security_limiting_markers(id, name, code))';
     const { rows, cut } = await readGatedPages<WikiExportRow>(organizationId, viewer, cols, WIKI_TREE_MAX, 'the pages to export');
-    if (cut) throw new Error(`This wiki has more than ${WIKI_TREE_MAX} pages, more than one export holds. Nothing was exported.`);
+    if (cut) throw new Error(`This wiki has more than ${WIKI_TREE_MAX} pages, the export maximum. Nothing was exported.`);
     type ExportMarker = { id: number; name: string; code: string | null };
     const markersOf = (r: WikiExportRow) => (r.wiki_page_limiting_markers || []).map((m) => m?.marker).filter((m): m is ExportMarker => !!m && typeof m.id === 'number');
     const readable = tripwire(organizationId, rows.map((r) => ({
@@ -557,8 +557,8 @@ export async function readWikiExportPages(organizationId: string, viewer: WikiVi
 export { WIKI_WRITE_GONE_WORDS };
 /** The server refuses to delete a page with pages under it (no count: a child may be unreadable). */
 export { WIKI_DELETE_HAS_CHILDREN_WORDS };
-export const WIKI_TOO_LONG_WORDS = 'This page is too long to save: a page holds at most 100,000 characters.';
-export const WIKI_NOT_HELD_CAVEAT_WORDS = 'You can only mark a page with caveats you hold.';
+export const WIKI_TOO_LONG_WORDS = 'This page is too long. The maximum is 100,000 characters.';
+export const WIKI_NOT_HELD_CAVEAT_WORDS = 'You can only add caveats you hold.';
 /** An import that would put a page under itself (directly or through others) is refused before any write. */
 export const WIKI_IMPORT_LOOP_WORDS = 'This file would put a page under itself. Nothing was imported.';
 /** The most pages one import takes: what one export holds (WIKI_TREE_MAX), so an exporter's own file always imports. */
@@ -568,8 +568,8 @@ export const WIKI_IMPORT_TOO_MANY_WORDS = `A wiki file holds at most ${WIKI_IMPO
  * Skip and overwrite match a bundle page to a page here by its slug, so a slug naming two pages matches neither: two in the
  * file, or two of the pages the importer may read (both readable: no oracle). "Add as new" matches nothing.
  */
-export const WIKI_IMPORT_SLUG_TWICE_WORDS = 'Two pages in this file share a slug, so they cannot be matched to pages here. Import them as new pages instead. Nothing was imported.';
-export const WIKI_IMPORT_SLUG_SHARED_WORDS = 'Two pages you can read share a slug this file names, so it cannot be matched to one of them. Import it as new pages instead. Nothing was imported.';
+export const WIKI_IMPORT_SLUG_TWICE_WORDS = 'Two pages in this file share an address. Import them as new pages instead. Nothing was imported.';
+export const WIKI_IMPORT_SLUG_SHARED_WORDS = 'Two existing pages share an address used in this file. Import as new pages instead. Nothing was imported.';
 
 /** A save that landed. */
 export interface WikiPageWritten { id: string; updatedAt: string }
@@ -613,11 +613,11 @@ async function assertWriterParent(raw: unknown, organizationId: string, viewer: 
 }
 
 /** A page moved under a page beneath it would leave both on a ring, under no top-level page, out of every tree. */
-export const WIKI_MOVE_UNDER_ITSELF_WORDS = 'A page cannot be moved under one of the pages beneath it.';
+export const WIKI_MOVE_UNDER_ITSELF_WORDS = "A page can't be moved into its own subpages.";
 /** A parent listed apart for the writer (a page above it they may not read): refused whatever lies above, never placing it. */
-export const WIKI_MOVE_UNDER_ELSEWHERE_WORDS = 'A page cannot be moved under a page shown in Elsewhere in the wiki.';
+export const WIKI_MOVE_UNDER_ELSEWHERE_WORDS = "A page can't be moved under a page in Other pages.";
 /** A parent whose chain climbs past WIKI_DEPTH_MAX readable pages with no ring found: refused (fails closed), in its own words. */
-export const WIKI_MOVE_TOO_DEEP_WORDS = 'That page sits too deep in the wiki to check the move, so the page stayed where it was.';
+export const WIKI_MOVE_TOO_DEEP_WORDS = 'That page has too many levels above it. Nothing was moved.';
 const WIKI_DEPTH_MAX = 64;
 
 /**
@@ -640,12 +640,12 @@ async function moveRefusal(organizationId: string, viewer: WikiViewerCtx | null 
 }
 
 /** An update that names no version it started from, and is not an Overwrite anyway, is refused (nothing saves blind). */
-export const WIKI_SAVE_STAMP_WORDS = 'This save did not say which version of the page it started from, so it was not written. Open the page again and save.';
-export const WIKI_TEMPLATE_WORDS = 'That is not one of the page templates.';
-export const WIKI_COVER_WORDS = 'Use a cover image address starting https://, or upload one.';
-export const WIKI_FACTS_WORDS = `A page holds at most ${WIKI_FACTS_MAX} facts, each a label and a value.`;
-export const WIKI_DOCTRINE_STATUS_WORDS = 'A doctrine status is current, superseded or draft.';
-export const WIKI_READING_MINUTES_WORDS = `Reading time is a whole number of minutes from ${WIKI_READING_MINUTES_MIN} to ${WIKI_READING_MINUTES_MAX}.`;
+export const WIKI_SAVE_STAMP_WORDS = 'Not saved. Reopen the page and try again.';
+export const WIKI_TEMPLATE_WORDS = 'Select a page template.';
+export const WIKI_COVER_WORDS = 'Enter a cover image address starting https://, or upload one.';
+export const WIKI_FACTS_WORDS = `A page can have ${WIKI_FACTS_MAX} facts at most, each with a label and a value.`;
+export const WIKI_DOCTRINE_STATUS_WORDS = 'Select a status: current, superseded or draft.';
+export const WIKI_READING_MINUTES_WORDS = `Enter a reading time in whole minutes from ${WIKI_READING_MINUTES_MIN} to ${WIKI_READING_MINUTES_MAX}.`;
 /** A fact's label and value, in characters (the infobox's two columns). */
 export const WIKI_FACT_LABEL_MAX = 60;
 export const WIKI_FACT_VALUE_MAX = 200;
@@ -769,7 +769,7 @@ async function writePage(organizationId: string, pageId: string | null, args: Re
     if (error) {
         const message = String((error as { message?: unknown }).message ?? '');
         if (message === 'NOT_CLEARED') throw gone(organizationId, pageId, true);
-        if (message === 'NOT_IN_ORG') throw new SecurityDenial('Something this page names does not belong to this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, pageId } });
+        if (message === 'NOT_IN_ORG') throw new SecurityDenial('A record on this page does not belong to this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, pageId } });
         handleSupabaseError({ error, message: 'Failed to save the wiki page' });
     }
     const a = (data ?? {}) as Record<string, unknown>;
@@ -940,7 +940,7 @@ export async function updateWikiPage(rawId: string, payload: WikiPagePayload, us
         if (!keepHidden) {
             const parent = await assertWriterParent(asked, organizationId, viewer, id);
             if (parent !== oldParent) {
-                if (row.menu_structure_locked) throw new Error('This page\'s menu position is locked. Unlock it from page settings before changing its parent.');
+                if (row.menu_structure_locked) throw new Error('This page\'s position is locked. Unlock it in Page settings first.');
                 const refused = parent !== null ? await moveRefusal(organizationId, viewer, parent, id) : null;
                 if (refused) throw new Error(refused);
                 fields.parent_page_id = parent;
@@ -1003,11 +1003,11 @@ export async function deleteWikiPage(rawId: string, organizationId: string, view
 }
 
 /** A reorder names pages under one parent (as the writer is shown it). */
-export const WIKI_REORDER_ONE_PARENT_WORDS = 'Reorder the pages under one parent at a time.';
+export const WIKI_REORDER_ONE_PARENT_WORDS = 'Pages can only be reordered under one parent at a time.';
 /** A page listed apart (a withheld ancestor) is in title order: no reorder places it. */
-export const WIKI_REORDER_ELSEWHERE_WORDS = 'Pages under Elsewhere in the wiki are listed by title, so they cannot be reordered.';
+export const WIKI_REORDER_ELSEWHERE_WORDS = "Pages in Other pages can't be reordered.";
 /** A reorder rewrites every page shown under the parent, so one with more than MAX_REORDER is refused (whatever is hidden). */
-export const WIKI_REORDER_TOO_MANY_WORDS = `Pages can be reordered under a parent that holds at most ${MAX_REORDER} pages. This one holds more.`;
+export const WIKI_REORDER_TOO_MANY_WORDS = `Parents with more than ${MAX_REORDER} pages can't be reordered.`;
 
 /**
  * wiki:reorder_pages. Each pair is a page and the PLACE the writer asks for it among the siblings they are shown (0, 1, 2 …),
@@ -1152,11 +1152,11 @@ async function loadReadableWikiSlugs(organizationId: string, importer: WikiViewe
         read = await readGatedPages<{ id: string; slug: string }>(organizationId, importer, 'id, slug', WIKI_IMPORT_SLUG_MAP_MAX, 'the existing pages');
     } catch (err) {
         log.error('wiki import: failed to read the existing slug map', { organizationId, err });
-        throw new Error('Wiki import aborted: the existing page list could not be read, so update-vs-create cannot be decided safely. Nothing was changed. Please retry.', { cause: err });
+        throw new Error("Couldn't load the existing pages. Nothing was imported. Try again.", { cause: err });
     }
     if (read.cut) {
         log.error('wiki import: existing-page count exceeded the slug-map ceiling', { organizationId, ceiling: WIKI_IMPORT_SLUG_MAP_MAX });
-        throw new Error(`Wiki import aborted: this organization has more than ${WIKI_IMPORT_SLUG_MAP_MAX} wiki pages, which is more than the importer can reconcile in one pass. Nothing was changed.`);
+        throw new Error(`This wiki has more than ${WIKI_IMPORT_SLUG_MAP_MAX} pages, the import maximum. Nothing was imported.`);
     }
     return read.rows;
 }
@@ -1408,7 +1408,7 @@ export async function importWikiPages(
         for (const r of rowsOf<StoredRow>(await q, 'the pages to overwrite')) storedRows.set(r.id, r);
     }
     if (updateIds.some((id) => !storedRows.has(id))) {
-        throw new Error('Wiki import aborted: a page changed while the import was being prepared. Nothing was changed. Please retry.');
+        throw new Error('A page changed during the import. Nothing was imported. Try again.');
     }
     const levelOf = (page: WikiExportPage) => Math.max(0, Math.floor(Number(page.classificationLevel) || 0));
     // Every page the import writes takes the save path's words (wiki_write_page: its sections, excerpt, word count and link

@@ -5,7 +5,7 @@
  * code, Council (elected) from Republic, Council (appointed) from Corporate board, Two-chamber from Westminster,
  * Meritocratic from Technocracy, Constitutional from Monarchy; Direct democracy is new (no legislature: motions are open
  * to every member). The Military junta left the list (Custom still builds one); an existing government keeps its type and
- * its label (GOVERNMENT_TYPE_LABELS keeps every v15 word).
+ * its label (GOVERNMENT_TYPE_LABELS keeps every v15 type).
  *
  * An office here names NO permission: an office grants nothing until an owner attaches powers. The seat flags ARE the
  * authority (lib/db/government/seatAuthority.ts), so each template gives its head of the executive the power to issue
@@ -219,7 +219,7 @@ export const GOVERNMENT_TEMPLATES: readonly GovernmentTemplate[] = Object.freeze
     {
         id: 'custom',
         label: 'Custom',
-        decides: 'Start with nothing and build the branches and offices yourself.',
+        decides: 'No branches or offices.',
         icon: 'fa-solid fa-puzzle-piece',
         name: 'Government',
         description: '',
@@ -236,7 +236,7 @@ export function governmentTemplateOf(id: unknown): GovernmentTemplate | null {
 }
 
 /**
- * The government's type in words: every v15 word kept (an existing government keeps its type and its label) and the
+ * The government's type in words: every v15 type kept (an existing government keeps its type) and the
  * founding list's. An unknown type reads as itself.
  */
 export const GOVERNMENT_TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -254,11 +254,31 @@ export const GOVERNMENT_TYPE_LABELS: Readonly<Record<string, string>> = Object.f
     direct_democracy: 'Direct democracy',
     meritocratic: 'Meritocratic',
     constitutional: 'Constitutional',
-    custom: 'Custom Government',
+    custom: 'Custom',
 });
 
 export const governmentTypeLabel = (type: string): string =>
     Object.prototype.hasOwnProperty.call(GOVERNMENT_TYPE_LABELS, type) ? GOVERNMENT_TYPE_LABELS[type] : type;
+
+/**
+ * What v15's setup wizard wrote for an org that never named its government: the name "Government" and this description,
+ * beside the type `custom`. The rows keep them (nothing stored is changed), but each only repeats the page's own title,
+ * so `shownGovernment` leaves them out. An org's own words always show, and Setup edits the real stored values.
+ */
+const V15_DEFAULT_NAME = 'Government';
+const V15_DEFAULT_DESCRIPTION = 'Custom government structure';
+
+const ownWords = (value: string | null | undefined, stockWords: string): string | null => {
+    const words = value?.trim() ?? '';
+    return words === '' || words.toLowerCase() === stockWords.toLowerCase() ? null : words;
+};
+
+/** The government's name, type and description where they are READ: each null when it says nothing the title does not. */
+export const shownGovernment = (g: { name?: string | null; type?: string | null; description?: string | null } | null | undefined): { name: string | null; type: string | null; description: string | null } => ({
+    name: ownWords(g?.name, V15_DEFAULT_NAME),
+    type: g?.type && g.type !== 'custom' ? governmentTypeLabel(g.type) : null,
+    description: ownWords(g?.description, V15_DEFAULT_DESCRIPTION),
+});
 
 // ── The plan `gov_restructure` takes ───────────────────────────
 

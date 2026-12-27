@@ -10,7 +10,7 @@ import StaffNoteText from './StaffNoteText';
  */
 
 // A microlabel (uppercased by MonoLabel), so no full stop.
-export const PERSONNEL_NOTES_AUDIENCE = 'You and staff';
+export const PERSONNEL_NOTES_AUDIENCE = 'Visible to you and staff';
 
 export default function PersonnelNotesSection({ notes, links, linksUnavailable = false }: {
     notes: string;

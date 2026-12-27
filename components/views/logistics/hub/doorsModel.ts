@@ -21,7 +21,7 @@ import { onBench } from '../../blueprints/blueprintsModel';
 export interface DoorTo {
     view: string;
     band?: string;
-    /** Where it goes, as a screen reader hears it after the figure ("See the overdue kit"). */
+    /** Where it goes, as a screen reader hears it after the figure ("View overdue kit"). */
     words: string;
 }
 
@@ -30,7 +30,7 @@ export interface DoorLine {
     lead?: string;
     tone?: 'risk' | 'warn' | 'ok' | 'ink';
     text: string;
-    /** A way to the thing the line is about ("Open your record"), drawn after the words. */
+    /** A way to the thing the line is about ("View Q-Record"), drawn after the words. */
     link?: { label: string; view: string };
 }
 
@@ -48,11 +48,6 @@ export interface DoorSpec {
     store: LogisticsStore;
     version: DoorVersion;
     name: string;
-    /**
-     * A member's verb in a sentence, said after the store's purpose (the section's own, lib/moduleNav.ts LOGISTICS_NAV,
-     * one per store): "Ask, and a quartermaster signs it out." Null when the door has no verb.
-     */
-    verb: string | null;
     figures: DoorFigure[];
     loading: boolean;
     lines: DoorLine[];
@@ -105,29 +100,29 @@ export function qmOrgDoor(r: {
     const queued = figure(r.queue, (d) => kitWaiting(d, r.figures));
     const figures: DoorFigure[] = [
         ...(r.figures ? [
-            tally('shelf', 'On the shelf', shelf),
-            tally('out', 'Signed out', out, { to: { view: REQUESTS, band: 'onissue', words: 'See what is signed out' } }),
+            tally('shelf', 'In stock', shelf),
+            tally('out', 'On issue', out, { to: { view: REQUESTS, band: 'onissue', words: 'View kit on issue' } }),
         ] : []),
-        tally('overdue', 'Overdue', overdue, { tone: (overdue ?? 0) > 0 ? 'risk' : 'ink', to: { view: REQUESTS, band: 'chasing', words: 'See the overdue kit' } }),
+        tally('overdue', 'Overdue', overdue, { tone: (overdue ?? 0) > 0 ? 'risk' : 'ink', to: { view: REQUESTS, band: 'chasing', words: 'View overdue kit' } }),
     ];
     const lines: DoorLine[] = [];
     if (r.queue.status === 'ok') {
         const n = kitWaiting(r.queue.data, r.figures);
         const meta = kitQueueMeta(r.queue.data.rows.map((x) => x.issuance), r.now);
         lines.push(n > 0
-            ? { lead: `${grouped(n)} kit ${plural(n, 'request', 'requests')}`, tone: 'warn', text: ` ${plural(n, 'waits', 'wait')} on you.${meta ? ` ${meta}.` : ''}` }
-            : { text: 'No kit requests waiting.' });
-    } else if (r.queue.status === 'unavailable') lines.push({ text: "Couldn't read the kit requests." });
+            ? { lead: `${grouped(n)} kit ${plural(n, 'request', 'requests')}`, tone: 'warn', text: ` pending.${meta ? ` ${meta}.` : ''}` }
+            : { text: 'No pending requests' });
+    } else if (r.queue.status === 'unavailable') lines.push({ text: "Couldn't load kit requests" });
     if (r.overdue.status === 'ok') {
         // The overdue read stops at its cap (lib/db/quartermaster.ts QM_OVERDUE_CAP): past it the unchased count is a floor.
         const cut = r.overdue.data.rows.length < r.overdue.data.total;
         const o = unchasedMeta(r.overdue.data.rows, r.now);
-        if (o.count > 0) lines.push({ lead: `${grouped(o.count)}${cut ? '+' : ''} overdue, not chased`, tone: 'risk', text: o.meta ? `. ${o.meta}.` : '.' });
-    } else if (r.overdue.status === 'unavailable') lines.push({ text: "Couldn't read the overdue kit." });
+        if (o.count > 0) lines.push({ lead: `${grouped(o.count)}${cut ? '+' : ''} overdue, no reminder sent`, tone: 'risk', text: o.meta ? `. ${o.meta}.` : '.' });
+    } else if (r.overdue.status === 'unavailable') lines.push({ text: "Couldn't load overdue kit" });
     return {
-        store: 'quartermaster', version: 'org', name: NAME.quartermaster, verb: null,
+        store: 'quartermaster', version: 'org', name: NAME.quartermaster,
         figures, loading: isLoading(r.figures ? shelf : 0, r.figures ? out : 0, overdue, queued), lines,
-        act: { kind: 'view', view: 'quartermaster-requests', label: 'Work requests', count: queued ?? null },
+        act: { kind: 'view', view: 'quartermaster-requests', label: 'View requests', count: queued ?? null },
     };
 }
 
@@ -137,7 +132,7 @@ const overdueNow = (i: QmIssuance, now: number): boolean => {
     return !Number.isNaN(due) && due < now;
 };
 
-/** A member's door: what is with them, overdue, asked for; their verb is Ask for kit. */
+/** A member's door: what is with them, overdue, asked for; their verb is Request kit. */
 export function qmMemberDoor(r: { mine: ReadState<QmMine>; canAsk: boolean; now: number }): DoorSpec {
     // The record's counts and the issuances are two parts of one read: each says Unavailable on its own.
     const reading = r.mine.status === 'loading';
@@ -151,29 +146,29 @@ export function qmMemberDoor(r: { mine: ReadState<QmMine>; canAsk: boolean; now:
     const lines: DoorLine[] = [];
     const late = (issued ?? []).filter((x) => x.status === 'active' && overdueNow(x, r.now))
         .sort((a, b) => Date.parse(a.dueBackAt ?? '') - Date.parse(b.dueBackAt ?? ''));
-    const toRecord = { label: 'Open your record', view: RECORD };
-    if (r.mine.status === 'unavailable') lines.push({ text: "Couldn't read your kit." });
+    const toRecord = { label: 'View Q-Record', view: RECORD };
+    if (r.mine.status === 'unavailable') lines.push({ text: "Couldn't load your kit" });
     else if (late.length > 0) {
         const days = daysSince(late[0].dueBackAt, r.now);
-        lines.push({ lead: issuanceItem(late[0]), tone: 'risk', text: `${days && days > 0 ? ` is ${dayWords(days)} over` : ' is overdue'}. Hand it to a quartermaster.`, link: toRecord });
+        lines.push({ lead: issuanceItem(late[0]), tone: 'risk', text: `${days && days > 0 ? ` is ${dayWords(days)} over` : ' is overdue'}. Return it to a quartermaster.`, link: toRecord });
         if (late.length > 1) lines.push({ text: `${grouped(late.length - 1)} more overdue.` });
     } else if (r.mine.status === 'ok' && issued === null) {
         // The issuances could not be read: the record's counts still say what is overdue, never "nothing waiting".
-        if (overdue != null && overdue > 0) lines.push({ lead: `${grouped(overdue)} overdue`, tone: 'risk', text: '. Hand it to a quartermaster.', link: toRecord });
-        else lines.push({ text: "Couldn't read your kit." });
-    } else if (waiting != null && waiting > 0) lines.push({ lead: `${grouped(waiting)} ${plural(waiting, 'ask', 'asks')}`, text: ' with a quartermaster.' });
-    else if (r.mine.status === 'ok') lines.push({ text: 'Nothing waiting on you.' });
+        if (overdue != null && overdue > 0) lines.push({ lead: `${grouped(overdue)} overdue`, tone: 'risk', text: '. Return it to a quartermaster.', link: toRecord });
+        else lines.push({ text: "Couldn't load your kit" });
+    } else if (waiting != null && waiting > 0) lines.push({ lead: `${grouped(waiting)} ${plural(waiting, 'request', 'requests')}`, text: ' pending.' });
+    else if (r.mine.status === 'ok') lines.push({ text: 'No open requests' });
     const record = (words: string): Partial<DoorFigure> => ({ to: { view: RECORD, words } });
     return {
         store: 'quartermaster', version: 'member', name: NAME.quartermaster,
-        verb: r.canAsk ? 'Ask, and a quartermaster signs it out.' : null,
+       
         figures: [
-            tally('with', 'With you', holding, record('See what you hold')),
-            tally('overdue', 'Overdue', overdue, { tone: (overdue ?? 0) > 0 ? 'risk' : 'ink', ...record('See your overdue kit') }),
-            tally('waiting', 'Waiting', waiting, record('See your asks')),
+            tally('with', 'On issue', holding, record('View kit on issue')),
+            tally('overdue', 'Overdue', overdue, { tone: (overdue ?? 0) > 0 ? 'risk' : 'ink', ...record('View overdue kit') }),
+            tally('waiting', 'Pending', waiting, record('View my requests')),
         ],
         loading: isLoading(holding, overdue, waiting), lines,
-        act: r.canAsk ? { kind: 'ask', label: 'Ask for kit' } : null,
+        act: r.canAsk ? { kind: 'ask', label: 'Request kit' } : null,
     };
 }
 
@@ -211,21 +206,21 @@ export function whOrgDoor(r: { stock: StockRead; short: ReadState<LogisticsShort
     const below = r.short ? figure(r.short, (d) => d.total) : null;
     const pending = r.stock.status === 'ok' ? r.stock.requests.filter((x) => x.status === 'pending') : null;
     const lines: DoorLine[] = [];
-    if (r.stock.status === 'unavailable') lines.push({ text: "Couldn't read the warehouse." });
+    if (r.stock.status === 'unavailable') lines.push({ text: "Couldn't load the warehouse" });
     else if (pending && pending.length > 0) {
         const oldest = oldestDays(pending.map((x) => x.createdAt), r.now);
-        const age = oldest === null ? '' : oldest === 0 ? ' Oldest asked today.' : ` Oldest waiting ${dayWords(oldest)}.`;
-        lines.push({ lead: `${grouped(pending.length)} ${plural(pending.length, 'withdrawal', 'withdrawals')}`, tone: 'warn', text: ` to approve, ${askedAmount(pending)} in all.${age}` });
-    } else if (pending) lines.push({ text: 'No withdrawals waiting.' });
+        const age = oldest === null ? '' : oldest === 0 ? ' Oldest: today.' : ` Oldest: ${dayWords(oldest)}.`;
+        lines.push({ lead: `${grouped(pending.length)} ${plural(pending.length, 'withdrawal', 'withdrawals')}`, tone: 'warn', text: ` pending, ${askedAmount(pending)} total.${age}` });
+    } else if (pending) lines.push({ text: 'No pending withdrawals' });
     return {
-        store: 'warehouse', version: 'org', name: NAME.warehouse, verb: null,
+        store: 'warehouse', version: 'org', name: NAME.warehouse,
         figures: [
             tally('held', 'SCU held', h.scu, { floor: r.stock.stockCut }),
             tally('places', 'Places', h.places, { floor: r.stock.stockCut }),
-            ...(r.short ? [tally('below', 'Below level', below, { tone: (below ?? 0) > 0 ? 'warn' : 'ink', to: { view: 'logistics-short', words: 'See what is below level' } })] : []),
+            ...(r.short ? [tally('below', 'Below level', below, { tone: (below ?? 0) > 0 ? 'warn' : 'ink', to: { view: 'logistics-short', words: 'View stock below level' } })] : []),
         ],
         loading: isLoading(h.scu, h.places, r.short ? below : 0), lines,
-        act: { kind: 'view', view: 'warehouse-withdrawals', label: 'Approve withdrawals', count: pending ? pending.length : null },
+        act: { kind: 'view', view: 'warehouse-withdrawals', label: 'View withdrawals', count: pending ? pending.length : null },
     };
 }
 
@@ -234,23 +229,23 @@ export function whMemberDoor(r: { stock: StockRead; meId: number | null; canWith
     const h = held(r.stock);
     const mine = r.stock.status === 'ok' ? r.stock.requests.filter((x) => r.meId !== null && x.requestedByUserId === r.meId) : null;
     const lines: DoorLine[] = [];
-    if (r.stock.status === 'unavailable') lines.push({ text: "Couldn't read the warehouse." });
+    if (r.stock.status === 'unavailable') lines.push({ text: "Couldn't load the warehouse" });
     else if (mine) {
         const approved = mine.filter((x) => x.status === 'approved').length;
         const pending = mine.filter((x) => x.status === 'pending').length;
-        if (approved > 0) lines.push({ lead: `${grouped(approved)} approved`, tone: 'ok', text: ', waiting to be handed over.' });
-        if (pending > 0) lines.push({ lead: `${grouped(pending)} ${plural(pending, 'ask', 'asks')}`, text: ' waiting on a warehouse manager.' });
+        if (approved > 0) lines.push({ lead: `${grouped(approved)} approved`, tone: 'ok', text: ', awaiting collection.' });
+        if (pending > 0) lines.push({ lead: `${grouped(pending)} ${plural(pending, 'request', 'requests')}`, text: ' pending.' });
         // "Nothing waiting" only for someone who can ask: a viewer with no verb has no asks to be waiting on.
-        if (approved === 0 && pending === 0 && r.canWithdraw) lines.push({ text: 'Nothing waiting on you.' });
+        if (approved === 0 && pending === 0 && r.canWithdraw) lines.push({ text: 'No open requests' });
     }
     return {
         store: 'warehouse', version: 'member', name: NAME.warehouse,
-        verb: r.canWithdraw ? 'Ask to draw some for a job.' : null,
+       
         figures: [
             tally('held', 'SCU held', h.scu, { floor: r.stock.stockCut }),
             tally('places', 'Places', h.places, { floor: r.stock.stockCut }),
-            // Your asks only beside the verb that makes them (never a figure about a verb the viewer does not have).
-            ...(r.canWithdraw ? [tally('asks', 'Your asks', mine ? mine.length : r.stock.status === 'loading' ? undefined : null)] : []),
+            // My requests only beside the verb that makes them (never a figure about a verb the viewer does not have).
+            ...(r.canWithdraw ? [tally('asks', 'My requests', mine ? mine.length : r.stock.status === 'loading' ? undefined : null)] : []),
         ],
         loading: isLoading(h.scu, h.places), lines,
         act: r.canWithdraw ? { kind: 'withdraw', label: 'Withdraw commodities' } : null,
@@ -274,26 +269,26 @@ export function bpOrgDoor(r: { board: ReadState<{ rows: BlueprintRequest[]; capp
     const craftsCut = r.crafts.status === 'ok' && r.crafts.data.length >= r.craftsCap;
     const lines: DoorLine[] = [];
     const n = (x: number, cut: boolean) => `${grouped(x)}${cut ? '+' : ''}`;
-    if (r.crafts.status === 'unavailable') lines.push({ text: "Couldn't read your bench." });
+    if (r.crafts.status === 'unavailable') lines.push({ text: "Couldn't load your crafts" });
     else if (bench != null && bench > 0) {
-        lines.push({ lead: `${n(bench, craftsCut)} on your bench`, tone: 'warn', text: ready != null && ready > 0 ? `, ${n(ready, craftsCut)} ready to hand over.` : '.' });
+        lines.push({ lead: `${n(bench, craftsCut)} claimed by you`, tone: 'warn', text: ready != null && ready > 0 ? `, ${n(ready, craftsCut)} ready for delivery.` : '.' });
     }
-    if (r.board.status === 'unavailable') lines.push({ text: "Couldn't read the craft board." });
+    if (r.board.status === 'unavailable') lines.push({ text: "Couldn't load craft requests" });
     else if (r.board.status === 'ok' && open != null && open > 0) {
         const meta = craftBoardMeta(r.board.data.rows, r.now).meta;
         lines.push({ lead: `${n(open, boardCut)} unclaimed`, text: meta ? `. ${meta}.` : '.' });
     }
-    if (lines.length === 0 && r.board.status === 'ok' && r.crafts.status === 'ok') lines.push({ text: 'Nothing on the board.' });
-    const board = { to: { view: 'blueprints', words: 'See the board' } };
+    if (lines.length === 0 && r.board.status === 'ok' && r.crafts.status === 'ok') lines.push({ text: 'No open craft requests' });
+    const board = { to: { view: 'blueprints', words: 'View craft requests' } };
     return {
-        store: 'blueprints', version: 'org', name: NAME.blueprints, verb: null,
+        store: 'blueprints', version: 'org', name: NAME.blueprints,
         figures: [
             tally('open', 'Unclaimed', open, { floor: boardCut, ...board }),
-            tally('bench', 'Your bench', bench, { floor: craftsCut, tone: (bench ?? 0) > 0 ? 'warn' : 'ink', ...board }),
+            tally('bench', 'Claimed by you', bench, { floor: craftsCut, tone: (bench ?? 0) > 0 ? 'warn' : 'ink', ...board }),
             tally('ready', 'Ready', ready, { floor: craftsCut, tone: (ready ?? 0) > 0 ? 'ok' : 'ink' }),
         ],
         loading: isLoading(open, bench, ready), lines,
-        act: { kind: 'view', view: 'blueprints', label: 'Open the board', count: bench ?? null },
+        act: { kind: 'view', view: 'blueprints', label: 'View requests', count: bench ?? null },
     };
 }
 
@@ -309,7 +304,7 @@ export function registryCounts(rows: readonly Pick<Blueprint, 'itemName' | 'owne
     return { craftable: items.size, crafters: owners.size };
 }
 
-/** A member's door: what can be crafted, by how many, their own asks; their verb is Request a craft. */
+/** A member's door: what can be crafted, by how many, their own asks; their verb is Request craft. */
 export function bpMemberDoor(r: { registry: ReadState<{ rows: Blueprint[]; capped: boolean }>; crafts: ReadState<BlueprintRequest[]>; craftsCap: number; meId: number | null; canRequest: boolean }): DoorSpec {
     const counts = r.registry.status === 'ok' ? registryCounts(r.registry.data.rows) : null;
     const cut = r.registry.status === 'ok' && r.registry.data.capped;
@@ -318,29 +313,29 @@ export function bpMemberDoor(r: { registry: ReadState<{ rows: Blueprint[]; cappe
     // The craft requests read stops at its size: past it your own asks may be unread, so it never says "nothing".
     const craftsCut = r.crafts.status === 'ok' && r.crafts.data.length >= r.craftsCap;
     const lines: DoorLine[] = [];
-    if (r.crafts.status === 'unavailable') lines.push({ text: "Couldn't read your craft requests." });
+    if (r.crafts.status === 'unavailable') lines.push({ text: "Couldn't load your craft requests" });
     else if (mine) {
         const first = (s: BlueprintRequest['status']) => mine.find((x) => x.status === s);
         const ready = first('ready');
         const delivered = first('delivered');
         const claimed = first('claimed');
         const open = mine.filter((x) => x.status === 'open').length;
-        if (ready) lines.push({ lead: quantityItem(ready.quantity, ready.itemName), tone: 'ok', text: ' is ready for you.' });
-        else if (delivered) lines.push({ lead: quantityItem(delivered.quantity, delivered.itemName), tone: 'warn', text: ' was handed over. Say when you have it.' });
+        if (ready) lines.push({ lead: quantityItem(ready.quantity, ready.itemName), tone: 'ok', text: ' is ready for collection.' });
+        else if (delivered) lines.push({ lead: quantityItem(delivered.quantity, delivered.itemName), tone: 'warn', text: ' was delivered. Confirm receipt.' });
         else if (claimed) lines.push({ lead: quantityItem(claimed.quantity, claimed.itemName), text: ` claimed by ${claimed.crafter?.name ?? 'a crafter'}.` });
-        else if (open > 0) lines.push({ lead: `${grouped(open)}${craftsCut ? '+' : ''} ${plural(open, 'ask', 'asks')}`, text: ' on the board.' });
-        else if (!craftsCut && r.canRequest) lines.push({ text: 'Nothing waiting on you.' });
+        else if (open > 0) lines.push({ lead: `${grouped(open)}${craftsCut ? '+' : ''} ${plural(open, 'request', 'requests')}`, text: ' open.' });
+        else if (!craftsCut && r.canRequest) lines.push({ text: 'No open requests' });
     }
     return {
         store: 'blueprints', version: 'member', name: NAME.blueprints,
-        verb: r.canRequest ? 'Ask a crafter to make something.' : null,
+       
         figures: [
             tally('craftable', 'Craftable', regValue((c) => c.craftable), { floor: cut }),
             tally('crafters', 'Crafters', regValue((c) => c.crafters), { floor: cut }),
-            ...(r.canRequest ? [tally('asks', 'Your asks', mine ? mine.length : r.crafts.status === 'loading' ? undefined : null, { floor: craftsCut })] : []),
+            ...(r.canRequest ? [tally('asks', 'My requests', mine ? mine.length : r.crafts.status === 'loading' ? undefined : null, { floor: craftsCut })] : []),
         ],
         loading: isLoading(regValue((c) => c.craftable), mine ? mine.length : r.crafts.status === 'loading' ? undefined : 0), lines,
-        act: r.canRequest ? { kind: 'view', view: 'blueprints-craftable', label: 'Request a craft', count: null } : null,
+        act: r.canRequest ? { kind: 'view', view: 'blueprints-craftable', label: 'Request craft', count: null } : null,
     };
 }
 

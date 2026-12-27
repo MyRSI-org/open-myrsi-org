@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // =============================================================================
-// External Tools' audience (lib/toolAudience.ts)
+// External links' audience (lib/toolAudience.ts)
 // =============================================================================
 // A link goes to everyone or to the holders of one permission. The rule, the reader that holds it on the server, and the
 // writers that keep anything else out of the column. A tier word gives nothing, so a run of the uplift that was missed hides

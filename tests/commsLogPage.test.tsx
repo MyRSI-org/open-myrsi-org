@@ -169,7 +169,7 @@ describe('a read that fails is said, never an empty day', () => {
     it('a refused or failed read: Unavailable with Try again, and no "Nothing on the nets"', async () => {
         h.getCommsLog.mockImplementation(async () => { throw new Error('500'); });
         render(<CommsLogPage />);
-        expect(await screen.findByText('Couldn\'t read the comms log.')).toBeInTheDocument();
+        expect(await screen.findByText('Couldn\'t load the comms log')).toBeInTheDocument();
         expect(screen.queryByTestId('comms-log-empty')).toBeNull();
         expect(screen.queryByTestId('comms-log-lines')).toBeNull();
         h.getCommsLog.mockImplementation(async () => page(NIGHT));
@@ -180,14 +180,14 @@ describe('a read that fails is said, never an empty day', () => {
     it('an answer with one line it cannot read is not drawn as a shorter page', async () => {
         h.getCommsLog.mockImplementation(async () => page([NIGHT[0], { ...NIGHT[1], kind: 'shouted' } as unknown as CommsLogLineView]));
         render(<CommsLogPage />);
-        expect(await screen.findByText('Couldn\'t read the comms log.')).toBeInTheDocument();
+        expect(await screen.findByText('Couldn\'t load the comms log')).toBeInTheDocument();
         expect(screen.queryAllByTestId('comms-log-line')).toEqual([]);
     });
 
     it('an answer with a name where an id belongs is refused whole', async () => {
         h.getCommsLog.mockImplementation(async () => page([{ ...NIGHT[1], subjectId: 'Adeyemi' } as unknown as CommsLogLineView]));
         render(<CommsLogPage />);
-        expect(await screen.findByText('Couldn\'t read the comms log.')).toBeInTheDocument();
+        expect(await screen.findByText('Couldn\'t load the comms log')).toBeInTheDocument();
     });
 });
 
@@ -195,7 +195,7 @@ describe('what we don\'t keep, and who can read it', () => {
     it('the no-audio paragraph and its three reasons, in order', async () => {
         render(<CommsLogPage />);
         const card = screen.getByTestId('comms-log-no-audio');
-        expect(within(card).getByTestId('no-audio')).toHaveTextContent(/^We don't record voice\. .*What was said out loud stays between the people who said it\.$/);
+        expect(within(card).getByTestId('no-audio')).toHaveTextContent('Voice is never recorded. The log keeps connections, moves and written calls.');
         const reasons = within(card).getByTestId('no-audio-reasons').querySelectorAll('li');
         expect([...reasons].map((r) => r.querySelector('b')?.textContent)).toEqual(['Consent.', 'Liability.', 'Cost.']);
         await screen.findAllByTestId('comms-log-line');
@@ -210,7 +210,7 @@ describe('what we don\'t keep, and who can read it', () => {
         expect(items.map((i) => i.getAttribute('data-reader'))).toEqual(['own', 'lead', 'all', 'debrief']);
         expect(items.filter((i) => i.getAttribute('aria-current') === 'true').map((i) => i.getAttribute('data-reader'))).toEqual(['lead']);
         expect(within(items[1]).getByText('You')).toBeInTheDocument();
-        expect(who).toHaveTextContent('Comms and dispatch: everything, for 90 days.');
+        expect(who).toHaveTextContent('Comms and dispatch: all entries, for 90 days');
     });
 });
 
@@ -219,7 +219,7 @@ describe('a member reads their own lines', () => {
         h.perms = new Set();
         h.getCommsLog.mockImplementation(async () => page([], 'own'));
         render(<CommsLogPage />);
-        expect(await screen.findByTestId('comms-log-empty')).toHaveTextContent('Nothing on the nets names you yet.');
+        expect(await screen.findByTestId('comms-log-empty')).toHaveTextContent('No entries');
     });
 
     it('no Member filter for a reader of their own lines, though their lines name others; a dispatcher has one', async () => {

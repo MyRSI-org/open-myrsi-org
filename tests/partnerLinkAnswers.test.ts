@@ -115,6 +115,14 @@ describe('who answers an invitation for the org', () => {
         expect(h.calls).toEqual([]);
         expect(fake().tables.mirrored_operations).toHaveLength(1);
     });
+    it('with an org on myrsi.org it goes by our switch for joint operations: off, neither the list nor the page has one', async () => {
+        const p: Record<string, unknown> = { status: 'Active', pairing_state: 'paired', label: 'Lyra', base_url: 'myrsi:x', channels: { operations: true } };
+        fake().tables.mirrored_operations[0].peer = p;
+        expect(await list(asked('operations:manage'))).toBe(1);
+        p.channels = { operations: false };
+        expect(await list(asked('operations:manage'))).toBe(0);
+        await expect(acceptOperation(OP, asked('operations:manage'))).rejects.toMatchObject({ httpStatus: 404 });
+    });
     it('looking after partners opens no operation above one\'s level', async () => {
         fake().tables.mirrored_operations[0].snapshot = { name: 'Run', status: 'Scheduled', clearanceLevel: 3 };
         expect(await list(asked('alliance:manage'))).toBe(0);
@@ -148,6 +156,7 @@ describe('what a partner shows us', () => {
     });
     it.each([['no id', undefined, 400], ['an id of no shape', 'nobody', 400], ['a partner that is not here', OTHER, 404]])('%s is refused in words, and nobody is asked', async (_what, id, httpStatus) => {
         await expect(readLink('link_partner_shares', me, () => id)).rejects.toMatchObject({ httpStatus, message: expect.any(String) });
+        await expect(readLink('link_partner_talk', { ...me, permissions: ['alliance:manage'] }, () => id)).rejects.toMatchObject({ httpStatus, message: expect.any(String) });
         expect(h.calls).toEqual([]);
     });
     it('a plain no is a no', async () => {

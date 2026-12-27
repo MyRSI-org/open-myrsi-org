@@ -53,7 +53,7 @@ const draw = (element: DutyElementWire, canSet = true) => render(<CrewShip eleme
 const openPicker = async (name = 'Set ship') => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
 const pick = async (id: number) => {
     fireEvent.change(screen.getByLabelText('Ship'), { target: { value: String(id) } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Book and set' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Set' })); });
 };
 
 beforeEach(() => {
@@ -103,8 +103,8 @@ describe('the ship: the picker', () => {
         expect(h.getStateSubset).not.toHaveBeenCalled();
         await openPicker();
         expect(h.getStateSubset.mock.calls).toEqual([['fleet_hangar']]);
-        expect(screen.getByTestId('crew-ship-books')).toHaveTextContent('Setting a ship books it until the crew stands down, now due at 22:00. Nobody else can book it until then. Your own ship is freed sooner if you leave the crew or go off duty.');
-        expect(within(screen.getByLabelText('Ship')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Pick a ship', 'Kestrel · Cutlass Red']);
+        expect(screen.getByTestId('crew-ship-books')).toHaveTextContent('Books the ship until the crew stands down, now due at 22:00. Your own ship is released if you leave the crew or go off duty.');
+        expect(within(screen.getByLabelText('Ship')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Select a ship', 'Kestrel · Cutlass Red']);
         await pick(1);
         expect(h.setCrewShip.mock.calls).toEqual([[1]]);
         expect(screen.queryByTestId('crew-ship-form')).toBeNull();
@@ -117,7 +117,7 @@ describe('the ship: the picker', () => {
         await openPicker();
         expect(h.getStateSubset.mock.calls).toEqual([['fleet_register']]);
         const select = screen.getByLabelText('Ship');
-        expect([...select.querySelectorAll('optgroup')].map((g) => [g.label, g.textContent])).toEqual([['Yours', 'Kestrel · Cutlass Red'], ['The org’s', 'Mercy · Apollo']]);
+        expect([...select.querySelectorAll('optgroup')].map((g) => [g.label, g.textContent])).toEqual([['Yours', 'Kestrel · Cutlass Red'], ['Org', 'Mercy · Apollo']]);
         expect(select).not.toHaveTextContent('Swift');
     });
 
@@ -134,8 +134,8 @@ describe('the ship: the picker', () => {
     it('nothing picked: said, and nothing sent', async () => {
         draw(crew());
         await openPicker();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Book and set' })); });
-        expect(screen.getByRole('alert')).toHaveTextContent('Pick a ship.');
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Set' })); });
+        expect(screen.getByRole('alert')).toHaveTextContent('Select a ship.');
         expect(h.setCrewShip).not.toHaveBeenCalled();
     });
 
@@ -143,7 +143,7 @@ describe('the ship: the picker', () => {
         h.getStateSubset.mockRejectedValueOnce(new Error('down'));
         draw(crew());
         await openPicker();
-        expect(screen.getByText('The ships couldn’t be read.')).toBeInTheDocument();
+        expect(screen.getByText('Couldn’t load ships.')).toBeInTheDocument();
         expect(screen.queryByText(/no ship to set/)).toBeNull();
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
         expect(screen.getByLabelText('Ship')).toBeInTheDocument();
@@ -152,8 +152,8 @@ describe('the ship: the picker', () => {
     it('Take it off sends null, and works with no other ship to set', async () => {
         draw(crew({ hull: flying(MINE) }));
         await openPicker('Change ship');
-        expect(screen.getByText('There is no other ship to set.')).toBeInTheDocument();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Take it off' })); });
+        expect(screen.getByText('No other ships available')).toBeInTheDocument();
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove' })); });
         expect(h.setCrewShip.mock.calls).toEqual([[null]]);
     });
 
@@ -178,10 +178,10 @@ describe('the seat', () => {
     });
 
     it('a second pilot is refused in the server’s words, and the seat reads as it was', async () => {
-        h.setCrewSeat.mockRejectedValue(new Error('Someone else is flying.'));
+        h.setCrewSeat.mockRejectedValue(new Error('Another member is the pilot.'));
         seat();
         await flyIt();
-        expect(screen.getByRole('alert')).toHaveTextContent('Someone else is flying.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Another member is the pilot.');
         expect(screen.getByRole('radio', { name: 'Crew' })).toBeChecked();
     });
 });
@@ -195,14 +195,14 @@ describe('the crew branch carries both (the header, Dispatch’s Crews)', () => 
         branch(crew());
         const mine = within(screen.getByTestId('duty-my-crew'));
         expect(mine.getByRole('button', { name: 'Set ship' })).toBeInTheDocument();
-        expect(mine.getByRole('radiogroup', { name: 'Your seat' })).toBeInTheDocument();
+        expect(mine.getByRole('radiogroup', { name: 'Seat' })).toBeInTheDocument();
     });
 
     it('alone: their own ship until they go off duty, and no seat', async () => {
         branch(solo());
         await openPicker();
-        expect(screen.getByTestId('crew-ship-books')).toHaveTextContent('Setting a ship books it until you go off duty, now due at 22:00. Nobody else can book it until then. It is freed sooner if you form or join a crew.');
+        expect(screen.getByTestId('crew-ship-books')).toHaveTextContent('Books the ship until you go off duty, now due at 22:00. Forming or joining a crew releases it.');
         expect(screen.queryByRole('radiogroup')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Form a crew' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Form crew' })).toBeInTheDocument();
     });
 });

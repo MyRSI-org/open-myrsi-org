@@ -38,7 +38,7 @@ export default function PositionsSection({ read, prefs, loading, onRetry, enterI
             enterIndex={enterIndex}
         >
             {rows.length === 0 ? (
-                <EmptyLine>None yet.</EmptyLine>
+                <EmptyLine>None</EmptyLine>
             ) : (
                 <ul className="grid grid-cols-1 @xl/record:grid-cols-2 @4xl/record:grid-cols-3 gap-2" data-postings-tiles="">
                     {rows.map((p) => (

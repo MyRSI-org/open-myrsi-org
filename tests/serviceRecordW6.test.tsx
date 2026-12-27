@@ -197,7 +197,7 @@ describe('the service line', () => {
     it('on a narrow file the whole line is one control that opens Service, saying what it holds', () => {
         const onOpen = vi.fn();
         render(<ServiceLine record={lineRecord()} now={NOW} timeZone="UTC" onOpen={onOpen} />);
-        const open = screen.getByRole('button', { name: 'Your service line, 1 Jan 2026 to today: 1 commendation, 1 certification, 1 posting. Open Service.' });
+        const open = screen.getByRole('button', { name: 'Service line, 1 Jan 2026 to today: 1 commendation, 1 certification, 1 posting. Open Service.' });
         expect(open.className).toContain('@3xl/file:hidden');
         fireEvent.click(open);
         expect(onOpen).toHaveBeenCalledTimes(1);
@@ -408,22 +408,22 @@ describe('the Private card: each fold only as the server sent it', () => {
     it('yourself: conduct, clearance history and your notes, for you and People Ops', async () => {
         await show(recordFor(ID, 'Ann Able', { isSelf: true, conduct: CONDUCT, clearance: { level: 2, name: 'Restricted', history: HISTORY }, personnelNotes: 'Steady.' }));
         expect(folds()).toEqual(['record-conduct', 'record-clearance', 'record-personnel-notes']);
-        expect(within(card() as HTMLElement).getByText('You and People Ops only')).toBeInTheDocument();
+        expect(within(card() as HTMLElement).getByText('Visible to you and People Ops')).toBeInTheDocument();
         expect(within(fold('record-conduct') as HTMLElement).getByText(/Late to muster/)).toBeVisible();
     });
 
     it('a staff reader of another member: conduct and clearance history, never the member\'s own notes (even if sent)', async () => {
         await show(recordFor(ID, 'Ann Able', { conduct: CONDUCT, clearance: { level: 2, name: 'Restricted', history: HISTORY }, personnelNotes: 'Steady.' }));
         expect(folds()).toEqual(['record-conduct', 'record-clearance']);
-        expect(within(card() as HTMLElement).getByText('The member and People Ops only')).toBeInTheDocument();
+        expect(within(card() as HTMLElement).getByText('Visible to the member and People Ops')).toBeInTheDocument();
         expect(document.body.textContent).not.toContain('Steady.');
     });
 
     it('a card of clearance history alone names the clearance officers, not the conduct audience', async () => {
         await show(recordFor(ID, 'Ann Able', { clearance: { level: 2, name: 'Restricted', history: HISTORY } }));
         expect(folds()).toEqual(['record-clearance']);
-        expect(within(card() as HTMLElement).getByText('The member and clearance officers only')).toBeInTheDocument();
-        expect(within(card() as HTMLElement).queryByText('The member and People Ops only')).toBeNull();
+        expect(within(card() as HTMLElement).getByText('Visible to the member and clearance officers')).toBeInTheDocument();
+        expect(within(card() as HTMLElement).queryByText('Visible to the member and People Ops')).toBeNull();
     });
 
     it('a conduct fold holding only withdrawn lines opens and its summary counts them', async () => {

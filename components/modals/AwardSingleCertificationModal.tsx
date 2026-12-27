@@ -31,7 +31,7 @@ const AwardSingleCertificationModal: React.FC<AwardSingleCertificationModalProps
             onClose();
         } catch (err) {
             console.error("Failed to award certification:", err);
-            setRefusal(refusalWords(err, 'Could not award the certification. Try again.'));
+            setRefusal(refusalWords(err, 'Certification not awarded. Try again.'));
         } finally {
             setIsLoading(false);
         }
@@ -54,9 +54,9 @@ const AwardSingleCertificationModal: React.FC<AwardSingleCertificationModalProps
                 </>
             )}
         >
-            <Field label="Select certification" hint={availableCerts.length === 0 ? 'This member has already been awarded all available certifications.' : undefined}>
+            <Field label="Certification" hint={availableCerts.length === 0 ? 'This member holds every certification.' : undefined}>
                 <Select value={selectedCertId} onChange={(e) => setSelectedCertId(e.target.value)} disabled={isLoading}>
-                    <option value="">Choose a certification</option>
+                    <option value="">Select certification</option>
                     {availableCerts.map(cert => (
                         <option key={cert.id} value={cert.id}>{cert.name}</option>
                     ))}

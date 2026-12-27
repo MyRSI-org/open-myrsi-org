@@ -224,7 +224,7 @@ function seed() {
             // A custom role NAMED "Client": the Client exclusion is by the system role's ID, never a name.
             { id: R.namedClient, organization_id: ORG, name: 'Client', is_system: false },
             { id: R.empty, organization_id: ORG, name: 'Empty', is_system: false },
-            { id: R.foreign, organization_id: FOREIGN, name: 'Everything', is_system: false },
+            { id: R.foreign, organization_id: FOREIGN, name: 'All', is_system: false },
         ],
         role_permissions: Object.entries(ROLE_GRANTS).flatMap(([roleId, names]) => names.map((n) => ({ role_id: Number(roleId), permission_id: pid(n) }))),
         users: USERS.map((x) => ({ ...x })),
@@ -643,9 +643,9 @@ describe('paged past the server row limit', () => {
 });
 
 // =============================================================================
-// Which holders survive a cap: the OLD reads had no `.order()`, so the members kept at a cap were
-// whichever the database returned first. NEW keeps the lowest ids. Proven over holders INSERTED
-// in a shuffled order, where the two answers differ.
+// Holders survive a cap: the OLD reads had no `.order()`, so the members kept at a cap were
+// whichever the database returned first. NEW keeps the lowest ids. Proven over holders
+// INSERTED in a shuffled order, where the two answers differ.
 // =============================================================================
 describe('at a cap, NEW keeps the lowest ids (holders inserted in a shuffled order)', () => {
     it('getCraftNotifyIds (cap 50, requester dropped after): the lowest 50 by id', async () => {

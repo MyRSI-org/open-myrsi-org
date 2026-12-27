@@ -16,7 +16,7 @@ import { timeBudget } from './helpers/timeBudget';
  *   - the member's verbs act in two steps: Ask for kit and Withdraw commodities open their form behind a picker over the
  *     store's own server-gated read, Request a craft opens Craftable;
  *   - the counts on the section row, its sheet and the sidebar come from reads already made, and a failed one draws none;
- *   - the kit: TabStrip's per-tab badge word, the section count's word, What's short and What's moving name their store.
+ *   - the kit: TabStrip's per-tab badge word, the section count's word, Below level and Movements name their store.
  */
 
 const h = vi.hoisted(() => ({
@@ -151,7 +151,7 @@ describe('StoreDoor (kit)', () => {
     it('its name is a link into the store; a figure it could not read says Unavailable, a floor its +, a 0 a 0', () => {
         const open = vi.fn();
         render(<StoreDoor {...base} onOpen={open} href="/?view=quartermaster" figures={[
-            { key: 'a', label: 'On the shelf', value: null }, { key: 'b', label: 'Signed out', value: 500, floor: true }, { key: 'c', label: 'Overdue', value: 0 },
+            { key: 'a', label: 'In stock', value: null }, { key: 'b', label: 'On issue', value: 500, floor: true }, { key: 'c', label: 'Overdue', value: 0 },
         ]} />);
         const door = screen.getByRole('article', { name: 'Quartermaster' });
         expect(door.querySelector('[data-door-glyph] i')).toHaveClass('fa-shield-halved');
@@ -164,31 +164,31 @@ describe('StoreDoor (kit)', () => {
     });
 
     it('one button, filled only while work waits (or for the page\'s one member verb); quiet at 0 or unknown', () => {
-        const { rerender } = render(<StoreDoor {...base} figures={[]} act={{ label: 'Work requests', count: 6, onSelect: vi.fn() }} />);
-        expect(screen.getByRole('button', { name: 'Work requests' })).toHaveClass('shadow-accent');
+        const { rerender } = render(<StoreDoor {...base} figures={[]} act={{ label: 'View requests', count: 6, onSelect: vi.fn() }} />);
+        expect(screen.getByRole('button', { name: 'View requests' })).toHaveClass('shadow-accent');
         expect(screen.getByRole('article')).toHaveAttribute('data-waits');
-        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'Work requests', count: 0, onSelect: vi.fn() }} />);
-        expect(screen.getByRole('button', { name: 'Work requests' })).not.toHaveClass('shadow-accent');
-        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'Work requests', count: null, onSelect: vi.fn() }} />);
-        expect(screen.getByRole('button', { name: 'Work requests' })).not.toHaveClass('shadow-accent');
+        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'View requests', count: 0, onSelect: vi.fn() }} />);
+        expect(screen.getByRole('button', { name: 'View requests' })).not.toHaveClass('shadow-accent');
+        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'View requests', count: null, onSelect: vi.fn() }} />);
+        expect(screen.getByRole('button', { name: 'View requests' })).not.toHaveClass('shadow-accent');
         expect(screen.getByRole('article')).not.toHaveAttribute('data-waits');
-        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'Ask for kit', count: null, primary: true, onSelect: vi.fn() }} />);
-        expect(screen.getByRole('button', { name: 'Ask for kit' })).toHaveClass('shadow-accent');
+        rerender(<StoreDoor {...base} figures={[]} act={{ label: 'Request kit', count: null, primary: true, onSelect: vi.fn() }} />);
+        expect(screen.getByRole('button', { name: 'Request kit' })).toHaveClass('shadow-accent');
         expect(screen.getAllByRole('button')).toHaveLength(1);
     });
 
     it('while its reads are out the figures are shapes, never a number or a word, as many across as it has figures', () => {
-        render(<StoreDoor {...base} loading figures={[{ key: 'a', label: 'On the shelf', value: null }]} />);
+        render(<StoreDoor {...base} loading figures={[{ key: 'a', label: 'In stock', value: null }]} />);
         expect(screen.getByLabelText('Loading Quartermaster')).toHaveAttribute('aria-busy', 'true');
         expect(screen.getByLabelText('Loading Quartermaster')).toHaveClass('grid-cols-1');
         expect(screen.queryByText('Unavailable')).toBeNull();
     });
 
     it('the button has one place on every door: under the work line, at the right; side by side the doors share their rows', () => {
-        render(<StoreDoor {...base} aligned figures={[]} lines={<p>Nothing waiting on you.</p>} act={{ label: 'Work requests', count: 0, onSelect: vi.fn() }} />);
+        render(<StoreDoor {...base} aligned figures={[]} lines={<p>No open requests.</p>} act={{ label: 'View requests', count: 0, onSelect: vi.fn() }} />);
         const work = document.querySelector('[data-door-work]') as HTMLElement;
         expect(work).toHaveClass('flex-col');
-        expect(within(work).getByRole('button', { name: 'Work requests' })).toHaveClass('self-end');
+        expect(within(work).getByRole('button', { name: 'View requests' })).toHaveClass('self-end');
         expect(screen.getByRole('article')).toHaveClass('md:grid-rows-subgrid', 'md:row-span-3');
     });
 
@@ -209,8 +209,8 @@ describe('Tally (kit): cells, floors and a count it could not read', () => {
 
     it('a cell with somewhere to go is a button named for its label, figure and where it goes; a long figure wraps in its cell', () => {
         const open = vi.fn();
-        render(<Tally layout="cells" tick="none" items={[{ key: 'o', label: 'Overdue', value: 2, onSelect: open, selectWords: 'See the overdue kit' }, { key: 'h', label: 'Held', value: 1234567 }]} />);
-        const target = screen.getByRole('button', { name: 'Overdue 2, See the overdue kit' });
+        render(<Tally layout="cells" tick="none" items={[{ key: 'o', label: 'Overdue', value: 2, onSelect: open, selectWords: 'View overdue kit' }, { key: 'h', label: 'Held', value: 1234567 }]} />);
+        const target = screen.getByRole('button', { name: 'Overdue 2, View overdue kit' });
         expect(target).toHaveTextContent(/^2$/);
         fireEvent.click(target);
         expect(open).toHaveBeenCalled();
@@ -299,14 +299,14 @@ describe('the doors stand on the stores\' own gates', () => {
 describe('what each door says', () => {
     it('a quartermaster\'s: the shelf, signed out, overdue, the queue as the work; a failed figure read is Unavailable, never 0', () => {
         const q = qmOrgDoor({ figures: failed, queue: ok({ rows: [], total: 6 }), overdue: ok({ rows: [], total: 2 }), now: NOW });
-        expect(q.figures.map((f) => [f.label, f.value])).toEqual([['On the shelf', null], ['Signed out', null], ['Overdue', 2]]);
-        expect(q.act).toEqual({ kind: 'view', view: 'quartermaster-requests', label: 'Work requests', count: 6 });
-        expect(q.lines[0]).toMatchObject({ lead: '6 kit requests', text: ' wait on you.' });
+        expect(q.figures.map((f) => [f.label, f.value])).toEqual([['In stock', null], ['On issue', null], ['Overdue', 2]]);
+        expect(q.act).toEqual({ kind: 'view', view: 'quartermaster-requests', label: 'View requests', count: 6 });
+        expect(q.lines[0]).toMatchObject({ lead: '6 kit requests', text: ' pending.' });
         // Without qm:view the figures are not read at all: left out, not Unavailable.
         const blind = qmOrgDoor({ figures: null, queue: failed, overdue: ok({ rows: [], total: 0 }), now: NOW });
         expect(blind.figures.map((f) => f.label)).toEqual(['Overdue']);
         expect(blind.act).toMatchObject({ count: null });
-        expect(blind.lines).toEqual([{ text: "Couldn't read the kit requests." }]);
+        expect(blind.lines).toEqual([{ text: "Couldn't load kit requests" }]);
     });
 
     it('a member\'s: with you, overdue, waiting, and never a quartermaster\'s count', () => {
@@ -315,29 +315,27 @@ describe('what each door says', () => {
             { id: 1, status: 'active', quantity: 1, isOverdue: true, dueBackAt: due, inventory: { catalog: { name: 'P4-AR carbine' } } },
             { id: 2, status: 'requested', quantity: 1, inventory: { catalog: { name: 'Flight suit' } } },
         ], 1, 2) as never), canAsk: true, now: NOW });
-        expect(m.figures.map((f) => [f.label, f.value])).toEqual([['With you', 2], ['Overdue', 1], ['Waiting', 1]]);
-        expect(m.lines[0]).toEqual({ lead: 'P4-AR carbine', tone: 'risk', text: ' is 9 days over. Hand it to a quartermaster.', link: { label: 'Open your record', view: 'quartermaster-record' } });
-        expect(m.act).toEqual({ kind: 'ask', label: 'Ask for kit' });
-        expect(m.verb).toBe('Ask, and a quartermaster signs it out.');
+        expect(m.figures.map((f) => [f.label, f.value])).toEqual([['On issue', 2], ['Overdue', 1], ['Pending', 1]]);
+        expect(m.lines[0]).toEqual({ lead: 'P4-AR carbine', tone: 'risk', text: ' is 9 days over. Return it to a quartermaster.', link: { label: 'View Q-Record', view: 'quartermaster-record' } });
+        expect(m.act).toEqual({ kind: 'ask', label: 'Request kit' });
         // Every figure opens the member's own record (their kit), never a quartermaster's page.
         expect(m.figures.map((f) => f.to?.view)).toEqual(['quartermaster-record', 'quartermaster-record', 'quartermaster-record']);
         expect(JSON.stringify(m)).not.toMatch(/Work requests|quartermaster-requests/);
         const cannot = qmMemberDoor({ mine: failed, canAsk: false, now: NOW });
         expect(cannot.act).toBeNull();
-        expect(cannot.verb).toBeNull();
         expect(cannot.figures.map((f) => f.value)).toEqual([null, null, null]);
     });
 
-    it('a member\'s kit whose issuances could not be read never says "Nothing waiting": the overdue count still speaks', () => {
+    it('a member\'s kit whose issuances could not be read never says "No pending withdrawals": the overdue count still speaks', () => {
         const partOf = (overdue: number) => ({
             issuances: { state: 'unavailable' },
             counts: { state: 'ok', data: { lifetime: { holding: 2, overdue, onTime: 0, late: 0, damaged: 0, writtenOff: 0 } } },
             unitAsks: { state: 'ok', data: [] },
         });
         const late = qmMemberDoor({ mine: ok(partOf(2) as never), canAsk: true, now: NOW });
-        expect(late.lines).toEqual([{ lead: '2 overdue', tone: 'risk', text: '. Hand it to a quartermaster.', link: { label: 'Open your record', view: 'quartermaster-record' } }]);
+        expect(late.lines).toEqual([{ lead: '2 overdue', tone: 'risk', text: '. Return it to a quartermaster.', link: { label: 'View Q-Record', view: 'quartermaster-record' } }]);
         const quiet = qmMemberDoor({ mine: ok(partOf(0) as never), canAsk: true, now: NOW });
-        expect(quiet.lines).toEqual([{ text: "Couldn't read your kit." }]);
+        expect(quiet.lines).toEqual([{ text: "Couldn't load your kit" }]);
         expect(quiet.figures.map((f) => f.value)).toEqual([2, 0, null]);
     });
 
@@ -355,28 +353,28 @@ describe('what each door says', () => {
             now: NOW,
         });
         expect(w.figures.map((f) => [f.label, f.value, f.floor ?? false])).toEqual([['SCU held', 1200, true], ['Places', 1, true], ['Below level', 3, false]]);
-        expect(w.act).toEqual({ kind: 'view', view: 'warehouse-withdrawals', label: 'Approve withdrawals', count: 1 });
-        expect(w.lines[0]).toMatchObject({ lead: '1 withdrawal', text: ' to approve, 300 SCU in all.' });
+        expect(w.act).toEqual({ kind: 'view', view: 'warehouse-withdrawals', label: 'View withdrawals', count: 1 });
+        expect(w.lines[0]).toMatchObject({ lead: '1 withdrawal', text: ' pending, 300 SCU total.' });
         // The oldest wait rides the line (the old Overview's queue row said it).
         const aged = whOrgDoor({
             stock: { status: 'ok', stock: [] as never, requests: [{ id: 'b', status: 'pending', requestedQuantity: 5, requestedByUserId: 9, createdAt: new Date(NOW - 3 * 864e5).toISOString(), stock: { catalog: { unit: 'SCU' } } }] as never, stockCut: false },
             short: null, now: NOW,
         });
-        expect(aged.lines[0].text).toBe(' to approve, 5 SCU in all. Oldest waiting 3 days.');
+        expect(aged.lines[0].text).toBe(' pending, 5 SCU total. Oldest: 3 days.');
         const down = whOrgDoor({ stock: { status: 'unavailable', stock: [], requests: [], stockCut: false }, short: failed, now: NOW });
         expect(down.figures.map((f) => f.value)).toEqual([null, null, null]);
         expect(down.act).toMatchObject({ count: null });
     });
 
-    it('a member who cannot withdraw gets no asks figure and no "Nothing waiting": no figure about a verb they do not have', () => {
+    it('a member who cannot withdraw gets no asks figure and no "No pending withdrawals": no figure about a verb they do not have', () => {
         const stock = { status: 'ok' as const, stock: [stockLine(1, 'Agricium', 1200)] as never, requests: [] as never, stockCut: false };
         const plain = whMemberDoor({ stock, meId: 7, canWithdraw: false });
         expect(plain.figures.map((f) => f.label)).toEqual(['SCU held', 'Places']);
         expect(plain.lines).toEqual([]);
         expect(plain.act).toBeNull();
         const asker = whMemberDoor({ stock, meId: 7, canWithdraw: true });
-        expect(asker.figures.map((f) => f.label)).toEqual(['SCU held', 'Places', 'Your asks']);
-        expect(asker.lines).toEqual([{ text: 'Nothing waiting on you.' }]);
+        expect(asker.figures.map((f) => f.label)).toEqual(['SCU held', 'Places', 'My requests']);
+        expect(asker.lines).toEqual([{ text: 'No open requests' }]);
     });
 
     it('blueprints: a name offered twice is one thing to craft; a full read is a floor; the board is a crafter\'s work', () => {
@@ -385,19 +383,19 @@ describe('what each door says', () => {
             { itemName: 'Coda pistol', ownerId: 1, offersCrafting: true }, { itemName: 'Atlas', ownerId: 3, offersCrafting: false },
         ])).toEqual({ craftable: 2, crafters: 2 });
         const member = bpMemberDoor({ registry: ok({ rows: [], capped: true }), crafts: ok([{ id: 1, requesterId: 7, status: 'claimed', quantity: 1, itemName: 'Quantum drive', crafter: { name: 'K. Arven' } }] as never), craftsCap: 200, meId: 7, canRequest: true });
-        expect(member.figures.map((f) => [f.label, f.value, f.floor ?? false])).toEqual([['Craftable', 0, true], ['Crafters', 0, true], ['Your asks', 1, false]]);
+        expect(member.figures.map((f) => [f.label, f.value, f.floor ?? false])).toEqual([['Craftable', 0, true], ['Crafters', 0, true], ['My requests', 1, false]]);
         expect(member.lines[0]).toEqual({ lead: '1× Quantum drive', text: ' claimed by K. Arven.' });
-        expect(member.act).toEqual({ kind: 'view', view: 'blueprints-craftable', label: 'Request a craft', count: null });
+        expect(member.act).toEqual({ kind: 'view', view: 'blueprints-craftable', label: 'Request craft', count: null });
         // A crafter's door counts their bench, the section's own figure, and its button fills on that same count.
         const crafter = bpOrgDoor({
             board: ok({ rows: [{ id: 2, status: 'open', createdAt: new Date(NOW).toISOString() }] as never, capped: true }),
             crafts: ok([{ id: 3, status: 'ready', crafterId: 7 }, { id: 4, status: 'claimed', crafterId: 7 }, { id: 5, status: 'ready', crafterId: 8 }] as never),
             craftsCap: 200, meId: 7, now: NOW,
         });
-        expect(crafter.figures.map((f) => [f.label, f.value, f.floor ?? false])).toEqual([['Unclaimed', 1, true], ['Your bench', 2, false], ['Ready', 1, false]]);
-        expect(crafter.act).toEqual({ kind: 'view', view: 'blueprints', label: 'Open the board', count: 2 });
+        expect(crafter.figures.map((f) => [f.label, f.value, f.floor ?? false])).toEqual([['Unclaimed', 1, true], ['Claimed by you', 2, false], ['Ready', 1, false]]);
+        expect(crafter.act).toEqual({ kind: 'view', view: 'blueprints', label: 'View requests', count: 2 });
         expect(bpCount(ok([{ id: 3, status: 'ready', crafterId: 7 }, { id: 4, status: 'claimed', crafterId: 7 }] as never), 7, 200)).toEqual({ n: 2, urgent: true });
-        expect(crafter.lines[0]).toEqual({ lead: '2 on your bench', tone: 'warn', text: ', 1 ready to hand over.' });
+        expect(crafter.lines[0]).toEqual({ lead: '2 claimed by you', tone: 'warn', text: ', 1 ready for delivery.' });
         // An officer with nothing on their bench: a quiet button and no section count, whatever waits on the board.
         const officer = bpOrgDoor({ board: ok({ rows: [{ id: 2, status: 'open', createdAt: new Date(NOW).toISOString() }] as never, capped: false }), crafts: ok([] as never), craftsCap: 200, meId: 1, now: NOW });
         expect(officer.act).toMatchObject({ count: 0 });
@@ -442,13 +440,13 @@ describe('the Overview opens on the doors', () => {
         h.wh = { stock: [stockLine(1, 'Agricium', 1200)], requests: [] };
         render(<LogisticsView page="hub" />);
         await waitFor(() => expect(doorNames()).toEqual(['Quartermaster', 'Warehouse', 'Blueprints']));
-        expect(screen.queryByRole('button', { name: /Work requests|Approve withdrawals|Open the board/ })).toBeNull();
-        const verbs = ['Ask for kit', 'Withdraw commodities', 'Request a craft'].map((n) => screen.getByRole('button', { name: n }));
+        expect(screen.queryByRole('button', { name: /Work requests|View withdrawals|View requests/ })).toBeNull();
+        const verbs = ['Request kit', 'Withdraw commodities', 'Request craft'].map((n) => screen.getByRole('button', { name: n }));
         expect(verbs.map((b) => b.classList.contains('shadow-accent'))).toEqual([true, false, false]);
         const rpcs = h.rpc.mock.calls.map(([a]) => a);
         expect(rpcs).not.toContain('qm:get_overview');
         expect(h.asked.some((s) => /^qm_queue|^qm_overdue|^warehouse_requests/.test(s))).toBe(false);
-        fireEvent.click(screen.getByRole('button', { name: 'Request a craft' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Request craft' }));
         expect(h.setActiveView).toHaveBeenCalledWith('blueprints-craftable');
     });
 
@@ -463,22 +461,22 @@ describe('the Overview opens on the doors', () => {
         render(<LogisticsView page="hub" />);
         const qm = await screen.findByTestId('door-quartermaster');
         await waitFor(() => expect([...qm.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['77', '17', '2']));
-        expect(within(qm).getByRole('button', { name: 'Work requests' })).toHaveClass('shadow-accent');
-        fireEvent.click(within(qm).getByRole('button', { name: 'Work requests' }));
+        expect(within(qm).getByRole('button', { name: 'View requests' })).toHaveClass('shadow-accent');
+        fireEvent.click(within(qm).getByRole('button', { name: 'View requests' }));
         expect(h.setActiveView).toHaveBeenCalledWith('quartermaster-requests');
-        expect(within(screen.getByTestId('door-warehouse')).getByRole('button', { name: 'Approve withdrawals' })).not.toHaveClass('shadow-accent');
-        expect(within(screen.getByTestId('door-blueprints')).getByRole('button', { name: 'Open the board' })).toBeInTheDocument();
+        expect(within(screen.getByTestId('door-warehouse')).getByRole('button', { name: 'View withdrawals' })).not.toHaveClass('shadow-accent');
+        expect(within(screen.getByTestId('door-blueprints')).getByRole('button', { name: 'View requests' })).toBeInTheDocument();
         expect(h.rpc).toHaveBeenCalledWith('qm:get_overview', {});
         // The panel the doors replaced is gone; every count it showed is on a door.
         expect(screen.queryByRole('region', { name: "What's pending" })).toBeNull();
         expect(src('components/views/logistics/hub/OrgHub.tsx')).not.toMatch(/PendingPanel/);
         expect(src('components/views/logistics/hub/MemberHub.tsx')).not.toMatch(/CanDo|What you can do/);
         // A figure with somewhere to go opens it: Overdue lands on Requests' overdue band.
-        fireEvent.click(within(qm).getByRole('button', { name: 'Overdue 2, See the overdue kit' }));
+        fireEvent.click(within(qm).getByRole('button', { name: 'Overdue 2, View overdue kit' }));
         expect(h.setActiveView).toHaveBeenLastCalledWith('quartermaster-requests');
         expect(takeBand('quartermaster-requests')).toBe('chasing');
         // One purpose per store, the section's own (the section sheet says the same words).
-        expect(qm).toHaveTextContent('Kit the org lends out');
+        expect(qm).toHaveTextContent('Kit on loan to members');
         // Side by side, the doors share their rows, so figures and buttons sit level.
         expect(qm).toHaveClass('md:grid-rows-subgrid');
     });
@@ -495,7 +493,7 @@ describe('the Overview opens on the doors', () => {
 
 // ── The verbs ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('a member asks in two steps from the Overview', () => {
-    it('Ask for kit: the picker reads the armoury\'s own read, a pick opens the form, Ask sends it against the best line', async () => {
+    it('Request kit: the picker reads the armoury\'s own read, a pick opens the form, Ask sends it against the best line', async () => {
         h.subsets = { qm_mine: mineOf([]) };
         const rows = [kitLine('Ballistic armour', 1, 'used', 2), kitLine('Ballistic armour', 1, 'pristine', 4), kitLine('Flight suit', 3, 'pristine', 0)];
         const best = rows[1].id;
@@ -503,12 +501,12 @@ describe('a member asks in two steps from the Overview', () => {
         render(<LogisticsView page="hub" />);
         fireEvent.click(await screen.findByTestId('door-quartermaster-act'));
         const dialog = await screen.findByTestId('ask-dialog');
-        const list = await within(dialog).findByRole('list', { name: 'Kit you can ask for' });
+        const list = await within(dialog).findByRole('list', { name: 'Available kit' });
         // The armoury's own read at the armoury's own size.
         expect(h.rpc).toHaveBeenCalledWith('qm:list_inventory', { search: undefined, includeArchived: false, limit: 1000 });
         // Only what has some on the shelf; its count is the line asked against (the form says the same); never a wider
         // read (no issuances, no other member's kit).
-        expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringMatching(/^Ballistic armourMain Hangar · Good4 on the shelf/)]);
+        expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringMatching(/^Ballistic armourMain Hangar · Good4 in stock/)]);
         // The search is the kit's (the filter bar's own field: glyph, placeholder).
         expect(screen.getByTestId('picker-search')).toHaveAttribute('placeholder', 'Item name');
         expect(h.rpc.mock.calls.map(([a]) => a)).not.toContain('qm:list_issuances');
@@ -516,8 +514,8 @@ describe('a member asks in two steps from the Overview', () => {
         fireEvent.keyDown(screen.getByTestId('picker-search'), { key: 'ArrowDown' });
         expect(document.activeElement).toBe(within(list).getAllByRole('button')[0]);
         fireEvent.click(within(list).getAllByRole('button')[0]);
-        expect(await within(screen.getByTestId('ask-dialog')).findByRole('heading', { name: 'Ask for Ballistic armour' })).toBeInTheDocument();
-        expect(within(screen.getByTestId('ask-dialog')).getByText('4 on the shelf')).toBeInTheDocument();
+        expect(await within(screen.getByTestId('ask-dialog')).findByRole('heading', { name: 'Request Ballistic armour' })).toBeInTheDocument();
+        expect(within(screen.getByTestId('ask-dialog')).getByText('4 in stock')).toBeInTheDocument();
         await act(async () => { fireEvent.submit(screen.getByTestId('ask-dialog').querySelector('form')!); });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('qm:request_issuance', { inventoryId: best, quantity: 1, notes: undefined }));
     }, timeBudget(20000));
@@ -529,11 +527,11 @@ describe('a member asks in two steps from the Overview', () => {
         render(<LogisticsView page="hub" />);
         fireEvent.click(await screen.findByTestId('door-quartermaster-act'));
         const dialog = await screen.findByTestId('ask-dialog');
-        expect(await within(dialog).findByText(/None of the newest 1,000 lines has any on the shelf/)).toBeInTheDocument();
-        expect(within(dialog).queryByText(/Nothing on the shelf/)).toBeNull();
+        expect(await within(dialog).findByText(/No stock in the newest 1,000 lines/)).toBeInTheDocument();
+        expect(within(dialog).queryByText(/No kit available/)).toBeNull();
     }, timeBudget(20000));
 
-    it('Pick another goes back to the list; a failed list says so with Try again, never an empty one', async () => {
+    it('Change goes back to the list; a failed list says so with Try again, never an empty one', async () => {
         h.subsets = { qm_mine: mineOf([]) };
         let fail = true;
         h.rpc.mockImplementation(async (a: string) => {
@@ -543,13 +541,13 @@ describe('a member asks in two steps from the Overview', () => {
         render(<LogisticsView page="hub" />);
         fireEvent.click(await screen.findByTestId('door-quartermaster-act'));
         const dialog = await screen.findByTestId('ask-dialog');
-        expect(await within(dialog).findByText("Couldn't read the list.")).toBeInTheDocument();
-        expect(within(dialog).queryByText(/Nothing on the shelf/)).toBeNull();
+        expect(await within(dialog).findByText("Couldn't load items")).toBeInTheDocument();
+        expect(within(dialog).queryByText(/No kit available/)).toBeNull();
         fail = false;
         fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
         fireEvent.click(await within(dialog).findByRole('button', { name: /Coda pistol/ }));
         fireEvent.click(await within(screen.getByTestId('ask-dialog')).findByTestId('ask-repick'));
-        expect(await within(screen.getByTestId('ask-dialog')).findByRole('list', { name: 'Kit you can ask for' })).toBeInTheDocument();
+        expect(await within(screen.getByTestId('ask-dialog')).findByRole('list', { name: 'Available kit' })).toBeInTheDocument();
     }, timeBudget(20000));
 
     it('Withdraw commodities: the picker holds the Warehouse store\'s own lines with some free, a pick opens the form', async () => {
@@ -558,13 +556,13 @@ describe('a member asks in two steps from the Overview', () => {
         render(<LogisticsView page="hub" />);
         fireEvent.click(await screen.findByTestId('door-warehouse-act'));
         const dialog = await screen.findByTestId('withdraw-dialog');
-        const list = await within(dialog).findByRole('list', { name: 'Stock you can draw from' });
+        const list = await within(dialog).findByRole('list', { name: 'Available stock' });
         expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringMatching(/^AgriciumBay 31,000 SCU free/)]);
         fireEvent.click(within(list).getAllByRole('button')[0]);
         // The hint says free, and the form holds to it (an approval can meet no more).
         fireEvent.change(await screen.findByTestId('withdraw-qty'), { target: { value: '1100' } });
         await act(async () => { fireEvent.submit(screen.getByTestId('withdraw-dialog').querySelector('form')!); });
-        expect(await within(screen.getByTestId('withdraw-dialog')).findByText('Only 1,000 SCU free. The rest of the 1,200 on hand is held for other asks.')).toBeInTheDocument();
+        expect(await within(screen.getByTestId('withdraw-dialog')).findByText('Only 1,000 SCU free. The rest of the 1,200 on hand is reserved.')).toBeInTheDocument();
         expect(h.rpc.mock.calls.map(([a]) => a)).not.toContain('warehouse:request_withdrawal');
         fireEvent.change(screen.getByTestId('withdraw-qty'), { target: { value: '300' } });
         await act(async () => { fireEvent.submit(screen.getByTestId('withdraw-dialog').querySelector('form')!); });
@@ -576,7 +574,7 @@ describe('a member asks in two steps from the Overview', () => {
         h.subsets = { qm_mine: mineOf([]) };
         render(<LogisticsView page="hub" />);
         await waitFor(() => expect(doorNames()).toEqual(['Quartermaster', 'Warehouse', 'Blueprints']));
-        expect(screen.queryByRole('button', { name: /Ask for kit|Withdraw commodities|Request a craft/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Request for kit|Withdraw commodities|Request a craft/ })).toBeNull();
         for (const b of screen.getAllByRole('button')) expect(b).not.toBeDisabled();
     });
 });
@@ -649,7 +647,7 @@ describe('counts come from reads already made', () => {
 });
 
 // ── The rows name their store ─────────────────────────────────────────────────────────────────────────────────────
-describe('What\'s short and What\'s moving name their store', () => {
+describe('Below level and Movements name their store', () => {
     it('each row says Quartermaster, Warehouse or Blueprints', async () => {
         h.perms = new Set(OFFICER);
         h.subsets = {
@@ -663,16 +661,16 @@ describe('What\'s short and What\'s moving name their store', () => {
             logistics_work: { since: new Date().toISOString(), rows: [], kinds: [] },
         };
         render(<LogisticsView page="hub" />);
-        const short = await screen.findByRole('region', { name: "What's short" });
+        const short = await screen.findByRole('region', { name: "Below level" });
         await waitFor(() => expect(short).toHaveTextContent('Main Hangar · kit · Quartermaster'));
         expect(short).toHaveTextContent('Bay 3 · commodity · Warehouse');
-        const moving = screen.getByRole('region', { name: "What's moving" });
+        const moving = screen.getByRole('region', { name: "Movements" });
         await waitFor(() => expect([...moving.querySelectorAll('[data-moving-store]')].map((x) => x.textContent)).toEqual(['Quartermaster · Main Hangar', 'Blueprints']));
     });
 });
 
-// ── Who's doing the work names each person through the member chip ──────────────────────────────────────
-describe("Who's doing the work draws each person as the chip", () => {
+// ── Top contributors names each person through the member chip ──────────────────────────────────────
+describe("Top contributors draws each person as the chip", () => {
     it("a worker is the row chip with the picture's name mark, their counts its second line", async () => {
         h.perms = new Set(OFFICER);
         h.subsets = {
@@ -681,7 +679,7 @@ describe("Who's doing the work draws each person as the chip", () => {
             logistics_work: { since: new Date().toISOString(), rows: [{ userId: 7, name: 'M. Sovik', acts: { kit_issued: 3 } }], kinds: ['kit_issued'] },
         };
         render(<LogisticsView page="hub" />);
-        const work = await screen.findByRole('region', { name: "Who's doing the work" });
+        const work = await screen.findByRole('region', { name: "Contributors" });
         await waitFor(() => expect(work.querySelector('[data-member-chip="row"][data-capture="name"][data-capture-member="7"]')).not.toBeNull());
         const chip = work.querySelector('[data-member-chip="row"]')!;
         expect(chip.querySelector('[data-chip-name]')).toHaveTextContent('M. Sovik');

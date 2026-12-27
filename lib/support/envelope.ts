@@ -80,7 +80,7 @@ export function landEnvelopeWithheld(raw: unknown): { lines: EnvelopeScreenWordL
  * names a browser console prints a credential under. tests/supportEnvelope.test.ts holds every alternative of that pattern here.
  */
 export const ENVELOPE_SECRET_NAME =
-    'secret|passw(?:or)?d|api[_-]?key|webhook|credential|private[_-]?key|access[_-]?token|client[_-]?secret|bot[_-]?token|signing[_-]?key|encryption[_-]?key|vapid[_-]?private|supabase[_-]?url|anon[_-]?key|publishable|service[_-]?role|token|cookie|authori[sz]ation|session|signature';
+    'secret|passw(?:or)?d|api[_-]?key|webhook|credential|private[_-]?key|access[_-]?token|client[_-]?secret|bot[_-]?token|signing[_-]?key|seal[_-]?key|encryption[_-]?key|vapid[_-]?private|supabase[_-]?url|anon[_-]?key|publishable|service[_-]?role|token|cookie|authori[sz]ation|session|signature';
 
 // eslint-disable-next-line no-control-regex -- control characters are exactly what this takes out
 const CONTROL = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;

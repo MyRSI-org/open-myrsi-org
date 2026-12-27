@@ -18,12 +18,21 @@
 export const CLAIM_LEVELS = ['private', 'visible', 'pledged', 'loanable'] as const;
 export type ClaimLevel = typeof CLAIM_LEVELS[number];
 
-export const CLAIM_WORDS: Readonly<Record<ClaimLevel, { label: string; line: string }>> = Object.freeze({
-    private: { label: 'Private', line: 'It is nobody\'s business.' },
-    visible: { label: 'Visible', line: 'Count it, but ask me.' },
-    pledged: { label: 'Pledge', line: 'Book it when I am flying. Ask me each time.' },
-    loanable: { label: 'Loan out', line: 'Take it without me.' },
+/** The one set of names a screen shows for the levels, each read after "Visibility". */
+export const VISIBILITY_NAMES: Readonly<Record<ClaimLevel, string>> = Object.freeze({
+    private: 'Private', visible: 'Visible', pledged: 'Pledged', loanable: 'Loanable',
 });
+
+/** The labels a hull's history rows are STORED with (fleet_hull_events). Never shown as they are: `storedVisibility` names them. */
+export const CLAIM_HISTORY_LABELS: Readonly<Record<ClaimLevel, string>> = Object.freeze({
+    private: 'Private', visible: 'Visible', pledged: 'Pledge', loanable: 'Loan out',
+});
+
+/** A stored history label as the screen names it ("Loan out" reads "Loanable"); a label no level has stays as it is. */
+export const storedVisibility = (label: string): string => {
+    const level = CLAIM_LEVELS.find((l) => CLAIM_HISTORY_LABELS[l] === label);
+    return level ? VISIBILITY_NAMES[level] : label;
+};
 
 export const isClaimLevel = (v: unknown): v is ClaimLevel => typeof v === 'string' && (CLAIM_LEVELS as readonly string[]).includes(v);
 

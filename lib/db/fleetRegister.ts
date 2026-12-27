@@ -39,7 +39,7 @@ import { hasLiveRepair, withdrawRepairBeforeRemoval } from './fleetRepairs.js';
 import { clearHullFromDiagrams } from './fleetDiagramClear.js';
 import { clearHullFromElements } from './fleetElementClear.js';
 import { readClaimDays, readOpenClaim, claimOpenPatch, recordClaimLine, openInsuranceClaim, CLAIM_CLEARED_PATCH } from './fleetInsurance.js';
-import { CLAIM_WORDS, isClaimLevel, maySetClaim, mayEditAsOwner, mayReportOrMove, rungLockedByLoan, type ClaimLevel, type FleetViewer } from '../fleet/claim.js';
+import { CLAIM_HISTORY_LABELS, isClaimLevel, maySetClaim, mayEditAsOwner, mayReportOrMove, rungLockedByLoan, type ClaimLevel, type FleetViewer } from '../fleet/claim.js';
 import { CONDITION_WORDS, RETIRE_SEVERAL_MAX, conditionOf, coverDateOf, isArchiveReason, isHullCondition, lentOf, mirrorStatus, storedOf, type HullCondition } from '../fleet/condition.js';
 import { berthWarnings, isHullSize, sizeOf, type BerthWarning } from '../fleet/sizes.js';
 import { FLEET_REFUSALS } from '../fleet/refusals.js';
@@ -59,25 +59,25 @@ export const FLEET_WORDS = Object.freeze({
     // The refusals in words, by code ({ status, words }; lib/fleet/refusals.ts).
     ...FLEET_REFUSALS,
     notFound: 'Ship not found.',
-    claimOwnerOnly: "Only the ship's owner can change its claim level.",
-    claimOrgOwned: 'An org-owned ship skips the ladder: it is always Loan out.',
+    claimOwnerOnly: "Only the ship's owner can change its visibility.",
+    claimOrgOwned: 'Org-owned ships are always Loanable.',
     ownerOnly: "Only the ship's owner can change that.",
     retired: 'That ship is retired.',
     orgOwnedStaff: 'Only fleet staff can register an org-owned ship.',
-    modelUnknown: 'Pick a model from the catalogue.',
-    berthUnknown: 'Pick a berth from the list.',
+    modelUnknown: 'Select a model from the catalogue.',
+    berthUnknown: 'Select a berth from the list.',
     nameTooLong: `A ship's name can be ${HULL_NAME_MAX} characters at most.`,
     notesTooLong: `Loadout notes can be ${LOADOUT_NOTES_MAX} characters at most.`,
     unknownField: (k: string) => `"${k}" can't be changed here.`,
-    rungUnknown: 'Pick a claim level: Private, Visible, Pledge or Loan out.',
-    conditionUnknown: 'Pick a condition: Flyable, Needs work, In repair or Destroyed.',
-    coverShape: 'Cover is a date or LTI, not both.',
-    coverDate: 'Type the date the cover runs to.',
-    confirmName: 'Type the ship\'s name exactly to retire it.',
-    reasonUnknown: 'Say whether it was sold or destroyed.',
+    rungUnknown: 'Select a visibility: Private, Visible, Pledged or Loanable.',
+    conditionUnknown: 'Select a condition: Flyable, Needs work, In repair or Destroyed.',
+    coverShape: 'Enter a cover date or LTI, not both.',
+    coverDate: 'Enter a cover date.',
+    confirmName: 'Enter the ship\'s name exactly to retire it.',
+    reasonUnknown: 'Select sold or destroyed.',
     hasHistory: 'This ship has a history. Retire it instead.',
-    orgOwnedLimit: `An org can register ${ORG_OWNED_MAX} org-owned ships at most.`,
-    statusRetired: 'The status of a ship is not set here any more: change its condition, mark it lent or in storage, or retire it.',
+    orgOwnedLimit: `An org can have ${ORG_OWNED_MAX} org-owned ships at most.`,
+    statusRetired: 'Ship status is no longer set here. Use condition, loan, storage or retire.',
 });
 
 const idOf = hullIdOf;
@@ -111,7 +111,7 @@ async function writeHull(organizationId: string, row: HullRow, patch: Record<str
     q = row.updated_at ? q.eq('updated_at', row.updated_at) : q;
     const { data, error } = await q.select('id');
     handleSupabaseError({ error, message: 'Failed to update the ship' });
-    if (!Array.isArray(data) || data.length === 0) throw new Error('That ship changed while you were editing it. Open it again.');
+    if (!Array.isArray(data) || data.length === 0) throw new Error('That ship has changed. Reopen it and try again.');
 }
 
 async function assertModel(shipId: unknown): Promise<{ id: number; name: string; size: string | null }> {
@@ -245,8 +245,8 @@ export async function setClaimLevel(input: { organizationId: string; actor: Flee
     const { data, error } = await supabase.from('user_ships').update({ claim_level: level })
         .eq('id', row.id).eq('organization_id', organizationId).eq('user_id', actor.id).eq('org_owned', false).is('archived_at', null)
         .select('id');
-    handleSupabaseError({ error, message: 'Failed to change the claim level' });
-    if (!Array.isArray(data) || data.length === 0) throw new Error('That ship changed while you were editing it. Open it again.');
+    handleSupabaseError({ error, message: 'Failed to change the visibility' });
+    if (!Array.isArray(data) || data.length === 0) throw new Error('That ship has changed. Reopen it and try again.');
     // The Private lock, held: a repair raised between the check above and this write is read again after it, and the rung
     // goes back to where it was. writeRepair reads the rung again after its insert, so of a raise and a Private at once at
     // least one sees the other. A re-read that fails is treated as a live repair: the rung goes back and the read's words
@@ -259,7 +259,7 @@ export async function setClaimLevel(input: { organizationId: string; actor: Flee
         if (reReadErr) throw reReadErr;
         throw fleetRefusal(organizationId, 'REPAIR_OPEN', { userId: actor.id, userShipId: row.id });
     }
-    void recordHullEvents(organizationId, [{ userShipId: row.id, kind: 'claim', from: CLAIM_WORDS[facts.claimLevel].label, to: CLAIM_WORDS[level].label, actorId: actor.id }]);
+    void recordHullEvents(organizationId, [{ userShipId: row.id, kind: 'claim', from: CLAIM_HISTORY_LABELS[facts.claimLevel], to: CLAIM_HISTORY_LABELS[level], actorId: actor.id }]);
     emit(organizationId, row.id);
     return { claimLevel: level };
 }
@@ -271,7 +271,7 @@ const UPDATE_KEYS = new Set(['customName', 'loadoutNotes', 'isPrimary']);
 export async function updateHull(input: { organizationId: string; actor: FleetActor; userShipId: unknown; updates: unknown }): Promise<void> {
     const { organizationId, actor } = input;
     const updates = input.updates;
-    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) throw new Error('Nothing to change.');
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) throw new Error('No changes to save.');
     for (const k of Object.keys(updates)) if (!UPDATE_KEYS.has(k)) throw new Error(k === 'status' ? FLEET_WORDS.statusRetired : FLEET_WORDS.unknownField(k));
     const u = updates as { customName?: unknown; loadoutNotes?: unknown; isPrimary?: unknown };
     const row = await loadForWrite(organizationId, actor, input.userShipId);
@@ -284,7 +284,7 @@ export async function updateHull(input: { organizationId: string; actor: FleetAc
     if ('customName' in u) patch.custom_name = textOf(u.customName, HULL_NAME_MAX, FLEET_WORDS.nameTooLong);
     if ('loadoutNotes' in u) patch.loadout_notes = textOf(u.loadoutNotes, LOADOUT_NOTES_MAX, FLEET_WORDS.notesTooLong);
     if ('isPrimary' in u) {
-        if (typeof u.isPrimary !== 'boolean') throw new Error('Star it or not.');
+        if (typeof u.isPrimary !== 'boolean') throw new Error('Select a primary setting.');
         patch.is_primary = u.isPrimary;
     }
     if (Object.keys(patch).length === 0) return;
@@ -505,14 +505,14 @@ async function retireOne(
 export { RETIRE_SEVERAL_MAX };
 
 export const RETIRE_SEVERAL_WORDS = Object.freeze({
-    none: 'Pick the ships to retire.',
-    tooMany: `Retire at most ${RETIRE_SEVERAL_MAX} ships at a time.`,
-    twice: 'Pick each ship once.',
-    count: 'Type the number of ships you picked.',
+    none: 'Select ships to retire.',
+    tooMany: `${RETIRE_SEVERAL_MAX} ships at a time at most.`,
+    twice: 'Each ship can be selected once.',
+    count: 'Enter the number of selected ships.',
     client: 'This area is not available to clients.',
-    failed: 'It could not be retired, so nothing changed for it. Try again.',
+    failed: 'Not retired. Nothing changed. Try again.',
     /** A step after its loan ended failed before the archive: the loan stays ended, so never "nothing changed". */
-    failedLoanEnded: 'It could not be retired, but its loan was ended. Try again.',
+    failedLoanEnded: 'Not retired, but its loan was ended. Try again.',
 });
 
 export interface RetireSeveralResult {

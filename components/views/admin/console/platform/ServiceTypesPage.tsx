@@ -57,7 +57,7 @@ export default function ServiceTypesPage({ page }: ConsolePageRenderProps) {
     const remove = async (t: ServiceTypeConfig) => {
         const ok = await confirm({
             title: `Delete ${t.name}?`,
-            message: 'It comes off the new-request form. Requests already filed keep its name and show a plain icon.',
+            message: 'Existing requests keep its name.',
             confirmText: 'Delete',
             variant: 'danger',
         });
@@ -66,7 +66,7 @@ export default function ServiceTypesPage({ page }: ConsolePageRenderProps) {
         try {
             await deleteServiceType(t.id);
         } catch (e) {
-            setRefusal(`${t.name} was not deleted. ${refusalText(e, 'Try again in a moment.')}`);
+            setRefusal(`${t.name} not deleted. ${refusalText(e, 'Try again.')}`);
         }
     };
 
@@ -126,7 +126,6 @@ export default function ServiceTypesPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="What clients and members can ask for. A hidden type stays on the requests already filed."
             meta={sorted.length > 0 ? `${grouped(sorted.length)} ${sorted.length === 1 ? 'type' : 'types'}${hidden > 0 ? ` · ${grouped(hidden)} hidden` : ''}` : undefined}
             actions={(
                 <ActionButton variant="primary" size="sm" onClick={() => setEditing('new')} className="max-md:min-h-11" icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />} data-testid="service-type-new">
@@ -150,7 +149,7 @@ export default function ServiceTypesPage({ page }: ConsolePageRenderProps) {
                 </h2>
                 {shown.length === 0 ? (
                     <div className="rounded-[12px] border border-line bg-panel px-6 py-10 text-center">
-                        <p className="text-[13px] text-dim">{narrowed ? 'No service type matches these filters.' : 'No service types yet.'}</p>
+                        <p className="text-[13px] text-dim">{narrowed ? 'No results' : 'No service types'}</p>
                         {narrowed && <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={clearAll}>Clear filters</ActionButton>}
                     </div>
                 ) : (

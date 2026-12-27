@@ -6,8 +6,8 @@ import { OperationStatus, type DutyMyWatch, type HydratedOperation } from '../ty
 // Signature touch 01: the Bridge band's Tonight ribbon and the duty pill's watch. The REAL band renders against mocked
 // contexts; what is pinned is the band's own law: the ribbon spans the top of the viewer's hour and eight hours on, draws
 // the operations the viewer was sent in it (with their seats) and the viewer's own watch, opens the operation or the week,
-// and is not drawn when nothing falls in the window or the operations were not read; the pill says the watch, never "No
-// shift set", when the member has one.
+// and is not drawn when nothing falls in the window or the operations were not read; the pill says the watch, never "Off
+// duty", when the member has one.
 
 const HOUR = 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 16, 18, 50);
@@ -150,7 +150,7 @@ describe("Only what is on the viewer's board (review fix 1)", () => {
         render(<HomeStrip now={NOW} />);
         const blocks = within(screen.getByTestId('tonight-ribbon')).getAllByTestId('tonight-op');
         expect(blocks.map((b) => b.getAttribute('aria-label'))).toEqual(['Lantern, 21:00 to 23:30, 6 of 8 crewed']);
-        expect(screen.getByTestId('band-live').querySelector('[data-band-next]')).toHaveTextContent(/^Lantern launches in/);
+        expect(screen.getByTestId('band-live').querySelector('[data-band-next]')).toHaveTextContent(/^Lantern starts in/);
     });
 });
 
@@ -328,20 +328,20 @@ describe('The vote on Tonight', () => {
 });
 
 describe('The duty pill and the watch', () => {
-    it('says the watch ahead, never No shift set, when the member has one', () => {
+    it('says the watch ahead, never Off duty, when the member has one', () => {
         h.myWatch = watch();
         render(<HomeStrip now={NOW} />);
         const pill = screen.getByTestId('band-duty-state');
         expect(pill).toHaveTextContent('Your watch at 22:30');
-        expect(pill).not.toHaveTextContent('No shift set');
+        expect(pill).not.toHaveTextContent('Off duty');
     });
 
-    it('review fix 3: a watch the board could not read is said, never No shift set', () => {
+    it('review fix 3: a watch the board could not read is said, never Off duty', () => {
         h.myWatchUnknown = true;
         render(<HomeStrip now={NOW} />);
         const pill = screen.getByTestId('band-duty-state');
-        expect(pill).toHaveTextContent("Couldn't read your watch");
-        expect(pill).not.toHaveTextContent('No shift set');
+        expect(pill).toHaveTextContent('Watch unavailable');
+        expect(pill).not.toHaveTextContent('Off duty');
         expect(pill.querySelector('[data-band-watch="unknown"]')).not.toBeNull();
         cleanup();
         // A watch it did read still wins.
@@ -356,7 +356,7 @@ describe('The duty pill and the watch', () => {
         h.myWatch = watch({ startsAt: at(16), endsAt: at(18) });
         const { rerender } = render(<HomeStrip now={NOW} />);
         expect(screen.queryByTestId('band-duty-state')).toBeNull();
-        expect(screen.getByTestId('home-band')).not.toHaveTextContent('No shift set');
+        expect(screen.getByTestId('home-band')).not.toHaveTextContent('Off duty');
         expect(h.refreshDuty).toHaveBeenCalledTimes(1);
         // The clock ticks on: the same ended watch is not read for again.
         rerender(<HomeStrip now={NOW + 30_000} />);
@@ -377,13 +377,13 @@ describe('The duty pill and the watch', () => {
         expect(h.refreshDuty).not.toHaveBeenCalled();
     });
 
-    it('says until its end while the watch runs, and No shift set with no watch', () => {
+    it('says until its end while the watch runs, and Off duty with no watch', () => {
         h.myWatch = watch({ startsAt: at(18), endsAt: at(20) });
         render(<HomeStrip now={NOW} />);
         expect(screen.getByTestId('band-duty-state')).toHaveTextContent('Your watch until 20:00');
         cleanup();
         h.myWatch = null;
         render(<HomeStrip now={NOW} />);
-        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('No shift set');
+        expect(screen.getByTestId('band-duty-state')).toHaveTextContent('Off duty');
     });
 });

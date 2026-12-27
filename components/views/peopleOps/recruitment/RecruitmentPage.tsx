@@ -78,7 +78,7 @@ interface Notice { words: string; stale: boolean }
 /** The first read of the board: a column a stage (four while the stages are unknown), each a head bar over card-shaped bars. One status says it. */
 function BoardSkeleton({ columns }: { columns: number }) {
     return (
-        <div role="status" aria-label="Reading the board" aria-busy="true" data-board-skeleton="" className="flex gap-3 overflow-hidden py-2">
+        <div role="status" aria-label="Loading board" aria-busy="true" data-board-skeleton="" className="flex gap-3 overflow-hidden py-2">
             {Array.from({ length: Math.max(columns, 1) }, (_, c) => (
                 <div key={c} aria-hidden="true" className="flex w-64 shrink-0 flex-col gap-2">
                     <Skeleton delay={SKELETON_DELAY_MS} className="h-4 w-1/2" sweepDelay={c * 150} />
@@ -92,7 +92,7 @@ function BoardSkeleton({ columns }: { columns: number }) {
 /** The list's first read: rows of bars under one status. */
 function ListSkeleton() {
     return (
-        <div role="status" aria-label="Reading the applicants" aria-busy="true" data-list-skeleton="" className="py-4">
+        <div role="status" aria-label="Loading applicants" aria-busy="true" data-list-skeleton="" className="py-4">
             <SkeletonRows rows={6} bar="h-9" delay={SKELETON_DELAY_MS} />
         </div>
     );
@@ -254,7 +254,7 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
             reread();
         } catch (err) {
             setBoard((b) => (b.read ? { ...b, read: { ...b.read, rows: b.read.rows.map((r) => (r.id === row.id ? { ...r, stageId: row.stageId } : r)) } } : b));
-            failed(err, "That card didn't move. Try again.");
+            failed(err, "Application not moved. Try again.");
         }
     }, [act, mayAct, reread, failed]);
     const simple = useCallback(async (action: 'hr:hold' | 'hr:resume', row: RecruitmentRowView, done: string) => {
@@ -264,7 +264,7 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
             onToast(done, 'success');
             reread();
         } catch (err) {
-            failed(err, "That wasn't done. Try again.");
+            failed(err, "Not done. Try again.");
         }
     }, [act, onToast, reread, failed]);
 
@@ -442,14 +442,14 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
 
             {filter.view === 'board' ? (
                 board.status === 'error' && board.read === null ? (
-                    <ReadFailed what="the recruitment board" onRetry={readBoard} />
+                    <ReadFailed what="recruitment board" onRetry={readBoard} />
                 ) : board.read === null ? (
                     <BoardSkeleton columns={stages.length > 0 ? stages.length : 4} />
                 ) : stages.length === 0 ? (
-                    <p className="py-8 text-[13px] text-mute">{"This organisation's pipeline isn't set up yet."}</p>
+                    <p className="py-8 text-[13px] text-mute">{"No pipeline set up"}</p>
                 ) : (
                     <>
-                        {board.status === 'error' && <ReadFailed what="the board" words="Couldn't refresh. This is what was read last." onRetry={readBoard} />}
+                        {board.status === 'error' && <ReadFailed what="board" words="Couldn't refresh. Showing the last loaded data." onRetry={readBoard} />}
                         <StageBoard
                             label="Recruitment board"
                             stages={stageDefs}
@@ -457,10 +457,9 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
                             onMove={onMove}
                             onOpen={onOpen}
                             outcomes={outcomes}
-                            outcomesNote="A decline asks for a reason and one line they may be shown."
                         />
-                        {!whole && <p className="text-[12.5px] text-mute" data-board-cut="">The board shows the oldest open applications it can hold. List has every one.</p>}
-                        {boardUnfiltered && boardRows.length === 0 && <p className="text-[12.5px] text-mute" data-board-empty="">No open applications.</p>}
+                        {!whole && <p className="text-[12.5px] text-mute" data-board-cut="">Showing the oldest open applications. Use List for all.</p>}
+                        {boardUnfiltered && boardRows.length === 0 && <p className="text-[12.5px] text-mute" data-board-empty="">No open applications</p>}
                         {boardUnfiltered && whole && held > 0 && boardRows.every(isOnHold) && (
                             <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-mute" data-board-all-held="">
                                 <span>{`No one is in the pipeline. ${held} on hold.`}</span>
@@ -470,7 +469,7 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
                     </>
                 )
             ) : list.status === 'error' && list.rows.length === 0 ? (
-                <ReadFailed what="the applicants" onRetry={list.retry} />
+                <ReadFailed what="applicants" onRetry={list.retry} />
             ) : list.status === 'loading' && list.rows.length === 0 ? (
                 <ListSkeleton />
             ) : (
@@ -483,7 +482,7 @@ export default function RecruitmentPage(p: RecruitmentPageProps) {
                         onRowClick={(r) => onOpen(r.id)}
                         emptyState={listEmptyWords(filter.state, narrowed)}
                     />
-                    {list.status === 'error' && <ReadFailed what="the next page" onRetry={list.retry} />}
+                    {list.status === 'error' && <ReadFailed what="next page" onRetry={list.retry} />}
                     <Pager
                         page={list.page}
                         pages={null}

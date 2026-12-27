@@ -27,9 +27,9 @@ export default function BooksSummary({ summary, ownEntries, onRetry }: {
     const read = useMemo(() => (data ? okRead(data) : null), [data]);
     if (!data || !read) {
         return (
-            <section aria-label="The org's money" className="min-w-0" data-testid="books-summary">
-                <SectionHead title="The org's money" />
-                <Unavailable what="the org's totals" onRetry={onRetry} className="mt-3" />
+            <section aria-label="Treasury" className="min-w-0" data-testid="books-summary">
+                <SectionHead title="Treasury" />
+                <Unavailable what="org totals" onRetry={onRetry} className="mt-3" />
             </section>
         );
     }
@@ -38,13 +38,13 @@ export default function BooksSummary({ summary, ownEntries, onRetry }: {
         : <Unavailable what={what} onRetry={onRetry} />);
     const others = data.otherEntries;
     return (
-        <section aria-label="The org's money" className="flex min-w-0 flex-col gap-5" data-testid="books-summary">
+        <section aria-label="Treasury" className="flex min-w-0 flex-col gap-5" data-testid="books-summary">
             <div className="flex flex-col gap-3">
-                <SectionHead title="The org's money" />
-                <FigureCard focal label="Available to spend" figure={figure(data.available, 'what is available', 'summary-available', 'lg')} />
+                <SectionHead title="Treasury" />
+                <FigureCard focal label="Available to spend" figure={figure(data.available, 'available balance', 'summary-available', 'lg')} />
                 <div className="grid grid-cols-2 gap-3">
-                    <FigureCard label="Held" figure={figure(data.held, 'what is held', 'summary-held', 'row')} />
-                    <FigureCard label="Committed" figure={figure(data.committed, 'what is committed', 'summary-committed', 'row')} />
+                    <FigureCard label="Held" figure={figure(data.held, 'held balance', 'summary-held', 'row')} />
+                    <FigureCard label="Committed" figure={figure(data.committed, 'committed balance', 'summary-committed', 'row')} />
                 </div>
             </div>
             <WhereItWent read={read} onRetry={onRetry} />
@@ -55,10 +55,10 @@ export default function BooksSummary({ summary, ownEntries, onRetry }: {
                         withheld={others.data}
                         total={others.data + ownEntries}
                         what="entries"
-                        reasons={[{ count: others.data, mechanism: "Other people's amounts", how: 'This org shows members its totals, its categories and their own entries.' }]}
+                        reasons={[{ count: others.data, mechanism: "Other members' amounts", how: 'This org shows members its totals, its categories and their own entries.' }]}
                     />
                 )
-                : <Unavailable what="how many entries are withheld" onRetry={onRetry} />}
+                : <Unavailable what="withheld entries" onRetry={onRetry} />}
         </section>
     );
 }

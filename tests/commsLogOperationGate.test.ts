@@ -9,7 +9,7 @@ import type { FakeVoiceDb } from './fixtures/commsVoiceDb';
 //     be read fails the page. Withheld in the query, so the page's meta vouches.
 //   - A PIN operation (is_special) and a draft (Planning) only to their staff, a live deputy and their roster
 //     (lib/operations/projection.ts operationVerdict, read through operationsReaderOpens).
-// Every line is written through the real writer (logComms), so the net names and operation ids are the ones it stores.
+// All items is written through the real writer (logComms), so the net names and operation ids are the ones it stores.
 // =============================================================================
 
 const h = vi.hoisted(() => ({ db: null as unknown as FakeVoiceDb }));

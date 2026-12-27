@@ -124,8 +124,8 @@ export interface MemberRecordProps {
     awardsExtra?: ReactNode;
 }
 
-export const NOT_ON_ROSTER = "This member isn't on the roster.";
-export const RECORD_FAILED = "Couldn't read this record.";
+export const NOT_ON_ROSTER = "Member not on the roster.";
+export const RECORD_FAILED = "Couldn't load record";
 /** Said (to assistive tech) by the Manage tab's dot. */
 export const MANAGE_UNSAVED = 'unsaved changes';
 
@@ -147,7 +147,7 @@ function clearHistoryFocusHandoff(): void {
 
 /** A record tab's cards while the record loads. */
 function PanelSkeleton({ tab }: { tab: string }) {
-    return <div aria-busy="true" aria-label="Loading the record" className="flex flex-col gap-[14px]"><PanelSkeletonCards tab={tab} /></div>;
+    return <div aria-busy="true" aria-label="Loading record" className="flex flex-col gap-[14px]"><PanelSkeletonCards tab={tab} /></div>;
 }
 
 function PanelSkeletonCards({ tab }: { tab: string }) {

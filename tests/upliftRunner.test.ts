@@ -11,6 +11,8 @@ import { dutyStep } from '../lib/db/uplift/steps/duty';
 import { UpliftGuardError, UpliftRefusal, UpliftStepError } from '../lib/db/uplift/types';
 import type { StepOutcome, UpliftDb, UpliftStep, UpliftReadCtx, UpliftReport } from '../lib/db/uplift/types';
 import type { ReleaseNoticeDraft } from '../lib/releaseNotices';
+// The steps here are 16.0's: the runner keys on the build's release line, which moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import { RELEASE_KEY } from '../lib/version';
 import { makeRowStore, makeFakeNotify, orgRow, brandingRow, systemRoleRows } from './fixtures/upliftRowStore';
 import type { Row, RowStore } from './fixtures/upliftRowStore';
@@ -131,20 +133,20 @@ describe('dry-run is read-only by construction', () => {
 });
 
 describe('a step belongs to one release', () => {
-    it("a 16.1 run over the REAL registry runs nothing, reads nothing, writes no release_notices row, and says why (exit 0)", async () => {
-        expect(UPLIFT_STEPS.every((s) => s.release === '16.0')).toBe(true);
+    it("a run of a release with no step (16.2) over the REAL registry runs nothing, reads nothing, writes no release_notices row, and says why (exit 0)", async () => {
+        expect(UPLIFT_STEPS.some((s) => s.release === '16.2')).toBe(false);
         for (const mode of ['dry-run', 'apply'] as const) {
             const store = makeRowStore(seed());
-            const { notify, promise } = run(store, mode, { version: '16.1' });
+            const { notify, promise } = run(store, mode, { version: '16.2' });
             const report = await promise;
             expect(report.steps).toEqual([]);
             expect(report.orgs).toEqual([]);
-            expect(report.notes).toContain('no uplift step belongs to release 16.1 — nothing to write');
+            expect(report.notes).toContain('no uplift step belongs to release 16.2 — nothing to write');
             expect(store.tables.release_notices).toEqual([]);
             expect(store.calls).toEqual([]);
             expect(notify).not.toHaveBeenCalled();
             expect(upliftExitCode(report)).toBe(0);
-            expect(formatUpliftReport(report)).toContain('note: no uplift step belongs to release 16.1 — nothing to write');
+            expect(formatUpliftReport(report)).toContain('note: no uplift step belongs to release 16.2 — nothing to write');
         }
     });
 
@@ -180,7 +182,7 @@ describe('apply — frozen at first write, idempotent', () => {
         // Modules where all six switches read on; three People Ops notices in each org (recruitment, the two case permissions,
         // "Former member"; the rest are written only where there is a case, a track, a transfer, an appeal or a level 4
         // clearance, and no seed has one).
-        expect(store.tables.release_notices).toHaveLength(2 + 1 + 2 + 3 * 3 + 3 + 3 * 4 + 3 + 3 + 3 * 2 + 3 * 3 + 3 + 3 + 3); // The Events tab notice in each org (Operations reads on); the two kit notices in each org (no seed has a place); What reaches me in each org; Maintenance's notice in each org (Fleet reads on; no seed has a carried loan or a fleet group)
+        expect(store.tables.release_notices).toHaveLength(2 + 1 + 2 + 3 * 3 + 3 + 3 * 4 + 3 + 3 + 3 * 2 + 3 * 3 + 3 + 3 + 3); // The Events tab notice in each org (Operations reads on); the two kit notices in each org (no seed has a place); Notifications in each org; Maintenance's notice in each org (Fleet reads on; no seed has a carried loan or a fleet group)
         for (const r of store.tables.release_notices) expect(r.version).toBe(RELEASE_KEY);
 
         const second = await run(store, 'apply').promise;
@@ -827,7 +829,7 @@ describe('the report', () => {
         expect(text).toContain(`alpha (${ORG_A})`);
         expect(text).toContain('defaulted: duty mode availability (D-53); quiet after 30 minutes (D-22)');
         expect(text).toContain('notices: written 2 · already present 0');
-        expect(text).toMatch(/SUMMARY: 3 orgs \(1 suspended\) · 0 with a failed step · notices written 59/); // + the Events tab notice in each of the three orgs; + What reaches me in each of the three orgs; + Maintenance's notice in each
+        expect(text).toMatch(/SUMMARY: 3 orgs \(1 suspended\) · 0 with a failed step · notices written 59/); // + the Events tab notice in each of the three orgs; + Notifications in each of the three orgs; + Maintenance's notice in each
         expect(text.split('\n').pop()).toBe('RESULT: OK');
         // Org names ride the JSON form only; the text carries slug + id.
         expect(text).not.toContain('Org alpha');
@@ -1098,17 +1100,17 @@ describe('the guard over the REAL supabase-js client', () => {
         }, { maxRows: 2 });
         const notify = vi.fn();
         const dry = await runUplift({ mode: 'dry-run', client: pg.client, notify, now: NOW });
-        expect(formatUpliftReport(dry)).toMatch(/SUMMARY: 5 orgs .* notices would write 100/); // + the Events tab notice in each; + three People Ops notices in each; + What reaches me in each; + Maintenance's notice in each
+        expect(formatUpliftReport(dry)).toMatch(/SUMMARY: 5 orgs .* notices would write 100/); // + the Events tab notice in each; + three People Ops notices in each; + Maintenance's notice in each
         expect(pg.tables.release_notices).toEqual([]);
 
         const first = await runUplift({ mode: 'apply', client: pg.client, notify, now: NOW });
         expect(upliftExitCode(first)).toBe(0);
         expect(formatUpliftReport(first)).toMatch(/SUMMARY: 5 orgs .* notices written 100 · already present 0 · drift 0/);
-        expect(pg.tables.release_notices).toHaveLength(100); // + the two kit notices in each of the five orgs; + three People Ops notices in each; + What reaches me in each; + Maintenance's notice in each
+        expect(pg.tables.release_notices).toHaveLength(100); // + the two kit notices in each of the five orgs; + three People Ops notices in each; + Maintenance's notice in each
 
         const second = await runUplift({ mode: 'apply', client: pg.client, notify, now: NOW });
         expect(formatUpliftReport(second)).toMatch(/notices written 0 · already present 100 · drift 0/);
-        expect(pg.tables.release_notices).toHaveLength(100); // + the two kit notices in each of the five orgs; + three People Ops notices in each; + What reaches me in each; + Maintenance's notice in each
+        expect(pg.tables.release_notices).toHaveLength(100); // + the two kit notices in each of the five orgs; + three People Ops notices in each; + Maintenance's notice in each
 
         const one = await runUplift({ mode: 'dry-run', client: pg.client, notify, now: NOW, orgFilter: 'real-3' });
         expect(one.orgs.map((o) => o.slug)).toEqual(['real-3']);

@@ -59,7 +59,7 @@ describe('the typed word and the refusals', () => {
     });
 
     it('every failed delete reads the same: the server never refuses one, so no code has words of its own', () => {
-        const same = { title: 'Your account wasn’t deleted.', detail: 'Try again.' };
+        const same = { title: 'Account not deleted.', detail: 'Try again.' };
         expect(deleteRefusal(Object.assign(new Error('x'), { code: 'LAST_ROLES_ADMIN', status: 409 }))).toStrictEqual(same);
         expect(deleteRefusal(new Error('boom'))).toStrictEqual(same);
         expect(deleteRefusal(null)).toStrictEqual(same);
@@ -77,18 +77,18 @@ describe('the typed word and the refusals', () => {
 describe('what deleting does, in the reader’s words', () => {
     it('a member: a return is a client, nothing the org granted comes back', () => {
         expect(deleteWords('member')).toStrictEqual([
-            'Your name, RSI handle, picture and profile are removed and you leave every roster.',
-            'The org keeps its records of what you did.',
-            'If you sign in again, you come back as a client with your records. Your rank, unit, positions and clearance do not come back, and your profile and RSI handle start empty.',
+            'Removes your name, RSI handle, picture and profile, and takes you off every roster.',
+            'The org keeps its records of your activity.',
+            'Signing in again restores your records, as a client. Your rank, unit, positions, clearance, profile and RSI handle are not restored.',
         ]);
     });
 
     it('the wall (nobody loaded): words that hold for anyone, and the ban it does not lift', () => {
         expect(deleteWords('unknown', "Jim's Rescue")).toStrictEqual([
-            'Your name, RSI handle, picture and profile are removed.',
-            'The org keeps its records of what you did.',
-            "This does not lift your ban from Jim's Rescue. The ban stays with your Discord account: if you sign in again you meet the same notice, and an appeal you have used stays used.",
-            'If you sign in again, you come back as a client with your records. Nothing the org gave you comes back, and your RSI handle starts empty.',
+            'Removes your name, RSI handle, picture and profile.',
+            'The org keeps its records of your activity.',
+            "Your ban from Jim's Rescue stays on your Discord account. A used appeal is not restored.",
+            'Signing in again restores your records, as a client. Anything the org gave you and your RSI handle are not restored.',
         ]);
         // The account page (no ban) never reads the ban line.
         expect(deleteWords('member').join(' ')).not.toMatch(/ban/i);
@@ -96,9 +96,9 @@ describe('what deleting does, in the reader’s words', () => {
 
     it('a Client: no rank, no roster, no profile', () => {
         expect(deleteWords('client')).toStrictEqual([
-            'Your name, RSI handle and picture are removed.',
+            'Removes your name, RSI handle and picture.',
             'The org keeps its records of your requests.',
-            'If you sign in again, your account comes back with its records. Your RSI handle starts empty.',
+            'Signing in again restores your account and its records, without your RSI handle.',
         ]);
     });
 });
@@ -119,15 +119,15 @@ describe('the roles check’s answer and its warning', () => {
 
     it('last warns that they are the last, and what to do first', () => {
         expect(rolesAdminWarning('last')).toStrictEqual({
-            title: 'You’re the last person with the Admin role.',
-            detail: 'After you leave, nobody can give anyone that access from inside the app. Give it to someone else first.',
+            title: 'You are the last person with the Admin role.',
+            detail: 'After you leave, no one can assign that access in the app. Assign it to someone else first.',
         });
     });
 
     it('unknown hedges: the check could not tell', () => {
         expect(rolesAdminWarning('unknown')).toStrictEqual({
-            title: 'We couldn’t check whether anyone else can manage roles.',
-            detail: 'If nobody can after you leave, it cannot be put right from inside the app. Make sure someone else has that access first.',
+            title: 'Couldn’t check whether anyone else can manage roles.',
+            detail: 'If no one can, that access is lost when you leave. Assign it to someone else first.',
         });
     });
 

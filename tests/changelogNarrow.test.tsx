@@ -115,7 +115,7 @@ describe('the Releases sheet', () => {
         fireEvent.click(releasesButton());
         fireEvent.click(sheet()?.querySelector('[data-timeline-kind="fixed"]') as HTMLElement);
         expect(sheet()).toBeNull();
-        const heading = document.getElementById('v16.0.0-fixed-heading') as HTMLElement;
+        const heading = document.getElementById('v16.1.0-fixed-heading') as HTMLElement;
         await waitFor(() => expect(document.activeElement).toBe(heading));
     });
 

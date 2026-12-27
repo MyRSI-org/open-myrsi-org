@@ -5,14 +5,13 @@ import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-libra
 // =============================================================================
 // Granted is visibly different from held
 // =============================================================================
-//   - the member's OWN record (From your offices): what reaches them only through an office, from their own session's
+//   - the member's OWN record (Office permissions): what reaches them only through an office, from their own session's
 //     `officePermissions` / `officeGrantsUntil`, each with its words, the office it comes through (their own seats) and
 //     until when; nothing drawn and nothing read when no office gives them anything, or on anyone else's record; a seat or
 //     office it could not read keeps the permission's line, says it could not tell which office, and offers Try again;
-//   - another member's Manage tab (From offices, admin:config:roles): the same lines from `member_office_grants`,
-//     drawn only when something reaches them or the read failed; as the tab's only block, "nothing reaches them" only
-//     on a read that succeeded, Government or the switch off said; read again on a user_update and when the tab is
-//     shown again.
+//   - another member's Manage tab (Office permissions, admin:config:roles): the same lines from `member_office_grants`,
+//     drawn only when something reaches them or the read failed; as the tab's only block, "nothing reaches them" only on a
+//     read that succeeded, Government or the switch off said; read again on a user_update and when the tab is shown again.
 //   - "Given by <office> until <day>" in words, the office a link to its record where the viewer may open it, no
 //     permission code on a record.
 // =============================================================================
@@ -78,7 +77,7 @@ afterEach(() => cleanup());
 
 const line = (perm: string) => document.querySelector(`[data-office-grant="${perm}"]`) as HTMLElement | null;
 
-describe('From your offices (your own record)', () => {
+describe('Office permissions (your own record)', () => {
     it('each permission an office gives you: its words, the office that gives it and until when (open-ended: while you hold it)', async () => {
         render(<OfficeGrantsSection memberId={5} timeZone="UTC" />);
         await waitFor(() => expect(line('qm:manage')).toHaveTextContent('Given by Quartermaster-General until 4 Nov 2026'));
@@ -121,7 +120,7 @@ describe('From your offices (your own record)', () => {
     it('a seat or office it could not read keeps the line, says it could not tell which office, and offers Try again', async () => {
         h.reads.set('gov_office&id=11', () => { throw Object.assign(new Error('down'), { status: 500 }); });
         render(<OfficeGrantsSection memberId={5} timeZone="UTC" />);
-        await waitFor(() => expect(screen.getByTestId('office-grant-unplaced')).toHaveTextContent("Couldn't check which office gives each one."));
+        await waitFor(() => expect(screen.getByTestId('office-grant-unplaced')).toHaveTextContent("Couldn't load office for each permission"));
         expect(line('qm:manage')).toHaveTextContent('Given by Quartermaster-General');
         // The session still says it reaches them: the line stands, with the session's own end date.
         expect(line('warehouse:manage')).toHaveTextContent('Given by an office you hold until 4 Nov 2026');
@@ -141,7 +140,7 @@ describe('From your offices (your own record)', () => {
     });
 });
 
-describe('From offices (another member’s Manage tab)', () => {
+describe('Office permissions (another member’s Manage tab)', () => {
     const answer = (over: Record<string, unknown> = {}) => ({ userId: 41, grantsEnabled: true, governmentOn: true, grants: [
         { permission: 'warehouse:manage', label: 'Approve withdrawals', offices: [{ id: 11, name: 'Treasurer', until: SOON }] },
     ], ...over });
@@ -169,7 +168,7 @@ describe('From offices (another member’s Manage tab)', () => {
     it('as the tab\'s only block: "nothing reaches them" only on a read that succeeded; off states said', async () => {
         h.reads.set('member_office_grants&id=41', () => answer({ grants: [] }));
         render(<OfficeGrantsManageBlock memberId={41} memberName="River" timeZone="UTC" alone />);
-        expect(await screen.findByTestId('manage-office-grants-none')).toHaveTextContent('Nothing reaches River through an office');
+        expect(await screen.findByTestId('manage-office-grants-none')).toHaveTextContent('No office permissions');
         cleanup();
         h.reads.set('member_office_grants&id=41', () => answer({ governmentOn: false, grants: [] }));
         render(<OfficeGrantsManageBlock memberId={41} memberName="River" timeZone="UTC" alone />);
@@ -201,7 +200,7 @@ describe('From offices (another member’s Manage tab)', () => {
     it('a read that failed says so with Try again, never "nothing"', async () => {
         render(<OfficeGrantsManageBlock memberId={41} memberName="River" timeZone="UTC" />);
         // Beside other blocks too: a failed read is said, never hidden as if nothing reached them.
-        expect(await screen.findByTestId('manage-office-grants-unavailable')).toHaveTextContent("Couldn't check what their offices give them.");
+        expect(await screen.findByTestId('manage-office-grants-unavailable')).toHaveTextContent("Couldn't load office permissions");
         expect(screen.queryByTestId('manage-office-grants-none')).toBeNull();
     });
 });

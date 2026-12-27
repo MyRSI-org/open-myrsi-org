@@ -145,8 +145,8 @@ describe("what Past holds before it reads anything: the list's own closed operat
         h.ops = [LIVE];
         render(<OperationsCentre />);
         choosePast();
-        expect(screen.getByTestId('centre-past-none')).toHaveTextContent(/^No closed operations read yet\.$/);
-        expect(pastList()).not.toHaveTextContent(/No past operation/);
+        expect(screen.getByTestId('centre-past-none')).toHaveTextContent(/^No past operations loaded$/);
+        expect(pastList()).not.toHaveTextContent(/No past operations(?! loaded)/);
         expect(screen.getByRole('button', { name: 'Older' })).toBeInTheDocument();
     });
 
@@ -177,7 +177,7 @@ describe('Older reads the next page, and only then', () => {
         await pressOlder();
         expect(pastCalls()).toEqual(['operations_past&limit=27', 'operations_past&limit=25&after=CUR1']);
         expect(names()).toEqual(['OP HERON', 'OP LANTERN', 'OP OLD 1', 'OP OLD 2', 'OP OLD 3', 'OP OLD 4']);
-        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('That is every past operation.');
+        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('End of list');
         expect(bar().getByRole('button', { name: 'Past 6' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Older' })).toBeNull();
         expect(screen.getByRole('navigation', { name: 'Past operations pages' })).toHaveTextContent(/6 operations/);
@@ -206,7 +206,7 @@ describe('Older reads the next page, and only then', () => {
         expect(pastCalls()).toEqual(['operations_past&limit=27', 'operations_past&limit=25&after=CUR1']);
         expect(names()).toEqual(many.slice(23, 30).map((o) => o.name));
         expect(nav()).toHaveTextContent('Page 2 of 2');
-        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('That is every past operation.');
+        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('End of list');
     });
 
     it('a failed read is said in words with Try again, never as the end or as none', async () => {
@@ -215,14 +215,14 @@ describe('Older reads the next page, and only then', () => {
         render(<OperationsCentre />);
         choosePast();
         await pressOlder();
-        expect(screen.getByTestId('centre-past-failed')).toHaveTextContent("Couldn't read older operations.");
+        expect(screen.getByTestId('centre-past-failed')).toHaveTextContent("Couldn't load older operations");
         expect(screen.queryByTestId('centre-past-end')).toBeNull();
-        expect(pastList()).not.toHaveTextContent(/No past operation/);
+        expect(pastList()).not.toHaveTextContent(/No past operations(?! loaded)/);
         h.getStateSubset.mockResolvedValueOnce({ rows: [OLD[0]], next: null, unsure: false });
         await act(async () => { fireEvent.click(within(screen.getByTestId('centre-past-failed')).getByRole('button', { name: 'Try again' })); });
         expect(screen.queryByTestId('centre-past-failed')).toBeNull();
         expect(names()).toEqual(['OP OLD 1']);
-        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('That is every past operation.');
+        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('End of list');
     });
 
     it('a place the server no longer finds is dropped, and the same press reads on from the place before it', async () => {
@@ -249,7 +249,7 @@ describe('Older reads the next page, and only then', () => {
         ]);
         expect(screen.queryByTestId('centre-past-failed')).toBeNull();
         expect(names()).toEqual(['OP HERON', 'OP LANTERN', 'OP OLD 1', 'OP OLD 2', 'OP OLD 3']);
-        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('That is every past operation.');
+        expect(screen.getByTestId('centre-past-end')).toHaveTextContent('End of list');
     });
 
     it('when the only place held is gone, the same press reads from the newest, asking for what it holds and a page more', async () => {
@@ -273,7 +273,7 @@ describe('Older reads the next page, and only then', () => {
         render(<OperationsCentre />);
         choosePast();
         await pressOlder();
-        expect(screen.getByRole('navigation', { name: 'Past operations pages' })).toHaveTextContent('Could not tell if there are more');
+        expect(screen.getByRole('navigation', { name: 'Past operations pages' })).toHaveTextContent('Page 1 · Unknown if there are moreRows: 25 per page');
         expect(screen.queryByRole('button', { name: 'Older' })).toBeNull();
         expect(screen.queryByTestId('centre-past-end')).toBeNull();
         expect(bar().getByRole('button', { name: 'Past' })).toBeInTheDocument();
@@ -292,9 +292,9 @@ describe('a search in Past', () => {
         await search('lantern');
         expect(names()).toEqual(['OP LANTERN']);
         await search('zzz');
-        expect(screen.getByTestId('centre-past-none')).toHaveTextContent(/^Nothing read so far matches “zzz”\.$/);
+        expect(screen.getByTestId('centre-past-none')).toHaveTextContent(/^No results so far for “zzz”$/);
         h.getStateSubset.mockResolvedValue({ rows: [RECENT, LOCKED, OLD[0]], next: null, unsure: false });
         await pressOlder();
-        expect(screen.getByTestId('centre-past-none')).toHaveTextContent('No past operation matches “zzz”.');
+        expect(screen.getByTestId('centre-past-none')).toHaveTextContent('No results for “zzz”');
     });
 });

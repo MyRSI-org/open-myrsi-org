@@ -112,7 +112,7 @@ export default function YouBar({ operation, abilities, onTakeSeat }: {
             )}
         >
             <i className={cx('fa-solid', ready ? 'fa-circle-check' : 'fa-check')} aria-hidden="true" />
-            {ready ? 'You’re ready' : 'I’m ready'}
+            {ready ? 'Ready' : 'Mark ready'}
         </button>
     );
     // Seats the detail could not read are said, never "No seat" (and nothing to take).
@@ -124,7 +124,7 @@ export default function YouBar({ operation, abilities, onTakeSeat }: {
             {seat ? (
                 <ActionButton size="sm" variant="ghost" loading={stand.standing} onClick={() => { setMoreOpen(false); void stand.standDown(); }} data-testid="you-stand-down">Stand down</ActionButton>
             ) : !operation.seatsUnavailable && (
-                <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-chair" />} onClick={() => { setMoreOpen(false); onTakeSeat(); }} data-testid="you-take-seat">Take a seat</ActionButton>
+                <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-chair" />} onClick={() => { setMoreOpen(false); onTakeSeat(); }} data-testid="you-take-seat">Claim seat</ActionButton>
             )}
         </span>
     );
@@ -171,11 +171,11 @@ export default function YouBar({ operation, abilities, onTakeSeat }: {
                     <Popover
                         open={moreOpen}
                         onOpenChange={setMoreOpen}
-                        label="More for you"
+                        label="More actions"
                         placement="top-end"
                         className="w-[min(320px,calc(100vw-32px))]"
                         trigger={(p) => (
-                            <button {...p} type="button" aria-label="More for you" data-testid="you-more" className={cx(TRIGGER, 'min-w-11 justify-center px-0', FOCUS)}>
+                            <button {...p} type="button" aria-label="More actions" data-testid="you-more" className={cx(TRIGGER, 'min-w-11 justify-center px-0', FOCUS)}>
                                 <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                             </button>
                         )}

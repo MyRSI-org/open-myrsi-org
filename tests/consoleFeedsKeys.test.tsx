@@ -4,13 +4,14 @@ import { render, screen, fireEvent, within, act, cleanup } from '@testing-librar
 
 /**
  * Connections › Feeds and keys. Pinned.
- *   - the two halves read apart: a refused feeds read (403) leaves the keys drawn, and a failed keys read leaves
- *     the feeds drawn, each saying so in its own place with Try again (never "No keys" for a read that failed).
+ *   - the two halves read apart: a refused feeds read (403) leaves keys drawn, and a failed keys read leaves
+ *     the feeds drawn, each saying so in its own place with Try again (never "No keys" for a read that
+ *     failed).
  *   - each half is there only for its own permission (intel:manage with Intelligence on; admin:config:api), hidden
- *     otherwise, and the keys stay while Intelligence is off;
+ *     otherwise, and keys stay while Intelligence is off;
  *   - no credential is ever in the DOM: a partner key typed to add or replace a feed is sent and the field emptied;
- *     the keys list carries labels and dates only; a new key is shown once, and gone once Done is pressed;
- *   - the keys half gives this org's feed address (its origin) to copy, as v15's "Your Feed Endpoint" did.
+ *     keys list carries labels and dates only; a new key is shown once, and gone once Done is pressed;
+ *   - keys half gives this org's feed address (its origin) to copy, as v15's "Your Feed Endpoint" did.
  */
 const FEED = '0f0f0f0f-0000-4000-8000-000000000001';
 const MINTED = 'sk_minted_once_ABCDEFGH';
@@ -85,15 +86,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Feeds and keys — two halves, read apart', () => {
-    it('a refused feeds read (403) says so in its place, and the keys are drawn beside it', async () => {
+    it('a refused feeds read (403) says so in its place, and keys are drawn beside it', async () => {
         h.feeds = forbidden;
         await mount();
-        expect(screen.getByTestId('feeds-unreadable')).toHaveTextContent('Couldn’t read the feeds.');
+        expect(screen.getByTestId('feeds-unreadable')).toHaveTextContent('Couldn’t load feeds.');
         expect(within(screen.getByTestId('keys-half')).getByText('Nine Tails')).toBeInTheDocument();
         expect(screen.queryByTestId('keys-unreadable')).toBeNull();
     });
 
-    it('a failed keys read says so (never "No keys issued."), and the feeds are drawn beside it', async () => {
+    it('a failed keys read says so (never "No keys"), and feeds are drawn beside it', async () => {
         h.keys = () => { throw new Error('The keys could not be read.'); };
         await mount();
         expect(screen.getByTestId('keys-unreadable')).toBeInTheDocument();
@@ -101,7 +102,7 @@ describe('Feeds and keys — two halves, read apart', () => {
         expect(within(screen.getByTestId('feeds-half')).getByText('Red Wake')).toBeInTheDocument();
     });
 
-    it('each half is there only for its own permission; the keys stay while Intelligence is off', async () => {
+    it('each half is there only for its own permission; keys stay while Intelligence is off', async () => {
         h.perms = new Set(['admin:config:api']);
         const keysOnly = await mount();
         expect(screen.queryByTestId('feeds-half')).toBeNull();
@@ -121,19 +122,20 @@ describe('Feeds and keys — two halves, read apart', () => {
         expect(screen.getByTestId('keys-half')).toBeInTheDocument();
     });
 
-    it('the keys half gives this org\'s feed address to copy (v15\'s "Your Feed Endpoint"): the origin a partner pastes', async () => {
+    it('keys half gives this org\'s feed address to copy (v15\'s "Your Feed Endpoint"): the origin a partner pastes', async () => {
         h.perms = new Set(['admin:config:api']);
         await mount();
         const address = within(screen.getByTestId('keys-half')).getByTestId('feed-address');
-        expect(address).toHaveTextContent('Your feed address');
+        expect(address).toHaveTextContent('Feed address');
         expect(within(address).getByText(window.location.origin)).toBeInTheDocument();
+        expect(screen.getByTestId('keys-half')).toHaveTextContent('Bulletins are included only if posted with Share with allies.');
     });
 });
 
 describe('Feeds and keys — no credential is ever in the DOM', () => {
     it('a partner key is sent write-only, to add a feed or replace its key, and the field is emptied', async () => {
         await mount();
-        fireEvent.click(screen.getByRole('button', { name: 'Add a feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add feed' }));
         const add = screen.getByTestId('feed-add');
         fireEvent.change(within(add).getByLabelText('Name'), { target: { value: 'Nine Tails' } });
         fireEvent.change(within(add).getByLabelText('Feed address'), { target: { value: 'https://feed.ninetails.example/api' } });
@@ -145,7 +147,7 @@ describe('Feeds and keys — no credential is ever in the DOM', () => {
         expect(key.value).toBe('');
 
         fireEvent.click(screen.getByRole('button', { name: 'Replace key' }));
-        const replace = screen.getByRole('form', { name: 'Replace the key for Red Wake' });
+        const replace = screen.getByRole('form', { name: 'Replace key: Red Wake' });
         fireEvent.change(within(replace).getByLabelText('New partner key'), { target: { value: `${PARTNER}-2` } });
         await act(async () => { fireEvent.submit(replace); });
         expect(h.rpcLog.find((c) => c.action === 'intel:update_feed')?.payload).toEqual({ feedId: FEED, updates: { apiKey: `${PARTNER}-2` } });
@@ -154,14 +156,14 @@ describe('Feeds and keys — no credential is ever in the DOM', () => {
         expect(within(screen.getByTestId('feed-row')).getByText('feed.redwake.example')).toBeInTheDocument();
     });
 
-    it('the keys list carries labels and dates only; a new key is shown once, and gone after Done', async () => {
+    it('keys list carries labels and dates only; a new key is shown once, and gone after Done', async () => {
         h.keys = () => [{ ...keyRow, keyPrefix: 'sk_leak', keyHash: 'deadbeef' }];
         await mount();
         expect(html()).not.toContain('sk_leak');
         expect(html()).not.toContain('deadbeef');
         fireEvent.click(screen.getByRole('button', { name: 'New key' }));
-        fireEvent.change(screen.getByLabelText('Who is it for?'), { target: { value: 'Red Wake' } });
-        await act(async () => { fireEvent.submit(screen.getByRole('form', { name: 'Make a key' })); });
+        fireEvent.change(screen.getByLabelText('Partner'), { target: { value: 'Red Wake' } });
+        await act(async () => { fireEvent.submit(screen.getByRole('form', { name: 'Create key' })); });
         expect(within(screen.getByTestId('key-minted')).getByText(MINTED)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Done' }));
         expect(screen.queryByTestId('key-minted')).toBeNull();
@@ -186,7 +188,7 @@ describe('Feeds and keys — telling keys apart', () => {
         expect(within(rows[1]).getByTestId('key-fingerprint')).toHaveTextContent('Key B0D417');
         // Sweep (recorded item): the Revoke dialog names the twin it revokes by the same fingerprint (mutant: drop it, red here).
         await act(async () => { fireEvent.click(within(rows[1]).getByRole('button', { name: 'Revoke' })); });
-        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Revoke Nine Tails?', message: expect.stringMatching(/^Key B0D417. Whoever reads/) }));
+        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Revoke Nine Tails?', message: expect.stringMatching(/^Key B0D417. Anyone using it loses access/) }));
     });
 
     it('anything but six hex digits is never drawn as a fingerprint (a whole hash, a key prefix)', async () => {
@@ -201,8 +203,8 @@ describe('Feeds and keys — telling keys apart', () => {
     it('a new key shows the fingerprint its row will carry', async () => {
         await mount();
         fireEvent.click(screen.getByRole('button', { name: 'New key' }));
-        fireEvent.change(screen.getByLabelText('Who is it for?'), { target: { value: 'Red Wake' } });
-        await act(async () => { fireEvent.submit(screen.getByRole('form', { name: 'Make a key' })); });
+        fireEvent.change(screen.getByLabelText('Partner'), { target: { value: 'Red Wake' } });
+        await act(async () => { fireEvent.submit(screen.getByRole('form', { name: 'Create key' })); });
         expect(within(screen.getByTestId('key-minted')).getByTestId('minted-fingerprint')).toHaveTextContent('Key 7C41D0');
     });
 });
@@ -225,7 +227,7 @@ describe('Feeds and keys — which alliance a key or a feed belongs to', () => {
         h.keys = () => [{ ...keyRow, alliance: { allianceId: 'al-1', partnerName: null, partnerOrgId: 'org-secret-id' } }];
         h.feeds = () => ({ intelFeeds: [{ ...feedRow, alliance: { partnerName: 'No id' } }], intelFeedsMeta: { cap: 50, returned: 1, saturated: false, oldestIncludedAt: null } });
         await mount();
-        expect(screen.getByTestId('key-alliance')).toHaveTextContent('Alliance · a partner that left');
+        expect(screen.getByTestId('key-alliance')).toHaveTextContent('Alliance · former partner');
         expect(html()).not.toContain('org-secret-id');
         expect(screen.queryByTestId('feed-alliance')).toBeNull();
     });
@@ -237,34 +239,34 @@ describe('Feeds and keys: two clean lists', () => {
     it('two cards headed in the accent, no repeated explainer, the add forms closed until asked for', async () => {
         h.feeds = () => ({ intelFeeds: [feedRow, { ...feedRow, id: 'f2', label: 'Lantern', alliance: { allianceId: 'al-1', partnerName: 'Azure Lantern' } }], intelFeedsMeta: { cap: 50, returned: 2, saturated: false, oldestIncludedAt: null } });
         await mount();
-        const feedsHead = within(screen.getByTestId('feeds-half')).getByRole('heading', { name: 'Feeds we pull' });
-        const keysHead = within(screen.getByTestId('keys-half')).getByRole('heading', { name: 'Keys we issue' });
+        const feedsHead = within(screen.getByTestId('feeds-half')).getByRole('heading', { name: 'Incoming feeds' });
+        const keysHead = within(screen.getByTestId('keys-half')).getByRole('heading', { name: 'Issued keys' });
         expect(feedsHead.className).toContain('text-accent');
         expect(keysHead.className).toContain('text-accent');
         // No explainer in either card: what the page is for is said once, above them.
         expect(screen.getByTestId('feeds-half').textContent).not.toMatch(/never shown|share with you|Saved encrypted/i);
         expect(screen.getByTestId('keys-half').textContent).not.toMatch(/never shown|lets one partner|with the key you send/i);
         expect(screen.queryByTestId('feed-add')).toBeNull();
-        expect(screen.queryByRole('form', { name: 'Make a key' })).toBeNull();
+        expect(screen.queryByRole('form', { name: 'Create key' })).toBeNull();
         const [byHand, alliance] = screen.getAllByTestId('feed-row');
         expect(within(byHand).getByTestId('feed-host')).toHaveTextContent('feed.redwake.example');
         expect(within(byHand).queryByTestId('feed-alliance')).toBeNull();
         expect(within(alliance).getByTestId('feed-alliance')).toHaveTextContent('Alliance · Azure Lantern');
         expect(within(alliance).queryByTestId('feed-host')).toBeNull();
         // Cancel closes a form it opened, and the act comes back.
-        fireEvent.click(screen.getByRole('button', { name: 'Add a feed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add feed' }));
         fireEvent.click(within(screen.getByTestId('feed-add')).getByRole('button', { name: 'Cancel' }));
         expect(screen.queryByTestId('feed-add')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Add a feed' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Add feed' })).toBeInTheDocument();
     });
 
-    it('deleting an alliance\'s feed says sharing is withdrawn both ways, and the keys are read again (its pair\'s key went with it)', async () => {
+    it('deleting an alliance\'s feed says sharing is withdrawn both ways, and keys are read again (its pair\'s key went with it)', async () => {
         h.feeds = () => ({ intelFeeds: [{ ...feedRow, alliance: { allianceId: 'al-1', partnerName: 'Azure Lantern' } }], intelFeedsMeta: { cap: 50, returned: 1, saturated: false, oldestIncludedAt: null } });
         await mount();
         const before = h.rpcLog.filter((c) => c.action === 'api:list_keys').length;
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete feed' })); });
         await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); });
-        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringMatching(/^Sharing with Azure Lantern is withdrawn both ways, and each side signs again/) }));
+        expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringMatching(/^Sharing with Azure Lantern stops both ways until each side signs again/) }));
         expect(h.rpcLog.find((c) => c.action === 'intel:delete_feed')?.payload).toEqual({ feedId: FEED });
         expect(h.rpcLog.filter((c) => c.action === 'api:list_keys').length).toBe(before + 1);
     });
@@ -306,7 +308,7 @@ describe('Feeds and keys: each feed says how its last pull ended', () => {
         expect(states[1].textContent).toMatch(/^Failed \S/);
         expect(states[2].textContent).toMatch(/^Pulled \S/);
         expect(states[2].textContent).not.toMatch(/not known/);
-        expect(states[3].textContent).toMatch(/^Pulled \S.*, outcome not known$/);
-        expect(states[4].textContent).toBe('Not pulled yet');
+        expect(states[3].textContent).toMatch(/^Pulled \S.*, result unknown$/);
+        expect(states[4].textContent).toBe('Never pulled');
     });
 });

@@ -68,9 +68,9 @@ export default function ConsoleFrame({ page, canOpen, onOpen, onExit, orgName, i
                     <span className="hidden md:flex items-center gap-4 min-w-0">
                         <span aria-hidden="true" className="h-5 w-px bg-line" />
                         <span className="text-[13px] text-ink-2 truncate max-w-[220px]" data-testid="console-org-name">{orgName}</span>
-                        <button type="button" onClick={openJumpTo} className={SEARCH} aria-label="Jump to any setting" aria-keyshortcuts="Meta+K Control+K">
+                        <button type="button" onClick={openJumpTo} className={SEARCH} aria-label="Search settings" aria-keyshortcuts="Meta+K Control+K">
                             <i className="fa-solid fa-magnifying-glass text-[11px] text-dim" aria-hidden="true" />
-                            <span className="flex-1 truncate">Jump to any setting…</span>
+                            <span className="flex-1 truncate">Search settings…</span>
                             <kbd className="flex-none rounded-[5px] border border-line px-1.5 py-0.5 font-mono text-[10px] text-dim">{commandKeyWords('K')}</kbd>
                         </button>
                     </span>
@@ -80,7 +80,7 @@ export default function ConsoleFrame({ page, canOpen, onOpen, onExit, orgName, i
                         <button
                             type="button"
                             onClick={openJumpTo}
-                            aria-label="Jump to any setting"
+                            aria-label="Search settings"
                             className="md:hidden size-11 -my-1 inline-flex items-center justify-center rounded-lg text-mute hover:text-ink hover:bg-ghost"
                         >
                             <i className="fa-solid fa-magnifying-glass text-[14px]" aria-hidden="true" />

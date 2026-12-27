@@ -33,7 +33,7 @@ const request = { id: 'r1', status: 'Pending', serviceType: 'Medical' } as never
 const CASES: ReadonlyArray<DiscardCase> = [
     ['JoinCodeDialog', 'Code required', (close) => <JoinCodeDialog operation={operation} open onClose={close} />],
     ['NodeDialog', 'Add element or position', (close) => <NodeDialog operation={operation} node={null} parentId={null} live={false} canRemove={false} host onClose={close} />],
-    ['StandDownModal', 'Stand this request down', (close) => <StandDownModal request={request} onClose={close} onSubmit={async () => undefined} />],
+    ['StandDownModal', 'Stand down request', (close) => <StandDownModal request={request} onClose={close} onSubmit={async () => undefined} />],
 ];
 
 beforeEach(() => {

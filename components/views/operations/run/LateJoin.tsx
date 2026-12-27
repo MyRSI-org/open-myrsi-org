@@ -32,9 +32,9 @@ export default function LateJoin({ operation, timeZone, nowMs, onReadOrder }: {
             </div>
 
             <section aria-labelledby="missed" className="rounded-[13px] border border-accent-line bg-accent-soft/30 px-5 py-4" data-testid="what-you-missed">
-                <MonoLabel as="h3" id="missed" size="xs" weight="bold" tone="accent" className="tracking-[0.18em]">What you missed</MonoLabel>
+                <MonoLabel as="h3" id="missed" size="xs" weight="bold" tone="accent" className="tracking-[0.18em]">Summary</MonoLabel>
                 {missed.length === 0 ? (
-                    <p className="mt-3 text-[13px] text-ink-2">Nothing logged yet: no orders, broadcasts or phase moves.</p>
+                    <p className="mt-3 text-[13px] text-ink-2">No orders, broadcasts or phase changes logged</p>
                 ) : (
                     <ol className="mt-3 flex flex-col gap-2.5">
                         {missed.map((l, i) => (
@@ -51,15 +51,15 @@ export default function LateJoin({ operation, timeZone, nowMs, onReadOrder }: {
                     </ol>
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <MonoLabel size="xs" tone="faint" className="tracking-[0.1em]">Written from the ops log</MonoLabel>
-                    <ActionButton variant="link" size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={onReadOrder}>Read the full order</ActionButton>
+                    <MonoLabel size="xs" tone="faint" className="tracking-[0.1em]">From the ops log</MonoLabel>
+                    <ActionButton variant="link" size="sm" trailing={<i className="fa-solid fa-arrow-right" />} onClick={onReadOrder}>View full order</ActionButton>
                 </div>
             </section>
 
-            <section aria-label="Take a seat" className="flex flex-col gap-3" data-op-home="late-seats">
+            <section aria-label="Claim seat" className="flex flex-col gap-3" data-op-home="late-seats">
                 <SeatBoard operation={operation} mode="live" />
                 <p className="rounded-[11px] border border-line bg-panel px-4 py-3 text-[12.5px] leading-relaxed text-ink-2" data-testid="late-join-how">
-                    Take an open seat to fly, or say I&apos;m in to join without one.{net ? ` The net is ${net}.` : ''}
+                    Claim an open seat, or choose I&apos;m in to join without one.{net ? ` The net is ${net}.` : ''}
                 </p>
             </section>
         </div>

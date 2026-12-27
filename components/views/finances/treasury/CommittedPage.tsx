@@ -21,9 +21,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 function lineWords(l: FinanceCommitment): { from: string; title: string; meta: string; state: string } {
     if (l.entryType === 'withdrawal') {
-        return { from: 'Finances', title: plural(l.entries, 'withdrawal request', 'withdrawal requests'), meta: 'Waiting to be paid', state: 'Requested' };
+        return { from: 'Finances', title: plural(l.entries, 'withdrawal request', 'withdrawal requests'), meta: 'Awaiting payment', state: 'Requested' };
     }
-    const op = l.operationName ?? (l.operationWithheld ? 'A restricted operation' : l.operationDeleted ? 'An operation since deleted' : 'An operation');
+    const op = l.operationName ?? (l.operationWithheld ? 'Restricted operation' : l.operationDeleted ? 'Deleted operation' : 'Operation');
     return { from: 'Operations', title: `${op} · ${plural(l.entries, 'payout', 'payouts')} owed`, meta: 'Settled · unpaid', state: 'Owed' };
 }
 
@@ -31,7 +31,7 @@ function TheSum({ position }: { position: FinancePageProps['shell']['position'] 
     const read = position.read;
     if (read.status === 'loading') {
         return (
-            <div role="status" aria-label="Loading the sum" className="mt-4 flex flex-col gap-3">
+            <div role="status" aria-label="Loading total" className="mt-4 flex flex-col gap-3">
                 <SkeletonBar className="h-12 w-72 max-w-full" />
                 <SkeletonBar className="h-2 w-full" />
             </div>
@@ -41,7 +41,7 @@ function TheSum({ position }: { position: FinancePageProps['shell']['position'] 
     const held = p?.held.state === 'ok' ? p.held.data.total : null;
     const committed = p?.committed.state === 'ok' ? p.committed.data.total : null;
     const available = p?.available.state === 'ok' ? p.available.data : null;
-    if (held === null || committed === null || available === null) return <Unavailable what="the sum" onRetry={position.retry} className="mt-3" />;
+    if (held === null || committed === null || available === null) return <Unavailable what="total" onRetry={position.retry} className="mt-3" />;
     const over = available < 0;
     return (
         <>
@@ -60,7 +60,7 @@ function TheSum({ position }: { position: FinancePageProps['shell']['position'] 
                 </div>
             </dl>
             <CommitBar free={available} promised={committed} className="mt-5" />
-            {over && <p className="mt-2.5 text-[12.5px] text-risk">More is promised than the treasury holds.</p>}
+            {over && <p className="mt-2.5 text-[12.5px] text-risk">Commitments exceed the treasury balance.</p>}
         </>
     );
 }
@@ -73,19 +73,19 @@ export default function CommittedPage({ shell }: FinancePageProps) {
     return (
         <div className="@container/fin flex-1 min-h-0 overflow-y-auto overscroll-contain" data-finance-page="committed">
             <div className={FINANCE_BODY}>
-            <section aria-label="The sum" className="animate-rise border-b border-line-2 px-4 py-6 md:px-6 md:py-7">
-                <SectionHead title="The sum" />
+            <section aria-label="Total" className="animate-rise border-b border-line-2 px-4 py-6 md:px-6 md:py-7">
+                <SectionHead title="Total" />
                 <TheSum position={position} />
             </section>
-            <section aria-label="What is committed" className="animate-rise [animation-delay:60ms]">
-                {read.status === 'loading' && <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={4} label="Loading what is committed" /></div>}
-                {read.status !== 'loading' && !committed && <div className="px-4 py-6 md:px-6"><Unavailable what="what is committed" onRetry={position.retry} /></div>}
+            <section aria-label="Committed" className="animate-rise [animation-delay:60ms]">
+                {read.status === 'loading' && <div className="px-4 py-6 md:px-6"><BlockSkeleton rows={4} label="Loading commitments" /></div>}
+                {read.status !== 'loading' && !committed && <div className="px-4 py-6 md:px-6"><Unavailable what="commitments" onRetry={position.retry} /></div>}
                 {committed && (committed.lines.length === 0 ? (
-                    <p className="px-4 py-8 text-[14px] font-semibold text-ink md:px-6" data-testid="committed-none">Nothing is promised out.</p>
+                    <p className="px-4 py-8 text-[14px] font-semibold text-ink md:px-6" data-testid="committed-none">No commitments</p>
                 ) : (
                     <div className="@container/ctab">
                         <div aria-hidden="true" className="hidden @2xl/ctab:grid grid-cols-[120px_minmax(0,1fr)_130px_100px_110px] gap-x-4 border-b border-line-2 px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-faint md:px-6">
-                            <span>Where from</span><span>What</span><span className="text-right">Amount</span><span>State</span><span className="text-right">Action</span>
+                            <span>Source</span><span>What</span><span className="text-right">Amount</span><span>State</span><span className="text-right">Action</span>
                         </div>
                         <ul>
                             {committed.lines.map((l, i) => {

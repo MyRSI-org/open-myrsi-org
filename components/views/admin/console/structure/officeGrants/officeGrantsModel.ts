@@ -149,7 +149,7 @@ export function countWords(n: number, max: number, unit: { one: string; many: st
     return n >= max - 5 ? `${n} of ${max} ${unit.many}` : `${n} ${n === 1 ? unit.one : unit.many}`;
 }
 /** "You changed 1 thing", "You changed 3 things", "Nothing changed yet" (the roles editor's words). */
-export const changedWords = (n: number): string => (n === 0 ? 'Nothing changed yet' : n === 1 ? 'You changed 1 thing' : `You changed ${n} things`);
+export const changedWords = (n: number): string => (n === 0 ? 'No changes' : n === 1 ? '1 change' : `${n} changes`);
 
 /** The Save button's words: "Save · affects 2" once the preview has said who, else "Save" (the roles editor's words). */
 export const saveWords = (affected: number | null): string => (affected === null ? 'Save' : `Save · affects ${affected}`);
@@ -197,13 +197,13 @@ export function wordsList(words: readonly string[], shown = 3): string {
 // ── Words and landers (the reads, landed only in the shape the page draws; anything else is a failed read) ──────────
 
 /** Where authority comes from, in plain words: the page's one opening line. */
-export const OFFICE_GRANTS_INTRO = 'An office can give whoever holds it permissions on top of their role: they arrive with the seat and end with it.';
+export const OFFICE_GRANTS_INTRO = 'Permissions held for the length of a term, on top of the member\'s role.';
 
 /** A 409 STALE_PREVIEW on the policy save: it was read again and the draft previewed against it. */
-export const STALE_POLICY_WORDS = 'The policy changed while you were editing. It has been read again: check what your change does now, then save.';
+export const STALE_POLICY_WORDS = 'The policy was changed by someone else and has been reloaded. Review your change, then save.';
 
 /** The office save's kept-name 409 (STALE_PREVIEW): the office was read again. */
-export const OFFICE_STALE_WORDS = 'The office changed while you were editing. It has been read again: check your change, then save.';
+export const OFFICE_STALE_WORDS = 'The office was changed by someone else and has been reloaded. Review your change, then save.';
 
 /**
  * What one named permission does on an office now, in words: the office record's own words (In force, Not in force), and
@@ -212,8 +212,8 @@ export const OFFICE_STALE_WORDS = 'The office changed while you were editing. It
 export const NAMED_TAG: Readonly<Record<NamedState, { words: string; tone: 'ok' | 'mute' | 'warn' | 'risk' }>> = Object.freeze({
     gives: { words: 'In force', tone: 'ok' },
     off: { words: 'Not in force', tone: 'mute' },
-    not_released: { words: 'Not in force: not on the list offices may give', tone: 'warn' },
-    never: { words: 'Can never be given: take it off to save', tone: 'risk' },
+    not_released: { words: 'Not in force: not available to offices', tone: 'warn' },
+    never: { words: 'Not allowed: remove it to save', tone: 'risk' },
 });
 
 /** A seat's own power, as the office record words it (powers are the office's, edited with the office itself). */

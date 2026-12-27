@@ -1363,7 +1363,7 @@ export interface OperationCreateInternal {
  * write, never the database's 500 (the Operations sweep).
  */
 const OPERATION_TYPES: ReadonlySet<string> = new Set<string>(Object.values(OperationType));
-export const OPERATION_TYPE_REFUSED_WORDS = 'Pick PvP, PvE, Mixed, Non-Combat, Training or Social for the type.';
+export const OPERATION_TYPE_REFUSED_WORDS = 'Choose a type: PvP, PvE, Mixed, Non-Combat, Training or Social.';
 function assertOperationType(type: unknown): void {
     if (typeof type !== 'string' || !OPERATION_TYPES.has(type)) throw new Error(OPERATION_TYPE_REFUSED_WORDS);
 }
@@ -2108,7 +2108,7 @@ export function normalizeOpLocationTexts(value: unknown): string[] {
 // operation_participants) are refused here before they are made. Either way the caller gets the
 // same words, never a Postgres message.
 
-export const OPERATION_SETTLED_MESSAGE = 'This operation is settled. Its money is on the treasury desk.';
+export const OPERATION_SETTLED_MESSAGE = 'This operation is settled. Payouts are with the treasury.';
 
 function operationSettledDenial(operationId: string): RenderableDenial {
     return new RenderableDenial(OPERATION_SETTLED_MESSAGE, {
@@ -2520,7 +2520,7 @@ interface UpdateOperationInput {
 
 export const OPERATION_UPDATE_WORDS = Object.freeze({
     places: `List at most ${ADDITIONAL_PLACES_MAX} more places.`,
-    roomFor: `Room for is a whole number from 1 to ${ROOM_FOR_MAX}, or none.`,
+    roomFor: `Enter a capacity from 1 to ${ROOM_FOR_MAX}, or none.`,
 });
 
 /** "Room for N": null (no cap) for null / '' / 0-less input, a whole number 1–ROOM_FOR_MAX, else refused in words. */
@@ -3085,7 +3085,7 @@ export async function membersHoldingOperationNotice(hostOrgId: string, operation
 /** The seat-request notices' words: generic, a deep link to the A tab (no name, no seat, no reason). */
 export const SEAT_ASK_NOTICE = Object.freeze({
     type: 'operation_seat_request',
-    title: 'A seat request is waiting',
+    title: 'Seat request',
     body: 'Open the operation to answer it.',
 });
 export const SEAT_ASK_OUTCOME_NOTICES = Object.freeze({
@@ -3309,13 +3309,13 @@ export async function moveOperationStatus(move: OperationStatusMove): Promise<{ 
             // The roster — seated or not: "I'm in" is the roster (the rework) — and, as an fyi, the Maybes.
             const roster = await rosterForNotice(operationId, actorId);
             await notifyOperationPeople(hostOrgId, operationId, roster, {
-                type: 'operation_live', title: 'Your operation is live', body: 'Open it to see your job.', tab: 'live', push: true,
+                type: 'operation_live', title: 'Your operation is live', body: 'See your assignment.', tab: 'live', push: true,
             });
             const answers = await readStoredIntents(hostOrgId, operationId);
             const onRoster = new Set(roster);
             const maybes = (answers ?? []).filter((a) => a.intent === 'maybe' && a.userId !== actorId && !onRoster.has(a.userId)).map((a) => a.userId);
             await notifyOperationPeople(hostOrgId, operationId, maybes, {
-                type: 'operation_live_maybe', title: 'An operation you might join is live', body: 'Open it to join in.', tab: 'live', push: false,
+                type: 'operation_live_maybe', title: 'An open operation is live', body: 'Open it to join in.', tab: 'live', push: false,
             });
             break;
         }
@@ -3832,7 +3832,8 @@ export async function logOperationEntry(
     operationId: string,
     type: string,
     entry: string,
-    userId: number,
+    /** Null: no member of ours did it. */
+    userId: number | null,
     uecAmount?: number,
     organizationId?: string,
     costCategory?: string,
@@ -3878,7 +3879,7 @@ export async function addOperationCost(
     // Settlement turns these into ledger rows, so the server holds the shape the ledger needs: a
     // whole aUEC amount and one of the six cost words the ledger maps.
     if (!isPositiveAuec(amount)) throw new Error(AUEC_AMOUNT_WORDS);
-    if (!isOperationCostCategory(category)) throw new Error('Pick a cost type from the list.');
+    if (!isOperationCostCategory(category)) throw new Error('Select a cost type.');
     const { hostOrgId } = await verifyOperationAccess(operationId, organizationId);
     const { awaitsSettling } = await assertTracksMoney(operationId, hostOrgId);
 
@@ -4019,8 +4020,8 @@ export async function setOperationPayoutSplits(
 /** The paid mark by hand's refusals (operation:set_payout_paid). Plain words; the tests import them. */
 export const PAYOUT_PAID_WORDS = Object.freeze({
     financesOn: 'Finances is on, so payouts are marked paid on the treasury desk.',
-    pick: 'Pick who was paid.',
-    paidFlag: 'Say whether they were paid.',
+    pick: 'Select a member.',
+    paidFlag: 'Choose paid or not paid.',
     notOnRoster: "That member isn't on this operation's roster.",
     guest: "An allied guest's payout isn't marked here.",
     unread: "Couldn't check whether Finances is on. Try again.",
@@ -4883,11 +4884,11 @@ export async function createOperationElements(operationId: string, elements: unk
 }
 
 export const RUN_WORDS = Object.freeze({
-    elementStatus: 'Pick a status from the list.',
+    elementStatus: 'Select a status.',
     topLevel: 'Set the status of an element, not a seat.',
     order: `An order is 1-${OPERATION_TEXT_LIMITS.order} characters under one of the five headings.`,
-    nudgeTargets: `Nudge 1-${OPERATION_TEXT_LIMITS.nudgeTargets} people at a time.`,
-    nudgedRecently: 'You nudged them a moment ago.',
+    nudgeTargets: `Remind 1-${OPERATION_TEXT_LIMITS.nudgeTargets} people at a time.`,
+    nudgedRecently: 'A reminder was already sent recently.',
     notOnRoster: "They aren't on this operation.",
     selfNotOnRoster: "You aren't on this operation.",
     readyChanged: 'Your ready status changed a moment ago. Try again.',
@@ -5220,8 +5221,8 @@ const LOGISTICS_QUANTITY_MAX = 9999;
 
 /** The words an edit of a line is refused in. */
 export const LOGISTICS_EDIT_WORDS = Object.freeze({
-    name: `Name what is needed, in up to ${LOGISTICS_NAME_MAX} characters.`,
-    quantity: 'How many is a whole number from 1 to 9,999.',
+    name: `Enter an item, up to ${LOGISTICS_NAME_MAX} characters.`,
+    quantity: 'Enter a quantity from 1 to 9,999.',
     belowBrought: (brought: number) => `${brought} are already brought. Ask for at least that many.`,
     kind: 'Pick a kind from the list.',
     notes: `A note is up to ${LOGISTICS_NOTES_MAX} characters.`,

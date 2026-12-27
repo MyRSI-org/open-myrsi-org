@@ -62,7 +62,7 @@ export const DOCK_REQUESTS_MAX = COMMS_VOICE_LIMITS.dockRequestsMax;
 const RESPONDER_SCAN = 200;
 
 /** Said when a net list cannot be read whole. */
-export const NETS_UNREADABLE_WORDS = 'MyRSI couldn\'t read the nets just now. Try again.';
+export const NETS_UNREADABLE_WORDS = 'Couldn\'t load the nets. Try again.';
 
 const INT4_MAX = 2_147_483_647;
 const isPositiveInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;

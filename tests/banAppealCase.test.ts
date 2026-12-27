@@ -537,7 +537,7 @@ describe('the desk is owed an appeal only where it can decide it (lib/db/owedRou
         h.holders = { 'admin:user:ban': [U.placer, U.desk, U.desk2], 'hr:case:override_recusal': [U.desk2], 'hr:view': [U.desk2] };
         await referred([U.desk, U.desk2]);
         expect(h.notices).toEqual([expect.objectContaining({ to: { users: [U.desk2] }, body: OWED_ROUTE_WORDS.override, title: BAN_APPEAL_NOTICES.referred.title })]);
-        // Marked, so the bell opens it on Needs you (the Override's place), never the desk ('admin'), which offers none.
+        // Marked, so the bell opens it on Action required (the Override's place), never the desk ('admin'), which offers none.
         const marked = h.notices[0] as { source: string; sourceId: string; link: string; metadata: Record<string, unknown> };
         expect(marked.link).toBe('admin');
         expect(marked.metadata).toEqual({ appealId: Number(marked.sourceId), owedTier: 'override' });
@@ -552,7 +552,7 @@ describe('the desk is owed an appeal only where it can decide it (lib/db/owedRou
         expect(h.notices).toEqual([expect.objectContaining({
             to: { permission: 'admin:user:ban' }, excludeUserIds: [U.recruiter, U.placer, U.appellant], body: OWED_ROUTE_WORDS.nobody,
         })]);
-        // No Override to offer: the nobody tier's mark. The bell opens it on Needs you where People Ops is theirs (the row
+        // No Override to offer: the nobody tier's mark. The bell opens it on Action required where People Ops is theirs (the row
         // there says they are recused), else the desk, as before.
         const nobody = h.notices[0] as { source: string; sourceId: string; link: string; metadata: Record<string, unknown> };
         expect(nobody.metadata).toEqual({ appealId: Number(nobody.sourceId), owedTier: 'nobody' });
@@ -573,7 +573,7 @@ describe('the desk is owed an appeal only where it can decide it (lib/db/owedRou
         expect(h.notices).toEqual([expect.objectContaining({
             to: { permission: 'admin:user:ban' }, source: 'ban', sourceId: String(a.id), body: OWED_ROUTE_WORDS.nobody,
         })]);
-        // The nobody tier's mark, no Override's: with People Ops off, Needs you is no holder's to open, so the bell opens the desk.
+        // The nobody tier's mark, no Override's: with People Ops off, Action required is no holder's to open, so the bell opens the desk.
         const nobody = h.notices[0] as { source: string; sourceId: string; link: string; metadata: Record<string, unknown> };
         expect(nobody.metadata).toEqual({ appealId: a.id, owedTier: 'nobody' });
         expect(owedRowLink(nobody, { needsYou: false })).toBe('admin');

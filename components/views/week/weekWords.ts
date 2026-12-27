@@ -41,12 +41,12 @@ export const kindLabelOf = (kind: WeekKind): string => capital(KIND_NOUN[kind]);
 export function failedWords(kinds: readonly WeekKind[], unnamed: boolean): string | null {
     const names = kinds.map(kindNounOf);
     if (unnamed) names.push(names.length > 0 ? 'the rest of the week' : 'part of the week');
-    return names.length === 0 ? null : `${capital(listWords(names))} couldn't be read.`;
+    return names.length === 0 ? null : `Couldn't load ${listWords(names)}`;
 }
 
 /** The day's foot while a kind is partial: a floor, never a count. */
 export function partialWords(kinds: readonly WeekKind[]): string | null {
-    return kinds.length === 0 ? null : `More ${listWords(kinds.map(kindNounOf))} this week than shown.`;
+    return kinds.length === 0 ? null : `List incomplete: ${listWords(kinds.map(kindNounOf))}.`;
 }
 
 /**
@@ -54,16 +54,16 @@ export function partialWords(kinds: readonly WeekKind[]): string | null {
  * bare view key: the foot asks Search's recordLinkOpens, which reads the view from the address, so a bare key never opens.
  */
 const KIND_PLACE: Readonly<Partial<Record<WeekKind, { to: string; label: string }>>> = Object.freeze({
-    operation: { to: '?view=operations', label: 'Open Operations' },
-    event: { to: '?view=operations&tab=events', label: 'Open Events' },
-    watch: { to: '?view=roster&tab=cover', label: 'Open the cover' },
-    government: { to: '?view=government', label: 'Open Government' },
-    booking: { to: '?view=fleet', label: 'Open Fleet' },
-    loan: { to: '?view=fleet', label: 'Open Fleet' },
-    run: { to: '?view=academy', label: 'Open the Academy' },
-    interview: { to: '?view=people-ops', label: 'Open People Ops' },
-    onboarding: { to: '?view=people-ops', label: 'Open People Ops' },
-    milestone: { to: '?view=marketplace', label: 'Open the Marketplace' },
+    operation: { to: '?view=operations', label: 'View Operations' },
+    event: { to: '?view=operations&tab=events', label: 'View Events' },
+    watch: { to: '?view=roster&tab=cover', label: 'View Cover' },
+    government: { to: '?view=government', label: 'View Government' },
+    booking: { to: '?view=fleet', label: 'View Fleet' },
+    loan: { to: '?view=fleet', label: 'View Fleet' },
+    run: { to: '?view=academy', label: 'View Academy' },
+    interview: { to: '?view=people-ops', label: 'View People Ops' },
+    onboarding: { to: '?view=people-ops', label: 'View People Ops' },
+    milestone: { to: '?view=marketplace', label: 'View Marketplace' },
 });
 /** The places the partial kinds' rows live, one each. */
 export function partialPlacesOf(kinds: readonly WeekKind[]): Array<{ to: string; label: string }> {
@@ -77,15 +77,15 @@ export function partialPlacesOf(kinds: readonly WeekKind[]): Array<{ to: string;
 }
 
 /** Nothing that day, every kind whole. */
-export const DAY_EMPTY = 'Nothing on.';
+export const DAY_EMPTY = 'Nothing scheduled';
 /** Nothing all week, every kind whole. */
 export function weekEmptyWords(scope: WeekScope, unitName: string | null): string {
-    if (scope === 'mine') return 'Nothing on your week.';
-    if (scope === 'unit' && unitName) return `Nothing for ${unitName} this week.`;
-    return 'Nothing on this week.';
+    if (scope === 'mine') return 'Nothing scheduled';
+    if (scope === 'unit' && unitName) return `Nothing scheduled for ${unitName}`;
+    return 'Nothing scheduled';
 }
 /** A day holding no row while a kind is partial or failed: never said empty. */
-export const DAY_NOT_KNOWN = 'Not known.';
+export const DAY_NOT_KNOWN = 'Unknown';
 
 /** My unit's one line: the kinds it does not sort by unit, of the modules this org has on. */
 export function unitLeftOutWords(gate: Pick<ViewGateContext, 'features' | 'governmentsEnabled'>): string | null {
@@ -95,7 +95,7 @@ export function unitLeftOutWords(gate: Pick<ViewGateContext, 'features' | 'gover
         if (spec.module === null) return true;
         return spec.module === 'government' ? gate.governmentsEnabled : moduleOn(gate.features, spec.module);
     });
-    return left.length === 0 ? null : `Not sorted by unit: ${listWords(left.map(kindNounOf))}.`;
+    return left.length === 0 ? null : `Not filtered by unit: ${listWords(left.map(kindNounOf))}.`;
 }
 
 /** The zone's offset from UTC at an instant, in minutes, or null when Intl cannot read the zone. */

@@ -25,6 +25,8 @@ describe('our side', () => {
         const need: Record<string, string> = {
             new_code: 'alliance:sign', add_partner: 'alliance:sign', connect_partner: 'alliance:sign', change_partner: 'alliance:sign', end_partner: 'alliance:sign', forget_partner: 'alliance:sign',
             save_card: 'alliance:manage', sync_partner: 'alliance:manage', accept_operation: 'operations:view', decline_operation: 'operations:view', answer_operation: 'operations:view', withdraw_answer: 'operations:view',
+            find_orgs: 'alliance:sign', ask_org: 'alliance:sign', answer_org: 'alliance:sign', resume_org: 'alliance:sign', resume_orgs: 'alliance:sign',
+            say_to_org: 'alliance:manage', read_messages: 'alliance:manage', add_ally_note: 'alliance:manage', drop_ally_note: 'alliance:manage',
         };
         expect(Object.keys(allianceActions).sort()).toEqual(Object.keys(need).map((k) => `alliance:${k}`).sort());
         for (const [k, p] of Object.entries(need)) expect(fullPermissionMap[`alliance:${k}`], k).toBe(p);
@@ -32,7 +34,7 @@ describe('our side', () => {
         expect([...CLIENT_DENIED_NAMESPACES]).toContain('alliance:');
     });
     it('the reads ask for a permission and the module, and none is a client\'s', () => {
-        const need = { link_partners: 'alliance:view', link_partner_shares: 'alliance:view', link_operations: 'operations:view', link_operation: 'operations:view' } as const;
+        const need = { link_partners: 'alliance:view', link_partner_shares: 'alliance:view', link_partner_talk: 'alliance:manage', link_operations: 'operations:view', link_operation: 'operations:view' } as const;
         for (const [k, p] of Object.entries(need)) {
             expect(SUBSET_REQUIRED_PERMISSION[k], k).toBe(p);
             expect(SUBSET_REQUIRED_FEATURE[k], k).toBe(p === 'operations:view' ? 'operations' : 'alliances');

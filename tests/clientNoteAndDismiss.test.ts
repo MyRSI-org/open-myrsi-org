@@ -3,10 +3,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // =============================================================================
 // The client's verbs on their own request
 // =============================================================================
-// addClientNote — "Tell the crew something…": owner-only, active statuses only, bounded,
-// always client-visible (it is their own words). dismissRatingAsk — the one rating ask,
-// dismissed for good as a SERVER flag, owner-only. addRequestNote is INTERNAL unless the
-// writer says "to the client".
+// addClientNote — "Message the crew": owner-only, active statuses only, bounded, always
+// client-visible (it is their own words). dismissRatingAsk — the one rating ask,
+// dismissed for good as a SERVER flag, owner-only. addRequestNote is INTERNAL unless
+// the writer says "to the client".
 //
 // Every owner check is ownership-BEFORE-status, so neither verb is a status oracle over
 // requests the caller cannot read (the cancelServiceRequest rule).

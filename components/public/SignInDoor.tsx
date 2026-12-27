@@ -9,6 +9,7 @@ import type { PublicMaintenanceWindow } from '../../lib/maintenanceWindow';
 import MaintenanceStrip, { MaintenanceLine } from '../ui/MaintenanceStrip';
 import SignInCard from './SignInCard';
 import { Footer, NoticesCard, Plate } from './DoorShell';
+import { CLOCK_STRIP } from './clockStrip';
 import { DoorPayload, doorNotices, PREVIEW_STRIP, purposeRecruits } from './doorCopy';
 
 // =============================================================================
@@ -194,7 +195,7 @@ export default function SignInDoor({ payload, onSignIn, authError, onDismissAuth
         <div
             ref={rootRef}
             {...groundRootProps(theme)}
-            className={cx('@container flex flex-col bg-ground text-ink font-sans overflow-x-clip', !preview && (grow ? 'flex-1' : 'min-h-dvh'))}
+            className={cx('@container flex flex-col bg-ground text-ink font-sans overflow-x-clip', !preview && (grow ? 'flex-1' : cx('min-h-dvh', CLOCK_STRIP)))}
             data-testid="door-shell"
             data-door-face="sign-in"
             data-door-mode="off"

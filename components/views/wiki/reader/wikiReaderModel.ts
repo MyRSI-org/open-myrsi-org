@@ -178,9 +178,9 @@ export const isLongBody = (wordCount: number | undefined): boolean => (wordCount
 
 /** The reason sheet's three answers (1h), in its order. */
 export const STALE_REASON_WORDS: Readonly<Record<WikiStaleReason, string>> = {
-    game_changed: 'The game changed',
-    not_how_we_do_it: "We don't do it this way any more",
-    specific: 'Something specific is wrong…',
+    game_changed: 'Game changed',
+    not_how_we_do_it: "Procedure changed",
+    specific: 'Error in the page…',
 };
 export const STALE_REASON_ORDER: readonly WikiStaleReason[] = ['game_changed', 'not_how_we_do_it', 'specific'];
 
@@ -213,7 +213,7 @@ function sectionOf(pageId: string, byId: ReadonlyMap<string, WikiPage>): WikiPag
 
 /**
  * Linked from, grouped by the section of the reader's tree each source sits in (1f): a source at the top level is its
- * own section's page; one the tree does not place is "Elsewhere in the wiki". Groups keep the order their first source
+ * own section's page; one the tree does not place is "Other pages". Groups keep the order their first source
  * arrived in (the server's: most recently updated first).
  */
 export function groupLinkedFrom(items: readonly WikiBacklink[], pages: readonly WikiPage[]): Array<{ key: string; label: string; items: WikiBacklink[] }> {
@@ -223,7 +223,7 @@ export function groupLinkedFrom(items: readonly WikiBacklink[], pages: readonly 
     for (const it of items) {
         const sec = sectionOf(it.id, byId);
         const key = sec ? sec.id : '';
-        const label = sec ? sec.title : 'Elsewhere in the wiki';
+        const label = sec ? sec.title : 'Other pages';
         let group = at.get(key);
         if (group === undefined) { group = { key, label, items: [] }; at.set(key, group); groups.push(group); }
         group.items.push(it);
@@ -231,9 +231,9 @@ export function groupLinkedFrom(items: readonly WikiBacklink[], pages: readonly 
     return groups;
 }
 
-/** The withheld count in place: "1 page you cannot read links here". */
+/** The withheld count in place: "1 restricted page links here". */
 export const withheldBacklinkWords = (n: number): string =>
-    (n === 1 ? '1 page you cannot read links here' : `${n} pages you cannot read link here`);
+    (n === 1 ? '1 restricted page links here' : `${n} restricted pages link here`);
 
 /**
  * The page's crumbs in the reader's tree: its readable ancestors, top first, then itself. `classified` on each with a level or

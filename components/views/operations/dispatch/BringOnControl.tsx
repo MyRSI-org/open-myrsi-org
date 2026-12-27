@@ -93,7 +93,7 @@ const BringOnControl: React.FC<{
                     onClose={close}
                     eyebrow="Dispatch"
                     title="Bring on duty"
-                    consequence="Each member you bring on is on for 3 hours and is told."
+                    consequence="Lasts 3 hours. Members are notified."
                     size="standard"
                     footer={<ActionButton onClick={close}>Done</ActionButton>}
                     data-testid="bring-on-dialog"
@@ -102,7 +102,7 @@ const BringOnControl: React.FC<{
                         {capabilities.length > 0 && (
                             <Field label="Capability">
                                 <Select value={capability} onChange={(e) => setCapability(e.target.value)}>
-                                    <option value="">Just on</option>
+                                    <option value="">None</option>
                                     {capabilities.map((name) => <option key={name} value={name}>{name}</option>)}
                                 </Select>
                             </Field>

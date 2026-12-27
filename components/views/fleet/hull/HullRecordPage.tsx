@@ -139,13 +139,13 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
     const bar = barWith(true);
 
     if (read.state.status === 'loading') {
-        return <>{bar}<div className={`px-4 py-6 md:px-6 ${FLEET_BODY}`}><BlockSkeleton rows={7} label="Loading the hull" /></div></>;
+        return <>{bar}<div className={`px-4 py-6 md:px-6 ${FLEET_BODY}`}><BlockSkeleton rows={7} label="Loading hull" /></div></>;
     }
     if (read.state.status === 'missing') {
         return (
             <>{bar}
                 <div className={`px-4 py-14 md:px-6 ${FLEET_BODY}`} data-testid="hull-missing">
-                    <p className="text-[16px] font-semibold text-ink">That hull could not be opened.</p>
+                    <p className="text-[16px] font-semibold text-ink">Couldn&apos;t open hull.</p>
                     <ActionButton variant="ghost" size="sm" className="mt-5 max-md:min-h-11" onClick={() => shell.open(null)}>Back to Fleet</ActionButton>
                 </div>
             </>
@@ -172,7 +172,7 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
     };
     const headRefusals = HEAD_ACTS.flatMap(([field, what]) => { const w = fp.refusals.get(`hull:${hull.id}:${field}`); return w ? [`${what} ${w}`] : []; });
     const remove = async () => {
-        const ok = await confirm({ title: `Remove ${title}`, message: 'It leaves the register as if it was never added.', confirmText: 'Remove', variant: 'danger' });
+        const ok = await confirm({ title: `Remove ${title}?`, message: 'Deletes it and its history.', confirmText: 'Remove', variant: 'danger' });
         if (!ok) return;
         if (await fp.bandRun('fleet:remove_ship', { userShipId: hull.id }, 'Removed.')) shell.open(shell.has('fleet:manage_own') ? 'hangar' : null);
     };
@@ -187,8 +187,8 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
     const staffRaise = shell.has('fleet:manage') && !hull.mine && !(loan !== null && loan.borrowerId !== null && loan.borrowerId === shell.meId);
     const berthsView = berths.state.status === 'ok' ? berths.state.data : null;
     const berthRows = can.reportOrMove && berthsView && berthsView.berths.status === 'ok' && record.berth.status === 'ok' ? berthsView.berths : null;
-    const actions = railActions(record, standing, berthsView, (k) => setDialog(k), {
-        raiseLabel: staffRaise ? 'Raise a repair' : 'Report damage',
+    const actions = railActions(record, (k) => setDialog(k), {
+        raiseLabel: staffRaise ? 'Raise repair' : 'Report damage',
         // Move berth is the header's pick; with the berths unread, its dialog reads them itself.
         moveBerth: () => { const pick = document.getElementById(berthPickId); if (pick) { pick.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); pick.focus(); } else setDialog('berth'); },
         toggleStorage: () => { void fp.paint('fleet:set_markers', { userShipId: hull.id, inStorage: !hull.inStorage }); },
@@ -197,10 +197,8 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
     });
     // Removable only while its whole history is the one line it was added with (page 1, nothing older).
     const removable = can.edit && hull.mine && record.history.status === 'ok' && record.history.rows.length <= 1 && record.history.next === null && standing === 0;
-    const cards = actions.filter((a) => !a.compact);
-    const quick = actions.filter((a) => a.compact);
     const closeDialog = () => { setDialog(null); setLoanDialog(null); fp.dialogClosed(); };
-    const dialogProps: DialogProps = { hull, standing, busy: busy !== null, onClose: closeDialog, run: fp.run, refusal: fp.dialogRefusal, can: { markFlyable: can.markFlyable, setPrivate: can.setPrivate } };
+    const dialogProps: DialogProps = { hull, standing, busy: busy !== null, onClose: closeDialog, run: fp.run, refusal: fp.dialogRefusal, repairOpen: record.repair?.status === 'ok' && !!record.repair.repair, can: { markFlyable: can.markFlyable, setPrivate: can.setPrivate } };
     // The claim level, the condition and a berth moved by its dialog paint and close at once; a refusal is said in the
     // header, where the paint was.
     const paintingProps: DialogProps = { ...dialogProps, run: fp.paintNow, refusal: null };
@@ -217,16 +215,16 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
                                     className={NAME_FIELD} />
                             ) : null}
                             star={can.edit ? (
-                                <button type="button" role="switch" aria-checked={hull.isPrimary} aria-label="Your primary hull" data-testid="hull-primary"
+                                <button type="button" role="switch" aria-checked={hull.isPrimary} aria-label="Primary hull" data-testid="hull-primary"
                                     onClick={() => { void fp.paint('fleet:update_hull', { userShipId: hull.id, updates: { isPrimary: !hull.isPrimary } }); }}
                                     className="grid size-8 place-items-center rounded-md text-accent transition-colors duration-150 hover:bg-ghost max-md:size-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line">
                                     <i className={cx(hull.isPrimary ? 'fa-solid' : 'fa-regular', 'fa-star text-[16px]')} aria-hidden="true" />
                                 </button>
                             ) : null}
                             berth={berthRows && berthRows.status === 'ok' ? (
-                                <FactSelect id={berthPickId} label="Berthed" value={hull.berthId === null ? 'none' : String(hull.berthId)} testId="hull-berth-pick"
+                                <FactSelect id={berthPickId} label="Berth" value={hull.berthId === null ? 'none' : String(hull.berthId)} testId="hull-berth-pick"
                                     onChange={(v) => moveBerth(v === 'none' ? null : Number(v), berthRows)}
-                                    options={[...berthRows.rows.map((b) => ({ value: String(b.id), label: `${berthLabel(b)} · ${b.occupants} of ${b.capacity}` })), { value: 'none', label: 'Somewhere else' }]} />
+                                    options={[...berthRows.rows.map((b) => ({ value: String(b.id), label: `${berthLabel(b)} · ${b.occupants} of ${b.capacity}` })), { value: 'none', label: 'Unassigned' }]} />
                             ) : null}
                             cover={can.edit ? <CoverPick key={hull.id} hull={hull} onPick={(lti, coverUntil) => fp.paint('fleet:set_cover', { userShipId: hull.id, lti, coverUntil }).then((res) => res.ok)} /> : null}
                             lines={(headRefusals.length > 0 || berthWarning) ? (
@@ -261,8 +259,8 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
                                     <AutoField kind="area" label="Loadout notes" record={hull.id} value={hull.loadoutNotes ?? ''} rows={3} maxLength={2000}
                                         send={(v) => update({ loadoutNotes: v.trim() || null })} className="mt-3 [&>label]:sr-only" />
                                 ) : hull.loadoutNotes
-                                    ? <p className="mt-3 whitespace-pre-wrap rounded-lg border border-line bg-panel-2 px-4 py-3 text-[13.5px] leading-[1.55] text-ink-2">{hull.loadoutNotes}</p>
-                                    : <p className="mt-3 text-[13px] text-mute">No notes.</p>}
+                                    ? <p className="mt-3 max-w-[46rem] whitespace-pre-wrap rounded-lg border border-line bg-panel-2 px-4 py-3 text-[13.5px] leading-[1.55] text-ink-2">{hull.loadoutNotes}</p>
+                                    : <p className="mt-3 text-[13px] text-mute">No notes</p>}
                             </section>
                         )}
                         <section className="px-4 md:px-6 py-5" aria-labelledby="history-head" data-testid="hull-history">
@@ -282,57 +280,28 @@ export default function HullRecordPage({ hullId, shell }: { hullId: number; shel
                                     ))}
                                 </ol>
                             )}
-                            {record.history.status === 'ok' && history.status === 'error' && <Unavailable what="the older history" onRetry={history.retry} className="mt-3" />}
+                            {record.history.status === 'ok' && history.status === 'error' && <Unavailable what="older history" onRetry={history.retry} className="mt-3" />}
                             {record.history.status === 'ok' && <CursorPager pages={history} noun="lines" nounOne="line" label="History pages" focusRef={historyHeadRef} className="mt-2" />}
                         </section>
                     </div>
                     {(actions.length > 0 || can.retire) && (
-                        <aside aria-label="What you can do" className="hidden min-[1100px]:flex flex-col border-l border-line-2 bg-panel/40">
+                        <aside aria-label="Actions" className="hidden min-[1100px]:flex flex-col border-l border-line-2 bg-panel/40">
                             <div className="sticky top-0 flex flex-col">
                                 <div className="px-5 pt-5 pb-3">
-                                    <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">What you can do</MonoLabel>
+                                    <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Actions</MonoLabel>
                                 </div>
-                                <ul className="flex flex-col gap-2.5 px-5 pb-4">
-                                    {cards.map((a) => (
-                                        <li key={a.key}>
-                                            <button type="button" onClick={a.onClick} data-action={a.key}
-                                                className={cx('group/act w-full rounded-xl border px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.99]',
-                                                    'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line',
-                                                    a.lead ? 'border-accent-line bg-accent-soft hover:border-accent' : 'border-line bg-panel-2 hover:border-line-strong')}>
-                                                <span className="block text-[13.5px] font-semibold text-ink">{a.label}</span>
-                                                {a.line && <span className="mt-1 block text-[12px] leading-[1.45] text-mute">{a.line}</span>}
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                                {quick.length > 0 && (
-                                    <ul className="mx-5 mb-5 flex flex-col rounded-xl border border-line-2 divide-y divide-line-2 overflow-hidden" aria-label="More">
-                                        {quick.map((a) => (
-                                            <li key={a.key}>
-                                                <button type="button" onClick={a.onClick} data-action={a.key}
-                                                    className="group/q w-full flex items-center justify-between gap-3 px-4 min-h-10 text-left text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-panel-2 hover:text-ink active:bg-panel-2 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-line">
-                                                    {a.label}
-                                                    <span aria-hidden="true" className="text-trace transition-transform duration-150 group-hover/q:translate-x-0.5"><i className="fa-solid fa-chevron-right text-[9px]" /></span>
-                                                </button>
-                                            </li>
-                                        ))}
+                                {actions.length > 0 && (
+                                    <ul className={cx(RAIL_LIST, 'mx-5 mb-4 border-line-2 divide-line-2')}>
+                                        {actions.map((a) => <RailRow key={a.key} action={a.key} label={a.label} onClick={a.onClick} />)}
                                     </ul>
                                 )}
                                 {(can.retire || removable) && (
-                                    <div className="border-t border-line-2 px-5 py-5">
+                                    <div className="border-t border-line-2 px-5 py-4">
                                         <MonoLabel as="h3" size="xs" tone="risk" weight="semibold" className="tracking-[0.16em]">Irreversible</MonoLabel>
-                                        {can.retire && (
-                                            <button type="button" onClick={() => setDialog('retire')} data-action="retire"
-                                                className="mt-3 w-full rounded-xl border border-risk/40 bg-risk/5 px-4 py-3 text-left transition-colors duration-150 hover:border-risk/70 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line">
-                                                <span className="block text-[13.5px] font-semibold text-risk">Retire from the register</span>
-                                                <span className="mt-1 block text-[12px] leading-[1.45] text-mute">
-                                                    Sold or destroyed.{standing === null ? ' Cancels any booking on it.' : standing > 0 ? ` Cancels ${standing === 1 ? '1 booking' : `${standing} bookings`}.` : ''}
-                                                </span>
-                                            </button>
-                                        )}
-                                        {removable && (
-                                            <ActionButton variant="link" size="sm" className="mt-2" onClick={() => { void remove(); }} data-action="remove">Remove it instead</ActionButton>
-                                        )}
+                                        <ul className={cx(RAIL_LIST, 'mt-3 border-risk/40 divide-risk/25')}>
+                                            {can.retire && <RailRow action="retire" label="Retire ship" risk onClick={() => setDialog('retire')} />}
+                                            {removable && <RailRow action="remove" label="Remove ship" risk onClick={() => { void remove(); }} />}
+                                        </ul>
                                     </div>
                                 )}
                             </div>
@@ -363,8 +332,8 @@ const BERTH_ACTS = new Set(['fleet:move_berth', 'fleet:return_loan']);
 
 /** The header's painted facts and what a refusal of each says before the server's words. */
 const HEAD_ACTS: ReadonlyArray<readonly [string, string]> = [
-    ['claim', 'The claim level did not change.'], ['condition', 'The condition did not change.'], ['berth', 'It did not move.'],
-    ['cover', 'The cover did not change.'], ['storage', 'The storage mark did not change.'], ['primary', 'Your primary hull did not change.'],
+    ['claim', 'Visibility not changed.'], ['condition', 'Condition not changed.'], ['berth', 'Berth not changed.'],
+    ['cover', 'Cover not changed.'], ['storage', 'Storage not changed.'], ['primary', 'Primary hull not changed.'],
 ];
 
 /** The name field set as the record's title: no box until it is pointed at or typed in; its label is for a screen reader. */
@@ -456,13 +425,13 @@ function CoverPick({ hull, onPick }: { hull: FleetHull; onPick: (lti: boolean, c
                 onChange={(m) => { setDraft(null); setOutOfRange(false); if (m === 'date') { setChoosing(true); return; } setChoosing(false); void onPick(m === 'lti', null); }}
                 options={[{ value: 'date', label: 'Until a date' }, { value: 'lti', label: 'LTI' }, { value: 'none', label: 'Not recorded' }]} />
             {mode === 'date' && (
-                <input type="date" aria-label="Cover runs to" value={draft ?? hull.coverUntil ?? ''} min="2000-01-01" max="2199-12-31" data-testid="hull-cover-date"
+                <input type="date" aria-label="Cover until" value={draft ?? hull.coverUntil ?? ''} min="2000-01-01" max="2199-12-31" data-testid="hull-cover-date"
                     aria-invalid={outOfRange || undefined} aria-describedby={outOfRange ? `cover-range-${hull.id}` : undefined}
                     onChange={(e) => { setDraft(e.target.value); setOutOfRange(false); }}
                     onBlur={leave} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); leave(); } }}
                     className="w-full rounded-md border border-line bg-well px-1.5 py-0.5 text-[13px] text-ink outline-hidden focus:border-accent-line focus:ring-3 focus:ring-accent-soft aria-invalid:border-risk" />
             )}
-            {mode === 'date' && outOfRange && <span id={`cover-range-${hull.id}`} role="alert" className="text-[12px] text-risk" data-testid="hull-cover-range">Pick a date from 2000 to 2199.</span>}
+            {mode === 'date' && outOfRange && <span id={`cover-range-${hull.id}`} role="alert" className="text-[12px] text-risk" data-testid="hull-cover-range">Enter a date from 2000 to 2199.</span>}
         </span>
     );
 }
@@ -477,51 +446,46 @@ const EVENT_ICON: Partial<Record<FleetHullEventView['kind'], string>> = {
 const WARN_LINE = (e: FleetHullEventView): boolean => e.kind === 'retired' || (e.kind === 'condition' && e.toLabel !== 'Flyable')
     || (e.kind === 'loan' && (e.toLabel === 'Not returned' || e.toLabel === 'Returned · needs work')) || (e.kind === 'insurance' && e.toLabel === 'Claim open');
 
-interface RailAction { key: string; label: string; line?: string; lead?: boolean; compact?: boolean; onClick: () => void }
+/** An act of the page: `lead` puts it on a button of its own under 1100px, where the rest fold into More. */
+interface RailAction { key: string; label: string; lead?: boolean; onClick: () => void }
 
-/** "Hangar A is at 6 of 8": the hull's berth from the berths read; with no berth, how many berths have room. */
-function berthLine(record: FleetHullRecordView, berths: FleetBerthsView | null): string | undefined {
-    if (!berths || berths.berths.status !== 'ok' || record.berth.status !== 'ok') return undefined;
-    const here = record.berth.berth;
-    if (here) {
-        const b = berths.berths.rows.find((r) => r.id === here.id);
-        return b ? `${berthLabel(b)} is at ${b.occupants} of ${b.capacity}.` : undefined;
-    }
-    const room = berths.berths.rows.filter((r) => r.occupants < r.capacity).length;
-    return room === 0 ? 'Every berth is full.' : `${room} ${room === 1 ? 'berth has' : 'berths have'} room.`;
+const RAIL_LIST = 'flex flex-col rounded-xl border divide-y overflow-hidden';
+
+/** One act of the rail: its label alone; what it changes is said in its dialog. */
+function RailRow({ action, label, risk = false, onClick }: { action: string; label: string; risk?: boolean; onClick: () => void }) {
+    return (
+        <li>
+            <button type="button" onClick={onClick} data-action={action}
+                className={cx('group/act w-full flex items-center justify-between gap-3 px-4 min-h-9 text-left text-[13px] font-medium transition-colors duration-150',
+                    'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-line',
+                    risk ? 'text-risk hover:bg-risk/10' : 'text-ink-2 hover:bg-panel-2 hover:text-ink')}>
+                {label}
+                <i aria-hidden="true" className="fa-solid fa-chevron-right text-[9px] text-trace transition-transform duration-150 group-hover/act:translate-x-0.5" />
+            </button>
+        </li>
+    );
 }
 
-/** What a claim change leaves standing; with the bookings unread, no count is claimed. */
-function claimLine(standing: number | null): string {
-    if (standing === null) return 'Any booking on it stands.';
-    if (standing === 0) return 'Nothing is booked on it.';
-    return standing === 1 ? '1 booking stands on it and survives the change.' : `${standing} bookings stand on it and survive the change.`;
-}
-
-function railActions(record: FleetHullRecordView, standing: number | null, berths: FleetBerthsView | null, open: (k: HullDialogKind) => void,
+function railActions(record: FleetHullRecordView, open: (k: HullDialogKind) => void,
     marks: { raiseLabel: string; moveBerth: () => void; toggleStorage: () => void; lend: () => void; recordReturn: (() => void) | null }): RailAction[] {
     const { hull, can } = record;
     const out: RailAction[] = [];
     // The loan's two acts lead while they apply (the server's flags; the return only for an issued loan).
-    if (can.returnLoan && marks.recordReturn) out.push({ key: 'return', label: 'Record the return', lead: true, onClick: marks.recordReturn });
-    if (can.lend) out.push({ key: 'lend', label: 'Lend it', lead: true, onClick: marks.lend });
-    if (can.setClaim) out.push({ key: 'claim', label: 'Change claim level', line: claimLine(standing), lead: true, onClick: () => open('claim') });
-    if (can.requestBooking) out.push({ key: 'request', label: 'Request a booking', lead: true, onClick: () => open('request') });
-    if (can.book && hull.orgOwned) out.push({ key: 'book', label: 'Book for an operation', lead: true, onClick: () => open('book') });
+    if (can.returnLoan && marks.recordReturn) out.push({ key: 'return', label: 'Record return', lead: true, onClick: marks.recordReturn });
+    if (can.lend) out.push({ key: 'lend', label: 'Lend', lead: true, onClick: marks.lend });
+    if (can.setClaim) out.push({ key: 'claim', label: 'Visibility', lead: true, onClick: () => open('claim') });
+    if (can.requestBooking) out.push({ key: 'request', label: 'Request booking', lead: true, onClick: () => open('request') });
+    if (can.book && hull.orgOwned) out.push({ key: 'book', label: 'Book for operation', lead: true, onClick: () => open('book') });
     // Damage is reported as a repair job (the owner, the open loan's borrower, fleet staff), never over a live one.
     if (can.raiseRepair) out.push({ key: 'repair', label: marks.raiseLabel, onClick: () => open('repair') });
     if (can.reportOrMove) {
-        out.push({
-            key: 'condition', label: 'Set the condition', onClick: () => open('condition'),
-            line: hull.condition === 'flyable' ? 'Readiness names it at once.' : can.markFlyable ? 'Flyable puts it back in every count.'
-                : record.repair?.status === 'ok' && record.repair.repair ? 'Closing its repair makes it flyable.' : undefined,
-        });
-        out.push({ key: 'berth', label: 'Move berth', line: berthLine(record, berths), onClick: marks.moveBerth });
+        out.push({ key: 'condition', label: 'Set condition', onClick: () => open('condition') });
+        out.push({ key: 'berth', label: 'Move berth', onClick: marks.moveBerth });
     }
-    if (can.book && hull.mine) out.push({ key: 'reserve', label: 'Reserve it for yourself', line: 'Blocks the dates on its calendar.', onClick: () => open('reserve') });
-    if (can.askClaim) out.push({ key: 'ask', label: 'Ask to pledge', compact: true, onClick: () => open('ask') });
+    if (can.book && hull.mine) out.push({ key: 'reserve', label: 'Reserve', onClick: () => open('reserve') });
+    if (can.askClaim) out.push({ key: 'ask', label: 'Request pledge', onClick: () => open('ask') });
     // The name, notes, star and cover are edited where they show; the storage mark stays a one-press act.
-    if (can.edit) out.push({ key: 'storage', label: hull.inStorage ? 'Take it out of storage' : 'Put it in storage', compact: true, onClick: marks.toggleStorage });
+    if (can.edit) out.push({ key: 'storage', label: hull.inStorage ? 'Take out of storage' : 'Put in storage', onClick: marks.toggleStorage });
     return out;
 }
 
@@ -543,13 +507,13 @@ function ActionsMenu({ actions, retire, remove }: { actions: RailAction[]; retir
     const [open, setOpen] = useState(false);
     const item = 'w-full flex items-center rounded-md px-2.5 min-h-11 text-left text-[13px] hover:bg-ghost outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line';
     return (
-        <Popover role="menu" label="What you can do" placement="bottom-start" open={open} onOpenChange={setOpen} className="w-64"
+        <Popover role="menu" label="Actions" placement="bottom-start" open={open} onOpenChange={setOpen} className="w-64"
             trigger={(p) => <ActionButton {...p} variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-ellipsis text-[11px]" aria-hidden="true" />}>More</ActionButton>}>
             {actions.map((a) => (
                 <button key={a.key} type="button" role="menuitem" onClick={() => { setOpen(false); a.onClick(); }} className={cx(item, 'text-ink-2')}>{a.label}</button>
             ))}
-            {retire && <button type="button" role="menuitem" onClick={() => { setOpen(false); retire(); }} className={cx(item, 'text-risk')}>Retire from the register</button>}
-            {remove && <button type="button" role="menuitem" onClick={() => { setOpen(false); remove(); }} className={cx(item, 'text-mute')}>Remove it instead</button>}
+            {retire && <button type="button" role="menuitem" onClick={() => { setOpen(false); retire(); }} className={cx(item, 'text-risk')}>Retire ship</button>}
+            {remove && <button type="button" role="menuitem" onClick={() => { setOpen(false); remove(); }} className={cx(item, 'text-mute')}>Remove ship</button>}
         </Popover>
     );
 }
@@ -568,13 +532,13 @@ function Header({ record, todayIso, time, onLadder, name, star, berth, cover: co
     const cover = coverStateOn({ coverUntil: hull.coverUntil, coverLti: hull.coverLti }, todayIso);
     const rungTone = hull.claimLevel === 'pledged' || hull.claimLevel === 'loanable' ? 'accent' : 'neutral';
     const facts: Array<{ k: string; label: string; value: React.ReactNode; tone?: string }> = [
-        { k: 'berth', label: 'Berthed', value: berth ?? (record.berth.status === 'ok' ? (record.berth.berth ? berthLabel(record.berth.berth) : 'Somewhere else') : 'Not loaded') },
+        { k: 'berth', label: 'Berth', value: berth ?? (record.berth.status === 'ok' ? (record.berth.berth ? berthLabel(record.berth.berth) : 'Unassigned') : 'Not loaded') },
         {
             k: 'cover', label: cover === 'lapsed' ? 'Cover lapsed' : 'Cover until',
             value: coverPick ?? (cover === 'lti' ? 'LTI' : hull.coverUntil ? coverDate(hull.coverUntil, todayIso) : 'Not recorded'),
             tone: cover === 'lapsed' ? 'text-risk' : cover === 'not_recorded' ? 'text-mute' : undefined,
         },
-        { k: 'flown', label: 'Flown on', value: record.flownOn.status === 'ok' ? `${record.flownOn.count} ${record.flownOn.count === 1 ? 'operation' : 'operations'}` : 'Not loaded' },
+        { k: 'flown', label: 'Flown', value: record.flownOn.status === 'ok' ? `${record.flownOn.count} ${record.flownOn.count === 1 ? 'operation' : 'operations'}` : 'Not loaded' },
         ...(hull.createdAt ? [{ k: 'since', label: 'Registered', value: time.date(hull.createdAt) }] : []),
     ];
     return (
@@ -587,7 +551,7 @@ function Header({ record, todayIso, time, onLadder, name, star, berth, cover: co
                     {star ?? (hull.isPrimary && <i className="fa-solid fa-star text-[16px] text-accent" aria-label="Primary" />)}
                     <StatusChip word={conditionWord(hull.condition)} />
                     {hull.orgOwned ? <Chip tone="info">Org-owned</Chip> : (
-                        <button type="button" onClick={onLadder} className="rounded-[5px] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Claim level ${RUNG[hull.claimLevel].label}. What each claim level means`}>
+                        <button type="button" onClick={onLadder} className="rounded-[5px] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Visibility: ${RUNG[hull.claimLevel].label}. Compare levels`}>
                             <Chip tone={rungTone}>{RUNG[hull.claimLevel].label}</Chip>
                         </button>
                     )}
@@ -651,11 +615,11 @@ function Committed({ record, rows, time, refusalOf, onOpenOp, onAnswer, onCancel
                         <li key={b.id} className={cx('sf-enter flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3', b.state === 'held' ? 'border-accent-line bg-accent-soft' : 'border-dashed border-accent-line bg-panel')}>
                             <i aria-hidden="true" className={cx('fa-solid text-[14px]', ask ? 'fa-hand text-warn' : reserved ? 'fa-lock text-mute' : 'fa-calendar-check text-accent')} />
                             <div className="min-w-0 flex-1 basis-40">
-                                <p className="text-[14px] font-semibold text-ink">{reserved ? 'Reserved by its owner' : opLabel(b)} <span className="font-normal text-ink-2">· {time.span(b.startsAt, b.endsAt)}</span></p>
+                                <p className="text-[14px] font-semibold text-ink">{reserved ? 'Reserved by owner' : opLabel(b)} <span className="font-normal text-ink-2">· {time.span(b.startsAt, b.endsAt)}</span></p>
                                 <p className="mt-0.5 text-[12.5px] text-mute">
                                     {b.state === 'requested' ? 'Requested' : 'Booked'}
                                     {b.createdBy !== null && !reserved && <> by <MemberChip userId={b.createdBy} density="inline" /></>}
-                                    {b.state === 'requested' && b.requestedUntil && <> · answer by {time.short(b.requestedUntil)}</>}
+                                    {b.state === 'requested' && b.requestedUntil && <> · due {time.short(b.requestedUntil)}</>}
                                 </p>
                             </div>
                             <div className="ml-auto flex shrink-0 items-center gap-2">

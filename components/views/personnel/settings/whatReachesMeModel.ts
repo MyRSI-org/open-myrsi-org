@@ -17,33 +17,33 @@ export interface KindWords { title: string; line: string }
 
 /** 29f's kinds and their sub-lines, in the screen's order (MUTABLE_CATEGORIES). */
 export const KIND_WORDS: Readonly<Record<MutableCategory, KindWords>> = {
-    work: { title: 'Work waiting on me', line: 'Approvals, sign-offs, requests, votes I hold' },
-    about_me: { title: 'About me', line: 'Commendations, postings, my deposits, my payouts, my certificates' },
-    ops_duty: { title: 'Operations and duty', line: "Ops I've joined, readiness calls, my shift" },
+    work: { title: 'Assigned work', line: 'Approvals, sign-offs, requests, votes' },
+    about_me: { title: 'About me', line: 'Commendations, postings, deposits, payouts, certificates' },
+    ops_duty: { title: 'Operations and duty', line: "Joined operations, readiness calls, shifts" },
     org_business: { title: 'Org business', line: 'Government, alliances, announcements' },
-    trade: { title: 'Trade', line: 'Offers, contracts, ratings on my listings' },
+    trade: { title: 'Trade', line: 'Offers, contracts, ratings' },
 };
 
 /** The emergency row: only for members who receive emergency messages, never a switch. */
-export const EMERGENCY_WORDS: Readonly<KindWords> = { title: 'Emergency messages', line: 'Emergency messages from your org' };
-export const EMERGENCY_DISCORD_WORDS = "Your org's emergency channel";
+export const EMERGENCY_WORDS: Readonly<KindWords> = { title: 'Emergency messages', line: 'From your org' };
+export const EMERGENCY_DISCORD_WORDS = "Org emergency channel";
 
 /** The bell is on for every kind: a word, never a switch. */
 export const BELL_WORD = 'Always';
 
-export const SETTINGS_UNAVAILABLE = 'Your notification settings could not be read.';
-export const KINDS_UNAVAILABLE = 'What you chose for each kind could not be read.';
-export const QUIET_UNAVAILABLE = 'Your quiet hours could not be read.';
+export const SETTINGS_UNAVAILABLE = "Couldn't load notification settings";
+export const KINDS_UNAVAILABLE = 'Couldn\'t load your choices';
+export const QUIET_UNAVAILABLE = "Couldn't load quiet hours";
 
-export const DISCORD_NOT_CONNECTED = 'Your org has not connected Discord.';
-export const DISCORD_SOME_NEVER = 'Some notices never go to Discord.';
-export const DISCORD_REFUSED = 'Discord cannot reach you. It refused the last message we sent.';
+export const DISCORD_NOT_CONNECTED = 'Your org has no Discord connected.';
+export const DISCORD_SOME_NEVER = 'Some notifications are never sent to Discord.';
+export const DISCORD_REFUSED = 'Discord refused the last message to you.';
 
 export const QUIET_EMERGENCY = 'Emergency messages ignore quiet hours.';
-export const QUIET_DISCORD = 'Discord is not held.';
+export const QUIET_DISCORD = 'Discord is not affected.';
 
 /** What your org controls. */
-export const ORG_CONTROLS = 'Your org chooses a Discord channel for each kind. It cannot turn anything on for you or see what you chose.';
+export const ORG_CONTROLS = 'Your org sets the Discord channel for each type. It can\'t see your choices.';
 
 /** The two ways a member switches per kind (the bell is not one: it is always on). */
 export type KindChannel = 'push' | 'discord';
@@ -138,19 +138,19 @@ export function zoneName(zone: string): string {
  */
 export function zoneWords(timezone: string | null | undefined, browserZone: string): string {
     if (typeof timezone === 'string') return `in ${zoneName(timezone)}`;
-    if (timezone === null) return `in UTC until a change here saves your browser's time zone, ${zoneName(browserZone)}`;
-    return 'in your saved time zone, which could not be read';
+    if (timezone === null) return `in UTC. Your next change here saves your browser's time zone, ${zoneName(browserZone)}`;
+    return 'in your saved time zone (couldn\'t load it)';
 }
 
 // ── A save that failed ──
 
 /** The words under a switch whose save failed: what stayed as it was, and why. */
 export function switchNotSaved(category: MutableCategory, channel: KindChannel, e: unknown): string {
-    return `${KIND_WORDS[category].title}: ${CHANNEL_WORD[channel]} was not changed. ${serverSentence(e, 'Try again.')}`;
+    return `${KIND_WORDS[category].title}: ${CHANNEL_WORD[channel]} not changed. ${serverSentence(e, 'Try again.')}`;
 }
 
 export function quietNotSaved(e: unknown): string {
-    return `Quiet hours were not changed. ${serverSentence(e, 'Try again.')}`;
+    return `Quiet hours not changed. ${serverSentence(e, 'Try again.')}`;
 }
 
 /** The answer of notifications:set_quiet_hours, as far as the card reads it. */

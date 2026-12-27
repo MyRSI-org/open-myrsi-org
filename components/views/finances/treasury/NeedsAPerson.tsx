@@ -41,7 +41,7 @@ export default function NeedsAPerson({ read, receivables, readyOps, reviews, can
         <section aria-labelledby={headId} className={cx('min-w-0', className)} data-needs-a-person="">
             <SectionHead
                 id={headId}
-                title={tiles.length ? `Needs a person · ${total}` : 'Needs a person'}
+                title={tiles.length ? `Action required · ${total}` : 'Action required'}
                 chip={<i className="fa-solid fa-hand text-[11px] text-accent order-first" aria-hidden="true" />}
             />
             <ul className={cx('mt-3.5 gap-2.5', layout === 'band' ? 'grid grid-cols-1 @xl/fin:grid-cols-2 @3xl/fin:grid-cols-3' : 'flex flex-col')}>
@@ -62,8 +62,8 @@ export default function NeedsAPerson({ read, receivables, readyOps, reviews, can
                     </li>
                 ))}
             </ul>
-            {unavailable && <Unavailable what="everything waiting on the desk" onRetry={onRetry} className="mt-2" />}
-            {reviewsUnavailable && <Unavailable what="the statements to review" onRetry={onRetryReviews} className="mt-2" />}
+            {unavailable && <Unavailable what="pending entries" onRetry={onRetry} className="mt-2" />}
+            {reviewsUnavailable && <Unavailable what="statements to review" onRetry={onRetryReviews} className="mt-2" />}
         </section>
     );
 }

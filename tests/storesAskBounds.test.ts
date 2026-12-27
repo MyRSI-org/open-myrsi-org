@@ -58,8 +58,8 @@ describe('warehouse:request_withdrawal: the notes and the open asks', () => {
         wh.createWithdrawalRequest(ORG, who, { stockId: 60, requestedQuantity: 1, reasonCategory: 'other', reasonNotes: reasonNotes as string });
 
     it.each([
-        ['past the bound', 'x'.repeat(rules.WITHDRAWAL_NOTES_MAX + 1), `Keep the notes to ${rules.WITHDRAWAL_NOTES_MAX} characters.`],
-        ['a megabyte', 'x'.repeat(1_000_000), `Keep the notes to ${rules.WITHDRAWAL_NOTES_MAX} characters.`],
+        ['past the bound', 'x'.repeat(rules.WITHDRAWAL_NOTES_MAX + 1), `The notes can be ${rules.WITHDRAWAL_NOTES_MAX} characters at most.`],
+        ['a megabyte', 'x'.repeat(1_000_000), `The notes can be ${rules.WITHDRAWAL_NOTES_MAX} characters at most.`],
         ['a number', 42, 'Notes are text.'],
         ['an object', { a: 1 }, 'Notes are text.'],
     ])('notes %s are refused in words, 400, before any write', async (_what, notes, words) => {
@@ -244,11 +244,11 @@ describe('qm:request_issuance and the issuance writes: the notes, the due-back d
     const askKit = (over: Record<string, unknown>, who = MEMBER) => qm.requestIssuance(ORG, who, { inventoryId: 80, quantity: 1, ...over } as never);
 
     it.each([
-        ['notes past the bound', { notes: 'x'.repeat(rules.QM_ISSUANCE_NOTES_MAX + 1) }, `Keep the notes to ${rules.QM_ISSUANCE_NOTES_MAX} characters.`, 'ISSUANCE_NOTES'],
+        ['notes past the bound', { notes: 'x'.repeat(rules.QM_ISSUANCE_NOTES_MAX + 1) }, `The notes can be ${rules.QM_ISSUANCE_NOTES_MAX} characters at most.`, 'ISSUANCE_NOTES'],
         ['notes that are not text', { notes: ['x'] }, 'Notes are text.', 'ISSUANCE_NOTES'],
-        ['a due-back date that is no date', { dueBackAt: 'next tuesday' }, 'Give the due-back date as a date.', 'ISSUANCE_DUE'],
-        ['a due-back date that is a number', { dueBackAt: 1700000000000 }, 'Give the due-back date as a date.', 'ISSUANCE_DUE'],
-        ['a due-back date far past any loan', { dueBackAt: '9999-12-31T00:00:00.000Z' }, 'Give the due-back date as a date.', 'ISSUANCE_DUE'],
+        ['a due-back date that is no date', { dueBackAt: 'next tuesday' }, 'Enter a valid due-back date.', 'ISSUANCE_DUE'],
+        ['a due-back date that is a number', { dueBackAt: 1700000000000 }, 'Enter a valid due-back date.', 'ISSUANCE_DUE'],
+        ['a due-back date far past any loan', { dueBackAt: '9999-12-31T00:00:00.000Z' }, 'Enter a valid due-back date.', 'ISSUANCE_DUE'],
     ])('an ask with %s is refused in words, 400, before any write', async (_what, over, words, code) => {
         const e = await caught(askKit(over));
         expect(e).toMatchObject({ message: words, httpStatus: 400, clientCode: code });

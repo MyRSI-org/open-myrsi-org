@@ -27,3 +27,39 @@ describe('useCursorPages: a failed re-read stays on its own page', () => {
         expect(result.current.status).toBe('ready');
     });
 });
+
+describe('useCursorPages: page 1 read again in place', () => {
+    const held = async () => {
+        const at = { fail: false, reads: 0 };
+        const load = async () => {
+            at.reads += 1;
+            if (at.fail) throw new Error('offline');
+            return { rows: [`read ${at.reads}`], next: null };
+        };
+        const { result } = renderHook(() => useCursorPages<string, number>(load, 'k'));
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+        at.fail = true;
+        return { at, result };
+    };
+
+    it('by the reader, and failed: the rows stay, said as not read again, and Retry reads it', async () => {
+        const { at, result } = await held();
+        act(() => result.current.refresh(true));
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.rows).toEqual(['read 1']);
+        expect(result.current.rereadFailed).toBe(true);
+        at.fail = false;
+        act(() => result.current.retry());
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+        expect(result.current.rows).toEqual(['read 3']);
+        expect(result.current.rereadFailed).toBe(false);
+    });
+
+    it('by a live signal, and failed: no rows, as when page 1 was never read', async () => {
+        const { result } = await held();
+        act(() => result.current.refresh());
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.rows).toEqual([]);
+        expect(result.current.rereadFailed).toBe(false);
+    });
+});

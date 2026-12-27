@@ -176,7 +176,7 @@ describe('the bar on the screen', () => {
 
     it('the search says what it reads, as 23b draws it', async () => {
         await mount();
-        expect(screen.getByRole('searchbox', { name: 'Search the listings' })).toHaveAttribute('placeholder', 'Search titles, descriptions, commodities');
+        expect(screen.getByRole('searchbox', { name: 'Search listings' })).toHaveAttribute('placeholder', 'Title, description or commodity');
     });
 
     it('Accepts barter is offered while the org takes part-trade and asks for it; off, it is not drawn at all', async () => {
@@ -193,7 +193,7 @@ describe('the bar on the screen', () => {
         });
         await mount();
         await pick('Accepts barter', 'Yes');
-        expect(await screen.findByTestId('listings-empty')).toHaveTextContent('No listings match.');
+        expect(await screen.findByTestId('listings-empty')).toHaveTextContent('No results');
     });
 
     it('with no part-trade, no Accepts barter: hidden, never greyed', async () => {
@@ -247,7 +247,7 @@ describe('the bar on the screen', () => {
             return new Promise((resolve) => { land = resolve; });
         });
         await mount();
-        const counted = () => within(screen.getByRole('group', { name: 'Who is selling' })).getAllByRole('button')[0].textContent;
+        const counted = () => within(screen.getByRole('group', { name: 'Seller' })).getAllByRole('button')[0].textContent;
         expect(counted()).toMatch(/3/);
         await pick('Accepts barter', 'Yes');
         expect(counted()).not.toMatch(/\d/);

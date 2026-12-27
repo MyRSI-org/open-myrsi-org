@@ -217,12 +217,12 @@ describe('a record its address has already read', () => {
         expect(details()).toBe(0);
         // Past the skeleton's delay, so a wait that were drawn would be on screen.
         await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
-        expect(screen.queryByRole('status', { name: 'Reading the operation' })).toBeNull();
-        expect(screen.getByText("Couldn't read the operation.")).toBeInTheDocument();
+        expect(screen.queryByRole('status', { name: 'Loading operation' })).toBeNull();
+        expect(screen.getByText("Couldn't load the operation")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await flush();
         expect(details()).toBe(1);
-        expect(screen.queryByText("Couldn't read the operation.")).toBeNull();
+        expect(screen.queryByText("Couldn't load the operation")).toBeNull();
     });
 
     it('was refused, and changed on the way over: it reads', async () => {
@@ -373,7 +373,7 @@ describe('the tab it opens on, and the address', () => {
     it('Live\'s own links open tabs: the closed log\'s "Open the debrief"', async () => {
         nav.set('live');
         await open(closed({ viewer: STAFF }));
-        fireEvent.click(screen.getByRole('button', { name: 'Open the debrief' }));
+        fireEvent.click(screen.getByRole('button', { name: 'View debrief' }));
         expect(shown()).toBe('debrief');
     });
 });
@@ -424,10 +424,10 @@ describe('the header: one command control', () => {
         await open(lantern({ status: OperationStatus.Planning, commsPlan: [], description: '' }));
         expect(screen.getByTestId('op-command-gaps')).toHaveTextContent('2');
         fireEvent.click(control() as HTMLElement);
-        expect(await screen.findByTestId('op-command-refusal')).toHaveTextContent('Not ready to publish: no mission line, no comms net.');
+        expect(await screen.findByTestId('op-command-refusal')).toHaveTextContent('Not ready to publish: no mission, no comms net.');
         expect(h.ops.updateOperationStatus).not.toHaveBeenCalled();
         const list = await screen.findByTestId('op-checklist');
-        const comms = within(list).getByText('A comms net').closest('li') as HTMLElement;
+        const comms = within(list).getByText('Comms net').closest('li') as HTMLElement;
         fireEvent.click(within(comms).getByRole('button', { name: /Fix/ }));
         expect(shown()).toBe('command');
         // Fixed elsewhere and read again: the old "not ready" words go.
@@ -458,16 +458,16 @@ describe('the header: one command control', () => {
         (h.ops.updateOperationStatus as ReturnType<typeof vi.fn>).mockClear();
         await open(closed({ viewer: STAFF }));
         fireEvent.click(control() as HTMLElement);
-        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reopen the operation?' })));
+        await waitFor(() => expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reopen operation?' })));
         expect(h.ops.updateOperationStatus).not.toHaveBeenCalled();
     });
 
     it('the start time is fixed in the order\'s details: Fix opens them in place (the staff\'s only)', async () => {
         await open(lantern({ status: OperationStatus.Planning, scheduledStart: undefined, scheduledEnd: undefined }));
         fireEvent.click(screen.getByTestId('op-command-more'));
-        const start = within(await screen.findByTestId('op-checklist')).getByText('A start time').closest('li') as HTMLElement;
+        const start = within(await screen.findByTestId('op-checklist')).getByText('Start time').closest('li') as HTMLElement;
         fireEvent.click(within(start).getByRole('button', { name: /Fix/ }));
-        expect(await screen.findByTestId('order-details')).toHaveTextContent('The order · Name, time and place');
+        expect(await screen.findByTestId('order-details')).toHaveTextContent('Operation details');
     });
 });
 
@@ -522,11 +522,11 @@ describe('the rest of the header', () => {
         render(<OperationDetailView operation={lantern()} onBack={vi.fn()} />);
         await waitFor(() => expect(screen.queryByTestId('op-loading')).toBeNull());
         const commanders = screen.getByTestId('op-commanders');
-        expect(within(commanders).getByText("Couldn't read the deputies.")).toBeInTheDocument();
+        expect(within(commanders).getByText("Couldn't load the deputies")).toBeInTheDocument();
         fireEvent.click(screen.getByTestId('op-gear'));
         const dialog = await screen.findByTestId('administer');
-        expect(within(dialog).getByText("Couldn't read the deputies.")).toBeInTheDocument();
-        expect(within(dialog).queryByRole('button', { name: 'Add a deputy' })).toBeNull();
+        expect(within(dialog).getByText("Couldn't load the deputies")).toBeInTheDocument();
+        expect(within(dialog).queryByRole('button', { name: 'Add deputy' })).toBeNull();
         const refreshed: string[] = [];
         const onRefresh = (e: Event) => { refreshed.push((e as CustomEvent<{ operationId: string }>).detail.operationId); };
         window.addEventListener(OPERATION_DETAIL_REFRESH_EVENT, onRefresh);
@@ -538,15 +538,15 @@ describe('the rest of the header', () => {
     it('the pen (before go-live) and the gear are the staff\'s alone: hidden, never greyed', async () => {
         await open(lantern({ viewer: MEMBER }));
         expect(screen.queryByTestId('op-gear')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Edit the name, time and place' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
         cleanup();
         await open(lantern());
         expect(screen.getByTestId('op-gear')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Edit the name, time and place' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Edit details' })).toBeInTheDocument();
         cleanup();
         await open(thresher({ viewer: STAFF }));
         expect(screen.getByTestId('op-gear')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Edit the name, time and place' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
         cleanup();
         await open(thresher({ viewer: DEPUTY }));
         expect(screen.queryByTestId('op-gear')).toBeNull();
@@ -556,20 +556,20 @@ describe('the rest of the header', () => {
         await open(closed({ viewer: STAFF }));
         fireEvent.click(screen.getByTestId('op-gear'));
         const dialog = await screen.findByTestId('administer');
-        expect(within(dialog).queryByText('Who can see it')).toBeNull();
-        expect(within(dialog).queryByText('RUN deputies')).toBeNull();
+        expect(within(dialog).queryByText('Visibility')).toBeNull();
+        expect(within(dialog).queryByText('Deputies')).toBeNull();
         expect(within(dialog).queryByRole('button', { name: 'Reopen' })).toBeNull();
-        expect(within(dialog).queryByRole('button', { name: 'Delete the operation' })).toBeNull();
-        expect(dialog).toHaveTextContent('An operation that ran stays on the record.');
+        expect(within(dialog).queryByRole('button', { name: 'Delete operation' })).toBeNull();
+        expect(dialog).toHaveTextContent("Operations that ran can't be deleted.");
     });
 
     it('the gear opens Administer with who can see it, the deputies and delete', async () => {
         await open(lantern());
         fireEvent.click(screen.getByTestId('op-gear'));
         const dialog = await screen.findByTestId('administer');
-        expect(within(dialog).getByText('Who can see it')).toBeInTheDocument();
-        expect(within(dialog).getByText('RUN deputies')).toBeInTheDocument();
-        expect(within(dialog).getByRole('button', { name: 'Delete the operation' })).toBeInTheDocument();
+        expect(within(dialog).getByText('Visibility')).toBeInTheDocument();
+        expect(within(dialog).getByText('Deputies')).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: 'Delete operation' })).toBeInTheDocument();
     });
 
     it("Add a deputy offers only who the server would grant, asked as the picker opens", async () => {
@@ -579,8 +579,8 @@ describe('the rest of the header', () => {
         fireEvent.click(screen.getByTestId('op-gear'));
         const dialog = await screen.findByTestId('administer');
         expect(h.rpc.mock.calls.some(([a]) => a === 'operation:get_eligible_members')).toBe(false);
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Add a deputy' }));
-        const picker = await screen.findByRole('dialog', { name: 'Add a deputy' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Add deputy' }));
+        const picker = await screen.findByRole('dialog', { name: 'Add deputy' });
         expect(await within(picker).findByRole('button', { name: /Mira Sovik/ })).toBeInTheDocument();
         expect(within(picker).queryByRole('button', { name: /Kael Drexler|Client Kade/ })).toBeNull();
     });
@@ -679,8 +679,8 @@ describe('the detail read', () => {
     it('the PIN stub asks for its code again: no tabs, no header, no intent bar', async () => {
         h.detail = { withheld: 'code' };
         render(<OperationDetailView operation={lantern()} onBack={vi.fn()} />);
-        expect(await screen.findByTestId('op-unavailable')).toHaveTextContent('This operation needs its code.');
-        expect(screen.getByRole('button', { name: 'Enter the code' })).toBeInTheDocument();
+        expect(await screen.findByTestId('op-unavailable')).toHaveTextContent('This operation requires a code.');
+        expect(screen.getByRole('button', { name: 'Enter code' })).toBeInTheDocument();
         expect(screen.queryByRole('tablist')).toBeNull();
         expect(screen.queryByTestId('intent-bar')).toBeNull();
         expect(screen.queryByTestId('op-header')).toBeNull();
@@ -723,7 +723,7 @@ describe('the detail read', () => {
         h.detail = new Error('Network down');
         act(() => { window.dispatchEvent(new CustomEvent(OPERATION_DETAIL_REFRESH_EVENT, { detail: { operationId: lantern().id } })); });
         await waitFor(() => expect(reads()).toBe(2));
-        expect(await screen.findByText("Couldn't refresh: this may be out of date.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't refresh. This may be out of date.")).toBeInTheDocument();
         expect(screen.getByTestId('op-tab-body-situation')).toBeInTheDocument();
     });
 });

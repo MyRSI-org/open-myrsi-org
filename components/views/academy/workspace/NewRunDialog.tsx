@@ -42,7 +42,7 @@ export default function NewRunDialog({ open, courseId, onClose, onCreated }: { o
             close();
             onCreated();
         } catch (err) {
-            setRefusal(errWords(err) ?? "That didn't go through. Try again.");
+            setRefusal(errWords(err) ?? "Run not scheduled. Try again.");
             setBusy(false);
         }
     };
@@ -81,7 +81,7 @@ export function RunFields({ form, problems, set, 'data-testid': testId }: {
             </Field>
             <Field label="Starts" error={problems.startsAt}><TextInput type="datetime-local" value={form.startsAt} onChange={set('startsAt')} /></Field>
             <Field label="Ends" error={problems.endsAt}><TextInput type="datetime-local" value={form.endsAt} onChange={set('endsAt')} /></Field>
-            <Field label="Where"><TextInput value={form.location} maxLength={RUN_TITLE_MAX} onChange={set('location')} /></Field>
+            <Field label="Location"><TextInput value={form.location} maxLength={RUN_TITLE_MAX} onChange={set('location')} /></Field>
             <Field label="Seats" error={problems.capacity}><TextInput type="number" inputMode="numeric" min={1} value={form.capacity} onChange={set('capacity')} /></Field>
         </div>
     );

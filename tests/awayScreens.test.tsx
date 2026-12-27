@@ -117,7 +117,7 @@ describe('the dialog', () => {
     it('a running spell is ended with an empty payload; a server refusal is shown in its words', async () => {
         const onChanged = vi.fn();
         render(<AwayDialog current={{ startsOn: dayAhead(-2), endsOn: dayAhead(3) }} onClose={vi.fn()} onChanged={onChanged} />);
-        expect(screen.getByTestId('away-status')).toHaveTextContent(/^You are away until /);
+        expect(screen.getByTestId('away-status')).toHaveTextContent(/^Away until /);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'End away' })); });
         expect(h.rpcAction.mock.calls[0]).toEqual(['personnel:end_away', {}]);
         expect(onChanged).toHaveBeenCalledTimes(1);

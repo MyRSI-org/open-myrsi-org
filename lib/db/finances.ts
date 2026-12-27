@@ -60,14 +60,14 @@ function gameHandleOf(raw: unknown): string | null {
 /** An account's name: 1–60 characters once trimmed. */
 function accountNameOf(raw: unknown): string {
     const name = typeof raw === 'string' ? raw.trim() : '';
-    if (!name) throw new Error('Name the account.');
+    if (!name) throw new Error('Name required.');
     if (name.length > TREASURY_ACCOUNT_NAME_MAX) throw new Error(`Keep the account's name to ${TREASURY_ACCOUNT_NAME_MAX} characters.`);
     return name;
 }
 
 /** An account's type: one of the four, checked before the CHECK constraint sees it. */
 function accountTypeOf(raw: unknown): TreasuryAccount['type'] {
-    if (!isTreasuryAccountType(raw)) throw new Error('Pick one of the four account types.');
+    if (!isTreasuryAccountType(raw)) throw new Error('Select an account type.');
     return raw;
 }
 
@@ -239,7 +239,7 @@ export interface UpdateAccountInput {
  * so a claim can no longer land between an archive's check and its write.
  */
 function accountNotEmpty(organizationId: string, accountId: number, why: 'balance' | 'open'): RenderableDenial {
-    return new RenderableDenial(why === 'balance' ? 'Move its balance out first.' : "Clear what's waiting on it first.", {
+    return new RenderableDenial(why === 'balance' ? 'Move the balance out first.' : "Clear its pending entries first.", {
         auditEvent: 'finance.account.archive_refused',
         outcome: 'refused',
         clientCode: 'ACCOUNT_NOT_EMPTY',
@@ -817,7 +817,7 @@ async function assertAccountInOrg(organizationId: string, accountId: number): Pr
  * empty and holds nothing open — the archive rule — so nothing new may be written onto it).
  */
 async function assertAccountOpenInOrg(organizationId: string, accountId: unknown): Promise<number> {
-    if (typeof accountId !== 'number' || !Number.isSafeInteger(accountId) || accountId <= 0) throw new Error('Pick an account.');
+    if (typeof accountId !== 'number' || !Number.isSafeInteger(accountId) || accountId <= 0) throw new Error('Select an account.');
     const { data, error } = await supabase.from('treasury_accounts')
         .select('id, is_active')
         .eq('id', accountId)
@@ -949,7 +949,7 @@ async function assertCounterpartyInOrg(organizationId: string, userId: number | 
 function handCategory(raw: unknown, direction: 'in' | 'out'): LedgerCategory | null {
     if (raw === undefined || raw === null || raw === '') return null;
     if (!isLedgerCategory(raw) || ledgerCategoryDirection(raw) !== direction) {
-        throw new Error(direction === 'in' ? 'Pick a category for money coming in.' : 'Pick a category for money going out.');
+        throw new Error(direction === 'in' ? 'Select an incoming category.' : 'Select an outgoing category.');
     }
     return raw;
 }
@@ -1087,7 +1087,7 @@ export async function submitWithdrawal(
         throw new Error('Enter the amount as a whole number of aUEC above zero.');
     }
     const reason = boundedText(input.reason, LEDGER_NOTE_MAX, `Keep the reason under ${LEDGER_NOTE_MAX} characters.`);
-    if (!reason) throw new Error('Say what the withdrawal is for.');
+    if (!reason) throw new Error('Reason required.');
     refuseOperationLink(input);
     const category = handCategory(input.category, 'out');
     const counterpartyText = boundedText(input.counterpartyText, LEDGER_COUNTERPARTY_TEXT_MAX, `Keep the name under ${LEDGER_COUNTERPARTY_TEXT_MAX} characters.`);
@@ -1302,7 +1302,7 @@ export async function rejectLedgerEntry(
 }
 
 export const ENTRY_DECIDED_WORDS = 'An officer already decided this one, so it can no longer be withdrawn.';
-export const ENTRY_WITHDRAWN_WORDS = 'You already withdrew this one.';
+export const ENTRY_WITHDRAWN_WORDS = 'Already withdrawn.';
 
 /**
  * A member takes back their own pending deposit or withdrawal request (`isOwnMoneyRequest`: they made it and it names
@@ -1462,7 +1462,7 @@ interface AskedAdjustment { accountId: number; amount: number; reason: string; c
 
 /** A request id that already went on another entry, or an adjustment another opening is finishing: never written again. */
 function adjustmentAlreadySent(organizationId: string, accountId: number): RenderableDenial {
-    return new RenderableDenial('This adjustment was already sent. Look at the ledger before recording another.', {
+    return new RenderableDenial('This adjustment was already sent. Check the ledger before recording another.', {
         auditEvent: 'finance.adjustment.refused',
         outcome: 'refused',
         clientCode: 'ADJUSTMENT_DONE',
@@ -1579,7 +1579,7 @@ export async function recordAdjustment(
         throw new Error('Enter the adjustment as a whole number of aUEC, not zero.');
     }
     const reason = boundedText(input.reason, LEDGER_NOTE_MAX, `Keep the reason under ${LEDGER_NOTE_MAX} characters.`);
-    if (!reason) throw new Error('Say why the balance is being adjusted.');
+    if (!reason) throw new Error('Reason required.');
     const counterpartyText = boundedText(input.counterpartyText, LEDGER_COUNTERPARTY_TEXT_MAX, `Keep the name under ${LEDGER_COUNTERPARTY_TEXT_MAX} characters.`);
     const requestId = input.requestId ?? null;
     if (requestId !== null && (typeof requestId !== 'string' || !UUID_RE.test(requestId))) {
@@ -1712,7 +1712,7 @@ async function archivedAccountOf(organizationId: string, accountId: unknown): Pr
 /** The words for an archived account's balance that moved, or that something waits on, while it was being cleared. */
 export const ARCHIVED_BALANCE_WORDS = Object.freeze({
     changed: "That account's balance changed. Open it again.",
-    waiting: "Clear what's waiting on it first.",
+    waiting: "Clear its pending entries first.",
 });
 
 function archivedBalanceRefused(organizationId: string, accountId: number, why: keyof typeof ARCHIVED_BALANCE_WORDS): RenderableDenial {

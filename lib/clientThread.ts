@@ -95,13 +95,13 @@ export function onTheWaySince(r: Pick<StopTimesRow, 'status' | 'statusHistory'>)
 /** One sentence at the top of the thread: is anyone coming. Never an ETA the org did not type. */
 export function clientHeadline(r: { status: ServiceRequestStatus; queuedReason?: QueuedReason | null }): string {
     switch (r.status) {
-        case S.Submitted: return r.queuedReason ? 'Nobody is on shift yet. It will wait.' : 'Sent. Waiting for the org to look at it.';
-        case S.Triaged: return 'Somebody has seen it.';
-        case S.Accepted: return 'A crew has taken it.';
-        case S.InProgress: return 'Somebody is on the way.';
-        case S.Success: return 'Done.';
+        case S.Submitted: return r.queuedReason ? 'Pending. No crew available.' : 'Sent. Awaiting review.';
+        case S.Triaged: return 'Reviewed.';
+        case S.Accepted: return 'Crew assigned.';
+        case S.InProgress: return 'Crew on the way.';
+        case S.Success: return 'Completed.';
         case S.Failed:
-        case S.GameError: return 'The crew could not complete it.';
+        case S.GameError: return 'Not completed.';
         default: return 'Stood down.';
     }
 }
@@ -136,14 +136,14 @@ const SYSTEM_NOTES: ReadonlySet<string> = new Set([
 const movementVerb = (status: ServiceRequestStatus): { verb: string; tone: ThreadTone } => {
     switch (status) {
         case S.Submitted: return { verb: 'received it', tone: 'mute' };
-        case S.Triaged: return { verb: 'looked at it', tone: 'info' };
+        case S.Triaged: return { verb: 'reviewed it', tone: 'info' };
         case S.Accepted: return { verb: 'accepted your request', tone: 'ok' };
         case S.InProgress: return { verb: 'is on the way', tone: 'info' };
         case S.Success: return { verb: 'completed it', tone: 'ok' };
         case S.Failed:
         case S.GameError: return { verb: 'could not complete it', tone: 'warn' };
-        case S.Refused: return { verb: 'could not take it', tone: 'mute' };
-        case S.Aborted: return { verb: 'turned around', tone: 'mute' };
+        case S.Refused: return { verb: 'declined it', tone: 'mute' };
+        case S.Aborted: return { verb: 'aborted it', tone: 'mute' };
         case S.Cancelled: return { verb: 'stood it down', tone: 'mute' };
         default: return { verb: 'updated it', tone: 'mute' };
     }
@@ -197,27 +197,27 @@ export const orgAnswering = (dutyMode: 'off' | 'availability' | string | undefin
  * (ClientHomeView's AnsweringCard, `medianPickupSentence`), so the lede says only what to do.
  */
 export const homeLede = (answering: boolean, orgName: string, dutyUnread = false): string => {
-    if (dutyUnread) return 'Pick what went wrong and say where you are. Read the notice before you send it.';
-    if (!answering) return `Nobody is on shift at ${orgName} right now. You can still send this. Read the notice before you do.`;
-    return 'Pick what went wrong and the nearest crew gets it.';
+    if (dutyUnread) return 'Select a service and enter your location. Read the notice before sending.';
+    if (!answering) return `No crews are on duty at ${orgName}. You can still send a request. Read the notice before sending.`;
+    return 'Select a service.';
 };
 
 /** A reading that could not be taken is never "nobody". */
 export const homeNotice = (dutyMode: 'off' | 'availability' | string | undefined, orgName: string, dutyUnread = false): string =>
     dutyUnread
-        ? `Couldn't read who is on duty at ${orgName}. You can still send this. It will wait until a crew picks it up, and it is possible nobody will be able to respond.`
+        ? `Couldn't load who is on duty at ${orgName}. You can still send a request. It stays pending until a crew accepts it, and there may be no response.`
         : dutyMode === 'off'
-            ? `${orgName} does not run duty shifts, so nobody is waiting for this. You can still send it. It will wait until somebody picks it up, and it is possible nobody will be able to respond.`
-            : `No crews are on duty at ${orgName} right now. You can still send this. It will wait until a crew comes on shift, and it is possible nobody will be able to respond.`;
+            ? `${orgName} does not use duty shifts. You can still send a request. It stays pending until someone accepts it, and there may be no response.`
+            : `No crews are on duty at ${orgName}. You can still send a request. It stays pending until a crew is on duty, and there may be no response.`;
 
-export const sendLabel = (answering: boolean, dutyUnread = false): string => (answering || dutyUnread ? 'Send the request' : 'Send it anyway');
+export const sendLabel = (answering: boolean, dutyUnread = false): string => (answering || dutyUnread ? 'Send request' : 'Send anyway');
 
 export const sendHelp = (answering: boolean, dutyUnread = false): string =>
     answering
-        ? 'Sent straight to the on-duty board. You will see it move in your requests.'
+        ? 'Sent to dispatch. Track it in My requests.'
         : dutyUnread
-            ? 'It will wait until a crew picks it up, and it is possible nobody will be able to respond.'
-            : 'It will wait until a crew comes on shift, and it is possible nobody will be able to respond.';
+            ? 'It stays pending until a crew accepts it, and there may be no response.'
+            : 'It stays pending until a crew is on duty, and there may be no response.';
 
 /** The crew chip's words — the same reading, the same words, on every client surface. No chip for a reading not taken. */
 export const crewChipLabel = (dutyMode: 'off' | 'availability' | string | undefined, onDutyCount: number, dutyUnread = false): string | null => {
@@ -328,13 +328,13 @@ export function platformLandingUrl(location: { protocol: string; host: string; h
 }
 
 /**
- * "Find an org answering now" appears only where the org switched referral on AND nobody is
+ * "Find an org on duty" appears only where the org switched referral on AND nobody is
  * answering. Answering: there is nobody to refer away from. Never platform-inserted; the
  * org's call, always.
  */
 export function referralLine(referral: boolean, answering: boolean, landingUrl: string | null = null): ReferralLine | null {
     if (!referral || answering || landingUrl === null) return null;
-    return { text: 'Find an org answering now', href: landingUrl };
+    return { text: 'Find an org on duty', href: landingUrl };
 }
 
 /**
@@ -419,7 +419,7 @@ export function reputationSummary(rows: ReadonlyArray<{ status: ServiceRequestSt
 
 /** The client's number is theirs with this org; "standing" is the org's word and is not spoken here. */
 export const REPUTATION_EXPLAINER =
-    'This is your reputation with this org only. No other org can see it, and it follows you nowhere.';
+    "Your reputation with this org only. Other orgs can't see it.";
 
 // Nothing client-facing mentions plans. The canvases' WHAT THIS ACCOUNT COSTS card (the one
 // sentence about money) is NOT built.

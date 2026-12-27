@@ -49,14 +49,14 @@ export default function JusticeModeSetting() {
         try {
             const res = await rpcAction('gov:set_justice_mode', { mode: ask }) as { createdOffice?: { name?: unknown; seats?: unknown } | null } | null;
             const made = res?.createdOffice;
-            addToast(ask === 'off' ? 'Justice is off' : `Justice is a ${modeTitle(ask).toLowerCase()}`, null, '', {
+            addToast(ask === 'off' ? 'Justice is off' : `Justice mode: ${modeTitle(ask)}`, null, '', {
                 variant: 'success',
-                description: made && typeof made.name === 'string' ? `${made.name} was created. Seat its members from Offices.` : undefined,
+                description: made && typeof made.name === 'string' ? `${made.name} created. Seat its members in Offices.` : undefined,
             });
             setAsk(null);
             await after();
         } catch (err) {
-            setRefusal(refusalWords(err, "The Justice setting wasn't changed. Try again."));
+            setRefusal(refusalWords(err, "Justice mode not changed. Try again."));
         } finally {
             setBusy(false);
         }
@@ -68,7 +68,7 @@ export default function JusticeModeSetting() {
             await rpcAction('gov:set_justice_mode', { mode: setup.mode, hearsRemoval: next });
             await after();
         } catch (err) {
-            addToast('Removal from office was not changed', null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
+            addToast('Removal from office not changed', null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
             throw err;
         }
     };
@@ -80,9 +80,9 @@ export default function JusticeModeSetting() {
             <div>
                 {/* Dim on purpose: a setting's label inside the module's card, as moduleSettings draws its own; not the card's header. */}
                 <MonoLabel as="h4" size="xs" tone="accent" weight="bold">Justice</MonoLabel>
-                <p className="mt-1.5 text-[12px] leading-[1.55] text-mute">How a case is decided, if at all. Off is the default and a good answer.</p>
+                <p className="mt-1.5 text-[12px] leading-[1.55] text-mute">How conduct cases are decided.</p>
             </div>
-            {read.status === 'loading' && <BlockSkeleton rows={3} label="Reading the Justice setting" />}
+            {read.status === 'loading' && <BlockSkeleton rows={3} label="Loading Justice" />}
             {read.status === 'error' && (
                 <Unavailable words={JUSTICE_UNREAD_WORDS.mode} onRetry={() => void retry()} data-testid="justice-mode-unavailable" />
             )}
@@ -99,7 +99,7 @@ export default function JusticeModeSetting() {
                             name={REMOVAL_SWITCH.label}
                             explainer={REMOVAL_SWITCH.hint}
                             now=""
-                            consequence={{ audience: 'Anyone who may bring a case', gains: 'removal from office as a kind of case' }}
+                            consequence={{ audience: 'Members who can bring a case', gains: 'removal from office cases' }}
                             lands={[]}
                             checked={setup.hearsRemoval}
                             onChange={setRemoval}
@@ -111,8 +111,8 @@ export default function JusticeModeSetting() {
                             <p>{MODE_FOOT.office}</p>
                         </div>
                         <div className="flex flex-col gap-1.5">
-                            <MonoLabel size="xs" weight="bold" tone="faint" className="block"><i className="fa-solid fa-arrow-down-short-wide mr-2 text-[10px]" aria-hidden="true" />Turning it off</MonoLabel>
-                            <p>{`${MODE_FOOT.off} They are on conduct records and in the record, and a setting never takes them back.`}</p>
+                            <MonoLabel size="xs" weight="bold" tone="faint" className="block"><i className="fa-solid fa-arrow-down-short-wide mr-2 text-[10px]" aria-hidden="true" />Turning off</MonoLabel>
+                            <p>{MODE_FOOT.off}</p>
                         </div>
                     </div>
                     <p className="text-[12px] leading-[1.6] text-faint" data-testid="justice-show-trial">{SHOW_TRIAL_WORDS}</p>
@@ -125,13 +125,13 @@ export default function JusticeModeSetting() {
                     tone="warn"
                     size="confirm"
                     eyebrow="Takes effect now"
-                    title={ask === 'off' ? 'Turn Justice off' : `Make Justice a ${modeTitle(ask).toLowerCase()}`}
+                    title={ask === 'off' ? 'Turn off Justice?' : `Set Justice to ${modeTitle(ask)}?`}
                     persistent
                     footer={(
                         <>
-                            <ActionButton variant="ghost" onClick={cancel} disabled={busy}>{`Keep it ${modeTitle(setup.mode).toLowerCase()}`}</ActionButton>
+                            <ActionButton variant="ghost" onClick={cancel} disabled={busy}>Cancel</ActionButton>
                             <ActionButton variant="primary" onClick={() => { void move(); }} loading={busy} data-testid="justice-mode-confirm">
-                                {ask === 'off' ? 'Turn it off' : `Make it a ${modeTitle(ask).toLowerCase()}`}
+                                {ask === 'off' ? 'Turn off' : `Set to ${modeTitle(ask)}`}
                             </ActionButton>
                         </>
                     )}
@@ -146,7 +146,7 @@ export default function JusticeModeSetting() {
     );
 }
 
-const HEADS = ['Mode', 'How a case is decided', 'Offices it creates', 'What it demands'] as const;
+const HEADS = ['Mode', 'Process', 'Offices', 'Effort'] as const;
 const ROW_GRID = '@[600px]:grid @[600px]:grid-cols-[22px_136px_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,.85fr)] @[600px]:gap-3';
 
 /**
@@ -162,7 +162,7 @@ function ModeTable({ name, value, disabled, onPick }: { name: string; value: Gov
             <div aria-hidden="true" className={cx('hidden border-b border-line-2 bg-chrome/50 px-3.5 py-2', ROW_GRID)}>
                 <span />
                 {HEADS.map((h) => (
-                    <MonoLabel key={h} size="xs" weight="bold" tone={h === 'What it demands' ? 'risk' : 'faint'}>{h}</MonoLabel>
+                    <MonoLabel key={h} size="xs" weight="bold" tone={h === 'Effort' ? 'risk' : 'faint'}>{h}</MonoLabel>
                 ))}
             </div>
             <div className="divide-y divide-line-2">

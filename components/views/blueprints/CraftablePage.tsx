@@ -20,7 +20,7 @@ const LIST_CAP = 500;
 
 /**
  * Craftable: what the org will make, never who makes it (the only Blueprints surface a Client sees; the server sends no
- * owner). The figure on offer leads, the kit FilterBar narrows it (the search, then Category as a round facet), and
+ * owner). The figure available leads, the kit FilterBar narrows it (the search, then Category as a round facet), and
  * each item is one row with its one act, 25 a page. An item only the viewer offers shows as theirs with no request
  * button: a request against yourself is refused. Register a blueprint is the header's (BlueprintsView).
  */
@@ -58,21 +58,21 @@ export default function CraftablePage({ can, chrome, onRequested }: { can: Bluep
         <>
             {chrome.header()}
             <LogisticsBody tabs={chrome.tabs}>
-                {read.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading what can be crafted" /></div>}
-                {read.state.status === 'unavailable' && <PageUnavailable what="what can be crafted" onRetry={read.reload} />}
+                {read.state.status === 'loading' && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading craftable items" /></div>}
+                {read.state.status === 'unavailable' && <PageUnavailable what="craftable items" onRetry={read.reload} />}
                 {read.state.status === 'ok' && (
                     <>
-                        <section aria-label="On offer" aria-busy={refreshing || undefined} className="lg-panel flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-[13px] border border-line bg-panel px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-55%">
+                        <section aria-label="Available" aria-busy={refreshing || undefined} className="lg-panel flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-[13px] border border-line bg-panel px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-55%">
                             {refreshing ? <span aria-hidden="true" className="block h-11 w-24 rounded-lg bg-well animate-pulse" /> : <div className="flex items-baseline gap-3 min-w-0">
                                 <span className={cx('text-[44px] font-bold leading-none tracking-[-0.03em] tabular-nums', items.length > 0 ? 'text-ink' : 'text-mute')} data-testid="craftable-headline">{items.length.toLocaleString('en-GB')}{cut ? '+' : ''}</span>
-                                <span className="text-[14px] text-ink-2">{q ? 'match' : 'on offer'}{yours > 0 ? ` · ${yours.toLocaleString('en-GB')} yours` : ''}</span>
+                                <span className="text-[14px] text-ink-2">{q ? 'match' : 'available'}{yours > 0 ? ` · ${yours.toLocaleString('en-GB')} yours` : ''}</span>
                             </div>}
                         </section>
                         <FilterBar
-                            label="Filter what can be crafted"
-                            search={{ value: search, onChange: setSearch, placeholder: 'Search items', label: 'Search what can be crafted' }}
+                            label="Filter craftable items"
+                            search={{ value: search, onChange: setSearch, placeholder: 'Search items', label: 'Search craftable items' }}
                             facets={categories.length > 1 || category !== null ? [{
-                                key: 'category', name: 'Category', anyLabel: 'Everything', anyCount: unsearched ? null : items.length, value: category,
+                                key: 'category', name: 'Category', anyLabel: 'All', anyCount: unsearched ? null : items.length, value: category,
                                 options: categories.map(([k, n]) => ({ value: k, label: k === UNCATEGORISED ? 'Uncategorised' : k, count: n })),
                                 onChange: (v: string | number | null) => withViewTransition(() => setCategory(v === null ? null : String(v))),
                             }] : []}
@@ -80,10 +80,10 @@ export default function CraftablePage({ can, chrome, onRequested }: { can: Bluep
                             onClearAll={() => withViewTransition(() => { setSearch(''); setCategory(null); })}
                             refreshing={refreshing}
                         />
-                        {unsearched ? <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading what can be crafted" /></div> : items.length === 0 ? (
+                        {unsearched ? <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading craftable items" /></div> : items.length === 0 ? (
                             <section className="lg-panel flex flex-wrap items-center gap-3 rounded-[13px] border border-line bg-panel px-5 py-5">
                                 <i aria-hidden="true" className="fa-solid fa-hammer text-[16px] text-accent" />
-                                <p className="text-[13.5px] text-ink-2">{q ? 'Nothing matches.' : 'Nothing on offer yet.'}</p>
+                                <p className="text-[13.5px] text-ink-2">{q ? 'No results' : 'No crafts available'}</p>
                             </section>
                         ) : (
                             <>
@@ -106,10 +106,10 @@ export default function CraftablePage({ can, chrome, onRequested }: { can: Bluep
                                                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10.5px] uppercase tracking-[0.1em] text-dim">
                                                         <span className="min-w-0 break-words">{item.category || 'Uncategorised'}</span>
                                                         {/* A phone: the chip rides under the name, so the name keeps the row's width. */}
-                                                        {item.offeredByYou && <span className="@min-[36rem]:hidden"><Chip tone="accent" size="sm">Your offer</Chip></span>}
+                                                        {item.offeredByYou && <span className="@min-[36rem]:hidden"><Chip tone="accent" size="sm">Offered by you</Chip></span>}
                                                     </p>
                                                 </div>
-                                                {item.offeredByYou && <span className="hidden @min-[36rem]:inline-flex shrink-0"><Chip tone="accent" size="sm">Your offer</Chip></span>}
+                                                {item.offeredByYou && <span className="hidden @min-[36rem]:inline-flex shrink-0"><Chip tone="accent" size="sm">Offered by you</Chip></span>}
                                                 {can.request && !refreshing && item.requestable && <ActionButton variant="ghost" size="sm" onClick={() => setAsking(item)} className={cx(TOOL_BUTTON, 'shrink-0')}>Request a craft</ActionButton>}
                                             </li>
                                         ))}

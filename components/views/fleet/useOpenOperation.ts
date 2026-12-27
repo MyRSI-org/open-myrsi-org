@@ -21,7 +21,7 @@ export function useOpenOperation(): (operationId: string) => void {
             } catch {
                 // Said below.
             }
-            addToast('That operation could not be opened', null, '', { variant: 'warning' });
+            addToast("Couldn't open operation", null, '', { variant: 'warning' });
         })();
     }, [viewOperationDetails, addToast]);
 }

@@ -179,7 +179,7 @@ describe('rows per carrier, one freshness line per group', () => {
         const written = screen.getByTestId('group-written');
         expect(within(written).getAllByTestId('written-freshness')).toHaveLength(1);
         expect(within(written).getByTestId('written-freshness').querySelector('[data-freshness="unknown"]')).not.toBeNull();
-        expect(within(written).getByTestId('written-freshness')).toHaveTextContent("MyRSI can't see who's on these nets");
+        expect(within(written).getByTestId('written-freshness')).toHaveTextContent("Presence unavailable");
         for (const row of within(board()).getAllByTestId('net-row')) expect(row.querySelector('[data-freshness]')).toBeNull();
         // The carrier by its product name, everywhere a net is listed.
         expect(within(rowOf('Command')).getByTestId('net-carrier')).toHaveTextContent('LiveKit');
@@ -192,7 +192,7 @@ describe('rows per carrier, one freshness line per group', () => {
         h.board = boardLive([COMMAND], [room('radio-command', [2], ['Okonkwo'])], { scope: 'hear' });
         render(<DispatchCenterView />);
         await advance(1);
-        expect(screen.getByTestId('comms-scope')).toHaveTextContent('Nets you can hear');
+        expect(screen.getByTestId('comms-scope')).toHaveTextContent('Nets');
     });
 
     it('as of: the line gives this tab\'s receipt time, the people stay, but a zero is a dash and nobody is "Nobody on it"', async () => {
@@ -224,7 +224,7 @@ describe('rows per carrier, one freshness line per group', () => {
         await advance(1);
         const second = rowOf('2nd Recovery');
         expect(within(second).getByTestId('row-count')).toHaveTextContent('0');
-        expect(within(second).getByTestId('nobody-on-it')).toHaveTextContent('Nobody on it');
+        expect(within(second).getByTestId('nobody-on-it')).toHaveTextContent('Empty');
     });
 
     it('LiveKit unavailable: the rows stay, nothing is counted — a dash on every LiveKit row, no people, the Unavailable line', async () => {
@@ -236,7 +236,7 @@ describe('rows per carrier, one freshness line per group', () => {
         for (const name of ['Command', '2nd Recovery']) {
             const row = rowOf(name);
             expect(within(row).getByTestId('row-count').textContent).toBe('·');
-            expect(within(within(row).getByTestId('row-count')).getByRole('img', { name: 'not known' })).toBeInTheDocument();
+            expect(within(within(row).getByTestId('row-count')).getByRole('img', { name: 'unknown' })).toBeInTheDocument();
             expect(within(row).queryAllByTestId(/^occupant/)).toEqual([]);
             expect(within(row).queryByTestId('nobody-on-it')).toBeNull();
         }
@@ -248,7 +248,7 @@ describe('rows per carrier, one freshness line per group', () => {
         h.board = boardUnconfigured([COMMAND, FLIGHT]);
         render(<DispatchCenterView />);
         await advance(1);
-        expect(within(screen.getByTestId('group-livekit')).getByText('No voice server. Nobody has set one up.')).toBeInTheDocument();
+        expect(within(screen.getByTestId('group-livekit')).getByText('No voice server set up')).toBeInTheDocument();
         expect(within(screen.getByTestId('group-livekit')).queryAllByTestId('net-row')).toEqual([]);
         expect(rowNames('group-written')).toEqual(['Flight · in-game']);
     });
@@ -299,7 +299,7 @@ describe('who is on a net', () => {
         cleanup();
         render(<DispatchCenterView />);
         await advance(1);
-        expect(within(card('Adeyemi')).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(card('Adeyemi')).getByTestId('unit-comms')).toHaveTextContent('Not connected');
         expect(within(card('Adeyemi')).getByTestId('unit-comms')).toHaveClass('text-mute');
     });
 
@@ -309,7 +309,7 @@ describe('who is on a net', () => {
         render(<DispatchCenterView />);
         await advance(1);
         const chen = screen.getAllByTestId('unit-card').find((c) => within(c).queryByText('Chen')) as HTMLElement;
-        expect(within(chen).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(chen).getByTestId('unit-comms')).toHaveTextContent('Not connected');
     });
 
     it('no such chip while any room\'s list went unread: they may be in it. A name it could place still shows', async () => {
@@ -320,7 +320,7 @@ describe('who is on a net', () => {
         render(<DispatchCenterView />);
         await advance(1);
         expect(within(unitCard('Chen')).queryByTestId('unit-comms')).toBeNull();
-        expect(screen.queryByText('Not on these nets')).toBeNull();
+        expect(screen.queryByText('Not connected')).toBeNull();
         expect(within(unitCard('Voss')).getByTestId('unit-comms')).toHaveTextContent('Command');
     });
 
@@ -333,7 +333,7 @@ describe('who is on a net', () => {
         h.board = boardLive(NETS, [room('radio-command', [3], ['Voss'])]);
         render(<DispatchCenterView />);
         await advance(1);
-        expect(within(unitCard('Chen')).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(unitCard('Chen')).getByTestId('unit-comms')).toHaveTextContent('Not connected');
         // The polls stop answering: the reading goes as of its time, and the claim goes with it.
         h.rpcAction.mockImplementation(() => new Promise(() => {}));
         await advance(15_001);
@@ -342,7 +342,7 @@ describe('who is on a net', () => {
     });
 
     describe('the board\'s line when LiveKit is unavailable', () => {
-        const LINE = "LiveKit can't be reached, so MyRSI can't confirm who has left a net. It tries again every minute.";
+        const LINE = "Couldn't reach LiveKit. Some listed members may have left. Retrying every minute.";
 
         it.each([['a manager\'s board', 'all'], ['a hear-scoped board', 'hear']] as const)('%s says it, with nobody named, outside the one freshness line', async (_who, scope) => {
             if (scope === 'hear') asDispatcher();
@@ -400,7 +400,7 @@ describe('hide, don\'t disable: comms:manage controls', () => {
         fireEvent.click(screen.getAllByTestId('unit-card')[0]);
         expect(screen.queryAllByTestId('move-here')).toEqual([]);
         for (const r of screen.getAllByTestId('net-row')) expect(r.className).not.toContain('opacity-45');
-        expect(screen.getByTestId('assign-strip')).toHaveTextContent('Pick an incident to crew it');
+        expect(screen.getByTestId('assign-strip')).toHaveTextContent('Select an incident');
         expect(screen.getByTestId('assign-strip')).not.toHaveTextContent(/net/);
         expect(screen.queryByTestId('starcomms-panel-stub')).toBeNull();
     });
@@ -470,7 +470,7 @@ describe('the move: the click path and the drag path are one order', () => {
         await advance(1);
         fireEvent.click(chipOf(rowOf('Rescue 1'), 'Chen'));
         expect(screen.getByTestId('assign-strip')).toHaveTextContent('Moving Chen');
-        expect(screen.getByTestId('assign-strip')).toHaveTextContent('Pick a net to move them to');
+        expect(screen.getByTestId('assign-strip')).toHaveTextContent('Select a net');
         // Not their net already, and never an operation's.
         expect(within(rowOf('Rescue 1')).queryByTestId('move-here')).toBeNull();
         expect(within(rowOf('OP THRESHER')).queryByTestId('move-here')).toBeNull();
@@ -616,10 +616,10 @@ describe('the answer, said in the outcome strip', () => {
     };
 
     it.each([
-        ['moved', "Moved Chen to Command. They're on duty."],
-        ['asked', "Asked Chen to join Command. They're off duty."],
-        ['invited', "Invited Chen to Command. They're not on voice."],
-        ['refused', "Chen can't join that net, so they were not moved."],
+        ['moved', "Moved Chen to Command"],
+        ['asked', "Asked Chen to join Command (off duty)"],
+        ['invited', "Invited Chen to Command (not on voice)"],
+        ['refused', "Chen can't join that net. Not moved."],
     ] as const)('%s: "%s"', async (outcome, words) => {
         const strip = await answerFor(outcome);
         expect(strip).toHaveAttribute('role', 'status');
@@ -653,8 +653,8 @@ describe('the answer, said in the outcome strip', () => {
         const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             h.moveManyToNet.mockImplementation(async () => {
-                throw Object.assign(new Error('You can move people only onto a net you can join. (ref: r-1)'), {
-                    code: 'MOVE_REFUSED', body: { message: 'You can move people only onto a net you can join.' },
+                throw Object.assign(new Error('You can only move members to a net you can join. (ref: r-1)'), {
+                    code: 'MOVE_REFUSED', body: { message: 'You can only move members to a net you can join.' },
                 });
             });
             render(<DispatchCenterView />);
@@ -665,7 +665,7 @@ describe('the answer, said in the outcome strip', () => {
             await advance(1);
             expect(h.moveManyToNet.mock.calls.map((c) => c[0].length)).toEqual([25, 5]);
             let strip = screen.getByTestId('outcome-strip');
-            expect(within(strip).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['You can move people only onto a net you can join.']);
+            expect(within(strip).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['You can only move members to a net you can join.']);
             fireEvent.click(within(strip).getByRole('button', { name: 'Dismiss' }));
             // Our own call failing for each chunk (a 503: nobody can say whether it went): each line names its own people.
             h.moveManyToNet.mockImplementation(async () => { throw Object.assign(new Error('HTTP 503 (ref: r-2)'), { status: 503, requestId: 'r-2' }); });
@@ -686,8 +686,8 @@ describe('the answer, said in the outcome strip', () => {
     });
 
     it('a whole order refused is said in the server\'s words, once, and dismissed by its reader', async () => {
-        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can move people only onto a net you can join. (ref: r-1)'), {
-            code: 'MOVE_REFUSED', body: { message: 'You can move people only onto a net you can join.' },
+        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can only move members to a net you can join. (ref: r-1)'), {
+            code: 'MOVE_REFUSED', body: { message: 'You can only move members to a net you can join.' },
         }));
         render(<DispatchCenterView />);
         await advance(1);
@@ -695,7 +695,7 @@ describe('the answer, said in the outcome strip', () => {
         fireEvent.click(within(rowOf('Command')).getByTestId('move-here'));
         await advance(3_000);
         const strip = screen.getByTestId('outcome-strip');
-        expect(strip).toHaveTextContent('You can move people only onto a net you can join.');
+        expect(strip).toHaveTextContent('You can only move members to a net you can join.');
         expect(strip).not.toHaveTextContent('ref:');
         expect(h.addToast).not.toHaveBeenCalled();
         fireEvent.click(within(strip).getByRole('button', { name: 'Dismiss' }));

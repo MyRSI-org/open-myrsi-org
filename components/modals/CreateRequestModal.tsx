@@ -38,22 +38,22 @@ const EYEBROW = 'Service request';
 export const RequestDutyWarning: React.FC<{ mode: DutyMode | undefined; onDutyCount: number; unread?: boolean; orgName: string }> = ({ mode, onDutyCount, unread = false, orgName }) => {
     if (unread) {
         return (
-            <Banner tone="info" title={`Couldn't read who is on duty at ${orgName}.`} data-testid="duty-warning">
-                You can still send this. It will wait until a crew picks it up, and it is possible nobody will be able to respond.
+            <Banner tone="info" title={`Couldn't load duty status for ${orgName}`} data-testid="duty-warning">
+                Your request stays open until a crew accepts it.
             </Banner>
         );
     }
     if (mode === 'off') {
         return (
-            <Banner tone="info" title="This org does not run shifts." data-testid="duty-warning">
-                You can still send this. It will wait for a member to see it, and it is possible nobody will be able to respond.
+            <Banner tone="info" title="This org does not use shifts." data-testid="duty-warning">
+                Your request stays open until a crew accepts it.
             </Banner>
         );
     }
     if (onDutyCount === 0) {
         return (
-            <Banner tone="warn" title={`No units are on duty at ${orgName} right now.`} data-testid="duty-warning">
-                You can still send this. It will wait until a crew comes on shift, and it is possible nobody will be able to respond. If it is urgent, try another org.
+            <Banner tone="warn" title={`No units on duty at ${orgName}`} data-testid="duty-warning">
+                Your request will queue until a crew is on shift.
             </Banner>
         );
     }
@@ -155,9 +155,9 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
             } catch (err) {
                 const msg = err instanceof Error ? err.message : String(err ?? '');
                 if (msg.toLowerCase().includes('already have an active') || msg.toLowerCase().includes('action blocked')) {
-                    setSubmissionError('You already have an active service request. Please use "Log Ad-Hoc" for additional requests, or wait for your current request to complete.');
+                    setSubmissionError('You already have an active request.');
                 } else {
-                    setSubmissionError(refusalWords(err, 'The request could not be sent. Try again.'));
+                    setSubmissionError(refusalWords(err, 'Request not sent. Try again.'));
                 }
             } finally {
                 setIsLoading(false);
@@ -191,7 +191,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
             >
                 <p className="text-ink-2">
                     {REQUEST_LOCK_WORDS}{' '}
-                    Contact <span className="text-ink font-semibold">{brandingConfig.name || 'the org'}</span> command via Discord to have it reviewed.
+                    Contact <span className="text-ink font-semibold">{brandingConfig.name || 'the org'}</span> on Discord to have it reviewed.
                 </p>
             </Modal>
         );
@@ -204,12 +204,12 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
                 open={isOpen}
                 onClose={onClose}
                 eyebrow={EYEBROW}
-                title="You already have an active request"
+                title="Request already active"
                 size="confirm"
-                footer={<ActionButton onClick={onClose}>Acknowledge</ActionButton>}
+                footer={<ActionButton onClick={onClose}>Close</ActionButton>}
             >
                 <p className="text-ink-2">
-                    Wait for your current request to close before raising a new one.
+                    One active request at a time.
                 </p>
             </Modal>
         );
@@ -220,8 +220,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
             open={isOpen}
             onClose={onClose}
             eyebrow={EYEBROW}
-            title="Create a service request"
-            consequence="The crew reads what you write here, verbatim."
+            title="New request"
             size="wide"
             dirty={dirty}
             confirmDiscard={discardQuestion}
@@ -269,7 +268,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
 
                 {/* Party */}
                 <div className="bg-well border border-line rounded-[10px] p-4 space-y-3">
-                    <Field label="Additional party members">
+                    <Field label="Party members">
                         <div className="flex gap-2">
                             <TextInput
                                 type="text"
@@ -277,7 +276,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
                                 value={currentHandle}
                                 onChange={(e) => setCurrentHandle(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') handleAddHandle(e); }}
-                                placeholder="RSI Handle (e.g. Maverick)"
+                                placeholder="RSI handle (e.g. Maverick)"
                                 disabled={isLoading}
                             />
                             <ActionButton variant="ghost" onClick={handleAddHandle} disabled={!partyHandleOf(normaliseHandleInput(currentHandle)) || partyHandles.length >= REQUEST_PARTY_HANDLES_MAX || isLoading} aria-label="Add party member" icon={<i className="fa-solid fa-plus" />} />
@@ -304,7 +303,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
                             value={partyInfo}
                             maxLength={REQUEST_PARTY_INFO_MAX}
                             onChange={(e) => setPartyInfo(e.target.value)}
-                            placeholder="Party Status / Context (e.g. All injured, 1 ship)"
+                            placeholder="e.g. all injured, 1 ship"
                             disabled={isLoading}
                         />
                     </Field>
@@ -314,7 +313,7 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
                     <TextArea
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        placeholder="Provide detailed briefing..."
+                        placeholder="Situation, hazards, requirements"
                         disabled={isLoading}
                     />
                 </Field>

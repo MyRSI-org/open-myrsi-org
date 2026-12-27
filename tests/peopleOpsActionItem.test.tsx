@@ -7,7 +7,7 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 // The v15 items (unassigned applications, cases assigned to you, your applications in progress) read the v15 bundle.
 // Now ONE item, computed from `people_needs_you` (every band the member's own): it counts what the spine does not
 // already carry (the member's interviews, the cases they hold, the unclaimed cases a caseworker may claim; the owed rows
-// ARE spine rows, already on the badge, so never twice), opens Needs you, and is absent while People Ops is off, for a
+// ARE spine rows, already on the badge, so never twice), opens Action required, and is absent while People Ops is off, for a
 // Client, without hr:view, and when the read failed (never a count it cannot vouch for). Driven through the real hook.
 
 const h = vi.hoisted(() => ({
@@ -66,11 +66,11 @@ beforeEach(() => {
 });
 
 describe('the one People Ops item', () => {
-    it('counts what the spine does not carry (never the owed rows twice) and opens Needs you', async () => {
+    it('counts what the spine does not carry (never the owed rows twice) and opens Action required', async () => {
         const { result } = renderHook(() => useActionRequired(), { wrapper: ActionRequiredProvider });
         await waitFor(() => expect(peopleItem(result)).toBeDefined());
         const item = peopleItem(result)!;
-        expect(item.title).toBe('2 waiting on you in People Ops');
+        expect(item.title).toBe('2 pending in People Ops');
         expect(result.current.needsYou.filter((i) => /application|caseload|assigned to you/i.test(i.title))).toEqual([]);
         act(() => item.open());
         expect(h.openPeopleOps).toHaveBeenCalledWith('needs-you', { tab: 'overview' });

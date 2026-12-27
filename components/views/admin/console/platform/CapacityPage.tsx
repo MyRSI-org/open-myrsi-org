@@ -22,11 +22,11 @@ interface Step { key: string; when: string; title: string; text: string }
 
 function sequence(limit: number): Step[] {
     return [
-        { key: 'at', when: `At ${grouped(limit)}`, title: 'Nothing happens', text: 'The counter shows you are at your cap.' },
+        { key: 'at', when: `At ${grouped(limit)}`, title: 'No effect', text: 'At capacity' },
         // Canon 18b's words.
-        { key: 'over', when: `${grouped(limit + 1)}+`, title: 'A fourteen-day window opens', text: 'Admins see a banner. Everything keeps working.' },
-        { key: 'day15', when: 'Day 15', title: 'The org becomes read-only', text: 'Writes are refused. Reading, sign-in, members’ own accounts and ban appeals still work.' },
-        { key: 'any', when: 'Any time', title: 'Under the cap, it lifts at once', text: 'Remove a member and the lock clears on the next request.' },
+        { key: 'over', when: `${grouped(limit + 1)}+`, title: '14-day grace period', text: 'Admins see a banner. No restrictions.' },
+        { key: 'day15', when: 'Day 15', title: 'Read-only', text: 'No changes can be saved. Sign-in, members’ own accounts and ban appeals still work.' },
+        { key: 'any', when: 'Any time', title: 'Back under capacity', text: 'Remove members to lift it.' },
     ];
 }
 
@@ -47,8 +47,8 @@ export default function CapacityPage({ page }: ConsolePageRenderProps) {
         const over = limit !== null && members > limit;
         body = (
             <div className="flex flex-col gap-6">
-                <section aria-label="How this org is doing">
-                    <MonoLabel as="h2" size="xs" tone="accent">How this org is doing</MonoLabel>
+                <section aria-label="Usage">
+                    <MonoLabel as="h2" size="xs" tone="accent">Usage</MonoLabel>
                     <div className="mt-3 flex flex-wrap gap-2" data-testid="capacity-strip">
                         <Chip tone="ok" className="tabular-nums">{limit === null ? `members ${grouped(members)}` : `seats ${grouped(members)} of ${grouped(limit)}`}</Chip>
                         {typeof people?.membersNoUnit === 'number' && <Chip className="tabular-nums">{`no unit: ${grouped(people.membersNoUnit)}`}</Chip>}
@@ -82,14 +82,14 @@ export default function CapacityPage({ page }: ConsolePageRenderProps) {
                     <MonoLabel as="h2" size="xs" tone="ok" weight="bold">Member capacity</MonoLabel>
                     <p className="mt-2 text-[13.5px] leading-[1.6] text-ink-2">
                         {limit === null
-                            ? 'This server has no member limit.'
-                            : `Your plan covers ${grouped(limit)} members.`}
+                            ? 'No member limit.'
+                            : `Limit: ${grouped(limit)} members.`}
                     </p>
                 </Panel>
 
                 {limit !== null && (
-                    <section aria-label="What happens if you go over">
-                        <MonoLabel as="h2" size="xs" tone="accent">What happens if you go over</MonoLabel>
+                    <section aria-label="Over capacity">
+                        <MonoLabel as="h2" size="xs" tone="accent">Over capacity</MonoLabel>
                         <ol className="mt-4 flex flex-col gap-5">
                             {sequence(limit).map((s) => {
                                 // 18b: each step's rule wears its word's hue — the two that cost nothing in the ok hue, the two
@@ -112,15 +112,12 @@ export default function CapacityPage({ page }: ConsolePageRenderProps) {
                 {limit !== null && <Panel padding="md" tone="ok" as="section" aria-label="Clients don’t count">
                     <p className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
                         <i className="fa-solid fa-infinity text-[13px] text-ok" aria-hidden="true" />
-                        Clients don’t count toward your cap
+                        Clients don’t count
                     </p>
                     <p className="mt-1.5 text-[12.5px] leading-[1.55] text-mute">
-                        {limit === null
-                            ? 'Unlimited, always. '
-                            : 'Unlimited, always. '}
                         {/* 18b: the org's own client count carries the sentence's weight. */}
                         <span className="font-semibold text-ink-2">{`${grouped(clients)} ${clients === 1 ? 'client' : 'clients'}`}</span>
-                        {limit === null ? ' here.' : ` here, against ${grouped(limit)} member seats.`}
+                        {' · unlimited'}
                     </p>
                 </Panel>}
             </div>
@@ -130,7 +127,6 @@ export default function CapacityPage({ page }: ConsolePageRenderProps) {
     return (
         <ConsolePage
             page={page}
-            explainer="How many members and clients there are."
             width="narrow"
             footnoteVerb="see"
         >

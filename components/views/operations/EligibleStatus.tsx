@@ -35,7 +35,7 @@ export default function EligibleStatus({ view, onRetry, checking, failed }: {
         );
     }
     if (view.saturated) {
-        return <li className={cx(LINE, 'text-faint')} data-testid="eligible-cut">Not everyone could be checked, so someone may be missing.</li>;
+        return <li className={cx(LINE, 'text-faint')} data-testid="eligible-cut">List may be incomplete.</li>;
     }
     return null;
 }
@@ -47,10 +47,10 @@ export default function EligibleStatus({ view, onRetry, checking, failed }: {
  */
 export function MemberPickEmpty({ rosterState, members, none }: { rosterState: RosterState | undefined; members: number; none: string }) {
     if (members === 0 && rosterState === 'pending') {
-        return <li className={WAIT}><SkeletonRows rows={3} bar="h-8" label="Loading the members" delay={SKELETON_DELAY_MS} className="px-2 py-2" data-testid="member-pick-loading" /></li>;
+        return <li className={WAIT}><SkeletonRows rows={3} bar="h-8" label="Loading members" delay={SKELETON_DELAY_MS} className="px-2 py-2" data-testid="member-pick-loading" /></li>;
     }
     if (members === 0 && rosterState === 'missing') {
-        return <li role="alert" className={cx(LINE, 'text-ink-2')} data-testid="member-pick-unread">Couldn't read the members.</li>;
+        return <li role="alert" className={cx(LINE, 'text-ink-2')} data-testid="member-pick-unread">Couldn&apos;t load members</li>;
     }
     return <li className={cx(LINE, 'text-dim')} data-testid="member-pick-none">{none}</li>;
 }

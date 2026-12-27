@@ -1,4 +1,5 @@
-// What the partner link shows a browser. Import-free, so the screens and the server read one set of shapes.
+// What the partner link shows a browser. It imports types only, so the screens and the server read one set of shapes.
+import type { AllyDesk, AllyOf } from '../myrsiAlly/types.js';
 
 /** What a partner may take from us, one switch each. All off until somebody turns them on. */
 export interface LinkChannels {
@@ -53,6 +54,8 @@ export interface LinkPartner extends LinkEntry {
     alert: string | null;
     /** A name of this partner's reads as ours, or as another partner's. */
     nameClash: 'ours' | 'partner' | null;
+    /** An org on myrsi.org. Null: a partner on its own server. */
+    ally: AllyOf | null;
 }
 
 /** Our own card, as partners see it. */
@@ -130,6 +133,7 @@ export interface LinkOpPlan {
     scheduledEnd: string | null;
     startedAt: string | null;
     endedAt: string | null;
+    situation: string | null;
     roe: string | null;
     notes: string | null;
     places: string[];
@@ -163,6 +167,6 @@ export interface LinkOpGuest {
 /** `link_partners`: those who look after partners get everything there is to look after, everybody else who they are. */
 export type LinkPartnersAnswer =
     | { managed: false; partners: LinkEntry[] }
-    | { managed: true; partners: LinkPartner[]; card: LinkCard; ceiling: number };
+    | { managed: true; partners: LinkPartner[]; card: LinkCard; ceiling: number; desk: AllyDesk };
 /** Null is not shared with us, unless it is named in `unread`: then nobody could say. */
 export interface LinkShares { roster: LinkRoster | null; fleet: LinkFleet | null; unread: Array<'roster' | 'fleet'> }

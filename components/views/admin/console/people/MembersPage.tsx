@@ -32,7 +32,6 @@ export default function MembersPage({ page, item }: ConsolePageRenderProps) {
         <ConsolePage
             page={page}
             footnoteVerb="see"
-            explainer="Everyone with a service record."
         >
             <MembersRoster
                 state={state}

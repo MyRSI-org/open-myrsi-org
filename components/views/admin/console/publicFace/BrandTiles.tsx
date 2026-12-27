@@ -144,7 +144,7 @@ export function MembersTile({ w, size = 'tile' }: { w: WallInput; size?: TileSiz
                     </div>
                 </BannerBox>
                 <div className="flex flex-col gap-1 px-3 pt-3">
-                    <MonoLabel size="xs" tone="faint">Needs you</MonoLabel>
+                    <MonoLabel size="xs" tone="faint">Action required</MonoLabel>
                     <span className="h-2 w-3/4 rounded-full bg-line-2" aria-hidden="true" />
                     <span className="h-2 w-1/2 rounded-full bg-line-2" aria-hidden="true" />
                 </div>
@@ -169,17 +169,17 @@ export function DiscordTile({ w }: { w: WallInput }) {
                 </span>
                 {/* The bot's post keeps its own colour, MyRSI's voice (the platform token), whatever the org's accent. */}
                 <div className="flex flex-col gap-1.5 rounded-md border-l-4 border-l-platform ground-light:border-l-platform-deep bg-panel-2 px-2.5 py-2" data-testid="tile-discord-embed">
-                    <span className="text-[11.5px] font-semibold text-ink">A new request</span>
+                    <span className="text-[11.5px] font-semibold text-ink">New request</span>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
                         <div><dt className="text-[10px] font-semibold text-ink-2">Service</dt><dd className="text-[11px] text-mute">Medevac</dd></div>
-                        <div><dt className="text-[10px] font-semibold text-ink-2">Status</dt><dd className="text-[11px] text-mute">Waiting for a crew</dd></div>
+                        <div><dt className="text-[10px] font-semibold text-ink-2">Status</dt><dd className="text-[11px] text-mute">Awaiting crew</dd></div>
                     </dl>
                     <span className="flex items-center gap-1.5 pt-0.5 text-[10.5px] text-faint">
                         <OrgPicture name={w.name} src={w.iconUrl} accent={DEFAULT_ACCENT} className="size-3.5 rounded-sm text-[9.5px]" />
                         {w.name || 'Your org'}
                     </span>
                 </div>
-                <span className="inline-flex h-6 w-fit items-center rounded bg-panel-2 px-2.5 text-[10.5px] font-medium text-ink-2" aria-hidden="true">Open the request</span>
+                <span className="inline-flex h-6 w-fit items-center rounded bg-panel-2 px-2.5 text-[10.5px] font-medium text-ink-2" aria-hidden="true">View request</span>
             </div>
         </div>
     );
@@ -233,7 +233,7 @@ export function SeenByWall({ w, changed, focus, openOf }: {
                 <MonoLabel as="h2" id="seen-by" size="sm" tone="accent" weight="bold">Seen by</MonoLabel>
                 {focus !== null && (
                     <span className="text-[12px] text-mute" data-testid="seen-by-focus">
-                        {'With your unsaved change, '}
+                        {'Unsaved: '}
                         <span className="font-semibold text-ink-2">{FIELD_WORDS[focus]}</span>
                         {` changes ${FIELD_AUDIENCES[focus].length} of ${AUDIENCES.length}`}
                     </span>
@@ -254,7 +254,7 @@ export function SeenByWall({ w, changed, focus, openOf }: {
                                     </span>
                                 )}
                                 {open && (
-                                    <ActionButton variant="link" size="sm" className="ml-auto max-md:min-h-11" onClick={open} aria-label={a === 'discord' ? 'Open Connections › Discord' : `Open the ${AUDIENCE_WORDS[a]} tab`}>
+                                    <ActionButton variant="link" size="sm" className="ml-auto max-md:min-h-11" onClick={open} aria-label={a === 'discord' ? 'Connections › Discord' : `${AUDIENCE_WORDS[a]} tab`}>
                                         {a === 'discord' ? 'Connections › Discord' : 'Open'}
                                     </ActionButton>
                                 )}

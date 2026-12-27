@@ -16,14 +16,14 @@ import type { CourseStaff, WorkspaceRecord } from './workspaceModel';
  * The outline beside what it proves: Curriculum and Outcomes were two tabs holding the two halves of one decision, so they
  * are one page. The outline: its line (modules, lessons, the time they add up to) with Add module, then modules in order,
  * each folding open on its lessons, their minutes and what each prepares for ("no competency" where a lesson teaches
- * nothing); What it proves: each competency, required or optional, and how many lessons cover it ("nothing teaches this
- * yet" where none does). A drag or an arrow (the buttons, or the arrow keys on the handle) posts the WHOLE intended order
- * in one call (`reorder_modules`, `reorder_lessons`, `reorder_outcomes`), so a failure part-way cannot leave two rows
+ * nothing); Competencies: each competency, required or optional, and how many lessons cover it ("nothing teaches this yet"
+ * where none does). A drag or an arrow (the buttons, or the arrow keys on the handle) posts the WHOLE intended order in
+ * one call (`reorder_modules`, `reorder_lessons`, `reorder_outcomes`), so a failure part-way cannot leave two rows
  * claiming one place; the order shows at once and is read again after, and a move made while the last is still saving
  * waits and goes when it settles (the newest whole order, never dropped). A lesson's links (`link_lesson_outcome`) are its
- * Prepares for chips. `rail` (Build's publish checks) sits above What it proves, so the author works down the checks
- * beside the lists they are about; an assessment, which has no outline, is the rail and What it proves alone. A course
- * becomes an assessment only through How it runs (Build's setup).
+ * Prepares for chips. `rail` (Build's publish checks) sits above Competencies, so the author works down the checks beside
+ * the lists they are about; an assessment, which has no outline, is the rail and What it proves alone. A course becomes an
+ * assessment only through How it runs (Build's setup).
  *
  * Every row edits in place (`outlineRows`). A name is typed where it shows; a lesson or a competency opens under its row on its chevron (Esc closes it) for
  * the rest; Add puts a blank row in place; Delete is asked in the row. Every edit control here is drawn only while Build is editable (the phase gate) and
@@ -267,7 +267,7 @@ function OutlineCard({ record, byLesson, links, editable, reload }: {
                 )}
             </div>
             <Said words={orders.refusals.get('order-modules')} testId="order-refusal" className="border-b border-line-2 px-4 py-2" />
-            {modules.length === 0 && !draftModule && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="outline-none">No modules yet.</p>}
+            {modules.length === 0 && !draftModule && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="outline-none">No modules</p>}
             {(modules.length > 0 || draftModule) && (
                 <ol className="divide-y divide-line-2" aria-label="Modules">
                     {reorder.order.map((id, i) => {
@@ -300,7 +300,7 @@ function ModuleItem({ ctx, module: m, index, count, open, panelId, rowProps, onM
     const send = useOutlineSend();
     const fieldSend = useFieldSend();
     const del = useRowDelete({
-        what: 'module', consequence: m.lessons.length > 0 ? 'Its lessons go too.' : undefined, record, reload,
+        what: 'module', consequence: m.lessons.length > 0 ? 'Its lessons are deleted too.' : undefined, record, reload,
         remove: () => send('academy:delete_module', { moduleId: m.id }),
     });
     return (
@@ -357,7 +357,7 @@ function Lessons({ ctx, module: m, moduleIndex, del }: { ctx: OutlineCtx; module
                     })}
                 </ul>
             )}
-            {m.lessons.length === 0 && !drafting && <p className="py-1 text-[12px] text-mute">No lessons yet.</p>}
+            {m.lessons.length === 0 && !drafting && <p className="py-1 text-[12px] text-mute">No lessons</p>}
             {drafting && (
                 <DraftRow kind="lesson" record={record} competencies={record.competencies} onDone={onDone}
                     className={cx('rounded-[8px] border border-dashed border-line bg-well px-2.5 py-2', m.lessons.length > 0 && 'mt-1')}
@@ -365,8 +365,8 @@ function Lessons({ ctx, module: m, moduleIndex, del }: { ctx: OutlineCtx; module
             )}
             {editable && (
                 <div className="mt-1.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" aria-label={`Add a lesson to ${m.title}`} onClick={() => addLesson(m.id)}>
-                        <i className="fa-solid fa-plus mr-1.5 text-[10px]" aria-hidden="true" />Add a lesson
+                    <ActionButton variant="link" size="sm" className="max-md:min-h-11" aria-label={`Add lesson to ${m.title}`} onClick={() => addLesson(m.id)}>
+                        <i className="fa-solid fa-plus mr-1.5 text-[10px]" aria-hidden="true" />Add lesson
                     </ActionButton>
                     {del}
                 </div>
@@ -400,12 +400,12 @@ function LessonItem({ ctx, lesson: l, index, count, moduleIndex, rowProps, onMov
                         send={(v) => fieldSend('lesson', l.id, 'title', v).then(reload)} />
                     : <span className="text-[13px] text-ink wrap-break-word">{l.title}</span>}
                 <span className="flex flex-wrap items-center gap-1.5" data-testid="prepares-for">
-                    {teaches.length === 0 && <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-warn" data-testid="lesson-unlinked">no competency</span>}
+                    {teaches.length === 0 && <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-warn" data-testid="lesson-unlinked">No competency</span>}
                     {teaches.map((cid) => (
                         <span key={cid} className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/[0.08] py-0.5 pl-2 pr-1 text-[11.5px] text-ink-2" data-testid="prepares-chip">
                             {names.get(cid) ?? 'A competency'}
                             {editable && (
-                                <button type="button" aria-label={`Stop ${l.title} preparing for ${names.get(cid) ?? 'this competency'}`}
+                                <button type="button" aria-label={`Unlink ${l.title} from ${names.get(cid) ?? 'this competency'}`}
                                     className="grid size-4 place-items-center rounded-full text-faint hover:text-ink max-md:size-7" data-testid="unlink"
                                     onClick={() => link(cid, false)}>
                                     <i className="fa-solid fa-xmark text-[9px]" aria-hidden="true" />
@@ -414,10 +414,10 @@ function LessonItem({ ctx, lesson: l, index, count, moduleIndex, rowProps, onMov
                         </span>
                     ))}
                     {editable && free.length > 0 && (
-                        <select aria-label={`Add what ${l.title} prepares for`} value="" data-testid="link-add"
+                        <select aria-label={`Link a competency to ${l.title}`} value="" data-testid="link-add"
                             className="h-6 max-w-[11rem] rounded-full border border-dashed border-line bg-transparent px-2 text-[11.5px] text-mute max-md:h-9"
                             onChange={(e) => { const v = Number(e.target.value); if (v) link(v, true); }}>
-                            <option value="">+ add</option>
+                            <option value="">+ Add</option>
                             {free.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                         </select>
                     )}
@@ -436,7 +436,7 @@ function LessonItem({ ctx, lesson: l, index, count, moduleIndex, rowProps, onMov
     );
 }
 
-// ── What it proves ────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Competencies ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function ProvesCard({ record, covered, editable, reload }: {
     record: WorkspaceRecord; covered: ReadonlyMap<number, number>; editable: boolean; reload: () => void;
@@ -455,9 +455,9 @@ function ProvesCard({ record, covered, editable, reload }: {
         void pending.act({ key: `required-${id}`, paint: next, action: 'academy:update_outcome', payload: { outcomeId: id, required: next }, reconcile: reload });
     };
     return (
-        <AcademyCard title="What it proves" icon="fa-award" aside={list.length.toLocaleString('en-GB')} data-testid="proves-card">
+        <AcademyCard title="Competencies" icon="fa-award" aside={list.length.toLocaleString('en-GB')} data-testid="proves-card">
             <Said words={pending.refusals.get('order-outcomes')} testId="order-refusal" className="border-b border-line-2 px-4 py-2" />
-            {list.length === 0 && !drafting && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="proves-none">No competencies yet.</p>}
+            {list.length === 0 && !drafting && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="proves-none">No competencies</p>}
             {list.length > 0 && (
                 <ol className="divide-y divide-line-2" aria-label="Competencies">
                     {reorder.order.map((id, i) => {
@@ -483,7 +483,7 @@ function ProvesCard({ record, covered, editable, reload }: {
             {editable && (
                 <div className="border-t border-line-2 px-4 py-2.5">
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="add-competency" onClick={() => setDrafting(true)}>
-                        <i className="fa-solid fa-plus mr-1.5 text-[10px]" aria-hidden="true" />Add a competency
+                        <i className="fa-solid fa-plus mr-1.5 text-[10px]" aria-hidden="true" />Add competency
                     </ActionButton>
                 </div>
             )}
@@ -499,7 +499,7 @@ function CompetencyItem({ competency: c, index, count, record, editable, reload,
     const send = useOutlineSend();
     const fieldSend = useFieldSend();
     const detailsId = `competency-details-${c.id}`;
-    const del = useRowDelete({ what: 'competency', consequence: 'Its verdicts go too.', record, reload, remove: () => send('academy:delete_outcome', { outcomeId: c.id }) });
+    const del = useRowDelete({ what: 'competency', consequence: 'Its verdicts are deleted too.', record, reload, remove: () => send('academy:delete_outcome', { outcomeId: c.id }) });
     return (
         <li {...rowProps} className={cx(rowGrid(editable), 'px-4 py-3')} data-testid="competency" data-competency={c.id} hidden={del.gone}>
             {editable && <MoveControls name={c.title} index={index} count={count} onMove={onMove} className={AT.controls} />}

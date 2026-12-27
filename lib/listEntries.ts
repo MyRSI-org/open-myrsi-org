@@ -42,21 +42,21 @@ const GROUP_FIELDS = [f('display_name', 'Name', 'text', { required: true }), f('
 /** The ships' own writer names its fields its own way. */
 const SHIP_KEYS: Readonly<Record<string, string>> = { crew_min: 'crewMin', crew_max: 'crewMax', cargo_capacity: 'cargoCapacity', image_url: 'imageUrl', wiki_url: 'wikiUrl', production_status: 'productionStatus' };
 /** These take the id of an entry that is there; only the marketplace's categories can be new. */
-const known = (id: number | null): number => { if (id === null) throw new BadRequest('Nothing can be added to this list by hand.'); return id; };
+const known = (id: number | null): number => { if (id === null) throw new BadRequest("Entries can't be added to this list."); return id; };
 
 const LISTS: Readonly<Record<string, Spec>> = {
     ships: {
         table: 'platform_ships', name: 'name', note: 'manufacturer',
         cols: 'id, name, manufacturer, role, career, size, crew_min, crew_max, cargo_capacity, production_status, image_url, wiki_url, description',
-        fields: [NAME, f('manufacturer', 'Manufacturer'), f('role', 'Role'), f('career', 'Career'), f('size', 'Size'), f('crew_min', 'Crew, least', 'number'), f('crew_max', 'Crew, most', 'number'),
-            f('cargo_capacity', 'Cargo, SCU', 'number'), f('production_status', 'Production status'), f('image_url', 'Picture', 'picture'), f('wiki_url', 'Wiki page', 'link'), f('description', 'Description', 'long')],
+        fields: [NAME, f('manufacturer', 'Manufacturer'), f('role', 'Role'), f('career', 'Career'), f('size', 'Size'), f('crew_min', 'Min crew', 'number'), f('crew_max', 'Max crew', 'number'),
+            f('cargo_capacity', 'Cargo (SCU)', 'number'), f('production_status', 'Production status'), f('image_url', 'Picture', 'picture'), f('wiki_url', 'Wiki page', 'link'), f('description', 'Description', 'long')],
         save: (id, changed) => updatePlatformShip(known(id), Object.fromEntries(Object.entries(changed).map(([k, v]) => [SHIP_KEYS[k] ?? k, v]))),
         remove: deletePlatformShip, merge: mergePlatformShips, usedAs: 'ships',
     },
     commodities: {
         table: 'warehouse_platform_commodities', name: 'name', note: 'kind',
         cols: 'id, name, code, kind, weight_scu, is_illegal, is_visible, wiki_url',
-        fields: [NAME, f('code', 'Code'), f('kind', 'Kind'), f('weight_scu', 'Weight', 'number'), f('is_illegal', 'Illegal', 'flag'), f('is_visible', 'Can be picked', 'flag'), f('wiki_url', 'Wiki page', 'link')],
+        fields: [NAME, f('code', 'Code'), f('kind', 'Kind'), f('weight_scu', 'Weight', 'number'), f('is_illegal', 'Illegal', 'flag'), f('is_visible', 'Selectable', 'flag'), f('wiki_url', 'Wiki page', 'link')],
         save: (id, changed) => updatePlatformCommodity(known(id), changed), remove: deletePlatformCommodity, merge: mergePlatformCommodities, usedAs: 'commodities',
     },
     items: {
@@ -68,7 +68,7 @@ const LISTS: Readonly<Record<string, Spec>> = {
     places: {
         table: 'platform_locations', name: 'name', note: 'path',
         cols: 'id, name, path, nickname, is_hidden, wiki_url',
-        fields: [f('nickname', 'What the org calls it'), f('is_hidden', 'Hidden from every place picker', 'flag'), f('wiki_url', 'Wiki page', 'link')],
+        fields: [f('nickname', 'Nickname'), f('is_hidden', 'Hidden', 'flag'), f('wiki_url', 'Wiki page', 'link')],
         save: (id, changed) => updatePlatformLocation(known(id), changed), remove: deletePlatformLocation,
     },
     commodity_groups: {
@@ -82,8 +82,8 @@ const LISTS: Readonly<Record<string, Spec>> = {
     market: {
         table: 'marketplace_categories', name: 'name', note: 'slug', canAdd: true,
         cols: 'id, name, slug, parent_id, listing_kind, icon, sort_order, active',
-        fields: [NAME, f('slug', 'Short name', 'text', { required: true }), f('parent_id', 'Under', 'choice'),
-            f('listing_kind', 'For', 'choice', { required: true, options: [{ value: 'item', label: 'Items' }, { value: 'service', label: 'Services' }, { value: 'both', label: 'Both' }] }),
+        fields: [NAME, f('slug', 'Short name', 'text', { required: true }), f('parent_id', 'Parent category', 'choice'),
+            f('listing_kind', 'Listing type', 'choice', { required: true, options: [{ value: 'item', label: 'Items' }, { value: 'service', label: 'Services' }, { value: 'both', label: 'Both' }] }),
             f('icon', 'Icon'), f('sort_order', 'Order', 'number'), f('active', 'In use', 'flag')],
         save: (id, _changed, w) => upsertMarketplaceCategory({
             ...(id === null ? {} : { id }), name: String(w.name), slug: String(w.slug), parentId: w.parent_id === null ? null : Number(w.parent_id),
@@ -134,9 +134,9 @@ export async function listEntries(list: unknown, search: unknown, from: unknown)
 }
 
 function valueOf(x: EntryField, v: unknown): Value {
-    const wrong = (): never => { throw new BadRequest(`${x.label} is not right. Change it and try again.`); };
+    const wrong = (): never => { throw new BadRequest(`${x.label} is not valid.`); };
     if (x.kind === 'flag') return typeof v === 'boolean' ? v : wrong();
-    if (v === null || v === '') { if (x.required) throw new BadRequest(`${x.label} is needed.`); return null; }
+    if (v === null || v === '') { if (x.required) throw new BadRequest(`${x.label} is required.`); return null; }
     if (x.kind === 'number') return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e9 ? v : wrong();
     if (typeof v !== 'string') return wrong();
     const t = v.trim();
@@ -153,7 +153,7 @@ async function inWords<T>(write: () => Promise<T>): Promise<T> {
     try { return await write(); } catch (e) {
         if (e instanceof PlatformRefusal) throw refusedDenial(e.message, { auditEvent: 'list_entries.refused', httpStatus: e.httpStatus, clientCode: e.clientCode, fields: { organizationId: THE_ORG_ID } });
         if (e instanceof SecurityDenial || e instanceof BadRequest || !(e instanceof Error) || isOpaqueServerError(e)) throw e;
-        throw refusedDenial(e.message.replace(/^Cannot delete: /, 'It is in use. ').replace(/^Slug /, 'The short name '), { auditEvent: 'list_entries.refused', httpStatus: 409, clientCode: 'LIST_ENTRY_REFUSED', fields: { organizationId: THE_ORG_ID } });
+        throw refusedDenial(e.message.replace(/^Cannot delete: /, 'In use. ').replace(/^Slug /, 'The short name '), { auditEvent: 'list_entries.refused', httpStatus: 409, clientCode: 'LIST_ENTRY_REFUSED', fields: { organizationId: THE_ORG_ID } });
     }
 }
 const record = (event: string, userId: number, list: unknown, entryId: number | null): void => {
@@ -164,16 +164,16 @@ export async function saveEntry(userId: number, list: unknown, id: unknown, valu
     const s = specOf(list);
     const entryId = id === undefined || id === null ? null : idOf(id);
     if (entryId === null && !s.canAdd) known(null);
-    if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new BadRequest('Nothing was sent to save.');
+    if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new BadRequest('No changes to save.');
     const fields = await fieldsOf(s);
     const sent = values as Record<string, unknown>;
-    if (Object.keys(sent).some((k) => !fields.some((x) => x.key === k))) throw new BadRequest('That cannot be changed here.');
+    if (Object.keys(sent).some((k) => !fields.some((x) => x.key === k))) throw new BadRequest("This field can't be changed here.");
     const [now] = entryId === null ? [undefined] : await rowsOf(s, { id: entryId, size: 1 });
-    if (entryId !== null && now === undefined) throw refusedDenial('That entry is gone.', { auditEvent: 'list_entries.gone', httpStatus: 404, clientCode: 'RECORD_GONE', fields: { organizationId: THE_ORG_ID } });
+    if (entryId !== null && now === undefined) throw refusedDenial('This entry no longer exists.', { auditEvent: 'list_entries.gone', httpStatus: 404, clientCode: 'RECORD_GONE', fields: { organizationId: THE_ORG_ID } });
     const changed: Values = {};
     for (const x of fields) if (Object.hasOwn(sent, x.key) || (entryId === null && x.required)) changed[x.key] = valueOf(x, sent[x.key] ?? null);
-    if (Object.keys(changed).length === 0) throw new BadRequest('Nothing was changed.');
-    if (entryId !== null && changed.parent_id === String(entryId)) throw new BadRequest('A category cannot sit under itself.');
+    if (Object.keys(changed).length === 0) throw new BadRequest('No changes to save.');
+    if (entryId !== null && changed.parent_id === String(entryId)) throw new BadRequest("A category can't be its own parent.");
     await inWords(() => s.save(entryId, changed, { ...now?.values, ...changed }));
     record('list_entries.saved', userId, list, entryId);
     return { success: true };
@@ -185,7 +185,7 @@ export async function deleteEntry(userId: number, list: unknown, id: unknown): P
     const entryId = idOf(id);
     await inWords(async () => {
         const pages = s.usedAs ? await pagesUsing(s.usedAs, entryId) : [];
-        if (pages.length > 0) throw refusedDenial(`It is in use in ${pages.join(' and ')}. Join it to another entry instead.`, { auditEvent: 'list_entries.in_use', httpStatus: 409, clientCode: 'LIST_ENTRY_IN_USE', fields: { organizationId: THE_ORG_ID } });
+        if (pages.length > 0) throw refusedDenial(`In use in ${pages.join(' and ')}. Merge it into another entry instead.`, { auditEvent: 'list_entries.in_use', httpStatus: 409, clientCode: 'LIST_ENTRY_IN_USE', fields: { organizationId: THE_ORG_ID } });
         await s.remove(entryId);
     });
     record('list_entries.deleted', userId, list, entryId);
@@ -197,7 +197,7 @@ export async function mergeEntries(userId: number, list: unknown, keepId: unknow
     const s = specOf(list);
     const keep = idOf(keepId);
     const gone = idOf(goneId);
-    if (!s.merge) throw new BadRequest('Entries of this list cannot be joined.');
+    if (!s.merge) throw new BadRequest("These entries can't be merged.");
     if (keep === gone) throw new BadRequest('Choose another entry to keep.');
     const merge = s.merge;
     await inWords(() => merge(keep, gone));

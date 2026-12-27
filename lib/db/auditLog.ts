@@ -176,6 +176,10 @@ const keysOf = (payload: Bag): string | null => { const s = field(payload, 'serv
  */
 export const CONSOLE_AUDITED_ACTIONS: Readonly<Record<string, ConsoleAudit>> = Object.freeze({
     // People
+    // Never a name, an address or a code. A send changes nothing here and is no line.
+    'admin:connect_myrsi': { key: 'connections.myrsi.connected' },
+    'admin:switch_myrsi': { key: 'connections.myrsi.changed' },
+    'admin:disconnect_myrsi': { key: 'connections.myrsi.disconnected' },
     // Which service's keys, never a value.
     'admin:save_connection_keys': { key: 'connections.keys.changed', detail: keysOf },
     'admin:clear_connection_keys': { key: 'connections.keys.removed', detail: keysOf },

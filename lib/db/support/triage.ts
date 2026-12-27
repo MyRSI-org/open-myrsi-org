@@ -35,23 +35,23 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export const TRIAGE_WORDS = Object.freeze({
     notFound: 'Report not found',
-    escalated: 'This report is no longer with your org now.',
-    merged: 'This report was merged into another.',
-    closed: 'This report is already closed.',
-    changed: 'Someone else changed this report. Read it again.',
-    wordsNeeded: 'Say a few words to the reporter first.',
-    wordsTooLong: 'Keep it to 1,000 characters.',
-    noteTooLong: 'Keep the note to 1,000 characters.',
-    laneUnknown: "That isn't a lane.",
-    laneSame: "It's already in that lane.",
-    laneFault: 'A fault goes in Ours to answer or Looks like the app.',
-    laneAsk: 'A feature ask stays in Feature asks.',
-    escalateAsk: 'Endorse a feature ask to pass it up.',
+    escalated: 'Report is no longer with your org.',
+    merged: 'Report merged into another.',
+    closed: 'Report already closed.',
+    changed: 'Someone else changed this report. Refresh.',
+    wordsNeeded: 'Answer required.',
+    wordsTooLong: '1,000 characters max.',
+    noteTooLong: '1,000 characters max.',
+    laneUnknown: "Unknown queue.",
+    laneSame: 'Already in that queue.',
+    laneFault: 'A fault goes in Ours to answer or App faults.',
+    laneAsk: 'Feature requests stay in Feature requests.',
+    escalateAsk: 'Endorse a feature request to pass it on.',
     endorseFault: 'Escalate a fault to pass it up.',
-    mergeSelf: "A report can't be merged into itself.",
-    mergeKind: 'Merge a fault into a fault, or an ask into an ask.',
-    mergeIntoMerged: 'That report was merged into another. Merge into that one.',
-    mergeIntoEscalated: 'That report is no longer with your org now.',
+    mergeSelf: "Can't merge a report into itself.",
+    mergeKind: 'Reports must be the same type to merge.',
+    mergeIntoMerged: 'That report is already merged. Select its target.',
+    mergeIntoEscalated: 'That report is no longer with your org.',
 });
 
 /** The row a triage write reads and claims on, and every column a write may set (so an event that fails puts each back as it was). */
@@ -90,7 +90,7 @@ const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafe
 
 /** A report id from the payload, or a 400. */
 export function reportIdOf(v: unknown): string {
-    if (typeof v !== 'string' || !UUID_RE.test(v)) throw new BadRequest('Name the report.');
+    if (typeof v !== 'string' || !UUID_RE.test(v)) throw new BadRequest('Report required.');
     return v.toLowerCase();
 }
 

@@ -76,6 +76,13 @@ describe('each ally by our agreement with them', () => {
         for (const p of [UNSIGNED, KIND_OFF, LOW, NONE]) expect(copiesIn(p)).toEqual([]);
     });
 
+    it('one raised without "Share with allies" is copied to nobody and has no line', async () => {
+        h.db.tables.intel_bulletins = [bulletin({ shared_with_allies: false })];
+        await shareBulletinWithAllies(B, ORG);
+        expect(h.db.rows('intel_bulletins')).toHaveLength(1);
+        expect(ledger()).toEqual([]);
+    });
+
     it('every partner\'s outcome is ledgered in OUR ledger with its reason, no key on a copy', async () => {
         await shareBulletinWithAllies(B, ORG);
         expect(ledger()).toEqual([

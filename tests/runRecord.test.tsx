@@ -4,14 +4,13 @@ import { render, renderHook, screen, within, waitFor, act, cleanup, fireEvent } 
 import { timeBudget } from './helpers/timeBudget';
 
 // =============================================================================
-// Runs, the run and people in flight.
 //   - The run is a record page read from `academy_run` alone; its one-way door, Finish, wears the warn tape and its
 //     sentence, under way and in its dialog, and only Finish it sends the move.
 //   - Attendance saves per tap: each tap one `academy:set_attendance` of that learner alone, shown at once and put back
-//     on a refusal; Mark everyone present marks only the unmarked.
+//     on a refusal; Mark all present marks only the unmarked.
 //   - No count from another run: a roster line says this run's answer, mark and lessons, nothing else.
-//   - Every control, the "Accepting new people" Switch among them, is for whoever passes the run's gate (academy:instruct
-//     and, by assertCanRunSession, a Learning Manager or a holder: the reader's `held`), hidden otherwise; People in flight
+//   - Every control, the "Enrolment open" Switch among them, is for whoever passes the run's gate (academy:instruct
+//     and, by assertCanRunSession, a Learning Manager or a holder: the reader's `held`), hidden otherwise; Learners enrolled
 //     too. A self-paced course's hidden run is never drawn as a run. Every read fails to Unavailable in words.
 // =============================================================================
 
@@ -112,9 +111,9 @@ describe('the run: a record read from academy_run alone', () => {
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Intake 4');
         expect(screen.getByTestId('run-facts')).toHaveTextContent('SAR II');
         expect(screen.getByTestId('run-facts')).toHaveTextContent('Port Olisar');
-        expect(screen.getByRole('list', { name: 'Where the run is' })).toBeInTheDocument();
+        expect(screen.getByRole('list', { name: 'Status' })).toBeInTheDocument();
         expect(screen.getByTestId('figure-confirmed')).toHaveTextContent('11');
-        expect(screen.getByTestId('figure-confirmed')).toHaveTextContent('3 not answered');
+        expect(screen.getByTestId('figure-confirmed')).toHaveTextContent('3 no response');
         expect(screen.getByTestId('figure-present')).toHaveTextContent('2 late · 1 excused');
     });
 
@@ -140,7 +139,7 @@ describe('the run: a record read from academy_run alone', () => {
     it('a failed read is Unavailable in words with Try again, never a zero; the ONE 404 says its words', async () => {
         h.fail = 500;
         const { unmount } = render(<RunRecord id={R} />);
-        await waitFor(() => expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't read this run."));
+        await waitFor(() => expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't load this run"));
         expect(screen.queryByTestId('run-figures')).toBeNull();
         unmount();
         h.fail = 404;
@@ -168,12 +167,12 @@ describe('the one-way door wears the tape', () => {
         render(<RunRecord id={R} />);
         await settle();
         expect(screen.getByTestId('finish-tape')).toHaveClass('sf-tape', 'sf-tape-warn');
-        expect(screen.getByTestId('finish-words')).toHaveTextContent('Finishing a run is permanent. Finish it when the verdicts are in, not when the evening ends.');
+        expect(screen.getByTestId('finish-words')).toHaveTextContent("A finished run can't be reopened. Enter all verdicts first.");
         await click(screen.getByTestId('run-finish'));
         expect(h.rpc).not.toHaveBeenCalled();
         const dialog = screen.getByRole('dialog');
         expect(within(dialog).getByTestId('finish-dialog-tape')).toHaveClass('sf-tape-warn');
-        expect(dialog).toHaveTextContent('24 verdicts are still to give.');
+        expect(dialog).toHaveTextContent('24 verdicts missing.');
         await click(within(dialog).getByTestId('run-finish-confirm'));
         expect(h.rpc).toHaveBeenCalledWith('academy:set_session_status', { sessionId: R, status: 'completed' });
     });
@@ -198,7 +197,7 @@ describe('the one-way door wears the tape', () => {
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('run-cancel'));
-        expect(screen.getByRole('dialog')).toHaveTextContent('Everyone on it is told.');
+        expect(screen.getByRole('dialog')).toHaveTextContent('learners are notified.');
         expect(h.rpc).not.toHaveBeenCalled();
     });
 });
@@ -232,7 +231,7 @@ describe('Edit run', () => {
             expect(form.getByLabelText('Starts')).toHaveValue('2026-09-20T03:30');
             type(form.getByLabelText('Starts'), '2026-09-20T04:00');
             type(form.getByLabelText('Seats'), '');
-            type(form.getByLabelText('Where'), 'Levski');
+            type(form.getByLabelText('Location'), 'Levski');
             await save();
             expect(h.rpc.mock.calls).toEqual([['academy:update_session', { sessionId: R, startsAt: '2026-09-19T19:00:00.000Z', location: 'Levski', capacity: null }]]);
         } finally {
@@ -244,11 +243,11 @@ describe('Edit run', () => {
         const form = await open();
         type(form.getByLabelText('Ends'), '2026-09-19T18:00');
         await save();
-        expect(screen.getByText('It ends after it starts.')).toBeInTheDocument();
+        expect(screen.getByText('The end must be after the start.')).toBeInTheDocument();
         type(form.getByLabelText('Ends'), '2026-09-19T21:00');
         type(form.getByRole('textbox', { name: 'Name' }), '   ');
         await save();
-        expect(screen.getByText('Give the run a name.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a name.')).toBeInTheDocument();
         type(form.getByRole('textbox', { name: 'Name' }), 'Intake 4');
         await save();
         expect(h.rpc).not.toHaveBeenCalled();
@@ -256,12 +255,12 @@ describe('Edit run', () => {
     });
 
     it("a refusal stays in the dialog in the server's words, with what was typed", async () => {
-        h.rpc.mockImplementation(async () => { throw new Error('A run ends after it starts.'); });
+        h.rpc.mockImplementation(async () => { throw new Error('The end must be after the start.'); });
         const form = await open();
-        type(form.getByLabelText('Where'), 'Levski');
+        type(form.getByLabelText('Location'), 'Levski');
         await save();
-        expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('A run ends after it starts.');
-        expect(form.getByLabelText('Where')).toHaveValue('Levski');
+        expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('The end must be after the start.');
+        expect(form.getByLabelText('Location')).toHaveValue('Levski');
         expect(h.reads).toHaveLength(1);
     });
 });
@@ -291,7 +290,7 @@ describe('attendance saves per tap', () => {
         expect(h.addToast).toHaveBeenCalledWith('This run was cancelled.', null, '', { variant: 'error' });
     });
 
-    it('Mark everyone present marks the unmarked only; a mark already tapped stays', async () => {
+    it('Mark all present marks the unmarked only; a mark already tapped stays', async () => {
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('roster-all-present'));
@@ -309,11 +308,11 @@ describe('attendance saves per tap', () => {
         await settle();
         expect(within(rowOf('Kell Varen')).queryByRole('radiogroup')).toBeNull();
         expect(within(rowOf('Kell Varen')).getByTestId('roster-attendance')).toHaveTextContent('Not marked');
-        expect(within(rowOf('Kell Varen')).getByTestId('roster-own')).toHaveTextContent('Someone else marks your attendance.');
+        expect(within(rowOf('Kell Varen')).getByTestId('roster-own')).toHaveTextContent("You can't mark your own attendance.");
         expect(within(rowOf('Kell Varen')).getByRole('checkbox', { name: 'Select Kell Varen' })).toBeInTheDocument();
         await click(screen.getByTestId('roster-all-present'));
         expect(h.rpc).toHaveBeenCalledWith('academy:set_attendance', { sessionId: R, entries: [{ enrollmentId: E1, attendance: 'present' }] });
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 marked present · yours left for someone else', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('1 marked present · your own not included', null, '', { variant: 'success' }));
         unmount();
         h.perms = new Set(['academy:view', 'academy:manage']);
         render(<RunRecord id={R} />);
@@ -342,9 +341,9 @@ describe('no count from another run', () => {
         render(<RunRecord id={R} />);
         await settle();
         const tarn = rowOf('Tarn Quill');
-        expect(within(tarn).getByTestId('roster-answer')).toHaveTextContent('Not answered');
+        expect(within(tarn).getByTestId('roster-answer')).toHaveTextContent('No response');
         expect(within(tarn).getByTestId('roster-lessons')).toHaveTextContent('9 of 14');
-        expect(tarn.textContent).toBe('Tarn QuillNot answeredPresentLateAbsentExcused9 of 14');
+        expect(tarn.textContent).toBe('Tarn QuillNo responsePresentLateAbsentExcused9 of 14');
         expect(screen.getByTestId('run-record').textContent).not.toMatch(/miss|show rate|%/i);
     });
 });
@@ -361,7 +360,7 @@ describe('the Switch and every control: whoever passes the run\'s gate, hidden o
         h.answers = { academy_run: { academyRun: runOf({ enrolmentOpen: false }) } };
         render(<RunRecord id={R} />);
         await settle();
-        const sw = within(screen.getByTestId('enrolment-switch')).getByRole('switch', { name: 'Accepting new people' });
+        const sw = within(screen.getByTestId('enrolment-switch')).getByRole('switch', { name: 'Enrolment open' });
         expect(sw).toHaveAttribute('aria-checked', 'false');
         await click(sw);
         expect(h.rpc).toHaveBeenCalledWith('academy:update_session', { sessionId: R, enrollmentOpen: true });
@@ -437,14 +436,14 @@ describe('Add members ticks many and puts them on in ONE call', () => {
         expect(screen.getAllByRole('checkbox', { name: /^Pick / }).every((c) => !(c as HTMLInputElement).checked)).toBe(true);
     });
 
-    it('the server put nobody on (they were already on it): "Already on the run", never "added"', async () => {
+    it('the server put nobody on (they were already on it): "Already enrolled", never "added"', async () => {
         h.rpc.mockImplementation(async (a: string) => (a === 'academy:assign_students' ? 0 : {}));
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('roster-add'));
         await click(screen.getByRole('checkbox', { name: 'Pick Ilse Hartt' }));
         await click(screen.getByTestId('member-add-ticked'));
-        expect(h.addToast).toHaveBeenCalledWith('Already on the run', null, '', { variant: 'success' });
+        expect(h.addToast).toHaveBeenCalledWith('Already enrolled', null, '', { variant: 'success' });
     });
 
     it('The server put fewer on than were ticked; "N of M added", never a bare "N added"', async () => {
@@ -506,7 +505,7 @@ describe('Add members ticks many and puts them on in ONE call', () => {
         expect(last).toBeDisabled();
         fireEvent.click(last);
         expect(last).not.toBeChecked();
-        expect(screen.getByTestId('member-full')).toHaveTextContent('200 at most in one go.');
+        expect(screen.getByTestId('member-full')).toHaveTextContent('200 max at a time.');
         expect(screen.getByTestId('member-add-ticked')).toHaveTextContent('Add 200');
         await click(screen.getByTestId('member-add-ticked'));
         const sent = h.rpc.mock.calls.filter(([a]) => a === 'academy:assign_students');
@@ -545,7 +544,7 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
         h.members = [{ id: 90, name: 'Kell Varen', roleId: 2 }, { id: 70, name: 'Ilse Hartt', roleId: 2 }, { id: 71, name: 'Client Carr', roleId: 1 }];
     });
 
-    it('each through MemberChip with Remove; Add an instructor offers members off the Client role, not already on it; each act its own', async () => {
+    it('each through MemberChip with Remove; Add instructor offers members off the Client role, not already on it; each act its own', async () => {
         render(<RunRecord id={R} />);
         await settle();
         const card = screen.getByTestId('run-instructors');
@@ -573,7 +572,7 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
-    it('as a row goes the focus takes the next row\'s Remove, then Add an instructor; an Add takes it to the search', async () => {
+    it('as a row goes the focus takes the next row\'s Remove, then Add instructor; an Add takes it to the search', async () => {
         const ILSE = { id: 70, name: 'Ilse Hartt', avatarUrl: null };
         h.answers = { academy_run: { academyRun: runOf({ instructors: [KELL, ILSE] }) } };
         h.members = [...h.members, { id: 72, name: 'Mara Voss', roleId: 2 }];
@@ -594,7 +593,7 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
         expect(document.activeElement).toBe(screen.getByTestId('instructor-search'));
     });
 
-    it('Remove on the viewer\'s own line is asked in place first (they may lose the run); Keep me on sends nothing; a Learning Manager is not asked', async () => {
+    it('Remove on the viewer\'s own line is asked in place first (they may lose the run); Cancel sends nothing; a Learning Manager is not asked', async () => {
         const ME = { id: 55, name: 'Me Myself', avatarUrl: null };
         h.answers = { academy_run: { academyRun: runOf({ instructors: [ME, KELL] }) } };
         const r = render(<RunRecord id={R} />);
@@ -604,8 +603,8 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
         await click(mine);
         expect(h.rpc).not.toHaveBeenCalled();
         const ask = screen.getByRole('group', { name: 'Remove yourself?' });
-        expect(ask).toHaveTextContent('Unless you teach its course, you can no longer open this run.');
-        await click(within(ask).getByRole('button', { name: 'Keep me on' }));
+        expect(ask).toHaveTextContent('You lose access to this run unless you also teach the course.');
+        await click(within(ask).getByRole('button', { name: 'Cancel' }));
         expect(screen.queryByRole('group', { name: 'Remove yourself?' })).toBeNull();
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Me Myself' }));
         expect(h.rpc).not.toHaveBeenCalled();
@@ -614,7 +613,7 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
         expect(h.rpc).toHaveBeenCalledWith('academy:remove_session_instructor', { sessionId: R, targetUserId: 90 });
         h.rpc.mockClear();
         await click(screen.getByRole('button', { name: 'Remove Me Myself' }));
-        await click(within(screen.getByRole('group', { name: 'Remove yourself?' })).getByRole('button', { name: 'Remove me' }));
+        await click(within(screen.getByRole('group', { name: 'Remove yourself?' })).getByRole('button', { name: 'Remove' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('academy:remove_session_instructor', { sessionId: R, targetUserId: 55 }));
         r.unmount();
         h.rpc.mockClear();
@@ -642,7 +641,7 @@ describe('The run\'s own instructors, for whoever may work the run', () => {
     });
 });
 
-describe('people in flight (a self-paced course\'s hidden run)', () => {
+describe('learners (a self-paced course\'s hidden run)', () => {
     const staff = { record: { state: 'ok', data: { inFlight: 2, completed: 0, notAwarded: 0, withdrawn: 0 } }, hiddenRun: R2 } as never;
     beforeEach(() => {
         h.answers = {
@@ -656,14 +655,14 @@ describe('people in flight (a self-paced course\'s hidden run)', () => {
         render(<PeopleInFlight staff={staff} canManage={false} reload={() => {}} />);
         await waitFor(() => expect(screen.getAllByTestId('in-flight-row')).toHaveLength(2));
         expect(h.reads).toEqual([`academy_run&id=${R2}`]);
-        expect(screen.getByRole('heading', { name: 'People in flight' }).className).toMatch(/\btext-accent\b/);
+        expect(screen.getByRole('heading', { name: 'Learners' }).className).toMatch(/\btext-accent\b/);
         expect(screen.getAllByTestId('in-flight-row')[0]).toHaveTextContent('0 of 11');
-        expect(screen.getAllByTestId('in-flight-stall').map((s) => s.textContent)).toEqual(['Nothing ticked yet', 'Completed']);
+        expect(screen.getAllByTestId('in-flight-stall').map((s) => s.textContent)).toEqual(['No progress', 'Completed']);
     });
 
     it('the Switch for a holder, and it sends update_session; hidden for an instructor the run says does not hold it', async () => {
         const { unmount } = render(<PeopleInFlight staff={staff} canManage={false} reload={() => {}} />);
-        const sw = await screen.findByRole('switch', { name: 'Accepting new people' });
+        const sw = await screen.findByRole('switch', { name: 'Enrolment open' });
         await click(sw);
         expect(h.rpc).toHaveBeenCalledWith('academy:update_session', { sessionId: R2, enrollmentOpen: false });
         unmount();
@@ -679,13 +678,13 @@ describe('people in flight (a self-paced course\'s hidden run)', () => {
         h.perms = new Set(['academy:view', 'academy:manage']);
         (h.answers.academy_run as { academyRun: Record<string, unknown> }).academyRun.held = false;
         render(<PeopleInFlight staff={staff} canManage reload={() => {}} />);
-        expect(await screen.findByRole('switch', { name: 'Accepting new people' })).toBeInTheDocument();
+        expect(await screen.findByRole('switch', { name: 'Enrolment open' })).toBeInTheDocument();
     });
 
     it('a failed read is Unavailable in words, never "Nobody is on it"', async () => {
         h.fail = 500;
         render(<PeopleInFlight staff={staff} canManage={false} reload={() => {}} />);
-        await waitFor(() => expect(screen.getByTestId('in-flight-unavailable')).toHaveTextContent("Couldn't read the people in flight."));
+        await waitFor(() => expect(screen.getByTestId('in-flight-unavailable')).toHaveTextContent("Couldn't load learners"));
         expect(screen.queryByTestId('in-flight-none')).toBeNull();
     });
 });
@@ -723,11 +722,11 @@ describe('Runs: one tab at a time, a run opens for whoever may open it', () => {
         await waitFor(() => expect(screen.getAllByTestId('run-row-seats')).toHaveLength(2));
         h.answers.academy_runs = { academyRuns: [], academyRunsMeta: meta(0, 25), academyRunsNext: null };
         await click(screen.getByRole('button', { name: /Finished/ }));
-        await waitFor(() => expect(screen.getByTestId('runs-empty')).toHaveTextContent('No run has finished.'));
+        await waitFor(() => expect(screen.getByTestId('runs-empty')).toHaveTextContent('No finished runs'));
         expect(h.reads).toContain('academy_runs&limit=25&tab=finished');
         h.fail = 500;
         await click(screen.getByRole('button', { name: /Cancelled/ }));
-        await waitFor(() => expect(screen.getByTestId('runs-unavailable')).toHaveTextContent("Couldn't read the runs."));
+        await waitFor(() => expect(screen.getByTestId('runs-unavailable')).toHaveTextContent("Couldn't load runs"));
         expect(screen.queryByTestId('runs-empty')).toBeNull();
     });
 });
@@ -793,7 +792,7 @@ describe('A roster page moves only when its read lands', () => {
             expect(screen.getAllByTestId('roster-row')).toHaveLength(3);
             expect(pager()).toHaveTextContent(/Page 1 of 2/i);
             await click(fwd());
-            await waitFor(() => expect(screen.getByTestId('roster-page-unavailable')).toHaveTextContent("Couldn't read that page."));
+            await waitFor(() => expect(screen.getByTestId('roster-page-unavailable')).toHaveTextContent("Couldn't load that page"));
             // A page move that failed is the pager's to say, never the record's line as well.
             expect(screen.queryByTestId('record-again-failed')).toBeNull();
             expect(h.reads.some((q) => q.includes('&after=CURSOR2'))).toBe(true);
@@ -822,7 +821,7 @@ describe('A roster page moves only when its read lands', () => {
             return Promise.resolve(structuredClone(two ? TWO : ONE));
         });
     };
-    const flip = () => click(within(screen.getByTestId('enrolment-switch')).getByRole('switch', { name: 'Accepting new people' }));
+    const flip = () => click(within(screen.getByTestId('enrolment-switch')).getByRole('switch', { name: 'Enrolment open' }));
 
     // Review fix: past page 1 every read carries page 2's cursor, the read again after a write among them.
     it('on page 2, a write whose read again fails keeps page 2 and says so; a good read again takes the line away', async () => {
@@ -835,7 +834,7 @@ describe('A roster page moves only when its read lands', () => {
             await waitFor(() => expect(pager()).toHaveTextContent(/Page 2 of 2/i));
             down.two = true;
             await flip();
-            await waitFor(() => expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't read this page again."));
+            await waitFor(() => expect(screen.getByTestId('record-again-failed')).toHaveTextContent("Couldn't refresh."));
             // Page 2 kept under its own number; the pager has nothing to say about a page it did not move to.
             expect(screen.getAllByTestId('roster-row')).toHaveLength(2);
             expect(screen.getByText('Second page learner 1')).toBeInTheDocument();
@@ -946,15 +945,15 @@ describe('One learner\'s taps are saved one after another, ending on the last', 
 });
 
 describe('Add members never says "Nobody matches." over a roster that was not read', () => {
-    it('the roster read came back without the roster: "Couldn\'t read the members." with Try again, which reads it again', async () => {
+    it('the roster read came back without the roster: "Couldn\'t load the members" with Try again, which reads it again', async () => {
         h.members = [];
         h.rosterState = 'missing';
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('roster-add'));
         const picker = screen.getByTestId('member-picker');
-        expect(within(picker).getByTestId('member-none')).toHaveTextContent("Couldn't read the members.");
-        expect(within(picker).queryByText('Nobody matches.')).toBeNull();
+        expect(within(picker).getByTestId('member-none')).toHaveTextContent("Couldn't load members");
+        expect(within(picker).queryByText('No results')).toBeNull();
         await click(within(picker).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRoster).toHaveBeenCalledTimes(1);
     });
@@ -965,13 +964,13 @@ describe('Add members never says "Nobody matches." over a roster that was not re
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('roster-add'));
-        expect(within(screen.getByTestId('member-picker')).getByRole('status', { name: 'Reading the members' })).toBeInTheDocument();
-        expect(screen.queryByText('Nobody matches.')).toBeNull();
+        expect(within(screen.getByTestId('member-picker')).getByRole('status', { name: 'Loading members' })).toBeInTheDocument();
+        expect(screen.queryByText('No results')).toBeNull();
         cleanup();
         h.rosterState = 'loaded';
         render(<RunRecord id={R} />);
         await settle();
         await click(screen.getByTestId('roster-add'));
-        expect(within(screen.getByTestId('member-picker')).getByTestId('member-none')).toHaveTextContent('Nobody matches.');
+        expect(within(screen.getByTestId('member-picker')).getByTestId('member-none')).toHaveTextContent('No results');
     });
 });

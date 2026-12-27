@@ -193,17 +193,17 @@ describe('Bans & appeals — appeals first (1i)', () => {
         fireEvent.click(within(appeals[1]).getByRole('button', { name: 'Read appeal' }));
         await waitFor(() => expect(appeals[1]).toHaveTextContent('I would like to explain what happened.'));
         // One list, one page footer: the bans in force are not drawn under the appeals.
-        expect(screen.queryByRole('region', { name: 'Bans in force' })).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Active bans' })).toBeNull();
         expect(screen.getAllByRole('navigation').filter((n) => /pages$/.test(n.getAttribute('aria-label') ?? ''))).toHaveLength(1);
         // The lit Appeals choice lights as every quick row does (the accent), never an amber outline.
         expect(pill(/^Appeals/).className).not.toMatch(/warn/);
 
         fireEvent.click(pill(/^Active/));
         expect(screen.queryByTestId('appeals')).toBeNull();
-        const inForce = screen.getByRole('region', { name: 'Bans in force' });
+        const inForce = screen.getByRole('region', { name: 'Active bans' });
         const rows = within(within(inForce).getByTestId('active-bans')).getAllByRole('listitem');
         expect(rows[0]).toHaveTextContent('grix_9');
-        expect(within(rows[0]).getByRole('button', { name: 'Lift the ban on grix_9' })).toHaveTextContent('Lift now');
+        expect(within(rows[0]).getByRole('button', { name: 'Lift ban: grix_9' })).toHaveTextContent('Lift now');
         expect(rows.at(-1)).toHaveTextContent('V. Marek');
         expect(rows.at(-1)).toHaveTextContent('permanent');
     });
@@ -212,7 +212,7 @@ describe('Bans & appeals — appeals first (1i)', () => {
         render(<Console />);
         await loaded();
         const before = listReads();
-        fireEvent.click(screen.getByRole('button', { name: 'Accept and lift the ban' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Accept and lift ban' }));
         // Upheld lifts the ban in the same act, on the server: the page sends the decision alone.
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:decide_appeal', { appealId: 51, decision: 'upheld' }));
         expect(h.confirm).not.toHaveBeenCalled();
@@ -225,12 +225,12 @@ describe('Bans & appeals — appeals first (1i)', () => {
         await loaded();
         // No reason: the field says so, nothing is asked or sent.
         fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-        expect(await screen.findByText('Give the reason they will read.')).toBeInTheDocument();
+        expect(await screen.findByText('Reason required.')).toBeInTheDocument();
         expect(h.confirm).not.toHaveBeenCalled();
         fireEvent.change(screen.getByLabelText('Reason if you reject · shown to Kestrel_77'), { target: { value: 'Second incident in a month.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Reject the appeal from Kestrel_77?', message: 'The ban stands, and they can’t appeal it again.' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Reject the appeal from Kestrel_77?', message: 'The ban stands and can’t be appealed again.' });
         expect(h.rpc).not.toHaveBeenCalledWith('ban:decide_appeal', expect.anything());
         fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:decide_appeal', { appealId: 51, decision: 'declined', reason: 'Second incident in a month.' }));
@@ -240,7 +240,7 @@ describe('Bans & appeals — appeals first (1i)', () => {
         render(<Console />);
         await loaded();
         fireEvent.click(pill(/^Active/));
-        fireEvent.click(screen.getByRole('button', { name: 'Lift the ban on grix_9' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lift ban: grix_9' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:lift', { banId: 3 }));
         expect(h.confirm).not.toHaveBeenCalled();
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Ban lifted', null, '', { variant: 'success', description: 'grix_9 can sign in again.' }));
@@ -263,10 +263,10 @@ describe('Bans & appeals — appeals first (1i)', () => {
         await loaded();
         const before = listReads();
         fireEvent.click(pill(/^Active/));
-        fireEvent.click(screen.getByRole('button', { name: 'Lift the ban on grix_9' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lift ban: grix_9' }));
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not lifted', null, '', { variant: 'error', description: 'That ban is not active in this organization.' }));
         await waitFor(() => expect(listReads()).toBeGreaterThan(before));
-        await waitFor(() => expect(screen.queryByRole('button', { name: 'Lift the ban on grix_9' })).toBeNull());
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Lift ban: grix_9' })).toBeNull());
     });
 
     it('a decision another officer made first is said, and the queue is read again', async () => {
@@ -278,8 +278,8 @@ describe('Bans & appeals — appeals first (1i)', () => {
         });
         render(<Console />);
         await loaded();
-        fireEvent.click(screen.getByRole('button', { name: 'Accept and lift the ban' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not recorded', null, '', { variant: 'error', description: 'This appeal is decided.' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Accept and lift ban' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not saved', null, '', { variant: 'error', description: 'This appeal is decided.' }));
         await waitFor(() => expect(within(screen.getByTestId('appeals')).getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(['Appeal from V. Marek']));
     });
 
@@ -306,15 +306,15 @@ describe('Bans & appeals — appeals first (1i)', () => {
         await loaded();
         const card = within(screen.getByTestId('appeals')).getAllByRole('article')[0];
         expect(card).toHaveAttribute('aria-label', 'Appeal from Kestrel_77');
-        expect(within(card).getByTestId('appeal-ban-over')).toHaveTextContent(/^This ban is already over. Lifted .* by Jim Halloran\.$/);
+        expect(within(card).getByTestId('appeal-ban-over')).toHaveTextContent(/^Ban lifted .* by Jim Halloran\.$/);
         expect(within(card).queryByRole('button', { name: 'Reject' })).toBeNull();
-        expect(within(card).queryByRole('button', { name: 'Accept and lift the ban' })).toBeNull();
+        expect(within(card).queryByRole('button', { name: 'Accept and lift ban' })).toBeNull();
         fireEvent.change(within(card).getByLabelText('Reason if you reject · shown to Kestrel_77'), { target: { value: 'Lifted by hand already.' } });
         fireEvent.click(within(card).getByRole('button', { name: 'Decline' }));
         await waitFor(() => expect(h.confirm).toHaveBeenCalledTimes(1));
         expect(h.confirm.mock.calls[0][0]).toMatchObject({
             title: 'Decline the appeal from Kestrel_77?',
-            message: 'The ban is already over, so nothing changes for them. The appeal is recorded as declined.',
+            message: 'The ban has already ended. The appeal is recorded as declined.',
         });
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:decide_appeal', { appealId: 51, decision: 'declined', reason: 'Lifted by hand already.' }));
         fireEvent.click(within(card).getByRole('button', { name: 'Accept' }));
@@ -328,7 +328,7 @@ describe('Bans & appeals — appeals first (1i)', () => {
         expect(pill(/^Active/)).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByTestId('active-bans')).toBeInTheDocument();
         fireEvent.click(pill(/^Appeals/));
-        expect(screen.getByTestId('appeals-empty')).toHaveTextContent(/^No appeals waiting.$/);
+        expect(screen.getByTestId('appeals-empty')).toHaveTextContent(/^No pending appeals$/);
     });
 
     it('History: who lifted a ban, or that it ran out — and how its appeal went', async () => {
@@ -352,13 +352,13 @@ describe('Bans & appeals — appeals first (1i)', () => {
 describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
     const fill = (p: HTMLElement, reason: string, handle: string) => {
         fireEvent.change(within(p).getByLabelText(/^Reason · shown to/), { target: { value: reason } });
-        fireEvent.change(within(p).getByLabelText(/^Type the handle to confirm|^Type their name to confirm/), { target: { value: handle } });
+        fireEvent.change(within(p).getByLabelText(/^Type the handle to confirm|^Type the name to confirm/), { target: { value: handle } });
     };
 
     it('who, how long, the reason shown to them, what happens, the two rules before the button, and the typed handle', async () => {
         render(<Console />);
         await loaded();
-        fireEvent.click(screen.getByRole('button', { name: 'Issue a ban' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Issue ban' }));
         const p = await panel();
         expect(within(p).getByTestId('ban-hazard-band')).toBeInTheDocument();
         fireEvent.change(within(p).getByRole('searchbox'), { target: { value: 'tam' } });
@@ -369,9 +369,9 @@ describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
         expect(lengths[1]).toHaveAttribute('aria-checked', 'true');
         expect(within(p).getByLabelText('Reason · shown to Tam')).toBeInTheDocument();
         expect(within(p).getByTestId('ban-consequences').querySelectorAll('li')).toHaveLength(3);
-        expect(within(p).getByTestId('ban-consequences')).toHaveTextContent("They're locked out at once.Their record stays as it is.They can appeal once.");
-        expect(within(p).getByTestId('ban-rules')).toHaveTextContent("Members who can manage bans can't be banned. Take that permission away first.");
-        expect(within(p).getByTestId('ban-rules')).toHaveTextContent('A ban that would leave nobody able to lift bans is refused.');
+        expect(within(p).getByTestId('ban-consequences')).toHaveTextContent("Locked out immediately.Record is kept.One appeal allowed.");
+        expect(within(p).getByTestId('ban-rules')).toHaveTextContent("Members who can manage bans can't be banned. Remove that permission first.");
+        expect(within(p).getByTestId('ban-rules')).toHaveTextContent('At least one member must remain able to lift bans.');
 
         const button = within(p).getByRole('button', { name: 'Ban Tam Boyle for 7 days' });
         expect(button).toBeDisabled();
@@ -383,7 +383,7 @@ describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:place', {
             targetUserId: TAM, reason: 'Took a salvage payout that belonged to the crew.', expiresAt: new Date(CANVAS_NOW + 7 * 864e5).toISOString(),
         }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Ban placed', null, '', { variant: 'success', description: 'Tam Boyle is locked out.' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Ban placed', null, '', { variant: 'success', description: 'Tam Boyle banned.' }));
         await waitFor(() => expect(pill(/^Active/)).toHaveAttribute('aria-pressed', 'true'));
         expect(screen.queryByTestId('ban-panel')).toBeNull();
     });
@@ -392,7 +392,7 @@ describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
         render(<Console item={`ban-${TAM}`} />);
         const p = await panel();
         fireEvent.click(within(p).getByRole('radio', { name: 'Permanent' }));
-        expect(within(p).getByTestId('ban-consequences')).toHaveTextContent('A permanent ban ends any government seat they hold.');
+        expect(within(p).getByTestId('ban-consequences')).toHaveTextContent('Any government seat is vacated.');
         fill(p, 'Sold org intel.', 'tamb');
         fireEvent.click(within(p).getByRole('button', { name: 'Ban Tam Boyle permanently' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:place', { targetUserId: TAM, reason: 'Sold org intel.', expiresAt: null }));
@@ -414,10 +414,10 @@ describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
     it('the picker leaves out the viewer and anyone already banned', async () => {
         render(<Console />);
         await loaded();
-        fireEvent.click(screen.getByRole('button', { name: 'Issue a ban' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Issue ban' }));
         const p = await panel();
         fireEvent.change(within(p).getByRole('searchbox'), { target: { value: 'halloran' } });
-        expect(within(p).getByText('Nobody by that name who can be banned.')).toBeInTheDocument();
+        expect(within(p).getByText('No results')).toBeInTheDocument();
         fireEvent.change(within(p).getByRole('searchbox'), { target: { value: 'grix' } });
         expect(within(p).queryByRole('button', { name: /grix_9/ })).toBeNull();
         fireEvent.change(within(p).getByRole('searchbox'), { target: { value: 'kestrel' } });
@@ -430,7 +430,7 @@ describe('Bans & appeals — issuing a ban (1i, the panel)', () => {
         const p = await panel();
         expect(within(p).getByRole('heading', { level: 2 })).toHaveTextContent('Tam Boyle · tamb');
         expect(within(p).queryByRole('searchbox')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Issue a ban' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Issue ban' })).toBeNull();
         fireEvent.click(within(p).getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(where()).toBe('admin:people.bans:'));
         expect(screen.queryByTestId('ban-panel')).toBeNull();
@@ -448,7 +448,7 @@ describe('Bans & appeals on the filter bar and page footer', () => {
         expect(pill(/^Active/)).toHaveTextContent('1');
         expect(within(screen.getByTestId('active-bans')).getAllByRole('listitem')).toHaveLength(1);
         fireEvent.change(search, { target: { value: 'nobody-by-this-name' } });
-        expect(screen.getByText('No ban in force matches that.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         fireEvent.click(screen.getAllByRole('button', { name: 'Clear all' })[0]);
         expect((search as HTMLInputElement).value).toBe('');
         // Clear all puts the quick row back on its opening choice too: the appeals, while one waits.
@@ -462,15 +462,15 @@ describe('Bans & appeals on the filter bar and page footer', () => {
         await loaded();
         fireEvent.click(pill(/^Active/));
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search bans and appeals' }), { target: { value: 'grix' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Issue a ban' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Issue ban' }));
         await waitFor(() => expect(where()).toBe('admin:people.bans:ban-new'));
         await panel();
         const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-        expect(within(crumbs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['People', 'Bans & appeals', 'Issue a ban']);
-        expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Issue a ban']);
+        expect(within(crumbs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['People', 'Bans & appeals', 'Issue ban']);
+        expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Issue ban']);
         // The lists are out of the way, not beside the form; the act that opened it is not offered again.
         expect(screen.queryByRole('group', { name: 'Bans and appeals' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Issue a ban' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Issue ban' })).toBeNull();
         fireEvent.click(within(crumbs).getByRole('button', { name: 'Bans & appeals' }));
         await waitFor(() => expect(where()).toBe('admin:people.bans:'));
         expect(screen.queryByTestId('ban-panel')).toBeNull();
@@ -481,8 +481,8 @@ describe('Bans & appeals on the filter bar and page footer', () => {
 
     it('an address naming nobody on the roster says so on the record’s bar, never the list as if nothing were asked', async () => {
         render(<Console item="ban-99999" />);
-        expect(await screen.findByTestId('ban-target-gone', undefined, { timeout: 20_000 })).toHaveTextContent("That person isn't on the roster.");
-        expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Issue a ban']);
+        expect(await screen.findByTestId('ban-target-gone', undefined, { timeout: 20_000 })).toHaveTextContent("Member not found");
+        expect(screen.getAllByRole('heading', { level: 1 }).map((x) => x.textContent)).toEqual(['Issue ban']);
         expect(screen.queryByRole('group', { name: 'Bans and appeals' })).toBeNull();
     });
 
@@ -502,11 +502,11 @@ describe('Bans & appeals on the filter bar and page footer', () => {
 });
 
 describe('Bans & appeals — honest results', () => {
-    it('lists that could not be read are "Couldn’t read this." with Try again — never "Nobody is banned"', async () => {
+    it('lists that could not be read are "Couldn’t load this." with Try again — never "Nobody is banned"', async () => {
         h.rpc.mockImplementation(lists('fail'));
         render(<Console />);
-        const status = await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 });
-        expect(screen.queryByText('Nobody is banned right now.')).toBeNull();
+        const status = await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 });
+        expect(screen.queryByText('No active bans')).toBeNull();
         expect(screen.queryByRole('group', { name: 'Bans and appeals' })).toBeNull();
         h.rpc.mockImplementation(lists());
         fireEvent.click(within(status.closest('[data-console-unavailable]') as HTMLElement).getByRole('button', { name: 'Try again' }));
@@ -517,14 +517,14 @@ describe('Bans & appeals — honest results', () => {
     it('an answer that is not a list is not drawn as an empty one', async () => {
         h.reads.set(PENDING_READ, () => ({ nope: true }));
         render(<Console />);
-        expect(await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 })).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 })).toBeInTheDocument();
         expect(screen.queryByTestId('appeals-empty')).toBeNull();
     });
 
-    it('an appeal list that failed is "Couldn’t read this.", never "No appeals waiting"', async () => {
+    it('an appeal list that failed is "Couldn’t load this.", never "No appeals waiting"', async () => {
         h.reads.set(PENDING_READ, () => { throw new Error('down'); });
         render(<Console />);
-        expect(await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 })).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 })).toBeInTheDocument();
         expect(screen.queryByTestId('appeals-empty')).toBeNull();
     });
 
@@ -537,8 +537,8 @@ describe('Bans & appeals — honest results', () => {
         h.reads.set(ALL_READ, () => ({ banAppeals: canvasAppeals().map(coreRow), banAppealsNext: '2026-01-01T00:00:00.000Z|50' }));
         render(<Console />);
         await loaded();
-        expect(screen.getByText('The newest 200 bans are shown; older ones are not.')).toBeInTheDocument();
-        expect(screen.getByText('The newest 100 appeals are shown; older ones are not.')).toBeInTheDocument();
+        expect(screen.getByText('The newest 200 bans shown.')).toBeInTheDocument();
+        expect(screen.getByText('The newest 100 appeals shown.')).toBeInTheDocument();
     });
 });
 
@@ -547,7 +547,7 @@ describe('the appeals read that could not tell', () => {
         h.reads.set(ALL_READ, () => ({ banAppeals: canvasAppeals().map(coreRow), banAppealsNext: null, banAppealsUnsure: true }));
         render(<Console />);
         await loaded();
-        expect(screen.getByText('The newest 100 appeals are shown; older ones are not.')).toBeInTheDocument();
+        expect(screen.getByText('The newest 100 appeals shown.')).toBeInTheDocument();
     });
 });
 
@@ -580,7 +580,7 @@ describe('staff notes on an appeal (owner, 2026-12-23)', () => {
         expect(notes).toHaveTextContent('Checked the ops log.');
         expect(notes).not.toHaveTextContent('A stage line.');
         expect(notes).not.toHaveTextContent('Shown to them.');
-        const box = within(notes).getByRole('textbox', { name: 'Add a note for other officers' });
+        const box = within(notes).getByRole('textbox', { name: 'Staff note' });
         const reason = within(card()).getByRole('textbox', { name: /shown to Kestrel_77$/ });
         expect(box).not.toBe(reason);
         expect(notes).not.toContainElement(reason);
@@ -597,7 +597,7 @@ describe('staff notes on an appeal (owner, 2026-12-23)', () => {
         const notes = await notesOf();
         const box = within(notes).getByRole('textbox') as HTMLTextAreaElement;
         fireEvent.click(within(notes).getByRole('button', { name: 'Add note' }));
-        expect(within(notes).getByRole('alert')).toHaveTextContent('Write the note first.');
+        expect(within(notes).getByRole('alert')).toHaveTextContent('Note required.');
         expect(h.rpc).not.toHaveBeenCalledWith('ban:add_appeal_note', expect.anything());
         fireEvent.change(box, { target: { value: '  Asked dispatch about it.  ' } });
         fireEvent.click(within(notes).getByRole('button', { name: 'Add note' }));
@@ -638,7 +638,7 @@ describe('staff notes on an appeal (owner, 2026-12-23)', () => {
         setRecord([entry({})], { view: 'withheld', canWrite: true });
         render(<Console />);
         await loaded();
-        await waitFor(() => expect(card()).toHaveTextContent('You can\'t read this appeal.'));
+        await waitFor(() => expect(card()).toHaveTextContent("You don't have access to this appeal."));
         expect(within(card()).queryByTestId('appeal-staff-notes')).toBeNull();
         expect(card()).not.toHaveTextContent('Checked the ops log.');
     });
@@ -647,7 +647,7 @@ describe('staff notes on an appeal (owner, 2026-12-23)', () => {
         setRecord(undefined);
         render(<Console />);
         await loaded();
-        expect(await notesOf()).toHaveTextContent('Couldn\'t read the notes.');
+        expect(await notesOf()).toHaveTextContent('Couldn\'t load notes');
         cleanup();
         setRecord([entry({})], { entriesNext: '2026-10-01T00:00:00.000Z|e-0' });
         render(<Console />);
@@ -737,7 +737,7 @@ describe('Each appeal links to its case', () => {
 describe('"Removal recommended", owed from either source', () => {
     const fill = (p: HTMLElement, reason: string, handle: string) => {
         fireEvent.change(within(p).getByLabelText(/^Reason · shown to/), { target: { value: reason } });
-        fireEvent.change(within(p).getByLabelText(/^Type the handle to confirm|^Type their name to confirm/), { target: { value: handle } });
+        fireEvent.change(within(p).getByLabelText(/^Type the handle to confirm|^Type the name to confirm/), { target: { value: handle } });
     };
     beforeEach(() => {
         h.reads.set('owed_removals', () => ({
@@ -752,9 +752,9 @@ describe('"Removal recommended", owed from either source', () => {
     it('both sources are listed; Ban opens the panel on the member, permanent, carrying the row', async () => {
         render(<Console />);
         const owed = await screen.findByTestId('owed-removals', undefined, { timeout: 20_000 });
-        expect(owed).toHaveTextContent('Removal recommended · 2');
-        expect(owed.querySelector('[data-removal="sa-1"]')).toHaveTextContent('Recommended by a People Ops finding');
-        expect(owed.querySelector('[data-removal="sa-2"]')).toHaveTextContent('Recommended by a court judgment');
+        expect(owed).toHaveTextContent('Recommended removals · 2');
+        expect(owed.querySelector('[data-removal="sa-1"]')).toHaveTextContent('People Ops finding');
+        expect(owed.querySelector('[data-removal="sa-2"]')).toHaveTextContent('Court judgment');
         fireEvent.click(within(owed).getByRole('button', { name: 'Ban Tam Boyle' }));
         const p = await panel();
         expect(within(p).getByTestId('ban-carries-removal')).toBeInTheDocument();
@@ -768,16 +768,16 @@ describe('"Removal recommended", owed from either source', () => {
         render(<Console />);
         const owed = await screen.findByTestId('owed-removals', undefined, { timeout: 20_000 });
         const row = owed.querySelector('[data-removal="sa-2"]') as HTMLElement;
-        fireEvent.click(within(row).getByRole('button', { name: /^Refuse the removal of/ }));
-        fireEvent.click(within(row).getByRole('button', { name: 'Refuse the removal' }));
-        expect(within(row).getByRole('alert')).toHaveTextContent('Give the reason first.');
+        fireEvent.click(within(row).getByRole('button', { name: /^Refuse removal:/ }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Refuse removal' }));
+        expect(within(row).getByRole('alert')).toHaveTextContent('Reason required.');
         expect(h.rpc.mock.calls.filter(([a]) => a === 'personnel:refuse_sanction')).toEqual([]);
         h.rpc.mockImplementation(async (action: string, payload?: unknown) => {
             if (action === 'personnel:refuse_sanction') throw refused('The court rows wait while Government is off.');
             return lists()(action, payload);
         });
-        fireEvent.change(within(row).getByLabelText(/^Why you refuse it/), { target: { value: 'Served already.' } });
-        fireEvent.click(within(row).getByRole('button', { name: 'Refuse the removal' }));
+        fireEvent.change(within(row).getByLabelText(/^Reason/), { target: { value: 'Served already.' } });
+        fireEvent.click(within(row).getByRole('button', { name: 'Refuse removal' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('personnel:refuse_sanction', { sanctionId: 'sa-2', reason: 'Served already.' }));
         expect(await within(owed).findByText('The court rows wait while Government is off.')).toBeInTheDocument();
     });
@@ -813,7 +813,7 @@ describe('"Removal recommended", owed from either source', () => {
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('ban:place', expect.objectContaining({ targetUserId: TAM, sanctionId: 'sa-1' })));
         cleanup();
         render(<Console item="removal-sa-9" />);
-        expect(await screen.findByTestId('removal-gone', undefined, { timeout: 20_000 })).toHaveTextContent('That removal isn’t on the list.');
+        expect(await screen.findByTestId('removal-gone', undefined, { timeout: 20_000 })).toHaveTextContent('Removal not found');
         expect(screen.queryByTestId('ban-panel')).toBeNull();
         expect(h.rpc.mock.calls.filter(([a, b]) => a === 'ban:place' && (b as { sanctionId?: string }).sanctionId === 'sa-9')).toEqual([]);
     });
@@ -822,7 +822,7 @@ describe('"Removal recommended", owed from either source', () => {
         h.reads.set('owed_removals', () => { throw new Error('down'); });
         render(<Console />);
         const owed = await screen.findByTestId('owed-removals', undefined, { timeout: 20_000 });
-        expect(owed).toHaveTextContent(/Couldn.t read this/);
+        expect(owed).toHaveTextContent(/Couldn.t load this/);
     });
 });
 
@@ -840,9 +840,9 @@ describe('"Removal recommended by judgment 2026-04"', () => {
         render(<Console />);
         const owed = await screen.findByTestId('owed-removals', undefined, { timeout: 20_000 });
         expect(owed.querySelector('[data-removal="sa-2"]')).toHaveTextContent('Removal recommended by judgment 2026-04');
-        expect(owed.querySelector('[data-removal="sa-3"]')).toHaveTextContent('Recommended by a court judgment');
+        expect(owed.querySelector('[data-removal="sa-3"]')).toHaveTextContent('Court judgment');
         expect(owed.querySelector('[data-removal="sa-3"]')).not.toHaveTextContent(/by judgment/);
-        expect(owed.querySelector('[data-removal="sa-1"]')).toHaveTextContent('Recommended by a People Ops finding');
+        expect(owed.querySelector('[data-removal="sa-1"]')).toHaveTextContent('People Ops finding');
         expect(owed.querySelector('[data-removal="sa-1"]')).not.toHaveTextContent(/2026-09/);
     });
 });

@@ -325,7 +325,7 @@ describe('a database blip cuts nobody: each floor read failing', () => {
             cache.clear();
             h.db.failNext.length = 0;
             h.db.failNext.push(...Array.from({ length: 10 }, () => ({ table, verb: 'select' as Verb })));
-            await expect(generateRadioToken(String(M.onDuty), table === 'units' ? 'radio-unit-10' : 'radio-ops', ORG), table).rejects.toThrow(/couldn't read the radio/);
+            await expect(generateRadioToken(String(M.onDuty), table === 'units' ? 'radio-unit-10' : 'radio-ops', ORG), table).rejects.toThrow(/Couldn't load the radio/);
         }
         h.db.failNext.length = 0;
     });
@@ -375,7 +375,7 @@ describe('a database blip cuts nobody: each floor read failing', () => {
         await expect(generateOpRadioToken(String(M.onDuty), 'not-a-uuid', ORG)).rejects.toThrow("You are not authorized to join this operation's radio.");
         // Any other failure is a fault, in the floor's words.
         h.db.failNext.push({ table: 'operations', verb: 'select' });
-        await expect(generateOpRadioToken(String(M.onDuty), OP_LIVE, ORG)).rejects.toThrow(/couldn't read the radio/);
+        await expect(generateOpRadioToken(String(M.onDuty), OP_LIVE, ORG)).rejects.toThrow(/Couldn't load the radio/);
     });
 
     it('the seats, read while offices grant: nothing is cut, though the role alone would lose the net', async () => {

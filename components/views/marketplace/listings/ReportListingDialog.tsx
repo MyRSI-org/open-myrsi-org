@@ -28,7 +28,7 @@ export default function ReportListingDialog({ target, title, open, onClose }: { 
     const [busy, setBusy] = useState(false);
     const [already, setAlready] = useState(false);
     const [refusal, setRefusal] = useState<string | null>(null);
-    const reasonProblem = tried && reason === '' ? 'Choose why.' : null;
+    const reasonProblem = tried && reason === '' ? 'Select a reason.' : null;
 
     const reset = () => { setReason(''); setDetails(''); setTried(false); setAlready(false); setRefusal(null); };
     const close = () => { if (!busy) { reset(); onClose(); } };
@@ -42,7 +42,7 @@ export default function ReportListingDialog({ target, title, open, onClose }: { 
             const words = { reasonCategory: reason, details: details.trim() || null };
             if (target.kind === 'contract') await rpcAction('marketplace:report_contract', { contractId: target.id, ...words });
             else await rpcAction('marketplace:report_listing', { listingId: target.id, ...words });
-            addToast('Reported', null, '', { variant: 'success' });
+            addToast('Report sent', null, '', { variant: 'success' });
             reset();
             onClose();
         } catch (err) {
@@ -59,7 +59,7 @@ export default function ReportListingDialog({ target, title, open, onClose }: { 
             onClose={close}
             size="standard"
             title={target.kind === 'contract' ? 'Report this contract' : 'Report this listing'}
-            consequence={`${title}. A moderator reads it; you see what they decide.`}
+            consequence={title}
             dirty={!already && (reason !== '' || details !== '')}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { void send(e); }}
@@ -75,13 +75,13 @@ export default function ReportListingDialog({ target, title, open, onClose }: { 
             <div className="flex flex-col gap-4" data-testid="report-listing">
                 {already && <p role="status" className="text-[13px] leading-snug text-ink" data-testid="report-already">{ALREADY}</p>}
                 {!already && <>
-                <Field label="Why" required error={reasonProblem}>
+                <Field label="Reason" required error={reasonProblem}>
                     <Select value={reason} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => setReason(ev.target.value)} data-testid="report-reason">
-                        <option value="" disabled>Choose one</option>
+                        <option value="" disabled>Select</option>
                         {REPORT_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                     </Select>
                 </Field>
-                <Field label="What happened" aside={`${details.length} of ${REPORT_DETAILS_MAX.toLocaleString('en-GB')}`}>
+                <Field label="Details" aside={`${details.length} of ${REPORT_DETAILS_MAX.toLocaleString('en-GB')}`}>
                     <TextArea value={details} rows={4} maxLength={REPORT_DETAILS_MAX} onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setDetails(ev.target.value)} data-capture="classified" />
                 </Field>
                 </>}

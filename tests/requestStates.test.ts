@@ -214,8 +214,8 @@ describe('doors and reasons — words for the record', () => {
         expect(requestDoorPhrase(null)).toBeNull();
     });
     it('names the queued reason as the org\'s fault, in words', () => {
-        expect(queuedReasonLabel('no_units')).toMatch(/no units were on duty/);
-        expect(queuedReasonLabel('duty_off')).toMatch(/does not run shifts/);
+        expect(queuedReasonLabel('no_units')).toMatch(/no units on duty/);
+        expect(queuedReasonLabel('duty_off')).toMatch(/shifts not in use/);
         expect(queuedReasonLabel(null)).toBeNull();
     });
 });

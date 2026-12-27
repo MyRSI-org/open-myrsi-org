@@ -75,7 +75,7 @@ function Pages({ page, isClient }: { page: BlueprintPage; isClient: boolean }) {
         bench !== null ? { n: bench, urgent: true, ...(benchFloor ? { floor: true } : {}) } : requests.state.status === 'unavailable' ? null : undefined,
         !isClient && (can.craft || can.manage));
     const register = can.register
-        ? <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setRegistering(true)} className={TOOL_BUTTON} data-testid="bp-register">Register a blueprint</ActionButton>
+        ? <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setRegistering(true)} className={TOOL_BUTTON} data-testid="bp-register">Register blueprint</ActionButton>
         : null;
     const chrome: BlueprintsChrome = isClient
         ? {

@@ -105,7 +105,7 @@ describe('operation:create writes the plan and the split with the order', () => 
     });
 
     it('a split the server does not know is refused in words before anything is inserted; no plan and no split write no column', async () => {
-        await expect(ops.createOperation({ ...base, payoutMode: 'everyone-gets-a-ship' })).rejects.toThrow('Pick Even, By time, By role weight or Custom for how the take is split.');
+        await expect(ops.createOperation({ ...base, payoutMode: 'everyone-gets-a-ship' })).rejects.toThrow('Select a payout split: Even, By time, By role weight or Custom.');
         expect(h.fake.calls.some((c) => c.verb === 'insert')).toBe(false);
         await ops.createOperation({ ...base });
         const insert = h.fake.calls.find((c) => c.table === 'operations' && c.verb === 'insert');

@@ -35,23 +35,23 @@ export default function SubjectAdvisories({ rows, cut, now, onChanged }: {
     return (
         <Panel as="section" padding="none" aria-labelledby={headId} data-testid="subject-advisories">
             <header className="flex items-baseline justify-between gap-3 border-b border-line-2 px-4 py-2.5">
-                <MonoLabel as="h3" id={headId} size="sm" tone="accent" weight="semibold">Advisories in force</MonoLabel>
+                <MonoLabel as="h3" id={headId} size="sm" tone="accent" weight="semibold">Active advisories</MonoLabel>
                 {inForce.length > 0 && <MonoLabel size="sm" tone="faint">{`${inForce.length}${cut ? '+' : ''}`}</MonoLabel>}
             </header>
             {inForce.length > 0
-                ? <ul className="divide-y divide-line-2" aria-label="Advisories in force" data-testid="subject-advisories-open">{inForce.map(item)}</ul>
-                : <p className="px-4 py-3 text-[12.5px] text-mute" data-testid="subject-advisories-none">No advisory you can read is in force on this subject.</p>}
+                ? <ul className="divide-y divide-line-2" aria-label="Active advisories" data-testid="subject-advisories-open">{inForce.map(item)}</ul>
+                : <p className="px-4 py-3 text-[12.5px] text-mute" data-testid="subject-advisories-none">No active advisories available to you</p>}
             {closed.length > 0 && (
                 <div className="border-t border-line-2">
                     <div className="px-4 py-2">
                         <ActionButton size="sm" variant="link" aria-expanded={showClosed} onClick={() => setShowClosed((s) => !s)} data-testid="subject-advisories-closed-toggle">
-                            {showClosed ? 'Hide the rescinded ones' : `Rescinded (${closed.length}${cut ? '+' : ''})`}
+                            {showClosed ? 'Hide rescinded' : `Rescinded (${closed.length}${cut ? '+' : ''})`}
                         </ActionButton>
                     </div>
                     {showClosed && <ul className="divide-y divide-line-2 border-t border-line-2" aria-label="Rescinded advisories">{closed.map(item)}</ul>}
                 </div>
             )}
-            {cut && <p className="border-t border-line-2 px-4 py-2 text-[12px] text-mute">Only the newest 50 advisories on this subject were read.</p>}
+            {cut && <p className="border-t border-line-2 px-4 py-2 text-[12px] text-mute">Newest 50 only</p>}
             {amending && <AdvisoryModal open amend={amending} onClose={() => setAmending(null)} onSaved={onChanged} />}
         </Panel>
     );

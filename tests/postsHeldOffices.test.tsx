@@ -119,7 +119,7 @@ describe('Posts held: the Government seats', () => {
 
     it('a seats read that failed says so in its place, never "None yet"', async () => {
         await show(withGovSeat(), 'fail');
-        expect(await within(card()).findByTestId('posts-gov-unavailable')).toHaveTextContent("Government posts couldn't be read.");
+        expect(await within(card()).findByTestId('posts-gov-unavailable')).toHaveTextContent("Couldn't load offices held");
         expect(card()).not.toHaveTextContent('None yet');
     });
 });

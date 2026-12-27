@@ -41,7 +41,7 @@ export default function AskHullDialog({ initial, busy, onClose, onSend }: {
     const shown = reach && reach.cap === cap ? reach.n : null;
     const word = CAPABILITY_WORDS[cap].toLowerCase();
     return (
-        <Modal open onClose={onClose} title={`Ask for ${cap === 'other' ? 'a hull' : `a ${word} hull`}`} size="standard" dirty={cap !== (initial ?? 'medical') && !busy} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} title="Request shared hulls" size="standard" dirty={cap !== (initial ?? 'medical') && !busy} confirmDiscard={discardQuestion}
             footer={<ActionButton type="button" variant="ghost" onClick={onClose}>Cancel</ActionButton>}>
             <div className="flex flex-col gap-4" data-testid="ask-hull">
                 <Field label="Capability">
@@ -49,16 +49,16 @@ export default function AskHullDialog({ initial, busy, onClose, onSend }: {
                         {CAPABILITY_GROUPS.map((g) => <option key={g} value={g}>{CAPABILITY_WORDS[g]}</option>)}
                     </Select>
                 </Field>
-                {shown === null ? <BlockSkeleton rows={2} label="Counting the owners" />
-                    : shown === 'unavailable' ? <Unavailable what="who it would reach" onRetry={() => { setReach(null); setTick((t) => t + 1); }} />
-                        : shown === 0 ? <p className="text-[13px] text-mute" data-testid="ask-hull-none">No owner to ask today.</p>
+                {shown === null ? <BlockSkeleton rows={2} label="Counting owners" />
+                    : shown === 'unavailable' ? <Unavailable what="recipients" onRetry={() => { setReach(null); setTick((t) => t + 1); }} />
+                        : shown === 0 ? <p className="text-[13px] text-mute" data-testid="ask-hull-none">No owners available today</p>
                             : (
                                 <Reach
                                     total={shown}
-                                    audience={`Owners of private and visible ${word} hulls`}
+                                    audience={`Owners of Private and Visible ${word} hulls`}
                                     channels={[{ key: 'app', label: 'In the app', count: shown }]}
                                     unreachable={{ count: 0 }}
-                                    send={{ label: `Ask ${shown}`, onSend: () => { void onSend(cap).then((ok) => ok && onClose()); } }}
+                                    send={{ label: `Send to ${shown}`, onSend: () => { void onSend(cap).then((ok) => ok && onClose()); } }}
                                     busy={busy}
                                 />
                             )}

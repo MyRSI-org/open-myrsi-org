@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('removeParticipant', () => {
-    it('asks for that identity in that room, with a roomAdmin grant for that room and nothing wider', async () => {
+    it('requests for that identity in that room, with a roomAdmin grant for that room and nothing wider', async () => {
         await expect(removeParticipant(URL_, 'key', 'a-secret-long-enough-to-sign-with', 'radio-ops', '42', { hostOrgId: ORG, timeoutMs: 1234 })).resolves.toBe('removed');
         expect(h.sent).toHaveLength(1);
         expect(h.sent[0].url).toBe('https://livekit.example/twirp/livekit.RoomService/RemoveParticipant');

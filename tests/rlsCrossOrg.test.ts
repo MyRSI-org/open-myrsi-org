@@ -157,8 +157,8 @@ const ORG_KEYED_TABLES: ReadonlySet<string> = new Set([
 ]);
 const keyColumnOf = (table: string): string => (ORG_KEYED_TABLES.has(table) ? 'organization_id' : 'id');
 /**
- * Tables with an `id` and no `organization_id` (the one named exemption, tests/fixtures/platformTables.ts). The read probe is the usual
- * one; the write probe names `id` alone, zero-match on the nil uuid, since a column it names that is not there fails as unposed.
+ * Tables with no `organization_id` (the named exemptions, tests/fixtures/platformTables.ts). The read probe is the usual
+ * one; the write probe names their key alone, zero-match on the nil uuid, since a column it names that is not there fails as unposed.
  */
 const ID_ONLY_TABLES: ReadonlySet<string> = new Set(PLATFORM_TABLES);
 
@@ -333,11 +333,11 @@ describe.skipIf(!live)('RLS cross-org smoke', () => {
                 .from(table)
                 .update({ organization_id: NIL_UUID })
                 .eq('organization_id', NIL_UUID);
-            // A platform table has no `organization_id`: the nil uuid on its `id` is the zero-match guard.
+            // A platform table has no `organization_id`: the nil uuid on its key is the zero-match guard.
             const poseIdOnlyWrite = () => anon
                 .from(table)
-                .update({ id: NIL_UUID })
-                .eq('id', NIL_UUID);
+                .update({ [keyColumnOf(table)]: NIL_UUID })
+                .eq(keyColumnOf(table), NIL_UUID);
 
             // Walk the sentinels until one type-checks. `22P02` is the parser refusing the
             // literal, not the database refusing the caller — see ID_SENTINELS. Anything

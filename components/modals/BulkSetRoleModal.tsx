@@ -73,7 +73,7 @@ const BulkSetRoleModal: React.FC<Props> = ({ selectedUsers, sets, onClose }) => 
                 return { updated, skipped: Math.max(0, total - updated) };
             } catch (e) {
                 // After a send went through, the fallback must not say nothing moved: the status line says what did.
-                setRefusal(refusalWords(e, sent === 0 ? 'Not moved. Try again.' : 'The next batch did not go through.'));
+                setRefusal(refusalWords(e, sent === 0 ? 'Not moved. Try again.' : 'Next batch failed.'));
                 throw e;
             }
         });
@@ -92,7 +92,7 @@ const BulkSetRoleModal: React.FC<Props> = ({ selectedUsers, sets, onClose }) => 
     return (
         <BulkActionShell
             title="Change permission set"
-            subtitle="What they can do changes at once. Rank, unit and records stay."
+            subtitle="Takes effect immediately. Rank, unit and records are kept."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={() => { void onConfirm(); }}
@@ -108,7 +108,7 @@ const BulkSetRoleModal: React.FC<Props> = ({ selectedUsers, sets, onClose }) => 
                     hint={holding > 0 ? `${holding === 1 ? '1 already holds' : `${holding} already hold`} ${chosen?.name}.` : undefined}
                 >
                     <Select ref={setRef} value={roleId} disabled={checking} onChange={(e) => { setRoleId(e.target.value); setRefusal(null); }}>
-                        <option value="" disabled>Choose a set</option>
+                        <option value="" disabled>Select set</option>
                         {sets.map((s) => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
                     </Select>
                 </Field>

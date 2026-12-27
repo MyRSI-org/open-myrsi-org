@@ -57,10 +57,10 @@ export function withheldKindWord(kind: IntelWithheldRow['kind']): string {
 
 export const WITHHELD_REASON_WORD: Readonly<Record<IntelWithheldRow['reason'], string>> = Object.freeze({
     clearance: 'Above your clearance',
-    caveat: 'Under a caveat you do not hold',
+    caveat: 'Caveat not held',
 });
 /** The generic grantor (never a name or a holder count). */
-export const WITHHELD_GRANTOR = 'Granted by your intelligence officer';
+export const WITHHELD_GRANTOR = 'Granted by an intelligence officer';
 
 // ── Classification ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -115,15 +115,15 @@ export function lineWords(line: AssessmentLine, when: (iso: string) => string): 
         case 'carried':
             return { text: `Carried from v15 at ${line.from.charAt(0).toUpperCase()}${line.from.slice(1)}, decaying since ${when(line.since)}`, tag: 'Carried', tone: 'warn' };
         case 'recency': {
-            const tail = line.held ? 'held by an open advisory' : line.nextAt ? `next step ${when(line.nextAt)}` : 'no further step';
+            const tail = line.held ? 'held by an open advisory' : line.nextAt ? `next change ${when(line.nextAt)}` : 'no further change';
             return { text: `Nothing new since ${when(line.since)}; ${tail}`, tag: 'Recency', tone: 'info' };
         }
         case 'ledger':
-            return { text: `${plural(line.jobs, 'job', 'jobs')} completed for us`, tag: 'Ledger', tone: 'ok' };
+            return { text: `${plural(line.jobs, 'job', 'jobs')} completed`, tag: 'Ledger', tone: 'ok' };
         case 'override':
             return { text: `Set by an officer at ${WORD_LABEL[line.word]}`, tag: 'Override', tone: 'mute' };
         default:
-            return { text: 'A line this screen does not know', tag: 'Other', tone: 'mute' };
+            return { text: 'Unknown', tag: 'Other', tone: 'mute' };
     }
 }
 
@@ -303,7 +303,7 @@ export function placeTree(rows: readonly IntelPlaceRow[]): PlaceNode[] {
 }
 
 /** A place as a row names it: the catalogue's name, or words for one the catalogue no longer holds. */
-export const placeName = (name: string | null): string => name ?? 'A place no longer in the catalogue';
+export const placeName = (name: string | null): string => name ?? 'Former location';
 
 /**
  * By place's kind rule (the owner, 1 Dec: never as deep as an outpost on a surface; the reading of 1 Dec: draw star
@@ -629,8 +629,8 @@ export function chronology(records: readonly IntelRecordRow[], withheld: readonl
  * strength, whatever its age).
  */
 export function retractedLine(state: IntelReviewState): string | null {
-    if (state === 'rejected') return 'Rejected: it moves nothing on this file';
-    if (state === 'withdrawn') return 'Withdrawn: it moves nothing on this file';
+    if (state === 'rejected') return 'Rejected. Not counted.';
+    if (state === 'withdrawn') return 'Withdrawn. Not counted.';
     return null;
 }
 
@@ -656,7 +656,7 @@ export function peekOf(p: IntelPeek, rel: (iso: string) => string): SubjectPeek 
     const more = p.records - latest.length;
     return {
         advisory: p.advisory
-            ? { instruction: p.advisory.instruction ?? 'An advisory stands on this subject.', signed: `Advisory · ${SEVERITY_WORD[p.advisory.severity]}`, tone: SEVERITY_TONE[p.advisory.severity] }
+            ? { instruction: p.advisory.instruction ?? 'Open advisory', signed: `Advisory · ${SEVERITY_WORD[p.advisory.severity]}`, tone: SEVERITY_TONE[p.advisory.severity] }
             : null,
         facts: [
             { label: 'Last seen', value: p.lastAt ? rel(p.lastAt) : 'Never' },
@@ -666,7 +666,7 @@ export function peekOf(p: IntelPeek, rel: (iso: string) => string): SubjectPeek 
             const k = recordKindOf(r.kind, 'local');
             return { key: r.id, text: r.summary, icon: k.icon, meta: `${k.word} · ${rel(r.at)}` };
         }),
-        more: more > 0 ? `${more.toLocaleString('en-GB')} more in the file` : null,
+        more: more > 0 ? `${more.toLocaleString('en-GB')} more on file` : null,
     };
 }
 

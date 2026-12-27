@@ -102,7 +102,7 @@ describe('the ack writes the server\'s release line', () => {
 });
 
 describe('a client version from another line writes nothing', () => {
-    it.each([['15.9'], ['16.1'], ['16.0.0-dev'], [null], [16], [{ v: '16.0' }]])('version %j → acked:false, the server line, no write', async (v) => {
+    it.each([['15.9'], ['99.1'], ['16.0.0-dev'], [null], [16], [{ v: '16.0' }]])('version %j → acked:false, the server line, no write', async (v) => {
         const r = await ackRelease(SELF, ORG, v);
         expect(r).toEqual({ acked: false, version: RELEASE_KEY });
         expect(h.updates).toEqual([]);

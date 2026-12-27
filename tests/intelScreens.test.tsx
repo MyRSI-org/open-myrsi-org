@@ -106,7 +106,7 @@ beforeEach(() => {
         intel_subject: { intelSubject: file() },
         intel_subject_records: { intelSubjectRecords: [record()], intelSubjectRecordsNext: null },
         intel_watch_board: { intelWatchBoard: { watching: [{ id: SUBJ, kind: 'person', handle: 'DeadeyeDrayton', word: 'hostile' }], pinsCut: true, next: 'OLDER1', needsYou: null } },
-        intel_queue: { intelQueue: [record({ id: 'q1', state: 'unverified', summary: 'Interdicted us at the L1 marker again.' })], intelQueueNext: null },
+        intel_queue: { intelQueue: [record({ id: 'q1', state: 'unverified', summary: 'Interdiction at the L1 marker again.' })], intelQueueNext: null },
         intel_tasks: { intelTasks: [{ id: 't1', question: 'Is the L1 pair still there tonight?', detail: null, subject: { id: SUBJ, kind: 'person', handle: 'DeadeyeDrayton' }, place: null, priority: 'priority', windowStartsAt: iso(3_600_000), windowEndsAt: null, level: 0, postedBy: null, postedAt: iso(3_600_000), closedAt: null, closedReason: null, takers: 3, takenByMe: false }], intelTasksNext: null },
         intel_sources: { intelSources: [
             { id: 's1', tier: 'trusted', partnerOrganizationId: null, partnerName: 'Crimson Vanguard', feed: null, setBy: null, setAt: iso(1), driftReason: null, driftedAt: null, agreementRate: null, agreementOverlap: null, agreementAt: null },
@@ -157,17 +157,17 @@ describe('the Index (1a)', () => {
         await settle();
         const cards = screen.getByTestId('intel-figures');
         expect(cards).toHaveTextContent('Hostile6');
-        expect(cards).toHaveTextContent('Awaiting acceptance4');
-        expect(screen.getByTestId('intel-index-above')).toHaveTextContent('2 subjects are above your clearance and not listed.');
+        expect(cards).toHaveTextContent('Pending review4');
+        expect(screen.getByTestId('intel-index-above')).toHaveTextContent('2 subjects hidden (above your clearance)');
         // The officer's figure is the way to the queue (the band carries it; no second row repeats it).
-        fireEvent.click(within(cards).getByRole('button', { name: /Awaiting acceptance/ }));
+        fireEvent.click(within(cards).getByRole('button', { name: /Pending review/ }));
         expect(onQueue).toHaveBeenCalledTimes(1);
     });
 
     it('Awaiting acceptance is the verifier\'s figure alone', async () => {
         render(<IndexHarness />);
         await settle();
-        expect(screen.getByTestId('intel-figures')).not.toHaveTextContent('Awaiting acceptance');
+        expect(screen.getByTestId('intel-figures')).not.toHaveTextContent('Pending review');
         expect(screen.queryByTestId('intel-queue-row')).toBeNull();
     });
 
@@ -175,10 +175,10 @@ describe('the Index (1a)', () => {
         h.fail.intel_index = 500;
         render(<IndexHarness />);
         await settle();
-        expect(screen.getByTestId('intel-index-unavailable')).toHaveTextContent("Couldn't read the Index.");
+        expect(screen.getByTestId('intel-index-unavailable')).toHaveTextContent("Couldn't load the Index");
         expect(within(screen.getByTestId('intel-index-unavailable')).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
         expect(screen.queryByTestId('intel-index-empty')).toBeNull();
-        expect(screen.getAllByText('Not counted').length).toBeGreaterThanOrEqual(4);
+        expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(4);
         expect(screen.getByTestId('intel-figures').textContent).not.toMatch(/Hostile0/);
         delete h.fail.intel_index;
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -191,12 +191,12 @@ describe('the Index (1a)', () => {
         const onFile = vi.fn();
         const { unmount } = render(<IndexHarness onFile={onFile} />);
         await settle();
-        fireEvent.click(within(screen.getByTestId('intel-index-empty')).getByRole('button', { name: 'File a report' }));
+        fireEvent.click(within(screen.getByTestId('intel-index-empty')).getByRole('button', { name: 'File report' }));
         expect(onFile).toHaveBeenCalledTimes(1);
         unmount();
         render(<IndexHarness onFile={onFile} start={{ ...NO_INDEX_FILTER, kind: 'org' }} />);
         await settle();
-        expect(screen.getByTestId('intel-index-empty')).toHaveTextContent('No subjects match.');
+        expect(screen.getByTestId('intel-index-empty')).toHaveTextContent('No results');
         expect(within(screen.getByTestId('intel-index-empty')).queryByRole('button')).toBeNull();
     });
 
@@ -245,7 +245,7 @@ describe('the Index (1a)', () => {
         expect(btn).toHaveAttribute('aria-expanded', 'true');
         expect(h.calls.some((c) => c.startsWith(`intel_subject&id=${SUBJ}`))).toBe(true);
         expect(document.querySelector('[data-verdict-working]')).toHaveTextContent('5 reports from 4 independent members');
-        fireEvent.click(screen.getByRole('button', { name: /Open the full file/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Open file/ }));
         expect(onOpen).toHaveBeenCalledWith(SUBJ);
     });
 
@@ -314,8 +314,8 @@ describe('the Index (1a)', () => {
         const dialog = screen.getByTestId('override-dialog');
         // Only the levels at or below the officer's own are offered.
         expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual(['Hostile', 'Caution', 'Watch', 'Unknown', 'Clear', 'Trusted', 'Unrestricted']);
-        fireEvent.change(within(dialog).getByRole('combobox', { name: 'The word' }), { target: { value: 'caution' } });
-        fireEvent.change(within(dialog).getByRole('textbox', { name: /Why/ }), { target: { value: 'Two allies report him clean since the 3rd.' } });
+        fireEvent.change(within(dialog).getByRole('combobox', { name: 'Threat assessment' }), { target: { value: 'caution' } });
+        fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), { target: { value: 'Two allies report him clean since the 3rd.' } });
         fireEvent.click(screen.getByTestId('override-save'));
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('intel:override_standing', { subjectId: SUBJ, word: 'caution', level: 0, reason: 'Two allies report him clean since the 3rd.' });
@@ -434,7 +434,7 @@ describe('the subject file (12a)', () => {
             expect(screen.getByTestId('associates-named')).toHaveTextContent('Nine-Tails');
             expect(screen.getByTestId('associates-named')).toHaveTextContent('2 records');
             expect(screen.queryByTestId('associates-empty')).toBeNull();
-            fireEvent.click(screen.getByRole('button', { name: 'Add an affiliation' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Add affiliation' }));
             expect(onFile).toHaveBeenCalledWith({ subject: expect.objectContaining({ kind: 'person' }), onAffiliation: true });
             unmount();
             renderAssociates();
@@ -456,7 +456,7 @@ describe('the subject file (12a)', () => {
             expect(list).toHaveTextContent('Marrow_Vex');
             expect(list).toHaveTextContent('Named together on 3 records');
             expect(list.querySelector(`[data-associate="${NINE}"] a`)).not.toBeNull();
-            expect(screen.getByTestId('associates-withheld')).toHaveTextContent('1 more is withheld from you.');
+            expect(screen.getByTestId('associates-withheld')).toHaveTextContent('1 more withheld');
             expect(h.calls.find((c) => c.startsWith('intel_subject_associates'))).toBe(`intel_subject_associates&id=${SUBJ}&limit=25`);
             fireEvent.click(within(screen.getByRole('navigation', { name: 'Associate pages' })).getByRole('button', { name: /Next/ }));
             await settle();
@@ -469,7 +469,7 @@ describe('the subject file (12a)', () => {
             const { unmount } = renderAssociates();
             await settle();
             expect(within(screen.getByTestId('subject-associates')).getByRole('heading', { name: 'Affiliations' })).toBeInTheDocument();
-            expect(screen.getByTestId('associates-empty')).toHaveTextContent('No accepted record you can read names an org they belong to.');
+            expect(screen.getByTestId('associates-empty')).toHaveTextContent('No affiliations available to you');
             expect(screen.queryByTestId('associates-withheld')).toBeNull();
             unmount();
             h.fail.intel_subject_associates = 500;
@@ -484,13 +484,13 @@ describe('the subject file (12a)', () => {
             const { unmount } = renderAssociates();
             await settle();
             expect(screen.queryByTestId('associates-empty')).toBeNull();
-            expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^2 associates are withheld from you\.$/);
+            expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^2 withheld$/);
             unmount();
             h.answers.intel_subject_associates = { intelAssociates: [], intelAssociatesNext: null, intelAssociatesTotal: 0, intelAssociatesWithheld: 1 };
             renderAssociates();
             await settle();
             expect(screen.queryByTestId('associates-empty')).toBeNull();
-            expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^1 associate is withheld from you\.$/);
+            expect(screen.getByTestId('associates-withheld')).toHaveTextContent(/^1 withheld$/);
         });
     });
 
@@ -518,7 +518,7 @@ describe('the subject file (12a)', () => {
             const before = h.calls.filter((c) => c.startsWith('intel_subject&')).length;
             fireEvent.click(document.querySelector('[data-record-reopen="ra"]') as HTMLElement);
             await settle();
-            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reopen this report?' }));
+            expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reopen report?' }));
             expect(h.rpc).toHaveBeenCalledWith('intel:reopen_report', { reportId: 'ra' });
             expect(h.calls.filter((c) => c.startsWith('intel_subject&')).length).toBeGreaterThan(before);
         });
@@ -571,8 +571,8 @@ describe('the subject file (12a)', () => {
         expect(within(crumbs).getByRole('heading', { level: 1, name: 'DeadeyeDrayton' })).toBeInTheDocument();
         fireEvent.click(within(crumbs).getByRole('button', { name: 'Index' }));
         expect(onIndex).toHaveBeenCalled();
-        expect(screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\s*\d+$/, ''))).toEqual(['The assessment', 'The record', 'Associates']);
-        fireEvent.click(screen.getByRole('tab', { name: /The record/ }));
+        expect(screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\s*\d+$/, ''))).toEqual(['Assessment', 'Records', 'Associates']);
+        fireEvent.click(screen.getByRole('tab', { name: /Records/ }));
         expect(onTab).toHaveBeenCalledWith('record');
     });
 
@@ -588,7 +588,7 @@ describe('the subject file (12a)', () => {
         }) };
         const { unmount } = renderFile();
         await settle();
-        const aside = screen.getByRole('complementary', { name: 'On this file' });
+        const aside = screen.getByRole('complementary', { name: 'Summary' });
         const working = document.querySelector('[data-verdict-working]') as HTMLElement;
         expect(screen.getByTestId('subject-assessment')).toContainElement(working);
         expect(aside).not.toContainElement(working);
@@ -615,14 +615,14 @@ describe('the subject file (12a)', () => {
         ], intelSubjectRecordsNext: null };
         renderFile({ tab: 'record' });
         await settle();
-        expect(screen.getByRole('list', { name: 'The reporting timeline, newest first' })).toBeInTheDocument();
+        expect(screen.getByRole('list', { name: 'Timeline, newest first' })).toBeInTheDocument();
         expect(screen.queryByText('One chronology')).toBeNull();
         const old = document.querySelector('[data-record="old"]') as HTMLElement;
         // A three-month-old accepted record: no fade on the entry, its words in ink, nothing saying it is retracted.
         expect(old.style.opacity).toBe('');
         expect(within(old).getByText(words)).toHaveClass('text-ink');
         expect(old.querySelector('[data-record-retracted]')).toBeNull();
-        for (const [id, said] of [['gone', /^Rejected: it moves nothing/], ['back', /^Withdrawn: it moves nothing/]] as const) {
+        for (const [id, said] of [['gone', /^Rejected\. Not counted/], ['back', /^Withdrawn\. Not counted/]] as const) {
             const el = document.querySelector(`[data-record="${id}"]`) as HTMLElement;
             expect(el.style.opacity).toBe('');
             expect(el.querySelector('[data-record-retracted]')).toHaveTextContent(said);
@@ -666,7 +666,7 @@ describe('the subject file (12a)', () => {
         h.answers.intel_subject = { intelSubject: file({ citedBy: { pages: ten, meta: { cap: 10, returned: 10, saturated: true, oldestIncludedAt: iso(86_400_000) } } }) };
         renderFile({ onOpenWikiPage });
         await settle();
-        expect(screen.getByTestId('subject-cited-by')).toHaveTextContent('The 10 most recently updated.');
+        expect(screen.getByTestId('subject-cited-by')).toHaveTextContent('Latest 10 only');
         // No page (or a reader who does not read the Wiki): no section at all.
         for (const citedBy of [null, { pages: [], meta: { cap: 10, returned: 0, saturated: false, oldestIncludedAt: null } }]) {
             cleanup();
@@ -721,7 +721,7 @@ describe('the subject file (12a)', () => {
         const setAffiliation = async () => {
             const tools = screen.getByTestId('record-tools');
             fireEvent.click(within(tools).getByRole('button', { name: 'Set affiliation' }));
-            fireEvent.change(within(tools).getByRole('textbox', { name: 'Affiliation (the org they belong to)' }), { target: { value: 'Nine-Tails Collective' } });
+            fireEvent.change(within(tools).getByRole('textbox', { name: 'Affiliation' }), { target: { value: 'Nine-Tails Collective' } });
             fireEvent.click(within(tools).getByRole('button', { name: 'Set affiliation' }));
             await settle();
         };
@@ -750,9 +750,9 @@ describe('the subject file (12a)', () => {
         pickAll();
         h.rpc.mockRejectedValue(Object.assign(new Error('boom'), { status: 500 }));
         await setAffiliation();
-        expect(h.addToast.mock.calls.at(-1)?.[0]).toBe("That didn't save");
+        expect(h.addToast.mock.calls.at(-1)?.[0]).toBe("Not saved");
         expect(screen.getByTestId('record-tools')).toHaveTextContent('3 selected');
-        expect(h.addToast.mock.calls.at(-1)?.[3]).toMatchObject({ description: 'Nothing was changed. Try again.' });
+        expect(h.addToast.mock.calls.at(-1)?.[3]).toMatchObject({ description: 'No changes were made. Try again.' });
         // An advisory about the reader, picked in a stale tab (lib/ownRecord.ts): the server's words, never "Try again".
         h.rpc.mockRejectedValue(Object.assign(new Error('Someone else must change an advisory about you.'), { code: 'ADVISORY_OWN', status: 403 }));
         await setAffiliation();
@@ -774,7 +774,7 @@ describe('the subject file (12a)', () => {
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('intel:bulk_delete_reports', { reportIds: ['r1', 'r2', 'r3'] });
         const last = h.addToast.mock.calls.at(-1) as unknown[] | undefined;
-        expect(last?.[0]).toBe('One or more of those records is no longer available.');
+        expect(last?.[0]).toBe('Some of those records are no longer available.');
         expect(last?.[0]).not.toBe('Those records are no longer available.');
         expect((last?.[3] as { description?: string; variant?: string } | undefined)).toMatchObject({ variant: 'error', description: 'Nothing was deleted.' });
         expect(screen.queryByTestId('record-tools')).toBeNull();
@@ -791,7 +791,7 @@ describe('the subject file (12a)', () => {
             const tools = screen.getByTestId('record-tools');
             expect(tools).toHaveTextContent('3 selected');
             fireEvent.click(within(tools).getByRole('button', { name: 'Add tags' }));
-            fireEvent.change(within(tools).getByLabelText('Tags to add, separated by commas'), { target: { value: 'interdiction' } });
+            fireEvent.change(within(tools).getByLabelText('Tags, separated by commas'), { target: { value: 'interdiction' } });
             h.rpc.mockResolvedValue(answer);
             fireEvent.click(within(tools).getByRole('button', { name: 'Add tags' }));
             await settle();
@@ -817,7 +817,7 @@ describe('the subject file (12a)', () => {
         for (const id of ['a', 'b', 'c']) fireEvent.click(document.querySelector(`[data-record-pick="${id}"]`) as HTMLElement);
         const tools = screen.getByTestId('record-tools');
         fireEvent.click(within(tools).getByRole('button', { name: 'Add tags' }));
-        fireEvent.change(within(tools).getByLabelText('Tags to add, separated by commas'), { target: { value: 'interdiction' } });
+        fireEvent.change(within(tools).getByLabelText('Tags, separated by commas'), { target: { value: 'interdiction' } });
         h.rpc.mockRejectedValue(Object.assign(new Error('That is no longer available.'), { code: 'RECORD_GONE', status: 404 }));
         fireEvent.click(within(tools).getByRole('button', { name: 'Add tags' }));
         await settle();
@@ -874,7 +874,7 @@ describe('the subject file (12a)', () => {
         const newest = screen.getByTestId('subject-newest');
         expect(newest).toHaveTextContent(/Newest record\s*Report, /);
         expect(newest).not.toHaveTextContent('Sighting');
-        expect(newest).not.toHaveTextContent('None yet');
+        expect(newest).not.toHaveTextContent('None');
         // The reference leads into The record (a history step, as a tab click is).
         fireEvent.click(screen.getByTestId('subject-open-record'));
         expect(onTab).toHaveBeenLastCalledWith('record');
@@ -990,7 +990,7 @@ describe('the subject file (12a)', () => {
         renderFile({ tab: 'record' });
         await settle();
         expect(document.querySelectorAll('[data-record-reason]')).toHaveLength(1);
-        expect(document.querySelector('[data-record-reason="rr"]')).toHaveTextContent('Why it was rejected: Same rumour as last week.');
+        expect(document.querySelector('[data-record-reason="rr"]')).toHaveTextContent('Rejected: Same rumour as last week.');
         expect(screen.getByRole('link', { name: /example\.com/ })).toHaveAttribute('href', 'https://example.com/a');
     });
 
@@ -1060,7 +1060,7 @@ describe('the peek (1d)', () => {
         await waitFor(() => expect(document.querySelector('[data-peek-advisory]')).toHaveTextContent('Do not engage single-ship.'));
         expect(h.calls).toEqual([`intel_peek&id=${SUBJ}`]);
         const acts = document.querySelector('[data-peek-acts]') as HTMLElement;
-        expect(acts.firstElementChild).toHaveTextContent('Open the full file');
+        expect(acts.firstElementChild).toHaveTextContent('Open file');
     });
 
     // The Intelligence directions (vignette 01): the peek draws only what the one peek read returned for this reader. A
@@ -1081,7 +1081,7 @@ describe('the peek (1d)', () => {
             </SubjectChipGateContext>,
         );
         await act(async () => { screen.getByRole('link').focus(); });
-        const peek = await screen.findByRole('group', { name: 'DeadeyeDrayton at a glance' });
+        const peek = await screen.findByRole('group', { name: 'DeadeyeDrayton summary' });
         await waitFor(() => expect(peek.querySelector('[data-peek-record-waiting]')).not.toBeNull());
         expect(peek.querySelectorAll('[data-peek-record-waiting]')).toHaveLength(1);
         // The waiting one is the unverified sighting, never the accepted report.
@@ -1092,7 +1092,7 @@ describe('the peek (1d)', () => {
         expect(peek.querySelector('[data-confidence]')).toBeNull();
         expect(peek.textContent).not.toMatch(/Not checked/);
         expect(peek).toHaveTextContent('3 records');
-        expect(peek).toHaveTextContent('1 more in the file');
+        expect(peek).toHaveTextContent('1 more on file');
         expect(peek.querySelector('[data-peek-marking]')).toHaveTextContent('SECRET (MED)');
         expect(peek.querySelector('[data-peek-advisory]')).toBeNull();
     });

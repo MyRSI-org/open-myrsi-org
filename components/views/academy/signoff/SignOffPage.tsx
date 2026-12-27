@@ -25,9 +25,9 @@ const NO_ROWS: RecommendedRow[] = [];
 const sentence = (w: string) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w);
 
 /**
- * Sign-off: the two decisions only a Learning Manager makes, read from `academy_signoff` where it is drawn. Let into the
- * catalogue: each course in review with its failing checks named, Read it, Publish (only while every check passes, as
- * the server holds) and Return with a note. Put on a record: each recommended learner, Certify and award for an awarder
+ * Sign-off: the two decisions only a Learning Manager makes, read from `academy_signoff` where it is drawn. Course
+ * approvals: each course in review with its failing checks named, View course, Publish (only while every check passes,
+ * as the server holds) and Return. Certification: each recommended learner, Certify and award for an awarder
  * (admin:award:certification), Complete without awarding and who can issue it for anyone else, and "Certify the N
  * selected" through `certify_enrollments_bulk`, each row it refused said in the server's words. Completed, not awarded:
  * Award, for an awarder alone. Each band fails on its own to Unavailable in words; "none" only on a band that was read.
@@ -84,11 +84,11 @@ function Curricula({ s, reload }: { s: AcademySignoff; reload: () => void }) {
     const [returning, setReturning] = useState<{ courseId: string; title: string } | null>(null);
     const band = s.curricula;
     return (
-        <AcademyCard title="Let into the catalogue" icon="fa-book-open" aside={band.state === 'ok' ? countAside(band.data.rows.length, band.data.meta.saturated) : undefined} data-testid="signoff-curricula">
+        <AcademyCard title="Course approvals" icon="fa-book-open" aside={band.state === 'ok' ? countAside(band.data.rows.length, band.data.meta.saturated) : undefined} data-testid="signoff-curricula">
             {band.state !== 'ok'
-                ? <AcademyUnavailable what="the courses in review" onRetry={reload} />
+                ? <AcademyUnavailable what="courses in review" onRetry={reload} />
                 : band.data.rows.length === 0
-                    ? <p className={NONE}>No course is waiting to be let in.</p>
+                    ? <p className={NONE}>No courses in review</p>
                     : (
                         <ul className="divide-y divide-line-2 sf-stagger">
                             {band.data.rows.map((c) => {
@@ -103,7 +103,7 @@ function Curricula({ s, reload }: { s: AcademySignoff; reload: () => void }) {
                                                 <span>{`In review since ${fmt.date(c.submittedAt)}`}</span>
                                             </p>
                                             {passes
-                                                ? <p className="text-[12.5px] text-ok" data-testid="curriculum-checks">Every check passes.</p>
+                                                ? <p className="text-[12.5px] text-ok" data-testid="curriculum-checks">All checks passed.</p>
                                                 : (
                                                     <ul className="flex flex-col gap-0.5 text-[12.5px] text-risk" data-testid="curriculum-checks">
                                                         {c.checks.filter((k) => k.state === 'fail').map((k) => <li key={k.key}>{sentence(publishCheckFailWords(k))}</li>)}
@@ -111,7 +111,7 @@ function Curricula({ s, reload }: { s: AcademySignoff; reload: () => void }) {
                                                 )}
                                         </div>
                                         <div className="flex flex-wrap gap-2 md:justify-end">
-                                            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" href={academyCourseLink(c.courseId, 'build')} onClick={placeClick(open)}>Read it</ActionButton>
+                                            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" href={academyCourseLink(c.courseId, 'build')} onClick={placeClick(open)}>View course</ActionButton>
                                             {passes && (
                                                 <ActionButton variant="affirm" size="sm" className="max-md:min-h-11" loading={busy === `publish-${c.courseId}`} data-testid="curriculum-publish"
                                                     onClick={() => void run(`publish-${c.courseId}`, 'academy:approve_course', { courseId: c.courseId }, 'Published')}>
@@ -119,7 +119,7 @@ function Curricula({ s, reload }: { s: AcademySignoff; reload: () => void }) {
                                                 </ActionButton>
                                             )}
                                             <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="curriculum-return" onClick={() => setReturning({ courseId: c.courseId, title: c.title })}>
-                                                Return with a note
+                                                Return
                                             </ActionButton>
                                         </div>
                                     </li>
@@ -134,7 +134,7 @@ function Curricula({ s, reload }: { s: AcademySignoff; reload: () => void }) {
                     busy={busy === 'return'}
                     onCancel={() => setReturning(null)}
                     onReturn={async (note) => {
-                        const done = await run('return', 'academy:reject_course', { courseId: returning.courseId, note }, 'Returned to its authors');
+                        const done = await run('return', 'academy:reject_course', { courseId: returning.courseId, note }, 'Returned to authors');
                         if (done) setReturning(null);
                         return done;
                     }}
@@ -176,23 +176,23 @@ function PutOnARecord({ s, awarder, viewerId, reload }: { s: AcademySignoff; awa
                 addToast(`${res.completed.toLocaleString('en-GB')} ${awarder ? 'certified' : 'completed'}${res.refused.length > 0 ? ` · ${res.refused.length.toLocaleString('en-GB')} refused` : ''}`, null, '', { variant: res.refused.length > 0 ? 'warning' : 'success' });
             } else {
                 setRefusals([]);
-                addToast('Sent. The list is read again.', null, '', { variant: 'success' });
+                addToast('Sent', null, '', { variant: 'success' });
             }
             setPicked(new Set());
             reload();
         } catch (err) {
-            addToast(errWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+            addToast(errWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
         } finally {
             setBulkBusy(false);
         }
     };
 
     return (
-        <AcademyCard title="Put on a record" icon="fa-certificate" aside={band.state === 'ok' ? countAside(rows.length, band.data.meta.saturated) : undefined} data-testid="signoff-recommended">
+        <AcademyCard title="Certification" icon="fa-certificate" aside={band.state === 'ok' ? countAside(rows.length, band.data.meta.saturated) : undefined} data-testid="signoff-recommended">
             {band.state !== 'ok'
-                ? <AcademyUnavailable what="the recommendations" onRetry={reload} />
+                ? <AcademyUnavailable what="recommendations" onRetry={reload} />
                 : rows.length === 0
-                    ? <p className={NONE}>Nobody is waiting to be certified.</p>
+                    ? <p className={NONE}>No learners awaiting certification</p>
                     : (
                         <>
                             {picked.size > 0 && (
@@ -200,7 +200,7 @@ function PutOnARecord({ s, awarder, viewerId, reload }: { s: AcademySignoff; awa
                                     <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={bulkBusy} data-testid="bulk-certify" onClick={() => void certifyPicked()}>
                                         {bulkWords(picked.size, awarder)}
                                     </ActionButton>
-                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setPicked(new Set())}>Clear the selection</ActionButton>
+                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setPicked(new Set())}>Clear selection</ActionButton>
                                 </div>
                             )}
                             {refusals.length > 0 && (
@@ -257,9 +257,9 @@ function NotAwarded({ s, viewerId, reload }: { s: AcademySignoff; viewerId: numb
     return (
         <AcademyCard title="Completed, not awarded" icon="fa-award" aside={band.state === 'ok' ? band.data.rows.length.toLocaleString('en-GB') : undefined} data-testid="signoff-not-awarded">
             {band.state !== 'ok'
-                ? <AcademyUnavailable what="the completions not awarded" onRetry={reload} />
+                ? <AcademyUnavailable what="completions not awarded" onRetry={reload} />
                 : band.data.rows.length === 0
-                    ? <p className={NONE}>Every completion has its certificate.</p>
+                    ? <p className={NONE}>No outstanding certificates</p>
                     : (
                         <ul className="divide-y divide-line-2 sf-stagger">
                             {band.data.rows.map((r) => (

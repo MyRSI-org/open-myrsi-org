@@ -18,8 +18,7 @@ import { capRows, factChip, statusChip } from './rowHelpers';
  * under way or may not read contracts, the newest listings on their shelf, `marketplace:shelf` (gated on `marketplace:view`,
  * the registry's own gate). The rows are a SNAPSHOT either way: the frame's header says FETCHED, and the body's first line
  * says when. A listing says what backs it, a record in ok and somebody's word quiet. A read that fails says so in words,
- * never an empty widget. A row opens its contract or its listing. "Nothing is listed." only on a shelf read that succeeded
- * empty.
+ * never an empty widget. A row opens its contract or its listing. "No listings" only on a shelf read that succeeded empty.
  */
 
 /** How many rows each read asks for: the body's own row cap; the server clamps its own. */
@@ -90,8 +89,8 @@ export default function MarketplaceWidget(_props: HomeWidgetBodyProps) {
     }, [rpcAction, wantListings]);
 
     if (canContract) {
-        if (contracts.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Fetching your contracts" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
-        if (contracts.state === 'failed') return <WidgetEmpty>Your contracts could not be fetched.</WidgetEmpty>;
+        if (contracts.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading your contracts" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+        if (contracts.state === 'failed') return <WidgetEmpty>Couldn&apos;t load your contracts</WidgetEmpty>;
         if (contracts.rows.length > 0) {
             const asOf = fmt.time(new Date(contracts.at).toISOString());
             const { shown } = capRows(contracts.rows);
@@ -119,8 +118,8 @@ export default function MarketplaceWidget(_props: HomeWidgetBodyProps) {
         }
     }
 
-    if (listings.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Fetching the listings" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
-    if (listings.state === 'failed') return <WidgetEmpty>The listings could not be fetched.</WidgetEmpty>;
+    if (listings.state === 'loading') return <SkeletonRows rows={3} bar="h-9" label="Loading listings" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+    if (listings.state === 'failed') return <WidgetEmpty>Couldn&apos;t load listings</WidgetEmpty>;
 
     const asOf = fmt.time(new Date(listings.at).toISOString());
     const { shown, total } = capRows(listings.rows);
@@ -128,7 +127,7 @@ export default function MarketplaceWidget(_props: HomeWidgetBodyProps) {
     if (total === 0) {
         return (
             <WidgetEmpty>
-                Nothing is listed. <MonoLabel size="xs" tone="faint" data-testid="marketplace-as-of">AS OF {asOf}</MonoLabel>
+                No listings <MonoLabel size="xs" tone="faint" data-testid="marketplace-as-of">AS OF {asOf}</MonoLabel>
             </WidgetEmpty>
         );
     }

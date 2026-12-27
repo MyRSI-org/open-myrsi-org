@@ -28,7 +28,7 @@ export function exportedWords(res: LedgerExportResult): string | undefined {
 }
 
 /** Said once when a search could not reach every entry it may match (never a confident "no matches"). */
-export const LEDGER_SEARCH_PARTIAL = 'Some entries could not be searched.';
+export const LEDGER_SEARCH_PARTIAL = 'Some entries couldn\'t be searched.';
 
 /**
  * The partial line with its next step, by why it was partial (the server's `gaps`): a read that failed is "just now"
@@ -37,8 +37,8 @@ export const LEDGER_SEARCH_PARTIAL = 'Some entries could not be searched.';
 export function ledgerSearchGapWords(gaps: readonly LedgerSearchGap[] | undefined): string {
     const g = new Set(gaps ?? []);
     const parts: string[] = [];
-    if (g.has('names')) parts.push(LEDGER_SEARCH_PARTIAL, 'Try a longer search.');
-    else if (g.has('reads')) parts.push('Some entries could not be searched just now.');
+    if (g.has('names')) parts.push(LEDGER_SEARCH_PARTIAL, 'Use a longer search term.');
+    else if (g.has('reads')) parts.push('Some entries couldn\'t be searched.');
     // The search judged the latest 500 operations the ledger names, and says so.
     if (g.has('operations')) parts.push(LEDGER_SEARCH_OPERATIONS_WORDS);
     return parts.length > 0 ? parts.join(' ') : LEDGER_SEARCH_PARTIAL;

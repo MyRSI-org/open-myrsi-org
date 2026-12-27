@@ -9,7 +9,8 @@ import { cx } from '../../../../shared/ui/surface/cx';
 import { SKELETON_DELAY_MS } from '../../../../shared/ui/surface/useShownAfter';
 import ConsoleSkeleton from '../shell/ConsoleSkeleton';
 import { ReadersPanel } from './structureParts';
-import { andList, blockingPhrases, blockUnknown, grouped, ordinal, plural, refusalWords } from './structureModel';
+import type { RankEdits } from './structureSaves';
+import { andList, blockingPhrases, blockUnknown, grouped, ordinal, plural } from './structureModel';
 
 /**
  * 2c's rail: the rank open on the ladder. Its place (seniority, holders, the rank below), the keyboard path for that
@@ -18,25 +19,26 @@ import { andList, blockingPhrases, blockUnknown, grouped, ordinal, plural, refus
  *
  * The same content is the 390 sheet (RanksPage opens it in the kit Modal, a bottom sheet on a phone).
  */
-export interface RankEdits {
-    name?: string;
-    abbreviation?: string | null;
-    iconUrl?: string | null;
-}
-
 export interface RankRailProps {
     rank: StructureRankRow;
     ladder: readonly StructureRankRow[];
     reads: ConsoleRead<StructureReads>;
-    busy: boolean;
     onMove: (step: -1 | 1) => void;
-    onSave: (edits: RankEdits) => Promise<void>;
+    /** Sends the edits behind the page; refused, `refused` says why and `typed` holds them. */
+    onSave: (edits: RankEdits) => void;
+    refused: React.ReactNode;
+    /** What a refused save of it had typed: it goes back in the fields, under anything typed since, whenever it was refused. */
+    typed: { id: number; edits: RankEdits } | null;
+    /** The typed words are dropped: so is what was refused about them. */
+    onDiscard: () => void;
     onDelete: () => void;
+    /** Its delete is out: it has left the ladder, and stays open until the server has answered. */
+    deleting: boolean;
     deleteError: string | null;
     onOpenRoster: (() => void) | null;
 }
 
-export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, onDelete, deleteError, onOpenRoster }: RankRailProps) {
+export default function RankRail({ rank, ladder, reads, onMove, onSave, refused, typed, onDiscard, onDelete, deleting, deleteError, onOpenRoster }: RankRailProps) {
     const at = ladder.findIndex((r) => r.id === rank.id);
     const below = at >= 0 && at < ladder.length - 1 ? ladder[at + 1] : null;
     // A field shows the rank as the server has it until it is typed in (null = untouched): another admin's rename or short
@@ -44,8 +46,15 @@ export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, on
     const [nameDraft, setNameDraft] = useState<string | null>(null);
     const [shortDraft, setShortDraft] = useState<string | null>(null);
     const [iconDraft, setIconDraft] = useState<{ value: string | null } | null>(null);
-    const [saving, setSaving] = useState(false);
-    const [saveError, setSaveError] = useState<string | null>(null);
+    const [given, setGiven] = useState<number | null>(null);
+    if (typed !== null && typed.id !== given) {
+        const { edits: was } = typed;
+        setGiven(typed.id);
+        setNameDraft((d) => d ?? was.name ?? null);
+        if ('abbreviation' in was) setShortDraft((d) => d ?? was.abbreviation ?? '');
+        if ('iconUrl' in was) setIconDraft((d) => d ?? { value: was.iconUrl ?? null });
+    }
+    const [problem, setProblem] = useState<string | null>(null);
     const name = nameDraft ?? rank.name;
     const short = shortDraft ?? (rank.abbreviation ?? '');
     const icon = iconDraft ? iconDraft.value : rank.iconUrl;
@@ -55,24 +64,16 @@ export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, on
     if (shortDraft !== null && (shortDraft.trim() || null) !== (rank.abbreviation ?? null)) edits.abbreviation = shortDraft.trim() || null;
     if (iconDraft && (iconDraft.value ?? null) !== (rank.iconUrl ?? null)) edits.iconUrl = iconDraft.value;
     const dirty = Object.keys(edits).length > 0;
-    useHoldsInput(dirty && !saving);
-    const discard = () => { setNameDraft(null); setShortDraft(null); setIconDraft(null); setSaveError(null); };
+    useHoldsInput(dirty);
+    const discard = () => { setNameDraft(null); setShortDraft(null); setIconDraft(null); setProblem(null); };
 
-    const save = async () => {
-        if (name.trim() === '') { setSaveError('A rank needs a name.'); return; }
+    const save = () => {
+        if (name.trim() === '') { setProblem('Name required.'); return; }
         const refused = imageAddressRefusal(edits.iconUrl);
-        if (refused !== null) { setSaveError(refused); return; }
-        setSaving(true);
-        setSaveError(null);
-        try {
-            await onSave(edits);
-            // Saved: the fields follow the server again.
-            discard();
-        } catch (err) {
-            setSaveError(refusalWords(err, 'The rank was not saved. Try again.'));
-        } finally {
-            setSaving(false);
-        }
+        if (refused !== null) { setProblem(refused); return; }
+        // The rank shows its new words at once; the fields follow it from here (a refusal puts them back, `typed`).
+        discard();
+        onSave(edits);
     };
 
     const data = reads.read.status === 'ok' ? reads.read.data : null;
@@ -99,25 +100,25 @@ export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, on
                     <dt className="text-faint">Holders</dt>
                     <dd className="text-ink">{plural(rank.holders, 'member', 'members')}</dd>
                     <dt className="text-faint">Next down</dt>
-                    <dd className="text-ink">{below ? <>{below.name}<span className="text-faint"> · from the order</span></> : <span className="text-mute">None · bottom of the ladder</span>}</dd>
+                    <dd className="text-ink">{below ? <>{below.name}<span className="text-faint"> · by position</span></> : at < 0 ? '·' : <span className="text-mute">None · bottom of the ladder</span>}</dd>
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={`Move ${rank.name}`}>
                     {at > 0 && (
-                        <ActionButton variant="ghost" size="sm" disabled={busy} onClick={() => onMove(-1)} icon={<i className="fa-solid fa-arrow-up text-[10px]" />} className="max-md:min-h-11">Move up</ActionButton>
+                        <ActionButton variant="ghost" size="sm" onClick={() => onMove(-1)} icon={<i className="fa-solid fa-arrow-up text-[10px]" />} className="max-md:min-h-11">Move up</ActionButton>
                     )}
                     {at >= 0 && at < ladder.length - 1 && (
-                        <ActionButton variant="ghost" size="sm" disabled={busy} onClick={() => onMove(1)} icon={<i className="fa-solid fa-arrow-down text-[10px]" />} className="max-md:min-h-11">Move down</ActionButton>
+                        <ActionButton variant="ghost" size="sm" onClick={() => onMove(1)} icon={<i className="fa-solid fa-arrow-down text-[10px]" />} className="max-md:min-h-11">Move down</ActionButton>
                     )}
                 </div>
             </section>
 
             <div className="border-b border-line-2 px-5 py-5">
-                <ReadersPanel reads={reads} noun="rank" label="What reads this rank" compact />
+                <ReadersPanel reads={reads} noun="rank" label="Used by" compact />
             </div>
 
             <section className="border-b border-line-2 px-5 py-5" aria-label="Edit">
                 <MonoLabel as="h3" size="xs" tone="accent" weight="semibold">Edit</MonoLabel>
-                <form className="mt-3 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+                <form className="mt-3 flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
                     {/* 2c draws one Name row; the short name rides beside it rather than adding a row. */}
                     <div className="grid grid-cols-[minmax(0,1fr)_112px] items-start gap-3">
                         <Field label="Name">
@@ -128,11 +129,12 @@ export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, on
                         </Field>
                     </div>
                     <ImageField label="Insignia image" feature="rank" preview="square" fit="contain" value={icon} onChange={(value) => setIconDraft({ value })} />
-                    {saveError && <p role="alert" className="text-[12.5px] text-risk">{saveError}</p>}
+                    {problem && <p role="alert" className="text-[12.5px] text-risk">{problem}</p>}
+                    {refused}
                     {dirty && (
                         <div className="flex flex-wrap gap-2">
-                            <ActionButton type="submit" size="sm" loading={saving} className="max-md:min-h-11">Save rank</ActionButton>
-                            <ActionButton variant="ghost" size="sm" onClick={discard} className="max-md:min-h-11">Discard</ActionButton>
+                            <ActionButton type="submit" size="sm" className="max-md:min-h-11">Save rank</ActionButton>
+                            <ActionButton variant="ghost" size="sm" onClick={() => { discard(); onDiscard(); }} className="max-md:min-h-11">Discard</ActionButton>
                         </div>
                     )}
                 </form>
@@ -155,19 +157,19 @@ export default function RankRail({ rank, ladder, reads, busy, onMove, onSave, on
                     </Panel>
                 ) : reads.read.status === 'loading' ? (
                     // Until the readers land nothing is claimed either way (a Discord role may still map to it).
-                    <ConsoleSkeleton rows={2} label="Checking what holds it" delay={SKELETON_DELAY_MS} className="mt-3" />
+                    <ConsoleSkeleton rows={2} label="Checking usage" delay={SKELETON_DELAY_MS} className="mt-3" />
                 ) : (
                     <div className={cx('mt-3 flex flex-col gap-3')} data-testid="rank-delete">
                         <p className="text-[12.5px] leading-[1.55] text-mute">
                             {data === null
                                 // The readers could not be read, so "nothing names it" is not known — never claimed.
-                                ? 'What could hold it couldn’t be read. The delete checks again.'
+                                ? 'Couldn’t check usage. It is checked again on delete.'
                                 : blockUnknown(data)
-                                    ? 'Part of what could hold it couldn’t be counted. The delete checks again.'
-                                    : `Nobody holds ${rank.name} and nothing names it. Past record lines keep its name.`}
+                                    ? 'Couldn’t check all usage. It is checked again on delete.'
+                                    : `${rank.name} is not in use. Past records keep its name.`}
                         </p>
                         <div>
-                            <ActionButton variant="danger" size="sm" loading={busy} onClick={onDelete} className="max-md:min-h-11">{`Delete ${rank.name}`}</ActionButton>
+                            <ActionButton variant="danger" size="sm" loading={deleting} onClick={onDelete} className="max-md:min-h-11">{`Delete ${rank.name}`}</ActionButton>
                         </div>
                         {deleteError && <p role="alert" className="text-[12.5px] text-risk">{deleteError}</p>}
                     </div>

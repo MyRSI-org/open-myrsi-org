@@ -7,7 +7,7 @@ import { ActionButton, Chip, Field, ImageField, TextArea, TextInput } from '../.
 import ConsolePage from '../shell/ConsolePage';
 import type { ConsolePageRenderProps } from '../registry/types';
 import LivePreview from './LivePreview';
-import { PAGE_EXPLAINER, metadataOf, metadataPayload, metadataProblems, themeOf, type MetadataDraft } from './identityModel';
+import { metadataOf, metadataPayload, metadataProblems, themeOf, type MetadataDraft } from './identityModel';
 import { SaveRow, WithPreview } from './SectionParts';
 import { useSectionDraft } from './useSectionDraft';
 
@@ -42,7 +42,7 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
             d.settle();
             setSaved(true);
         } catch (e) {
-            setFailed(refusalText(e, 'Nothing changed. Try again in a moment.'));
+            setFailed(refusalText(e, 'Not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -61,7 +61,7 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
     }, [brandingConfig, publicPageConfig, published, d.draft.title, d.draft.description, d.draft.imageUrl]);
 
     return (
-        <ConsolePage page={page} explainer={PAGE_EXPLAINER['public.preview']}>
+        <ConsolePage page={page}>
         <WithPreview
             preview={(
                 <LivePreview
@@ -74,17 +74,17 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
             )}
         >
         <div className="flex flex-col gap-5" data-testid="page-preview">
-            <Field label="Page title" hint="The bold line of a shared link, and the browser tab’s name. Empty: your name.">
-                <TextInput type="text" autoComplete="off" placeholder="Your name" value={d.draft.title} onChange={(e) => edit('title', e.target.value)} />
+            <Field label="Page title" hint="Also the browser tab title. Defaults to your org name.">
+                <TextInput type="text" autoComplete="off" placeholder="Org name" value={d.draft.title} onChange={(e) => edit('title', e.target.value)} />
             </Field>
-            <Field label="Description" hint="The line under it. Search engines show it too. Empty: the start of your About while the page is public, else your tagline.">
+            <Field label="Description" hint="Also used by search engines. Defaults to your About if the page is public, otherwise your tagline.">
                 <TextArea value={d.draft.description} onChange={(e) => edit('description', e.target.value)} rows={3} />
             </Field>
             {/* What the tab's Fix is about, said where it is fixed: no picture of its own and none to fall back on. */}
             {share.image === '' && (
                 <p className="-mb-2 flex flex-wrap items-center gap-2 text-[12.5px] leading-[1.5] text-warn" data-testid="preview-image-fix">
                     <Chip tone="warn" size="sm">Fix</Chip>
-                    <span>No picture yet: a shared link shows the words alone.</span>
+                    <span>No image. Links show text only.</span>
                 </p>
             )}
             <ImageField
@@ -94,9 +94,9 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
                 dropLabel="Drop an image · 1200×630"
                 value={d.draft.imageUrl}
                 onChange={(url) => edit('imageUrl', url ?? '')}
-                hint={problems.imageUrl ?? 'The picture a shared link carries. Empty: your banner while the page is public.'}
+                hint={problems.imageUrl ?? 'Defaults to your banner if the page is public.'}
             />
-            <Field label="Browser colour" error={problems.themeColor} hint="Tints the browser bar on phones. Empty leaves it alone.">
+            <Field label="Browser colour" error={problems.themeColor} hint="Tints the browser bar on phones.">
                 <div className="flex items-center gap-2.5 sm:max-w-[260px]">
                     {/* The colour itself, as data from the field (never a literal); none set reads as a struck-through swatch. */}
                     <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-lg border border-line-strong bg-well" style={swatch ? { background: swatch } : undefined} data-testid="browser-colour-swatch">
@@ -122,12 +122,12 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
                     dropLabel="Drop an icon"
                     value={d.draft.pwaIconUrl}
                     onChange={(url) => edit('pwaIconUrl', url ?? '')}
-                    hint={problems.pwaIconUrl ?? '512 pixels square, for “Add to Home Screen”.'}
+                    hint={problems.pwaIconUrl ?? '512 pixels square, for home screens.'}
                 />
             </div>
             <div className="rounded-[11px] border border-line bg-panel-2 px-4 py-3" data-testid="metadata-cache-note">
                 <p className="text-[12.5px] leading-[1.55] text-ink-2 text-pretty">
-                    Discord and the other sites keep a link’s old preview for a while. The app uses the new one at once; theirs changes when they look again, which these force:
+                    Other sites cache previews. Refresh them here:
                 </p>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                     {CACHE_CHECKERS.map((c) => (
@@ -154,7 +154,7 @@ export default function LinkPreviewPage({ page }: ConsolePageRenderProps) {
                 label="Save link preview"
                 onSave={() => { void save(); }}
                 onDiscard={() => { d.discard(); setFailed(null); }}
-                failedTitle="The link preview did not save."
+                failedTitle="Link preview not saved."
                 failed={failed}
             />
         </div>

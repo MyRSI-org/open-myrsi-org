@@ -73,15 +73,15 @@ export function AssignDialog({ row, busy, onClose, run, refusal }: Base) {
     const exclude = useMemo(() => (row.assigneeId === null ? [] : [row.assigneeId]), [row.assigneeId]);
     const name = hullTitle(row.hull);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Assign the repair on ${name}`} size="standard" dirty={who !== null} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={`Assign repair: ${name}`} size="standard" dirty={who !== null} confirmDiscard={discardQuestion}
             onSubmit={() => {
                 if (who === null) return;
-                void run(`assign-${row.id}`, 'fleet:assign_repair', { repairId: row.id, assigneeId: who }, 'The job is assigned.').then((res) => { if (res !== null) onClose(); });
+                void run(`assign-${row.id}`, 'fleet:assign_repair', { repairId: row.id, assigneeId: who }, 'Assigned.').then((res) => { if (res !== null) onClose(); });
             }}
             footer={footer(busy, onClose, 'Assign', 'assign-save', who !== null)}>
             {placed
-                ? <MemberPick members={pool} mayBeCut={!usersMeta || usersMeta.saturated} exclude={exclude} value={who} onPick={setWho} label="Who does the job" name="repair-assignee" testId="repair-assignee" />
-                : <Unavailable what="who can do the job" />}
+                ? <MemberPick members={pool} mayBeCut={!usersMeta || usersMeta.saturated} exclude={exclude} value={who} onPick={setWho} label="Assignee" name="repair-assignee" testId="repair-assignee" />
+                : <Unavailable what="eligible members" />}
         </Modal>
     );
 }
@@ -121,8 +121,8 @@ export function CloseDialog({ row, accounts, financesOn: switchOn, busy, onClose
         if (res !== null) onClose();
     };
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Close the repair on ${name}`} size="standard" onSubmit={() => { void submit(); }} dirty={picked !== (current === null ? '' : String(current))} confirmDiscard={discardQuestion}
-            footer={footer(busy, onClose, 'Close the repair', 'close-save', !((pickedArchived || namedArchived) && row.cost !== null && row.cost > 0))} data-testid="repair-close">
+        <Modal open onClose={onClose} refusal={refusal} title={`Close repair: ${name}`} size="standard" onSubmit={() => { void submit(); }} dirty={picked !== (current === null ? '' : String(current))} confirmDiscard={discardQuestion}
+            footer={footer(busy, onClose, 'Close repair', 'close-save', !((pickedArchived || namedArchived) && row.cost !== null && row.cost > 0))} data-testid="repair-close">
             <div className="flex flex-col gap-4">
                 <dl className="flex flex-wrap gap-x-6 gap-y-3">
                     <div data-close-fact="cost">
@@ -143,7 +143,7 @@ export function CloseDialog({ row, accounts, financesOn: switchOn, busy, onClose
                         </Select>
                     </Field>
                 )}
-                {row.can.setAccount && accounts?.status === 'unavailable' && <Unavailable what="the accounts" />}
+                {row.can.setAccount && accounts?.status === 'unavailable' && <Unavailable what="accounts" />}
                 <p className="text-[13px] leading-[1.55] text-ink-2" data-testid="close-sentence">{sentence}</p>
             </div>
         </Modal>
@@ -177,40 +177,40 @@ export function PartsDialog({ row, busy, onClose, run, refusal }: Base) {
     const ready = picked !== null && Number.isFinite(quantity) && quantity >= 1 && quantity <= available(picked);
     const name = hullTitle(row.hull);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Ask Logistics for parts for ${name}`} size="standard" dirty={picked !== null || qty !== ''} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={`Request parts: ${name}`} size="standard" dirty={picked !== null || qty !== ''} confirmDiscard={discardQuestion}
             onSubmit={() => {
                 if (!ready || picked === null) return;
-                void run(`parts-${row.id}`, 'fleet:ask_repair_parts', { repairId: row.id, stockId: picked.id, quantity }, 'Parts asked of Logistics.').then((res) => { if (res !== null) onClose(); });
+                void run(`parts-${row.id}`, 'fleet:ask_repair_parts', { repairId: row.id, stockId: picked.id, quantity }, 'Parts requested.').then((res) => { if (res !== null) onClose(); });
             }}
-            footer={footer(busy, onClose, 'Ask Logistics', 'parts-save', ready)} data-testid="repair-parts">
+            footer={footer(busy, onClose, 'Request', 'parts-save', ready)} data-testid="repair-parts">
             {picked === null ? (
                 <LinePicker
-                    label="Stock you can draw from"
-                    searchLabel="Find a commodity"
-                    searchPlaceholder="Commodity, quality or place"
+                    label="Available stock"
+                    searchLabel="Search stock"
+                    searchPlaceholder="Commodity, quality or location"
                     search={search}
                     onSearch={setSearch}
                     status={stock.state.status === 'ok' ? 'ok' : stock.state.status === 'loading' ? 'loading' : 'unavailable'}
                     options={choices.map((s) => ({
                         key: String(s.id),
                         title: stockName(s),
-                        sub: [s.location?.name ?? 'No place', s.catalog?.qualityLabel ?? null].filter(Boolean).join(' · '),
+                        sub: [s.location?.name ?? 'No location', s.catalog?.qualityLabel ?? null].filter(Boolean).join(' · '),
                         aside: `${grouped(available(s))} ${stockUnit(s)} free`,
                     }))}
                     cut={(rows?.length ?? 0) >= STOCK_READ_CAP}
-                    cutEmptyWords={`None of the ${grouped(STOCK_READ_CAP)} lines read ${search.trim() ? 'matches with some free' : 'has any free'}.`}
+                    cutEmptyWords={`No ${search.trim() ? 'results' : 'free stock'} in the first ${grouped(STOCK_READ_CAP)} lines.`}
                     onRetry={stock.reload}
                     onPick={(key) => setPicked(choices.find((s) => String(s.id) === key) ?? null)}
-                    emptyWords={search.trim() ? 'No stock matches.' : 'Nothing held to draw from.'}
+                    emptyWords={search.trim() ? 'No results' : 'No stock available'}
                     testId="parts-picker"
                 />
             ) : (
                 <div className="flex flex-col gap-4">
                     <p className="text-[13px] text-ink-2">
-                        {stockName(picked)}{picked.catalog?.qualityLabel ? ` · ${picked.catalog.qualityLabel}` : ''} at {picked.location?.name || 'no place'}
-                        {' '}<ActionButton variant="link" size="sm" onClick={() => setPicked(null)} data-testid="parts-repick">Pick another</ActionButton>
+                        {stockName(picked)}{picked.catalog?.qualityLabel ? ` · ${picked.catalog.qualityLabel}` : ''} at {picked.location?.name || 'no location'}
+                        {' '}<ActionButton variant="link" size="sm" onClick={() => setPicked(null)} data-testid="parts-repick">Change</ActionButton>
                     </p>
-                    <Field label={`How much (${stockUnit(picked)})`} hint={`${grouped(available(picked))} ${stockUnit(picked)} free`}>
+                    <Field label={`Quantity (${stockUnit(picked)})`} hint={`${grouped(available(picked))} ${stockUnit(picked)} free`}>
                         <TextInput inputMode="numeric" autoComplete="off" value={qty} onChange={(e) => setQty(e.target.value)} data-testid="parts-qty" autoFocus />
                     </Field>
                 </div>

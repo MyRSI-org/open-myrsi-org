@@ -281,7 +281,7 @@ describe('set_claim_level: the owner, and nobody else', () => {
         for (const actor of [A.officer, A.admin, A.peer]) {
             const p = reg.setClaimLevel({ organizationId: ORG, actor, userShipId: HULL.albatross, level: 'loanable' });
             await expect(p).rejects.toBeInstanceOf(SecurityDenial);
-            await expect(reg.setClaimLevel({ organizationId: ORG, actor, userShipId: HULL.albatross, level: 'loanable' })).rejects.toThrow("Only the ship's owner can change its claim level.");
+            await expect(reg.setClaimLevel({ organizationId: ORG, actor, userShipId: HULL.albatross, level: 'loanable' })).rejects.toThrow("Only the ship's owner can change its visibility.");
         }
         expect(hullRow(HULL.albatross).claim_level).toBe('visible');
     });
@@ -522,7 +522,7 @@ describe('asks to pledge', () => {
     it('one hull: the owner told, "Saying no tells nobody", once a day', async () => {
         expect(await req.askClaim({ organizationId: ORG, actor: A.officer, userShipId: HULL.albatross })).toEqual({ reach: 1, sent: 1 });
         expect(h.notified.at(-1)).toMatchObject({ to: { users: [M.owner] }, kind: 'fyi', source: 'fleet_ask', sourceId: `hull:${HULL.albatross}` });
-        expect(String(h.notified.at(-1)?.body)).toContain('Saying no tells nobody.');
+        expect(String(h.notified.at(-1)?.body)).toContain('Declining is private.');
         expect(await req.askClaim({ organizationId: ORG, actor: A.officer, userShipId: HULL.albatross })).toEqual({ reach: 0, sent: 0 });
         await expect(req.askClaim({ organizationId: ORG, actor: A.officer, userShipId: HULL.mercy })).rejects.toThrow(req.REQUEST_WORDS.askPledged);
         await expect(req.askClaim({ organizationId: ORG, actor: A.officer, userShipId: HULL.ghost })).rejects.toThrow('Ship not found.');
@@ -595,7 +595,7 @@ describe('berths', () => {
         const { berthId } = await berths.createBerth({ organizationId: ORG, actorId: M.officer, platformLocationId: 1, name: 'Pad 7', maxSize: 'small', capacity: 1 });
         expect(rows('fleet_berths').find((b) => b.id === berthId)).toMatchObject({ organization_id: ORG, name: 'Pad 7', created_by: M.officer });
         await expect(berths.createBerth({ organizationId: ORG, actorId: M.officer, platformLocationId: 1, name: 'pad 7', maxSize: 'small', capacity: 1 })).rejects.toThrow(berths.BERTH_WORDS.duplicate);
-        await expect(berths.createBerth({ organizationId: ORG, actorId: M.officer, platformLocationId: 2, name: 'X', maxSize: 'small', capacity: 1 })).rejects.toThrow('Pick a location from the list.');
+        await expect(berths.createBerth({ organizationId: ORG, actorId: M.officer, platformLocationId: 2, name: 'X', maxSize: 'small', capacity: 1 })).rejects.toThrow('Select a location from the list.');
         await expect(berths.updateBerth({ organizationId: ORG, actorId: M.officer, berthId: BERTH.theirs, name: 'Mine now' })).rejects.toBeInstanceOf(SecurityDenial);
     });
 

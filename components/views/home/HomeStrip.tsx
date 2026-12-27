@@ -82,10 +82,10 @@ export default function HomeStrip({ now, headingRef, vote = null }: HomeStripPro
         [now, tz, opsRead, operations, orgId, modeOff, myWatch, vote],
     );
     const watchPill = live ? null : watchPillWords(myWatch, now);
-    // Watches mode, and the board could not read the viewer's watch: said, never "No shift set" (could not tell is not none).
+    // Watches mode, and the board could not read the viewer's watch: said, never "Off duty" (could not tell is not none).
     const watchUnread = dutyMode === 'watches' && myWatchUnknown === true;
     // The held watch has ended and the board has not been read since: what follows it is unknown, so the pill claims nothing
-    // (never "No shift set") and the band reads the board once, at the watch's end, with the existing duty read.
+    // (never "Off duty") and the band reads the board once, at the watch's end, with the existing duty read.
     const watchEnded = !modeOff && watchHeldEnded(myWatch, now);
     const endedKey = watchEnded && myWatch ? `${myWatch.id}|${myWatch.endsAt}` : null;
     const rereadForRef = useRef<string | null>(null);
@@ -96,11 +96,11 @@ export default function HomeStrip({ now, headingRef, vote = null }: HomeStripPro
     }, [endedKey, refreshDuty]);
 
     const dutyPart = modeOff ? null : dutyUnknown ? (
-        <span data-band-duty="unknown">{"Couldn't read duty"}</span>
+        <span data-band-duty="unknown">Duty status unavailable</span>
     ) : (
         <span data-band-duty="count" className="inline-flex items-center gap-2">
             {onDutyCount > 0 && <span aria-hidden="true" className="size-2 rounded-full bg-ok" />}
-            <span className="font-semibold text-ink">{onDutyCount > 0 ? `${onDutyCount} on duty` : 'Nobody on duty'}</span>
+            <span className="font-semibold text-ink">{onDutyCount > 0 ? `${onDutyCount} on duty` : 'No one on duty'}</span>
         </span>
     );
     const opPart = next && (
@@ -112,7 +112,7 @@ export default function HomeStrip({ now, headingRef, vote = null }: HomeStripPro
             >
                 {next.name}
             </button>
-            {' launches in '}
+            {' starts in '}
             <span className="font-mono font-semibold text-ink tabular-nums">{untilWords(Date.parse(next.scheduledStart as string) - now)}</span>
         </span>
     );
@@ -181,8 +181,8 @@ export default function HomeStrip({ now, headingRef, vote = null }: HomeStripPro
                                 : watchPill
                                     ? <span data-band-watch={watchPill.lead}>{`Your watch ${watchPill.lead} `}<span className="font-mono font-semibold">{fmt.time(watchPill.at)}</span></span>
                                     : watchUnread
-                                        ? <span data-band-watch="unknown">{"Couldn't read your watch"}</span>
-                                        : <span>No shift set</span>}
+                                        ? <span data-band-watch="unknown">Watch unavailable</span>
+                                        : <span>Off duty</span>}
                         </div>
                     )}
                 </div>

@@ -81,7 +81,7 @@ describe("the debrief's intelligence report", () => {
         expect(within(form).getByTestId('intel-file-handle')).toHaveValue('WalkIn_Wally');
         expect(screen.queryByLabelText(/Target handle or tag/)).toBeNull();
         fireEvent.change(within(form).getByTestId('intel-file-what'), { target: { value: 'Ambushed the crew at the pad.' } });
-        fireEvent.click(within(form).getByRole('radio', { name: /I was there/ }));
+        fireEvent.click(within(form).getByRole('radio', { name: /witnessed it/i }));
         await act(async () => { fireEvent.click(within(form).getByTestId('intel-file-submit')); });
 
         expect(h.act).toHaveBeenCalledTimes(1);

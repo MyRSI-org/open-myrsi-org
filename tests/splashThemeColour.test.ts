@@ -58,7 +58,7 @@ const handler = (await import('../api/index')).default;
 const { dropDocumentSettings } = await import('../lib/db/publicCaches');
 
 async function serve(opts: { cookie?: string; nonce?: string } = {}): Promise<string> {
-    // The document's settings are held 30 s an org (tests/orgPublicDoorSsr.test.ts); every render here reads its own.
+    // The document's settings are held 30 s an org; every render here reads its own.
     dropDocumentSettings('org-1');
     let html = '';
     const req = { headers: opts.cookie ? { cookie: opts.cookie } : {}, path: '/', method: 'GET' } as unknown as import('express').Request;

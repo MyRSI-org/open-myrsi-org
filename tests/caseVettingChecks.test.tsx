@@ -4,11 +4,11 @@ import { render, screen, cleanup, fireEvent, waitFor, within, act as rtlAct, con
 import { timeBudget } from './helpers/timeBudget';
 
 // =============================================================================
-// A vetting case on the case page. A caseworker the file in full is shown to gets the Vetting checks card (v15's four
-// checks, a comment each), seeded from hr:get_application_data; a failed read says so with Try again and never draws
-// defaults; Save progress waits on the read and sends only what changed, with base, through hr:update_application_data; a
-// decided case shows the stored checks read-only; the card is classified. The rail gains Close, no further action
-// (hr:close_case with a reason), in vetting's words.
+// A caseworker the file in full is shown to gets the Vetting checks card (v15's four checks, a comment each), seeded from
+// hr:get_application_data; a failed read says so with Try again and never draws defaults; Save progress waits on the read
+// and sends only what changed, with base, through hr:update_application_data; a decided case shows the stored checks
+// read-only; the card is classified. The rail gains Close, no further action (hr:close_case with a reason), in vetting's
+// words.
 // =============================================================================
 
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
@@ -58,8 +58,8 @@ const stored = (record: unknown = STORED) => async (action: string) => sent(acti
 const card = () => screen.getByTestId('case-vetting-checks');
 const row = (key: string) => card().querySelector(`[data-check="${key}"]`) as HTMLElement;
 
-// Every card here waits on two reads in turn (the case, then the vetting record), each answered by a full redraw of the
-// case page.
+// Every card here waits on two reads in turn (case, then the vetting record), each answered by a full redraw of the case
+// page.
 configure({ asyncUtilTimeout: timeBudget(4_000) });
 
 afterEach(cleanup);
@@ -86,13 +86,13 @@ describe('the Vetting checks card', () => {
         let answer: (v: unknown) => void = () => undefined;
         const { act, onToast } = show(vettingRead(), ['hr:recruiter'], (action) => (action === 'hr:get_application_data' ? new Promise((r) => { answer = r; }) : Promise.resolve(sent(null))));
         await screen.findByTestId('case-vetting-checks');
-        expect(await within(card()).findByRole('status', { name: 'Reading the vetting record' })).toBeInTheDocument();
+        expect(await within(card()).findByRole('status', { name: 'Loading vetting record' })).toBeInTheDocument();
         expect(screen.queryByTestId('case-vetting-save')).toBeNull();
         answer(sent(STORED));
         const save = await screen.findByTestId('case-vetting-save');
         expect(save).toBeDisabled();
         fireEvent.click(within(row('interview')).getByRole('radio', { name: 'Clear' }));
-        fireEvent.click(within(row('orgHistory')).getByRole('button', { name: 'Add a note' }));
+        fireEvent.click(within(row('orgHistory')).getByRole('button', { name: 'Add note' }));
         fireEvent.change(within(row('orgHistory')).getByRole('textbox'), { target: { value: 'Left a pirate org in 2953.' } });
         expect(save).toBeEnabled();
         fireEvent.click(save);
@@ -129,7 +129,7 @@ describe('the Vetting checks card', () => {
         await screen.findByTestId('case-vetting-checks');
         const unread = await screen.findByTestId('case-vetting-unread');
         expect(card()).toContainElement(unread);
-        expect(unread).toHaveTextContent("The vetting record couldn't be read.");
+        expect(unread).toHaveTextContent("Couldn't load vetting record");
         expect(card().querySelector('[data-check]')).toBeNull();
         expect(screen.queryByTestId('case-vetting-save')).toBeNull();
         fail = false;
@@ -151,14 +151,14 @@ describe('the Vetting checks card', () => {
         expect(screen.queryByTestId('case-vetting-save')).toBeNull();
     });
 
-    it('a reader who may not write to the case reads the checks and saves nothing', async () => {
+    it('a reader who may not write to case reads the checks and saves nothing', async () => {
         show(vettingRead({}, false), ['hr:recruiter'], stored());
         await waitFor(() => expect(row('rsiProfile')).toHaveAttribute('data-check-state', 'clear'));
         expect(within(card()).queryAllByRole('radio')).toHaveLength(0);
         expect(screen.queryByTestId('case-vetting-save')).toBeNull();
     });
 
-    it('once the case is decided under the card, it reads the record again and shows what is stored, never unsaved edits', async () => {
+    it('once case is decided under the card, it reads the record again and shows what is stored, never unsaved edits', async () => {
         let decided = false;
         let record: unknown = STORED;
         const load = vi.fn(async () => (decided ? vettingRead({ outcome: 'granted', decidedAt: '2026-12-01T12:00:00Z', ladderStage: 'sign_off' }) : vettingRead()));
@@ -167,7 +167,7 @@ describe('the Vetting checks card', () => {
             members={[]} clearances={[{ id: 3, name: 'Secret', level: 3 }]} ranks={[]} units={[]} finances={false} government={false} />);
         await waitFor(() => expect(row('interview')).toHaveAttribute('data-check-state', 'pending'));
         fireEvent.click(within(row('interview')).getByRole('radio', { name: 'Flagged' }));   // never saved
-        fireEvent.click(within(row('orgHistory')).getByRole('button', { name: 'Add a note' }));
+        fireEvent.click(within(row('orgHistory')).getByRole('button', { name: 'Add note' }));
         fireEvent.change(within(row('orgHistory')).getByRole('textbox'), { target: { value: 'Typed, not saved.' } });
         // A colleague saved the RSI check as flagged and granted; the id-only relay re-reads the file.
         record = { ...STORED, checks: { ...STORED.checks, rsiProfile: 'flagged' } };
@@ -238,7 +238,7 @@ describe('Close, no further action on a vetting case', () => {
     it('the caseworker is offered it beside Grant and Refuse, saying their clearance stays and they may ask again', () => {
         const close = decisionsFor(input()).find((d) => d.key === 'close');
         expect(decisionsFor(input()).map((d) => d.key)).toEqual(['vetting_grant', 'vetting_refuse', 'stage_next', 'stage_back', 'close']);
-        expect(close).toMatchObject({ label: 'Close, no further action', tone: 'default', consequence: 'Needs a reason. Their clearance stays as it is, and they may ask again.' });
+        expect(close).toMatchObject({ label: 'Close, no further action', tone: 'default', consequence: 'Needs a reason. Their clearance doesn\'t change, and they can request again.' });
     });
 
     it('nobody else is, nor on a decided case or one the viewer may not write', () => {
@@ -251,9 +251,9 @@ describe('Close, no further action on a vetting case', () => {
         const { act } = show(vettingRead(), ['hr:recruiter'], stored());
         fireEvent.click(await screen.findByRole('button', { name: /Close, no further action/ }));
         const dialog = await screen.findByRole('dialog');
-        expect(dialog).toHaveTextContent('Their clearance stays as it is, and they may ask again.');
+        expect(dialog).toHaveTextContent('Their clearance doesn\'t change, and they can request again.');
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Asked for the wrong level.' } });
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Close the case' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Close case' }));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:close_case', { caseId: CASE_ID, reason: 'Asked for the wrong level.' }));
     });
 });

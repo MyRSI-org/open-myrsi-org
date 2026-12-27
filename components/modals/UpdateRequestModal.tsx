@@ -120,7 +120,7 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
             }
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'Status was not changed. Try again.'));
+            setRefusal(refusalWords(err, 'Status not changed. Try again.'));
             setIsLoading(false);
         }
     }, [canSubmit, status, notes, isCompletion, isStandDown, currentUser, completeRequest, updateRequestStatus, request.id, request.serviceType, uecEarned, medigelConsumed, repChange, showConduct, trimmedReason, onClose]);
@@ -141,7 +141,7 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
             >
                 <div className="flex items-center gap-2">
                     <StatusChip word={requestWord(request)} size="sm" />
-                    <span className="text-mute">This request is closed. Nothing moves from here.</span>
+                    <span className="text-mute">This request is closed.</span>
                 </div>
             </Modal>
         );
@@ -169,17 +169,17 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
         >
             <div className="space-y-5">
                 <div className="flex items-center gap-2">
-                    <span className="text-mute">Now</span>
+                    <span className="text-mute">Current</span>
                     <StatusChip word={requestWord(request)} size="sm" />
                 </div>
 
-                <Field label="Move to" required>
+                <Field label="New status" required>
                     <Select
                         value={status}
                         onChange={(e) => setStatus(e.target.value as ServiceRequestStatus | '')}
                         disabled={isLoading}
                     >
-                        <option value="">Choose the next stop</option>
+                        <option value="">Select status</option>
                         {moves.map(s => <option key={s} value={s}>{moveLabel(s)}</option>)}
                     </Select>
                 </Field>
@@ -188,14 +188,13 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
                     <Field
                         label="Reason"
                         required
-                        hint={`The client reads this. ${Math.max(0, STAND_DOWN_REASON_MAX - reason.length)} characters left.`}
-                        error={reason.length > 0 && !reasonOk ? 'A reason is one to five hundred characters.' : undefined}
+                        hint={`Visible to the client · ${Math.max(0, STAND_DOWN_REASON_MAX - reason.length)} characters left`}
+                        error={reason.length > 0 && !reasonOk ? 'Reason required, up to 500 characters' : undefined}
                     >
                         <TextArea
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             maxLength={STAND_DOWN_REASON_MAX}
-                            placeholder="Why the crew is not coming"
                             disabled={isLoading}
                         />
                     </Field>
@@ -236,7 +235,7 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
                             )}
                         </div>
                         {showConduct && (
-                            <Field label="Client conduct" control={false} hint="Nudges the client's reputation with this org.">
+                            <Field label="Client conduct" control={false} hint="Affects the client's reputation">
                                 <Segmented
                                     label="Client conduct"
                                     options={CONDUCT_OPTIONS}
@@ -248,11 +247,11 @@ const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose
                     </div>
                 )}
 
-                <Field label={isCompletion ? 'After-action notes' : 'Log entry notes'} hint="Goes on the mission log with this move.">
+                <Field label={isCompletion ? 'After-action notes' : 'Notes'} hint="Added to the mission log">
                     <TextArea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder={isCompletion ? 'Detail the outcome of the mission…' : 'Anything relevant to this move…'}
+                        placeholder={isCompletion ? 'Outcome, key events, issues…' : 'Optional'}
                         disabled={isLoading}
                     />
                 </Field>

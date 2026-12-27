@@ -117,7 +117,7 @@ const OLD_VIEW_GATES: Readonly<Record<string, Gate>> = {
     'quartermaster-record': c => !c.isClient && on(c, 'quartermaster'),
     academy: c => on(c, 'academy') && !c.isClient && c.hasPermission('academy:view'),
     wiki: c => c.hasPermission('wiki:view') && onUnlessOff(c, 'wiki'),
-    // External tools is every member's, never a Client's.
+    // External links is every member's, never a Client's.
     'external-tools': c => !c.isClient && onUnlessOff(c, 'externalTools'),
     'radio-control': c => c.hasPermission('comms:manage'),
     // Broadcasts is the org's one voice, so a notices holder opens it too, each for their own half; a Client never,
@@ -292,7 +292,7 @@ describe('navManifest — the old VIEW_GATES table is still gated identically (m
         for (const v of ['dashboard', 'requests', 'request-detail', 'help', 'profile', 'search', 'tos', 'changelog', 'not-a-view']) {
             expect(canOpenView(v, none), v).toBe(true);
         }
-        // External tools opens for every member, a member holding nothing included (its module switch the gate).
+        // External links opens for every member, a member holding nothing included (its module switch the gate).
         for (const v of GATED_VIEWS) expect(canOpenView(v, none), v).toBe(v === 'external-tools');
     });
 
@@ -445,7 +445,7 @@ describe('navManifest — the \'s shape', () => {
         expect(byKey.org).toEqual(['wiki', 'external-tools', 'government', 'broadcasts', 'radio-control']);
         expect(FOOT.map(i => i.view)).toEqual(['help', 'admin']);
         expect(Object.isFrozen(FOOT)).toBe(true);
-        // 5 pinned + 14 grouped + 2 foot: the twenty rows of the regroup and External tools under the Wiki.
+        // 5 pinned + 14 grouped + 2 foot: the twenty rows of the regroup and External links under the Wiki.
         expect(ALL_NAV_ITEMS).toHaveLength(BLUEPRINTS_IN_LOGISTICS ? 21 : 22);
         expect(ALL_NAV_ITEMS.map(i => i.view).sort()).toEqual([...PINNED, ...NAV_GROUPS.flatMap(g => g.items), ...FOOT].map(i => i.view).sort());
     });
@@ -460,14 +460,14 @@ describe('navManifest — the \'s shape', () => {
         for (const g of NAV_GROUPS) expect(Object.values(STORE_ICON)).not.toContain(g.icon);
     });
 
-    it('External tools is a row under the Wiki for every member; off with its module; never a Client\'s', () => {
+    it('External links is a row under the Wiki for every member; off with its module; never a Client\'s', () => {
         for (const viewer of [FULL, ctx(), ctx(['wiki:view'])]) {
             const org = visibleNav(viewer).groups.find((g) => g.key === 'org')?.items.map((i) => i.view) ?? [];
             expect(org).toContain('external-tools');
             if (org.includes('wiki')) expect(org.indexOf('external-tools')).toBe(org.indexOf('wiki') + 1);
         }
         expect(groupForView('external-tools')).toBe('org');
-        expect(labelForView('external-tools')).toBe('External tools');
+        expect(labelForView('external-tools')).toBe('External links');
         expect(GATED_VIEWS).toContain('external-tools');
         // Every member: no duty permission asked (the old gate shut a member out).
         expect(canOpenView('external-tools', ctx())).toBe(true);
@@ -549,7 +549,7 @@ describe('navManifest — the \'s shape', () => {
             expect(canOpenView('broadcasts', ctx([p])), p).toBe(false);
         }
         expect(canOpenView('broadcasts', ctx(['admin:broadcast:eam'], { isClient: true }))).toBe(false);
-        // The sidebar gives a sender who is not a radio manager ORG with External tools (every member's) and Broadcasts, and Help in the foot row.
+        // The sidebar gives a sender who is not a radio manager ORG with External links (every member's) and Broadcasts, and Help in the foot row.
         const { groups, foot } = visibleNav(ctx(['admin:broadcast:eam']));
         expect(groups.map(g => [g.key, g.items.map(i => i.view)])).toEqual([['org', ['external-tools', 'broadcasts']]]);
         expect(foot.map(i => i.view)).toEqual(['help']);
@@ -560,7 +560,7 @@ describe('navManifest — the \'s shape', () => {
         expect(navItemMatches(broadcasts as NonNullable<typeof broadcasts>, 'radio')).toBe(false);
     });
 
-    it('a viewer with no permissions gets Dashboard + Service requests pinned, ORG with External tools alone and Help in the foot row — empty groups are DROPPED', () => {
+    it('a viewer with no permissions gets Dashboard + Service requests pinned, ORG with External links alone and Help in the foot row — empty groups are DROPPED', () => {
         const { pinned, groups, foot } = visibleNav(ctx());
         expect(pinned.map(i => i.view)).toEqual(['dashboard', 'requests']);
         expect(groups.map(g => [g.key, g.items.map(i => i.view)])).toEqual([['org', ['external-tools']]]);
@@ -625,7 +625,7 @@ describe('navManifest — the \'s shape', () => {
         // The pages that title themselves (ServiceRequestsView, OrganisationView, HelpHub, WikiView, ExternalToolsView).
         const titled: Record<string, string> = {
             requests: 'Service requests', dispatch: 'Dispatch', operations: 'Operations', 'org-chart': 'Org chart',
-            admin: 'Admin console', wiki: 'Wiki', help: 'Help', 'external-tools': 'External tools',
+            admin: 'Admin console', wiki: 'Wiki', help: 'Help', 'external-tools': 'External links',
         };
         for (const [view, word] of Object.entries(titled)) expect(labelForView(view), view).toBe(word);
         // Sentence case: no capital after the first word but a proper name's or an initialism's.
@@ -684,7 +684,7 @@ describe('navManifest — option A, the tree per viewer', () => {
         });
     });
 
-    it('a plain member in a new org (the modules\' defaults): Fleet a group of one, drawn flat; ORG the Wiki and External tools', () => {
+    it('a plain member in a new org (the modules\' defaults): Fleet a group of one, drawn flat; ORG the Wiki and External links', () => {
         const nav = visibleNav(ctx(MEMBER_PERMS));
         expect(tree(nav)).toEqual({
             pinned: ['dashboard', 'requests', 'operations', 'intel'],

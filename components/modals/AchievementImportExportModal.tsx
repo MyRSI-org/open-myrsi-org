@@ -147,7 +147,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
             const result = await rpcAction(meta.previewAction, { items: parsedItems, organizationId: orgId });
             setPreview(result as PreviewResult);
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not preview the import.'));
+            setRefusal(refusalWords(err, 'Couldn\'t preview import.'));
             setPreview(null);
         } finally {
             setLoadingPreview(false);
@@ -173,7 +173,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 loadPreview(parsed.items);
             } catch (err: any) {
                 // A parse failure is said in our words, never the engine's ("Unexpected token ... is not valid JSON").
-                setRefusal(err instanceof SyntaxError ? 'Could not read the file as JSON.' : refusalWords(err, 'Could not read the file as JSON.'));
+                setRefusal(err instanceof SyntaxError ? 'File is not valid JSON.' : refusalWords(err, 'File is not valid JSON.'));
                 setItems(null);
                 setPreview(null);
             }
@@ -226,7 +226,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 { description: `${totalInserted} added, ${totalUpdated} updated${totalErrors.length ? `, ${totalErrors.length} errors` : ''}.` },
             );
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'The import stopped. Try again.'));
+            setRefusal(refusalWords(err, 'Import stopped. Try again.'));
         } finally {
             setImporting(false);
         }
@@ -247,7 +247,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
             size="wide"
             eyebrow={meta.title}
             title="Import and export"
-            consequence="The catalogue only. Awards held by members are not included."
+            consequence="Catalogue only, without members' awards."
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
@@ -284,9 +284,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 {tab === 'export' && (
                     <div className="flex flex-col gap-4">
                         <p className="text-[13px] leading-[1.55] text-ink-2">
-                            Downloads a JSON file containing every {meta.pluralLabel.slice(0, -1)} definition in this organisation
-                            ({exportableItems.length} item{exportableItems.length === 1 ? '' : 's'}).
-                            Server-managed fields like IDs and timestamps are stripped so the file imports cleanly into another org.
+                            {exportableItems.length} {exportableItems.length === 1 ? 'item' : 'items'}, as JSON. IDs and timestamps are not included.
                         </p>
                         <div className="rounded-lg border border-line bg-well/40 p-4">
                             <p className={HEAD}>File contents</p>
@@ -302,7 +300,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 {tab === 'import' && (
                     <div className="flex flex-col gap-4">
                         <p className="text-[13px] leading-[1.55] text-ink-2">
-                            Upload a {meta.pluralLabel} JSON file (exported from this or another myRSI org). Existing entries are matched by <strong className="text-ink">name</strong>: descriptions, icons, and images update; missing names are added. Nothing is deleted.
+                            A {meta.pluralLabel} JSON file exported from a MyRSI org. Entries with a matching <strong className="text-ink">name</strong> are updated, others are added.
                         </p>
 
                         <div className="flex items-center gap-3">
@@ -320,7 +318,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                         </div>
 
                         {loadingPreview && (
-                            <SkeletonRows rows={2} bar="h-12" label="Working out the changes" delay={SKELETON_DELAY_MS} className="rounded-lg border border-line bg-well/40 p-4" />
+                            <SkeletonRows rows={2} bar="h-12" label="Loading preview" delay={SKELETON_DELAY_MS} className="rounded-lg border border-line bg-well/40 p-4" />
                         )}
 
                         {preview && !loadingPreview && (

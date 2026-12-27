@@ -8,7 +8,7 @@ import type { OfficeGrantsEditorRead, OfficePolicyPreviewRead, OfficePolicyRead 
 import { timeBudget } from './helpers/timeBudget';
 
 // =============================================================================
-// Structure › What offices carry, through the REAL console (AdminPanelView → the frame → the registry). Pinned.
+// Structure › Office permissions, through the REAL console (AdminPanelView → the frame → the registry). Pinned.
 //   - the page opens on either permission; each block is drawn only for its own (the policy for admin:config:roles,
 //     the offices for gov:admin), and a block the viewer cannot see is never read;
 //   - the released list offers the catalogue in its words, never a never-grantable or retired name, and for a
@@ -185,11 +185,11 @@ describe('the page and its two blocks, each on its own permission', () => {
         await screen.findByTestId('policy-released');
         expect(screen.getByTestId('policy-block')).toBeInTheDocument();
         expect(await screen.findByTestId('offices-block')).toBeInTheDocument();
-        expect(document.body.textContent).toContain('An office can give whoever holds it permissions on top of their role: they arrive with the seat and end with it.');
+        expect(document.body.textContent).toContain('Permissions held for the length of a term, on top of the member\'s role.');
         const offices = await screen.findByTestId('offices-groups');
         expect(within(offices).getByText('Executive')).toBeInTheDocument();
-        expect(within(offices).getByRole('button', { name: 'Quartermaster-General: change what it carries' })).toHaveTextContent('Run the armoury');
-        expect(within(offices).getByRole('button', { name: 'Herald: change what it carries' })).toHaveTextContent('Carries no permissions.');
+        expect(within(offices).getByRole('button', { name: 'Edit permissions: Quartermaster-General' })).toHaveTextContent('Run the armoury');
+        expect(within(offices).getByRole('button', { name: 'Edit permissions: Herald' })).toHaveTextContent('No permissions');
     });
 
     it('admin:config:roles alone: the policy only; the offices are never read', async () => {
@@ -216,9 +216,9 @@ describe('the page and its two blocks, each on its own permission', () => {
         h.reads.set('office_grant_policy', () => { throw new Error('down'); });
         render(<Console />);
         await page();
-        expect(await screen.findByText("Couldn't read the offices.")).toBeInTheDocument();
-        expect(await screen.findByText("Couldn't read the office policy.")).toBeInTheDocument();
-        expect(screen.queryByText('No offices are set up yet.')).toBeNull();
+        expect(await screen.findByText("Couldn't load offices")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load office policy")).toBeInTheDocument();
+        expect(screen.queryByText('No offices')).toBeNull();
     });
 
     it('the console’s signed-in line says apart what reaches you only through an office (granted, not held)', async () => {
@@ -262,7 +262,7 @@ describe('the owner’s policy: what is offered', () => {
         policy = { ...policy, released: ['warehouse:manage'] };
         render(<Console />);
         fireEvent.click(await screen.findByRole('switch', { name: 'Offices grant permissions' }));
-        expect(await screen.findByTestId('policy-turn-on-refused')).toHaveTextContent("Your role doesn't have Approve withdrawals, so you can't let offices give it.");
+        expect(await screen.findByTestId('policy-turn-on-refused')).toHaveTextContent("Your role doesn't have Approve withdrawals. Remove it, or ask someone whose role has it.");
         expect(screen.getByTestId('policy-save')).toBeDisabled();
     });
 });
@@ -289,7 +289,7 @@ describe('the owner’s policy: preview, save, refusals', () => {
         h.rpc.mockImplementation(async (action: string) => (action === 'admin:preview_office_grant_policy' ? policyPreview({ grantsEnabled: false, members: [] }) : {}));
         render(<Console />);
         fireEvent.click(await screen.findByRole('switch', { name: 'Offices grant permissions' }));
-        expect(await screen.findByTestId('policy-preview-nobody', undefined, { timeout: 5000 })).toHaveTextContent('Nobody gains or loses anything.');
+        expect(await screen.findByTestId('policy-preview-nobody', undefined, { timeout: 5000 })).toHaveTextContent('No members affected');
         expect(rpcCalls('admin:preview_office_grant_policy')).toEqual([{ grantsEnabled: false, released: ['qm:manage'] }]);
     });
 
@@ -317,9 +317,9 @@ describe('the owner’s policy: preview, save, refusals', () => {
         policy = { ...policy, governmentOn: false };
         h.rpc.mockImplementation(async (action: string) => (action === 'admin:preview_office_grant_policy' ? policyPreview({ governmentOn: false, members: [] }) : {}));
         render(<Console />);
-        expect(await screen.findByTestId('policy-government-off')).toHaveTextContent('Government is off, so offices give nothing right now');
+        expect(await screen.findByTestId('policy-government-off')).toHaveTextContent('Government is off, so office permissions don’t apply.');
         fireEvent.click(screen.getByRole('switch', { name: 'Offices grant permissions' }));
-        expect(await screen.findByTestId('policy-preview-government-off', undefined, { timeout: 5000 })).toHaveTextContent('this changes nothing for anyone now');
+        expect(await screen.findByTestId('policy-preview-government-off', undefined, { timeout: 5000 })).toHaveTextContent('Government is off, so no one is affected until it is on.');
         expect(screen.queryByTestId('policy-preview-people')).toBeNull();
     });
 
@@ -367,8 +367,8 @@ describe('one office’s editor (item = the office id)', () => {
         render(<Console item="10" />);
         const ed = await screen.findByTestId('office-grant-editor', undefined, { timeout: 20_000 });
         const row = ed.querySelector('[data-grant-row="fleet:manage"]') as HTMLElement;
-        expect(row).toHaveTextContent('Not in force: not on the list offices may give');
-        fireEvent.click(within(row).getByRole('button', { name: 'Take Manage the fleet off Quartermaster-General' }));
+        expect(row).toHaveTextContent('Not in force: not available to offices');
+        fireEvent.click(within(row).getByRole('button', { name: 'Remove Manage the fleet from Quartermaster-General' }));
         await screen.findByTestId('office-preview');
     });
 
@@ -415,7 +415,7 @@ describe('one office’s editor (item = the office id)', () => {
     it('offices that grant nothing right now say so over the list and in the editor', async () => {
         h.reads.set('gov_office_grants', () => editorRead({ grantsEnabled: false }));
         render(<Console item="10" />);
-        expect(await screen.findByTestId('office-grants-off', undefined, { timeout: 20_000 })).toHaveTextContent('What this office names gives nothing until they do.');
+        expect(await screen.findByTestId('office-grants-off', undefined, { timeout: 20_000 })).toHaveTextContent('Office permissions are off.');
         await act(async () => { await Promise.resolve(); });
         expect(screen.getByText('Not in force')).toBeInTheDocument();
     });
@@ -449,7 +449,7 @@ describe('the owner’s policy', () => {
         render(<Console />);
         fireEvent.click(await screen.findByRole('switch', { name: 'Offices grant permissions' }));
         const line = await screen.findByTestId('policy-turn-on-refused');
-        expect(line).toHaveTextContent("Couldn't check what your role has, so you can't let offices give warehouse:manage yet.");
+        expect(line).toHaveTextContent("Couldn't check your permissions, so you can't make these available to offices: warehouse:manage.");
         expect(line.textContent).not.toContain("Your role doesn't have");
         expect(screen.getByTestId('policy-save')).toBeDisabled();
     });
@@ -458,16 +458,16 @@ describe('the owner’s policy', () => {
         render(<Console />);
         await screen.findByTestId('policy-released');
         expect(screen.queryByTestId('policy-state')).toBeNull();
-        expect(screen.getByTestId('policy-rail')).toHaveTextContent('Nothing changed yet');
+        expect(screen.getByTestId('policy-rail')).toHaveTextContent('No changes');
         expect(screen.getByTestId('policy-count')).toHaveTextContent('1 on the list');
         fireEvent.click(screen.getByRole('switch', { name: 'Offices grant permissions' }));
         expect(screen.getByTestId('policy-state')).toHaveTextContent('Off now');
-        expect(screen.getByTestId('policy-rail')).toHaveTextContent('You changed 1 thing');
-        expect(screen.getByTestId('policy-rail')).toHaveTextContent('Offices will grant permissions');
+        expect(screen.getByTestId('policy-rail')).toHaveTextContent('1 change');
+        expect(screen.getByTestId('policy-rail')).toHaveTextContent('Office permissions turn on');
         await waitFor(() => expect(screen.getByTestId('policy-save')).toHaveTextContent('Save · affects 1'), { timeout: 5000 });
         expect(screen.getByTestId('policy-preview-count')).toHaveTextContent('1 member affected on save');
         // Under 1024 the same rail opens from a sticky bar.
-        expect(screen.getByTestId('policy-bar')).toHaveTextContent('You changed 1 thing');
+        expect(screen.getByTestId('policy-bar')).toHaveTextContent('1 change');
     });
 
     it('a member who loses a permission is told "Loses", with the office it came from', async () => {
@@ -484,7 +484,7 @@ describe('the owner’s policy', () => {
         h.roleId = ORG_ROLE_DEPUTY;
         render(<Console />);
         fireEvent.click(await screen.findByTestId('policy-add'));
-        expect(await screen.findByTestId('picker-limited')).toHaveTextContent('Only permissions your own set has are listed.');
+        expect(await screen.findByTestId('picker-limited')).toHaveTextContent('Lists permissions in your own set only.');
         expect(document.body.textContent).toContain('1 chosen');
         cleanup();
         h.roleId = ORG_ROLE_ADMIN;
@@ -574,7 +574,7 @@ describe('one office', () => {
         render(<Console item="10" />);
         const ed = await screen.findByTestId('office-grant-editor', undefined, { timeout: 20_000 });
         fireEvent.click(within(ed).getByTestId('grant-remove'));
-        expect(await screen.findByTestId('office-preview-unread', undefined, { timeout: 5000 })).toHaveTextContent('Couldn’t check who holds it');
+        expect(await screen.findByTestId('office-preview-unread', undefined, { timeout: 5000 })).toHaveTextContent('Couldn’t load holders.');
         expect(screen.queryByTestId('office-preview-empty')).toBeNull();
         expect(screen.getByTestId('office-save')).toHaveTextContent(/^Save$/);
     });
@@ -584,9 +584,9 @@ describe('one office', () => {
         render(<Console item="10" />);
         const ed = await screen.findByTestId('office-grant-editor', undefined, { timeout: 20_000 });
         const row = ed.querySelector('[data-grant-row="admin:data:purge"]') as HTMLElement;
-        expect(row).toHaveTextContent('Can never be given: take it off to save');
+        expect(row).toHaveTextContent('Not allowed: remove it to save');
         expect(row.querySelector('[data-grant-tag]')).toHaveAttribute('data-grant-tag', 'risk');
-        fireEvent.click(within(row).getByRole('button', { name: 'Take Delete old records off Quartermaster-General' }));
+        fireEvent.click(within(row).getByRole('button', { name: 'Remove Delete old records from Quartermaster-General' }));
         await waitFor(() => expect(rpcCalls('gov:preview_office_grants')).toEqual([{ positionId: 10, permissions: ['qm:manage'] }]), { timeout: 5000 });
     });
 
@@ -603,7 +603,7 @@ describe('one office', () => {
     it('nothing left to add says the one reason: everything is on it already', async () => {
         h.reads.set('gov_office_grants', () => editorRead({ branches: [{ id: 1, name: 'Executive', offices: [qmOffice({ named: ['qm:manage', 'warehouse:manage', 'intel:view'] })] }] }));
         render(<Console item="10" />);
-        expect(await screen.findByTestId('office-nothing-to-add', undefined, { timeout: 20_000 })).toHaveTextContent('Everything offices may give is on this office already.');
+        expect(await screen.findByTestId('office-nothing-to-add', undefined, { timeout: 20_000 })).toHaveTextContent('All available permissions added');
     });
 
     it('nothing left to add says the one reason: the editor’s role lacks the rest', async () => {
@@ -611,7 +611,7 @@ describe('one office', () => {
         h.perms = new Set([...DEPUTY_ROLE_GRANTS]);
         h.reads.set('gov_office_grants', () => editorRead({ branches: [{ id: 1, name: 'Executive', offices: [qmOffice({ named: ['qm:manage', 'intel:view'] })] }] }));
         render(<Console item="10" />);
-        expect(await screen.findByTestId('office-nothing-to-add', undefined, { timeout: 20_000 })).toHaveTextContent('Your role doesn’t have the rest of what offices may give, so it isn’t offered.');
+        expect(await screen.findByTestId('office-nothing-to-add', undefined, { timeout: 20_000 })).toHaveTextContent('Permissions your role lacks are not listed.');
     });
 
     it('the offices list: every seat with power says so, and a name that gives nothing is marked where it stands', async () => {
@@ -621,12 +621,12 @@ describe('one office', () => {
         ] }], labels: { 'qm:manage': 'Run the armoury', 'fleet:manage': 'Manage the fleet' } }));
         render(<Console />);
         const offices = await screen.findByTestId('offices-groups', undefined, { timeout: 20_000 });
-        const qm = within(offices).getByRole('button', { name: 'Quartermaster-General: change what it carries' });
+        const qm = within(offices).getByRole('button', { name: 'Edit permissions: Quartermaster-General' });
         // A seat with power by its own powers is one too (the editor says the same).
         expect(within(qm).getByTestId('office-row-apex')).toHaveTextContent('Seat with power');
-        expect(qm.querySelector('[data-office-row-idle="fleet:manage"]')).toHaveTextContent('Manage the fleet (not on the list offices may give)');
+        expect(qm.querySelector('[data-office-row-idle="fleet:manage"]')).toHaveTextContent('Manage the fleet (not available to offices)');
         expect(qm.querySelector('[data-office-row-idle="qm:manage"]')).toBeNull();
-        expect(within(offices).getByRole('button', { name: 'Herald: change what it carries' }).querySelector('[data-testid="office-row-apex"]')).toBeNull();
+        expect(within(offices).getByRole('button', { name: 'Edit permissions: Herald' }).querySelector('[data-testid="office-row-apex"]')).toBeNull();
     });
 
     it('the Structure overview gives the page a figure from the one read the viewer has', async () => {
@@ -637,7 +637,7 @@ describe('one office', () => {
         policy = { ...policy, grantsEnabled: true };
         render(<Console page="structure" />);
         const row2 = await waitFor(() => { const r = document.querySelector('[data-index-row="office_grants"]'); if (!r) throw new Error('no row'); return r as HTMLElement; }, { timeout: 20_000 });
-        await waitFor(() => expect(row2.querySelector('[data-row-figure]')).toHaveTextContent('On1 may be given'));
+        await waitFor(() => expect(row2.querySelector('[data-row-figure]')).toHaveTextContent('On1 available'));
     });
 
     it('The office Save stays shut, and saves nothing, until its preview has landed', async () => {

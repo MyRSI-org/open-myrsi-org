@@ -31,7 +31,7 @@ export const WIKI_DRAFT_BYTES_MAX = 524_288;
 /** Reading minutes come from the page's words at this rate unless the writer sets them. */
 export const WIKI_WORDS_PER_MINUTE = 200;
 /** A page with pages under it is not deleted until they are moved (no count: a child may be unreadable). */
-export const WIKI_DELETE_HAS_CHILDREN_WORDS = 'Move the pages under this one first.';
+export const WIKI_DELETE_HAS_CHILDREN_WORDS = 'Move its subpages first.';
 /** platform_daily deletes a draft not saved for this many days, and an editor's claim this old (a day). */
 export const WIKI_DRAFT_RETENTION_DAYS = 90;
 export const WIKI_EDIT_CLAIM_RETENTION_DAYS = 1;

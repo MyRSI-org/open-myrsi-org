@@ -52,12 +52,12 @@ export function moduleUsageParts(usage: PlaceUsage | undefined, module: PlaceMod
         ? [
             positive(usage.stockRows) ? count(usage.stockRows, 'stock line', 'stock lines') : null,
             positive(usage.openRequests) ? count(usage.openRequests, 'open request', 'open requests') : null,
-            positive(usage.openStockAsks) ? count(usage.openStockAsks, 'supply ask', 'supply asks') : null,
+            positive(usage.openStockAsks) ? count(usage.openStockAsks, 'supply request', 'supply requests') : null,
         ]
         : [
             positive(usage.qmItems) ? count(usage.qmItems, 'armoury item', 'armoury items') : null,
             positive(usage.openIssuances) ? count(usage.openIssuances, 'open issuance', 'open issuances') : null,
-            positive(usage.openKitAsks) ? count(usage.openKitAsks, 'supply ask', 'supply asks') : null,
+            positive(usage.openKitAsks) ? count(usage.openKitAsks, 'supply request', 'supply requests') : null,
         ];
     return parts.filter((s): s is string => s !== null);
 }

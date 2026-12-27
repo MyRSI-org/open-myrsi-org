@@ -329,7 +329,7 @@ describe('a channel the org\'s members cannot see in Discord', () => {
 });
 
 // =============================================================================
-// A Discord TEXT net's channel topic, and "Who may hear it".
+// A Discord TEXT net's channel topic, and "Discord access".
 // =============================================================================
 
 const OPS_CHAT = 'd0d0d0d0-0000-4000-8000-000000000003';
@@ -350,7 +350,7 @@ function topicAnswers(topicNow: (channelId: string) => string | null = () => nul
 }
 const topicWrites = () => discord.sent().filter((r) => r.method === 'PATCH' && /^\/channels\/\d+$/.test(r.path)).map((r) => ({ channel: r.path.split('/')[2], body: r.body }));
 
-describe('a Discord text net\'s channel topic (1g "The channel describes itself")', () => {
+describe('a Discord text net\'s channel topic (1g "Channel note")', () => {
     beforeEach(() => {
         h.db.tables.comms_nets.push(overlay({ id: OPS_CHAT, organization_id: ORG, scope: 'standing', carrier: 'discord_text', name: 'Ops Chat', sort_order: 60 }));
         topicAnswers();
@@ -417,7 +417,7 @@ describe('a Discord text net\'s channel topic (1g "The channel describes itself"
     });
 });
 
-describe('Who may hear it (1g): the Discord roles the role map grants the net\'s hear list', () => {
+describe('Discord access (1g): the Discord roles the role map grants the net\'s hear list', () => {
     const DISPATCH_ROLE = '500000000000000001';
     const GONE_ROLE = '500000000000000002';
     const LEAKED = '500000000000000009';

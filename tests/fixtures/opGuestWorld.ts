@@ -245,12 +245,12 @@ function makeBuilder(table: string) {
             return b;
         },
         ilike: (c: string, p: string) => { const re = likeRe(p); preds.push((r) => re.test(String(r[c] ?? ''))); return b; },
-        // `col.ilike."words"` terms joined by commas, nothing else.
+        // `col.imatch."^words$"` terms joined by commas, nothing else.
         or: (tree: string) => {
-            const terms = tree.split(/,(?=\w+\.ilike\.)/).map((t) => {
-                const m = /^(\w+)\.ilike\.(?:"((?:[^"\\]|\\.)*)"|(.*))$/.exec(t);
+            const terms = tree.split(/,(?=\w+\.imatch\.)/).map((t) => {
+                const m = /^(\w+)\.imatch\."((?:[^"\\]|\\.)*)"$/.exec(t);
                 if (!m) throw new Error(`opGuestWorld: unmodelled or(${tree})`);
-                return { col: m[1], re: likeRe((m[2] ?? m[3]).replace(/\\(.)/g, '$1')) };
+                return { col: m[1], re: new RegExp(m[2].replace(/\\(.)/g, '$1'), 'i') };
             });
             preds.push((r) => terms.some(({ col, re }) => re.test(String(r[col] ?? ''))));
             return b;

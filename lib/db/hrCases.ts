@@ -92,7 +92,7 @@ export const CASE_WORDS = Object.freeze({
     onList: "They're already on this case.",
     notOnList: "They aren't on this case's list.",
     glassStays: 'They opened this case by break glass. That stays on the case.',
-    lastWriter: 'Nobody could work on this case after that. Give it an owner or add someone who can write first.',
+    lastWriter: 'No one could work on this case. Assign an owner or add someone with write access first.',
     selfCase: "You can't open a case about yourself.",
     openerRecused: 'You are recused from this case, so someone else opens it.',
     subjectLeft: 'They have left the org.',
@@ -109,13 +109,13 @@ export const CASE_WORDS = Object.freeze({
     notRecused: "You aren't recused from this case.",
     partyOverride: "A party to the case can't override their recusal.",
     alreadyOverrode: 'You already overrode your recusal on this case.',
-    noCommand: 'Nobody can take this referral: no one who holds the command permission is free of this case.',
+    noCommand: 'No holder of the command permission is free to take this referral.',
     referred: 'This case is already referred to command.',
     withCommand: 'Command has this case: it is referred to command, not to the court.',
     linkGone: "That record isn't here.",
     noSubject: 'This case has no member to ask.',
-    alreadyAsked: 'Their response is already asked.',
-    nothingAsked: 'Nothing on this case is waiting on a response.',
+    alreadyAsked: 'Their response is already requested.',
+    nothingAsked: 'No response is pending on this case.',
     subjectAway: 'They are away, so no reminder was sent.',
     notConduct: 'Only a conduct case goes to the court.',
     notWithCourt: "The court doesn't have this case.",
@@ -501,7 +501,7 @@ export async function reassignCase(organizationId: string, caseId: string, actor
     if (to !== actor.userId) {
         await notify({
             organizationId, to: { users: [to] }, kind: 'fyi', category: 'work', type: 'hr_case_given',
-            source: CASE_NOTICE_SOURCE, sourceId: row.id, title: 'A case was given to you', body: `By ${byName}`,
+            source: CASE_NOTICE_SOURCE, sourceId: row.id, title: 'Case assigned to you', body: `By ${byName}`,
             link: caseLink(row.id), push: false, signal: 'none',
         });
     }
@@ -1152,7 +1152,7 @@ export async function askCaseResponse(organizationId: string, caseId: string, ac
 /** The subject's owed "Respond" row: written by the ask, and again when the court hands back a case it took while asked. */
 const askNotice = (organizationId: string, subject: number, caseId: string) => notify({
     organizationId, to: { users: [subject] }, kind: 'action', category: 'about_me', type: 'hr_case_response',
-    source: CASE_RESPONSE_SOURCE, sourceId: caseId, title: 'Your response is asked', body: 'A case is waiting on your response.',
+    source: CASE_RESPONSE_SOURCE, sourceId: caseId, title: 'Response requested', body: 'A case requires your response.',
     link: caseLink(caseId), push: false, signal: 'none',
 });
 
@@ -1193,8 +1193,8 @@ export async function chaseCaseResponse(organizationId: string, caseId: string, 
     });
     await notify({
         organizationId, to: { users: [subject] }, kind: 'fyi', category: 'about_me', type: 'hr_case_chase',
-        source: CASE_NOTICE_SOURCE, sourceId: row.id, title: 'A reminder: your response is asked',
-        body: 'A case is waiting on your response.', link: caseLink(row.id), push: false, signal: 'none',
+        source: CASE_NOTICE_SOURCE, sourceId: row.id, title: 'Reminder: response requested',
+        body: 'A case requires your response.', link: caseLink(row.id), push: false, signal: 'none',
     });
     caseChanged(organizationId, row.id, row.sensitivity);
     return { caseId: row.id };

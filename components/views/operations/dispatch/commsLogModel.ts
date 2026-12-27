@@ -184,10 +184,10 @@ export function memberIdsOf(lines: readonly Pick<CommsLogLineView, 'actorId' | '
 
 /** 1k's "who can read it", in order; `reader` marks the viewer's own. */
 export const WHO_READS: ReadonlyArray<{ reader: CommsLogReader | 'debrief'; icon: string; words: string }> = [
-    { reader: 'own', icon: 'fa-user', words: 'A member: their own lines, always.' },
-    { reader: 'lead', icon: 'fa-users', words: 'A wing lead: their own unit\'s nets.' },
-    { reader: 'all', icon: 'fa-headset', words: `Comms and dispatch: everything, for ${COMMS_LOG_RETENTION_DAYS} days.` },
-    { reader: 'debrief', icon: 'fa-box-archive', words: `An operation's own lines are copied into its debrief, where they become part of the record and outlive the ${COMMS_LOG_RETENTION_DAYS} days.` },
+    { reader: 'own', icon: 'fa-user', words: 'Members: their own entries' },
+    { reader: 'lead', icon: 'fa-users', words: "Wing leads: their unit's nets" },
+    { reader: 'all', icon: 'fa-headset', words: `Comms and dispatch: all entries, for ${COMMS_LOG_RETENTION_DAYS} days` },
+    { reader: 'debrief', icon: 'fa-box-archive', words: `Operation entries are copied to the debrief and kept.` },
 ];
 
 // ── Landing an answer ──────────────────────────────────────────────────────────────────────────────────────

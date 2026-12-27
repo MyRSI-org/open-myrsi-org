@@ -22,7 +22,7 @@ export default function PositionBlock({ read, onRetry, onOpenCommitted, onOpenAc
 }) {
     if (read.status === 'loading') {
         return (
-            <div role="status" aria-label="Loading the position" className="flex flex-col gap-4">
+            <div role="status" aria-label="Loading balances" className="flex flex-col gap-4">
                 <SkeletonBar className="h-3 w-32" />
                 <SkeletonBar className="h-12 w-72 max-w-full" />
                 <SkeletonBar className="h-3 w-56" />
@@ -56,7 +56,7 @@ export default function PositionBlock({ read, onRetry, onOpenCommitted, onOpenAc
         return (
             <div>
                 <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Available to spend</MonoLabel>
-                <Unavailable what="the position" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="balances" onRetry={onRetry} className="mt-3" />
             </div>
         );
     }
@@ -68,7 +68,7 @@ export default function PositionBlock({ read, onRetry, onOpenCommitted, onOpenAc
                     <Money amount={held} size="hero" tone="ink" data-testid="held-figure" />
                 </div>
                 {archivedLine}
-                <Unavailable what="what is available" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="available balance" onRetry={onRetry} className="mt-3" />
             </div>
         );
     }
@@ -108,7 +108,7 @@ export default function PositionBlock({ read, onRetry, onOpenCommitted, onOpenAc
                 </span>
             </p>
             <CommitBar free={available} promised={committed} className="mt-3" />
-            {over && <p className="mt-2.5 text-[12.5px] text-risk">More is promised than the treasury holds.</p>}
+            {over && <p className="mt-2.5 text-[12.5px] text-risk">Commitments exceed the treasury balance.</p>}
             {archivedLine}
         </div>
     );

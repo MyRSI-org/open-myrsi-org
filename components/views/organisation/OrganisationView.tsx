@@ -150,12 +150,12 @@ const OrganisationView: React.FC = () => {
                     {!unitsLanded ? (
                         // Units no read has carried are not "none" (a failed list is left off the answer).
                         <div ref={FOCUS_TO_HEADING} role="status" className="flex flex-col items-center gap-2 rounded-[12px] border border-line bg-panel px-6 py-12 text-center" data-testid="org-chart-unread">
-                            <p className="text-[13px] text-ink-2">Units couldn&apos;t be read.</p>
+                            <p className="text-[13px] text-ink-2">Couldn&apos;t load units</p>
                             <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void refreshRoster(); }}>Try again</ActionButton>
                         </div>
                     ) : filterTree.length === 0 ? (
                         <div ref={FOCUS_TO_HEADING} className="flex flex-col items-center gap-2 rounded-[12px] border border-line bg-panel px-6 py-12 text-center" data-testid="org-chart-empty">
-                            <p className="text-[13px] text-ink-2">{term ? 'No unit matches that search.' : 'No units yet.'}</p>
+                            <p className="text-[13px] text-ink-2">{term ? 'No results' : 'No units yet'}</p>
                             {term && <ActionButton variant="link" size="sm" onClick={() => setSearch('')}>Clear the search</ActionButton>}
                         </div>
                     ) : (

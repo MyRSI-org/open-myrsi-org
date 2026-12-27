@@ -18,8 +18,8 @@ import { preloadView } from '../lib/screenPreload';
 import { dropHandedRead, readOperationForAddress } from '../components/views/operations/addressRead';
 
 /** What the bell says when a link points at a view the gate refuses, or a row the server will not hand back. */
-export const LINK_REFUSED_MESSAGE = "That can't be opened from here. It may be outside what you can see.";
-export const LINK_FAILED_MESSAGE = "That couldn't be opened. The server did not answer. Try the link again.";
+export const LINK_REFUSED_MESSAGE = "Couldn't open this link. You may not have access.";
+export const LINK_FAILED_MESSAGE = "Couldn't open this link. The server did not respond. Try again.";
 
 /**
  * Opening a notification's link.

@@ -3,11 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, act, fireEvent, cleanup } from '@testing-library/react';
 
 // =============================================================================
-// The player. Two tracks never merged: what you ticked and what an instructor judged are two meters with their own words.
-// How this ends names its three steps and where each stands: you read it, an instructor judges it (a not yet said), a
-// Learning Manager certifies it. What you were told shows on your own enrolment only, and so do the learner's controls
-// (ticks, My notes, Withdraw); anyone else the reader admits reads it. Mark complete and continue ticks the lesson and
-// moves on; My notes saves your note on the lesson. Each failure is Unavailable in words; the ONE 404 says its words.
+// The player. Two tracks never merged: what you ticked and what an instructor judged are two meters with their own
+// words. Completion names its three steps and where each stands: you read it, an instructor judges it (a not yet said),
+// a Learning Manager certifies it. Notifications shows on your own enrolment only, and so do the learner's controls
+// (ticks, Notes, Withdraw); anyone else the reader admits reads it. Mark complete and continue ticks the lesson and
+// moves on; Notes saves your note on the lesson. Each failure is Unavailable in words; the ONE 404 says its words.
 // =============================================================================
 
 const h = vi.hoisted(() => ({
@@ -120,25 +120,25 @@ describe('how this ends: three steps, named', () => {
         await mount();
         const ladder = screen.getByTestId('ending-ladder');
         expect(steps()).toEqual([['read', 'now'], ['judged', 'warn'], ['certified', 'waiting']]);
-        expect(ladder).toHaveTextContent('You work through the lessons');
-        expect(ladder).toHaveTextContent('An instructor judges the competencies');
+        expect(ladder).toHaveTextContent('Lessons');
+        expect(ladder).toHaveTextContent('Instructor assessment');
         expect(ladder).toHaveTextContent('2 of 3 competencies judged · 1 not yet');
-        expect(ladder).toHaveTextContent('A Learning Manager certifies you');
-        expect(ladder).toHaveTextContent('That puts SAR Pilot II on your record');
+        expect(ladder).toHaveTextContent('Certification');
+        expect(steps()).toHaveLength(3);
         const notYet = screen.getAllByTestId('player-competency').find((c) => c.getAttribute('data-verdict') === 'not_yet_competent')!;
         expect(within(notYet).getByText('re-run the drill on the night lift')).toHaveAttribute('data-capture', 'classified');
     });
 
-    it('an award is the last step done, by its signer; a completion that awarded nothing says so and names who can issue it', () => {
+    it('an award is the last step done, by its signer; a completion that awarded nothing says so and names issuers', () => {
         const awarded = landEnrolment({ academyEnrolment: enrolment({ status: 'completed', awarded: { by: tess, at: '2026-09-22T14:08:00.000Z' }, completed: { by: tess, at: '2026-09-22T14:08:00.000Z' } }) })!;
-        expect(endingLadder(awarded)[2]).toMatchObject({ state: 'done', words: 'SAR Pilot II is on your record', act: { by: tess } });
+        expect(endingLadder(awarded)[2]).toMatchObject({ state: 'done', words: 'SAR Pilot II added to your record', act: { by: tess } });
         const notAwarded = landEnrolment({ academyEnrolment: enrolment({
             status: 'completed', completed: { by: { id: 21, name: 'T. Rensh', avatarUrl: null }, at: '2026-09-12T10:15:00.000Z' },
             notAwarded: { issuers: { state: 'ok', data: { people: [tess], more: true } } },
         }) })!;
         expect(endingLadder(notAwarded)[2]).toMatchObject({ state: 'warn', words: 'Completed, not awarded', issuers: { state: 'ok', data: { people: [tess], more: true } } });
         const recommended = landEnrolment({ academyEnrolment: enrolment({ recommended: { by: kell, at: '2026-09-20T10:00:00.000Z' } }) })!;
-        expect(endingLadder(recommended)[2]).toMatchObject({ state: 'now', words: 'Recommended, with a Learning Manager', act: { by: kell } });
+        expect(endingLadder(recommended)[2]).toMatchObject({ state: 'now', words: 'Recommended. Awaiting sign-off.', act: { by: kell } });
     });
 
     it('drawn: the issuers of a NOT AWARDED completion, by MemberChip, and "and others"', async () => {
@@ -151,7 +151,7 @@ describe('how this ends: three steps, named', () => {
 });
 
 describe('the told list and the learner\'s controls, only on your own enrolment', () => {
-    it('your own: what you were told, newest first; ticks, My notes and Withdraw', async () => {
+    it('your own: what you were told, newest first; ticks, Notes and Withdraw', async () => {
         await mount();
         expect(screen.getByTestId('course-player')).toHaveAttribute('data-own', 'yes');
         expect(screen.getAllByTestId('told-row').map((r) => r.textContent)).toEqual([
@@ -187,7 +187,7 @@ describe('the told list and the learner\'s controls, only on your own enrolment'
         expect(screen.queryByRole('button', { name: /Mark complete/ })).toBeNull();
         expect(screen.queryByTestId('leave-card')).toBeNull();
         expect(screen.queryByTestId('my-notes')).toBeNull();
-        expect(screen.getByTestId('player-competencies')).toHaveTextContent('No verdicts while you are withdrawn.');
+        expect(screen.getByTestId('player-competencies')).toHaveTextContent('Verdicts are hidden while withdrawn.');
     });
 
     // Sweep: a withdrawn learner's note is theirs to read, never to change: drawn read-only, no control.
@@ -206,7 +206,7 @@ describe('the told list and the learner\'s controls, only on your own enrolment'
     });
 });
 
-describe('the lesson and My notes', () => {
+describe('the lesson and Notes', () => {
     it('opens on the first lesson not ticked; Mark complete and continue ticks it and moves to the next', async () => {
         await mount();
         expect(screen.getByRole('heading', { name: 'Stabilising a hull breach' })).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('the lesson and My notes', () => {
         }
     });
 
-    it('My notes: the saved note shows; a change saves your note on this lesson; Delete removes it', async () => {
+    it('Notes: the saved note shows; a change saves your note on this lesson; Delete removes it', async () => {
         await mount();
         const notes = screen.getByTestId('my-notes');
         const box = within(notes).getByRole('textbox');
@@ -273,7 +273,7 @@ describe('every read fails to Unavailable in words', () => {
     it('a failed read is Unavailable with Try again; the ONE 404 says its words; it reads academy_enrolment and nothing else', async () => {
         h.fail = 500;
         const a = await mount();
-        expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't read this enrolment.");
+        expect(screen.getByTestId('academy-record-unavailable')).toHaveTextContent("Couldn't load this enrolment");
         a.unmount();
         h.fail = 404;
         await mount();
@@ -432,7 +432,7 @@ describe('a tick paints, then settles', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Mark complete' }));
             expect(ticks()).toEqual(['yes', 'yes', 'no']);
             act(() => { vi.advanceTimersByTime(600); });
-            fireEvent.click(screen.getByRole('button', { name: 'Untick' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Mark incomplete' }));
             expect(ticks()).toEqual(['yes', 'no', 'no']);
             await act(async () => undefined);
             expect(h.rpc).toHaveBeenCalledTimes(1);

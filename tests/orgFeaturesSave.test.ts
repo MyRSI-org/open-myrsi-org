@@ -68,6 +68,7 @@ vi.mock('../lib/supabaseServer.js', async () => {
     };
 });
 
+
 const { updateOrgFeatures, FEATURES_UNREAD_WORDS, FEATURES_MOVED_WORDS } = await import('../lib/db/organizations');
 const common = await import('../lib/db/common');
 

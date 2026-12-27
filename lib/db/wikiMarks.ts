@@ -51,7 +51,7 @@ export const WIKI_STALE_TYPE = 'wiki_page_stale';
 /** One notice a page this often at most (the claim). */
 export const WIKI_STALE_CLAIM_MS = 24 * 60 * 60 * 1000;
 /** The notice's words: generic, the page's address carries the rest. */
-export const WIKI_STALE_WORDS = { title: 'A wiki page was flagged', body: 'A wiki page you look after was flagged out of date.' } as const;
+export const WIKI_STALE_WORDS = { title: 'Wiki page flagged', body: 'A wiki page you maintain was flagged out of date.' } as const;
 /** A mark the wiki does not keep (a kind, a reason or a note of the wrong shape). */
 export const WIKI_MARK_BAD_WORDS = 'That mark is not one the wiki keeps.';
 

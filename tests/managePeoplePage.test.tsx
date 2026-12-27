@@ -132,7 +132,7 @@ describe('each filter keeps its people, from the roster itself', () => {
     it('an onboarding read that failed draws no number and no list, says so, and tries again', async () => {
         const failing = vi.fn(async () => { throw new Error('down'); });
         render(<ManagePeoplePage filter="onboarding" filters={FILTERS} onFilter={() => undefined} loadOnboarding={failing} />);
-        await waitFor(() => expect(screen.getByText("Couldn't read who is onboarding.")).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Couldn't load onboarding")).toBeInTheDocument());
         expect(screen.queryByTestId('members-roster')).toBeNull();
         expect(countOf('Onboarding')).toBe('');
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

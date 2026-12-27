@@ -135,7 +135,7 @@ export default function LedgerPage({ scope = 'logistics', counts }: LedgerPagePr
         const parts = [
             pages.readPages > 1 && back ? `Movements, pages 1 to ${pages.readPages}, back to ${fmt.date(back)}` : `Movements, last ${windowDays} days`,
         ];
-        if (pages.readPages < 2 && pages.hasOlder) parts.push('older ones on the next pages');
+        if (pages.readPages < 2 && pages.hasOlder) parts.push('older movements on later pages');
         if (filter === 'losses') parts.push('losses only');
         if (stockFilters && reason !== null) parts.push(`reason ${options.reasons.find((o) => o.key === reason)?.label ?? reason}`);
         if (stockFilters && line !== null) parts.push(`line ${options.lines.find((o) => o.key === line)?.label ?? line}`);
@@ -143,7 +143,7 @@ export default function LedgerPage({ scope = 'logistics', counts }: LedgerPagePr
     };
 
     const quick = [
-        { key: 'all', label: 'Everything', count: null },
+        { key: 'all', label: 'All', count: null },
         ...(!warehouse && readable.length > 1 ? readable.map((k) => ({ key: k, label: KIND_LABEL[k], count: null })) : []),
         { key: 'losses', label: 'Losses only', count: null },
     ];
@@ -152,8 +152,8 @@ export default function LedgerPage({ scope = 'logistics', counts }: LedgerPagePr
         onChange: (v: string | number | null) => withViewTransition(() => set(v === null ? null : String(v))),
     });
     const facets: BarFacet[] = stockFilters && ready ? [
-        ...(options.reasons.length > 1 || reason !== null ? [facet('reason', 'Reason', 'Every reason', reason, options.reasons, setReason)] : []),
-        ...(options.lines.length > 1 || line !== null ? [facet('line', 'Line', 'Every line', line, options.lines, setLine)] : []),
+        ...(options.reasons.length > 1 || reason !== null ? [facet('reason', 'Reason', 'All reasons', reason, options.reasons, setReason)] : []),
+        ...(options.lines.length > 1 || line !== null ? [facet('line', 'Item', 'All items', line, options.lines, setLine)] : []),
     ] : [];
 
     return (
@@ -167,15 +167,15 @@ export default function LedgerPage({ scope = 'logistics', counts }: LedgerPagePr
             />
             <LogisticsBody tabs={<StorePageTabs view={view} counts={counts} />}>
                 <FilterBar
-                    label="Filter the movements"
+                    label="Filter movements"
                     quick={{ label: 'Show', options: quick, value: filter, defaultValue: 'all', onChange: pick, tone: (k) => (k === 'losses' ? 'risk' : 'accent') }}
                     facets={facets}
                     onClearAll={clearAll}
                 />
                 {seen.arrived && (
                     <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[11px] border border-accent-line bg-accent-soft px-4 py-2.5">
-                        <p className="text-[12.5px] text-ink">New movements.</p>
-                        <ActionButton variant="link" size="sm" onClick={showNewest}>Show the newest</ActionButton>
+                        <p className="text-[12.5px] text-ink">New movements available.</p>
+                        <ActionButton variant="link" size="sm" onClick={showNewest}>Show latest</ActionButton>
                     </div>
                 )}
                 {probeFailed && !seen.arrived && (
@@ -184,18 +184,18 @@ export default function LedgerPage({ scope = 'logistics', counts }: LedgerPagePr
                         <ActionButton variant="link" size="sm" onClick={probe}>Try again</ActionButton>
                     </p>
                 )}
-                {pages.status === 'loading' && pages.rows.length === 0 && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading the movements" /></div>}
-                {pages.status === 'error' && <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what={pages.page > 1 || pages.rows.length > 0 ? 'the older movements' : 'the movements'} onRetry={pages.retry} /></div>}
+                {pages.status === 'loading' && pages.rows.length === 0 && <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={6} label="Loading movements" /></div>}
+                {pages.status === 'error' && <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what={pages.page > 1 || pages.rows.length > 0 ? 'older movements' : 'movements'} onRetry={pages.retry} /></div>}
                 {ready && (
                     <div className="flex min-w-0 flex-col">
                     <section aria-label="Movements" className="lg-panel lg-ledger rounded-[13px] border border-line bg-panel overflow-hidden">
                         <h2 ref={headingRef} tabIndex={-1} className="sr-only">{`Movements, page ${pages.page}`}</h2>
                         <div aria-hidden="true" className={cx('hidden @min-[56rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', warehouse ? GRID_ONE_KIND : GRID)}>
-                            <span>When</span>{!warehouse && <span>Kind</span>}<span>What happened</span><span>Who</span><span>Where</span>
+                            <span>When</span>{!warehouse && <span>Kind</span>}<span>Movement</span><span>Member</span><span>Location</span>
                         </div>
                         {shown.length === 0 && (
                             <p className="px-5 py-5 text-[13px] text-mute">
-                                {narrowed ? (filter === 'losses' && !(reason !== null || line !== null) ? `No losses ${span}.` : `Nothing matches ${span}.`) : `Nothing moved ${span}.`}
+                                {narrowed ? (filter === 'losses' && !(reason !== null || line !== null) ? `No losses ${span}` : `No results ${span}`) : `No movements ${span}`}
                             </p>
                         )}
                         <ul className="divide-y divide-line-2">
@@ -254,7 +254,7 @@ function LedgerRow({ row: r, era, now, showKind }: { row: LedgerLine; era: numbe
                 )}
             </span>
             <span className="order-4 @min-[56rem]:order-none min-w-0 text-[12.5px] text-ink-2 truncate">
-                {who.from ?? 'Nobody recorded'}{who.to ? <> <i aria-hidden="true" className="fa-solid fa-arrow-right-long text-[10px] text-faint mx-1" /><span className="sr-only">to </span>{who.to}</> : null}
+                {who.from ?? 'Not recorded'}{who.to ? <> <i aria-hidden="true" className="fa-solid fa-arrow-right-long text-[10px] text-faint mx-1" /><span className="sr-only">to </span>{who.to}</> : null}
             </span>
             <span className="order-5 @min-[56rem]:order-none min-w-0 text-[12.5px] text-dim truncate">
                 {/* A joined move names both ends, either of which may be no place; a regrade in place names its one place. */}

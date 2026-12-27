@@ -56,7 +56,7 @@ export function MyMoneyPage(_props: Partial<FinancePageProps>) {
     const my = read.state.status === 'ok' ? read.state.data as FinanceMy : null;
     const summary = my?.booksSummary ?? null;
     if (!open || read.state.status === 'absent') {
-        return <Frame page="money"><Refused line="Your money isn't open here." /></Frame>;
+        return <Frame page="money"><Refused line="You don't have access to your entries." /></Frame>;
     }
     const lead = visibility ? (
         <p className="inline-flex min-w-0 items-center gap-1.5 text-[12px] leading-[1.4] text-mute" data-testid="money-visibility">
@@ -91,7 +91,7 @@ export function MemberMoneyPage({ shell }: FinancePageProps) {
     const name = member?.name ?? '';
     const canOpenRecord = member !== null && canOpenView('member-record', gate);
     if (who === null || read.state.status === 'absent') {
-        return <Frame page="member"><Refused line="There's no money to show for this member." /></Frame>;
+        return <Frame page="member"><Refused line="No entries for this member." /></Frame>;
     }
     return (
         <Frame page="member">

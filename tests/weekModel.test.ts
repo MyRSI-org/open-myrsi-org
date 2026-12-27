@@ -101,9 +101,9 @@ describe('the owed tag matches by the record a link names', () => {
         expect(weekRecordKeyOf('?view=logistics-era')).toBeNull();
         expect(weekRecordKeyOf('roster')).toBeNull();
     });
-    it('a record owed twice keeps the specific verb over Needs you; null owed tags nothing', () => {
+    it('a record owed twice keeps the specific verb over Action required; null owed tags nothing', () => {
         const link = `?view=operation-detail&operation=${OP_A}`;
-        expect(owedVerbOf(op, owedVerbsOf([{ link, verb: 'Needs you' }, { link, verb: 'Answer' }]))).toBe('Answer');
+        expect(owedVerbOf(op, owedVerbsOf([{ link, verb: 'Action required' }, { link, verb: 'Answer' }]))).toBe('Answer');
         expect(owedVerbOf(op, owedVerbsOf(null))).toBeNull();
         expect(owedVerbOf(op, owedVerbsOf(undefined))).toBeNull();
     });
@@ -145,14 +145,14 @@ describe('the cells and the count are honest about the read', () => {
         expect(dayCountOf(12, ['pending', 'partial', 'server'])).toBeNull();
     });
     it('the count in words, by scope', () => {
-        expect(dayCountWords({ n: 4, floor: false }, 'mine', null)).toBe('4 things touch you');
-        expect(dayCountWords({ n: 1, floor: false }, 'mine', null)).toBe('1 thing touches you');
-        expect(dayCountWords({ n: 4, floor: false }, 'unit', 'Vanguard')).toBe('4 things for Vanguard');
-        expect(dayCountWords({ n: 12, floor: false }, 'org', null)).toBe('12 things');
-        expect(dayCountWords({ n: 12, floor: true }, 'org', null)).toBe('At least 12 things');
+        expect(dayCountWords({ n: 4, floor: false }, 'mine', null)).toBe('4 items for you');
+        expect(dayCountWords({ n: 1, floor: false }, 'mine', null)).toBe('1 item for you');
+        expect(dayCountWords({ n: 4, floor: false }, 'unit', 'Vanguard')).toBe('4 items for Vanguard');
+        expect(dayCountWords({ n: 12, floor: false }, 'org', null)).toBe('12 items');
+        expect(dayCountWords({ n: 12, floor: true }, 'org', null)).toBe('At least 12 items');
         // The verb agrees with the number, floor or not.
-        expect(dayCountWords({ n: 1, floor: true }, 'mine', null)).toBe('At least 1 thing touches you');
-        expect(dayCountWords({ n: 2, floor: true }, 'mine', null)).toBe('At least 2 things touch you');
+        expect(dayCountWords({ n: 1, floor: true }, 'mine', null)).toBe('At least 1 item for you');
+        expect(dayCountWords({ n: 2, floor: true }, 'mine', null)).toBe('At least 2 items for you');
     });
 });
 
@@ -190,9 +190,9 @@ describe('the partial foot\'s places open where the viewer may go', () => {
 
     it('events open the Events tab, operations the board, one place a module', () => {
         expect(partialPlacesOf(['operation', 'event', 'booking', 'loan'])).toEqual([
-            { to: '?view=operations', label: 'Open Operations' },
-            { to: '?view=operations&tab=events', label: 'Open Events' },
-            { to: '?view=fleet', label: 'Open Fleet' },
+            { to: '?view=operations', label: 'View Operations' },
+            { to: '?view=operations&tab=events', label: 'View Events' },
+            { to: '?view=fleet', label: 'View Fleet' },
         ]);
     });
 });

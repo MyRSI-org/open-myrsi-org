@@ -50,7 +50,7 @@ describe('deleting several marks', () => {
         render(<TacticalBoard operation={op} canManage onRefresh={() => undefined} />);
         fireEvent.click(screen.getByTestId('el-7'));
         fireEvent.click(screen.getByTestId('el-8'), { shiftKey: true });
-        fireEvent.keyDown(screen.getByLabelText(/Tactical board\. Pick a tool/), { key: 'Delete' });
+        fireEvent.keyDown(screen.getByLabelText(/Tactical board\. Select a tool/), { key: 'Delete' });
         await waitFor(() => expect(deletes).toEqual([7, 8]));
         await waitFor(() => expect(screen.queryByText(GONE)).toBeNull());
         expect(screen.queryByRole('alert')).toBeNull();

@@ -4,8 +4,8 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import type { User } from '../types';
 
 // =============================================================================
-// The screen half: a client's record offers Lift the request lock only while the client is locked (at the floor or below)
-// and only to a viewer holding admin:user:update (hidden, never greyed). The reason is required on the screen and sent
+// The screen half: a client's record offers Lift request lock only while the client is locked (at the floor or below) and
+// only to a viewer holding admin:user:update (hidden, never greyed). The reason is required on the screen and sent
 // trimmed; a refusal is said in the dialog in the server's words. (The writer: tests/clientRequestLock.test.ts.)
 // =============================================================================
 
@@ -57,7 +57,7 @@ afterEach(cleanup);
 describe("a locked client's record", () => {
     it('offers the lift to admin:user:update at the floor and below; never above it, never without the permission', () => {
         const a = render(<ClientRecord client={client({ reputation: 10 })} />);
-        expect(screen.getByTestId('client-lift-lock')).toHaveTextContent('Lift the request lock');
+        expect(screen.getByTestId('client-lift-lock')).toHaveTextContent('Lift request lock');
         a.unmount();
         const b = render(<ClientRecord client={client({ reputation: 11 })} />);
         expect(screen.getByTestId('client-standing')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("a locked client's record", () => {
         fireEvent.click(screen.getByTestId('client-lift-lock'));
         const dialog = await screen.findByTestId('client-lift-lock-dialog');
         submit();
-        expect(await within(dialog).findByText(/Give a reason./)).toBeInTheDocument();
+        expect(await within(dialog).findByText(/Enter a reason./)).toBeInTheDocument();
         expect(h.rpc).not.toHaveBeenCalled();
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '  Settled the dispute.  ' } });
         submit();

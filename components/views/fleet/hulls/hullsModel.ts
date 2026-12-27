@@ -99,7 +99,7 @@ export function itemsInWindow(rows: readonly FleetReadinessRow[], berths: BerthL
 
 /** The berth a hull is at, as the place column says it (no event outranks it in a window: the sentence says that). */
 export function berthPlace(h: FleetHull, berths: BerthLabels): RowState['place'] {
-    if (h.berthId === null) return { text: h.inStorage ? 'Somewhere else · stored' : 'Somewhere else', tone: 'faint' };
+    if (h.berthId === null) return { text: h.inStorage ? 'Unassigned · stored' : 'Unassigned', tone: 'faint' };
     if (berths === 'loading') return { text: '', tone: 'faint', loading: true };
     if (berths === null) return { text: 'Berth not loaded', tone: 'faint' };
     return { text: berths.get(h.berthId) ?? 'A berth', tone: 'ink' };
@@ -198,7 +198,7 @@ export function facetCounts(items: readonly HullItem[], q: FleetListQuery, berth
     const berthRows: Counted<string>[] = (berths ?? []).filter((b) => keep(String(b.id), berth.m.get(String(b.id)) ?? 0, q.berth))
         .map((b) => ({ value: String(b.id), label: berthLabel(b), count: berth.m.get(String(b.id)) ?? 0 }));
     // A berth the berths read does not carry (or none read): its hulls are still counted, never guessed a name.
-    if (keep('none', berth.m.get('none') ?? 0, q.berth)) berthRows.push({ value: 'none', label: 'Somewhere else', count: berth.m.get('none') ?? 0 });
+    if (keep('none', berth.m.get('none') ?? 0, q.berth)) berthRows.push({ value: 'none', label: 'Unassigned', count: berth.m.get('none') ?? 0 });
     return {
         cap: CAPABILITY_GROUPS.filter((c) => keep(c, cap.m.get(c) ?? 0, q.cap)).map((c) => ({ value: c, label: CAPABILITY_WORDS[c], count: cap.m.get(c) ?? 0 })),
         berth: berthRows,
@@ -340,7 +340,7 @@ export function groupItems(items: readonly HullItem[], by: FleetGroupBy, ctx: {
         const unknown = items.filter((it) => it.hull.berthId !== null && !known.has(it.hull.berthId));
         if (unknown.length > 0) out.push({ key: 'b-unknown', label: ctx.berths ? 'Another berth' : 'Berth not loaded', icon: 'fa-warehouse', items: unknown, withheld: 0 });
         const nowhere = items.filter((it) => it.hull.berthId === null);
-        if (nowhere.length > 0) out.push({ key: 'b-none', label: 'Somewhere else', icon: 'fa-location-dot', items: nowhere, withheld: 0 });
+        if (nowhere.length > 0) out.push({ key: 'b-none', label: 'Unassigned', icon: 'fa-location-dot', items: nowhere, withheld: 0 });
         return out;
     }
     const owners = new Map<string, HullGroup>();

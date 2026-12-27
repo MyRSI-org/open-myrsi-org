@@ -1,5 +1,6 @@
 import type { FleetBerthView, FleetFunnel, FleetHull } from '../../../../types';
 import { CAPABILITY_GROUPS, CAPABILITY_WORDS, type CapabilityGroup } from '../../../../lib/fleet/capability';
+import { VISIBILITY_NAMES } from '../../../../lib/fleet/claim';
 import { HULL_SIZES, SIZE_WORDS, type HullSize } from '../../../../lib/fleet/sizes';
 import { resolveStatus } from '../../../../lib/statusVocabulary';
 import { conditionWord, hullTitle } from '../fleetModel';
@@ -88,7 +89,7 @@ export function rowState(h: FleetHull, booked: ReadonlySet<number> | null, berth
     if (h.lentOut) place = { text: 'Lent out', tone: hullTone('Lent') };
     else if (bookedNow && opts.now !== false) place = { text: 'Booked now', tone: hullTone('Booked'), live: true };
     else if (opts.inBerth) place = { text: h.berthId === null && h.inStorage ? 'Stored' : '', tone: 'faint' };
-    else if (h.berthId === null) place = { text: h.inStorage ? 'Somewhere else · stored' : 'Somewhere else', tone: 'faint' };
+    else if (h.berthId === null) place = { text: h.inStorage ? 'Unassigned · stored' : 'Unassigned', tone: 'faint' };
     else if (berths === 'loading') place = { text: '', tone: 'faint', loading: true };
     else if (berths === null) place = { text: 'Berth not loaded', tone: 'faint' };
     else place = { text: berths.get(h.berthId) ?? 'A berth', tone: 'ink' };
@@ -114,14 +115,12 @@ export const ownerShort = (h: FleetHull): string => {
     return `${parts[0][0].toUpperCase()}. ${parts.slice(1).join(' ')}`;
 };
 
-const RUNG_WORD: Readonly<Record<FleetHull['claimLevel'], string>> = { private: 'Private', visible: 'Visible', pledged: 'Pledge', loanable: 'Loan out' };
-
-/** "crew 2–3 · Loan out" (an org-owned hull skips the ladder: its crew alone, the title says whose it is). */
+/** "crew 2–3 · Loanable" (an org-owned hull skips the ladder: its crew alone, the title says whose it is). */
 export function rowSub(h: FleetHull): string {
     const lo = h.ship?.crewMin ?? null;
     const hi = h.ship?.crewMax ?? null;
     const crew = lo && hi && lo !== hi ? `crew ${lo}–${hi}` : lo || hi ? `crew ${lo ?? hi}` : null;
-    return [crew, h.orgOwned ? null : RUNG_WORD[h.claimLevel]].filter(Boolean).join(' · ');
+    return [crew, h.orgOwned ? null : VISIBILITY_NAMES[h.claimLevel]].filter(Boolean).join(' · ');
 }
 
 // ── filters ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -213,7 +212,7 @@ export function groupBy(reading: Exclude<Reading, 'group'>, hulls: readonly Flee
         const unknown = hulls.filter((h) => h.berthId !== null && !known.has(h.berthId));
         if (unknown.length > 0) out.push(finish('b-unknown', ctx.berths ? 'Another berth' : 'Berth not loaded', 'fa-warehouse', unknown, 0, ctx, true));
         const nowhere = hulls.filter((h) => h.berthId === null);
-        if (nowhere.length > 0) out.push(finish('b-none', 'Somewhere else', 'fa-location-dot', nowhere, 0, ctx, true));
+        if (nowhere.length > 0) out.push(finish('b-none', 'Unassigned', 'fa-location-dot', nowhere, 0, ctx, true));
         return out;
     }
     const owners = new Map<string, { label: string; hulls: FleetHull[] }>();
@@ -267,6 +266,6 @@ export function funnelWords(f: FleetFunnel): { onPaper: string; shared: string; 
     return {
         onPaper: left.length > 0 ? left.join(' · ') : f.onPaper === 1 ? 'hull registered' : 'hulls registered',
         shared: `${f.keptPrivate.toLocaleString('en-GB')} kept private`,
-        flyable: flyable.length > 0 ? flyable.join(' · ') : f.shared === 0 ? 'nothing shared yet' : 'every shared hull',
+        flyable: flyable.length > 0 ? flyable.join(' · ') : f.shared === 0 ? 'none shared' : 'all shared hulls',
     };
 }

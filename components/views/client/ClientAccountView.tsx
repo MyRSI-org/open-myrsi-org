@@ -38,7 +38,7 @@ const ClientAccountView: React.FC = () => {
             <div className="-mx-4 -mt-4 mb-5 md:-mx-6 md:-mt-6 lg:-mx-8 lg:-mt-8">
                 <ModuleHeader icon="fa-user" title="My account" sections={[]} sectionsLabel="My account" />
             </div>
-            <Panel as="section" padding="lg" aria-label="Who you are" data-testid="identity-row">
+            <Panel as="section" padding="lg" aria-label="Profile" data-testid="identity-row">
                 <div className="flex items-center gap-4">
                     <MemberAvatar person={currentUser} size={56} className="border border-line" />
                     <div className="min-w-0 flex-1">
@@ -61,7 +61,7 @@ const ClientAccountView: React.FC = () => {
 
                     <Panel as="section" padding="sm" aria-label="Settings" data-testid="settings-card">
                         <CardHeading icon="fa-sliders">SETTINGS</CardHeading>
-                        <p className="mt-2.5 text-[12.5px] leading-[1.6] text-mute text-pretty">Handle verification, notifications and your time format.</p>
+                        <p className="mt-2.5 text-[12.5px] leading-[1.6] text-mute text-pretty">Handle verification, notifications and time format.</p>
                         <ActionButton className="mt-3 w-full" variant="ghost" onClick={() => setActiveView('profile')} trailing={<i className="fa-solid fa-arrow-right text-[11px]" />}>
                             Settings
                         </ActionButton>

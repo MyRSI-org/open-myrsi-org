@@ -8,7 +8,7 @@ import { SKELETON_DELAY_MS } from '../../shared/ui/surface/useShownAfter';
  * read failed on the server), or a read that brought no answer, could not tell: never "No applications yet". Try again waits
  * in the first read's skeleton until the read it asked settles, so there is no Try again to press twice meanwhile.
  */
-export default function NotYetRead({ what, testId }: { what: 'Your applications' | 'Your interviews' | 'Your transfers' | 'The vacancies'; testId: string }) {
+export default function NotYetRead({ what, testId }: { what: 'applications' | 'interviews' | 'transfers' | 'vacancies'; testId: string }) {
     const { hrRead, refreshHR } = useHR();
     const [asking, setAsking] = useState(false);
     if ((!hrRead.answered && !hrRead.failed) || asking) {
@@ -29,7 +29,7 @@ export default function NotYetRead({ what, testId }: { what: 'Your applications'
         <ReadFailed
             density="band"
             data-testid={testId}
-            words={`${what} couldn't be read`}
+            words={`Couldn't load ${what}`}
             onRetry={again}
             className="justify-center py-5"
         />

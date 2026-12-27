@@ -1,9 +1,9 @@
 /**
  * Every card's header is the org's accent, app-wide; grey only with a reason written beside it. Operations and People Ops carry their own checks
  * (debriefCardHeaders, opAwardsPanel, opsAwardsPending, opOrderTabs, opRunPhase, createOperation, the People Ops tests). The heavier ones carry the
- * check in their own test (memberHome; Home's widgets and Needs you; a Government record's card and the motion's header row; the portal's editor
- * cards; the craft card's Materials; the client record's Trading record). A head that goes back to grey turns this red. A status tone a head names
- * (danger, warn) is kept, and that is checked too.
+ * check in their own test (memberHome; Home's widgets and Action required; a Government record's card and the motion's header row; the portal's
+ * editor cards; the craft card's Materials; the client record's Trading record). A head that goes back to grey turns this red. A status tone a head
+ * names (danger, warn) is kept, and that is checked too.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -105,15 +105,15 @@ describe('every card header is the accent, outside Operations and People Ops', (
         isAccent(head('Stock'));
         expect(head('Below minimum').className).toMatch(/\btext-warn\b/);
         isAccent(head(/Start a new era/));
-        isAccent(head('What survives'));
-        isAccent(head(/What changes/));
+        isAccent(head('Kept'));
+        isAccent(head(/Changed/));
     });
 
     it('Search: the kinds of nothing are headed in the accent; could not look keeps the risk tone it names', () => {
         render(<EmptyKinds term="kestrel" results={0} everywhere={[]} recent={['Service requests']} failed={['Wiki']} onRetry={() => undefined} off={[{ module: 'Marketplace', things: 'listings' }]} />);
-        isAccent(head('We looked at some of it'));
-        isAccent(head('There is nothing to look in'));
-        expect(head('We could not look').className).toMatch(/\btext-risk\b/);
+        isAccent(head('Recent records only'));
+        isAccent(head('Module off'));
+        expect(head('Unavailable').className).toMatch(/\btext-risk\b/);
     });
 
     it('Intelligence: the AI summary card', () => {
@@ -125,18 +125,18 @@ describe('every card header is the accent, outside Operations and People Ops', (
         render(
             <>
                 <SectionHead as="h3" size="sm" id="carries" title="What it carries" />
-                <SectionHead rule title="What reads this unit" />
+                <SectionHead rule title="Used by" />
                 <SectionHead rule title="Name plate" />
             </>,
         );
         isAccent(head('What it carries'));
-        isAccent(head('What reads this unit'));
+        isAccent(head('Used by'));
         isAccent(head('Name plate'));
     });
 
     it('Academy: the member screens\' card, its head and its glyph', () => {
-        render(<AcademyCard title="On your calendar" icon="fa-calendar-day">body</AcademyCard>);
-        isAccent(head('On your calendar'));
+        render(<AcademyCard title="Schedule" icon="fa-calendar-day">body</AcademyCard>);
+        isAccent(head('Schedule'));
         expect(document.querySelector('i.fa-calendar-day')?.className).toMatch(ACCENT);
     });
 
@@ -144,11 +144,11 @@ describe('every card header is the accent, outside Operations and People Ops', (
         render(
             <>
                 <SectionHead as="h3" rule title="Certificates" count={4} />
-                <AcademyCard title="Who is missing what" icon="fa-user-slash">body</AcademyCard>
+                <AcademyCard title="Certificate coverage" icon="fa-user-slash">body</AcademyCard>
             </>,
         );
         isAccent(head('Certificates · 4'));
-        isAccent(head('Who is missing what'));
+        isAccent(head('Certificate coverage'));
     });
 
     it('Alliances: the request page\'s cards are headed in the accent', () => {
@@ -161,8 +161,8 @@ describe('every card header is the accent, outside Operations and People Ops', (
     it('Admin console, Member reports: each lane is headed in the accent', () => {
         render(<><MemberReportsLaneHead lane="ours" count={3} /><MemberReportsLaneHead lane="app" count={2} /><MemberReportsLaneHead lane="ask" count={0} /></>);
         isAccent(head('Ours to answer'));
-        isAccent(head('Looks like the app'));
-        isAccent(head('Feature asks'));
+        isAccent(head('App faults'));
+        isAccent(head('Feature requests'));
     });
 
     it('Help: a legacy screen\'s section head', () => {
@@ -203,9 +203,9 @@ describe('the Wiki reader', () => {
     });
 
     it("The Marketplace's cards (a listing's What they'll take, Who you're dealing with) are headed in the accent, their glyph too", () => {
-        render(<><MarketCard title="What they'll take" icon="fa-coins">body</MarketCard><MarketCard title="Who you're dealing with" icon="fa-handshake">body</MarketCard></>);
-        isAccent(head("What they'll take"));
-        isAccent(head("Who you're dealing with"));
+        render(<><MarketCard title='Price' icon="fa-coins">body</MarketCard><MarketCard title='Seller' icon="fa-handshake">body</MarketCard></>);
+        isAccent(head('Price'));
+        isAccent(head('Seller'));
         expect(document.querySelector('i.fa-coins')?.className).toMatch(ACCENT);
     });
 });

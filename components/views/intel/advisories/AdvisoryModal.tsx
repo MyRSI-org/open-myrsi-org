@@ -89,12 +89,12 @@ export default function AdvisoryModal({ open, onClose, amend = null, subject = n
                 await intelAct('intel:issue_advisory', {
                     ...subjectPayload(about), severity, instruction: instruction.trim(), reason: reason.trim(), ...(reviewDueAt ? { reviewDueAt } : {}), ...classification(),
                 });
-                addToast('Advisory issued', <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'success', description: 'It shows on the subject\'s file and wherever they are met.' });
+                addToast('Advisory issued', <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'success', description: "Shown on the subject's file." });
             }
             onSaved?.();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, amend ? "The advisory wasn't amended. Try again." : "The advisory wasn't issued. Try again."));
+            setProblem(wordsOf(err, amend ? 'Advisory not amended. Try again.' : 'Advisory not issued. Try again.'));
             setBusy(false);
         }
     };
@@ -103,17 +103,17 @@ export default function AdvisoryModal({ open, onClose, amend = null, subject = n
         <Modal
             open={open}
             onClose={onClose}
-            title={amend ? `Amend the advisory on ${amend.subject?.handle ?? amend.handle}` : 'Issue an advisory'}
+            title={amend ? `Amend advisory: ${amend.subject?.handle ?? amend.handle}` : 'Issue advisory'}
             dirty={dirty}
             confirmDiscard={discardQuestion}
-            consequence="A signed instruction telling members what to do when they meet this subject."
+            consequence="Instructions for members who encounter this subject. Your name is shown."
             size="standard"
             onSubmit={() => { void submit(); }}
             data-testid="intel-advisory-modal"
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="intel-advisory-submit">{amend ? 'Amend it' : 'Issue it'}</ActionButton>
+                    <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready} data-testid="intel-advisory-submit">{amend ? 'Amend' : 'Issue'}</ActionButton>
                 </>
             )}
         >
@@ -128,16 +128,16 @@ export default function AdvisoryModal({ open, onClose, amend = null, subject = n
                     value={severity}
                     onChange={(v) => setSeverity(v as Severity)}
                 />
-                <Field label="What members should do">
+                <Field label="Instruction">
                     <TextInput value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={INTEL_INSTRUCTION_MAX} data-testid="intel-advisory-instruction" />
                 </Field>
-                <Field label="Why">
+                <Field label="Reason">
                     <TextArea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={INTEL_ADVISORY_REASON_MAX} data-testid="intel-advisory-reason" />
                 </Field>
                 {classifies ? (
                     <>
                         <div className="grid gap-3 sm:grid-cols-2">
-                            <Field label="Who sees it">
+                            <Field label="Visibility">
                                 <Select value={String(chosenLevel)} onChange={(e) => setLevel(Number(e.target.value))} data-testid="intel-advisory-level">
                                     {levels.map((l) => <option key={l.level} value={l.level}>{l.name}</option>)}
                                 </Select>
@@ -159,11 +159,11 @@ export default function AdvisoryModal({ open, onClose, amend = null, subject = n
                         )}
                     </>
                 ) : amend && (
-                    <Field label="Who sees it">
+                    <Field label="Visibility">
                         <p className="font-mono text-[12px] font-bold text-ink" data-testid="intel-advisory-reads-as">{classificationOfRefs(amend.level, amend.markers, ladder)}</p>
                     </Field>
                 )}
-                <Field label="Review it by" hint={amend ? 'Leave it empty to keep the date it has.' : `At most ${ADVISORY_REVIEW_MAX_DAYS} days ahead.`}>
+                <Field label="Review by" hint={amend ? 'Leave empty to keep the current date.' : `Up to ${ADVISORY_REVIEW_MAX_DAYS} days ahead`}>
                     <TextInput type="date" value={review} min={dayValue(now, 1)} max={dayValue(now, ADVISORY_REVIEW_MAX_DAYS)} onChange={(e) => setReview(e.target.value)} data-testid="intel-advisory-review" />
                 </Field>
                 {problem && <p role="alert" className="text-[12.5px] text-risk" data-testid="intel-advisory-problem">{problem}</p>}

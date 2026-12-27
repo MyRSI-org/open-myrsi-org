@@ -182,7 +182,7 @@ describe('lib/eamNetVoice: lowered at once, the tone only when chosen, the line 
         expect(none).not.toHaveBeenCalled();
     });
 
-    it('the words: the newest words with their writer, or who stood it down', () => {
+    it('the words: the newest words with their writer, or who cancelled it', () => {
         expect(eamNetVoiceText(thread())).toBe('Emergency message from Kael. Break off and RTB. Hostiles at Yela.');
         const merged = thread({ rev: 2, lines: [line({ kind: 'update', rev: 2, body: 'Regroup on me.', sender: { id: 4, name: 'Mira' } }), line()] });
         expect(eamNetVoiceText(merged)).toBe('Emergency message from Mira. Regroup on me.');

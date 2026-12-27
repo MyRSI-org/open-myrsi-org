@@ -64,7 +64,7 @@ describe('issuing (warrant:create, plus intel:view)', () => {
     it('needs intel:view too: warrant:create alone is refused in words, nothing written', async () => {
         const err = await refused(issueAdvisory(ORG, actor(HIGH, { permissions: ['warrant:create'] }), { handle: 'Target', severity: 'high', reason: 'x' }));
         expect(httpOf(err)).toBe(403);
-        expect(err.message).toMatch(/able to read Intelligence/);
+        expect(err.message).toMatch(/require access to Intelligence/);
         expect(h.db.writes('warrants')).toHaveLength(0);
     });
 

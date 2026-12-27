@@ -10,9 +10,9 @@ import {
 
 export const FILTER_WORDS: Readonly<Record<EventListFilter, string>> = Object.freeze({ upcoming: 'Upcoming', past: 'Past', cancelled: 'Cancelled' });
 export const FILTER_NONE: Readonly<Record<EventListFilter, string>> = Object.freeze({
-    upcoming: 'Nothing coming up.',
-    past: 'Nothing has happened yet.',
-    cancelled: 'Nothing cancelled.',
+    upcoming: 'No upcoming events',
+    past: 'No past events',
+    cancelled: 'No cancelled events',
 });
 export const isEventListFilter = (v: unknown): v is EventListFilter => (EVENT_LIST_FILTERS as readonly unknown[]).includes(v);
 
@@ -21,20 +21,20 @@ export const ANSWER_WORDS: Readonly<Record<EventAnswer, string>> = Object.freeze
 export const NO_ANSWER = 'No reply';
 
 /** Who it is for, as the form offers it (1b). */
-export const AUDIENCE_WORDS: Readonly<Record<EventAudience, string>> = Object.freeze({ org: 'Everyone in the org', unit: 'A unit', allies: 'Allies too' });
+export const AUDIENCE_WORDS: Readonly<Record<EventAudience, string>> = Object.freeze({ org: 'Org', unit: 'Unit', allies: 'Org and allies' });
 
 /** The Discord line's outcome the server answers to the poster (lib/db/notificationRooms.ts AnnouncementOutcome). */
 export type DiscordOutcome = 'posted' | 'no_channel' | 'no_bot' | 'failed' | 'unconfirmed';
 const DISCORD_OUTCOMES: readonly DiscordOutcome[] = ['posted', 'no_channel', 'no_bot', 'failed', 'unconfirmed'];
 export const DISCORD_WORDS: Readonly<Record<DiscordOutcome, string>> = Object.freeze({
-    posted: 'Posted to the Org business channel on Discord.',
+    posted: 'Posted to the Org business Discord channel.',
     no_channel: 'Not posted to Discord: no Org business channel is set.',
-    no_bot: 'Not posted to Discord: the bot is not in your server.',
-    failed: 'Discord did not take the post.',
-    unconfirmed: 'Sent to Discord, but Discord did not confirm it.',
+    no_bot: "Not posted to Discord: the bot isn't in your server.",
+    failed: 'Discord rejected the post.',
+    unconfirmed: 'Sent to Discord, but not confirmed.',
 });
 /** A unit's event is never posted to Discord; the poster is told so. */
-export const DISCORD_UNIT_WORDS = "A unit's event is not posted to Discord.";
+export const DISCORD_UNIT_WORDS = "Unit events aren't posted to Discord.";
 
 /** The link every notice carries (lib/db/events.ts eventLink), and the event page's address. */
 export const eventLink = (eventId: string): string => `?view=event-detail&event=${eventId}`;
@@ -169,7 +169,7 @@ export const eventDetailQuery = (eventId: string, goingAfter: number | null = nu
 export const countWords = (n: number | null): string => (n === null ? 'Unavailable' : n.toLocaleString('en-GB'));
 
 /** The error's own words (a refusal the server said in words), else a plain line. */
-export const errWords = (err: unknown): string => (err instanceof Error && err.message ? err.message : "That didn't go through. Try again.");
+export const errWords = (err: unknown): string => (err instanceof Error && err.message ? err.message : 'Not saved. Try again.');
 
 /** The calendar's month read (`month=YYYY-MM`, a UTC month, every uncancelled event in it the viewer may read, at most 200). */
 export const eventsMonthQuery = (month: string): string => `events&month=${encodeURIComponent(month)}`;

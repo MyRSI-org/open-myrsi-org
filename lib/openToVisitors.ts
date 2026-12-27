@@ -6,7 +6,7 @@ import { log as baseLog } from './log.js';
 const log = baseLog.child({ module: 'openToVisitors' });
 
 export const SHUT_LINES = 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated; REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated; REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, anon, authenticated;';
-export const OPEN_WORDS = `Anybody who has the public key of your Supabase project can read, change and empty this database. That happens when a backup is put into a new project. Open the SQL Editor in Supabase, paste this and press Run: ${SHUT_LINES}`;
+export const OPEN_WORDS = `Anyone with your Supabase project's public key can read, change and delete this database. This happens when a backup is restored into a new project. Run this in Supabase, under SQL Editor: ${SHUT_LINES}`;
 
 /** The words when it is open, null when it is shut. Throws when it could not be told. */
 export async function openToVisitorsWords(): Promise<string | null> {

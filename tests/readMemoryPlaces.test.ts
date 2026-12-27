@@ -55,7 +55,7 @@ const PLACES: Record<string, Place> = {
     'components/views/admin/console/platform/DataPage.tsx#useConsoleRead': { calls: 1, out: 'console' },
     'components/views/admin/console/publicFace/useBrandingFace.ts#useConsoleRead': { calls: 1, out: 'console' },
     'components/views/admin/console/shell/ConsoleHomeContext.tsx#useConsoleRead': { calls: 1, out: 'console' },
-    'components/views/admin/console/structure/StructureIndexPage.tsx#useConsoleRead': { calls: 2, out: 'clearance' },
+    'components/views/admin/console/structure/StructureIndexPage.tsx#useConsoleRead': { calls: 1, out: 'clearance' },
     'components/views/admin/console/structure/officeGrants/PolicyBlock.tsx#useConsoleRead': { calls: 1, out: 'console' },
     'components/views/admin/console/support/MemberReportsPage.tsx#useConsoleRead': { calls: 1, out: 'support' },
     'components/views/blueprints/BlueprintsView.tsx#useRead': { calls: 1, out: 'money' },

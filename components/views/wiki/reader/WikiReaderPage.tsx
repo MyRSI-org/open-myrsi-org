@@ -112,7 +112,7 @@ export default function WikiReaderPage({ page, allPages, detail, canEdit, canDel
             await checkPage(page.id);
             detail.reload();
         } catch (e) {
-            setCheckError(`Couldn't mark it checked: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
+            setCheckError(`Not marked as checked: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
         } finally {
             setChecking(false);
         }
@@ -164,7 +164,7 @@ export default function WikiReaderPage({ page, allPages, detail, canEdit, canDel
         <p className="text-[13px] text-mute">That page is not available.</p>
     ) : (
         <div className="flex items-center gap-3 text-[13px] text-mute">
-            <span>{"Couldn't load this page."}</span>
+            <span>{"Couldn't load this page"}</span>
             <ActionButton variant="link" size="sm" onClick={detail.reload}>Try again</ActionButton>
         </div>
     );

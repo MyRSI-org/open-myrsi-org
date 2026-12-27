@@ -73,8 +73,8 @@ const chooseFile = (body: object): Drive => async (dialog) => {
 };
 
 const CASES: ReadonlyArray<DiscardCase> = [
-    ['OrderEditor (typed)', 'Issue an order', (close) => <OrderEditor offices={[{ id: 1, name: 'Chancellor' }]} onClose={close} onSaved={noop} />],
-    ['OrderEditor (who it applies to, picked)', 'Issue an order', (close) => <OrderEditor offices={[{ id: 1, name: 'Chancellor' }]} onClose={close} onSaved={noop} />, pickAnother],
+    ['OrderEditor (typed)', 'Issue order', (close) => <OrderEditor offices={[{ id: 1, name: 'Chancellor' }]} onClose={close} onSaved={noop} />],
+    ['OrderEditor (who it applies to, picked)', 'Issue order', (close) => <OrderEditor offices={[{ id: 1, name: 'Chancellor' }]} onClose={close} onSaved={noop} />, pickAnother],
     ['PlaceFormModal (a new place)', 'New place', (close) => <PlaceFormModal places={[]} onClose={close} onSaved={noop} />],
     ['AwardSingleCertificationModal (a certification picked)', 'Award certification', (close) => <AwardSingleCertificationModal isOpen onClose={close} user={{ id: 5, name: 'Pilot Five', certifications: [] } as never} />, pickSelect(0)],
     ['ManageSpecializationsModal (a tag ticked)', 'My specialisations', (close) => <ManageSpecializationsModal isOpen onClose={close} />, tickFirst],
@@ -83,7 +83,7 @@ const CASES: ReadonlyArray<DiscardCase> = [
     ['WhCatalogImportExportModal (a file chosen)', /./, (close) => <WhCatalogImportExportModal isOpen onClose={close} onImported={noop} />,
         chooseFile({ version: 1, items: [{ name: 'Agricium' }] })],
     ['MoveMembersDialog (a member ticked)', 'Move members to Wing', (close) => <MoveMembersDialog unitId={3} unitName="Wing" members={[member] as never} onClose={close} onMove={async () => ({ updated: 1, skipped: 0 })} />, tickFirst],
-    ['AskHullDialog (another capability picked)', /Ask for/, (close) => <AskHullDialog initial={null} busy={false} onClose={close} onSend={async () => true} />, pickSelect(0)],
+    ['AskHullDialog (another capability picked)', /Request shared hulls/, (close) => <AskHullDialog initial={null} busy={false} onClose={close} onSend={async () => true} />, pickSelect(0)],
 ];
 
 beforeEach(() => {

@@ -110,16 +110,16 @@ describe('PlatformNotice — who may put it away', () => {
         fireEvent.click(ack);
         expect(handlers.onAcknowledge).toHaveBeenCalledTimes(1);
         expect(handlers.onDismiss).not.toHaveBeenCalled();
-        const terms = screen.getByRole('link', { name: /Read the full terms/ });
+        const terms = screen.getByRole('link', { name: /View full terms/ });
         expect(terms).toHaveAttribute('href', 'https://myrsi.org/privacy');
         expect(terms).toHaveAttribute('target', '_blank');
         expect(terms.getAttribute('rel')).toMatch(/noopener/);
-        expect(terms).toHaveAccessibleName('Read the full terms (opens in a new tab)');
+        expect(terms).toHaveAccessibleName('View full terms (opens in a new tab)');
     });
 
     it('policy: without an apex href the link is the notice\'s own path; its paragraphs read in order before what still works', () => {
         render(<PlatformNotice notice={NOTICES.policy} now={NOW} prefs={UTC} />);
-        expect(screen.getByRole('link', { name: /Read the full terms/ })).toHaveAttribute('href', '/privacy');
+        expect(screen.getByRole('link', { name: /View full terms/ })).toHaveAttribute('href', '/privacy');
         const band = screen.getByRole('status');
         const texts = [...band.querySelectorAll('p')].map((p) => p.textContent);
         expect(texts).toEqual(['Ninety days becomes thirty.', 'The diff is in the full terms.', 'What still works on the policy.']);
@@ -144,14 +144,14 @@ describe('PlatformNotice — who may put it away', () => {
 describe('PlatformNotice — the release links only to the reader\'s own briefing', () => {
     it('no briefing: no link, Dismiss only', () => {
         render(<PlatformNotice notice={NOTICES.release} now={NOW} prefs={UTC} onDismiss={() => {}} />);
-        expect(screen.queryByText(/See what changed for you/)).toBeNull();
+        expect(screen.queryByText(/View changes/)).toBeNull();
         expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Dismiss']);
     });
 
     it('with one: "See what changed for you", which opens it', () => {
         const briefing = { onOpen: vi.fn() };
         render(<PlatformNotice notice={NOTICES.release} now={NOW} prefs={UTC} briefing={briefing} onDismiss={() => {}} />);
-        const open = screen.getByRole('button', { name: /See what changed for you/ });
+        const open = screen.getByRole('button', { name: /View changes/ });
         fireEvent.click(open);
         expect(briefing.onOpen).toHaveBeenCalledTimes(1);
     });
@@ -159,7 +159,7 @@ describe('PlatformNotice — the release links only to the reader\'s own briefin
     it('a briefing passed to any other kind draws nothing', () => {
         for (const kind of PLATFORM_NOTICE_KINDS.filter((k) => k !== 'release')) {
             const { unmount } = render(<PlatformNotice notice={NOTICES[kind]} now={NOW} prefs={UTC} briefing={{ onOpen: vi.fn() }} />);
-            expect(screen.queryByText(/See what changed for you/), kind).toBeNull();
+            expect(screen.queryByText(/View changes/), kind).toBeNull();
             unmount();
         }
     });

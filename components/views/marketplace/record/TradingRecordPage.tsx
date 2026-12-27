@@ -36,7 +36,7 @@ function Said({ r }: { r: TraderRating }) {
         <li className="flex flex-col gap-1.5 border-b border-line-2 px-4 py-3.5 last:border-b-0" data-testid="record-rating">
             {r.feedback
                 ? <p className="font-serif text-[14px] leading-[1.6] text-ink" data-capture="classified">{`"${r.feedback}"`}</p>
-                : <p className="text-[12.5px] text-dim">No words left.</p>}
+                : <p className="text-[12.5px] text-dim">No comment</p>}
             <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-[0.06em] text-dim">
                 <span className="tabular-nums text-accent" aria-label={`${r.stars} of 5`}>{stars(r.stars)}</span>
                 <span aria-hidden="true">·</span>
@@ -131,9 +131,9 @@ export default function TradingRecordPage({ of = null, reportsOnly = false }: { 
         <div className="flex flex-col gap-4" data-testid="marketplace-record" data-record-subject={own ? subject : 'trader'}>
             {own && !reportsOnly && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-dim" data-testid="record-whose">{subject === 'org' ? 'The org, not a member' : 'You, not the org'}</p>
+                    <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-dim" data-testid="record-whose">{subject === 'org' ? 'Org record' : 'Personal record'}</p>
                     <Segmented
-                        label="Whose record"
+                        label="Record"
                         options={[{ value: 'mine', label: SUBJECT_WORDS.mine }, { value: 'org', label: SUBJECT_WORDS.org }]}
                         value={subject}
                         onChange={(v) => setSubject(v === 'org' ? 'org' : 'mine')}
@@ -142,13 +142,13 @@ export default function TradingRecordPage({ of = null, reportsOnly = false }: { 
                 </div>
             )}
 
-            {!reportsOnly && record.state === 'loading' && <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={5} label="Loading the trading record" /></div>}
+            {!reportsOnly && record.state === 'loading' && <div className="rounded-[11px] border border-line bg-panel"><MarketSkeleton rows={5} label="Loading trading record" /></div>}
             {!reportsOnly && record.state === 'failed' && (
                 <div className="rounded-[11px] border border-line bg-panel"><MarketUnavailable what="the trading record" onRetry={() => setNonce((n) => n + 1)} data-testid="record-unavailable" /></div>
             )}
             {data && (
                 <div className="flex flex-col gap-4" data-testid="record-body">
-                    <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-[11px] border border-line bg-panel px-5 py-5" aria-label="The record" data-testid="record-head">
+                    <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-[11px] border border-line bg-panel px-5 py-5" aria-label="Record" data-testid="record-head">
                         <div className="flex min-w-0 flex-col gap-2">
                             <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent">{`Trading record${name ? ` · ${name}` : ''}`}</p>
                             {data.trader.kind === 'org'
@@ -165,10 +165,10 @@ export default function TradingRecordPage({ of = null, reportsOnly = false }: { 
                     </section>
 
                     <div className="flex min-w-0 flex-col">
-                    <MarketCard title={own && subject === 'org' ? 'What buyers said' : 'What they said'} icon="fa-quote-left" aside={ratedWords(data.record.rating.count)} data-testid="record-said">
+                    <MarketCard title="Ratings" icon="fa-quote-left" aside={ratedWords(data.record.rating.count)} data-testid="record-said">
                         <PageTop headRef={ratingsRef} shown={cursorPaged(ratingPages)}>{`Ratings, page ${ratingPages.page}`}</PageTop>
                         {ratings.length === 0
-                            ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-said-none">No ratings yet.</p>
+                            ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-said-none">No ratings</p>
                             : <ul key={ratingPages.page} className="flex flex-col" data-testid="record-ratings">{ratings.map((r) => <Said key={r.id} r={r} />)}</ul>}
                         {ratingPages.status === 'error' && (
                             <MarketUnavailable what="the older ratings" onRetry={ratingPages.retry} className="border-t border-line-2" data-testid="record-older-unavailable" />
@@ -180,11 +180,11 @@ export default function TradingRecordPage({ of = null, reportsOnly = false }: { 
             )}
 
             {mine && !reportsOnly && (
-                <MarketCard title="Your listings" icon="fa-tags" data-testid="record-listings">
-                    {myListings.state === 'loading' && <MarketSkeleton rows={2} label="Loading your listings" />}
+                <MarketCard title="Listings" icon="fa-tags" data-testid="record-listings">
+                    {myListings.state === 'loading' && <MarketSkeleton rows={2} label="Loading listings" />}
                     {myListings.state === 'failed' && <MarketUnavailable what="your listings" onRetry={() => setListingsNonce((n) => n + 1)} data-testid="record-listings-unavailable" />}
                     {myListings.state === 'ready' && (myListings.data.rows.length === 0
-                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-listings-none">{"You haven't listed anything."}</p>
+                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-listings-none">{'No listings'}</p>
                         : (
                             <ul className="flex flex-col">
                                 {myListings.data.rows.map((l) => (
@@ -205,31 +205,31 @@ export default function TradingRecordPage({ of = null, reportsOnly = false }: { 
                             </ul>
                         ))}
                     {myListings.state === 'ready' && myListings.data.more && (
-                        <p className="border-t border-line-2 px-4 py-2.5 text-[12px] text-dim" data-testid="record-listings-more">Your newest listings are shown here; older ones are not.</p>
+                        <p className="border-t border-line-2 px-4 py-2.5 text-[12px] text-dim" data-testid="record-listings-more">Newest listings only</p>
                     )}
                 </MarketCard>
             )}
 
             {mine && (
                 <div className="flex min-w-0 flex-col">
-                <MarketCard title="Your reports" icon="fa-flag" data-testid="record-reports">
-                    {reports.state === 'loading' && <MarketSkeleton rows={2} label="Loading your reports" />}
+                <MarketCard title="Reports" icon="fa-flag" data-testid="record-reports">
+                    {reports.state === 'loading' && <MarketSkeleton rows={2} label="Loading reports" />}
                     {reports.state === 'failed' && <MarketUnavailable what="your reports" onRetry={() => setReportsNonce((n) => n + 1)} data-testid="record-reports-unavailable" />}
                     {reports.state === 'ready' && <PageTop headRef={reportsRef} shown={cursorPaged(reportPages)}>{`Your reports, page ${reportPages.page}`}</PageTop>}
                     {reports.state === 'ready' && (reports.data.reports.length === 0
-                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-reports-none">You haven't reported anything.</p>
+                        ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="record-reports-none">No reports</p>
                         : (
                             <ul key={reportPages.page} className="flex flex-col" data-testid="record-report-lines">
                                 {reportRows.map((r) => (
                                     <li key={r.reportId} className="flex flex-col gap-1.5 border-b border-line-2 px-4 py-3 last:border-b-0" data-testid="record-report">
                                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink">
                                             {reportsOnly
-                                                ? <span>{r.contractId ? 'A contract' : r.listingId ? 'A listing' : 'A listing that has gone'}</span>
+                                                ? <span>{r.contractId ? 'Contract' : r.listingId ? 'Listing' : 'Deleted listing'}</span>
                                                 : r.contractId
-                                                ? <ActionButton variant="link" size="sm" onClick={() => openMarketplace(null, { record: { kind: 'contract', id: r.contractId as string } })}>A contract</ActionButton>
+                                                ? <ActionButton variant="link" size="sm" onClick={() => openMarketplace(null, { record: { kind: 'contract', id: r.contractId as string } })}>Contract</ActionButton>
                                                 : r.listingId
-                                                    ? <ActionButton variant="link" size="sm" onClick={() => openMarketplace(null, { record: { kind: 'listing', id: r.listingId as string } })}>A listing</ActionButton>
-                                                    : <span>A listing that has gone</span>}
+                                                    ? <ActionButton variant="link" size="sm" onClick={() => openMarketplace(null, { record: { kind: 'listing', id: r.listingId as string } })}>Listing</ActionButton>
+                                                    : <span>Deleted listing</span>}
                                             <span className="text-mute">{reportReasonWord(r.reason)}</span>
                                             <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-dim">{`Filed ${dayWords(r.filedAt) ?? ''}`.trim()}</span>
                                             <span className="ml-auto font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-accent" data-testid="record-report-outcome">{reportOutcomeWord(r.outcome)}</span>

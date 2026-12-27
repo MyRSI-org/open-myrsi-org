@@ -223,8 +223,18 @@ describe('a refetch that answers what the slices hold', () => {
 
 describe('the Structure pages key their chart on useStructureRefreshKey', () => {
     const DIR = resolve(__dirname, '../components/views/admin/console/structure');
-    it.each(['UnitsPage', 'RanksPage', 'PositionsPage', 'ClassificationPage', 'StructureIndexPage'])('%s', (page) => {
+    // The four that draw the chart with their own saves over it take it from the one hook, which holds the key for them.
+    it.each(['UnitsPage', 'RanksPage', 'PositionsPage', 'StructureIndexPage'])('%s, through useStructureChart', (page) => {
         const src = readFileSync(resolve(DIR, `${page}.tsx`), 'utf8');
+        expect(src).toMatch(/= useStructureChart\(/);
+        expect(src).not.toMatch(/useStructure\(|refreshKey = useMemo\(/);
+    });
+    it('useStructureChart itself', () => {
+        const src = readFileSync(resolve(__dirname, '../hooks/useStructure.ts'), 'utf8');
+        expect(src.slice(src.indexOf('export function useStructureChart('))).toMatch(/const slices = useStructureRefreshKey\(\);/);
+    });
+    it('ClassificationPage', () => {
+        const src = readFileSync(resolve(DIR, 'ClassificationPage.tsx'), 'utf8');
         expect(src).toMatch(/const refreshKey = useStructureRefreshKey\(/);
         expect(src).not.toMatch(/refreshKey = useMemo\(/);
     });

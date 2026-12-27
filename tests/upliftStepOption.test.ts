@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+// These steps are 16.0's for ever; the build's release line moves on.
+vi.mock('../lib/version.js', async (importOriginal) => ({ ...(await importOriginal<object>()), RELEASE_KEY: '16.0' }));
 import { runUplift } from '../lib/db/uplift/runner';
 import { UPLIFT_STEPS } from '../lib/db/uplift/registry';
 import { UpliftRefusal } from '../lib/db/uplift/types';

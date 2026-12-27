@@ -62,7 +62,7 @@ export default function CourseDetailsFields({ record, editable, reload }: { reco
                     <CoverField record={record} send={(v) => send('imageUrl', v)} />
                 </div>
             )}
-            <AutoField kind="area" label="What it is" record={record.id} value={record.description ?? ''} rows={2} maxLength={COURSE_DESCRIPTION_MAX}
+            <AutoField kind="area" label="Description" record={record.id} value={record.description ?? ''} rows={2} maxLength={COURSE_DESCRIPTION_MAX}
                 send={(v) => send('description', v)} />
         </div>
     );

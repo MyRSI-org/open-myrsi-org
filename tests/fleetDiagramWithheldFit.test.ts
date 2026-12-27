@@ -94,7 +94,7 @@ describe('the fit is judged against the one cell a withheld ship is drawn as', (
     it('a visible ship\'s whole footprint still refuses (only the withheld are one cell)', async () => {
         const id = await blank();
         await D.placeNode({ organizationId: ORG, actor: officer, diagramId: id, userShipId: HULL.albatross, col: 2, row: 0 });
-        expect(await refusalOf(slot(id, 4, 1, 'small'))).toMatchObject({ code: 'CELL_TAKEN', words: 'Something already sits there.' });
+        expect(await refusalOf(slot(id, 4, 1, 'small'))).toMatchObject({ code: 'CELL_TAKEN', words: 'That space is occupied.' });
     });
 });
 
@@ -106,7 +106,7 @@ describe('a withheld slot is never moved', () => {
         const before = writes().length;
         for (const to of [{ col: 46, row: 0 }, { col: 20, row: 20 }]) {
             expect(await refusalOf(D.moveNode({ organizationId: ORG, actor: officer, nodeId, ...to, expectedAt: { col: 2, row: 0 } })))
-                .toMatchObject({ code: 'KEPT_PRIVATE_MOVE', status: 409, words: "A ship kept private can't be moved. Remove its slot first." });
+                .toMatchObject({ code: 'KEPT_PRIVATE_MOVE', status: 409, words: "Private ships can't be moved. Remove the slot first." });
         }
         expect(writes().length).toBe(before);
         expect(nodes(id).find((n) => n.id === nodeId)).toMatchObject({ col: 2, row: 0 });

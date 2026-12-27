@@ -422,7 +422,7 @@ describe('acknowledging', () => {
         await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
         expect(rpcCalls('broadcast:eam_ack')).toHaveLength(3);
         expect(ctx().ackState[A]).toBe('failed');
-        expect(screen.getByTestId('eam-band-ack-failed')).toHaveTextContent('Your acknowledgement didn’t reach the server.');
+        expect(screen.getByTestId('eam-band-ack-failed')).toHaveTextContent('Not acknowledged. Check your connection.');
         // Still optimistic: the takeover did not come back.
         expect(ctx().takeover).toBeNull();
 
@@ -762,7 +762,7 @@ describe('opening a link to one EAM (useOpenEam)', () => {
         expect(vi.mocked(h.addToast).mock.calls[0][0]).toBe(EAM_OPEN_FAILED_WORDS);
     });
 
-    it("the server's one 404 reads \"That message is no longer available.\"", async () => {
+    it("the server's one 404 reads \"Message no longer available.\"", async () => {
         h.getEamMessage = vi.fn(async () => null);
         const { open } = setup();
         let result = '';

@@ -571,7 +571,7 @@ describe('the live list is filtered per viewer, at the response boundary', () =>
         expect(names).toContain(ROOMS.dispatch.name);
         seedMembers();
         h.operationsOn = null as unknown as boolean;
-        await expect(getRadioStatus(ORG, LEVEL0)).rejects.toThrow('MyRSI could not check the LiveKit rooms. Try again.');
+        await expect(getRadioStatus(ORG, LEVEL0)).rejects.toThrow("Couldn't load the LiveKit rooms. Try again.");
     });
 
     it('a dropped room is never counted: no name, no identity and no number of it reaches the wire', async () => {
@@ -635,7 +635,7 @@ describe('the live list is filtered per viewer, at the response boundary', () =>
             carrierDb.fail = { [table]: true };
             const err = await getRadioStatus(ORG, LEVEL0).then(() => null, (e: unknown) => e);
             expect(err, table).toBeInstanceOf(Error);
-            expect((err as Error).message).toBe('MyRSI could not check the LiveKit rooms. Try again.');
+            expect((err as Error).message).toBe("Couldn't load the LiveKit rooms. Try again.");
             expect((err as Error).message).not.toContain('DB-TEXT');
         }
     });

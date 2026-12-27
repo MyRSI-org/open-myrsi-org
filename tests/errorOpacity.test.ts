@@ -70,12 +70,12 @@ describe('isOpaqueServerError — native engine errors (the shared fix)', () => 
             'Unauthorized',
             'Organization not found',
             'MEMBER_CAP_EXCEEDED',
-            'You cannot transfer an organization to yourself.',
+            'You can\'t transfer an organisation to yourself.',
             'This transfer has expired. Ask the previous owner to start a new one.',
             'Cannot delete: this account owns 2 organization(s). Delete or transfer them first.',
             'No customer found with that email.',
             'Invalid slug format. Must be 3-32 characters.',
-            'Too many transfer lookups. Please wait a moment and try again.',
+            'Too many transfer lookups. Try again shortly.',
             'A transfer is already pending for this organization.',
         ];
         for (const msg of businessCopy) {

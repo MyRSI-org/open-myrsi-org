@@ -23,7 +23,7 @@ export function OverrideRecusalDialog({ caseId, act, onDone, onClose }: {
     const answeredRef = useRef<string | null>(null);
     return (
         <ReasonDialog open title={OVERRIDE_RECUSAL_LABEL} tone="warn" testId="case-override-dialog"
-            consequence="Lets you work the case despite the recusal. The reason is on the case's log and audited."
+            consequence="You can then work the case. Your reason is logged and audited."
             label="Reason" required max={OUTCOME_REASON_MAX} submitLabel="Override"
             run={async (r) => { answeredRef.current = answeredCaseId(await act('hr:override_recusal', { caseId, reason: r })); }}
             onDone={() => { const id = answeredRef.current; answeredRef.current = null; onDone(id); }}

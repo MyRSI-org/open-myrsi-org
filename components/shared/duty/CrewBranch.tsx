@@ -41,19 +41,19 @@ export default function CrewBranch({ elements, mine, myShiftId, prefs, unknown, 
     const [tried, setTried] = useState(false);
 
     if (unknown) {
-        return <p className="text-[12px] leading-[1.5] text-mute" data-testid="duty-crews-unknown">Crews couldn’t be read.</p>;
+        return <p className="text-[12px] leading-[1.5] text-mute" data-testid="duty-crews-unknown">Couldn’t load crews.</p>;
     }
 
     if (mine && mine.kind === 'crew') {
         const lead = mine.members.some((m) => m.shiftId === myShiftId && m.isLead);
         return (
             <div className="flex flex-col gap-2" data-testid="duty-my-crew">
-                <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Your crew</MonoLabel>
+                <MonoLabel as="h3" size="xs" tone="accent" weight="bold">Crew</MonoLabel>
                 <div className="flex items-center gap-3">
                     <div className="min-w-0 flex-1" data-capture="classified">
                         <div className="truncate text-[13px] font-semibold text-ink">{mine.callsign}</div>
                         <MonoLabel as="div" size="xs" tone="dim" weight="normal" className="mt-1 tracking-[0.04em]">
-                            {lead ? `${mine.members.length} crew · You lead` : `${mine.members.length} crew`}
+                            {lead ? `${mine.members.length} crew · Lead` : `${mine.members.length} crew`}
                         </MonoLabel>
                     </div>
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" disabled={busy} onClick={() => { if (!busy) onLeave(); }}>Leave</ActionButton>
@@ -84,7 +84,7 @@ export default function CrewBranch({ elements, mine, myShiftId, prefs, unknown, 
         <div className="flex flex-col gap-3" data-testid="duty-crew-branch">
             {mine && <CrewShip element={mine} prefs={prefs} canSet />}
             {forming ? (
-                <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Form a crew" data-testid="duty-form-crew">
+                <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Form crew" data-testid="duty-form-crew">
                     <Field label="Callsign" id="duty-crew-callsign" error={tried && problem ? problem : undefined}>
                         <div className="flex items-center gap-2">
                             <TextInput value={draft} onChange={(ev) => setDraft(ev.target.value)} autoComplete="off" autoFocus maxLength={CREW_CALLSIGN_MAX} />
@@ -93,7 +93,7 @@ export default function CrewBranch({ elements, mine, myShiftId, prefs, unknown, 
                     </Field>
                 </form>
             ) : (
-                <ActionButton variant="ghost" size="sm" className="w-full max-md:min-h-11" onClick={() => setForming(true)}>Form a crew</ActionButton>
+                <ActionButton variant="ghost" size="sm" className="w-full max-md:min-h-11" onClick={() => setForming(true)}>Form crew</ActionButton>
             )}
             {crews.length > 0 && (
                 <div className="flex flex-col gap-1.5">

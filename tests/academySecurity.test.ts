@@ -152,14 +152,14 @@ describe('academy — updateCourse must not write the manage-gated `access` colu
         // exact actor the escalation was reachable by.
         h.rows.set('academy_course_instructors', { id: 1 });
         await expect(updateCourse('org1', 'c1', 1, /* canManage */ false, { delivery: 'cohort' }))
-            .rejects.toThrow(/cannot be changed/);
+            .rejects.toThrow(/Only a Learning Manager can change/);
         expect(lastUpdateTo('academy_courses')).toBeUndefined();
     });
 
     it('refuses a delivery change even for a manager on a published course', async () => {
         h.rows.set('academy_courses', courseRow({ status: 'published' }));
         await expect(updateCourse('org1', 'c1', 1, true, { delivery: 'self_paced' }))
-            .rejects.toThrow(/cannot be changed/);
+            .rejects.toThrow(/Only a Learning Manager can change/);
         expect(lastUpdateTo('academy_courses')).toBeUndefined();
     });
 
@@ -329,7 +329,7 @@ describe('academy — returning a course requires a reason', () => {
     for (const [label, value] of empty) {
         it(`refuses to reject with ${label}`, async () => {
             await expect(rejectCourse('org1', 'c1', 1, value as string))
-                .rejects.toThrow(/reason is required/);
+                .rejects.toThrow(/Enter a reason/);
             // ...and the course is NOT moved: a refused rejection must not half-apply.
             expect(lastUpdateTo('academy_courses')).toBeUndefined();
         });
@@ -575,7 +575,7 @@ describe('academy — enrolment requests', () => {
     it('refuses a request against an OPEN self-paced pool — there is nothing to ask for', async () => {
         h.rows.set('academy_sessions', { id: 's1', organization_id: 'org1', course_id: 'c1', status: 'in_progress', capacity: null, enrollment_open: true, is_implicit: true });
         h.rows.set('academy_courses', courseRow({ status: 'published', access: 'open', delivery: 'self_paced' }));
-        await expect(requestEnrollment('org1', 's1', 7)).rejects.toThrow(/self-paced/);
+        await expect(requestEnrollment('org1', 's1', 7)).rejects.toThrow(/open for enrolment/);
     });
 
     // A GATED self-paced course was the one course shape nobody could ask about at
@@ -745,7 +745,7 @@ describe('The run side writes only its own columns', () => {
         expect(keysOf('academy_outcome_results', 'insert')).toEqual([['assessed_at', 'assessed_by', 'enrollment_id', 'note', 'outcome_id', 'verdict']]);
     });
 
-    it('Run it again makes a run in the caller\'s org on the source\'s course, copying only title, place and capacity', async () => {
+    it('Run again makes a run in the caller\'s org on the source\'s course, copying only title, place and capacity', async () => {
         h.lists.set('academy_session_instructors', []);
         h.lists.set('users', []);
         await cloneSession('org1', 's1', 1, true);

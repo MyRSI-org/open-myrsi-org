@@ -5,8 +5,8 @@ import { ORG, SUBJECT, PEER, SECRET, seedRecordOrg } from './fixtures/personnelR
 // =============================================================================
 // user:delete_self and user:check_delete_self — leaving the org
 // =============================================================================
-// The copy says: "Your name, RSI handle, picture and profile are removed and you leave every roster.
-// The org keeps its records of what you did. If you sign in again, your account comes back with its
+// The copy says: "Removes your name, RSI handle, picture and profile, and takes you off every roster.
+// The org keeps its records of your activity. If you sign in again, your account comes back with its
 // rank and records. Your profile and RSI handle start empty." So the code must:
 //   - remove the member's offered profile (member_profiles) FIRST, and refuse the removal if it
 //     cannot (the copy promises it);

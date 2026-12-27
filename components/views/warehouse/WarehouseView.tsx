@@ -99,14 +99,14 @@ function WarehousePages({ page }: { page: WarehousePage }) {
     const deleteStock = useCallback(async (s: WarehouseStock) => {
         const name = s.catalog?.name || 'this line';
         const at = s.location?.name ? ` at ${s.location.name}` : '';
-        const ok = await confirm({ title: `Delete ${name}${at}?`, message: 'Nothing was ever held on this line.', confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: `Delete ${name}${at}?`, message: 'The line has never held stock.', confirmText: 'Delete', variant: 'danger' });
         if (!ok) return;
         try {
             await rpcAction('warehouse:delete_stock', { stockId: s.id });
             addToast('Line deleted', null, '', { variant: 'success', description: `${name}${at}` });
             reload();
         } catch (err) {
-            addToast("Couldn't delete the line", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Line not deleted", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         }
     }, [confirm, rpcAction, addToast, reload]);
 

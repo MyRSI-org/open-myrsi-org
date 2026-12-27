@@ -138,7 +138,7 @@ const AcademyView: React.FC = () => {
         return (
             <div className="h-full flex flex-col bg-ground" data-testid="academy-view">
                 <PageBar icon={ACADEMY_NAV.icon} crumbs={[{ label: ACADEMY_NAV.label }]} />
-                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="academy-refused">{"You can't open the Academy."}</p>
+                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="academy-refused">{"You don't have access to the Academy."}</p>
             </div>
         );
     }

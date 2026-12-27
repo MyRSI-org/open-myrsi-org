@@ -62,12 +62,12 @@ export default function ClientsPage({ page, item }: ConsolePageRenderProps) {
             )}
             {gone && (
                 <ConsoleRecord page={page} name="Client" onBack={back} heading footnoteVerb="see">
-                    <p role="status" className="text-[13px] text-mute" data-testid="client-gone">That client isn&apos;t on the roster.</p>
+                    <p role="status" className="text-[13px] text-mute" data-testid="client-gone">Client not found</p>
                 </ConsoleRecord>
             )}
             {untold && (
                 <ConsoleRecord page={page} name="Client" onBack={back} heading footnoteVerb="see">
-                    <p role="status" className="text-[13px] text-mute" data-testid="client-untold">The Client role could not be read, so this record can&apos;t be opened. Try again shortly.</p>
+                    <p role="status" className="text-[13px] text-mute" data-testid="client-untold">Couldn&apos;t load the Client role. Try again shortly.</p>
                 </ConsoleRecord>
             )}
             <div hidden={recordOpen} className={recordOpen ? undefined : 'min-h-full flex flex-col'} data-testid="clients-list">
@@ -75,7 +75,6 @@ export default function ClientsPage({ page, item }: ConsolePageRenderProps) {
                     page={page}
                     footnoteVerb="see"
                     // The line says what the list is; its size is the page footer's and its order the filter bar's.
-                    explainer="Everyone who files requests with the org, and how each one stands."
                 >
                     <ClientsRegister state={state} onOpen={(u) => setItem(String(u.id))} selectedId={client?.id ?? null} />
                 </ConsolePage>

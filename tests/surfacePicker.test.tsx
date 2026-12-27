@@ -123,7 +123,7 @@ describe('SurfacePicker — the report says what the fit did', () => {
     // dashboard too and each member may choose their own.
     it('says the honest scope under the pair: Light is the public page, the sign-in pages and the member dashboard, each member their own', () => {
         render(<Host initial="dark" accent={AMBER} />);
-        expect(screen.getByTestId('surface-scope')).toHaveTextContent('Light applies to your public page, the sign-in pages and the member dashboard, with your accent or the standard one. Each member can choose their own in Settings.');
+        expect(screen.getByTestId('surface-scope')).toHaveTextContent('Applies to the public page, sign-in pages and member dashboard. Members can override it in Settings.');
     });
 
     // Kill: `text-[11.5px]` on the note paragraph or the scope line — the canvas value the F lens found

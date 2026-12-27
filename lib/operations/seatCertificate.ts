@@ -7,15 +7,15 @@
  */
 
 export const SEAT_CERT_WORDS = Object.freeze({
-    pick: 'Pick a certificate from the list.',
+    pick: 'Select a certificate from the list.',
     notInOrg: "That certificate isn't one of this org's.",
     /** The member's confirm, in words (409 SEAT_NEEDS_CERT). */
-    needs: (name: string) => `This seat needs ${name}, and you don't hold it. You can still take it. The operation's log will say you decided.`,
+    needs: (name: string) => `This seat requires ${name}, which you don't hold. You can still claim it. This is recorded in the ops log.`,
     /** Held, past its refresh interval: a gap that reads "needs review". */
-    stale: (name: string) => `This seat needs ${name}, and yours needs review. You can still take it. The operation's log will say you decided.`,
+    stale: (name: string) => `This seat requires ${name}, and yours needs review. You can still claim it. This is recorded in the ops log.`,
     /** A CHANGE line: who decided, in the words of what they decided. */
-    logClaim: (actor: string, where: string, name: string, stale: boolean) => `${actor} decided to take ${where} ${stale ? `with ${name} needing review` : `without ${name}`}.`,
-    logSeat: (actor: string, member: string, where: string, name: string, stale: boolean) => `${actor} decided to seat ${member} in ${where} ${stale ? `with ${name} needing review` : `without ${name}`}.`,
+    logClaim: (actor: string, where: string, name: string, stale: boolean) => `${actor} claimed ${where} ${stale ? `with ${name} needing review` : `without ${name}`}.`,
+    logSeat: (actor: string, member: string, where: string, name: string, stale: boolean) => `${actor} assigned ${member} to ${where} ${stale ? `with ${name} needing review` : `without ${name}`}.`,
 });
 
 /** The code a seat's warning carries (the client's confirm answers it). */

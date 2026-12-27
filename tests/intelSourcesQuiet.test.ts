@@ -53,8 +53,8 @@ describe('the agreement figure and its words', () => {
         expect(agreementWordsOf(thin)).toBe('Not enough overlap (6 shared, 10 needed)');
         // A rate the row carried anyway under the overlap is still too thin to draw (the server writes none).
         expect(agreementOf({ tier: 'review', row: source({ agreementRate: 0.9, agreementOverlap: 6, agreementAt: at0 }) }).kind).toBe('thin');
-        expect(agreementWordsOf(agreementOf({ tier: 'review', row: source({ agreementOverlap: 0, agreementAt: null }) }))).toBe('Not measured yet');
-        expect(agreementWordsOf(agreementOf({ tier: 'review', row: null }))).toBe('Not measured yet');
+        expect(agreementWordsOf(agreementOf({ tier: 'review', row: source({ agreementOverlap: 0, agreementAt: null }) }))).toBe('Not measured');
+        expect(agreementWordsOf(agreementOf({ tier: 'review', row: null }))).toBe('Not measured');
         expect(agreementOf({ tier: 'blocked', row: source({ agreementRate: 0.9, agreementOverlap: 40, agreementAt: at0 }) }).kind).toBe('blocked');
     });
 
@@ -68,7 +68,7 @@ describe('the agreement figure and its words', () => {
         ], [{ id: 'f1', label: 'New feed', url: 'https://x.example', syncReports: true, syncWarrants: false, syncBulletins: false, inboundMaxClearance: 0, lastSyncedAt: null, partnerOrganizationId: null, createdAt: a }]);
         const { marks, off } = agreementScale(lines);
         expect(marks.map((m) => [m.name, m.figure, m.under])).toEqual([['Polaris', '84%', false], ['Lighthouse', '46%', true]]);
-        expect(off.map((o) => [o.name, o.words])).toEqual([['Spectrum', 'Not enough overlap (6 shared, 10 needed)'], ['New feed', 'Not measured yet']]);
+        expect(off.map((o) => [o.name, o.words])).toEqual([['Spectrum', 'Not enough overlap (6 shared, 10 needed)'], ['New feed', 'Not measured']]);
         expect(lastMeasured(lines)).toBe(a);
     });
 });
@@ -132,9 +132,9 @@ describe("an advisory's review clock", () => {
         const created = new Date(NOW - 25 * DAY).toISOString();
         expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW + 5 * DAY + 7_200_000).toISOString() }, NOW)).toMatchObject({ words: '5 days left', past: false });
         expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW + 30 * 3_600_000).toISOString() }, NOW)?.words).toBe('1 day left');
-        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW + 3_600_000).toISOString() }, NOW)?.words).toBe('Under a day left');
-        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW - 3_600_000).toISOString() }, NOW)).toMatchObject({ words: 'Past due', past: true, fill: 1 });
-        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW - 2 * DAY - 60_000).toISOString() }, NOW)?.words).toBe('2 days past due');
+        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW + 3_600_000).toISOString() }, NOW)?.words).toBe('Due today');
+        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW - 3_600_000).toISOString() }, NOW)).toMatchObject({ words: 'Overdue', past: true, fill: 1 });
+        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: new Date(NOW - 2 * DAY - 60_000).toISOString() }, NOW)?.words).toBe('2 days overdue');
         expect(reviewClock({ open: false, foreign: false, createdAt: created, reviewDueAt: new Date(NOW + DAY).toISOString() }, NOW)).toBeNull();
         expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: null }, NOW)).toBeNull();
         const half = reviewClock({ open: true, foreign: false, createdAt: new Date(NOW - 10 * DAY).toISOString(), reviewDueAt: new Date(NOW + 10 * DAY).toISOString() }, NOW);
@@ -147,6 +147,6 @@ describe("an advisory's review clock", () => {
         expect(reviewClock({ open: true, foreign: true, createdAt: created, reviewDueAt: late }, NOW)).toBeNull();
         expect(reviewClock({ open: true, foreign: true, createdAt: created, reviewDueAt: new Date(NOW + 5 * DAY).toISOString() }, NOW)).toBeNull();
         // The same row as our own runs its clock.
-        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: late }, NOW)?.words).toBe('12 days past due');
+        expect(reviewClock({ open: true, foreign: false, createdAt: created, reviewDueAt: late }, NOW)?.words).toBe('12 days overdue');
     });
 });

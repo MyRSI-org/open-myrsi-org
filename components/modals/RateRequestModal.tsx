@@ -44,8 +44,8 @@ const StarRatingInput: React.FC<{ rating: number; onRate: (rating: number) => vo
 /**
  * The one rating ask: asked once at completion, dismissible, and gone for good on this
  * request once dismissed. "Not now" only closes — the ask returns next visit. "Don't ask
- * again for this job" writes the server flag (`rating_dismissed_at`, a self-only action)
- * so the ask never comes back on this request, on any device.
+ * again" writes the server flag (`rating_dismissed_at`, a self-only action) so the ask
+ * never comes back on this request, on any device.
  */
 const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, request }) => {
     const discardQuestion = useDiscardQuestion();
@@ -65,7 +65,7 @@ const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, re
             await rateRequest(request.id, rating, feedback.trim());
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'Your rating was not sent. Try again.'));
+            setRefusal(refusalWords(err, 'Rating not sent. Try again.'));
         } finally {
             setBusy(null);
         }
@@ -79,7 +79,7 @@ const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, re
             await dismissRatingAsk(request.id);
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The ask was not dismissed. Try again.'));
+            setRefusal(refusalWords(err, 'Prompt not dismissed. Try again.'));
         } finally {
             setBusy(null);
         }
@@ -92,7 +92,7 @@ const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, re
             open={isOpen}
             onClose={onClose}
             eyebrow={EYEBROW}
-            title="How was your experience?"
+            title="Rate request"
             consequence={`REF-${shortId} · ${request.serviceType}`}
             dirty={rating !== 0 || feedback !== ''}
             confirmDiscard={discardQuestion}
@@ -102,7 +102,7 @@ const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, re
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose} disabled={busy !== null}>Not now</ActionButton>
-                    <ActionButton variant="ghost" onClick={() => { void handleDismiss(); }} loading={busy === 'dismiss'} disabled={busy === 'rate'}>Don't ask again for this job</ActionButton>
+                    <ActionButton variant="ghost" onClick={() => { void handleDismiss(); }} loading={busy === 'dismiss'} disabled={busy === 'rate'}>Don't ask again</ActionButton>
                     <ActionButton type="submit" loading={busy === 'rate'} disabled={rating === 0 || busy === 'dismiss'}>Submit rating</ActionButton>
                 </>
             )}
@@ -113,15 +113,11 @@ const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, re
                 <p className="text-center font-mono text-[10.5px] tracking-[0.14em] uppercase text-warn" aria-live="polite">
                     {rating === 0 ? 'Select a rating' : RATING_WORDS[rating]}
                 </p>
-                <p className="text-center text-[12px] text-mute">
-                    Asked once. Dismiss it and it will not come back for this job.
-                </p>
-
-                <Field label="Additional feedback" hint={<>Your feedback helps <strong className="text-ink-2">{brandingConfig.name}</strong> improve their service. If they have a public landing page enabled, admins may select anonymous excerpts of feedback to display. Your name and identity will never be shown.</>}>
+                <Field label="Feedback" hint={<><strong className="text-ink-2">{brandingConfig.name}</strong> may quote it on its public page, without your name.</>}>
                     <TextArea
                         value={feedback}
                         onChange={(e) => setFeedback(e.target.value)}
-                        placeholder="Optional comments for command review…"
+                        placeholder="Optional"
                         disabled={busy !== null}
                     />
                 </Field>

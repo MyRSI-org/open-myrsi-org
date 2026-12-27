@@ -161,7 +161,7 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
             await setPayoutPaid(operation.id, r.userId, paid);
             announceDetailChanged(operation.id);
         } catch (e) {
-            fail(paid ? 'Not marked paid' : 'Paid mark not removed')(e);
+            fail(paid ? 'Not marked paid' : 'Payment mark not removed')(e);
         } finally {
             setTicking(null);
         }
@@ -226,11 +226,11 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
                         ))}
                     </ul>
                 ) : (
-                    <QuietLine>{abilities.locked ? 'No take or costs recorded.' : 'No take or costs recorded yet.'}</QuietLine>
+                    <QuietLine>No entries</QuietLine>
                 )}
                 <div className="my-[14px] h-px bg-line-2" aria-hidden="true" />
                 <div className="flex flex-wrap items-baseline gap-x-[11px] gap-y-1">
-                    <MonoLabel size="xs" weight="bold" tone="dim" className="flex-1 min-w-[120px]">{ledger.net < 0 ? 'Net' : 'Net to distribute'}</MonoLabel>
+                    <MonoLabel size="xs" weight="bold" tone="dim" className="flex-1 min-w-[120px]">{ledger.net < 0 ? 'Net' : 'Net payout pool'}</MonoLabel>
                     <span className={cx('font-mono text-[24px] font-bold leading-none tabular-nums', ledger.net < 0 ? 'text-alert' : 'text-accent')} data-testid="ledger-net">{auecWords(ledger.net)}</span>
                     <MonoLabel size="xs" tone="faint" className="tracking-normal normal-case">aUEC</MonoLabel>
                 </div>
@@ -263,7 +263,7 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
                    Pager at its foot; every row while shares are typed. */}
             <div className="overflow-hidden rounded-[12px] border border-line bg-panel">
                 {payouts.rows.length === 0 ? (
-                    <QuietLine className="px-[15px] py-4">Nobody is on the roster.</QuietLine>
+                    <QuietLine className="px-[15px] py-4">No members on the roster</QuietLine>
                 ) : (
                     <RowTable
                         frame="flush"
@@ -309,7 +309,7 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
                 {editingShares && payouts.rows.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-line-2 px-[15px] py-3">
                         <span className={cx('font-mono text-[11px] tabular-nums', sharesValid ? 'text-ok' : 'text-warn')} role="status">
-                            Shares add up to {shareSum.toFixed(2)}%{sharesValid ? '' : '. They must make 100%.'}
+                            Total: {shareSum.toFixed(2)}%{sharesValid ? '' : '. Must equal 100%.'}
                         </span>
                         <div className="flex-1" />
                         <ActionButton variant="ghost" size="sm" onClick={resetEven}>Reset to even</ActionButton>
@@ -323,8 +323,8 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
                 <div className="flex flex-wrap items-center gap-[11px]">
                     {abilities.editMoney && (
                         <>
-                            <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setOpen('take')}>Record take</ActionButton>
-                            <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-minus" />} onClick={() => setOpen('cost')}>Record cost</ActionButton>
+                            <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-plus" />} onClick={() => setOpen('take')}>Add income</ActionButton>
+                            <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-minus" />} onClick={() => setOpen('cost')}>Add cost</ActionButton>
                         </>
                     )}
                     <div className="min-w-3 flex-1" />
@@ -346,7 +346,7 @@ export default function LedgerPayout({ operation, readOnly = false }: { operatio
             {settled && operation.settledAt && (
                 <p data-testid="op-settled" role="status" className="flex items-start gap-2.5 rounded-[11px] border border-line bg-panel px-4 py-3 text-[12.5px] leading-[1.5] text-ink-2">
                     <i className="fa-solid fa-scale-balanced mt-[3px] text-[12px] text-dim" aria-hidden="true" />
-                    <span>{settledByName ? DEBRIEF_COPY.settled(fmt.date(operation.settledAt), settledByName) : `Settled ${fmt.date(operation.settledAt)}. The payouts wait on the treasury desk.`}</span>
+                    <span>{settledByName ? DEBRIEF_COPY.settled(fmt.date(operation.settledAt), settledByName) : `Settled ${fmt.date(operation.settledAt)}. Payouts pending at the treasury.`}</span>
                 </p>
             )}
             {!settled && abilities.concluded && abilities.hasMoney && operation.settleReadyAt && !abilities.settle && !abilities.handPaid && (
@@ -477,7 +477,7 @@ function payoutColumns(o: PayoutColumnsOf): Column<PayoutLine>[] {
             if (known && !withheld) return <span className="text-[11px] text-mute">{(r.sharePercent ?? 0).toFixed(1)}%</span>;
             return withheld
                 ? <span className="text-[11px] text-faint" data-testid="payout-share-withheld"><span aria-hidden="true">·</span><span className="sr-only">Withheld</span></span>
-                : <span className="text-[11px] text-faint" data-testid="payout-share-unknown"><span aria-hidden="true">·</span><span className="sr-only">Not known</span></span>;
+                : <span className="text-[11px] text-faint" data-testid="payout-share-unknown"><span aria-hidden="true">·</span><span className="sr-only">Unknown</span></span>;
         },
     });
     if (o.showHull) {

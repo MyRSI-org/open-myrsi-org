@@ -20,7 +20,7 @@
 import { supabase } from './common.js';
 import { assertCanClassify, normalizeClassificationLevel } from './actorClearance.js';
 import { permissionSatisfied } from '../permissionImplications.js';
-import { intelRefusal, intelGone, lineOf, textOf, uuidOf, markersInOrg, broadcastBulletin, bulletinUnrestricted, log } from './intelCommon.js';
+import { intelRefusal, intelGone, lineOf, textOf, uuidOf, markersInOrg, broadcastBulletin, bulletinFromAnotherOrg, bulletinUnrestricted, log } from './intelCommon.js';
 import { findOrCreateSubject, readableSubject, subjectKindOf, subjectTypeOf, type IntelSubjectRef } from './intelSubjects.js';
 import { noticeBulletin, resolveBulletinOwed } from './intelNotices.js';
 import { shareBulletinWithAllies } from './intel.js';
@@ -49,9 +49,10 @@ interface BulletinRow {
     renewals_unsighted: number;
     subject_id: string | null;
     source_organization_id: string | null;
+    source_organization_name: string | null;
     intel_bulletin_limiting_markers: MarkerEmbed;
 }
-const BULLETIN_COLS = 'id, title, body, threat_level, location, created_by_id, classification_level, expires_at, duration_minutes, filed_at, renewals, renewals_unsighted, subject_id, source_organization_id, intel_bulletin_limiting_markers(marker_id)';
+const BULLETIN_COLS = 'id, title, body, threat_level, location, created_by_id, classification_level, expires_at, duration_minutes, filed_at, renewals, renewals_unsighted, subject_id, source_organization_id, source_organization_name, intel_bulletin_limiting_markers(marker_id)';
 const markersOf = (m: MarkerEmbed): number[] => [...new Set((m ?? []).map((x) => x.marker_id))].sort((a, b) => a - b);
 
 function windowOf(raw: unknown): number {
@@ -82,9 +83,11 @@ async function readableBulletin(organizationId: string, rawId: unknown, actor: I
 const isRunning = (b: Pick<BulletinRow, 'filed_at' | 'expires_at' | 'duration_minutes'>, now: number): boolean =>
     b.filed_at === null && (b.duration_minutes === 0 || Date.parse(b.expires_at) > now);
 
-/** Renew or end: the author, intel:verify or intel:manage; an ally's copy is its source's to change. */
+/** Renew or end: the author, intel:verify or intel:manage; an ally's copy is its source's to change. One that a feed brought in
+ *  ends here at the end it came with, so nobody here renews it; its source is never told of it, so an officer may end it. */
 function assertMayRun(b: BulletinRow, actor: IntelActor, act: 'renew' | 'end'): void {
-    if (b.source_organization_id) throw intelRefusal("An ally's bulletin is renewed and ended by the org that raised it.", 'BULLETIN_FOREIGN', 403);
+    if (b.source_organization_id) throw intelRefusal('Only the org that posted this bulletin can renew or end it.', 'BULLETIN_FOREIGN', 403);
+    if (act === 'renew' && bulletinFromAnotherOrg(b)) throw intelRefusal('Only the org that posted this bulletin can renew it.', 'BULLETIN_FOREIGN', 403);
     const perms = actor.permissions as string[] | null | undefined;
     const verify = permissionSatisfied(perms, 'intel:verify');
     const manage = permissionSatisfied(perms, 'intel:manage');
@@ -92,7 +95,7 @@ function assertMayRun(b: BulletinRow, actor: IntelActor, act: 'renew' | 'end'): 
     if (!author && !verify && !manage) throw intelRefusal(`Only its author or an intelligence officer can ${act} this bulletin.`, 'BULLETIN_NOT_YOURS', 403);
     // After two renewals with no new sighting, only intel:verify may renew.
     if (act === 'renew' && b.renewals_unsighted >= BULLETIN_UNSIGHTED_RENEWALS && !verify) {
-        throw intelRefusal('This bulletin has been renewed twice with no new sighting: an officer who reviews intel must renew it now.', 'BULLETIN_NEEDS_VERIFY', 403);
+        throw intelRefusal('Renewed twice without a new sighting. Only an intelligence officer can renew it now.', 'BULLETIN_NEEDS_VERIFY', 403);
     }
 }
 
@@ -120,8 +123,8 @@ export interface RaisePayload {
 /** Raise a bulletin (intel:create). */
 export async function raiseBulletin(organizationId: string, actor: IntelActor, p: RaisePayload): Promise<{ id: string; expiresAt: string; subjectId: string | null; recordId: string | null }> {
     if (!organizationId) throw new Error('raiseBulletin: organizationId is required');
-    const title = lineOf(p.title, INTEL_BULLETIN_TITLE_MAX, { missing: 'A bulletin needs a title.', tooLong: `A title is ${INTEL_BULLETIN_TITLE_MAX} characters at most.`, code: 'BAD_TITLE' }) as string;
-    const body = textOf(p.body, INTEL_BULLETIN_BODY_MAX, { missing: 'Say what is happening.', tooLong: `A bulletin is ${INTEL_BULLETIN_BODY_MAX} characters at most.`, code: 'BAD_BODY' }) as string;
+    const title = lineOf(p.title, INTEL_BULLETIN_TITLE_MAX, { missing: 'Enter a headline.', tooLong: `Headline can have up to ${INTEL_BULLETIN_TITLE_MAX} characters.`, code: 'BAD_TITLE' }) as string;
+    const body = textOf(p.body, INTEL_BULLETIN_BODY_MAX, { missing: 'Enter details.', tooLong: `Details can have up to ${INTEL_BULLETIN_BODY_MAX} characters.`, code: 'BAD_BODY' }) as string;
     const severity = severityOf(p.severity);
     const location = lineOf(p.location, 200, { missing: '', tooLong: 'A location is 200 characters at most.', code: 'BAD_LOCATION' }, false);
     const minutes = windowOf(p.durationMinutes);
@@ -241,7 +244,7 @@ export async function renewBulletin(organizationId: string, actor: IntelActor, p
     assertMayRun(b, actor, 'renew');
     const minutes = windowOf(p.durationMinutes);
     const now = Date.now();
-    if (!isRunning(b, now)) throw intelRefusal('This bulletin has ended: raise a new one.', 'BULLETIN_ENDED', 409);
+    if (!isRunning(b, now)) throw intelRefusal('This bulletin has ended. Post a new one.', 'BULLETIN_ENDED', 409);
     const expiresAt = new Date(now + minutes * 60_000).toISOString();
     const stamp = new Date(now).toISOString();
     const { data, error } = await supabase.from('intel_bulletins').update({
@@ -256,7 +259,7 @@ export async function renewBulletin(organizationId: string, actor: IntelActor, p
         // A sighting that reset the unanswered renewals in between moves the bulletin: this renewal reads it again.
         .eq('renewals_unsighted', b.renewals_unsighted).select('id');
     if (error) throw error;
-    if ((data ?? []).length === 0) throw intelRefusal('This bulletin changed while you were renewing it. Look again.', 'BULLETIN_MOVED', 409);
+    if ((data ?? []).length === 0) throw intelRefusal('This bulletin changed while you were renewing it. Reload and try again.', 'BULLETIN_MOVED', 409);
     await followEnd(organizationId, b.id, expiresAt, minutes);
     await resolveBulletinOwed(organizationId, b.id, actor.id);
     broadcastBulletin(organizationId, b.id);
@@ -286,7 +289,7 @@ export async function endBulletin(organizationId: string, actor: IntelActor, p: 
 /** Delete (intel:manage alone). The dossier record stays (its bulletin_id is cleared by the key); an ally's copy is refused. */
 export async function deleteBulletin(organizationId: string, actor: IntelActor, p: { bulletinId?: unknown }): Promise<{ id: string }> {
     const b = await readableBulletin(organizationId, p.bulletinId, actor);
-    if (b.source_organization_id) throw intelRefusal("An ally's bulletin is deleted by the org that raised it.", 'BULLETIN_FOREIGN', 403);
+    if (b.source_organization_id) throw intelRefusal('Only the org that posted this bulletin can delete it.', 'BULLETIN_FOREIGN', 403);
     const { data, error } = await supabase.from('intel_bulletins').delete().eq('id', b.id).eq('organization_id', organizationId).select('id');
     if (error) throw error;
     if ((data ?? []).length === 0) throw intelGone('bulletin', { organizationId });

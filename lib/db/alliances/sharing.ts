@@ -20,16 +20,12 @@
 import { supabase, handleSupabaseError, broadcastToOrg } from '../common.js';
 import { requireUuid } from '../../pgrest.js';
 import { INTEL_WORDS, type IntelWord } from '../../intelVocab.js';
-import { NEW_AGREEMENT, SHARING_CEILING_MAX, SHARING_CEILING_MIN, type SharingState } from '../../alliances.js';
+import { SHARING_CEILING_MAX, SHARING_CEILING_MIN } from '../../alliances.js';
 import { logDiplomaticEvent } from '../diplomacy.js';
-import { withdrawAllianceCredentials, reissueAllianceCredentials, type AllianceCredentialRow } from '../alliances.js';
-import { allianceRefusal } from './requests.js';
+import { type AllianceCredentialRow } from '../alliances.js';
 import { tellSharingWithdrawn } from './notices.js';
 import { endAllianceTerms } from './terms.js';
-import { orgWithheldFrom } from './reads/partners.js';
 import { chunksOf } from '../exactReads.js';
-import type { IntelReaderSource } from '../../intelReader.js';
-
 const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
 /** The refusals in words this module adds to ALLIANCE_WORDS' codes. */
@@ -37,6 +33,7 @@ export const SHARING_WORDS = {
     SCOPE_SHAPE: 'Choose what to share: advisories, reports, bulletins and places on or off, the report words and a ceiling.',
     WORDS: 'Report words are hostile, caution, watch, unknown, clear and trusted.',
     CEILING: 'The ceiling is a clearance level from 0 to 10.',
+    ACCEPT_UP_TO: 'Accept up to is a clearance level from 0 to 10.',
     CEILING_ABOVE: "The ceiling can't be above your org's own sharing ceiling.",
 } as const;
 
@@ -82,34 +79,6 @@ export function cleanScope(raw: unknown, orgCeiling: number): ScopePatch {
 }
 
 type AlliedPair = AllianceCredentialRow;
-const PAIR_COLS = 'id, org_a_id, org_b_id, org_a_api_key_id, org_b_api_key_id, org_a_feed_id, org_b_feed_id';
-
-/**
- * The Active Alliance between our org and `partnerOrgId`, or the ONE 404 (RECORD_GONE, a SecurityDenial): the partner id is
- * the client's, so it is asserted by this pair read (the pair key is ours with them, in-org) before anything is written. An
- * org withheld from the acting member (none is the narrowest reader) is that 404 too, its sight read before the pair
- * whatever the pair holds, so a withheld ally and a stranger cost the same reads.
- */
-async function readAlliedPair(orgId: string, partnerOrgId: unknown, viewer: IntelReaderSource | null | undefined): Promise<{ pair: AlliedPair; partner: string }> {
-    if (typeof partnerOrgId !== 'string' || partnerOrgId === orgId) throw allianceRefusal(orgId, 'RECORD_GONE', {});
-    let partner: string;
-    try { partner = requireUuid(partnerOrgId, 'partnerOrgId'); } catch { throw allianceRefusal(orgId, 'RECORD_GONE', {}); }
-    const withheld = await orgWithheldFrom(orgId, viewer, partner);
-    const [a, b] = orgId < partner ? [orgId, partner] : [partner, orgId];
-    const { data, error } = await supabase.from('org_alliances').select(PAIR_COLS)
-        .eq('org_a_id', a).eq('org_b_id', b).eq('status', 'Active').eq('type', 'Alliance').maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read the alliance' });
-    if (!data || withheld) throw allianceRefusal(orgId, 'RECORD_GONE', { partnerOrgId: partner });
-    return { pair: data as AlliedPair, partner };
-}
-
-/** Our agreement on that alliance (one per org and alliance, 035's UNIQUE), or null. */
-async function readOurAgreement(orgId: string, allianceId: string): Promise<{ id: string; state: SharingState; updated_at: string } | null> {
-    const { data, error } = await supabase.from('alliance_sharing').select('id, state, updated_at')
-        .eq('organization_id', orgId).eq('alliance_id', allianceId).maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read the sharing agreement' });
-    return (data as { id: string; state: SharingState; updated_at: string } | null) ?? null;
-}
 
 /** The org's own outbound ceiling (intelSharingConfig.maxShareableClearance, 0 when unset), at most SHARING_CEILING_MAX. */
 async function orgCeilingOf(orgId: string): Promise<number> {
@@ -118,14 +87,6 @@ async function orgCeilingOf(orgId: string): Promise<number> {
     handleSupabaseError({ error, message: 'Failed to read the sharing ceiling' });
     const n = ((data as { value?: { maxShareableClearance?: unknown } } | null)?.value)?.maxShareableClearance;
     return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? Math.min(n, SHARING_CEILING_MAX) : 0;
-}
-
-/** Our reading of them is Avoid. */
-async function readingIsAvoid(orgId: string, partner: string): Promise<boolean> {
-    const { data, error } = await supabase.from('diplomatic_health_ratings').select('reading')
-        .eq('organization_id', orgId).eq('target_org_id', partner).maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read our reading' });
-    return (data as { reading?: string | null } | null)?.reading === 'avoid';
 }
 
 // ── Avoid holds what a partner receives ──────────────────────────────────────────────────────────
@@ -168,12 +129,12 @@ async function holdCeilings(orgId: string, partners: readonly string[], ceiling:
         handleSupabaseError({ error, message: 'Failed to hold the sharing agreement' });
         for (const r of (data ?? []) as Array<{ alliance_id: string | null }>) {
             held += 1;
-            if (r.alliance_id) await broadcastToOrg(orgId, 'alliance_update', { allianceId: r.alliance_id, kind: 'sharing' });
+            const allianceId = r.alliance_id;
+            if (allianceId) await broadcastToOrg(orgId, 'alliance_update', { allianceId, kind: 'sharing' });
         }
     }
     return held;
 }
-
 
 /** The org's ceiling about to become `next`: when that is a raise, every Avoid partner's agreement is held at the ceiling
  *  before it. Call it BEFORE the new ceiling is written; a failure throws and the raise must not be written. */
@@ -186,33 +147,6 @@ export async function holdAvoidBeforeRaise(organizationId: string, next: number)
     return partners.length === 0 ? 0 : holdCeilings(orgId, partners, before);
 }
 
-/** READING_AVOID: no signature while our reading of them is Avoid. */
-async function refuseWhileAvoid(orgId: string, partner: string): Promise<void> {
-    if (await readingIsAvoid(orgId, partner)) throw allianceRefusal(orgId, 'READING_AVOID', { partnerOrgId: partner });
-}
-
-type ScopeRow = Required<ScopePatch>;
-const SCOPE_COLS = 'send_advisories, send_reports, send_bulletins, send_places, report_words, ceiling';
-
-/** What our agreement sends today (the row read by its id, in-org). */
-async function readOurScope(orgId: string, agreementId: string): Promise<ScopeRow> {
-    const { data, error } = await supabase.from('alliance_sharing').select(SCOPE_COLS)
-        .eq('id', agreementId).eq('organization_id', orgId).maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read the sharing agreement' });
-    if (!data) throw allianceRefusal(orgId, 'RECORD_GONE', { agreementId });
-    return data as ScopeRow;
-}
-
-/** True when `patch` only narrows `now`: no kind switched on, no report word added, the ceiling not raised. */
-function onlyNarrows(now: ScopeRow, patch: ScopePatch): boolean {
-    for (const col of ['send_advisories', 'send_reports', 'send_bulletins', 'send_places'] as const) {
-        if (patch[col] === true && now[col] !== true) return false;
-    }
-    if (patch.report_words && patch.report_words.some((w) => !(now.report_words ?? []).includes(w))) return false;
-    if (patch.ceiling !== undefined && !(patch.ceiling <= now.ceiling)) return false;
-    return true;
-}
-
 /** Both timelines and both channels, id-only. */
 async function told(orgId: string, partner: string, pair: AlliedPair, sharing: 'signed' | 'changed' | 'withdrawn', actorUserId: number | null): Promise<void> {
     const payload = { fromType: 'Alliance', toType: 'Alliance', sharing, changedBy: orgId };
@@ -220,114 +154,6 @@ async function told(orgId: string, partner: string, pair: AlliedPair, sharing: '
     await logDiplomaticEvent(partner, orgId, 'alliance_type_changed', null, payload);
     await broadcastToOrg(orgId, 'alliance_update', { allianceId: pair.id, kind: 'sharing' });
     await broadcastToOrg(partner, 'alliance_update', { allianceId: pair.id, kind: 'sharing' });
-}
-
-export interface SharingResult { allianceId: string; partnerOrgId: string; state: SharingState; changed: boolean }
-
-const noCredentials = (p: AlliedPair): boolean => !p.org_a_api_key_id && !p.org_b_api_key_id && !p.org_a_feed_id && !p.org_b_feed_id;
-
-/**
- * Sign what we send `partnerOrgId` (alliance:sign_sharing { partnerOrgId, scope? }): the first signature, or a fresh one
- * after a withdrawal, which issues new keys first. A live agreement is already signed: with a scope it is a set, without
- * one nothing changes, unless the pair has no keys: then it is signed again, new keys first. The scope (optional) is the
- * allowlist's. Claim-first on the state read, so a dissolve or a withdrawal that landed in between leaves this matching
- * nothing: RECORD_GONE.
- */
-export async function signSharing(organizationId: string, partnerOrgId: unknown, scope: unknown, actorUserId?: number | null, viewer?: IntelReaderSource | null): Promise<SharingResult> {
-    if (!organizationId) throw new Error('signSharing: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('signSharing: a member is required');
-    const { pair, partner } = await readAlliedPair(orgId, partnerOrgId, viewer);
-    await refuseWhileAvoid(orgId, partner);
-    const patch = cleanScope(scope, await orgCeilingOf(orgId));
-    const row = await readOurAgreement(orgId, pair.id);
-    if (row?.state === 'live' && !noCredentials(pair)) {
-        if (Object.keys(patch).length === 0) return { allianceId: pair.id, partnerOrgId: partner, state: 'live', changed: false };
-        return setSharing(orgId, partner, scope, actorUserId, viewer);
-    }
-
-    // A withdrawal, a deleted alliance feed or an accept whose provisioning never recorded left the pair with no keys: new
-    // ones first.
-    if (noCredentials(pair)) await reissueAllianceCredentials(pair, orgId);
-
-    const now = new Date().toISOString();
-    const signed = { state: 'live' as const, inherited: false, signed_by: actorUserId, signed_at: now, withdrawn_at: null, updated_at: now };
-    if (row) {
-        const { data, error } = await supabase.from('alliance_sharing').update({ ...patch, ...signed })
-            .eq('id', row.id).eq('organization_id', orgId).eq('alliance_id', pair.id).eq('state', row.state).select('id');
-        handleSupabaseError({ error, message: 'Failed to sign the sharing agreement' });
-        if (((data ?? []) as unknown[]).length === 0) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId: pair.id });
-    } else {
-        // The accept's agreement was never written (it is logged there): the signature writes it, at NEW_AGREEMENT.
-        const { error } = await supabase.from('alliance_sharing').insert({
-            organization_id: orgId,
-            alliance_id: pair.id,
-            partner_org_id: partner,
-            send_advisories: NEW_AGREEMENT.sendAdvisories,
-            send_reports: NEW_AGREEMENT.sendReports,
-            send_bulletins: NEW_AGREEMENT.sendBulletins,
-            send_places: NEW_AGREEMENT.sendPlaces,
-            report_words: [...NEW_AGREEMENT.reportWords],
-            ceiling: NEW_AGREEMENT.ceiling,
-            ...patch,
-            ...signed,
-        });
-        if ((error as { code?: string } | null)?.code === '23505') throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId: pair.id });
-        handleSupabaseError({ error, message: 'Failed to sign the sharing agreement' });
-    }
-    await told(orgId, partner, pair, 'signed', actorUserId);
-    return { allianceId: pair.id, partnerOrgId: partner, state: 'live', changed: true };
-}
-
-/**
- * Change what we send `partnerOrgId` (alliance:set_sharing { partnerOrgId, scope }). Narrowing is always open (the board's
- * offer for an ally we marked Avoid is to narrow); while our reading of them is Avoid ONLY narrowing is. A live agreement
- * is signed again by the setter, an inherited one becoming ours; an unsigned one stays unsigned. None or a withdrawn one:
- * NO_AGREEMENT. Compare-and-set on the agreement as read: a change that landed between the read and the write makes this
- * one RECORD_GONE, so two narrowings racing under Avoid can never leave a scope wider than the one the onlyNarrows check
- * saw.
- */
-export async function setSharing(organizationId: string, partnerOrgId: unknown, scope: unknown, actorUserId?: number | null, viewer?: IntelReaderSource | null): Promise<SharingResult> {
-    if (!organizationId) throw new Error('setSharing: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('setSharing: a member is required');
-    const { pair, partner } = await readAlliedPair(orgId, partnerOrgId, viewer);
-    const patch = cleanScope(scope, await orgCeilingOf(orgId));
-    const row = await readOurAgreement(orgId, pair.id);
-    if (!row || row.state === 'withdrawn') throw allianceRefusal(orgId, 'NO_AGREEMENT', { allianceId: pair.id });
-    if (Object.keys(patch).length === 0) return { allianceId: pair.id, partnerOrgId: partner, state: row.state, changed: false };
-    if (await readingIsAvoid(orgId, partner) && !onlyNarrows(await readOurScope(orgId, row.id), patch)) {
-        throw allianceRefusal(orgId, 'READING_AVOID', { partnerOrgId: partner });
-    }
-
-    const now = new Date().toISOString();
-    const resign = row.state === 'live' ? { inherited: false, signed_by: actorUserId, signed_at: now } : {};
-    const { data, error } = await supabase.from('alliance_sharing').update({ ...patch, ...resign, updated_at: now })
-        .eq('id', row.id).eq('organization_id', orgId).eq('alliance_id', pair.id).eq('state', row.state).eq('updated_at', row.updated_at)
-        .select('id');
-    handleSupabaseError({ error, message: 'Failed to change the sharing agreement' });
-    if (((data ?? []) as unknown[]).length === 0) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId: pair.id });
-    await told(orgId, partner, pair, 'changed', actorUserId);
-    return { allianceId: pair.id, partnerOrgId: partner, state: row.state, changed: true };
-}
-
-/**
- * Withdraw sharing with `partnerOrgId` (alliance:withdraw_sharing { partnerOrgId }), the kill switch. Both keys are
- * revoked FIRST, as their owning orgs (withdrawAllianceCredentials: then the feeds dropped or stripped and the references
- * cleared; a failure throws and nothing else is written). Then both agreements are withdrawn: the rows and the ledger
- * stay, and the alliance stays Active. Nothing to withdraw (no keys and no open agreement) is NO_AGREEMENT.
- */
-export async function withdrawSharing(organizationId: string, partnerOrgId: unknown, actorUserId?: number | null, viewer?: IntelReaderSource | null): Promise<SharingResult> {
-    if (!organizationId) throw new Error('withdrawSharing: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('withdrawSharing: a member is required');
-    const { pair, partner } = await readAlliedPair(orgId, partnerOrgId, viewer);
-    const row = await readOurAgreement(orgId, pair.id);
-    if (noCredentials(pair) && (!row || row.state === 'withdrawn')) throw allianceRefusal(orgId, 'NO_AGREEMENT', { allianceId: pair.id });
-
-    await withdrawAllianceCredentials(pair, orgId, actorUserId);
-    await endSharingBothWays(pair, orgId, actorUserId);
-    return { allianceId: pair.id, partnerOrgId: partner, state: 'withdrawn', changed: true };
 }
 
 /**

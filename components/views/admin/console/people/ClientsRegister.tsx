@@ -102,7 +102,7 @@ export default function ClientsRegister({ state, onOpen, selectedId = null }: Cl
         { key: 'all', label: 'All', count: counts.all },
         { key: 'poor', label: 'Poor standing', count: counts.poor },
         { key: 'affiliates', label: 'Affiliates', count: counts.affiliates },
-        ...(facts.scope === 'complete' ? [{ key: 'never', label: 'No requests yet', count: counts.never }] : []),
+        ...(facts.scope === 'complete' ? [{ key: 'never', label: 'No requests', count: counts.never }] : []),
     ];
 
     const columns: Column<User>[] = [
@@ -112,7 +112,7 @@ export default function ClientsRegister({ state, onOpen, selectedId = null }: Cl
                 <input
                     type="checkbox"
                     className={CHECK}
-                    aria-label="Select every client shown"
+                    aria-label="Select all shown"
                     checked={allVisible}
                     disabled={visibleIds.length === 0}
                     onChange={() => (allVisible ? selection.removeMany(visibleIds) : selection.addMany(visibleIds))}
@@ -186,7 +186,7 @@ export default function ClientsRegister({ state, onOpen, selectedId = null }: Cl
             <FilterBar
                 label="Filter clients"
                 search={{ value: state.search, onChange: state.setSearch, placeholder: 'Name or handle', label: 'Search clients' }}
-                quick={{ label: 'Filter clients by standing', options, value: filter, onChange: (k) => state.setFilter(k as ClientFilterKey), defaultValue: 'all' }}
+                quick={{ label: 'Standing', options, value: filter, onChange: (k) => state.setFilter(k as ClientFilterKey), defaultValue: 'all' }}
                 count={{ shown: rows.length, total: all.length, noun: 'clients', nounOne: 'client', order: state.order === 'newest' ? 'newest first' : 'lowest standing first', narrowedOnly: true }}
                 viewLabel="Order"
                 view={(
@@ -236,7 +236,7 @@ export default function ClientsRegister({ state, onOpen, selectedId = null }: Cl
                     onRowClick={onOpen}
                     selectedKey={selectedId !== null ? String(selectedId) : undefined}
                     rowClassName={(u) => (selection.isSelected(u.id) ? 'bg-accent-soft/60' : undefined)}
-                    emptyState={state.search.trim() || filter !== 'all' ? 'No client matches.' : 'No clients yet.'}
+                    emptyState={state.search.trim() || filter !== 'all' ? 'No results' : 'No clients'}
                     className={cx('animate-rise', selectedUsers.length > 0 && 'rounded-t-none')}
                 />
                 {rows.length > 0 && (

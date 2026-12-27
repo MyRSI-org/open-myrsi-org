@@ -2,7 +2,7 @@
 
 For an org that already runs MyRSI on its own server, on **any 15.x version**. Your members, records, money, pictures, keys and settings come with you. You need no new setting and no terminal.
 
-**Coming from myrsi.org instead?** Importing an org exported from the hosted service is **not in this release**. It comes in the next one.
+**Coming from myrsi.org instead?** An org can be imported into a **new** server only: see [`docs/import.md`](./docs/import.md).
 
 **In short:** deploy v16, paste one small text into Supabase, sign in, press **Upgrade to v16**. Plan half an hour, at a quiet time.
 
@@ -27,6 +27,7 @@ Do a dry run on a copy. It costs an hour and shows you every message before it m
    - `APP_URL`: `http://localhost:3000`.
    - `DISCORD_BOT_TOKEN`: `off`. Otherwise the test copy posts in your real Discord.
    - `VAPID_PRIVATE_KEY`: empty. Otherwise it sends alerts to your members' phones.
+   - `MYRSI_LINK`: empty, if you use it. Otherwise the test copy could speak for your real server on [myrsi.org](./docs/myrsi-org.md).
    - `JWT_SECRET`, `SECRETS_ENCRYPTION_KEY` and, if you have it, `BALLOT_PEPPER`: **the same as your real ones**.
 4. Follow [the steps](#the-steps) there. Pictures in the wiki, government pages and courses are **missing in the test copy**, because a backup holds no pictures. That is expected, and says nothing about the real upgrade: there they stay where they are. Your Discord app does not know the test address, so use the code from the server's console to get in. To sign in and look around afterwards, add `http://localhost:3000` under **OAuth2, Redirects** in the Discord Developer Portal for a while.
 
@@ -92,7 +93,7 @@ Your database needs free space for a second copy of your data. The free plan sto
 2. **Deploy v16** the way you always update. Keep your settings as they are. The build no longer needs as much memory as 15.8's.
    - If you replace the files by hand, delete the old ones first. `reset_db.sql` is gone on purpose.
    - Check `node -v`: v16 needs Node 24.22.3 or newer, the same as 15.8.
-3. **Open your site.** It says **One step in Supabase**. Press **Copy**, open the **SQL Editor** in Supabase, start a new query, paste, and press **Run**. If Supabase warns you, that is expected: run it. This changes none of your data. (The same text is in the file `setup.sql`.)
+3. **Open your site.** It says **Database access**. Press **Copy**, open the **SQL Editor** in Supabase, start a new query, paste, and press **Run**. Supabase may show a warning: run it anyway. This changes none of your data. Then press **Continue** on the page. (The same text is in the file `setup.sql`.)
 4. **Sign in with Discord**, as an admin of your org. If that does not work, open **Sign in with a code instead** and use the code your server printed in its console.
 5. **Agree to the licence.** It has not changed.
 6. **Tick that you have a backup.**
@@ -104,7 +105,7 @@ Then the site opens by itself, for everybody.
 
 **Afterwards:**
 
-- In the Admin console, open **Server, Data & maintenance** and press **Fetch the lists** under **Lists of the game**. It brings ships, items and places up to date.
+- In the Admin console, open **Server, Data & maintenance** and press **Update** under **Game data**.
 - Look at **Server health** on the same page. A red line there says what to do.
 - Once you are sure you will not go back, [delete the old browser key](#the-old-browser-key).
 
@@ -129,7 +130,7 @@ Tell them this before you start:
 - **Pictures** may be as big as before: 5 MB each and 250 MB in all. `MEDIA_MAX_UPLOAD_BYTES` and `MEDIA_MAX_STORAGE_BYTES` still change that.
 - **`BALLOT_PEPPER`** may be deleted once the site has opened on v16.
 - **Repair Database** is not a step any more. The upgrade does what it did.
-- **Importing an org** is not in this release. It comes in the next one.
+- **Importing an org** works on a new server only, with a file exported from myrsi.org by 16.1.0 or later. See [Moving an org from myrsi.org](./docs/import.md).
 - **Roles** come over with their permissions. Some acts in v16 ask for a permission of their own. Look through **People, Permission sets** once.
 - **Partner orgs stay linked.** You do not pair again, and a partner still on 15.x needs to do nothing. Some things no longer go out: see [Linking with another org](./docs/partner-orgs.md).
 - **Keys** for the bot, voice, AI and UEX can now be typed into the Admin console by someone with the Admin role. A value in your server's settings still wins.
@@ -145,12 +146,12 @@ Whatever it says, **nothing was changed**. You can close the page, start 15.x ag
 | It says | Do this |
 |---|---|
 | Something is using the database right now, most likely your MyRSI server. Stop it, wait a minute and run this again. | The old version is still running, or a second copy of it. Stop it, wait a minute, check again |
-| Something else is using the database. Stop the old version of MyRSI and anything else that uses this database, then try again. | The same |
-| It took longer than five minutes, so the database stopped it. | Your database is large or its plan is small. Raise the Supabase compute size for a day, or [paste the big file](#pasting-the-big-file-yourself) |
+| Something else is using the database. Stop the old MyRSI version and anything else that uses it, then try again. | The same |
+| The database timed out after five minutes. | Your database is large or its plan is small. Raise the Supabase compute size for a day, or [paste the big file](#pasting-the-big-file-yourself) |
 | The database file did not arrive whole, or it is not the one this setup was made for. | The text in Supabase came from another release. Copy the one the page shows, run it, check again |
 | It is already running. Give it a minute. | Someone else pressed it, or it is still going. Wait |
-| The database stopped answering. Nothing was changed. Try again. | Look whether the Supabase project is running, then try again |
-| The database stopped with an error this page cannot explain. | The reason is in your server's console. Bring those lines when you ask for help |
+| The database stopped responding. Nothing was changed. Try again. | Look whether the Supabase project is running, then try again |
+| Unexpected database error. | The reason is in your server's console. Bring those lines when you ask for help |
 | This database is already on MyRSI 16. There is nothing to do. | It is done. Reload the site |
 | This database is already on v16. | The same, said by the small text |
 

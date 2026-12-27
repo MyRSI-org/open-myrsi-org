@@ -43,7 +43,7 @@ const editorIn = (): Editor => {
     return el.editor;
 };
 const doc = () => editorIn().getJSON() as Doc;
-const bar = () => screen.getByRole('toolbar', { name: 'Writing tools' });
+const bar = () => screen.getByRole('toolbar', { name: 'Formatting' });
 const tool = (name: string | RegExp) => within(bar()).getByRole('button', { name });
 // A pointer's click counts 1, the keyboard's 0.
 const press = async (name: string | RegExp) => { await act(async () => { fireEvent.mouseDown(tool(name)); fireEvent.click(tool(name), { detail: 1 }); }); };
@@ -73,7 +73,7 @@ describe('where it is drawn', () => {
     it('every other profile draws as it did, handed the toolbar or not', () => {
         for (const profile of ['wiki', 'minimal', 'lesson', 'wikiPage'] as EditorProfile[]) {
             render(<WikiEditor profile={profile} toolbar={EditorToolbar} content={BODY} editable />);
-            expect(screen.queryByRole('toolbar', { name: 'Writing tools' }), profile).toBeNull();
+            expect(screen.queryByRole('toolbar', { name: 'Formatting' }), profile).toBeNull();
             expect(document.querySelector('.wk-editor-frame')!.className).toBe('wk-editor-frame relative rounded-lg border border-accent-line bg-well/60');
             expect(document.querySelector('.wk-editor-frame')!.previousElementSibling, profile).toBeNull();
             expect(screen.getByRole('button', { name: 'Undo' }).className).toBe('wk-foot-btn');
@@ -245,8 +245,8 @@ describe('each tool writes what the save keeps', () => {
         };
         it('refuses under the toolbar what the toolbar\'s Link refuses, in words shown', async () => {
             for (const [content, address, words] of [
-                [BODY, 'https://', 'Use an address starting https://'],
-                [code, 'https://example.org/a', 'A link cannot go here. Select some words that are not code or an image.'],
+                [BODY, 'https://', 'Enter an address starting https://'],
+                [code, 'https://example.org/a', "Links can't be added to code or images."],
             ] as const) {
                 mount(content);
                 const before = JSON.stringify(doc());
@@ -320,7 +320,7 @@ describe('each tool writes what the save keeps', () => {
             for (const range of [[1, 8], [3, 3]]) for (const address of ['ftp://example.org/a', 'https://', 'https://a b', 'http:// foo', 'mailto:']) {
                 mount();
                 await select(range[0], range[1]);
-                await refusesHere(address, 'Use an address starting https://');
+                await refusesHere(address, 'Enter an address starting https://');
             }
         });
         it('a host with a space is refused where the browser reads it as %20', async () => {
@@ -330,10 +330,10 @@ describe('each tool writes what the save keeps', () => {
             try {
                 mount();
                 await select(1, 8);
-                await refusesHere('https://a b', 'Use an address starting https://');
+                await refusesHere('https://a b', 'Enter an address starting https://');
             } finally { vi.unstubAllGlobals(); }
         });
-        const NOT_HERE = 'A link cannot go here. Select some words that are not code or an image.';
+        const NOT_HERE = "Links can't be added to code or images.";
         const code: Doc = { type: 'paragraph', content: [{ type: 'text', text: 'npm run', marks: [{ type: 'code' }] }, { type: 'text', text: ' it' }] };
         it('where no link can go it says so and changes nothing: inline code, a code block, an image', async () => {
             for (const [content, at] of [

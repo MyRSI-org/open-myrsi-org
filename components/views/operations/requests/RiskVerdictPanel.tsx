@@ -103,7 +103,7 @@ export default function RiskVerdictPanel({ subjectId, word, confidence, records,
                         {verdictHead(word)}
                     </h3>
                     <p className="mt-1 text-[13px] leading-[1.45] text-ink-2 text-pretty" data-testid={`${p}-verdict-summary`}>
-                        {verdictSummary(records, confidence)}
+                        {verdictSummary(records)}
                     </p>
                 </div>
             </div>
@@ -111,7 +111,7 @@ export default function RiskVerdictPanel({ subjectId, word, confidence, records,
                 {/* What to do leads (the Intelligence directions, vignette 02): the advisory in its own words, before the evidence. */}
                 {lead && (
                     <div className={cx('mb-1 mt-2.5 rounded-[8px] border px-3 py-2.5', ADVISORY_LEAD_TONE.box)} data-testid={`${p}-advisory-line`} data-advisory-leads="">
-                        <MonoLabel size="xs" weight="semibold" className={ADVISORY_LEAD_TONE.word}>What to do</MonoLabel>
+                        <MonoLabel size="xs" weight="semibold" className={ADVISORY_LEAD_TONE.word}>Instruction</MonoLabel>
                         <p className="mt-1 text-dialog leading-snug text-ink text-pretty">{lead.instruction}</p>
                         <MonoLabel size="xs" tone="mute" className="mt-1 block">{lead.signed}</MonoLabel>
                     </div>
@@ -124,7 +124,7 @@ export default function RiskVerdictPanel({ subjectId, word, confidence, records,
                 )}
                 {read.state === 'failed' && (
                     <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-2 text-[12.5px] text-mute', tint.line)} data-testid={`${p}-evidence-failed`}>
-                        <span>Couldn&apos;t read what is on file.</span>
+                        <span>Couldn&apos;t load evidence</span>
                         <ActionButton variant="link" size="sm" onClick={retry}>Try again</ActionButton>
                     </p>
                 )}

@@ -21,7 +21,7 @@ import { openRosterWith } from '../components/views/admin/console/people/rosterS
 //   - a member is anyone NOT on the system Client ROLE ID — the role word is never read;
 //   - the select boxes and each bulk action render on their own permission (hidden, never greyed); Demote sits apart;
 //   - duty shows only when the org runs it and the board is readable (never "0 on duty" for "can't tell");
-//   - A roster that could not be read — or whose Client role cannot be placed — is "Couldn't read this." + Try again.
+//   - A roster that could not be read — or whose Client role cannot be placed — is "Couldn't load this" + Try again.
 //   - the record is THE record (MemberRecord) with the Manage tab only for a staff viewer, its place in the roster in
 //     the bar; a client at a member address goes to their client record.
 // =============================================================================
@@ -189,7 +189,7 @@ describe('People › Members — the strip, the filter bar and the page footer',
         render(<Console page="people.members" />);
         await roster();
         expect(pager()).toHaveTextContent('Page 1 of 17');
-        fireEvent.click(within(screen.getByTestId('roster-no-unit')).getByRole('button', { name: 'Assign all to a unit' }));
+        fireEvent.click(within(screen.getByTestId('roster-no-unit')).getByRole('button', { name: 'Assign unit' }));
         expect(screen.getByRole('toolbar', { name: 'Selected members' })).toHaveTextContent('3 selected');
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
         // The total is the page footer's alone: no foot line under it saying it again.
@@ -245,7 +245,7 @@ describe('People › Members — the strip, the filter bar and the page footer',
         render(<Console page="people.members" />);
         await roster();
         const foot = await screen.findByTestId('console-footnote');
-        expect(foot).toHaveTextContent(/^You can see this because you hold admin:view:roster\./);
+        expect(foot).toHaveTextContent(/^View permission: admin:view:roster\./);
         expect(foot.textContent).not.toMatch(/can change/);
     });
 
@@ -283,7 +283,7 @@ describe('People › Members — who is a member (the system Client ROLE ID, nev
         expect(screen.getByText('Wordy Client')).toBeInTheDocument();
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search members' }), { target: { value: 'quiet' } });
         expect(screen.queryByText('Quiet Payer')).toBeNull();
-        expect(screen.getByText('Nobody matches. Clear the filters to see everyone.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
     });
 
     it('A departed member (on the Client role) is marked Departed under the roster, never counted in it, and opens their record here', async () => {
@@ -313,7 +313,7 @@ describe('People › Members — every control on its own permission (hidden, ne
         render(<Console page="people.members" />);
         await roster();
         expect(screen.queryByRole('checkbox', { name: 'Select Mira Kovač' })).toBeNull();
-        expect(screen.queryByRole('checkbox', { name: 'Select every member shown' })).toBeNull();
+        expect(screen.queryByRole('checkbox', { name: 'Select all shown' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Select unit' })).toBeNull();
     });
 
@@ -343,7 +343,7 @@ describe('People › Members — every control on its own permission (hidden, ne
         fireEvent.click(within(bar).getByRole('button', { name: 'Demote to client' }));
         const dialog = await screen.findByRole('dialog');
         expect(dialog).toHaveTextContent('Demote to Client');
-        expect(dialog).toHaveTextContent('Their permission set becomes Client. Rank, unit and records stay.');
+        expect(dialog).toHaveTextContent('Changes their permission set to Client. Rank, unit and records are kept.');
     });
 
     it('the bulk bar counts the members its act will reach — one made a client meanwhile drops out, and none left hides it', async () => {
@@ -396,7 +396,7 @@ describe('People › Members — duty is a reading only when there is one', () =
         setMembers({ dutyUnknown: true });
         render(<Console page="people.members" />);
         await roster();
-        expect(screen.getByText("Duty couldn't be read.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load duty")).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /on duty now/i })).toBeNull();
         expect(headers()[0].textContent).not.toMatch(/on duty/);
     });
@@ -412,10 +412,10 @@ describe('People › Members — duty is a reading only when there is one', () =
 });
 
 describe('People › Members — honest results', () => {
-    it('a roster that could not be read is "Couldn’t read this." with Try again — never an empty org', async () => {
+    it('a roster that could not be read is "Couldn’t load this." with Try again — never an empty org', async () => {
         setMembers({ rosterState: 'missing', allUsers: [] });
         render(<Console page="people.members" />);
-        const status = await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 });
+        const status = await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 });
         expect(screen.queryByTestId('members-roster')).toBeNull();
         expect(screen.queryByText(/Nobody is on the roster/)).toBeNull();
         fireEvent.click(within(status.closest('[data-console-unavailable]') as HTMLElement).getByRole('button', { name: 'Try again' }));
@@ -425,7 +425,7 @@ describe('People › Members — honest results', () => {
     it('a roster whose Client role cannot be placed is not drawn either (nobody could be told from a client)', async () => {
         setMembers({ clientRoleId: null });
         render(<Console page="people.members" />);
-        expect(await screen.findByText("Couldn't read this.", undefined, { timeout: 20_000 })).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load this", undefined, { timeout: 20_000 })).toBeInTheDocument();
         expect(screen.queryByTestId('members-roster')).toBeNull();
     });
 
@@ -433,7 +433,7 @@ describe('People › Members — honest results', () => {
         setMembers({ usersMeta: { cap: 1000, returned: 1000, saturated: true, oldestIncludedAt: null } });
         render(<Console page="people.members" />);
         await roster();
-        expect(screen.getByText('The roster stops at 1,000 members. The first 1,000 are shown.')).toHaveAttribute('role', 'status');
+        expect(screen.getByText('Roster limit: 1,000 members. 1,000 shown.')).toHaveAttribute('role', 'status');
     });
 });
 
@@ -467,7 +467,7 @@ describe('The member record (1e)', () => {
             return el as HTMLElement;
         });
         expect(within(block).getByRole('button', { name: 'Demote to client' })).toBeInTheDocument();
-        expect(within(block).getByRole('button', { name: 'Ban from this org' })).toBeInTheDocument();
+        expect(within(block).getByRole('button', { name: 'Ban' })).toBeInTheDocument();
         expect(document.body.textContent).not.toMatch(/Adjust reputation|\bVIP\b/);
         cleanup();
 
@@ -511,7 +511,7 @@ describe('The member record (1e)', () => {
         fireEvent.click(await screen.findByRole('tab', { name: 'Manage' }));
         await waitFor(() => expect(document.querySelector('[data-manage-block]')).not.toBeNull());
         expect(screen.queryByRole('button', { name: 'Demote to client' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Ban from this org' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Ban' })).toBeNull();
     });
 });
 
@@ -551,18 +551,18 @@ describe('The member record in tabs', () => {
 
 describe('People › Members — the selection reaches past the page', () => {
     const bar = () => screen.getByRole('toolbar', { name: 'Selected members' });
-    const header = () => screen.getByRole('checkbox', { name: 'Select every member shown' });
+    const header = () => screen.getByRole('checkbox', { name: 'Select all shown' });
 
     it('the header ticks the page; past it the bar offers every match, then Clear selection empties it', async () => {
         render(<Console page="people.members" />);
         await roster();
         fireEvent.click(header());
         expect(bar()).toHaveTextContent('25 selected');
-        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 25 on this page are selected.');
+        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 25 on this page selected.');
         // Every member the filters leave, on every page, the viewer's own row excepted (412 less Jim).
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 411 matching' }));
         expect(bar()).toHaveTextContent('411 selected');
-        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 411 matching are selected.');
+        expect(screen.getByTestId('select-matching')).toHaveTextContent('All 411 matching selected.');
         fireEvent.click(within(bar()).getByRole('button', { name: 'Clear selection' }));
         expect(screen.queryByRole('toolbar', { name: 'Selected members' })).toBeNull();
     });
@@ -630,7 +630,7 @@ describe('People › Members — Set clearance for many', () => {
             return out;
         });
         const dialog = await openDialog(() => {
-            fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
             fireEvent.click(screen.getByRole('button', { name: 'Select all 411 matching' }));
         });
         // The levels in order, after Leave unchanged and No clearance.
@@ -701,7 +701,7 @@ describe('People › Members — Set clearance for many', () => {
             return { updated: p.targetUserIds.length, total: p.targetUserIds.length };
         });
         const dialog = await openDialog(() => {
-            fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
             fireEvent.click(screen.getByRole('button', { name: 'Select all 411 matching' }));
         });
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Level' }), { target: { value: '53' } });
@@ -723,7 +723,7 @@ describe('People › Members — Set clearance for many', () => {
             return { updated: k, total: k };
         });
         const dialog = await openDialog(() => {
-            fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+            fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
             fireEvent.click(screen.getByRole('button', { name: 'Select all 411 matching' }));
         });
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Level' }), { target: { value: '52' } });
@@ -731,7 +731,7 @@ describe('People › Members — Set clearance for many', () => {
         await waitFor(() => expect(dialog).toHaveTextContent('Updated 200 of 411. 211 were not sent.'), { timeout: timeBudget(5_000) });
         expect(sends()).toHaveLength(3);
         // A wire failure after a send went through never says nothing was saved.
-        expect(within(dialog).getByRole('alert')).toHaveTextContent('The next batch did not go through.');
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('Next batch failed.');
         expect(dialog).not.toHaveTextContent('Not saved');
         // The roster is read again after the dialog speaks; under load that read can land later.
         await waitFor(() => expect(h.data.refreshMainState).toHaveBeenCalled(), { timeout: timeBudget(5_000) });
@@ -795,11 +795,11 @@ describe('People › Members — Change permission set', () => {
         facet(/^Permission set/);
         fireEvent.click(await screen.findByRole('menuitemradio', { name: /^Deputy/ }));
         await waitFor(() => expect(screen.queryByText('Mira Kovač')).toBeNull());
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
         expect(bar()).toHaveTextContent('2 selected');
         const dialog = await openDialog();
         const select = within(dialog).getByRole('combobox', { name: 'Permission set' });
-        expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Choose a set', 'Admin', 'Comms Officer', 'Deputy', 'Dispatcher', 'Member']);
+        expect([...(select as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Select set', 'Admin', 'Comms Officer', 'Deputy', 'Dispatcher', 'Member']);
         expect(within(dialog).getByRole('button', { name: 'Move' })).toBeDisabled();
         fireEvent.change(select, { target: { value: String(SET.deputy) } });
         expect(dialog).toHaveTextContent('2 already hold Deputy.');
@@ -824,7 +824,7 @@ describe('People › Members — Change permission set', () => {
         });
         render(<Console page="people.members" />);
         await roster();
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 411 matching' }));
         const dialog = await openDialog();
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Permission set' }), { target: { value: String(SET.member) } });
@@ -851,7 +851,7 @@ describe('People › Members — Change permission set', () => {
         });
         render(<Console page="people.members" />);
         await roster();
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 411 matching' }));
         const dialog = await openDialog();
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Permission set' }), { target: { value: String(SET.member) } });
@@ -879,7 +879,7 @@ describe('People › Members — Change permission set', () => {
         });
         render(<Console page="people.members" />);
         await roster();
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Select every member shown' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }));
         fireEvent.click(within(bar()).getByRole('button', { name: 'Select all 411 matching' }));
         const dialog = await openDialog();
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Permission set' }), { target: { value: String(SET.member) } });

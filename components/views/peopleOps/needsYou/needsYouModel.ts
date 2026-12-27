@@ -72,24 +72,24 @@ export interface ClearanceGrantItem {
 }
 
 /** What a sponsor is asked, on their row and their view of the application. */
-export const SPONSOR_ASK_LINE = 'They named you as their sponsor. Will you sponsor them?';
+export const SPONSOR_ASK_LINE = 'Named you as their sponsor.';
 export type SponsorAnswerWord = 'accept' | 'decline';
 /** What a sponsor's answer says once it is sent, in place of the two acts. */
 export const SPONSOR_ANSWERED_WORDS: Readonly<Record<SponsorAnswerWord, string>> = Object.freeze({
-    accept: 'You agreed to sponsor them.',
-    decline: 'You declined.',
+    accept: 'Sponsorship accepted.',
+    decline: 'Sponsorship declined.',
 });
 /** Who reads a sponsor's answer (hr:answer_sponsorship writes an internal line and tells nobody). */
-export const SPONSOR_ANSWER_HINT = "People Ops sees your answer. The applicant isn't told.";
+export const SPONSOR_ANSWER_HINT = "Visible to People Ops, not to the applicant.";
 /** What an application was made to: the opening (and its department), else the general path. */
 export function sponsorAppliedTo(v: SponsorAskView): string {
-    if (!v.opening) return 'Joining the organisation';
+    if (!v.opening) return 'Joining the org';
     return v.opening.department ? `${v.opening.title} · ${v.opening.department}` : v.opening.title;
 }
 /** An owed grant whose level the server could not find: the row opens the record instead. */
-export const CLEARANCE_LEVEL_UNKNOWN = "The granted level couldn't be found. Set it on their record.";
+export const CLEARANCE_LEVEL_UNKNOWN = "Granted level not found. Set it on their record.";
 /** An owed grant whose level is above the viewer's own clearance: the clamp would refuse their Set, so none is offered. */
-export const CLEARANCE_ABOVE_YOURS = 'It is above your own clearance, so you cannot set it.';
+export const CLEARANCE_ABOVE_YOURS = 'Above your own clearance, so you can\'t set it.';
 
 /** What a lead's transfer row draws and sends: the case (the row's source id), the stage it showed, the facts. */
 export interface TransferAnswerItem {
@@ -115,13 +115,13 @@ export const TRANSFER_STAGE_WORDS: Readonly<Record<TransferStageFacts['stage'], 
  * the reason. A sanction's transfer is no exception: a lead's decline refuses its row in generic words
  * (TRANSFER_DECLINED_BY_UNIT), so the row never needs to say where the transfer came from.
  */
-export const TRANSFER_DECLINE_HINT = "People Ops sees your reason. The member and the other unit's lead are told it was declined, not why.";
+export const TRANSFER_DECLINE_HINT = "Visible to People Ops only. The member and the other lead see that it was declined, without the reason.";
 
 /**
  * Who reads the losing unit's lead's comments when they endorse: the lead of the unit the member is joining (on their own Needs
  * you row) and People Ops (on the case). Never the member (lib/db/peopleOpsReads/transferAnswer.ts).
  */
-export const TRANSFER_COMMENTS_HINT = "The lead of the unit they're joining and People Ops read your comments. The member doesn't.";
+export const TRANSFER_COMMENTS_HINT = "Visible to the joining unit's lead and People Ops, not to the member.";
 
 /** A link that opens this page itself (People Ops › Needs you): a verb that would only open it again is no verb. */
 export function opensNeedsYou(link: string | null): boolean {
@@ -188,23 +188,23 @@ interface OwedWords { kind: NeedsYouKind; word: string; blocks: string; verb: st
 /** The spine's People Ops sources (lib/peopleOpsReads.ts PEOPLE_OPS_OWED_SOURCES) as a row says them. */
 const OWED: Readonly<Record<string, OwedWords>> = Object.freeze({
     hr_sponsor: { kind: 'recruitment', word: 'Sponsor', blocks: 'Their application', verb: 'Answer' },
-    hr_sponsor_needed: { kind: 'other', word: 'Onboarding', blocks: "A new member's onboarding", verb: 'Assign' },
-    hr_probation_review: { kind: 'other', word: 'Onboarding', blocks: "A member's probation", verb: 'Decide' },
-    hr_case_referral: { kind: 'other', word: 'Referral', blocks: 'A decision on the case', verb: 'Decide' },
-    hr_case_response: { kind: 'conduct', word: 'Response', blocks: "The case's next step", verb: 'Respond' },
-    hr_transfer_stage: { kind: 'transfer', word: 'Transfer', blocks: "The member's move", verb: 'Answer' },
-    sanction_action: { kind: 'other', word: 'Sanction', blocks: "A finding's sanction", verb: 'Carry out' },
-    ban: { kind: 'ban_appeal', word: 'Ban', blocks: 'A ban decision', verb: 'Review' },
-    member_departure: { kind: 'other', word: 'Departure', blocks: "A member's departure", verb: 'Record' },
+    hr_sponsor_needed: { kind: 'other', word: 'Onboarding', blocks: "Onboarding: new member", verb: 'Assign' },
+    hr_probation_review: { kind: 'other', word: 'Onboarding', blocks: "Probation review", verb: 'Decide' },
+    hr_case_referral: { kind: 'other', word: 'Referral', blocks: 'Case decision', verb: 'Decide' },
+    hr_case_response: { kind: 'conduct', word: 'Response', blocks: "Next case step", verb: 'Respond' },
+    hr_transfer_stage: { kind: 'transfer', word: 'Transfer', blocks: "Transfer", verb: 'Answer' },
+    sanction_action: { kind: 'other', word: 'Sanction', blocks: "Sanction", verb: 'Carry out' },
+    ban: { kind: 'ban_appeal', word: 'Ban', blocks: 'Ban decision', verb: 'Review' },
+    member_departure: { kind: 'other', word: 'Departure', blocks: "Departure", verb: 'Record' },
     clearance_review: { kind: 'vetting', word: 'Vetting', blocks: 'Their clearance', verb: 'Review' },
     clearance_grant: { kind: 'vetting', word: 'Vetting', blocks: 'Their clearance', verb: 'Review' },
 });
 /** A row owed on a case the viewer is recused from now (the server's `recused`): the Override, or why they cannot act. */
 export const OWED_RECUSED_WORDS = Object.freeze({
-    override: 'You are recused from it. Override your recusal to act on it.',
-    cannot: 'You are recused from it, so you cannot act on it.',
+    override: 'You are recused. Override your recusal to act on it.',
+    cannot: 'You are recused and can\'t act on it.',
 });
-const OWED_OTHER: OwedWords = { kind: 'other', word: 'Task', blocks: 'Work waiting on you', verb: 'Open' };
+const OWED_OTHER: OwedWords = { kind: 'other', word: 'Task', blocks: 'Assigned work', verb: 'Open' };
 
 const caseKindOf = (kind: string): NeedsYouKind =>
     kind === 'application' ? 'recruitment' : (NEEDS_YOU_KINDS as readonly string[]).includes(kind) ? kind as NeedsYouKind : 'other';
@@ -219,7 +219,7 @@ export function owedItem(r: NeedsYouOwedRow, now: number): NeedsYouItem {
     if (r.source === 'hr_sponsor' && r.sponsor && r.sourceId) {
         const appliedTo = sponsorAppliedTo(r.sponsor);
         return {
-            key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: r.sponsor.applicant.name || r.sponsor.applicant.handle || 'An applicant',
+            key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: r.sponsor.applicant.name || r.sponsor.applicant.handle || 'Applicant',
             stage: appliedTo, blocks: w.blocks, at: instant(r.createdAt), age: ageWords(daysSince(r.createdAt, now)), overdue: false, verb: null,
             sponsor: { caseId: r.sourceId, view: r.sponsor, appliedTo, open: r.opensCase === true ? r.sourceId : null },
         };
@@ -227,7 +227,7 @@ export function owedItem(r: NeedsYouOwedRow, now: number): NeedsYouItem {
     if (r.source === 'clearance_grant' && r.clearanceGrant) {
         const g = r.clearanceGrant;
         return {
-            key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: g.member.name || 'A member',
+            key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: g.member.name || 'Member',
             stage: g.level ? g.level.name : null, blocks: w.blocks, at: instant(r.createdAt), age: ageWords(daysSince(r.createdAt, now)), overdue: false,
             // The record stays a way in (Review); the Set is drawn on the row where the level is known.
             verb: opensNeedsYou(r.link) ? null : { kind: 'link', label: w.verb, link: r.link },
@@ -260,13 +260,13 @@ function transferItem(r: NeedsYouOwedRow, f: TransferStageFacts, caseId: string,
     const overdue = Number.isFinite(due) && due < now;
     const dueDay = f.dueAt ? dayMonth(f.dueAt) : null;
     return {
-        key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: f.member.name || f.member.handle || 'A member',
+        key: `owed:${r.id}`, kind: w.kind, word: w.word, subject: f.member.name || f.member.handle || 'Member',
         stage: TRANSFER_STAGE_WORDS[f.stage], blocks: w.blocks,
         at: instant(r.createdAt), age: overdue ? overdueWords(f.dueAt, now) : ageWords(daysSince(r.createdAt, now)), overdue,
         verb: null,
         transfer: {
             caseId, facts: f, stageWords: TRANSFER_STAGE_WORDS[f.stage],
-            move: `${f.fromUnit ?? 'No unit'} → ${f.toUnit ?? 'A unit'}`,
+            move: `${f.fromUnit ?? 'No unit'} → ${f.toUnit ?? 'Unit'}`,
             due: dueDay ? `Due ${dueDay}` : null,
             open: r.opensCase === true ? caseId : null,
         },
@@ -292,15 +292,15 @@ export function interviewItem(r: PeopleInterviewRow | WithheldInterviewRow, now:
     if (r.withheld) {
         // Their own seat that recusal now refuses (the server sends no other withheld interview here): no candidate, no act.
         return {
-            key: `interview:${r.handle}`, kind: 'recruitment', word: 'Interview', subject: 'An interview', stage: null,
-            blocks: SEAT_RECUSED_WORDS, at: slot || Number.MAX_SAFE_INTEGER, age: r.scheduledAt ? slotWords(r.scheduledAt, now) : 'No slot',
+            key: `interview:${r.handle}`, kind: 'recruitment', word: 'Interview', subject: 'Interview', stage: null,
+            blocks: SEAT_RECUSED_WORDS, at: slot || Number.MAX_SAFE_INTEGER, age: r.scheduledAt ? slotWords(r.scheduledAt, now) : 'Unscheduled',
             overdue: false, verb: null, seatRecused: true,
         };
     }
     return {
-        key: `interview:${r.id}`, kind: 'recruitment', word: 'Interview', subject: r.candidateName || 'An applicant',
-        stage: r.scheduledAt ? null : 'No slot yet', blocks: 'Their application',
-        at: slot || Number.MAX_SAFE_INTEGER, age: r.scheduledAt ? slotWords(r.scheduledAt, now) : 'No slot',
+        key: `interview:${r.id}`, kind: 'recruitment', word: 'Interview', subject: r.candidateName || 'Applicant',
+        stage: r.scheduledAt ? null : 'Unscheduled', blocks: 'Their application',
+        at: slot || Number.MAX_SAFE_INTEGER, age: r.scheduledAt ? slotWords(r.scheduledAt, now) : 'Unscheduled',
         overdue: slot > 0 && slot < now,
         verb: canOpenInterviews ? { kind: 'interviews', label: 'Conduct' } : null,
     };

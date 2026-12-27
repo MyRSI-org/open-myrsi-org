@@ -43,10 +43,11 @@ function freePort(): Promise<number> {
 }
 
 interface Answer { status: number; text: string; headers: http.IncomingHttpHeaders }
-function post(path: string, type: string | undefined, body: string, host = 'org.myrsi.org'): Promise<Answer> {
+function post(path: string, type: string | undefined, body: string, host = 'org.myrsi.org', ip?: string): Promise<Answer> {
     return new Promise((resolve, reject) => {
         const headers: Record<string, string> = { host, cookie: '__Host-session=a-members-cookie', 'content-length': String(Buffer.byteLength(body)) };
         if (type !== undefined) headers['content-type'] = type;
+        if (ip !== undefined) headers['cf-connecting-ip'] = ip;
         const req = http.request({ host: '127.0.0.1', port, method: 'POST', path, headers, agent: false }, (res) => {
             let text = '';
             res.on('data', (c) => { text += String(c); });

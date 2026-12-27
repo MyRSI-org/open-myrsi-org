@@ -29,20 +29,20 @@ export interface OperationChecklistInput {
 export type OperationChecklistPurpose = 'publish' | 'goLive';
 
 const LABELS: Readonly<Record<OperationChecklistKey, string>> = Object.freeze({
-    start: 'A start time',
-    mission: 'A mission line',
+    start: 'Start time',
+    mission: 'Mission',
     seat: 'At least one seat',
-    comms: 'A comms net',
-    payout: 'A payout model',
+    comms: 'Comms net',
+    payout: 'Payout split',
 });
 
 /** The gap, as the refusal says it ("Not ready to publish: no comms net."). */
 export const CHECKLIST_GAP_WORDS: Readonly<Record<OperationChecklistKey, string>> = Object.freeze({
     start: 'no start time',
-    mission: 'no mission line',
+    mission: 'no mission',
     seat: 'no seat',
     comms: 'no comms net',
-    payout: 'no payout model',
+    payout: 'no payout split',
 });
 
 const filled = (v: string | null | undefined): boolean => typeof v === 'string' && v.trim().length > 0;

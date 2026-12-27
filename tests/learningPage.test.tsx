@@ -98,7 +98,7 @@ beforeEach(() => {
     h.addToast.mockReset();
 });
 
-describe('Learning: pick up where you stopped', () => {
+describe('Learning: pick up current course', () => {
     it('names the course and the lesson with its length, who teaches it and both tracks; it reads academy_learning only', async () => {
         await mount();
         const card = screen.getByTestId('resume-card');
@@ -125,17 +125,17 @@ describe('Learning: pick up where you stopped', () => {
         h.learning = { ...w, resume: ok({ ...(w.resume.data as Record<string, unknown>), lesson: null, lessonsDone: 14 }) };
         await mount();
         const card = screen.getByTestId('resume-card');
-        expect(within(card).getByTestId('resume-all-ticked')).toHaveTextContent('Every lesson is ticked');
+        expect(within(card).getByTestId('resume-all-ticked')).toHaveTextContent('All lessons complete');
         expect(within(card).queryByRole('button', { name: 'Open the course' })).toBeNull();
-        await click(within(card).getByRole('button', { name: 'Open your enrolment' }));
+        await click(within(card).getByRole('button', { name: 'View enrolment' }));
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'enrolment', id: E } });
     });
 
     it('no course in flight: one line and the way to the catalogue, only on a read that succeeded', async () => {
         h.learning = { ...world(), resume: ok(null) };
         await mount();
-        expect(screen.getByTestId('resume-none')).toHaveTextContent("You're not on a course.");
-        await click(screen.getByRole('button', { name: 'Browse the catalogue' }));
+        expect(screen.getByTestId('resume-none')).toHaveTextContent("No active courses");
+        await click(screen.getByRole('button', { name: 'Browse catalogue' }));
         expect(h.openAcademy).toHaveBeenCalledWith('catalogue');
     });
 });
@@ -144,35 +144,35 @@ describe('Learning: on your calendar', () => {
     it('a dated run not answered offers both answers; an answer posts confirm_attendance and reads again', async () => {
         await mount();
         const [lift, running] = screen.getAllByTestId('calendar-run');
-        expect(lift).toHaveTextContent('Not answered yet');
-        await click(within(lift).getByRole('button', { name: "I'll be there" }));
+        expect(lift).toHaveTextContent('No response');
+        await click(within(lift).getByRole('button', { name: "Attending" }));
         expect(h.rpc).toHaveBeenCalledWith('academy:confirm_attendance', { sessionId: S, answer: 'yes' });
         await waitFor(() => expect(h.reads).toEqual(['academy_learning', 'academy_learning']));
         // A run that has started takes no answer: the control is not drawn (hidden, never greyed).
-        expect(running).toHaveTextContent('Running now');
-        expect(within(running).queryByRole('button', { name: "I'll be there" })).toBeNull();
-        expect(within(running).queryByRole('button', { name: "Can't make it" })).toBeNull();
+        expect(running).toHaveTextContent('In progress');
+        expect(within(running).queryByRole('button', { name: "Attending" })).toBeNull();
+        expect(within(running).queryByRole('button', { name: "Not attending" })).toBeNull();
     });
 
-    it('an answer given is pressed; a watched intake says its reminder and Don\'t remind me stops it', async () => {
+    it('an answer given is pressed; a watched intake says its reminder and Remove reminder stops it', async () => {
         const w = world();
         (w.dates.data.runs[0] as { answer: string | null }).answer = 'no';
         h.learning = w;
         await mount();
         const lift = screen.getAllByTestId('calendar-run')[0];
-        expect(within(lift).getByRole('button', { name: "Can't make it" })).toHaveAttribute('aria-pressed', 'true');
-        expect(within(lift).getByRole('button', { name: "I'll be there" })).toHaveAttribute('aria-pressed', 'false');
+        expect(within(lift).getByRole('button', { name: "Not attending" })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(lift).getByRole('button', { name: "Attending" })).toHaveAttribute('aria-pressed', 'false');
         const watch = screen.getByTestId('calendar-watch');
         expect(watch).toHaveTextContent('Medic I');
-        await click(within(watch).getByRole('button', { name: "Don't remind me" }));
+        await click(within(watch).getByRole('button', { name: "Remove reminder" }));
         expect(h.rpc).toHaveBeenCalledWith('academy:unwatch', { courseId: C, sessionId: null });
     });
 
     it('a refused answer says the server\'s words and changes nothing', async () => {
-        h.rpc.mockImplementation(async () => { throw new Error('This run has started, so answers are closed.'); });
+        h.rpc.mockImplementation(async () => { throw new Error('RSVPs closed when the run started.'); });
         await mount();
-        await click(within(screen.getAllByTestId('calendar-run')[0]).getByRole('button', { name: "Can't make it" }));
-        expect(h.addToast).toHaveBeenCalledWith('This run has started, so answers are closed.', null, '', { variant: 'error' });
+        await click(within(screen.getAllByTestId('calendar-run')[0]).getByRole('button', { name: "Not attending" }));
+        expect(h.addToast).toHaveBeenCalledWith('RSVPs closed when the run started.', null, '', { variant: 'error' });
         expect(h.reads).toEqual(['academy_learning']);
     });
 });
@@ -182,38 +182,38 @@ describe('Learning: asks, what you hold, finished', () => {
         await mount();
         const [waiting, declined] = screen.getAllByTestId('ask-row');
         expect(waiting).toHaveTextContent('Salvage Ops · Intake 2');
-        expect(waiting).toHaveTextContent('Asked 9 days ago');
+        expect(waiting).toHaveTextContent('Requested 9 days ago');
         expect(declined).toHaveTextContent('Declined');
         const reason = within(declined).getByTestId('ask-reason');
         expect(reason).toHaveTextContent("Full this intake. I'll put you on the next one.");
         expect(reason).toHaveAttribute('data-capture', 'classified');
     });
 
-    it('A pending ask has Withdraw ask, asked once in place; Withdraw it sends its own id and reads again; a decided one has none', async () => {
+    it('A pending ask has Withdraw request, asked once in place; Withdraw it sends its own id and reads again; a decided one has none', async () => {
         await mount();
         const [waiting, declined] = screen.getAllByTestId('ask-row');
         expect(within(declined).queryByTestId('ask-withdraw')).toBeNull();
         await click(within(waiting).getByTestId('ask-withdraw'));
         expect(h.rpc).not.toHaveBeenCalled();
-        const ask = within(waiting).getByRole('group', { name: 'Withdraw this ask?' });
-        await click(within(ask).getByRole('button', { name: 'Keep it' }));
+        const ask = within(waiting).getByRole('group', { name: 'Withdraw this request?' });
+        await click(within(ask).getByRole('button', { name: 'Cancel' }));
         expect(within(waiting).queryByRole('group')).toBeNull();
         await click(within(waiting).getByTestId('ask-withdraw'));
         const reads = h.reads.length;
-        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw it' }));
+        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:withdraw_enrollment_request', { requestId: 'a1' });
         await waitFor(() => expect(h.reads.length).toBe(reads + 1));
         expect(h.reads[h.reads.length - 1]).toBe('academy_learning');
     });
 
     it('A refused withdrawal is said in the row in the server\'s words, never a toast, and nothing is read again', async () => {
-        h.rpc.mockImplementation(async () => { throw new Error('That request has already been decided.'); });
+        h.rpc.mockImplementation(async () => { throw new Error('This request has already been decided.'); });
         await mount();
         const [waiting] = screen.getAllByTestId('ask-row');
         await click(within(waiting).getByTestId('ask-withdraw'));
         const reads = h.reads.length;
-        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw it' }));
-        expect(within(waiting).getByRole('group')).toHaveTextContent('That request has already been decided.');
+        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw' }));
+        expect(within(waiting).getByRole('group')).toHaveTextContent('This request has already been decided.');
         expect(h.addToast).not.toHaveBeenCalled();
         expect(h.reads.length).toBe(reads);
     });
@@ -225,7 +225,7 @@ describe('Learning: asks, what you hold, finished', () => {
         let open: () => void = () => {};
         h.hold = new Promise<void>((r) => { open = r; });
         h.fail = true;
-        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw it' }));
+        await click(within(within(waiting).getByRole('group')).getByRole('button', { name: 'Withdraw' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:withdraw_enrollment_request', { requestId: 'a1' });
         // The read after it is still out.
         const row = screen.getAllByTestId('ask-row')[0];
@@ -250,9 +250,9 @@ describe('Learning: asks, what you hold, finished', () => {
         expect(rows[0]).toHaveTextContent('Flight Basics');
         expect(rows[0]).toHaveTextContent('Mar 2026');
         expect(rows[1]).toHaveTextContent('Needs review');
-        await click(screen.getByRole('button', { name: 'Your training record' }));
+        await click(screen.getByRole('button', { name: 'Training record' }));
         expect(h.openMe).toHaveBeenCalledWith('learning');
-        expect(screen.getByTestId('finished-rule')).toHaveTextContent('Finished · 4');
+        expect(screen.getByTestId('finished-rule')).toHaveTextContent('Completed · 4');
         expect(screen.getByTestId('finished-rule')).toHaveTextContent('1 withdrawn');
     });
 });
@@ -261,11 +261,11 @@ describe('Learning: honest results', () => {
     it('each band fails to Unavailable on its own, never a 0 or an empty line; a band not in its shape is Unavailable too', async () => {
         h.learning = { ...world(), asks: { state: 'unavailable' }, counts: { state: 'unavailable' }, resume: ok({ enrollmentId: E }) };
         await mount();
-        expect(screen.getByTestId('resume-unavailable')).toHaveTextContent("Couldn't read where you stopped.");
-        expect(screen.getByTestId('asks-unavailable')).toHaveTextContent("Couldn't read your asks.");
+        expect(screen.getByTestId('resume-unavailable')).toHaveTextContent("Couldn't load current course");
+        expect(screen.getByTestId('asks-unavailable')).toHaveTextContent("Couldn't load join requests");
         expect(screen.getByTestId('counts-unavailable')).toBeInTheDocument();
-        expect(screen.queryByText(/Finished · 0/)).toBeNull();
-        expect(screen.queryByText("You haven't asked to join anything.")).toBeNull();
+        expect(screen.queryByText(/Completed · 0/)).toBeNull();
+        expect(screen.queryByText("No join requests")).toBeNull();
         // The bands beside them still read.
         expect(screen.getAllByTestId('calendar-run')).toHaveLength(2);
         expect(screen.getAllByTestId('held-row')).toHaveLength(2);
@@ -274,7 +274,7 @@ describe('Learning: honest results', () => {
     it('a read that failed whole is Unavailable with Try again, and Try again reads again', async () => {
         h.fail = true;
         await mount();
-        expect(screen.getByTestId('learning-unavailable')).toHaveTextContent("Couldn't read your learning.");
+        expect(screen.getByTestId('learning-unavailable')).toHaveTextContent("Couldn't load your learning");
         expect(screen.queryByTestId('calendar-empty')).toBeNull();
         h.fail = false;
         await click(screen.getByRole('button', { name: 'Try again' }));
@@ -289,17 +289,17 @@ describe('Learning: honest results', () => {
         expect(screen.queryByTestId('learning-again-failed')).toBeNull();
         h.fail = true;
         const [lift] = screen.getAllByTestId('calendar-run');
-        await click(within(lift).getByRole('button', { name: "I'll be there" }));
-        await waitFor(() => expect(screen.getByTestId('learning-again-failed')).toHaveTextContent("Couldn't read your learning again."));
+        await click(within(lift).getByRole('button', { name: "Attending" }));
+        await waitFor(() => expect(screen.getByTestId('learning-again-failed')).toHaveTextContent("Couldn't refresh."));
         expect(screen.getByTestId('resume-card')).toBeInTheDocument();
         h.fail = false;
-        await click(within(screen.getAllByTestId('calendar-run')[0]).getByRole('button', { name: "I'll be there" }));
+        await click(within(screen.getAllByTestId('calendar-run')[0]).getByRole('button', { name: "Attending" }));
         await waitFor(() => expect(screen.queryByTestId('learning-again-failed')).toBeNull());
     });
 
     it('an empty calendar says so only on a read that succeeded', async () => {
         h.learning = { ...world(), dates: ok({ runs: [], watches: [] }) };
         await mount();
-        expect(screen.getByTestId('calendar-empty')).toHaveTextContent('Nothing on your calendar.');
+        expect(screen.getByTestId('calendar-empty')).toHaveTextContent('Nothing scheduled.');
     });
 });

@@ -13,7 +13,7 @@ import { useNotification } from '../../../../contexts/NotificationContext';
 const errWords = academyErrWords;
 
 /** Said when a press lands while another write on the page is still going through (nothing is sent). */
-export const ONE_AT_A_TIME = 'Wait for the last change to go through, then try again.';
+export const ONE_AT_A_TIME = 'Another change is saving. Try again shortly.';
 
 export function useRecordAct(reload: () => void) {
     const { rpcAction } = useData();
@@ -36,7 +36,7 @@ export function useRecordAct(reload: () => void) {
             reload();
             return true;
         } catch (err) {
-            addToast(errWords(err) ?? "That didn't go through. Try again.", null, '', { variant: 'error' });
+            addToast(errWords(err) ?? "Not saved. Try again.", null, '', { variant: 'error' });
             return false;
         } finally {
             busyRef.current = null;

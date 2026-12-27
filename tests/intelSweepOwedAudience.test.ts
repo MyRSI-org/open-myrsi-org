@@ -146,7 +146,7 @@ describe('a bulletin that needs a window: owed by the verifiers who clear it', (
     it('legacy indefinite or set past 7 days and never renewed: owed; renewed, running within a week, or an ally\'s copy: not', async () => {
         h.db.tables.intel_bulletins = [
             bulletin(B1, { duration_minutes: 0, expires_at: '9999-12-31T23:59:59.000Z', classification_level: 2 }),
-            bulletin(B2, { duration_minutes: 1440, created_at: at(NOW - 9 * DAY), expires_at: at(NOW + DAY), created_by_id: null, source_feed_id: FEED }),
+            bulletin(B2, { duration_minutes: 1440, created_at: at(NOW - 9 * DAY), expires_at: at(NOW + DAY), created_by_id: null, source_feed_id: FEED, source_organization_name: 'Kessler Salvage' }),
             bulletin(B3, { duration_minutes: 0, expires_at: '9999-12-31T23:59:59.000Z', source_organization_id: '00000000-0000-4000-8000-00000000bbbb', created_by_id: null }),
             bulletin('00000000-0000-4000-8000-000000000504', { created_at: at(NOW - 9 * DAY), expires_at: at(NOW + DAY), renewals: 2, last_renewed_at: at(NOW - HOUR) }),
             bulletin('00000000-0000-4000-8000-000000000505'),
@@ -154,6 +154,8 @@ describe('a bulletin that needs a window: owed by the verifiers who clear it', (
         await runIntelNightly(NOW);
         const rows = owed('intel_bulletin');
         expect(rows.map((n) => n.sourceId).sort()).toEqual([B1, B2]);
+        // A feed's import is not ours to renew.
+        expect(Object.fromEntries(rows.map((n) => [n.sourceId, /renew/i.test(String(n.body))]))).toEqual({ [B1]: true, [B2]: false });
         // LOW (level 1) is not told it exists; HIGH (3) and MANAGE (the bypass) are.
         expect(usersOf(rows.find((n) => n.sourceId === B1) as Record<string, unknown>)).toEqual([13, 14]);
         expect(usersOf(rows.find((n) => n.sourceId === B2) as Record<string, unknown>)).toEqual([12, 13, 14]);

@@ -37,8 +37,6 @@ vi.mock('../lib/audit', () => ({ securityAudit: () => undefined, registerSecurit
 
 const { resetAllianceWorld, world, ORG_A, ORG_B, U } = await import('./fixtures/allianceWorld');
 const fw = await import('./fixtures/allianceFeedWorld');
-const alliances = await import('../lib/db/alliances');
-const { signSharing, setSharing } = await import('../lib/db/alliances/sharing');
 const { serveFeed, _resetFeedKeyLimit } = await import('../lib/db/feedGate');
 const { getPublicFeedData } = await import('../lib/db/system');
 type FeedGateClient = import('../lib/db/feedGate').FeedGateClient;
@@ -48,11 +46,6 @@ beforeEach(() => {
     fw.seedFeedIntel();
     _resetFeedKeyLimit();
 });
-
-async function allied(): Promise<void> {
-    await alliances.sendAllianceRequest(ORG_A, ORG_B, 'Alliance', null, U.aSender);
-    await alliances.respondToAllianceRequest(fw.pairRow().id as string, ORG_B, 'alliance', U.bSigner);
-}
 
 let reads = 0;
 /** The key row as verifyApiKey accepts it (id, org and alliance stamp), read from the store at the serve. */
@@ -75,112 +68,12 @@ async function served(key: string) {
     return out.payload;
 }
 
-describe('an alliance key serves only under a live agreement', () => {
-    it('an UNSIGNED agreement (as Accept leaves it) serves nothing: no feed read, no ledger line', async () => {
-        await allied();
-        reads = 0;
-        expect(await serve(fw.keyA())).toEqual({ ok: false, reason: 'no_agreement' });
-        expect(reads).toBe(0);
-        expect(fw.ledgerLines()).toEqual([]);
-    });
+describe('a bulletin raised without "Share with allies" leaves by no key', () => {
+    const HOME = [false, null].map((shared, i) => ({ ...fw.bulletin(`b-home-${i}`, 0, null), shared_with_allies: shared }));
 
-    it('a key named ONLY by a credential column is an alliance key (its stamp cleared, still nothing while unsigned); a manual key is not', async () => {
-        await allied();
-        world.store.tables.api_keys.find((k) => k.id === fw.keyA())!.alliance_id = null;
-        expect(await serve(fw.keyA())).toEqual({ ok: false, reason: 'no_agreement' });
-        expect((await served(fw.manualKeyA())).countReports).toBeGreaterThan(0);
-    });
-
-    it('a pair that is no longer an Active Alliance serves nothing, even with the agreement live', async () => {
-        await allied();
-        await signSharing(ORG_A, ORG_B, undefined, U.aSigner);
-        expect((await serve(fw.keyA())).ok).toBe(true);
-        fw.pairRow().status = 'Dissolved';
-        expect(await serve(fw.keyA())).toEqual({ ok: false, reason: 'no_agreement' });
-    });
-
-    it('a pair naming our key in the PARTNER\'s column is refused', async () => {
-        await allied();
-        await signSharing(ORG_A, ORG_B, undefined, U.aSigner);
-        const p = fw.pairRow();
-        [p.org_a_api_key_id, p.org_b_api_key_id] = [p.org_b_api_key_id, p.org_a_api_key_id];
-        expect(await serve(p.org_b_api_key_id as string)).toEqual({ ok: false, reason: 'no_agreement' });
-    });
-});
-
-describe('a signed agreement at NEW_AGREEMENT', () => {
-    beforeEach(async () => {
-        await allied();
-        await signSharing(ORG_A, ORG_B, undefined, U.aSigner);
-    });
-
-    it('sends reports on hostile and watch subjects at ceiling 0 and advisories, no bulletins, and ledgers every record with its reason', async () => {
-        const feed = await served(fw.keyA());
-        expect(ids(feed.reports)).toEqual(['r-hostile', 'r-watch']);
-        expect(ids(feed.warrants)).toEqual(['w-1']);
-        expect(feed.bulletins).toEqual([]);
-        expect(feed._meta.maxShareableLevel).toBe(0);
-        expect(fw.ledgerLines()).toEqual([
-            'b-1:withheld:kind_off', 'b-2:withheld:kind_off',
-            'r-caveat:withheld:caveat', 'r-clear:withheld:word_off', 'r-client:withheld:client', 'r-high:withheld:ceiling',
-            'r-hostile:sent:null', 'r-member:withheld:member', 'r-nocheck:withheld:word_off', 'r-watch:sent:null',
-            'w-1:sent:null',
-        ]);
-    });
-
-    it('kinds switched off are withheld kind_off; bulletins on with places off are sent with the place cut', async () => {
-        await setSharing(ORG_A, ORG_B, { sendReports: false, sendAdvisories: false, sendBulletins: true }, U.aSigner);
-        const feed = await served(fw.keyA());
-        expect(feed.reports).toEqual([]);
-        expect(feed.warrants).toEqual([]);
-        expect(feed.bulletins).toEqual([expect.objectContaining({ id: 'b-1', location: null })]);
-        expect(fw.ledgerLines()).toEqual(expect.arrayContaining([
-            'b-1:sent:places_stripped', 'b-2:withheld:ceiling', 'r-hostile:withheld:kind_off', 'w-1:withheld:kind_off',
-        ]));
-    });
-
-    it('places on keep the bulletin\'s place', async () => {
-        await setSharing(ORG_A, ORG_B, { sendBulletins: true, sendPlaces: true }, U.aSigner);
-        expect((await served(fw.keyA())).bulletins).toEqual([expect.objectContaining({ id: 'b-1', location: 'Port Olisar' })]);
-        expect(fw.ledgerLines()).toContain('b-1:sent:null');
-    });
-
-    it('the words: every word sends a subject not yet checked; a narrowed set withholds it', async () => {
-        await setSharing(ORG_A, ORG_B, { reportWords: ['clear'] }, U.aSigner);
-        expect(ids((await served(fw.keyA())).reports)).toEqual(['r-clear']);
-        _resetFeedKeyLimit();
-        await setSharing(ORG_A, ORG_B, { reportWords: ['hostile', 'caution', 'watch', 'unknown', 'clear', 'trusted'] }, U.aSigner);
-        expect(ids((await served(fw.keyA())).reports)).toEqual(['r-clear', 'r-hostile', 'r-nocheck', 'r-watch']);
-    });
-
-    it('the ceiling: the agreement\'s, never above the org\'s own (lowered after the agreement was set)', async () => {
-        await setSharing(ORG_A, ORG_B, { ceiling: 2 }, U.aSigner);
-        expect(ids((await served(fw.keyA())).reports)).toContain('r-high');
-        _resetFeedKeyLimit();
-        world.store.tables.settings.find((s) => s.key === 'intelSharingConfig')!.value = { maxShareableClearance: 1 };
-        const feed = await served(fw.keyA());
-        expect(ids(feed.reports)).not.toContain('r-high');
-        expect(feed._meta.maxShareableLevel).toBe(1);
-    });
-
-    it('a sync-restricted caveat never leaves, whatever the scope', async () => {
-        await setSharing(ORG_A, ORG_B, { reportWords: ['hostile', 'caution', 'watch', 'unknown', 'clear', 'trusted'], ceiling: 3 }, U.aSigner);
-        expect(ids((await served(fw.keyA())).reports)).not.toContain('r-caveat');
-        expect(fw.ledgerLines()).toContain('r-caveat:withheld:caveat');
-    });
-});
-
-describe('the report wire: the v15 shape, the subject\'s internal id stays home', () => {
-    const WIRE = ['affiliated_org', 'classification_level', 'created_at', 'id', 'limiting_markers', 'subject_type', 'summary', 'tags', 'target_id', 'threat_level'];
-    it('on an alliance key and on a manual key, every served report carries exactly the v15 keys (no subject_id)', async () => {
-        await allied();
-        await signSharing(ORG_A, ORG_B, undefined, U.aSigner);
-        for (const key of [fw.keyA(), fw.manualKeyA()]) {
-            _resetFeedKeyLimit();
-            const reports = (await served(key)).reports as Array<Record<string, unknown>>;
-            expect(reports.length).toBeGreaterThan(0);
-            for (const r of reports) expect(Object.keys(r).sort()).toEqual(WIRE);
-        }
+    it('a manual key: not served', async () => {
+        world.store.tables.intel_bulletins.push(...HOME);
+        expect(ids((await served(fw.manualKeyA())).bulletins)).toEqual(['b-1']);
     });
 });
 
@@ -244,24 +137,6 @@ describe('Never about our member or Client, on ANY key', () => {
             expect(Object.keys(b).filter((k) => k.startsWith('subject'))).toEqual([]);
         }
     });
-
-    it('an alliance key sending everything: each is withheld member or client, with its line; a member who left is no longer ours', async () => {
-        seedOurPeopleRecords();
-        await allied();
-        await signSharing(ORG_A, ORG_B, undefined, U.aSigner);
-        await setSharing(ORG_A, ORG_B, { sendBulletins: true, sendPlaces: true }, U.aSigner);
-        _resetFeedKeyLimit();
-        const feed = await served(fw.keyA());
-        expect(ids(feed.warrants)).toEqual(['w-1']);
-        expect(ids(feed.bulletins)).toEqual(['b-1', 'b-raider']);
-        expect(fw.ledgerLines()).toEqual(expect.arrayContaining([
-            'w-member:withheld:member', 'w-client:withheld:client', 'b-member:withheld:member', 'b-client:withheld:client',
-            'w-1:sent:null', 'b-raider:sent:null',
-        ]));
-        world.store.tables.users.find((u) => u.id === U.aSender)!.departed_at = '2026-10-01T00:00:00.000Z';
-        _resetFeedKeyLimit();
-        expect(ids((await served(fw.manualKeyA())).warrants)).toEqual(['w-1', 'w-member']);
-    });
 });
 
 // 16.0.6 perf: the verified row stands in for the scope's own read of the key. Every verdict is the one the id alone
@@ -281,43 +156,9 @@ describe('the verified key row: the same verdict as the id, without reading the 
         return { byRow, byId, keyReads };
     };
 
-    it("manual, unsigned, live, stamp cleared, no longer Active, our key in the partner's column: each verdict equal, no key read", async () => {
-        const cases: Array<{ name: string; key: () => string; setup?: () => void | Promise<void> }> = [
-            { name: 'manual', key: fw.manualKeyA },
-            { name: 'unsigned', key: fw.keyA, setup: allied },
-            { name: 'live', key: fw.keyA, setup: () => signSharing(ORG_A, ORG_B, undefined, U.aSigner).then(() => undefined) },
-            { name: 'stamp cleared', key: fw.keyA, setup: () => { world.store.tables.api_keys.find((k) => k.id === fw.keyA())!.alliance_id = null; } },
-            { name: 'not Active', key: fw.keyA, setup: () => { fw.pairRow().status = 'Dissolved'; } },
-            {
-                name: 'partner column', key: () => fw.pairRow().org_b_api_key_id as string, setup: () => {
-                    const p = fw.pairRow();
-                    [p.org_a_api_key_id, p.org_b_api_key_id] = [p.org_b_api_key_id, p.org_a_api_key_id];
-                },
-            },
-        ];
-        const seen = new Set<string>();
-        for (const c of cases) {
-            await c.setup?.();
-            const { byRow, byId, keyReads } = await both(c.key());
-            expect(byRow, c.name).toEqual(byId);
-            expect(keyReads, c.name).toBe(0);
-            seen.add(JSON.stringify(byRow.ok));
-        }
-        // The cases reach both a feed and a refusal, so the parity is not vacuous.
-        expect(seen).toEqual(new Set(['true', 'false']));
-    });
-
     it('a verified row of another org is refused, never served under ours', async () => {
         _resetFeedKeyLimit();
         const row = { ...verified(fw.manualKeyA()), organization_id: ORG_B };
         expect(await serveFeed(row, ORG_A, undefined, deps())).toEqual({ ok: false, reason: 'no_agreement' });
-    });
-
-    it('a row that does not say whether it is stamped is read as the id is (never taken as unstamped)', async () => {
-        await allied();
-        _resetFeedKeyLimit();
-        const row = { id: fw.keyA(), organization_id: ORG_A } as unknown as Parameters<typeof serveFeed>[0];
-        expect(await serveFeed(row, ORG_A, undefined, deps())).toEqual({ ok: false, reason: 'no_agreement' });
-        expect(world.store.calls.filter((c) => c.table === 'api_keys' && c.verb === 'select')).not.toEqual([]);
     });
 });

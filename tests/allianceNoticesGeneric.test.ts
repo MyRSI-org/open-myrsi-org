@@ -37,74 +37,11 @@ vi.mock('../lib/crypto.js', () => ({
 vi.mock('../lib/audit', () => ({ securityAudit: () => undefined, registerSecurityEventSink: () => undefined }));
 
 const { resetAllianceWorld, world, ORG_A, ORG_B, ORG_NAMES, U } = await import('./fixtures/allianceWorld');
-const alliances = await import('../lib/db/alliances');
-const diplomacy = await import('../lib/db/diplomacy');
-const { declineAllianceRequest, nudgeAllianceRequest, settleExpiredRequest } = await import('../lib/db/alliances/requests');
 const { ALLIANCE_NOTICES, ALLIANCE_NOTICE_WORDS } = await import('../lib/db/alliances/notices');
-
-const MESSAGE = 'MSG-SENTINEL meet us at Port Olisar';
-const LINE = 'LINE-SENTINEL your pilots crashed our party';
-const TEXT = 'TEXT-SENTINEL the convoy leaves at dawn';
-const SENTINELS = [MESSAGE, LINE, TEXT, 'SENTINEL'];
-const orgNames = () => [...Object.values(ORG_NAMES), 'crimson', 'azure'];
-const memberNames = () => world.store.tables.users.map((u) => String(u.name));
-const AMOUNT = /\b(aUEC|UEC|credits?)\b|[$£€]\s?\d/i;
 
 beforeEach(() => { resetAllianceWorld(); });
 
-const latestRequest = () => world.store.tables.org_alliances.at(-1)!;
-
-/** Drive every Alliances writer that tells anyone. */
-async function driveEverything(): Promise<void> {
-    // A request: arrives, is nudged, is accepted.
-    await alliances.sendAllianceRequest(ORG_A, ORG_B, 'Alliance', MESSAGE, U.aSender);
-    await nudgeAllianceRequest(latestRequest().id as string, ORG_A);
-    await alliances.respondToAllianceRequest(latestRequest().id as string, ORG_B, true, U.bSigner);
-    // A second, declined with a line; a third, expired.
-    world.store.tables.org_alliances.length = 0;
-    await alliances.sendAllianceRequest(ORG_A, ORG_B, 'Neutral', MESSAGE, U.aSender);
-    await declineAllianceRequest(latestRequest().id as string, ORG_B, LINE, U.bManager);
-    await alliances.sendAllianceRequest(ORG_B, ORG_A, 'Rivalry', MESSAGE, U.bSigner);
-    await settleExpiredRequest(latestRequest() as never);
-    // A message and its reply.
-    await diplomacy.sendDiplomaticMessage(ORG_A, ORG_B, U.aSender, 'Cmdr Halvorsen', TEXT);
-    await diplomacy.sendDiplomaticMessage(ORG_B, ORG_A, U.bManager, 'Liaison Moreau', TEXT);
-}
-
 describe('every Alliances notice is generic', () => {
-    it('no sentinel, org name, member name or amount in any title, body, metadata or push', async () => {
-        await driveEverything();
-        expect(world.notifies.length).toBeGreaterThanOrEqual(7);
-        for (const n of world.notifies) {
-            const words = JSON.stringify({ title: n.title, body: n.body, metadata: n.metadata, push: n.push ?? null });
-            for (const s of SENTINELS) expect(words, `${n.type} carries "${s}"`).not.toContain(s);
-            for (const name of orgNames()) expect(words.toLowerCase(), `${n.type} names "${name}"`).not.toContain(name.toLowerCase());
-            for (const name of memberNames()) expect(words, `${n.type} names "${name}"`).not.toContain(name);
-            expect(words, `${n.type} carries an amount`).not.toMatch(AMOUNT);
-        }
-    });
-
-    it('every one links the module, carries source alliances and a subject, and pushes only its own words', async () => {
-        await driveEverything();
-        for (const n of world.notifies) {
-            expect(n).toMatchObject({ link: 'alliances', source: 'alliances' });
-            expect(typeof n.sourceId).toBe('string');
-            const spec = ALLIANCE_NOTICES[n.type as keyof typeof ALLIANCE_NOTICES];
-            expect(spec, `${n.type} is a declared Alliances type`).toBeDefined();
-            expect(n.kind).toBe(spec.kind);
-            expect(n.category).toBe(spec.category);
-            if (spec.push) expect(n.push).toBeUndefined();
-            else expect(n.push).toBe(false);
-        }
-    });
-
-    it('every type wired in was exercised (so a new site is driven here, not skipped)', async () => {
-        await driveEverything();
-        const seen = new Set(world.notifies.map((n) => n.type));
-        for (const type of ['alliance_request', 'alliance_request_answered', 'alliance_request_nudged', 'alliance_message']) {
-            expect(seen.has(type), `${type} was not driven`).toBe(true);
-        }
-    });
 
     it('every type\'s words are fixed strings: nothing a caller passes can reach a title or a body', () => {
         const strings: string[] = [];

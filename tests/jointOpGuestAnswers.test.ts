@@ -135,7 +135,7 @@ function opRow(id: string, extra: Row = {}): Row {
     return {
         id, organization_id: ORG, owner_id: 1, name: `Op ${id.slice(-2)}`, type: 'PvE', status: 'Scheduled',
         description: 'Take the outpost.', comms_plan: [{ id: 'n1', label: 'Command' }], is_special: false, join_code: 'SECRET',
-        commander_notes: 'Staff only.', clearance_level: 0, is_joint: false, payout_mode: 'equal',
+        commander_notes: 'Staff only', clearance_level: 0, is_joint: false, payout_mode: 'equal',
         scheduled_start: iso(24), scheduled_end: iso(27), active_start_time: null, active_end_time: null,
         debrief_locks_at: null, settled_at: null, created_at: iso(-72), updated_at: iso(-72), total_uec: 0, total_costs: 0,
         limiting_markers: [], allied_orgs: [], participants: [], owner: { id: 1, name: 'Cmdr' }, log: [],

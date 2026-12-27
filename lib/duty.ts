@@ -255,9 +255,9 @@ export function boundShiftText(value: unknown, max: number, field: string): stri
  */
 export const BRING_ON_WORDS = Object.freeze({
     self: 'Use Go on duty to start your own shift.',
-    off: 'This org does not run shifts.',
-    notMember: 'Only a member of this org can be brought on duty.',
-    away: 'They are away today.',
-    alreadyOn: 'They are already on duty.',
-    unplaced: "MyRSI couldn't check that member just now. Try again.",
+    off: 'Shifts are off in this org.',
+    notMember: 'Only members of this org can be brought on duty.',
+    away: 'That member is away today.',
+    alreadyOn: 'That member is already on duty.',
+    unplaced: "Couldn't check that member. Try again.",
 });

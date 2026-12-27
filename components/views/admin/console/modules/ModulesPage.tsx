@@ -42,7 +42,7 @@ import { childConfirmNote, familyState, hasOwnSettings, landConsoleModules, modu
 const GROUPS: ReadonlyArray<{ kind: ModuleKind; label: string }> = [
     { kind: 'fundamental', label: 'Fundamentals' },
     { kind: 'recommended', label: 'Suggested' },
-    { kind: 'later', label: 'When you want them' },
+    { kind: 'later', label: 'Optional' },
 ];
 
 /**
@@ -50,7 +50,7 @@ const GROUPS: ReadonlyArray<{ kind: ModuleKind; label: string }> = [
  * already say): places outlive Logistics.
  */
 const FAMILY_NOTES: Readonly<Record<string, string>> = {
-    logistics: 'Places stay when Logistics is off.',
+    logistics: 'Places stay on when Logistics is off.',
 };
 
 /**

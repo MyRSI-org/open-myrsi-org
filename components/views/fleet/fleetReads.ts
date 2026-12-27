@@ -42,7 +42,7 @@ export function berthLabel(b: Pick<FleetBerthView, 'name'> & { site?: FleetBerth
     return placeLine(b.name, b.site ? (b.site.path ?? b.site.name) : null);
 }
 
-/** Berth labels by id, from an ok berths read (null: the read failed, so a name is "not known", never "Somewhere else"). */
+/** Berth labels by id, from an ok berths read (null: the read failed, so a name is "not known", never "Unassigned"). */
 export function berthNames(view: FleetBerthsView | null): Map<number, string> | null {
     if (!view || view.berths.status !== 'ok') return null;
     return new Map(view.berths.rows.map((b) => [b.id, berthLabel(b)] as const));

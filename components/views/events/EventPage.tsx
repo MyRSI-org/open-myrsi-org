@@ -27,7 +27,7 @@ import { READER_DRAWN_TIE } from '../../../lib/support/screenReach';
 const ANSWER_KEY = 'answer';
 
 /** Said where the event would be when the read's ONE 404 answered. */
-export const EVENT_MISSING = "This event isn't here, or it is outside what you can see.";
+export const EVENT_MISSING = 'Event not found or not available to you.';
 
 /**
  * v16 Events EB: an event's page (`?view=event-detail&event=<uuid>`). Going, Maybe, Can't (the same word again takes the
@@ -52,7 +52,7 @@ export default function EventPage({ eventId }: { eventId: string }) {
             <div className="h-full flex flex-col min-h-0 bg-ground" data-testid="event-page">
                 <PageBar icon="fa-calendar-day" crumbs={[...crumbsTo, { label: 'Event' }]} />
                 <div className="px-4 py-6 md:px-8">
-                    {read.status === 'loading' && <SkeletonRows rows={4} bar="h-11 rounded-[8px]" label="Loading the event" delay={SKELETON_DELAY_MS} data-testid="event-loading" />}
+                    {read.status === 'loading' && <SkeletonRows rows={4} bar="h-11 rounded-[8px]" label="Loading event" delay={SKELETON_DELAY_MS} data-testid="event-loading" />}
                     {read.status === 'missing' && <p className="text-[14px] text-ink-2" data-testid="event-missing">{EVENT_MISSING}</p>}
                     {read.status === 'error' && <CouldntLoad what="the event" onRetry={retry} data-testid="event-unavailable" />}
                 </div>
@@ -96,7 +96,7 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
     };
     const doCancel = async () => {
         setMoreOpen(false);
-        const ok = await confirm({ title: 'Cancel this event?', message: 'Those who said Going or Maybe are told. It stays under Cancelled.', confirmText: 'Cancel the event', cancelText: 'Keep it', variant: 'danger' });
+        const ok = await confirm({ title: 'Cancel event?', message: 'Members who replied Going or Maybe are notified.', confirmText: 'Cancel event', cancelText: 'Back', variant: 'danger' });
         if (!ok) return;
         try {
             await cancel(ev.id);
@@ -107,7 +107,7 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
     };
     const addToCalendar = () => {
         const link = new URL(eventLink(ev.id), `${window.location.origin}/`).href;
-        if (!saveCalendarFile(eventCalendarFile(ev, link, Date.now()), eventCalendarFileName(ev.title))) addToast("There's no time on this event to add.", null, '', { variant: 'warning' });
+        if (!saveCalendarFile(eventCalendarFile(ev, link, Date.now()), eventCalendarFileName(ev.title))) addToast('This event has no time set.', null, '', { variant: 'warning' });
     };
 
     return (
@@ -137,7 +137,7 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
                             )}
                         >
                             <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => { setMoreOpen(false); setEditing(true); }} data-testid="event-change">
-                                <i aria-hidden="true" className="fa-solid fa-pen w-3.5 text-[11px] text-dim" />Change
+                                <i aria-hidden="true" className="fa-solid fa-pen w-3.5 text-[11px] text-dim" />Edit
                             </button>
                             <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => void doCancel()} data-testid="event-cancel">
                                 <i aria-hidden="true" className="fa-solid fa-ban w-3.5 text-[11px] text-dim" />Cancel
@@ -153,11 +153,11 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
                             title="Cancelled" />
                     )}
                     <dl className="grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-[max-content_minmax(0,1fr)]">
-                        <dt className="text-mute">When</dt>
+                        <dt className="text-mute">Start</dt>
                         <dd className="font-mono tabular-nums text-ink" data-testid="event-when-words">{formatOpDateTimeWithZone(ev.startsAt, fmt.prefs)}</dd>
-                        <dt className="text-mute">Where</dt>
+                        <dt className="text-mute">Location</dt>
                         <dd className="text-ink">{ev.placeLabel ?? ''}</dd>
-                        <dt className="text-mute">Who for</dt>
+                        <dt className="text-mute">Audience</dt>
                         <dd className="text-ink" data-testid="event-for">{whoFor}{ev.onPublicPage ? ' · on our public page' : ''}</dd>
                         {ev.postedBy !== null && <>
                             <dt className="text-mute">Posted by</dt>
@@ -171,7 +171,7 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
                     )}
 
                     {detail.answersOpen && (
-                        <div role="group" aria-label="Your answer" className="flex flex-wrap gap-2" data-testid="event-answers">
+                        <div role="group" aria-label="RSVP" className="flex flex-wrap gap-2" data-testid="event-answers">
                             {EVENT_ANSWERS.map((w) => {
                                 const on = myAnswer === w;
                                 return (
@@ -190,7 +190,7 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
                     {answerRefused && !cancelled && <p role="alert" className="text-[12.5px] text-risk" data-testid="event-answer-refused">{answerRefused}</p>}
                     {!detail.answersOpen && !cancelled && (
                         <p className="text-[12.5px] text-mute" data-testid="event-answers-closed">
-                            {myAnswer ? `Answers are closed. You said ${ANSWER_WORDS[myAnswer]}.` : 'Answers are closed.'}
+                            {myAnswer ? `RSVPs closed. You replied ${ANSWER_WORDS[myAnswer]}.` : 'RSVPs closed'}
                         </p>
                     )}
 
@@ -199,22 +199,22 @@ function EventLoaded({ detail, crumbsTo, retry, going }: {
                     <div className="grid grid-cols-3 gap-3" data-testid="event-tiles">
                         <Tally label="Going" n={detail.going} tone="ok" testId="event-going" />
                         <Tally label="Maybe" n={detail.maybe} tone="warn" testId="event-maybe" />
-                        <FigureCard label="No reply" figure={<span className="block text-[13.5px] font-semibold leading-[34px] text-faint">Not counted</span>} data-testid="event-noreply" />
+                        <FigureCard label="No reply" figure={<span className="block text-[13.5px] font-semibold leading-[34px] text-faint">Unknown</span>} data-testid="event-noreply" />
                     </div>
 
                     <section aria-labelledby="event-going-head" className="flex flex-col gap-3" data-testid="event-going-names">
-                        <h2 id="event-going-head" ref={goingHeadRef} className="text-[13px] font-semibold text-accent">Who is going</h2>
+                        <h2 id="event-going-head" ref={goingHeadRef} className="text-[13px] font-semibold text-accent">Attendees</h2>
                         {detail.goingIds === null ? (
                             <CouldntLoad what="the names going" onRetry={retry} data-testid="event-names-unavailable" />
                         ) : detail.goingIds.length === 0 ? (
-                            <p className="text-[12.5px] text-mute" data-testid="event-names-none">Nobody yet.</p>
+                            <p className="text-[12.5px] text-mute" data-testid="event-names-none">None</p>
                         ) : (
                             <ul key={going.page} className="flex flex-wrap gap-2">
                                 {going.rows.map((id) => <li key={id}><MemberChip userId={id} density="inline" /></li>)}
                             </ul>
                         )}
                         {detail.goingIds !== null && going.status === 'error' && <CouldntLoad what="more names" onRetry={going.retry} data-testid="event-names-more-unavailable" />}
-                        {detail.goingIds !== null && <CursorPager pages={going} noun="names" nounOne="name" words="pages" label="Pages of names going" focusRef={goingHeadRef} />}
+                        {detail.goingIds !== null && <CursorPager pages={going} noun="names" nounOne="name" words="pages" label="Attendee pages" focusRef={goingHeadRef} />}
                     </section>
                 </div>
             </div>
@@ -237,7 +237,7 @@ function WeekAfter({ figures }: { figures: EventWeekAfter }) {
     return (
         <section aria-labelledby="event-week-after-head" className="flex flex-col gap-3" data-testid="event-week-after">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 id="event-week-after-head" className="text-[13px] font-semibold text-accent">The week after</h2>
+                <h2 id="event-week-after-head" className="text-[13px] font-semibold text-accent">Wipe recovery</h2>
                 {mayOpenList && (
                     <ActionButton variant="link" size="sm" onClick={() => setActiveView('logistics-short')} data-testid="event-rebuild-list">
                         Open the rebuild list
@@ -245,8 +245,8 @@ function WeekAfter({ figures }: { figures: EventWeekAfter }) {
                 )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-                <Tally label="Zeroed by the era" n={figures.zeroed} tone="warn" testId="event-week-zeroed" />
-                <Tally label="Back at level" n={figures.backAtLevel} tone="ok" testId="event-week-back" />
+                <Tally label="Wiped" n={figures.zeroed} tone="warn" testId="event-week-zeroed" />
+                <Tally label="Restocked" n={figures.backAtLevel} tone="ok" testId="event-week-back" />
             </div>
         </section>
     );
@@ -281,7 +281,7 @@ function ChangeForm({ ev, canPublic, canPickPlace, onDone, change }: {
         const title = draft.title.trim();
         const place = draft.place.trim();
         if (!title || !place || !startsAt) {
-            setRefusal('Say what it is, when and where.');
+            setRefusal('Enter a name, time and location.');
             return;
         }
         const patch = {
@@ -298,7 +298,7 @@ function ChangeForm({ ev, canPublic, canPickPlace, onDone, change }: {
         setRefusal(null);
         try {
             await change({ eventId: ev.id, ...patch });
-            addToast('Event changed.', null, '', { variant: 'success' });
+            addToast('Event updated.', null, '', { variant: 'success' });
             onDone();
         } catch (err) {
             setRefusal(errWords(err));
@@ -306,13 +306,13 @@ function ChangeForm({ ev, canPublic, canPickPlace, onDone, change }: {
         }
     };
     return (
-        <form onSubmit={save} noValidate aria-label="Change the event" className="flex flex-col gap-4 rounded-[11px] border border-line bg-panel px-5 py-4" data-testid="event-change-form">
-            <h2 className="text-[13px] font-semibold text-accent">Change the event</h2>
+        <form onSubmit={save} noValidate aria-label="Edit event" className="flex flex-col gap-4 rounded-[11px] border border-line bg-panel px-5 py-4" data-testid="event-change-form">
+            <h2 className="text-[13px] font-semibold text-accent">Edit event</h2>
             <EventFields draft={draft} onDraft={setDraft} canPickPlace={canPickPlace} showPublic={canPublic} />
             {refusal && <p role="alert" className="text-[12.5px] text-risk" data-testid="event-change-refusal">{refusal}</p>}
             <div className="flex flex-wrap items-center gap-3">
                 <ActionButton type="submit" loading={busy} data-testid="event-change-save">Save</ActionButton>
-                <ActionButton type="button" variant="ghost" onClick={onDone}>Keep it as it was</ActionButton>
+                <ActionButton type="button" variant="ghost" onClick={onDone}>Cancel</ActionButton>
             </div>
         </form>
     );

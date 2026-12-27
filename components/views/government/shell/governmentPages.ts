@@ -83,11 +83,11 @@ export const governmentPageOf = (p: ModulePageDef): GovernmentPage | null =>
 
 /** A record the address named that is not there (gone, never there, or outside what the viewer can see): its notice. */
 export const RECORD_NOTICE: Readonly<Record<GovernmentRecordKind, string>> = Object.freeze({
-    election: 'That election could not be opened',
-    bill: 'That bill could not be opened',
-    motion: 'That motion could not be opened',
-    order: 'That order could not be opened',
-    office: 'That office could not be opened',
-    case: 'That case could not be opened',
-    judgment: 'That judgment could not be opened',
+    election: "Couldn't open election",
+    bill: "Couldn't open bill",
+    motion: "Couldn't open motion",
+    order: "Couldn't open order",
+    office: "Couldn't open office",
+    case: "Couldn't open case",
+    judgment: "Couldn't open judgment",
 });

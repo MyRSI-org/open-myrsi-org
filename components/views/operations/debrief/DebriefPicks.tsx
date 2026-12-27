@@ -4,7 +4,6 @@ import { useOperations } from '../../../../contexts/OperationsContext';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { useNotification } from '../../../../contexts/NotificationContext';
 import ActionButton from '../../../shared/ui/surface/ActionButton';
-import MonoLabel from '../../../shared/ui/surface/MonoLabel';
 import Field, { TextInput } from '../../../shared/ui/surface/Field';
 import { OPERATION_TEXT_LIMITS } from '../../../../lib/operations/phase';
 import { DebriefPanel, PickChip, QuietLine } from './debriefParts';
@@ -13,10 +12,10 @@ import { announceDetailChanged, refusalWords } from './debriefClient';
 import { withViewTransition } from '../../../../lib/motion';
 import CouldntLoad from '../CouldntLoad';
 
-const QUESTION: Record<PickCategory, { title: string; icon: string; empty: string; own: string; hint: boolean }> = {
+const QUESTION: Record<PickCategory, { title: string; icon: string; empty: string; own: string }> = {
     // Pass 1k says "Tap a chip or write your own" once, on the first question.
-    sustain: { title: 'What to keep doing', icon: 'fa-thumbs-up', empty: 'Nothing in the log to suggest.', own: 'Something to keep doing', hint: true },
-    improve: { title: 'What to fix', icon: 'fa-arrow-up-right-dots', empty: 'Nothing in the log to suggest.', own: 'Something to fix', hint: false },
+    sustain: { title: 'Went well', icon: 'fa-thumbs-up', empty: 'No suggestions', own: 'What went well' },
+    improve: { title: 'To improve', icon: 'fa-arrow-up-right-dots', empty: 'No suggestions', own: 'What to improve' },
 };
 
 /**
@@ -156,7 +155,6 @@ export default function DebriefPicks({ operation, category, abilities, readOnly 
             icon={q.icon}
             title={q.title}
             data-testid={`debrief-picks-${category}`}
-            aside={canEdit && q.hint && shown.length > 0 ? <MonoLabel size="xs" tone="faint" className="max-sm:hidden">Tap a chip or write your own</MonoLabel> : null}
         >
             {shown.length > 0 ? (
                 <ul className="flex flex-wrap gap-2" aria-label={`${q.title}: suggestions from the log`}>
@@ -207,7 +205,7 @@ export default function DebriefPicks({ operation, category, abilities, readOnly 
                 </form>
             ) : (
                 <ActionButton variant="link" className="mt-3" icon={<i className="fa-solid fa-pen" />} onClick={() => setWriting(true)}>
-                    Write your own
+                    Add entry
                 </ActionButton>
             ))}
         </DebriefPanel>

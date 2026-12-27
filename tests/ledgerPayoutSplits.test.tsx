@@ -91,7 +91,7 @@ describe('the picker: four models in the pass\'s order, each with its note', () 
         render(<LedgerPayout operation={op({ payoutMode: 'equal', splitBasis: { state: 'live', basis: { ...BASIS, mode: 'equal', weights: [], percent: 0, hulls: [] } } })} />);
         const group = screen.getByRole('radiogroup', { name: 'Split model' });
         expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Even', 'By time', 'By role weight', 'Custom']);
-        expect(screen.getByText('Everyone on the roster gets the same share.')).toBeInTheDocument();
+        expect(screen.getByText('Equal shares.')).toBeInTheDocument();
         await act(async () => { fireEvent.click(within(group).getByRole('radio', { name: 'By role weight' })); });
         expect(h.ops.setOperationPayoutMode).toHaveBeenCalledWith(op().id, 'role');
     });
@@ -100,7 +100,7 @@ describe('the picker: four models in the pass\'s order, each with its note', () 
         render(<LedgerPayout operation={op({ viewer: { staff: false, deputy: false, onRoster: true } })} />);
         expect(screen.queryByRole('radiogroup', { name: 'Split model' })).toBeNull();
         expect(screen.getByTestId('payout-mode')).toHaveTextContent('By role weight');
-        expect(screen.getByText('Shares follow the weight your org sets for each seat role.')).toBeInTheDocument();
+        expect(screen.getByText("Shares follow each seat role's weight.")).toBeInTheDocument();
     });
 });
 
@@ -125,7 +125,7 @@ describe('By role weight: each row names its role and weight', () => {
 describe('the hull allowance: one line under the picker and the HULL column', () => {
     it('"+10%" and the allowance on the owner\'s row, a dash on the rest, and the line in the basis\'s percent', () => {
         render(<LedgerPayout operation={op()} />);
-        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners take 10% for each hull off the top before the split.');
+        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners receive 10% per hull before the split.');
         expect(screen.getByRole('columnheader', { name: 'Hull' })).toBeInTheDocument();
         expect(row(1).getByTestId('payout-hull')).toHaveTextContent('+10% 10,000');
         expect(row(2).getByTestId('payout-hull')).toHaveTextContent(/^–None$/);
@@ -204,7 +204,7 @@ describe('settled under a basis this read lacks', () => {
         render(<LedgerPayout operation={op({ payoutMode: 'equal', splitBasis: { state: 'unread' } })} />);
         const mark = screen.getAllByTestId('payout-share-unknown')[0];
         expect(mark).not.toHaveAttribute('aria-label');
-        expect(within(mark).getByText('Not known')).toHaveClass('sr-only');
+        expect(within(mark).getByText('Unknown')).toHaveClass('sr-only');
     });
 });
 
@@ -273,7 +273,7 @@ describe("through the op screen's merge: the debrief works from the detail read'
         expect(row(1).getByTestId('payout-amount')).toHaveTextContent('46,486');
         expect(row(2).getByTestId('payout-amount')).toHaveTextContent('24,324');
         expect(row(4).getByTestId('payout-amount')).toHaveTextContent('29,189');
-        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners take 10% for each hull off the top before the split.');
+        expect(screen.getByTestId('payout-allowance')).toHaveTextContent('Ship owners receive 10% per hull before the split.');
     });
 
     it('Even with the allowance on: the HULL column and the estimate that takes the allowance', () => {

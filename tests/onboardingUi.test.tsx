@@ -97,7 +97,7 @@ describe('the focal card', () => {
         await show([{ ...DUE, extendedAt: iso(NOW - DAY), extensionReason: 'More time on comms.' }]);
         const verdicts = screen.getByTestId('onboarding-verdicts');
         expect(within(verdicts).queryByRole('button', { name: 'Extend once' })).toBeNull();
-        expect(within(verdicts).getByRole('button', { name: 'Confirm as full member' })).toBeInTheDocument();
+        expect(within(verdicts).getByRole('button', { name: 'Confirm full member' })).toBeInTheDocument();
         expect(within(verdicts).getByRole('button', { name: 'Part ways' })).toBeInTheDocument();
         expect(model.extendOffered({ startedAt: DUE.startedAt, extendedAt: null })).toBe(true);
         expect(model.extendOffered({ startedAt: DUE.startedAt, extendedAt: iso(NOW) })).toBe(false);
@@ -134,8 +134,8 @@ describe('the focal card', () => {
         fireEvent.click(within(screen.getByTestId('onboarding-verdicts')).getByRole('button', { name: 'Part ways' }));
         fireEvent.change(await screen.findByTestId('onboarding-verdict-reason'), { target: { value: 'Missed every op.' } });
         fireEvent.click(screen.getByTestId('onboarding-verdict-submit'));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Verdict recorded. Their departure is owed to someone who may record it.', null, '', { variant: 'success' }));
-        expect(h.addToast.mock.calls.map((c) => c[0])).not.toContain('They have left the org. Their record stays.');
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Verdict recorded. The departure still has to be recorded by someone with permission.', null, '', { variant: 'success' }));
+        expect(h.addToast.mock.calls.map((c) => c[0])).not.toContain('Left the org. Record kept.');
     });
 
     it('every act is hr:manager\'s: a recruiter sees the card, the rows and the checklist, and no verdict, sponsor, start or tick', async () => {
@@ -200,10 +200,10 @@ describe('the rows', () => {
 });
 
 describe('honest reads', () => {
-    it('a read that fails says so with Try again, never "Nobody is in onboarding."', async () => {
+    it('a read that fails says so with Try again, never "No members in onboarding"', async () => {
         const load = vi.fn(async () => { throw new Error('people_onboarding unreadable'); });
         render(<OnboardingPage load={load} now={NOW} />);
-        expect(await screen.findByText("Couldn't read onboarding.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load onboarding")).toBeInTheDocument();
         expect(screen.queryByTestId('onboarding-empty')).toBeNull();
     });
 
@@ -233,7 +233,7 @@ describe("the sponsor's word", () => {
 
     it('a sponsor who wrote nothing is said; a track sent without the word draws no word at all', async () => {
         await show([{ ...DUE, sponsorWord: null }]);
-        expect(screen.getByTestId('sponsor-word-none')).toHaveTextContent('No word from their sponsor yet.');
+        expect(screen.getByTestId('sponsor-word-none')).toHaveTextContent('No sponsor comment');
         cleanup();
         await show([DUE]);
         expect(screen.queryByTestId('sponsor-word')).toBeNull();

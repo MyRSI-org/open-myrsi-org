@@ -42,7 +42,7 @@ export type OwedLine =
     | { kind: 'returned'; key: string; since: number; draft: AcademyOwedDraft };
 
 export const BAND_WORDS: Readonly<Record<keyof AcademyInstruction, string>> = Object.freeze({
-    asks: 'the asks to join', verdicts: 'the verdicts still to give', confirmations: 'the runs about to start', returned: 'the drafts sent back',
+    asks: 'join requests', verdicts: 'pending verdicts', confirmations: 'upcoming runs', returned: 'returned drafts',
 });
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -73,8 +73,8 @@ export const unreadBands = (i: AcademyInstruction): Array<keyof AcademyInstructi
 
 /** The queue's head: how many wait, said only as far as it could be read. */
 export function waitingWords(n: number, complete: boolean): string | null {
-    if (n === 0) return complete ? 'Nothing is waiting on you.' : null;
-    const many = `${n.toLocaleString('en-GB')} ${n === 1 ? 'thing is' : 'things are'} waiting on you`;
+    if (n === 0) return complete ? 'No pending actions' : null;
+    const many = `${n.toLocaleString('en-GB')} ${n === 1 ? 'action' : 'actions'} pending`;
     return complete ? many : `At least ${many}`;
 }
 
@@ -89,9 +89,9 @@ export function ageWords(ms: number): string {
 /** The tile's figure and word for one line. */
 export function lineAge(line: OwedLine, now: number): { figure: string; word: string; days: number | null } {
     switch (line.kind) {
-        case 'ask': return { figure: ageWords(now - line.since), word: 'Waiting', days: Math.floor(Math.max(0, now - line.since) / DAY) };
+        case 'ask': return { figure: ageWords(now - line.since), word: 'Pending', days: Math.floor(Math.max(0, now - line.since) / DAY) };
         case 'verdicts': return Number.isFinite(line.since)
-            ? { figure: ageWords(now - line.since), word: 'Since end', days: Math.floor(Math.max(0, now - line.since) / DAY) }
+            ? { figure: ageWords(now - line.since), word: 'Overdue', days: Math.floor(Math.max(0, now - line.since) / DAY) }
             : { figure: 'No date', word: 'Ended', days: null };
         case 'confirm': return { figure: ageWords(at(line.owed.startsAt) - now), word: 'To start', days: null };
         case 'returned': return { figure: ageWords(now - line.since), word: 'Returned', days: Math.floor(Math.max(0, now - line.since) / DAY) };
@@ -108,16 +108,16 @@ export function seatsLeftWords(seatsLeft: number | null): string {
 /** What each line is holding up, in words. */
 export function blockWords(line: OwedLine): string {
     switch (line.kind) {
-        case 'ask': return line.ask.seatsLeft === 0 ? 'Full: free a place before you give one.' : 'Their place waits on your answer.';
+        case 'ask': return line.ask.seatsLeft === 0 ? 'Full. Free a seat before approving.' : '';
         case 'verdicts': {
             const n = line.owed.blocked.length;
-            return `${n.toLocaleString('en-GB')} ${n === 1 ? 'member cannot' : 'members cannot'} be certified until you give their verdicts.`;
+            return `${n.toLocaleString('en-GB')} ${n === 1 ? 'member cannot' : 'members cannot'} be certified until their verdicts are entered.`;
         }
         case 'confirm': {
             const n = line.owed.silent;
-            return `${n.toLocaleString('en-GB')} ${n === 1 ? 'has' : 'have'} not answered.`;
+            return `${n.toLocaleString('en-GB')} ${n === 1 ? 'has' : 'have'} not responded.`;
         }
-        case 'returned': return 'It stays a draft until you send it again.';
+        case 'returned': return 'Resubmit it for review.';
     }
 }
 

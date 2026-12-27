@@ -390,7 +390,7 @@ export function mergeTarget(reach: EamReach | null, live: readonly LiveEam[], no
 // ── The reach, in words ─────────────────────────
 
 /** Never "on duty". */
-export const REACH_AUDIENCE = 'Every member who gets emergency messages';
+export const REACH_AUDIENCE = 'All members with emergency messages';
 
 /** The wing's audience line (28b). */
 export const wingAudience = (unitName: string): string => `Your wing: ${unitName}`;
@@ -404,14 +404,14 @@ export const justMyWingLabel = (n: number | null): string => (n === null ? 'Just
 export const backToEveryoneLabel = (n: number | null): string => (n === null ? 'Back to everyone' : `Back to everyone (${grouped(n)})`);
 
 /** Said under a wing's reach and on its delivery: the Discord channel is read by the whole org. */
-export const WING_NOT_POSTED = 'Not posted to Discord: this goes to one wing.';
+export const WING_NOT_POSTED = 'Not posted to Discord: wing messages stay in the app.';
 
 /** The wing the sender chose is no longer offered by a later count (a send would be refused): said, never widened. */
 export const WING_GONE = {
-    noUnit: "You're no longer in a unit, so there's no wing to send to.",
-    nobody: 'Nobody else in your wing gets emergency messages now.',
+    noUnit: "You're no longer in a unit, so you have no wing to message.",
+    nobody: 'No one else in your wing can receive emergency messages.',
 } as const;
-export const WING_NOT_POSTED_SENT = 'Not posted to Discord: this went to one wing.';
+export const WING_NOT_POSTED_SENT = 'Not posted to Discord: wing messages stay in the app.';
 
 /**
  * What the reach lines read, on either side: the everyone side is the reach itself; the wing side its
@@ -455,8 +455,8 @@ export function notReachedLine(reach: ReachView): string | null {
     if (!(n > 0)) return null;
     const netsKnown = reach.nets.state === 'live' && reach.nets.complete;
     const after = reach.discord.state === 'set'
-        ? "They'll see it when they open the app or Discord."
-        : "They'll see it when they open the app.";
+        ? "Visible when they open the app or Discord."
+        : "Visible when they open the app.";
     if (n === 1) return `1 has no push device${netsKnown ? " and isn't on a net" : ''}. ${after}`;
     return `${grouped(n)} have no push device${netsKnown ? " and aren't on a net" : ''}. ${after}`;
 }
@@ -467,8 +467,8 @@ export function sendNotes(reach: ReachView): string[] {
     if (!reach.push.configured) lines.push("Push isn't set up on this server.");
     if (reach.discord.state === 'wing') lines.push(WING_NOT_POSTED);
     else if (reach.discord.state !== 'set') lines.push("Discord isn't set up for emergency messages.");
-    if (reach.nets.state === 'unavailable' || (reach.nets.state === 'live' && !reach.nets.complete)) lines.push("Can't read who's on a net right now.");
-    if (reach.overCap > 0) lines.push(`${grouped(reach.overCap)} more are over the ${grouped(EAM_RECIPIENT_CAP)}-person limit and won't get it.`);
+    if (reach.nets.state === 'unavailable' || (reach.nets.state === 'live' && !reach.nets.complete)) lines.push("Couldn't load who is on a net.");
+    if (reach.overCap > 0) lines.push(`${grouped(reach.overCap)} more are over the ${grouped(EAM_RECIPIENT_CAP)}-person limit and won't receive it.`);
     if (reach.sentLastHour >= EAM_RATE_WARN_AT) lines.push(`${grouped(reach.sentLastHour)} sent in the last hour.`);
     lines.push("Can't be muted.");
     return lines;
@@ -477,7 +477,7 @@ export function sendNotes(reach: ReachView): string[] {
 /** The line under a send from a live operation that has allied guests seated on it (null: none, or none asked). */
 export function guestReachLine(guests: EamReach['guests']): string | null {
     if (guests === undefined || guests === 0) return null;
-    if (guests === 'unavailable') return "Couldn't count the allied guests on this operation.";
+    if (guests === 'unavailable') return "Couldn't count allied guests on this operation.";
     return guests === 1 ? 'Includes 1 allied guest seated on this operation.' : `Includes ${grouped(guests)} allied guests seated on this operation.`;
 }
 
@@ -558,7 +558,7 @@ export function transportLines(eam: Pick<EamLogEntry, 'discord' | 'reach'>, rows
 /** 1d's tail while only the not-reached are shown: "All 3 not reached are named. 5 more: 2 delivered only, 3 seen." */
 export function namedTail(counts: Pick<EamDelivery['counts'], 'not_reached' | 'delivered' | 'seen'>): string {
     const n = counts.not_reached;
-    const named = n === 1 ? 'The 1 not reached is named.' : `All ${grouped(n)} not reached are named.`;
+    const named = n === 1 ? '1 not reached, listed.' : `${grouped(n)} not reached, listed.`;
     const parts = [
         counts.delivered > 0 ? `${grouped(counts.delivered)} delivered only` : null,
         counts.seen > 0 ? `${grouped(counts.seen)} seen` : null,
@@ -568,16 +568,16 @@ export function namedTail(counts: Pick<EamDelivery['counts'], 'not_reached' | 'd
 }
 
 /** The footnote under 1d. */
-export const DELIVERY_FOOTNOTE = 'Kept 90 days with this message. Only people who can send emergency messages can read it.';
+export const DELIVERY_FOOTNOTE = 'Kept for 90 days. Visible to members who can send emergency messages.';
 
 /** 1d for the server's one 404 (missing, another org's, past its 90 days): the server's own words. */
-export const DELIVERY_GONE = 'That message is no longer available.';
+export const DELIVERY_GONE = 'Message no longer available.';
 
 /** A thread line's word: the first send, an update, the stand-down. */
 export const THREAD_LINE_WORD: Readonly<Record<EamLine['kind'], string>> = { send: 'Sent', update: 'Update', stand_down: 'Stood down' };
 
 /** The thread view for the server's one 404: the same words, and why a thread goes (its 90 days). */
-export const THREAD_GONE = 'That message is no longer available. Emergency messages are kept for 90 days.';
+export const THREAD_GONE = 'Message no longer available. Emergency messages are kept for 90 days.';
 
 /** A thread read cut at its line cap: how many of how many are shown, never the cut drawn as the whole. */
 export const threadCutLine = (shown: number, total: number): string => `The first ${grouped(shown)} of ${grouped(total)} lines.`;

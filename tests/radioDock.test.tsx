@@ -62,7 +62,7 @@ vi.mock('../services/apiService', () => ({
             if (subset === 'voice_nets') {
                 h.netsReads += 1;
                 await h.netsGate;
-                if (h.netsFail) throw new Error('MyRSI couldn\'t read the nets just now. Try again.');
+                if (h.netsFail) throw new Error('MyRSI couldn\'t load the nets just now. Try again.');
                 return { voiceNets: h.nets };
             }
             if (subset === 'voice_inbox') return { voiceInbox: h.inbox };

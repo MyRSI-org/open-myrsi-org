@@ -85,7 +85,7 @@ export default function PlacesPage() {
     );
 }
 
-// ── Add a place ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Add place ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 function AddPlace({ places, onAdded }: { places: readonly OrgPlace[]; onAdded: (id: number | null) => void }) {
     const { rpcAction } = useData();
@@ -139,12 +139,12 @@ function AddPlace({ places, onAdded }: { places: readonly OrgPlace[]; onAdded: (
     };
 
     return (
-        <section aria-label="Add a place" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden">
+        <section aria-label="Add place" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden">
             <div className="px-5 pt-4 pb-5 flex flex-col gap-3">
-                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Add a place</MonoLabel>
+                <MonoLabel as="h2" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Add place</MonoLabel>
                 {!pick && (
                     <CatalogueSearch
-                        label="Search the game catalogue"
+                        label="Search game catalogue"
                         onPick={(loc, from) => choose({ kind: 'catalogue', loc }, from)}
                         onTypedName={(name) => choose({ kind: 'typed', name })}
                     />
@@ -155,17 +155,17 @@ function AddPlace({ places, onAdded }: { places: readonly OrgPlace[]; onAdded: (
                         <span className="min-w-0 flex-1">
                             {pick.kind === 'catalogue'
                                 ? <PlaceLabel name={pick.loc.name} path={pick.loc.path} />
-                                : <span className="block text-[13.5px] font-semibold text-ink">{pick.name}<span className="font-normal text-dim"> · not in the catalogue</span></span>}
+                                : <span className="block text-[13.5px] font-semibold text-ink">{pick.name}<span className="font-normal text-dim"> · custom</span></span>}
                         </span>
                         <ActionButton variant="link" size="sm" onClick={reset}>Change</ActionButton>
                     </div>
                 )}
             </div>
             {pick && (
-                <form onSubmit={add} aria-label="Name your part of it" className="lg-rise border-t border-line-2 px-5 py-5 flex flex-col gap-4">
-                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Then name your own part of it</MonoLabel>
+                <form onSubmit={add} aria-label="Add sub-location" className="lg-rise border-t border-line-2 px-5 py-5 flex flex-col gap-4">
+                    <MonoLabel as="h3" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Sub-location</MonoLabel>
                     <div className="grid gap-3 @min-[36rem]:grid-cols-2">
-                        <Field label="Your label">
+                        <Field label="Label">
                             <TextInput ref={labelRef} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={NAME_MAX} placeholder="Main Hangar" />
                         </Field>
                         <Field label="Kind">
@@ -177,12 +177,12 @@ function AddPlace({ places, onAdded }: { places: readonly OrgPlace[]; onAdded: (
                     {hullPicker && type === 'ship' && <HullPicker value={hullId} onChange={setHullId} />}
                     <details className="group">
                         <summary className="cursor-pointer list-none font-mono text-[11px] uppercase tracking-[0.14em] text-dim hover:text-ink inline-flex items-center gap-2">
-                            <i aria-hidden="true" className="fa-solid fa-chevron-right text-[9px] transition-transform group-open:rotate-90" /> Inside another place, or a note
+                            <i aria-hidden="true" className="fa-solid fa-chevron-right text-[9px] transition-transform group-open:rotate-90" /> More options
                         </summary>
                         <div className="mt-3 grid gap-3 @min-[36rem]:grid-cols-2">
                             <Field label="Inside">
                                 <Select value={parentId ?? ''} onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}>
-                                    <option value="">Nowhere else</option>
+                                    <option value="">None</option>
                                     {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                                 </Select>
                             </Field>
@@ -230,11 +230,11 @@ function PlaceRail({ place, places, counts, ready, inline }: {
         setSaving(true);
         try {
             await rpcAction('org:places:update', { placeId: place.id, platformLocationId });
-            addToast(platformLocationId === null ? `Unpinned ${place.name}` : `Pinned ${place.name}`, <i className="fa-solid fa-check" />, TOAST_SUCCESS);
+            addToast(platformLocationId === null ? `Unlinked ${place.name}` : `Linked ${place.name}`, <i className="fa-solid fa-check" />, TOAST_SUCCESS);
             setPinning(false);
             await reload();
         } catch (err: unknown) {
-            addToast("Couldn't change the pin", <i className="fa-solid fa-xmark" />, TOAST_FAILURE, { description: errorMessage(err) });
+            addToast("Couldn't change the link", <i className="fa-solid fa-xmark" />, TOAST_FAILURE, { description: errorMessage(err) });
         } finally {
             setSaving(false);
         }
@@ -244,7 +244,7 @@ function PlaceRail({ place, places, counts, ready, inline }: {
         // At rest the rail is the org's places in figures; with no place yet there is nothing to sum, so no rail.
         if (inline || (ready && counts.active === 0)) return null;
         return (
-            <aside aria-label="Your places" className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5" style={{ '--i': 1 } as React.CSSProperties}>
+            <aside aria-label="Places" className="lg-panel rounded-[13px] border border-line bg-panel px-5 py-5" style={{ '--i': 1 } as React.CSSProperties}>
                 {ready ? (
                     <dl className="grid grid-cols-3 gap-3">
                         {[['Places', counts.active], ['Pinned', counts.pinned], ['Archived', counts.archived]].map(([k, v]) => (
@@ -266,33 +266,33 @@ function PlaceRail({ place, places, counts, ready, inline }: {
             <div className="px-5 py-5 bg-linear-150 from-accent-soft to-transparent to-70% flex flex-col gap-2">
                 <PlaceLabel name={place.name} path={place.platformPath} truncate={false} className="[&>span:last-child]:text-[18px]" />
                 {isPinned
-                    ? <MonoLabel size="xs" tone="ok" className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="fa-solid fa-thumbtack" /> Pinned to the catalogue</MonoLabel>
-                    : <MonoLabel size="xs" tone="dim">Not pinned</MonoLabel>}
+                    ? <MonoLabel size="xs" tone="ok" className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="fa-solid fa-thumbtack" /> Linked to catalogue</MonoLabel>
+                    : <MonoLabel size="xs" tone="dim">Not linked</MonoLabel>}
             </div>
             <dl className="px-5 py-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[13px] border-t border-line-2">
                 <dt className="text-dim">Kind</dt><dd className="text-ink">{PLACE_TYPE_LABEL[place.type] ?? place.type}</dd>
-                {parent && (<><dt className="text-dim">Inside</dt><dd className="text-ink truncate">{parent.name}</dd></>)}
+                {parent && (<><dt className="text-dim">Parent</dt><dd className="text-ink truncate">{parent.name}</dd></>)}
                 <PlaceHullFact place={place} fleetOn={fleetOn} />
                 {place.description && (<><dt className="text-dim">Note</dt><dd className="text-ink-2">{place.description}</dd></>)}
             </dl>
             {armouryOpen && (
                 <div className="px-5 pb-4 -mt-1">
-                    <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-boxes-stacked" />} onClick={() => openQuartermaster('quartermaster', { place: place.id })}>Open in the armoury</ActionButton>
+                    <ActionButton variant="link" size="sm" icon={<i className="fa-solid fa-boxes-stacked" />} onClick={() => openQuartermaster('quartermaster', { place: place.id })}>View in Armoury</ActionButton>
                 </div>
             )}
             {canManage && (
                 <div className="px-5 py-4 border-t border-line-2 flex flex-col gap-3">
                     {pinning ? (
                         <>
-                            <CatalogueSearch label="Pin to a catalogue place" autoFocus onPick={(loc) => { void pin(loc.id); }} />
-                            <div><ActionButton variant="ghost" size="sm" onClick={() => setPinning(false)} disabled={saving}>Keep it as it is</ActionButton></div>
+                            <CatalogueSearch label="Link to catalogue place" autoFocus onPick={(loc) => { void pin(loc.id); }} />
+                            <div><ActionButton variant="ghost" size="sm" onClick={() => setPinning(false)} disabled={saving}>Cancel</ActionButton></div>
                         </>
                     ) : (
                         <div className="flex flex-wrap items-center gap-2">
                             <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-thumbtack" />} onClick={() => setPinning(true)}>
-                                {isPinned ? 'Change pin' : 'Pin to the catalogue'}
+                                {isPinned ? 'Change link' : 'Link to catalogue'}
                             </ActionButton>
-                            {isPinned && <ActionButton variant="ghost" size="sm" onClick={() => { void pin(null); }} loading={saving}>Unpin</ActionButton>}
+                            {isPinned && <ActionButton variant="ghost" size="sm" onClick={() => { void pin(null); }} loading={saving}>Unlink</ActionButton>}
                             <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-pen" />} onClick={() => setEditing(true)}>Edit</ActionButton>
                         </div>
                     )}

@@ -294,14 +294,14 @@ describe('the on form — the role, one button, nothing else (canvas 10a; no cha
         renderHeader();
         openCell();
         const options = Array.from((screen.getByLabelText('Capability') as HTMLSelectElement).options).map((o) => o.textContent);
-        expect(options).toEqual(['Just on', 'Medical']);
+        expect(options).toEqual(['None', 'Medical']);
         cleanup();
 
         h.serviceTypes = [];
         h.specializationTags = [{ name: 'Rescue swimmer' }];
         renderHeader();
         openCell();
-        expect(Array.from((screen.getByLabelText('Capability') as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(['Just on', 'Rescue swimmer']);
+        expect(Array.from((screen.getByLabelText('Capability') as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(['None', 'Rescue swimmer']);
         cleanup();
 
         h.specializationTags = [];
@@ -487,7 +487,7 @@ describe('the crew branch (Elements mode and above)', () => {
         renderHeader();
         expect(trigger()).toHaveTextContent('Medical');
         openCell();
-        expect(screen.getByRole('button', { name: 'Form a crew' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Form crew' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Crews on duty' })).toBeInTheDocument();
         const row = screen.getByRole('button', { name: 'Join Rescue 1' }).closest('li') as HTMLElement;
         expect(row).toHaveTextContent('Rescue 1');
@@ -515,7 +515,7 @@ describe('the crew branch (Elements mode and above)', () => {
     it('Form a crew: the callsign, then Go, sends the callsign alone and folds once it formed', async () => {
         renderHeader();
         openCell();
-        fireEvent.click(screen.getByRole('button', { name: 'Form a crew' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Form crew' }));
         const form = screen.getByTestId('duty-form-crew');
         expect(form.querySelectorAll('input, select, textarea')).toHaveLength(1);
         fireEvent.change(within(form).getByLabelText('Callsign'), { target: { value: 'Rescue 2' } });
@@ -524,13 +524,13 @@ describe('the crew branch (Elements mode and above)', () => {
         expect(h.formCrew).toHaveBeenCalledWith('Rescue 2');
         expect(h.startDuty).not.toHaveBeenCalled();
         expect(screen.queryByTestId('duty-form-crew')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Form a crew' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Form crew' })).toBeInTheDocument();
     });
 
     it('a callsign the server would refuse is refused in words first, and nothing is sent', async () => {
         renderHeader();
         openCell();
-        fireEvent.click(screen.getByRole('button', { name: 'Form a crew' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Form crew' }));
         const form = screen.getByTestId('duty-form-crew');
         // Another live crew holds it, whatever its case.
         fireEvent.change(within(form).getByLabelText('Callsign'), { target: { value: 'rescue 1' } });
@@ -545,13 +545,13 @@ describe('the crew branch (Elements mode and above)', () => {
     });
 
     it('a refused form is a toast with the server’s words, and the form stays', async () => {
-        h.formCrew.mockRejectedValue(new Error('This org does not run crews.'));
+        h.formCrew.mockRejectedValue(new Error('Crews are off in this org.'));
         renderHeader();
         openCell();
-        fireEvent.click(screen.getByRole('button', { name: 'Form a crew' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Form crew' }));
         fireEvent.change(screen.getByLabelText('Callsign'), { target: { value: 'Rescue 2' } });
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Go' })); });
-        expect(h.addToast).toHaveBeenCalledWith('Duty was not changed', null, '', expect.objectContaining({ variant: 'error', description: 'This org does not run crews.' }));
+        expect(h.addToast).toHaveBeenCalledWith('Duty not changed', null, '', expect.objectContaining({ variant: 'error', description: 'Crews are off in this org.' }));
         expect(screen.getByTestId('duty-form-crew')).toBeInTheDocument();
     });
 
@@ -573,11 +573,11 @@ describe('the crew branch (Elements mode and above)', () => {
         expect(trigger()).not.toHaveTextContent('Medical');
         openCell();
         const mine = screen.getByTestId('duty-my-crew');
-        expect(within(mine).getByRole('heading', { name: 'Your crew' })).toBeInTheDocument();
+        expect(within(mine).getByRole('heading', { name: 'Crew' })).toBeInTheDocument();
         expect(mine).toHaveTextContent('Rescue 1');
         expect(mine).toHaveTextContent('3 crew');
         expect(mine).not.toHaveTextContent('You lead');
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Join Salvage 2' })).toBeNull();
         await act(async () => { fireEvent.click(within(mine).getByRole('button', { name: 'Leave' })); });
         expect(h.leaveCrew).toHaveBeenCalledTimes(1);
@@ -608,7 +608,7 @@ describe('the crew branch (Elements mode and above)', () => {
         h.elements = [crew({ members: [member('shift-1', { seat: 'pilot', isLead: true }), member('s-b')] })];
         renderHeader();
         openCell();
-        expect(screen.getByTestId('duty-my-crew')).toHaveTextContent('2 crew · You lead');
+        expect(screen.getByTestId('duty-my-crew')).toHaveTextContent('2 crew · Lead');
     });
 
     it('elements the server could not read are said, and nothing is offered on a guess', () => {
@@ -616,8 +616,8 @@ describe('the crew branch (Elements mode and above)', () => {
         h.elementsUnknown = true;
         renderHeader();
         openCell();
-        expect(screen.getByTestId('duty-crews-unknown')).toHaveTextContent('Crews couldn’t be read.');
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.getByTestId('duty-crews-unknown')).toHaveTextContent('Couldn’t load crews.');
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Join / })).toBeNull();
     });
 
@@ -627,7 +627,7 @@ describe('the crew branch (Elements mode and above)', () => {
         renderHeader();
         openCell();
         expect(screen.queryByTestId('duty-crew-branch')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
     });
 
     it('a lapsed shift offers Start again and no crew', () => {
@@ -643,14 +643,14 @@ describe('the crew branch (Elements mode and above)', () => {
         renderHeader();
         openCell();
         expect(screen.getByTestId('duty-start-form')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
     });
 
     it('Watches mode carries the same branch (each mode a superset)', () => {
         h.dutyMode = 'watches';
         renderHeader();
         openCell();
-        expect(screen.getByRole('button', { name: 'Form a crew' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Form crew' })).toBeInTheDocument();
     });
 
     it('Availability is unchanged: no crew branch, even when a board still carries elements', () => {
@@ -675,7 +675,7 @@ describe('the crew branch (Elements mode and above)', () => {
     // Each case asserts the one reading the viewer does get, so a case cannot pass on a header that drew nothing.
     const noCrewControl = () => {
         expect(screen.queryByTestId('duty-toggle')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Form a crew' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Form crew' })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Join / })).toBeNull();
         expect(screen.queryByText('Rescue 1')).toBeNull();
         expect(screen.queryByTestId('duty-crew-branch')).toBeNull();
@@ -955,9 +955,9 @@ describe('a press paints the member\'s own line, then settles', () => {
         h.topUpDuty.mockReturnValueOnce(refused.p);
         fireEvent.click(screen.getByRole('button', { name: 'Top up' }));
         expect(trigger()).toHaveTextContent('Topping up');
-        await act(async () => { refused.no(new Error('No live shift to top up')); });
+        await act(async () => { refused.no(new Error('No active shift to top up.')); });
         expect(trigger()).toHaveTextContent('3h left');
-        expect(h.addToast.mock.calls.at(-1)![3]).toMatchObject({ description: 'No live shift to top up' });
+        expect(h.addToast.mock.calls.at(-1)![3]).toMatchObject({ description: 'No active shift to top up.' });
     });
 
     it('a press while one is out sends nothing', async () => {
@@ -1060,7 +1060,7 @@ describe('Go off is sent once; nothing is offered over duty that could not be re
         h.refreshDuty.mockClear();
         const { rerender } = render(el());
         const pill = screen.getByTestId('duty-unread');
-        expect(pill).toHaveTextContent("Duty couldn't be read");
+        expect(pill).toHaveTextContent("Couldn't load duty");
         expect(document.body.textContent).not.toContain('Go on duty');
         fireEvent.click(within(pill).getByRole('button', { name: 'Try again' }));
         expect(h.refreshDuty).toHaveBeenCalledTimes(1);

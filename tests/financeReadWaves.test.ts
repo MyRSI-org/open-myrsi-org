@@ -334,7 +334,7 @@ describe('the pace and the parity the early starts rest on', () => {
 });
 
 describe('a count that rides on its rows and does not come back is "could not tell", never the rows read', () => {
-    it('the ledger\'s first page: refused, never a total of the rows it holds', async () => {
+    it('ledger\'s first page: refused, never a total of the rows it holds', async () => {
         h.dropCount = 'treasury_ledger_entries';
         await expect(P.getLedgerPage(ORG, MEMBER, { limit: 50 })).rejects.toThrow(/count/);
     });

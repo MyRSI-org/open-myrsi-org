@@ -92,7 +92,7 @@ describe('Hulls narrowed to a unit', () => {
         expect(list).not.toHaveTextContent('OXEN');
         expect(screen.getAllByRole('button', { name: /Unit.*Rescue Wing/ }).length).toBeGreaterThan(0);
         // The register's figures are the whole register's, as on the list without the unit.
-        expect(screen.getByTestId('fleet-page-hulls')).toHaveTextContent('Hulls on record: 9');
+        expect(screen.getByTestId('fleet-page-hulls')).toHaveTextContent('9 registered');
     });
 
     it('the whole register, with no unit, lists every hull and reads no unit', async () => {
@@ -111,19 +111,19 @@ describe('Hulls narrowed to a unit', () => {
         expect(last).toEqual({ by: 'owner' });
     });
 
-    it('a unit whose members fly nothing is the filter\'s empty list, never "No hulls registered yet" from the org\'s private count', async () => {
+    it('a unit whose members fly nothing is the filter\'s empty list, never "No hulls registered" from the org\'s private count', async () => {
         h.query = { unit: 12 };
         const noPrivate = { funnel: { ...register([]).funnel, keptPrivate: 0 } };
         h.subsets.fleet_register = register(ORG_ROWS, noPrivate);
         h.subsets['fleet_register&unit=12'] = register([], { ...noPrivate, unit: { id: 12, name: 'Rescue Wing' } });
         await show();
         expect(screen.queryByTestId('hulls-empty')).toBeNull();
-        expect(screen.queryByText('No hulls registered yet.')).toBeNull();
-        expect(screen.getByTestId('hulls-no-match')).toHaveTextContent('No hull matches.');
-        expect(screen.getByRole('button', { name: 'Clear the filters' })).toBeInTheDocument();
+        expect(screen.queryByText('No hulls registered')).toBeNull();
+        expect(screen.getByTestId('hulls-no-match')).toHaveTextContent('No results');
+        expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
     });
 
-    it('The org\'s figures unread do not turn an empty unit list that read fine into "Couldn\'t read the fleet\'s figures"', async () => {
+    it('The org\'s figures unread do not turn an empty unit list that read fine into "Couldn\'t load the fleet\'s figures"', async () => {
         h.query = { unit: 12 };
         h.subsets.fleet_register = register(ORG_ROWS, { funnel: { status: 'unavailable' } });
         h.subsets['fleet_register&unit=12'] = register([], { unit: { id: 12, name: 'Rescue Wing' } });

@@ -3,7 +3,8 @@
 import { FEED_IMPORT_SEALED_LEVEL, caveatsAllMatched, feedCaveatsWhole, feedMarkerCodes } from '../db/intel.js';
 import { feedExternalIdOf, feedLevelOf } from '../intelFeedImport.js';
 import { ORG, handleSupabaseError, supabase } from './store.js';
-import { bulletinIdFor, currentIds, isNumber } from './numbers.js';
+import { bulletinIdFor, isNumber } from '../bulletinIds.js';
+import { currentIds } from './numbers.js';
 import type { LinkChannels } from './types.js';
 
 export const KINDS = ['reports', 'warrants', 'bulletins'] as const;

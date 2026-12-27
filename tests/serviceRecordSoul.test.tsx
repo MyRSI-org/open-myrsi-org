@@ -71,7 +71,7 @@ describe('the ribbon rack', () => {
     it('no commendations: no rack, one line', async () => {
         await show(recordFor(ID, 'Ann Able', { commendations: [], counts: { requests: { state: 'ok', data: 0 }, certifications: 1, commendations: 0 } }), undefined, 'awards');
         expect(within(section('record-commendations')).queryByRole('list', { name: 'Ribbon rack' })).toBeNull();
-        expect(within(section('record-commendations')).getByText('None yet.')).toBeInTheDocument();
+        expect(within(section('record-commendations')).getByText('None')).toBeInTheDocument();
     });
 });
 
@@ -99,7 +99,7 @@ describe('the highlight strip', () => {
             certifications: [], commendations: [],
         }));
         for (const key of ['operations', 'requests']) {
-            expect(cell(key)).toHaveTextContent("Couldn't read");
+            expect(cell(key)).toHaveTextContent("Couldn't load");
             expect(cell(key)).not.toHaveTextContent(/\b0\b/);
             expect(cell(key).querySelector('.fa-triangle-exclamation')).not.toBeNull();
         }
@@ -107,7 +107,7 @@ describe('the highlight strip', () => {
         cleanup();
         vi.unstubAllGlobals();
         await show(recordFor(ID, 'Ann Able', { counts: { requests: { state: 'ok', data: 0 }, operations: { state: 'ok', data: 0 }, certifications: 0, commendations: 0 } }));
-        expect(cell('requests')).toHaveTextContent('None yet');
+        expect(cell('requests')).toHaveTextContent('None');
         expect(cell('requests').querySelector('.fa-triangle-exclamation')).toBeNull();
     });
 
@@ -254,7 +254,7 @@ describe('the history filter (review)', () => {
             positions: { state: 'unavailable' }, events: { state: 'unavailable' }, eventsMeta: null,
             certifications: [], commendations: [{ id: 2, name: 'Lifeline', citation: '', awardedAt: '2026-05-02T00:00:00Z', awardedBy: VALE }],
         }), undefined, 'service');
-        const group = screen.getByRole('group', { name: 'Filter the history' });
+        const group = screen.getByRole('group', { name: 'Filter history' });
         for (const label of ['All', 'Operations', 'Requests', 'Postings', 'Changes']) {
             const chip = within(group).getByRole('button', { name: label });
             expect(chip).not.toHaveTextContent(/\d/);
@@ -265,12 +265,12 @@ describe('the history filter (review)', () => {
 
     it('every read ok: each chip carries its count; a kind with nothing in it is not offered (All always is)', async () => {
         await show(recordFor(ID, 'Ann Able', { certifications: [], commendations: [] }), undefined, 'service');
-        const group = screen.getByRole('group', { name: 'Filter the history' });
+        const group = screen.getByRole('group', { name: 'Filter history' });
         expect(within(group).getByRole('button', { name: /^All 0$/ })).toBeInTheDocument();
         expect(within(group).queryByRole('button', { name: /^Awards/ })).toBeNull();
         cleanup();
         await show(recordFor(ID, 'Ann Able'), undefined, 'service');
-        expect(within(screen.getByRole('group', { name: 'Filter the history' })).getByRole('button', { name: /^Awards 2$/ })).toBeInTheDocument();
+        expect(within(screen.getByRole('group', { name: 'Filter history' })).getByRole('button', { name: /^Awards 2$/ })).toBeInTheDocument();
     });
 
     it('a citation reads the same in the history as on the card: in quotes', async () => {

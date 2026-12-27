@@ -29,10 +29,10 @@ export interface InlineAskProps {
  * the row.
  */
 export default function InlineAsk({
-    question = 'Delete it?',
+    question = 'Delete?',
     consequence,
-    confirmLabel = 'Yes',
-    keepLabel = 'Keep it',
+    confirmLabel = 'Delete',
+    keepLabel = 'Cancel',
     onConfirm,
     onKeep,
     busy = false,

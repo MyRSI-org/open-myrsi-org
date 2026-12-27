@@ -461,7 +461,7 @@ describe('refusals leave nothing behind', () => {
         h.db.fail = (c) => (c.table === 'role_permissions' ? { code: 'PGRST000', message: DB_SECRET_TEXT } : null);
         const err = await send('Break off and RTB.').catch((e) => e);
         expect(err).toBeInstanceOf(EamAudienceUnavailable);
-        expect(err.message).toBe("Couldn't work out who gets it. Nothing was sent.");
+        expect(err.message).toBe("Couldn't load the recipients. Nothing was sent.");
         nothingWritten();
     });
 

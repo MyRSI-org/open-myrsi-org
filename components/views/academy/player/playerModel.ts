@@ -124,12 +124,12 @@ export function endingLadder(e: AcademyEnrolmentRecord): LadderStep[] {
     const required = e.competencies.filter((c) => c.required).length;
     const outstanding = e.competencies.filter((c) => c.required && c.verdict !== 'competent').length;
     const read: LadderStep = {
-        key: 'read', label: 'You work through the lessons',
+        key: 'read', label: 'Lessons',
         state: t.read.total === 0 || t.read.done >= t.read.total ? 'done' : 'now',
         words: readTrackWords(t.read.done, t.read.total),
     };
     const judged: LadderStep = {
-        key: 'judged', label: 'An instructor judges the competencies',
+        key: 'judged', label: 'Instructor assessment',
         state: t.judged.total === 0 || (outstanding === 0 && (required > 0 || t.judged.done === t.judged.total)) ? 'done'
             : notYet > 0 ? 'warn' : t.judged.done > 0 ? 'now' : 'waiting',
         words: notYet > 0
@@ -138,15 +138,15 @@ export function endingLadder(e: AcademyEnrolmentRecord): LadderStep[] {
     };
     let certified: LadderStep;
     if (e.awarded) {
-        certified = { key: 'certified', label: 'A Learning Manager certifies you', state: 'done', words: cert ? `${cert.name} is on your record` : 'Certified', act: e.awarded };
+        certified = { key: 'certified', label: 'Certification', state: 'done', words: cert ? `${cert.name} added to your record` : 'Certified', act: e.awarded };
     } else if (e.status === 'completed' && e.notAwarded) {
-        certified = { key: 'certified', label: 'A Learning Manager certifies you', state: 'warn', words: 'Completed, not awarded', act: e.completed, issuers: e.notAwarded.issuers };
+        certified = { key: 'certified', label: 'Certification', state: 'warn', words: 'Completed, not awarded', act: e.completed, issuers: e.notAwarded.issuers };
     } else if (e.status === 'completed') {
-        certified = { key: 'certified', label: cert ? 'A Learning Manager certifies you' : 'A Learning Manager signs it off', state: 'done', words: 'Completed', act: e.completed };
+        certified = { key: 'certified', label: cert ? 'Certification' : 'Sign-off', state: 'done', words: 'Completed', act: e.completed };
     } else if (e.recommended) {
-        certified = { key: 'certified', label: cert ? 'A Learning Manager certifies you' : 'A Learning Manager signs it off', state: 'now', words: 'Recommended, with a Learning Manager', act: e.recommended };
+        certified = { key: 'certified', label: cert ? 'Certification' : 'Sign-off', state: 'now', words: 'Recommended. Awaiting sign-off.', act: e.recommended };
     } else {
-        certified = { key: 'certified', label: cert ? 'A Learning Manager certifies you' : 'A Learning Manager signs it off', state: 'waiting', words: cert ? `That puts ${cert.name} on your record` : 'Not yet' };
+        certified = { key: 'certified', label: cert ? 'Certification' : 'Sign-off', state: 'waiting', words: cert ? cert.name : 'Not yet' };
     }
     return [read, judged, certified];
 }
@@ -177,4 +177,4 @@ export function embedUrlOf(raw: string | null | undefined): string | null {
 }
 
 /** Before the click: what withdrawing keeps and what it drops. */
-export const WITHDRAW_WORDS = 'Rejoining this run, or a self-paced course, keeps your ticks and your record: what you finished and how you were marked.';
+export const WITHDRAW_WORDS = 'Your progress and verdicts are kept if you rejoin.';

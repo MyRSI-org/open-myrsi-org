@@ -129,7 +129,7 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
     const clearAll = () => { setTyped(''); setSent(''); setFilter(NO_INDEX_FILTER); };
     const failedFirst = pages.status === 'error' && pages.rows.length === 0;
     const loadingFirst = pages.status === 'loading' && read === null;
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see the whole Index." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? 'Invalid filters. Clear them to see the full Index.' : null;
 
     const figures = read?.figures ?? null;
     const counts = read?.counts ?? {};
@@ -138,36 +138,36 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
     const notRead = (n: number | undefined) => (failedFirst || figures === null ? null : n ?? null);
     const toggleWords = (w: readonly IndexWordKey[]) => setFilter((f) => ({ ...f, words: sameWords(f.words, w) ? null : w }));
 
-    const placeLabel = filter.place === null ? null : placeNamed?.key === filter.place ? placeName(placeNamed.name) : 'The chosen place';
+    const placeLabel = filter.place === null ? null : placeNamed?.key === filter.place ? placeName(placeNamed.name) : 'Selected location';
     const quickKeys = wordKeysFor(board).filter((k) => k !== 'not_checked' || (counts.not_checked ?? 0) > 0);
     const facets: BarFacet[] = [
         ...(lead ? [lead] : []),
         {
-            key: 'kind', name: 'Kind', icon: 'fa-shapes', value: filter.kind,
+            key: 'kind', name: 'Type', icon: 'fa-shapes', value: filter.kind,
             options: [{ value: 'person', label: 'People' }, { value: 'org', label: 'Organisations' }],
             onChange: (v) => setFilter((f) => ({ ...f, kind: v === 'person' || v === 'org' ? v : null })),
         },
         {
             key: 'advisory', name: 'Advisory', icon: 'fa-triangle-exclamation', value: filter.advisory === null ? null : filter.advisory ? 'yes' : 'no',
-            options: [{ value: 'yes', label: 'An advisory stands' }, { value: 'no', label: 'No open advisory' }],
+            options: [{ value: 'yes', label: 'Open advisory' }, { value: 'no', label: 'No open advisory' }],
             onChange: (v) => setFilter((f) => ({ ...f, advisory: v === 'yes' ? true : v === 'no' ? false : null })),
         },
         {
             key: 'decaying', name: 'Decaying', icon: 'fa-hourglass-half', value: filter.decaying ? 'yes' : null,
-            options: [{ value: 'yes', label: 'Steps down within 7 days' }],
+            options: [{ value: 'yes', label: 'Drops within 7 days' }],
             onChange: (v) => setFilter((f) => ({ ...f, decaying: v === 'yes' ? true : null })),
         },
         {
             key: 'source', name: 'Source', icon: 'fa-satellite-dish', value: filter.source,
-            options: [{ value: 'own', label: 'Our own members' }, { value: 'foreign', label: 'Partner sources' }],
+            options: [{ value: 'own', label: 'Members' }, { value: 'foreign', label: 'Partner sources' }],
             onChange: (v) => setFilter((f) => ({ ...f, source: v === 'own' || v === 'foreign' ? v : null })),
         },
         {
             // The catalogue place a record was filed at, exactly (the places within it are not matched).
-            key: 'place', name: 'Place', icon: 'fa-location-dot', value: filter.place,
+            key: 'place', name: 'Location', icon: 'fa-location-dot', value: filter.place,
             options: [
                 ...(filter.place !== null && placeLabel !== null ? [{ value: filter.place, label: placeLabel }] : []),
-                { value: PICK_PLACE, label: filter.place !== null ? 'Another place' : 'Choose from the catalogue' },
+                { value: PICK_PLACE, label: filter.place !== null ? 'Other location' : 'Browse catalogue' },
             ],
             onChange: (v) => {
                 if (v === PICK_PLACE) setPickingPlace(true);
@@ -184,15 +184,15 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
     const bandFigures: BandFigureSpec[] = [
         { key: 'hostile', label: 'Hostile', count: notRead(figures?.hostile), tone: 'risk', onSelect: () => toggleWords(['hostile']), pressed: sameWords(filter.words, ['hostile']) },
         {
-            key: 'stale', label: 'Going stale', count: notRead(figures?.goingStale), sub: 'Step down within 7 days',
+            key: 'stale', label: 'Stale', count: notRead(figures?.goingStale), sub: 'Dropping within 7 days',
             onSelect: () => setFilter((f) => ({ ...f, decaying: f.decaying ? null : true })), pressed: filter.decaying === true,
         },
         ...(verifier ? [{
-            key: 'awaiting', label: 'Awaiting acceptance', count: notRead(figures?.awaiting), tone: 'warn' as const,
+            key: 'awaiting', label: 'Pending review', count: notRead(figures?.awaiting), tone: 'warn' as const,
             ...(oldest ? { sub: `Oldest filed ${oldest}` } : {}), ...(onQueue ? { onSelect: onQueue } : {}),
         }] : []),
-        { key: 'records', label: 'Records', count: failedFirst || figures === null ? null : figures.records, sub: 'You can read' },
-        { key: 'above', label: 'Above your clearance', count: read && !failedFirst ? read.above : null, sub: 'Subjects not listed' },
+        { key: 'records', label: 'Records', count: failedFirst || figures === null ? null : figures.records, sub: 'Available to you' },
+        { key: 'above', label: 'Above your clearance', count: read && !failedFirst ? read.above : null, sub: 'Hidden subjects' },
     ];
     return (
         <div className="h-full overflow-y-auto bg-ground" data-testid="intel-index">
@@ -216,9 +216,9 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
 
                 <div className="flex flex-col gap-2">
                     <FilterBar
-                        label="Filter the Index"
+                        label="Filter Index"
                         search={{
-                            value: typed, onChange: setTyped, placeholder: 'Handle, or #tag', label: 'Search the Index by handle or tag',
+                            value: typed, onChange: setTyped, placeholder: 'Handle, or #tag', label: 'Search by handle or tag',
                             maxLength: INTEL_SEARCH_MAX, invalid: typedProblem !== null,
                         }}
                         facets={facets}
@@ -234,12 +234,12 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
                             tone: (k) => WORD_TONE[k] ?? 'accent',
                             phoneMenu: 'Assessment',
                         }}
-                        count={{ shown: total, total: allTotal, noun: 'subjects', nounOne: 'subject', order: 'worst first', narrowedOnly: true }}
+                        count={{ shown: total, total: allTotal, noun: 'subjects', nounOne: 'subject', order: 'Highest threat first', narrowedOnly: true }}
                         onClearAll={clearAll}
                     />
                     {typedProblem && <p role="alert" className="text-[12px] text-risk" data-testid="intel-search-problem">{typedProblem}</p>}
                     {placeLabel !== null && (
-                        <p className="text-[12px] text-mute" data-testid="intel-index-place-exact">{`Records filed at ${placeLabel} exactly. Places within it are not included.`}</p>
+                        <p className="text-[12px] text-mute" data-testid="intel-index-place-exact">{`Filed at ${placeLabel} only, excluding locations within it.`}</p>
                     )}
                 </div>
 
@@ -249,19 +249,19 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
                     </div>
                 )}
                 {pages.status === 'loading' && pages.rows.length === 0 && (
-                    <IntelSkeleton rows={6} label="Loading the Index" className="rounded-[12px] border border-line bg-panel p-4" />
+                    <IntelSkeleton rows={6} label="Loading Index" className="rounded-[12px] border border-line bg-panel p-4" />
                 )}
                 {pages.status === 'ready' && pages.rows.length === 0 && pages.page === 1 && (
                     <div className="animate-rise flex flex-wrap items-center gap-3 rounded-[12px] border border-line bg-panel px-5 py-6" data-testid="intel-index-empty">
                         <i className="fa-solid fa-fingerprint text-[16px] text-faint" aria-hidden="true" />
-                        <p className="text-[14px] text-mute">{filtered ? 'No subjects match.' : 'Nothing is on file yet. A subject joins the Index once something is filed on it.'}</p>
-                        {!filtered && onFile && <ActionButton size="sm" variant="primary" onClick={onFile} className="ml-auto">File a report</ActionButton>}
+                        <p className="text-[14px] text-mute">{filtered ? 'No results' : 'No subjects on file'}</p>
+                        {!filtered && onFile && <ActionButton size="sm" variant="primary" onClick={onFile} className="ml-auto">File report</ActionButton>}
                     </div>
                 )}
 
                 {moved && pages.page > 1 && (
                     <p role="status" className="flex flex-wrap items-center gap-3 text-[12.5px] text-ink-2" data-testid="intel-index-moved">
-                        New entries arrived on the Index.
+                        New entries available
                         <ActionButton size="sm" variant="link" onClick={backToFirst}>Back to page 1</ActionButton>
                     </p>
                 )}
@@ -273,7 +273,7 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
                             <span>Assessment</span>
                             <span>Subject</span>
                             <span>Confidence</span>
-                            <span>Next step</span>
+                            <span>Next change</span>
                             <span>Last seen</span>
                             <span className="text-right">Records</span>
                             <span>Flag</span>
@@ -324,7 +324,7 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
                 )}
                 {read && !failedFirst && read.above > 0 && (
                     <p className="text-[12px] text-mute" data-testid="intel-index-footnote">
-                        <span data-testid="intel-index-above">{`${read.above.toLocaleString('en-GB')} ${read.above === 1 ? 'subject is' : 'subjects are'} above your clearance and not listed.`}</span>
+                        <span data-testid="intel-index-above">{`${read.above.toLocaleString('en-GB')} ${read.above === 1 ? 'subject' : 'subjects'} hidden (above your clearance)`}</span>
                     </p>
                 )}
                 {(pages.rows.length > 0 || pages.page > 1) && (
@@ -336,7 +336,7 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
                         busy={pages.status === 'loading'}
                         noun="subjects"
                         nounOne="subject"
-                        order="worst first"
+                        order="Highest threat first"
                         onPage={(p) => { if (p === 1) setMoved(false); if (p > pages.page) pages.older(); else pages.newer(); }}
                         size={size}
                         onSize={setSize}
@@ -348,11 +348,11 @@ export default function IntelIndex({ filter, setFilter, onOpenSubject, onQueue, 
               <IndexRail rel={rel} onOpenSubject={onOpenSubject} sources={sources} />
             </PageBody>
             {pickingPlace && (
-                <Modal open onClose={() => setPickingPlace(false)} title="Filter by place" eyebrow="Index">
+                <Modal open onClose={() => setPickingPlace(false)} title="Filter by location" eyebrow="Index">
                     <div className="flex flex-col gap-3" data-testid="intel-index-place-picker">
-                        <p className="text-[13px] text-mute">Subjects with a record filed at exactly this place.</p>
+                        <p className="text-[13px] text-mute">Exact location only.</p>
                         <CatalogueSearch
-                            label="Search the catalogue for a place"
+                            label="Search locations"
                             autoFocus
                             onPick={(loc) => {
                                 setPlaceNamed({ key: loc.id, name: loc.name });

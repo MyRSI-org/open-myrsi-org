@@ -83,7 +83,7 @@ describe('each ship through the existing writer', () => {
 
     it('a member’s Visible ship is refused in the writer’s own words; the rest still go', async () => {
         const { results } = await book();
-        expect(results.find((r) => r.userShipId === HULL.albatross)).toMatchObject({ outcome: 'refused', words: expect.stringContaining('its owner has not pledged it') });
+        expect(results.find((r) => r.userShipId === HULL.albatross)).toMatchObject({ outcome: 'refused', words: expect.stringContaining('That ship is not pledged') });
         expect(bookings(HULL.albatross)).toHaveLength(0);
         expect(results.map((r) => r.userShipId)).toEqual([HULL.apollo, HULL.mercy, HULL.albatross]);
     });
@@ -106,7 +106,7 @@ describe('each ship through the existing writer', () => {
     it('booking twice asks nothing twice: the writer’s own duplicate refusal comes back per ship', async () => {
         await book();
         const again = await book();
-        expect(again.results.find((r) => r.userShipId === HULL.mercy)).toMatchObject({ outcome: 'refused', words: 'That ship is already asked for, or booked, for this operation.' });
+        expect(again.results.find((r) => r.userShipId === HULL.mercy)).toMatchObject({ outcome: 'refused', words: 'That ship is already requested or booked for this operation.' });
         expect(bookings(HULL.mercy)).toHaveLength(1);
         expect(again.results.find((r) => r.userShipId === HULL.apollo)).toMatchObject({ outcome: 'refused' });
         expect(bookings(HULL.apollo)).toHaveLength(1);
@@ -179,7 +179,7 @@ describe('the diagram and its operation', () => {
     });
 
     it('without fleet:manage nothing at all', async () => {
-        expect(await refusalOf(book(A.owner))).toMatchObject({ kind: 'security', words: 'Only fleet staff can draw diagrams.' });
+        expect(await refusalOf(book(A.owner))).toMatchObject({ kind: 'security', words: 'Only fleet staff can edit diagrams.' });
         expect(h.db.tables.fleet_bookings).toHaveLength(0);
     });
 });

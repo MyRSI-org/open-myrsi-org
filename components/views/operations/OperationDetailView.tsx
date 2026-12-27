@@ -258,10 +258,10 @@ const OperationDetailView: React.FC<OperationDetailViewProps> = ({ operation: in
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
                     <Panel padding="lg" className="max-w-md text-center">
                         <p className="text-[14px] text-ink-2">
-                            {state === 'withheld' ? 'This operation needs its code.' : 'This operation is no longer available.'}
+                            {state === 'withheld' ? 'This operation requires a code.' : 'This operation is no longer available.'}
                         </p>
                         <div className="mt-4 flex justify-center gap-2">
-                            {state === 'withheld' && <ActionButton size="sm" onClick={() => setDialog('code')}>Enter the code</ActionButton>}
+                            {state === 'withheld' && <ActionButton size="sm" onClick={() => setDialog('code')}>Enter code</ActionButton>}
                             <ActionButton variant="ghost" size="sm" onClick={onBack}>Back to operations</ActionButton>
                         </div>
                     </Panel>
@@ -312,7 +312,7 @@ const OperationDetailView: React.FC<OperationDetailViewProps> = ({ operation: in
                     {refreshFailed && (
                         <p role="status" className="flex items-center gap-2 border-b border-warn/30 bg-warn/6 px-4 py-2 text-[12px] text-ink-2 @min-[40rem]:px-6">
                             <i className="fa-solid fa-triangle-exclamation text-warn" aria-hidden="true" />
-                            <span className="flex-1">{state === 'failed' ? "Couldn't read the operation." : "Couldn't refresh: this may be out of date."}</span>
+                            <span className="flex-1">{state === 'failed' ? "Couldn't load the operation" : "Couldn't refresh. This may be out of date."}</span>
                             <ActionButton variant="link" size="sm" onClick={() => { void fetchDetail(); }}>Try again</ActionButton>
                         </p>
                     )}
@@ -330,7 +330,7 @@ const OperationDetailView: React.FC<OperationDetailViewProps> = ({ operation: in
                     )}
                     {!detail ? (
                         <div className="px-4 py-6 @min-[40rem]:px-6" data-testid="op-loading">
-                            {state === 'loading' && <SkeletonRows rows={4} bar="h-16 rounded-xl" label="Reading the operation" delay={SKELETON_DELAY_MS} />}
+                            {state === 'loading' && <SkeletonRows rows={4} bar="h-16 rounded-xl" label="Loading operation" delay={SKELETON_DELAY_MS} />}
                         </div>
                     ) : tab === 'live' ? (
                         <RunPhase operation={operation} abilities={abilities} timeZone={timeZone} onGoTo={pickTab} close={liveFrame ? control : undefined} fit={dialog !== 'administer'} />

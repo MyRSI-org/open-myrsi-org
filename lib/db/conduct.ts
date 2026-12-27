@@ -34,7 +34,7 @@ async function readEntry(organizationId: string, entryId: number): Promise<Condu
         .eq('organization_id', organizationId)
         .eq('id', entryId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the conduct entry. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the conduct entry. Try again." });
     return (data as ConductRow | null) ?? null;
 }
 

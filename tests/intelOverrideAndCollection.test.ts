@@ -58,7 +58,7 @@ describe('the override', () => {
     it('a level above the officer\'s own is refused; a word outside the six, or no reason, is refused in words', async () => {
         expect((await refused(overrideStanding(ORG, actor(LOW), { subjectId: S1, word: 'hostile', reason: 'x', level: 2 }))).message).toBe('You cannot classify content above your own clearance level.');
         expect((await refused(overrideStanding(ORG, actor(LOW), { subjectId: S1, word: 'evil', reason: 'x' }))).message).toMatch(/Hostile, Caution, Watch, Unknown, Clear or Trusted/);
-        expect((await refused(overrideStanding(ORG, actor(LOW), { subjectId: S1, word: 'watch', reason: '  ' }))).message).toMatch(/Say why/);
+        expect((await refused(overrideStanding(ORG, actor(LOW), { subjectId: S1, word: 'watch', reason: '  ' }))).message).toMatch(/Enter a reason/);
         await overrideStanding(ORG, actor(MANAGE), { subjectId: S1, word: 'watch', reason: 'Manager.', level: 5 });
         expect(subj().override_level).toBe(5);
     });
@@ -85,8 +85,8 @@ describe('collection', () => {
     const future = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
     it('a priority task needs a window ending within 30 days; a standing one none; a level within the poster\'s clearance', async () => {
-        expect((await refused(postTask(ORG, actor(LOW), { question: 'Where does he dock?' }))).message).toMatch(/needs a window/);
-        expect((await refused(postTask(ORG, actor(LOW), { question: 'x', windowEndsAt: future(31) }))).message).toMatch(/at most 30 days/);
+        expect((await refused(postTask(ORG, actor(LOW), { question: 'Where does he dock?' }))).message).toMatch(/need an end time/);
+        expect((await refused(postTask(ORG, actor(LOW), { question: 'x', windowEndsAt: future(31) }))).message).toMatch(/up to 30 days/);
         expect((await refused(postTask(ORG, actor(LOW), { question: 'x', priority: 'standing', level: 2 }))).message).toBe('You cannot classify content above your own clearance level.');
         const { id } = await postTask(ORG, actor(LOW), { question: 'Where does he dock?', windowEndsAt: future(3), subjectId: S1, placeKey: 501 });
         expect(h.db.rows('intel_collection_tasks')[0]).toMatchObject({ id, posted_by: LOW, priority: 'priority', subject_id: S1, platform_location_id: 501 });

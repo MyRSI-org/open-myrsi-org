@@ -12,6 +12,7 @@ import {
     answeringChip, doorNotices, formatPickup, formatRatedAt, formatRating,
     POWERED_BY, PREVIEW_STRIP, purposeAnswersWork, purposeRecruits,
 } from './doorCopy';
+import { CLOCK_STRIP } from './clockStrip';
 
 // =============================================================================
 // DoorShell — the published page, the shell the front door wears while the org's page is ON.
@@ -102,7 +103,7 @@ const SectionHead: React.FC<{ id: string; icon: string; title: string; children?
 );
 
 const SectionCard: React.FC<{ id?: string; labelledBy: string; className?: string; children: ReactNode }> = ({ id, labelledBy, className, children }) => (
-    <Panel as="section" padding="none" id={id} aria-labelledby={labelledBy} className={cx('scroll-mt-[70px]', className)}>
+    <Panel as="section" padding="none" id={id} aria-labelledby={labelledBy} className={cx('scroll-mt-[calc(70px+var(--shell-inset-top))]', className)}>
         {children}
     </Panel>
 );
@@ -163,9 +164,9 @@ export const Plate: React.FC<{ src: string; name: string; size: 'band' | 'hero' 
 
 const Band: React.FC<{
     payload: DoorPayload; mode: DoorMode; anchors: Array<{ id: string; label: string }>;
-    chip: ReactNode; onSignIn?: () => void; inertSignIn: boolean;
-}> = ({ payload, mode, anchors, chip, onSignIn, inertSignIn }) => (
-    <header className="sticky top-0 z-20 h-[58px] border-b border-line-2 bg-chrome/92 backdrop-blur-sm">
+    chip: ReactNode; onSignIn?: () => void; inertSignIn: boolean; preview: boolean;
+}> = ({ payload, mode, anchors, chip, onSignIn, inertSignIn, preview }) => (
+    <header className={cx('sticky z-20 h-[58px] border-b border-line-2 bg-chrome/92 backdrop-blur-sm', preview ? 'top-0' : 'top-(--shell-inset-top)')}>
         <div className={cx(COLUMN, 'h-full flex items-center gap-3 @min-[40rem]:gap-[18px] px-4 @min-[40rem]:px-7')} data-testid="door-band-row">
             <Plate src={payload.org.iconUrl} name={payload.org.name} size="band" />
             <div className="font-sans font-bold text-[13.5px] leading-none tracking-[0.05em] uppercase text-ink truncate min-w-0" data-testid="door-band-name">{payload.org.name}</div>
@@ -303,7 +304,7 @@ const AboutCard: React.FC<{ text: string; html: string; tags: string[] }> = ({ t
 export const NoticesCard: React.FC<{ notices: Announcement[]; orgName: string; orgIconUrl: string }> = ({ notices, orgName, orgIconUrl }) => {
     const [now] = useState(() => Date.now());
     return (
-        <div id="notices" className="scroll-mt-[70px]">
+        <div id="notices" className="scroll-mt-[calc(70px+var(--shell-inset-top))]">
             <OrgNoticeGroup
                 notices={notices}
                 signedBy="org"
@@ -378,9 +379,9 @@ const OpeningsCard: React.FC<{ openings: NonNullable<DoorPayload['openings']>; g
             {general && (
                 <div className={cx('flex flex-wrap items-center gap-3 px-5 py-4', openings.length > 0 && 'border-t border-line-2')} data-testid="door-general-apply">
                     <p className="flex-1 min-w-[200px] font-sans text-xs leading-[1.6] text-mute text-pretty">
-                        {openings.length > 0 ? 'None of these you? Send a general application and say what you would rather do.' : 'No named openings right now. Send a general application and say what you would like to do.'}
+                        {openings.length > 0 ? 'No match? Send a general application.' : 'No openings. Send a general application.'}
                     </p>
-                    {acts && <AccentOutline onClick={onSignIn}>Apply without an opening</AccentOutline>}
+                    {acts && <AccentOutline onClick={onSignIn}>General application</AccentOutline>}
                 </div>
             )}
         </SectionCard>
@@ -458,7 +459,7 @@ const TestimonialsCard: React.FC<{ slug: string; rows?: DoorTestimonial[] }> = (
 
     return (
         <SectionCard id="testimonials" labelledBy="door-testimonials-heading">
-            <SectionHead id="door-testimonials-heading" icon="fa-comment-dots" title="What clients say">
+            <SectionHead id="door-testimonials-heading" icon="fa-comment-dots" title="Testimonials">
                 {items.length > 1 && (
                     <div className="flex items-center gap-1.5">
                         {items.map((t, i) => (
@@ -527,7 +528,7 @@ const StatsCard: React.FC<{ slug: string; stats?: DoorStats | null }> = ({ slug,
     ];
     return (
         <SectionCard labelledBy="door-stats-heading">
-            <SectionHead id="door-stats-heading" icon="fa-chart-simple" title="At a glance" />
+            <SectionHead id="door-stats-heading" icon="fa-chart-simple" title="Statistics" />
             <dl className="px-[18px] pt-1.5 pb-3" data-testid="door-stats">
                 {rows.map((row) => (
                     <div key={row.label} className="flex items-center justify-between gap-3 py-[11px] border-b border-line-2 last:border-b-0" data-testid={row.testId}>
@@ -550,7 +551,7 @@ const LinksCard: React.FC<{ links: NonNullable<DoorPayload['links']> }> = ({ lin
     if (safe.length === 0) return null;
     return (
         <SectionCard labelledBy="door-links-heading">
-            <SectionHead id="door-links-heading" icon="fa-link" title="Elsewhere" />
+            <SectionHead id="door-links-heading" icon="fa-link" title="Links" />
             <ul className="px-3 pt-2.5 pb-3 flex flex-col gap-0.5 list-none" data-testid="door-links">
                 {safe.map((link) => (
                     <li key={link.id}>
@@ -628,16 +629,16 @@ export default function DoorShell({ payload, mode: modeProp, slug = '', preview 
     return (
         <div
             {...groundRootProps(theme)}
-            className={cx('@container flex flex-col bg-ground text-ink font-sans overflow-x-clip', !preview && (grow ? 'flex-1' : 'min-h-dvh'))}
+            className={cx('@container flex flex-col bg-ground text-ink font-sans overflow-x-clip', !preview && (grow ? 'flex-1' : cx('min-h-dvh', CLOCK_STRIP)))}
             data-testid="door-shell"
             data-door-mode={on ? 'on' : 'off'}
         >
             {preview && (
                 <MonoLabel as="div" size="xs" tone="dim" className="border-b border-line-2 bg-well px-4 @min-[40rem]:px-7 py-2.5 text-center" data-testid="door-preview-strip">{PREVIEW_STRIP}</MonoLabel>
             )}
-            <a href="#door-card" className="sr-only focus:not-sr-only fixed top-2 left-2 z-50 bg-panel border border-line text-ink text-xs px-3 py-1.5 rounded-sm">Skip to sign in</a>
+            <a href="#door-card" className="sr-only focus:not-sr-only fixed top-[calc(0.5rem+var(--shell-inset-top))] left-2 z-50 bg-panel border border-line text-ink text-xs px-3 py-1.5 rounded-sm">Skip to sign in</a>
 
-            <Band payload={payload} mode={on ? 'on' : 'off'} anchors={anchors} chip={chip} onSignIn={signIn} inertSignIn={inert} />
+            <Band payload={payload} mode={on ? 'on' : 'off'} anchors={anchors} chip={chip} onSignIn={signIn} inertSignIn={inert} preview={preview} />
             <Hero src={payload.heroImageUrl || ''} preview={preview} />
             <PlateRow payload={payload} chip={chip} />
 
@@ -661,10 +662,10 @@ export default function DoorShell({ payload, mode: modeProp, slug = '', preview 
                 )}
                 {/* The rail: capped at the canvas's 420px and centred while the body is one column; beside the body at lg. */}
                 <aside
-                    className="flex flex-col gap-4 min-w-0 w-full max-w-[420px] mx-auto @min-[64rem]:max-w-none @min-[64rem]:mx-0 @min-[64rem]:sticky @min-[64rem]:top-[74px] @min-[64rem]:self-start"
+                    className="flex flex-col gap-4 min-w-0 w-full max-w-[420px] mx-auto @min-[64rem]:max-w-none @min-[64rem]:mx-0 @min-[64rem]:sticky @min-[64rem]:top-[calc(74px+var(--shell-inset-top))] @min-[64rem]:self-start"
                     data-testid="door-rail"
                 >
-                    <div id="door-card" className="scroll-mt-[70px]">{rail}</div>
+                    <div id="door-card" className="scroll-mt-[calc(70px+var(--shell-inset-top))]">{rail}</div>
                     {on && modules.stats && <StatsCard slug={slug} stats={payload.stats} />}
                     {on && modules.links && links.length > 0 && <LinksCard links={links} />}
                     {!on && notices.length > 0 && <NoticesCard notices={notices} orgName={payload.org.name} orgIconUrl={payload.org.iconUrl} />}

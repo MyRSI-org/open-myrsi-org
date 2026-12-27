@@ -225,7 +225,7 @@ describe("a client's Admin notes", () => {
     it('the edit box takes the picker with wiki:view; without it, the plain box', () => {
         h.perms = new Set(['wiki:view', 'admin:user:update']);
         const r = render(<ClientRecord client={client()} />);
-        fireEvent.click(within(notes()).getByRole('button', { name: /Add a note/ }));
+        fireEvent.click(within(notes()).getByRole('button', { name: /Add note/ }));
         let box = within(notes()).getByRole('textbox', { name: 'Admin notes' }) as HTMLTextAreaElement;
         typeIn(box, 'Watch [[boa');
         fireEvent.keyDown(box, { key: 'Enter' });
@@ -233,7 +233,7 @@ describe("a client's Admin notes", () => {
         r.unmount();
         h.perms = new Set(['admin:user:update']);
         render(<ClientRecord client={client()} />);
-        fireEvent.click(within(notes()).getByRole('button', { name: /Add a note/ }));
+        fireEvent.click(within(notes()).getByRole('button', { name: /Add note/ }));
         box = within(notes()).getByRole('textbox', { name: 'Admin notes' }) as HTMLTextAreaElement;
         typeIn(box, 'Watch [[boa');
         expect(picker()).toBeNull();
@@ -287,14 +287,14 @@ describe("Linked from's Staff notes cut at the ceiling", () => {
     it('the members read stay drawn, and the group says it could not read every note; with none read it still says so', () => {
         const r = render(<LinkedFrom view={EMPTY} pages={[]} staffNotes={{ state: 'ok', items: [{ memberId: 11, name: 'Ann Able', admin: true, personnel: false }], more: 2, cut: true }} />);
         expect(within(group()).getByText('and 2 more')).toBeInTheDocument();
-        expect(within(group()).getByText("Couldn't read every staff note linking here.")).toBeInTheDocument();
+        expect(within(group()).getByText("Couldn't load every staff note linking here")).toBeInTheDocument();
         r.unmount();
         render(<LinkedFrom view={EMPTY} pages={[]} staffNotes={{ state: 'ok', items: [], more: 0, cut: true }} />);
-        expect(within(group()).getByText("Couldn't read every staff note linking here.")).toBeInTheDocument();
+        expect(within(group()).getByText("Couldn't load every staff note linking here")).toBeInTheDocument();
     });
 
     it('a read not cut says nothing of the kind', () => {
         render(<LinkedFrom view={EMPTY} pages={[]} staffNotes={{ state: 'ok', items: [{ memberId: 11, name: 'Ann Able', admin: true, personnel: false }], more: 0, cut: false }} />);
-        expect(screen.queryByText("Couldn't read every staff note linking here.")).toBeNull();
+        expect(screen.queryByText("Couldn't load every staff note linking here")).toBeNull();
     });
 });

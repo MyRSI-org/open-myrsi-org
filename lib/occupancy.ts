@@ -173,8 +173,8 @@ const SENTENCE: Record<CarrierFailure | VoiceClientFailure, Record<VoiceCarrier,
         starcomms: "MyRSI can't use the saved Star Comms Shard Base URL. An admin can change it in the Admin console, under Connections.",
     },
     settings_unreadable: {
-        livekit: "MyRSI couldn't read the saved LiveKit settings.",
-        starcomms: "MyRSI couldn't read the saved Star Comms settings.",
+        livekit: "MyRSI couldn't load the saved LiveKit settings.",
+        starcomms: "MyRSI couldn't load the saved Star Comms settings.",
     },
     over_limit: {
         livekit: 'LiveKit lists more rooms than MyRSI can check at once.',

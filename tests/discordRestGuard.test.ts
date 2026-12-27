@@ -2,8 +2,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // =============================================================================
-// The platform-wide Discord REST guard. Every org's calls leave from one address, and Discord bars an address that
-// answers 10,000 invalid requests (401, 403, a non-shared 429) in 10 minutes. Pins.
+// Platform-wide Discord REST guard. Every org's calls leave from one address, and Discord bars an address that answers
+// 10,000 invalid requests (401, 403, a non-shared 429) in 10 minutes. Pins.
 //   - a token Discord answered 401 is never sent again: a forced directory read repeated 100 times costs Discord its first
 //     pair of calls only; a token saved since goes out (kill: drop the `rejected` check → 200 calls);
 //   - a forced read never goes around a cached 401/403 for the same token and guild, and is made at most once in

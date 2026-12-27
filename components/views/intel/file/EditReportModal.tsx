@@ -32,10 +32,10 @@ function HeldOrg({ held, value, onChange }: { held: string; value: string; onCha
         <div className="flex flex-col gap-1.5" data-testid="intel-edit-org-held">
             <MonoLabel size="xs" tone="mute">{AFFILIATION_LABEL}</MonoLabel>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink">
-                <span className="min-w-0 break-words">{kept ? held : `${held} is taken off when you save.`}</span>
-                <ActionButton variant="link" size="sm" onClick={() => onChange(kept ? '' : held)}>{kept ? 'Take it off' : 'Keep it'}</ActionButton>
+                <span className="min-w-0 break-words">{kept ? held : `${held} is removed on save.`}</span>
+                <ActionButton variant="link" size="sm" onClick={() => onChange(kept ? '' : held)}>{kept ? 'Remove' : 'Undo'}</ActionButton>
             </p>
-            <p className="text-[12px] text-mute">Only a person can belong to an org, so this can be taken off but not changed.</p>
+            <p className="text-[12px] text-mute">Only people have affiliations. This can only be removed.</p>
         </div>
     );
 }
@@ -45,16 +45,16 @@ function SaveNote({ record: r, manage, handle }: { record: IntelRecordRow; manag
     if (r.state === 'accepted') {
         return (
             <>
-                <p>It stays accepted, and changes at once for everyone who can read it.</p>
-                <p>{handle ? `${handle}'s threat assessment` : 'Its threat assessment'} is worked out again as soon as you save.</p>
+                <p>Stays accepted. Changes are visible immediately.</p>
+                <p>{handle ? `${handle}'s threat assessment` : 'Its threat assessment'} is recalculated on save.</p>
             </>
         );
     }
-    if (r.state !== 'unverified') return <p>{`It stays ${REVIEW_WORD[r.state].toLowerCase()}, and moves no threat assessment.`}</p>;
+    if (r.state !== 'unverified') return <p>{`Stays ${REVIEW_WORD[r.state].toLowerCase()}. Doesn't affect the threat assessment.`}</p>;
     return (
         <>
-            <p>It keeps waiting for review, marked <b className="font-mono font-semibold text-warn">UNVERIFIED</b>.</p>
-            <p>It moves no threat assessment until an officer accepts it.{manage ? '' : ' You can change it until an officer reviews it.'}</p>
+            <p>Still pending review, marked <b className="font-mono font-semibold text-warn">UNVERIFIED</b>.</p>
+            <p>Doesn&apos;t affect the threat assessment until accepted.{manage ? '' : ' Editable until reviewed.'}</p>
         </>
     );
 }
@@ -98,11 +98,11 @@ export default function EditReportModal({ record, subject, manage, onMove = null
         setProblem(null);
         try {
             await rpcAction('intel:update_report', payload);
-            addToast(`The ${noun} is saved`, <i className="fa-solid fa-check" />, '', { variant: 'success' });
+            addToast(`Saved`, <i className="fa-solid fa-check" />, '', { variant: 'success' });
             onSaved();
             onClose();
         } catch (err) {
-            setProblem(wordsOf(err, `The ${noun} wasn't saved. Try again.`));
+            setProblem(wordsOf(err, `Not saved. Try again.`));
             setBusy(false);
         }
     };
@@ -112,17 +112,17 @@ export default function EditReportModal({ record, subject, manage, onMove = null
         onMove();
     };
 
-    const levelHint = !levelOffered ? "You don't hold all the clearance it needs (its level and any caveats), so only an officer can change its classification."
-        : waiting ? 'It reads at this level while it waits. The officer who accepts it sets the real level.'
-            : 'This is its real level, not a suggestion: another one changes who can read it as soon as you save.';
+    const levelHint = !levelOffered ? 'Its level or caveats exceed your clearance. Only an officer can change its classification.'
+        : waiting ? 'Applies until reviewed. The reviewing officer sets the final level.'
+            : 'Changing this changes who can read it on save.';
 
     return (
         <ReportWizard
             open
             onClose={onClose}
             testId="intel-edit"
-            title={`Edit this ${noun}`}
-            eyebrow={manage ? 'Intelligence manager' : 'Your filing, before review'}
+            title={`Edit ${noun}`}
+            eyebrow={manage ? 'Intelligence manager' : 'Your report'}
             initialFocusRef={onPerson ? orgRef : whatRef}
             whatRef={whatRef}
             dirty={dirty}
@@ -132,12 +132,12 @@ export default function EditReportModal({ record, subject, manage, onMove = null
                     <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1.5" data-testid="intel-edit-who">
                         {subject
                             ? <SubjectChip subject={{ id: subject.id, handle: subject.handle, kind: subject.kind }} density="row" link="none" peek={false} className="flex-1 max-sm:w-full" />
-                            : <span className="min-w-0 flex-1 text-[13px] text-mute">On no file</span>}
+                            : <span className="min-w-0 flex-1 text-[13px] text-mute">No file</span>}
                         {onMove && <ActionButton variant="link" size="sm" disabled={busy} onClick={() => { void move(); }} data-testid="intel-edit-move">Move to another subject</ActionButton>}
                     </div>
                 ),
                 done: true,
-                handle: subject?.handle ?? 'On no file',
+                handle: subject?.handle ?? 'No file',
                 affiliation: onPerson ? <AffiliationField value={form.org} onChange={(org) => form.set({ org })} readsIndex={can('intel:view')} inputRef={orgRef} testId="intel-edit-org" />
                     : held !== '' ? <HeldOrg held={held} value={form.org} onChange={(org) => form.set({ org })} /> : null,
                 org: form.org.trim(),
@@ -147,13 +147,13 @@ export default function EditReportModal({ record, subject, manage, onMove = null
             surenessOptional={r.sureness === null}
             when={{ empty: 'No time given', clear: 'Clear', preview: `Filed ${formatUserDateTime(r.createdAt)}` }}
             level={{
-                legend: waiting ? 'Suggest a classification' : 'Classification',
+                legend: waiting ? 'Suggested classification' : 'Classification',
                 offered: levelOffered,
                 markers: r.markers,
-                hint: <p className="text-[12px] text-faint" data-testid="intel-edit-level-hint">{levelHint}{r.markers.length > 0 && levelOffered ? ' Its caveats stay as they are.' : ''}</p>,
+                hint: <p className="text-[12px] text-faint" data-testid="intel-edit-level-hint">{levelHint}{r.markers.length > 0 && levelOffered ? ' Caveats are unchanged.' : ''}</p>,
             }}
-            preview={{ heading: waiting ? 'As the officer will read it' : 'As it will read on file', state: REVIEW_WORD[r.state], tone: REVIEW_TONE[r.state] }}
-            note={{ heading: 'When you save', body: <SaveNote record={r} manage={manage} handle={subject?.handle ?? null} /> }}
+            preview={{ heading: 'Preview', state: REVIEW_WORD[r.state], tone: REVIEW_TONE[r.state] }}
+            note={{ heading: 'On save', body: <SaveNote record={r} manage={manage} handle={subject?.handle ?? null} /> }}
             classified={r.level > 0 || r.markers.length > 0}
             act={{ label: 'Save', icon: 'fa-check', keys: 'saves' }}
             ready={ready}
@@ -163,10 +163,10 @@ export default function EditReportModal({ record, subject, manage, onMove = null
         >
             {manage && (
                 <div className="flex flex-col gap-4 border-t border-line-2 pt-5">
-                    <Field label="Tags" hint="Separated by commas.">
+                    <Field label="Tags" hint="Separated by commas">
                         <TextInput value={tags} onChange={(e) => setTags(e.target.value)} maxLength={1300} data-testid="intel-edit-tags" />
                     </Field>
-                    <Field label="Evidence links" hint="One web address a line.">
+                    <Field label="Evidence links" hint="One URL per line">
                         <TextArea value={evidence} onChange={(e) => setEvidence(e.target.value)} rows={3} data-testid="intel-edit-evidence" />
                     </Field>
                 </div>

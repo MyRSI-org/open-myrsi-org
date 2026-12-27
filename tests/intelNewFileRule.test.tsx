@@ -52,7 +52,7 @@ import PostTaskModal from '../components/views/intel/collection/PostTaskModal';
 import type { IntelAdvisoryRow } from '../lib/intelReads';
 
 const SUBJECT = { id: '5ab1ec70-0000-4000-8000-000000000101', kind: 'person' as const, handle: 'DeadeyeDrayton' };
-const WORDS = 'For in-game matters only. Identify people by RSI handle and organisations by name, nothing more. Never use a file to harass anyone, or to target anyone in real life.';
+const WORDS = 'In-game matters only. Identify people by RSI handle and orgs by name. Never use a file to harass anyone or target them in real life.';
 
 /** Every place the rule is drawn on the screen, by its words. */
 const ruleLines = () => screen.queryAllByText(WORDS);

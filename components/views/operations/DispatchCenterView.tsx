@@ -199,7 +199,7 @@ const IncidentRow: React.FC<{
                     <MonoLabel size="xs" tone={over ? 'warn' : 'faint'}>{timeAgoShort(request.createdAt, now)}</MonoLabel>
                 </span>
             </span>
-            {holding && target && <Chip size="sm" tone="solid" className="shrink-0" data-testid="crew-it">Crew it</Chip>}
+            {holding && target && <Chip size="sm" tone="solid" className="shrink-0" data-testid="crew-it">Assign</Chip>}
         </button>
     );
 };
@@ -640,13 +640,13 @@ const DispatchCenterView: React.FC = () => {
             return null;
         } catch (err: unknown) {
             // The server's refusal is the reason (away today, already on duty, not a live member): said on the row.
-            return refusalWords(err, "They weren't brought on. Try again.");
+            return refusalWords(err, 'Not brought on. Try again.');
         }
     }, [bringOnDuty]);
     // An answer that lands after the dialog has closed has no row to be said on: the page says it, in the server's words.
     const bringOnRefusedAfterClose = useCallback((userId: number, words: string) => {
-        const name = usersById.get(String(userId))?.name ?? 'The member';
-        addToast(`${name} was not brought on`, null, '', { variant: 'error', description: words });
+        const name = usersById.get(String(userId))?.name ?? 'Member';
+        addToast(`${name} not brought on`, null, '', { variant: 'error', description: words });
     }, [usersById, addToast]);
 
     // -- dispatch-8: CLEAR a live unit from the console -- The roster's clear in the same words: offered beside each live unit
@@ -674,8 +674,8 @@ const DispatchCenterView: React.FC = () => {
     const clearUnit = useCallback(async (member: User, button: HTMLElement) => {
         if (clearingRef.current.has(member.id)) return;
         const ok = await confirm({
-            title: 'Clear their duty?',
-            message: `${member.name} will be taken off duty and told.`,
+            title: 'Clear duty?',
+            message: `${member.name} goes off duty and is notified.`,
             confirmText: 'Clear duty',
         });
         if (!ok || clearingRef.current.has(member.id)) return;
@@ -690,7 +690,7 @@ const DispatchCenterView: React.FC = () => {
                 else focusAfterClear(index);
             }
         } catch (e: unknown) {
-            addToast('Duty was not cleared', null, '', { variant: 'error', description: refusalWords(e, 'Try again.') });
+            addToast('Duty not cleared', null, '', { variant: 'error', description: refusalWords(e, 'Try again.') });
         } finally {
             clearingRef.current.delete(member.id);
             setClearingIds(new Set(clearingRef.current));
@@ -720,7 +720,7 @@ const DispatchCenterView: React.FC = () => {
     }, [hydratedServiceRequests, now, requestsMeta, requestCounts, requestCountsBehind]);
     // While a count stands over a cut window, a request signal reads the list again (the queue's and Home's watch).
     useEffect(() => watchRequestCounts?.(), [watchRequestCounts]);
-    const notAllRead = requestsMeta === null ? ' · not read' : ' · not all read';
+    const notAllRead = requestsMeta === null ? ' · unavailable' : ' · incomplete';
     /** A request reading: the vouched figure, else the rows held as a floor, else a dot with words. */
     const figure = useCallback((key: string, label: string, vouched: number | null, floor: number, tone: (n: number) => StatCell['tone']): StatCell =>
         vouched !== null
@@ -735,7 +735,7 @@ const DispatchCenterView: React.FC = () => {
             figure('incoming', 'Incoming', vouched ? vouched.needs_triage + vouched.queued : null, held.needs_triage + held.queued, (n) => (n > 0 ? 'risk' : 'ink')),
             figure('active', 'Active', vouched ? vouched.accepted + vouched.en_route : null, held.accepted + held.en_route, () => 'accent'),
             shiftsOn && dutyUnknown
-                ? { key: 'on_duty', label: 'On duty · not read', value: '·', tone: 'ink' }
+                ? { key: 'on_duty', label: 'On duty · unavailable', value: '·', tone: 'ink' }
                 : { key: 'on_duty', label: 'On duty', value: shiftsOn ? onDutyCount : '·', tone: shiftsOn ? 'ok' : 'ink' },
             figure('over_2h', 'Over 2h', whole ? overdue : null, overdue, (n) => (n > 0 ? 'warn' : 'ink')),
         ];
@@ -778,7 +778,7 @@ const DispatchCenterView: React.FC = () => {
             })
             .catch((err: unknown) => {
                 // A refusal is a failure the operator must read: a risk toast never auto-dismisses.
-                addToast('The crew was not assigned', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+                addToast('Crew not assigned', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
                 done();
             });
     }, [addResponder, taskElement, addToast]);
@@ -953,8 +953,8 @@ const DispatchCenterView: React.FC = () => {
                             onChange={setMdtQuery}
                             onSubmit={runMdt}
                             reads={hasPermission('intel:view')}
-                            label="Look up an RSI handle in the MDT"
-                            placeholder="Look up an RSI handle in the MDT"
+                            label="Look up RSI handle"
+                            placeholder="Look up RSI handle"
                             leadingIcon
                             inputClassName="border-accent-line"
                             className="flex-1 min-w-[180px] items-center"
@@ -976,8 +976,8 @@ const DispatchCenterView: React.FC = () => {
                     lead={<MemberAvatar person={heldUser} size={28} />}
                     title={held?.source === 'unit' ? `Assigning ${heldUser.name}` : `Moving ${heldUser.name}`}
                     hint={held?.source === 'unit'
-                        ? (heldMovable ? 'Pick an incident to crew it, or a net to move their radio' : 'Pick an incident to crew it')
-                        : 'Pick a net to move them to'}
+                        ? (heldMovable ? 'Select an incident or a net' : 'Select an incident')
+                        : 'Select a net'}
                     onCancel={release}
                 />
             )}
@@ -985,7 +985,7 @@ const DispatchCenterView: React.FC = () => {
                 <HeldStrip
                     lead={<i className={cx('fa-solid text-[14px] text-accent w-7 text-center shrink-0', heldElement.element.kind === 'crew' ? 'fa-people-group' : 'fa-user')} aria-hidden="true" />}
                     title={`Assigning ${heldElement.label}`}
-                    hint="Pick an incident to crew it"
+                    hint="Select an incident"
                     onCancel={release}
                 />
             )}
@@ -1040,7 +1040,7 @@ const DispatchCenterView: React.FC = () => {
                         >
                             {olderOpen !== null
                                 ? `${olderOpen.toLocaleString('en-GB')} older open ${olderOpen === 1 ? 'request is' : 'requests are'} not shown`
-                                : 'Older open requests may not be shown'}
+                                : 'List may be incomplete'}
                             <i className="fa-solid fa-arrow-right ml-2 text-[10px]" aria-hidden="true" />
                         </button>
                     )}
@@ -1061,7 +1061,7 @@ const DispatchCenterView: React.FC = () => {
                             />
                         )) : requestsMeta === null ? (
                             // No window has landed: nothing may be called clear.
-                            <ReadFailed density="band" words="Incidents couldn't be read." onRetry={() => refreshRequests()} />
+                            <ReadFailed density="band" words="Couldn't load incidents" onRetry={() => refreshRequests()} />
                         ) : windowCut ? (
                             // A cut window that holds no open request says only that, never that the queue is clear.
                             <EmptyNote icon="fa-inbox" words={`None open in the latest ${requestsMeta.returned.toLocaleString('en-GB')} requests`} />
@@ -1069,7 +1069,6 @@ const DispatchCenterView: React.FC = () => {
                             <EmptyNote
                                 icon="fa-inbox"
                                 words="No incidents"
-                                detail="The queue is clear. New requests appear here as they are filed."
                             />
                         )}
                     </div>
@@ -1110,7 +1109,7 @@ const DispatchCenterView: React.FC = () => {
                             <section aria-label="Elements" data-testid="element-group" className="pb-2 flex flex-col gap-2">
                                 <MonoLabel as="h4" size="sm" tone="accent">Elements ({elementsUnknown ? '·' : elementViews.length})</MonoLabel>
                                 {elementsUnknown ? (
-                                    <p className="text-[12px] text-mute" data-testid="elements-unknown">Elements couldn't be read.</p>
+                                    <p className="text-[12px] text-mute" data-testid="elements-unknown">Couldn't load elements</p>
                                 ) : elementViews.map((view) => {
                                     const card = (
                                         <ElementCard
@@ -1163,19 +1162,18 @@ const DispatchCenterView: React.FC = () => {
                                 </div>
                             );
                         }) : shiftsOn && dutyUnknown ? (
-                            <ReadFailed density="band" words="Duty couldn't be read." onRetry={refreshDuty} />
+                            <ReadFailed density="band" words="Couldn't load duty" onRetry={refreshDuty} />
                         ) : shiftsOn ? (
                             <EmptyNote
                                 icon="fa-user-clock"
                                 words="No units on duty"
-                                detail="Personnel will appear here once they go on duty."
                             />
                         ) : (
                             // Off is said in words — the org never claims to be answering.
                             <EmptyNote
                                 icon="fa-user-clock"
-                                words="This org does not run shifts."
-                                detail="Requests are still accepted; they wait for a member to see them."
+                                words="Shifts are off"
+                                detail="Requests are still accepted."
                             />
                         )}
                         {/* Lapsed sits BELOW the live list as its own group: seen, with the reason, never dispatchable. */}

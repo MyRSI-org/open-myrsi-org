@@ -31,7 +31,6 @@ import type {
     PriceType,
 } from '../../types.js';
 
-
 // ----------------------------------------------------------------------------
 // Payload shapes. Every handler receives the request body with actor-id fields
 // (userId, organizationId) injected server-side by services.ts. These mirror
@@ -405,8 +404,9 @@ export const marketplaceActions = {
     'marketplace:listing': async ({ listingId, organizationId, userId, user }: ListingReadPayload) =>
         readListing(organizationId, listingId, { userId, permissions: user?.permissions }),
 
-    'marketplace:trader_record': async (p: TraderRecordPayload) =>
-        readTraderRecord(p.organizationId, { userId: p.userId, permissions: p.user?.permissions }, traderQueryOf(p)),
+    'marketplace:trader_record': async (p: TraderRecordPayload) => {
+        return readTraderRecord(p.organizationId, { userId: p.userId, permissions: p.user?.permissions }, traderQueryOf(p));
+    },
 
     // The viewer's own member listings, any state, newest first (lib/db/marketplace/reads/myListings.ts); the
     // dispatcher's member only, never a payload's.
@@ -536,7 +536,6 @@ export const marketplaceActions = {
         if (!isReportDecision(decision)) throw new BadRequest('decision must be leave_up, take_down or fix.');
         return decideReport({ reportId: wholeId(reportId, 'reportId'), decision, words, categoryId }, { organizationId, userId, ownRecord: mayActOnOwnRecord(user?.permissions) });
     },
-
 
     'marketplace:report_contract_view': async ({ reportId, after, userId, organizationId }: DeskReportPayload) =>
         reportContractView({ reportId: wholeId(reportId, 'reportId'), after: cursor(after) }, { organizationId, userId }),

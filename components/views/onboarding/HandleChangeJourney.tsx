@@ -66,7 +66,7 @@ export default function HandleChangeJourney() {
             clearHandleChangeDismissal();
             setCancelOpen(false);
         } catch (e) {
-            setCancelError(e instanceof Error && e.message ? e.message : 'Could not cancel the change. Please try again.');
+            setCancelError(e instanceof Error && e.message ? e.message : 'Change not cancelled. Try again.');
         } finally {
             setCancelling(false);
         }
@@ -153,7 +153,7 @@ export default function HandleChangeJourney() {
             >
                 {cancelError
                     ? <p role="alert" className="text-[12.5px] text-risk">{cancelError}</p>
-                    : <p className="text-[12.5px] leading-[1.55] text-mute">The pending change is dropped and the page goes back to your dashboard. Start it again from your profile whenever you like.</p>}
+                    : <p className="text-[12.5px] leading-[1.55] text-mute">Cancels the pending change. You can start a new one in Settings.</p>}
             </Modal>
         </WizardShell>
     );

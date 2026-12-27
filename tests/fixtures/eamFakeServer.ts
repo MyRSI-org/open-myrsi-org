@@ -170,7 +170,7 @@ export class FakeEamServer {
         const failure = this.threadFailures.shift();
         if (typeof failure === 'number') return reply({ message: 'Internal error' }, failure);
         const t = this.find(q.get('id') ?? '');
-        if (!t) return reply({ message: 'That message is no longer available.' }, 404);
+        if (!t) return reply({ message: 'Message no longer available.' }, 404);
         const lines: EamLine[] = t.lines ?? [{ id: `${t.entry.id}-1`, kind: 'send', rev: 1, body: t.entry.headline, templateKey: null, sender: t.entry.sender, at: t.entry.sentAt }];
         return reply({ eamId: t.entry.id, lines, total: t.total ?? lines.length });
     }

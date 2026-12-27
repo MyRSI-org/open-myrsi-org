@@ -166,7 +166,7 @@ type Load = { status: 'loading' | 'ready' | 'error' | 'gone'; read: CaseRead | n
 /** The read's ONE 404 (missing, another org's, or one you may not see), said in its words with nothing to retry. */
 export const CASE_GONE_WORDS = PEOPLE_CASE_GONE;
 /** An unowned Restricted case read as its row: who takes it on (taking needs full access; a manager gives it). */
-export const ROW_UNOWNED_WORDS = 'Nobody owns it yet. Someone on its list can take it on, or People Ops can give it to someone.';
+export const ROW_UNOWNED_WORDS = 'Unassigned. Anyone on the access list can take it, or People Ops can assign it.';
 type Open =
     // The finding holds the stage the decider saw as Record a finding was pressed: a colleague's move re-read under the
     // dialog never becomes the finding's compare-and-set base.
@@ -234,10 +234,10 @@ export default function CaseFileView(props: CaseFileProps) {
     // The reference only once the read says this viewer may know which case it is, from the id the read itself carries:
     // never on a withheld one (it carries a handle, never the id), nor before the read lands, nor from the address.
     const ownId = read ? readCaseId(read) : null;
-    const ref = ownId ? caseRef(ownId) : 'A case';
+    const ref = ownId ? caseRef(ownId) : 'Case';
     // A lead's or a sponsor's view is reached from Needs you, and the register is a caseworker's: its crumb is Needs you (none when unset).
     const middle = read?.view === 'lead' || read?.view === 'sponsor'
-        ? (props.onNeedsYou ? [{ label: 'Needs you', onClick: props.onNeedsYou }] : [])
+        ? (props.onNeedsYou ? [{ label: 'Action required', onClick: props.onNeedsYou }] : [])
         : [{ label: 'Casework', onClick: onCasework }];
     const crumbs = [{ label: 'People Ops', ...(onPeopleOps ? { onClick: onPeopleOps } : {}), hideNarrow: true }, ...middle, { label: ref }];
     const titled = read?.view === 'full' || read?.view === 'row' || read?.view === 'subject';
@@ -249,11 +249,11 @@ export default function CaseFileView(props: CaseFileProps) {
             <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 py-4 md:px-8 md:py-5">
                 {state.refreshFailed && (
                     <div className="mb-3" data-testid="case-refresh-failed">
-                        <ReadFailed what="the case" words="Couldn't refresh. This is what was read last." onRetry={reread} />
+                        <ReadFailed what="case" words="Couldn't refresh. Showing the last loaded data." onRetry={reread} />
                     </div>
                 )}
-                {state.status === 'loading' && !read && <SkeletonRows label="Reading the case" rows={4} bar="h-16 rounded-xl" delay={SKELETON_DELAY_MS} className="py-4" />}
-                {state.status === 'error' && !read && <ReadFailed what="the case" onRetry={reread} />}
+                {state.status === 'loading' && !read && <SkeletonRows label="Loading case" rows={4} bar="h-16 rounded-xl" delay={SKELETON_DELAY_MS} className="py-4" />}
+                {state.status === 'error' && !read && <ReadFailed what="case" onRetry={reread} />}
                 {state.status === 'gone' && <p className="py-8 text-[14px] font-semibold text-ink" data-testid="case-gone">{CASE_GONE_WORDS}</p>}
                 {read?.view === 'full' && <FullFile {...props} read={read} reread={reread} older={older} olderFailed={state.olderFailed} slice={state} />}
                 {read?.view === 'row' && <RowFile {...props} read={read} reread={reread} />}
@@ -302,7 +302,7 @@ function FullFile(p: FullProps) {
     const [trackNonce, setTrackNonce] = useState(0);
     const done = (words: string) => { setOpen(null); p.onToast?.(words, 'success'); reread(); };
     // What is posted, edited or added shows at once over the read; the read after the write drops it.
-    const paint = usePendingAct<Paint>({ slice: p.slice, send: act, fallback: "That wasn't done. Try again." });
+    const paint = usePendingAct<Paint>({ slice: p.slice, send: act, fallback: "Not done. Try again." });
     const posted: CaseEntryView[] = [];
     const edits = new Map<string, CaseEntryView>();
     const adding: AddingRow[] = [];
@@ -439,17 +439,17 @@ function FullFile(p: FullProps) {
     const outcomeWords = OUTCOME_WORDS[f.outcome ?? ''] ?? 'Decided';
     const nowOfFile = nowOf({ file: f, proc, response, leads, held, selfId, now, courtRef: read.courtRef, outcomeWords });
     // The transfer waits on this reader's own unit: it is their move, not "the losing unit's lead".
-    const nowBase = read.leadStage && !decided ? { ...nowOfFile, prefix: 'Your move: endorse or decline', userId: null, name: null, suffix: '' } : nowOfFile;
+    const nowBase = read.leadStage && !decided ? { ...nowOfFile, prefix: 'Your turn: endorse or decline', userId: null, name: null, suffix: '' } : nowOfFile;
     // An application's stage says what the move is ("Your move: screen them").
     const stageAt = f.kind === 'application' && cardRow ? pipeline.stages.findIndex((s) => s.id === cardRow.stageId) : -1;
     const atStage = stageAt >= 0 ? pipeline.stages[stageAt] : null;
     const verb = f.kind === 'application' ? (!held && !decided && f.outcome === null ? stageVerb(atStage, stageAt === pipeline.stages.length - 1) : null)
         : !decided && f.outcome === null ? stepVerb(f.kind, f.ladderStage) : null;
     const now_ = !verb ? nowBase
-        : nowBase.prefix === 'Your move' ? { ...nowBase, prefix: `Your move: ${verb}` }
-            : nowBase.suffix === "'s move" ? { ...nowBase, suffix: `'s move: ${verb}` } : nowBase;
+        : nowBase.prefix === 'Your turn' ? { ...nowBase, prefix: `Your turn: ${verb}` }
+            : nowBase.suffix === "'s turn" ? { ...nowBase, suffix: `'s turn: ${verb}` } : nowBase;
     const interviewsLine = f.kind !== 'application' ? null
-        : interviewsFailed ? "Interviews couldn't be read."
+        : interviewsFailed ? "Couldn't load interviews"
             : interviews !== null ? `Interviews · ${interviewLine(f.id, interviews, now) ?? 'none scheduled'}` : null;
     // A decided file is drawn at its outcome and offers no act that sends a stage, so a card not placed is nothing to say there.
     const cardMissing = readsApp && !decided && pipeline.status === 'ready' && (!pipeline.row || pipeline.row.stageId === null);
@@ -482,12 +482,12 @@ function FullFile(p: FullProps) {
                         // An invitation opens the booking form where it can open.
                         if (invite) app?.onSchedule?.();
                     },
-                    (e: unknown) => p.onToast?.(wordsOf(e, "That didn't move. Try again."), 'error'),
+                    (e: unknown) => p.onToast?.(wordsOf(e, "Not moved. Try again."), 'error'),
                 );
                 return;
             }
             case 'application_resume':
-                act('hr:resume', { caseId: f.id }).then(() => done('Resumed.'), (e: unknown) => p.onToast?.(wordsOf(e, "That wasn't done. Try again."), 'error'));
+                act('hr:resume', { caseId: f.id }).then(() => done('Resumed.'), (e: unknown) => p.onToast?.(wordsOf(e, "Not done. Try again."), 'error'));
                 return;
             case 'transfer_lead_endorse':
             case 'transfer_lead_decline': {
@@ -497,7 +497,7 @@ function FullFile(p: FullProps) {
                 if (d.key === 'transfer_lead_endorse' && stage === 'gaining') {
                     act(TRANSFER_LEAD_ACTION, transferLeadAnswer(f.id, stage, 'approved', '')).then(
                         () => { requestInboxRefresh(); done('Endorsed.'); },
-                        (e: unknown) => p.onToast?.(wordsOf(e, "That answer wasn't sent. Try again."), 'error'),
+                        (e: unknown) => p.onToast?.(wordsOf(e, "Answer not sent. Try again."), 'error'),
                     );
                     return;
                 }
@@ -520,7 +520,7 @@ function FullFile(p: FullProps) {
     const stageMove = ({ from, to }: StageMove, back: boolean) => {
         const word = caseStageWords({ kind: f.kind, ladderStage: to, outcome: null });
         return {
-            title: `${back ? 'Back' : 'Move'} to ${word}`, consequence: back ? 'Takes the case back a stage, on the log with your name.' : 'Moves the case on a stage, on the log with your name.',
+            title: `${back ? 'Back' : 'Move'} to ${word}`, consequence: back ? 'Moves the case back one stage.' : 'Moves the case forward one stage.',
             label: 'Note (internal)', required: false, max: OUTCOME_REASON_MAX, submit: back ? 'Move back' : 'Move on',
             run: async (r: string) => {
                 // The read it was pressed on: one that already moved on under the dialog draws nothing ahead of it.
@@ -549,14 +549,14 @@ function FullFile(p: FullProps) {
         switch (key) {
             case 'transfer_lead_endorse': return stage !== 'losing' ? null : { title: 'Endorse transfer', consequence: TRANSFER_COMMENTS_HINT, label: 'Comments', required: true, max: TRANSFER_REASON_MAX, submit: 'Endorse transfer', run: leadAnswer('approved'), words: 'Endorsed.' };
             case 'transfer_lead_decline': return !stage ? null : { title: 'Decline', consequence: TRANSFER_DECLINE_HINT, label: 'Reason', required: true, max: TRANSFER_REASON_MAX, submit: 'Decline', run: leadAnswer('declined'), words: 'Declined.' };
-            case 'refer_command': return { title: 'Refer to command', consequence: 'The file goes to those who hold the command permission, free of this case.', label: 'Why', required: false, max: OUTCOME_REASON_MAX, submit: 'Refer', run: (r: string) => act('hr:refer_to_command', { caseId: f.id, ...(r ? { reason: r } : {}) }), words: 'Referred to command.' };
-            case 'close': return { title: f.kind === 'transfer' ? 'Close the transfer' : 'Close, no further action', consequence: f.kind === 'transfer' ? 'The request is cancelled.' : f.kind === 'vetting' ? 'Their clearance stays as it is, and they may ask again.' : 'Nothing is written to their record.', label: 'Reason', required: true, max: OUTCOME_REASON_MAX, submit: 'Close the case', run: (r: string) => act('hr:close_case', { caseId: f.id, reason: r }), words: 'Closed.' };
-            case 'appeal_refer': return { title: 'Review and refer', consequence: 'Your review goes on the file as an internal note, and the appeal goes to those who decide bans.', label: 'Your review', required: true, max: OUTCOME_REASON_MAX, submit: 'Refer', run: (r: string) => act('hr:refer_ban_appeal', { caseId: f.id, note: r }), words: 'Referred.' };
-            case 'transfer_approve': return { title: 'Endorse transfer', consequence: "Approves it for the unit it's waiting on. Say why if their lead hasn't answered.", label: 'Reason', required: false, max: OUTCOME_REASON_MAX, submit: 'Endorse', run: (r: string) => act('hr:answer_transfer_for_lead', { caseId: f.id, answer: 'approved', ...(r ? { reason: r } : {}) }), words: 'Transfer endorsed.' };
-            case 'transfer_decline': return { title: 'Decline the move', consequence: transferDeclineConsequence(f), label: 'Reason', required: true, max: OUTCOME_REASON_MAX, submit: 'Decline', run: (r: string) => act('hr:answer_transfer_for_lead', { caseId: f.id, answer: 'declined', reason: r }), words: 'Declined.' };
-            case 'transfer_post': return { title: 'Post the move', consequence: 'Moves them to the new unit now and closes the case. The member and both leads are told.', label: 'Note (not sent)', required: false, max: OUTCOME_REASON_MAX, submit: 'Post', run: () => act('hr:post_transfer', { caseId: f.id }), words: 'Posted.' };
-            case 'extend': return { title: 'Extend the due date', consequence: 'Gives them more days to respond, from the later of today and the date it was due.', label: 'Days (1 to 90)', required: true, max: 2, submit: 'Extend', run: (r: string) => act('hr:extend_due', { caseId: f.id, days: Number(r) }), words: 'Extended.' };
-            case 'ask': return { title: 'Ask for their response', consequence: 'They are told a case waits on their response, and see the allegation and what is shown to them.', label: 'Days to respond (1 to 90)', required: true, max: 2, submit: 'Ask', run: (r: string) => act('hr:ask_response', { caseId: f.id, dueDays: Number(r) }), words: 'Asked.' };
+            case 'refer_command': return { title: 'Refer to command', consequence: 'Hands the case to holders of the command permission who aren\'t part of it.', label: 'Why', required: false, max: OUTCOME_REASON_MAX, submit: 'Refer', run: (r: string) => act('hr:refer_to_command', { caseId: f.id, ...(r ? { reason: r } : {}) }), words: 'Referred to command.' };
+            case 'close': return { title: f.kind === 'transfer' ? 'Close transfer' : 'Close, no further action', consequence: f.kind === 'transfer' ? 'The request is cancelled.' : f.kind === 'vetting' ? 'Their clearance doesn\'t change, and they can request again.' : 'No entry on their record.', label: 'Reason', required: true, max: OUTCOME_REASON_MAX, submit: 'Close case', run: (r: string) => act('hr:close_case', { caseId: f.id, reason: r }), words: 'Closed.' };
+            case 'appeal_refer': return { title: 'Review and refer', consequence: 'Your review is saved as an internal note, and the appeal goes to members who decide bans.', label: 'Review', required: true, max: OUTCOME_REASON_MAX, submit: 'Refer', run: (r: string) => act('hr:refer_ban_appeal', { caseId: f.id, note: r }), words: 'Referred.' };
+            case 'transfer_approve': return { title: 'Endorse transfer', consequence: "Approves for the pending unit. Give a reason if its lead hasn't answered.", label: 'Reason', required: false, max: OUTCOME_REASON_MAX, submit: 'Endorse', run: (r: string) => act('hr:answer_transfer_for_lead', { caseId: f.id, answer: 'approved', ...(r ? { reason: r } : {}) }), words: 'Transfer endorsed.' };
+            case 'transfer_decline': return { title: 'Decline move', consequence: transferDeclineConsequence(f), label: 'Reason', required: true, max: OUTCOME_REASON_MAX, submit: 'Decline', run: (r: string) => act('hr:answer_transfer_for_lead', { caseId: f.id, answer: 'declined', reason: r }), words: 'Declined.' };
+            case 'transfer_post': return { title: 'Post move', consequence: 'Moves them to the new unit now and closes the case. The member and both leads are notified.', label: 'Note (not sent)', required: false, max: OUTCOME_REASON_MAX, submit: 'Post', run: () => act('hr:post_transfer', { caseId: f.id }), words: 'Posted.' };
+            case 'extend': return { title: 'Extend due date', consequence: 'Counted from today or the due date, whichever is later.', label: 'Days (1 to 90)', required: true, max: 2, submit: 'Extend', run: (r: string) => act('hr:extend_due', { caseId: f.id, days: Number(r) }), words: 'Extended.' };
+            case 'ask': return { title: 'Request response', consequence: 'They are notified, and can see the allegation and anything marked visible to the subject.', label: 'Days to respond (1 to 90)', required: true, max: 2, submit: 'Request', run: (r: string) => act('hr:ask_response', { caseId: f.id, dueDays: Number(r) }), words: 'Response requested.' };
             default: return null;
         }
     };
@@ -611,7 +611,7 @@ function FullFile(p: FullProps) {
             done(declineToastWords(res));
             return null;
         } catch (e) {
-            return wordsOf(e, "That wasn't declined. Try again.");
+            return wordsOf(e, "Not declined. Try again.");
         }
     };
     const lastConversation = (() => {
@@ -671,7 +671,7 @@ function FullFile(p: FullProps) {
             return (
                 <>
                     {list}
-                    {interviewBlock('The interview', 'case-decided-interview')}
+                    {interviewBlock('Interview', 'case-decided-interview')}
                     {offersAccept && app && (
                         <DecideBox
                             name={appName} subject={appSubject}
@@ -699,7 +699,7 @@ function FullFile(p: FullProps) {
             return (
                 <>
                     {list}
-                    {interviewBlock('The result')}
+                    {interviewBlock('Result')}
                 </>
             );
         }
@@ -709,7 +709,7 @@ function FullFile(p: FullProps) {
     // held it, the interview's result. The interviews' list, and its acts, stay where they are worked.
     const pastContent = (stage: { stageType: string }, i: number): React.ReactNode => {
         if (stage.stageType === 'screening') return screeningBackground();
-        if (stage.stageType === 'conversation' && i === resultAt && interviewRead.result) return interviewBlock('The result');
+        if (stage.stageType === 'conversation' && i === resultAt && interviewRead.result) return interviewBlock('Result');
         return null;
     };
     // The Decide box holds Accept and Decline at the last stage; the interviews' list holds Schedule wherever it is drawn.
@@ -723,10 +723,10 @@ function FullFile(p: FullProps) {
     // While the screening stage shows their background, the dossier does not repeat the subject's card or the screening panel.
     const backgroundOnScreen = f.kind === 'application' && !decided && atStage?.stageType === 'screening' && stageAt !== pipeline.stages.length - 1;
 
-    const allegationTitle = f.kind === 'conduct' ? 'The allegation' : f.kind === 'ban_appeal' ? 'The appeal' : f.kind === 'application' ? 'What they wrote' : 'What is asked';
+    const allegationTitle = f.kind === 'conduct' ? 'Allegation' : f.kind === 'ban_appeal' ? 'Appeal' : f.kind === 'application' ? 'Application' : 'Request';
     const dueActs = f.kind === 'conduct' && !decided && !court && acting && f.subjectUserId !== null ? {
-        chase: async () => { try { await act('hr:chase', { caseId: f.id }); done('Chased.'); } catch (e) { p.onToast?.(wordsOf(e, "That chase wasn't sent."), 'error'); } },
-        proceed: async () => { try { await act('hr:proceed_without', { caseId: f.id }); done('Proceeding without it.'); } catch (e) { p.onToast?.(wordsOf(e, "That wasn't done."), 'error'); } },
+        chase: async () => { try { await act('hr:chase', { caseId: f.id }); done('Reminder sent.'); } catch (e) { p.onToast?.(wordsOf(e, "Reminder not sent."), 'error'); } },
+        proceed: async () => { try { await act('hr:proceed_without', { caseId: f.id }); done('Proceeding without a response.'); } catch (e) { p.onToast?.(wordsOf(e, "Not done."), 'error'); } },
         extend: () => setOpen({ k: 'reason', key: 'extend' }),
         ask: () => setOpen({ k: 'reason', key: 'ask' }),
     } : null;
@@ -743,7 +743,7 @@ function FullFile(p: FullProps) {
                             <Chip tone={caseKindTone(f.kind)} data-case-kind-tag="">{caseKindWord(f.kind)}</Chip>
                             <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-mute" data-testid="case-header-facts">{headerFacts(f, now, read.courtRef).join(' · ')}</span>
                         </div>
-                        <h1 className={RECORD_TITLE} {...CAPTURE}>{f.subjectName || 'A member'}</h1>
+                        <h1 className={RECORD_TITLE} {...CAPTURE}>{f.subjectName || 'Member'}</h1>
                         <div className="flex flex-wrap items-center gap-2">
                             {(decided || held) && <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ok" data-testid="case-outcome">{outcomeWords}</span>}
                             <span className={cx('rounded-md border px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em]', f.tier === 'routine' ? 'border-line text-mute' : 'border-risk/50 text-risk')} data-testid="case-tier">
@@ -770,7 +770,7 @@ function FullFile(p: FullProps) {
                         olderControl={(
                             <>
                                 {read.entriesNext && <div><ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => p.older(read.entriesNext as string)} data-testid="case-log-older">Older entries</ActionButton></div>}
-                                {p.olderFailed && <ReadFailed what="the older entries" />}
+                                {p.olderFailed && <ReadFailed what="older entries" />}
                             </>
                         )}
                         stageContent={stageContent}
@@ -785,7 +785,7 @@ function FullFile(p: FullProps) {
                                 memberLine={f.outcome === 'accepted' && f.applicantUserId !== null ? (app?.memberLine?.(f.applicantUserId) ?? null) : null}
                                 track={track} onRetryTrack={caseTrack === DECIDE_UNREADABLE ? reread : () => setTrackNonce((n) => n + 1)}
                                 onOpenOnboarding={app?.onOpenOnboarding} made={madeHere} onAdvertise={app?.onAdvertise}
-                                interview={<>{listsInterviews && decided && hasInterviews && interviewList(true)}{interviewBlock('The interview', 'case-decided-interview')}</>} headingRef={outcomeHeadRef} now={now}
+                                interview={<>{listsInterviews && decided && hasInterviews && interviewList(true)}{interviewBlock('Interview', 'case-decided-interview')}</>} headingRef={outcomeHeadRef} now={now}
                             />
                         )}
                         endsExtra={p.caseRailActions?.(f, read.canWrite)}
@@ -799,7 +799,7 @@ function FullFile(p: FullProps) {
                     // A vetting case reads top to bottom as its procedure, its checks inside the step it is at.
                     layout={f.kind === 'vetting' ? 'checklist' : 'ladder'}
                     stepContent={f.kind === 'vetting' && caseworker ? <VettingChecks checks={vettingChecks} /> : null}
-                    kindWords={{ pipelineTitle: f.kind === 'vetting' ? 'The steps' : 'The procedure' }}
+                    kindWords={{ pipelineTitle: f.kind === 'vetting' ? 'Stages' : 'Procedure' }}
                     filterControl={(
                         <>
                             {/* Three words that do not fit a phone's width side by side: there they are the one select. */}
@@ -814,12 +814,12 @@ function FullFile(p: FullProps) {
                     olderControl={(
                         <>
                             {read.entriesNext && <div><ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => p.older(read.entriesNext as string)} data-testid="case-log-older">Older entries</ActionButton></div>}
-                            {p.olderFailed && <ReadFailed what="the older entries" />}
+                            {p.olderFailed && <ReadFailed what="older entries" />}
                         </>
                     )}
                     above={court ? (
                         <Banner tone="warn" variant="boxed" data-testid="case-with-court" role={undefined}
-                            title={<>{read.courtRef ? `With the court · case ${read.courtRef}. ` : 'With the court. '}The court decides it: no finding is recorded here while it has the case.</>} />
+                            title={<>{read.courtRef ? `With the court · case ${read.courtRef}. ` : 'With the court. '}No finding can be recorded here while the court has it.</>} />
                     ) : null}
                     outcome={(
                         <div className="flex flex-col gap-2" data-testid="case-decided">
@@ -834,11 +834,11 @@ function FullFile(p: FullProps) {
                 )}
 
                 {/* The dossier: what the case is about, and who is on it. */}
-                <aside aria-label="The file" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:self-start" data-testid="case-dossier">
+                <aside aria-label="Case file" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-0 lg:self-start" data-testid="case-dossier">
                     {/* The reader is the sponsor this application asks, and the ask is open: their own answer, as on their row. */}
                     {read.sponsorAsk && (
                         <Panel as="section" padding="sm" aria-labelledby="case-sponsor-ask-title" data-testid="case-sponsor-ask">
-                            <MonoLabel as="h2" id="case-sponsor-ask-title" size="md" tone="accent" weight="semibold" tracking="narrow" className="mb-2">Your sponsorship</MonoLabel>
+                            <MonoLabel as="h2" id="case-sponsor-ask-title" size="md" tone="accent" weight="semibold" tracking="narrow" className="mb-2">Sponsorship</MonoLabel>
                             <p className="mb-3 text-[13.5px] text-ink">{SPONSOR_ASK_LINE}</p>
                             <SponsorAnswer caseId={f.id} act={act} onToast={p.onToast} onAnswered={reread} />
                         </Panel>
@@ -855,14 +855,14 @@ function FullFile(p: FullProps) {
                                     </div>
                                 </dl>
                             )}
-                            <p className="whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink" data-testid="case-allegation">{f.allegation || 'Nothing was written when it opened.'}</p>
+                            <p className="whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink" data-testid="case-allegation">{f.allegation || 'No opening text'}</p>
                         </section>
                     </div>
                     {(f.ownerId !== null || canGive) && (
                         <section aria-labelledby="case-owner" className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-4" data-testid="case-owner">
                             <h2 id="case-owner" className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">Owner</h2>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[13px] text-ink">{f.ownerId !== null ? <MemberChip userId={f.ownerId} density="inline" shift={null} /> : 'Nobody owns it yet'}</span>
+                                <span className="text-[13px] text-ink">{f.ownerId !== null ? <MemberChip userId={f.ownerId} density="inline" shift={null} /> : 'Unassigned'}</span>
                                 {canGive && !giving && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setGiving(true)} data-testid="case-give-open">Give</ActionButton>}
                             </div>
                             {canGive && giving && p.readOfficers && (
@@ -891,12 +891,12 @@ function FullFile(p: FullProps) {
             )}
             {open?.k === 'vetting' && (
                 <VettingDialog open decision={open.decision} file={f} writesClearance={can('admin:user:manage_clearance')} clearances={p.clearances} act={act}
-                    onDone={() => done(open.decision === 'granted' ? (can('admin:user:manage_clearance') ? 'Granted. Their clearance is written.' : 'Granted. The clearance is owed to those who write it.') : 'Refused.')}
+                    onDone={() => done(open.decision === 'granted' ? (can('admin:user:manage_clearance') ? 'Granted. Clearance set.' : 'Granted. Clearance not yet set.') : 'Refused.')}
                     onClose={() => setOpen(null)} />
             )}
             {open?.k === 'appeal' && (
                 <AppealDialog open decision={open.decision} appealId={read.appealId} act={act}
-                    onDone={() => done(open.decision === 'upheld' ? 'Upheld. The ban is lifted.' : 'Declined.')} onClose={() => setOpen(null)} />
+                    onDone={() => done(open.decision === 'upheld' ? 'Upheld. Ban lifted.' : 'Declined.')} onClose={() => setOpen(null)} />
             )}
             {spec && open?.k === 'reason' && (
                 <ReasonDialog open title={spec.title} consequence={spec.consequence} label={spec.label} submitLabel={spec.submit} required={spec.required}
@@ -977,7 +977,7 @@ function GlassControls({ caseId, can, act, reread, withheld }: { caseId: string;
             {override && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setOpen('override')} data-testid="case-override">{OVERRIDE_RECUSAL_LABEL}</ActionButton>}
             {open === 'glass' && (
                 <ReasonDialog open title="Break glass" tone="danger" testId="case-glass"
-                    consequence="Opens the case to read, not to act on. It writes an audit entry, tells everyone on the access list, and shows on the case for good."
+                    consequence="Read only. Writes an audit entry, notifies everyone on the access list and stays on the case permanently."
                     label="Reason" required min={GLASS_REASON_MIN} max={GLASS_REASON_MAX} submitLabel="Open and notify"
                     run={async (r) => { answeredRef.current = answeredCaseId(await act('hr:break_glass', { caseId, reason: r })); }} onDone={done} onClose={() => setOpen(null)} />
             )}
@@ -1002,7 +1002,7 @@ function RowFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'row' }>; 
             <header className="rounded-xl border border-line bg-panel px-4 py-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Chip tone={caseKindTone(r.kind)} data-case-kind-tag="">{caseKindWord(r.kind)}</Chip>
-                    <h1 className={RECORD_TITLE} {...CAPTURE}>{r.subjectName || 'A member'}</h1>
+                    <h1 className={RECORD_TITLE} {...CAPTURE}>{r.subjectName || 'Member'}</h1>
                     <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-mute" data-testid="case-row-facts">{[...headerFacts(r, p.now, null), caseStageWords(r)].join(' · ')}</span>
                     <StatusChip word={tierWord(r.tier)} size="sm" />
                     <span className="flex items-center gap-1.5 text-[12.5px] text-mute" data-testid="case-row-owner">
@@ -1010,8 +1010,8 @@ function RowFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'row' }>; 
                     </span>
                 </div>
             </header>
-            <Banner tone="info" title="This case is restricted to the people on it.">
-                {r.ownerId === null ? ROW_UNOWNED_WORDS : 'Its owner or People Ops can add you to the list.'}
+            <Banner tone="info" title="Restricted to the case's access list.">
+                {r.ownerId === null ? ROW_UNOWNED_WORDS : 'Its owner or People Ops can add you.'}
             </Banner>
             {canGive && p.readOfficers && (giving ? (
                 <GiveCase selfId={p.selfId} readOfficers={p.readOfficers} give={(to) => p.act('hr:reassign_case', { caseId: r.id, toUserId: to })}
@@ -1047,15 +1047,15 @@ function WithheldFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'with
                             {rec.why.map((w) => <li key={w} className="text-[13.5px] text-ink">{recusedWhyWords(w)}</li>)}
                         </ul>
                     </header>
-                    <p className="text-[12.5px] text-mute">Who it is about stays hidden while you're recused. Override to open it; your reason goes on its log.</p>
+                    <p className="text-[12.5px] text-mute">You're recused, so the subject is hidden. Overriding opens the case and logs your reason.</p>
                 </>
             ) : (
                 <>
                     <p className="flex items-center gap-2 rounded-xl border border-line bg-panel px-4 py-3 text-[13.5px] text-ink">
                         <i className="fa-solid fa-lock text-[12px] text-risk" aria-hidden="true" />
-                        {`A case exists · ${tierWord(r.tier).toLowerCase()} · day ${day}`}
+                        {`Case · ${tierWord(r.tier).toLowerCase()} · day ${day}`}
                     </p>
-                    <p className="text-[12.5px] text-mute">You can't read it. What it is, and who it is about, stay with the people on it.</p>
+                    <p className="text-[12.5px] text-mute">Restricted. Only its access list can see its kind and subject.</p>
                 </>
             )}
             {/* Break glass and the override name the case by the handle the read carried (the server opens it). */}
@@ -1080,10 +1080,10 @@ function SubjectFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'subje
         try {
             await p.act('hr:respond_to_case', { caseId: r.id, message: text.trim() });
             setText('');
-            p.onToast?.('Your response is on the case.', 'success');
+            p.onToast?.('Response sent', 'success');
             p.reread();
         } catch (err) {
-            setRefusal(wordsOf(err, "Your response wasn't sent. Try again."));
+            setRefusal(wordsOf(err, "Response not sent. Try again."));
         } finally {
             setBusy(false);
         }
@@ -1098,16 +1098,16 @@ function SubjectFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'subje
                 </div>
             </header>
             <section aria-labelledby="case-subject-allegation" className="rounded-xl border border-line bg-panel p-4" {...CAPTURE}>
-                <h2 id="case-subject-allegation" className="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">What it says</h2>
-                <p className="whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink">{r.allegation || 'Nothing was written when it opened.'}</p>
+                <h2 id="case-subject-allegation" className="mb-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-mute">Allegation</h2>
+                <p className="whitespace-pre-wrap text-[13.5px] leading-[1.55] text-ink">{r.allegation || 'No opening text'}</p>
                 {r.outcomeShown && <p className="mt-3 border-t border-line pt-3 text-[13px] text-ink">{r.outcomeShown}</p>}
             </section>
             {!isOpenCase(r.outcome) && p.findingActions?.(r)}
-            <section aria-label="What you are shown" className="rounded-xl border border-line bg-panel p-4" {...CAPTURE}>
+            <section aria-label="Shared with you" className="rounded-xl border border-line bg-panel p-4" {...CAPTURE}>
                 {r.entries.length === 0
-                    ? <p className="text-[12.5px] text-mute">Nothing else is shown to you yet.</p>
+                    ? <p className="text-[12.5px] text-mute">Nothing else shared</p>
                     : (
-                        <Timeline label="What you are shown">
+                        <Timeline label="Shared with you">
                             {r.entries.map((e) => (
                                 <TimelineItem key={e.id} icon={(ENTRY_ICON[e.kind ?? ''] ?? ENTRY_ICON.system).icon} time={shortWhen(e.createdAt)}>
                                     <p className="whitespace-pre-wrap py-2 text-[12.5px] leading-[1.5] text-ink-2">{e.message}</p>
@@ -1118,19 +1118,19 @@ function SubjectFile(p: CaseFileProps & { read: Extract<CaseRead, { view: 'subje
                 {r.entriesNext && <ActionButton variant="link" size="sm" onClick={() => p.older(r.entriesNext as string)}>Older entries</ActionButton>}
             </section>
             {court && <Banner tone="warn" variant="boxed" data-testid="case-subject-court" role={undefined}
-                title={<>The court has this case. Nothing is asked of you here while it does.</>} />}
+                title={<>With the court. No response is needed here.</>} />}
             {!court && isOpenCase(r.outcome) && r.response === 'proceeded' && (
-                <p className="rounded-xl border border-line bg-panel p-3 text-[13px] text-ink" data-testid="case-subject-proceeded">The case went ahead without your response.</p>
+                <p className="rounded-xl border border-line bg-panel p-3 text-[13px] text-ink" data-testid="case-subject-proceeded">The case proceeded without your response.</p>
             )}
-            {!court && r.response === 'answered' && <p className="text-[12.5px] text-mute" data-testid="case-subject-answered">Your response is on the case.</p>}
+            {!court && r.response === 'answered' && <p className="text-[12.5px] text-mute" data-testid="case-subject-answered">Response sent</p>}
             {asked && (
                 <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }} data-testid="case-respond">
                     {due && <p className={cx('text-[13px] font-semibold', due.overdue ? 'text-risk' : 'text-ink')} data-testid="case-respond-by">{due.text}</p>}
-                    <Field label="Your response" hint="You answer once. It is shown on the case to the people deciding it." aside={`${text.length.toLocaleString('en-GB')} / ${ENTRY_MESSAGE_MAX.toLocaleString('en-GB')}`}>
+                    <Field label="Response" hint="You can respond once. Visible to the people deciding the case." aside={`${text.length.toLocaleString('en-GB')} / ${ENTRY_MESSAGE_MAX.toLocaleString('en-GB')}`}>
                         <TextArea rows={5} value={text} maxLength={ENTRY_MESSAGE_MAX} onChange={(e) => setText(e.target.value)} />
                     </Field>
                     {refusal && <p role="alert" className="text-[12.5px] text-risk">{refusal}</p>}
-                    <div><ActionButton variant="primary" size="sm" type="submit" loading={busy} disabled={text.trim() === ''} className="max-md:min-h-11">Send your response</ActionButton></div>
+                    <div><ActionButton variant="primary" size="sm" type="submit" loading={busy} disabled={text.trim() === ''} className="max-md:min-h-11">Send response</ActionButton></div>
                 </form>
             )}
         </article>

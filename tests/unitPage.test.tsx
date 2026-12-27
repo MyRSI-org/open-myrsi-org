@@ -240,7 +240,7 @@ describe('the sections a member reads', () => {
         fireEvent.keyDown(screen.getAllByRole('tab', { name: 'Activity' })[0], { key: 'Home' });
         expect(tabsPressed).toEqual(['members', 'fleet', 'activity', 'key:overview']);
         expect(await screen.findByTestId('unit-panel-overview')).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { name: 'What it owes' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Requirement gaps' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Edit unit' })).toBeNull();
     });
 
@@ -281,8 +281,8 @@ describe('the sections a member reads', () => {
         h.pages.set(10, rest);
         render(<Route unitId={10} />);
         await screen.findByRole('heading', { level: 2, name: 'Alpha Wing' });
-        expect(screen.queryByRole('heading', { name: 'Hulls its members fly' })).toBeNull();
-        expect(screen.queryByRole('heading', { name: 'What it has done' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Member hulls' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: 'Operations' })).toBeNull();
         // Hidden, never greyed: no Fleet tab at all.
         expect(screen.queryByRole('tab', { name: /^Fleet/ })).toBeNull();
         expect(screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\d.*$/, '').trim())).toEqual(['Overview', 'Members', 'Activity']);
@@ -311,7 +311,7 @@ describe('A restricted unit, to an outsider, is a count', () => {
         render(<Route unitId={10} />);
         const lock = await screen.findByTestId('unit-lock');
         expect(within(lock).getByTestId('unit-lock-count')).toHaveTextContent('12 members');
-        expect(lock).toHaveTextContent('Restricted to its members.');
+        expect(lock).toHaveTextContent('Restricted to members of this unit.');
         expect(within(lock).getByRole('link', { name: "Open Ann Vale's record" })).toBeInTheDocument();
         expect(lock).toHaveTextContent(/Ask.*Ann Vale.*or an org admin if you need access\./);
         expect(within(lock).getByRole('button', { name: 'Back to org chart' })).toBeInTheDocument();
@@ -368,7 +368,7 @@ describe('edit is for who may edit (the server\'s may.edit)', () => {
         const name = within(editor).getByRole('textbox', { name: /name/i });
         fireEvent.change(name, { target: { value: '   ' } });
         await act(async () => { fireEvent.blur(name); });
-        expect(within(editor).getByText('A unit needs a name.')).toBeInTheDocument();
+        expect(within(editor).getByText('Name required.')).toBeInTheDocument();
         expect(h.updateUnitDetails).not.toHaveBeenCalled();
         h.updateUnitDetails.mockRejectedValueOnce(new Error('You cannot edit this unit.'));
         const description = within(editor).getByRole('textbox', { name: /description/i });
@@ -389,7 +389,7 @@ describe('edit is for who may edit (the server\'s may.edit)', () => {
         fireEvent.change(logo, { target: { value: 'https://img.example/alpha' } });
         expect(within(editor).queryByText(/an https link/i)).toBeNull();
         await act(async () => { fireEvent.blur(logo); });
-        expect(within(editor).getByText(/an https link to a png/i)).toBeInTheDocument();
+        expect(within(editor).getByText(/https link to a png/i)).toBeInTheDocument();
         expect(h.updateUnitDetails).not.toHaveBeenCalled();
         vi.useFakeTimers();
         fireEvent.change(logo, { target: { value: 'https://img.example/alpha.png' } });
@@ -473,12 +473,12 @@ describe('edit is for who may edit (the server\'s may.edit)', () => {
             owes: { state: 'ok', data: [{ member: chip(dee), position: { id: 9, name: 'Flight Medic' }, met: 1, of: 3, gaps: [{ kind: 'certification', certificationId: 4 }, { kind: 'tenure_days', days: 30, served: 12 }] }] },
         }));
         render(<Route unitId={10} tab="members" />);
-        const owes = await waitFor(() => section('What it owes'));
-        expect(owes).toHaveTextContent('Lead and unit managers');
+        const owes = await waitFor(() => section('Requirement gaps'));
+        expect(owes).toHaveTextContent('Visible to the lead and unit managers');
         const row = within(within(owes).getByTestId('unit-owes')).getByRole('listitem');
         expect(row).toHaveTextContent('Flight Medic');
         expect(row).toHaveTextContent('1 of 3');
-        expect(row).toHaveTextContent('Short of: A certification, 30 days served');
+        expect(row).toHaveTextContent('DPDee ParkFlight Medic1 of 3Gaps: Certification, 30 days served');
     });
 
     // A seat's certificate the member holds but past its refresh interval reads "needs review".
@@ -490,9 +490,9 @@ describe('edit is for who may edit (the server\'s may.edit)', () => {
             owes: { state: 'ok', data: [{ member: chip(dee), position: { id: 9, name: 'Flight Medic' }, met: 1, of: 2, gaps: [{ kind: 'certification', certificationId: 4, stale: true }] }] },
         }));
         render(<Route unitId={10} tab="members" />);
-        const owes = await waitFor(() => section('What it owes'));
+        const owes = await waitFor(() => section('Requirement gaps'));
         const row = within(within(owes).getByTestId('unit-owes')).getByRole('listitem');
-        expect(row).toHaveTextContent('Short of: A certification (needs review)');
+        expect(row).toHaveTextContent('DPDee ParkFlight Medic1 of 2Gaps: Certification (needs review)');
     });
 });
 
@@ -512,21 +512,21 @@ describe('A section that could not be read says so', () => {
         render(<Route unitId={10} />);
         await screen.findByRole('heading', { level: 2, name: 'Alpha Wing' });
         // Overview: every card says it, never an empty list.
-        for (const name of ['Members', 'Hulls its members fly', 'What it has done', 'Unit feed']) {
-            expect(within(section(name)).getByText("Couldn't read this section."), name).toBeInTheDocument();
+        for (const name of ['Members', 'Member hulls', 'Operations', 'Unit feed']) {
+            expect(within(section(name)).getByText("Couldn't load section"), name).toBeInTheDocument();
         }
-        expect(screen.queryByText('No members in this unit.')).toBeNull();
-        expect(screen.queryByText('No posts yet.')).toBeNull();
+        expect(screen.queryByText('No members')).toBeNull();
+        expect(screen.queryByText('No posts')).toBeNull();
         expect(screen.queryByTestId('unit-available')).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: /^Members/ }));
-        for (const name of ['Members', 'What it owes']) {
-            expect(within(section(name)).getByText("Couldn't read this section."), name).toBeInTheDocument();
+        for (const name of ['Members', 'Requirement gaps']) {
+            expect(within(section(name)).getByText("Couldn't load section"), name).toBeInTheDocument();
         }
         fireEvent.click(screen.getByRole('tab', { name: /^Fleet/ }));
-        expect(within(section('Hulls its members fly')).getByText("Couldn't read this section.")).toBeInTheDocument();
+        expect(within(section('Member hulls')).getByText("Couldn't load section")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-        expect(within(screen.getByTestId('unit-feed')).getByRole('status')).toHaveTextContent("Couldn't read the posts.");
-        expect(within(section('What it has done')).getByText("Couldn't read this section.")).toBeInTheDocument();
+        expect(within(screen.getByTestId('unit-feed')).getByRole('status')).toHaveTextContent("Couldn't load posts");
+        expect(within(section('Operations')).getByText("Couldn't load section")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('tab', { name: /^Members/ }));
         fireEvent.click(within(section('Members')).getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(h.pageCalls).toEqual([10, 10]));
@@ -540,12 +540,12 @@ describe('A section that could not be read says so', () => {
             const upcoming = await screen.findByTestId('unit-upcoming');
             expect(within(upcoming).getByText('Coming up')).toBeInTheDocument();
             expect(within(upcoming).getByText('Night Owl escort')).toBeInTheDocument();
-            const card = section('What it has done');
+            const card = section('Operations');
             const failed = within(card).getByTestId('unit-operations-unavailable');
-            expect(failed).toHaveTextContent("Couldn't read this section.");
+            expect(failed).toHaveTextContent("Couldn't load section");
             // The failed line sits below Coming up, and the history claims nothing (no empty line, no rows).
             expect(upcoming.compareDocumentPosition(failed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-            expect(within(card).queryByText('No concluded operations yet.')).toBeNull();
+            expect(within(card).queryByText('No concluded operations')).toBeNull();
             expect(within(card).queryByTestId('unit-operations')).toBeNull();
             fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
             await waitFor(() => expect(h.pageCalls).toEqual([10, 10]));
@@ -558,7 +558,7 @@ describe('A section that could not be read says so', () => {
         h.pages.set(10, memberPage({ availability: { mode: 'availability', onDuty: null, shifts: [], unknown: true } }));
         render(<Route unitId={10} tab="members" />);
         const who = await waitFor(() => section('Members'));
-        expect(who).toHaveTextContent("Couldn't read the duty board, so nobody is shown as on.");
+        expect(who).toHaveTextContent("Couldn't load duty status");
         expect(screen.queryByTestId('unit-available')).toBeNull();
         expect(who.querySelector('[data-standing]')).toBeNull();
     });
@@ -566,14 +566,14 @@ describe('A section that could not be read says so', () => {
     it('a cut list says it was cut; a failed page says so and Try again reads it; a missing unit says it is gone', async () => {
         h.pages.set(10, memberPage({ membersMeta: { cap: 4, returned: 4, saturated: true, oldestIncludedAt: null } }));
         const v = render(<Route unitId={10} tab="members" />);
-        expect(await screen.findByTestId('unit-members-cut')).toHaveTextContent('Only the first 4 members are listed.');
+        expect(await screen.findByTestId('unit-members-cut')).toHaveTextContent('First 4 members listed.');
         v.unmount();
         h.pages.set(10, new Error('boom'));
         render(<Route unitId={10} />);
-        expect(await screen.findByText("Couldn't read this unit.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load unit")).toBeInTheDocument();
         h.pages.set(10, null);
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(await screen.findByText("This unit isn't on the org chart.")).toBeInTheDocument();
+        expect(await screen.findByText("Unit not found.")).toBeInTheDocument();
     });
 });
 
@@ -582,8 +582,8 @@ describe('a cut member list with no hulls', () => {
         h.pages.set(10, memberPage({ hulls: { state: 'ok', data: [] }, membersMeta: { cap: 4, returned: 4, saturated: true, oldestIncludedAt: null } }));
         render(<Route unitId={10} tab="fleet" />);
         expect(await screen.findByText('None among the first 4 members.')).toBeInTheDocument();
-        expect(screen.queryByText('None of its members has a hull on the register.')).toBeNull();
-        expect(screen.getByTestId('unit-hulls-cut')).toHaveTextContent('Only the hulls of the first 4 members.');
+        expect(screen.queryByText('No registered hulls')).toBeNull();
+        expect(screen.getByTestId('unit-hulls-cut')).toHaveTextContent('Hulls of the first 4 members only.');
     });
 });
 
@@ -736,7 +736,7 @@ describe('the feed: a post and a delete paint, then settle', () => {
         const row = (await screen.findAllByTestId('unit-post'))[0];
         await act(async () => { fireEvent.click(within(row).getByRole('button', { name: 'Delete post' })); });
         expect(words()).toEqual([]);
-        expect(screen.queryByText('No posts yet.')).toBeNull();
+        expect(screen.queryByText('No posts')).toBeNull();
         // The page comes back into view: a read begins before the answer.
         act(() => { document.dispatchEvent(new Event('visibilitychange')); });
         await act(async () => { gates['unit:delete_post'][0].yes({}); });
@@ -805,7 +805,7 @@ describe('screen: the figures', () => {
         const figures = await screen.findByTestId('unit-figures');
         expect(within(figures).getByTestId('unit-figure-members')).toHaveTextContent('Strength4');
         expect(within(figures).getByTestId('unit-available')).toHaveTextContent(/On duty now\s*2/);
-        expect(within(figures).getByTestId('unit-figure-units')).toHaveTextContent('Units under it1');
+        expect(within(figures).getByTestId('unit-figure-units')).toHaveTextContent('Sub-units1');
         expect(within(figures).getByTestId('unit-figure-hulls')).toHaveTextContent('Hulls flown11 model');
         // The crumb is the screen's one h1; the unit's name is the record title under it.
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -817,9 +817,9 @@ describe('screen: the figures', () => {
         h.pages.set(10, memberPage({ memberCount: { state: 'unavailable' }, hulls: { state: 'unavailable' } }));
         render(<Route unitId={10} />);
         const figures = await screen.findByTestId('unit-figures');
-        expect(within(figures).getByTestId('unit-figure-members')).toHaveTextContent('StrengthNot counted');
-        expect(within(figures).getByTestId('unit-figure-units')).toHaveTextContent('Units under itNot counted');
-        expect(within(figures).getByTestId('unit-figure-hulls')).toHaveTextContent('Hulls flownNot counted');
+        expect(within(figures).getByTestId('unit-figure-members')).toHaveTextContent('StrengthUnavailable');
+        expect(within(figures).getByTestId('unit-figure-units')).toHaveTextContent('Sub-unitsUnavailable');
+        expect(within(figures).getByTestId('unit-figure-hulls')).toHaveTextContent('Hulls flownUnavailable');
     });
 
     it('with no hulls section (Fleet off or not permitted) there is no hulls figure', async () => {
@@ -860,7 +860,7 @@ describe('The models ten a page, a model\'s hulls in the kit sheet, never inline
     it('The tab says private ships are not listed, in words and with no figure, with hulls or with none', async () => {
         render(<Route unitId={10} tab="fleet" />);
         await screen.findByTestId('unit-hulls');
-        expect(screen.getByTestId('unit-hulls-private')).toHaveTextContent(/^Other members' private ships are not listed\.$/);
+        expect(screen.getByTestId('unit-hulls-private')).toHaveTextContent(/^Private ships are not listed\.$/);
         cleanup();
         h.pages.set(10, memberPage({ hulls: { state: 'ok', data: [] } }));
         render(<Route unitId={10} tab="fleet" />);
@@ -894,7 +894,7 @@ describe('The models ten a page, a model\'s hulls in the kit sheet, never inline
         await waitFor(() => expect(screen.queryByTestId('unit-model-sheet')).toBeNull());
     });
 
-    it('At a glance counts the hulls by role and by size; a role pressed narrows the models to it, pressed again gives them back', async () => {
+    it('Summary counts the hulls by role and by size; a role pressed narrows the models to it, pressed again gives them back', async () => {
         const as = (h0: FleetHull, capability: string, size: string | null) => ({ ...h0, capability, size } as unknown as FleetHull);
         const cutlass = model(2, 'Cutlass Red');
         const pisces = model(3, 'Pisces');
@@ -906,7 +906,7 @@ describe('The models ten a page, a model\'s hulls in the kit sheet, never inline
         ] } }));
         render(<Route unitId={10} tab="fleet" />);
         await screen.findByTestId('unit-hulls');
-        const roles = screen.getByRole('group', { name: 'Show a role' });
+        const roles = screen.getByRole('group', { name: 'Role' });
         expect([...roles.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['All 5', 'Medical 3', 'Escort 2']);
         // Sizes in the ladder's order; a hull the catalogue holds no size for is in none.
         expect([...screen.getByTestId('unit-fleet-sizes').querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Snub1', 'Small3']);
@@ -955,7 +955,7 @@ describe('The models ten a page, a model\'s hulls in the kit sheet, never inline
         }
     });
 
-    it('See all in Fleet opens the Fleet register\'s Hulls narrowed to this unit, only from the Fleet tab', async () => {
+    it('View in Fleet opens the Fleet register\'s Hulls narrowed to this unit, only from the Fleet tab', async () => {
         render(<Route unitId={10} tab="overview" />);
         await screen.findByTestId('unit-panel-overview');
         expect(screen.queryByTestId('unit-see-fleet')).toBeNull();
@@ -980,7 +980,7 @@ describe('The models ten a page, a model\'s hulls in the kit sheet, never inline
     it('a member list that was cut says the hulls are only those of the members listed', async () => {
         h.pages.set(10, memberPage({ membersMeta: { cap: 4, returned: 4, saturated: true, oldestIncludedAt: null } }));
         render(<Route unitId={10} tab="fleet" />);
-        expect(await screen.findByTestId('unit-hulls-cut')).toHaveTextContent('Only the hulls of the first 4 members.');
+        expect(await screen.findByTestId('unit-hulls-cut')).toHaveTextContent('Hulls of the first 4 members only.');
         expect(screen.getByTestId('unit-figure-hulls')).toHaveTextContent('First 4 members only');
     });
 });
@@ -1019,7 +1019,7 @@ describe('The kit RowTable, sorted, filtered and paged', () => {
         fireEvent.change(search(), { target: { value: 'member 07' } });
         expect(rowIds()).toEqual([106]);
         fireEvent.change(search(), { target: { value: 'zz' } });
-        expect(screen.getByText('No member by that name.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
     });
 
     it('the Rank column wears the insignia beside the name, and nothing for a rank without one', async () => {
@@ -1081,8 +1081,8 @@ describe('The kit RowTable, sorted, filtered and paged', () => {
         await screen.findByTestId('unit-members');
         expect(screen.getByRole('navigation', { name: 'Member pages' })).toHaveTextContent(/30 members listed/);
         fireEvent.change(search(), { target: { value: 'Member 640' } });
-        expect(screen.getByText('No member by that name among the first 30 listed.')).toBeInTheDocument();
-        expect(screen.queryByText('No member by that name.')).toBeNull();
+        expect(screen.getByText('No results among the first 30 listed.')).toBeInTheDocument();
+        expect(screen.queryByText('No results')).toBeNull();
     });
 
     it('with no readable board there is no standing filter and no standing column', async () => {
@@ -1277,7 +1277,7 @@ describe('The feed a page at a time, newest first', () => {
         expect(pager).not.toHaveTextContent('50 posts');
         for (let i = 0; i < 9; i++) fireEvent.click(within(pager).getByRole('button', { name: /Older/ }));
         expect(pager).toHaveTextContent('Page 10 of 10');
-        expect(pager).toHaveTextContent('Could not tell if there are more');
+        expect(pager).toHaveTextContent('Unknown if there are more');
     });
 
     it('a short feed draws no Pager; a post sent takes the reader to page 1, where it stands first', async () => {
@@ -1309,8 +1309,8 @@ describe('A member list cut at the read makes the hull counts a floor, and the d
         render(<Route unitId={10} />);
         await screen.findByTestId('unit-figures');
         expect(screen.getByTestId('unit-tab-fleet').querySelector('[data-tab-count]')).toHaveTextContent(/^1\+/);
-        const card = section('Hulls its members fly');
-        expect(within(card).getByTestId('unit-hulls-glance-cut')).toHaveTextContent('Only the hulls of the first 4 members.');
+        const card = section('Member hulls');
+        expect(within(card).getByTestId('unit-hulls-glance-cut')).toHaveTextContent('Hulls of the first 4 members only.');
         expect(within(card).queryByLabelText('1')).toBeNull();
         // The whole list: a whole count, no note.
         cleanup();
@@ -1318,7 +1318,7 @@ describe('A member list cut at the read makes the hull counts a floor, and the d
         render(<Route unitId={10} />);
         await screen.findByTestId('unit-figures');
         expect(screen.getByTestId('unit-tab-fleet').querySelector('[data-tab-count]')?.textContent).not.toMatch(/\+/);
-        expect(within(section('Hulls its members fly')).getByLabelText('1')).toBeInTheDocument();
+        expect(within(section('Member hulls')).getByLabelText('1')).toBeInTheDocument();
         expect(screen.queryByTestId('unit-hulls-glance-cut')).toBeNull();
     });
 
@@ -1333,12 +1333,12 @@ describe('A member list cut at the read makes the hull counts a floor, and the d
         expect(head).toHaveTextContent('First 4 members only');
         expect(head).not.toHaveTextContent('available ·');
         const on = screen.getByRole('region', { name: 'On duty now' });
-        expect(within(on).getByTestId('unit-on-cut')).toHaveTextContent('Among the first 4 members only.');
+        expect(within(on).getByTestId('unit-on-cut')).toHaveTextContent('First 4 members only.');
         expect(within(on).queryByLabelText('2')).toBeNull();
         expect(on).not.toHaveTextContent(/off duty|away/);
         expect(within(on).getByTestId('unit-all-members')).toHaveTextContent('All 812 members');
         const seats = section('Seats');
-        expect(within(seats).getByTestId('unit-seats-cut')).toHaveTextContent('Among the first 4 members only.');
+        expect(within(seats).getByTestId('unit-seats-cut')).toHaveTextContent('First 4 members only.');
         expect(within(seats).queryByLabelText('2')).toBeNull();
         // The whole list: whole counts, the off duty and away figures, no note.
         cleanup();
@@ -1354,7 +1354,7 @@ describe('A member list cut at the read makes the hull counts a floor, and the d
     });
 });
 
-describe('The head\'s four-cell grid carries no counts, and See all in Fleet has its own line', () => {
+describe('The head\'s four-cell grid carries no counts, and View in Fleet has its own line', () => {
     const wide = (on: boolean) => {
         const was = window.matchMedia;
         window.matchMedia = ((q: string) => ({
@@ -1372,7 +1372,7 @@ describe('The head\'s four-cell grid carries no counts, and See all in Fleet has
         for (const pill of pills) expect(pill).toHaveClass('max-md:hidden');
     });
 
-    it('narrow, See all in Fleet heads the Fleet panel, never the tab row; wide, it sits beside the tabs', async () => {
+    it('narrow, View in Fleet heads the Fleet panel, never the tab row; wide, it sits beside the tabs', async () => {
         let restore = wide(false);
         try {
             render(<Route unitId={10} tab="fleet" />);
@@ -1414,13 +1414,13 @@ describe("HR's My unit: the unit page's tab is People Ops' address's (utab=)", (
         h.me = { ...dee, unit: undefined } as User;
         h.units = [ALPHA];
         render(<Mine />);
-        expect(screen.getByText("You're not in a unit yet.")).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Request to join a unit' }));
+        expect(screen.getByText("You're not in a unit.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Request to join unit' }));
         expect(h.nav.openMeRequest).toHaveBeenCalledWith('transfer');
         cleanup();
         h.units = [];
         render(<Mine />);
-        expect(screen.getByText("You're not in a unit yet.")).toBeInTheDocument();
+        expect(screen.getByText("You're not in a unit.")).toBeInTheDocument();
         expect(screen.queryByTestId('own-unit-ask')).toBeNull();
     });
 });

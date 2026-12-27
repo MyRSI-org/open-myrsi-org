@@ -106,16 +106,16 @@ export default function CreateOperationView() {
         setRefusal(null);
         try {
             const result = await createOperation(createPayload(draft, intent, timeZone)) as (HydratedOperation & { discordEventFailed?: unknown; discordAnnouncementFailed?: unknown; announcementNotice?: unknown }) | null;
-            if (result?.discordEventFailed) addToast('The Discord event was not made', null, '', { variant: 'warning', description: typeof result.discordEventFailed === 'string' ? result.discordEventFailed : undefined });
-            if (result?.discordAnnouncementFailed) addToast('The Discord post was not made', null, '', { variant: 'warning', description: typeof result.discordAnnouncementFailed === 'string' ? result.discordAnnouncementFailed : undefined });
+            if (result?.discordEventFailed) addToast('Discord event not created', null, '', { variant: 'warning', description: typeof result.discordEventFailed === 'string' ? result.discordEventFailed : undefined });
+            if (result?.discordAnnouncementFailed) addToast('Discord post not created', null, '', { variant: 'warning', description: typeof result.discordAnnouncementFailed === 'string' ? result.discordAnnouncementFailed : undefined });
             // The channel picked is not one of Discord's: the server kept none and posted nothing, and says so in its own words.
-            else if (typeof result?.announcementNotice === 'string') addToast('The Discord post was not made', null, '', { variant: 'warning', description: result.announcementNotice });
+            else if (typeof result?.announcementNotice === 'string') addToast('Discord post not created', null, '', { variant: 'warning', description: result.announcementNotice });
             if (result && typeof result.id === 'string') {
                 // Only a press of Publish starts a series, from the operation it just published. A refusal leaves that operation published, and says so.
                 const repeat = intent === 'publish' ? repeatAskOf(draft, timeZone) : null;
                 if (repeat) {
                     await makeSeries(result.id, repeat).catch((e: unknown) => {
-                        addToast('Published, but it will not repeat', null, '', { variant: 'warning', description: opRefusalOf(e).message });
+                        addToast('Published without repeating', null, '', { variant: 'warning', description: opRefusalOf(e).message });
                     });
                 }
                 viewOperationDetails(result);
@@ -150,7 +150,7 @@ export default function CreateOperationView() {
                         <span className="flex-1" aria-hidden="true" />
                         <StepRail
                             size="sm"
-                            label="Create an operation"
+                            label="Create operation"
                             steps={CREATE_STEPS}
                             current={step}
                             onGoTo={(k) => go(k as CreateStep)}
@@ -211,14 +211,13 @@ export default function CreateOperationView() {
                             </footer>
                         </div>
 
-                        <aside className="@min-[60rem]:w-[330px] shrink-0 border-t border-line-2 @min-[60rem]:border-t-0 @min-[60rem]:border-l px-[22px] py-6 flex flex-col gap-5" aria-label="Before it publishes">
+                        <aside className="@min-[60rem]:w-[330px] shrink-0 border-t border-line-2 @min-[60rem]:border-t-0 @min-[60rem]:border-l px-[22px] py-6 flex flex-col gap-5" aria-label="Publishing">
                             <section>
-                                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">What members will see</MonoLabel>
+                                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Preview</MonoLabel>
                                 <Preview draft={draft} timeZone={timeZone} />
-                                <p className="mt-3 text-[12px] leading-relaxed text-dim">One row in the lanes, and the Discord post you choose. Members claim a seat from it.</p>
                             </section>
                             <section className="pt-5 border-t border-line-2" data-testid="create-checklist">
-                                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Before it can publish</MonoLabel>
+                                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Checklist</MonoLabel>
                                 <ul className="mt-3.5 flex flex-col gap-2.5">
                                     {checklist.map((item) => (
                                         <li key={item.key} className="flex items-center gap-2.5 text-[12.5px]" data-done={item.done ? '' : undefined}>
@@ -236,9 +235,9 @@ export default function CreateOperationView() {
                             </section>
                             <section className="mt-auto rounded-[11px] border border-accent-line bg-accent-soft/40 px-4 py-3.5" data-testid="create-go-live">
                                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">
-                                    <i className="fa-solid fa-bolt mr-1.5" aria-hidden="true" />Go live now instead
+                                    <i className="fa-solid fa-bolt mr-1.5" aria-hidden="true" />Go live now
                                 </MonoLabel>
-                                <p className="mt-2.5 text-[12px] leading-relaxed text-mute">Skip the schedule and open the operation now, for when someone says &ldquo;we&apos;re doing this, who&apos;s coming&rdquo;.</p>
+                                <p className="mt-2.5 text-[12px] leading-relaxed text-mute">Skips the schedule and opens the operation immediately.</p>
                                 <ActionButton variant="ghost" size="sm" className="mt-3" loading={busy === 'goLive'} disabled={busy !== null && busy !== 'goLive'} onClick={() => { void save('goLive'); }}>
                                     Go live now
                                 </ActionButton>
@@ -274,7 +273,7 @@ function TemplateStep({ draft, templates, meta, unread, onRetry, onPick, patch }
     return (
         <>
             <section aria-labelledby="start-from" className="flex flex-col gap-3">
-                <MonoLabel as="h3" id="start-from" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Start from</MonoLabel>
+                <MonoLabel as="h3" id="start-from" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Template</MonoLabel>
                 <div className="grid gap-3 grid-cols-1 @min-[36rem]:grid-cols-2" data-testid="template-cards">
                     {sorted.map((t) => (
                         <button key={t.id} type="button" aria-pressed={draft.templateId === t.id} onClick={() => onPick(t)} className={card(draft.templateId === t.id)}>
@@ -286,21 +285,21 @@ function TemplateStep({ draft, templates, meta, unread, onRetry, onPick, patch }
                     ))}
                     <button type="button" aria-pressed={draft.templateId === null} onClick={() => onPick(null)} className={card(draft.templateId === null)}>
                         <span className="flex items-center gap-2.5 text-[14px] font-semibold text-ink">
-                            <i className="fa-solid fa-file text-[13px] text-accent" aria-hidden="true" />From scratch
+                            <i className="fa-solid fa-file text-[13px] text-accent" aria-hidden="true" />Blank
                         </span>
-                        <span className="block mt-2.5 text-[12px] text-mute">Nothing pre-filled.</span>
+                        <span className="block mt-2.5 text-[12px] text-mute">No template</span>
                     </button>
                 </div>
                 {provenance && <Provenance {...provenance} />}
                 {unread && (
                     <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-mute" data-testid="template-unread">
-                        <span>Couldn&apos;t read the templates.</span>
+                        <span>Couldn&apos;t load the templates</span>
                         <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                     </p>
                 )}
             </section>
             <section aria-labelledby="what-it-is" className="flex flex-col gap-4">
-                <MonoLabel as="h3" id="what-it-is" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">What it is</MonoLabel>
+                <MonoLabel as="h3" id="what-it-is" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Details</MonoLabel>
                 <div className="grid gap-4 grid-cols-1 @min-[36rem]:grid-cols-[minmax(0,1fr)_200px]">
                     <Field label="Name" required>
                         <TextInput value={draft.name} onChange={(e) => patch({ name: e.target.value })} maxLength={120} autoComplete="off" placeholder="OP LANTERN · Night SAR sweep" />
@@ -311,13 +310,13 @@ function TemplateStep({ draft, templates, meta, unread, onRetry, onPick, patch }
                         </Select>
                     </Field>
                 </div>
-                <Field label="Mission line" hint="S2. The one sentence members read first.">
+                <Field label="Mission" hint="One-sentence summary">
                     <WikiLinkTextInput value={draft.mission} onValueChange={(mission) => patch({ mission })} maxLength={4000} autoComplete="off" />
                 </Field>
-                <Field label="Situation" hint="S1. Optional. What members walk into.">
+                <Field label="Situation" hint="Optional">
                     <WikiLinkTextArea value={draft.situation} onValueChange={(situation) => patch({ situation })} maxLength={OPERATION_TEXT_LIMITS.situation} rows={3} />
                 </Field>
-                <Field label="Rules of engagement" hint="Optional.">
+                <Field label="Rules of engagement" hint="Optional">
                     <WikiLinkTextArea value={draft.roe} onValueChange={(roe) => patch({ roe })} maxLength={4000} rows={2} />
                 </Field>
             </section>
@@ -330,7 +329,7 @@ function TemplateBanner({ template, onChange }: { template: OperationTemplate; o
         <Banner tone="ok" variant="boxed" data-testid="template-banner" role={undefined} icon={<i className="fa-solid fa-clipboard-list" />}
             title={`From template · ${template.name}`}
             action={<ActionButton variant="link" size="sm" onClick={onChange}>Change</ActionButton>}>
-            {templateSummary(template)} came with it. All of it stays editable.
+            {templateSummary(template)} added from the template.
         </Banner>
     );
 }
@@ -378,7 +377,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                             className="font-mono"
                         />
                     </Field>
-                    <Field label="Runs for">
+                    <Field label="Duration">
                         <Select value={String(draft.durationMins)} onChange={(e) => patch({ durationMins: Number(e.target.value) })}>
                             {DURATIONS.map((d) => <option key={d.mins} value={d.mins}>{d.label}</option>)}
                         </Select>
@@ -392,7 +391,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                             times={draft.repeatTimes}
                             onEvery={(repeatEvery) => patch({ repeatEvery })}
                             onTimes={(repeatTimes) => patch({ repeatTimes })}
-                            hint="Starts when you publish."
+                            hint="Starts on publish"
                         />
                     </div>
                 )}
@@ -401,13 +400,13 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                         title={<>{clashes.slice(0, 2).map((op) => op.name).join(' and ')} {clashes.length === 1 ? 'overlaps' : 'overlap'} this window.{clashes.length > 2 ? ` ${clashes.length - 2} more too.` : ''}</>} />
                 )}
             </section>
-            <Field label="Where">
-                <LocationInput value={draft.locationText} onChange={(v) => patch({ locationText: v })} required={false} placeholder="Search a place" />
+            <Field label="Location">
+                <LocationInput value={draft.locationText} onChange={(v) => patch({ locationText: v })} required={false} placeholder="Search locations" />
             </Field>
             <section aria-labelledby="who-for" className="flex flex-col gap-3">
-                <MonoLabel as="h3" id="who-for" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Who can see it</MonoLabel>
+                <MonoLabel as="h3" id="who-for" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Visibility</MonoLabel>
                 <Segmented
-                    label="Who can see it"
+                    label="Visibility"
                     value={visibility}
                     onChange={(v) => patch({ visibility: v as Visibility })}
                     options={[
@@ -418,14 +417,14 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                     className="self-start max-w-full"
                 />
                 {visibility === 'clearance' && (
-                    <Field label="Cleared to" className="max-w-xs">
+                    <Field label="Clearance" className="max-w-xs">
                         <Select value={String(draft.clearanceLevel)} onChange={(e) => patch({ clearanceLevel: Number(e.target.value) })}>
                             {clearances.filter((c) => c.level > 0).map((c) => <option key={c.id} value={c.level}>Level {c.level} · {c.name}</option>)}
                         </Select>
                     </Field>
                 )}
                 {visibility === 'code' && (
-                    <Field label="Code" hint="Members off the roster see when it runs and nothing else until they enter it." className="max-w-xs">
+                    <Field label="Code" hint="Without it, only the time is visible." className="max-w-xs">
                         <TextInput data-capture="secret" value={draft.joinCode} onChange={(e) => patch({ joinCode: e.target.value })} maxLength={64} autoComplete="off" className="font-mono tracking-[0.2em]" />
                     </Field>
                 )}
@@ -436,7 +435,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
             </section>
             <section aria-labelledby="who-runs" className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-3">
-                    <MonoLabel as="h3" id="who-runs" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Who runs it</MonoLabel>
+                    <MonoLabel as="h3" id="who-runs" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Command</MonoLabel>
                     <span className="flex-1" aria-hidden="true" />
                     {draft.deputies.length < OPERATION_TEXT_LIMITS.runDeputies && (
                         <DeputyPicker members={members} picked={draft.deputies} rpc={rpc} onPick={(id) => patch({ deputies: [...draft.deputies, id] })} />
@@ -444,7 +443,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                 </div>
                 {me && (
                     <div className="flex items-center gap-3 rounded-[11px] border border-accent-line bg-panel-2 px-4 py-3">
-                        <MemberChip userId={me.id} person={me} density="row" meta="Commander · you" link="none" />
+                        <MemberChip userId={me.id} person={me} density="row" meta="Commander (you)" link="none" />
                         <span className="flex-1" aria-hidden="true" />
                         <MonoLabel size="xs" tone="faint">Full control</MonoLabel>
                     </div>
@@ -453,7 +452,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                     const m = members.find((x) => x.id === id);
                     return (
                         <div key={id} className="flex items-center gap-3 rounded-[11px] border border-line bg-panel-2 px-4 py-3" data-testid="deputy-row">
-                            <MemberChip userId={id} person={m ? { id, name: m.name, avatarUrl: m.avatarUrl } : { id, name: 'A member' }} density="row" meta="Deputy" link="none" />
+                            <MemberChip userId={id} person={m ? { id, name: m.name, avatarUrl: m.avatarUrl } : { id, name: 'Member' }} density="row" meta="Deputy" link="none" />
                             <span className="flex-1" aria-hidden="true" />
                             <span className="font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-ok border border-ok/30 bg-ok/8 rounded-[5px] px-2 py-[6px]">Run</span>
                             <button type="button" onClick={() => patch({ deputies: draft.deputies.filter((d) => d !== id) })} aria-label={`Remove ${m?.name ?? 'this deputy'}`} className={cx('size-8 rounded-lg text-dim hover:text-risk hover:bg-ghost', FOCUS)}>
@@ -462,7 +461,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
                         </div>
                     );
                 })}
-                <p className="text-[12px] leading-relaxed text-dim">A deputy can go live and close the operation, and seat people while it runs.</p>
+                <p className="text-[12px] leading-relaxed text-dim">Can go live, close and assign seats</p>
             </section>
             {discordOn && <DiscordOptions draft={draft} patch={patch} defaultChannelId={defaultChannelId} rpc={rpc} />}
         </>
@@ -472,7 +471,7 @@ function WhenStep({ draft, patch, timeZone, nowMs, clashes, clearances, allies, 
 function AllyPicker({ allies, picked, onChange }: { allies: Array<{ orgId: string; name: string }>; picked: string[]; onChange: (next: string[]) => void }) {
     return (
         <fieldset className="flex flex-col gap-2">
-            <legend className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint mb-1">Allied orgs invited</legend>
+            <legend className="font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint mb-1">Allied orgs</legend>
             <div className="flex flex-wrap gap-2">
                 {allies.map((a) => {
                     const on = picked.includes(a.orgId);
@@ -510,7 +509,7 @@ function DeputyPicker({ members, picked, rpc, onPick }: { members: Array<{ id: n
         <Popover
             open={open}
             onOpenChange={(next) => { setOpen(next); if (next) eligible.ask(); }}
-            label="Add a deputy"
+            label="Add deputy"
             role="dialog"
             placement="bottom-end"
             className="w-64"
@@ -521,10 +520,10 @@ function DeputyPicker({ members, picked, rpc, onPick }: { members: Array<{ id: n
             )}
         >
             <div className="flex flex-col gap-2 p-1">
-                <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a member" aria-label="Find a member" autoComplete="off" className="py-2" />
+                <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" aria-label="Search members" autoComplete="off" className="py-2" />
                 <ul className="max-h-56 overflow-y-auto flex flex-col">
-                    <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Checking who can be a deputy" failed="Couldn't check who can be a deputy." />
-                    {allowed !== null && list.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'Nobody matches.' : 'Nobody else can be a deputy.'} />}
+                    <EligibleStatus view={eligible.view} onRetry={eligible.ask} checking="Loading eligible members" failed="Couldn't load eligible members" />
+                    {allowed !== null && list.length === 0 && <MemberPickEmpty rosterState={rosterState} members={members.length} none={term ? 'No results' : 'No eligible members'} />}
                     {list.map((m) => (
                         <li key={m.id}>
                             <button type="button" onClick={() => { setOpen(false); setQ(''); onPick(m.id); }} className={cx('w-full flex items-center rounded-md px-2 py-1.5 text-left hover:bg-panel-2', FOCUS)}>
@@ -556,18 +555,18 @@ function DiscordOptions({ draft, patch, defaultChannelId, rpc }: { draft: Create
     }, [draft.discordAnnounce, channels, rpc, defaultChannelId, draft.discordChannelId, patch]);
     return (
         <section aria-labelledby="tell-discord" className="flex flex-col gap-3">
-            <MonoLabel as="h3" id="tell-discord" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Tell Discord</MonoLabel>
-            <Switch label="Make a Discord event" hint="Posted when you publish, with the start and end above." checked={draft.discordEvent} onChange={(v) => patch({ discordEvent: v })} />
-            <Switch label="Post an announcement" hint="An embed in a channel you pick, posted when you publish." checked={draft.discordAnnounce} onChange={(v) => patch({ discordAnnounce: v })} />
+            <MonoLabel as="h3" id="tell-discord" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Discord</MonoLabel>
+            <Switch label="Discord event" hint="Created on publish" checked={draft.discordEvent} onChange={(v) => patch({ discordEvent: v })} />
+            <Switch label="Announcement" hint="Posted on publish" checked={draft.discordAnnounce} onChange={(v) => patch({ discordAnnounce: v })} />
             {draft.discordAnnounce && (
                 <Field label="Channel" error={error} className="max-w-sm">
                     <Select value={draft.discordChannelId} onChange={(e) => patch({ discordChannelId: e.target.value })} disabled={channels === null}>
-                        <option value="">{channels === null ? 'Loading channels…' : 'Pick a channel'}</option>
+                        <option value="">{channels === null ? 'Loading channels…' : 'Select a channel'}</option>
                         {(channels ?? []).map((c) => <option key={c.id} value={c.id}>{c.type === 5 ? 'Announcements · ' : '#'}{c.name}</option>)}
                     </Select>
                 </Field>
             )}
-            <Switch label="Starting-soon notice" hint="A post about 15 minutes before it starts." checked={draft.discordStartNotice} onChange={(v) => patch({ discordStartNotice: v })} />
+            <Switch label="Start reminder" hint="Posted 15 minutes before the start" checked={draft.discordStartNotice} onChange={(v) => patch({ discordStartNotice: v })} />
         </section>
     );
 }
@@ -581,7 +580,7 @@ function NeedStep({ draft, patch, seatRoles, certificates }: { draft: CreateDraf
             <section aria-labelledby="comms" className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                     <MonoLabel as="h3" id="comms" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Comms</MonoLabel>
-                    <MonoLabel size="xs" tone="faint">The first net is the one members see while it runs</MonoLabel>
+                    <MonoLabel size="xs" tone="faint">The first net shows in the live view</MonoLabel>
                 </div>
                 {draft.nets.map((net, i) => (
                     <div key={net.key} className="grid gap-2 grid-cols-[minmax(0,1fr)_auto] @min-[36rem]:grid-cols-[minmax(0,1fr)_170px_minmax(0,1fr)_auto] items-end" data-testid="net-draft">
@@ -607,20 +606,20 @@ function NeedStep({ draft, patch, seatRoles, certificates }: { draft: CreateDraf
                     </div>
                 ))}
                 <ActionButton variant="link" size="sm" className="self-start" icon={<i className="fa-solid fa-plus" />} onClick={() => patch({ nets: [...draft.nets, blankNet()] })}>
-                    {draft.nets.length ? 'Add another net' : 'Add a net'}
+                    Add net
                 </ActionButton>
             </section>
             <section aria-labelledby="split" className="flex flex-col gap-3">
-                <MonoLabel as="h3" id="split" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">The split</MonoLabel>
+                <MonoLabel as="h3" id="split" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Payout</MonoLabel>
                 <SplitPicker
-                    label="How the take is split"
+                    label="Payout split"
                     value={draft.split}
                     onChange={(v) => patch({ split: v })}
                     options={SPLIT_OPTIONS}
                     className="self-start"
                 />
                 <p className="text-[12px] leading-relaxed text-dim" data-testid="create-split-note">{splitNoteOf(draft.split)}</p>
-                <Switch label="Track the take" hint="Record what the operation earns and spends." checked={draft.tracksUec} onChange={(v) => patch({ tracksUec: v })} />
+                <Switch label="Track aUEC" hint="Records income and costs" checked={draft.tracksUec} onChange={(v) => patch({ tracksUec: v })} />
             </section>
         </>
     );
@@ -636,7 +635,7 @@ function Preview({ draft, timeZone }: { draft: CreateDraft; timeZone: string | n
         ? repeatLineOf({ startIso: start, endIso: end, timeZone: viewerSeriesZone(timeZone), everyWeeks: draft.repeatEvery, occurrences: repeatTimesOf(draft.repeatTimes) })
         : null;
     const meta = [
-        start ? dayClock(Date.parse(start), timeZone) : 'No date yet',
+        start ? dayClock(Date.parse(start), timeZone) : 'No date',
         String(draft.type).toUpperCase(),
         seats ? `${seats} seat${seats === 1 ? '' : 's'}` : null,
     ].filter(Boolean).join(' · ');
@@ -645,13 +644,13 @@ function Preview({ draft, timeZone }: { draft: CreateDraft; timeZone: string | n
             <i className={cx('fa-solid', typeIconOf(draft.type), 'text-[13px] text-mute w-4 text-center')} aria-hidden="true" />
             <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-semibold leading-tight text-ink truncate">
-                    {draft.visibility === 'code' ? 'Classified · code required' : draft.name.trim() || 'A new operation'}
+                    {draft.visibility === 'code' ? 'Classified · code required' : draft.name.trim() || 'New operation'}
                 </div>
                 <div className="mt-1.5 font-mono text-[9.5px] leading-none text-faint uppercase truncate">{meta}</div>
                 {repeat && <div className="mt-1.5 font-mono text-[9.5px] leading-snug text-faint uppercase" data-testid="create-preview-repeat">{repeat}</div>}
             </div>
             <span className="shrink-0 font-mono text-[9px] font-bold uppercase tracking-[0.1em] rounded-[5px] px-2 py-[7px] bg-accent text-on-accent">
-                {draft.visibility === 'code' ? 'Enter the code' : 'Claim a seat'}
+                {draft.visibility === 'code' ? 'Enter code' : 'Claim seat'}
             </span>
         </div>
     );

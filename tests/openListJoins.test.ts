@@ -70,7 +70,7 @@ it('one that stopped half way leaves both entries, and joining them again finish
     h.world.tables.blueprint_materials = mats('platform_commodity_id');
     for (const breaks of ['blueprint_materials delete', 'marketplace_listing_considerations update']) {
         h.breaks = breaks;
-        await expect(mergePlatformCommodities(KEEP, GONE), breaks).rejects.toThrow('both entries are still there');
+        await expect(mergePlatformCommodities(KEEP, GONE), breaks).rejects.toThrow('Both entries still exist');
         expect(table('warehouse_platform_commodities')).toHaveLength(3);
     }
     h.breaks = '';

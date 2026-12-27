@@ -69,7 +69,7 @@ export function CreateNetModal({ livekitReady, onClose, onCreate }: CreateNetMod
             open
             onClose={onClose}
             title="New net"
-            consequence="A standing net. It stays until someone deletes it."
+            consequence="Standing net, kept until deleted."
             dirty={name.trim() !== ''}
             confirmDiscard={discardQuestion}
             onSubmit={() => { void submit(); }}
@@ -82,7 +82,7 @@ export function CreateNetModal({ livekitReady, onClose, onCreate }: CreateNetMod
         >
             <div className="space-y-4">
                 {error && <Banner tone="risk" variant="boxed" title="The net was not created." data-testid="create-net-error">{error}</Banner>}
-                <Field label="Name" required error={problem ?? undefined} hint="What people call it out loud.">
+                <Field label="Name" required error={problem ?? undefined} hint="Name used on voice.">
                     <TextInput
                         value={name}
                         maxLength={L.nameMax}
@@ -92,13 +92,13 @@ export function CreateNetModal({ livekitReady, onClose, onCreate }: CreateNetMod
                     />
                 </Field>
                 <Field
-                    label="Carried by"
+                    label="Carrier"
                     hint={(
                         <>
                             {carrierSentence(carrier)}
                             {carrier === 'livekit' && !livekitReady && (
                                 <span className="block mt-1 text-warn" data-testid="livekit-not-ready">
-                                    LiveKit isn&apos;t set up for this org yet. Nobody can join this net until an admin adds it in the Admin console, under Connections.
+                                    LiveKit isn&apos;t set up. Members can&apos;t join this net until an admin adds it in the Admin console, under Connections.
                                 </span>
                             )}
                         </>
@@ -133,11 +133,11 @@ const FIELD_LABEL: Readonly<Record<NetField, string>> = {
 };
 
 const FIELD_HINT: Readonly<Record<NetField, string | undefined>> = {
-    frequency: 'Written down, never dialled by MyRSI.',
+    frequency: 'For reference. MyRSI doesn&apos;t connect to it.',
     callsign: undefined,
-    address: 'The host name only, like ts.example.com.',
+    address: 'Host name only, such as ts.example.com.',
     port: undefined,
-    url: 'An https:// link people can open.',
+    url: 'https:// link.',
     discordChannelId: undefined,
 };
 
@@ -156,8 +156,8 @@ const MODE_TITLE: Readonly<Record<CommsAccessMode, string>> = {
 };
 
 const MODE_HINT: Readonly<Record<CommsAccessMode, string>> = {
-    hear: 'Who should have this net on.',
-    speak: 'Who should talk on it. A discipline, not a gate.',
+    hear: 'Members who should monitor this net.',
+    speak: 'Members who should talk on it. Not enforced.',
 };
 
 interface EditNetModalProps {
@@ -197,7 +197,7 @@ interface EditNetModalProps {
     /** comms:discord_channels: the guild's channels for the channel picker. */
     readChannels: () => Promise<DiscordChannelsRead>;
     /**
-     * comms:net_discord_roles: the Discord roles the role map grants this net's saved hear list (1g "Who may hear it"). Present only
+     * comms:net_discord_roles: the Discord roles the role map grants this net's saved hear list (1g "Discord access"). Present only
      * for a viewer who holds admin:config:discord, the role map's own permission; without it the block is not drawn.
      */
     readDiscordRoles?: () => Promise<NetDiscordRolesRead>;
@@ -399,13 +399,13 @@ export function EditNetModal({
             )}
         >
             <div className="space-y-5">
-                {error && <Banner tone="risk" variant="boxed" title="Not everything was saved." data-testid="edit-net-error">{error}</Banner>}
+                {error && <Banner tone="risk" variant="boxed" title="Some changes not saved." data-testid="edit-net-error">{error}</Banner>}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {standing ? (
                         // A rename is one write, on Enter or leaving the field: a bound Discord channel's topic follows each name
                         // write, and Discord takes two topic edits per channel per ten minutes (lib/commsBot/bindings.ts).
-                        <AutoField label="Name" required record={net.key} value={net.name} hint="What people call it out loud." maxLength={L.nameMax} sendOn="leave" send={(value) => sendField('name', value)} />
+                        <AutoField label="Name" required record={net.key} value={net.name} hint="Name used on voice." maxLength={L.nameMax} sendOn="leave" send={(value) => sendField('name', value)} />
                     ) : (
                         <div className="flex flex-col gap-1.5">
                             <MonoLabel as="div" size="md">Name</MonoLabel>
@@ -414,7 +414,7 @@ export function EditNetModal({
                         </div>
                     )}
                     <div className="flex flex-col gap-1.5">
-                        <MonoLabel as="div" size="md">Carried by</MonoLabel>
+                        <MonoLabel as="div" size="md">Carrier</MonoLabel>
                         <p className="text-[13px] text-ink" data-testid="net-carrier">{CARRIER_WORDS[net.carrier]}</p>
                         <p className="text-[12px] text-mute" data-testid="net-carrier-note">{carrierNote(net)}</p>
                     </div>
@@ -426,7 +426,7 @@ export function EditNetModal({
                     </p>
                 )}
 
-                <AutoField label="Purpose" record={net.key} value={net.purpose ?? ''} hint="One line: what the net is for." maxLength={L.purposeMax} send={(value) => sendField('purpose', value)} />
+                <AutoField label="Purpose" record={net.key} value={net.purpose ?? ''} hint="One line." maxLength={L.purposeMax} send={(value) => sendField('purpose', value)} />
 
                 {fields.includes('discordChannelId') && (
                     <ChannelPicker
@@ -472,14 +472,14 @@ export function EditNetModal({
                         {net.isStartNet ? (
                             <>
                                 <Chip size="sm" tone="accent">Start net</Chip>
-                                <span className="text-[12.5px] text-ink-2">The radio opens on this net when someone turns it on.</span>
+                                <span className="text-[12.5px] text-ink-2">The radio opens on this net.</span>
                             </>
                         ) : onMakeStartNet ? (
                             <>
                                 <ActionButton variant="ghost" size="sm" onClick={() => { void makeStartNet(); }} loading={startBusy}>
-                                    Make this the start net
+                                    Set as start net
                                 </ActionButton>
-                                <span className="text-[12px] text-mute">The radio opens on the start net when someone turns it on.</span>
+                                <span className="text-[12px] text-mute">The radio opens on the start net.</span>
                             </>
                         ) : null}
                         {startError && <p role="alert" className="basis-full text-[12px] text-risk">{startError}</p>}
@@ -488,9 +488,9 @@ export function EditNetModal({
 
                 <section aria-labelledby={whoId} className="space-y-4 border-t border-line-2 pt-5">
                     <div>
-                        <MonoLabel as="h3" id={whoId} size="md" tone="accent">Who&apos;s expected on this net</MonoLabel>
+                        <MonoLabel as="h3" id={whoId} size="md" tone="accent">Expected members</MonoLabel>
                         <p className="mt-1.5 text-[12.5px] text-mute">
-                            These lists are a record, not a gate. They don&apos;t let anyone in or keep anyone out.
+                            For reference only. These lists don&apos;t control access.
                         </p>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -498,7 +498,7 @@ export function EditNetModal({
                         <AccessList mode="speak" rules={speak} onChange={setSpeak} units={units} roles={roles} permissions={permissions} names={names} disabled={busy} />
                     </div>
                     <div className="rounded-lg border border-line-2 bg-ground-2/60 px-3.5 py-3" data-testid="net-floor">
-                        <MonoLabel as="div" size="xs">Who can join</MonoLabel>
+                        <MonoLabel as="div" size="xs">Access</MonoLabel>
                         {/* MyRSI gates only the LiveKit rooms it mints for; any other carrier decides for itself. */}
                         <p className="mt-1 text-[12.5px] text-ink-2">{floorWords(net.scope, net.carrier)}</p>
                     </div>
@@ -560,7 +560,7 @@ function ChannelPicker({ net, name, value, error, disabled, readChannels, readDi
                 {options !== null ? (
                     <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} data-testid="channel-picker">
                         <option value="">No channel</option>
-                        {options.unknown !== null && <option value={options.unknown}>A channel MyRSI can&apos;t find</option>}
+                        {options.unknown !== null && <option value={options.unknown}>Unknown channel</option>}
                         {options.groups.map((g) => (
                             g.label === null
                                 ? g.channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)
@@ -577,22 +577,22 @@ function ChannelPicker({ net, name, value, error, disabled, readChannels, readDi
                         {retry && <ActionButton variant="link" size="sm" onClick={again} disabled={disabled}>Try again</ActionButton>}
                     </div>
                 ) : (
-                    <SkeletonRows rows={1} bar="h-11 rounded-[8px]" label="Reading your Discord server" delay={SKELETON_DELAY_MS} data-testid="channel-loading" />
+                    <SkeletonRows rows={1} bar="h-11 rounded-[8px]" label="Loading Discord channels" delay={SKELETON_DELAY_MS} data-testid="channel-loading" />
                 )}
             </Field>
             {value !== '' && readDiscordRoles && <WhoMayHear read={readDiscordRoles} roleNames={roleNames} hearChanged={hearChanged} disabled={disabled} />}
             {net.carrier === 'discord_voice' && botOn === true && picked && (
                 <div className="rounded-lg border border-line-2 bg-ground-2/60 px-3.5 py-3" data-testid="channel-note">
-                    <MonoLabel as="div" size="xs" tone="accent">The channel describes itself</MonoLabel>
+                    <MonoLabel as="div" size="xs" tone="accent">Channel note</MonoLabel>
                     <p className="mt-1 text-[12.5px] text-ink-2">{bindingNoteText(name)}</p>
-                    <p className="mt-1 text-[12px] text-mute">Posted in the channel&apos;s chat when you save.</p>
+                    <p className="mt-1 text-[12px] text-mute">Posted in the channel&apos;s chat on save.</p>
                 </div>
             )}
         </div>
     );
 }
 
-// ── Who may hear it ─────────────────────────────────────────────────────────────
+// ── Discord access ─────────────────────────────────────────────────────────────
 
 type RolesState = { status: 'loading' } | { status: 'read'; read: NetDiscordRolesRead } | { status: 'failed' };
 
@@ -628,16 +628,16 @@ function WhoMayHear({ read, roleNames, hearChanged, disabled }: {
 
     return (
         <div className="rounded-lg border border-line-2 bg-ground-2/60 px-3.5 py-3" data-testid="net-who-hears">
-            <MonoLabel as="div" size="xs" tone="accent">Who may hear it</MonoLabel>
-            {state.status === 'loading' && <SkeletonRows rows={2} bar="h-11 rounded-lg" label="Reading the Discord role map" delay={SKELETON_DELAY_MS} className="mt-1" />}
+            <MonoLabel as="div" size="xs" tone="accent">Discord access</MonoLabel>
+            {state.status === 'loading' && <SkeletonRows rows={2} bar="h-11 rounded-lg" label="Loading the Discord role map" delay={SKELETON_DELAY_MS} className="mt-1" />}
             {state.status === 'failed' && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[44px]">
-                    <span className="text-[12.5px] text-warn">MyRSI couldn&apos;t read the Discord role map.</span>
+                    <span className="text-[12.5px] text-warn">Couldn&apos;t load the Discord role map</span>
                     <ActionButton variant="link" size="sm" onClick={again} disabled={disabled}>Try again</ActionButton>
                 </div>
             )}
             {roles !== null && roles.length === 0 && (
-                <p className="mt-1 text-[12.5px] text-ink-2">No named role is expected to listen, so no Discord role is mapped to this net.</p>
+                <p className="mt-1 text-[12.5px] text-ink-2">No Discord roles mapped to this net.</p>
             )}
             {roles !== null && roles.length > 0 && (
                 <ul className="mt-2 flex flex-col gap-1.5" aria-label="Discord roles for this net">
@@ -670,8 +670,8 @@ function WhoMayHear({ read, roleNames, hearChanged, disabled }: {
                     })}
                 </ul>
             )}
-            {hearChanged && roles !== null && <p className="mt-1.5 text-[12px] text-mute">As the list was last saved.</p>}
-            <p className="mt-1.5 text-[12px] text-mute">MyRSI gives members their role&apos;s mapped Discord role. Discord&apos;s channel permissions decide who can join.</p>
+            {hearChanged && roles !== null && <p className="mt-1.5 text-[12px] text-mute">Based on the last saved list.</p>}
+            <p className="mt-1.5 text-[12px] text-mute">Access is set by the Discord channel&apos;s permissions.</p>
         </div>
     );
 }
@@ -713,11 +713,11 @@ function AccessList({ mode, rules, onChange, units, roles, permissions, names, d
         if (preset === 'permission') candidate.permission = permissions.includes(permission) ? permission : undefined;
         const rule = accessRuleOf(candidate);
         if (!rule) {
-            setProblem(preset === 'unit' ? 'Pick a unit.' : preset === 'role' ? 'Pick a role.' : 'Pick a permission.');
+            setProblem(preset === 'unit' ? 'Select a unit.' : preset === 'role' ? 'Select a role.' : 'Select a permission.');
             return;
         }
         if (rules.some((r) => accessRuleKey(r) === accessRuleKey(rule))) {
-            setProblem('That is already on the list.');
+            setProblem('Already on the list.');
             return;
         }
         onChange([...rules, rule]);
@@ -729,7 +729,7 @@ function AccessList({ mode, rules, onChange, units, roles, permissions, names, d
             <MonoLabel as="div" id={labelId} size="md">{title}</MonoLabel>
             <p className="text-[12px] text-mute">{MODE_HINT[mode]}</p>
             {rules.length === 0 ? (
-                <p className="text-[12.5px] text-dim">Nobody listed.</p>
+                <p className="text-[12.5px] text-dim">None.</p>
             ) : (
                 <ul className="flex flex-wrap gap-1.5" aria-label={title}>
                     {rules.map((r) => {
@@ -763,19 +763,19 @@ function AccessList({ mode, rules, onChange, units, roles, permissions, names, d
                 </Select>
                 {preset === 'unit' && (
                     <Select aria-label="Unit" value={unitId} onChange={(e) => { setUnitId(e.target.value); setProblem(null); }} disabled={disabled} className="w-auto py-2">
-                        <option value="">Pick a unit</option>
+                        <option value="">Select a unit</option>
                         {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                     </Select>
                 )}
                 {preset === 'role' && (
                     <Select aria-label="Role" value={roleId} onChange={(e) => { setRoleId(e.target.value); setProblem(null); }} disabled={disabled} className="w-auto py-2">
-                        <option value="">Pick a role</option>
+                        <option value="">Select a role</option>
                         {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </Select>
                 )}
                 {preset === 'permission' && (
                     <Select aria-label="Permission" value={permission} onChange={(e) => { setPermission(e.target.value); setProblem(null); }} disabled={disabled} className="w-auto max-w-full py-2 font-mono">
-                        <option value="">Pick a permission</option>
+                        <option value="">Select a permission</option>
                         {permissions.map((p) => <option key={p} value={p}>{p}</option>)}
                     </Select>
                 )}

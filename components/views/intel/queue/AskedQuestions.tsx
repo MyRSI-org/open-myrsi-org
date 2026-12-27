@@ -27,17 +27,17 @@ export default function AskedQuestions({ recordId, asked }: { recordId: string; 
     if (load.failed) return <div className="mt-3" data-testid="asked-questions-unavailable"><Unavailable what="the questions on this report" onRetry={reread} /></div>;
     if (load.rows.length === 0) return null;
     return (
-        <ul className="mt-3 flex flex-col gap-2.5 border-t border-line-2 pt-3" aria-label="Questions asked on this report" data-testid="asked-questions">
+        <ul className="mt-3 flex flex-col gap-2.5 border-t border-line-2 pt-3" aria-label="Questions" data-testid="asked-questions">
             {load.rows.map((q) => (
                 <li key={q.id} className="flex flex-col gap-1" data-asked-question={q.id}>
                     <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-mute">
-                        {q.askedBy ? <MemberChip person={{ id: q.askedBy.id, name: q.askedBy.name, avatarUrl: q.askedBy.avatarUrl }} density="inline" /> : <span>An officer</span>}
+                        {q.askedBy ? <MemberChip person={{ id: q.askedBy.id, name: q.askedBy.name, avatarUrl: q.askedBy.avatarUrl }} density="inline" /> : <span>Officer</span>}
                         <span>{`asked ${formatRelativeTime(q.askedAt)}`}</span>
                     </p>
                     <p className="whitespace-pre-wrap text-[13px] leading-snug text-ink-2">{q.question}</p>
                     {q.answer !== null
                         ? <p className="whitespace-pre-wrap text-[13.5px] leading-snug text-ink" data-testid="asked-question-answer"><span className="font-semibold">Answer: </span>{q.answer}</p>
-                        : <p className="text-[12px] text-mute">Not answered yet.</p>}
+                        : <p className="text-[12px] text-mute">Unanswered</p>}
                 </li>
             ))}
         </ul>

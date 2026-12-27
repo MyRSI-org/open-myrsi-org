@@ -8,11 +8,11 @@ import type { Preset } from './accountsModel';
  * and the tests read one table.
  */
 /** The roles editor's sentences (admin/console/people/SetEditor.tsx), so one refusal reads the same in both places. */
-const ZERO_HOLDER_FALLBACK = 'A permission would be left with nobody. Give it to another permission set first.';
+const ZERO_HOLDER_FALLBACK = 'A permission would have no holder. Give it to another permission set first.';
 const zeroHolderWords = (perms: ReadonlyArray<{ name: string; description?: string | null }>): string => (perms.length > 0
-    ? `Nobody else would have ${namesSentence(perms.slice(0, 3).map(permissionLabel), Math.max(0, perms.length - 3))}. Give it to another permission set first.`
+    ? `No other set would have ${namesSentence(perms.slice(0, 3).map(permissionLabel), Math.max(0, perms.length - 3))}. Give it to another permission set first.`
     : ZERO_HOLDER_FALLBACK);
-const TIER_WORDS = 'This change would put the set at or above your own, so it can’t be saved by you.';
+const TIER_WORDS = 'This change would put the set at or above your own, so you can’t save it.';
 const notHeldWords = (labels: readonly string[]): string =>
     `You can’t give a permission your own set doesn’t have: ${namesSentence(labels.slice(0, 3), Math.max(0, labels.length - 3))}.`;
 

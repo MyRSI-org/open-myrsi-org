@@ -2,8 +2,7 @@
 // position), each carrying who assigned it (`assigned_by`), why (`reason`) and the position's name when it was taken up
 // (`position_label`, a snapshot: deleting the position unlinks the row and keeps the name). A member holds any number of
 // positions, most hold none. `users.position_id` and `users.secondary_position_id` are retired: 028 nulled them once, and
-// nothing reads or writes them again (tests/positionSlotRetired.test.ts freezes the list of files that still name them,
-// and it only shrinks).
+// nothing reads or writes them again.
 //
 // Every writer here is org-scoped (fail closed) and asserts the member and every position id in the org before it
 // writes. Writes are idempotent: opening a held position, or closing one not held, changes nothing. A concurrent open
@@ -74,7 +73,7 @@ export async function positionLabelsInOrg(organizationId: string, ids: readonly 
     for (const chunk of chunksOf([...ids])) {
         const { data, error } = await supabase.from('personnel_positions').select('id, name')
             .eq('organization_id', organizationId).in('id', chunk).order('id', { ascending: true }).limit(chunk.length);
-        handleSupabaseError({ error, message: "Couldn't read the positions. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the positions. Try again." });
         for (const row of (data ?? []) as Array<{ id: number; name: string | null }>) out.set(row.id, typeof row.name === 'string' ? row.name : '');
     }
     const missing = ids.filter((id) => !out.has(id));
@@ -92,7 +91,7 @@ async function assertMemberInOrg(organizationId: string, userId: number): Promis
     if (!isId(userId)) throw new SecurityDenial(MEMBER_NOT_HERE_WORDS, { auditEvent: 'authz.cross_org.denied', fields: { organizationId } });
     const { data, error } = await supabase.from('users').select('id')
         .eq('id', userId).eq('organization_id', organizationId).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the member. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the member. Try again." });
     if (!data) throw new SecurityDenial(MEMBER_NOT_HERE_WORDS, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, targetUserId: userId } });
 }
 
@@ -197,7 +196,7 @@ export async function takeUpPositionMany(organizationId: string, userIds: readon
     for (const chunk of chunksOf(wanted)) {
         const { data, error } = await supabase.from('users').select('id')
             .eq('organization_id', organizationId).in('id', chunk).order('id', { ascending: true }).limit(chunk.length);
-        handleSupabaseError({ error, message: "Couldn't read the members. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the members. Try again." });
         for (const row of (data ?? []) as Array<{ id: number }>) inOrg.add(row.id);
     }
     const holding = new Set(await holdersOfPosition(organizationId, positionId));

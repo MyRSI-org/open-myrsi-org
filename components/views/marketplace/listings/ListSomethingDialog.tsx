@@ -162,7 +162,7 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
             open={open}
             onClose={close}
             size="wide"
-            title="List something"
+            title="New listing"
             dirty={dirty}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { void publish(e); }}
@@ -179,9 +179,9 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
                 {sellers.length > 1 && (
                     <ChoiceCard
                         name="list-seller"
-                        legend="Who is selling"
+                        legend="Seller"
                         legendStyle="label"
-                        options={sellers.map((s) => ({ value: s, title: s === 'me' ? 'Me' : ownOrgName, sentence: s === 'me' ? 'My goods, my reputation' : 'Org goods, org money', icon: s === 'me' ? 'fa-user' : 'fa-building' }))}
+                        options={sellers.map((s) => ({ value: s, title: s === 'me' ? 'Me' : ownOrgName,  icon: s === 'me' ? 'fa-user' : 'fa-building' }))}
                         value={side}
                         onChange={chooseSide}
                     />
@@ -190,7 +190,7 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
                 <div className="flex flex-col gap-2.5">
                     <ChoiceCard
                         name="list-what"
-                        legend={side === 'org' ? 'What are you selling' : 'What are you listing'}
+                        legend="Source"
                         legendStyle="label"
                         variant="chip"
                         options={offered.map((w) => ({ value: w, title: WHAT_WORDS[w].title, icon: WHAT_WORDS[w].icon, dashed: w === 'goods' }))}
@@ -198,7 +198,7 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
                         onChange={chooseWhat}
                     />
                     <p className="flex items-center gap-2 text-[12px] text-mute" data-testid="list-backed">
-                        <span>The listing shows it as</span>
+                        <span>Shown as</span>
                         <BackedBadge kind={BACKED_OF[what]} boxed />
                     </p>
                 </div>
@@ -221,24 +221,24 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     {!source && (
-                        <Field label={kindOf === 'goods' ? 'Selling or wanted' : 'Offering or wanted'} control={false}>
+                        <Field label="Direction" control={false}>
                             <Segmented
-                                label={kindOf === 'goods' ? 'Selling or wanted' : 'Offering or wanted'}
+                                label="Direction"
                                 options={[{ value: 'out', label: DIRECTION_WORDS[kindOf].out }, { value: 'in', label: DIRECTION_WORDS[kindOf].in }]}
                                 value={direction}
                                 onChange={(v) => setDirection(v === 'in' ? 'in' : 'out')}
                             />
                         </Field>
                     )}
-                    <Field label="Category" required error={tried && categoryId === null ? 'Choose a category.' : null} hint={categories === null ? "Couldn't read the categories." : undefined}>
+                    <Field label="Category" required error={tried && categoryId === null ? 'Select a category.' : null} hint={categories === null ? "Couldn't load the categories" : undefined}>
                         <Select value={categoryId === null ? '' : String(categoryId)} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => setCategoryId(ev.target.value === '' ? null : Number(ev.target.value))} data-testid="list-category">
-                            <option value="">Choose one</option>
+                            <option value="">Select</option>
                             {pickable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </Select>
                     </Field>
                 </div>
 
-                <Field label="Title" required error={tried && title.trim().length < 3 ? 'Give it a title of at least 3 characters.' : null}>
+                <Field label="Title" required error={tried && title.trim().length < 3 ? 'Enter at least 3 characters.' : null}>
                     <TextInput value={title} maxLength={TITLE_MAX} placeholder={what === 'build' ? 'Arclight pistol, built to order' : kindOf === 'goods' ? 'Quantanium, refined' : 'Salvage recovery by the hour'} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setTitle(ev.target.value)} data-testid="list-title" />
                 </Field>
                 <Field label="Description" aside={`${description.length} of ${DESCRIPTION_MAX.toLocaleString('en-GB')}`}>
@@ -247,14 +247,14 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
 
                 <div className="grid gap-4 sm:grid-cols-3">
                     {kindOf === 'goods' && (
-                        <Field label="How many" required hint={side === 'org' && line !== null ? `At most ${line.free.toLocaleString('en-GB')}` : undefined}>
+                        <Field label="Quantity" required hint={side === 'org' && line !== null ? `Max ${line.free.toLocaleString('en-GB')}` : undefined}>
                             <TextInput type="number" inputMode="numeric" min={1} className="font-mono tabular-nums" value={String(quantity)} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setQuantity(Math.max(0, Math.floor(Number(ev.target.value)) || 0))} data-testid="list-quantity" />
                         </Field>
                     )}
-                    <Field label="Price, aUEC">
+                    <Field label="Price (aUEC)">
                         <TextInput type="number" inputMode="numeric" min={0} className="font-mono tabular-nums" value={price} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setPrice(ev.target.value)} data-testid="list-price" />
                     </Field>
-                    <Field label="Counted">
+                    <Field label="Price type">
                         <Select value={priceType} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => setPriceType(ev.target.value as PriceChoice)}>
                             {priceChoices(kindOf).map((p) => <option key={p} value={p}>{PRICE_WORDS[p]}</option>)}
                         </Select>
@@ -270,7 +270,7 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
 
                 <div className={side === 'me' ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
                     {side === 'me' && (
-                        <Field label="Where">
+                        <Field label="Location">
                             <TextInput value={location} maxLength={LOCATION_MAX} placeholder="Port Olisar" onChange={(ev: React.ChangeEvent<HTMLInputElement>) => setLocation(ev.target.value)} />
                         </Field>
                     )}
@@ -281,7 +281,7 @@ export default function ListSomethingDialog({ open, onClose, onListed }: { open:
                     </Field>
                 </div>
 
-                {barterOn && <BarterLegsField legend="Goods you would take" drafts={legs} onChange={setLegs} />}
+                {barterOn && <BarterLegsField legend="Accepts in trade" drafts={legs} onChange={setLegs} />}
 
                 {tried && problem !== null && <p role="alert" className="text-[12.5px] text-risk" data-testid="list-problem">{problem}</p>}
             </div>

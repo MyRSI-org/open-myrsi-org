@@ -164,7 +164,7 @@ describe('a money state never to the counterparty', () => {
 
     it('the moment came and no line: said in words, Finances off told apart from a line not written', async () => {
         h.db.tables.treasury_ledger_entries = h.db.tables.treasury_ledger_entries.filter((l) => l.id !== 'e-in');
-        expect(moneyOf(await readContractPage(ORG_A, A_HOLDER_1, C_IN))[S_IN]).toEqual({ state: 'not_written', words: 'Payment line not written' });
+        expect(moneyOf(await readContractPage(ORG_A, A_HOLDER_1, C_IN))[S_IN]).toEqual({ state: 'not_written', words: 'Payment not recorded' });
         (orgRow(ORG_A).features as Row).finances = { enabled: false };
         refresh();
         expect(moneyOf(await readContractPage(ORG_A, A_HOLDER_1, C_IN))[S_IN]).toEqual({ state: 'finances_off', words: 'No treasury line: Finances was off.' });

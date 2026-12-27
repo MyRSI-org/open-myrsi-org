@@ -218,9 +218,9 @@ describe('the moves are history', () => {
         await screen.findAllByText('Alpha page');
         await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Wanted/ })[0]); });
         await waitFor(() => expect(here()).toBe('/?view=wiki&tab=wanted'));
-        expect(await screen.findByText('Nothing is wanted.')).toBeInTheDocument();
+        expect(await screen.findByText('No wanted pages')).toBeInTheDocument();
         // The Wiki reads at the reading width, Wanted too.
-        expect(screen.getByText('Nothing is wanted.').closest('[data-page-body]')).toHaveAttribute('data-page-body', 'read');
+        expect(screen.getByText('No wanted pages').closest('[data-page-body]')).toHaveAttribute('data-page-body', 'read');
 
         await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Bravo page' })[0]); });
         await waitFor(() => expect(here()).toBe(`/?view=wiki&page=${B}`));
@@ -264,7 +264,7 @@ describe('an onboarding page\'s path, from the screen to the action', () => {
             h.bodies.set(PATH, { ...detailOf(PATH, 'Your first week', { type: 'doc', content: [para('Read these in order.')] }), template: 'onboarding', path: pathOf(false) });
             setUrl(`/?view=wiki&page=${PATH}`);
             mount();
-            const panel = await screen.findByRole('region', { name: 'Your path' });
+            const panel = await screen.findByRole('region', { name: 'Onboarding path' });
             const dial = () => panel.querySelector('[role="img"]');
             expect(dial()).toHaveAttribute('aria-label', '1 of 2 steps done');
             fireEvent.click(screen.getByRole('button', { name: 'Done: Bravo page' }));
@@ -276,7 +276,7 @@ describe('an onboarding page\'s path, from the screen to the action', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Done: Bravo page' }));
             await waitFor(() => expect(sent).toHaveLength(2));
             expect(sent[1]).toEqual(['wiki:set_path_step', { pathPageId: PATH, stepPageId: B, done: false }]);
-            expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that: the answer was not one the wiki gives");
+            expect(await screen.findByRole('alert')).toHaveTextContent("Not saved: the answer was not one the wiki gives");
             expect(dial()).toHaveAttribute('aria-label', '2 of 2 steps done');
         } finally {
             h.rpc = realRpc;

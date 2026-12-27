@@ -88,7 +88,7 @@ describe('a learner re-enrolling themselves', () => {
         const refused = await academy.selfEnroll(ORG, S1, U.student).then(() => null, (e: unknown) => e);
         expect(refused).toBeInstanceOf(RenderableDenial);
         expect((refused as InstanceType<typeof RenderableDenial>).clientCode).toBe('REJOIN_KEEPS_RECORD');
-        expect((refused as Error).message).toBe('You finished or were marked on this run before leaving it, and taking a place again would clear that, so it is closed to you for now.');
+        expect((refused as Error).message).toBe("You already have results on this run, so you can't rejoin it.");
         const row = world.store.tables.academy_enrollments.find((e) => e.id === E)!;
         expect(row).toMatchObject({ status: 'withdrawn', rsvp: 'yes', attendance: 'present' });
         expect(world.store.tables.academy_outcome_results.filter((r) => r.enrollment_id === E)).toHaveLength(1);

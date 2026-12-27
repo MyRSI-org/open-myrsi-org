@@ -1,6 +1,5 @@
 // Openings' header fact is the page's own read (people_openings), never the v15 bundle's vacancies. A vacancy the
-// member's read does not return (closed by its date, advertised nowhere) is never counted over "No openings right
-// now.".
+// member's read does not return (closed by its date, advertised nowhere) is never counted over "No openings".
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, cleanup, waitFor, screen, fireEvent } from '@testing-library/react';
@@ -44,7 +43,7 @@ import PeopleOpsView from '../components/views/peopleOps/shell/PeopleOpsView';
 beforeEach(() => { cleanup(); h.perms = ['hr:view']; h.at = { page: 'openings', tab: null }; });
 
 describe('Openings: the header counts what the read returned', () => {
-    it('one Open vacancy in the v15 bundle that the read does not return: no "1 open" over "No openings right now."', async () => {
+    it('one Open vacancy in the v15 bundle that the read does not return: no "1 open" over "No openings"', async () => {
         h.hrJobs = [{ id: 'quiet-1', title: 'Quiet medic', status: 'Open', department: 'Medical', requirements: [] }];
         h.openings = { audience: 'member', rows: [], meta: { cap: 100, returned: 0, saturated: false, oldestIncludedAt: null }, policy: { general: false, named: true, sponsorship: 'not_required' } };
         const { container } = render(<PeopleOpsView />);
@@ -55,7 +54,7 @@ describe('Openings: the header counts what the read returned', () => {
 });
 
 describe("People Ops starts a dialog's code when its control is about to be used", () => {
-    it("Post a vacancy, for whoever may; the Interviews page's scheduling, for a recruiter alone", async () => {
+    it("Post vacancy, for whoever may; the Interviews page's scheduling, for a recruiter alone", async () => {
         const started = watchDialogCode();
         h.perms = ['hr:view', 'hr:recruiter', 'hr:manager'];
         h.openings = { audience: 'staff', rows: [], meta: { cap: 100, returned: 0, saturated: false, oldestIncludedAt: null }, policy: { general: false, named: true, sponsorship: 'not_required' } };

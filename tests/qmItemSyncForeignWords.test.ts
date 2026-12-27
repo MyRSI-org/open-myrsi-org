@@ -82,8 +82,8 @@ describe('the item catalogue sync speaks in our words', () => {
     it('items: a failed category is counted with our words (and our status), never the service\'s; the log holds the id and status or code', async () => {
         const out = await syncPlatformItemCatalog({ cursorCategoryId: 0, chunkSize: 10 });
         expect(out.fetchErrors).toEqual([
-            { categoryId: 1, categoryName: 'Armor', message: 'The catalogue service did not answer for this category.' },
-            { categoryId: 2, categoryName: 'Weapons', message: 'The catalogue service did not answer for this category. Status 503.' },
+            { categoryId: 1, categoryName: 'Armor', message: 'No response from the catalogue service for this category.' },
+            { categoryId: 2, categoryName: 'Weapons', message: 'No response from the catalogue service for this category. Status 503.' },
         ]);
         expect(JSON.stringify(out)).not.toContain('UPSTREAM-WORDS');
         expect(JSON.stringify(h.lines)).not.toContain('UPSTREAM-WORDS');
@@ -96,8 +96,8 @@ describe('the item catalogue sync speaks in our words', () => {
     it('attributes: the same, a network code carried as a code', async () => {
         const out = await syncPlatformItemAttributes({ cursorCategoryId: 0, chunkSize: 10 });
         expect(out.fetchErrors).toEqual([
-            { categoryId: 1, categoryName: 'Armor', message: 'The catalogue service did not answer for this category.' },
-            { categoryId: 2, categoryName: 'Weapons', message: 'The catalogue service did not answer for this category. Status 502.' },
+            { categoryId: 1, categoryName: 'Armor', message: 'No response from the catalogue service for this category.' },
+            { categoryId: 2, categoryName: 'Weapons', message: 'No response from the catalogue service for this category. Status 502.' },
         ]);
         expect(JSON.stringify(out)).not.toContain('UPSTREAM-WORDS');
         expect(JSON.stringify(h.lines)).not.toContain('UPSTREAM-WORDS');

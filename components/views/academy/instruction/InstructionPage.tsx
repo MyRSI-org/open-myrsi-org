@@ -20,10 +20,10 @@ type Read = { status: 'loading' } | { status: 'error' } | { status: 'ready'; dat
 
 /**
  * Instruction: the owed work on the runs and courses the viewer holds (`academy_instruction`, the reader's reach), as one
- * queue, oldest first, each line naming what it is holding up and its verbs: an ask to join (Give a place, unless the run
- * is full; Decline with a reason), a finished run's verdicts (Open the grid), a run starting within the day with people
- * silent (Nudge them, Open the run), a draft sent back (Open the draft). It emits and badges nothing. Each band fails on
- * its own to Unavailable in words; "nothing waiting" only when every band was read.
+ * queue, oldest first, each line naming what it is holding up and its verbs: an ask to join (Approve, unless the run is
+ * full; Decline), a finished run's verdicts (Open the grid), a run starting within the day with people silent (Nudge them,
+ * View run), a draft sent back (Open the draft). It emits and badges nothing. Each band fails on its own to Unavailable in
+ * words; "nothing waiting" only when every band was read.
  */
 export default function InstructionPage() {
     const [read, setRead] = useState<Read>({ status: 'loading' });
@@ -42,8 +42,8 @@ export default function InstructionPage() {
         return () => { live = false; };
     }, [nonce]);
     const reload = useCallback(() => setNonce((n) => n + 1), []);
-    if (read.status === 'loading') return <AcademyCard title="Waiting on you" icon="fa-bell"><AcademySkeleton rows={4} label="Loading what waits on you" /></AcademyCard>;
-    if (read.status === 'error') return <AcademyCard title="Waiting on you" icon="fa-bell"><AcademyUnavailable what="what waits on you" onRetry={reload} data-testid="instruction-unavailable" /></AcademyCard>;
+    if (read.status === 'loading') return <AcademyCard title="Action required" icon="fa-bell"><AcademySkeleton rows={4} label="Loading actions" /></AcademyCard>;
+    if (read.status === 'error') return <AcademyCard title="Action required" icon="fa-bell"><AcademyUnavailable what="required actions" onRetry={reload} data-testid="instruction-unavailable" /></AcademyCard>;
 
     const lines = owedQueue(read.data);
     const unread = unreadBands(read.data);
@@ -53,17 +53,17 @@ export default function InstructionPage() {
             {head && (
                 <div>
                     <h2 className="text-[19px] font-bold leading-tight text-ink md:text-[21px]" data-testid="instruction-head">{head}</h2>
-                    {lines.length > 1 && <p className="mt-1 text-[12.5px] text-mute">Oldest first.</p>}
+                    {lines.length > 1 && <p className="mt-1 text-[12.5px] text-mute">Oldest first</p>}
                 </div>
             )}
-            <AcademyCard title="Waiting on you" icon="fa-bell" aside={unread.length === 0 ? lines.length.toLocaleString('en-GB') : undefined} data-testid="instruction-queue">
+            <AcademyCard title="Action required" icon="fa-bell" aside={unread.length === 0 ? lines.length.toLocaleString('en-GB') : undefined} data-testid="instruction-queue">
                 {lines.length > 0 && (
                     <ul className="divide-y divide-line-2 sf-stagger" data-testid="owed-list">
                         {lines.map((l) => <OwedItem key={l.key} line={l} now={read.at} reload={reload} />)}
                     </ul>
                 )}
                 {unread.map((k) => <AcademyUnavailable key={k} what={BAND_WORDS[k]} onRetry={reload} className="border-t border-line-2 first:border-t-0" data-testid="instruction-band-unavailable" />)}
-                {lines.length === 0 && unread.length === 0 && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="instruction-none">Nothing is waiting on you.</p>}
+                {lines.length === 0 && unread.length === 0 && <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="instruction-none">No required actions</p>}
             </AcademyCard>
         </div>
     );
@@ -87,28 +87,28 @@ function OwedItem({ line, now, reload }: { line: OwedLine; now: number; reload: 
     switch (line.kind) {
         case 'ask': {
             const a = line.ask;
-            title = <><PersonChip person={a.learner} className="mr-1.5 align-middle" />{`asked to join ${a.courseTitle} · ${a.runTitle}`}</>;
-            detail = [seatsLeftWords(a.seatsLeft), a.meets ? `Meets ${a.meets.met.toLocaleString('en-GB')} of ${a.meets.of.toLocaleString('en-GB')} of what it asks` : null].filter(Boolean).join(' · ');
+            title = <><PersonChip person={a.learner} className="mr-1.5 align-middle" />{`requested to join ${a.courseTitle} · ${a.runTitle}`}</>;
+            detail = [seatsLeftWords(a.seatsLeft), a.meets ? `Meets ${a.meets.met.toLocaleString('en-GB')} of ${a.meets.of.toLocaleString('en-GB')} requirements` : null].filter(Boolean).join(' · ');
             verbs = mayRun && (
                 <>
                     {a.seatsLeft !== 0 && (
                         <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === 'give'} data-testid="owed-give"
-                            onClick={() => void run('give', 'academy:decide_enrollment_request', { requestId: a.requestId, approve: true }, 'Place given')}>
-                            Give a place
+                            onClick={() => void run('give', 'academy:decide_enrollment_request', { requestId: a.requestId, approve: true }, 'Request approved')}>
+                            Approve
                         </ActionButton>
                     )}
-                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="owed-decline" onClick={() => setDeclining(true)}>Decline with a reason</ActionButton>
+                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" data-testid="owed-decline" onClick={() => setDeclining(true)}>Decline</ActionButton>
                 </>
             );
             break;
         }
         case 'verdicts': {
             const v = line.owed;
-            title = `Verdicts to give: ${v.courseTitle} · ${v.runTitle}`;
+            title = `Verdicts due: ${v.courseTitle} · ${v.runTitle}`;
             detail = v.endedAt ? `Finished ${fmt.date(v.endedAt)}` : 'Finished';
             verbs = (
                 <ActionButton variant="primary" size="sm" className="max-md:min-h-11" href={academyRunLink(v.sessionId, 'grid')} onClick={placeClick(() => openRun(v.sessionId, true))} data-testid="owed-open-grid">
-                    Open the grid
+                    Enter verdicts
                 </ActionButton>
             );
             break;
@@ -121,12 +121,12 @@ function OwedItem({ line, now, reload }: { line: OwedLine; now: number; reload: 
                 <>
                     {mayRun && !nudgedLately(c.nudgedAt, now) && (
                         <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === 'nudge'} data-testid="owed-nudge"
-                            onClick={() => void run('nudge', 'academy:nudge_unconfirmed', { sessionId: c.sessionId }, 'Asked the ones who have not answered')}>
-                            {`Nudge the ${c.silent.toLocaleString('en-GB')}`}
+                            onClick={() => void run('nudge', 'academy:nudge_unconfirmed', { sessionId: c.sessionId }, 'Reminder sent')}>
+                            {`Remind ${c.silent.toLocaleString('en-GB')}`}
                         </ActionButton>
                     )}
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" href={academyRunLink(c.sessionId)} onClick={placeClick(() => openRun(c.sessionId, false))} data-testid="owed-open-run">
-                        Open the run
+                        View run
                     </ActionButton>
                 </>
             );
@@ -134,11 +134,11 @@ function OwedItem({ line, now, reload }: { line: OwedLine; now: number; reload: 
         }
         case 'returned': {
             const d = line.draft;
-            title = `${d.title} came back from review`;
+            title = `${d.title} returned from review`;
             detail = `Returned ${fmt.date(d.returnedAt)}`;
             verbs = (
                 <ActionButton variant="primary" size="sm" className="max-md:min-h-11" href={academyCourseLink(d.courseId, 'build')} onClick={placeClick(() => openDraft(d.courseId))} data-testid="owed-open-draft">
-                    Open the draft
+                    Edit draft
                 </ActionButton>
             );
             break;
@@ -157,7 +157,7 @@ function OwedItem({ line, now, reload }: { line: OwedLine; now: number; reload: 
                 {line.kind === 'ask' && line.ask.message && (
                     <q data-capture="classified" className="text-[12.5px] italic text-mute wrap-break-word" data-testid="owed-message">{line.ask.message}</q>
                 )}
-                <p className="text-[12.5px] font-semibold text-warn" data-testid="owed-block">{blockWords(line)}</p>
+                {blockWords(line) && <p className="text-[12.5px] font-semibold text-warn" data-testid="owed-block">{blockWords(line)}</p>}
                 {line.kind === 'verdicts' && line.owed.blocked.length > 0 && (
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {line.owed.blocked.slice(0, 3).map((p) => <PersonChip key={p.id} person={p} />)}
@@ -192,11 +192,11 @@ export function DeclineDialog({ who, busy, onCancel, onDecline }: { who: string;
             onSubmit={(e) => { e.preventDefault(); setTried(true); if (!blank) void onDecline(reason.trim()); }}
             footer={(
                 <>
-                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onCancel}>Keep the ask</ActionButton>
+                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" onClick={onCancel}>Cancel</ActionButton>
                     <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="decline-confirm">Decline</ActionButton>
                 </>
             )}>
-            <Field label="Why" required error={tried && blank ? ACADEMY_WORDS.DECLINE_NEEDS_REASON.words : null} aside={`${reason.length.toLocaleString('en-GB')} / ${DECLINE_REASON_MAX.toLocaleString('en-GB')}`}>
+            <Field label="Reason" required error={tried && blank ? ACADEMY_WORDS.DECLINE_NEEDS_REASON.words : null} aside={`${reason.length.toLocaleString('en-GB')} / ${DECLINE_REASON_MAX.toLocaleString('en-GB')}`}>
                 <TextArea value={reason} rows={3} maxLength={DECLINE_REASON_MAX} data-capture="classified" data-testid="decline-reason"
                     onChange={(ev: React.ChangeEvent<HTMLTextAreaElement>) => setReason(ev.target.value)} />
             </Field>

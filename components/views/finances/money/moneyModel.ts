@@ -56,7 +56,7 @@ export const isWithdrawable = (e: LedgerEntry, viewerId: number | null): boolean
 
 /** The line under a request its member took back, so Withdrawn is never read as money paid out. */
 export const withdrawnLine = (e: Pick<LedgerEntry, 'withdrawnByMember'>, self: boolean): string | null =>
-    (e.withdrawnByMember ? `${self ? 'You' : 'The member'} took this request back.` : null);
+    (e.withdrawnByMember ? `${self ? 'You' : 'The member'} withdrew this request.` : null);
 
 /** Owed to the member: a payout naming them that an officer has not sent yet. */
 export const isOwedPayout = (e: Pick<LedgerEntry, 'entryType' | 'status'>): boolean => e.entryType === 'payout' && e.status === 'pending';
@@ -123,7 +123,7 @@ export function waitingSub(
     // The figure's own kind only: requests are named here when they ARE the figure (waitingFigure).
     if (w.claims.entries > 0) parts.push(plural(w.claims.entries, 'claim'));
     else if (w.requests.entries > 0) parts.push(plural(w.requests.entries, 'request'));
-    if (parts.length === 0) return 'Nothing waiting';
+    if (parts.length === 0) return 'None pending';
     if (onlyReference && w.claims.entries === 1 && w.requests.entries === 0) parts.push(onlyReference);
     if (w.oldest) parts.push(`since ${date(w.oldest)}`);
     return parts.join(' · ');

@@ -94,7 +94,7 @@ describe('takeover, band or nothing', () => {
         e.detach();
     });
 
-    it('a stand-down re-opens the takeover for a member who had acknowledged — and for the sender when someone else stood it down', () => {
+    it('a stand-down re-opens the takeover for a member who had acknowledged — and for the sender when someone else cancelled it', () => {
         const stood = (you: LiveEam['you']) => thread(
             { rev: 2, updatedAt: iso(T0 + 300_000), stoodDown: { at: iso(T0 + 300_000), by: { id: 9, name: 'Tess Aldren' }, rev: 2 }, you },
             [line({ kind: 'stand_down', rev: 2, body: 'Stand down.', templateKey: 'stand_down', sender: { id: 9, name: 'Tess Aldren' }, at: iso(T0 + 300_000) }), line()],
@@ -104,7 +104,7 @@ describe('takeover, band or nothing', () => {
             expect(e.getSnapshot().takeover?.id, JSON.stringify(you)).toBe(A);
             e.detach();
         }
-        // The one who stood it down acknowledged the stand-down itself: a band.
+        // The one who cancelled it acknowledged the stand-down itself: a band.
         const actor = engineWith([stood({ ackedRev: 2, sender: false })]);
         expect(actor.getSnapshot().takeover).toBeNull();
         actor.detach();

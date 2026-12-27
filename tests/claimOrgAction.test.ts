@@ -515,7 +515,7 @@ describe('auth:claim_org — refusals come back as data with the reason and the 
         h.beforeSettingsDelete = () => { h.rows.settings = []; };
         const out = await claimOrg({ code: CODE, discordId: DISCORD_ID, rsiCodeToken: freshToken() });
         expect(out).toEqual({ claimed: false, ok: false, reason: 'used', message: CLAIM_REFUSAL_MESSAGES.used });
-        expect(out.message).toMatch(/already been used/i);
+        expect(out.message).toMatch(/has been used/i);
         expect(out.adminSetupToken).toBeUndefined();
         expect(h.audits).toContain('auth.claim_code.race');
         expect(h.setupWrites).toEqual([]);
@@ -642,7 +642,7 @@ describe('org:claim — unchanged messages, plus setupState.startedAt (fresh: fa
         await expect(authedClaim(5, CODE)).rejects.toThrow(/This setup code has expired/);
         seedAuthed({ code: CODE, created_at: new Date().toISOString() });
         h.beforeSettingsDelete = () => { h.rows.settings = []; };
-        await expect(authedClaim(5, CODE)).rejects.toThrow(/already been used/);
+        await expect(authedClaim(5, CODE)).rejects.toThrow(/has been used/);
         h.rows.settings = [];
         await expect(authedClaim(5, CODE)).rejects.toThrow(/There is no setup code right now/);
         h.rows.settings = [];

@@ -68,16 +68,16 @@ function openRow(title: string) {
 
 describe('a Discord invite\'s bell row opens the channel', () => {
     it('the row carrying the channel\'s address opens it in Discord, and not the dock', () => {
-        spine.notifications = [row({ title: 'You\'re invited to Hangar Bay', body: 'Join it in Discord.', sourceId: 'm1', metadata: { discordJoinHref: HREF } })];
-        openRow('You\'re invited to Hangar Bay');
+        spine.notifications = [row({ title: 'Invitation to join Hangar Bay', body: 'Join it in Discord.', sourceId: 'm1', metadata: { discordJoinHref: HREF } })];
+        openRow('Invitation to join Hangar Bay');
         expect(opened).toHaveBeenCalledWith(HREF, '_blank', 'noopener,noreferrer');
         expect(nav.setIsRadioOpen).not.toHaveBeenCalled();
         expect(nav.setActiveView).not.toHaveBeenCalled();
     });
 
     it('a LiveKit invite (no address) opens its link as before, never a window', () => {
-        spine.notifications = [row({ title: 'You\'re invited to Rescue 1', body: 'Open the radio to join.', sourceId: 'm2' })];
-        openRow('You\'re invited to Rescue 1');
+        spine.notifications = [row({ title: 'Invitation to join Rescue 1', body: 'Open the radio to join.', sourceId: 'm2' })];
+        openRow('Invitation to join Rescue 1');
         expect(opened).not.toHaveBeenCalled();
     });
 

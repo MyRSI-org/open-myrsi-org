@@ -60,19 +60,19 @@ type StatementRow = Omit<Tables<'treasury_statements'>, 'organization_id'>;
 
 /** What a filing that wrote nothing answers, in words (409 unless said). */
 export const STATEMENT_WORDS = Object.freeze({
-    changed: 'The ledger moved since you opened this. Check the figure again.',
-    waiting: "Clear what's waiting on the desk first.",
+    changed: 'The ledger changed. Check the balance again.',
+    waiting: "Clear pending entries on The desk first.",
     drift: "One of this alt's balances is being repaired. File the statement once it's repaired.",
-    short: 'That would take the account below zero. One account has to hold the whole correction: move the money into one, then file.',
+    short: 'This would take the account below zero. Move the balance into one account, then file.',
     no_account: "Every account for this alt is archived. Clear the archived balance first.",
     missing: 'No account names that alt.',
     refused: "That statement couldn't be filed as it stands. Open it again.",
     account_archived: 'That account is archived. Pick another.',
-    reason: 'Pick why the alt holds something else.',
-    agreeing: 'A statement that agrees takes no reason or note.',
+    reason: 'Select a reason for the difference.',
+    agreeing: 'A statement that agrees can\'t have a reason or note.',
     finances_off: 'Finances is switched off, so a statement cannot be filed.',
     agreed_no_review: "That statement agreed with the ledger. There's nothing to review.",
-    closed: 'That review is already closed.',
+    closed: 'Review already closed.',
 });
 
 const CODES: Record<Exclude<StatementOutcome, 'agreed' | 'corrected'>, string> = {
@@ -124,7 +124,7 @@ function uuidOf(raw: unknown, words: string): string {
  */
 async function correctionAccountOf(organizationId: string, handle: string, raw: unknown): Promise<number | null> {
     if (!isBlank(raw)) {
-        const accountId = wholeOf(raw, 'Pick an account.', 1);
+        const accountId = wholeOf(raw, 'Select an account.', 1);
         const { data, error } = await supabase.from('treasury_accounts')
             .select('id, game_handle, is_active')
             .eq('id', accountId)
@@ -185,7 +185,7 @@ export async function fileStatement(organizationId: string, actorUserId: number,
     const handle = handleOf(input.handle);
     const requestId = uuidOf(input.requestId, 'That statement has no request id. Open it again.');
     const ledgerTotal = wholeOf(input.ledgerTotal, "The ledger's figure is missing. Open it again.");
-    const typed = wholeOf(input.typed, 'Type what the alt holds as a whole number of aUEC, zero or more.', 0);
+    const typed = wholeOf(input.typed, 'Enter the alt\'s balance in whole aUEC, 0 or more.', 0);
     const disagrees = typed !== ledgerTotal;
 
     let reason: string | null = null;
@@ -277,9 +277,9 @@ export async function closeStatement(organizationId: string, actorUserId: number
     if (!organizationId) throw new Error('closeStatement: organizationId is required');
     if (!Number.isSafeInteger(actorUserId) || actorUserId <= 0) throw new Error('closeStatement: actorUserId is required');
     const statementId = uuidOf(input.statementId, 'Statement not found.');
-    if (input.note !== undefined && input.note !== null && typeof input.note !== 'string') throw new Error('Say what was found.');
+    if (input.note !== undefined && input.note !== null && typeof input.note !== 'string') throw new Error('Findings required.');
     const note = typeof input.note === 'string' ? input.note.trim() : '';
-    if (!note) throw new Error('Say what was found.');
+    if (!note) throw new Error('Findings required.');
     if (note.length > STATEMENT_CLOSE_NOTE_MAX) throw new Error(`Keep the note under ${STATEMENT_CLOSE_NOTE_MAX} characters.`);
 
     const current = await getStatement(organizationId, statementId);

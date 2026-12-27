@@ -102,13 +102,13 @@ describe('the report is the org\'s (assertReportInOrg)', () => {
 });
 
 describe('escalation is one way', () => {
-    it('an escalated report refuses every org write in the words "This report is no longer with your org now."', async () => {
+    it('an escalated report refuses every org write in the words "Report is no longer with your org."', async () => {
         for (const [name, write] of WRITES) {
             const sent = seedReport({ state: 'with_platform', escalated_at: FILED, escalated_by: 31, kind: name === 'endorse' ? 'ask' : 'bug', lane: name === 'endorse' ? 'ask' : 'app' });
             const before = JSON.stringify(sent);
             const e = await caught(write(sent));
             expect(e, name).toBeInstanceOf(RenderableDenial);
-            expect((e as Error).message, name).toBe('This report is no longer with your org now.');
+            expect((e as Error).message, name).toBe('Report is no longer with your org.');
             expect(JSON.stringify(sent), name).toBe(before);
             expect(events(), name).toEqual([]);
         }

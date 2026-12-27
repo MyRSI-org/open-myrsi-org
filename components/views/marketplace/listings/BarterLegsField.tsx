@@ -23,14 +23,14 @@ export default function BarterLegsField({ legend, drafts, onChange }: { legend: 
                 <div key={d._key} className="flex flex-col gap-2 rounded-[9px] border border-line bg-ground-2/60 p-3" data-testid="barter-leg">
                     <div className="flex flex-wrap items-center gap-2">
                         <Segmented
-                            label={`Leg ${i + 1} kind`}
+                            label={`Goods ${i + 1}: type`}
                             size="sm"
                             options={[{ value: 'item', label: 'Item' }, { value: 'commodity', label: 'Commodity' }]}
                             value={d.componentType}
                             onChange={(v) => update(i, { componentType: v === 'commodity' ? 'commodity' : 'item' })}
                         />
                         <TextInput
-                            aria-label={`Leg ${i + 1}: what it is`}
+                            aria-label={`Goods ${i + 1}: name`}
                             className="min-w-[140px] flex-1"
                             value={d.label}
                             maxLength={MAX_LABEL_LEN}
@@ -38,7 +38,7 @@ export default function BarterLegsField({ legend, drafts, onChange }: { legend: 
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => update(i, { label: e.target.value })}
                         />
                         <TextInput
-                            aria-label={`Leg ${i + 1}: how many`}
+                            aria-label={`Goods ${i + 1}: quantity`}
                             type="number"
                             inputMode="numeric"
                             min={1}
@@ -47,10 +47,10 @@ export default function BarterLegsField({ legend, drafts, onChange }: { legend: 
                             value={String(d.quantity)}
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => update(i, { quantity: Math.max(1, Math.min(MAX_LEG_QTY, Math.floor(Number(e.target.value)) || 1)) })}
                         />
-                        <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" aria-label={`Remove leg ${i + 1}`} icon={<i className="fa-solid fa-xmark" aria-hidden="true" />} onClick={() => onChange(drafts.filter((_, idx) => idx !== i))} />
+                        <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" aria-label={`Remove goods ${i + 1}`} icon={<i className="fa-solid fa-xmark" aria-hidden="true" />} onClick={() => onChange(drafts.filter((_, idx) => idx !== i))} />
                     </div>
                     <TextInput
-                        aria-label={`Leg ${i + 1}: a note`}
+                        aria-label={`Goods ${i + 1}: note`}
                         value={d.notes}
                         maxLength={MAX_NOTES_LEN}
                         placeholder="Quality, condition"

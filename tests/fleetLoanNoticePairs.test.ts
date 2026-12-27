@@ -60,7 +60,7 @@ async function overdueWorkhorse(): Promise<string> {
     const { loanId } = await loans.issueLoan({ organizationId: ORG, actor: A.peer, userShipId: HULL.workhorse, borrower: { kind: 'member', userId: M.owner }, dueAt: due(5) });
     loanRow(loanId).due_at = isoIn(-HOUR);
     await runFleetClock();
-    expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: M.peer, type: 'fleet_loan_due', source: 'fleet_loan', title: 'WORKHORSE is not back from its loan' })]);
+    expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: M.peer, type: 'fleet_loan_due', source: 'fleet_loan', title: 'WORKHORSE is overdue from loan' })]);
     return loanId;
 }
 
@@ -177,11 +177,11 @@ describe('a borrower moved to the Client role is told nothing naming the hull', 
         const { loanId } = await loans.issueLoan({ organizationId: ORG, actor: A.peer, userShipId: HULL.workhorse, borrower: { kind: 'member', userId: L.borrower }, dueAt: due(5) });
         await loans.extendLoan({ organizationId: ORG, actor: A.peer, loanId, dueAt: due(4) });
         await settled();
-        expect(h.sent.filter((n) => n.type === 'fleet_loan_extended')).toEqual([expect.objectContaining({ to: { users: [L.borrower] }, title: 'Your loan of WORKHORSE was extended' })]);
+        expect(h.sent.filter((n) => n.type === 'fleet_loan_extended')).toEqual([expect.objectContaining({ to: { users: [L.borrower] }, title: 'Loan of WORKHORSE extended' })]);
         (h.db.tables.users.find((u) => u.id === L.borrower) as Row).role_id = 1;
         cache.clear();
         h.sent = [];
-        expect(await refusalOf(loans.nudgeLoan({ organizationId: ORG, actor: A.peer, loanId }))).toMatchObject({ code: 'BORROWER_GONE', words: 'They are no longer a member.' });
+        expect(await refusalOf(loans.nudgeLoan({ organizationId: ORG, actor: A.peer, loanId }))).toMatchObject({ code: 'BORROWER_GONE', words: 'That person is no longer a member.' });
         expect(loanRow(loanId).nudged_at).toBeNull();
         await expect(loans.extendLoan({ organizationId: ORG, actor: A.peer, loanId, dueAt: due(3) })).resolves.toMatchObject({ dueAt: expect.any(String) });
         await reg.retireHull({ organizationId: ORG, actor: A.peer, userShipId: HULL.workhorse, reason: 'sold', confirmName: 'WORKHORSE' });
@@ -209,7 +209,7 @@ describe('a borrower who may not open the hull is told unnamed, with their hanga
             expect(`${n.title} ${n.body}`).not.toContain('WORKHORSE');
             expect(n.link).toBe('?view=fleet&page=hangar');
         }
-        expect(told.find((n) => n.type === 'fleet_loan_extended')?.title).toBe('Your loan of a ship was extended');
+        expect(told.find((n) => n.type === 'fleet_loan_extended')?.title).toBe('Ship loan extended');
     });
 
     it("a carried loan's named borrower (no borrower to the record, no fleet:view): the extension names no hull", async () => {
@@ -220,7 +220,7 @@ describe('a borrower who may not open the hull is told unnamed, with their hanga
         await loans.extendLoan({ organizationId: ORG, actor: A.officer, loanId, dueAt: due(3) });
         await settled();
         const told = h.sent.filter((n) => JSON.stringify(n.to) === JSON.stringify({ users: [L.borrower] }));
-        expect(told.map((n) => [n.type, n.title, n.link])).toEqual([['fleet_loan_extended', 'Your loan of a ship was extended', '?view=fleet&page=hangar']]);
+        expect(told.map((n) => [n.type, n.title, n.link])).toEqual([['fleet_loan_extended', 'Ship loan extended', '?view=fleet&page=hangar']]);
     });
 
     it("a carried loan's named borrower (no fleet:view): the retire's loan-ended notice names no hull", async () => {
@@ -241,7 +241,7 @@ describe('a borrower who may not open the hull is told unnamed, with their hanga
         (h.db.tables.users.find((u) => u.id === M.peer) as Row).role_id = 1;
         cache.clear();
         expect(await refusalOf(loans.nameBorrower({ organizationId: ORG, actor: A.officer, loanId, borrowerId: L.borrower, dueAt: due(2) })))
-            .toMatchObject({ code: 'OWNER_GONE', words: "Its owner has left, so it can't be lent." });
+            .toMatchObject({ code: 'OWNER_GONE', words: "The ship's owner has left the org." });
         expect(loanRow(loanId)).toMatchObject({ borrower_user_id: null, due_at: null });
     });
 
@@ -253,7 +253,7 @@ describe('a borrower who may not open the hull is told unnamed, with their hanga
         await loans.nudgeLoan({ organizationId: ORG, actor: A.officer, loanId });
         await settled();
         const told = h.sent.filter((n) => JSON.stringify(n.to) === JSON.stringify({ users: [L.borrower] }));
-        expect(told.map((n) => n.title).sort()).toEqual(['A reminder: WORKHORSE is due back', 'Your loan of WORKHORSE was extended']);
+        expect(told.map((n) => n.title).sort()).toEqual(['Loan of WORKHORSE extended', 'Reminder: WORKHORSE is due back']);
         expect(told.every((n) => n.link !== '?view=fleet&page=hangar')).toBe(true);
     });
 });
@@ -264,7 +264,7 @@ describe('the owner gone: owed again to fleet staff', () => {
         const out = await fleetMemberGone(ORG, M.peer);
         expect(out.reowed).toBe(1);
         expect(owedRows(loanId).find((r) => r.user_id === M.peer)?.resolved_by).toBe('system:member_left');
-        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is not back' })]);
+        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is overdue' })]);
         expect(JSON.stringify(openOwed(h.db, loanId))).not.toContain('WORKHORSE');
         // The loan, its hold and the marker stand.
         expect(loanRow(loanId).returned_at).toBeNull();
@@ -282,7 +282,7 @@ describe('the owner gone: owed again to fleet staff', () => {
         cache.clear();
         loanRow(loanId).due_at = isoIn(-HOUR);
         await runFleetClock();
-        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is not back' })]);
+        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is overdue' })]);
     });
 });
 
@@ -304,7 +304,7 @@ describe("a member's Private hull: fleet staff are never owed or told a loan the
     it('owed to the live owner; the owner gone: their row closes (system:member_left) and nobody is owed it', async () => {
         const loanId = await namedPrivateLoan(HOUR);
         await runFleetClock();
-        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: M.peer, title: 'HIDDEN is not back from its loan' })]);
+        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: M.peer, title: 'HIDDEN is overdue from loan' })]);
         depart(M.peer);
         expect((await fleetMemberGone(ORG, M.peer)).reowed).toBe(0);
         expect(owedRows(loanId).find((r) => r.user_id === M.peer)?.resolved_by).toBe('system:member_left');
@@ -345,7 +345,7 @@ describe('the owner leaves inside the clock tell window (after its claim, before
         expect(h.hook).toBeNull();
         expect(reowed).toBe(0);
         expect(owedRows(loanId).find((r) => r.user_id === M.peer)?.resolved_by).toBe('system:member_left');
-        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is not back' })]);
+        expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: STAFF, title: 'A ship on loan is overdue' })]);
     });
 
     it('on a Private hull: the owner\'s row closes and nobody is owed it', async () => {
@@ -365,7 +365,7 @@ describe('the borrower gone', () => {
         await loans.issueLoan({ organizationId: ORG, actor: A.peer, userShipId: 78, borrower: { kind: 'member', userId: M.owner }, dueAt: due(4) });
         h.sent = [];
         expect((await fleetMemberGone(ORG, M.owner)).ownersTold).toBe(1);
-        expect(h.sent).toEqual([expect.objectContaining({ to: { users: [M.peer] }, type: 'fleet_loan_borrower_gone', title: 'The member who borrowed 2 ships left the org' })]);
+        expect(h.sent).toEqual([expect.objectContaining({ to: { users: [M.peer] }, type: 'fleet_loan_borrower_gone', title: 'The borrower of 2 ships left the org' })]);
         expect(loanRow(loanId).returned_at).toBeNull();
         expect(openOwed(h.db, loanId)).toEqual([expect.objectContaining({ user_id: M.peer })]);
     });

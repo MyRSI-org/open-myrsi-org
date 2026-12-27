@@ -29,19 +29,20 @@ import { nameMark } from '../../../../lib/capture/marks';
  * My hangar, the member's landing; what they have promised this week, then what they own.
  *
  *   First "Out on loan" (their hulls out, each with the loan's own acts from the
- *                         read's per-row `can`: Record the return, Nudge, Extend the loan; a carried loan's Name them and It's back) and "Lent to
- *                         you" (the hulls they borrow, each opening its record, the borrower's only control here), both with the overdue flag;
- *                         then bookings and requests on their hulls in the next seven days (a request to answer always). Drawn only when it holds
- *                         something, or when a part could not be read (the line says so). YOUR HANGAR the count, flyable / need work / private,
- *                         and the soonest cover lapse (the absolute date first). The hulls each as a thing they own; the catalogue's picture, the
- *                         state dot, the name and star, the model, the berth (or Lent out), the condition, what the org may do, what comes next;
- *                         sorted by what needs them, private hulls dimmed with a lock, retired ones folded away; each row's controls are one step
- *                         away; "Org may" is a button opening the claim dialog, the condition chip opens the condition dialog and (wide) the
- *                         berth cell the berth dialog, each with a pen like Org may's; the row's menu holds its writes (condition, berth,
- *                         retire). A hull is lent from its record. The section head's "Find in the org's fleet" opens Hulls (fleet:view): one
- *                         search field on the page, the hangar's own. Every control comes from the read's per-row `can` (the record's own rule),
- *                         hidden without it, never greyed; the row itself still opens the hull's record. The section head's Retire several, drawn
- *                         only while two or more live hulls carry `can.retire`, opens one dialog: pick them, one reason, the count typed; the
+ *                         read's per-row `can`: Record the return, Nudge, Extend the loan; a carried loan's Name them and It's back) and
+ *                         "Lent to you" (the hulls they borrow, each opening its record, the borrower's only control here), both with
+ *                         the overdue flag; then bookings and requests on their hulls in the next seven days (a request to answer
+ *                         always). Drawn only when it holds something, or when a part could not be read (the line says so). YOUR HANGAR
+ *                         the count, flyable / need work / private, and the soonest cover lapse (the absolute date first). The hulls
+ *                         each as a thing they own; the catalogue's picture, the state dot, the name and star, the model, the berth (or
+ *                         Lent out), the condition, the visibility, what comes next; sorted by what needs them, private hulls dimmed
+ *                         with a lock, retired ones folded away; each row's controls are one step away; "Visibility" is a button opening
+ *                         the claim dialog, the condition chip opens the condition dialog and (wide) the berth cell the berth dialog,
+ *                         each with a pen like Visibility's; the row's menu holds its writes (condition, berth, retire). A hull is lent
+ *                         from its record. The section head's "View org fleet" opens Hulls (fleet:view): one search field on the page,
+ *                         the hangar's own. Every control comes from the read's per-row `can` (the record's own rule), hidden without
+ *                         it, never greyed; the row itself still opens the hull's record. The section head's Retire several, drawn only
+ *                         while two or more live hulls carry `can.retire`, opens one dialog: pick them, one reason, the count typed; the
  *                         answer is per hull.
  *
  * Every figure comes from the server's `fleet_hangar` read (the member's own hulls only); a block it could not read says
@@ -149,7 +150,7 @@ export default function HangarPage({ shell }: { shell: FleetShellApi }) {
     const summary = view.summary.status === 'ok' ? view.summary : null;
     const ladderLink = (
         <button type="button" onClick={() => setLadder(true)} className="font-medium text-accent hover:underline rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line max-md:min-h-11">
-            What each claim level means
+            Visibility levels
         </button>
     );
 
@@ -190,12 +191,12 @@ export default function HangarPage({ shell }: { shell: FleetShellApi }) {
 
                     <section aria-labelledby="hulls-head" className="rounded-xl border border-line bg-panel overflow-hidden @container" data-testid="hangar-hulls">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-5 border-b border-line-2">
-                            <MonoLabel as="h2" id="hulls-head" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Every hull you have registered</MonoLabel>
-                            <span className="ml-auto hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-faint">Sorted by what needs you</span>
+                            <MonoLabel as="h2" id="hulls-head" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Your hulls</MonoLabel>
+                            <span className="ml-auto hidden sm:inline font-mono text-[10px] uppercase tracking-[0.12em] text-faint">Needs attention first</span>
                             {shell.has('fleet:view') && (
                                 <ActionButton variant="ghost" size="sm" className="max-sm:ml-auto max-md:min-h-11" icon={<i className="fa-solid fa-rocket text-[10px]" aria-hidden="true" />}
                                     onClick={() => shell.open('hulls')} data-testid="hangar-org-find">
-                                    {"Find in the org's fleet"}
+                                    View org fleet
                                 </ActionButton>
                             )}
                             {retirable.length >= 2 && (
@@ -219,14 +220,14 @@ export default function HangarPage({ shell }: { shell: FleetShellApi }) {
                         ) : (
                             <>
                                 <div aria-hidden="true" className={cx('hidden @4xl:grid gap-x-4 px-5 pt-3 pb-1 font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint', ROW_COLS)}>
-                                    <span className="pl-[64px]">Hull</span><span>Berth</span><span>Condition</span><span>Org may</span><span>Next</span><span />
+                                    <span className="pl-[64px]">Hull</span><span>Berth</span><span>Condition</span><span>Visibility</span><span>Next</span><span />
                                 </div>
                                 <PagedHulls rows={shown} size={pageSize} onSize={setPageSize} resetKey={term}
                                     render={({ hull, next }, i) => (
                                         <HullRow key={hull.id} hull={hull} next={next} berth={berthWord(hull, names)} todayIso={todayIso} index={i} can={canOf(hull.id)} busy={busy} refusal={rowRefusal(hull.id)}
                                             onOpen={() => shell.open(null, hull.id)} onDialog={(kind) => setDialog({ kind, hull })} />
                                     )}
-                                    empty={term && shown.length === 0 ? <li className="px-5 py-4 text-[13px] text-mute">No hull matches.</li> : null} />
+                                    empty={term && shown.length === 0 ? <li className="px-5 py-4 text-[13px] text-mute">No results</li> : null} />
                                 {(sorted?.retired.length ?? 0) > 0 && <Retired hulls={sorted?.retired ?? []} onOpen={(id) => shell.open(null, id)} />}
                             </>
                         )}
@@ -257,7 +258,7 @@ function orgOnPaper(view: FleetBerthsView | null, orgName: string | null | undef
     if (!view || view.berths.status !== 'ok' || view.unplaced.status !== 'ok') return null;
     const n = view.berths.rows.reduce((sum, b) => sum + b.occupants, 0) + view.unplaced.count;
     if (n === 0) return null;
-    const words = `${orgName || 'The org'} has ${n.toLocaleString('en-GB')} ${n === 1 ? 'hull' : 'hulls'} on paper`;
+    const words = `${orgName || 'Org'} fleet: ${n.toLocaleString('en-GB')} ${n === 1 ? 'hull' : 'hulls'}`;
     return onOpen
         ? <button type="button" onClick={onOpen} data-testid="hangar-empty-org" className="font-medium text-ink-2 hover:text-accent hover:underline rounded-sm outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line max-md:min-h-11">{words}</button>
         : <span data-testid="hangar-empty-org">{words}</span>;
@@ -267,7 +268,7 @@ type BerthCell = { text: string; quiet: boolean; lent?: boolean; loading?: boole
 
 function berthWord(h: FleetHull, names: Map<number, string> | null | 'loading'): BerthCell {
     if (h.lentOut) return { text: 'Lent out', quiet: false, lent: true };
-    if (h.berthId === null) return { text: h.inStorage ? 'Somewhere else · stored' : 'Somewhere else', quiet: true };
+    if (h.berthId === null) return { text: h.inStorage ? 'Unassigned · stored' : 'Unassigned', quiet: true };
     if (names === 'loading') return { text: '', quiet: true, loading: true };
     if (names === null) return { text: 'Berth not loaded', quiet: true };
     const name = names.get(h.berthId);
@@ -287,7 +288,7 @@ function BerthText({ berth, className }: { berth: BerthCell; className?: string 
 const TONE_DOT: Record<ReturnType<typeof hullTone>, string> = { ok: 'bg-ok', warn: 'bg-warn', risk: 'bg-risk', mute: 'bg-line-strong' };
 const NEXT_TONE: Record<HullNext['tone'], string> = { risk: 'text-risk', warn: 'text-warn', accent: 'text-accent', mute: 'text-mute', ink: 'text-ink-2' };
 
-/** The wide layout's columns: hull, berth, condition, org may, next, the row's menu. */
+/** The wide layout's columns: hull, berth, condition, visibility, next, the row's menu. */
 const ROW_COLS = '@4xl:grid-cols-[minmax(0,2.3fr)_minmax(0,1.3fr)_8rem_8rem_minmax(0,1.7fr)_2.75rem]';
 
 /** The hulls, 25 a page (the reader's size); the Pager only once there are more than fit the smallest page. */
@@ -323,7 +324,7 @@ function HullRow({ hull, next, berth, todayIso, index, can, busy, refusal, onOpe
     const title = hullTitle(hull);
     const priv = hull.claimLevel === 'private';
     const tone = hullTone(hull, todayIso);
-    const orgMay = RUNG[hull.claimLevel].orgMay;
+    const visibility = RUNG[hull.claimLevel].label;
     const menu = rowMenu(hull, can);
     return (
         <li className={cx('group/hull relative sf-enter border-t border-line-2 first:border-t-0 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 md:px-5 py-2.5 min-h-14 hover:bg-panel-2', ROW_COLS)}
@@ -361,26 +362,26 @@ function HullRow({ hull, next, berth, todayIso, index, can, busy, refusal, onOpe
             ) : <BerthText berth={berth} className="hidden @4xl:flex text-[13px]" />}
             <span className="justify-self-end @4xl:justify-self-start">
                 {can?.reportOrMove && !hull.archived ? (
-                    <button type="button" onClick={() => onDialog('condition')} data-action="condition" aria-label={`Condition: ${conditionWord(hull.condition)}. ${hull.condition === 'flyable' ? 'Report damage on' : 'Set the condition of'} ${title}`}
+                    <button type="button" onClick={() => onDialog('condition')} data-action="condition" aria-label={`Condition: ${conditionWord(hull.condition)}. ${hull.condition === 'flyable' ? 'Report damage on' : 'Set condition of'} ${title}`}
                         className={cx('relative z-base inline-flex items-center gap-1.5 rounded-md min-h-8 max-md:min-h-11 transition-transform duration-150 active:scale-[0.97] group/cond', KIT_FOCUS)}>
                         <StatusChip word={conditionWord(hull.condition)} />
                         <i className="fa-solid fa-pen text-[9px] text-faint opacity-60 group-hover/cond:text-accent group-hover/cond:opacity-100" aria-hidden="true" />
                     </button>
                 ) : <StatusChip word={conditionWord(hull.condition)} />}
             </span>
-            {/* Under the wide layout: what the org may do, what comes next and the menu share the row's second line. */}
+            {/* Under the wide layout: the visibility, what comes next and the menu share the row's second line. */}
             <span className="col-span-3 flex min-w-0 items-center gap-x-3 @4xl:contents">
                 {can?.setClaim ? (
-                    <button type="button" onClick={() => onDialog('claim')} data-action="claim" aria-label={`Org may: ${orgMay}. Change the claim level of ${title}`}
+                    <button type="button" onClick={() => onDialog('claim')} data-action="claim" aria-label={`Visibility: ${visibility}. Change for ${title}`}
                         className={cx('relative z-base inline-flex shrink-0 items-center gap-1.5 justify-self-start rounded-md border px-2 min-h-8 max-md:min-h-11 font-mono text-[11.5px] font-semibold transition-[color,border-color,transform] duration-150 active:scale-[0.97]',
                             priv ? 'border-line text-faint hover:text-ink-2' : 'border-line text-ink-2 hover:border-accent-line hover:text-accent', KIT_FOCUS)}>
-                        <span className="@4xl:hidden font-normal uppercase tracking-[0.1em] text-[10px] text-faint">Org may</span>
-                        {orgMay}
+                        <span className="@4xl:hidden font-normal uppercase tracking-[0.1em] text-[10px] text-faint">Visibility</span>
+                        {visibility}
                         <i className="fa-solid fa-pen text-[9px] opacity-60" aria-hidden="true" />
                     </button>
                 ) : (
                     <span className={cx('shrink-0 font-mono text-[11.5px] font-semibold', priv ? 'text-faint' : 'text-ink-2')}>
-                        <span className="@4xl:hidden font-normal uppercase tracking-[0.1em] text-[10px] text-faint mr-1.5">Org may</span>{orgMay}
+                        <span className="@4xl:hidden font-normal uppercase tracking-[0.1em] text-[10px] text-faint mr-1.5">Visibility</span>{visibility}
                     </span>
                 )}
                 <span className={cx('min-w-0 flex-1 line-clamp-3 @4xl:line-clamp-2 text-[12.5px] leading-[1.4]', NEXT_TONE[next.tone])} data-next="">{next.text}</span>
@@ -393,7 +394,7 @@ function HullRow({ hull, next, berth, todayIso, index, can, busy, refusal, onOpe
 
 /** A row's painted acts and what a refusal of each says before the server's words. */
 const ROW_ACTS: ReadonlyArray<readonly [string, string]> = [
-    ['claim', 'The claim level did not change.'], ['condition', 'The condition did not change.'], ['berth', 'It did not move.'],
+    ['claim', 'Visibility not changed.'], ['condition', 'Condition not changed.'], ['berth', 'Berth not changed.'],
 ];
 
 /** The server's words where the act was made: the paint is back, and this says why. */
@@ -463,14 +464,14 @@ function Committed({ rows, out, lentIn, allyIn, tends, run, onLoanDialog, onOpen
         <section aria-labelledby="committed-head" data-testid="hangar-committed"
             className={cx('sf-enter rounded-xl border p-5', ok ? 'border-accent-line bg-linear-to-br from-accent-soft to-panel' : 'border-line bg-panel')}>
             <MonoLabel as="h2" id="committed-head" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Committed this week</MonoLabel>
-            {out === null && <Unavailable what="your hulls out on loan" onRetry={onRetry} className="mt-3" />}
+            {out === null && <Unavailable what="your loans" onRetry={onRetry} className="mt-3" />}
             {out && out.length > 0 && (
                 <PromiseGroup label="Out on loan" testId="hangar-out-on-loan">
                     {out.map((r) => <OutLoanLine key={r.loan.id} row={r} time={time} busy={busy} tends={tends} run={run} onDialog={(k) => onLoanDialog(k, r)} onOpen={() => onOpenHull(r.hull.id)} />)}
                 </PromiseGroup>
             )}
-            {lentIn === null && <Unavailable what="the hulls lent to you" onRetry={onRetry} className="mt-3" />}
-            {allyIn === null && <Unavailable what="the hulls an ally lent you" onRetry={onRetry} className="mt-3" />}
+            {lentIn === null && <Unavailable what="hulls lent to you" onRetry={onRetry} className="mt-3" />}
+            {allyIn === null && <Unavailable what="hulls an ally lent you" onRetry={onRetry} className="mt-3" />}
             {((lentIn?.length ?? 0) > 0 || (allyIn?.length ?? 0) > 0) && (
                 <PromiseGroup label="Lent to you" testId="hangar-lent-to-you">
                     {(lentIn ?? []).map((r) => <LentInLine key={r.loan.id} row={r} time={time} onOpen={() => onOpenHull(r.hull.id)} />)}
@@ -493,11 +494,11 @@ function Committed({ rows, out, lentIn, allyIn, tends, run, onLoanDialog, onOpen
                             <div className="min-w-0 flex-1 basis-40">
                                 <p className="text-[14.5px] text-ink">
                                     <span className="font-bold">{name}</span>
-                                    <span className="text-ink-2"> · {reserved ? 'Reserved for yourself' : opLabel(b)}</span>
+                                    <span className="text-ink-2"> · {reserved ? 'Reserved' : opLabel(b)}</span>
                                 </p>
                                 <p className="mt-0.5 text-[12.5px] text-mute">
                                     {time.span(b.startsAt, b.endsAt)}
-                                    {ask && b.requestedUntil && <> · <span className="text-warn">answer by {time.short(b.requestedUntil)}</span></>}
+                                    {ask && b.requestedUntil && <> · <span className="text-warn">due {time.short(b.requestedUntil)}</span></>}
                                     {!ask && !reserved && b.state === 'held' && b.createdBy !== null && (
                                         <> · booked by <MemberChip userId={b.createdBy} density="inline" /></>
                                     )}
@@ -533,7 +534,7 @@ function PromiseGroup({ label, testId, children }: { label: string; testId: stri
 }
 
 /** How a hull went out, in the line's words ("went out flyable"). */
-const WENT_OUT: Readonly<Record<HullCondition, string>> = { flyable: 'flyable', needs_work: 'needing work', in_repair: 'in repair', destroyed: 'destroyed' };
+const WENT_OUT: Readonly<Record<HullCondition, string>> = { flyable: 'flyable', needs_work: 'needs work', in_repair: 'in repair', destroyed: 'destroyed' };
 
 /** One of the viewer's hulls out on loan: who has it, when it is due, the overdue flag, and the loan's own acts. */
 function OutLoanLine({ row, time, busy, tends, run, onDialog, onOpen }: {
@@ -549,11 +550,11 @@ function OutLoanLine({ row, time, busy, tends, run, onDialog, onOpen }: {
             <div className="min-w-0 flex-1 basis-48">
                 <p className="text-[14.5px] text-ink">
                     <button type="button" onClick={onOpen} className={cx('font-bold hover:underline underline-offset-2 rounded-sm', KIT_FOCUS)}>{hullTitle(hull)}</button>
-                    <span className="text-ink-2"> · {carried ? 'lent out, nobody recorded' : loan.borrowerId !== null
+                    <span className="text-ink-2"> · {carried ? 'no borrower recorded' : loan.borrowerId !== null
                         ? <>on loan to <MemberChip userId={loan.borrowerId} density="inline" /></> : loan.guest ? <>on loan to <span {...nameMark()}>{guestLabelText(loan.guest)}</span></> : `on loan to ${loan.borrowerLabel ?? 'another org'}`}</span>
                 </p>
                 <p className="mt-0.5 text-[12.5px] text-mute">
-                    {loan.dueAt ? `Due back ${time.date(loan.dueAt)}` : 'No due date recorded'}
+                    {loan.dueAt ? `Due back ${time.date(loan.dueAt)}` : 'No due date'}
                     {overdue && <> · <span className="font-semibold text-warn" data-loan-overdue="">{overdueWords(loan.daysOverdue)}</span></>}
                     {loan.conditionOut && ` · went out ${WENT_OUT[loan.conditionOut]}`}
                 </p>
@@ -582,7 +583,7 @@ function LentInLine({ row, time, onOpen }: { row: InRow; time: ReturnType<typeof
                     <span className="text-ink-2"> · lent to you{hull.owner ? <> by <MemberChip userId={hull.owner.id} person={{ id: hull.owner.id, name: hull.owner.name, avatarUrl: hull.owner.avatarUrl }} density="inline" /></> : hull.orgOwned ? ' by the org' : ''}</span>
                 </p>
                 <p className="mt-0.5 text-[12.5px] text-mute">
-                    {loan.dueAt ? `Due back ${time.date(loan.dueAt)}` : 'No due date recorded'}
+                    {loan.dueAt ? `Due back ${time.date(loan.dueAt)}` : 'No due date'}
                     {overdue && <> · <span className="font-semibold text-warn" data-loan-overdue="">{overdueWords(loan.daysOverdue)}</span></>}
                 </p>
             </div>
@@ -598,10 +599,10 @@ function AllyLentLine({ row, time }: { row: FleetAllyLentHull; time: ReturnType<
             <div className="min-w-0 flex-1 basis-48">
                 <p className="text-[14.5px] text-ink">
                     <span className="font-bold">{row.model}</span>
-                    <span className="text-ink-2"> · lent by an allied org, for you to fly</span>
+                    <span className="text-ink-2"> · lent by an allied org</span>
                 </p>
                 <p className="mt-0.5 text-[12.5px] text-mute">
-                    {row.dueAt ? `Due back ${time.date(row.dueAt)}` : 'No due date recorded'}
+                    {row.dueAt ? `Due back ${time.date(row.dueAt)}` : 'No due date'}
                     {row.overdue && <> · <span className="font-semibold text-warn" data-loan-overdue="">{overdueWords(row.daysOverdue)}</span></>}
                 </p>
             </div>
@@ -624,7 +625,7 @@ function YourHangar({ summary, hulls, todayIso, onRetry }: { summary: Extract<Fl
     const dots: Array<{ key: string; n: number; words: string; hue: string }> = [
         { key: 'flyable', n: summary.flyable, words: 'flyable', hue: 'bg-ok' },
         { key: 'work', n: summary.needsWork, words: summary.needsWork === 1 ? 'needs work' : 'need work', hue: 'bg-warn' },
-        { key: 'private', n: summary.private, words: 'you keep private', hue: 'bg-line-strong' },
+        { key: 'private', n: summary.private, words: 'private', hue: 'bg-line-strong' },
     ];
     return (
         <section aria-labelledby="your-hangar-head" data-testid="hangar-summary" className="sf-enter rounded-xl border border-line bg-panel p-5 flex flex-col">
@@ -679,7 +680,7 @@ function EmptyHangar({ register, org, ladder }: { register: React.ReactNode; org
         <section data-testid="hangar-empty" className="sf-enter relative overflow-clip rounded-xl border border-line bg-linear-to-br from-panel-2 to-panel px-6 py-12 md:px-10 md:py-16">
             <i aria-hidden="true" className="fa-solid fa-rocket absolute -right-6 -bottom-8 text-[180px] text-accent/[0.06] -rotate-12" />
             <MonoLabel size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Your hangar</MonoLabel>
-            <h2 className="mt-3 text-[26px] md:text-[30px] font-bold tracking-[-0.02em] text-ink">No hulls yet.</h2>
+            <h2 className="mt-3 text-[26px] md:text-[30px] font-bold tracking-[-0.02em] text-ink">No hulls registered</h2>
             {register && <div className="mt-6">{register}</div>}
             <p className="relative mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute">
                 {org}

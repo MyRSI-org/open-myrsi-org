@@ -154,7 +154,6 @@ describe('every layer pinned to the foot of the screen clears the home indicator
 /** The top edge, counted per file like the foot (a missing file counts as fixed). */
 const TOP_INSET = /--shell-inset-top|safe-area-inset-top/;
 const TOP_FROZEN: Record<string, { count: number; why: string }> = {
-    'components/public/DoorShell.tsx': { count: 1, why: 'a skip link, drawn only while it has the keyboard\'s focus' },
     'components/shared/ui/surface/MemberChip.tsx': { count: 1, why: 'one line, two branches: a native peek placed by script (fixed) or below its chip (top-full)' },
     'components/shared/ui/surface/SubjectChip.tsx': { count: 1, why: 'one line, two branches: a native peek placed by script (fixed) or below its chip (top-full)' },
 };

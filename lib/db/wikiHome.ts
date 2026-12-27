@@ -9,10 +9,10 @@
 //     gate in the query, keyset on (updated_at, id), newest first; and the withheld row: how many pages the reader may
 //     not read link here, a count in place (every linking page counted in SQL, less the readable ones). Sources of
 //     other kinds join with their writers, each through its own gate, unreadable ones dropped uncounted.
-//   - The home (`wiki_home`, readWikiHome): five blocks, each over the pages the reader may read (the gate in the SQL of
-//     every list, so no list, count or `more` rests on a page they may not read), each failing alone, in words: Start
-//     here and Featured from the home config (a page they may not read leaves nothing), What people use, Needs a person
-//     (flagged, the top of Wanted, reference pages unchecked for 90 days) and the writers.
+//   - The home (`wiki_home`, readWikiHome): five blocks, each over the pages the reader may read (the gate in the SQL
+//     of every list, so no list, count or `more` rests on a page they may not read), each failing alone, in words:
+//     Start here and Featured from the home config (a page they may not read leaves nothing), Most helpful, Needs a
+//     person (flagged, the top of Wanted, reference pages unchecked for 90 days) and the writers.
 import { gateWikiPages, wikiPageIdOf, wikiViewerLevel, WIKI_UNHELD_EMBED, type WikiViewerCtx } from './wikiGate.js';
 import { wikiPageReadable } from './wikiLinks.js';
 import { selectFrom, rowsOf, oneOf, countOf, callRpc, applyTrees, beforeTree, IntelReadError, type PgQuery } from './intel/reads/common.js';
@@ -129,7 +129,7 @@ export async function readWikiBacklinks(
 
 // ── The home ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** What people use: the most helped pages, at most. */
+/** Most helpful: the most helped pages, at most. */
 export const WIKI_HOME_USED = 5;
 /** Each list of Needs a person, at most (`more` when there are others). */
 export const WIKI_HOME_NEEDS = 5;
@@ -219,7 +219,7 @@ export async function readWikiHome(organizationId: string, viewer: WikiViewerCtx
         block(organizationId, 'what people use', async () => {
             const rows = rowsOf<RefRow & { helped_count: number }>(await readablePages(organizationId, viewer, `${REF_COLS}, helped_count`)
                 .gt('helped_count', 0).order('helped_count', { ascending: false }).order('updated_at', { ascending: false }).order('id', { ascending: true })
-                .limit(WIKI_HOME_USED), 'What people use');
+                .limit(WIKI_HOME_USED), 'Most helpful');
             return rows.map((r) => ({ ...refOf(r), helpedCount: r.helped_count }));
         }),
         block(organizationId, 'needs a person', async () => {

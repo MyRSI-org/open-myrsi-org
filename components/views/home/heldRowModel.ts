@@ -40,16 +40,15 @@ export interface HeldRowModel {
 export const HELD_WORDS = Object.freeze({
     heldBy: 'Held by',
     andOthers: 'and others',
-    holdersUnavailable: 'Could not read who holds this.',
-    nobody: 'Nobody holds this yet.',
-    asksUnavailable: 'Could not read your requests.',
-    askedTold: 'Whoever can give it has been told.',
+    holdersUnavailable: "Couldn't load holders",
+    nobody: 'No holders',
+    asksUnavailable: "Couldn't load your asks",
     ask: 'Ask for access',
     askAgain: 'Ask again',
     withdraw: 'Withdraw',
     send: 'Send',
     cancel: 'Cancel',
-    reasonLabel: 'Why do you need it?',
+    reasonLabel: 'Reason',
 });
 
 /** One name, or several (any of them opens it): the holders of all of them, in member id order, at most five. */

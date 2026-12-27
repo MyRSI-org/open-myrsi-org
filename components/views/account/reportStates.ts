@@ -47,15 +47,15 @@ export function reportStateView(row: Pick<MyReportRow, 'state'> & Partial<Pick<M
     const base = STATE[row.state];
     if (row.state === 'fixed' && row.fixedIn) return { ...base, words: `Fixed in ${row.fixedIn}` };
     if (row.state === 'answered' && row.alreadyIn) return { ...base, words: 'Already in MyRSI' };
-    if (row.state === 'cant_reproduce' && row.canAnswer) return { ...base, words: "Can't reproduce, over to you" };
-    if (row.state === 'cant_reproduce' && row.answered) return { ...base, words: 'You answered their question', tone: 'info' };
+    if (row.state === 'cant_reproduce' && row.canAnswer) return { ...base, words: "Can't reproduce, info needed" };
+    if (row.state === 'cant_reproduce' && row.answered) return { ...base, words: 'Answered', tone: 'info' };
     return base;
 }
 
 /** The states a report may still ship from, or shipped in. My reports draws the credit choice on these alone. */
 export function reportStateNote(row: Pick<MyReportRow, 'state' | 'stateWords' | 'untouched' | 'merged'>): string | null {
     if (row.stateWords && row.stateWords.trim() !== '') return row.stateWords.trim();
-    if (row.untouched) return 'Nobody has opened it yet';
-    if (row.merged) return 'Joined to a report like it';
+    if (row.untouched) return 'Not opened';
+    if (row.merged) return 'Merged into a similar report';
     return null;
 }

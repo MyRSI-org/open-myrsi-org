@@ -154,7 +154,7 @@ export default function AccentPicker({ value, onChange, label, className = '', .
                     />
                 </span>
                 {!typedValid && (
-                    <span id={`${hexId}-hint`} className="text-[12px] leading-[1.5] text-dim">Six hex digits, like {ACCENT_PRESETS[0].hex}</span>
+                    <span id={`${hexId}-hint`} className="text-[12px] leading-[1.5] text-dim">Six hex digits, e.g. {ACCENT_PRESETS[0].hex}</span>
                 )}
             </div>
         </div>

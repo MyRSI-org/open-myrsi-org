@@ -59,7 +59,7 @@ describe('(a) a hull destroyed mid-loan', () => {
         Object.assign(hull(HULL.workhorse), { condition: 'destroyed', insurance_opened_at: isoIn(-DAY), status: 'Lent' });
         const ends = rpcCalls(h.db, 'fleet_end_loan');
         expect(await refusalOf(loans.returnLoan({ organizationId: ORG, actor: A.peer, loanId, outcome: 'needs_work' })))
-            .toMatchObject({ code: 'HULL_DESTROYED', status: 409, words: 'It was destroyed.' });
+            .toMatchObject({ code: 'HULL_DESTROYED', status: 409, words: 'This ship is destroyed.' });
         expect(rpcCalls(h.db, 'fleet_end_loan')).toBe(ends);
         expect(openLoans(h.db)).toHaveLength(1);
         // As it left (still destroyed, the claim kept) is fine.
@@ -116,7 +116,7 @@ describe('(c) a hard delete of a hull ends its open loan first', () => {
         });
         // fleet_end_loan refuses (its actor is no longer a member of the org: `not_in_org`).
         h.db.tables.users = h.db.tables.users.filter((u) => u.id !== M.owner);
-        await expect(reg.removeHulls(ORG, A.owner, [HULL.mercy])).rejects.toThrow("The ship's loan could not be ended, so nothing changed. Try again.");
+        await expect(reg.removeHulls(ORG, A.owner, [HULL.mercy])).rejects.toThrow("Couldn't end the ship's loan. Nothing changed. Try again.");
         expect(h.db.tables.user_ships.some((s) => s.id === HULL.mercy)).toBe(true);
     });
 });
@@ -124,7 +124,7 @@ describe('(c) a hard delete of a hull ends its open loan first', () => {
 describe('(d) the due date is the server’s to bound', () => {
     it('lend and extend refuse a date past 30 days in words, though the database would admit it', async () => {
         expect(await refusalOf(loans.issueLoan({ organizationId: ORG, actor: A.peer, userShipId: HULL.workhorse, borrower: { kind: 'member', userId: M.owner }, dueAt: due(31) })))
-            .toMatchObject({ code: 'DUE_RANGE', status: 400, words: 'Pick a due date within 30 days.' });
+            .toMatchObject({ code: 'DUE_RANGE', status: 400, words: 'Select a due date within 30 days.' });
         const { loanId } = await lendWorkhorse();
         const fnCalls = rpcCalls(h.db);
         expect((await refusalOf(loans.extendLoan({ organizationId: ORG, actor: A.peer, loanId, dueAt: due(45) }))).code).toBe('DUE_RANGE');
@@ -196,6 +196,6 @@ describe('the return’s outcomes', () => {
         expect((await refusalOf(loans.nudgeLoan({ organizationId: ORG, actor: A.peer, loanId }))).code).toBe('NUDGED_TODAY');
         expect(h.notified.filter((n) => n.type === 'fleet_loan_nudge')).toHaveLength(1);
         await loans.returnLoan({ organizationId: ORG, actor: A.officer, loanId, outcome: 'as_left' });
-        expect(h.notified).toEqual(expect.arrayContaining([expect.objectContaining({ to: { users: [M.peer] }, title: 'Fleet staff recorded WORKHORSE back' })]));
+        expect(h.notified).toEqual(expect.arrayContaining([expect.objectContaining({ to: { users: [M.peer] }, title: 'WORKHORSE: returned from loan' })]));
     });
 });

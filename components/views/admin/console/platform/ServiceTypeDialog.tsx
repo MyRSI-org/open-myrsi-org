@@ -38,7 +38,7 @@ export default function ServiceTypeDialog({ type, onClose }: { type: ServiceType
             else await addServiceType(body);
             onClose();
         } catch (e) {
-            setRefusal(refusalText(e, 'The service type was not saved. Try again in a moment.'));
+            setRefusal(refusalText(e, 'Service type not saved. Try again.'));
         } finally {
             setSaving(false);
         }
@@ -58,13 +58,13 @@ export default function ServiceTypeDialog({ type, onClose }: { type: ServiceType
                 <>
                     <ActionButton variant="ghost" onClick={onClose} className="max-md:min-h-11">Cancel</ActionButton>
                     <ActionButton type="submit" loading={saving} className="max-md:min-h-11" data-testid="service-type-save">
-                        {type ? 'Save the type' : 'Create the type'}
+                        {type ? 'Save' : 'Create'}
                     </ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-5" data-testid="service-type-dialog">
-                <Field label="Name" required hint="Clients and members pick it when they file a request." error={tried ? problems.name : undefined}>
+                <Field label="Name" required error={tried ? problems.name : undefined}>
                     <TextInput value={d.name} onChange={(e) => set('name', e.target.value)} maxLength={80} placeholder="Transport" autoComplete="off" data-testid="service-type-name" />
                 </Field>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-3">
@@ -97,7 +97,7 @@ export default function ServiceTypeDialog({ type, onClose }: { type: ServiceType
                 </Field>
                 <Field
                     label="Discord channel ID"
-                    hint="New requests of this type post here. Empty uses the request channel on Connections › Discord."
+                    hint="Leave empty to use the request channel from Connections › Discord."
                     error={tried ? problems.discordChannelId : undefined}
                 >
                     <TextInput
@@ -120,8 +120,8 @@ export default function ServiceTypeDialog({ type, onClose }: { type: ServiceType
                         data-testid="service-type-active"
                     />
                     <span>
-                        <span className="block text-[13.5px] font-medium text-ink">Offered on the new-request form</span>
-                        <span className="block text-[12.5px] leading-[1.5] text-mute">A hidden type stays on the requests already filed.</span>
+                        <span className="block text-[13.5px] font-medium text-ink">Shown on the request form</span>
+                        <span className="block text-[12.5px] leading-[1.5] text-mute">Existing requests keep it when hidden.</span>
                     </span>
                 </label>
                 {refusal && <Banner tone="risk" variant="boxed" title={refusal} data-testid="service-type-refusal" />}

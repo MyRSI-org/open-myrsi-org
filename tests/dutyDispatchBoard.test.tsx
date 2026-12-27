@@ -430,13 +430,13 @@ describe('the empty state', () => {
         h.onDutyCount = 0;
         h.dutyUnknown = true;
         render(<DispatchCenterView />);
-        expect(statValue('On duty · not read')).toBe('·');
+        expect(statValue('On duty · unavailable')).toBe('·');
         expect(screen.queryByText('On duty')).toBeNull();
         expect(screen.queryByTestId('units-count')).toBeNull();
         expect(screen.queryByTestId('units-of-count')).toBeNull();
         expect(screen.queryByText('No units on duty')).toBeNull();
         const column = screen.getByRole('region', { name: 'Units on duty' });
-        expect(column).toHaveTextContent("Duty couldn't be read.");
+        expect(column).toHaveTextContent("Couldn't load duty");
         fireEvent.click(within(column).getByRole('button', { name: 'Try again' }));
         expect(h.refreshDuty).toHaveBeenCalledTimes(1);
     });
@@ -449,11 +449,11 @@ describe('the empty state', () => {
         expect(screen.queryByText(/does not run shifts/)).toBeNull();
     });
 
-    it('says "This org does not run shifts." when the mode is off — and shows no unit even with rows on the wire', () => {
+    it('says "Shifts are off" when the mode is off — and shows no unit even with rows on the wire', () => {
         h.dutyMode = 'off';
         h.onDutyCount = 0;
         render(<DispatchCenterView />);
-        expect(screen.getByText('This org does not run shifts.')).toBeInTheDocument();
+        expect(screen.getByText('Shifts are off')).toBeInTheDocument();
         expect(screen.queryByText('No units on duty')).toBeNull();
         expect(liveCards()).toEqual([]);
         expect(lapsedCards()).toEqual([]);
@@ -466,7 +466,7 @@ describe('the COMMS column is the comms board', () => {
         h.permissions = ['request:dispatch', 'radio:manage'];
         h.rpcAction.mockResolvedValue(boardUnconfigured([DISPATCH_NET]));
         const { container } = render(<DispatchCenterView />);
-        await waitFor(() => expect(screen.getByText('No voice server. Nobody has set one up.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('No voice server set up')).toBeInTheDocument());
         expect(h.rpcAction).toHaveBeenCalledWith('comms:board', {});
         // No "plan" anywhere on the console — there is no entitlement system to mention.
         expect(container.textContent).not.toMatch(/\bplan\b/i);
@@ -478,7 +478,7 @@ describe('the COMMS column is the comms board', () => {
         h.permissions = ['request:dispatch'];
         h.rpcAction.mockResolvedValue(boardLive([DISPATCH_NET], [room('radio-ch1', ['1'], ['Ann'])], { scope: 'hear' }));
         render(<DispatchCenterView />);
-        await waitFor(() => expect(screen.getByTestId('comms-scope')).toHaveTextContent('Nets you can hear'));
+        await waitFor(() => expect(screen.getByTestId('comms-scope')).toHaveTextContent('Nets'));
         const card = screen.getByTestId('net-row');
         expect(within(card).getByText('Dispatch')).toBeInTheDocument();
         expect(within(card).getByText('Ann')).toBeInTheDocument();
@@ -486,7 +486,7 @@ describe('the COMMS column is the comms board', () => {
         expect(within(card).queryByTestId('occupant-pill')).toBeNull();
         // A board of the nets they can hear says where Ann is, and of Bob only what is true of this board: not on these nets.
         expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
-        expect(within(cardOf('Bob')!).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(cardOf('Bob')!).getByTestId('unit-comms')).toHaveTextContent('Not connected');
     });
 
     it('a manager\'s board: the LIVE line, the refresh, the occupancy, and "Not on these nets" for a unit on none', async () => {
@@ -505,7 +505,7 @@ describe('the COMMS column is the comms board', () => {
         expect(within(card).getByTestId('row-count')).toHaveTextContent('1');
         // The unit's comms chip names the net, not the room.
         expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Dispatch');
-        expect(within(cardOf('Bob')!).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(cardOf('Bob')!).getByTestId('unit-comms')).toHaveTextContent('Not connected');
     });
 });
 
@@ -649,7 +649,7 @@ describe('The elements, one shape above the unit cards', () => {
         h.elements = [];
         h.elementsUnknown = true;
         render(<DispatchCenterView />);
-        expect(screen.getByTestId('elements-unknown')).toHaveTextContent("Elements couldn't be read.");
+        expect(screen.getByTestId('elements-unknown')).toHaveTextContent("Couldn't load elements");
         expect(elementCards()).toEqual([]);
     });
 });
@@ -896,7 +896,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         render(<DispatchCenterView />);
         openBringOn();
         expect(offDutyNames()).toHaveLength(50);
-        expect(within(dialog()).getByTestId('off-duty-more')).toHaveTextContent('Showing 50 of 63. Type more of a name to narrow it.');
+        expect(within(dialog()).getByTestId('off-duty-more')).toHaveTextContent('Showing 50 of 63. Refine your search.');
     });
 
     it('the search matches the shown name and the RSI handle only, never a rank or a specialty', async () => {
@@ -916,7 +916,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         await waitFor(() => expect(offDutyNames()).toEqual(['Jenna', 'Kat']));
         expect(within(dialog()).queryAllByTestId('on-duty-row')).toHaveLength(0);
         search('major');
-        await waitFor(() => expect(within(dialog()).queryByText(/No off-duty members match/)).not.toBeNull());
+        await waitFor(() => expect(within(dialog()).queryByText(/No off-duty results/)).not.toBeNull());
         expect(offDutyNames()).toEqual([]);
         // The box says what it reads.
         expect(within(dialog()).getByPlaceholderText('Search by name or handle…')).toBeInTheDocument();
@@ -931,7 +931,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         search('e');
         await waitFor(() => expect(offDutyNames()).toEqual(['Eve']));
         search('jo');
-        await waitFor(() => expect(within(dialog()).queryByText(/No off-duty members match/)).not.toBeNull());
+        await waitFor(() => expect(within(dialog()).queryByText(/No off-duty results/)).not.toBeNull());
         expect(offDutyNames()).toEqual([]);
     });
 
@@ -958,7 +958,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         h.serviceTypes = [{ name: 'Medical' }];
         render(<DispatchCenterView />);
         openBringOn();
-        expect((within(dialog()).getByLabelText('Capability') as HTMLSelectElement).options[0].textContent).toBe('Just on');
+        expect((within(dialog()).getByLabelText('Capability') as HTMLSelectElement).options[0].textContent).toBe('None');
         await bringOnHal();
         expect(h.bringOnDuty).toHaveBeenCalledWith(8, null);
     });
@@ -977,12 +977,12 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
     });
 
     it('a refusal is said on that row in the server words; the row keeps its Bring on and the dialog stays open', async () => {
-        h.bringOnDuty.mockRejectedValueOnce(new Error('They are away today.'));
+        h.bringOnDuty.mockRejectedValueOnce(new Error('That member is away today.'));
         render(<DispatchCenterView />);
         openBringOn();
         await bringOnHal();
         const row = rowOf('Hal') as HTMLElement;
-        expect(within(row).getByTestId('bring-on-refusal')).toHaveTextContent('They are away today.');
+        expect(within(row).getByTestId('bring-on-refusal')).toHaveTextContent('That member is away today.');
         expect(within(row).getByRole('button', { name: 'Bring Hal on duty' })).toBeInTheDocument();
         expect(within(row).queryByTestId('brought-on')).toBeNull();
         expect(h.addToast).not.toHaveBeenCalled();
@@ -1014,7 +1014,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
     });
 
     it('a refusal keeps the focus on the Bring on it answers', async () => {
-        h.bringOnDuty.mockRejectedValueOnce(new Error('They are away today.'));
+        h.bringOnDuty.mockRejectedValueOnce(new Error('That member is away today.'));
         render(<DispatchCenterView />);
         openBringOn();
         search('hal');
@@ -1022,7 +1022,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         const button = within(rowOf('Hal') as HTMLElement).getByRole('button', { name: 'Bring Hal on duty' });
         button.focus();
         await act(async () => { fireEvent.click(button); });
-        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('They are away today.');
+        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('That member is away today.');
         expect(document.activeElement).toBe(button);
     });
 
@@ -1060,8 +1060,8 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         expect(h.bringOnDuty).toHaveBeenCalledWith(8, null);
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Done' }));
         expect(screen.queryByTestId('bring-on-dialog')).toBeNull();
-        await act(async () => { refuse(new Error('They are away today.')); });
-        expect(h.addToast).toHaveBeenCalledWith('Hal was not brought on', null, '', { variant: 'error', description: 'They are away today.' });
+        await act(async () => { refuse(new Error('That member is away today.')); });
+        expect(h.addToast).toHaveBeenCalledWith('Hal not brought on', null, '', { variant: 'error', description: 'That member is away today.' });
         // Closed and opened again: the new visit's rows never heard of that press.
         h.addToast.mockClear();
         openBringOn();
@@ -1069,9 +1069,9 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         await bringOnHal();
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Done' }));
         openBringOn();
-        await act(async () => { refuse(new Error('They are already on duty.')); });
+        await act(async () => { refuse(new Error('That member is already on duty.')); });
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('Hal was not brought on', null, '', { variant: 'error', description: 'They are already on duty.' });
+        expect(h.addToast).toHaveBeenCalledWith('Hal not brought on', null, '', { variant: 'error', description: 'That member is already on duty.' });
         expect(within(dialog()).queryByTestId('bring-on-refusal')).toBeNull();
     });
 
@@ -1085,13 +1085,13 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         search('eve');
         // The whole list already holds Eve: wait for the search itself (debounced) to answer.
         await waitFor(() => expect(offDutyNames()).toEqual(['Hal', 'Eve']));
-        await act(async () => { refuse(new Error('They are away today.')); });
-        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('They are away today.');
+        await act(async () => { refuse(new Error('That member is away today.')); });
+        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('That member is away today.');
         expect(h.addToast).not.toHaveBeenCalled();
         // Still said with the search cleared, on its row in the whole list.
         search('');
         await waitFor(() => expect(offDutyNames()).toEqual(['Cid', 'Eve', 'Hal']));
-        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('They are away today.');
+        expect(within(rowOf('Hal') as HTMLElement).getByTestId('bring-on-refusal')).toHaveTextContent('That member is away today.');
     });
 
     // Verify: the last member brought on takes the button with the dialog, so the focus needs a place on the page.
@@ -1134,7 +1134,7 @@ describe('The console brings members on duty (duty:bring_on), many per visit, fr
         render(<DispatchCenterView />);
         openBringOn();
         const unread = within(dialog()).getByTestId('member-picker-duty-unread');
-        expect(unread).toHaveTextContent("Duty couldn't be read.");
+        expect(unread).toHaveTextContent("Couldn't load duty");
         expect(within(dialog()).queryByRole('button', { name: /off duty|members \(/i })).toBeNull();
         expect(within(dialog()).queryAllByTestId('bring-on-row')).toHaveLength(0);
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
@@ -1215,16 +1215,16 @@ describe('the console\'s counts over a window that may be cut (dispatch-5)', () 
         expect(statValue('Incoming')).toBe('1+');
         expect(statValue('Active')).toBe('2+');
         expect(chip()).toBe('3+');
-        expect(older()).toHaveTextContent('Older open requests may not be shown');
+        expect(older()).toHaveTextContent('List may be incomplete');
     });
 
     it('no window read: nothing is called clear, the readings are dots with words, and Try again reads the requests', () => {
         h.requests = [];
         h.requestsMeta = null;
         render(<DispatchCenterView />);
-        expect(screen.getByText("Incidents couldn't be read.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load incidents")).toBeInTheDocument();
         expect(screen.queryByText('No incidents')).toBeNull();
-        expect(statValue('Incoming · not read')).toBe('·');
+        expect(statValue('Incoming · unavailable')).toBe('·');
         expect(chip()).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(h.refreshRequests).toHaveBeenCalledTimes(1);
@@ -1285,7 +1285,7 @@ describe('Clear duty beside a live unit card (dispatch-8)', () => {
         h.confirm.mockResolvedValueOnce(false);
         render(<DispatchCenterView />);
         await act(async () => { fireEvent.click(clearOf('Ann') as HTMLElement); });
-        expect(h.confirm).toHaveBeenCalledWith({ title: 'Clear their duty?', message: 'Ann will be taken off duty and told.', confirmText: 'Clear duty' });
+        expect(h.confirm).toHaveBeenCalledWith({ title: 'Clear duty?', message: 'Ann goes off duty and is notified.', confirmText: 'Clear duty' });
         expect(h.clearDuty).not.toHaveBeenCalled();
         h.confirm.mockResolvedValueOnce(true);
         await act(async () => { fireEvent.click(clearOf('Ann') as HTMLElement); });
@@ -1333,7 +1333,7 @@ describe('Clear duty beside a live unit card (dispatch-8)', () => {
         h.clearDuty.mockRejectedValueOnce(new Error('They are not on duty.'));
         render(<DispatchCenterView />);
         await act(async () => { fireEvent.click(clearOf('Bob') as HTMLElement); });
-        expect(h.addToast).toHaveBeenCalledWith('Duty was not cleared', null, '', { variant: 'error', description: 'They are not on duty.' });
+        expect(h.addToast).toHaveBeenCalledWith('Duty not cleared', null, '', { variant: 'error', description: 'They are not on duty.' });
     });
 
     // Verify: each member's clear runs on its own; only the running one reads busy.
@@ -1347,7 +1347,7 @@ describe('Clear duty beside a live unit card (dispatch-8)', () => {
         expect(bob).not.toHaveAttribute('aria-disabled');
         await act(async () => { fireEvent.click(bob); });
         expect(h.confirm).toHaveBeenCalledTimes(2);
-        expect(h.confirm).toHaveBeenLastCalledWith({ title: 'Clear their duty?', message: 'Bob will be taken off duty and told.', confirmText: 'Clear duty' });
+        expect(h.confirm).toHaveBeenLastCalledWith({ title: 'Clear duty?', message: 'Bob goes off duty and is notified.', confirmText: 'Clear duty' });
         expect(h.clearDuty.mock.calls.map((c) => c[0])).toEqual([1, 2]);
         // Ann's own Clear sends nothing more while hers runs.
         await act(async () => { fireEvent.click(clearOf('Ann') as HTMLElement); });

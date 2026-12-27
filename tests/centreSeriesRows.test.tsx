@@ -343,7 +343,7 @@ describe('the SERIES card', () => {
         h.ops = eight({ series: { ...STAFF_SERIES, fillStopped: true, draftsHeld: 2 } });
         const { unmount } = render(<OperationsCentre />);
         expect(screen.getByTestId('series-fill-stopped')).toHaveTextContent(SERIES_WORDS.fillStopped);
-        expect(screen.getByTestId('series-drafts-held')).toHaveTextContent('2 stayed drafts.');
+        expect(screen.getByTestId('series-drafts-held')).toHaveTextContent('2 still drafts');
         unmount();
         h.ops = eight({ series: { ...STAFF_SERIES, draftsHeld: null } });
         render(<OperationsCentre />);

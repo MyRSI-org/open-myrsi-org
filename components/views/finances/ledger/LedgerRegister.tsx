@@ -130,7 +130,7 @@ function WhoWhen({ e, ctx }: { e: LedgerEntry; ctx: RegisterContext }) {
             parts={[
                 <React.Fragment key="recorded"><Lead>Recorded</Lead>{`${e.createdBy?.name ?? 'Someone'} · ${ctx.format(e.createdAt)}`}</React.Fragment>,
                 e.withdrawnByMember && e.approvedAt ? <React.Fragment key="withdrawn"><Lead>Withdrawn</Lead>{`By the member · ${ctx.format(e.approvedAt)}`}</React.Fragment>
-                    : e.approvedAt ? <React.Fragment key="decided"><Lead>{e.status === 'rejected' ? 'Declined' : 'Confirmed'}</Lead>{`${e.approvedBy?.name ?? 'An officer'} · ${ctx.format(e.approvedAt)}`}</React.Fragment> : null,
+                    : e.approvedAt ? <React.Fragment key="decided"><Lead>{e.status === 'rejected' ? 'Declined' : 'Confirmed'}</Lead>{`${e.approvedBy?.name ?? 'Officer'} · ${ctx.format(e.approvedAt)}`}</React.Fragment> : null,
             ]}
         />
     );
@@ -145,7 +145,7 @@ function WhereWhat({ e, ctx }: { e: LedgerEntry; ctx: RegisterContext }) {
             <StatusChip word={statusWord(e)} size="sm" />
             <FactLine
                 parts={[
-                    account ? account.name : 'An account',
+                    account ? account.name : 'Account',
                     LEDGER_ENTRY_TYPE_WORDS[e.entryType],
                     e.memo ? <span key="memo" className="font-semibold tracking-[0.04em] text-accent select-all"><Marked text={e.memo} q={ctx.mark} /></span> : null,
                     source ? <React.Fragment key="from"><Lead>From</Lead>{source}</React.Fragment> : null,
@@ -181,7 +181,7 @@ function EntryDetails({ e, ctx }: { e: LedgerEntry; ctx: RegisterContext }) {
                 <div className="flex flex-wrap items-center gap-3">
                     {e.relatedEntryId && (
                         <ActionButton variant="link" size="sm" onClick={() => ctx.onOpenEntry(e.relatedEntryId as string)} className="max-md:min-h-11" trailing={<i className="fa-solid fa-arrow-right text-[9px]" aria-hidden="true" />}>
-                            {e.entryType === 'adjustment' ? 'Open the entry it reverses' : 'Open the related entry'}
+                            {e.entryType === 'adjustment' ? 'Open reversed entry' : 'Open related entry'}
                         </ActionButton>
                     )}
                     {reversible && (
@@ -233,7 +233,7 @@ function PairDetails({ o, c, ctx }: { o: LedgerEntry | null; c: LedgerEntry; ctx
     const half = (e: LedgerEntry, label: string) => (
         <div className="min-w-0 flex flex-col gap-2">
             <MonoLabel as="div" size="xs" tone="faint">{label}</MonoLabel>
-            <FactLine parts={[ctx.accounts.get(e.accountId)?.name ?? 'An account', LEDGER_ENTRY_TYPE_WORDS[e.entryType], e.memo ? <span key="memo" className="font-semibold tracking-[0.04em] text-accent select-all">{e.memo}</span> : null]} />
+            <FactLine parts={[ctx.accounts.get(e.accountId)?.name ?? 'Account', LEDGER_ENTRY_TYPE_WORDS[e.entryType], e.memo ? <span key="memo" className="font-semibold tracking-[0.04em] text-accent select-all">{e.memo}</span> : null]} />
             <WhoWhen e={e} ctx={ctx} />
         </div>
     );
@@ -291,10 +291,10 @@ function lineOf(item: LedgerRegisterItem, ctx: RegisterContext): Line {
                 when: c.createdAt,
                 glyph: <span className="text-center text-[12px] text-faint"><i className="fa-solid fa-link" aria-hidden="true" /><span className="sr-only">Reversal</span></span>,
                 title,
-                meta: o ? 'One act, two rows' : 'Correction',
+                meta: o ? 'Linked entries' : 'Correction',
                 category: 'CORRECTION',
-                who: <span className="truncate text-[12.5px] text-ink-2">{c.createdBy?.name ?? 'An officer'}</span>,
-                whoText: c.createdBy?.name ?? 'An officer',
+                who: <span className="truncate text-[12.5px] text-ink-2">{c.createdBy?.name ?? 'Officer'}</span>,
+                whoText: c.createdBy?.name ?? 'Officer',
                 amount: o ? <Money amount={0} paired /> : <Money amount={c.amount} sign="signed" state={moneyStateOf(c)} />,
                 balanceId: c.id,
                 nested: (
@@ -312,7 +312,7 @@ function lineOf(item: LedgerRegisterItem, ctx: RegisterContext): Line {
             const first = es[0];
             const sum = es.reduce((t, e) => t + e.amount, 0);
             const payouts = es.filter((e) => e.entryType === 'payout');
-            const opName = describeLedgerSource(first, ctx) ?? 'An operation';
+            const opName = describeLedgerSource(first, ctx) ?? 'Operation';
             const people = new Set(es.map((e) => e.counterparty?.id).filter((x): x is number => typeof x === 'number'));
             const anyPending = es.some((e) => e.status === 'pending');
             return {
@@ -344,16 +344,16 @@ function lineOf(item: LedgerRegisterItem, ctx: RegisterContext): Line {
             const legs = item.legs;
             const out = legs.find((l) => l.amount < 0) ?? legs[0];
             const inn = legs.find((l) => l.amount > 0) ?? legs[legs.length - 1];
-            const from = ctx.accounts.get(out.accountId)?.name ?? 'An account';
-            const to = ctx.accounts.get(inn.accountId)?.name ?? 'An account';
+            const from = ctx.accounts.get(out.accountId)?.name ?? 'Account';
+            const to = ctx.accounts.get(inn.accountId)?.name ?? 'Account';
             return {
                 when: out.createdAt,
                 glyph: <span className="text-center text-[12px] text-faint"><i className="fa-solid fa-right-left" aria-hidden="true" /><span className="sr-only">Between accounts</span></span>,
                 title: `${from} → ${to}`,
                 meta: 'Two legs',
                 category: 'TRANSFER',
-                who: <span className="truncate text-[12.5px] text-ink-2">{out.createdBy?.name ?? 'An officer'}</span>,
-                whoText: out.createdBy?.name ?? 'An officer',
+                who: <span className="truncate text-[12.5px] text-ink-2">{out.createdBy?.name ?? 'Officer'}</span>,
+                whoText: out.createdBy?.name ?? 'Officer',
                 amount: <Money amount={0} paired />,
                 balanceId: legs[0].id,
                 details: (
@@ -361,13 +361,13 @@ function lineOf(item: LedgerRegisterItem, ctx: RegisterContext): Line {
                         <ul className="flex flex-col gap-1.5">
                             {legs.map((l) => (
                                 <li key={l.id} className="flex items-center justify-between gap-3 rounded-md bg-ghost px-3 py-2 text-[12.5px] text-ink-2">
-                                    <span className="truncate">{ctx.accounts.get(l.accountId)?.name ?? 'An account'}</span>
+                                    <span className="truncate">{ctx.accounts.get(l.accountId)?.name ?? 'Account'}</span>
                                     <Money amount={l.amount} sign="signed" />
                                 </li>
                             ))}
                         </ul>
                         {out.notes && <p className="whitespace-pre-line text-[12.5px] text-ink-2">{out.notes}</p>}
-                        <p className="text-[12px] text-mute">{`${out.createdBy?.name ?? 'An officer'} · ${ctx.format(out.createdAt)}`}</p>
+                        <p className="text-[12px] text-mute">{`${out.createdBy?.name ?? 'Officer'} · ${ctx.format(out.createdAt)}`}</p>
                     </div>
                 ),
                 pending: false,
@@ -466,7 +466,7 @@ export default function LedgerRegister({ items, ctx, openKey, onToggle, headerle
                                 </span>
                                 {ctx.showBalance && (
                                     <span className={cx(BALANCE_COL, 'text-right')}>
-                                        {balance !== undefined ? <Money amount={balance} tone="ink" /> : <span className="sr-only">Not known</span>}
+                                        {balance !== undefined ? <Money amount={balance} tone="ink" /> : <span className="sr-only">Unknown</span>}
                                     </span>
                                 )}
                                 <span aria-hidden="true" className={cx(WIDE_ONLY, 'text-center text-[10px] text-faint transition-transform duration-200', open && 'rotate-180')}>

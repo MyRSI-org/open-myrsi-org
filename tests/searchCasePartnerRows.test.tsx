@@ -40,7 +40,7 @@ describe('the partner row', () => {
         expect(screen.getByText('Rival')).toBeTruthy();
         expect(screen.getByText('Partner')).toBeTruthy();
         unmount();
-        render(<PartnerRow hit={{ ...hit, sub: 'Outgoing request · we asked Allied', status: 'Pending' }} selected={false} onOpen={() => undefined} />);
+        render(<PartnerRow hit={{ ...hit, sub: 'Outgoing request · requested Allied', status: 'Pending' }} selected={false} onOpen={() => undefined} />);
         expect(screen.getByText('Request')).toBeTruthy();
     });
 });

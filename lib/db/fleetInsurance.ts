@@ -40,7 +40,7 @@ export async function readClaimDays(organizationId: string): Promise<number | nu
     if (!organizationId) throw new Error('readClaimDays: organizationId is required');
     const { data, error } = await supabase.from('settings').select('value')
         .eq('organization_id', organizationId).eq('key', FLEET_CONFIG_KEY).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the claim timer. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the claim timer. Try again." });
     const value = (data as { value?: unknown } | null)?.value as { claimDays?: unknown } | null | undefined;
     return claimDaysOf(value?.claimDays);
 }
@@ -91,7 +91,7 @@ export async function readOpenClaim(organizationId: string, userShipId: number):
     if (!organizationId) throw new Error('readOpenClaim: organizationId is required');
     const { data, error } = await supabase.from('user_ships').select('insurance_opened_at, insurance_due_at')
         .eq('organization_id', organizationId).eq('id', userShipId).maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the insurance claim. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the insurance claim. Try again." });
     const r = data as { insurance_opened_at: string | null; insurance_due_at: string | null } | null;
     return r && r.insurance_opened_at ? { openedAt: r.insurance_opened_at, dueAt: r.insurance_due_at } : null;
 }

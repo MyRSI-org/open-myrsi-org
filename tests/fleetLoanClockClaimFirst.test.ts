@@ -132,7 +132,7 @@ describe('the stages, each once', () => {
     it('an org-owned hull: fleet staff are owed it, named; a gone or Client borrower is not told', async () => {
         const id = loan(HULL.apollo, M.client, -HOUR);
         await runFleetClock();
-        expect(sentOf('fleet_loan_due')).toEqual([expect.objectContaining({ to: { permission: 'fleet:manage' }, title: 'APOLLO is not back from its loan', sourceId: id })]);
+        expect(sentOf('fleet_loan_due')).toEqual([expect.objectContaining({ to: { permission: 'fleet:manage' }, title: 'APOLLO is overdue from loan', sourceId: id })]);
         expect(sentOf('fleet_loan_overdue')).toEqual([]);
     });
 });

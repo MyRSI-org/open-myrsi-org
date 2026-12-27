@@ -169,16 +169,16 @@ export const LOGISTICS_NAV: ModuleDef = Object.freeze({
     // pages are its page tabs, each on its existing gate. Quartermaster's My record is the viewer's OWN Q-Record
     // (`quartermaster-record`, no holder); another member's record is a record page with crumbs, never this tab.
     sections: Object.freeze([
-        section({ key: 'overview', label: 'Overview', icon: 'fa-gauge', purpose: 'Each store and what waits there', pages: [viewPage('summary', 'Summary', 'logistics'), viewPage('short', 'Below level', 'logistics-short')] }),
-        section({ key: 'quartermaster', label: 'Quartermaster', icon: STORE_ICON.quartermaster, purpose: 'Kit the org lends out', pages: [viewPage('armoury', 'Armoury', 'quartermaster'), viewPage('requests', 'Requests', 'quartermaster-requests'), viewPage('catalogue', 'Catalogue', 'quartermaster-catalogue'), viewPage('record', 'My record', 'quartermaster-record')] }),
-        section({ key: 'warehouse', label: 'Warehouse', icon: STORE_ICON.warehouse, purpose: 'Commodities the org holds', pages: [viewPage('stock', 'Stock', 'warehouse'), viewPage('withdrawals', 'Withdrawals', 'warehouse-withdrawals'), viewPage('catalogue', 'Catalogue', 'warehouse-catalogue'), viewPage('ledger', 'Ledger', 'warehouse-movements')] }),
-        section({ key: 'blueprints', label: 'Blueprints', icon: STORE_ICON.blueprints, purpose: 'What members can craft, and the requests', pages: [viewPage('requests', 'Requests', 'blueprints'), viewPage('craftable', 'Craftable', 'blueprints-craftable'), viewPage('registry', 'Registry', 'blueprints-registry')] }),
-        one('places', 'Places', 'fa-map-location-dot', 'Where the org keeps things', viewPage('places', 'Places', 'logistics-places'), true),
-        one('movements', 'Movements', 'fa-right-left', 'Every issue, return and transfer', viewPage('movements', 'Movements', 'logistics-movements')),
+        section({ key: 'overview', label: 'Overview', icon: 'fa-gauge', purpose: 'Stock levels and pending work', pages: [viewPage('summary', 'Summary', 'logistics'), viewPage('short', 'Below level', 'logistics-short')] }),
+        section({ key: 'quartermaster', label: 'Quartermaster', icon: STORE_ICON.quartermaster, purpose: 'Kit on loan to members', pages: [viewPage('armoury', 'Armoury', 'quartermaster'), viewPage('requests', 'Requests', 'quartermaster-requests'), viewPage('catalogue', 'Catalogue', 'quartermaster-catalogue'), viewPage('record', 'My record', 'quartermaster-record')] }),
+        section({ key: 'warehouse', label: 'Warehouse', icon: STORE_ICON.warehouse, purpose: 'Commodity stock', pages: [viewPage('stock', 'Stock', 'warehouse'), viewPage('withdrawals', 'Withdrawals', 'warehouse-withdrawals'), viewPage('catalogue', 'Catalogue', 'warehouse-catalogue'), viewPage('ledger', 'Ledger', 'warehouse-movements')] }),
+        section({ key: 'blueprints', label: 'Blueprints', icon: STORE_ICON.blueprints, purpose: 'Craftable items and requests', pages: [viewPage('requests', 'Requests', 'blueprints'), viewPage('craftable', 'Craftable', 'blueprints-craftable'), viewPage('registry', 'Registry', 'blueprints-registry')] }),
+        one('places', 'Places', 'fa-map-location-dot', 'Storage locations', viewPage('places', 'Places', 'logistics-places'), true),
+        one('movements', 'Movements', 'fa-right-left', 'Issues, returns and transfers', viewPage('movements', 'Movements', 'logistics-movements')),
     ]),
     extras: Object.freeze([]),
     // New era is the Overview's action (admin:data:era): a page of its own with crumbs, never a section; ⌘K offers it.
-    actions: Object.freeze([one('era', 'New era', 'fa-rotate', 'Start a new era: the stores begin again from zero', viewPage('era', 'New era', 'logistics-era'))]),
+    actions: Object.freeze([one('era', 'New era', 'fa-rotate', 'Reset stock for a game wipe', viewPage('era', 'New era', 'logistics-era'))]),
 });
 
 export const FINANCES_NAV: ModuleDef = Object.freeze({
@@ -205,25 +205,25 @@ export const FLEET_NAV: ModuleDef = Object.freeze({
     label: 'Fleet',
     icon: 'fa-rocket',
     sections: Object.freeze([
-        one('overview', 'Overview', 'fa-gauge-high', 'What needs you, and what can fly', fleetPage('overview', 'Overview')),
-        one('hangar', 'My hangar', 'fa-house-flag', 'The hulls you own and lend', fleetPage('hangar', 'My hangar')),
-        one('hulls', 'Hulls', 'fa-list', 'Every hull the org can see, and what each is short of', fleetPage('hulls', 'Hulls')),
-        one('bookings', 'Bookings', 'fa-calendar-days', 'Who has which hull, and when', fleetPage('bookings', 'Bookings')),
+        one('overview', 'Overview', 'fa-gauge-high', 'Required actions and flight readiness', fleetPage('overview', 'Overview')),
+        one('hangar', 'My hangar', 'fa-house-flag', 'Hulls you own and lend', fleetPage('hangar', 'My hangar')),
+        one('hulls', 'Hulls', 'fa-list', 'All visible hulls and their readiness', fleetPage('hulls', 'Hulls')),
+        one('bookings', 'Bookings', 'fa-calendar-days', 'Hull booking calendar', fleetPage('bookings', 'Bookings')),
         // Loans and cover, for fleet staff.
-        one('maintenance', 'Maintenance', 'fa-screwdriver-wrench', 'Loans out, and cover running out', fleetPage('maintenance', 'Maintenance')),
+        one('maintenance', 'Maintenance', 'fa-screwdriver-wrench', 'Repairs, loans and insurance', fleetPage('maintenance', 'Maintenance')),
         // The drawn diagrams, for every fleet reader (drawing them is fleet staff's).
-        one('diagrams', 'Diagrams', 'fa-diagram-project', 'Formations and task forces, drawn from the register', fleetPage('diagrams', 'Diagrams')),
+        one('diagrams', 'Diagrams', 'fa-diagram-project', 'Formations and task forces', fleetPage('diagrams', 'Diagrams')),
     ]),
     // Setup and Register a hull (a page under My hangar) are the header's actions, primary last; never sections.
     extras: Object.freeze([]),
     // New diagram (⌘K only, fleet staff): the library, then its New diagram dialog.
-    jumps: Object.freeze([one('new-diagram', 'New diagram', 'fa-plus', 'Draw a formation or a task force', Object.freeze({
+    jumps: Object.freeze([one('new-diagram', 'New diagram', 'fa-plus', 'New formation or task force', Object.freeze({
         key: 'new-diagram', label: 'New diagram', address: Object.freeze({ view: 'fleet' as const, fleet: 'diagrams' as const, act: 'new-diagram' as const }),
         gate: (ctx: ViewGateContext) => canOpenView('fleet', ctx) && ctx.hasPermission(FLEET_PERMISSION.diagrams) && ctx.hasPermission('fleet:manage'),
     }))]),
     actions: Object.freeze([
-        one('setup', 'Setup', 'fa-gear', 'Berths and where hulls are kept', fleetPage('setup', 'Setup')),
-        one('register', 'Register a hull', 'fa-plus', 'Add a hull you own to the register', fleetPage('register', 'Register a hull')),
+        one('setup', 'Setup', 'fa-gear', 'Berths and storage', fleetPage('setup', 'Setup')),
+        one('register', 'Register a hull', 'fa-plus', 'Add a hull you own', fleetPage('register', 'Register a hull')),
     ]),
 });
 
@@ -281,14 +281,14 @@ const justicePage = (page: 'cases' | 'judgments', label: string): ModulePageDef 
     gate: (ctx: ViewGateContext) => govOpen(ctx) && justiceSectionShown(ctx),
 });
 /**
- * Refer a case: the Cases page's one verb and a ⌘K row, for a viewer the bundle's `mayRefer` names (a hearing mode on). The
+ * Refer case: the Cases page's one verb and a ⌘K row, for a viewer the bundle's `mayRefer` names (a hearing mode on). The
  * ⌘K row opens Cases, then the flow (`act`, Intelligence's pattern: never in the address). The flag stays as the one
  * switch.
  */
 export type GovernmentAct = 'refer';
 export const JUSTICE_REFER_BUILT: boolean = true;
 const referPage: ModulePageDef = Object.freeze({
-    key: 'refer', label: 'Refer a case', address: Object.freeze({ view: 'government' as const, government: 'cases' as const, act: 'refer' as const }),
+    key: 'refer', label: 'Refer case', address: Object.freeze({ view: 'government' as const, government: 'cases' as const, act: 'refer' as const }),
     gate: (ctx: ViewGateContext) => JUSTICE_REFER_BUILT && govOpen(ctx) && justiceSectionShown(ctx) && ctx.government?.justice?.mayRefer === true,
 });
 
@@ -297,22 +297,22 @@ export const GOVERNMENT_NAV: ModuleDef = Object.freeze({
     label: 'Government',
     icon: 'fa-landmark',
     sections: Object.freeze([
-        one('overview', 'Overview', 'fa-sitemap', 'Who holds what, and what waits on a decision', govPage('overview', 'Overview', 'overview')),
+        one('overview', 'Overview', 'fa-sitemap', 'Offices, holders and pending decisions', govPage('overview', 'Overview', 'overview')),
         one('elections', 'Elections', 'fa-check-to-slot', 'Votes for office', govPage('elections', 'Elections', 'elections')),
-        section({ key: 'legislation', label: 'Legislation', icon: 'fa-scroll', purpose: 'Bills from draft to law, and the statute book', pages: [govPage('bills', 'Bills', 'legislation'), govPage('statute', 'Statute book', 'legislation')] }),
-        one('motions', 'Motions', 'fa-scale-balanced', 'Questions put to a vote', govPage('motions', 'Motions', 'motions')),
-        section({ key: 'orders', label: 'Orders', icon: 'fa-gavel', purpose: 'Orders in force, and who issued them', pages: [govPage('orders', 'In force', 'orders'), govPage('all-orders', 'All orders', 'orders'), govPage('my-drafts', 'My drafts', 'orders', issuer)] }),
-        section({ key: 'justice', label: 'Justice', icon: 'fa-building-columns', purpose: 'Cases heard, and the judgments entered', keywords: Object.freeze(['Court', 'Tribunal']), pages: [justicePage('cases', 'Cases'), justicePage('judgments', 'Judgments')] }),
-        one('constitution', 'Constitution', 'fa-landmark-flag', 'The rules the government runs by', govPage('constitution', 'Constitution', 'constitution')),
+        section({ key: 'legislation', label: 'Legislation', icon: 'fa-scroll', purpose: 'Bills and the statute book', pages: [govPage('bills', 'Bills', 'legislation'), govPage('statute', 'Statute book', 'legislation')] }),
+        one('motions', 'Motions', 'fa-scale-balanced', 'Single decisions put to a vote', govPage('motions', 'Motions', 'motions')),
+        section({ key: 'orders', label: 'Orders', icon: 'fa-gavel', purpose: 'Orders in force', pages: [govPage('orders', 'In force', 'orders'), govPage('all-orders', 'All orders', 'orders'), govPage('my-drafts', 'My drafts', 'orders', issuer)] }),
+        section({ key: 'justice', label: 'Justice', icon: 'fa-building-columns', purpose: 'Cases and judgments', keywords: Object.freeze(['Court', 'Tribunal']), pages: [justicePage('cases', 'Cases'), justicePage('judgments', 'Judgments')] }),
+        one('constitution', 'Constitution', 'fa-landmark-flag', 'Founding rules', govPage('constitution', 'Constitution', 'constitution')),
     ]),
     extras: Object.freeze([]),
     // Cases' one verb, a ⌘K row too.
-    actions: Object.freeze([one('refer', 'Refer a case', 'fa-file-signature', 'Bring a case before the court', referPage)]),
+    actions: Object.freeze([one('refer', 'Refer case', 'fa-file-signature', 'Refer a case to the court', referPage)]),
     // ⌘K's Cases and Judgments, each a row of its own (the Justice row opens Cases and answers only to its words), on the
     // pages' own gate (the view's, and the section shown).
     jumps: Object.freeze([
-        one('cases', 'Cases', 'fa-building-columns', 'Cases before the court', justicePage('cases', 'Cases')),
-        one('judgments', 'Judgments', 'fa-gavel', 'The judgments entered', justicePage('judgments', 'Judgments')),
+        one('cases', 'Cases', 'fa-building-columns', 'Court cases', justicePage('cases', 'Cases')),
+        one('judgments', 'Judgments', 'fa-gavel', 'Court judgments', justicePage('judgments', 'Judgments')),
     ]),
 });
 
@@ -326,7 +326,7 @@ export const GOVERNMENT_NAV: ModuleDef = Object.freeze({
  *   - Sources: `intel:manage` (the sources' tiers, 12e).
  * A page is offered only once its screen exists (`INTEL_PAGES_BUILT`): a section with nothing behind it is not a tab, a
  * ⌘K row or a place an address lands (hidden, never a dead page). A subject's file is a record page with crumbs, never a
- * section. The header's flows (File report, Raise bulletin, Issue advisory, Post a task, Log sighting) are its `actions`,
+ * section. The header's flows (File report, New bulletin, Issue advisory, New task, Log sighting) are its `actions`,
  * each on the permission its flow is written on, and ⌘K rows like Fleet's Setup.
  */
 export type IntelAct = 'file' | 'bulletin' | 'advisory' | 'task' | 'sighting';
@@ -392,22 +392,22 @@ export const INTEL_NAV: ModuleDef = Object.freeze({
     sections: Object.freeze([
         // The Index, the watch board and By place: three ways into the same records, the section's page tabs (one place for the switch).
         section({
-            key: 'index', label: 'Index', icon: 'fa-list-ol', purpose: 'Every subject on file, worst first',
-            pages: [intelPage('index', 'Index'), intelPage('watch', 'Watch board'), intelPage('places', 'By place')],
+            key: 'index', label: 'Index', icon: 'fa-list-ol', purpose: 'Subjects on file',
+            pages: [intelPage('index', 'Index'), intelPage('watch', 'Watch board'), intelPage('places', 'Locations')],
         }),
-        one('bulletins', 'Bulletins', 'fa-tower-broadcast', 'Live warnings, each with its window', intelPage('bulletins', 'Bulletins')),
-        one('queue', 'Review queue', 'fa-inbox', 'Reports waiting for an officer to accept them', intelPage('queue', 'Review queue')),
-        one('collection', 'Collection', 'fa-binoculars', 'Questions the org wants answered', intelPage('collection', 'Collection')),
-        one('sources', 'Sources', 'fa-satellite-dish', 'Who feeds the file, and how far each is trusted', intelPage('sources', 'Sources')),
+        one('bulletins', 'Bulletins', 'fa-tower-broadcast', 'Active warnings', intelPage('bulletins', 'Bulletins')),
+        one('queue', 'Review queue', 'fa-inbox', 'Reports pending review', intelPage('queue', 'Review queue')),
+        one('collection', 'Collection', 'fa-binoculars', 'Open intel tasks', intelPage('collection', 'Collection')),
+        one('sources', 'Sources', 'fa-satellite-dish', 'Sources and their reliability', intelPage('sources', 'Sources')),
     ]),
     extras: Object.freeze([]),
     // File report is the header's primary; the others its `more`. ⌘K offers each where it acts.
     actions: Object.freeze([
-        one('file', 'File report', 'fa-file-shield', 'Say who, what happened, where and how sure you are', intelAct('file', 'File report', 'intel:create')),
-        one('bulletin', 'Raise bulletin', 'fa-tower-broadcast', 'Warn the org for a set window', intelAct('bulletin', 'Raise bulletin', 'intel:create')),
-        one('advisory', 'Issue advisory', 'fa-triangle-exclamation', 'Tell members what to do about a subject', intelAct('advisory', 'Issue advisory', 'warrant:create')),
-        one('task', 'Post a task', 'fa-binoculars', 'Ask the org for the intel you need', intelAct('task', 'Post a task', 'intel:verify')),
-        one('sighting', 'Log sighting', 'fa-fingerprint', 'Log an encounter in two taps', intelAct('sighting', 'Log sighting', 'intel:create')),
+        one('file', 'File report', 'fa-file-shield', 'Report on a person or org', intelAct('file', 'File report', 'intel:create')),
+        one('bulletin', 'New bulletin', 'fa-tower-broadcast', 'Time-limited warning', intelAct('bulletin', 'New bulletin', 'intel:create')),
+        one('advisory', 'Issue advisory', 'fa-triangle-exclamation', 'Guidance on a subject', intelAct('advisory', 'Issue advisory', 'warrant:create')),
+        one('task', 'New task', 'fa-binoculars', 'Request intel from members', intelAct('task', 'New task', 'intel:verify')),
+        one('sighting', 'Log sighting', 'fa-fingerprint', 'Quick encounter log', intelAct('sighting', 'Log sighting', 'intel:create')),
     ]),
     // ⌘K's Advisories: the Index on its advisory filter (the v15 Caution Notes board's place), found by its old names too,
     // on the filter's own gate (the Index and the advisory read, intel:view).
@@ -466,7 +466,7 @@ export const PEOPLE_OPS_NAV: ModuleDef = Object.freeze({
     label: 'People Ops',
     icon: 'fa-people-group',
     sections: Object.freeze([
-        section({ key: 'needs-you', label: 'Needs you', icon: 'fa-inbox', purpose: 'What waits on you, oldest first', keywords: Object.freeze(['Overview']), pages: [poPage('needs-you', 'overview', 'Needs you', HR_READER)] }),
+        section({ key: 'needs-you', label: 'Action required', icon: 'fa-inbox', purpose: 'Your open actions, oldest first', keywords: Object.freeze(['Overview', 'Needs you']), pages: [poPage('needs-you', 'overview', 'Action required', HR_READER)] }),
         section({
             key: 'recruitment', label: 'Recruitment', icon: 'fa-filter', purpose: 'Applicants from first contact to a decision', keywords: Object.freeze(['Applicants', 'Interviews']),
             pages: [
@@ -583,22 +583,22 @@ export const ACADEMY_NAV: ModuleDef = Object.freeze({
     jumpPages: true as const,
     sections: Object.freeze([
         section({
-            key: 'learning', label: 'Learning', icon: 'fa-user-graduate', purpose: 'What you are taking, and what you could take',
+            key: 'learning', label: 'Learning', icon: 'fa-user-graduate', purpose: 'Your courses and the catalogue',
             pages: [
                 academyPage('learning', 'Learning', 'fa-graduation-cap', null, ['My learning', 'Schedule']),
                 academyPage('catalogue', 'Catalogue', 'fa-book-open-reader', null, ['Course catalog']),
             ],
         }),
         section({
-            key: 'teaching', label: 'Teaching', icon: 'fa-person-chalkboard', purpose: 'What waits on you, the courses you teach and their runs',
+            key: 'teaching', label: 'Teaching', icon: 'fa-person-chalkboard', purpose: 'Courses you teach and their runs',
             pages: [
-                academyPage('instruction', 'Instruction', 'fa-bell', ACADEMY_TEACH, ['Asking to join', 'Requests']),
+                academyPage('instruction', 'Instruction', 'fa-bell', ACADEMY_TEACH, ['Join requests', 'Asking to join']),
                 academyPage('courses', 'Courses', 'fa-chalkboard-user', ACADEMY_TEACH),
                 academyPage('runs', 'Runs', 'fa-users-rectangle', ACADEMY_TEACH, ['Schedule', 'Sessions']),
             ],
         }),
         section({
-            key: 'oversight', label: 'Oversight', icon: 'fa-clipboard-check', purpose: 'Courses to let in, certificates to award, and the records',
+            key: 'oversight', label: 'Oversight', icon: 'fa-clipboard-check', purpose: 'Approvals, certification and records',
             pages: [
                 academyPage('signoff', 'Sign-off', 'fa-stamp', ACADEMY_OVERSEE, ['Approvals', 'Certify']),
                 academyPage('records', 'Records', 'fa-folder-open', ACADEMY_OVERSEE, ['Reporting', 'Training record']),
@@ -643,9 +643,9 @@ export const WIKI_NAV: ModuleDef = Object.freeze({
     label: 'Wiki',
     icon: 'fa-book-open',
     sections: Object.freeze([
-        wikiSection('home', 'Home', 'fa-house', 'Where to start, what people use and what needs a person'),
-        wikiSection('wanted', 'Wanted', 'fa-feather', 'Pages people link to that nobody has written'),
-        wikiSection('tools', 'Tools', 'fa-toolbox', 'Export the wiki or import an export', wikiToolsOpen),
+        wikiSection('home', 'Home', 'fa-house', 'Recent, helpful and flagged pages'),
+        wikiSection('wanted', 'Wanted pages', 'fa-feather', 'Links to missing pages'),
+        wikiSection('tools', 'Tools', 'fa-toolbox', 'Import and export', wikiToolsOpen),
     ]),
     extras: Object.freeze([]),
 });
@@ -715,7 +715,7 @@ export const MARKETPLACE_NAV: ModuleDef = Object.freeze({
     clients: true as const,
     sections: Object.freeze([
         section({
-            key: 'market', label: 'Market', icon: 'fa-store', purpose: 'What is for sale or wanted, your trades and your record',
+            key: 'market', label: 'Market', icon: 'fa-store', purpose: 'Listings, contracts and trading record',
             pages: [
                 marketplacePage('listings', 'Listings', 'fa-list-ul', ['Board', 'For sale', 'Wanted']),
                 marketplacePage('contracts', 'My contracts', 'fa-file-signature', ['Contracts', 'Trades']),
@@ -723,18 +723,18 @@ export const MARKETPLACE_NAV: ModuleDef = Object.freeze({
             ],
         }),
         section({
-            key: 'org', label: 'For the org', icon: 'fa-building', purpose: 'Offers waiting on the org, its listings and its trades',
+            key: 'org', label: 'For the org', icon: 'fa-building', purpose: 'Org offers, listings and trades',
             pages: [marketplacePage('org', 'Org trades', 'fa-building', ['Org listings', 'Org offers'])],
         }),
         section({
-            key: 'oversight', label: 'Oversight', icon: 'fa-flag', purpose: 'Listings and contracts members have reported',
+            key: 'oversight', label: 'Oversight', icon: 'fa-flag', purpose: 'Reported listings and contracts',
             pages: [marketplacePage('reports', 'Reports', 'fa-flag', ['Reported listings', 'Moderation'])],
         }),
     ]),
     extras: Object.freeze([]),
     // List something: the Listings header's one verb, and a ⌘K row that opens Listings, then the form.
-    actions: Object.freeze([one('list', 'List something', 'fa-plus', 'Put something up for sale, or ask for it', Object.freeze({
-        key: 'list', label: 'List something', address: Object.freeze({ view: 'marketplace' as const, marketplace: 'listings' as const, act: 'list' as const }),
+    actions: Object.freeze([one('list', 'New listing', 'fa-plus', 'Offer or request goods and services', Object.freeze({
+        key: 'list', label: 'New listing', address: Object.freeze({ view: 'marketplace' as const, marketplace: 'listings' as const, act: 'list' as const }),
         // Starting work: never while the Marketplace is off for the viewer, whatever live work keeps the view open.
         gate: (ctx: ViewGateContext) => marketplaceOpen(ctx) && marketplaceOnForViewer(ctx) && ctx.hasPermission('marketplace:list'),
     }))]),
@@ -781,7 +781,7 @@ export const ALLIANCES_NAV: ModuleDef = Object.freeze({
     icon: 'fa-handshake',
     jumpPages: true as const,
     sections: Object.freeze([
-        one('partners', 'Partners', 'fa-link', 'The orgs whose servers are paired with ours',
+        one('partners', 'Partners', 'fa-link', 'Our allies on myrsi.org and on their own servers',
             alliancePage('partners', 'Partners', 'fa-link', ['Allies', 'Pairing', 'Directory'])),
         one('operations', 'Operations', 'fa-crosshairs', 'Joint operations our partners run',
             alliancePage('operations', 'Partner operations', 'fa-crosshairs', ['Joint operations', 'Invites'])),
@@ -789,8 +789,8 @@ export const ALLIANCES_NAV: ModuleDef = Object.freeze({
             alliancePage('card', 'Our card', 'fa-id-card', ['Our profile'])),
     ]),
     extras: Object.freeze([]),
-    jumps: Object.freeze([one('pair', 'Pair with an org', 'fa-link', 'Link our server with another org\'s', Object.freeze({
-        key: 'pair', label: 'Pair with an org', address: Object.freeze({ view: 'alliances' as const, alliances: 'partners' as const, act: 'pair' as const }),
+    jumps: Object.freeze([one('pair', 'Add a partner', 'fa-link', 'An org on myrsi.org or on its own server', Object.freeze({
+        key: 'pair', label: 'Add a partner', address: Object.freeze({ view: 'alliances' as const, alliances: 'partners' as const, act: 'pair' as const }),
         gate: (ctx: ViewGateContext) => alliancePagePermitted('partners', ctx) && ctx.hasPermission('alliance:sign'),
     }))]),
 });

@@ -87,7 +87,7 @@ describe('the calendar\'s side panel', () => {
         expect(rows[0]).toHaveTextContent('Op Kestrel');
         expect(rows[0]).toHaveTextContent(/5 of 15 seats/i);
         const month = screen.getByTestId('your-month');
-        expect(within(month).getByRole('heading', { level: 2 })).toHaveTextContent('Your November');
+        expect(within(month).getByRole('heading', { level: 2 })).toHaveTextContent('November');
         expect(within(screen.getByTestId('your-month-flown')).getByText('1')).toBeInTheDocument();
         expect(within(screen.getByTestId('your-month-coming')).getByText('1')).toBeInTheDocument();
         expect(month).not.toHaveTextContent(/missed|show rate|streak/i);
@@ -98,7 +98,7 @@ describe('the calendar\'s side panel', () => {
         fireEvent.click(within(panel()).getByRole('button', { name: /I'm in/i }));
         // Said at once, in its place: the row under it never slides up under a second tap, and its own buttons wait for the read.
         expect(within(panel()).getByRole('button', { name: /You're in/i })).toHaveAttribute('aria-pressed', 'true');
-        expect(within(panel()).getByRole('button', { name: 'Pass' })).toBeDisabled();
+        expect(within(panel()).getByRole('button', { name: 'Decline' })).toBeDisabled();
         await vi.waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:set_intent', { operationId: KESTREL.id, intent: 'in' }));
         await vi.waitFor(() => expect(h.readOperationNow).toHaveBeenCalledWith(KESTREL.id));
         expect(within(panel()).getByTestId('owed-row')).toHaveTextContent('Op Kestrel');
@@ -109,26 +109,26 @@ describe('the calendar\'s side panel', () => {
         cleanup();
         h.ops = [KESTREL, ANSWERED, IN, FLEW];
         render(<OperationsCentre />);
-        fireEvent.click(within(panel()).getByRole('button', { name: 'Pass' }));
-        expect(within(panel()).getByRole('button', { name: 'Pass' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(within(panel()).getByRole('button', { name: 'Decline' }));
+        expect(within(panel()).getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'true');
         await vi.waitFor(() => expect(h.rpc).toHaveBeenLastCalledWith('operation:set_intent', { operationId: KESTREL.id, intent: 'cant' }));
     });
 
     it('a list that cannot vouch for the month says Not counted, never 0', () => {
         h.window = null;
         render(<OperationsCentre />);
-        expect(screen.getByTestId('your-month-flown')).toHaveTextContent('Not counted');
-        expect(screen.getByTestId('your-month-coming')).toHaveTextContent('Not counted');
+        expect(screen.getByTestId('your-month-flown')).toHaveTextContent('AttendedUnavailable');
+        expect(screen.getByTestId('your-month-coming')).toHaveTextContent('UpcomingUnavailable');
     });
 
     it('nothing owed is said only when the list can vouch for it', () => {
         h.ops = [ANSWERED, IN];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('owed-none')).toHaveTextContent('Nothing is waiting on you.');
+        expect(screen.getByTestId('owed-none')).toHaveTextContent('No pending RSVPs');
         cleanup();
         h.ops = [ANSWERED, IN, op({ id: '00000000-0000-4000-8000-000000000005', name: 'Op Unread', myIntent: undefined })];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('owed-none')).toHaveTextContent('Some answers could not be read.');
+        expect(screen.getByTestId('owed-none')).toHaveTextContent("Couldn't load some RSVPs");
     });
 
     it('a list that does not vouch for what is upcoming says nothing in the list is waiting, never that answers went unread', () => {
@@ -136,7 +136,7 @@ describe('the calendar\'s side panel', () => {
         h.window = null;
         h.ops = [ANSWERED, IN];
         render(<OperationsCentre />);
-        expect(screen.getByTestId('owed-none')).toHaveTextContent('Nothing in the list is waiting on you.');
+        expect(screen.getByTestId('owed-none')).toHaveTextContent('No pending RSVPs listed');
     });
 
     it('is not drawn in the List or the Lanes', () => {

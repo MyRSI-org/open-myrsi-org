@@ -54,7 +54,7 @@ export default function GovernmentBranchCard({ title, icon, branchType = null, o
                 {kind && <span className="ml-auto flex-none text-[11.5px] font-normal text-mute" data-testid="gov-branch-kind">{kind}</span>}
             </h3>
             {offices.length === 0 ? (
-                <p className="px-4 py-3 text-[12.5px] text-mute">No offices in it yet.</p>
+                <p className="px-4 py-3 text-[12.5px] text-mute">No offices</p>
             ) : (
                 <ul>
                     {offices.map((o) => (
@@ -127,7 +127,7 @@ function OfficeRow({ office, vacancies, nowMs, fmt, onOpen }: { office: GovStruc
                             // The oldest empty chair's days with their noun, as the attention list says them (the server's replay;
                             // never a guessed 0).
                             <span className={cx('font-mono text-[10px] font-semibold uppercase tracking-[0.1em]', TONE[tone])} data-testid="office-seats-empty">
-                                {counted === 'Today' ? 'Empty today' : `${counted} empty`}
+                                {counted === 'Today' ? 'Vacant since today' : `${counted} empty`}
                             </span>
                         )}
                     </span>

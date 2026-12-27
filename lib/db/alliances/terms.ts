@@ -51,9 +51,7 @@ import { orgWithheldFrom } from './reads/partners.js';
 import type { IntelReaderSource } from '../../intelReader.js';
 import { closeOrgAsks } from '../warehouseOwed.js';
 import { assertScopePagesReadable, assertSignerMayGrantPages, SCOPE_PAGES_WORDS } from './pageScope.js';
-import {
-    ALLIANCE_CLOSED, ALLIANCE_WITHDRAWN, byActor, oweTerms, resolveTermsOwed, tellTermsChanged, type TermsOutcome,
-} from './notices.js';
+import { ALLIANCE_CLOSED, byActor, oweTerms, resolveTermsOwed } from './notices.js';
 
 const log = baseLog.child({ module: 'db.alliances.terms' });
 
@@ -64,14 +62,14 @@ export const TERM_SCOPE_MAX = 50;
 
 /** The refusals in words this module adds to ALLIANCE_WORDS' codes: the input ones (thrown as words) and two states. */
 export const TERMS_WORDS = {
-    KIND: 'Choose one of the terms on offer.',
+    KIND: 'Choose a term from the list.',
     BODY: `A written term is ${TERM_BODY_MIN} to ${TERM_BODY_MAX} characters.`,
-    BODY_WIRED: 'Only a written term carries words.',
-    SCOPE_SHAPE: 'Wiki pages take the pages and a classification limit; kit on request takes the stockrooms. No other term takes a scope.',
-    SCOPE_EMPTY: 'Name at least one page or stockroom.',
-    SCOPE_MAX: `A term names at most ${TERM_SCOPE_MAX} pages or stockrooms.`,
+    BODY_WIRED: 'Only written terms have text.',
+    SCOPE_SHAPE: 'Only wiki page and kit terms have a scope.',
+    SCOPE_EMPTY: 'Select at least one page or stockroom.',
+    SCOPE_MAX: `Up to ${TERM_SCOPE_MAX} pages or stockrooms per term.`,
     CEILING: 'The classification limit is a clearance level from 0 to 10.',
-    SCOPE_NOT_OURS: "Name only your own org's stockrooms.",
+    SCOPE_NOT_OURS: "Select only your org's stockrooms.",
     SCOPE_PAGES: SCOPE_PAGES_WORDS,
 } as const;
 const TERM_STATE_WORDS = {
@@ -121,13 +119,6 @@ export function termOffered(kind: TermKind, grantor: TermContext, partner: TermC
     const entry = entryOf(kind);
     return entry.available(grantor) && (!entry.mutual || entry.available(partner));
 }
-
-/** The wired terms a grantor may offer a partner today, in the registry's order. */
-export function offeredTermKinds(grantor: TermContext, partner: TermContext): WiredTermKind[] {
-    return WIRED_TERMS.filter((t) => termOffered(t.kind, grantor, partner)).map((t) => t.kind);
-}
-
-const isMutual = (kind: TermKind): boolean => isWired(kind) && entryOf(kind).mutual;
 
 // ── Input ────────────────────────────────────────────────────────────────────
 
@@ -327,26 +318,6 @@ export async function ourReadingIsAvoid(orgId: string, partner: string): Promise
     return (data as { reading?: string | null } | null)?.reading === 'avoid';
 }
 
-/** A term id from the wire, read only where our org is a party (`side`: granted TO us, BY us, or either). A malformed id,
- *  another pair's term or none is the ONE 404 (a SecurityDenial). */
-async function readTermAsParty(orgId: string, termId: unknown, side: 'to_us' | 'by_us' | 'either'): Promise<TermRow> {
-    let id: string;
-    try { id = requireUuid(termId, 'termId'); } catch { throw allianceRefusal(orgId, 'RECORD_GONE', {}); }
-    let q = supabase.from('alliance_terms').select(TERM_COLS).eq('id', id);
-    if (side === 'to_us') q = q.eq('partner_org_id', orgId);
-    else if (side === 'by_us') q = q.eq('organization_id', orgId);
-    else q = q.or(`organization_id.eq.${orgId},partner_org_id.eq.${orgId}`);
-    const { data, error } = await q.maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to read the term' });
-    const row = data as TermRow | null;
-    // The filter is the boundary; the row is checked against it again (defence in depth, as every bilateral act reads).
-    const party = row !== null && (side === 'to_us' ? row.partner_org_id === orgId
-        : side === 'by_us' ? row.organization_id === orgId
-            : row.organization_id === orgId || row.partner_org_id === orgId);
-    if (!row || !party) throw allianceRefusal(orgId, 'RECORD_GONE', { termId: id });
-    return row;
-}
-
 /** Both timelines and both channels, id-only. The actor is named on the acting org's own line only. */
 async function told(orgId: string, partner: string, allianceId: string, terms: string, termId: string, kind: TermKind, actorUserId: number | null): Promise<void> {
     const payload = { fromType: 'Alliance', toType: 'Alliance', terms, termId, kind, changedBy: orgId };
@@ -458,11 +429,6 @@ async function termStateOf(orgId: string, termId: string): Promise<TermState | n
     return (data as { state: TermState } | null)?.state ?? null;
 }
 
-/** alliance:propose_written_term { partnerOrgId, body } (alliance:manage): a written term only. */
-export function proposeWrittenTerm(organizationId: string, partnerOrgId: unknown, body: unknown, actorUserId?: number | null, viewer?: IntelReaderSource | null): Promise<TermResult> {
-    return proposeTerm(organizationId, { partnerOrgId, kind: 'written', body }, actorUserId, viewer);
-}
-
 /** The scope's rows, in the grantor's tenant, keyed by the org pair onto its own pages and stockrooms. */
 async function writeScope(orgId: string, termId: string, scope: TermScope): Promise<void> {
     if (scope.pageIds && scope.pageIds.length > 0) {
@@ -475,178 +441,6 @@ async function writeScope(orgId: string, termId: string, scope: TermScope): Prom
             .insert(scope.stockroomIds.map((locationId) => ({ organization_id: orgId, term_id: termId, location_id: locationId })));
         handleSupabaseError({ error, message: 'Failed to name the stockrooms' });
     }
-}
-
-/** Claim a term from one state to another; the rows it changed. */
-async function claimTerm(row: TermRow, from: TermState, patch: Record<string, unknown>): Promise<boolean> {
-    const { data, error } = await supabase.from('alliance_terms').update(patch)
-        .eq('id', row.id).eq('organization_id', row.organization_id).eq('partner_org_id', row.partner_org_id).eq('state', from)
-        .select('id');
-    handleSupabaseError({ error, message: 'Failed to change the term' });
-    return ((data ?? []) as unknown[]).length > 0;
-}
-
-/**
- * The acceptor's own grant back for a MUTUAL kind: in its own tenant, by its own act. Its own proposal of the same kind
- * goes in force (the partner's owed row for it closes); one already in force stays; else a new row. Returns false when it
- * could not be written.
- */
-async function grantBack(orgId: string, term: TermRow, actorUserId: number, now: string): Promise<boolean> {
-    for (let attempt = 0; attempt < 2; attempt++) {
-        const ours = await ourOpenTerm(orgId, term.alliance_id, term.kind);
-        if (ours?.state === 'in_force') return true;
-        if (ours) {
-            if (await claimTerm(ours, 'proposed', { state: 'in_force', decided_at: now })) {
-                await resolveTermsOwed(ours.partner_org_id, ours.id, ALLIANCE_CLOSED);
-                return true;
-            }
-            continue;
-        }
-        const { error } = await supabase.from('alliance_terms').insert({
-            id: randomUUID(),
-            organization_id: orgId,
-            alliance_id: term.alliance_id,
-            partner_org_id: term.organization_id,
-            kind: term.kind,
-            body: null,
-            ceiling: null,
-            state: 'in_force',
-            inherited: false,
-            proposed_by: actorUserId,
-            proposed_at: now,
-            decided_at: now,
-        });
-        if (!error) return true;
-        if ((error as { code?: string }).code !== '23505') {
-            log.error('a mutual term\'s grant back was not written', { organizationId: orgId, termId: term.id, code: (error as { code?: string }).code });
-            return false;
-        }
-    }
-    return false;
-}
-
-/**
- * Accept a term proposed to us (alliance:accept_term { termId }): claim-first on `proposed`. A mutual kind needs its module
- * on in both orgs and writes our grant back (when that fails the accept is undone). Our signers' owed rows close, named to
- * the acceptor; both orgs' signers hear it, never the acceptor.
- */
-export async function acceptTerm(organizationId: string, termId: unknown, actorUserId?: number | null): Promise<TermResult> {
-    if (!organizationId) throw new Error('acceptTerm: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('acceptTerm: a member is required');
-    const term = await readTermAsParty(orgId, termId, 'to_us');
-    if (term.state !== 'proposed' || !await stillAllied(term.alliance_id)) throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    const grantor = term.organization_id;
-    // Accepting a MUTUAL kind writes our grant back to them, so it waits while we read them as Avoid.
-    if (isMutual(term.kind) && await ourReadingIsAvoid(orgId, grantor)) throw allianceRefusal(orgId, 'READING_AVOID', { termId: term.id });
-    // A kept term the grantor proposed before it read us as Avoid never goes in force: setReading withdrew it (a lost race
-    // or a failed withdrawal leaves it here), so it is withdrawn now on the grantor's side, naming nobody, and answers as an
-    // ordinary withdrawal would (RECORD_GONE), never with the reason.
-    if (term.kind !== 'written' && await ourReadingIsAvoid(grantor, orgId)) {
-        await withdrawProposal(grantor, term, null).catch((err: unknown) => {
-            if (!(err instanceof SecurityDenial)) log.error('a proposal to an org read as Avoid was not withdrawn at accept', { organizationId: grantor, termId: term.id, err });
-        });
-        throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    }
-    if (!termOffered(term.kind, await termContextOf(grantor), await termContextOf(orgId))) {
-        throw allianceRefusal(orgId, termKept(term.kind) ? 'TERM_MODULE_OFF' : 'TERM_NOT_OFFERED', { termId: term.id });
-    }
-    // The exchange rides on the agreements: ours (the grant back) and theirs, each live.
-    if (term.kind === 'intel_exchange' && (!await agreementLive(orgId, term.alliance_id) || !await agreementLive(grantor, term.alliance_id))) {
-        throw allianceRefusal(orgId, 'NO_AGREEMENT', { termId: term.id });
-    }
-    const now = new Date().toISOString();
-    if (!await claimTerm(term, 'proposed', { state: 'in_force', decided_at: now })) throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    if (isMutual(term.kind) && !await grantBack(orgId, term, actorUserId, now)) {
-        const { error } = await supabase.from('alliance_terms').update({ state: 'proposed', decided_at: null })
-            .eq('id', term.id).eq('organization_id', grantor).eq('state', 'in_force');
-        if (error) log.error('an accept whose grant back failed was not undone', { organizationId: orgId, termId: term.id, code: error.code });
-        throw new Error('The term could not be accepted. Try again.');
-    }
-    if (!await stillAllied(term.alliance_id)) {
-        await endAllianceTerms(term.alliance_id, grantor, orgId, orgId, actorUserId);
-        throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    }
-    await resolveTermsOwed(orgId, term.id, byActor(actorUserId));
-    await afterDecision(orgId, grantor, term, 'accepted', actorUserId);
-    return { termId: term.id, allianceId: term.alliance_id, partnerOrgId: grantor, kind: term.kind, state: 'in_force' };
-}
-
-/** Decline a term proposed to us (alliance:decline_term { termId }): claim-first on `proposed`. */
-export async function declineTerm(organizationId: string, termId: unknown, actorUserId?: number | null): Promise<TermResult> {
-    if (!organizationId) throw new Error('declineTerm: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('declineTerm: a member is required');
-    const term = await readTermAsParty(orgId, termId, 'to_us');
-    if (term.state !== 'proposed') throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    if (!await claimTerm(term, 'proposed', { state: 'declined', decided_at: new Date().toISOString() })) {
-        throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    }
-    await resolveTermsOwed(orgId, term.id, byActor(actorUserId));
-    await afterDecision(orgId, term.organization_id, term, 'declined', actorUserId);
-    return { termId: term.id, allianceId: term.alliance_id, partnerOrgId: term.organization_id, kind: term.kind, state: 'declined' };
-}
-
-async function afterDecision(orgId: string, partner: string, term: TermRow, outcome: TermsOutcome, actorUserId: number): Promise<void> {
-    await told(orgId, partner, term.alliance_id, outcome, term.id, term.kind, actorUserId);
-    await tellTermsChanged(orgId, { termId: term.id, allianceId: term.alliance_id, partnerOrgId: partner, outcome, actorUserId });
-}
-
-/** Our own proposal withdrawn: the receiving org's owed rows close (`system:withdrawn`); both timelines. */
-async function withdrawOwnProposal(orgId: string, term: TermRow, actorUserId: number): Promise<TermResult> {
-    return withdrawProposal(orgId, term, actorUserId);
-}
-
-/** withdrawOwnProposal's body; `actorUserId` null for the quiet withdrawals under Avoid (no member acted at that moment). */
-async function withdrawProposal(orgId: string, term: TermRow, actorUserId: number | null): Promise<TermResult> {
-    if (!await claimTerm(term, 'proposed', { state: 'withdrawn', decided_at: new Date().toISOString() })) {
-        throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    }
-    await resolveTermsOwed(term.partner_org_id, term.id, ALLIANCE_WITHDRAWN);
-    await told(orgId, term.partner_org_id, term.alliance_id, 'withdrawn', term.id, term.kind, actorUserId);
-    return { termId: term.id, allianceId: term.alliance_id, partnerOrgId: term.partner_org_id, kind: term.kind, state: 'withdrawn' };
-}
-
-/** alliance:withdraw_written_term { termId } (alliance:manage): our own written proposal, still waiting. */
-export async function withdrawWrittenTerm(organizationId: string, termId: unknown, actorUserId?: number | null): Promise<TermResult> {
-    if (!organizationId) throw new Error('withdrawWrittenTerm: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('withdrawWrittenTerm: a member is required');
-    const term = await readTermAsParty(orgId, termId, 'by_us');
-    if (term.kind !== 'written' || term.state !== 'proposed') throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    return withdrawOwnProposal(orgId, term, actorUserId);
-}
-
-/**
- * Drop a term (alliance:drop_term { termId }), at once: in force, our own grant (a mutual kind: only our own row), or a
- * written term either party agreed; our own proposal still waiting is withdrawn. A term the app does not keep yet is
- * TERM_NOT_OFFERED; their wired grant to us is not ours to drop; our half of the intelligence exchange is not dropped
- * while our agreement is live (EXCHANGE_BY_SHARING: withdrawing sharing ends it).
- */
-export async function dropTerm(organizationId: string, termId: unknown, actorUserId?: number | null): Promise<TermResult> {
-    if (!organizationId) throw new Error('dropTerm: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    if (!isId(actorUserId)) throw new Error('dropTerm: a member is required');
-    const term = await readTermAsParty(orgId, termId, 'either');
-    const ours = term.organization_id === orgId;
-    if (!termKept(term.kind)) throw allianceRefusal(orgId, 'TERM_NOT_OFFERED', { termId: term.id });
-    if (term.state === 'proposed' && ours) return withdrawOwnProposal(orgId, term, actorUserId);
-    if (term.state !== 'in_force') throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    if (!ours && term.kind !== 'written') throw termRefusal(orgId, 'TERM_NOT_YOURS', { termId: term.id });
-    if (term.kind === 'intel_exchange' && await agreementLive(orgId, term.alliance_id)) {
-        throw termRefusal(orgId, 'EXCHANGE_BY_SHARING', { termId: term.id });
-    }
-    const now = new Date().toISOString();
-    if (!await claimTerm(term, 'in_force', { state: 'dropped', dropped_by_org: orgId, dropped_at: now, decided_at: now })) {
-        throw allianceRefusal(orgId, 'RECORD_GONE', { termId: term.id });
-    }
-    // Either half dropped turns joint operations off between them: the invites still pending, both ways, go with it.
-    if (term.kind === 'joint_ops') await withdrawPendingJointInvites(term.organization_id, term.partner_org_id);
-    // Kit on request dropped (only its grantor can) withdraws the partner's asks still open in our queue.
-    if (term.kind === 'kit_on_request') await closeOrgAsks(term.organization_id, { termId: term.id }, byActor(actorUserId));
-    const partner = ours ? term.partner_org_id : term.organization_id;
-    await afterDecision(orgId, partner, term, 'dropped', actorUserId);
-    return { termId: term.id, allianceId: term.alliance_id, partnerOrgId: partner, kind: term.kind, state: 'dropped' };
 }
 
 // ── The end ──────────────────────────────────────────────────────────────────
@@ -730,82 +524,6 @@ async function withdrawPendingJointInvites(orgAId: string, orgBId: string): Prom
 }
 
 /**
- * An alliance that starts (a request accepted as one, or an ask to become allies agreed to) runs joint operations both ways: each org's own
- * `joint_ops` grant, in force, `inherited` (no one proposed it; either signer drops its half to turn joint operations off between them, and a proposal
- * turns it on again). One already open is kept (read first; the partial UNIQUE holds a race to one). Runs after the standing is recorded and is
- * best-effort (logged, never thrown): a grant that failed only refuses joint-op invites, in words. A reclassify or an end that landed meanwhile ended
- * every term it saw, which may not have been these, so the pair is read again and they are ended when it is no longer an Active Alliance.
- */
-export async function startJointOps(allianceId: string, orgAId: string, orgBId: string): Promise<void> {
-    if (!orgAId || !orgBId) throw new Error('startJointOps: organizationId is required (both orgs)');
-    try {
-        const now = new Date().toISOString();
-        for (const [org, partner] of [[orgAId, orgBId], [orgBId, orgAId]] as const) {
-            if (await ourOpenTerm(org, allianceId, 'joint_ops')) continue;
-            // Nothing widens what an org we read as Avoid receives, so an org reading its partner as Avoid starts
-            // without its grant (becoming allies again never turns it back on). A failed read writes no grant (fail
-            // closed; a proposal turns it on later).
-            let avoid: boolean;
-            try { avoid = await ourReadingIsAvoid(org, partner); } catch (err) {
-                log.error('an alliance started without a joint operations grant: the reading could not be read', { organizationId: org, allianceId, err });
-                continue;
-            }
-            if (avoid) continue;
-            const { error } = await supabase.from('alliance_terms').insert({
-                id: randomUUID(),
-                organization_id: org,
-                alliance_id: allianceId,
-                partner_org_id: partner,
-                kind: 'joint_ops',
-                body: null,
-                ceiling: null,
-                state: 'in_force',
-                inherited: true,
-                proposed_by: null,
-                proposed_at: now,
-                decided_at: now,
-            });
-            const code = (error as { code?: string } | null)?.code;
-            if (error && code !== '23505') log.error('an alliance started without one side\'s joint operations grant', { organizationId: org, allianceId, code });
-        }
-        if (!await stillAllied(allianceId)) await endAllianceTerms(allianceId, orgAId, orgBId, orgAId, null, 'joint_ops');
-    } catch (err) {
-        log.error('an alliance\'s joint operations grants were not settled', { allianceId, err });
-    }
-}
-
-/** Kept-term proposals withdrawn per page (claim-first each; a page is re-read until it comes back empty). */
-const AVOID_WITHDRAW_PAGE = 200;
-
-/**
- * setReading to Avoid withdraws every kept term we proposed to `partnerOrgId` still waiting (a written one keeps nothing
- * and stays), so none goes in force when they accept it later; acceptTerm refuses one left behind. They see an ordinary
- * withdrawal by the setter, never the reason. Returns how many were withdrawn. A failed read throws.
- */
-export async function withdrawKeptProposalsTo(organizationId: string, partnerOrgId: string, actorUserId: number): Promise<number> {
-    if (!organizationId) throw new Error('withdrawKeptProposalsTo: organizationId is required');
-    const orgId = requireUuid(organizationId, 'organizationId');
-    const partner = requireUuid(partnerOrgId, 'partnerOrgId');
-    let withdrawn = 0;
-    for (let pass = 0; pass < 50; pass++) {
-        const { data, error } = await supabase.from('alliance_terms').select(TERM_COLS)
-            .eq('organization_id', orgId).eq('partner_org_id', partner).eq('state', 'proposed').neq('kind', 'written')
-            .order('id', { ascending: true }).limit(AVOID_WITHDRAW_PAGE);
-        handleSupabaseError({ error, message: 'Failed to read our proposals' });
-        const rows = (data ?? []) as TermRow[];
-        if (rows.length === 0) return withdrawn;
-        let moved = 0;
-        for (const row of rows) {
-            try { await withdrawProposal(orgId, row, actorUserId); withdrawn += 1; moved += 1; } catch (err) {
-                if (!(err instanceof SecurityDenial)) throw err;
-            }
-        }
-        if (moved === 0) return withdrawn;
-    }
-    return withdrawn;
-}
-
-/**
  * The ids of every term `grantorOrgId` proposed to `partnerOrgId` still waiting, keyset-paged to an empty page. A failed
  * read throws.
  */
@@ -852,27 +570,6 @@ export async function termInForceId(grantorOrgId: string, granteeOrgId: string, 
     handleSupabaseError({ error, message: 'Failed to read the terms' });
     const row = ((data ?? []) as Array<{ id: string }>)[0];
     return row ? { termId: row.id, allianceId: pair.id } : null;
-}
-
-/** An alliance id no row holds: the term read below still runs when there is no Active Alliance. */
-const NO_ALLIANCE = '00000000-0000-0000-0000-000000000000';
-
-/**
- * termInForceId's rule (an Active ALLIANCE, the grantor's row on it in force, a kind the app keeps) with the row's `ceiling`,
- * every read run whatever the one before it found: no pair, another standing, the term dropped and the term in force cost the
- * same two reads. Strict: a failed read throws.
- */
-export async function termInForceRow(grantorOrgId: string, granteeOrgId: string, kind: WiredTermKind): Promise<{ termId: string; allianceId: string; ceiling: number | null } | null> {
-    if (!grantorOrgId || !granteeOrgId) throw new Error('termInForceRow: organizationId is required (both orgs)');
-    if (grantorOrgId === granteeOrgId || !termKept(kind)) return null;
-    const pair = await readActivePair(grantorOrgId, granteeOrgId);
-    const alliance = pair && pair.type === 'Alliance' ? pair.id : null;
-    const { data, error } = await supabase.from('alliance_terms').select('id, ceiling')
-        .eq('organization_id', grantorOrgId).eq('partner_org_id', granteeOrgId).eq('alliance_id', alliance ?? NO_ALLIANCE)
-        .eq('kind', kind).eq('state', 'in_force').limit(1);
-    handleSupabaseError({ error, message: 'Failed to read the terms' });
-    const row = ((data ?? []) as Array<{ id: string; ceiling: number | null }>)[0];
-    return row && alliance ? { termId: row.id, allianceId: alliance, ceiling: row.ceiling ?? null } : null;
 }
 
 /**

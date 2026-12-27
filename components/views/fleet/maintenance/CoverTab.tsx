@@ -40,8 +40,8 @@ export default function CoverTab({ shell }: { shell: FleetShellApi }) {
     const view = read.state.status === 'ok' ? read.state.data : null;
     // 1k's header fact ("6 need work · 2 in repair · 1 claim open") on Cover as on Repairs.
     useMaintenanceFact(shell, view);
-    if (read.state.status === 'loading') return <BlockSkeleton rows={5} label="Loading the cover" />;
-    if (!view) return <Unavailable what="the cover" onRetry={read.reload} />;
+    if (read.state.status === 'loading') return <BlockSkeleton rows={5} label="Loading cover" />;
+    if (!view) return <Unavailable what="cover" onRetry={read.reload} />;
     const open = (id: number) => shell.open(null, id);
     const settle = (row: ClaimRow) => {
         void act(`settle-${row.hull.id}`, 'fleet:settle_claim', { userShipId: row.hull.id }, `Claim settled. ${hullTitle(row.hull)} is flyable.`)
@@ -60,7 +60,7 @@ function CoverBand({ cover, todayIso, onOpen, onRetry }: { cover: FleetMaintenan
         return (
             <section aria-labelledby="cover-head">
                 <SectionHead rule title="Cover" id="cover-head" />
-                <Unavailable what="the cover" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="cover" onRetry={onRetry} className="mt-3" />
             </section>
         );
     }
@@ -74,11 +74,11 @@ function CoverBand({ cover, todayIso, onOpen, onRetry }: { cover: FleetMaintenan
                 <FigureCard label="Lapse within 30 days" count={cover.lapsingSoon.length} tone={cover.lapsingSoon.length > 0 ? 'warn' : 'neutral'} data-cover-figure="lapsing"
                     sub={soonest?.hull.coverUntil ? `${hullTitle(soonest.hull)} ${daysUntilWords(soonest.hull.coverUntil, todayIso)}${soonTold ? ` · ${soonTold}` : ''}` : undefined} />
                 <FigureCard label="Lapsed" count={cover.lapsed.length} tone={cover.lapsed.length > 0 ? 'risk' : 'neutral'} data-cover-figure="lapsed"
-                    sub={cover.lapsed.length > 0 ? 'Out of readiness: its cover lapsed' : undefined} />
+                    sub={cover.lapsed.length > 0 ? 'Not ready while lapsed' : undefined} />
             </div>
             {cover.lapsed.length > 0 && (
                 <HullLines label="Lapsed" testId="cover-lapsed" onOpen={onOpen}
-                    rows={cover.lapsed.map((h) => ({ hull: h, words: `${h.coverUntil ? `Lapsed ${coverDate(h.coverUntil, todayIso)}` : 'Lapsed'} · out of readiness`, tone: 'text-risk' }))} />
+                    rows={cover.lapsed.map((h) => ({ hull: h, words: `${h.coverUntil ? `Lapsed ${coverDate(h.coverUntil, todayIso)}` : 'Lapsed'} · not ready`, tone: 'text-risk' }))} />
             )}
             {cover.lapsingSoon.length > 0 && (
                 <HullLines label="Lapsing within 30 days" testId="cover-lapsing" onOpen={onOpen}
@@ -89,7 +89,7 @@ function CoverBand({ cover, todayIso, onOpen, onRetry }: { cover: FleetMaintenan
             )}
             {cover.notRecorded > 0 && (
                 <p className="mt-3 text-[12.5px] text-mute" data-testid="cover-not-recorded">
-                    {cover.notRecorded === 1 ? '1 hull has no cover recorded.' : `${cover.notRecorded.toLocaleString('en-GB')} hulls have no cover recorded.`}
+                    {cover.notRecorded === 1 ? '1 hull with no cover recorded' : `${cover.notRecorded.toLocaleString('en-GB')} hulls with no cover recorded`}
                 </p>
             )}
         </section>
@@ -128,7 +128,7 @@ function ClaimsBand({ claims, nowMs, busy, onSettle, onOpen, onRetry }: {
         return (
             <section aria-labelledby="claims-head">
                 <SectionHead rule title="Open claims" id="claims-head" />
-                <Unavailable what="the claims" onRetry={onRetry} className="mt-3" />
+                <Unavailable what="claims" onRetry={onRetry} className="mt-3" />
             </section>
         );
     }
@@ -136,14 +136,14 @@ function ClaimsBand({ claims, nowMs, busy, onSettle, onOpen, onRetry }: {
     return (
         <section aria-labelledby="claims-head" data-testid="cover-claims">
             <SectionHead rule title="Open claims" id="claims-head" />
-            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute" data-testid="claims-none">No claim is open.</p> : (
+            {rows.length === 0 && withheld === 0 ? <p className="mt-3 text-[13px] text-mute" data-testid="claims-none">No open claims</p> : (
                 <ul className="mt-3 flex flex-col gap-3" aria-label="Open claims">
                     {rows.map((row) => <ClaimCard key={row.hull.id} row={row} era={era ?? null} nowMs={nowMs} busy={busy === `settle-${row.hull.id}`} onSettle={() => onSettle(row)} onOpen={() => onOpen(row.hull.id)} />)}
                 </ul>
             )}
             {withheld > 0 && (
                 <p className="mt-3 text-[12.5px] text-mute" data-testid="claims-withheld">
-                    {withheld === 1 ? '1 more claim is on a hull you can’t open.' : `${withheld} more claims are on hulls you can’t open.`}
+                    {withheld === 1 ? '1 more on a hidden hull' : `${withheld} more on hidden hulls`}
                 </p>
             )}
         </section>
@@ -176,7 +176,7 @@ function ClaimCard({ row, era, nowMs, busy, onSettle, onOpen }: { row: ClaimRow;
                 <p className="mt-1.5 text-[13px] text-ink-2">
                     <time dateTime={row.openedAt} title={time.date(row.openedAt)}>{ago <= 0 ? 'Destroyed today.' : `Destroyed ${ageText(ago)} ago.`}</time>
                     {' '}
-                    {timer !== null ? `Claim timer set by the org at ${timer} ${timer === 1 ? 'day' : 'days'}.` : 'No claim timer: settled by hand.'}
+                    {timer !== null ? `${timer}-day claim timer.` : 'Settled manually.'}
                 </p>
                 {row.dueAt !== null && <ClaimBar openedAt={row.openedAt} dueAt={row.dueAt} nowMs={nowMs} />}
             </div>
@@ -189,7 +189,7 @@ function ClaimCard({ row, era, nowMs, busy, onSettle, onOpen }: { row: ClaimRow;
                 <span className="text-[12.5px] text-ink-2" data-claim-era="">Opened before {era.name.trim() || `era ${era.number}`}</span>
             )}
             {row.can.settle && (
-                <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy} onClick={onSettle} data-action="settle">Settle now</ActionButton>
+                <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy} onClick={onSettle} data-action="settle">Settle</ActionButton>
             )}
         </li>
     );

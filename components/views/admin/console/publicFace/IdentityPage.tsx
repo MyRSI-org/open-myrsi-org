@@ -75,7 +75,7 @@ function useImagePick(feature: 'branding' | 'public-page', onPicked: (url: strin
             const res = await apiService.uploadOrgMedia(file, feature);
             onPicked(res.url ?? res.key);
         } catch (err) {
-            setError(refusalText(err, 'The upload did not finish. Try again.'));
+            setError(refusalText(err, 'Upload failed. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -214,7 +214,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
             await updateSystemConfig(window.location.origin);
             return true;
         } catch (e) {
-            setFailed({ title: 'Saved, but the app’s address was not recorded.', words: refusalText(e, 'Try again to record it.'), address: true });
+            setFailed({ title: 'Saved, but the app address was not recorded.', words: refusalText(e, 'Try again.'), address: true });
             return false;
         }
     };
@@ -242,7 +242,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
             } catch (e) {
                 const part = partSavedCodeOf(e);
                 if (part === null) {
-                    setFailed({ title: sendTheme ? 'Nothing saved. The identity was refused, so the colour was not sent.' : 'The identity did not save.', words: refusalText(e, 'Nothing changed. Try again in a moment.') });
+                    setFailed({ title: sendTheme ? 'Identity and colour not saved.' : 'Identity not saved.', words: refusalText(e, 'Try again.') });
                     setSaving(false);
                     return;
                 }
@@ -250,7 +250,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                 // land stays unsaved here, and Save sends it again.
                 if (part === 'BRANDING_COPY_BEHIND') id.settle();
                 else nameOrLogo = false;
-                unfinished = refusalText(e, 'Part of it saved. Save again.');
+                unfinished = refusalText(e, 'Partly saved. Save again.');
             }
         }
         if (sendTheme) {
@@ -259,8 +259,8 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                 th.settle();
             } catch (e) {
                 setFailed({
-                    title: !sendIdentity ? 'The colour did not save.' : unfinished !== null ? `${SAVE_UNFINISHED_TITLE} The colour did not save.` : 'The identity saved. The colour did not.',
-                    words: [unfinished, refusalText(e, 'Nothing changed. Try again in a moment.')].filter(Boolean).join(' '),
+                    title: !sendIdentity ? 'Colour not saved.' : unfinished !== null ? `${SAVE_UNFINISHED_TITLE}. Colour not saved.` : 'Identity saved. Colour not saved.',
+                    words: [unfinished, refusalText(e, 'Try again.')].filter(Boolean).join(' '),
                 });
                 setSaving(false);
                 if (sendIdentity) void face.retry();
@@ -289,7 +289,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
             await updateThemeConfig(themeSwitchPayload(on, th.draft));
             th.settle();
         } catch (e) {
-            setSwitchFailed(`${on ? 'Your accent was not switched on.' : 'Your accent was not switched off.'} ${refusalText(e, 'Nothing changed. Try again in a moment.')}`);
+            setSwitchFailed(`${on ? 'Accent not turned on.' : 'Accent not turned off.'} ${refusalText(e, 'Try again.')}`);
         } finally {
             setSwitching(false);
         }
@@ -324,12 +324,12 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
     const blocked = Object.keys(problems).length > 0;
 
     return (
-        <ConsolePage page={page} explainer={`Who ${d.name.trim() || 'your org'} is, set once for everyone who meets it.`} actions={<PagePublicMark />}>
+        <ConsolePage page={page} actions={<PagePublicMark />}>
             <div className="@container flex flex-col gap-6" data-testid="identity-page">
                 {canBrand && faceData?.move && <MoveNotice move={faceData.move} reread={face.retry} />}
                 {/* The read that carries the move notice, the copy line and the roster's count: said when it fails, never an empty. */}
                 {canBrand && face.read.status === 'error' && (
-                    <ReadFailed what="the move notice and the listing" onRetry={face.retry} data-testid="identity-face-failed" />
+                    <ReadFailed what="the listing" onRetry={face.retry} data-testid="identity-face-failed" />
                 )}
 
                 {/* The identity plate: edited as it looks. */}
@@ -370,7 +370,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                             <ActionButton variant="ghost" size="sm" onClick={() => setPasting(pasting === 'logo' ? null : 'logo')} aria-expanded={pasting === 'logo'} className="flex-1 justify-center" data-testid="paste-logo">Paste a link</ActionButton>
                                             {/* Remove puts the seeded mark back, as the server does for a cleared logo. */}
                                             {d.iconUrl.trim() !== '' && d.iconUrl.trim() !== DEFAULT_BRAND_ICON && (
-                                                <ActionButton variant="ghost" size="sm" aria-label="Remove the logo" title="Remove the logo" onClick={() => edit('iconUrl', DEFAULT_BRAND_ICON, 'logo')} icon={<i className="fa-solid fa-trash-can text-[11px]" aria-hidden="true" />} data-testid="remove-logo" />
+                                                <ActionButton variant="ghost" size="sm" aria-label="Remove logo" title="Remove logo" onClick={() => edit('iconUrl', DEFAULT_BRAND_ICON, 'logo')} icon={<i className="fa-solid fa-trash-can text-[11px]" aria-hidden="true" />} data-testid="remove-logo" />
                                             )}
                                         </span>
                                     </div>
@@ -405,7 +405,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                     <Field label="Members" control={false} data-testid="identity-members">
                                         <span className="flex items-baseline gap-2">
                                             <span className="text-[17px] font-semibold tabular-nums text-ink">{faceData.memberCount.toLocaleString('en-GB')}</span>
-                                            <span className="inline-flex items-center gap-1 text-[12px] text-ok"><i className="fa-solid fa-circle-check text-[10px]" aria-hidden="true" />From the roster</span>
+                                            <span className="inline-flex items-center gap-1 text-[12px] text-ok"><i className="fa-solid fa-circle-check text-[10px]" aria-hidden="true" />Roster count</span>
                                         </span>
                                     </Field>
                                 )}
@@ -416,7 +416,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                             // A picture already hosted elsewhere: its address pasted (the kit's Paste URL), checked as the save checks it.
                             <Field
                                 label={pasting === 'banner' ? 'Banner address' : 'Logo address'}
-                                hint="A public https address of the picture."
+                                hint="Public https image link"
                                 error={pasting === 'banner' ? problems.heroImageUrl : problems.iconUrl}
                                 data-testid="paste-field"
                             >
@@ -452,7 +452,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                     )}
                                     aria-label="Focus tags"
                                 >
-                                    {!canBrand && d.tags.length === 0 && <li className="px-1.5 text-[13px] text-mute">None yet</li>}
+                                    {!canBrand && d.tags.length === 0 && <li className="px-1.5 text-[13px] text-mute">None</li>}
                                     {d.tags.map((t) => (
                                         <li key={t.toUpperCase()} className="inline-flex min-h-[30px] items-center gap-0.5 rounded-full bg-panel-2 pl-3 pr-1 text-[12px] font-medium text-ink-2 ring-1 ring-line-2">
                                             {t}
@@ -469,8 +469,8 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                             <TextInput
                                                 bare
                                                 type="text"
-                                                aria-label="Add a tag"
-                                                placeholder={d.tags.length === 0 ? 'Add a tag, then Enter' : 'Add a tag'}
+                                                aria-label="Add tag"
+                                                placeholder="Add tag"
                                                 autoComplete="off"
                                                 value={tagTyped}
                                                 // Several tags pasted between commas fit; each is still held to its own 40.
@@ -590,7 +590,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                     {problems.links && <p role="alert" className="text-[12px] text-risk">{problems.links}</p>}
                                     {moreLinks < IDENTITY_BOUNDS.moreLinksMax && links < IDENTITY_BOUNDS.pageLinksMax && (
                                         <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" icon={<i className="fa-solid fa-plus text-[11px]" aria-hidden="true" />} onClick={() => edit('links', [...d.links, newMoreLink()], 'links')} data-testid="add-link">
-                                            Add a link
+                                            Add link
                                         </ActionButton>
                                     )}
                                 </div>
@@ -615,11 +615,11 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                             >
                                 <div className="@container flex flex-col gap-4">
                                     <Switch
-                                        label="Use our own accent"
+                                        label="Custom accent"
                                         checked={themeOn}
                                         onChange={(next) => { void flipTheme(next); }}
                                         disabled={switching || saving}
-                                        hint={themeOn ? 'Everyone in this org sees your accent now.' : 'Off: everyone sees the standard colour. Turning it on uses the colour below.'}
+                                        hint={themeOn ? 'Shown to everyone in the org.' : 'Off. Using the standard colour.'}
                                         data-testid="theme-switch"
                                     />
                                     {switchFailed && <p role="alert" className="text-[12px] leading-[1.45] text-risk" data-testid="theme-switch-failed">{switchFailed}</p>}
@@ -627,7 +627,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                         <Field label={IDENTITY_COPY.accent} control={false}>
                                             <AccentPicker label={IDENTITY_COPY.accent} value={th.draft.accent} onChange={editAccent} />
                                             {th.draft.accent !== DEFAULT_ACCENT && (
-                                                <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={() => editAccent(DEFAULT_ACCENT)} data-testid="accent-reset">Reset to the default</ActionButton>
+                                                <ActionButton variant="link" size="sm" className="self-start max-md:min-h-11" onClick={() => editAccent(DEFAULT_ACCENT)} data-testid="accent-reset">Reset to default</ActionButton>
                                             )}
                                         </Field>
                                         <Field label={IDENTITY_COPY.surface} control={false}>
@@ -638,7 +638,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                         </Field>
                                     </div>
                                     {ramp.length > 0 && (
-                                        <div className="grid grid-cols-7 gap-1" role="img" aria-label="The shades generated from your accent" data-testid="theme-ramp">
+                                        <div className="grid grid-cols-7 gap-1" role="img" aria-label="Accent shades" data-testid="theme-ramp">
                                             {/* Each stop's own colour, computed from the accent (lib/orgTheme accentRampHexes), never a literal. */}
                                             {ramp.map((s) => <span key={s.stop} className="h-4 rounded-[3px]" style={{ background: s.hex }} />)}
                                         </div>
@@ -652,8 +652,8 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                                     {measured && (
                                         <p className={NOTE} data-testid="theme-fit-note">
                                             {measured.text.moved === 'none'
-                                                ? `Your colour carries text as it is: it clears the ${TEXT_FLOOR}:1 floor on this ground unchanged.`
-                                                : `Where your colour carries text on this ground it is ${measured.text.moved} until it clears ${TEXT_FLOOR}:1; the plate, the buttons and the banner keep it exactly. No colour is refused.`}
+                                                ? `Text contrast meets ${TEXT_FLOOR}:1.`
+                                                : `Accent text is ${measured.text.moved} to meet ${TEXT_FLOOR}:1 contrast. Nameplate, buttons and banner use the exact colour.`}
                                         </p>
                                     )}
                                 </div>
@@ -685,7 +685,7 @@ export default function IdentityPage({ page }: ConsolePageRenderProps) {
                         <div className="flex flex-wrap items-center gap-3">
                             <span role="status" className={cx('inline-flex items-center gap-2 text-[12.5px] font-medium', count > 0 ? 'text-warn' : 'text-mute')} data-testid="identity-unsaved">
                                 {count > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />}
-                                {count > 0 ? unsavedCountWords(count) : saved ? 'Saved.' : 'Nothing unsaved.'}
+                                {count > 0 ? unsavedCountWords(count) : saved ? 'Saved.' : 'No changes'}
                             </span>
                             {count > 0 && <span className="min-w-0 flex-1 truncate text-[12.5px] text-mute" data-testid="identity-reach">{reachWords(focus !== null && count === 1 ? [focus] : fields)}</span>}
                             <span className="ml-auto flex gap-2">

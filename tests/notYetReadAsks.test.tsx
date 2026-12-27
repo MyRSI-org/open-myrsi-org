@@ -24,22 +24,22 @@ describe("People Ops' Try again", () => {
     it('the press: the place says it is reading, nothing left to press twice; the read failing draws the card again', async () => {
         let settle!: () => void;
         h.refreshHR.mockImplementation(() => new Promise<void>((done) => { settle = done; }));
-        render(<NotYetRead what="Your applications" testId="apps-unread" />);
+        render(<NotYetRead what="applications" testId="apps-unread" />);
         const card = screen.getByTestId('apps-unread');
-        expect(card).toHaveTextContent("Your applications couldn't be read");
+        expect(card).toHaveTextContent("Couldn't load applicationsTry again");
         const again = screen.getByRole('button', { name: 'Try again' });
         fireEvent.click(again);
         // The failed words go at once, and so does Try again: it cannot be pressed twice while the read it asked is out.
-        expect(screen.queryByText("Your applications couldn't be read")).toBeNull();
+        expect(screen.queryByText("Couldn't load applications")).toBeNull();
         expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
-        const wait = await screen.findByRole('status', { name: 'Loading your applications' });
+        const wait = await screen.findByRole('status', { name: 'Loading applications' });
         expect(wait).toHaveAttribute('aria-busy', 'true');
         expect(wait).toHaveAttribute('data-testid', 'apps-unread');
         expect(wait).not.toHaveTextContent("couldn't be read");
         expect(h.refreshHR).toHaveBeenCalledTimes(1);
         await act(async () => { settle(); });
-        expect(screen.queryByRole('status', { name: 'Loading your applications' })).toBeNull();
-        expect(screen.getByTestId('apps-unread')).toHaveTextContent("Your applications couldn't be read");
+        expect(screen.queryByRole('status', { name: 'Loading applications' })).toBeNull();
+        expect(screen.getByTestId('apps-unread')).toHaveTextContent("Couldn't load applications");
         expect(screen.getByRole('button', { name: 'Try again' })).not.toHaveAttribute('aria-busy');
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(h.refreshHR).toHaveBeenCalledTimes(2);
@@ -47,8 +47,8 @@ describe("People Ops' Try again", () => {
 
     it('a refresh that returns nothing to wait on ends the wait at once', async () => {
         h.refreshHR.mockImplementation(() => undefined);
-        render(<NotYetRead what="The vacancies" testId="vac-unread" />);
+        render(<NotYetRead what="vacancies" testId="vac-unread" />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
-        expect(screen.getByTestId('vac-unread')).toHaveTextContent("The vacancies couldn't be read");
+        expect(screen.getByTestId('vac-unread')).toHaveTextContent("Couldn't load vacanciesTry again");
     });
 });

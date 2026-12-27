@@ -42,8 +42,8 @@ export function holdOpenLinkField(): () => void {
     return () => { openLinkFields.delete(field); };
 }
 
-// The partner lists open on screen: allied orgs read through the reporter's own sight (Administer's invite, a hull's Lend
-// it), each held while it names any. The filing then says `partner`, and triage asks for a reader of every org.
+// The partner lists open on screen: allied orgs read through the reporter's own sight (Administer's invite, a hull's Lend),
+// each held while it names any. The filing then says `partner`, and triage asks for a reader of every org.
 const openPartnerFields = new Set<symbol>();
 
 /** Hold a partner list open (above); the release forgets this list's alone. */

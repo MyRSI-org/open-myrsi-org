@@ -332,7 +332,7 @@ describe('the restructure: one function, all or nothing, refused in words', () =
         expect(h.rpcCalls[0].p_actor).toBe(7);
     });
 
-    it('takes the template\'s sections only when asked (and every section for a template that names none)', async () => {
+    it('takes the template\'s sections only when asked (and all sections for a template that names none)', async () => {
         await apply('direct_democracy', undefined, true);
         expect(h.db.tables.government_configs[0].tabs).toEqual(['overview', 'elections', 'motions', 'orders', 'constitution']);
         seed();

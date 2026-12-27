@@ -23,7 +23,7 @@ import {
 // lock.
 // =============================================================================
 
-const messageOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'The server did not answer.');
+const messageOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'The server did not respond.');
 
 interface ModuleRowProps {
     spec: ModuleSpec;

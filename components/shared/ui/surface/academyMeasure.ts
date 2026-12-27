@@ -22,7 +22,7 @@ const of = (done: number, total: number, one: string, many: string, verb: string
 export function readTrackWords(done: number, total: number): string {
     const t = whole(total);
     const d = whole(done);
-    if (t === null || d === null) return 'Not counted';
+    if (t === null || d === null) return 'Unavailable';
     return t === 0 ? 'No lessons' : of(d, t, 'lesson', 'lessons', 'ticked');
 }
 
@@ -30,8 +30,8 @@ export function readTrackWords(done: number, total: number): string {
 export function judgedTrackWords(done: number, total: number): string {
     const t = whole(total);
     const d = whole(done);
-    if (t === null || d === null) return 'Not counted';
-    return t === 0 ? 'Nothing to judge' : of(d, t, 'competency', 'competencies', 'judged');
+    if (t === null || d === null) return 'Unavailable';
+    return t === 0 ? 'No assessments' : of(d, t, 'competency', 'competencies', 'judged');
 }
 
 /** A verdict note as it is sent: trimmed; null when nothing is left. */

@@ -71,8 +71,8 @@ describe('the op net, while the operation is live', () => {
 
     it('not on it: Talk on it makes it the hot net; Listen joins the set', async () => {
         render(<OpRadioPanel operation={op} />);
-        expect(screen.getByTestId('op-radio-state')).toHaveTextContent('Not on it');
-        fireEvent.click(screen.getByRole('button', { name: 'Talk on it' }));
+        expect(screen.getByTestId('op-radio-state')).toHaveTextContent('Not connected');
+        fireEvent.click(screen.getByRole('button', { name: 'Talk' }));
         await waitFor(() => expect(h.talkOn).toHaveBeenCalledWith({ room: ROOM, name: 'OPS-THRESHER' }));
         fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
         await waitFor(() => expect(h.listenTo).toHaveBeenCalledWith({ room: ROOM, name: 'OPS-THRESHER' }));
@@ -94,23 +94,23 @@ describe('the op net, while the operation is live', () => {
         h.nets = [net(ROOM, 'OPS-THRESHER')];
         h.talkRoom = ROOM;
         render(<OpRadioPanel operation={op} />);
-        expect(screen.getByTestId('op-radio-state')).toHaveTextContent('Talking on it');
-        expect(screen.queryByRole('button', { name: 'Talk on it' })).toBeNull();
-        expect(screen.getByText('Your push-to-talk speaks here.')).toBeInTheDocument();
+        expect(screen.getByTestId('op-radio-state')).toHaveTextContent('Talking');
+        expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+        expect(screen.getByText('Push-to-talk active')).toBeInTheDocument();
     });
 
     it('a refused join is said only after this panel asked, and only while the net is not in', async () => {
         h.error = "You can't join that net.";
         render(<OpRadioPanel operation={op} />);
         expect(screen.queryByRole('alert')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Talk on it' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Talk' }));
         expect(await screen.findByRole('alert')).toHaveTextContent("You can't join that net.");
     });
 
     it('voice not set up for the org: says so, offers nothing', () => {
         h.configured = false;
         render(<OpRadioPanel operation={op} />);
-        expect(screen.getByText("Voice isn't set up for this org.")).toBeInTheDocument();
+        expect(screen.getByText("Voice not set up")).toBeInTheDocument();
         expect(screen.queryByRole('button')).toBeNull();
     });
 });

@@ -103,7 +103,7 @@ export default function WikiNewPage({ start, allPages, onCreate, onCancel }: Wik
                 ...(start.words ? { fromWanted: start.words } : {}),
             });
         } catch (e) {
-            setError(`Couldn't create the page: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
+            setError(`Page not created: ${e instanceof Error && e.message ? e.message : 'something went wrong'}`);
         }
     };
 
@@ -114,20 +114,20 @@ export default function WikiNewPage({ start, allPages, onCreate, onCancel }: Wik
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" aria-label="Back" icon={<i className="fa-solid fa-arrow-left" aria-hidden="true" />} onClick={onCancel} />
                     <div className="min-w-0">
                         <h2 className="m-0 text-[20px] font-bold text-ink md:text-[22px]">New page</h2>
-                        <p className="m-0 mt-0.5 text-[12.5px] text-mute">The template changes the frame above the words, never the words.</p>
+                        <p className="m-0 mt-0.5 text-[12.5px] text-mute">The template sets the page header and layout.</p>
                     </div>
                 </div>
 
                 <ChoiceCard<WikiTemplate>
                     name="wiki-new-template"
-                    legend="What kind of page is it?"
+                    legend="Template"
                     options={WIKI_TEMPLATE_CHOICES.map((t) => ({ value: t.value, title: t.title, sentence: t.sentence, consequence: t.consequence, icon: t.icon, art: <TemplateSketch template={t.value} /> }))}
                     value={template}
                     onChange={setTemplate}
                     columns={3}
                 />
 
-                <Field label="Title" required error={missingTitle ? 'A page needs a title.' : undefined}>
+                <Field label="Title" required error={missingTitle ? 'Enter a title.' : undefined}>
                     <TextInput value={title} maxLength={200} placeholder="Search and rescue SOP" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)} />
                 </Field>
 

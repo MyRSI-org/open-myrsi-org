@@ -33,10 +33,12 @@ const FEED_LIST_COLS = `${FEED_COLS}, last_pull_at, last_pull_outcome`;
 /**
  * The org's feeds. A retired feed (blank key: deleted while its intel was on file, or an ended alliance's; lib/db/intelSources.ts
  * deleteFeed) is left out of the feeds list (`withRetired: false`) and kept where the intel it brought in is named by its
- * source (Sources). The key is filtered, never read.
+ * source (Sources). The key is filtered, never read. A self-hosted ally's feed has a blank key too: the feeds list reads those of the
+ * live alliances by `ids`.
  */
-async function readFeedRows(organizationId: string, opts: { withRetired: boolean; withPull?: boolean }): Promise<FeedRaw[]> {
+async function readFeedRows(organizationId: string, opts: { withRetired: boolean; withPull?: boolean; ids?: readonly string[] }): Promise<FeedRaw[]> {
     let q = selectFrom('trusted_intel_feeds', opts.withPull ? FEED_LIST_COLS : FEED_COLS).eq('organization_id', organizationId);
+    if (opts.ids) q = q.in('id', [...opts.ids]);
     if (!opts.withRetired) q = q.neq('api_key', '');
     const rows = rowsOf<FeedRaw>(await q
         .order('created_at', { ascending: true })

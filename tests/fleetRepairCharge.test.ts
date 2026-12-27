@@ -212,7 +212,7 @@ describe('the account: fleet staff name it, in this org and active, here and at 
     it('a closer without fleet:manage cannot name the account; fleet staff can', async () => {
         const { repairId } = await costed(COST, null);
         expect(await refusalOf(money.setRepairAccount({ organizationId: ORG, actor: A.owner, repairId, accountId: ACCOUNT })))
-            .toEqual({ kind: 'security', code: null, status: null, words: 'Only fleet staff can name the account a repair is paid from.' });
+            .toEqual({ kind: 'security', code: null, status: null, words: "Only fleet staff can select a repair's account." });
         expect(repairRow(repairId).account_id).toBeNull();
         await money.setRepairAccount({ organizationId: ORG, actor: A.officer, repairId, accountId: ACCOUNT });
         expect(repairRow(repairId).account_id).toBe(ACCOUNT);
@@ -229,7 +229,7 @@ describe('the account: fleet staff name it, in this org and active, here and at 
     it('an archived account is refused in words, nothing stored', async () => {
         const { repairId } = await costed(COST, null);
         expect(await refusalOf(money.setRepairAccount({ organizationId: ORG, actor: A.officer, repairId, accountId: ARCHIVED })))
-            .toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Name another one.' });
+            .toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Select another.' });
         expect(repairRow(repairId).account_id).toBeNull();
     });
 
@@ -237,8 +237,8 @@ describe('the account: fleet staff name it, in this org and active, here and at 
         const { repairId } = await costed();
         (h.db.tables.treasury_accounts as Row[]).find((a) => a.id === ACCOUNT)!.is_active = false;
         // The owner closing cannot name another account: they are told who can; fleet staff are told to name one.
-        expect(await refusalOf(close(repairId))).toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Fleet staff can name another one.' });
-        expect(await refusalOf(close(repairId, A.officer))).toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Name another one.' });
+        expect(await refusalOf(close(repairId))).toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Fleet staff can select another.' });
+        expect(await refusalOf(close(repairId, A.officer))).toMatchObject({ code: 'ACCOUNT_ARCHIVED', status: 409, words: 'That account is archived. Select another.' });
         repairRow(repairId).account_id = THEIRS;
         expect(await refusalOf(close(repairId))).toEqual(NOT_FOUND_ACCOUNT);
         expect(repairRow(repairId).state).toBe('in_hand');
@@ -291,7 +291,7 @@ describe('Charge not sent, the one state Send it again is offered and accepted i
     it('closed with no account: not sent; Send it again says to name one; only fleet staff may send', async () => {
         const { repairId } = await costed(COST, null);
         expect((await close(repairId)).charge).toEqual({ state: 'not_sent', reason: 'no_account' });
-        expect(await refusalOf(send(repairId))).toMatchObject({ code: 'NO_ACCOUNT', words: 'Name the account it is paid from.' });
+        expect(await refusalOf(send(repairId))).toMatchObject({ code: 'NO_ACCOUNT', words: 'Select an account.' });
         await money.setRepairAccount({ organizationId: ORG, actor: A.officer, repairId, accountId: ACCOUNT });
         expect(await refusalOf(send(repairId, A.owner))).toMatchObject({ kind: 'security' });
         expect(ledger()).toEqual([]);

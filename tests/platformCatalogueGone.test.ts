@@ -110,7 +110,7 @@ describe('a catalogue row another operator removed: the portal\'s one 404, nothi
 
     it('a ship whose reference count could not be read: refused in our words, nothing deleted', async () => {
         h.fail = { table: 'user_ships', verb: 'select' };
-        expect(await answer(deletePlatformShip(11))).toEqual({ status: 500, words: "The ships using this entry couldn't be counted. Nothing was deleted." });
+        expect(await answer(deletePlatformShip(11))).toEqual({ status: 500, words: "Couldn't count the ships using this entry. Nothing was deleted." });
         expect(h.tables.platform_ships.map((r) => r.id)).toEqual([11, 12]);
         expect(h.writes).toEqual([]);
     });

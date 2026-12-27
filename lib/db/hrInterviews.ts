@@ -37,13 +37,13 @@ export const INTERVIEW_LINE = Object.freeze({ completed: 'interview_completed' }
 export const INTERVIEW_WORDS = Object.freeze({
     notFound: "That interview wasn't found.",
     complete: 'This interview is complete.',
-    answerChanged: 'Your answer was saved somewhere else. Reload to see it.',
+    answerChanged: 'Answer saved on another device. Reload to see it.',
     changed: 'The interview changed while you were on it. Reload to see it.',
     question: "That question isn't on this interview's protocol.",
     score: `A score is a whole number from 0 to ${SCORE_MAX}.`,
     answer: `Write up to ${ANSWER_MAX.toLocaleString('en-GB')} characters.`,
     verdict: 'Choose whether you recommend them.',
-    sentence: `Write one sentence for the log (up to ${SENTENCE_MAX} characters).`,
+    sentence: `Summary required, up to ${SENTENCE_MAX} characters.`,
     badInput: "That request isn't valid.",
     panelMax: `A panel seats up to ${PANEL_MAX} people.`,
 } as const);

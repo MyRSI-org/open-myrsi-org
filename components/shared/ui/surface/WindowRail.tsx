@@ -97,7 +97,7 @@ export default function WindowRail({
         const name = byKey.get(p.key)?.label ?? '';
         if (variant === 'window') {
             if (m.state === 'before') return { word: 'Starts', lead: '', when: railWhen(p.from, now, tz), at: p.from };
-            if (m.state === 'over') return { word: 'Went dark', lead: 'ended ', when: railWhen(p.to, now, tz), at: p.to };
+            if (m.state === 'over') return { word: 'Ended', lead: 'ended ', when: railWhen(p.to, now, tz), at: p.to };
             return { word: name, lead: 'until ', when: railWhen(p.to, now, tz), at: p.to };
         }
         return phaseOf(p, now) === 'past'

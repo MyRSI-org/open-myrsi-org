@@ -95,7 +95,7 @@ export function moreMayMatch(answer: WikiLinkTargetsAnswer): boolean {
 export function createRow(rawQuery: string): PickerRow | null {
     const label = Array.from(pickerWords(rawQuery)).slice(0, WIKI_LINK_LABEL_MAX).join('');
     if (!label) return null;
-    return { key: 'create', type: 'create', label, title: `Create "${label}" as a new page`, meta: 'Inserts a red link, write it now or leave it', icon: 'fa-plus' };
+    return { key: 'create', type: 'create', label, title: `Create "${label}" as a new page`, meta: 'Inserts a red link', icon: 'fa-plus' };
 }
 
 /**

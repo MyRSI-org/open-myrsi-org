@@ -82,11 +82,11 @@ const CASES: ReadonlyArray<[string, string, Draw]> = [
     ['WriteOffIssuanceModal', 'Write off issuance', (_o, close) => <WriteOffIssuanceModal issuance={issuance(1, 2, 'Helmet')} onClose={close} onSubmitted={noop} />],
     ['WhAdjustStockDialog', 'Adjust stock', (open, close) => <WhAdjustStockDialog isOpen={open} stock={stock} onClose={close} onSubmitted={noop} />],
     // Lane 7: it only adds a commodity now (one that exists is edited in its row).
-    ['WhCatalogEditDialog', 'Add a commodity to the catalogue', (open, close) => <WhCatalogEditDialog isOpen={open} target="new" onClose={close} onSubmitted={noop} />],
+    ['WhCatalogEditDialog', 'Add commodity', (open, close) => <WhCatalogEditDialog isOpen={open} target="new" onClose={close} onSubmitted={noop} />],
     ['WhCatalogImportExportModal', 'Import and export', (open, close) => <WhCatalogImportExportModal isOpen={open} onClose={close} />],
     ['WhStockCreateDialog', 'Add stock at a place', (open, close) => <WhStockCreateDialog isOpen={open} locations={[place]} onClose={close} onSubmitted={noop} />],
     ['WhTransferStockDialog', 'Transfer stock', (open, close) => <WhTransferStockDialog isOpen={open} fromStock={stock} onClose={close} onSubmitted={noop} />],
-    ['BulkActionShell', 'Assign a position', (_o, close) => <BulkActionShell title="Assign a position" selectedUsers={[member] as never} onClose={close} onConfirm={noop}><p>Body</p></BulkActionShell>],
+    ['BulkActionShell', 'Assign position', (_o, close) => <BulkActionShell title="Assign position" selectedUsers={[member] as never} onClose={close} onConfirm={noop}><p>Body</p></BulkActionShell>],
 ];
 
 beforeEach(() => {
@@ -116,7 +116,7 @@ describe('The view dialogs that drew a WindowFrame are the kit Modal', () => {
 describe('the catalogue search: Esc closes its list, not the dialog', () => {
     it('Esc with the list open is held and shuts the list; Esc with it shut passes to the dialog', () => {
         render(<CreateInventoryModal locations={[place]} onClose={noop} onSubmitted={noop} />);
-        const search = screen.getByPlaceholderText("Search the org's and the game's catalogue");
+        const search = screen.getByPlaceholderText("Search org and game catalogues");
         fireEvent.focus(search);
         expect(screen.getByText('Start typing to search…')).toBeInTheDocument();
 
@@ -134,21 +134,21 @@ describe('a bulk run in progress holds its dialog', () => {
     it('busy: Esc and the X do not close it; idle: Esc closes it', async () => {
         const onClose = vi.fn();
         const { rerender } = render(
-            <BulkActionShell title="Assign a rank" selectedUsers={[member] as never} onClose={onClose} onConfirm={noop} busy><p>Running</p></BulkActionShell>,
+            <BulkActionShell title="Assign rank" selectedUsers={[member] as never} onClose={onClose} onConfirm={noop} busy><p>Running</p></BulkActionShell>,
         );
-        const dialog = screen.getByRole('dialog', { name: 'Assign a rank' });
+        const dialog = screen.getByRole('dialog', { name: 'Assign rank' });
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })); });
         expect(onClose).not.toHaveBeenCalled();
         expect(dialog).toHaveAttribute('open');
 
-        rerender(<BulkActionShell title="Assign a rank" selectedUsers={[member] as never} onClose={onClose} onConfirm={noop}><p>Done</p></BulkActionShell>);
+        rerender(<BulkActionShell title="Assign rank" selectedUsers={[member] as never} onClose={onClose} onConfirm={noop}><p>Done</p></BulkActionShell>);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('the selected members are listed by MemberChip, never by the derived role tier', () => {
-        render(<BulkActionShell title="Assign a rank" selectedUsers={[member] as never} onClose={noop} onConfirm={noop}><p>Body</p></BulkActionShell>);
+        render(<BulkActionShell title="Assign rank" selectedUsers={[member] as never} onClose={noop} onConfirm={noop}><p>Body</p></BulkActionShell>);
         const list = screen.getByRole('list', { name: 'Selected members' });
         expect(within(list).getByText('Ann Vale')).toBeInTheDocument();
         expect(within(list).queryByText('Member')).toBeNull();
@@ -158,7 +158,7 @@ describe('a bulk run in progress holds its dialog', () => {
 describe('the bulk changes draw their fields through the kit', () => {
     it('a bulk rank: the dialog is named by its act, the rank field by its label', () => {
         render(<BulkAssignRankModal selectedUsers={[member] as never} onClose={noop} />);
-        const dialog = screen.getByRole('dialog', { name: 'Assign a rank' });
+        const dialog = screen.getByRole('dialog', { name: 'Assign rank' });
         expect(within(dialog).getByRole('combobox', { name: 'Rank' })).toBeInTheDocument();
         expect(within(dialog).getByRole('button', { name: 'Assign' })).toBeDisabled();
     });
@@ -168,10 +168,10 @@ describe('the bulk changes draw their fields through the kit', () => {
         const rpc = (await import('../services/apiService')).default.rpc as unknown as ReturnType<typeof vi.fn>;
         rpc.mockClear();
         render(<BulkAssignRankModal selectedUsers={[member] as never} onClose={noop} />);
-        const dialog = screen.getByRole('dialog', { name: 'Assign a rank' });
-        expect(within(dialog).queryByRole('textbox', { name: /Reason for the rank change/ })).toBeNull();
+        const dialog = screen.getByRole('dialog', { name: 'Assign rank' });
+        expect(within(dialog).queryByRole('textbox', { name: /Reason/ })).toBeNull();
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Rank' }), { target: { value: '2' } });
-        const reason = within(dialog).getByRole('textbox', { name: /Reason for the rank change/ });
+        const reason = within(dialog).getByRole('textbox', { name: /Reason/ });
         expect(within(dialog).getByRole('button', { name: 'Assign' })).toBeDisabled();
         fireEvent.change(reason, { target: { value: '   ' } });
         expect(within(dialog).getByRole('button', { name: 'Assign' })).toBeDisabled();
@@ -183,9 +183,9 @@ describe('the bulk changes draw their fields through the kit', () => {
 
     it('a bulk rank to members with no rank, or to the rank they hold, asks why but needs no answer', () => {
         render(<BulkAssignRankModal selectedUsers={[{ ...member, rank: undefined }] as never} onClose={noop} />);
-        const dialog = screen.getByRole('dialog', { name: 'Assign a rank' });
+        const dialog = screen.getByRole('dialog', { name: 'Assign rank' });
         fireEvent.change(within(dialog).getByRole('combobox', { name: 'Rank' }), { target: { value: '2' } });
-        expect(within(dialog).getByRole('textbox', { name: /Reason for the rank change/ })).toBeInTheDocument();
+        expect(within(dialog).getByRole('textbox', { name: /Reason/ })).toBeInTheDocument();
         expect(within(dialog).getByRole('button', { name: 'Assign' })).toBeEnabled();
     });
 

@@ -9,7 +9,7 @@ import type { MarketplaceFakeDb } from './fixtures/marketplaceFakeDb';
 // contract for a service); the org buys from its own member: a pending withdrawal at the delivery; the org buys across
 // orgs: a pending withdrawal per stage at its OWN Received. Source `marketplace`, source id contract:<uuid>:stage:<id>,
 // notes the contract's reference only, never confirmed. Finances off writes nothing and says so; a line that fails
-// after the stock moved leaves the stage delivered, says "Payment line not written", and the org side's Retry posts it
+// after the stock moved leaves the stage delivered, says "Payment not recorded", and the org side's Retry posts it
 // once. The real writers run on the row-store fake; 036's stage functions and the ledger's source indexes stand in
 // (tests/fixtures/marketplaceStageSql.ts).
 
@@ -204,7 +204,7 @@ describe('never confirmed, and the stage carries the money\'s state', () => {
         expect(ledger()).toEqual([]);
     });
 
-    it('confirming when a stage\'s line fails receives it and answers "Payment line not written" for that stage', async () => {
+    it('confirming when a stage\'s line fails receives it and answers "Payment not recorded" for that stage', async () => {
         const other = await agreed(L_ORG_WANT, [B_MEMBER, ORG_B], [A_HOLDER_1, ORG_A], { quantity: 1 });
         const [o] = stages(other);
         await mkt.deliverContractStage(other, o.id, B_MEMBER, ORG_B);

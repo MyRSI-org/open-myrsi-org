@@ -35,7 +35,7 @@ export default function VettingChecks({ checks }: { checks: VettingChecksState }
         <section aria-labelledby="case-vetting-checks" className="flex min-w-0 flex-col rounded-lg border border-line bg-well" data-testid="case-vetting-checks" data-capture="classified">
             <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line px-3.5 py-2.5">
                 <i className="fa-solid fa-shield-halved text-[13px] text-accent" aria-hidden="true" />
-                <h4 id="case-vetting-checks" className="text-[13.5px] font-semibold text-ink">The checks</h4>
+                <h4 id="case-vetting-checks" className="text-[13.5px] font-semibold text-ink">Checks</h4>
                 {done !== null && <span className="text-[12.5px] text-mute" data-testid="case-vetting-done">{`${done} of ${VETTING_CHECKS.length} done`}</span>}
                 {editable && (
                     <ActionButton variant="ghost" size="sm" className="ml-auto max-md:min-h-11" loading={saving} disabled={!changes} onClick={checks.save} data-testid="case-vetting-save">
@@ -43,7 +43,7 @@ export default function VettingChecks({ checks }: { checks: VettingChecksState }
                     </ActionButton>
                 )}
             </header>
-            {answer.state === 'reading' && <div className="p-3"><SkeletonRows rows={4} bar="h-8 rounded-md" label="Reading the vetting record" delay={SKELETON_DELAY_MS} /></div>}
+            {answer.state === 'reading' && <div className="p-3"><SkeletonRows rows={4} bar="h-8 rounded-md" label="Loading vetting record" delay={SKELETON_DELAY_MS} /></div>}
             {answer.state === 'failed' && <div className="p-3"><ReadFailed words={VETTING_UNREAD_WORDS} onRetry={checks.retry} data-testid="case-vetting-unread" /></div>}
             {view && (
                 <ul className="flex flex-col">
@@ -56,7 +56,7 @@ export default function VettingChecks({ checks }: { checks: VettingChecksState }
                                     <span className="min-w-0 flex-1 text-[13px] text-ink" data-check-label="">{label}</span>
                                     {editable && (
                                         <ActionButton variant="link" size="sm" className="max-md:min-h-11" aria-expanded={open} onClick={() => flip(key)} data-testid={`case-vetting-note-${key}`}>
-                                            {note ? 'Edit note' : 'Add a note'}
+                                            {note ? 'Edit note' : 'Add note'}
                                         </ActionButton>
                                     )}
                                     {editable

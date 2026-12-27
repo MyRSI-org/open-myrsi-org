@@ -46,10 +46,10 @@ const MODULE_WORDS: Readonly<Record<Exclude<LedgerSource, 'operation'>, string>>
 };
 
 /** An op the viewer may see whose name is not in their op list (that list holds the newest 100). */
-export const LEDGER_SOURCE_UNLISTED_OPERATION = 'An earlier operation';
+export const LEDGER_SOURCE_UNLISTED_OPERATION = 'Earlier operation';
 /** The server withheld the op this row belongs to (`operationWithheld`). */
-export const LEDGER_SOURCE_WITHHELD_OPERATION = 'A restricted operation';
-export const LEDGER_SOURCE_DELETED_OPERATION = 'An operation that has since been deleted';
+export const LEDGER_SOURCE_WITHHELD_OPERATION = 'Restricted operation';
+export const LEDGER_SOURCE_DELETED_OPERATION = 'Deleted operation';
 
 export interface LedgerSourceContext {
     /** The op's name when it is in the viewer's own op list; anything else means "not listed". */
@@ -155,19 +155,19 @@ export function deskVerbs(entry: DeskEntry): DeskVerbs {
                 + (entry.memo ? ` Reference ${entry.memo}.` : ''),
             confirmText: 'Matched',
             declineTitle: 'Not there',
-            declinePlaceholder: 'What did not match in game',
+            declinePlaceholder: 'Reason',
         };
     }
     if (entry.entryType === 'withdrawal' || entry.entryType === 'payout') {
         const noun = entry.entryType === 'payout' ? 'payout' : 'withdrawal';
         return {
-            approve: "I've paid it",
+            approve: 'Mark paid',
             reject: 'Decline',
             confirmTitle: `Mark ${noun} paid`,
             confirmMessage: `Confirm you have sent ${amount}${named ? ` to ${named}` : ''} in game.`,
-            confirmText: 'I have paid this',
+            confirmText: 'Mark paid',
             declineTitle: `Decline ${noun}`,
-            declinePlaceholder: 'Why it will not be paid',
+            declinePlaceholder: 'Reason',
         };
     }
     return {
@@ -350,11 +350,11 @@ export function buildLedgerRegister(entries: readonly LedgerEntry[], partners: r
 
 /** The Money section's words (1j), in the member's own voice. */
 export const MONEY_PANEL_WORDS = Object.freeze({
-    owedToMe: 'The org owes me',
-    paidIn: "I've paid in",
-    waiting: 'Waiting on an officer',
-    entries: 'Every entry with my name on it',
-    owedNote: 'Owed means an officer still has to send it to you in game.',
+    owedToMe: 'Owed to me',
+    paidIn: 'Paid in',
+    waiting: 'Pending',
+    entries: 'My entries',
+    owedNote: 'Not yet sent to you in game.',
 });
 
 /**

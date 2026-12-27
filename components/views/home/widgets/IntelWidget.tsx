@@ -83,12 +83,12 @@ export default function IntelWidget(_props: HomeWidgetBodyProps) {
         );
     }
     const shown = rows.slice(0, HOME_ROW_CAP);
-    const failed = [bulletins.status === 'error' ? 'the live bulletins' : null, advisories.status === 'error' ? 'the open advisories' : null].filter((w): w is string => w !== null);
+    const failed = [bulletins.status === 'error' ? 'bulletins' : null, advisories.status === 'error' ? 'advisories' : null].filter((w): w is string => w !== null);
     const loading = bulletins.status === 'loading' || advisories.status === 'loading';
 
     if (shown.length === 0 && failed.length === 0) {
-        if (loading) return <SkeletonRows rows={3} bar="h-9" label="Reading Intelligence" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
-        return <WidgetEmpty>The intel net is quiet.</WidgetEmpty>;
+        if (loading) return <SkeletonRows rows={3} bar="h-9" label="Loading intelligence" delay={SKELETON_DELAY_MS} className="px-[17px] py-4" />;
+        return <WidgetEmpty>No live bulletins or advisories</WidgetEmpty>;
     }
     const retry = () => { if (bulletins.status === 'error') bulletins.retry(); if (advisories.status === 'error') advisories.retry(); };
     return (
@@ -96,7 +96,7 @@ export default function IntelWidget(_props: HomeWidgetBodyProps) {
             {shown}
             {failed.length > 0 && (
                 <p className="flex flex-wrap items-center gap-x-2 px-[17px] py-3 text-[12px] text-warn" data-testid="intel-unread">
-                    <span>{`Couldn’t read ${failed.join(' or ')}.`}</span>
+                    <span>{`Couldn’t load ${failed.join(' or ')}.`}</span>
                     <button type="button" onClick={retry} className="font-semibold text-accent hover:underline">Try again</button>
                 </p>
             )}

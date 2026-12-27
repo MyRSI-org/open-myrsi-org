@@ -161,7 +161,7 @@ export function DiagramTile(props: DiagramTileProps) {
     } else {
         // A ship kept private: one cell whatever it is, and nothing of it said.
         shell = 'border border-line bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--sf-line-2)_6px_8px)] items-center justify-center text-center';
-        face = <span className="block max-w-full truncate text-[10.5px] text-mute">Kept private</span>;
+        face = <span className="block max-w-full truncate text-[10.5px] text-mute">Private</span>;
     }
     const cls = cx('sf-dtile flex flex-col gap-1 overflow-hidden rounded-[9px] p-2', shell);
     const style = fly ? { ...cells(area, origin), '--fly': fly } as React.CSSProperties : cells(area, origin);
@@ -172,7 +172,7 @@ export function DiagramTile(props: DiagramTileProps) {
     );
 }
 
-export function DiagramLoose({ label = 'In no group', children }: { label?: string; children?: React.ReactNode }) {
+export function DiagramLoose({ label = 'Ungrouped', children }: { label?: string; children?: React.ReactNode }) {
     return (
         <div className="sf-dloose" data-diagram-loose="">
             <MonoLabel as="div" size="xs" tone="mute" className="sf-dloose-head">{label}</MonoLabel>

@@ -7,9 +7,9 @@ import { render, screen, within, waitFor, act, fireEvent } from '@testing-librar
 //   - A Learning Manager without admin:award:certification completes a recommended learner WITHOUT awarding (award
 //     false, which the server takes from them) and is told who can issue it; the Completed, not awarded list is not
 //     theirs. An awarder certifies and awards (award true) and has Award on each completion not awarded.
-//   - "Certify the N selected" sends the selection through certify_enrollments_bulk and shows each row it refused, in the
+//   - "Certify N selected" sends the selection through certify_enrollments_bulk and shows each row it refused, in the
 //     server's words.
-//   - Let into the catalogue: a failing check named, Publish only while every check passes, Return with a note.
+//   - Course approvals: a failing check named, Publish only while every check passes, Return.
 //   - Each band fails on its own to Unavailable in words; "none" only on a band that was read.
 // =============================================================================
 
@@ -94,14 +94,14 @@ beforeEach(() => {
 });
 
 describe('a Learning Manager without the award', () => {
-    it('Complete without awarding, and who can issue it; the completion goes NOT AWARDED (award false)', async () => {
+    it('Complete without awarding, and issuers; the completion goes NOT AWARDED (award false)', async () => {
         render(<SignOffPage />);
         await settle();
         expect(h.reads).toEqual(['academy_signoff']);
         expect(screen.getByTestId('signoff-head')).toHaveTextContent('2 curricula, 3 certifications');
         expect(screen.getByTestId('signoff-managers')).toHaveTextContent('You are one of 2 people who can decide either.');
         const row = rowOf('Deke Ruhl');
-        expect(within(row).getByTestId('issuer-line')).toHaveTextContent('Completes the course without SAR Pilot II. A member with Award Certification issues it.');
+        expect(within(row).getByTestId('issuer-line')).toHaveTextContent('Completes the course without awarding SAR Pilot II. A member with Award Certification can award it.');
         expect(within(row).queryByRole('button', { name: 'Certify and award' })).toBeNull();
         await click(within(row).getByRole('button', { name: 'Complete without awarding' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:certify_and_complete', { enrollmentId: E1, award: false });
@@ -116,7 +116,7 @@ describe('a Learning Manager without the award', () => {
         render(<SignOffPage />);
         await settle();
         await click(within(rowOf('Deke Ruhl')).getByRole('checkbox', { name: 'Select Deke Ruhl' }));
-        await click(screen.getByRole('button', { name: 'Complete the 1 selected without awarding' }));
+        await click(screen.getByRole('button', { name: 'Complete 1 selected without awarding' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:certify_enrollments_bulk', { enrollmentIds: [E1], award: false });
     });
 });
@@ -148,7 +148,7 @@ describe('an awarder', () => {
         await settle();
         const own = rowOf('Ilse Hartt');
         expect(within(own).queryByRole('button', { name: 'Certify and award' })).toBeNull();
-        expect(within(own).getByTestId('self-award-line')).toHaveTextContent('Someone else awards your own certificate.');
+        expect(within(own).getByTestId('self-award-line')).toHaveTextContent("You can't award your own certificate.");
         await click(within(own).getByRole('button', { name: 'Complete without awarding' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:certify_and_complete', { enrollmentId: E2, award: false });
         expect(within(rowOf('Deke Ruhl')).getByRole('button', { name: 'Certify and award' })).toBeInTheDocument();
@@ -160,20 +160,20 @@ describe('an awarder', () => {
         expect(within(theirs).getByRole('button', { name: 'Award' })).toBeInTheDocument();
     });
 
-    it('Certify the N selected: each row the server refused is shown in its words, the rest go', async () => {
+    it('Certify N selected: each row the server refused is shown in its words, the rest go', async () => {
         h.rpc.mockImplementation(async (a: string) => (a === 'academy:certify_enrollments_bulk'
-            ? { results: [{ enrollmentId: E1, outcome: 'awarded' }, { enrollmentId: E2, refused: 'ABSENT_NOT_READY', words: 'This learner was marked absent from this run.' }], completed: 1, refused: 1 }
+            ? { results: [{ enrollmentId: E1, outcome: 'awarded' }, { enrollmentId: E2, refused: 'ABSENT_NOT_READY', words: 'This learner was marked absent.' }], completed: 1, refused: 1 }
             : {}));
         render(<SignOffPage />);
         await settle();
         expect(screen.queryByTestId('bulk-certify')).toBeNull();
         await click(within(rowOf('Deke Ruhl')).getByRole('checkbox', { name: 'Select Deke Ruhl' }));
         await click(within(rowOf('Ilse Hartt')).getByRole('checkbox', { name: 'Select Ilse Hartt' }));
-        await click(screen.getByRole('button', { name: 'Certify the 2 selected' }));
+        await click(screen.getByRole('button', { name: 'Certify 2 selected' }));
         expect(h.rpc).toHaveBeenCalledWith('academy:certify_enrollments_bulk', { enrollmentIds: [E1, E2], award: true });
         const refusals = await screen.findByTestId('bulk-refusals');
         expect(refusals).toHaveTextContent('1 not certified');
-        expect(within(refusals).getAllByTestId('bulk-refusal').map((r) => r.textContent)).toEqual(['Ilse Hartt: This learner was marked absent from this run.']);
+        expect(within(refusals).getAllByTestId('bulk-refusal').map((r) => r.textContent)).toEqual(['Ilse Hartt: This learner was marked absent.']);
         expect(h.addToast).toHaveBeenCalledWith('1 certified · 1 refused', null, '', { variant: 'warning' });
     });
 });
@@ -185,14 +185,14 @@ describe('let into the catalogue', () => {
         const rows = screen.getAllByTestId('curriculum-row');
         expect(within(rows[1]).getByTestId('curriculum-checks')).toHaveTextContent('Cutting');
         expect(within(rows[1]).queryByTestId('curriculum-publish')).toBeNull();
-        expect(within(rows[0]).getByTestId('curriculum-checks')).toHaveTextContent('Every check passes.');
+        expect(within(rows[0]).getByTestId('curriculum-checks')).toHaveTextContent('All checks passed.');
         await click(within(rows[0]).getByTestId('curriculum-publish'));
         expect(h.rpc).toHaveBeenCalledWith('academy:approve_course', { courseId: C1 });
         await click(within(rows[1]).getByTestId('curriculum-return'));
         fireEvent.change(screen.getByTestId('return-note'), { target: { value: ' Teach the cutting lesson a competency. ' } });
         await click(screen.getByTestId('return-confirm'));
         expect(h.rpc).toHaveBeenCalledWith('academy:reject_course', { courseId: C2, note: 'Teach the cutting lesson a competency.' });
-        await click(within(rows[1]).getByRole('link', { name: 'Read it' }));
+        await click(within(rows[1]).getByRole('link', { name: 'View course' }));
         expect(h.openAcademy).toHaveBeenCalledWith(null, { record: { kind: 'course', id: C2, phase: 'build' } });
     });
 });
@@ -202,8 +202,8 @@ describe('honest bands', () => {
         h.answer = answerOf(false, { recommended: { state: 'unavailable' }, managers: { state: 'unavailable' } });
         render(<SignOffPage />);
         await settle();
-        expect(within(screen.getByTestId('signoff-recommended')).getByRole('status')).toHaveTextContent("Couldn't read the recommendations.");
-        expect(screen.queryByText('Nobody is waiting to be certified.')).toBeNull();
+        expect(within(screen.getByTestId('signoff-recommended')).getByRole('status')).toHaveTextContent("Couldn't load recommendations");
+        expect(screen.queryByText('No learners awaiting certification')).toBeNull();
         expect(screen.getByTestId('signoff-head')).toHaveTextContent(/^2 curricula$/);
         expect(screen.queryByTestId('signoff-managers')).toBeNull();
     });
@@ -232,12 +232,12 @@ describe('honest bands', () => {
         h.answer = answerOf(false, { curricula: ok({ rows: [], meta: meta(0) }), recommended: ok({ rows: [], meta: meta(0) }) });
         const { unmount } = render(<SignOffPage />);
         await settle();
-        expect(screen.getByText('No course is waiting to be let in.')).toBeInTheDocument();
-        expect(screen.getByText('Nobody is waiting to be certified.')).toBeInTheDocument();
+        expect(screen.getByText('No courses in review')).toBeInTheDocument();
+        expect(screen.getByText('No learners awaiting certification')).toBeInTheDocument();
         unmount();
         h.fail = true;
         render(<SignOffPage />);
         await waitFor(() => expect(screen.getByTestId('signoff-unavailable')).toBeInTheDocument());
-        expect(screen.queryByText('Nobody is waiting to be certified.')).toBeNull();
+        expect(screen.queryByText('No learners awaiting certification')).toBeNull();
     });
 });

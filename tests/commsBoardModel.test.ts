@@ -81,7 +81,7 @@ describe('a row\'s words', () => {
         expect(openHrefOf(writtenNet(UUID, 'discord_voice', 'Hangar', { discordChannelId: '112233445566778899' }))).toBeNull();
         expect(openHrefOf(writtenNet(UUID, 'external', 'Web', { url: 'https://voice.example.org/room' }))).toBe('https://voice.example.org/room');
         expect(openHrefOf(writtenNet(UUID, 'external', 'Bad', { url: 'javascript:alert(1)' }))).toBeNull();
-        expect(copyTextOf(writtenNet(UUID, 'other', 'Nothing'))).toBeNull();
+        expect(copyTextOf(writtenNet(UUID, 'other', 'None'))).toBeNull();
     });
 });
 
@@ -228,18 +228,18 @@ describe('the words of a move', () => {
         : { targetUserId, outcome, moveId: '0f0f0f0f-0000-4000-8000-0000000000aa', expiresAt: '2026-10-03T12:00:00Z' });
 
     it('the four sentences, exactly, for one member', () => {
-        expect(moveLines([r(1, 'moved')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'moved', tone: 'ok', text: "Moved Chen to Rescue 1. They're on duty." }]);
-        expect(moveLines([r(1, 'asked')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'asked', tone: 'accent', text: "Asked Chen to join Rescue 1. They're off duty." }]);
-        expect(moveLines([r(1, 'invited')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'invited', tone: 'accent', text: "Invited Chen to Rescue 1. They're not on voice." }]);
-        expect(moveLines([r(1, 'refused')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'refused', tone: 'risk', text: "Chen can't join that net, so they were not moved." }]);
+        expect(moveLines([r(1, 'moved')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'moved', tone: 'ok', text: "Moved Chen to Rescue 1" }]);
+        expect(moveLines([r(1, 'asked')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'asked', tone: 'accent', text: "Asked Chen to join Rescue 1 (off duty)" }]);
+        expect(moveLines([r(1, 'invited')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'invited', tone: 'accent', text: "Invited Chen to Rescue 1 (not on voice)" }]);
+        expect(moveLines([r(1, 'refused')], nameOf, 'Rescue 1')).toEqual([{ outcome: 'refused', tone: 'risk', text: "Chen can't join that net. Not moved." }]);
     });
 
     it('one order of many: a line per outcome, in the fixed order, the names listed', () => {
         const lines = moveLines([r(4, 'refused'), r(1, 'moved'), r(2, 'moved'), r(3, 'invited'), r(5, 'moved')], nameOf, 'Rescue 1');
         expect(lines.map((l) => l.text)).toEqual([
-            "Moved Chen, Adeyemi and Holt to Rescue 1. They're on duty.",
-            "Invited Okonkwo to Rescue 1. They're not on voice.",
-            "Voss can't join that net, so they were not moved.",
+            "Moved Chen, Adeyemi and Holt to Rescue 1",
+            "Invited Okonkwo to Rescue 1 (not on voice)",
+            "Voss can't join that net. Not moved.",
         ]);
     });
 
@@ -252,10 +252,10 @@ describe('the words of a move', () => {
     });
 
     it('a whole order refused: the server\'s words without the transport\'s ref; anything else says who and keeps its ref', () => {
-        const refused = Object.assign(new Error("Members join an operation's net from the operation, so they were not moved. (ref: r-1)"), {
-            code: 'MOVE_REFUSED', body: { message: "Members join an operation's net from the operation, so they were not moved." },
+        const refused = Object.assign(new Error("Not moved: members join an operation's net from the operation. (ref: r-1)"), {
+            code: 'MOVE_REFUSED', body: { message: "Not moved: members join an operation's net from the operation." },
         });
-        expect(moveFailureLine(['Chen'], refused)).toEqual({ outcome: 'failed', tone: 'risk', text: "Members join an operation's net from the operation, so they were not moved." });
+        expect(moveFailureLine(['Chen'], refused)).toEqual({ outcome: 'failed', tone: 'risk', text: "Not moved: members join an operation's net from the operation." });
         // MyRSI refused before acting (a 4xx without a rendered code): who was not moved, and the reference kept.
         expect(moveFailureLine(['Chen', 'Voss'], Object.assign(new Error('Insufficient permissions (ref: r-2)'), { status: 403 })).text).toBe('Chen and Voss were not moved. Insufficient permissions (ref: r-2)');
         expect(moveFailureLine(['Chen'], Object.assign(new Error('Boom'), { status: 400 })).text).toBe('Chen was not moved. Boom');
@@ -288,10 +288,10 @@ describe('the words of a move', () => {
 
     it("an order's strip says each sentence once, the answer's lines first", () => {
         const answered = moveLines([r(1, 'moved')], nameOf, 'Rescue 1');
-        const same = { outcome: 'failed' as const, tone: 'risk' as const, text: 'You can move people only onto a net you can join.' };
+        const same = { outcome: 'failed' as const, tone: 'risk' as const, text: 'You can only move members to a net you can join.' };
         const other = { outcome: 'failed' as const, tone: 'risk' as const, text: 'Voss was not moved. Boom' };
         expect(outcomeLines(answered, [same, other, same]).map((l) => l.text)).toEqual([
-            "Moved Chen to Rescue 1. They're on duty.", 'You can move people only onto a net you can join.', 'Voss was not moved. Boom',
+            "Moved Chen to Rescue 1", 'You can only move members to a net you can join.', 'Voss was not moved. Boom',
         ]);
     });
 });

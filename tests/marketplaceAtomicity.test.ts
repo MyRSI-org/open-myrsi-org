@@ -237,7 +237,7 @@ describe('contract transitions are a verified compare-and-swap', () => {
         // message is a real refusal rather than a silent no-op.
         // Words and a 409 (a RenderableDenial), never a bare Error the dispatcher answers as a 500.
         await expect(acceptMarketplaceContract(CONTRACT, SELLER, ORG))
-            .rejects.toMatchObject({ name: 'RenderableDenial', clientCode: 'NOT_AWAITING_ANSWER', httpStatus: 409, message: "This offer isn't waiting for an answer now." });
+            .rejects.toMatchObject({ name: 'RenderableDenial', clientCode: 'NOT_AWAITING_ANSWER', httpStatus: 409, message: "This offer is no longer open." });
         expect(listing().quantity_claimed).toBe(0);
     });
 
@@ -284,7 +284,7 @@ describe('contract transitions are a verified compare-and-swap', () => {
         for (const status of ['accepted', 'in_progress', 'completed', 'cancelled']) {
             seed({ status });
             const err = await confirmContractReceived(CONTRACT, BUYER, ORG).catch((e) => e);
-            expect(err, status).toMatchObject({ clientCode: 'NOT_AWAITING_RECEIPT', httpStatus: 409, message: 'This contract isn\'t waiting for anyone to confirm receipt.' });
+            expect(err, status).toMatchObject({ clientCode: 'NOT_AWAITING_RECEIPT', httpStatus: 409, message: "This contract isn't awaiting confirmation." });
             expect(contract().status, status).toBe(status);
         }
     });
@@ -607,7 +607,7 @@ describe('a member listing never gains a stock link (LINK_NEEDS_ORG)', () => {
 
     it('refuses the link in words, and writes no listing', async () => {
         await expect(createMarketplaceListing(listingInput({ warehouseStockId: STOCK }) as never, SELLER, ORG))
-            .rejects.toMatchObject({ clientCode: 'LINK_NEEDS_ORG', httpStatus: 409, message: 'Org stock is sold by the org. Choose the org as the seller.' });
+            .rejects.toMatchObject({ clientCode: 'LINK_NEEDS_ORG', httpStatus: 409, message: 'Org stock can only be sold by the org. Set the seller to the org.' });
         expect(h.rows.marketplace_listings).toEqual([]);
     });
 

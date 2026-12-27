@@ -5,7 +5,7 @@ import { permissionSatisfied } from '../lib/permissionImplications';
 // =============================================================================
 // What a new org's four seeded roles hold of Alliances
 // =============================================================================
-// Members see Who we fly with on Home, not the console: the seeded Member and Client roles hold no alliance permission,
+// Members see the Alliances strip on Home, not the console: the seeded Member and Client roles hold no alliance permission,
 // directly or by implication. The Dispatcher keeps reading the console. Signing for the org is the Admin role's alone of the
 // seeded four (it gets the catalogue), and no default set names it. Runs the real seeder over the real catalogue.
 

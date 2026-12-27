@@ -53,14 +53,14 @@ export interface HistoryOpeners {
 export const HISTORY_HEADING_ID = 'record-history-title';
 
 /** Why a peer sees a request count and no rows. */
-export const REQUESTS_WITHHELD_HOW = 'Only the member and dispatch see these.';
+export const REQUESTS_WITHHELD_HOW = 'Visible to the member and dispatch.';
 
 /** An older page that did not load (its Try again asks for the same page). */
-export const OLDER_FAILED = "Couldn't read older entries.";
+export const OLDER_FAILED = "Couldn't load older entries";
 /** Some part of the history could not be read (its Try again reads the record again). */
-export const HISTORY_PART_FAILED = "Some of this history couldn't load.";
+export const HISTORY_PART_FAILED = "History incomplete: some entries couldn't load.";
 /** A page past the end of what the server had (the last page ended exactly on a page's edge). */
-export const NO_OLDER = 'No older entries.';
+export const NO_OLDER = 'No older entries';
 
 /** The reader's page size for the history, remembered on the device (the kit's `usePageSize` key). */
 export const HISTORY_PAGE_SIZE_KEY = 'record-history';
@@ -374,14 +374,14 @@ export default function HistoryStream({ record, more, onMore, filter, onFilter, 
             </header>
             <div className="px-[18px] pb-3">
                 <FilterBar
-                    label="Filter the history"
-                    quick={{ label: 'Filter the history', options: filters, value: filter, onChange: (k: string) => onFilter(k as HistoryFilter), defaultValue: 'all', phoneMenu: 'Show' }}
+                    label="Filter history"
+                    quick={{ label: 'Filter history', options: filters, value: filter, onChange: (k: string) => onFilter(k as HistoryFilter), defaultValue: 'all', phoneMenu: 'Show' }}
                     count={{ shown: total, total: anyUncounted ? null : chip.all, noun: 'entries', nounOne: 'entry', order: 'newest first' }}
                 />
             </div>
             <div className="px-[18px] pb-[14px]">
                 {rendered.length === 0 ? (
-                    pages.page > 1 || !viewUnread ? <div className="py-3"><EmptyLine>{pages.page > 1 ? NO_OLDER : 'Nothing on record yet.'}</EmptyLine></div> : null
+                    pages.page > 1 || !viewUnread ? <div className="py-3"><EmptyLine>{pages.page > 1 ? NO_OLDER : 'No entries'}</EmptyLine></div> : null
                 ) : (
                     <Timeline label="Service history entries" className="pt-1">
                         {rendered.map((r) => <HistoryEntry key={r.key} row={r} prefs={prefs} openers={openers} />)}
@@ -407,7 +407,7 @@ export default function HistoryStream({ record, more, onMore, filter, onFilter, 
                             withheld={reqWithheld}
                             total={reqWithheld + chip.all}
                             what="entries"
-                            reasons={[{ count: reqWithheld, mechanism: 'Outside your access', how: REQUESTS_WITHHELD_HOW }]}
+                            reasons={[{ count: reqWithheld, mechanism: 'No access.', how: REQUESTS_WITHHELD_HOW }]}
                         />
                     )}
                     {showsChanges && eventsCapped && record.eventsMeta && (

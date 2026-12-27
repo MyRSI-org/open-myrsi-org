@@ -114,7 +114,7 @@ export default function CommsNetsEditor() {
         const run = writeChainRef.current.then(() => reorderCommsNets({ keys: next }));
         writeChainRef.current = run.catch(() => undefined);
         run.catch((e: unknown) => {
-            addToast('The new order was not saved', null, '', { variant: 'error', description: refusalOf(e).message });
+            addToast('Order not saved', null, '', { variant: 'error', description: refusalOf(e).message });
         }).finally(() => {
             if (seq === reorderSeqRef.current) setPendingOrder(null);
         });
@@ -215,7 +215,7 @@ export default function CommsNetsEditor() {
                 <span className="flex items-center gap-2 min-w-0">
                     <span className="truncate text-[13px] font-semibold text-ink">{net.name}</span>
                     {net.isStartNet && <Chip size="sm" tone="accent" data-testid="start-net-chip">Start net</Chip>}
-                    {broken && <Chip size="sm" tone="warn" data-testid="unusable-chip">Can&apos;t be used</Chip>}
+                    {broken && <Chip size="sm" tone="warn" data-testid="unusable-chip">Unusable</Chip>}
                     {/* The carrier column hides below md; the product name is still on the row. */}
                     <Chip size="sm" className="md:hidden">{CARRIER_WORDS[net.carrier]}</Chip>
                 </span>
@@ -309,7 +309,7 @@ export default function CommsNetsEditor() {
             // The net exists (a retry would make a second one); only its overlay failed.
             addToast(`Created ${payload.name}`, null, '', {
                 variant: 'warning',
-                description: 'The net was made, but its purpose and in-game details were not saved. Edit the net to add them.',
+                description: 'The net was created, but its purpose and in-game details were not saved. Edit the net to add them.',
             });
         }
     };
@@ -358,7 +358,6 @@ export default function CommsNetsEditor() {
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
                     <MonoLabel as="h2" id={headingId} size="lg" tone="accent" weight="bold">Nets</MonoLabel>
-                    <p className="mt-1.5 text-[12.5px] text-mute">What each net is called, what it&apos;s for, and what carries it.</p>
                 </div>
                 <ActionButton ref={newNetRef} size="sm" icon={<i className="fa-solid fa-plus text-[11px]" />} onClick={() => setDialog({ kind: 'create' })}>
                     New net
@@ -369,7 +368,7 @@ export default function CommsNetsEditor() {
                 <Banner
                     tone="risk"
                     variant="boxed"
-                    title="The nets didn't load."
+                    title="Couldn't load nets"
                     action={<ActionButton variant="link" size="sm" onClick={() => { void refreshCommsNets(); }}>Try again</ActionButton>}
                 />
             )}
@@ -377,7 +376,7 @@ export default function CommsNetsEditor() {
                 <Banner
                     tone="warn"
                     variant="boxed"
-                    title="Couldn't refresh the nets."
+                    title="Couldn't refresh."
                     action={<ActionButton variant="link" size="sm" onClick={() => { void refreshCommsNets(); }}>Try again</ActionButton>}
                 >
                     This list may be out of date.
@@ -386,7 +385,7 @@ export default function CommsNetsEditor() {
 
             {commsNets === null && commsNetsStatus !== 'error' && (
                 <div role="status" className="space-y-2">
-                    <span className="sr-only">Loading the nets…</span>
+                    <span className="sr-only">Loading nets…</span>
                     {[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 rounded-[10px]" />)}
                 </div>
             )}
@@ -398,7 +397,7 @@ export default function CommsNetsEditor() {
                             <MonoLabel as="h3" size="md" tone="accent">Standing</MonoLabel>
                             {noStartNet && (
                                 <span className="text-[12px] text-mute" data-testid="no-start-net">
-                                    No start net is set. Open a LiveKit net to make it the start net.
+                                    No start net. Open a LiveKit net to set one.
                                 </span>
                             )}
                         </div>
@@ -411,7 +410,7 @@ export default function CommsNetsEditor() {
                                 // An unusable net opens straight to its delete: there is nothing to edit.
                                 onRowClick={(n) => setDialog({ kind: isUnusable(n) ? 'delete' : 'edit', key: n.key })}
                                 rowClassName={(n) => (n.key === dropKey ? 'bg-accent-soft/50' : n.key === dragKey ? 'opacity-50' : undefined)}
-                                emptyState="No standing nets yet. Make one with New net."
+                                emptyState="No standing nets"
                                 data-testid="standing-nets"
                             />
                         </div>
@@ -429,14 +428,14 @@ export default function CommsNetsEditor() {
                             rows={unitRows}
                             rowKey={(n) => n.key}
                             onRowClick={(n) => setDialog({ kind: 'edit', key: n.key })}
-                            emptyState="No unit has its own net."
+                            emptyState="No unit nets"
                             data-testid="unit-nets"
                         />
                     </div>
 
                     <div className="space-y-1.5" data-testid="operation-nets">
                         <MonoLabel as="h3" size="md" tone="accent">Operation nets</MonoLabel>
-                        <p className="text-[12.5px] text-mute">Operation nets are planned inside each operation.</p>
+                        <p className="text-[12.5px] text-mute">Operation nets are planned in each operation.</p>
                     </div>
                 </>
             )}
@@ -464,7 +463,7 @@ export default function CommsNetsEditor() {
                     onSaveDetails={(patch) => updateCommsNet({ key: editing.key, patch })}
                     onSaveList={(list) => setCommsNetAccess({ key: editing.key, mode: list.mode, rules: list.rules, baseRuleKeys: list.baseRuleKeys })}
                     onSaved={(name) => addToast(`Saved ${name}`, null, '', { variant: 'success' })}
-                    onRefusedAfterClose={(words) => addToast(`Your change to ${editing.name} was not saved`, null, '', { variant: 'error', description: words })}
+                    onRefusedAfterClose={(words) => addToast(`${editing.name}: changes not saved`, null, '', { variant: 'error', description: words })}
                     onMakeStartNet={startSlug !== null
                         ? async () => { await setStartNet(startSlug); }
                         : undefined}
@@ -536,7 +535,7 @@ function DeleteNetModal({ net, lines, blocked, wayOut, onClose, onDelete }: Dele
                 onClose={onClose}
                 tone="warn"
                 size="confirm"
-                title={`${net.name} can't be deleted yet`}
+                title={`${net.name} can't be deleted`}
                 data-testid="delete-net-refused"
                 footer={<ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>}
             >
@@ -561,8 +560,8 @@ function DeleteNetModal({ net, lines, blocked, wayOut, onClose, onDelete }: Dele
             consequence={broken
                 ? unusableWords(net)
                 : net.carrier === 'livekit'
-                    ? 'Nobody on it is cut off. New joins are refused once it\'s gone.'
-                    : 'Its written details go with it.'}
+                    ? 'Members on it stay connected. New joins are refused.'
+                    : 'Its details are deleted too.'}
             data-testid="delete-net"
             footer={(
                 <>
@@ -571,7 +570,7 @@ function DeleteNetModal({ net, lines, blocked, wayOut, onClose, onDelete }: Dele
                 </>
             )}
         >
-            <p>{broken ? 'It comes off the radio\'s list of nets.' : 'Its listen and speak lists go with it.'}</p>
+            <p>{broken ? 'It is removed from the radio.' : 'Its listen and speak lists are deleted too.'}</p>
             {error && <p role="alert" className="mt-2 text-[12.5px] text-risk" data-testid="delete-net-error">{error}</p>}
         </Modal>
     );

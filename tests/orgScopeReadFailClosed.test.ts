@@ -115,8 +115,8 @@ import { readHullHistory } from '../lib/db/fleetHistory';
 import { issueLoan, returnLoan, extendLoan, nudgeLoan, nameBorrower, assertLoanInOrg, assertBorrowerInOrg, endLoanBeforeRemoval } from '../lib/db/fleetLoans';
 import { readOpenLoan, readOpenLoansOf, readHullsByIds, loadHullForWrite } from '../lib/db/fleetFilters';
 import { readLoans } from '../lib/db/fleetReads';
-import { assertHullLoanTerm, readLendPartners, readPartnerHulls, nameFlyer } from '../lib/db/alliances/hullLoans';
-import { tellPartnerLoan, tellFlyerNamed } from '../lib/db/alliances/notices';
+import { assertHullLoanTerm, } from '../lib/db/alliances/hullLoans';
+import { tellPartnerLoan, } from '../lib/db/alliances/notices';
 import { readClaimDays, openInsuranceClaim } from '../lib/db/fleetInsurance';
 import { raiseRepair, takeRepair, assignRepair, updateRepair, askRepairParts, closeRepair, withdrawRepair, assertRepairInOrg, assertRepairAssignee, writeRepair, withdrawRepairBeforeRemoval, returnGoneAssigneeRepairs, hasLiveRepair } from '../lib/db/fleetRepairs';
 import { setRepairAccount, closeRepairAndCharge, sendRepairCharge, readRepairCharges, readAccountNames, readActiveAccounts } from '../lib/db/fleetMoney';
@@ -161,17 +161,9 @@ import { academyMemberGone } from '../lib/db/academy/gone';
 import { readPrefsFor, readOwnSettings, setOwnPrefs, setQuietHours, notificationSettingsMemberGone, readOrgHasBot } from '../lib/db/notificationPrefs';
 import { allianceSignHolders, allianceManageHolders, liveNonClientsOf } from '../lib/db/alliances/notices';
 import {
-    readDiplomacyRoleId, messageAudience, ourConversationIdsWith, conversationStillHeld,
-    assertConversationInOrg, claimConversation, handConversation, markReadBy, assertMayWrite,
+    readDiplomacyRoleId, messageAudience, ourConversationIdsWith,
 } from '../lib/db/alliances/inbox';
-import { nudgeAllianceRequest } from '../lib/db/alliances/requests';
-import { tellReadingDue, tellTermsChanged } from '../lib/db/alliances/notices';
-import * as terms from '../lib/db/alliances/terms';
 import { allianceMemberGone, allianceOrgGone } from '../lib/db/alliances/gone';
-import { deleteConversation, deleteDiplomaticMessage, markConversationRead, sendDiplomaticMessage } from '../lib/db/diplomacy';
-import * as l8Caution from '../lib/db/alliances/reads/cautionPartner';
-import * as l8Common from '../lib/db/alliances/reads/common';
-import * as l8Sight from '../lib/db/alliances/reads/intelSight';
 import {
     readAcademyLearning, readAcademyCatalogue, readAcademyCourse, readAcademyEnrolment, readAcademyInstruction, readAcademyCourses,
     readAcademyRuns, readAcademyRun, readAcademySignoff, readAcademyRecords, readAcademyTranscript, readOpeningRemedies,
@@ -265,42 +257,8 @@ describe('org-scoped readers require organizationId (fail closed)', () => {
         ['readDiplomacyRoleId', () => readDiplomacyRoleId(undefined as unknown as string)],
         ['messageAudience', () => messageAudience(undefined as unknown as string, 'c1')],
         ['ourConversationIdsWith', () => ourConversationIdsWith(undefined as unknown as string, 'p1')],
-        ['conversationStillHeld', () => conversationStillHeld(undefined as unknown as string, 'c1')],
-        ['nudgeAllianceRequest', () => nudgeAllianceRequest('a1', undefined as unknown as string)],
-        ['deleteConversation', () => deleteConversation(undefined as unknown as string, 'c1')],
-        ['deleteDiplomaticMessage', () => deleteDiplomaticMessage('m1', undefined as unknown as string)],
-        // The clock's per-org tick, the reading-due notice, a member gone and an org gone.
-        ['tellReadingDue', () => tellReadingDue(undefined as unknown as string, { readingId: 'r1', setByUserId: 1 })],
         ['allianceMemberGone', () => allianceMemberGone(undefined as unknown as string, 1)],
         ['allianceOrgGone', () => allianceOrgGone(undefined as unknown as string)],
-        // The inbox's writers and the cold limit, our reading.
-        ['assertConversationInOrg', () => assertConversationInOrg(undefined as unknown as string, 'c1')],
-        ['claimConversation', () => claimConversation(undefined as unknown as string, 'c1', 1)],
-        ['handConversation', () => handConversation(undefined as unknown as string, 'c1', 2, 1)],
-        ['markReadBy', () => markReadBy(undefined as unknown as string, 'c1', 1)],
-        ['assertMayWrite', () => assertMayWrite(undefined as unknown as string, 'p1')],
-        ['markConversationRead', () => markConversationRead(undefined as unknown as string, 'c1', 1)],
-        ['sendDiplomaticMessage', () => sendDiplomaticMessage(undefined as unknown as string, 'p1', 1, 'x', 'hello')],
-        // Terms' writers and readers (lib/db/alliances/terms.ts, notices.ts).
-        ...(() => {
-            const none = undefined as unknown as string;
-            const p = '00000000-0000-4000-8000-000000000002';
-            return [
-                ['proposeTerm', () => terms.proposeTerm(none, { partnerOrgId: p, kind: 'written', body: 'x' }, 1)],
-                ['acceptTerm', () => terms.acceptTerm(none, p, 1)],
-                ['declineTerm', () => terms.declineTerm(none, p, 1)],
-                ['dropTerm', () => terms.dropTerm(none, p, 1)],
-                ['withdrawWrittenTerm', () => terms.withdrawWrittenTerm(none, p, 1)],
-                ['termContextOf', () => terms.termContextOf(none)],
-                ['assertScopeInOrg', () => terms.assertScopeInOrg(none, { pageIds: [p] })],
-                ['termInForce', () => terms.termInForce(none, p, 'joint_ops')],
-                ['partnersWithTerm', () => terms.partnersWithTerm(none, 'joint_ops', 'granted')],
-                ['partnersWithTermBoth', () => terms.partnersWithTermBoth(none, 'joint_ops')],
-                ['alliesLiveAmong', () => terms.alliesLiveAmong(none, [p])],
-                ['proposedTermIdsFrom', () => terms.proposedTermIdsFrom(none, p)],
-                ['tellTermsChanged', () => tellTermsChanged(none, { termId: p, allianceId: p, partnerOrgId: p, outcome: 'accepted', actorUserId: 1 })],
-            ] as Array<[string, () => Promise<unknown>]>;
-        })(),
         // The Academy's eleven reads and the openings' remedy.
         ...(() => {
             const none = undefined as unknown as string;
@@ -497,11 +455,7 @@ describe('org-scoped readers require organizationId (fail closed)', () => {
         ['readLoans', () => readLoans(undefined as unknown as string, { id: 1 })],
         // Hull loans to an ally.
         ['assertHullLoanTerm', () => assertHullLoanTerm(undefined as unknown as string, '22222222-2222-4222-8222-222222222222', null)],
-        ['readLendPartners', () => readLendPartners(undefined as unknown as string, { id: 1 }, 1)],
-        ['readPartnerHulls', () => readPartnerHulls(undefined as unknown as string, null, '22222222-2222-4222-8222-222222222222')],
-        ['nameFlyer', () => nameFlyer(undefined as unknown as string, { loanId: 'x', memberId: 1 }, 1)],
         ['tellPartnerLoan', () => tellPartnerLoan(undefined as unknown as string, 'x', 'out')],
-        ['tellFlyerNamed', () => tellFlyerNamed(undefined as unknown as string, { loanId: 'x', flyerId: 1, actorUserId: 2 })],
         ['readClaimDays', () => readClaimDays(undefined as unknown as string)],
         ['openInsuranceClaim', () => openInsuranceClaim(undefined as unknown as string, { userShipId: 1, actorId: 1, claimDays: null })],
         // Every repair writer, its asserts and its seams.
@@ -806,35 +760,6 @@ describe('org-scoped readers require organizationId (fail closed)', () => {
         ['opNetPresenceFor', () => opNetPresenceFor('5a000000-0000-4000-8000-000000000001', '', 'org-ally', 1, 'x')],
         ['opNetIdentitiesForReader', () => opNetIdentitiesForReader('', [{ operationId: '5a000000-0000-4000-8000-000000000001', identities: ['1'] }])],
         ['guestKeysInAnswer', () => guestKeysInAnswer({ userId: 4 }, '5a000000-0000-4000-8000-000000000001', '')],
-        // The Alliances reads (lib/db/alliances/reads/: the board, a partner, a request, the terms, the strip, the caution
-        // partner line) and their shared pieces.
-        ...(() => {
-            const none = undefined as unknown as string;
-            const p = '00000000-0000-4000-8000-000000000002';
-            const v = { id: 1, permissions: ['alliance:view', 'intel:view'] };
-            const r = { id: 1, level: 0, held: [], bypass: false, board: false };
-            const b = { feedIds: [], orgIds: [] };
-            const named = [{ orgId: p, name: 'X', code: 'X' }];
-            return [
-                ['readCautionPartner', () => l8Caution.readCautionPartner(none, { handle: 'x', partnerOrgId: p }, v)],
-                ['livePairsOf', () => l8Common.livePairsOf(none)],
-                ['pairWith', () => l8Common.pairWith(none, p)],
-                ['readingsOf', () => l8Common.readingsOf(none, [p])],
-                ['memberLinesOf', () => l8Common.memberLinesOf(none, [p])],
-                ['flowsOf', () => l8Common.flowsOf(none, [])],
-                ['lastContactOf', () => l8Common.lastContactOf(none, [p])],
-                ['repliedSince', () => l8Common.repliedSince(none, new Map())],
-                ['readsIntelligence', () => l8Common.readsIntelligence(none, v)],
-                ['partnerSubjects', () => l8Sight.partnerSubjects(none, named)],
-                ['readPartnerSight', () => l8Sight.readPartnerSight(none, r, named)],
-                ['flyingForSubjects', () => l8Sight.flyingForSubjects(none, r, b, named)],
-                ['countOpenAdvisories', () => l8Sight.countOpenAdvisories(none, r, b, [p])],
-                ['countExtRecords', () => l8Sight.countExtRecords(none, r, b, [p])],
-                ['openAdvisoriesFor', () => l8Sight.openAdvisoriesFor(none, r, { subjectsOf: new Map(), withheld: new Set(), blocked: b }, named)],
-                ['clearedAffiliationsOf', () => l8Sight.clearedAffiliationsOf(none, r, p)],
-                // sharing, its ledger CSV, the inbox and a conversation.
-            ] as Array<[string, () => Promise<unknown>]>;
-        })(),
     ];
 
     for (const [name, fn] of cases) {

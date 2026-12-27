@@ -694,7 +694,7 @@ describe('a module switched on arrives with its settings', () => {
             seen.push(`${now()} / ${screen.queryByTestId('seat-roles-none') === null ? 'roles' : 'none'}`);
         }
         expect(at).toBe(310);
-        expect([...new Set(seen)]).toEqual(['null / roles', 'Now: debriefs lock 45 days after an operation closes. / roles']);
+        expect([...new Set(seen)]).toEqual(['null / roles', 'Current: 45 days / roles']);
         expect(mains()).toHaveLength(1);
     });
 

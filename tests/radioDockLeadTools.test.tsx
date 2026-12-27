@@ -169,7 +169,7 @@ describe('a wing lead\'s "Move to…" (on the chip of anyone in a unit they lead
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: 'Rescue 1' })); });
         expect(h.moveManyToNet).toHaveBeenCalledTimes(1);
         expect(h.moveManyToNet).toHaveBeenCalledWith([9], RESCUE);
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1");
     });
 
     it('an order nobody answered may or may not have gone — said so, never "not moved", and never sent to a board the lead may not open', async () => {
@@ -224,7 +224,7 @@ describe('the dock\'s moves are painted at once', () => {
         expect(within(rowOf(UNIT)).queryByRole('button', { name: 'Move Chen to…' })).toBeNull();
         expect(within(rowOf(UNIT)).queryByTestId('move-answer')).toBeNull();
         await act(async () => { answer.resolve(moved([9])); });
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1");
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -265,7 +265,7 @@ describe('the dock\'s moves are painted at once', () => {
         await pickFor('Chen', 'Rescue 1');
         await step();
         expect(within(rowOf(UNIT)).queryByTestId('person-moving')).toBeNull();
-        expect(answerOn(UNIT)).toHaveTextContent("Asked Chen to join Rescue 1. They're off duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Asked Chen to join Rescue 1 (off duty)");
         expect(answerOn(UNIT)).toHaveAttribute('role', 'status');
     });
 
@@ -304,12 +304,12 @@ describe('the dock\'s moves are painted at once', () => {
         await act(async () => { second.resolve(moved([11])); });
         await step();
         expect(answerOn(UNIT)).toHaveTextContent('Chen was not moved. Chen is not in a unit you lead.');
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Adeyemi to Rescue 1. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Adeyemi to Rescue 1");
         expect(h.addToast).not.toHaveBeenCalled();
         // Both answered: the next move from the row starts its answer afresh.
         await pickFor('Chen', 'Command');
         await step();
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Command. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Command");
         expect(answerOn(UNIT)).not.toHaveTextContent('Adeyemi');
         expect(answerOn(UNIT)).not.toHaveTextContent('not moved');
     });
@@ -324,10 +324,10 @@ describe('the dock\'s moves are painted at once', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Push-to-talk settings' }));
         await step();
         expect(screen.queryByTestId('net-stack')).toBeNull();
-        await act(async () => { answer.reject(Object.assign(new Error('You can move only the members of a unit you lead.'), { status: 403 })); });
+        await act(async () => { answer.reject(Object.assign(new Error('You can only move members of units you lead.'), { status: 403 })); });
         await step();
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('Chen was not moved. You can move only the members of a unit you lead.', null, '', { variant: 'error' });
+        expect(h.addToast).toHaveBeenCalledWith('Chen was not moved. You can only move members of units you lead.', null, '', { variant: 'error' });
     });
 
     it('a move that may not have gone, answered with the stack hidden, is said by a toast; one made is not', async () => {
@@ -341,7 +341,7 @@ describe('the dock\'s moves are painted at once', () => {
         await step();
         await pickFor('Chen', 'Rescue 1');
         await pickFor('Adeyemi', 'Rescue 1');
-        fireEvent.click(screen.getByRole('button', { name: 'Hide your nets' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Hide nets' }));
         await step();
         expect(screen.queryByTestId('net-stack')).toBeNull();
         await act(async () => { made.resolve(moved([11])); });
@@ -354,7 +354,7 @@ describe('the dock\'s moves are painted at once', () => {
     });
 
     it('a refused order takes the paint back and says the server\'s words on the row, never in a toast; Dismiss clears it', async () => {
-        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can move only the members of a unit you lead.'), { status: 403 }));
+        h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error('You can only move members of units you lead.'), { status: 403 }));
         await mountOn(UNIT, CMD);
         peopleArrive();
         await step();
@@ -362,10 +362,10 @@ describe('the dock\'s moves are painted at once', () => {
         await step();
         expect(within(rowOf(UNIT)).queryByTestId('person-moving')).toBeNull();
         expect(within(rowOf(UNIT)).getByRole('button', { name: 'Move Chen to…' })).toBeInTheDocument();
-        expect(answerOn(UNIT)).toHaveTextContent('Chen was not moved. You can move only the members of a unit you lead.');
+        expect(answerOn(UNIT)).toHaveTextContent('Chen was not moved. You can only move members of units you lead.');
         expect(answerOn(UNIT)).toHaveAttribute('role', 'alert');
         expect(h.addToast).not.toHaveBeenCalled();
-        fireEvent.click(within(rowOf(UNIT)).getByRole('button', { name: 'Dismiss the answer' }));
+        fireEvent.click(within(rowOf(UNIT)).getByRole('button', { name: 'Dismiss' }));
         expect(within(rowOf(UNIT)).queryByTestId('move-answer')).toBeNull();
     });
 });
@@ -421,8 +421,8 @@ describe('a wing lead\'s "Move everyone here (N) to…"', () => {
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: 'Rescue 1' })); });
         expect(h.moveManyToNet).toHaveBeenCalledTimes(1);
         expect(h.moveManyToNet).toHaveBeenCalledWith([11, 9], RESCUE);
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1. They're on duty.");
-        expect(answerOn(UNIT)).toHaveTextContent("Adeyemi can't join that net, so they were not moved.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Chen to Rescue 1");
+        expect(answerOn(UNIT)).toHaveTextContent("Adeyemi can't join that net. Not moved.");
     });
 
     it('past 25: one order per 25, in order, and one answer for all of them', async () => {
@@ -438,7 +438,7 @@ describe('a wing lead\'s "Move everyone here (N) to…"', () => {
         expect(sizes).toEqual([25, 2]);
         expect(h.moveManyToNet.mock.calls.flatMap(([ids]) => ids as number[]).sort((a, b) => a - b)).toEqual(crowd(27).map((m) => m.id));
         expect(within(answerOn(UNIT)).getAllByRole('listitem')).toHaveLength(1);
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Pilot 1, Pilot 10 and 25 more to Command. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Pilot 1, Pilot 10 and 25 more to Command");
         expect(h.addToast).not.toHaveBeenCalled();
     });
 
@@ -452,7 +452,7 @@ describe('a wing lead\'s "Move everyone here (N) to…"', () => {
         await step();
         await act(async () => { fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Command' })); });
         expect(h.moveManyToNet).toHaveBeenCalledTimes(2);
-        expect(answerOn(UNIT)).toHaveTextContent("Moved Pilot 8 and Pilot 9 to Command. They're on duty.");
+        expect(answerOn(UNIT)).toHaveTextContent("Moved Pilot 8 and Pilot 9 to Command");
         expect(answerOn(UNIT)).toHaveTextContent("Couldn't reach MyRSI, so Pilot 1, Pilot 10 and 23 more may or may not have been moved.");
         expect(answerOn(UNIT).textContent).not.toMatch(/board/i);
         expect(answerOn(UNIT)).toHaveAttribute('role', 'alert');

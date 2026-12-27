@@ -3,8 +3,8 @@ import { safeUrl } from '../../../../lib/tiptapValidate';
 
 /** The addresses a web link takes: http(s), mailto and a page of ours. The bubble's field and the toolbar's ask the same. */
 const SAFE_HREF = /^(https?:\/\/|mailto:|\/(?!\/))/i;
-export const LINK_ADDRESS_WORDS = 'Use an address starting https://';
-const LINK_PLACE_WORDS = 'A link cannot go here. Select some words that are not code or an image.';
+export const LINK_ADDRESS_WORDS = 'Enter an address starting https://';
+const LINK_PLACE_WORDS = "Links can't be added to code or images.";
 
 /** Whether the save keeps the address (its own check, `safeUrl`). The save's parser refuses a host with a space in it, where
  * Chrome's writes the space as %20 and goes on, so a host holding a % is one the save drops. */

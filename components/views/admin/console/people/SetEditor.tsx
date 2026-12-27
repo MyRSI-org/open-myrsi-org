@@ -87,7 +87,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
                 setPreview(null);
             } catch (e) {
                 // The server's own words ("Could not check who holds these permissions."), never "not found".
-                if (!cancelled) setLoad({ status: 'error', words: refusalWords(e, 'Couldn’t read this permission set.') });
+                if (!cancelled) setLoad({ status: 'error', words: refusalWords(e, 'Couldn’t load this permission set.') });
             }
         })();
         return () => { cancelled = true; };
@@ -111,7 +111,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
                 const own = mine === details.role.id ? details : await getRoleDetails(mine);
                 if (!cancelled) setEditorGrants({ status: 'ok', data: new Set(own.role.permissions) });
             } catch (e) {
-                if (!cancelled) setEditorGrants({ status: 'error', words: refusalWords(e, 'Couldn’t read your own set.') });
+                if (!cancelled) setEditorGrants({ status: 'error', words: refusalWords(e, 'Couldn’t load your permission set.') });
             }
         })();
         return () => { cancelled = true; };
@@ -128,7 +128,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
                 const p = await previewRolePermissions(details.role.id, details.role.permissions);
                 if (!cancelled) setTierProbe({ status: 'ok', data: p.escalation.refused && p.escalation.reason === 'tier' });
             } catch (e) {
-                if (!cancelled) setTierProbe({ status: 'error', words: refusalWords(e, 'Couldn’t check whether you can change this set.') });
+                if (!cancelled) setTierProbe({ status: 'error', words: refusalWords(e, 'Couldn’t check your access to this set.') });
             }
         })();
         return () => { cancelled = true; };
@@ -156,7 +156,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
                     const data = await previewRolePermissions(details.role.id, perms);
                     if (!cancelled) setPreview({ status: 'ok', data });
                 } catch (e) {
-                    if (!cancelled) setPreview({ status: 'error', words: refusalWords(e, 'Couldn’t work out what this changes.') });
+                    if (!cancelled) setPreview({ status: 'error', words: refusalWords(e, 'Couldn’t load the impact.') });
                 }
             })();
         }, 300);
@@ -177,7 +177,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
                     const data = await testRoleChange(details.role.id, perms, target);
                     if (!cancelled) setTest({ status: 'ok', data });
                 } catch (e) {
-                    if (!cancelled) setTest({ status: 'error', words: refusalWords(e, 'Couldn’t test this.') });
+                    if (!cancelled) setTest({ status: 'error', words: refusalWords(e, 'Test failed.') });
                 }
             })();
         }, 350);
@@ -232,7 +232,7 @@ export default function SetEditor({ setId }: SetEditorProps) {
             const res = await updateRolePermissions(details.role.id, [...draft], details.baseVersion);
             addToast('Permission set saved', null, '', {
                 variant: 'success',
-                description: res.affectedCount === 1 ? 'It changed for 1 member, at once.' : `It changed for ${grouped(res.affectedCount)} members, at once.`,
+                description: res.affectedCount === 1 ? '1 member affected.' : `${grouped(res.affectedCount)} members affected.`,
             });
             setAttempt((n) => n + 1);
         } catch (e) {
@@ -244,8 +244,8 @@ export default function SetEditor({ setId }: SetEditorProps) {
                 const labels = Array.isArray(lost) ? lost.map((x) => permissionLabel(x as { name: string; description?: string | null })) : [];
                 setRefusal({
                     words: labels.length > 0
-                        ? `Nobody else would have ${namesSentence(labels.slice(0, 3), Math.max(0, labels.length - 3))}. Give it to another permission set first.`
-                        : 'A permission would be left with nobody. Give it to another permission set first.',
+                        ? `No one else has ${namesSentence(labels.slice(0, 3), Math.max(0, labels.length - 3))}. Add it to another permission set first.`
+                        : 'A permission would have no holders. Add it to another permission set first.',
                     stale: false,
                 });
             } else {
@@ -331,11 +331,11 @@ export default function SetEditor({ setId }: SetEditorProps) {
                     <FilterBar label="Filter permissions" search={{ value: filter, onChange: setFilter, placeholder: 'Filter permissions' }} />
                     {locked && (
                         <Banner tone="warn" variant="boxed" data-testid="client-set-locked" role={undefined} icon={<i className="fa-solid fa-lock" />}
-                            title={`Nothing here can be changed. ${d.role.name} holds ${base.size === 1 ? 'this permission' : `these ${grouped(base.size)} permissions`} and never any other.`} />
+                            title={`Read only. ${d.role.name} holds ${base.size === 1 ? 'this permission' : `these ${grouped(base.size)} permissions`} and never any other.`} />
                     )}
                     {!locked && tierLocked && (
                         <Banner tone="warn" variant="boxed" role="status" data-testid="set-tier-locked"
-                            title="This set is at or above your own, so you can't change it. Someone on a higher set can." />
+                            title="This set is at or above your own. Only a higher set can change it." />
                     )}
                     {!locked && !editorIsAdmin && tierProbe?.status === 'error' && (
                         <div role="status" className="flex flex-wrap items-center gap-3 text-[13px] text-mute">
@@ -344,9 +344,9 @@ export default function SetEditor({ setId }: SetEditorProps) {
                         </div>
                     )}
                     {!locked && !editorIsAdmin && editorGrants?.status === 'error' && editable && (
-                        <p role="status" className="text-[12.5px] text-mute">{`${editorGrants.words} Only removals are offered until it can be read.`}</p>
+                        <p role="status" className="text-[12.5px] text-mute">{`${editorGrants.words} Only removals are available.`}</p>
                     )}
-                    {categories.length === 0 && <p className="text-[13px] text-mute">No permission matches.</p>}
+                    {categories.length === 0 && <p className="text-[13px] text-mute">No results</p>}
                     {categories.map((cat) => {
                         const held = cat.perms.filter((x) => draft.has(x.name)).length;
                         return (
@@ -358,9 +358,9 @@ export default function SetEditor({ setId }: SetEditorProps) {
                                     <span aria-hidden="true" className="h-px flex-1 bg-line-2" />
                                     {editable && (
                                         <span className="flex items-center gap-1 text-[11.5px]">
-                                            <button type="button" className="rounded-sm px-1 text-mute hover:text-ink max-md:min-h-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Give every ${cat.label} permission you can`} onClick={() => setCategory(cat.perms, true)}>All</button>
+                                            <button type="button" className="rounded-sm px-1 text-mute hover:text-ink max-md:min-h-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Grant all ${cat.label} permissions`} onClick={() => setCategory(cat.perms, true)}>All</button>
                                             <span aria-hidden="true" className="text-trace">·</span>
-                                            <button type="button" className="rounded-sm px-1 text-mute hover:text-ink max-md:min-h-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Take every ${cat.label} permission away`} onClick={() => setCategory(cat.perms, false)}>None</button>
+                                            <button type="button" className="rounded-sm px-1 text-mute hover:text-ink max-md:min-h-11 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line" aria-label={`Remove all ${cat.label} permissions`} onClick={() => setCategory(cat.perms, false)}>None</button>
                                         </span>
                                     )}
                                 </div>
@@ -386,10 +386,10 @@ export default function SetEditor({ setId }: SetEditorProps) {
                 {!locked && (
                     <>
                         {/* Beside the grid from 1024 px; under it, a sticky bar that opens the same rail as a sheet. */}
-                        <aside aria-label="What this save changes" className="max-lg:hidden lg:sticky lg:top-4 self-start">{rail}</aside>
+                        <aside aria-label="Changes" className="max-lg:hidden lg:sticky lg:top-4 self-start">{rail}</aside>
                         {changed > 0 && (
                             <div className="lg:hidden sticky bottom-0 z-10 -mx-4 md:-mx-6 border-t border-accent-line bg-chrome/95 px-4 py-3 pb-[max(0.75rem,var(--bar-inset-bottom))] flex items-center gap-3" data-testid="set-bar">
-                                <span className="text-[13px] font-semibold text-ink">{changed === 1 ? 'You changed 1 thing' : `You changed ${grouped(changed)} things`}</span>
+                                <span className="text-[13px] font-semibold text-ink">{changed === 1 ? '1 change' : `${grouped(changed)} changes`}</span>
                                 <ActionButton size="sm" className="ml-auto min-h-11" onClick={() => setSheet(true)}>
                                     {previewCurrent && p ? `Save · affects ${grouped(p.affected.count)}` : 'Review'}
                                 </ActionButton>
@@ -436,7 +436,7 @@ function PermissionCard({ perm, on, coveredBy, state, control, readOnly, onToggl
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span id={`perm-${perm.id}-label`} className={cx('text-[13px] font-semibold', on || state === 'removed' || coveredBy ? 'text-ink' : 'text-ink-2')}>{label}</span>
                     {irreversible && (
-                        <i role="img" className="fa-solid fa-triangle-exclamation text-[10px] text-risk" title="Deletes records for good" aria-label="Deletes records for good" />
+                        <i role="img" className="fa-solid fa-triangle-exclamation text-[10px] text-risk" title="Deletes records permanently" aria-label="Deletes records permanently" />
                     )}
                     {state === 'added' && <Chip size="sm" tone="ok" className="transition-[opacity,translate] duration-200 starting:opacity-0 starting:translate-y-1">Just added</Chip>}
                     {state === 'removed' && <Chip size="sm" tone="risk" className="transition-[opacity,translate] duration-200 starting:opacity-0 starting:translate-y-1">Just removed</Chip>}
@@ -446,7 +446,7 @@ function PermissionCard({ perm, on, coveredBy, state, control, readOnly, onToggl
                     <span id={`perm-${perm.id}-covered`} className="mt-1 block text-[11.5px] text-mute">{`Included in ${coveredBy}`}</span>
                 )}
                 {!control && !readOnly && !on && (
-                    <span className="mt-1 block text-[11.5px] text-dim">Your own set doesn&apos;t have this, so you can&apos;t give it.</span>
+                    <span className="mt-1 block text-[11.5px] text-dim">Not in your own set.</span>
                 )}
             </span>
         </>
@@ -495,16 +495,15 @@ function SetRail(props: SetRailProps) {
     const affectedNames = p ? p.affected.members.map((m) => m.label) : holders.map((m) => m.label);
     const effectFor = (name: string, direction: 'gain' | 'lose') => p?.effects.find((e) => e.permission === name && e.direction === direction) ?? null;
     const implied = (name: string) => p?.impliedNoChange.find((x) => x.permission === name) ?? null;
-    const who = (n: number) => (n === 0 ? 'Nobody holds this set, so nobody' : namesSentence(affectedNames.slice(0, 3), Math.max(0, n - Math.min(3, affectedNames.length))));
+    const who = (n: number) => (n === 0 ? 'No one' : namesSentence(affectedNames.slice(0, 3), Math.max(0, n - Math.min(3, affectedNames.length))));
 
     return (
         <div className="flex flex-col divide-y divide-line-2 rounded-[13px] border border-line bg-panel" data-testid="set-rail">
             <section className="px-4 py-4" aria-labelledby={`${idBase}-diff`}>
                 {/* Faint while nothing has changed: the head is the state's own word, the accent once there is a change. */}
                 <MonoLabel as="h3" id={`${idBase}-diff`} size="xs" weight="bold" tone={changed > 0 ? 'accent' : 'faint'}>
-                    {changed === 0 ? 'Nothing changed yet' : changed === 1 ? 'You changed 1 thing' : `You changed ${grouped(changed)} things`}
+                    {changed === 0 ? 'No changes' : changed === 1 ? '1 change' : `${grouped(changed)} changes`}
                 </MonoLabel>
-                {changed === 0 && <p className="mt-2 text-[12.5px] leading-[1.5] text-mute">Tick or untick a permission. What it does to people shows here before you save.</p>}
                 <ul className="mt-2.5 flex flex-col gap-2.5" aria-live="polite">
                     {addedNames.map((name) => {
                         const fx = effectFor(name, 'gain');
@@ -515,7 +514,7 @@ function SetRail(props: SetRailProps) {
                                     <span className="block text-[13px] font-semibold text-ink"><span className="sr-only">Added: </span>{labelOf(name)}</span>
                                     {p && (
                                         <span className="mt-0.5 block text-[12px] leading-[1.5] text-mute">
-                                            {fx ? `${who(fx.affectedCount)} gain${fx.affectedCount === 1 ? 's' : ''} it.` : 'Nobody gains anything new.'}
+                                            {fx ? `${who(fx.affectedCount)} gain${fx.affectedCount === 1 ? 's' : ''} it.` : 'No one gains it.'}
                                         </span>
                                     )}
                                 </span>
@@ -534,10 +533,10 @@ function SetRail(props: SetRailProps) {
                                     {p && (
                                         <span className="mt-0.5 block text-[12px] leading-[1.5] text-mute">
                                             {keeps
-                                                ? `Nobody loses it: ${labelOf(keeps.by)} still covers it.`
+                                                ? `No one loses it: ${labelOf(keeps.by)} includes it.`
                                                 : fx
                                                     ? `${who(fx.affectedCount)} lose${fx.affectedCount === 1 ? 's' : ''} it.${rest ? ` ${restWords(rest)}` : ''}`
-                                                    : 'Nobody loses anything.'}
+                                                    : 'No one loses it.'}
                                         </span>
                                     )}
                                 </span>
@@ -545,7 +544,7 @@ function SetRail(props: SetRailProps) {
                         );
                     })}
                 </ul>
-                {changed > 0 && preview?.status === 'loading' && <ConsoleSkeleton rows={2} label="Working out who this reaches" delay={SKELETON_DELAY_MS} className="mt-2" />}
+                {changed > 0 && preview?.status === 'loading' && <ConsoleSkeleton rows={2} label="Loading impact" delay={SKELETON_DELAY_MS} className="mt-2" />}
                 {changed > 0 && preview?.status === 'error' && <p className="mt-2 text-[12px] text-warn" role="status">{preview.words}</p>}
             </section>
 
@@ -568,7 +567,7 @@ function SetRail(props: SetRailProps) {
                         <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={onEveryone}>{`and ${grouped(p.affected.members.length - NAMED)} more`}</ActionButton>
                     )}
                     {p.affected.more > 0 && (everyone || p.affected.members.length <= NAMED) && (
-                        <p className="mt-2 text-[12px] text-mute">{`and ${grouped(p.affected.more)} more past the first ${grouped(p.affected.members.length)}.`}</p>
+                        <p className="mt-2 text-[12px] text-mute">{`and ${grouped(p.affected.more)} more`}</p>
                     )}
                 </section>
             )}
@@ -576,16 +575,16 @@ function SetRail(props: SetRailProps) {
             {changed > 0 && p && removedNames.length > 0 && (
                 <section className="px-4 py-4" aria-labelledby={`${idBase}-zero`} data-testid="set-zero-holder">
                     {/* 1h names the check, not its answer: the line under it says which way it came out. */}
-                    <MonoLabel as="h3" id={`${idBase}-zero`} size="xs" weight="bold" tone={zeroHolder ? 'risk' : 'accent'}>Nobody would be left</MonoLabel>
+                    <MonoLabel as="h3" id={`${idBase}-zero`} size="xs" weight="bold" tone={zeroHolder ? 'risk' : 'accent'}>Last holder check</MonoLabel>
                     {zeroHolder ? (
                         <p className="mt-2 flex gap-2.5 text-[12.5px] leading-[1.5] text-ink-2" role="alert">
                             <i className="fa-solid fa-circle-xmark mt-[3px] text-[12px] text-risk" aria-hidden="true" />
-                            <span>{`Nobody else would have ${namesSentence(zeroHolder.slice(0, 3).map(permissionLabel), Math.max(0, zeroHolder.length - 3))}. Give it to another permission set first.`}</span>
+                            <span>{`No one else has ${namesSentence(zeroHolder.slice(0, 3).map(permissionLabel), Math.max(0, zeroHolder.length - 3))}. Add it to another permission set first.`}</span>
                         </p>
                     ) : (
                         <p className="mt-2 flex gap-2.5 text-[12.5px] leading-[1.5] text-ink-2">
                             <i className="fa-solid fa-circle-check mt-[3px] text-[12px] text-ok" aria-hidden="true" />
-                            <span>Every permission you&apos;re removing is still held by someone else.</span>
+                            <span>All removed permissions still have a holder.</span>
                         </p>
                     )}
                 </section>
@@ -595,26 +594,26 @@ function SetRail(props: SetRailProps) {
                 <section className="px-4 py-4" role="alert">
                     <p className="text-[12.5px] leading-[1.5] text-warn">
                         {escalation.reason === 'tier'
-                            ? 'This change would put the set at or above your own, so it can’t be saved by you.'
-                            : `You can’t give a permission your own set doesn’t have: ${namesSentence(escalation.permissions.slice(0, 3).map(labelOf), Math.max(0, escalation.permissions.length - 3))}.`}
+                            ? 'This would put the set at or above your own.'
+                            : `Not in your own set: ${namesSentence(escalation.permissions.slice(0, 3).map(labelOf), Math.max(0, escalation.permissions.length - 3))}.`}
                     </p>
                 </section>
             )}
 
             {changed > 0 && (
                 <section className="px-4 py-4" aria-labelledby={`${idBase}-test`} data-testid="set-test">
-                    <MonoLabel as="h3" id={`${idBase}-test`} size="xs" weight="bold" tone="accent">Test it on someone</MonoLabel>
+                    <MonoLabel as="h3" id={`${idBase}-test`} size="xs" weight="bold" tone="accent">Test on member</MonoLabel>
                     {testOptions.length > 0 ? (
                         <>
                             <Select aria-label="Member to test" className="mt-2 max-md:min-h-11" value={testTarget ?? ''} onChange={(e) => onTestTarget(Number(e.target.value))}>
-                                {testTarget === null && <option value="">Choose a member</option>}
+                                {testTarget === null && <option value="">Select member</option>}
                                 {testOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                             </Select>
                             {test?.status === 'loading' && <ConsoleSkeleton rows={2} label="Testing" delay={SKELETON_DELAY_MS} className="mt-2" />}
                             {test?.status === 'error' && <p className="mt-2 text-[12px] text-warn" role="status">{test.words}</p>}
                             {test?.status === 'ok' && (
                                 <ul className="mt-2.5 flex flex-col gap-1.5" data-testid="set-test-results">
-                                    {test.data.results.length === 0 && <li className="text-[12.5px] text-mute">{`Nothing changes for ${test.data.target.label}.`}</li>}
+                                    {test.data.results.length === 0 && <li className="text-[12.5px] text-mute">{`No change for ${test.data.target.label}.`}</li>}
                                     {test.data.results.map((r) => {
                                         // What an office still gives them, whatever the set says (only while the line was read).
                                         const offices = test.data.officeLine === 'on' ? r.offices ?? [] : [];
@@ -636,13 +635,13 @@ function SetRail(props: SetRailProps) {
                                     {test.data.more > 0 && <li className="text-[12px] text-mute">{`and ${grouped(test.data.more)} more`}</li>}
                                     {test.data.officeLine === 'unavailable' && (
                                         <li className="text-[12px] leading-[1.45] text-warn" data-testid="set-test-office-unread">
-                                            {"Couldn't check what their offices give them, so this is their permission set's answer alone."}
+                                            {"Office permissions not loaded. Permission set only."}
                                         </li>
                                     )}
                                 </ul>
                             )}
                         </>
-                    ) : <p className="mt-2 text-[12.5px] text-mute">There is nobody to test on yet.</p>}
+                    ) : <p className="mt-2 text-[12.5px] text-mute">No members to test</p>}
                 </section>
             )}
 
@@ -650,7 +649,7 @@ function SetRail(props: SetRailProps) {
                 {refusal !== null && (
                     <div role="alert" className="flex flex-col gap-2 text-[12.5px] leading-[1.5] text-risk">
                         <p>{refusal.words}</p>
-                        {refusal.stale && <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={onReload}>Load it again</ActionButton>}
+                        {refusal.stale && <ActionButton variant="ghost" size="sm" className="self-start max-md:min-h-11" onClick={onReload}>Reload</ActionButton>}
                     </div>
                 )}
                 <div className="flex items-center gap-2">
@@ -659,18 +658,18 @@ function SetRail(props: SetRailProps) {
                     </ActionButton>
                     <ActionButton variant="ghost" className="min-h-11" disabled={changed === 0 || saving} onClick={onDiscard}>Discard</ActionButton>
                 </div>
-                <p className="text-[12px] leading-[1.5] text-mute">A save takes effect at once for everyone on this set. MyRSI records it with your name.</p>
+                <p className="text-[12px] leading-[1.5] text-mute">Takes effect immediately for everyone on this set.</p>
             </section>
         </div>
     );
 }
 
 function restWords(rest: NonNullable<RolePermissionsPreview['effects'][number]['remainingAfter']>): string {
-    if (rest.count === 0) return 'Nobody else holds it.';
+    if (rest.count === 0) return 'No other holders.';
     const named = rest.sample.slice(0, 2).map((m) => (m.via.roleName ? `${m.label} (${m.via.roleName})` : m.label));
     const others = rest.count - named.length;
     return rest.count === 1
-        ? `${named[0]} still holds it.`
-        : `${grouped(rest.count)} people still hold it: ${namesSentence(named, Math.max(0, others))}.`;
+        ? `${named[0]} still has it.`
+        : `${grouped(rest.count)} people still have it: ${namesSentence(named, Math.max(0, others))}.`;
 }
 

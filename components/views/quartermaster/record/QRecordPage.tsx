@@ -129,14 +129,14 @@ function AsksWaiting({ asks, now, canWithdraw, onChanged }: { asks: QmIssuance[]
             else addToast('Withdrawn', null, '', { variant: 'success', description: what });
             onChanged();
         } catch (err) {
-            addToast("Couldn't withdraw it", null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
+            addToast("Request not withdrawn", null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
         } finally {
             setBusy(null);
         }
     };
     const sorted = [...asks].sort((a, b) => Date.parse(a.requestedAt ?? a.createdAt) - Date.parse(b.requestedAt ?? b.createdAt));
     return (
-        <RecordBlock title="Asked for" testId="q-asks">
+        <RecordBlock title="Requests" testId="q-asks">
             <ul className="divide-y divide-line-2">
                 {sorted.map((x) => {
                     const waited = waitedDays(x, now);
@@ -147,10 +147,10 @@ function AsksWaiting({ asks, now, canWithdraw, onChanged }: { asks: QmIssuance[]
                                 {quantityItem(x.quantity, issuanceItem(x))}
                                 <span className="text-dim"> · {waitWords(waited).toLowerCase()}</span>
                             </p>
-                            <StatusChip word="With QM" size="sm" />
+                            <StatusChip word="Pending" size="sm" />
                             {canWithdraw && (
                                 <ActionButton variant="ghost" size="sm" onClick={() => { void withdraw(x); }} loading={busy === x.id} disabled={busy !== null && busy !== x.id}
-                                    aria-label={`Withdraw the ask for ${quantityItem(x.quantity, issuanceItem(x))}`} className={TOOL_BUTTON}>Withdraw</ActionButton>
+                                    aria-label={`Withdraw request for ${quantityItem(x.quantity, issuanceItem(x))}`} className={TOOL_BUTTON}>Withdraw</ActionButton>
                             )}
                         </li>
                     );
@@ -187,7 +187,7 @@ function UnitAsksMine({ mine, now, manage }: { mine: QmPageProps['mine']; now: n
             else addToast('Withdrawn', null, '', { variant: 'success', description: ask.unitName ?? undefined });
             mine.reload();
         } catch (err) {
-            addToast("Couldn't withdraw it", null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
+            addToast("Request not withdrawn", null, '', { variant: 'error', description: refusalWords(err, 'Try again.') });
         } finally {
             setBusy(null);
         }
@@ -239,7 +239,7 @@ function ShelfPeek({ ask, onArmoury }: { ask: QmPageProps['actions']['ask'] | nu
     const placeName = places.find((p) => p.id === placeId)?.name ?? free[0].placeName;
     return (
         <RecordBlock
-            title={placeName ? `On the shelf at ${placeName}` : 'On the shelf'}
+            title={placeName ? `In stock at ${placeName}` : 'In stock'}
             testId="q-peek"
             right={<ActionButton variant="link" size="sm" onClick={onArmoury}>The armoury</ActionButton>}
         >
@@ -254,7 +254,7 @@ function ShelfPeek({ ask, onArmoury }: { ask: QmPageProps['actions']['ask'] | nu
                             </div>
                             <span className="font-mono text-[11.5px] tabular-nums text-ink-2 whitespace-nowrap">{grouped(it.here)} here</span>
                             {ask && line && (
-                                <ActionButton variant="ghost" size="sm" onClick={() => ask(line, it.name)} aria-label={`Ask for ${it.name}`} className={TOOL_BUTTON}>Ask</ActionButton>
+                                <ActionButton variant="ghost" size="sm" onClick={() => ask(line, it.name)} aria-label={`Request ${it.name}`} className={TOOL_BUTTON}>Request</ActionButton>
                             )}
                         </li>
                     );

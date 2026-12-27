@@ -5,15 +5,15 @@ import { timeBudget } from './helpers/timeBudget';
 import { bootSettled } from './helpers/addressBoot';
 
 // =============================================================================
-// The v15 application file (`?view=case-file-detail`, UnifiedCaseFileView) is retired onto the case file, which runs every
+// The v15 application file (`?view=case-file-detail`, UnifiedCaseFileView) is retired onto case file, which runs every
 // stage of an application in place. Nothing opens it, and every old way in lands somewhere honest.
-//   - an old link or a reload of `?view=case-file-detail&case=<uuid>` is that case's own address: the case page opens in place
+//   - an old link or a reload of `?view=case-file-detail&case=<uuid>` is that case's own address: case page opens in place
 //     (the entry replaced, never a new one), and its own read decides (the ONE 404 for a case the reader may not open);
 //   - the link is refused in words to a viewer People Ops is shut to (the module off), as any case link is; a member
-//     without hr:view opens the case alone (a sponsor or a lead it waits on), its own read deciding.
-//   - Back or Forward onto an old file entry is the case;
+//     without hr:view opens case alone (a sponsor or a lead it waits on), its own read deciding.
+//   - Back or Forward onto an old file entry is case;
 //   - the bare `?view=case-file-detail` is People Ops' landing, as the other four v15 case views are;
-//   - the case page offers no "Open the application file".
+//   - case page offers no "Open the application file".
 // Driven through the real NavigationProvider, AddressableRecords and CaseFilePage (its view a stand-in that records what it
 // is handed). DashboardApp's own mount of the key (LegacyCaseRedirect): tests/requestCaseRecordMoves.test.tsx.
 // =============================================================================
@@ -57,7 +57,7 @@ vi.setConfig({ testTimeout: timeBudget(30_000) });
 const here = () => window.location.pathname + window.location.search;
 const setUrl = (to: string) => window.history.replaceState({}, '', to);
 
-/** A stand-in for DashboardApp's People Ops mount: the case page for the case open, the place in words. */
+/** A stand-in for DashboardApp's People Ops mount: case page for case open, the place in words. */
 function Shell() {
     const nav = useNavigation();
     return (
@@ -95,8 +95,8 @@ beforeEach(() => {
     handed.props = [];
 });
 
-describe('lib/addressable: an old application-file address is the case', () => {
-    it('reads as the case on People Ops and writes back as the case; the bare key is the landing; nothing reopens it', () => {
+describe('lib/addressable: an old application-file address is case', () => {
+    it('reads as case on People Ops and writes back as case; the bare key is the landing; nothing reopens it', () => {
         const address = parseAddress(`?view=case-file-detail&case=${CASE}`);
         expect(address).toMatchObject({ view: 'people-ops', entity: { kind: 'case', id: CASE } });
         expect('caseApplication' in address).toBe(false);
@@ -108,8 +108,8 @@ describe('lib/addressable: an old application-file address is the case', () => {
     });
 });
 
-describe('every old way in lands on the case', () => {
-    it('a reload or a shared link opens the case page in place: the entry replaced, no new one', async () => {
+describe('every old way in lands on case', () => {
+    it('a reload or a shared link opens case page in place: the entry replaced, no new one', async () => {
         setUrl(`/?view=case-file-detail&case=${CASE}`);
         const length = window.history.length;
         const settled = bootSettled();
@@ -122,7 +122,7 @@ describe('every old way in lands on the case', () => {
         expect(addToast).not.toHaveBeenCalled();
     });
 
-    it('a viewer who is no caseworker (hr:view alone) gets the case too: its own read decides what they see', async () => {
+    it('a viewer who is no caseworker (hr:view alone) gets case too: its own read decides what they see', async () => {
         gate.perms = new Set(['hr:view']);
         setUrl(`/?view=case-file-detail&case=${CASE}`);
         const settled = bootSettled();
@@ -133,7 +133,7 @@ describe('every old way in lands on the case', () => {
         expect(addToast).not.toHaveBeenCalled();
     });
 
-    it('a member without hr:view opens the case alone (the case-only frame): its own read decides', async () => {
+    it('a member without hr:view opens case alone (case-only frame): its own read decides', async () => {
         gate.perms = new Set();
         setUrl(`/?view=case-file-detail&case=${CASE}`);
         const settled = bootSettled();
@@ -155,7 +155,7 @@ describe('every old way in lands on the case', () => {
         expect(screen.queryByTestId(`case-${CASE}`)).toBeNull();
     });
 
-    it('Back onto an old file entry opens the case', async () => {
+    it('Back onto an old file entry opens case', async () => {
         setUrl('/?view=dashboard');
         const settled = bootSettled();
         render(<Authed />);
@@ -166,7 +166,7 @@ describe('every old way in lands on the case', () => {
         await waitFor(() => expect(here()).toBe(`/?view=people-ops&case=${CASE}`));
     });
 
-    it("Back onto the bare key is People Ops' landing, never the case open before it", async () => {
+    it("Back onto the bare key is People Ops' landing, never case open before it", async () => {
         setUrl(`/?view=people-ops&case=${CASE}`);
         const settled = bootSettled();
         render(<Authed />);
@@ -178,7 +178,7 @@ describe('every old way in lands on the case', () => {
     });
 });
 
-describe('the case page offers no way to the retired file', () => {
+describe('case page offers no way to the retired file', () => {
     it('a caseworker on an application the hr read holds is handed no application-file link', async () => {
         setUrl(`/?view=people-ops&case=${CASE}`);
         render(<Authed />);

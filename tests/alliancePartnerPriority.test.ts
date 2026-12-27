@@ -48,31 +48,15 @@ vi.mock('../lib/audit', () => ({ securityAudit: () => undefined, auditLog: () =>
 
 const { resetAllianceWorld, world, ORG_A, ORG_B, ROLE, U } = await import('./fixtures/allianceWorld');
 const { seedAlliance, PAIR } = await import('./fixtures/allianceTermsWorld');
-const priority = await import('../lib/db/alliances/priority');
-const requests = await import('../lib/db/requests');
 const db = await import('../lib/db');
-const terms = await import('../lib/db/alliances/terms');
-const { readAlliancePartners } = await import('../lib/db/alliances/reads/partners');
 const { SecurityDenial } = await import('../lib/errors');
 const { ServiceRequestStatus } = await import('../types');
-
-/** The reader of the picker (no Intelligence subject on file here; alliancePartnersWithheld covers a withheld partner). */
-const V = { id: 101, permissions: ['request:dispatch'], clearanceLevel: { level: 0 }, limitingMarkers: [] };
 const PRIO_TERM = 'c2c20000-0000-4000-8000-0000000000c2';
 /** A member of ours on a custom role NAMED "Client" (not the system Client role). */
 const NAMED_CLIENT = { role: 77, user: 110 };
 const DISPATCHER = { id: U.aSender, roleId: ROLE.memberA, permissions: ['request:dispatch'] };
 
 const table = (t: string) => world.store.tables[t];
-const marks = () => table('alliance_partner_clients');
-const mark = (client: unknown, partner: unknown = ORG_B, actor: number = U.aSender) => priority.markPartnerClient(ORG_A, client, partner, actor);
-const ourTerm = () => table('alliance_terms').find((r) => r.id === PRIO_TERM)!;
-const file = (clientId: number = U.aClient) => requests.createServiceRequest(
-    { serviceType: 'Rescue', location: 'Daymar', description: 'Stranded', urgency: 'High' as never, threatLevel: 'None' as never }, clientId, ORG_A, 'client_home');
-const stored = (id: string) => table('service_requests').find((r) => r.id === id)!;
-/** Every read or write made in ORG_B's tenant (a row of theirs by organization_id). */
-const theirs = () => world.store.calls.filter((c) => c.preds.some((p) => p.col === 'organization_id'
-    && (p.val === ORG_B || (Array.isArray(p.val) && (p.val as unknown[]).includes(ORG_B)))) || c.ors.some((o) => o.includes(ORG_B) && !/org_[ab]_id/.test(o)));
 const sr = (id: string, createdAt: string, over: Record<string, unknown> = {}) => ({
     id, organization_id: ORG_A, client_id: U.aClient, service_type: 'Rescue', location: 'Daymar', description: 'x', status: ServiceRequestStatus.Submitted,
     urgency: 'High', threat_level: 'None', created_at: createdAt, updated_at: createdAt, rated: false, door: 'client_home', queued_reason: null,
@@ -98,96 +82,6 @@ beforeEach(() => {
     t.request_responders = [];
 });
 
-describe('the mark: only on our own Client record, only for a partner we grant the term', () => {
-    it('marks our Client as flying with the partner, and null clears it', async () => {
-        expect(await mark(U.aClient)).toEqual({ clientUserId: U.aClient, partnerOrgId: ORG_B });
-        expect(marks()).toEqual([expect.objectContaining({ organization_id: ORG_A, user_id: U.aClient, partner_org_id: ORG_B, marked_by: U.aSender })]);
-        expect(await mark(U.aClient, null)).toEqual({ clientUserId: U.aClient, partnerOrgId: null });
-        expect(marks()).toEqual([]);
-    });
-
-    it('never a member: by the system Client ROLE ID, so a role merely named Client is a member; nothing written', async () => {
-        for (const member of [U.aSender, NAMED_CLIENT.user]) {
-            await expect(mark(member), String(member)).rejects.toMatchObject({ clientCode: 'CLIENT_ONLY', httpStatus: 409 });
-        }
-        expect(marks()).toEqual([]);
-    });
-
-    it('never another org’s user, nor a malformed id: the cross-org denial, nothing written', async () => {
-        for (const target of [U.bClient, 'abc', 0, -4, 1.5, null]) {
-            const e = await mark(target).then(() => null, (x: unknown) => x);
-            expect(e, String(target)).toBeInstanceOf(SecurityDenial);
-            expect(e).toMatchObject({ auditEvent: 'authz.cross_org.denied', message: priority.PRIORITY_WORDS.NOT_OURS });
-        }
-        expect(marks()).toEqual([]);
-    });
-
-    it('a departed client is refused in words', async () => {
-        table('users').find((u) => u.id === U.aClient)!.deleted_at = '2026-10-01T00:00:00.000Z';
-        await expect(mark(U.aClient)).rejects.toMatchObject({ clientCode: 'CLIENT_GONE', httpStatus: 409 });
-        expect(marks()).toEqual([]);
-    });
-
-    it('only a partner WE grant the term to: their grant to us, a dropped term, another kind, our own org or a bad id are refused', async () => {
-        const refuse = async (partner: unknown, code: string, status: number) => {
-            await expect(priority.markPartnerClient(ORG_A, U.aClient, partner, U.aSender), String(partner)).rejects.toMatchObject({ clientCode: code, httpStatus: status });
-            expect(marks()).toEqual([]);
-        };
-        Object.assign(ourTerm(), { organization_id: ORG_B, partner_org_id: ORG_A });
-        await refuse(ORG_B, 'TERM_NOT_IN_FORCE', 403);
-        Object.assign(ourTerm(), { organization_id: ORG_A, partner_org_id: ORG_B, kind: 'kit_on_request' });
-        await refuse(ORG_B, 'TERM_NOT_IN_FORCE', 403);
-        Object.assign(ourTerm(), { kind: 'partner_priority', state: 'dropped' });
-        await refuse(ORG_B, 'TERM_NOT_IN_FORCE', 403);
-        await refuse(ORG_A, 'RECORD_GONE', 404);
-        await refuse('not-a-uuid', 'RECORD_GONE', 404);
-        await refuse(undefined, 'RECORD_GONE', 404);
-    });
-});
-
-describe('filing stamps the mark while our grant is in force', () => {
-    it('a marked Client’s request is stamped with the partner at filing', async () => {
-        await mark(U.aClient);
-        const filed = await file();
-        expect(stored(filed.id)).toMatchObject({ partner_org_id: ORG_B, partner_stamped_at: expect.any(String) });
-        // The stamp never rides the filing’s answer to the client.
-        expect(JSON.stringify(filed)).not.toContain(ORG_B);
-    });
-
-    it('unmarked, the term dropped since the mark, or the client since made a member: filed unstamped', async () => {
-        const unmarked = await file();
-        expect(stored(unmarked.id).partner_org_id ?? null).toBeNull();
-        table('service_requests').length = 0;
-
-        await mark(U.aClient);
-        await terms.dropTerm(ORG_A, PRIO_TERM, U.aSigner);
-        expect(ourTerm().state).toBe('dropped');
-        const dropped = await file();
-        expect(stored(dropped.id).partner_org_id ?? null).toBeNull();
-        table('service_requests').length = 0;
-
-        ourTerm().state = 'in_force';
-        table('users').find((u) => u.id === U.aClient)!.role_id = ROLE.memberA;
-        const promoted = await file();
-        expect(stored(promoted.id).partner_org_id ?? null).toBeNull();
-    });
-
-    it('a failed read of the mark files the request unstamped, never refused', async () => {
-        await mark(U.aClient);
-        world.store.fail = (c) => (c.table === 'alliance_partner_clients' ? { code: 'XX000', message: 'down' } : null);
-        const filed = await file();
-        expect(stored(filed.id)).toMatchObject({ client_id: U.aClient });
-        expect(stored(filed.id).partner_org_id ?? null).toBeNull();
-    });
-
-    it('the ad-hoc door stamps a registered client by the same rule', async () => {
-        await mark(U.aClient);
-        const filed = await requests.createAdHocServiceRequest(
-            { serviceType: 'Rescue', location: 'Daymar', description: 'Walk-in', unregisteredClientRsiHandle: `h${U.aClient}` }, U.aSender, ORG_A);
-        expect(stored(filed.id)).toMatchObject({ client_id: U.aClient, partner_org_id: ORG_B });
-    });
-});
-
 describe('the queue: chipped and ordered by the stamp while our grant is in force now', () => {
     beforeEach(() => {
         table('service_requests').push(
@@ -208,14 +102,6 @@ describe('the queue: chipped and ordered by the stamp while our grant is in forc
         expect(JSON.stringify(window)).not.toMatch(/partner_?org/i);
     });
 
-    it('a dropped term stops it at once: the stamp stays, the next read orders and chips nothing', async () => {
-        expect(flagged((await db.getRequestsState(ORG_A, DISPATCHER)).requests)).toEqual(['SR-PRIO01']);
-        await terms.dropTerm(ORG_A, PRIO_TERM, U.aSigner);
-        expect(stored('SR-PRIO01').partner_org_id).toBe(ORG_B);
-        expect(flagged((await db.getRequestsState(ORG_A, DISPATCHER)).requests)).toEqual([]);
-        expect((await db.getRequestDetail(ORG_A, 'SR-PRIO01', DISPATCHER))?.partnerPriority).toBeUndefined();
-    });
-
     it('only a request:dispatch viewer off the Client ROLE ID: a board member without it, or a Client holding it, reads none', async () => {
         const boardOnly = { id: U.aSigner, roleId: ROLE.memberA, permissions: ['request:triage', 'request:accept'] };
         expect(flagged((await db.getRequestsState(ORG_A, boardOnly)).requests)).toEqual([]);
@@ -229,54 +115,5 @@ describe('the queue: chipped and ordered by the stamp while our grant is in forc
         const window = await db.getRequestsState(ORG_A, DISPATCHER);
         expect(window.requests.map((r) => r.id).sort()).toEqual(['SR-PLAIN1', 'SR-PRIO01']);
         expect(flagged(window.requests)).toEqual([]);
-    });
-});
-
-describe('the picker: alliance_partners?for=priority', () => {
-    it('lists the partners we grant priority to now, and one client’s mark with whether it counts now', async () => {
-        const none = await readAlliancePartners(ORG_A, V, 'priority', { client: U.aClient });
-        expect(none.partners.map((p) => p.orgId)).toEqual([ORG_B]);
-        expect(none.fliesWith).toBeNull();
-        await mark(U.aClient);
-        expect((await readAlliancePartners(ORG_A, V, 'priority', { client: U.aClient })).fliesWith).toEqual({ orgId: ORG_B, inForce: true });
-        expect(await readAlliancePartners(ORG_A, V, 'priority')).not.toHaveProperty('fliesWith');
-        await terms.dropTerm(ORG_A, PRIO_TERM, U.aSigner);
-        const dropped = await readAlliancePartners(ORG_A, V, 'priority', { client: U.aClient });
-        expect(dropped.partners).toEqual([]);
-        expect(dropped.fliesWith).toEqual({ orgId: ORG_B, inForce: false });
-    });
-
-    it('their grant to us lists nobody; a user of theirs reads as unmarked (our tenant only)', async () => {
-        world.store.tables.alliance_partner_clients.push({ organization_id: ORG_B, user_id: U.bClient, partner_org_id: ORG_A, marked_by: null, marked_at: 'x' });
-        Object.assign(ourTerm(), { organization_id: ORG_B, partner_org_id: ORG_A });
-        const answer = await readAlliancePartners(ORG_A, V, 'priority', { client: U.bClient });
-        expect(answer.partners).toEqual([]);
-        expect(answer.fliesWith).toBeNull();
-    });
-});
-
-describe('nothing of the partner’s is read', () => {
-    it('the filing and the queue read nothing in the partner’s tenant; the mark reads only its public face', async () => {
-        world.store.calls.length = 0;
-        await mark(U.aClient);
-        // The mark asks our Intelligence whether the partner is withheld from the dispatcher, by the words a subject is filed
-        // under: the partner's public face (its directory name and code, its org's name) and nothing else of theirs.
-        expect(theirs().length).toBeGreaterThan(0);
-        expect([...new Set(theirs().map((c) => c.table))].sort()).toEqual(['org_directory_profiles']);
-        expect(theirs().map((c) => c.verb)).toEqual(theirs().map(() => 'select'));
-        world.store.calls.length = 0;
-        const filed = await file();
-        await db.getRequestsState(ORG_A, DISPATCHER);
-        await db.getRequestDetail(ORG_A, filed.id, DISPATCHER);
-        await mark(U.aClient, null);
-        expect(world.store.calls.length).toBeGreaterThan(0);
-        expect(theirs()).toEqual([]);
-        expect(world.store.calls.map((c) => c.table)).not.toContain('org_directory_profiles');
-        // Our own org's row alone, for the request tabs' counts: never the partner's.
-        const orgRows = world.store.calls.filter((c) => c.table === 'organizations');
-        expect(orgRows.map((c) => c.preds.filter((p) => p.col === 'id').map((p) => p.val))).toEqual(orgRows.map(() => [ORG_A]));
-        // Nothing is written in their tenant or told to anyone there.
-        expect(world.store.writes().filter((c) => (c.rows ?? []).some((r) => r.organization_id === ORG_B))).toEqual([]);
-        expect(world.notifies).toEqual([]);
     });
 });

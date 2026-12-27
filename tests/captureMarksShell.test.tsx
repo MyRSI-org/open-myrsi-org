@@ -33,8 +33,8 @@ describe('the picture marks on the shell', () => {
         expect(src('components/layout/Sidebar.tsx')).toContain('<span className="tabular-nums" {...SHAPES_MARK}>{count}</span>');
     });
 
-    it("a classified operation on Tonight and on Next up is a block", () => {
+    it("a classified operation on Tonight is a block, and Home itself names no operation (Next up went with the empty Action required)", () => {
         expect(src('components/views/home/TonightRibbon.tsx')).toMatch(/data-testid="tonight-op"\n[^\n]*\n\s*\{\.\.\.\(isClassifiedOperation\(op\) \? CLASSIFIED_MARK : \{\}\)\}/);
-        expect(src('components/views/home/MemberHome.tsx')).toContain('<span data-testid="needs-you-next" {...(isClassifiedOperation(nextOp) ? CLASSIFIED_MARK : {})}>');
+        expect(src('components/views/home/MemberHome.tsx')).not.toMatch(/useOperations|nextUpOperation|needs-you-next/);
     });
 });

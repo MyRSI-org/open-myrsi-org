@@ -241,7 +241,7 @@ describe('recommendEnrollmentsBulk is an ACTION to the people who can certify', 
         h.lists.set('users', [...MANAGERS.map(id => ({ id, role_id: 7, name: `Manager ${id}` })), { id: STUDENT, role_id: 2, name: STUDENT_NAME }]);
         await recommend();
         const input = onlyNotify();
-        expect(input.body).toBe('A student has been recommended for certification in Field Medicine.');
+        expect(input.body).toBe('A learner has been recommended for certification in Field Medicine.');
         expect(input.body).not.toContain(STUDENT_NAME);
         expect(input.metadata).toEqual({ courseId: COURSE, sessionId: SESSION, enrollmentId: ENROLMENT });
         expect(input.metadata).not.toHaveProperty('studentId');
@@ -443,7 +443,7 @@ describe('every other academy site: a category, a subject, one call per event, f
             kind: 'action', category: 'work', source: 'academy', sourceId: 'r1', type: 'academy_request',
             to: { users: [INSTRUCTOR] }, excludeUserIds: [STUDENT], push: false,
         });
-        expect(input.body).toBe('A member has asked for a place on Field Medicine.');
+        expect(input.body).toBe('A member has requested to join Field Medicine.');
         expect(input.body).not.toContain(STUDENT_NAME);
         expect(input.body).not.toContain('please');
     });

@@ -1,6 +1,6 @@
 // A People Ops list whose scan ran out before it could tell whether more rows follow says "Could not tell if there are more",
 // never "One page" or a confident empty; and taking a case needs full access, so a Restricted case read as its row offers
-// Open on Needs you, never Claim. The server half is tests/peopleOpsCouldNotTell.test.ts.
+// Open on Action required, never Claim. The server half is tests/peopleOpsCouldNotTell.test.ts.
 import React, { useCallback } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
@@ -59,7 +59,7 @@ describe('the Pager: could not tell is never one page', () => {
 });
 
 describe('the People Ops readers land the server\'s unsure', () => {
-    it('casework, recruitment, interviews and a Needs you band', () => {
+    it('casework, recruitment, interviews and a Action required band', () => {
         expect(landCaseworkPage({ peopleCasework: [], peopleCaseworkNext: null, peopleCaseworkUnsure: true }).unsure).toBe(true);
         expect(landCaseworkPage({ peopleCasework: [], peopleCaseworkNext: null }).unsure).toBe(false);
         expect(landRecruitment({ peopleRecruitment: [], peopleStages: [], peopleRecruitmentUnsure: true }).unsure).toBe(true);
@@ -70,7 +70,7 @@ describe('the People Ops readers land the server\'s unsure', () => {
     });
 });
 
-describe('Needs you', () => {
+describe('Action required', () => {
     const props = (read: ReturnType<typeof landNeedsYou>) => ({
         status: 'ready' as const, read, now: NOW, canClaim: true, officers: 3, onOpenLink: vi.fn(), onOpenCase: vi.fn(), onOpenInterviews: vi.fn(),
         onClaim: vi.fn(async () => undefined), onRetry: vi.fn(),
@@ -82,7 +82,7 @@ describe('Needs you', () => {
         } }))} />);
         const yours = document.querySelector('[data-needs-you-band="yours"]') as HTMLElement;
         expect(yours.textContent).toContain(COULD_NOT_TELL_MORE);
-        expect(yours.textContent).not.toContain('Nothing waits on you.');
+        expect(yours.textContent).not.toContain('No action required');
         expect((document.querySelector('[data-needs-you-band="unclaimed"]') as HTMLElement).textContent).toContain(COULD_NOT_TELL_MORE);
         expect(screen.getByText(/^Yours · 0\+$/)).toBeInTheDocument();
     });

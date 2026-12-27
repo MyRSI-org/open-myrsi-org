@@ -27,7 +27,7 @@ import { useDocumentGround } from '../../../../hooks/useDocumentGround';
 const BOARD_REFUSALS = LIVE_BOARD_REFUSALS;
 
 /** Said when the server ends the stream for access, or refuses it without words of its own (the door's bare 404 is none). */
-export const BOARD_LIVE_ENDED_WORDS = 'Live updates for this board have stopped.';
+export const BOARD_LIVE_ENDED_WORDS = 'Live updates stopped. Reload to reconnect.';
 const endedWords = (words: string | undefined): string => (!words || words === LIVE_NOT_FOUND_WORDS ? BOARD_LIVE_ENDED_WORDS : words);
 
 // crypto.randomUUID is widely available; falls back to a Math.random ID
@@ -1047,7 +1047,7 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                         <i className="fa-solid fa-pencil text-xs" aria-hidden="true"></i>
                     </button>
                     <span className="w-px h-6 bg-line mx-0.5" aria-hidden="true"></span>
-                    <input type="color" value={toolColor} onChange={e => setToolColor(e.target.value)} aria-label="Colour for new marks" title="Colour for new marks"
+                    <input type="color" value={toolColor} onChange={e => setToolColor(e.target.value)} aria-label="Mark colour" title="Mark colour"
                         className="size-8 rounded-lg cursor-pointer bg-transparent border border-line p-0.5" />
                     <span className="w-px h-6 bg-line mx-0.5" aria-hidden="true"></span>
                     <button type="button" onClick={() => setSnapEnabled(v => !v)} aria-pressed={snapEnabled} aria-label="Snap to grid"
@@ -1089,7 +1089,7 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
             {/* The canvas, and the selected mark's card beside it (over it, on a narrow board) */}
             <div className="relative flex-1 min-h-0 flex overflow-hidden">
                 <div ref={containerRef} className="relative flex-1 min-h-0 overflow-hidden bg-ground outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-line"
-                    onKeyDown={handleKeyDown} tabIndex={0} data-capture-label="Tactical board" aria-label={canManage ? 'Tactical board. Pick a tool, then click to place.' : 'Tactical board, read only. Tap a mark for its card.'}
+                    onKeyDown={handleKeyDown} tabIndex={0} data-capture-label="Tactical board" aria-label={canManage ? 'Tactical board. Select a tool, then click to place.' : 'Tactical board, read only. Tap a mark for its card.'}
                     // While a tool is in hand a finger draws on the board; it never scrolls the page under it.
                     style={{ cursor: activeTool === 'draw' ? 'crosshair' : activeTool ? 'crosshair' : 'grab', touchAction: activeTool && canManage ? 'none' : undefined }}>
 
@@ -1347,8 +1347,8 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                             <div className="text-center">
                                 <i className="fa-solid fa-map text-3xl mb-3 text-faint" aria-hidden="true"></i>
-                                <p className="text-[13px] font-semibold text-mute" data-testid="board-empty">Nothing on the board yet.</p>
-                                {canManage && <p className="mt-1 text-[12px] text-dim">Pick a tool, then click to place.</p>}
+                                <p className="text-[13px] font-semibold text-mute" data-testid="board-empty">Empty board</p>
+                                {canManage && <p className="mt-1 text-[12px] text-dim">Select a tool, then click to place</p>}
                             </div>
                         </div>
                     )}
@@ -1361,7 +1361,7 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                             <i className="fa-solid fa-minus" aria-hidden="true"></i>
                         </button>
                         <span className="border-t border-line my-0.5" aria-hidden="true"></span>
-                        <button type="button" onClick={() => { setStagePos({ x: 0, y: 0 }); setZoom(1.0); }} className={ZOOM_BUTTON} aria-label="Reset the view" title="Reset the view">
+                        <button type="button" onClick={() => { setStagePos({ x: 0, y: 0 }); setZoom(1.0); }} className={ZOOM_BUTTON} aria-label="Reset view" title="Reset view">
                             <i className="fa-solid fa-crosshairs" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -1370,15 +1370,15 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                 {/* The selected mark's card: beside the canvas on a wide board, over its right edge on a narrow one. Who
                     may not draw reads it; the inputs are only for who may. */}
                 {selectedElement && (
-                    <aside aria-label="The selected mark" data-testid="board-card"
+                    <aside aria-label="Selected mark" data-testid="board-card"
                         className="absolute inset-y-0 right-0 z-20 w-56 max-w-[85%] shadow-[-12px_0_24px_-12px_rgb(0_0_0/calc(0.6*var(--sf-drop-scale)))] @min-[40rem]:static @min-[40rem]:shadow-none shrink-0 bg-chrome border-l border-line overflow-y-auto motion-safe:animate-slide-in-right">
                         <div className="p-3 border-b border-line-2 flex items-center justify-between">
-                            <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent" data-testid="board-card-title">The mark</p>
-                            <button type="button" onClick={() => selectElement(null)} aria-label="Close the card" className="size-6 grid place-items-center rounded-md text-dim hover:text-ink hover:bg-ghost text-xs"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                            <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent" data-testid="board-card-title">Mark</p>
+                            <button type="button" onClick={() => selectElement(null)} aria-label="Close" className="size-6 grid place-items-center rounded-md text-dim hover:text-ink hover:bg-ghost text-xs"><i className="fa-solid fa-xmark" aria-hidden="true"></i></button>
                         </div>
                         <div className="p-3 space-y-3">
                             <div>
-                                <p className={CARD_LABEL}>Kind</p>
+                                <p className={CARD_LABEL}>Type</p>
                                 <div className="flex items-center gap-2 text-[12.5px] text-ink-2">
                                     <i className={`${ELEMENT_ICONS[selectedElement.elementType]?.icon}`} data-testid="board-card-kind-icon" style={{ color: boardColour(savedOrFallbackColour(selectedElement), ground) }} aria-hidden="true"></i>
                                     <span className="capitalize font-semibold">{selectedElement.elementType}</span>
@@ -1410,7 +1410,7 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                                 </div>
                             )}
                             <div>
-                                <p className={CARD_LABEL}>Where</p>
+                                <p className={CARD_LABEL}>Position</p>
                                 <p className="text-[10.5px] font-mono tabular-nums text-dim">
                                     X {Math.round(selectedElement.posX)} · Y {Math.round(selectedElement.posY)}
                                 </p>
@@ -1420,7 +1420,7 @@ const TacticalBoard: React.FC<{ operation: HydratedOperation; canManage: boolean
                                 <div className="pt-2 border-t border-line-2">
                                     <button type="button" onClick={() => handleDeleteElement(selectedElement.id)}
                                         className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-risk/8 text-risk border border-risk/25 text-[12px] font-semibold hover:bg-risk/15 motion-safe:transition-colors">
-                                        <i className="fa-solid fa-trash text-[11px]" aria-hidden="true"></i> Delete the mark
+                                        <i className="fa-solid fa-trash text-[11px]" aria-hidden="true"></i> Delete mark
                                     </button>
                                 </div>
                             )}

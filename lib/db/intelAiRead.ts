@@ -38,10 +38,10 @@ const ownRecord = (r: { origin: string; source_feed_id?: string | null; source_o
     (OWN_ORIGINS as readonly string[]).includes(r.origin) && (r.source_feed_id ?? null) === null && (r.source_organization_id ?? null) === null;
 
 export const AI_READ_WORDS = Object.freeze({
-    empty: 'There is nothing on this file at your clearance for the AI to read.',
-    tooLong: 'The AI\'s answer was too long to keep. Try again.',
-    moved: 'A record on this file changed while the read was being written, so it was not kept. Try again.',
-    unchecked: 'The read could not be checked against the records, so it was not kept. Try again.',
+    empty: 'No records at your clearance to summarise.',
+    tooLong: 'The summary was too long to save. Try again.',
+    moved: "A record changed while the summary was generating, so it wasn't saved. Try again.",
+    unchecked: "The summary couldn't be checked against the records, so it wasn't saved. Try again.",
 });
 
 /** The requester as the feed reads them: their own level and caveats; no bypass, no own leg, off the board. */

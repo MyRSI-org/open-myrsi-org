@@ -446,7 +446,7 @@ describe('the band: the fleet in one line of figures', () => {
     it('hulls, kept private and empty slots; by size; the state bar in words; roles', () => {
         const tree = M.buildGlance([src('a', null, [hullTile(CUTLASS), hullTile(CARRACK, { condition: 'in_repair' }, 'large', 'transport_salvage'), empty('small', null), WITHHELD])]);
         render(<GlanceSummary counts={tree.counts} />);
-        expect(screen.getByLabelText('What is on this diagram').textContent).toContain('1 kept private · 1 empty slot');
+        expect(screen.getByLabelText('Diagram summary').textContent).toContain('1 kept private · 1 empty slot');
         expect(screen.getByRole('img', { name: '1 ready, 1 in repair' })).toBeTruthy();
         expect(document.querySelector('[data-summary-size="large"]')?.textContent).toBe('1 Large');
         expect(document.querySelector('[data-summary-role="transport_salvage"]')?.textContent).toBe('1 Transport & salvage');

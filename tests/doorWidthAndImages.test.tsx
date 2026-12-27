@@ -4,6 +4,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { publicWindow, type MaintenanceWindow } from '../lib/maintenanceWindow';
 import { AnnouncementType, type MaintenanceBootAnswer } from '../types';
 import { normalizeDoorPayload } from '../components/public/doorCopy';
+import SignInDoor from '../components/public/SignInDoor';
 
 // =============================================================================
 // =============================================================================
@@ -197,6 +198,29 @@ describe('Under the maintenance strip the page still fills the window, not one s
         expect(screen.queryByTestId('door-column')).toBeNull();
         expect(classesOf(screen.getByTestId('door-shell'))).toContain('min-h-dvh');
         expect(classesOf(screen.getByTestId('door-shell'))).not.toContain('flex-1');
+    });
+});
+
+describe('the phone\'s clock in an installed app', () => {
+    const STRIP = ['before:sticky', 'before:top-0', 'before:h-(--shell-inset-top)', 'before:bg-chrome'];
+    const hasStrip = (el: Element) => STRIP.every((c) => classesOf(el).includes(c));
+
+    it('the page keeps the clock\'s room at its top and the band sticks below it; the preview, a card in a screen, does neither', () => {
+        const live = render(<DoorShell payload={payload()} slug="lyra" />);
+        expect(hasStrip(screen.getByTestId('door-shell'))).toBe(true);
+        expect(classesOf(document.querySelector('header'))).toEqual(expect.arrayContaining(['sticky', 'top-(--shell-inset-top)']));
+        live.unmount();
+        render(<DoorShell payload={payload()} slug="lyra" preview />);
+        expect(hasStrip(screen.getByTestId('door-shell'))).toBe(false);
+        expect(classesOf(document.querySelector('header'))).toEqual(expect.arrayContaining(['sticky', 'top-0']));
+    });
+
+    it('the sign-in door keeps it too; a page grown into a column leaves it to the column', () => {
+        const door = render(<SignInDoor payload={payload()} />);
+        expect(hasStrip(screen.getByTestId('door-shell'))).toBe(true);
+        door.unmount();
+        render(<SignInDoor payload={payload()} grow />);
+        expect(hasStrip(screen.getByTestId('door-shell'))).toBe(false);
     });
 });
 

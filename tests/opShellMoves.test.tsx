@@ -308,10 +308,10 @@ describe('a PIN operation that asks for its code again', () => {
         h.ops.joinOperation = vi.fn(async () => { h.detail = op; });
         h.getOperation.mockResolvedValue(op);
         render(<OperationDetailView operation={op} onBack={vi.fn()} />);
-        fireEvent.click(await screen.findByRole('button', { name: 'Enter the code' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Enter code' }));
         const dialog = await screen.findByRole('dialog');
         fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '4242' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Open it' })); });
+        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Join' })); });
         expect(await screen.findByTestId('op-tab-body-situation')).toBeInTheDocument();
         expect(screen.queryByTestId('op-unavailable')).toBeNull();
     });

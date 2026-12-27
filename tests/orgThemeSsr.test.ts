@@ -52,7 +52,7 @@ const { orgThemeCss } = await import('../lib/orgTheme');
 const { dropDocumentSettings } = await import('../lib/db/publicCaches');
 
 async function serve(): Promise<string> {
-    // The document's settings are held 30 s an org (tests/orgPublicDoorSsr.test.ts); every render here reads its own.
+    // The document's settings are held 30 s an org; every render here reads its own.
     dropDocumentSettings('org-1');
     let html = '';
     const req = { headers: {}, path: '/', method: 'GET' } as unknown as import('express').Request;

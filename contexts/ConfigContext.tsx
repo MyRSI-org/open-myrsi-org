@@ -299,7 +299,7 @@ export interface ConfigContextValue {
     updateServiceType: (data: any) => Promise<void>;
     deleteServiceType: (id: number) => Promise<void>;
 
-    // --- CRUD: External Tools (4) ---
+    // --- CRUD: External links (4) ---
     addExternalTool: (data: any) => Promise<void>;
     updateExternalTool: (data: any) => Promise<void>;
     deleteExternalTool: (id: number) => Promise<void>;
@@ -352,7 +352,7 @@ export interface ConfigContextValue {
      *  because it pulls additional joined data not in the 'main' bundle). */
     registerRefreshDiscord: (fn: () => Promise<void> | void) => () => void;
     /** Same pattern, but for the 'external_tools' subset — used by the four
-     *  external-tool CRUD methods. External tools are fetched as their own
+     *  external-tool CRUD methods. External links are fetched as their own
      *  subset (separate from 'main') because the realtime postgres_changes
      *  listener on the external_tools table dispatches to this subset. */
     registerRefreshExternalTools: (fn: () => Promise<void> | void) => () => void;
@@ -618,7 +618,7 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }),
     [rpcAction, save]);
 
-    // --- CRUD: External Tools (refresh the 'external_tools' subset) ---
+    // --- CRUD: External links (refresh the 'external_tools' subset) ---
     const addExternalTool = useCallback((toolData: any) =>
         rpcAction('admin:add_tool', { toolData }).then(() => refreshExternalTools()),
     [rpcAction, refreshExternalTools]);

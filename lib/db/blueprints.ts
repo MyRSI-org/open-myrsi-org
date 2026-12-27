@@ -226,7 +226,7 @@ async function loadBlueprintInOrg(organizationId: string, blueprintId: unknown, 
  * Client raising a request must not learn who it matched.
  */
 async function resolveCraftableItemName(organizationId: string, qmCatalogId: number | null, itemName: string, requesterId: number): Promise<string> {
-    const deny = () => new Error('Nobody else in this organization is currently offering to craft that item.');
+    const deny = () => new Error('No other member currently offers that item.');
     // A request nobody but the requester could fill is a dead request: it sits
     // `open` forever, because claimBlueprintRequest already refuses a self-claim.
     // Excluding the requester's own registry rows HERE — rather than letting the
@@ -675,7 +675,7 @@ async function transitionRequest(
     handleSupabaseError({ error, message: 'Failed to update crafting request' });
     if (!row) {
         // Someone else moved it between our read and our write.
-        throw new Error('That crafting request has moved on. Refresh and try again.');
+        throw new Error('That craft request has changed. Refresh and try again.');
     }
     const moved = toBlueprintRequest(row as unknown as RequestRowWithEmbeds);
     emitBlueprint(organizationId, { requestId: moved.id });
@@ -704,7 +704,7 @@ export async function createBlueprintRequest(data: Record<string, unknown>, requ
         .eq('requester_id', requireIntId(requesterId, 'requesterId'))
         .in('status', ['open', 'claimed', 'ready', 'delivered']);
     if ((openCount ?? 0) >= MAX_OPEN_REQUESTS_PER_REQUESTER) {
-        throw new Error(`You already have ${MAX_OPEN_REQUESTS_PER_REQUESTER} crafting requests in progress. Close some before raising another.`);
+        throw new Error(`You already have ${MAX_OPEN_REQUESTS_PER_REQUESTER} open craft requests. Close one first.`);
     }
     const qmCatalogId = positiveIntOrNull(data.qmCatalogId);
     await assertQmCatalogRef(organizationId, qmCatalogId);
@@ -855,8 +855,8 @@ export async function releaseBlueprintRequest(requestId: number, userId: number,
 
 /** The requester's notice when the crafter who claimed their request has left (fixed words: no item, no name). */
 export const CRAFT_CLAIM_RETURNED_WORDS = Object.freeze({
-    title: 'Crafting request back on the board',
-    body: 'The crafter who claimed it has left. It is open again.',
+    title: 'Craft request reopened',
+    body: 'The crafter has left the org. The request is open again.',
 });
 /** How many of a gone member's claims one pass reads; the in-flight cap per member is far below it. */
 const GONE_CLAIMS_MAX = 100;
@@ -973,7 +973,7 @@ const CONTRACT_TAKEN_ON = new Set(['accepted', 'in_progress']);
 
 /** Why a member may not build a contract's order (each a SecurityDenial). */
 const CONTRACT_CRAFTER_WORDS = {
-    BUYER: 'You are buying this order, so you cannot build it.',
+    BUYER: "You can't build an order you are buying.",
     CLIENT: 'Clients cannot build an order the organization sells.',
     NOT_OURS: 'That build is not one this organization sells.',
 } as const;
@@ -1039,7 +1039,7 @@ async function openBuildsOfListing(organizationId: string, listingId: string): P
         .limit(OPEN_CONTRACT_BUILDS_MAX);
     handleSupabaseError({ error, message: 'Failed to count the builds' });
     const builds = (data ?? []) as Array<{ id: number; marketplace_contract_id: string | null }>;
-    if (builds.length >= OPEN_CONTRACT_BUILDS_MAX) throw new Error('The open builds could not all be counted. Try again later.');
+    if (builds.length >= OPEN_CONTRACT_BUILDS_MAX) throw new Error("Couldn't count the open builds. Try again later.");
     const ids = [...new Set(builds.map((b) => b.marketplace_contract_id).filter((c): c is string => typeof c === 'string'))];
     const ofListing = new Set<string>();
     for (let i = 0; i < ids.length; i += CONTRACT_ID_CHUNK) {
@@ -1431,7 +1431,7 @@ export async function getCraftNotifyIds(organizationId: string, excludeUserId?: 
 function lineIdsOf(organizationId: string, raw: unknown, requestId: number): number[] {
     const ok = Array.isArray(raw) && raw.length > 0 && raw.length <= BILL_LINES_MAX
         && raw.every((v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0);
-    if (!ok) throw materialsRefusal(organizationId, 'LINES_REFUSED', 'Choose the materials to ask for.', 400, { requestId });
+    if (!ok) throw materialsRefusal(organizationId, 'LINES_REFUSED', 'Select the materials to request.', 400, { requestId });
     return [...new Set(raw as number[])];
 }
 
@@ -1439,14 +1439,14 @@ function lineIdsOf(organizationId: string, raw: unknown, requestId: number): num
 async function assertStoreAsk(organizationId: string, actor: { userId: number; permissions: readonly string[] }, store: 'warehouse' | 'armoury'): Promise<void> {
     const permission = store === 'warehouse' ? 'warehouse:request' : 'qm:request';
     if (!permissionSatisfied(actor.permissions, permission)) {
-        throw new SecurityDenial(store === 'warehouse' ? 'Your role cannot ask the warehouse for stock.' : 'Your role cannot ask the armoury for kit.', {
+        throw new SecurityDenial(store === 'warehouse' ? "You don't have permission to request warehouse stock." : "You don't have permission to request kit.", {
             auditEvent: 'authz.permission_denied', fields: { organizationId, userId: actor.userId },
         });
     }
     if (!(await isModuleOn(organizationId, store === 'warehouse' ? 'warehouse' : 'quartermaster'))) {
         throw materialsRefusal(organizationId, 'STORE_OFF', store === 'warehouse'
-            ? 'Warehouse is switched off, so its stock cannot be asked for.'
-            : 'Quartermaster is switched off, so its kit cannot be asked for.', 409, { userId: actor.userId });
+            ? 'Warehouse is turned off.'
+            : 'Quartermaster is turned off.', 409, { userId: actor.userId });
     }
 }
 
@@ -1464,8 +1464,8 @@ function takesFor(rows: readonly ShelfRow[], key: string, remaining: number): { 
 }
 
 const NO_BILL_WORDS = 'This craft\'s blueprint has no bill of materials.';
-const NOT_CLAIMED_WORDS = 'Materials are asked for while the craft is claimed.';
-const NOT_THE_CRAFTER_WORDS = 'Only the crafter who claimed this request can ask for its materials.';
+const NOT_CLAIMED_WORDS = 'Materials can only be requested on a claimed craft.';
+const NOT_THE_CRAFTER_WORDS = 'Only the crafter who claimed this request can request materials.';
 
 /**
  * Line ids not on this craft's bill: one answer, The bill changed, whoever holds the id, so the answer is no oracle for which ids
@@ -1544,11 +1544,11 @@ export async function requestCraftMaterials(
     const shelf = await readBillShelves(organizationId, chosen, names, asked.kitRequested);
     const unread = (s: string) => s !== 'read' && s !== 'unused';
     if (unread(shelf.stores.warehouse) || unread(shelf.stores.armoury)) {
-        throw materialsRefusal(organizationId, 'STOCK_UNREAD', 'The org\'s stock could not be read, so nothing was asked for. Try again.', 409, { requestId: craft.id });
+        throw materialsRefusal(organizationId, 'STOCK_UNREAD', 'Couldn\'t load stock. Nothing was requested. Try again.', 409, { requestId: craft.id });
     }
     const readiness = craftReadiness(chosen, shelf.shelves, Math.max(1, Number(craft.quantity) || 1), asked.byMaterial);
     if (readiness.lines.every((l) => l.state === 'asked')) {
-        throw materialsRefusal(organizationId, 'ALREADY_ASKED', 'Everything this craft needs of those materials is already asked for.', 409, { requestId: craft.id });
+        throw materialsRefusal(organizationId, 'ALREADY_ASKED', 'Those materials are already requested in full.', 409, { requestId: craft.id });
     }
     const plans = chosen.flatMap((line, i) => {
         const r = readiness.lines[i];
@@ -1660,7 +1660,7 @@ export async function claimCraftMaterials(
 ): Promise<MaterialsClaimResult> {
     const craft = await loadClaimCraftInOrg(organizationId, requestId);
     if (craft.crafter_id == null || craft.crafter_id !== actor.userId) {
-        throw new SecurityDenial('Only the crafter who claimed this request can claim its materials.', {
+        throw new SecurityDenial('Only the crafter who claimed this request can claim material costs.', {
             auditEvent: 'authz.ownership.denied', fields: { organizationId, requestId: craft.id, userId: actor.userId },
         });
     }

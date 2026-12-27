@@ -412,9 +412,9 @@ describe('it renders only chip fields', () => {
 
 describe('a withheld person', () => {
     it('is hatched, the same size, says Withheld with the reason, and names nobody', () => {
-        const { container } = renderIn(<MemberChip userId={1} density="row" withheld={{ reason: 'Outside your access' }} now={NOW} />);
+        const { container } = renderIn(<MemberChip userId={1} density="row" withheld={{ reason: 'No access' }} now={NOW} />);
         expect(screen.getByText('Withheld')).toBeInTheDocument();
-        expect(screen.getByText('Outside your access')).toBeInTheDocument();
+        expect(screen.getByText('No access')).toBeInTheDocument();
         const hatch = container.querySelector('.sf-hatch') as HTMLElement;
         expect(hatch.style.width).toBe('26px');
         expect(container.textContent).not.toContain('Ann');

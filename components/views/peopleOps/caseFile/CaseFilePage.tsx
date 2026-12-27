@@ -89,14 +89,14 @@ export default function CaseFilePage({ caseId, load, readOnly = false, bar = tru
     // The card is found among every application (open, held or decided) by the applicant's name or handle.
     const readPipeline = useCallback((f: CaseFileData) => findApplicationCard(f, readRecruitment), []);
     // The interviews held in place: the same kit the Interviews page lends its list.
-    const nameOf = useCallback((userId: number) => members.find((x) => x.id === userId)?.name ?? 'A member', [members]);
+    const nameOf = useCallback((userId: number) => members.find((x) => x.id === userId)?.name ?? 'Member', [members]);
     const protocolOf = useCallback((templateId: number | null) => {
         const t = templateId === null ? undefined : hrTemplates.find((x) => x.id === templateId);
         return t ? { name: t.name, questions: t.questions?.length ?? 0 } : null;
     }, [hrTemplates]);
     const reschedule = useCallback((row: PeopleInterviewRow) => {
         if (!openEditInterviewModal) return;
-        readInterviewEdit(row.id, row.candidateName).then(openEditInterviewModal, () => addToast("That interview couldn't be read. Try again.", null, '', { variant: 'error' }));
+        readInterviewEdit(row.id, row.candidateName).then(openEditInterviewModal, () => addToast("Couldn't load interview. Try again.", null, '', { variant: 'error' }));
     }, [openEditInterviewModal, addToast]);
     const interviewKit = useMemo<InterviewKit | undefined>(() => (openEditInterviewModal ? {
         loadSheet: readInterviewSheet, protocolOf, nameOf, loadInterviewers: readInterviewers, confirm, onReschedule: reschedule,
@@ -224,7 +224,7 @@ export function CaseSubjectCard({ file, now }: { file: CaseFileData; now: number
                         <dt className="text-mute">Prior cases</dt>
                         <dd className="font-mono font-semibold text-ink" data-testid="case-subject-prior">
                             {prior.state === 'ready' ? `${prior.count.toLocaleString('en-GB')}${prior.more ? '+' : ''}`
-                                : prior.state === 'failed' ? <ActionButton variant="link" size="sm" onClick={() => { setPrior({ state: 'loading' }); setNonce((n) => n + 1); }}>Couldn't read. Try again</ActionButton>
+                                : prior.state === 'failed' ? <ActionButton variant="link" size="sm" onClick={() => { setPrior({ state: 'loading' }); setNonce((n) => n + 1); }}>Couldn't load. Try again</ActionButton>
                                     : <span className="text-faint">·</span>}
                         </dd>
                     </div>

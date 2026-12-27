@@ -30,12 +30,6 @@ export const PAGE_ACTION: Readonly<Record<PublicFormPage, string>> = Object.free
 export const CLIENT_INVITE_ACTION = 'admin:update_hero_config';
 export const CLIENT_INVITE_PERMISSION = 'admin:config:branding';
 
-/** Each page's one line under its tab: what it governs. */
-export const PAGE_EXPLAINER: Readonly<Record<PublicFormPage, string>> = Object.freeze({
-    'public.sounds': 'The sounds the app plays, emergency messages included.',
-    'public.preview': 'How a link to your page looks when it is shared, and the icons browsers and phones show for it.',
-});
-
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 // ── Sounds ─────────────────────────────────────────────────────────────────────────────────────
@@ -56,7 +50,7 @@ export type SoundKey = typeof SOUND_FIELDS[number]['key'];
 export const EAM_TONE_OPTIONS = [
     { value: 'none', label: 'None' },
     { value: 'builtin', label: 'Built-in tone' },
-    { value: 'file', label: 'Your own file' },
+    { value: 'file', label: 'Custom' },
 ] as const;
 
 export interface SoundsDraft {
@@ -97,13 +91,13 @@ export function soundProblems(d: SoundsDraft, changed: ReadonlySet<keyof SoundsD
     for (const f of SOUND_FIELDS) {
         const v = d[f.key].trim();
         if (!changed.has(f.key) || v === '') continue;
-        if (sanitizePublicLinkUrl(v) === null || !MP3_RE.test(v)) out[f.key] = 'Use an https link to an .mp3 file.';
+        if (sanitizePublicLinkUrl(v) === null || !MP3_RE.test(v)) out[f.key] = 'Must be an https .mp3 link.';
     }
     // Its own file needs a file: judged when the choice or the link changed, so a legacy value never blocks a save.
     if (d.eamTone === 'file' && (changed.has('eamTone') || changed.has('eamSoundUrl'))) {
         const v = d.eamSoundUrl.trim();
-        if (v === '') out.eamSoundUrl = 'Add an https link to an .mp3 file.';
-        else if (sanitizePublicLinkUrl(v) === null || !MP3_RE.test(v)) out.eamSoundUrl = 'Use an https link to an .mp3 file.';
+        if (v === '') out.eamSoundUrl = 'Enter an https .mp3 link.';
+        else if (sanitizePublicLinkUrl(v) === null || !MP3_RE.test(v)) out.eamSoundUrl = 'Must be an https .mp3 link.';
     }
     return out;
 }
@@ -205,7 +199,7 @@ export function heroPayload(server: HeroCardConfig | undefined, d: HeroDraft): H
 export function heroProblems(d: HeroDraft, changed: ReadonlySet<keyof HeroDraft>): Partial<Record<keyof HeroDraft, string>> {
     const v = d.discordUrl.trim();
     return changed.has('discordUrl') && v !== '' && sanitizePublicLinkUrl(v) === null
-        ? { discordUrl: 'Use an https invite link; this one would not be kept.' }
+        ? { discordUrl: 'Must be an https invite link.' }
         : {};
 }
 
@@ -241,7 +235,7 @@ export function metadataProblems(d: MetadataDraft, changed: ReadonlySet<keyof Me
     if (changed.has('themeColor') && d.themeColor.trim() !== '' && normalizeHexColor(d.themeColor) === null) out.themeColor = 'Use # and six hex digits.';
     for (const k of ['imageUrl', 'faviconUrl', 'pwaIconUrl'] as const) {
         const v = d[k].trim();
-        if (changed.has(k) && v !== '' && sanitizeImageUrl(v) === null) out[k] = 'That image link would not be kept: use an https link to a PNG, JPEG, WEBP, GIF or AVIF.';
+        if (changed.has(k) && v !== '' && sanitizeImageUrl(v) === null) out[k] = 'Must be an https link to a PNG, JPEG, WEBP, GIF or AVIF.';
     }
     return out;
 }

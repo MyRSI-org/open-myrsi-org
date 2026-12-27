@@ -71,12 +71,12 @@ function SettingsCards({ oneColumn }: { oneColumn: boolean }) {
                 <SettingsCard title="Sessions" data-testid="settings-sessions">
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                         <p className="min-w-0 flex-1 text-[12.5px] leading-[1.5] text-mute">
-                            Ends every session on every device, this one included.
+                            Ends all sessions, including this one.
                         </p>
                         <ActionButton variant="ghost" size="sm" onClick={logout}>Sign out everywhere</ActionButton>
                     </div>
                 </SettingsCard>
-                <SettingsCard title="Delete your account" tone="danger" data-testid="settings-delete">
+                <SettingsCard title="Delete account" tone="danger" data-testid="settings-delete">
                     <ActionButton variant="danger" size="sm" onClick={openDeleteAccountModal}>Delete my account</ActionButton>
                 </SettingsCard>
             </div>

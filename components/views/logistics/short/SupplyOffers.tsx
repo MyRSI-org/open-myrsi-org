@@ -14,11 +14,11 @@ import { notApplied } from '../../warehouse/warehouseModel';
  */
 export default function SupplyOffers({ ask, onDone }: { ask: LogisticsSupplyAsk; onDone: () => void }) {
     const offers = ask.offers ?? [];
-    const wanted = `asked for ${supplyAmount(ask.quantityWanted, ask.unit)}`;
+    const wanted = `requested ${supplyAmount(ask.quantityWanted, ask.unit)}`;
     return (
         <div className="rounded-lg border border-line-2 bg-well/40" data-testid={`supply-offers-${ask.id}`}>
             <p className="px-3 py-2 text-[12.5px] text-ink-2">
-                <span className="font-semibold text-ink tabular-nums">{offers.length === 0 ? 'No offers yet' : `${grouped(offers.length)} ${offers.length === 1 ? 'offer' : 'offers'}`}</span>
+                <span className="font-semibold text-ink tabular-nums">{offers.length === 0 ? 'No offers' : `${grouped(offers.length)} ${offers.length === 1 ? 'offer' : 'offers'}`}</span>
                 <span className="text-dim"> · {wanted}</span>
             </p>
             {offers.length > 0 && (
@@ -43,12 +43,12 @@ function OfferRow({ offer, ask, onDone }: { offer: LogisticsSupplyOffer; ask: Lo
         try {
             const res = await rpcAction(`${ns}:${action}`, { offerId: offer.id, ...payload });
             // Another manager got there first, or the member withdrew: nothing moved, so the toast never claims it did.
-            if (notApplied(res)) addToast('Already answered', null, '', { variant: 'info', description: `This offer of ${what} was answered elsewhere.` });
+            if (notApplied(res)) addToast('Already decided', null, '', { variant: 'info', description: `This offer of ${what} has already been decided.` });
             else addToast(done, null, '', { variant: 'success', description: what });
             setDeclining(false);
             onDone();
         } catch (err) {
-            addToast("That didn't go through", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Not saved", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setBusy(false);
         }
@@ -60,7 +60,7 @@ function OfferRow({ offer, ask, onDone }: { offer: LogisticsSupplyOffer; ask: Lo
                 {offer.memberId !== null
                     ? <MemberChip userId={offer.memberId} person={{ id: offer.memberId, name: offer.member?.name ?? 'A member' }} density="inline" className="text-[13px] font-semibold" />
                     : <span className="font-semibold">A former member</span>}
-                <span className="text-ink-2"> can bring <span className="font-semibold tabular-nums text-ink">{supplyAmount(offer.quantity, ask.unit)}</span></span>
+                <span className="text-ink-2"> offered <span className="font-semibold tabular-nums text-ink">{supplyAmount(offer.quantity, ask.unit)}</span></span>
             </div>
             {!declining && (
                 <div className="flex shrink-0 items-center gap-2">
@@ -77,10 +77,10 @@ function DeclineOffer({ busy, onBack, onDecline }: { busy: boolean; onBack: () =
     const [reason, setReason] = useState('');
     const [tried, setTried] = useState(false);
     const t = reason.trim();
-    const problem = t.length === 0 ? 'Say why.' : [...t].length > DECLINE_REASON_MAX ? `At most ${DECLINE_REASON_MAX} characters.` : null;
+    const problem = t.length === 0 ? 'Enter a reason.' : [...t].length > DECLINE_REASON_MAX ? `${DECLINE_REASON_MAX} characters max.` : null;
     return (
         <form noValidate className="flex basis-full flex-col gap-2" onSubmit={(e) => { e.preventDefault(); setTried(true); if (!problem) onDecline(t); }}>
-            <Field label="Why it is declined" required error={tried && problem ? problem : undefined} hint={`${[...t].length} / ${DECLINE_REASON_MAX}`}>
+            <Field label="Reason" required error={tried && problem ? problem : undefined} hint={`${[...t].length} / ${DECLINE_REASON_MAX}`}>
                 <TextArea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
             </Field>
             <div className="flex flex-wrap items-center gap-2">

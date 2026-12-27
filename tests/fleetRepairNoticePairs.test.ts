@@ -140,7 +140,7 @@ describe('every path that gives it someone or ends it resolves it', () => {
     it('a retire whose repair cannot be withdrawn changes nothing (fail closed)', async () => {
         const repairId = await raised();
         h.db.failNext.push({ table: 'fleet_repairs', verb: 'update' });
-        await expect(reg.retireHull({ organizationId: ORG, actor: A.owner, userShipId: HULL.albatross, reason: 'sold', confirmName: 'ALBATROSS' })).rejects.toThrow("The ship's repair could not be withdrawn, so nothing changed. Try again.");
+        await expect(reg.retireHull({ organizationId: ORG, actor: A.owner, userShipId: HULL.albatross, reason: 'sold', confirmName: 'ALBATROSS' })).rejects.toThrow("Couldn't withdraw the ship's repair. Nothing changed. Try again.");
         expect(hull(HULL.albatross).archived_at).toBeNull();
         expect(openOwed(h.db, repairId)).toHaveLength(1);
     });

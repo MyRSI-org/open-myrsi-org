@@ -5,7 +5,7 @@ import { render, screen, fireEvent, act, within, cleanup, waitFor } from '@testi
 // =============================================================================
 // The readings on screen; Read it as (Formation, Chain of command, By berth) re-lays the same tiles from the live
 // reading, in ONE View Transition folded under both reduce rules (the device and the in-app Reduce motion); the address
-// carries the reading (replaced); "Not in this structure" with Place them for fleet staff only (hidden, never greyed); a
+// carries the reading (replaced); "Not in this structure" with Place hulls for fleet staff only (hidden, never greyed); a
 // template reads only as itself; the live chain and a berth map, and the library's two live cards; ⌘K's New diagram opens
 // the dialog for fleet staff only.
 // =============================================================================
@@ -151,7 +151,7 @@ describe('Read it as: the same tiles re-laid from the live reading', () => {
         const place = tree.querySelector('[data-reading-place="g:50"]') as HTMLElement;
         expect(within(place).getByRole('heading', { name: 'Medical Flight' })).toBeInTheDocument();
         expect(within(place).getByText('Hollow')).toBeInTheDocument();
-        expect(within(place).getByText('No commander set ·')).toBeInTheDocument();
+        expect(within(place).getByText('No commander ·')).toBeInTheDocument();
         expect(place.querySelector(`[data-diagram-tile="${NODE(1)}"]`)).toHaveTextContent('MERCY');
         const outside = tree.querySelector('[data-reading-outside]') as HTMLElement;
         expect(within(outside).getByText('Not in this structure · 1 slot')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('Read it as: the same tiles re-laid from the live reading', () => {
         expect((place.querySelector(`[data-diagram-tile="${NODE(1)}"]`) as HTMLElement).style.getPropertyValue('--fly')).toBe(`dt-${NODE(1)}`);
     });
 
-    it('Place them is fleet staff’s (Setup › Command groups), hidden from a fleet reader', async () => {
+    it('Place hulls is fleet staff’s (Setup › Command groups), hidden from a fleet reader', async () => {
         h.diagram = `${D1}:command`;
         h.answers = { fleet_diagram: record(), fleet_diagram_reading: reading('command') };
         await show();
@@ -171,13 +171,13 @@ describe('Read it as: the same tiles re-laid from the live reading', () => {
         cleanup();
         h.perms = new Set(['fleet:view']);
         await show();
-        // A fleet reader reads the tree (no Edit layout): the slot outside is its own node, and no Place them.
+        // A fleet reader reads the tree (no Edit layout): the slot outside is its own node, and no Place hulls.
         expect(editLayout()).toBeUndefined();
         expect(within(screen.getByRole('tree')).getByText('Not in this structure')).toBeInTheDocument();
         expect(screen.queryByTestId('reading-place-them')).toBeNull();
     });
 
-    it('By berth: Place them opens the hulls with no berth (a berth is set on the hull), never Setup', async () => {
+    it('By berth: Place hulls opens the hulls with no berth (a berth is set on the hull), never Setup', async () => {
         h.diagram = `${D1}:berth`;
         h.answers = { fleet_diagram: record(), fleet_diagram_reading: reading('berth') };
         await show();
@@ -191,7 +191,7 @@ describe('Read it as: the same tiles re-laid from the live reading', () => {
         h.diagram = `${D1}:berth`;
         h.answers = { fleet_diagram: record(), fleet_diagram_reading: { ...reading('berth'), places: { status: 'unavailable' } } };
         await show();
-        expect(screen.getByText(/the berths/)).toBeInTheDocument();
+        expect(screen.getByText(/berths/)).toBeInTheDocument();
         expect(screen.queryByText(/Not in this structure/)).toBeNull();
         cleanup();
         h.reads = [];
@@ -263,7 +263,7 @@ describe('the live diagrams: the chain of command and a berth map', () => {
         unplaced: { status: 'ok', count: 6 },
     };
 
-    it('diagram=command reads the chain live: each group, a parent counting what is under it, kept private counted, the hulls in no group with Place them', async () => {
+    it('diagram=command reads the chain live: each group, a parent counting what is under it, kept private counted, the hulls in no group with Place hulls', async () => {
         h.diagram = 'command';
         h.answers = { fleet_command_diagram: groups };
         await show();
@@ -280,7 +280,7 @@ describe('the live diagrams: the chain of command and a berth map', () => {
         fireEvent.click(within(medical).getByText('Cutlass Red'));
         fireEvent.click(within(medical).getByText('MERCY'));
         expect(h.openFleet).toHaveBeenCalledWith(null, 3);
-        expect(screen.getByLabelText('What is in the chain of command').textContent).toContain('2 kept private');
+        expect(screen.getByLabelText('Chain of command summary').textContent).toContain('2 kept private');
         expect(screen.getByText('Not in this structure · 6 hulls')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /print/i })).toBeNull();
         expect(document.querySelector('[data-print-document]')).toBeNull();
@@ -362,7 +362,7 @@ describe('the library: the two live cards, and ⌘K’s New diagram', () => {
         h.answers = { fleet_diagrams: library({ command: { status: 'unavailable' }, berthMaps: { status: 'ok', rows: [] } }) };
         await show();
         expect(screen.queryByTestId('diagram-card-command')).toBeNull();
-        expect(screen.getByText(/the chain of command/)).toBeInTheDocument();
+        expect(screen.getByText(/chain of command/)).toBeInTheDocument();
         // ...with Try again, which reads page one again and draws what it gets.
         h.answers = { fleet_diagrams: library({ command: { status: 'ok', groups: 2, hulls: 3, withheld: 0 }, berthMaps: { status: 'ok', rows: [] } }) };
         const before = h.reads.filter((q) => q.startsWith('fleet_diagrams')).length;

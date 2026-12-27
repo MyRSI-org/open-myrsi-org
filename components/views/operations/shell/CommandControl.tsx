@@ -139,7 +139,7 @@ export default function CommandControl({ operation, abilities, nowMs, onMoved, o
                                                             Fix<span className="sr-only">: {item.label}</span>
                                                         </button>
                                                     ) : !item.done ? (
-                                                        <MonoLabel size="xs" tone={item.unknown ? 'warn' : item.blocking ? 'risk' : 'faint'}>{item.unknown ? "Couldn't read" : item.blocking ? 'Missing' : 'Optional'}</MonoLabel>
+                                                        <MonoLabel size="xs" tone={item.unknown ? 'warn' : item.blocking ? 'risk' : 'faint'}>{item.unknown ? "Couldn't load" : item.blocking ? 'Missing' : 'Optional'}</MonoLabel>
                                                     ) : null}
                                                 </li>
                                             );

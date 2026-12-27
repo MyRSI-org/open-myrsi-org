@@ -84,7 +84,7 @@ describe('the borrower brings it inside the loan, on the loan’s own hold', () 
 
     it('outside the loan it is refused in words, and nothing is written', async () => {
         await lend(1);
-        expect(await refusalOf(bring(BORROWER, SLOT.a))).toMatchObject({ code: 'OUTSIDE_LOAN', status: 409, words: 'That operation runs outside your loan.' });
+        expect(await refusalOf(bring(BORROWER, SLOT.a))).toMatchObject({ code: 'OUTSIDE_LOAN', status: 409, words: 'That operation is outside your loan period.' });
         expect(slot(SLOT.a).fleet_booking_id).toBeNull();
         expect(operationBookings()).toHaveLength(0);
     });
@@ -93,7 +93,7 @@ describe('the borrower brings it inside the loan, on the loan’s own hold', () 
         await lend();
         const [hold] = loanHolds(h.db);
         await bring(BORROWER, SLOT.a);
-        expect(await refusalOf(bring(BORROWER, SLOT.b, OP_SAME))).toMatchObject({ code: 'LOAN_ON_OPERATION', words: 'It is on another operation then.' });
+        expect(await refusalOf(bring(BORROWER, SLOT.b, OP_SAME))).toMatchObject({ code: 'LOAN_ON_OPERATION', words: 'The ship is on another operation at that time.' });
         expect(slot(SLOT.b).fleet_booking_id).toBeNull();
         await bring(BORROWER, SLOT.c, OP_LATER);
         expect(slot(SLOT.c).fleet_booking_id).toBe(hold.id);
@@ -111,7 +111,7 @@ describe('the borrower brings it inside the loan, on the loan’s own hold', () 
         await lend();
         const notBorrower = { ...A.owner, permissions: [...A.owner.permissions] };
         expect(await refusalOf(bring(notBorrower, SLOT.a))).toMatchObject({ kind: 'security', words: "Only the hull's owner can book it." });
-        expect(await refusalOf(bring(A.peer, SLOT.a))).toMatchObject({ words: 'It is out on loan then.' });
+        expect(await refusalOf(bring(A.peer, SLOT.a))).toMatchObject({ words: 'The ship is on loan for that time.' });
         expect(slot(SLOT.a).fleet_booking_id).toBeNull();
         expect(operationBookings()).toHaveLength(0);
     });
@@ -166,7 +166,7 @@ describe('an operation that moves, or concludes, with a borrowed hull on it', ()
         await bring(BORROWER, SLOT.a);
         const dueBefore = openLoans(h.db)[0].due_at;
         expect(await refusalOf(loans.extendLoan({ organizationId: ORG, actor: A.peer, loanId, dueAt: due(1) })))
-            .toMatchObject({ code: 'LOAN_RIDDEN', status: 409, words: 'It is on an operation until later. Pick a date after it ends.' });
+            .toMatchObject({ code: 'LOAN_RIDDEN', status: 409, words: 'The ship is on an operation past that date. Select a later date.' });
         expect(openLoans(h.db)[0].due_at).toBe(dueBefore);
         const after = due(3);
         await expect(loans.extendLoan({ organizationId: ORG, actor: A.peer, loanId, dueAt: after })).resolves.toMatchObject({ dueAt: after });

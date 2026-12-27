@@ -28,6 +28,7 @@ const KEY_KINDS: Readonly<Record<string, { key: KeyKind; why: string }>> = {
     authActionLimiter: { key: 'address', why: 'counts every auth:* dispatch from a browser' },
     orgUploadLimiter: { key: 'address', why: 'counts every org upload' },
     partnerLimiter: { key: 'address', why: 'counts every call of a partner\'s server' },
+    myrsiProofLimiter: { key: 'address', why: 'counts every request to the one answer a connect waits for' },
     swLimiter: { key: 'address', why: 'counts every service worker fetch' },
     ssrLimiter: { key: 'address', why: 'counts every page render' },
     apiLimiter: { key: 'member, else address', why: 'api/requestAllowance.ts: a verified session counts on its member' },

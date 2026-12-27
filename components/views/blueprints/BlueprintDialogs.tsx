@@ -9,7 +9,7 @@ import CatalogueItemSearch, { useItemCatalogueOpen } from './CatalogueItemSearch
 import { useDiscardQuestion } from '../../shared/useDiscardQuestion';
 
 /**
- * Register a blueprint (blueprint:register): a create, so a dialog. The catalogue picker rides the Quartermaster catalogue
+ * Register blueprint (blueprint:register): a create, so a dialog. The catalogue picker rides the Quartermaster catalogue
  * only while that module is on and the member reads it; otherwise the typed name is the whole story (it is stored on the
  * row). Offering to craft is a separate choice, and the offer never names its owner.
  */
@@ -39,7 +39,7 @@ export function RegisterBlueprintDialog({ onClose, onSaved }: { onClose: () => v
             onSaved();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'The blueprint was not saved.');
+            setError(err instanceof Error ? err.message : 'Blueprint not saved.');
         } finally {
             setBusy(false);
         }
@@ -49,7 +49,7 @@ export function RegisterBlueprintDialog({ onClose, onSaved }: { onClose: () => v
         <Modal
             open
             onClose={onClose}
-            title="Register a blueprint"
+            title="Register blueprint"
             dirty={itemName !== '' || notes !== '' || offers || catalogId !== null}
             confirmDiscard={discardQuestion}
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
@@ -64,17 +64,17 @@ export function RegisterBlueprintDialog({ onClose, onSaved }: { onClose: () => v
             <div className="flex flex-col gap-4">
                 {error && <Banner tone="risk" variant="boxed" title="Not saved" role="alert">{error}</Banner>}
                 {catalogue && <CatalogueItemSearch hint="Optional." onPick={(row) => { setCatalogId(row.id); setItemName(row.name); }} />}
-                <Field label="Item" required error={tried && !name ? 'Name the item.' : undefined} hint={catalogId != null ? 'Linked to the item catalogue.' : undefined}>
+                <Field label="Item" required error={tried && !name ? 'Enter a name.' : undefined} hint={catalogId != null ? 'Linked to item catalogue.' : undefined}>
                     <TextInput autoComplete="off" value={itemName} onChange={(e) => setItemName(e.target.value)} maxLength={160} placeholder="Ballista Dunestalker" />
                 </Field>
-                {catalogId != null && <div className="-mt-2"><ActionButton variant="link" size="sm" onClick={() => setCatalogId(null)}>Unlink from the catalogue</ActionButton></div>}
+                {catalogId != null && <div className="-mt-2"><ActionButton variant="link" size="sm" onClick={() => setCatalogId(null)}>Unlink from catalogue</ActionButton></div>}
                 <Field label="Notes" hint={`${notes.length} / 2,000`}>
-                    <TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} placeholder="Materials you need supplied, turnaround" />
+                    <TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} placeholder="Materials required, turnaround" />
                 </Field>
                 <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-line bg-well/50 px-4 py-3 max-md:min-h-11">
                     <input type="checkbox" checked={offers} onChange={(e) => setOffers(e.target.checked)} className="size-4 accent-accent" />
                     <span>
-                        <span className="block text-[13.5px] font-semibold text-ink">Offer to craft it for others</span>
+                        <span className="block text-[13.5px] font-semibold text-ink">Offer crafting to members</span>
                     </span>
                 </label>
             </div>
@@ -111,7 +111,7 @@ export function RequestCraftDialog({ item, onClose, onSaved }: { item: Craftable
             onSaved();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'The request was not raised.');
+            setError(err instanceof Error ? err.message : 'Request not sent.');
         } finally {
             setBusy(false);
         }
@@ -120,7 +120,7 @@ export function RequestCraftDialog({ item, onClose, onSaved }: { item: Craftable
         <Modal
             open
             onClose={onClose}
-            title="Request a craft"
+            title="Request craft"
             eyebrow={item.itemName}
             dirty={quantity !== '1' || offer !== '' || note !== ''}
             confirmDiscard={discardQuestion}
@@ -129,23 +129,23 @@ export function RequestCraftDialog({ item, onClose, onSaved }: { item: Craftable
             footer={(
                 <div className="flex w-full justify-end gap-2">
                     <ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Request it</ActionButton>
+                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Request</ActionButton>
                 </div>
             )}
         >
             <div className="flex flex-col gap-4">
                 {error && <Banner tone="risk" variant="boxed" title="Not requested" role="alert">{error}</Banner>}
-                <p className="text-[13px] text-ink-2">It goes on the open board until a crafter claims it.</p>
+                <p className="text-[13px] text-ink-2">Listed on the open board until claimed.</p>
                 <div className="grid grid-cols-2 gap-4">
-                    <Field label="How many" required error={!qtyOk ? 'From 1 to 10,000.' : undefined}>
+                    <Field label="Quantity" required error={!qtyOk ? '1 to 10,000.' : undefined}>
                         <TextInput inputMode="numeric" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^0-9]/g, ''))} />
                     </Field>
-                    <Field label="You offer (aUEC)" hint={offered !== null ? <Money amount={offered} size="inline" unit tone="ink" /> : 'Optional.'}>
+                    <Field label="Payment (aUEC)" hint={offered !== null ? <Money amount={offered} size="inline" unit tone="ink" /> : 'Optional.'}>
                         <TextInput inputMode="numeric" autoComplete="off" value={offer} onChange={(e) => setOffer(e.target.value.replace(/[^0-9]/g, ''))} placeholder="0" />
                     </Field>
                 </div>
-                <Field label="Materials or notes" hint={`${note.length} / 2,000`}>
-                    <TextArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="What you supply, where to hand over, when you need it" />
+                <Field label="Notes" hint={`${note.length} / 2,000`}>
+                    <TextArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Materials supplied, handover location, deadline" />
                 </Field>
             </div>
         </Modal>

@@ -13,7 +13,7 @@ import { render, screen, fireEvent, createEvent, act, within, cleanup } from '@t
 const OP = '6f1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff';
 const D1 = '11111111-1111-4111-8111-111111111111';
 const D2 = '22222222-2222-4222-8222-222222222222';
-const STALE = 'Someone changed this a moment ago. Here is the latest.';
+const STALE = 'This was changed by someone else. Now showing the latest.';
 
 const h = vi.hoisted(() => ({
     perms: new Set<string>(['fleet:view', 'fleet:manage', 'operations:manage', 'operations:view']),
@@ -145,8 +145,8 @@ describe('1m: groups as labelled areas, slots as tiles by their size', () => {
         expect(tileOf('n2')).toHaveTextContent('Needs work');
         expect(tileOf('n6')).toHaveTextContent('On loan');
         expect(tileOf('n4')).toHaveTextContent('Escort · Small');
-        // The hint says what its popover does (Put a ship in it), never a drop or an ask the canvas has no control for.
-        expect(tileOf('n4')).toHaveTextContent('Put a ship in it');
+        // The hint says what its popover does (Assign ship), never a drop or an ask the canvas has no control for.
+        expect(tileOf('n4')).toHaveTextContent('Assign ship');
         expect(tileOf('n4')).not.toHaveTextContent('Drop a ship or ask for one');
     });
 
@@ -163,7 +163,7 @@ describe('a ship kept private is one tile that names nothing', () => {
     it('one cell, "Kept private", and no hull, model, size or owner anywhere on the canvas or in its inspector', async () => {
         await show();
         const kept = tileOf('n3');
-        expect(kept.textContent).toBe('Kept private');
+        expect(kept.textContent).toBe('Private');
         expect(kept.style.getPropertyValue('--w')).toBe('1');
         expect(kept.style.getPropertyValue('--h')).toBe('1');
         await click(kept);
@@ -212,7 +212,7 @@ describe('Every gesture has a click and a keyboard path, and both make the same 
         expect(inspector()).toHaveAttribute('data-inspector', 'hull');
     });
 
-    it('clear: Delete, or the inspector\'s Take the ship off / Remove the slot', async () => {
+    it('clear: Delete, or the inspector\'s Remove ship / Remove slot', async () => {
         await show();
         await key(tileOf('n1'), 'Delete');
         await click(tileOf('n1'));
@@ -276,7 +276,7 @@ describe('Every gesture has a click and a keyboard path, and both make the same 
         expect(calls('fleet:place_node')).toEqual([{ nodeId: 'n5', userShipId: 22 }]);
     });
 
-    it('Put a ship in it lists only the ships whose footprint fits at the slot\'s cell, inside its group, over no other slot', async () => {
+    it('Assign ship lists only the ships whose footprint fits at the slot\'s cell, inside its group, over no other slot', async () => {
         h.register = {
             hulls: { status: 'ok', rows: [
                 hull(20, { name: 'BIG ONE', size: 'large' }),
@@ -289,7 +289,7 @@ describe('Every gesture has a click and a keyboard path, and both make the same 
         // The slot at (2,5) in CHARLIE (6 by 2): a large hull there covers (4,5), where a ship kept private sits.
         await click(tileOf('n5'));
         const options = [...(screen.getByTestId('inspector-place') as HTMLSelectElement).options].map((o) => o.textContent);
-        expect(options).toEqual(['Put a ship in it', 'SMALL ONE · Small', 'MID ONE · Medium']);
+        expect(options).toEqual(['Assign ship', 'SMALL ONE · Small', 'MID ONE · Medium']);
     });
 });
 
@@ -308,7 +308,7 @@ describe('a move is a compare-and-set on the cell seen: STALE in the server\'s w
         await show();
         const before = h.reads.filter((q) => q.startsWith('fleet_diagram&')).length;
         await key(tileOf('n1'), 'ArrowRight');
-        expect(h.toast).toHaveBeenCalledWith('That did not go through', null, '', expect.objectContaining({ variant: 'error', description: STALE }));
+        expect(h.toast).toHaveBeenCalledWith('Action failed', null, '', expect.objectContaining({ variant: 'error', description: STALE }));
         expect(h.reads.filter((q) => q.startsWith('fleet_diagram&')).length).toBeGreaterThan(before);
         expect(tileOf('n1').style.getPropertyValue('--c')).toBe('5');
     });
@@ -322,7 +322,7 @@ describe('fleet staff only: a fleet reader sees the structure tree and no contro
         expect(document.querySelector('[data-diagram-canvas]')).toBeNull();
         expect(document.querySelector('[role="tree"]')).not.toBeNull();
         expect(document.querySelector('[data-diagram-acts]')).toBeNull();
-        expect(document.body.textContent).not.toContain('Put a ship in it');
+        expect(document.body.textContent).not.toContain('Assign ship');
         expect(h.rpc).not.toHaveBeenCalled();
     });
 });
@@ -348,7 +348,7 @@ describe('presence: the heartbeat\'s editorIds and nothing else', () => {
         cleanup();
         h.rpc = vi.fn(async (a: string) => { if (a === 'fleet:diagram_heartbeat') throw new Error('no'); return {}; });
         await show();
-        expect(document.querySelector('[data-diagram-presence="failed"]')).toHaveTextContent("Couldn't check who else is editing.");
+        expect(document.querySelector('[data-diagram-presence="failed"]')).toHaveTextContent("Couldn't load other editors");
     });
 });
 
@@ -372,8 +372,8 @@ describe('Book all: through the server, ship by ship', () => {
         expect(screen.getByTestId('diagram-book-all')).toHaveTextContent('Book all 3 ships');
         expect(calls('fleet:book_diagram')).toEqual([{ diagramId: D1 }]);
         const lines = Array.from(document.querySelectorAll('[data-book-result]')).map((li) => `${li.getAttribute('data-book-result')}: ${li.textContent}`);
-        expect(lines).toEqual(['booked: ALBATROSS · Booked', 'asked: LONG WATCH · Asked of its owner', 'refused: PISCES · That ship is booked then.']);
-        expect(document.querySelector('[data-book-withheld]')).toHaveTextContent('1 kept private was not booked.');
+        expect(lines).toEqual(['booked: ALBATROSS · Booked', 'asked: LONG WATCH · Requested', 'refused: PISCES · That ship is booked then.']);
+        expect(document.querySelector('[data-book-withheld]')).toHaveTextContent('1 private, not booked');
     });
 
     it('offered only on an operation this reader sees in full, before it closes', async () => {

@@ -219,8 +219,8 @@ describe('the detail merge keeps each text with its own segments', () => {
 describe('the picker in the order\'s and the debrief\'s text boxes', () => {
     async function missionBox() {
         await shell('mission', lantern());
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the mission line' }));
-        return screen.getByRole('textbox', { name: /Mission line/ }) as HTMLTextAreaElement;
+        fireEvent.click(screen.getByRole('button', { name: 'Edit mission' }));
+        return screen.getByRole('textbox', { name: /Mission/ }) as HTMLTextAreaElement;
     }
     const typeIn = (box: HTMLTextAreaElement | HTMLInputElement, value: string) => fireEvent.change(box, { target: { value } });
 
@@ -262,7 +262,7 @@ describe('the picker in the order\'s and the debrief\'s text boxes', () => {
         fireEvent.keyDown(box, { key: 'Escape' });
         expect(screen.queryByTestId('wiki-link-picker')).toBeNull();
         expect(box.value).toBe('Read [[boa');
-        expect(screen.getByRole('textbox', { name: /Mission line/ })).toBe(box);
+        expect(screen.getByRole('textbox', { name: /Mission/ })).toBe(box);
     });
 
     it('inside a link already written it stays shut', async () => {
@@ -276,15 +276,15 @@ describe('the picker in the order\'s and the debrief\'s text boxes', () => {
     it('the debrief\'s editor has it too', () => {
         const op = closed({ aarSummary: 'We boarded at 21:10.' });
         render(<WhatHappened operation={op} abilities={{ editDebrief: true } as never} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
-        const box = screen.getByRole('textbox', { name: /What happened/ }) as HTMLTextAreaElement;
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
+        const box = screen.getByRole('textbox', { name: /Summary/ }) as HTMLTextAreaElement;
         typeIn(box, 'We boarded at 21:10, per [[boa');
         expect(screen.getByTestId('wiki-link-picker')).toBeInTheDocument();
     });
 
     it('the create view\'s three order texts have it', () => {
         render(<CreateOperationView />);
-        for (const label of [/Mission line/, /Situation/, /Rules of engagement/]) {
+        for (const label of [/Mission/, /Situation/, /Rules of engagement/]) {
             typeIn(screen.getByLabelText(label) as HTMLTextAreaElement, 'See [[boa');
             expect(screen.getByTestId('wiki-link-picker')).toBeInTheDocument();
             typeIn(screen.getByLabelText(label) as HTMLTextAreaElement, '');
@@ -293,7 +293,7 @@ describe('the picker in the order\'s and the debrief\'s text boxes', () => {
 
     it('the commander\'s notes carry no links: the plain box', async () => {
         await shell('mission', lantern());
-        fireEvent.click(screen.getByRole('button', { name: "Edit the commander's notes" }));
+        fireEvent.click(screen.getByRole('button', { name: "Edit commander's notes" }));
         typeIn(screen.getByRole('textbox', { name: /Notes/ }) as HTMLTextAreaElement, 'Pair [[boa');
         expect(screen.queryByTestId('wiki-link-picker')).toBeNull();
     });
@@ -319,8 +319,8 @@ describe("An open link box leaves the operation's links unjudged for a picture's
         await shell('mission', op);
         const before = drawnRelationOf('operation', op.id);
         expect(before).toMatchObject({ tie: 'staff' });
-        fireEvent.click(screen.getByRole('button', { name: 'Edit the mission line' }));
-        const box = screen.getByRole('textbox', { name: /Mission line/ });
+        fireEvent.click(screen.getByRole('button', { name: 'Edit mission' }));
+        const box = screen.getByRole('textbox', { name: /Mission/ });
         fireEvent.change(box, { target: { value: `Read [[hull:7|Lantern]]` } });
         expect(drawnRelationOf('operation', op.id)).toEqual({ ...before, links: true, reads: undefined });
         expect(drawnRelationOf('operation', op.id)).not.toHaveProperty('reads');
@@ -334,7 +334,7 @@ describe("An open link box leaves the operation's links unjudged for a picture's
         const op = closed({ aarSummary: 'We boarded at 21:10.' });
         render(<WhatHappened operation={op} abilities={{ editDebrief: true } as never} />);
         expect(drawnRelationOf('operation', op.id)).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Edit what happened' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Edit summary' }));
         expect(drawnRelationOf('operation', op.id)).toEqual({ tie: 'none', links: true });
         fireEvent.click(screen.getByRole('button', { name: 'Done' }));
         await waitFor(() => expect(drawnRelationOf('operation', op.id)).toBeNull());
@@ -388,14 +388,14 @@ describe("Linked from's Operations cut at the ceiling", () => {
         const r = render(<LinkedFrom view={EMPTY} pages={[]} operations={{ state: 'ok', items: [OP_ROW], more: 4, cut: true }} />);
         expect(within(group()).getByText('OP LANTERN')).toBeInTheDocument();
         expect(within(group()).getByText('and 4 more')).toBeInTheDocument();
-        expect(within(group()).getByText("Couldn't read every operation linking here.")).toBeInTheDocument();
+        expect(within(group()).getByText("Couldn't load every operation linking here")).toBeInTheDocument();
         r.unmount();
         render(<LinkedFrom view={EMPTY} pages={[]} operations={{ state: 'ok', items: [], more: 0, cut: true }} />);
-        expect(within(group()).getByText("Couldn't read every operation linking here.")).toBeInTheDocument();
+        expect(within(group()).getByText("Couldn't load every operation linking here")).toBeInTheDocument();
     });
 
     it('a read not cut says nothing of the kind', () => {
         render(<LinkedFrom view={EMPTY} pages={[]} operations={{ state: 'ok', items: [OP_ROW], more: 0, cut: false }} />);
-        expect(screen.queryByText("Couldn't read every operation linking here.")).toBeNull();
+        expect(screen.queryByText("Couldn't load every operation linking here")).toBeNull();
     });
 });

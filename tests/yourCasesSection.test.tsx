@@ -138,7 +138,7 @@ describe('a read that fails says so', () => {
     it('with Try again, never a confident empty; Try again reads again and lands', async () => {
         const { calls } = await show(SELF(), (_u, n) => (n === 1 ? 'fail' : page([row()])));
         const card = await waitFor(() => { const s = section(); expect(s).not.toBeNull(); return s as HTMLElement; });
-        expect(card).toHaveTextContent("Couldn't read this section.");
+        expect(card).toHaveTextContent("Couldn't load section");
         expect(screen.queryByTestId('your-case')).toBeNull();
         fireEvent.click(within(card).getByRole('button', { name: 'Try again' }));
         expect(await screen.findByTestId('your-case')).toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('a read that fails says so', () => {
     it('an answer without the shape the row reads is a read that failed, not a list', async () => {
         await show(SELF(), () => ({ govMyCases: [{ id: 'not-a-uuid', ref: 7 }], govMyCasesNext: null }));
         const card = await waitFor(() => { const s = section(); expect(s).not.toBeNull(); return s as HTMLElement; });
-        expect(card).toHaveTextContent("Couldn't read this section.");
+        expect(card).toHaveTextContent("Couldn't load section");
     });
 
     it.each([
@@ -160,14 +160,14 @@ describe('a read that fails says so', () => {
     ])('a row with %s is a read that failed', async (_what, over) => {
         await show(SELF(), () => page([row(over)]));
         const card = await waitFor(() => { const s = section(); expect(s).not.toBeNull(); return s as HTMLElement; });
-        expect(card).toHaveTextContent("Couldn't read this section.");
+        expect(card).toHaveTextContent("Couldn't load section");
     });
 
     it('a later page that fails says so and keeps the rows on screen', async () => {
         await show(SELF(), (url) => (url.includes('after=') ? 'fail' : page([row()], 'cursor-1')));
         await screen.findByTestId('your-case');
         fireEvent.click(screen.getByRole('button', { name: /older/i }));
-        expect(await screen.findByTestId('your-cases-older-failed')).toHaveTextContent("Couldn't read the next page.");
+        expect(await screen.findByTestId('your-cases-older-failed')).toHaveTextContent("Couldn't load next page");
         expect(screen.getByTestId('your-case')).toBeInTheDocument();
     });
 });

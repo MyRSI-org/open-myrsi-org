@@ -1,17 +1,3 @@
-// =============================================================================
-// The partners read's vocabulary, shared by the server reader and the screens that pick or count partners.
-// Import-free of server code: the browser program reads it.
-// =============================================================================
-// joint_ops: partners with the joint-operations term in force BOTH ways. bulletins: partners whose sharing agreement from
-// us is live and sends bulletins, each with the level it takes (the lower of the agreement's ceiling and the org's own),
-// the copier's own rule (lib/db/intel.ts shareBulletinWithAllies), so the Raise bulletin modal counts exactly who will
-// receive a copy. priority: partners we grant partner priority to, in force (the client record's "Flies with" picker);
-// with `client=<user id>` the answer also carries that client's mark (`fliesWith`: the partner's id and whether our grant
-// to it is in force now), read in our tenant only. A partner withheld from the reader is in no list. The gate is the
-// reader's: one of each `for`'s permissions (SUBSET_REQUIRED_PERMISSION holds one string per subset).
-
-import { permissionSatisfied } from './permissionImplications.js';
-
 export type PartnersFor = 'joint_ops' | 'bulletins'
     | 'priority';
 export const PARTNERS_FOR: readonly PartnersFor[] = ['joint_ops', 'bulletins'];
@@ -25,11 +11,6 @@ export const PARTNERS_READ_PERMS: Readonly<Record<PartnersFor, readonly string[]
 
 export function isPartnersFor(v: unknown): v is PartnersFor {
     return typeof v === 'string' && (PARTNERS_FOR as readonly string[]).includes(v);
-}
-
-/** The reader holds one of the list's permissions (the resolved set, through the implication table). */
-export function mayReadPartners(forWhat: PartnersFor, permissions: readonly string[] | null | undefined): boolean {
-    return PARTNERS_READ_PERMS[forWhat].some((p) => permissionSatisfied(permissions, p));
 }
 
 /** One partner as the list carries it: the org's id, its name and its short code (a label, never a key). */

@@ -168,7 +168,7 @@ describe('archivePlace', () => {
     });
 
     it('refuses a target that is not a place id', async () => {
-        await expect(places.archivePlace(ORG, 'x; drop', ACTOR)).rejects.toThrow('Pick a place.');
+        await expect(places.archivePlace(ORG, 'x; drop', ACTOR)).rejects.toThrow('Select a place.');
         expect(h.db.calls).toEqual([]);
     });
 });
@@ -206,7 +206,7 @@ describe('the legacy delete is gone from the data layer', () => {
 
 // ---------------------------------------------------------------------------
 describe('writers never put stock at an archived place', () => {
-    const ARCHIVED = /^Old Bay is archived\. Restore it to put stock there\.$/;
+    const ARCHIVED = /^Old Bay is archived\. Restore it first\.$/;
 
     beforeEach(() => {
         seed('warehouse_catalog', [{ id: 50, organization_id: ORG, name: 'Quantanium', quality_label: null, archived_at: null, platform_commodity_id: null }]);
@@ -234,13 +234,13 @@ describe('writers never put stock at an archived place', () => {
         h.db.rpcAnswer = (name) => (name === 'warehouse_adjust_stock' ? { data: null, error: { code: 'P0001', message: 'place_archived' } } : undefined);
         const err = await wh.adjustWarehouseStock(ORG, 61, 5, 'restock', ACTOR).catch((e: unknown) => e) as InstanceType<typeof RenderableDenial>;
         expect(err).toBeInstanceOf(RenderableDenial);
-        expect([err.httpStatus, err.clientCode, err.message]).toEqual([409, 'PLACE_ARCHIVED', 'That place was archived a moment ago. Nothing was added.']);
+        expect([err.httpStatus, err.clientCode, err.message]).toEqual([409, 'PLACE_ARCHIVED', 'That place has been archived. Nothing was added.']);
     });
 
     it('kit: a line moved to an archived place by Edit line is refused 409 in its words, nothing written', async () => {
         const err = await qm.updateInventoryItem(ORG, { id: 81, locationId: 2 }).catch((e: unknown) => e) as InstanceType<typeof RenderableDenial>;
         expect(err).toBeInstanceOf(RenderableDenial);
-        expect([err.httpStatus, err.clientCode, err.message]).toEqual([409, 'PLACE_ARCHIVED', 'Old Bay is archived. Restore it to put stock there.']);
+        expect([err.httpStatus, err.clientCode, err.message]).toEqual([409, 'PLACE_ARCHIVED', 'Old Bay is archived. Restore it first.']);
         expect(h.db.writes()).toEqual([]);
     });
 

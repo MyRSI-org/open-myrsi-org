@@ -78,7 +78,7 @@ describe('a Client files', () => {
         expect(events()).toEqual([expect.objectContaining({ report_id: r.reportId, actor: 'member', actor_user_id: 12, act: 'filed', words: null })]);
     });
 
-    it('an ask, with what they do today, in Feature asks', async () => {
+    it('an ask, with what they do today, in Feature requests', async () => {
         const r = await fileSupportReport(ORG, CLIENT, 'ask', { words: 'A minimum stock level', whatInstead: 'A spreadsheet', envelope: sheet({ screen: { view: 'dashboard', record: null } }) });
         expect(reports()[0]).toMatchObject({ id: r.reportId, kind: 'ask', lane: 'ask', what_instead: 'A spreadsheet', blocking: false });
     });
@@ -467,7 +467,7 @@ describe('the envelope: rebuilt, scrubbed, and the server writes role, clearance
 
 describe('the lane it lands in', () => {
     const noAnswer = ['roster', 'operations', 'fleet', 'wiki'].find((v) => !HELP_ANSWER_ENTRIES.some((a) => a.screens.includes(v))) as string;
-    it('a permission refusal in the console: Ours to answer; else Looks like the app', () => {
+    it('a permission refusal in the console: Ours to answer; else App faults', () => {
         expect(noAnswer).toBeTruthy();
         expect(suggestedLane('bug', pickEnvelope({ screen: { view: noAnswer }, console: ['403 POST /api/services'] }))).toBe('ours');
         expect(suggestedLane('bug', pickEnvelope({ screen: { view: noAnswer }, console: ['TypeError: x is undefined'] }))).toBe('app');

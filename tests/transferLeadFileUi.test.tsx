@@ -6,10 +6,10 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 // The case file over `people_case`'s `lead` answer (TransferLeadFile): the transfer's three steps as a checklist (Losing unit,
 // Joining unit, People Ops) saying where it stands, the member through MemberChip, their reason and (for the joining lead) the
 // losing unit's comments marked classified, and on the viewer's own open step only: Endorse transfer (Comments required at the
-// losing stage) and Decline (a reason required), each sending hr:answer_transfer_stage with the stage shown, then the case
-// read again after an endorsement (a Decline decides it: the file stays, "You declined it."); a refusal said in the step; a
-// stage in its unit's voice. No history, owner, tier, access list or Override. Crumbs People Ops › Needs you › the reference.
-// And the full file's own acts for a lead who reads the case in full.
+// losing stage) and Decline (a reason required), each sending hr:answer_transfer_stage with the stage shown, then case read again
+// after an endorsement (a Decline decides it: the file stays, "You declined it."); a refusal said in the step; a stage in its unit's
+// voice. No history, owner, tier, access list or Override. Crumbs People Ops › Action required › the reference. And the full file's
+// own acts for a lead who reads case in full.
 // =============================================================================
 
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
@@ -97,16 +97,16 @@ describe('the file: where it stands, as a checklist', () => {
         expect(step('post')).toHaveAttribute('data-step-state', 'ahead');
         expect(within(step('losing')).getByTestId('case-lead-due')).toHaveTextContent(/Answer due/);
         expect(within(step('gaining')).queryByTestId('case-lead-due')).toBeNull();
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your move: endorse or decline');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn: endorse or decline');
     });
 
-    it('crumbs People Ops › Needs you › the reference, and Needs you goes back to it; no Casework crumb', async () => {
+    it('crumbs People Ops › Action required › the reference, and Action required goes back to it; no Casework crumb', async () => {
         const { onNeedsYou, onCasework } = show(landPeopleCase(leadRaw()));
         await ready();
         const nav = screen.getByRole('navigation');
         expect(within(nav).getByText(caseRef(CASE_ID))).toBeInTheDocument();
         expect(within(nav).queryByText('Casework')).toBeNull();
-        fireEvent.click(within(nav).getByRole('button', { name: 'Needs you' }));
+        fireEvent.click(within(nav).getByRole('button', { name: 'Action required' }));
         expect(onNeedsYou).toHaveBeenCalledTimes(1);
         expect(onCasework).not.toHaveBeenCalled();
     });
@@ -211,7 +211,7 @@ describe('the acts: on the viewer\'s own open step only', () => {
         expect(act).toHaveBeenCalledWith('hr:answer_transfer_stage', { caseId: CASE_ID, stage: 'gaining', answer: 'approved' });
     });
 
-    it('Decline asks for a reason and sends it with the stage shown; the case is decided, so it is not read again: the step says so', async () => {
+    it('Decline asks for a reason and sends it with the stage shown; case is decided, so it is not read again: the step says so', async () => {
         const { act, load } = show(landPeopleCase(joiningRaw()));
         await ready();
         fireEvent.click(within(step('gaining')).getByRole('button', { name: /^Decline/ }));
@@ -223,13 +223,13 @@ describe('the acts: on the viewer\'s own open step only', () => {
         fireEvent.click(send);
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:answer_transfer_stage', { caseId: CASE_ID, stage: 'gaining', answer: 'declined', reason: 'Mid-deployment.' }));
         await waitFor(() => expect(step('gaining')).toHaveAttribute('data-step-state', 'declined'));
-        expect(step('gaining')).toHaveTextContent('You declined it.');
+        expect(step('gaining')).toHaveTextContent('Declined by you.');
         expect(step('post')).toHaveTextContent('Not reached');
         expect(document.querySelectorAll('[data-decision]')).toHaveLength(0);
         expect(load).toHaveBeenCalledTimes(1);
     });
 
-    it('a refusal is said in the step in the server\'s words, the words kept in the box, and the case not read again', async () => {
+    it('a refusal is said in the step in the server\'s words, the words kept in the box, and case not read again', async () => {
         const { act, load } = show(landPeopleCase(leadRaw()));
         act.mockRejectedValueOnce(new Error('That stage has already been answered.'));
         await ready();
@@ -244,7 +244,7 @@ describe('the acts: on the viewer\'s own open step only', () => {
     });
 });
 
-// ── A lead who reads the case in full ────────────────────────────────────────────────────────────────
+// ── A lead who reads case in full ────────────────────────────────────────────────────────────────
 // The precedence keeps a reader in full on the full file; the read then carries `leadStage` when they are the live lead of
 // the open stage, and the file offers them their OWN Endorse transfer and Decline (hr:answer_transfer_stage, the stage shown),
 // never People Ops' answer over a lead (hr:answer_transfer_for_lead). Close stays a writer's.
@@ -265,7 +265,7 @@ const fullRaw = (leadStage: string | undefined, o: Record<string, unknown> = {},
 const header = () => waitFor(() => expect(screen.getByTestId('case-header')).toBeInTheDocument());
 const allActs = () => Array.from(document.querySelectorAll('[data-decision]')).map((b) => b.getAttribute('data-decision'));
 
-describe('a lead who reads the case in full answers their own stage as its lead', () => {
+describe('a lead who reads case in full answers their own stage as its lead', () => {
     it('lands `leadStage` only on a transfer, only as one of the two lead stages', () => {
         const read = landPeopleCase(fullRaw('losing'));
         expect(read.view === 'full' && read.leadStage).toBe('losing');
@@ -275,11 +275,11 @@ describe('a lead who reads the case in full answers their own stage as its lead'
         expect(conduct.view === 'full' && 'leadStage' in conduct).toBe(false);
     });
 
-    it('the losing lead (hr:manager): their two acts and Close, never People Ops\' Endorse or Decline the move; the Now box says it is their move', async () => {
+    it('the losing lead (hr:manager): their two acts and Close, never People Ops\' Endorse or Decline move; the Now box says it is their move', async () => {
         show(landPeopleCase(fullRaw('losing')), { can: (p: string) => ['hr:recruiter', 'hr:manager'].includes(p) });
         await header();
         expect(allActs()).toEqual(['transfer_lead_endorse', 'transfer_lead_decline', 'close']);
-        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your move: endorse or decline');
+        expect(screen.getByTestId('case-now-move')).toHaveTextContent('Your turn: endorse or decline');
     });
 
     it('at the losing stage Endorse transfer asks for Comments (nothing sends without them), then sends hr:answer_transfer_stage as the lead', async () => {
@@ -314,7 +314,7 @@ describe('a lead who reads the case in full answers their own stage as its lead'
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:answer_transfer_stage', { caseId: CASE_ID, stage: 'gaining', answer: 'declined', reason: 'Mid-deployment.' }));
     });
 
-    it('a lead in full who may not write the case still answers their stage, with no Close', async () => {
+    it('a lead in full who may not write case still answers their stage, with no Close', async () => {
         show(landPeopleCase(fullRaw('losing', { canWrite: false })), { can: (p: string) => p === 'hr:recruiter' });
         await header();
         expect(allActs()).toEqual(['transfer_lead_endorse', 'transfer_lead_decline']);

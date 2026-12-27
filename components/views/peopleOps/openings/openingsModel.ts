@@ -205,7 +205,7 @@ export const intakeDayWords = (iso: string): string =>
     new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** What a certificate gap's remedy says when the remedies band could not be read. */
-export const REMEDY_UNAVAILABLE_WORDS = "Couldn't read which course awards it.";
+export const REMEDY_UNAVAILABLE_WORDS = "Couldn't load the awarding course";
 
 export const dateWords = (ms: number | string): string =>
     new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -231,23 +231,23 @@ export function serviceWords(days: number): string {
  * band unread says so; no band (the Academy off, or no academy:view) keeps the v15 words.
  */
 function certificationRemedy(gap: Extract<RequirementGap, { kind: 'certification' }>, remedies: RemediesView): Pick<RequirementLine, 'remedy' | 'course'> {
-    if (gap.stale === true) return { remedy: `${NEEDS_REVIEW_WORDS}: an awarder can confirm you still hold it.` };
-    if (remedies === null) return { remedy: 'Earned through the Academy.' };
+    if (gap.stale === true) return { remedy: `${NEEDS_REVIEW_WORDS}: ask an awarder to renew it.` };
+    if (remedies === null) return { remedy: 'Awarded in the Academy.' };
     if (remedies.state === 'unavailable') return { remedy: REMEDY_UNAVAILABLE_WORDS };
     const r = remedies.byCert.get(gap.certificationId);
-    if (!r) return { remedy: 'No course awards it yet.' };
-    const when = r.nextIntake?.startsAt ? `next intake ${intakeDayWords(r.nextIntake.startsAt)}` : r.nextIntake ? 'an intake is open' : 'no intake open yet';
+    if (!r) return { remedy: 'No course awards it.' };
+    const when = r.nextIntake?.startsAt ? `next intake ${intakeDayWords(r.nextIntake.startsAt)}` : r.nextIntake ? 'intake open' : 'no open intake';
     return { remedy: `${r.courseTitle} · ${when}`, course: { courseId: r.courseId, courseTitle: r.courseTitle } };
 }
 
 function remedyOf(gap: RequirementGap, names: Names, now: number): string {
     switch (gap.kind) {
-        case 'unit': return `It sits in ${names.units.get(gap.unitId) ?? 'another unit'}. Ask for a transfer.`;
+        case 'unit': return `It sits in ${names.units.get(gap.unitId) ?? 'another unit'}. Request a transfer.`;
         case 'rank': return 'Comes with promotion.';
         case 'certification': return certificationRemedy(gap, null).remedy ?? '';
-        case 'specialisation': return 'People Ops records it on your record.';
+        case 'specialisation': return 'Recorded by People Ops.';
         case 'tenure_days':
-            return gap.served === null ? 'Your service start is not recorded. Ask People Ops.' : `You reach it on ${dateWords(now + Math.max(gap.days - gap.served, 0) * DAY_MS)}.`;
+            return gap.served === null ? 'No service start on record. Ask People Ops.' : `Eligible from ${dateWords(now + Math.max(gap.days - gap.served, 0) * DAY_MS)}.`;
         default: return '';
     }
 }
@@ -266,24 +266,24 @@ export function requirementLines(o: JobPosting, names: Names, now: number, remed
     if (bar) {
         if (bar.unitId !== null) {
             const gap = gapFor((g) => g.kind === 'unit');
-            lines.push({ key: `unit-${bar.unitId}`, kind: 'unit', label: names.units.get(bar.unitId) ?? 'A unit', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
+            lines.push({ key: `unit-${bar.unitId}`, kind: 'unit', label: names.units.get(bar.unitId) ?? 'Unit', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
         }
         if (bar.minRankId !== null) {
             const gap = gapFor((g) => g.kind === 'rank');
             const rank = names.ranks.get(bar.minRankId);
-            lines.push({ key: `rank-${bar.minRankId}`, kind: 'rank', label: rank ? `${rank} or above` : 'A minimum rank', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
+            lines.push({ key: `rank-${bar.minRankId}`, kind: 'rank', label: rank ? `${rank} or above` : 'Minimum rank', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
         }
         for (const r of bar.requirements) {
             if (r.kind === 'certification') {
                 const gap = gapFor((g) => g.kind === 'certification' && g.certificationId === r.certificationId);
                 const fix = gap?.kind === 'certification' ? certificationRemedy(gap, remedies) : null;
                 lines.push({
-                    key: `cert-${r.certificationId}`, kind: 'certification', label: names.certifications.get(r.certificationId) ?? 'A certification',
+                    key: `cert-${r.certificationId}`, kind: 'certification', label: names.certifications.get(r.certificationId) ?? 'Certification',
                     state: stateOf(gap), remedy: fix?.remedy ?? null, ...(fix?.course ? { course: fix.course } : {}),
                 });
             } else if (r.kind === 'specialisation') {
                 const gap = gapFor((g) => g.kind === 'specialisation' && g.specialisationId === r.specialisationId);
-                lines.push({ key: `spec-${r.specialisationId}`, kind: 'specialisation', label: names.specialisations.get(r.specialisationId) ?? 'A specialisation', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
+                lines.push({ key: `spec-${r.specialisationId}`, kind: 'specialisation', label: names.specialisations.get(r.specialisationId) ?? 'Specialisation', state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });
             } else {
                 const gap = gapFor((g) => g.kind === 'tenure_days' && g.days === r.days);
                 lines.push({ key: `tenure-${r.days}`, kind: 'tenure_days', label: serviceWords(r.days), state: stateOf(gap), remedy: gap ? remedyOf(gap, names, now) : null });

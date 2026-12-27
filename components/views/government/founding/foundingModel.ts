@@ -43,7 +43,7 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 export function templateFacts(t: GovernmentTemplate): TemplateFacts {
     const offices = t.branches.flatMap((b) => b.offices);
     const elected = offices.filter((o) => o.fillMethod === 'Elected').length;
-    if (offices.length === 0) return { branches: t.branches.length, offices: 0, elected: 0, line: 'Empty: you build it' };
+    if (offices.length === 0) return { branches: t.branches.length, offices: 0, elected: 0, line: 'No offices' };
     const fill = elected === offices.length
         ? 'all elected'
         : elected > 0
@@ -64,12 +64,12 @@ export const FOUNDING_TEMPLATES: readonly GovernmentTemplate[] = GOVERNMENT_TEMP
 /** The founding step's sentence: what it creates, in plain words. */
 export function foundingSentence(t: GovernmentTemplate): string {
     const f = templateFacts(t);
-    if (f.offices === 0) return 'This creates an empty government: no branches and no offices yet. You add them on the console\'s Government page.';
-    const elected = f.elected === 0 ? 'none of them elected' : f.elected === f.offices ? 'every one of them elected' : `of which ${f.elected} ${f.elected === 1 ? 'is' : 'are'} elected`;
-    return `This creates ${count(f.offices, 'office', 'offices')} in ${count(f.branches, 'branch', 'branches')}, ${elected}.`;
+    if (f.offices === 0) return 'No branches or offices. Add them in Admin, Government.';
+    const elected = f.elected === 0 ? 'none elected' : f.elected === f.offices ? 'all elected' : `${f.elected} elected`;
+    return `${count(f.offices, 'office', 'offices')} in ${count(f.branches, 'branch', 'branches')}, ${elected}.`;
 }
 
-export const NO_PERMISSIONS_LINE = 'Its offices start with no permissions. If you attach some to an office, whoever holds it holds them too, and for an elected office the members choose who that is. You can attach none, and run the government as a record only.';
+export const NO_PERMISSIONS_LINE = 'Offices start with no permissions. Permissions attached to an office are held by whoever holds it, including elected winners.';
 
 /** The sections a template shows, in words; null when it shows all six. */
 export function templateSections(t: Pick<GovernmentTemplate, 'tabs'> | { tabs: readonly string[] | null }): string | null {
@@ -80,7 +80,7 @@ export function templateSections(t: Pick<GovernmentTemplate, 'tabs'> | { tabs: r
 /** What members see of Government under a section set, in one sentence. */
 export function sectionsSentence(tabs: readonly string[] | null): string {
     const words = templateSections({ tabs });
-    return words ? `Members see these parts of Government: ${words}.` : 'Members see every part of Government: Overview, Elections, Legislation, Motions, Orders and the Constitution.';
+    return words ? `Sections: ${words}.` : 'Sections: Overview, Elections, Legislation, Motions, Orders, Constitution.';
 }
 
 /** Two section sets show the same thing (null is all six). */
@@ -142,16 +142,16 @@ export const replacesOffices = (p: RestructurePreview): boolean => !p.founding |
 /** Why the server would refuse this restructure, said before the click; null when it would not. */
 export function restructureBlocker(p: RestructurePreview): string | null {
     if (p.busy.length > 0) {
-        return `${p.busy.length === 1 ? 'A vote is' : `${p.busy.length} votes are`} under way. Conclude, cancel or certify ${p.busy.length === 1 ? 'it' : 'each'} first.`;
+        return `${p.busy.length} open ${p.busy.length === 1 ? 'vote' : 'votes'}. Conclude, cancel or certify ${p.busy.length === 1 ? 'it' : 'each'} first.`;
     }
-    if (p.standsInCancelled) return 'You stand in an election this would cancel. Withdraw from it first, or ask another government administrator.';
+    if (p.standsInCancelled) return "You're a candidate in an election this cancels. Withdraw first, or ask another government administrator.";
     return null;
 }
 
 /** "It abolishes 2 offices. Their history is kept.", or null when it abolishes none. */
 export function abolishSentence(p: RestructurePreview): string | null {
     if (p.offices.length === 0) return null;
-    return `It abolishes ${count(p.offices.length, 'office', 'offices')}. Their history is kept.`;
+    return `${count(p.offices.length, 'office', 'offices')} abolished. History is kept.`;
 }
 
 /**
@@ -164,14 +164,14 @@ export function restructureLead(p: RestructurePreview): { ends: string | null; s
     const holders = p.offices.flatMap((o) => o.holders);
     const members = new Set(holders.map((x) => x.userId)).size;
     const seats = Math.max(p.seatsEnding, holders.length);
-    const named = holders.length === 1 ? (holders[0].name || 'a member') : null;
+    const named = holders.length === 1 ? (holders[0].name || 'A member') : null;
     const ends = seats === 0
         ? null
         : named !== null
-            ? `It ends the seat ${named} holds.`
-            : `It ends ${count(seats, 'seat', 'seats')} held by ${count(members, 'member', 'members')}.`;
+            ? `${named} loses their seat.`
+            : `${count(members, 'member loses', 'members lose')} ${count(seats, 'seat', 'seats')}.`;
     const offices = p.template.branches.flatMap((b) => b.offices);
-    if (offices.length === 0) return { ends, starts: 'It builds no offices: you add them afterwards, and each starts empty.' };
+    if (offices.length === 0) return { ends, starts: 'No new offices.' };
     const elected = offices.filter((o) => o.fillMethod === 'Elected').length;
     const byHand = offices.length - elected;
     const one = offices.length === 1;

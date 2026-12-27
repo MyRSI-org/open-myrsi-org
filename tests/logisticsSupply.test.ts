@@ -453,7 +453,7 @@ describe('receiving', () => {
         const res = await as(ID.whManager, 'warehouse:receive_supply', { offerId: OFFER.ore });
         expect(res.statusCode).toBe(409);
         expect(res.body).toMatchObject({ code: 'SUPPLY_NOT_ADDED' });
-        expect(JSON.stringify(res.body)).toContain('still waiting');
+        expect(JSON.stringify(res.body)).toContain('still open');
         expect(offerOf(OFFER.ore)).toMatchObject({ status: 'offered', received_by: null });
         expect(resolvesOf(OFFER.ore)).toEqual([]);
         expect(told()).toEqual([]);
@@ -797,7 +797,7 @@ describe('the commodity archived: it leaves the rebuild list, so nobody is still
         expect(line().archived_at).toEqual(expect.any(String));
         expect(askRow(ASK.ore)).toMatchObject({ status: 'closed', closed_by: null });
         expect(offer.status).toBe('declined');
-        expect(offer.decline_reason).toBe('What the org asked for left the stores.');
+        expect(offer.decline_reason).toBe('The requested stock was removed.');
         expect(resolvesOf(OFFER.ore)).toEqual([expect.objectContaining({ resolvedBy: { by: 'system', reason: 'line_archived' } })]);
         expect(told()[0]).toMatchObject({ to: { users: [ID.whMember] } });
         expect(askRow(ASK.kit).status).toBe('open');

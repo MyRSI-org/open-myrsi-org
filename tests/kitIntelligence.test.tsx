@@ -284,15 +284,15 @@ describe('SubjectChip', () => {
                     advisory: { instruction: 'Do not engage single-ship.', signed: 'Advisory · Extreme' },
                     facts: [{ label: 'Last seen', value: '2h ago' }],
                     recent: [{ key: 'a', text: 'First line' }, { key: 'b', text: 'Second line' }, { key: 'c', text: 'Third line' }],
-                    more: '9 more in the file',
+                    more: '9 more on file',
                 }}
-                actions={[{ key: 'sighting', label: 'Log a sighting', icon: 'fa-eye', onSelect: sighting }, { key: 'watch', label: 'Watch', icon: 'fa-thumbtack', onSelect: () => undefined }]}
+                actions={[{ key: 'sighting', label: 'Log sighting', icon: 'fa-eye', onSelect: sighting }, { key: 'watch', label: 'Watch', icon: 'fa-thumbtack', onSelect: () => undefined }]}
             />,
         );
         const link = screen.getByRole('link');
         expect(link).toHaveAttribute('aria-expanded', 'false');
         await act(async () => { link.focus(); });
-        const peek = screen.getByRole('group', { name: 'DeadeyeDrayton at a glance' });
+        const peek = screen.getByRole('group', { name: 'DeadeyeDrayton summary' });
         expect(link).toHaveAttribute('aria-expanded', 'true');
         // The open peek describes its link, as MemberChip's does.
         expect(link.getAttribute('aria-describedby')).toBe(peek.id);
@@ -309,10 +309,10 @@ describe('SubjectChip', () => {
         expect(within(peek).queryByText('Third line')).toBeNull();
         const acts = peek.querySelector('[data-peek-acts]')!;
         expect(acts).toBe(peek.querySelector(':scope > span')!.lastElementChild);
-        expect(within(acts as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open the full file', 'Log a sighting', 'Watch']);
-        fireEvent.click(within(peek).getByRole('button', { name: 'Log a sighting' }));
+        expect(within(acts as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open file', 'Log sighting', 'Watch']);
+        fireEvent.click(within(peek).getByRole('button', { name: 'Log sighting' }));
         expect(sighting).toHaveBeenCalledTimes(1);
-        fireEvent.click(within(peek).getByRole('button', { name: 'Open the full file' }));
+        fireEvent.click(within(peek).getByRole('button', { name: 'Open file' }));
         expect(open).toHaveBeenCalledWith(id);
     });
 
@@ -320,7 +320,7 @@ describe('SubjectChip', () => {
         withGate(<SubjectChip density="row" subject={subject} />);
         const link = screen.getByRole('link');
         await act(async () => { link.focus(); });
-        const openFile = screen.getByRole('button', { name: 'Open the full file' });
+        const openFile = screen.getByRole('button', { name: 'Open file' });
         await act(async () => { openFile.focus(); });
         expect(screen.getByRole('group')).toBeInTheDocument();
         await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }); });
@@ -395,7 +395,7 @@ describe('SubjectChip', () => {
         const valueClasses = async (standing: 'caution' | 'hostile' | 'unknown' | null) => {
             const { unmount } = withGate(<SubjectChip density="inline" subject={{ ...subject, standing }} peek={{ facts }} />);
             await act(async () => { screen.getByRole('link').focus(); });
-            const peek = screen.getByRole('group', { name: /at a glance$/ });
+            const peek = screen.getByRole('group', { name: /summary$/ });
             const out = [...peek.querySelectorAll('[data-peek-fact-value]')].map((v) => v.className.split(/\s+/));
             unmount();
             return out;
@@ -528,8 +528,8 @@ describe('WindowRail', () => {
         expect(word(container)).toBe('Live');
         expect(container.querySelector('[data-rail-label]')!.textContent).toBe('Liveuntil 13:00');
         rerender(<WindowRail startsAt={at(T0 - 5 * H)} segments={seg} now={T0 + 4 * H} label="x" remaining="ended" prefs={{ timezone: 'UTC' }} />);
-        expect(word(container)).toBe('Went dark');
-        expect(container.querySelector('[data-rail-label]')!.textContent).toBe('Went darkended 13:00');
+        expect(word(container)).toBe('Ended');
+        expect(container.querySelector('[data-rail-label]')!.textContent).toBe('Endedended 13:00');
         // An ended window mutes whole: no state hue left on its bar, its word or its figure.
         expect(container.querySelector('[data-rail-part]')!.getAttribute('data-rail-tone')).toBe('neutral');
         expect(container.querySelector('[data-rail-part]')!.hasAttribute('data-rail-muted')).toBe(true);
@@ -674,7 +674,7 @@ describe('IntelligenceKitPreview', () => {
         expect(screen.getByTestId('kit-classification')).toHaveTextContent('CONFIDENTIAL (NOFORN/SEC)');
         // The peek opens on focus in the preview too.
         await act(async () => { screen.getAllByRole('link')[0].focus(); });
-        expect(screen.getByRole('group', { name: /at a glance$/ })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: /summary$/ })).toBeInTheDocument();
     });
 
     it('a withheld record carries its kind, level, date and a generic grantor, and no name or count', () => {

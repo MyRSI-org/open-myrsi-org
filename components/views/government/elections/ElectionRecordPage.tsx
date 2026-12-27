@@ -92,16 +92,16 @@ export default function ElectionRecordPage({ electionId, crumbs, icon, onGone, o
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading the election" className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading election" className="py-2" />}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="election-unavailable">
-                            <Unavailable words="This election couldn't be read." onRetry={() => { void reload(); }} />
+                            <Unavailable words="Couldn't load election" onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {/* A re-read that failed (after a write, or a relay): the record stays, and says it may be out of date. */}
                     {record && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid="election-stale" icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={"Couldn't refresh this election. What you see may be out of date."}
+                            title={"Couldn't refresh. This may be out of date."}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {record && <ElectionConsole record={record} onChanged={after} onOpenElection={onOpenElection} />}
@@ -181,7 +181,7 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
             await fn();
             await onChanged();
         } catch (err) {
-            addToast('Nothing changed', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
+            addToast('No changes made', <i className="fa-solid fa-circle-exclamation" />, '', { variant: 'error', description: messageOf(err, fail) });
         } finally {
             setBusy(false);
         }
@@ -192,22 +192,22 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
         const ahead = earlyByMs(scheduledFor(legacy), new Date().toISOString());
         const votingStartMs = e.votingStart ? Date.parse(e.votingStart) : NaN;
         const opensVotingToo = e.status === ElectionStatus.Candidacy && !e.nominationsClosedAt && !(Number.isFinite(votingStartMs) && votingStartMs > Date.now());
-        const onRecord = ahead !== null ? `${spanWords(ahead)} early. Your name goes on the record.` : 'Your name goes on the record.';
-        const message = !step.attributed ? 'The ballots are counted again from the start.' : opensVotingToo ? `Voting opens now. ${onRecord}` : onRecord;
+        const onRecord = ahead !== null ? `${spanWords(ahead)} early. You are recorded as the officer who did it.` : 'You are recorded as the officer who did it.';
+        const message = !step.attributed ? 'All ballots are recounted.' : opensVotingToo ? `Voting opens now. ${onRecord}` : onRecord;
         const ok = await confirm({ title: step.title, message, confirmText: step.verb, variant: ahead !== null ? 'warning' : 'info' });
         if (!ok) return;
-        await run(() => rpcAction('gov:advance_election', { electionId: e.id }), 'The election did not move on. Try again.');
+        await run(() => rpcAction('gov:advance_election', { electionId: e.id }), 'Not saved. Try again.');
     };
 
     const withdraw = async () => {
-        const ok = await confirm({ title: 'Withdraw your candidacy?', message: 'Your name comes off the ballot.', confirmText: 'Withdraw', variant: 'warning' });
+        const ok = await confirm({ title: 'Withdraw candidacy?', message: 'You are removed from the ballot.', confirmText: 'Withdraw', variant: 'warning' });
         if (!ok) return;
         const res = await withdrawal.hold((reconcile) => own.act({
             key: 'candidacy', paint: 'withdrawn', action: 'gov:withdraw_candidacy', payload: { electionId: e.id }, reconcile,
         }));
         if (!res.ok) {
-            addToast('Nothing changed', <i className="fa-solid fa-circle-exclamation" />, '', {
-                variant: 'error', description: res.words === TRY_AGAIN ? 'Your candidacy was not withdrawn. Try again.' : res.words,
+            addToast('No changes made', <i className="fa-solid fa-circle-exclamation" />, '', {
+                variant: 'error', description: res.words === TRY_AGAIN ? 'Candidacy not withdrawn. Try again.' : res.words,
             });
         }
     };
@@ -219,7 +219,7 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
             key: 'candidacy', paint: 'standing', action: 'gov:declare_candidacy', payload: { electionId: e.id, statement: statement.trim() || null }, reconcile: onChanged,
         });
         setBusy(false);
-        if (!res.ok) { setDeclareError(res.words === TRY_AGAIN ? 'Your candidacy was not declared. Try again.' : res.words); return; }
+        if (!res.ok) { setDeclareError(res.words === TRY_AGAIN ? 'Candidacy not declared. Try again.' : res.words); return; }
         setDialog(null);
         setStatement('');
     };
@@ -231,7 +231,7 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
     };
 
     const ballotWhy = booth === 'sealed'
-        ? "Your ballot is sealed because you read the running count, so it can't be changed."
+        ? "Your ballot was sealed when you viewed the running count. It can't be changed."
         : null;
 
     const certification = (
@@ -249,16 +249,16 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
     );
     const runoffCard = e.runoff ? (
         <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-runoff">
-            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">The runoff</MonoLabel>
+            <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Runoff</MonoLabel>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
                 <span className="font-semibold text-ink">{e.runoff.title}</span>
                 <span className="text-[12.5px] text-mute" data-testid="election-runoff-status">{e.runoff.status}</span>
             </p>
             {isOfficer && e.runoff.status === ElectionStatus.Draft && (
-                <p className="mt-1.5 text-[12.5px] text-mute">Set when its candidacy opens, or open it by hand, on its page.</p>
+                <p className="mt-1.5 text-[12.5px] text-mute">Not scheduled. Set its dates or open candidacy on its page.</p>
             )}
             <ActionButton variant="ghost" size="sm" className="mt-3 max-md:min-h-11" trailing={<i className="fa-solid fa-arrow-right text-[11px]" aria-hidden="true" />} onClick={() => onOpenElection(e.runoff?.id ?? 0)}>
-                Open the runoff
+                View runoff
             </ActionButton>
         </section>
     ) : null;
@@ -311,25 +311,25 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
                     )}
                     {((booth === 'done' && !changing) || booth === 'sealed') && (
                         <Banner tone="ok" variant="boxed" className="sf-enter" data-testid="booth-done" role={undefined} icon={<i className="fa-solid fa-circle-check" />}
-                            title="Your vote is in"
+                            title="Vote cast"
                             action={booth === 'done' ? (
                                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { setBoothKey((k) => k + 1); setChanging(true); }} data-testid="booth-change">
                                     Change
                                 </ActionButton>
                             ) : undefined}>
                             <p className="m-0" data-testid="booth-done-line">
-                                {ballotWhy ?? (e.votingEnd ? `Change it any time before ${when(e.votingEnd)}. After that it's sealed.` : "You can change it until the polls close. After that it's sealed.")}
+                                {ballotWhy ?? (e.votingEnd ? `You can change it until ${when(e.votingEnd)}.` : "You can change it until polls close.")}
                             </p>
                         </Banner>
                     )}
                     {booth === 'closed' && (
                         <p className="rounded-xl border border-line bg-panel px-4 py-3.5 text-[13px] text-ink-2" data-testid="booth-closed">
-                            {me.hasVoted ? 'Your vote is in. Voting has closed, so it can no longer be changed.' : 'Voting has closed.'}
+                            {me.hasVoted ? 'Vote cast. Voting has closed.' : 'Voting has closed.'}
                         </p>
                     )}
                     {booth === 'unavailable' && (
                         <p className="rounded-xl border border-line bg-panel px-4 py-3.5 text-[13px] text-ink-2" data-testid="booth-unavailable">
-                            {"The candidates couldn't be read, so the ballot can't be shown. Try again in a moment."}
+                            {"Couldn't load the ballot. Try again."}
                         </p>
                     )}
 
@@ -337,7 +337,7 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
                         {/* The passage: four stages, the current one in warn with what it measures. */}
                         {e.status !== ElectionStatus.Cancelled && (
                             <div className="border-b border-line-2 px-4 py-4 sm:px-5" data-testid="election-passage">
-                                <StepRail variant="passage" label="Where this election stands" steps={passage.steps} current={passage.current} done={passage.done} />
+                                <StepRail variant="passage" label="Election stage" steps={passage.steps} current={passage.current} done={passage.done} />
                             </div>
                         )}
 
@@ -379,7 +379,7 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
 
                     {isOfficer && (step || officer.cancel || (officer.conflict && !COUNTED_STATUSES.has(e.status))) && (
                         <section aria-labelledby={`run-${e.id}`} className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-officer">
-                            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`run-${e.id}`}>Run this election</MonoLabel>
+                            <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`run-${e.id}`}>Officer actions</MonoLabel>
                             {step && (
                                 <div className="mt-3 flex flex-wrap gap-2">
                                     <ActionButton size="sm" className="max-md:min-h-11" disabled={busy || withdrawal.held} icon={<i className="fa-solid fa-forward text-[11px]" aria-hidden="true" />} onClick={() => { void advance(); }}>
@@ -443,19 +443,19 @@ function ElectionConsole({ record, onChanged, onOpenElection }: { record: GovEle
             <Modal
                 open={dialog === 'declare'}
                 onClose={() => { if (!busy) { setDialog(null); setStatement(''); } }}
-                title="Stand in this election"
+                title="Stand for election"
                 dirty={statement !== ''}
                 confirmDiscard={discardQuestion}
-                consequence="Your name goes on the ballot. You can withdraw until nominations close."
+                consequence="You can withdraw until nominations close."
                 onSubmit={() => { void declare(); }}
                 footer={(
                     <>
-                        <ActionButton variant="ghost" onClick={() => setDialog(null)} disabled={busy}>Not now</ActionButton>
+                        <ActionButton variant="ghost" onClick={() => setDialog(null)} disabled={busy}>Cancel</ActionButton>
                         <ActionButton type="submit" loading={busy}>Stand</ActionButton>
                     </>
                 )}
             >
-                <Field label="Your statement" hint="Optional. Voters read it on the ballot, in your words." error={declareError}>
+                <Field label="Statement" hint="Optional. Shown on the ballot." error={declareError}>
                     <TextArea value={statement} maxLength={500} rows={4} onChange={(ev) => setStatement(ev.target.value)} disabled={busy} />
                 </Field>
             </Modal>
@@ -488,12 +488,12 @@ function BallotList({ record, projection, showCounts, declare, declareQuiet, wit
         <section aria-labelledby={`ballot-${e.id}`} className="flex flex-col gap-3 px-4 py-5 sm:px-5" data-testid="election-ballot">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`ballot-${e.id}`}>
-                    {`${showCounts ? 'Who stood' : 'On the ballot'}${list ? ` · ${list.length}` : ''}`}
+                    {`${'Candidates'}${list ? ` · ${list.length}` : ''}`}
                 </MonoLabel>
-                {voting && <MonoLabel size="xs" tone="faint">{projection ? 'Running totals: you alone see them' : 'Running totals stay hidden until the polls close'}</MonoLabel>}
+                {voting && <MonoLabel size="xs" tone="faint">{projection ? 'Running totals: visible to you only' : 'Totals hidden until polls close'}</MonoLabel>}
                 {declare && (
                     <ActionButton variant={declareQuiet ? 'ghost' : 'primary'} size="sm" className="max-md:min-h-11" disabled={busy} icon={<i className="fa-solid fa-hand text-[11px]" aria-hidden="true" />} onClick={declare} data-testid="declare">
-                        Stand in it
+                        Stand
                     </ActionButton>
                 )}
                 {withdraw && (
@@ -502,8 +502,8 @@ function BallotList({ record, projection, showCounts, declare, declareQuiet, wit
                     </ActionButton>
                 )}
             </div>
-            {!list && <p className="text-[13px] text-mute" data-testid="ballot-unavailable">{"Couldn't read who is standing."}</p>}
-            {list && list.length === 0 && <p className="text-[13px] text-mute">Nobody is standing yet.</p>}
+            {!list && <p className="text-[13px] text-mute" data-testid="ballot-unavailable">{"Couldn't load candidates"}</p>}
+            {list && list.length === 0 && <p className="text-[13px] text-mute">No candidates</p>}
             {list && list.length > 0 && (
                 <ul className="flex flex-col gap-2.5">
                     {list.map((c) => {
@@ -517,11 +517,11 @@ function BallotList({ record, projection, showCounts, declare, declareQuiet, wit
                                     <p className="flex flex-wrap items-center gap-x-2 text-[14px] font-semibold text-ink">
                                         {c.person?.name || FORMER_MEMBER}
                                         {gone && <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-mute" data-testid="candidacy-withdrawn">Withdrawn</span>}
-                                        {won && <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ok">{e.status === ElectionStatus.Concluded ? 'Elected' : 'Won the count'}</span>}
+                                        {won && <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ok">{e.status === ElectionStatus.Concluded ? 'Elected' : 'Winner'}</span>}
                                     </p>
                                     {c.statement
                                         ? <p className="mt-0.5 font-serif text-[15px] leading-[1.45] text-ink-2">{`"${c.statement}"`}</p>
-                                        : <p className="mt-0.5 text-[12.5px] text-faint">No statement given</p>}
+                                        : <p className="mt-0.5 text-[12.5px] text-faint">No statement</p>}
                                 </div>
                                 {share !== null && (
                                     <div className="col-span-2 flex items-center gap-3 sm:col-span-1" data-testid="candidate-count">
@@ -567,7 +567,7 @@ function Certification({ record, officer, blocked, blockerUnread, signer, when, 
     const endedBy = e.actors.ended?.by === 'person' ? (e.actors.ended.person?.name || FORMER_MEMBER) : null;
     const voidButton = (
         <ActionButton variant="danger" size="sm" className="max-md:min-h-11" disabled={busy} icon={<i className="fa-solid fa-ban text-[11px]" aria-hidden="true" />} onClick={onVoid} data-testid="void">
-            Void the result
+            Void result
         </ActionButton>
     );
 
@@ -576,7 +576,7 @@ function Certification({ record, officer, blocked, blockerUnread, signer, when, 
             <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-certified">
                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Certification</MonoLabel>
                 <Signed verb="Certified by" name={certifiedBy ?? FORMER_MEMBER} at={when(e.certifiedAt)} />
-                <p className="mt-3 text-[12.5px] text-mute">{"A certified result can't be un-certified. A motion is the way to challenge it."}</p>
+                <p className="mt-3 text-[12.5px] text-mute">{"Final. Raise a motion to challenge it."}</p>
             </section>
         );
     }
@@ -584,7 +584,7 @@ function Certification({ record, officer, blocked, blockerUnread, signer, when, 
         const voided = e.status === ElectionStatus.Void;
         return (
             <section className="rounded-xl border border-risk/30 bg-risk/5 px-4 py-4" data-testid={voided ? 'election-void' : 'election-cancelled'}>
-                <MonoLabel as="h3" size="sm" tone="risk" weight="bold">{voided ? 'Void: nobody is seated' : 'Cancelled'}</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="risk" weight="bold">{voided ? 'Void' : 'Cancelled'}</MonoLabel>
                 {endedBy && <Signed verb={voided ? 'Voided by' : 'Cancelled by'} name={endedBy} at={e.concludedAt ? when(e.concludedAt) : null} />}
                 {e.conclusionReason && <p className="mt-3 font-serif text-[15px] leading-[1.45] text-ink-2" data-testid="election-reason">{`"${e.conclusionReason}"`}</p>}
             </section>
@@ -594,8 +594,8 @@ function Certification({ record, officer, blocked, blockerUnread, signer, when, 
         return (
             <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-certification">
                 <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Certification</MonoLabel>
-                <p className="mt-2 text-[12.5px] text-ink-2">This result was seated when it closed. Certifying it now is a stamp that seats nobody.</p>
-                <ActionButton className="mt-3 w-full max-md:min-h-11" disabled={busy} onClick={onCertify}>Certify the result</ActionButton>
+                <p className="mt-2 text-[12.5px] text-ink-2">The winners were already seated when it closed.</p>
+                <ActionButton className="mt-3 w-full max-md:min-h-11" disabled={busy} onClick={onCertify}>Certify result</ActionButton>
             </section>
         );
     }
@@ -607,33 +607,33 @@ function Certification({ record, officer, blocked, blockerUnread, signer, when, 
     return (
         <section className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-certification">
             <MonoLabel as="h3" size="sm" tone="accent" weight="bold">Certification</MonoLabel>
-            {!officer.officer && <p className="mt-2 text-[13px] text-ink-2" data-testid="certify-waiting">Counted. Waiting for an electoral officer to certify it.</p>}
+            {!officer.officer && <p className="mt-2 text-[13px] text-ink-2" data-testid="certify-waiting">Pending certification</p>}
             {officer.conflict && <p className="mt-2 text-[13px] text-ink-2" data-testid="certify-conflict">{officer.conflict}</p>}
             {/* Blocked: the reason, and Void as the one way out (the banner already says so; nothing repeats it). */}
             {officer.certify && blocked && (
                 <div className="mt-3 flex flex-col items-start gap-3" data-testid="certify-blocker" data-code={blocked.code}>
-                    <Banner tone="warn" variant="boxed" icon={<i className="fa-solid fa-triangle-exclamation" />} title="This result can't seat anyone yet">{blocked.words}</Banner>
+                    <Banner tone="warn" variant="boxed" icon={<i className="fa-solid fa-triangle-exclamation" />} title="Can't be certified">{blocked.words}</Banner>
                     {officer.void && voidButton}
                 </div>
             )}
             {officer.certify && !blocked && (
                 <div className="mt-3 flex flex-col gap-3">
-                    <p className="text-[12.5px] leading-[1.5] text-ink-2">Certifying seats the winners. It takes your name and it is final.</p>
+                    <p className="text-[12.5px] leading-[1.5] text-ink-2">Certifying seats the winners and can't be undone.</p>
                     <figure className="rounded-[10px] border border-line-strong bg-well px-4 py-3.5">
                         <blockquote className="font-serif text-[15.5px] leading-[1.45] text-ink">“I certify this count as accurate and the election as properly conducted.”</blockquote>
                         <figcaption className="mt-2"><MonoLabel size="xs" tone="mute">{signer ? `${signer} · Electoral officer` : 'Electoral officer'}</MonoLabel></figcaption>
                     </figure>
-                    {blockerUnread && <p className="text-[12px] text-mute" data-testid="certify-unchecked">{"Couldn't check the seats before you certify. The server checks them when you do."}</p>}
+                    {blockerUnread && <p className="text-[12px] text-mute" data-testid="certify-unchecked">{"Couldn't check seat availability. It is checked when you certify."}</p>}
                     <ActionButton className="w-full max-md:min-h-11" disabled={busy} icon={<i className="fa-solid fa-certificate text-[11px]" aria-hidden="true" />} onClick={onCertify} data-testid="certify">
-                        Certify the result
+                        Certify result
                     </ActionButton>
                 </div>
             )}
             {officer.void && !blocked && (
                 <div className="mt-4 border-t border-line-2 pt-3.5">
                     {/* Faint on purpose: a sub-head inside the card, under the card's accent header (the card-header rule). */}
-                    <MonoLabel as="h4" size="xs" tone="faint" weight="bold">{"If it's disputed"}</MonoLabel>
-                    <p className="mt-1.5 text-[12.5px] text-ink-2">{"Void it with a written reason and nobody is seated. A certified result can't be un-certified."}</p>
+                    <MonoLabel as="h4" size="xs" tone="faint" weight="bold">{"Disputed result"}</MonoLabel>
+                    <p className="mt-1.5 text-[12.5px] text-ink-2">{"Voiding requires a reason and seats no one."}</p>
                     <div className="mt-2.5">{voidButton}</div>
                 </div>
             )}
@@ -654,7 +654,7 @@ function Rules({ record, when, schedule: edit }: { record: GovElectionRecord; wh
     const e = record.election;
     // The four windows as stored: a blank one waits for a person.
     const schedule = WINDOW_KEYS.flatMap((k) => (e[k] ? [[k, e[k]] as [WindowKey, string]] : []));
-    const office = e.office ? `${e.office.name}${e.office.abolished ? ' (abolished)' : ''}` : 'None on record';
+    const office = e.office ? `${e.office.name}${e.office.abolished ? ' (abolished)' : ''}` : 'Not recorded';
     const rows: Array<[string, string]> = [
         ['Office', office],
         ['Method', METHOD_WORDS[e.electionType] ?? e.electionType],
@@ -669,7 +669,7 @@ function Rules({ record, when, schedule: edit }: { record: GovElectionRecord; wh
     return (
         <>
             <section aria-labelledby={`rules-${e.id}`} className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-rules">
-                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`rules-${e.id}`}>The rules of this election</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`rules-${e.id}`}>Rules</MonoLabel>
                 <dl className="mt-3 flex flex-col gap-1.5">
                     {rows.map(([k, v]) => (
                         <div key={k} className="flex items-baseline justify-between gap-4">
@@ -678,11 +678,11 @@ function Rules({ record, when, schedule: edit }: { record: GovElectionRecord; wh
                         </div>
                     ))}
                 </dl>
-                {e.isByElection && <p className="mt-3 text-[12.5px] leading-[1.5] text-ink-2">A by-election fills a vacant seat for the rest of its term and ends nobody else&apos;s.</p>}
+                {e.isByElection && <p className="mt-3 text-[12.5px] leading-[1.5] text-ink-2">By-election: the winner serves the rest of the term.</p>}
                 {e.createdBy && <p className="mt-2.5 text-[12px] text-mute">Called by {e.createdBy.name || FORMER_MEMBER}</p>}
             </section>
             <section aria-labelledby={`schedule-${e.id}`} className="rounded-xl border border-line bg-panel px-4 py-4" data-testid="election-schedule">
-                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`schedule-${e.id}`}>The schedule</MonoLabel>
+                <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`schedule-${e.id}`}>Schedule</MonoLabel>
                 {edit ? <ScheduleEditor record={record} edit={edit} when={when} /> : schedule.length > 0 ? (
                     <dl className="mt-3 flex flex-col gap-1.5">
                         {schedule.map(([k, v]) => (
@@ -692,11 +692,11 @@ function Rules({ record, when, schedule: edit }: { record: GovElectionRecord; wh
                             </div>
                         ))}
                     </dl>
-                ) : <p className="mt-2 text-[12.5px] text-ink-2">No times are set. Each step waits for an electoral officer.</p>}
+                ) : <p className="mt-2 text-[12.5px] text-ink-2">No dates set. An electoral officer starts each step.</p>}
             </section>
             {e.minVoterTurnoutPct !== null && !decided && (
-                <Banner tone="warn" variant="boxed" data-testid="election-falls-short" role={undefined} title="What if it falls short">
-                    Below quorum at close, the result is void and the seat stays vacant. Nobody is seated for leading.
+                <Banner tone="warn" variant="boxed" data-testid="election-falls-short" role={undefined} title="Quorum required">
+                    If turnout is below quorum at close, the result is void and the seat stays vacant.
                 </Banner>
             )}
         </>

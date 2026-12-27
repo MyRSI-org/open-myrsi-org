@@ -146,14 +146,14 @@ export function weekMoved(rows: readonly LogisticsMovementRow[], now: number, pa
 // ── Withdrawals (1i) ─────────────────────────────────────────────────────────────────────────────────────────────
 
 export const WITHDRAWAL_WORD: Record<WarehouseRequestStatus, string> = {
-    pending: 'Needs a decision',
+    pending: 'Pending',
     approved: 'Awaiting collection',
     fulfilled: 'Collected',
     denied: 'Declined',
     cancelled: 'Cancelled',
 };
 
-export const REASON_WORD: Record<string, string> = { sale: 'To sell', craft: 'To craft', transport: 'To haul', other: 'Other' };
+export const REASON_WORD: Record<string, string> = { sale: 'Sale', craft: 'Crafting', transport: 'Transport', other: 'Other' };
 
 export interface WithdrawalFacts {
     unit: string;
@@ -207,7 +207,7 @@ export function decisionLine(r: Pick<WarehouseRequest, 'status' | 'approvedQuant
 export const approvedAmount = (r: Pick<WarehouseRequest, 'approvedQuantity' | 'requestedQuantity'>): number =>
     r.approvedQuantity ?? r.requestedQuantity;
 
-/** Waiting asks and how much they want, by unit ("3 waiting · 2,440 SCU requested"). */
+/** Waiting asks and how much they want, by unit ("3 pending · 2,440 SCU requested"). */
 export function waitingSummary(reqs: readonly WarehouseRequest[]): { count: number; words: string | null } {
     const waiting = reqs.filter((r) => r.status === 'pending');
     if (waiting.length === 0) return { count: 0, words: null };
@@ -217,7 +217,7 @@ export function waitingSummary(reqs: readonly WarehouseRequest[]): { count: numb
         units.set(u, (units.get(u) ?? 0) + r.requestedQuantity);
     }
     const asked = [...units.entries()].map(([u, n]) => `${grouped(n)} ${u}`).join(' · ');
-    return { count: waiting.length, words: `${grouped(waiting.length)} waiting · ${asked} requested` };
+    return { count: waiting.length, words: `${grouped(waiting.length)} pending · ${asked} requested` };
 }
 
 /**
@@ -247,10 +247,10 @@ export const isClosed = (r: Pick<WarehouseRequest, 'status'>): boolean =>
 /** A member's page leads with their own figure (1i): what waits on a decision, else what waits to be collected. */
 export function memberHead(mine: readonly Pick<WarehouseRequest, 'status'>[]): { n: number; words: string } {
     const waiting = mine.filter((r) => r.status === 'pending').length;
-    if (waiting > 0) return { n: waiting, words: 'waiting on a decision' };
+    if (waiting > 0) return { n: waiting, words: 'pending' };
     const ready = mine.filter((r) => r.status === 'approved').length;
     if (ready > 0) return { n: ready, words: 'approved, awaiting collection' };
-    return { n: 0, words: 'open asks' };
+    return { n: 0, words: 'open requests' };
 }
 
 // ── Hauling and crew ───────────────────────────────────────────────────────────────────────────────────

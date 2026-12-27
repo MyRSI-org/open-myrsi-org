@@ -1,12 +1,12 @@
 // What survived, each on the REAL reads over the reads world (the repo's supabase mock).
 //
 //   A team lead whose squad above is vacant had NOBODY
-//       recused under Direct, so the wing lead over them (their nearest lead) read and worked their conduct case in
-//       full, subject named; and that wing lead's team lead read the case about the wing lead. Now a member's direct
-//       lead is the nearest ACTIVE lead above them, so both stay withheld. It leaves their Needs you (owned lists
-//       readable cases only) and never enters anyone's Unclaimed (it has an owner), and nothing releases it. One click
-//       moves every such case at once (a unit-lead change could already do it to one). The chain of command is one
-//       direction-free reason, `chain` ("You're recused; you're in their chain of command").
+//       recused under Direct, so the wing lead over them (their nearest lead) read and worked their conduct case in full,
+//       subject named; and that wing lead's team lead read the case about the wing lead. Now a member's direct lead is the
+//       nearest ACTIVE lead above them, so both stay withheld. It leaves their Action required (owned lists readable cases
+//       only) and never enters anyone's Unclaimed (it has an owner), and nothing releases it. One click moves every such
+//       case at once (a unit-lead change could already do it to one). The chain of command is one direction-free reason,
+//       `chain` ("You're recused; you're in their chain of command").
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('../lib/db/common', async (o) => (await import('./fixtures/peopleOpsReadsWorld')).mockCommon(await o()));
@@ -86,7 +86,7 @@ describe('Direct lead only, a unit lead under a vacant unit', () => {
 });
 
 describe('Direct back to Whole chain orphans a case given under Direct', () => {
-    it('the owner now reads it withheld; it is in nobody\'s Needs you (not theirs, not Unclaimed)', async () => {
+    it('the owner now reads it withheld; it is in nobody\'s Action required (not theirs, not Unclaimed)', async () => {
         // The squad's lead is another member; the lead leads the wing above it. Under Direct the lead is free of the case.
         unit(UNIT.squad).leader_id = U.other;
         unit(UNIT.wing).leader_id = U.lead;

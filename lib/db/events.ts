@@ -84,20 +84,20 @@ const eventSignalPayload = (row: Pick<EventDbRow, 'id' | 'audience'>): { eventId
 
 export const EVENT_WORDS = {
     notFound: 'That event could not be found.',
-    title: 'Give the event a title.',
-    place: 'Say where it is.',
+    title: 'Enter a name.',
+    place: 'Enter a location.',
     when: 'Choose a start time.',
     past: 'The start time has already passed.',
     tooFar: 'Choose a start time within the next two years.',
-    audience: 'Choose who it is for.',
+    audience: 'Choose an audience.',
     unit: 'Choose a unit.',
     unitPublic: "A unit's event cannot be on the public page.",
     branding: 'Only a member who manages the public page can show an event on it.',
-    noAllies: 'No ally holds joint operations with you both ways.',
+    noAllies: 'No ally has joint operations with you both ways.',
     notYours: 'Only the poster or an operations manager can change this event.',
     cancelled: 'This event has been cancelled.',
     answer: 'Choose Going, Maybe or Not going.',
-    answersClosed: 'Answers for this event have closed.',
+    answersClosed: 'RSVPs for this event have closed.',
     cursor: 'That page could not be read.',
 } as const;
 
@@ -759,9 +759,9 @@ export async function answerEvent(organizationId: string, actor: EventViewer, in
 // ── Notices (one path: notify(); bell only, generic words, a deep link) ──────────────────────────────────────────────
 
 export const EVENT_NOTICE_WORDS = {
-    posted: { title: 'New event posted', body: 'Open it to see when and where.' },
-    changed: { title: 'An event you answered has changed', body: 'Open it to see the new time or place.' },
-    cancelled: { title: 'An event you answered was cancelled', body: 'Open it to see the details.' },
+    posted: { title: 'New event posted', body: 'See the event for details.' },
+    changed: { title: 'Event updated', body: 'The time or location has changed.' },
+    cancelled: { title: 'Event cancelled', body: 'See the event for details.' },
 } as const;
 
 /**

@@ -79,7 +79,7 @@ export default function QueueDesk({ can, ladder, onCollection }: { can: (p: stri
                 {task && (
                     <li className="flex min-w-0 items-center gap-2" data-testid="intel-desk-task">
                         <i className="fa-solid fa-binoculars text-[11px] text-faint" aria-hidden="true" />
-                        <span className="min-w-0 truncate">{`You're on: ${task.question}`}</span>
+                        <span className="min-w-0 truncate">{`Assigned: ${task.question}`}</span>
                         {task.level > 0 && <MonoLabel size="xs" tone="mute" className="shrink-0 rounded border border-line px-1.5 py-0.5" data-testid="intel-desk-task-level">{levelName(task.level, ladder)}</MonoLabel>}
                     </li>
                 )}

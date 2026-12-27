@@ -116,7 +116,7 @@ describe('Take and Drop paint, then settle', () => {
         expect(h.addToast.mock.calls.at(-1)![3]).toMatchObject({ variant: 'error', description: 'Someone has this watch already.' });
     });
 
-    it('Drop: the cell is Nobody yet from the press, and nobody is offered it until a read offers it', async () => {
+    it('Drop: the cell is Open from the press, and nobody is offered it until a read offers it', async () => {
         const drop = held();
         h.dropWatch.mockReturnValue(drop.p);
         h.cover = read(coverOf([slot({ holder: { id: 99 }, mine: true, gap: false, takeAt: null })], 0));
@@ -124,7 +124,7 @@ describe('Take and Drop paint, then settle', () => {
         fireEvent.click(button(/^Drop/));
         expect(has(/^Drop/)).toBe(false);
         expect(has(/^Take/)).toBe(false);
-        expect(tab().getAllByText(/Nobody yet/).length).toBeGreaterThan(0);
+        expect(tab().getAllByText('Open').length).toBeGreaterThan(1);
         expect(gaps()).not.toMatch(/1 gap/);
         await act(async () => { drop.no(new Error('That watch has ended.')); });
         expect(has(/^Drop/)).toBe(true);

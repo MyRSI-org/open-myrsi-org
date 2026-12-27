@@ -12,7 +12,7 @@ import { render as rtlRender, screen, fireEvent, act, within, cleanup } from '@t
 //     viewer cannot open lands on their landing, as a correction;
 //   - each hull-record control is on its own server-decided flag (`can`): the owner's controls are absent for staff;
 //   - a private hull is never named to anyone but its owner (the read never sends one; the page never invents one);
-//   - A read that failed says so ("Couldn't read"), never a zero or an empty hangar; the record has one 404.
+//   - A read that failed says so ("Couldn't load"), never a zero or an empty hangar; the record has one 404.
 
 const h = vi.hoisted(() => ({
     viewer: { id: 3, name: 'Mira Sovik', organizationId: 'org-1', roleId: 4 } as Record<string, unknown>,
@@ -215,7 +215,7 @@ describe('My hangar (1b)', () => {
     it('A hangar that could not be read says so, never "No hulls yet" or a zero', async () => {
         h.subsets.fleet_hangar = 500;
         await show();
-        expect(screen.getByTestId('hangar-unavailable')).toHaveTextContent("Couldn't read your hangar.");
+        expect(screen.getByTestId('hangar-unavailable')).toHaveTextContent("Couldn't load your hangar");
         expect(screen.queryByTestId('hangar-empty')).toBeNull();
         expect(screen.queryByTestId('hangar-count')).toBeNull();
     });
@@ -223,7 +223,7 @@ describe('My hangar (1b)', () => {
     it('A failed summary block says so beside rows that did load', async () => {
         h.subsets.fleet_hangar = hangar([hull(1, 'ALBATROSS')], { summary: { status: 'unavailable' } });
         await show();
-        expect(screen.getByText("Couldn't read your totals.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load your totals")).toBeInTheDocument();
         expect(screen.queryByTestId('hangar-count')).toBeNull();
         expect(screen.getAllByRole('listitem').some((li) => li.getAttribute('data-hull-row') === '1')).toBe(true);
     });
@@ -231,11 +231,11 @@ describe('My hangar (1b)', () => {
     it('an empty hangar is one line, the way to register, and the org\'s count from the berths read', async () => {
         h.subsets.fleet_hangar = hangar([]);
         await show();
-        expect(screen.getByTestId('hangar-empty')).toHaveTextContent('No hulls yet.');
+        expect(screen.getByTestId('hangar-empty')).toHaveTextContent('No hulls registered');
         // The empty state's eyebrow is the card's header: the accent, as in the hangar's other two states.
         expect(within(screen.getByTestId('hangar-empty')).getByText('Your hangar').className).toMatch(/\btext-accent\b/);
         // Hangar A holds 3 and nothing is unplaced: the org's state, private hulls counted, before the one line.
-        expect(screen.getByTestId('hangar-empty-org')).toHaveTextContent('Org has 3 hulls on paper');
+        expect(screen.getByTestId('hangar-empty-org')).toHaveTextContent('Org fleet: 3 hulls');
         fireEvent.click(screen.getByTestId('hangar-empty-org'));
         expect(h.openFleet).toHaveBeenCalledWith('hulls', null);
         fireEvent.click(screen.getByTestId('register-hull-open'));
@@ -262,7 +262,7 @@ describe('My hangar (1b)', () => {
         });
         await show();
         const band = screen.getByTestId('hangar-committed');
-        expect(band).toHaveTextContent("Couldn't read your bookings.");
+        expect(band).toHaveTextContent("Couldn't load your bookings");
         expect(within(band).getByText('MERCY')).toBeInTheDocument();
         const row = screen.getAllByRole('listitem').find((li) => li.getAttribute('data-hull-row') === '1') as HTMLElement;
         expect(row.querySelector('[data-next]')).toHaveTextContent('Not loaded');
@@ -304,7 +304,7 @@ describe('the hull record (1d)', () => {
         h.subsets.fleet_hull = 404;
         await show();
         expect(h.reads).toContain('fleet_hull&id=1184');
-        expect(screen.getByTestId('hull-missing')).toHaveTextContent('That hull could not be opened.');
+        expect(screen.getByTestId('hull-missing')).toHaveTextContent("Couldn't open hull.");
     });
 
     it('a failed read is "Couldn’t load", never the 404', async () => {
@@ -312,45 +312,44 @@ describe('the hull record (1d)', () => {
         h.subsets.fleet_hull = 500;
         await show();
         expect(screen.queryByTestId('hull-missing')).toBeNull();
-        expect(screen.getByText("Couldn't read this hull.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load this hull")).toBeInTheDocument();
     });
 
     it('the owner’s controls follow `can`: claim, condition, berth, markers, reserve, retire (the name, notes, star and cover are edited where they show)', async () => {
         h.hull = 1184;
         h.subsets.fleet_hull = record({}, { setClaim: true, edit: true, reportOrMove: true, retire: true, book: true });
         await show();
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
         const actions = within(rail).getAllByRole('button').map((b) => b.getAttribute('data-action'));
-        // The Lent out switch left the rail (Lend it and the carried loan's question replace it, on their own flags).
+        // The Lent out switch left the rail (Lend and the carried loan's question replace it, on their own flags).
         expect(actions).toEqual(['claim', 'condition', 'berth', 'reserve', 'storage', 'retire', 'remove']);
-        expect(within(rail).queryByText('Request a booking')).toBeNull();
+        expect(within(rail).queryByText('Request booking')).toBeNull();
     });
 
-    it('the rail\'s cards carry their consequence from data in hand: the bookings that stand, the berth\'s count', async () => {
+    it('the rail is labels alone; the bookings a change of visibility keeps are said in its dialog', async () => {
         h.hull = 1184;
         h.subsets.fleet_hull = { ...record({ berthId: 7 }, { setClaim: true, reportOrMove: true }), berth: { status: 'ok', berth: { id: 7, name: 'Hangar A' } } };
         await show();
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
-        expect(within(rail).getByText('Nothing is booked on it.')).toBeInTheDocument();
-        expect(within(rail).getByText('Hangar A is at 3 of 8.')).toBeInTheDocument();
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
+        expect(Array.from(rail.querySelectorAll('[data-action]')).map((b) => b.textContent?.trim())).toEqual(['Visibility', 'Set condition', 'Move berth']);
     });
 
     it('A bookings read that failed is never "nothing stands": no Remove, and Retire cancels "any booking"', async () => {
         h.hull = 1184;
         h.subsets.fleet_hull = { ...record({}, { setClaim: true, edit: true, retire: true }), committed: { status: 'unavailable' } };
         await show();
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
-        expect(within(rail).queryByRole('button', { name: 'Remove it instead' })).toBeNull();
-        expect(within(rail).getByText(/Cancels any booking on it\./)).toBeInTheDocument();
-        expect(within(rail).getByText('Any booking on it stands.')).toBeInTheDocument();
-        expect(within(rail).queryByText('Nothing is booked on it.')).toBeNull();
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
+        expect(within(rail).queryByRole('button', { name: 'Remove ship' })).toBeNull();
+        fireEvent.click(within(rail).getByRole('button', { name: 'Retire ship' }));
+        await screen.findByRole('dialog');
+        expect(screen.getByRole('dialog')).toHaveTextContent('Any bookings are cancelled and their bookers notified.');
     });
 
     it('retire asks for the words the server checks: a hull with no name and no catalogue model is "your ship"', async () => {
         h.hull = 1184;
         h.subsets.fleet_hull = record({ name: null, ship: null }, { retire: true });
         await show();
-        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'What you can do' })).getByRole('button', { name: /Retire from the register/ })); });
+        await act(async () => { fireEvent.click(within(screen.getByRole('complementary', { name: 'Actions' })).getByRole('button', { name: /Retire ship/ })); });
         expect(screen.getByText('Type your ship to confirm')).toBeInTheDocument();
     });
 
@@ -382,29 +381,27 @@ describe('the hull record (1d)', () => {
         expect(within(history).getByRole('button', { name: 'Older' })).toBeInTheDocument();
     });
 
-    it('fleet staff on a member’s pledged hull: Request a booking and Report damage, never the owner’s controls', async () => {
+    it('fleet staff on a member’s pledged hull: Request booking and Report damage, never the owner’s controls', async () => {
         asOfficer();
         h.hull = 1184;
         h.subsets.fleet_hull = record({ mine: false, claimLevel: 'pledged', loadoutNotes: undefined }, { reportOrMove: true, requestBooking: true });
         await show();
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
         const actions = within(rail).getAllByRole('button').map((b) => b.getAttribute('data-action'));
         expect(actions).toEqual(['request', 'condition', 'berth']);
-        // The staff cards carry no explainer line.
-        expect(screen.queryByText('For an operation. Its owner answers.')).toBeNull();
-        for (const owner of ['Change claim level', 'Name and notes', 'Retire from the register', 'Set cover', 'Reserve it for yourself']) {
+        for (const owner of ['Visibility', 'Name and notes', 'Retire ship', 'Set cover', 'Reserve']) {
             expect(screen.queryByText(owner)).toBeNull();
         }
         // A pledged hull's loadout notes are not the org's to read: no Loadout band at all.
         expect(screen.queryByTestId('hull-loadout')).toBeNull();
     });
 
-    it('each staff control is on its own flag: Ask to pledge only where askClaim says so', async () => {
+    it('each staff control is on its own flag: Request pledge: only where askClaim says so', async () => {
         asOfficer();
         h.hull = 1184;
         h.subsets.fleet_hull = record({ mine: false, claimLevel: 'visible', loadoutNotes: undefined }, { askClaim: true });
         await show();
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
         expect(within(rail).getAllByRole('button').map((b) => b.getAttribute('data-action'))).toEqual(['ask']);
     });
 
@@ -413,7 +410,7 @@ describe('the hull record (1d)', () => {
         h.hull = 1184;
         h.subsets.fleet_hull = record({ mine: false, loadoutNotes: undefined }, {});
         await show();
-        expect(screen.queryByRole('complementary', { name: 'What you can do' })).toBeNull();
+        expect(screen.queryByRole('complementary', { name: 'Actions' })).toBeNull();
         expect(screen.queryByTestId('hull-action-row')).toBeNull();
         expect(screen.queryByRole('button', { name: /Retire/ })).toBeNull();
     });
@@ -447,7 +444,7 @@ describe('My hangar’s two loan groups', () => {
         const out = band.querySelector('[data-out-loan="2"]') as HTMLElement;
         expect(out).toHaveTextContent('2 days overdue');
         expect(out).toHaveTextContent('went out flyable');
-        expect(within(out).getAllByRole('button').map((b) => b.textContent)).toEqual(['MERCY', 'Record the return', 'Nudge the borrower', 'Extend the loan']);
+        expect(within(out).getAllByRole('button').map((b) => b.textContent)).toEqual(['MERCY', 'Record return', 'Remind borrower', 'Extend loan']);
         const lent = band.querySelector('[data-lent-to-you="50"]') as HTMLElement;
         expect(lent).toHaveTextContent('NOMAD · lent to you by');
         expect(lent).toHaveTextContent('1 day overdue');
@@ -455,11 +452,11 @@ describe('My hangar’s two loan groups', () => {
         expect(within(lent).getAllByRole('button').map((b) => b.textContent)).toEqual(['NOMAD']);
         fireEvent.click(within(lent).getByRole('button', { name: 'NOMAD' }));
         expect(h.openFleet).toHaveBeenCalledWith(null, 50);
-        await act(async () => { fireEvent.click(within(out).getByRole('button', { name: 'Nudge the borrower' })); });
+        await act(async () => { fireEvent.click(within(out).getByRole('button', { name: 'Remind borrower' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:nudge_loan', { loanId: LOAN_A });
     });
 
-    it('an act the row withholds is not drawn; a carried loan asks for Name them and It’s back, which returns it as it left', async () => {
+    it('an act the row withholds is not drawn; a carried loan asks for Add borrower and Mark returned, which returns it as it left', async () => {
         h.subsets.fleet_hangar = hangar([hull(2, 'MERCY', { lentOut: true }), hull(3, 'PISCES', { lentOut: true })], {
             outOnLoan: { status: 'ok', rows: [
                 { userShipId: 2, loan: loanOf(LOAN_A, 2, { source: 'unrecorded', borrowerId: null, lentById: null, issuedAt: null, dueAt: null, conditionOut: null }), can: { ...LOAN_NONE, returnLoan: true, nameBorrower: true } },
@@ -469,10 +466,10 @@ describe('My hangar’s two loan groups', () => {
         h.rpc.mockResolvedValue({});
         await show();
         const carried = document.querySelector('[data-out-loan="2"]') as HTMLElement;
-        expect(carried).toHaveTextContent('lent out, nobody recorded');
-        expect(within(carried).getAllByRole('button').map((b) => b.textContent)).toEqual(['MERCY', 'Name them', 'It’s back']);
+        expect(carried).toHaveTextContent('no borrower recorded');
+        expect(within(carried).getAllByRole('button').map((b) => b.textContent)).toEqual(['MERCY', 'Add borrower', 'Mark returned']);
         expect(within(document.querySelector('[data-out-loan="3"]') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['PISCES']);
-        await act(async () => { fireEvent.click(within(carried).getByRole('button', { name: 'It’s back' })); });
+        await act(async () => { fireEvent.click(within(carried).getByRole('button', { name: 'Mark returned' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:return_loan', { loanId: LOAN_A, outcome: 'as_left' });
     });
 
@@ -483,11 +480,11 @@ describe('My hangar’s two loan groups', () => {
         });
         await show();
         const band = screen.getByTestId('hangar-committed');
-        expect(band).toHaveTextContent("Couldn't read your hulls out on loan.");
-        expect(band).toHaveTextContent("Couldn't read the hulls lent to you.");
+        expect(band).toHaveTextContent("Couldn't load your loans");
+        expect(band).toHaveTextContent("Couldn't load hulls lent to you");
         fireEvent.click(screen.getByRole('button', { name: 'More for MERCY' }));
         await act(async () => { await Promise.resolve(); });
-        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Report damage', 'Move berth', 'Retire from the register']);
+        expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Report damage', 'Move berth', 'Retire ship']);
     });
 
     // A member named to fly a hull an ally lent the org finds it here, by model, even with no hull of their own; nothing of
@@ -501,7 +498,7 @@ describe('My hangar’s two loan groups', () => {
         await show();
         const group = screen.getByTestId('hangar-lent-to-you');
         const row = group.querySelector(`[data-ally-lent="${LOAN_B}"]`) as HTMLElement;
-        expect(row).toHaveTextContent('Cutlass Black · lent by an allied org, for you to fly');
+        expect(row).toHaveTextContent('Cutlass Black · lent by an allied org');
         expect(row).toHaveTextContent('1 day overdue');
         expect(within(row).queryAllByRole('button')).toEqual([]);
     });
@@ -509,26 +506,26 @@ describe('My hangar’s two loan groups', () => {
     it('The allied part that could not be read says so', async () => {
         h.subsets.fleet_hangar = hangar([hull(1, 'ALBATROSS')], { lentToYou: { status: 'ok', rows: [] }, lentByAllies: { status: 'unavailable' } });
         await show();
-        expect(screen.getByTestId('hangar-committed')).toHaveTextContent("Couldn't read the hulls an ally lent you.");
+        expect(screen.getByTestId('hangar-committed')).toHaveTextContent("Couldn't load hulls an ally lent you");
     });
 });
 
 describe('The hull record’s loan and claim bands', () => {
     const LOAN_ID = 'a1000000-0000-4000-8000-0000000000c1';
 
-    it('the loan in full to its full readers: the facts, Nudge and Extend on their flags; Record the return leads the rail, once', async () => {
+    it('the loan in full to its full readers: the facts, Nudge and Extend on their flags; Record return leads the rail, once', async () => {
         h.hull = 1184;
         h.subsets.fleet_hull = { ...record({ lentOut: true }, { returnLoan: true, nudgeLoan: true, extendLoan: true }), loan: { status: 'ok', loan: loanOf(LOAN_ID, 1184, { note: 'Fuel is low' }) } };
         h.rpc.mockResolvedValue({});
         await show();
         const band = screen.getByTestId('hull-loan');
         expect(band).toHaveAttribute('data-loan', 'full');
-        for (const fact of ['Lent by', 'Held by', 'Out since', 'Due back', 'Went out']) expect(band).toHaveTextContent(fact);
-        expect(band).toHaveTextContent('Handover note from the owner:');
-        expect(within(band).getAllByRole('button').map((b) => b.textContent)).toEqual(['Nudge the borrower', 'Extend the loan']);
-        const rail = screen.getByRole('complementary', { name: 'What you can do' });
+        for (const fact of ['Lent by', 'Held by', 'On loan since', 'Due back', 'Condition at loan']) expect(band).toHaveTextContent(fact);
+        expect(band).toHaveTextContent('Owner\'s handover note:');
+        expect(within(band).getAllByRole('button').map((b) => b.textContent)).toEqual(['Remind borrower', 'Extend loan']);
+        const rail = screen.getByRole('complementary', { name: 'Actions' });
         expect(within(rail).getAllByRole('button').map((b) => b.getAttribute('data-action'))).toContain('return');
-        await act(async () => { fireEvent.click(within(band).getByRole('button', { name: 'Nudge the borrower' })); });
+        await act(async () => { fireEvent.click(within(band).getByRole('button', { name: 'Remind borrower' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:nudge_loan', { loanId: LOAN_ID });
     });
 
@@ -538,7 +535,7 @@ describe('The hull record’s loan and claim bands', () => {
         await show();
         const band = screen.getByTestId('hull-loan');
         expect(band).toHaveAttribute('data-loan', 'on-loan');
-        expect(band).toHaveTextContent('It is out on loan.');
+        expect(band).toHaveTextContent('Currently on loan');
         expect(band).not.toHaveTextContent('Held by');
     });
 
@@ -551,7 +548,7 @@ describe('The hull record’s loan and claim bands', () => {
         const band = screen.getByTestId('hull-loan');
         expect(band).toHaveTextContent('3 days overdue');
         expect(within(band).queryAllByRole('button')).toEqual([]);
-        expect(screen.queryByRole('complementary', { name: 'What you can do' })).toBeNull();
+        expect(screen.queryByRole('complementary', { name: 'Actions' })).toBeNull();
         expect(screen.queryByTestId('hull-action-row')).toBeNull();
     });
 
@@ -559,14 +556,14 @@ describe('The hull record’s loan and claim bands', () => {
         h.hull = 1184;
         h.subsets.fleet_hull = { ...record({}, {}), loan: { status: 'unavailable' } };
         await show();
-        expect(screen.getByTestId('hull-loan')).toHaveTextContent("Couldn't read its loan.");
+        expect(screen.getByTestId('hull-loan')).toHaveTextContent("Couldn't load its loan");
         cleanup();
         h.subsets.fleet_hull = { ...record({}, {}), loan: { status: 'ok', loan: null } };
         await show();
         expect(screen.queryByTestId('hull-loan')).toBeNull();
     });
 
-    it('the claim band: destroyed how long ago, the timer it opened with, its days left; Settle now only where reportOrMove holds', async () => {
+    it('the claim band: destroyed how long ago, the timer it opened with, its days left; Settle only where reportOrMove holds', async () => {
         h.hull = 1184;
         const claim = { status: 'ok', claim: { openedAt: isoIn(-4 * DAY), dueAt: isoIn(3 * DAY - 60_000) } };
         h.subsets.fleet_hull = { ...record({ condition: 'destroyed' }, { reportOrMove: true }), claim };
@@ -574,15 +571,15 @@ describe('The hull record’s loan and claim bands', () => {
         await show();
         const band = screen.getByTestId('hull-claim');
         expect(band).toHaveTextContent('Destroyed 4 days ago.');
-        expect(band).toHaveTextContent('Claim timer set by the org at 7 days.');
+        expect(band).toHaveTextContent('7-day claim timer.');
         expect(band).toHaveTextContent('3 days left');
-        await act(async () => { fireEvent.click(within(band).getByRole('button', { name: 'Settle now' })); });
+        await act(async () => { fireEvent.click(within(band).getByRole('button', { name: 'Settle' })); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:settle_claim', { userShipId: 1184 });
         cleanup();
         h.subsets.fleet_hull = { ...record({ condition: 'destroyed' }, {}), claim: { status: 'ok', claim: { openedAt: isoIn(-DAY), dueAt: null } } };
         await show();
-        expect(screen.getByTestId('hull-claim')).toHaveTextContent('No claim timer: settled by hand.');
-        expect(screen.queryByRole('button', { name: 'Settle now' })).toBeNull();
+        expect(screen.getByTestId('hull-claim')).toHaveTextContent('Settled manually.');
+        expect(screen.queryByRole('button', { name: 'Settle' })).toBeNull();
     });
 });
 
@@ -595,19 +592,19 @@ describe('Register a hull (1c)', () => {
         h.rpc.mockResolvedValue({ userShipId: 501, warnings: [] });
         await show();
         await act(async () => { fireEvent.click(screen.getByTestId('register-submit')); });
-        expect(screen.getByRole('alert')).toHaveTextContent('Pick a model from the catalogue.');
+        expect(screen.getByRole('alert')).toHaveTextContent('Select a model.');
         expect(h.rpc).not.toHaveBeenCalled();
         expect(screen.getByTestId('catalog-count')).toHaveTextContent('2 of 2');
         fireEvent.click(screen.getByRole('button', { name: /Carrack/ }));
-        fireEvent.change(screen.getByRole('textbox', { name: /What do you call it/ }), { target: { value: 'ALBATROSS' } });
-        fireEvent.click(screen.getByLabelText('Pledge'));
-        expect(screen.getByTestId('register-claim-line')).toHaveTextContent('The org may plan with ALBATROSS.');
+        fireEvent.change(screen.getByRole('textbox', { name: /Name$/ }), { target: { value: 'ALBATROSS' } });
+        fireEvent.click(screen.getByLabelText('Pledged'));
+        expect(screen.getByTestId('register-claim-line')).toHaveTextContent('Pledged. Bookable with your approval, flown by you.');
         await act(async () => { fireEvent.click(screen.getByTestId('register-submit')); });
         expect(h.rpc).toHaveBeenCalledWith('fleet:register_hull', { shipId: 1, customName: 'ALBATROSS', berthId: null, claimLevel: 'pledged' });
         expect(h.openFleet).toHaveBeenCalledWith(null, 501);
     });
 
-    it('"Owned by the org" is fleet staff’s alone, and fixes the hull at Loan out', async () => {
+    it('"Owned by the org" is fleet staff’s alone, and fixes the hull at Loanable', async () => {
         h.page = 'register';
         h.subsets.fleet_catalog = catalog;
         await show();
@@ -628,7 +625,7 @@ describe('Register a hull (1c)', () => {
         h.page = 'register';
         h.subsets.fleet_catalog = 500;
         await show();
-        expect(screen.getByText("Couldn't read the catalogue.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load catalogue")).toBeInTheDocument();
         expect(screen.queryByTestId('catalog-empty')).toBeNull();
     });
 
@@ -636,7 +633,7 @@ describe('Register a hull (1c)', () => {
         h.page = 'register';
         h.subsets.fleet_catalog = { status: 'ok', rows: [], catalogMeta: { cap: 1000, returned: 0, saturated: false, oldestIncludedAt: null } };
         await show();
-        expect(screen.getByTestId('catalog-empty')).toHaveTextContent('Ask an admin to sync the ship catalogue.');
+        expect(screen.getByTestId('catalog-empty')).toHaveTextContent('Ship catalogue not synced. Ask an admin.');
         expect(screen.queryByRole('searchbox', { name: 'Search the catalogue' })).toBeNull();
         expect(screen.queryByRole('combobox', { name: 'Manufacturer' })).toBeNull();
         expect(screen.queryByTestId('register-submit')).toBeNull();
@@ -646,7 +643,7 @@ describe('Register a hull (1c)', () => {
         h.page = 'register';
         h.subsets.fleet_catalog = { ...catalog, catalogMeta: { cap: 500, returned: 500, saturated: true, oldestIncludedAt: null } };
         await show();
-        expect(screen.getByTestId('catalog-capped')).toHaveTextContent('The catalogue shows its first 500 models.');
+        expect(screen.getByTestId('catalog-capped')).toHaveTextContent('Showing the first 500 models.');
     });
 });
 

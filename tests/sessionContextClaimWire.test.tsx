@@ -244,7 +244,7 @@ describe('(d) handleNewUserSetup — the founder', () => {
     it('a failed finalize rethrows and keeps the identity (the strip shows the message and keeps looking)', async () => {
         savePendingIdentity(window.sessionStorage, identity({ claimed: true, adminSetupToken: 't', rsiHandle: 'JimHalloway' }));
         await mount();
-        api.finalizeUserSetup.mockRejectedValue(new Error('Verification failed. Ensure the code is saved in your RSI bio and try again.'));
+        api.finalizeUserSetup.mockRejectedValue(new Error('Verification failed. Save the code in your RSI bio and try again.'));
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(session().handleNewUserSetup('JimHalloway')).rejects.toThrow(/Verification failed/);
         expect(session().pendingUser?.adminSetupToken).toBe('t');

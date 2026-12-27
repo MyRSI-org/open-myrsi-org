@@ -11,7 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 //     ticks exists (every read of wiki_path_progress anywhere in the Wiki asks for the reader's own rows); the export
 //     carries none;
 //   - a tick on a step that is missing, another org's, unreadable or not linked answers ONE way, nothing written; a path
-//     the reader may not read is the one 404's words; "Mark the path complete" needs no step ticked first;
+//     the reader may not read is the one 404's words; "Mark path complete" needs no step ticked first;
 //   - nothing is broadcast.
 // =============================================================================
 
@@ -120,7 +120,7 @@ describe('progress is the member\'s own', () => {
         expect(h.broadcasts).toEqual([]);
     });
 
-    it('"Mark the path complete" needs no step ticked first', async () => {
+    it('"Mark path complete" needs no step ticked first', async () => {
         const answer = await setWikiPathStep(org, LOW(), U.reader, { pathPageId: P.source, stepPageId: P.source, done: true });
         expect(answer).toMatchObject({ complete: true, steps: [{ done: false }, { done: false }] });
     });

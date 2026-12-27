@@ -36,7 +36,7 @@ import {
  */
 
 /** No figure: a dash the screen reader hears as "not known". */
-const NotKnown: React.FC = () => <span role="img" aria-label="not known">·</span>;
+const NotKnown: React.FC = () => <span role="img" aria-label="unknown">·</span>;
 
 // outline-hidden zeroes --tw-outline-style, so the ring must restore it with outline-solid.
 const FOCUS = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line';
@@ -101,7 +101,7 @@ export default function CommsBoard(props: CommsBoardProps) {
                 <i className="fa-solid fa-satellite-dish text-[11px] text-accent" aria-hidden="true" />
                 <MonoLabel as="h3" size="sm" tone="accent">{title}</MonoLabel>
                 {/* The rows are the nets this viewer can hear; a comms manager sees every net. */}
-                {scope === 'hear' && <MonoLabel size="xs" tone="faint" data-testid="comms-scope">Nets you can hear</MonoLabel>}
+                {scope === 'hear' && <MonoLabel size="xs" tone="faint" data-testid="comms-scope">Nets</MonoLabel>}
                 <span className="flex-1" />
                 {/* The log of what happened on the nets. */}
                 {view.kind !== 'hidden' && onOpenLog && (
@@ -130,9 +130,9 @@ export default function CommsBoard(props: CommsBoardProps) {
 
             <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar p-3 flex flex-col gap-4">
                 {view.kind === 'hidden' ? (
-                    <p className="text-[12px] leading-[1.55] text-mute px-1 py-2">The comms board is not yours to see.</p>
+                    <p className="text-[12px] leading-[1.55] text-mute px-1 py-2">You don&apos;t have access to comms.</p>
                 ) : view.kind === 'loading' ? (
-                    <SkeletonRows rows={2} bar="h-[92px] rounded-[11px]" label="Checking the nets" delay={SKELETON_DELAY_MS} data-testid="comms-loading" />
+                    <SkeletonRows rows={2} bar="h-[92px] rounded-[11px]" label="Loading nets" delay={SKELETON_DELAY_MS} data-testid="comms-loading" />
                 ) : view.kind === 'failed' ? (
                     // Our own call failed or could not be read: one line in MyRSI's words, no rows, no counts.
                     <div data-testid="comms-freshness" className="px-1 min-h-[28px] flex items-center">
@@ -190,10 +190,10 @@ function LiveKitGroup(props: CommsBoardProps & { onCall: (net: AllStationsNet) =
             )}
             {lk.kind === 'unconfigured' ? (
                 // Canon 01: without a voice server this is one line, never a promise the org cannot keep.
-                <p className="text-[12px] leading-[1.55] text-mute px-1">No voice server. Nobody has set one up.</p>
+                <p className="text-[12px] leading-[1.55] text-mute px-1">No voice server set up</p>
             ) : rows.livekit.length === 0 ? (
                 <p className="text-[12px] leading-[1.55] text-mute px-1">
-                    {view.read.scope === 'hear' ? 'No nets you can hear right now.' : 'No LiveKit nets yet.'}
+                    {view.read.scope === 'hear' ? 'No nets available' : 'No LiveKit nets'}
                 </p>
             ) : (
                 <ul className="flex flex-col gap-2" aria-label="LiveKit nets">
@@ -350,10 +350,10 @@ function People(props: CommsBoardProps & { row: BoardRow; painted: readonly Pain
             ))}
             {/* Without a reading nobody is named here: the row's count is the dash that says "not known". */}
             {isLiveEmpty(occ) && paintedNew.length === 0 && (
-                <MonoLabel size="xs" tone="faint" className="py-1" data-testid="nobody-on-it">Nobody on it</MonoLabel>
+                <MonoLabel size="xs" tone="faint" className="py-1" data-testid="nobody-on-it">Empty</MonoLabel>
             )}
             {occ?.kind === 'reading' && occ.count > 0 && !occ.namesComplete && (
-                <MonoLabel size="xs" tone="faint" className="py-1" data-testid="names-missing">Couldn&apos;t get the names from LiveKit</MonoLabel>
+                <MonoLabel size="xs" tone="faint" className="py-1" data-testid="names-missing">Couldn&apos;t load names from LiveKit</MonoLabel>
             )}
         </div>
     );
@@ -478,9 +478,9 @@ function RowMenu({ net, callable, onCall, everyone, targets, onMoveEveryone, hai
                 </button>
             )}
             {targets.length > 0 && (
-                <div role="group" aria-label={`Move everyone here to`} data-testid="menu-move-everyone">
+                <div role="group" aria-label="Move all to" data-testid="menu-move-everyone">
                     <MonoLabel as="p" size="xs" tone="faint" className="px-2.5 pt-2 pb-1">
-                        {`Move everyone here (${everyone.length}) to…`}
+                        {`Move all (${everyone.length}) to…`}
                     </MonoLabel>
                     {targets.map((t) => (
                         <button key={t.key} type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onMoveEveryone(t); }}>
@@ -491,9 +491,9 @@ function RowMenu({ net, callable, onCall, everyone, targets, onMoveEveryone, hai
             )}
             {hailable.length > 0 && (
                 // 1j "one person": its reach stated before it is sent; the person picked is the only one told.
-                <div role="group" aria-label="Get their attention" data-testid="menu-hail">
-                    <MonoLabel as="p" size="xs" tone="faint" className="px-2.5 pt-2">Get their attention</MonoLabel>
-                    <p className="px-2.5 pb-1 text-[11px] leading-[1.45] text-mute" data-testid="hail-reach">{`Only the one you pick is told, with your name and ${net}.`}</p>
+                <div role="group" aria-label="Request attention" data-testid="menu-hail">
+                    <MonoLabel as="p" size="xs" tone="faint" className="px-2.5 pt-2">Request attention</MonoLabel>
+                    <p className="px-2.5 pb-1 text-[11px] leading-[1.45] text-mute" data-testid="hail-reach">{`Notifies one member with your name and ${net}.`}</p>
                     {hailable.map((u) => (
                         <button key={u.id} type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onHail(u); }} data-hail={u.id}>
                             <MemberChip userId={u.id} person={toChipData(u)} density="inline" link="none" className="min-w-0" />
@@ -588,7 +588,7 @@ function DiscordRow(props: CommsBoardProps & { row: BoardRow }) {
                         <MonoLabel size="xs" tone="faint" className="py-1" data-testid="discord-not-linked">{notLinkedWords(reading.notLinked)}</MonoLabel>
                     )}
                     {isLiveEmpty(occ) && (
-                        <MonoLabel size="xs" tone="faint" className="py-1" data-testid="nobody-on-it">Nobody on it</MonoLabel>
+                        <MonoLabel size="xs" tone="faint" className="py-1" data-testid="nobody-on-it">Empty</MonoLabel>
                     )}
                 </div>
                 {target ? (
@@ -621,12 +621,12 @@ function DiscordRow(props: CommsBoardProps & { row: BoardRow }) {
 function WrittenGroup({ rows }: { rows: BoardRow[] }) {
     return (
         <div className="flex flex-col gap-2" data-testid="group-written">
-            <MonoLabel as="h4" size="sm" tone="ink" className="px-1">Written down</MonoLabel>
+            <MonoLabel as="h4" size="sm" tone="ink" className="px-1">Other nets</MonoLabel>
             {/* The group's one line: MyRSI carries none of these, so it says what it can't see. */}
             <div className="px-1 min-h-[28px] flex items-center min-w-0" data-testid="written-freshness">
-                <Freshness state="unknown" reason="MyRSI can't see who's on these nets" compact className="min-w-0" />
+                <Freshness state="unknown" reason="Presence unavailable" compact className="min-w-0" />
             </div>
-            <ul className="flex flex-col gap-2" aria-label="Written-down nets">
+            <ul className="flex flex-col gap-2" aria-label="Other nets">
                 {rows.map((row) => <WrittenRow key={row.key} row={row} />)}
             </ul>
         </div>

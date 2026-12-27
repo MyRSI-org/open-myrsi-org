@@ -12,12 +12,12 @@ import type { RecruitmentRowView } from '../components/views/peopleOps/peopleOps
 import type { User } from '../types';
 
 // =============================================================================
-// CaseFileView's `pastContent` draws `interviewRead.result` (the case's LATEST complete interview, whatever stage it was
-// held at) at `lastConversation`, which is the last conversation stage before the one the case is ON (undecided) or before
-// the pipeline's LAST stage (decided). With more than one conversation stage (the shipped "full" template has three:
-// Interview, Panel, Debrief) that is not the stage that held the result: A. at a conversation stage whose own interview is
-// complete, the conversation before it opens to THAT result (the one
-//      the stage the case is on shows as "The result"), filed under a stage it was not held at;
+// CaseFileView's `pastContent` draws `interviewRead.result` (case's LATEST complete interview, whatever stage it was held
+// at) at `lastConversation`, which is the last conversation stage before the one the case is ON (undecided) or before the
+// pipeline's LAST stage (decided). With more than one conversation stage (the shipped "full" template has three: Interview,
+// Panel, Debrief) that is not the stage that held the result: A. at a conversation stage whose own interview is complete,
+// the conversation before it opens to THAT result (the one
+//      the stage case is on shows as "Result"), filed under a stage it was not held at;
 //   B. a case closed at a conversation before the pipeline's last one: the conversation it closed at held the interview,
 //      and it opens to nothing (no "Details"), since `lastConversation` points at a stage it never reached.
 // Both were RED against the change (the finding). The fix draws the result only under the conversation that held it
@@ -84,7 +84,7 @@ function show(read: CaseRead, row: RecruitmentRowView) {
             loadCasework: vi.fn(async () => []),
             positionsOf: () => [], memberCount: 5, memberLimit: 50, cooldownDays: 30,
             interviewKit: {
-                loadSheet: vi.fn(async () => SHEET as never), protocolOf: () => ({ name: 'Joining chat', questions: 1 }), nameOf: () => 'A member',
+                loadSheet: vi.fn(async () => SHEET as never), protocolOf: () => ({ name: 'Joining chat', questions: 1 }), nameOf: () => 'Member',
                 loadInterviewers: vi.fn(async () => []), confirm: vi.fn(async () => true), onReschedule: vi.fn(), timeZone: 'UTC',
             },
         },
@@ -97,7 +97,7 @@ afterEach(cleanup);
 describe('A done conversation opens to the result IT held', () => {
     it('A. at Interview (entered 8 days ago), its own interview complete 4 days ago: Chat, passed before it, does not open to that result', async () => {
         show(fileOf(null), rowAt('t2', null, ago(8 * DAY)));
-        // The stage the case is on shows its own result.
+        // The stage case is on shows its own result.
         await waitFor(() => expect(document.getElementById('case-step-2')).toHaveTextContent('Steady hands.'));
         // Chat has no notes and held no interview: nothing to open, and never the Interview's result under its name.
         const fold = screen.queryByTestId('case-step-fold-1');

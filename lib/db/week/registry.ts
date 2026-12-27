@@ -135,5 +135,5 @@ export const WEEK_UNCOVERED: readonly WeekUncoveredLine[] = Object.freeze([
     { what: 'Help', reason: 'A report is support work, not a date.' },
     { what: 'Broadcasts', reason: 'An emergency message is now, not dated.' },
     { what: "Personnel's away spells", reason: 'Presence, never a row.' },
-    { what: 'External Tools', reason: 'A list of outbound links, not dated.', modules: ['externalTools'] },
+    { what: 'External links', reason: 'A list of outbound links, not dated.', modules: ['externalTools'] },
 ]);

@@ -138,7 +138,7 @@ describe('the stale mark acts only on a listing of its own tick', () => {
         }
         expect(marked).toBeGreaterThanOrEqual(STALE_MS);
         expect(marked).toBeLessThan(STALE_MS + 60_000);
-        // Its listing was read in the marking tick, just before the mark.
+        // Listing was read in the marking tick, just before the mark.
         expect(events.slice(-2)).toEqual(['list', `mark ${ORG}`]);
         await s.shutdown();
     });

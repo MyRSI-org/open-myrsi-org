@@ -72,8 +72,8 @@ import { beginHistoryReplay, endHistoryReplay } from '../../lib/historyReplay';
  *     takeover (already up); a holder of `admin:broadcast:eam` lands on OPERATE › Broadcasts
  *     on that message, which is the one EAM screen the address bar writes
  *     (`?view=broadcasts&eam=<id>`); anyone else gets the message card over the screen they
- *     are on, and the server's one 404 reads "That message is no longer available." A Client
- *     is refused before anything is read.
+ *     are on, and the server's one 404 reads "Message no longer available." A Client is
+ *     refused before anything is read.
  *
  *     `?view=radio` (a voice notice's push url — lib/commsVoice.ts RADIO_LINK) is not a view: the dock
  *     opens over the screen the member is on, and the address is written back to that screen.
@@ -143,9 +143,9 @@ const notice = (addToast: AddToast, title: string, description: string) => addTo
     { variant: 'warning', description },
 );
 
-const REQUEST_NOTICE = 'That request could not be opened';
-const OPERATION_NOTICE = 'That operation could not be opened';
-const VIEW_NOTICE = 'That page could not be opened';
+const REQUEST_NOTICE = "Couldn't open request";
+const OPERATION_NOTICE = "Couldn't open operation";
+const VIEW_NOTICE = "Couldn't open page";
 
 const currentAddress = () => window.location.pathname + window.location.search;
 
@@ -434,7 +434,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
         if (!target) return false;
         if (target.kind === 'self') {
             if (!mayOpen('me')) {
-                notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                notice(toast, VIEW_NOTICE, "No access.");
                 return false;
             }
             // Your own record's tab rides too (Overview, Service, Awards, Profile are me tabs.
@@ -442,7 +442,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             return true;
         }
         if (!mayOpen('member-record')) {
-            notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+            notice(toast, VIEW_NOTICE, "No access.");
             return false;
         }
         open(target.id, tab);
@@ -497,7 +497,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                         else if (page !== null) openConsole(page, address.item ?? null, address.recordTab ?? 'record');
                         else {
                             openConsole('home', null);
-                            notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                            notice(addToast, VIEW_NOTICE, "No access.");
                         }
                     } else if (address.view === 'finances') {
                         // Finances opens on the page the address names; the shell lands a page the viewer cannot open on the Treasury.
@@ -593,7 +593,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.subject)) openIntelRef.current('index', { subject: id, tab: address.intelTab ?? null });
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -605,7 +605,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                 if (cancelled) return;
                 // The case-only frame: any member who is not a Client opens a case's address (its read decides).
                 if (gateRef.current !== null && canOpenPeopleOpsAddress(id, gateRef.current)) openPeopleOpsRef.current(null, { caseId: id });
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -616,7 +616,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.page)) openWikiRef.current('home', { page: id, heading: address.wikiSection ?? null });
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -626,7 +626,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.event)) viewEventRef.current(id);
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -636,7 +636,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.unit)) viewUnitDetailRef.current(Number(id), address.unitTab ?? 'overview');
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -646,7 +646,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.hull)) openFleetRef.current(null, Number(id));
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -656,7 +656,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
             void Promise.resolve().then(() => {
                 if (cancelled) return;
                 if (mayOpen(ENTITY_VIEWS.diagram)) openFleetDiagramRef.current(id);
-                else notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                else notice(addToast, VIEW_NOTICE, "No access.");
                 afterViewChange(() => setBootDone(true));
             });
             return () => { cancelled = true; };
@@ -675,7 +675,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                 await Promise.resolve();
                 if (cancelled) return;
                 if (!mayOpen(ENTITY_VIEWS.operation)) {
-                    notice(addToast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(addToast, VIEW_NOTICE, "No access.");
                     afterViewChange(() => setBootDone(true));
                     return;
                 }
@@ -704,8 +704,8 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     } else {
                         setActiveView('operations');
                         notice(addToast, OPERATION_NOTICE, failed
-                            ? 'The server did not answer. Try the link again.'
-                            : 'It may no longer exist, or it is outside what you can see.');
+                            ? 'The server did not respond. Try again.'
+                            : "Not found, or you don't have access.");
                     }
                 } else {
                     dropHandedRead(id);
@@ -759,8 +759,8 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                 } else {
                     setActiveView('requests');
                     notice(addToast, REQUEST_NOTICE, failed
-                        ? 'The server did not answer. Try the link again.'
-                        : 'It may no longer exist, or it is outside what you can see.');
+                        ? 'The server did not respond. Try again.'
+                        : "Not found, or you don't have access.");
                 }
             } else {
                 dropHandedRequest(id);
@@ -948,7 +948,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     // toast (never inside the console, which has no page area for it).
                     const held = gateRef.current !== null && activeViewRef.current !== 'admin' ? heldViewTarget(view, gateRef.current) : null;
                     if (held !== null) showHeldCard({ view, on: activeViewRef.current });
-                    else notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    else notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -970,7 +970,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     const item = address.item ?? null;
                     const tab = address.recordTab ?? 'record';
                     if (page === null) {
-                        notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                        notice(toast, VIEW_NOTICE, "No access.");
                         writeBack();
                         return;
                     }
@@ -1294,7 +1294,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.operation)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1323,8 +1323,8 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                         return;
                     }
                     notice(toast, OPERATION_NOTICE, failed
-                        ? 'The server did not answer. Try the link again.'
-                        : 'It may no longer exist, or it is outside what you can see.');
+                        ? 'The server did not respond. Try again.'
+                        : "Not found, or you don't have access.");
                     if (activeViewRef.current !== 'operations') {
                         applyingRef.current = true;
                         go('operations');
@@ -1343,7 +1343,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.subject)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1358,7 +1358,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (gateRef.current === null || !canOpenPeopleOpsAddress(id, gateRef.current)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1375,7 +1375,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.page)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1389,7 +1389,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.event)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1411,7 +1411,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.unit)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1426,7 +1426,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.hull)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1441,7 +1441,7 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 if (!mayOpen(ENTITY_VIEWS.diagram)) {
-                    notice(toast, VIEW_NOTICE, 'It is outside what you can see.');
+                    notice(toast, VIEW_NOTICE, "No access.");
                     writeBack();
                     return;
                 }
@@ -1495,8 +1495,8 @@ const AddressableRecords: React.FC<AddressableRecordsProps> = ({ onSettled, decl
                     return;
                 }
                 notice(toast, REQUEST_NOTICE, failed
-                    ? 'The server did not answer. Try the link again.'
-                    : 'It may no longer exist, or it is outside what you can see.');
+                    ? 'The server did not respond. Try again.'
+                    : "Not found, or you don't have access.");
                 if (activeViewRef.current !== 'requests') {
                     applyingRef.current = true;
                     go('requests');

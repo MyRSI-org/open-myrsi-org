@@ -230,7 +230,7 @@ vi.mock('../lib/db/sanctions.js', async (importOriginal) => {
     return {
         ...(await importOriginal<Record<string, unknown>>()),
         assertNotSuspended: vi.fn(async () => {
-            if (h.state.suspended) throw new RenderableDenial('Your kit privileges are suspended.', { auditEvent: 'sanction.refused', clientCode: 'SUSPENDED', httpStatus: 403 });
+            if (h.state.suspended) throw new RenderableDenial('Kit record privileges are suspended.', { auditEvent: 'sanction.refused', clientCode: 'SUSPENDED', httpStatus: 403 });
         }),
     };
 });
@@ -458,7 +458,7 @@ describe('blueprint:set_materials: catalogue lines only, the bill replaced', () 
             expect(e).toMatchObject({ auditEvent: 'authz.cross_org.denied' });
         }
         expect(h.state.writes).toBe(0);
-        // The platform's catalogue row (no org) and the org's own are both accepted.
+        // Platform's catalogue row (no org) and the org's own are both accepted.
         await setBlueprintMaterials(ORG, { userId: 7, canManage: false }, 61, [{ qmCatalogId: 400, quantity: 1 }, { qmCatalogId: 401, quantity: 1 }]);
         expect(billOf(61)).toHaveLength(2);
     });
@@ -615,7 +615,7 @@ describe('the craft card: Blocked derived from both stores at every read, never 
 });
 
 describe('blueprint:request_materials: the crafter\'s ask, carrying the craft', () => {
-    it('asks for exactly what the bill needs, from the org\'s own stock (most free first), as a withdrawal carrying the craft', async () => {
+    it('requests for exactly what the bill needs, from the org\'s own stock (most free first), as a withdrawal carrying the craft', async () => {
         const out = await requestCraftMaterials(ORG, CRAFTER, 91, [81]);
         expect(h.state.rpcCalls).toEqual([{ name: 'blueprint_ask_materials', args: {
             p_org: ORG, p_craft: 91, p_actor: 7, p_takes: [{ store: 'warehouse', id: 602, line_id: 81, quantity: 40 }],
@@ -699,7 +699,7 @@ describe('blueprint:request_materials: the crafter\'s ask, carrying the craft', 
         // No row holds it: the bill moved under the screen.
         const gone = await denied(requestCraftMaterials(ORG, CRAFTER, 91, [81, 999]));
         expect(gone).toBeInstanceOf(RenderableDenial);
-        expect(gone).toMatchObject({ clientCode: 'BILL_CHANGED', httpStatus: 409, message: 'The bill changed. Look again.' });
+        expect(gone).toMatchObject({ clientCode: 'BILL_CHANGED', httpStatus: 409, message: 'The bill of materials has changed. Review it and try again.' });
         // It went between the read and the lock.
         h.state.beforeRpc = () => { h.state.rows.blueprint_materials = h.state.rows.blueprint_materials.filter((m) => m.id !== 81); };
         await expect(denied(requestCraftMaterials(ORG, CRAFTER, 91, [81]))).resolves.toMatchObject({ clientCode: 'BILL_CHANGED', httpStatus: 409 });
@@ -739,7 +739,7 @@ describe('blueprint:request_materials: the crafter\'s ask, carrying the craft', 
         expect(e).toBeInstanceOf(SecurityDenial);
         expect(e).toMatchObject({ auditEvent: 'authz.cross_org.denied' });
         for (const lines of [[83], [84], [81, 999, 84]]) {
-            await expect(denied(requestCraftMaterials(ORG, CRAFTER, 91, lines))).resolves.toMatchObject({ clientCode: 'BILL_CHANGED', httpStatus: 409, message: 'The bill changed. Look again.' });
+            await expect(denied(requestCraftMaterials(ORG, CRAFTER, 91, lines))).resolves.toMatchObject({ clientCode: 'BILL_CHANGED', httpStatus: 409, message: 'The bill of materials has changed. Review it and try again.' });
         }
         expect(h.state.writes).toBe(0);
     });

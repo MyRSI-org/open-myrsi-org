@@ -12,31 +12,37 @@
 //
 // The owed types, each written ONLY together with every path that resolves it: alliance_request a request
 // waiting on the TARGET org; owed by its alliance:sign holders, subject the request
-//                      (org_alliances.id), written in the target's tenant. Resolved there by an accept either way
-//                      (respondToAllianceRequest), a decline (requests.ts declineAllianceRequest), the requester
-//                      withdrawing it (`system:withdrawn`, withdrawAllianceRequest; v15's cancel is the same path),
-//                      expiry (`system:expired`, settleExpiredRequest, the clock's winner) and either org gone
-//                      (gone.ts). Also an ask to become allies waiting on a live pair (allyAsk.ts; subject the pair),
-//                      owed by the asked org's: resolved by their agreeing (alliances.ts agreeToBecomeAllies) or
-//                      declining, the asker withdrawing, any change of standing or an end (settleAskOwed, in both
-//                      orgs) and either org gone. alliance_message a diplomatic message waiting on us; one open row
-//                      per conversation (subject the conversation id), owed by the claimer, else the diplomacy role's
-//                      alliance:view holders, else alliance:manage holders (inbox.ts messageAudience). Resolved by our
-//                      reply, the conversation deleted (our last copy of it gone), a hand (inbox.ts: the new holder
-//                      owed, every other holder closed), a claimer gone (re-owed to the role, else manage holders) and
-//                      either org gone (gone.ts). alliance_terms a term proposed to the RECEIVING org (terms.ts
-//                      proposeTerm), owed by its alliance:sign holders, subject the term (alliance_terms.id), written
-//                      in the receiving org's tenant. Resolved there by an accept or a decline (the actor), the
-//                      proposer withdrawing it (`system:withdrawn`), the acceptor's own proposal of a mutual kind
-//                      going in force on its accept (`system:closed`), the alliance ending or leaving Alliance
-//                      (terms.ts endAllianceTerms: the actor where it is their org's, else `system:closed`), either
-//                      org gone (gone.ts) and a member gone (their own row). Every other type is fyi. The kit ask's
-//                      owed `warehouse` row is the grantor's queue's (lib/db/warehouseOwed.ts), not a type here; its
-//                      decision tells the asking org (alliance_kit_decided, tellKitDecided).
+//                      (org_alliances.id), written in the target's tenant. Resolved there by an
+//                      accept either way (respondToAllianceRequest), a decline (requests.ts
+//                      declineAllianceRequest), the requester withdrawing it (`system:withdrawn`,
+//                      withdrawAllianceRequest; v15's cancel is the same path), expiry
+//                      (`system:expired`, settleExpiredRequest, the clock's winner) and either
+//                      org gone (gone.ts). Also an ask to become allies waiting on a live pair,
+//                      owed by the asked org's: resolved by their agreeing (alliances.ts
+//                      agreeToBecomeAllies) or declining, the asker withdrawing, any change of
+//                      standing or an end (settleAskOwed, in both orgs) and either org gone.
+//                      alliance_message a diplomatic message waiting on us; one open row per
+//                      conversation (subject the conversation id), owed by the claimer, else the
+//                      diplomacy role's alliance:view holders, else alliance:manage holders
+//                      (inbox.ts messageAudience). Resolved by our reply, the conversation
+//                      deleted (our last copy of it gone), a hand (inbox.ts: the new holder owed,
+//                      every other holder closed), a claimer gone (re-owed to the role, else
+//                      manage holders) and either org gone (gone.ts). alliance_terms a term
+//                      proposed to the RECEIVING org (terms.ts proposeTerm), owed by its
+//                      alliance:sign holders, subject the term (alliance_terms.id), written in
+//                      the receiving org's tenant. Resolved there by an accept or a decline (the
+//                      actor), the proposer withdrawing it (`system:withdrawn`), the acceptor's
+//                      own proposal of a mutual kind going in force on its accept
+//                      (`system:closed`), the alliance ending or leaving Alliance (terms.ts
+//                      endAllianceTerms: the actor where it is their org's, else
+//                      `system:closed`), either org gone (gone.ts) and a member gone (their own
+//                      row). Every other type is fyi. The kit ask's owed `warehouse` row is the
+//                      grantor's queue's (lib/db/warehouseOwed.ts), not a type here; its decision
+//                      tells the asking org (alliance_kit_decided, tellKitDecided).
 
 import { supabase, getSystemRoles, broadcastToOrg } from '../common.js';
 import { notify, resolveNotifications } from '../notifications.js';
-import { usersHoldingPermission, userHoldsPermission } from '../permissionHolders.js';
+import { usersHoldingPermission } from '../permissionHolders.js';
 import { filterActivelyBanned } from '../bans.js';
 import { chunksOf } from '../exactReads.js';
 import { log as baseLog } from '../../log.js';
@@ -76,47 +82,43 @@ export type AllianceNoticeType = keyof typeof ALLIANCE_NOTICES;
 
 /** How a request ended, as its sender hears it. */
 export type RequestOutcome = 'accepted' | 'declined' | 'expired';
-/** How terms changed, as both orgs' signers hear it (terms.ts). */
-export type TermsOutcome = 'accepted' | 'declined' | 'dropped';
 
 /** The words of every type. Fixed: no name, message, line, reading, note or amount ever varies a title or a body. */
 export const ALLIANCE_NOTICE_WORDS = {
-    alliance_request: { title: 'An alliance request', body: 'Another org has sent your org a request. Open Alliances to answer it.' },
+    alliance_request: { title: 'An alliance request', body: 'Another org has sent your org a request.' },
     alliance_request_answered: {
         accepted: { title: 'Your request was accepted', body: "Another org accepted your org's request." },
         declined: { title: 'Your request was declined', body: "Another org declined your org's request." },
         expired: { title: 'Your request expired', body: "Your org's request expired without an answer." },
     },
-    alliance_request_nudged: { title: 'A request is still waiting', body: 'Another org is waiting for your answer to its request.' },
+    alliance_request_nudged: { title: 'Request pending', body: 'Another org is awaiting your answer.' },
     alliance_standing_changed: { title: 'A partner changed your standing', body: 'A partner org has changed or ended its relationship with your org.' },
     alliance_sharing_withdrawn: { title: 'Intel sharing withdrawn', body: 'Intel sharing with a partner org has been withdrawn.' },
-    alliance_message: { title: 'A diplomatic message', body: 'Another org has written to your org. Open the inbox to reply.' },
+    alliance_message: { title: 'A diplomatic message', body: 'Another org has messaged your org.' },
     alliance_terms: { title: 'Terms to answer', body: 'A partner org has proposed terms to your org.' },
     alliance_terms_changed: {
         accepted: { title: 'Terms accepted', body: 'Terms with a partner org were accepted.' },
         declined: { title: 'Terms declined', body: 'Terms with a partner org were declined.' },
         dropped: { title: 'Terms dropped', body: 'Terms with a partner org were dropped.' },
     },
-    alliance_line_changed: { title: 'Who we fly with changed', body: 'The line about one of our partners has changed.' },
-    alliance_guest_seat: { title: 'A guest took a seat', body: 'A guest from a partner org claimed a seat on your operation.' },
-    alliance_reading_due: { title: 'A reading to review', body: "Your org's reading of a partner is due for review." },
+    alliance_line_changed: { title: 'Alliances changed', body: "A partner's member line has changed." },
+    alliance_guest_seat: { title: 'Guest seated', body: 'A guest from a partner org claimed a seat on your operation.' },
+    alliance_reading_due: { title: 'Assessment due for review', body: "Your org's assessment of a partner is due for review." },
     alliance_kit_decided: { title: 'Kit request decided', body: "A partner org has decided your org's kit request." },
     alliance_hull_loan: {
-        out: { title: 'A hull lent to your org', body: 'A partner org has lent your org a hull. Open Alliances to name who flies it.' },
-        returned: { title: 'A lent hull is back', body: 'A partner org has recorded a hull it lent your org as returned.' },
-        lost: { title: 'A lent hull did not come back', body: 'A partner org has recorded a hull it lent your org as not returned.' },
+        out: { title: 'A hull lent to your org', body: 'A partner org has lent your org a hull. Assign a pilot in Alliances.' },
+        returned: { title: 'Lent hull returned', body: 'A partner org has recorded a hull it lent your org as returned.' },
+        lost: { title: 'Lent hull not returned', body: 'A partner org has recorded a hull it lent your org as not returned.' },
         ended: { title: 'A hull loan has ended', body: 'The partner org that lent your org a hull is no longer linked. The loan has ended.' },
         withdrawn: { title: 'A hull loan has ended', body: 'A partner org has retired a hull it lent your org. The loan has ended.' },
-        extended: { title: 'A hull loan was extended', body: 'A partner org has given your org longer with a hull it lent.' },
+        extended: { title: 'A hull loan was extended', body: 'A partner org has extended a hull loan.' },
         overdue: { title: 'A lent hull is overdue', body: 'A hull a partner org lent your org is past its due date.' },
     },
-    alliance_hull_flyer: { title: 'You are flying a lent hull', body: 'Your org named you to fly a hull a partner org lent it.' },
+    alliance_hull_flyer: { title: 'Assigned to a lent hull', body: 'Your org assigned you as pilot of a hull lent by a partner org.' },
 } as const;
 
 /** An owed row the system closed (an org gone, a conversation's last copy gone): `system:closed`. */
 export const ALLIANCE_CLOSED: ResolvedBy = { by: 'system', reason: 'closed' };
-export const ALLIANCE_WITHDRAWN: ResolvedBy = { by: 'system', reason: 'withdrawn' };
-export const ALLIANCE_EXPIRED: ResolvedBy = { by: 'system', reason: 'expired' };
 
 const isId = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
@@ -259,27 +261,6 @@ async function thoseWhoSee(organizationId: string, otherOrgId: string, to: reado
     }
 }
 
-// ── alliance_request: owed by the target org's signers ───────────────────────
-
-/**
- * A request arrived: owed work (action, work, push; subject the request) to the TARGET org's alliance:sign holders, in the
- * target's tenant, less any the requesting org is withheld from (thoseWhoSee). Nobody there able to sign: no row (logged);
- * the request still waits on their board. Returns how many.
- */
-export async function oweRequest(targetOrgId: string, a: { allianceId: string; fromOrgId: string }): Promise<number> {
-    const to = await thoseWhoSee(targetOrgId, a.fromOrgId, await allianceSignHolders(targetOrgId));
-    if (to.length === 0) {
-        log.warn('alliances: nobody in the target org can sign; the request is owed to nobody', { organizationId: targetOrgId, allianceId: a.allianceId });
-        return 0;
-    }
-    const w = ALLIANCE_NOTICE_WORDS.alliance_request;
-    const told = await sendAllianceNotice(targetOrgId, to, {
-        type: 'alliance_request', title: w.title, body: w.body, sourceId: a.allianceId,
-        metadata: { allianceId: a.allianceId }, vetted: true,
-    });
-    return told.length;
-}
-
 /** Every inbox in the target org owed this request clears at once (scoped to the target, whose rows they are). */
 export const resolveRequestOwed = (targetOrgId: string, allianceId: string, resolvedBy: ResolvedBy): Promise<number> =>
     resolveAllianceOwed(targetOrgId, allianceId, ['alliance_request'], resolvedBy);
@@ -317,45 +298,6 @@ export async function tellSharingWithdrawn(organizationId: string, a: { alliance
     return { ours, theirs };
 }
 
-/**
- * The partner reclassified or ended our relationship (fyi, org_business, push; subject the alliance; plan "The partner
- * reclassifies or ends"), in the OTHER org's tenant: its alliance:sign holders. Fixed words: no standing, no name, no line.
- */
-export async function tellStandingChanged(partnerOrgId: string, a: { allianceId: string }): Promise<number> {
-    if (!partnerOrgId) throw new Error('tellStandingChanged: organizationId is required');
-    const w = ALLIANCE_NOTICE_WORDS.alliance_standing_changed;
-    return (await sendAllianceNotice(partnerOrgId, await allianceSignHolders(partnerOrgId), {
-        type: 'alliance_standing_changed', title: w.title, body: w.body, sourceId: a.allianceId,
-        metadata: { allianceId: a.allianceId }, vetted: true,
-    })).length;
-}
-
-/**
- * Our request was answered or expired (fyi, org_business, push; subject the request), in the REQUESTER's tenant: the
- * member who sent it (while live and not a Client; a v15 row has none, "your org") and the requester's sign holders.
- * The decline line is never in it: they read it on the request.
- */
-export async function tellRequestAnswered(requesterOrgId: string, a: { allianceId: string; outcome: RequestOutcome; sentByUserId: number | null }): Promise<number> {
-    const sender = isId(a.sentByUserId) ? await liveNonClientsOf(requesterOrgId, [a.sentByUserId]).catch(() => [] as number[]) : [];
-    const signers = await allianceSignHolders(requesterOrgId);
-    const w = ALLIANCE_NOTICE_WORDS.alliance_request_answered[a.outcome];
-    const told = await sendAllianceNotice(requesterOrgId, [...sender, ...signers], {
-        type: 'alliance_request_answered', title: w.title, body: w.body, sourceId: a.allianceId,
-        metadata: { allianceId: a.allianceId, outcome: a.outcome }, vetted: true,
-    });
-    return told.length;
-}
-
-/** The requester nudged (fyi, org_business, bell; subject the request): the target org's sign holders, in its tenant. */
-export async function tellRequestNudged(targetOrgId: string, a: { allianceId: string }): Promise<number> {
-    const w = ALLIANCE_NOTICE_WORDS.alliance_request_nudged;
-    const told = await sendAllianceNotice(targetOrgId, await allianceSignHolders(targetOrgId), {
-        type: 'alliance_request_nudged', title: w.title, body: w.body, sourceId: a.allianceId,
-        metadata: { allianceId: a.allianceId }, vetted: true,
-    });
-    return told.length;
-}
-
 // ── alliance_terms and alliance_terms_changed: both orgs' signers (terms.ts) ─
 
 /**
@@ -380,49 +322,6 @@ export async function oweTerms(receivingOrgId: string, a: { termId: string; alli
 /** Every inbox in the receiving org owed this term clears at once (scoped to that org, whose rows they are). */
 export const resolveTermsOwed = (receivingOrgId: string, termId: string, resolvedBy: ResolvedBy): Promise<number> =>
     resolveAllianceOwed(receivingOrgId, termId, ['alliance_terms'], resolvedBy);
-
-/**
- * A term was accepted, declined or dropped (fyi, org_business, bell; subject the term): in EACH org's own tenant, its
- * alliance:sign holders, never the member who did it. Fixed words: no kind, no words of a written term, no name.
- * Best-effort. Returns how many were told in each org.
- */
-export async function tellTermsChanged(actingOrgId: string, a: { termId: string; allianceId: string; partnerOrgId: string; outcome: TermsOutcome; actorUserId: number | null }): Promise<{ ours: number; theirs: number }> {
-    if (!actingOrgId) throw new Error('tellTermsChanged: organizationId is required');
-    const w = ALLIANCE_NOTICE_WORDS.alliance_terms_changed[a.outcome];
-    const send = async (org: string, exclude: number[]): Promise<number> => (await sendAllianceNotice(org, await allianceSignHolders(org), {
-        type: 'alliance_terms_changed', title: w.title, body: w.body, sourceId: a.termId,
-        metadata: { termId: a.termId, allianceId: a.allianceId, outcome: a.outcome }, vetted: true,
-        ...(exclude.length > 0 ? { excludeUserIds: exclude } : {}),
-    })).length;
-    const ours = await send(actingOrgId, isId(a.actorUserId) ? [a.actorUserId] : []);
-    const theirs = await send(a.partnerOrgId, []);
-    return { ours, theirs };
-}
-
-// ── alliance_line_changed: our members, of a line a signer wrote ─
-
-/**
- * The line our members read about a partner changed (fyi, org_business, bell; subject the alliance), in OUR tenant only:
- * our members (user:manage:self holders, the holder default leaving the system Client role out), never the signer who
- * wrote it, never the line, never the partner's org id. Best-effort. Returns how many were told.
- */
-export async function tellLineChanged(organizationId: string, a: { allianceId: string; actorUserId: number | null }): Promise<number> {
-    if (!organizationId) throw new Error('tellLineChanged: organizationId is required');
-    let to: number[];
-    try {
-        to = (await usersHoldingPermission(organizationId, 'user:manage:self', { cap: ALLIANCE_NOTIFY_CAP, excludeBanned: true })).ids;
-    } catch (err) {
-        log.warn('alliances: the members to tell of a line could not be read; nobody told', { organizationId, err });
-        return 0;
-    }
-    const w = ALLIANCE_NOTICE_WORDS.alliance_line_changed;
-    const told = await sendAllianceNotice(organizationId, to, {
-        type: 'alliance_line_changed', title: w.title, body: w.body, sourceId: a.allianceId,
-        metadata: { allianceId: a.allianceId }, vetted: true,
-        ...(isId(a.actorUserId) ? { excludeUserIds: [a.actorUserId] } : {}),
-    });
-    return told.length;
-}
 
 // ── alliance_message: owed by whoever answers the inbox (inbox.ts decides who) ─
 
@@ -454,29 +353,6 @@ export async function resolveAllianceOwedFor(organizationId: string, userId: num
         log.warn('an alliances resolve for one member failed', { organizationId, sourceId, type, err });
         return 0;
     }
-}
-
-// ── alliance_reading_due: the clock's winner only (clock.ts) ─────────────────
-
-/**
- * A reading's review date arrived (fyi, org_business, bell; subject the reading): whoever set it, while live, off the
- * Client role and still able to change it (alliance:manage), else the alliance:manage holders. Never the reading, never
- * the partner's name or org id (the partner may be withheld from a manager). Returns how many were told.
- */
-export async function tellReadingDue(organizationId: string, a: { readingId: string; setByUserId: number | null }): Promise<number> {
-    if (!organizationId) throw new Error('tellReadingDue: organizationId is required');
-    let to: number[] = [];
-    if (isId(a.setByUserId)) {
-        const setter = await liveNonClientsOf(organizationId, [a.setByUserId]).catch(() => [] as number[]);
-        if (setter.length > 0 && await userHoldsPermission(organizationId, a.setByUserId, 'alliance:manage', { excludeBanned: true }).catch(() => false)) to = setter;
-    }
-    if (to.length === 0) to = await allianceManageHolders(organizationId);
-    const w = ALLIANCE_NOTICE_WORDS.alliance_reading_due;
-    const told = await sendAllianceNotice(organizationId, to, {
-        type: 'alliance_reading_due', title: w.title, body: w.body, sourceId: a.readingId,
-        metadata: { readingId: a.readingId }, vetted: true,
-    });
-    return told.length;
 }
 
 // ── alliance_kit_decided: the asking org's managers, of the grantor's decision ─
@@ -569,17 +445,3 @@ export async function tellPartnerLoan(lenderOrgId: string, loanId: string, kind:
  * open).
  */
 export const FLYER_HANGAR_LINK = '?view=fleet&page=hangar';
-
-/**
- * Our alliance officer named `flyerId` to fly a hull a partner lent our org (fyi, about_me, bell; subject the loan): the
- * flyer alone, in our own tenant, live and off the Client role, never the officer who named themself. Fixed words.
- */
-export async function tellFlyerNamed(organizationId: string, a: { loanId: string; flyerId: number; actorUserId: number | null }): Promise<number> {
-    if (!organizationId) throw new Error('tellFlyerNamed: organizationId is required');
-    if (a.actorUserId === a.flyerId) return 0;
-    const w = ALLIANCE_NOTICE_WORDS.alliance_hull_flyer;
-    const told = await sendAllianceNotice(organizationId, [a.flyerId], {
-        type: 'alliance_hull_flyer', title: w.title, body: w.body, sourceId: a.loanId, metadata: { loanId: a.loanId }, link: FLYER_HANGAR_LINK,
-    });
-    return told.length;
-}

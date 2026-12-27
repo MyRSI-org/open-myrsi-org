@@ -185,7 +185,7 @@ describe('each fixed site now asks for the permission it was standing in for', (
 
     it('operations:leave refuses through SecurityDenial so the refusal is audited', () => {
         const src = read(join(ROOT, 'api/actions/operations.ts'));
-        expect(src).toMatch(/refusedDenial\("Removing other participants is for the operation's staff\./);
+        expect(src).toMatch(/refusedDenial\("Only the operation's staff can remove other participants\./);
         expect(src).toMatch(/auditEvent: 'authz\.permission_denied'/);
     });
 });
@@ -246,7 +246,7 @@ describe('the role-config escalation guards use the tier, not the name', () => {
     });
 });
 
-describe('External Tools gates on nothing by role', () => {
+describe('External links gates on nothing by role', () => {
     // The v15 read was `audience.includes(currentUser.role)`, on the client and the server. The audience is now everyone or one
     // permission, and a tier word gives nothing (tests/toolAudience.test.ts holds the rule in behaviour, the reader included).
     const ANY_ROLE_READ = /\.role\b|\brole\s*[:)]|\bUserRole\b/;

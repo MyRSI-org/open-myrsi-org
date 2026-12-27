@@ -62,16 +62,16 @@ export interface PostTaskPayload {
 /** Post a task (intel:verify). A priority task has a window that ends within 30 days; a standing one has none. */
 export async function postTask(organizationId: string, actor: IntelActor, p: PostTaskPayload): Promise<{ id: string }> {
     if (!organizationId) throw new Error('postTask: organizationId is required');
-    const question = lineOf(p.question, INTEL_TASK_QUESTION_MAX, { missing: 'Ask the question.', tooLong: `A question is ${INTEL_TASK_QUESTION_MAX} characters at most.`, code: 'BAD_QUESTION' }) as string;
+    const question = lineOf(p.question, INTEL_TASK_QUESTION_MAX, { missing: 'Enter a question.', tooLong: `A question is ${INTEL_TASK_QUESTION_MAX} characters at most.`, code: 'BAD_QUESTION' }) as string;
     const detail = textOf(p.detail, INTEL_TASK_DETAIL_MAX, { missing: '', tooLong: `Detail is ${INTEL_TASK_DETAIL_MAX} characters at most.`, code: 'BAD_DETAIL' }, false);
     const priority: IntelTaskPriority = p.priority === undefined || p.priority === null || p.priority === '' ? 'priority'
         : (typeof p.priority === 'string' && (INTEL_TASK_PRIORITIES as readonly string[]).includes(p.priority) ? p.priority as IntelTaskPriority
             : (() => { throw intelRefusal('A task is a priority or a standing question.', 'BAD_PRIORITY', 400); })());
     const now = Date.now();
-    const ends = instantOf(p.windowEndsAt, 'That end is not a time.', 'BAD_WINDOW');
-    if (priority === 'priority' && ends === null) throw intelRefusal('A priority task needs a window: say when it ends.', 'BAD_WINDOW', 400);
-    if (ends !== null && Date.parse(ends) <= now) throw intelRefusal('A task window ends in the future.', 'BAD_WINDOW', 400);
-    if (ends !== null && Date.parse(ends) > now + TASK_WINDOW_MAX_DAYS * DAY_MS) throw intelRefusal(`A task window is at most ${TASK_WINDOW_MAX_DAYS} days.`, 'BAD_WINDOW', 400);
+    const ends = instantOf(p.windowEndsAt, 'Invalid end time.', 'BAD_WINDOW');
+    if (priority === 'priority' && ends === null) throw intelRefusal('Priority tasks need an end time.', 'BAD_WINDOW', 400);
+    if (ends !== null && Date.parse(ends) <= now) throw intelRefusal('The end time must be in the future.', 'BAD_WINDOW', 400);
+    if (ends !== null && Date.parse(ends) > now + TASK_WINDOW_MAX_DAYS * DAY_MS) throw intelRefusal(`Tasks run up to ${TASK_WINDOW_MAX_DAYS} days.`, 'BAD_WINDOW', 400);
     const level = normalizeClassificationLevel(p.level);
     await assertCanClassify(actor.id, organizationId, { level, markerIds: [] }, { bypass: bypassesIntelClearance(actor.permissions), fnName: 'postTask' });
     const subject = p.subjectId !== undefined && p.subjectId !== null && p.subjectId !== '' ? await readableSubject(organizationId, p.subjectId, actor) : null;
@@ -126,7 +126,7 @@ export async function leaveTask(organizationId: string, actor: IntelActor, p: { 
         const { error: back } = await supabase.from('intel_task_takers')
             .upsert(left.map((r) => ({ task_id: task.id, organization_id: organizationId, user_id: actor.id, taken_at: r.taken_at })), { onConflict: 'task_id,user_id', ignoreDuplicates: true });
         if (back) throw back;
-        throw intelRefusal('That task closed meanwhile: your name stays on it.', 'TASK_CLOSED', 409);
+        throw intelRefusal("That task has closed. You're still listed on it.", 'TASK_CLOSED', 409);
     }
     return { id: task.id };
 }
@@ -149,14 +149,14 @@ export async function reopenTask(organizationId: string, actor: IntelActor, p: {
     if (task.closed_at === null) throw intelRefusal('That task is open.', 'TASK_OPEN', 409);
     const now = Date.now();
     const patch: Record<string, unknown> = { closed_at: null, closed_by: null, closed_reason: null };
-    const ends = instantOf(p.windowEndsAt, 'That end is not a time.', 'BAD_WINDOW');
+    const ends = instantOf(p.windowEndsAt, 'Invalid end time.', 'BAD_WINDOW');
     if (ends !== null) {
         if (Date.parse(ends) <= now || Date.parse(ends) > now + TASK_WINDOW_MAX_DAYS * DAY_MS) {
-            throw intelRefusal(`A task window ends in the future, at most ${TASK_WINDOW_MAX_DAYS} days ahead.`, 'BAD_WINDOW', 400);
+            throw intelRefusal(`Set an end time within ${TASK_WINDOW_MAX_DAYS} days.`, 'BAD_WINDOW', 400);
         }
         patch.window_ends_at = ends;
     } else if (task.priority === 'priority' && task.window_ends_at !== null && Date.parse(task.window_ends_at) <= now) {
-        throw intelRefusal('Its window has passed: say when it ends now.', 'BAD_WINDOW', 400);
+        throw intelRefusal('The task has expired. Set a new end time.', 'BAD_WINDOW', 400);
     }
     const { data, error } = await supabase.from('intel_collection_tasks').update(patch)
         .eq('id', task.id).eq('organization_id', organizationId).not('closed_at', 'is', null).select('id');
@@ -170,7 +170,7 @@ export async function reopenTask(organizationId: string, actor: IntelActor, p: {
 /** Ask for eyes on a subject this member can read (intel:view); else the subject's ONE 404. Owed work for the verifiers. */
 export async function askForEyes(organizationId: string, actor: IntelActor, p: { subjectId?: unknown; note?: unknown }): Promise<{ id: string }> {
     const subject = await readableSubject(organizationId, p.subjectId, actor);
-    const note = lineOf(p.note, INTEL_EYES_NOTE_MAX, { missing: 'Say what you need eyes on.', tooLong: `A note is ${INTEL_EYES_NOTE_MAX} characters at most.`, code: 'BAD_NOTE' }) as string;
+    const note = lineOf(p.note, INTEL_EYES_NOTE_MAX, { missing: 'Enter details.', tooLong: `A note is ${INTEL_EYES_NOTE_MAX} characters at most.`, code: 'BAD_NOTE' }) as string;
     const { data, error } = await supabase.from('intel_eyes_requests')
         .insert({ organization_id: organizationId, subject_id: subject.id, asked_by: actor.id, note }).select('id').single();
     if (error) throw error;

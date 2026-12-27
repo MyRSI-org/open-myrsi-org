@@ -140,9 +140,7 @@ export default function StoreDoors({ reach, reads, now }: { reach: LogisticsReac
                                 data-testid={`door-${d.store}`}
                                 icon={STORE_ICON[d.store]}
                                 name={d.name}
-                                // One purpose per store, the section's own (the section row's sheet says the same); a
-                                // member's door adds its verb.
-                                purpose={d.verb ? `${section.purpose}. ${d.verb}` : section.purpose}
+                                purpose={section.purpose}
                                 onOpen={() => setActiveView(section.address.view)}
                                 href={formatAddress('/', { view: section.address.view })}
                                 figures={figuresOf(d.figures)}

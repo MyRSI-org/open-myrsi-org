@@ -60,7 +60,7 @@ export default function HeaderSearchField({ open, fieldRef, onFold, onOpenSearch
                 value={term}
                 onChange={setTerm}
                 placeholder="Search people, records and pages"
-                label="Search the org"
+                label="Search"
                 maxLength={SEARCH_Q_MAX}
                 enterKeyHint="search"
                 autoComplete="off"

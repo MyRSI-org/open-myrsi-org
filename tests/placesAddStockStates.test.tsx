@@ -46,7 +46,7 @@ describe('Add Stock — the place field', () => {
         const retry = vi.fn(async () => {});
         render(<CreateInventoryModal hasOrgCatalogItems={false} locations={[]} placesStatus="error" onRetryPlaces={retry} onClose={noop} onSubmitted={noop} />);
         const alert = screen.getByRole('alert');
-        expect(alert).toHaveTextContent("Places didn't load.");
+        expect(alert).toHaveTextContent("Couldn't load places");
         expect(screen.queryByRole('combobox', { name: 'Place' })).not.toBeInTheDocument();
         expect(screen.queryByText('unassigned')).not.toBeInTheDocument();
 

@@ -159,7 +159,7 @@ describe('CopyValue', () => {
         document.execCommand = (() => false) as typeof document.execCommand;
         render(<CopyValue label="To" value="LYRAR_BANK" />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy to' })); });
-        expect(screen.getByRole('button')).toHaveTextContent('Select it');
+        expect(screen.getByRole('button')).toHaveTextContent('Not copied');
         document.execCommand = exec;
     });
 });

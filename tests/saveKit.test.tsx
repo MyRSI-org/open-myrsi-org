@@ -582,15 +582,15 @@ describe('InlineAsk', () => {
         const onConfirm = vi.fn();
         const onKeep = vi.fn();
         render(<InlineAsk consequence="Its bookings are cancelled." onConfirm={onConfirm} onKeep={onKeep} />);
-        const ask = screen.getByRole('group', { name: 'Delete it?' });
+        const ask = screen.getByRole('group', { name: 'Delete?' });
         expect(ask).toHaveTextContent('Its bookings are cancelled.');
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep it' }));
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
         // Esc keeps, and its default is prevented: never also a close request for a dialog the row sits in.
         expect(fireEvent.keyDown(ask, { key: 'Escape' })).toBe(false);
         expect(onKeep).toHaveBeenCalledTimes(1);
-        fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(onKeep).toHaveBeenCalledTimes(2);
-        fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
 
@@ -598,9 +598,9 @@ describe('InlineAsk', () => {
         const onConfirm = vi.fn();
         const onKeep = vi.fn();
         render(<InlineAsk busy refusal="It has open bookings." onConfirm={onConfirm} onKeep={onKeep} />);
-        fireEvent.keyDown(screen.getByRole('group', { name: 'Delete it?' }), { key: 'Escape' });
-        fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+        fireEvent.keyDown(screen.getByRole('group', { name: 'Delete?' }), { key: 'Escape' });
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         expect(onKeep).not.toHaveBeenCalled();
         expect(onConfirm).not.toHaveBeenCalled();
         expect(screen.getByRole('alert')).toHaveTextContent('It has open bookings.');

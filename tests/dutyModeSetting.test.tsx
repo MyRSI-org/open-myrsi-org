@@ -88,11 +88,11 @@ describe('four rows, one radio group (2d)', () => {
     it('each row says what a member does, what the org gets and what it demands, as its radio’s description', () => {
         render(<DutySetting />);
         expect(radio('Elements')).toHaveAccessibleDescription(
-            'The same tap, plus Form a crew or Join Rescue 1 when it matters. '
-            + 'Dispatch tasks a crew with a hull and a net instead of guessing who arrived together. '
-            + 'Somebody has to form them. Nothing breaks if nobody does: it falls back to availability.',
+            'Availability, plus forming and joining crews. '
+            + 'Dispatch can task crews with a hull and net. '
+            + 'Low. Members form crews. Without them, it works as Availability.',
         );
-        expect(radio('Off')).toHaveAccessibleDescription(expect.stringMatching(/Nothing\.$/));
+        expect(radio('Off')).toHaveAccessibleDescription(expect.stringMatching(/None\.$/));
     });
 
     it('Watches’ demand is drawn in the bad tone, and only Watches’', () => {
@@ -101,7 +101,7 @@ describe('four rows, one radio group (2d)', () => {
         expect(tones).toEqual(['mute', 'ok', 'info', 'bad']);
         const watches = group().querySelector('[data-duty-mode="watches"] [data-demand-tone]') as HTMLElement;
         expect(watches).toHaveClass('text-risk-soft');
-        expect(watches).toHaveTextContent('Real work. Somebody publishes the rota and chases the gaps, every week.');
+        expect(watches).toHaveTextContent('High. A rota to publish and fill every week.');
         const avail = group().querySelector('[data-duty-mode="availability"] [data-demand-tone]') as HTMLElement;
         expect(avail).not.toHaveClass('text-risk-soft');
     });
@@ -110,7 +110,7 @@ describe('four rows, one radio group (2d)', () => {
         render(<DutySetting />);
         const r = screen.getByRole('region', { name: 'Duty shifts' });
         expect(r.querySelector('[data-setting-now]')).toHaveTextContent('Right now: 3 on duty.');
-        fireEvent.click(within(r).getByRole('button', { name: 'Open the duty roster' }));
+        fireEvent.click(within(r).getByRole('button', { name: 'Duty roster' }));
         expect(h.setActiveView).toHaveBeenCalledWith('roster');
     });
 
@@ -129,8 +129,8 @@ describe('a pick confirms first; only the confirm writes', () => {
         const d = openDialog();
         expect(within(d).getByRole('heading', { name: 'Change to Watches: Duty shifts' })).toBeInTheDocument();
         expect(lines(d)).toEqual([
-            'Cover you can see a week out, handovers, and who was on when it happened.',
-            'Real work. Somebody publishes the rota and chases the gaps, every week.',
+            'A week of cover, handovers and watch history.',
+            'High. A rota to publish and fill every week.',
         ]);
         expect(h.getStateSubset).not.toHaveBeenCalled();
         expect(h.updateBrandingConfig).not.toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe('a lowering says what it ends, from the server’s preview', () => {
             '2 crews stand down.',
             '14 watches in the next week are hidden.',
             '3 open gaps close.',
-            'Nothing is deleted.',
+            'No data is deleted.',
         ]));
         expect(h.updateBrandingConfig).not.toHaveBeenCalled();
         fireEvent.click(within(d).getByRole('button', { name: 'Change to Availability' }));
@@ -203,7 +203,7 @@ describe('a lowering says what it ends, from the server’s preview', () => {
         render(<DutySetting />);
         fireEvent.click(radio('Elements'));
         const d = openDialog();
-        await waitFor(() => expect(lines(d)).toEqual(['1 watch in the next week is hidden.', '1 open gap closes.', 'Nothing is deleted.']));
+        await waitFor(() => expect(lines(d)).toEqual(['1 watch in the next week is hidden.', '1 open gap closes.', 'No data is deleted.']));
     });
 
     it('elements → off: who loses the duty control, the crews standing down, Turn off for the people it reaches', async () => {
@@ -213,7 +213,7 @@ describe('a lowering says what it ends, from the server’s preview', () => {
         fireEvent.click(radio('Off'));
         const d = openDialog();
         expect(within(d).getByRole('heading', { name: 'Turn off: Duty shifts' })).toBeInTheDocument();
-        await waitFor(() => expect(lines(d)).toEqual(['4 people lose the duty control.', '1 crew stands down.', 'Nothing is deleted.']));
+        await waitFor(() => expect(lines(d)).toEqual(['4 people lose the duty control.', '1 crew stands down.', 'No data is deleted.']));
         fireEvent.click(within(d).getByRole('button', { name: 'Turn off for 4 people' }));
         await waitFor(() => expect(h.updateBrandingConfig).toHaveBeenCalledWith({ dutyMode: 'off' }));
     });
@@ -222,7 +222,7 @@ describe('a lowering says what it ends, from the server’s preview', () => {
         render(<DutySetting />);
         fireEvent.click(radio('Off'));
         expect(h.getStateSubset).not.toHaveBeenCalled();
-        expect(lines(openDialog())).toEqual(['4 people lose the duty control.', 'Nothing is deleted.']);
+        expect(lines(openDialog())).toEqual(['4 people lose the duty control.', 'No data is deleted.']);
     });
 
     it('a preview the server could not count says Unavailable in words, and the admin may still go ahead', async () => {
@@ -232,7 +232,7 @@ describe('a lowering says what it ends, from the server’s preview', () => {
         fireEvent.click(radio('Availability'));
         const d = openDialog();
         await waitFor(() => expect(within(d).getByRole('status')).toHaveTextContent('Unavailable'));
-        expect(within(d).getByRole('status')).toHaveTextContent('What this ends couldn’t be counted. Nothing is deleted.');
+        expect(within(d).getByRole('status')).toHaveTextContent('Couldn’t count what this ends. No data is deleted.');
         expect(d).not.toHaveTextContent(/crews? stands? down/);
         fireEvent.click(within(d).getByRole('button', { name: 'Change to Availability' }));
         await waitFor(() => expect(h.updateBrandingConfig).toHaveBeenCalledWith({ dutyMode: 'availability' }));
@@ -262,7 +262,7 @@ describe('Quiet after (minutes) — the inactivity threshold, not a shift length
         const input = screen.getByLabelText('Quiet after (minutes)');
         expect(input).toHaveAttribute('id', 'dutyTimeoutMinutes');
         expect(input).toHaveValue('30');
-        expect(document.body.textContent).toMatch(/Nobody is taken off duty by it\./);
+        expect(document.body.textContent).toMatch(/They stay on duty\./);
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         for (const v of ['4', '721', '12.5', 'abc']) {
             fireEvent.change(input, { target: { value: v } });

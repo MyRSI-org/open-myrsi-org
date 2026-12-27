@@ -78,16 +78,16 @@ describe('clientLitStops — a lit stop means the row was there', () => {
 
 describe('clientHeadline — is anyone coming, never an ETA', () => {
     it('one sentence per status; a queued filing says nobody is on shift', () => {
-        expect(clientHeadline({ status: S.Submitted })).toBe('Sent. Waiting for the org to look at it.');
-        expect(clientHeadline({ status: S.Submitted, queuedReason: null })).toBe('Sent. Waiting for the org to look at it.');
-        expect(clientHeadline({ status: S.Submitted, queuedReason: 'no_units' })).toBe('Nobody is on shift yet. It will wait.');
-        expect(clientHeadline({ status: S.Submitted, queuedReason: 'duty_off' })).toBe('Nobody is on shift yet. It will wait.');
-        expect(clientHeadline({ status: S.Triaged })).toBe('Somebody has seen it.');
-        expect(clientHeadline({ status: S.Accepted })).toBe('A crew has taken it.');
-        expect(clientHeadline({ status: S.InProgress })).toBe('Somebody is on the way.');
-        expect(clientHeadline({ status: S.Success })).toBe('Done.');
-        expect(clientHeadline({ status: S.Failed })).toBe('The crew could not complete it.');
-        expect(clientHeadline({ status: S.GameError })).toBe('The crew could not complete it.');
+        expect(clientHeadline({ status: S.Submitted })).toBe('Sent. Awaiting review.');
+        expect(clientHeadline({ status: S.Submitted, queuedReason: null })).toBe('Sent. Awaiting review.');
+        expect(clientHeadline({ status: S.Submitted, queuedReason: 'no_units' })).toBe('Pending. No crew available.');
+        expect(clientHeadline({ status: S.Submitted, queuedReason: 'duty_off' })).toBe('Pending. No crew available.');
+        expect(clientHeadline({ status: S.Triaged })).toBe('Reviewed.');
+        expect(clientHeadline({ status: S.Accepted })).toBe('Crew assigned.');
+        expect(clientHeadline({ status: S.InProgress })).toBe('Crew on the way.');
+        expect(clientHeadline({ status: S.Success })).toBe('Completed.');
+        expect(clientHeadline({ status: S.Failed })).toBe('Not completed.');
+        expect(clientHeadline({ status: S.GameError })).toBe('Not completed.');
         for (const s of STOOD_DOWN_STATUSES) expect(clientHeadline({ status: s })).toBe('Stood down.');
     });
 
@@ -117,7 +117,7 @@ describe('threadEntries — movements and things said, newest first', () => {
             ['Kael Drexler', 'said to you'],
             ['Kael Drexler', 'is on the way'],
             ['Mira Sovik', 'accepted your request'],
-            ['Mira Sovik', 'looked at it'],
+            ['Mira Sovik', 'reviewed it'],
             [ORG, 'received it'],
         ]);
         expect(out.map((e) => e.at)).toEqual([at(-2 * MIN), at(-4 * MIN), at(-8 * MIN), at(-19 * MIN), at(-30 * MIN), at(-41 * MIN)]);
@@ -163,7 +163,7 @@ describe('threadEntries — movements and things said, newest first', () => {
             row(S.Submitted, at(-10 * MIN), undefined, null),
             row(S.Refused, at(-1 * MIN), undefined, 'Outside our range tonight.'),
         ] }, ORG, CLIENT_ID);
-        expect(out[0]).toMatchObject({ who: ORG, verb: 'could not take it', note: 'Outside our range tonight.', tone: 'mute' });
+        expect(out[0]).toMatchObject({ who: ORG, verb: 'declined it', note: 'Outside our range tonight.', tone: 'mute' });
     });
 
     it('every movement has a verb: completed, failed, refused, aborted, stood down', () => {
@@ -171,15 +171,15 @@ describe('threadEntries — movements and things said, newest first', () => {
         expect(verbs(S.Success)).toMatchObject({ verb: 'completed it', tone: 'ok' });
         expect(verbs(S.Failed)).toMatchObject({ verb: 'could not complete it', tone: 'warn' });
         expect(verbs(S.GameError)).toMatchObject({ verb: 'could not complete it', tone: 'warn' });
-        expect(verbs(S.Refused)).toMatchObject({ verb: 'could not take it', tone: 'mute' });
-        expect(verbs(S.Aborted)).toMatchObject({ verb: 'turned around', tone: 'mute' });
+        expect(verbs(S.Refused)).toMatchObject({ verb: 'declined it', tone: 'mute' });
+        expect(verbs(S.Aborted)).toMatchObject({ verb: 'aborted it', tone: 'mute' });
         expect(verbs(S.Cancelled)).toMatchObject({ who: 'Mira Sovik', verb: 'stood it down', tone: 'mute' });
     });
 
     it('sorts by time whatever order the rows arrive in, with stable keys', () => {
         const reversed = [...history()].reverse();
         const out = threadEntries({ statusHistory: reversed, clientId: CLIENT_ID }, ORG, CLIENT_ID);
-        expect(out.map((e) => e.verb)).toEqual(['said', 'said to you', 'is on the way', 'accepted your request', 'looked at it', 'received it']);
+        expect(out.map((e) => e.verb)).toEqual(['said', 'said to you', 'is on the way', 'accepted your request', 'reviewed it', 'received it']);
         expect(new Set(out.map((e) => e.key)).size).toBe(out.length);
     });
 
@@ -203,22 +203,22 @@ describe('the home copy — one reading', () => {
     });
 
     it('the lede, the notice, the button and its helper all turn on that one reading', () => {
-        expect(homeLede(true, ORG)).toBe('Pick what went wrong and the nearest crew gets it.');
-        expect(homeLede(false, ORG)).toBe(`Nobody is on shift at ${ORG} right now. You can still send this. Read the notice before you do.`);
+        expect(homeLede(true, ORG)).toBe('Select a service.');
+        expect(homeLede(false, ORG)).toBe(`No crews are on duty at ${ORG}. You can still send a request. Read the notice before sending.`);
 
-        expect(homeNotice('availability', ORG)).toBe(`No crews are on duty at ${ORG} right now. You can still send this. It will wait until a crew comes on shift, and it is possible nobody will be able to respond.`);
-        expect(homeNotice('off', ORG)).toBe(`${ORG} does not run duty shifts, so nobody is waiting for this. You can still send it. It will wait until somebody picks it up, and it is possible nobody will be able to respond.`);
+        expect(homeNotice('availability', ORG)).toBe(`No crews are on duty at ${ORG}. You can still send a request. It stays pending until a crew is on duty, and there may be no response.`);
+        expect(homeNotice('off', ORG)).toBe(`${ORG} does not use duty shifts. You can still send a request. It stays pending until someone accepts it, and there may be no response.`);
 
-        expect(sendLabel(true)).toBe('Send the request');
-        expect(sendLabel(false)).toBe('Send it anyway');
-        expect(sendHelp(true)).toBe('Sent straight to the on-duty board. You will see it move in your requests.');
-        expect(sendHelp(false)).toBe('It will wait until a crew comes on shift, and it is possible nobody will be able to respond.');
+        expect(sendLabel(true)).toBe('Send request');
+        expect(sendLabel(false)).toBe('Send anyway');
+        expect(sendHelp(true)).toBe('Sent to dispatch. Track it in My requests.');
+        expect(sendHelp(false)).toBe('It stays pending until a crew is on duty, and there may be no response.');
     });
 
     it('a reading that could not be taken is never nobody: its own notice, no chip, no waiting for a shift', () => {
-        expect(homeNotice('availability', ORG, true)).toBe(`Couldn't read who is on duty at ${ORG}. You can still send this. It will wait until a crew picks it up, and it is possible nobody will be able to respond.`);
+        expect(homeNotice('availability', ORG, true)).toBe(`Couldn't load who is on duty at ${ORG}. You can still send a request. It stays pending until a crew accepts it, and there may be no response.`);
         expect(crewChipLabel('availability', 0, true)).toBeNull();
-        expect(sendLabel(false, true)).toBe('Send the request');
+        expect(sendLabel(false, true)).toBe('Send request');
         for (const words of [homeLede(false, ORG, true), homeNotice('availability', ORG, true), sendHelp(false, true)]) {
             expect(words).not.toMatch(/nobody is on shift|no crews|comes on shift|median/i);
         }
@@ -321,7 +321,7 @@ describe('the published number', () => {
 
     // The answering card says the median beside the lede, so the lede never does (the front desk, direction A).
     it('the lede never carries the number: answering, nobody on shift or unread, it says only what to do', () => {
-        expect(homeLede(true, ORG)).toBe('Pick what went wrong and the nearest crew gets it.');
+        expect(homeLede(true, ORG)).toBe('Select a service.');
         for (const words of [homeLede(true, ORG), homeLede(false, ORG), homeLede(false, ORG, true)]) expect(words).not.toMatch(/median|minute/i);
     });
 });
@@ -330,7 +330,7 @@ describe('referral — the org\'s call, never the platform\'s', () => {
     const LANDING = 'https://myrsi.org/';
 
     it('referralLine: on AND nobody answering ⇒ the sentence and the platform\'s door; off, or answering ⇒ null', () => {
-        expect(referralLine(true, false, LANDING)).toEqual({ text: 'Find an org answering now', href: LANDING });
+        expect(referralLine(true, false, LANDING)).toEqual({ text: 'Find an org on duty', href: LANDING });
         expect(referralLine(true, true, LANDING)).toBeNull();
         expect(referralLine(false, false, LANDING)).toBeNull();
         expect(referralLine(false, true, LANDING)).toBeNull();
@@ -378,7 +378,7 @@ describe('referral — the org\'s call, never the platform\'s', () => {
     it('the whole line follows: recruiting + referral true + nobody answering ⇒ no line at all', () => {
         const cfg = { enabled: true, purpose: 'recruiting', referral: true };
         expect(referralLine(referralOf(cfg), false, LANDING)).toBeNull();
-        expect(referralLine(referralOf({ ...cfg, purpose: 'both' }), false, LANDING)).toEqual({ text: 'Find an org answering now', href: LANDING });
+        expect(referralLine(referralOf({ ...cfg, purpose: 'both' }), false, LANDING)).toEqual({ text: 'Find an org on duty', href: LANDING });
     });
 });
 
@@ -442,7 +442,7 @@ describe('the reputation card', () => {
     });
 
     it('keeps the two words apart: reputation is the client\'s, standing is the org\'s', () => {
-        expect(REPUTATION_EXPLAINER).toContain('your reputation with this org only');
+        expect(REPUTATION_EXPLAINER).toContain('Your reputation with this org only');
         // The second sentence ("Standing is the other direction…") was a note, not copy.
         expect(REPUTATION_EXPLAINER).not.toMatch(/standing|public directory/i);
     });

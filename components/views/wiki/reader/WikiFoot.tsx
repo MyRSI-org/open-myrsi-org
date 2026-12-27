@@ -55,7 +55,7 @@ export function WikiTaps({ marks, onMarks, actions, staleTap }: WikiTapsProps) {
             onMarks(answer);
             after?.(answer);
         } catch (e) {
-            setError(failWords(e, "Couldn't save your mark"));
+            setError(failWords(e, "Not saved"));
         } finally {
             setBusy(null);
         }
@@ -100,8 +100,8 @@ export function WikiTaps({ marks, onMarks, actions, staleTap }: WikiTapsProps) {
     return (
         <div className="sticky bottom-0 z-10 border-t border-line bg-ground/95 backdrop-blur-sm px-4 py-2.5 pb-[max(0.625rem,var(--bar-inset-bottom))] md:px-6" data-wiki-taps="">
             {sheet !== 'closed' && staleTap && (
-                <div role="group" aria-label="Why is it out of date?" className="mb-2.5 flex flex-col gap-2 rounded-[9px] border border-line bg-panel p-3" data-wiki-reasons="">
-                    <p className="m-0 text-[12.5px] font-semibold text-ink">Why is it out of date?</p>
+                <div role="group" aria-label="Reason" className="mb-2.5 flex flex-col gap-2 rounded-[9px] border border-line bg-panel p-3" data-wiki-reasons="">
+                    <p className="m-0 text-[12.5px] font-semibold text-ink">Reason</p>
                     {sheet === 'reasons' ? (
                         // The three answers stack as full-width rows (1h); Skip sits quietly under them.
                         <div className="flex flex-col gap-1.5">
@@ -119,9 +119,9 @@ export function WikiTaps({ marks, onMarks, actions, staleTap }: WikiTapsProps) {
                                 onChange={(e) => setNote(e.target.value.slice(0, WIKI_MARK_NOTE_MAX))}
                                 maxLength={WIKI_MARK_NOTE_MAX}
                                 rows={2}
-                                aria-label="What is wrong"
+                                aria-label="Details"
                                 className={`${FOCUS} w-full resize-y rounded-md border border-line bg-well px-2.5 py-2 text-[12.5px] text-ink placeholder:text-mute`}
-                                placeholder="What is wrong"
+                                placeholder="Details"
                             />
                             <div className="flex items-center gap-2">
                                 <ActionButton variant="primary" size="sm" className="max-md:min-h-11" loading={busy === 'stale'} onClick={sendNote}>Send</ActionButton>
@@ -134,8 +134,8 @@ export function WikiTaps({ marks, onMarks, actions, staleTap }: WikiTapsProps) {
             )}
             {error && <p role="alert" className="m-0 mb-2 text-[12px] text-risk">{error}</p>}
             <div className="flex gap-2">
-                {tap('helped', 'fa-thumbs-up', 'This helped', peopleWords(marks.helpedCount))}
-                {staleTap && tap('stale', 'fa-clock-rotate-left', 'Out of date', marks.myMarks.stale || marks.staleCount > 0 ? peopleWords(marks.staleCount) : 'Tap to flag')}
+                {tap('helped', 'fa-thumbs-up', 'Helpful', peopleWords(marks.helpedCount))}
+                {staleTap && tap('stale', 'fa-clock-rotate-left', 'Out of date', marks.myMarks.stale || marks.staleCount > 0 ? peopleWords(marks.staleCount) : 'Flag')}
             </div>
         </div>
     );
@@ -152,7 +152,7 @@ export function EditorReasons({ staleCount, rows, classified, onMarkChecked, bus
         <section aria-labelledby="wiki-flagged-head" className="flex flex-col gap-2.5 rounded-[10px] border border-warn/40 bg-warn/7 px-4 py-3" data-wiki-editor-reasons="">
             {/* The head names the state it reports (warn), as the kit's card-header rule allows. */}
             <h2 id="wiki-flagged-head" className="m-0 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-warn">Out of date</h2>
-            <p className="m-0 text-[13px] text-ink"><b className="font-semibold">{peopleWords(staleCount)}</b> flagged it out of date</p>
+            <p className="m-0 text-[13px] text-ink"><b className="font-semibold">{peopleWords(staleCount)}</b> flagged this out of date</p>
             {reasons.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px] text-ink-2">
                     {reasons.map((r) => <li key={r.reason}>{STALE_REASON_WORDS[r.reason].replace('…', '')} <span className="font-mono text-[10.5px] text-mute">· {r.count}</span></li>)}
@@ -247,7 +247,7 @@ function LinkedOperations({ operations, openOperation }: { operations: WikiOpera
                         ))}
                     </ul>
                     {operations.more > 0 && <p className="m-0 text-[12px] text-mute">and {operations.more.toLocaleString('en-GB')} more</p>}
-                    {operations.cut && <p className="m-0 text-[12px] text-mute" data-wiki-linked-cut="">Couldn&apos;t read every operation linking here.</p>}
+                    {operations.cut && <p className="m-0 text-[12px] text-mute" data-wiki-linked-cut="">Couldn&apos;t load every operation linking here</p>}
                 </>
             )}
         </div>
@@ -277,7 +277,7 @@ function LinkedStaffNotes({ notes }: { notes: WikiStaffNoteBacklinks }) {
                         ))}
                     </ul>
                     {notes.more > 0 && <p className="m-0 text-[12px] text-mute">and {notes.more.toLocaleString('en-GB')} more</p>}
-                    {notes.cut && <p className="m-0 text-[12px] text-mute" data-wiki-linked-cut="">Couldn&apos;t read every staff note linking here.</p>}
+                    {notes.cut && <p className="m-0 text-[12px] text-mute" data-wiki-linked-cut="">Couldn&apos;t load every staff note linking here</p>}
                 </>
             )}
         </div>
@@ -366,7 +366,7 @@ function LinkedFromList({ first, pages, name, loadAfter }: {
     const groups = groupLinkedFrom([...paged.rows], pages);
     return (
         <div className="flex flex-col gap-2" data-wiki-linked-list="">
-            {paged.status === 'error' && <p role="alert" className="m-0 text-[12px] text-risk">{"Couldn't read more of the pages linking here."}</p>}
+            {paged.status === 'error' && <p role="alert" className="m-0 text-[12px] text-risk">{"Couldn't load more linked pages"}</p>}
             {groups.map((g) => (
                 <div key={g.key || 'elsewhere'} className="flex flex-col gap-1">
                     {/* A group label inside the card, under its accent header: quiet by the card-header rule. */}
@@ -377,7 +377,7 @@ function LinkedFromList({ first, pages, name, loadAfter }: {
                 </div>
             ))}
             {(paged.hasOlder || paged.hasNewer) && (
-                <Pager page={paged.page} pages={null} hasNext={paged.hasOlder} noun="pages" nounOne="page" onPage={(p) => (p > paged.page ? paged.older() : paged.newer())} busy={paged.status === 'loading'} label="Linked from pages" />
+                <Pager page={paged.page} pages={null} hasNext={paged.hasOlder} noun="pages" nounOne="page" onPage={(p) => (p > paged.page ? paged.older() : paged.newer())} busy={paged.status === 'loading'} label="Linked page list" />
             )}
         </div>
     );

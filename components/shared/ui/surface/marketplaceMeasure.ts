@@ -14,10 +14,10 @@ export const BACKED_BADGE: Readonly<Record<BackedBadgeKind, { readonly word: str
     stock: { word: 'Stock', said: 'Backed by org stock', icon: 'fa-warehouse', tone: 'record' },
     armoury: { word: 'Armoury', said: 'Backed by the armoury', icon: 'fa-boxes-stacked', tone: 'record' },
     build: { word: 'Build', said: 'Built to order by the org', icon: 'fa-hammer', tone: 'build' },
-    service: { word: 'Service', said: 'A service, on the seller\'s word', icon: null, tone: 'word' },
-    word: { word: 'His word', said: 'On the seller\'s word, linked to no record', icon: null, tone: 'word' },
+    service: { word: 'Service', said: 'Service, not verified', icon: null, tone: 'word' },
+    word: { word: 'Unverified', said: 'Not linked to any record', icon: null, tone: 'word' },
     tracked: { word: 'Tracked', said: 'Tracked in the app', icon: null, tone: 'record' },
-    trust: { word: 'On trust', said: 'On trust: handed over in game, nothing in the app moves', icon: null, tone: 'word' },
+    trust: { word: 'Not tracked', said: 'Handed over in game. Not tracked in the app.', icon: null, tone: 'word' },
 });
 
 /** The count's words: "1 rated contract", "31 rated contracts". */

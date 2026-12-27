@@ -4,8 +4,6 @@
  * The SERVER has already chosen the rows (lib/db/releaseNotices.ts getReleaseBriefing: the audience
  * permission, the Client refusal by role id, the module switches, the join date, owed work first).
  * Nothing here filters a row out or invents one; it only
- *   - words the headline from the count of the viewer's OWN rows (never a count of rows the viewer
- *     cannot see, which would tell a member how the org is set up),
  *   - splits the rows into the five the card draws.
  *   - draws "Also in your notices" only beside the viewer's own OPEN action with the row's subject,
  *   - answers whether this viewer may be shown a briefing at all: never a Client, judged by the
@@ -16,44 +14,21 @@
  */
 import type { ReleaseNotice } from '../types.js';
 import { isOpenAction } from './notificationSpine.js';
-import { BRIEFING_FOLD_TAG, RELEASE_BRIEFING_ITEM_CAP, RELEASE_NOTICE_BODY_MAX } from './releaseNotices.js';
+import { BRIEFING_FOLD_TAG, RELEASE_BRIEFING_ITEM_CAP } from './releaseNotices.js';
 
-const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'] as const;
-
-/** One to ten as words ("four"); anything else as figures ("12"). */
-export function numberWord(n: number): string {
-    return Number.isInteger(n) && n >= 0 && n < NUMBER_WORDS.length ? NUMBER_WORDS[n] : String(n);
-}
-
-const capitalised = (s: string): string => (s === '' ? s : s[0].toUpperCase() + s.slice(1));
-
-/**
- * The headline, counting the viewer's own rows. No name: the home strip above already greets. Past the card's five it
- * names no count (a large figure beside five rows is not credible).
- */
-export function briefingLead(count: number): string {
-    if (count > RELEASE_BRIEFING_ITEM_CAP) return "Here's what changed for you.";
-    return count === 1
-        ? "One thing changed that you'll notice."
-        : `${capitalised(numberWord(count))} things changed that you'll notice.`;
-}
-
-/** The line under the headline. It never counts what the viewer was not shown. */
-export const BRIEFING_SUB_LINE = 'Other changes are in the changelog.';
-
-/** The rows past the five, counted in words. */
+/** The rows past the five, counted. The viewer's own rows alone, never a row they were not shown. */
 export function briefingMoreLine(more: number): string {
-    return `And ${numberWord(more)} more.`;
+    return `${more} more`;
 }
 
 /** An acknowledgement that did not save. The card stays hidden for this load and comes back on the next. */
-export const BRIEFING_ACK_FAILED = "Couldn't save that. You'll see this again next time.";
+export const BRIEFING_ACK_FAILED = "Not saved. This will show again next time.";
 
 /** The kit's sentence beside a row whose owed work is still in the viewer's notices. */
-export const BRIEFING_ALSO_IN_NOTICES = 'Also in your notices until somebody deals with it.';
+export const BRIEFING_ALSO_IN_NOTICES = 'Also in your notices';
 
 /** The link words a row gets when it was written without its own. */
-export const BRIEFING_DEFAULT_LINK_LABEL = 'Have a look →';
+export const BRIEFING_DEFAULT_LINK_LABEL = 'View →';
 
 /** A spine subject as one string. A source never holds a colon (lib/notificationSpine.ts SOURCE_RE). */
 export const subjectKey = (source: string, sourceId: string): string => `${source}:${sourceId}`;
@@ -82,14 +57,16 @@ const drawable = (n: unknown): n is ReleaseNotice => {
     return typeof r.id === 'string' && typeof r.module === 'string' && typeof r.title === 'string' && typeof r.body === 'string';
 };
 
-/** The title of the one row the card draws for the rows past its fifth. */
-export const BRIEFING_FOLD_TITLE = 'More that changed for you';
+/** The title of the one row the card draws for the rows past its fourth. */
+export const briefingFoldTitle = (n: number): string => `${n} more changes`;
+/** The fold row names this many of its rows; its title counts them all. */
+const FOLD_NAMES = 2;
 /**
  * Where the fold row opens: the changelog's "What changed for you", every row drawn (the row's link holds that landing,
  * lib/help/landing.ts landWhatChangedWhole; the list opened any other way draws its first five). Opening it acknowledges nothing.
  */
 export const BRIEFING_FOLD_LINK = 'changelog';
-export const BRIEFING_FOLD_LINK_LABEL = 'See all →';
+export const BRIEFING_FOLD_LINK_LABEL = 'View all →';
 const BRIEFING_FOLD_ID_PREFIX = 'fold:';
 
 /** The card's fold row (never a notice the server wrote: those ids are uuids). */
@@ -99,12 +76,10 @@ export const isBriefingFold = (n: Pick<ReleaseNotice, 'id' | 'link'>): boolean =
 const asSentence = (title: string): string => (/[.!?]$/.test(title.trim()) ? title.trim() : `${title.trim()}.`);
 
 /**
- * The card's five (the cap stays five, and a notice that falls past it is never seen). With more rows than the card draws,
- * the first `cap - 1` stay as they are and the news after them is drawn as ONE row: their titles in order (a body past
- * RELEASE_NOTICE_BODY_MAX names the rest as a count), under their tag when they share one, else the release's own, opening
- * the changelog's list. Judged per viewer at read, on the rows the server chose for them, so a role holding many audiences
- * loses nothing off the card. Owed work never folds: it comes first, and only a viewer owed more than `cap - 1` has any of
- * it counted in "And N more." instead.
+ * The card's five (the cap stays five, and a notice that falls past it is never seen). With more rows than the card draws, the first `cap - 1` stay as they are and the news after them is
+ * drawn as ONE row: how many, the first two titles, under their tag when they share one, else the release's own, opening the changelog's list. Judged per viewer at read, on the rows the
+ * server chose for them, so a role holding many audiences loses nothing off the card. Owed work never folds: it comes first, and only a viewer owed more than `cap - 1` has any of it
+ * counted in "N more" instead.
  */
 function foldPastCap(all: readonly BriefingRow[], cap: number): { shown: BriefingRow[]; more: number } {
     if (all.length <= cap) return { shown: [...all], more: 0 };
@@ -115,17 +90,13 @@ function foldPastCap(all: readonly BriefingRow[], cap: number): { shown: Briefin
         const shown = all.slice(0, Math.max(0, cap));
         return { shown, more: all.length - shown.length };
     }
-    const sentences = news.map((r) => asSentence(r.notice.title));
-    let body = sentences.join(' ');
-    for (let named = sentences.length - 1; body.length > RELEASE_NOTICE_BODY_MAX && named > 0; named--) {
-        body = `${sentences.slice(0, named).join(' ')} ${briefingMoreLine(sentences.length - named)}`;
-    }
+    const body = news.slice(0, FOLD_NAMES).map((r) => asSentence(r.notice.title)).join(' ');
     const tags = new Set(news.map((r) => r.notice.module));
     const first = news[0].notice;
     const fold: ReleaseNotice = {
         id: `${BRIEFING_FOLD_ID_PREFIX}${first.id}`,
         module: tags.size === 1 ? first.module : BRIEFING_FOLD_TAG,
-        title: BRIEFING_FOLD_TITLE,
+        title: briefingFoldTitle(news.length),
         body,
         link: BRIEFING_FOLD_LINK,
         linkLabel: BRIEFING_FOLD_LINK_LABEL,

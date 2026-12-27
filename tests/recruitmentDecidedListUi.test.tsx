@@ -8,8 +8,8 @@ import { isDecided, listCaption, listEmptyWords, outcomeLabel } from '../compone
 vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typeof import('../contexts/NotificationContext')>()), useNotification: () => ({ addToast: vi.fn(), confirm: vi.fn(async () => true) }) }));
 
 // (People Ops > Recruitment > List > Any). The List's Any is every application now: a decided one says its outcome where
-// the stage is drawn, with no verb, and still opens its file. The State facet offers Open, On hold and Decided; the board
-// draws the open applications alone, so On hold or Decided chosen on the board opens the List with it. Each state has its
+// the stage is drawn, with no verb, and still opens its file. The State facet offers Open, On hold and Decided; board
+// draws the open applications alone, so On hold or Decided chosen on board opens the List with it. Each state has its
 // own empty words.
 
 const S = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
@@ -27,7 +27,7 @@ const row = (n: number, outcome: string | null): RecruitmentRowView => ({
 });
 const ROWS = [row(1, null), row(2, 'accepted'), row(3, 'declined'), row(4, 'withdrawn'), row(5, 'closed'), row(6, 'on_hold')];
 
-/** The server's answer: the board the open and held ones whatever it is sent; the List every one, or its state's. */
+/** The server's answer: board the open and held ones whatever it is sent; the List every one, or its state's. */
 function answer(f: RecruitmentFilter, rows: RecruitmentRowView[] = ROWS): RecruitmentRead {
     const pick = f.view === 'board' ? rows.filter((r) => r.outcome === null || r.outcome === 'on_hold')
         : f.state === 'open' ? rows.filter((r) => r.outcome === null)
@@ -79,7 +79,7 @@ describe('the State facet', () => {
         expect(within(menu).getAllByRole('menuitemradio').map((o) => o.textContent?.trim())).toEqual(['Any', 'Open', 'On hold', 'Decided']);
     });
 
-    it('Decided chosen on the board opens the List, read with the decided filter, showing the decided ones only', async () => {
+    it('Decided chosen on board opens the List, read with the decided filter, showing the decided ones only', async () => {
         page();
         await waitFor(() => expect(screen.getByText('Applicant 1')).toBeInTheDocument());
         await pickState('Any', 'Decided');
@@ -92,7 +92,7 @@ describe('the State facet', () => {
         expect(screen.getByRole('button', { name: 'State Decided' })).toBeInTheDocument();
     });
 
-    it('Open chosen on the board keeps the board, drawing what it draws now', async () => {
+    it('Open chosen on board keeps board, drawing what it draws now', async () => {
         const { container } = page();
         await waitFor(() => expect(container.querySelector('[data-stage-outcome="on_hold"]')).not.toBeNull());
         await pickState('Any', 'Open');
@@ -103,7 +103,7 @@ describe('the State facet', () => {
         expect(screen.queryByText('Applicant 2')).toBeNull();
     });
 
-    it('back on the board, a state it cannot draw gives way to Any', async () => {
+    it('back on board, a state it cannot draw gives way to Any', async () => {
         page();
         await toList();
         await pickState('Any', 'Decided');
@@ -188,35 +188,35 @@ describe('each state has its own empty words', () => {
     it('the List: Any, Open, On hold and Decided', async () => {
         page();
         await toList();
-        expect(await screen.findByText('No applications.')).toBeInTheDocument();
+        expect(await screen.findByText('No applications')).toBeInTheDocument();
         await pickState('Any', 'Open');
-        expect(await screen.findByText('No open applications.')).toBeInTheDocument();
+        expect(await screen.findByText('No open applications')).toBeInTheDocument();
         expect(screen.getByRole('table', { name: 'Open applications' })).toBeInTheDocument();
         await pickState('Open', 'On hold');
-        expect(await screen.findByText('No applications on hold.')).toBeInTheDocument();
+        expect(await screen.findByText('No applications on hold')).toBeInTheDocument();
         expect(screen.getByRole('table', { name: 'Applications on hold' })).toBeInTheDocument();
         await pickState('On hold', 'Decided');
-        expect(await screen.findByText('No decided applications.')).toBeInTheDocument();
+        expect(await screen.findByText('No decided applications')).toBeInTheDocument();
         expect(screen.getByRole('table', { name: 'Decided applications' })).toBeInTheDocument();
     });
 
-    it('the board says "No open applications." on Any and on Open', async () => {
+    it('board says "No open applications" on Any and on Open', async () => {
         const { container } = page();
-        await waitFor(() => expect(container.querySelector('[data-board-empty]')).toHaveTextContent('No open applications.'));
+        await waitFor(() => expect(container.querySelector('[data-board-empty]')).toHaveTextContent('No open applications'));
         await pickState('Any', 'Open');
         await waitFor(() => expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'board', state: 'open' }), 25, null));
-        expect(container.querySelector('[data-board-empty]')).toHaveTextContent('No open applications.');
+        expect(container.querySelector('[data-board-empty]')).toHaveTextContent('No open applications');
     });
 
     it('a search, Opening or Source narrowing a state keeps its match words', () => {
-        expect(listEmptyWords(null, false)).toBe('No applications.');
-        expect(listEmptyWords('open', false)).toBe('No open applications.');
-        expect(listEmptyWords('held', false)).toBe('No applications on hold.');
-        expect(listEmptyWords('decided', false)).toBe('No decided applications.');
-        expect(listEmptyWords(null, true)).toBe('No applications match.');
-        expect(listEmptyWords('open', true)).toBe('No open applications match.');
-        expect(listEmptyWords('held', true)).toBe('No applications on hold match.');
-        expect(listEmptyWords('decided', true)).toBe('No decided applications match.');
+        expect(listEmptyWords(null, false)).toBe('No applications');
+        expect(listEmptyWords('open', false)).toBe('No open applications');
+        expect(listEmptyWords('held', false)).toBe('No applications on hold');
+        expect(listEmptyWords('decided', false)).toBe('No decided applications');
+        expect(listEmptyWords(null, true)).toBe('No results');
+        expect(listEmptyWords('open', true)).toBe('No results');
+        expect(listEmptyWords('held', true)).toBe('No results');
+        expect(listEmptyWords('decided', true)).toBe('No results');
     });
 });
 

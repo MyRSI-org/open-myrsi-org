@@ -22,22 +22,22 @@ const chars = (s: string) => Array.from(s).length;
 
 const nameCheck: TextCheck = (t) => {
     const value = t.trim();
-    if (value === '') return { value, problem: 'A unit needs a name.' };
-    if (chars(value) > UNIT_NAME_MAX) return { value, problem: `A unit name is at most ${UNIT_NAME_MAX} characters.` };
+    if (value === '') return { value, problem: 'Name required.' };
+    if (chars(value) > UNIT_NAME_MAX) return { value, problem: `Max ${UNIT_NAME_MAX} characters.` };
     return { value, problem: null };
 };
 const mottoCheck: TextCheck = (t) => {
     const value = t.trim();
-    return { value, problem: chars(value) > UNIT_MOTTO_MAX ? `A motto is at most ${UNIT_MOTTO_MAX} characters.` : null };
+    return { value, problem: chars(value) > UNIT_MOTTO_MAX ? `Max ${UNIT_MOTTO_MAX} characters.` : null };
 };
 const descriptionCheck: TextCheck = (t) => {
     const value = t.trim();
-    return { value, problem: chars(value) > UNIT_DESCRIPTION_MAX ? `A description is at most ${UNIT_DESCRIPTION_MAX.toLocaleString('en-GB')} characters.` : null };
+    return { value, problem: chars(value) > UNIT_DESCRIPTION_MAX ? `Max ${UNIT_DESCRIPTION_MAX.toLocaleString('en-GB')} characters.` : null };
 };
 const logoCheck: TextCheck = (t) => {
     const value = t.trim();
     if (value === '') return { value, problem: null };
-    return { value, problem: sanitizeImageUrl(value) === null ? 'An https link to a png, jpg, gif, webp or avif image.' : null };
+    return { value, problem: sanitizeImageUrl(value) === null ? 'https link to a png, jpg, gif, webp or avif image.' : null };
 };
 
 const orNull = (v: string): string | null => (v === '' ? null : v);

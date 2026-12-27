@@ -88,7 +88,7 @@ export async function expectDiscardQuestion(confirm: Mock, title: string | RegEx
         confirm.mockImplementationOnce(async () => false);
         await esc(dialog);
         expect(confirm).toHaveBeenCalledTimes(1);
-        expect(confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?', confirmText: 'Discard' });
+        expect(confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?', confirmText: 'Discard' });
         expect(onClose).not.toHaveBeenCalled();
         expect(dialog).toBeInTheDocument();
         stillThere();

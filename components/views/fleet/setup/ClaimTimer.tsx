@@ -30,7 +30,7 @@ export default function ClaimTimer() {
         <section aria-labelledby="claim-timer-head" className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-panel px-5 py-4" data-testid="claim-timer">
             <MonoLabel as="h2" id="claim-timer-head" size="xs" tone="accent" weight="semibold" className="tracking-[0.16em]">Insurance claims</MonoLabel>
             <p className="min-w-0 flex-1 text-[14px] text-ink" data-claim-days={days ?? 'none'}>{claimTimerWords(days)}</p>
-            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setOpen(true)} data-action="claim-timer">Change</ActionButton>
+            <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => setOpen(true)} data-action="claim-timer">Edit</ActionButton>
             {open && <ClaimTimerDialog days={days} busy={busy === 'claim-timer'} onClose={() => setOpen(false)} onSave={save} />}
         </section>
     );
@@ -54,16 +54,16 @@ export function ClaimTimerDialog({ days, busy, onClose, onSave }: { days: number
                 </>
             )}>
             <div className="flex flex-col gap-4">
-                <Field label="How a claim settles" control={false}>
-                    <Segmented label="How a claim settles" value={mode} onChange={(v) => setMode(v as 'timer' | 'hand')} data-testid="claim-timer-mode"
-                        options={[{ value: 'timer', label: 'On a timer' }, { value: 'hand', label: 'By hand' }]} />
+                <Field label="Settlement" control={false}>
+                    <Segmented label="Settlement" value={mode} onChange={(v) => setMode(v as 'timer' | 'hand')} data-testid="claim-timer-mode"
+                        options={[{ value: 'timer', label: 'Automatic' }, { value: 'hand', label: 'Manual' }]} />
                 </Field>
                 {mode === 'timer' && (
-                    <Field label="Days a claim takes" required hint={`${CLAIM_DAYS_MIN} to ${CLAIM_DAYS_MAX} days.`}>
+                    <Field label="Days to settle" required hint={`${CLAIM_DAYS_MIN} to ${CLAIM_DAYS_MAX} days`}>
                         <TextInput type="number" inputMode="numeric" min={CLAIM_DAYS_MIN} max={CLAIM_DAYS_MAX} value={text} onChange={(e) => setText(e.target.value)} data-testid="claim-timer-days" />
                     </Field>
                 )}
-                <p className="text-[12.5px] text-mute">A claim already open keeps its date.</p>
+                <p className="text-[12.5px] text-mute">Open claims keep their date.</p>
             </div>
         </Modal>
     );

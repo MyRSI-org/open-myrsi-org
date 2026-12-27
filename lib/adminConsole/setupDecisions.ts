@@ -60,23 +60,23 @@ export const SETUP_DECISIONS: readonly SetupDecision[] = Object.freeze([
     decision({
         key: 'roles.emergency_senders',
         release: '16.0',
-        title: 'Who may send an emergency message?',
+        title: 'Emergency message senders',
         permission: 'admin:config:roles',
         link: 'people.sets',
         now: (f) => (f.outsideAdmin > 0
-            ? { word: 'Too wide', detail: `${people(f.senders)} can ring every member's phone, ${f.outsideAdmin} of them outside the Admin set` }
-            : { word: null, detail: f.senders === 0 ? 'Nobody can send one' : `Only the Admin set can send one (${people(f.senders)})` }),
+            ? { word: 'Too wide', detail: `${people(f.senders)} can alert every member's phone, ${f.outsideAdmin} of them outside the Admin set` }
+            : { word: null, detail: f.senders === 0 ? 'No senders' : `Admin set only (${people(f.senders)})` }),
         touches: (f) => people(f.senders),
     }),
     decision({
         key: 'discord.alert_routes',
         release: '16.0',
-        title: 'Where Discord alerts are posted',
+        title: 'Discord alert channels',
         permission: 'admin:config:discord',
         link: 'connections.discord',
         now: (f) => (f.connected
             ? { word: null, detail: `${f.routed} of ${f.routes} alerts post to a channel` }
-            : { word: 'Not set up', detail: 'Discord is not connected. Alerts still reach members in the app.' }),
+            : { word: 'Not set up', detail: 'Discord not connected. Alerts are in-app only.' }),
         touches: () => null,
     }),
     decision({
@@ -94,7 +94,7 @@ export const SETUP_DECISIONS: readonly SetupDecision[] = Object.freeze([
     decision({
         key: 'modules.arrived_on',
         release: '16.0',
-        title: 'Six modules arrived switched on',
+        title: 'New modules',
         permission: 'admin:config:features',
         link: 'modules',
         now: (f) => ({ word: null, detail: `${f.on} of ${f.of} still on` }),
@@ -103,16 +103,16 @@ export const SETUP_DECISIONS: readonly SetupDecision[] = Object.freeze([
     decision({
         key: 'comms.net_managers',
         release: '16.0',
-        title: 'Who manages radio nets',
+        title: 'Radio net managers',
         permission: 'admin:config:roles',
         link: 'people.sets',
-        now: (f) => ({ word: null, detail: `${people(f.managers)} can make, rename and delete nets` }),
+        now: (f) => ({ word: null, detail: `${people(f.managers)} can create, rename and delete nets` }),
         touches: (f) => people(f.managers),
     }),
     decision({
         key: 'console.purge_holders',
         release: '16.0',
-        title: 'Who can delete old records',
+        title: 'Data purge access',
         permission: 'admin:config:roles',
         link: 'people.sets',
         now: (f) => ({ word: null, detail: `${people(f.holders)} can manage permission sets` }),
@@ -123,12 +123,12 @@ export const SETUP_DECISIONS: readonly SetupDecision[] = Object.freeze([
     decision({
         key: 'people.position_advertising',
         release: '16.0',
-        title: 'Where vacancies are advertised',
+        title: 'Vacancy advertising',
         permission: 'hr:manage:positions',
         link: 'structure.positions',
         now: (f) => (f.unadvertised > 0
-            ? { word: 'Not set up', detail: `${f.unadvertised} of ${f.positions} ${f.positions === 1 ? 'position is' : 'positions are'} not advertised, so members can't apply for their vacancies` }
-            : { word: null, detail: f.positions === 0 ? 'No positions yet' : 'Every position is advertised' }),
+            ? { word: 'Not set up', detail: `${f.unadvertised} of ${f.positions} ${f.positions === 1 ? 'position is' : 'positions are'} not advertised, so members can't apply` }
+            : { word: null, detail: f.positions === 0 ? 'No positions' : 'All positions advertised' }),
         touches: () => null,
     }),
 ] as SetupDecision[]);

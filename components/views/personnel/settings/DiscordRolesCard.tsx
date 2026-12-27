@@ -14,20 +14,20 @@ export default function DiscordRolesCard() {
     return (
         <SettingsCard title="Discord roles" data-testid="settings-discord-roles">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-                <p className="min-w-0 flex-1 text-[12.5px] leading-[1.5] text-mute">Pulls the roles you hold in the org’s Discord server.</p>
+                <p className="min-w-0 flex-1 text-[12.5px] leading-[1.5] text-mute">Syncs your roles from the org’s Discord server.</p>
                 <ActionButton variant="ghost" size="sm" onClick={() => { void run(); }} loading={syncing} disabled={cooldown > 0}>
-                    Pull my roles
+                    Sync roles
                 </ActionButton>
                 {cooldown > 0 && (
                     <p className="basis-full text-[12px] text-faint">
-                        You can pull again in <span className="font-mono tabular-nums">{cooldownWords(cooldown)}</span>.
+                        Next sync in <span className="font-mono tabular-nums">{cooldownWords(cooldown)}</span>.
                     </p>
                 )}
                 {note && (
                     <p role="status" className="basis-full text-[12px] text-warn">
                         {note === 'cap'
-                            ? 'The org is at its member limit, so your role didn’t change.'
-                            : 'You’re not in the org’s Discord server.'}
+                            ? 'Role unchanged: the org is at its member limit.'
+                            : 'Not in the org’s Discord server.'}
                     </p>
                 )}
             </div>

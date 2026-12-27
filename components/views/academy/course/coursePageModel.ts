@@ -132,16 +132,16 @@ const dayWords = (ms: number): string => new Date(ms).toLocaleDateString('en-GB'
 function remedyOf(gap: RequirementGap, remedies: readonly AcademyRemedy[], now: number): Remedy | null {
     switch (gap.kind) {
         case 'certification': {
-            if (gap.stale === true) return { kind: 'words', words: 'Needs review: an awarder can confirm you still hold it.' };
+            if (gap.stale === true) return { kind: 'words', words: 'Review overdue. An awarder can renew it.' };
             const r = remedies.find((x) => x.certificationId === gap.certificationId);
-            return r ? { kind: 'course', courseId: r.courseId, courseTitle: r.courseTitle, nextIntake: r.nextIntake } : { kind: 'words', words: 'No course awards it yet.' };
+            return r ? { kind: 'course', courseId: r.courseId, courseTitle: r.courseTitle, nextIntake: r.nextIntake } : { kind: 'words', words: 'No course awards this.' };
         }
-        case 'rank': return { kind: 'words', words: 'Comes with promotion.' };
-        case 'specialisation': return { kind: 'words', words: 'People Ops records it on your record.' };
+        case 'rank': return { kind: 'words', words: 'Granted by promotion.' };
+        case 'specialisation': return { kind: 'words', words: 'Added by People Ops.' };
         case 'tenure_days':
             return gap.served === null
-                ? { kind: 'words', words: 'Your service start is not recorded.' }
-                : { kind: 'words', words: `You reach it on ${dayWords(now + Math.max(gap.days - gap.served, 0) * DAY_MS)}.` };
+                ? { kind: 'words', words: 'No service start date on record.' }
+                : { kind: 'words', words: `Eligible from ${dayWords(now + Math.max(gap.days - gap.served, 0) * DAY_MS)}.` };
         default: return null;
     }
 }

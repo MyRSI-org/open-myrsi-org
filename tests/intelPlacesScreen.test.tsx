@@ -88,7 +88,7 @@ describe('the Index: a Place facet that matches the exact place', () => {
         render(<IndexHarness start={{ ...NO_INDEX_FILTER, place: 3 }} />);
         await settle();
         expect(h.calls.some((q) => q.startsWith('intel_index&') && q.includes('&place=3'))).toBe(true);
-        expect(screen.getByTestId('intel-index-place-exact').textContent).toBe('Records filed at Lorville exactly. Places within it are not included.');
+        expect(screen.getByTestId('intel-index-place-exact').textContent).toBe('Filed at Lorville only, excluding locations within it.');
     });
 
     it('picks a place from the catalogue (the picker filing uses) and narrows the Index to it', async () => {
@@ -96,8 +96,8 @@ describe('the Index: a Place facet that matches the exact place', () => {
         render(<IndexHarness />);
         await settle();
         expect(screen.queryByTestId('intel-index-place-exact')).toBeNull();
-        fireEvent.click(screen.getAllByRole('button', { name: /^Place/ })[0]);
-        fireEvent.click(await screen.findByRole('menuitemradio', { name: /Choose from the catalogue/ }));
+        fireEvent.click(screen.getAllByRole('button', { name: /^Location/ })[0]);
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: /Browse catalogue/ }));
         const picker = await screen.findByTestId('intel-index-place-picker');
         fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: 'grim' } });
         await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
@@ -106,7 +106,7 @@ describe('the Index: a Place facet that matches the exact place', () => {
         await settle();
         expect(screen.getByTestId('filter-place').textContent).toBe('7');
         expect(screen.queryByTestId('intel-index-place-picker')).toBeNull();
-        expect(screen.getByTestId('intel-index-place-exact').textContent).toContain('Grim HEX exactly');
+        expect(screen.getByTestId('intel-index-place-exact').textContent).toContain('Grim HEX only');
         expect(h.calls.some((q) => q.includes('&place=7'))).toBe(true);
     });
 
@@ -164,7 +164,7 @@ describe('By place: the catalogue tree with the server\'s counts', () => {
         expect(opened).toEqual([2]);
         // Lorville sits closed under Hurston until asked for.
         expect(document.querySelector('[data-place="3"]')).toBeNull();
-        fireEvent.click(within(hurston).getByRole('button', { name: 'Show the places within Hurston' }));
+        fireEvent.click(within(hurston).getByRole('button', { name: 'Show locations within Hurston' }));
         const lorville = document.querySelector('[data-place="3"]') as HTMLElement;
         fireEvent.click(within(lorville).getByTestId('intel-place-open'));
         expect(opened).toEqual([2, 3]);

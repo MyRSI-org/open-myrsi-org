@@ -5,7 +5,7 @@
 //     foreign row only while its org has Marketplace on, Trade beyond on for a platform row, org selling on AND Finances
 //     on for an org listing (038, proved by a separate proof: 038-proof), is not suspended and is not locked by p_caps (a
 //     tier p_caps does not name, or an unknown member count, reads as locked);
-//   - marketplace_shelf_page: newest first, keyset (created_at, id), or soonest to end first, keyset (expires_at, id), undated
+//   - marketplace_shelf_page: newest first, keyset (created_at, id), or ending soonest first, keyset (expires_at, id), undated
 //     last (045); 1 to 50, rows shaped as 036 builds them;
 //   - marketplace_shelf_counts: total, by scope and by listing type, over the same rows;
 //   - marketplace_trader_record: one member's or one org's contracts and ratings, never both.

@@ -72,17 +72,17 @@ describe('an operation’s hold and a loan’s refuse each other', () => {
     it('a lend over a held booking is refused in words, naming the operation only to a viewer who may see it', async () => {
         const op = h.db.tables.operations.find((o) => o.id === OP) as Record<string, unknown>;
         await bookings.createFleetBooking({ organizationId: ORG, userShipId: HULL.apollo, holderKind: 'operation', operationId: OP, startsAt: String(op.scheduled_start), endsAt: String(op.scheduled_end), actor: A.officer });
-        expect(await refusalOf(lend(A.officer, HULL.apollo, M.peer))).toMatchObject({ code: 'LOAN_CLASH', status: 409, words: 'It is booked then, for RUSTED CROWN.' });
+        expect(await refusalOf(lend(A.officer, HULL.apollo, M.peer))).toMatchObject({ code: 'LOAN_CLASH', status: 409, words: 'The ship is booked for that time, for RUSTED CROWN.' });
         await reserve(A.peer, HULL.workhorse, DAY, 2 * DAY);
-        expect(await refusalOf(lend(A.officer, HULL.workhorse, M.owner))).toMatchObject({ code: 'LOAN_CLASH', words: 'It is booked then.' });
+        expect(await refusalOf(lend(A.officer, HULL.workhorse, M.owner))).toMatchObject({ code: 'LOAN_CLASH', words: 'The ship is booked for that time.' });
         expect(openLoans(h.db)).toHaveLength(0);
         expect(hull(HULL.workhorse).lent_out).toBe(false);
     });
 
-    it('a booking over a loan’s window reads "It is out on loan then.", never the borrower', async () => {
+    it('a booking over a loan’s window reads "The ship is on loan for that time.", never the borrower', async () => {
         await lend(A.officer, HULL.apollo, M.peer);
         const r = await refusalOf(bookings.createFleetBooking({ organizationId: ORG, userShipId: HULL.apollo, holderKind: 'operation', operationId: OP, startsAt: isoIn(2 * DAY), endsAt: isoIn(2 * DAY + 3 * HOUR), actor: A.officer }));
-        expect(r.words).toBe('It is out on loan then.');
+        expect(r.words).toBe('The ship is on loan for that time.');
         expect(r.words).not.toMatch(/Tom|Halloran/);
         // After its due date the window is free.
         await expect(bookings.createFleetBooking({ organizationId: ORG, userShipId: HULL.apollo, holderKind: 'operation', operationId: OP, startsAt: isoIn(6 * DAY), endsAt: isoIn(6 * DAY + HOUR), actor: A.officer })).resolves.toMatchObject({ state: 'held' });
@@ -91,7 +91,7 @@ describe('an operation’s hold and a loan’s refuse each other', () => {
     it('a request whose window the loan holds is refused in words before the owner is asked', async () => {
         await lend(A.peer, HULL.workhorse, M.owner);
         expect(await refusalOf(req.requestBooking({ organizationId: ORG, userShipId: HULL.workhorse, operationId: OP, actor: A.officer })))
-            .toMatchObject({ code: 'LOAN_HELD', words: 'It is out on loan then.' });
+            .toMatchObject({ code: 'LOAN_HELD', words: 'The ship is on loan for that time.' });
         expect(h.db.tables.fleet_bookings.filter((b) => b.state === 'requested')).toHaveLength(0);
     });
 });
@@ -120,8 +120,8 @@ describe('extend, return, and only the loan ends its hold', () => {
         await lend(A.peer, HULL.workhorse, M.owner);
         const holdId = String(loanHolds(h.db)[0].id);
         for (const end of [bookings.cancelFleetBooking, bookings.releaseFleetBooking]) {
-            expect((await refusalOf(end({ organizationId: ORG, bookingId: holdId, actor: A.peer }))).words).toBe("A loan's hold ends when the hull is returned.");
-            expect((await refusalOf(end({ organizationId: ORG, bookingId: holdId, actor: A.officer }))).words).toBe("A loan's hold ends when the hull is returned.");
+            expect((await refusalOf(end({ organizationId: ORG, bookingId: holdId, actor: A.peer }))).words).toBe("Record the loan's return to end this booking.");
+            expect((await refusalOf(end({ organizationId: ORG, bookingId: holdId, actor: A.officer }))).words).toBe("Record the loan's return to end this booking.");
         }
         expect(loanHolds(h.db)[0].state).toBe('held');
         expect(openLoans(h.db)).toHaveLength(1);
@@ -159,21 +159,21 @@ describe('extend, return, and only the loan ends its hold', () => {
 });
 
 describe('what refuses every new window', () => {
-    it('an open loan past its due date: "It is out on loan and overdue." for a booking, an element and a request', async () => {
+    it('an open loan past its due date: "This ship\'s loan is overdue." for a booking, an element and a request', async () => {
         const { loanId } = await lend(A.peer, HULL.workhorse, M.owner);
         const loan = h.db.tables.fleet_loans.find((l) => l.id === loanId) as Record<string, unknown>;
         loan.due_at = isoIn(-HOUR);
         loanHolds(h.db)[0].ends_at = isoIn(-HOUR);
-        const words = 'It is out on loan and overdue.';
+        const words = "This ship's loan is overdue.";
         expect(await refusalOf(reserve(A.peer, HULL.workhorse, 8 * DAY, 9 * DAY))).toMatchObject({ code: 'LOAN_OVERDUE', words });
         expect((await refusalOf(bookings.bookElementHull({ organizationId: ORG, elementId: 'e1e1e1e1-0000-4000-8000-000000000001', userShipId: HULL.workhorse, endsAt: isoIn(4 * HOUR), actor: A.peer }))).code).toBe('LOAN_OVERDUE');
         expect((await refusalOf(req.requestBooking({ organizationId: ORG, userShipId: HULL.workhorse, operationId: OP, actor: A.officer }))).code).toBe('LOAN_OVERDUE');
         expect(h.db.tables.fleet_bookings.filter((b) => b.holder_kind !== 'loan')).toHaveLength(0);
     });
 
-    it('a destroyed hull is refused ("It was destroyed."); one that needs work still books, with its warning elsewhere', async () => {
+    it('a destroyed hull is refused ("This ship is destroyed."); one that needs work still books, with its warning elsewhere', async () => {
         hull(HULL.albatross).condition = 'destroyed';
-        expect(await refusalOf(reserve(A.owner, HULL.albatross, DAY, 2 * DAY))).toMatchObject({ code: 'HULL_DESTROYED', words: 'It was destroyed.' });
+        expect(await refusalOf(reserve(A.owner, HULL.albatross, DAY, 2 * DAY))).toMatchObject({ code: 'HULL_DESTROYED', words: 'This ship is destroyed.' });
         expect((await refusalOf(bookings.bookElementHull({ organizationId: ORG, elementId: 'e1e1e1e1-0000-4000-8000-000000000002', userShipId: HULL.albatross, endsAt: isoIn(4 * HOUR), actor: A.owner }))).code).toBe('HULL_DESTROYED');
         hull(HULL.mercy).condition = 'destroyed';
         expect((await refusalOf(req.requestBooking({ organizationId: ORG, userShipId: HULL.mercy, operationId: OP, actor: A.officer }))).code).toBe('HULL_DESTROYED');
@@ -187,7 +187,7 @@ describe('what refuses every new window', () => {
         const { loanId } = await lend(A.peer, HULL.workhorse, M.owner, 1);
         (h.db.tables.fleet_loans.find((l) => l.id === loanId) as Record<string, unknown>).due_at = isoIn(-HOUR);
         loanHolds(h.db)[0].ends_at = isoIn(-HOUR);
-        expect(await refusalOf(req.answerBooking({ organizationId: ORG, bookingId: asked.id, approve: true, actor: A.peer }))).toMatchObject({ code: 'LOAN_OVERDUE', words: 'It is out on loan and overdue.' });
+        expect(await refusalOf(req.answerBooking({ organizationId: ORG, bookingId: asked.id, approve: true, actor: A.peer }))).toMatchObject({ code: 'LOAN_OVERDUE', words: "This ship's loan is overdue." });
         expect(h.db.tables.fleet_bookings.find((b) => b.id === asked.id)?.state).toBe('requested');
     });
 
@@ -195,7 +195,7 @@ describe('what refuses every new window', () => {
         const asked = await req.requestBooking({ organizationId: ORG, userShipId: HULL.mercy, operationId: OP, actor: A.officer });
         expect(asked.state).toBe('requested');
         hull(HULL.mercy).condition = 'destroyed';
-        expect(await refusalOf(req.answerBooking({ organizationId: ORG, bookingId: asked.id, approve: true, actor: A.owner }))).toMatchObject({ code: 'HULL_DESTROYED', words: 'It was destroyed.' });
+        expect(await refusalOf(req.answerBooking({ organizationId: ORG, bookingId: asked.id, approve: true, actor: A.owner }))).toMatchObject({ code: 'HULL_DESTROYED', words: 'This ship is destroyed.' });
         expect(h.db.tables.fleet_bookings.find((b) => b.id === asked.id)?.state).toBe('requested');
     });
 });

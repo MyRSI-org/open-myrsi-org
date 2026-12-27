@@ -25,7 +25,7 @@ const h = vi.hoisted(() => ({
     unplaced: false,
     /** Every (org, audience) the `platform_notices` subset reader was asked for. */
     subsetAsks: [] as Array<{ organizationId: string; audience: string }>,
-    /** The platform settings blob every read sees (maintenance cases switch it on). */
+    /** Platform settings blob every read sees (maintenance cases switch it on). */
     platformSettings: {} as Record<string, unknown>,
     /** passesMaintenance's answer, and every token it was asked about. */
     bypass: false as boolean,
@@ -445,7 +445,7 @@ describe('GET /api/query — Client-denied subsets (Academy)', () => {
         const res = mockRes();
         await handler(mockReq({ target: 'state', subset: 'academy_my' }, 'tok'), res);
         expect(res.statusCode).toBe(410);
-        expect(res.body).toEqual({ code: 'SUBSET_RETIRED', message: 'The Academy was updated. Reload to see it.' });
+        expect(res.body).toEqual({ code: 'SUBSET_RETIRED', message: 'The Academy has been updated. Reload the page.' });
     });
 
     // The v15 STAFF bundle (every course, drafts included, and every run) is RETIRED too: 410 in the same words, before any
@@ -460,7 +460,7 @@ describe('GET /api/query — Client-denied subsets (Academy)', () => {
         const res = mockRes();
         await handler(mockReq({ target: 'state', subset: 'academy' }, 'tok'), res);
         expect(res.statusCode).toBe(410);
-        expect(res.body).toEqual({ code: 'SUBSET_RETIRED', message: 'The Academy was updated. Reload to see it.' });
+        expect(res.body).toEqual({ code: 'SUBSET_RETIRED', message: 'The Academy has been updated. Reload the page.' });
     });
 });
 

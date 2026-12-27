@@ -48,7 +48,7 @@ async function loadOrgBanForLogin(
     try {
         return await db.findActiveBan(organizationId, userId ? { discordId, userId } : { discordId });
     } catch {
-        throw new Error('Unable to verify account status. Please try again.');
+        throw new Error('Couldn\'t check account status. Try again.');
     }
 }
 
@@ -116,7 +116,7 @@ async function assertNotPlatformBanned(discordId: string | undefined): Promise<v
     try {
         banned = await db.isDiscordIdBanned(discordId);
     } catch (e) {
-        throw new Error('Unable to verify account status. Please try again.', { cause: e });
+        throw new Error('Couldn\'t check account status. Try again.', { cause: e });
     }
     if (!banned) return;
     throw new SecurityDenial('This Discord account is not permitted to sign in here.', {
@@ -139,7 +139,7 @@ async function assertOrgTakesMembers(organizationId: string, action: string): Pr
         suspended = (await db.getOrgEnforcement(organizationId)).suspended;
     } catch (e) {
         log.warn('org status read failed before a member write', { organizationId, action });
-        throw new Error("Unable to verify this organisation's status. Please try again.", { cause: e });
+        throw new Error("Couldn't check this org's status. Try again.", { cause: e });
     }
     if (!suspended) return;
     throw new SecurityDenial('This organisation is closed and is not taking members.', {
@@ -331,7 +331,7 @@ export type ClaimRefusalReason = Extract<ClaimOutcome, { ok: false }>['reason'];
 export const CLAIM_REFUSAL_MESSAGES: Readonly<Record<ClaimRefusalReason, string>> = {
     invalid: 'Invalid Claim Code.',
     expired: 'This setup code has expired. Restart the server: it prints a new one in its console.',
-    used: 'This setup code has already been used. If there is still no admin, restart the server: it prints a new one in its console.',
+    used: 'This setup code has been used. If there is still no admin, restart the server: it prints a new one in its console.',
     throttled: 'Too many wrong codes from this account. Try again in an hour.',
     none: 'There is no setup code right now. Restart the server: it prints one in its console.',
 };
@@ -904,7 +904,7 @@ export const authActions = {
         const proof = payload.verifyLater === true && payload.adminSetupToken ? verifyAdminSetupToken(payload.adminSetupToken) : null;
         const later = proof !== null && proof.organizationId === orgId && proof.discordId === rsi.discordId;
         if (!later && !await verifyRsiHandle(payload.rsiHandle, rsi.nonce)) {
-            throw new Error("Verification failed. Ensure the code is saved in your RSI bio and try again.");
+            throw new Error("Verification failed. Save the code in your RSI bio and try again.");
         }
 
         // ORG BAN — deliberately AFTER verifyRsiCodeToken, not before it.

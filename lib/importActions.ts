@@ -15,6 +15,7 @@ export const IMPORT_ACTIONS = [
     'admin:bulk_import_certifications',
     'admin:preview_commendations_import',
     'admin:bulk_import_commendations',
+    'admin:import_part',
 ] as const;
 export type ImportAction = typeof IMPORT_ACTIONS[number];
 

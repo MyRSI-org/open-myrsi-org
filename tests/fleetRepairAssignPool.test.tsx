@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 
 // =============================================================================
 // With the org's system Client ROLE ID placed, a member on it is left out; with it unread, nobody is offered and the
-// dialog says it could not load who can do the job, never a list with Clients in it.
+// dialog says it could not load eligible members, never a list with Clients in it.
 // =============================================================================
 
 const h = vi.hoisted(() => ({ clientRoleId: 9 as number | undefined }));
@@ -41,11 +41,11 @@ describe('who Assign offers', () => {
         expect(within(pick).queryByText('Gone Gary')).toBeNull();
     });
 
-    it('the Client role unread: nobody is offered, and it says it could not load who can do the job', () => {
+    it('the Client role unread: nobody is offered, and it says it could not load eligible members', () => {
         h.clientRoleId = undefined;
         show();
         expect(screen.queryByTestId('repair-assignee')).toBeNull();
         expect(screen.queryByText('Cass Client')).toBeNull();
-        expect(screen.getByText("Couldn't read who can do the job.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load eligible members")).toBeInTheDocument();
     });
 });

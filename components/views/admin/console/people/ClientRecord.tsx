@@ -101,8 +101,8 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
     // it a moment ago) flipped it back and said the opposite of what happened. The bulk setter takes the value, and its
     // count says whether anything moved.
     const FLAG_WORDS = {
-        affiliate: { action: 'admin:bulk_set_affiliate', on: 'Marked as an affiliate', off: 'No longer an affiliate', was: 'an affiliate', wasNot: 'not an affiliate' },
-        vip: { action: 'admin:bulk_set_vip', on: 'Marked as VIP', off: 'No longer VIP', was: 'VIP', wasNot: 'not VIP' },
+        affiliate: { action: 'admin:bulk_set_affiliate', on: 'Marked as affiliate', off: 'Affiliate mark removed', was: 'an affiliate', wasNot: 'not an affiliate' },
+        vip: { action: 'admin:bulk_set_vip', on: 'Marked as VIP', off: 'VIP mark removed', was: 'VIP', wasNot: 'not VIP' },
     } as const;
     const setFlag = async (flag: keyof typeof FLAG_WORDS, next: boolean) => {
         const w = FLAG_WORDS[flag];
@@ -126,10 +126,10 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
         setPromoteRefusal(null);
         try {
             await promoteUserToMember(client.id);
-            addToast('Promoted to member', null, '', { variant: 'success', description: `${client.name} has a service record now.` });
+            addToast('Promoted to member', null, '', { variant: 'success', description: `${client.name} promoted.` });
             onPromoted?.(client.id);
         } catch (e) {
-            setPromoteRefusal(memberCapWords(e) ?? refusalWords(e, 'They were not promoted. Try again.'));
+            setPromoteRefusal(memberCapWords(e) ?? refusalWords(e, 'Not promoted. Try again.'));
         } finally {
             setPromoting(false);
         }
@@ -139,10 +139,10 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
         try {
             await rpcAction('admin:lift_request_lock', { targetUserId: client.id, reason });
         } catch (e) {
-            throw new Error(refusalWords(e, 'Nothing changed. Try again.'), { cause: e });
+            throw new Error(refusalWords(e, 'Not saved. Try again.'), { cause: e });
         }
         await refreshMainState();
-        addToast('Request lock lifted', null, '', { variant: 'success', description: `${client.name} can send a request again.` });
+        addToast('Request lock lifted', null, '', { variant: 'success', description: `${client.name} can send requests again.` });
     };
 
     const tone = band ? bandTone(band) : 'neutral';
@@ -193,14 +193,14 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
                     </span>
                 </span>
                 <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-ink">{band === 'NEW' ? 'New · no closed requests yet' : `${bandWord(band)} standing`}</p>
+                    <p className="text-[14px] font-semibold text-ink">{band === 'NEW' ? 'New · no closed requests' : `${bandWord(band)} standing`}</p>
                     <p className="mt-0.5 text-[12.5px] leading-[1.5] text-mute">{standingSentence(score, band)}</p>
                 </div>
             </div>
             {(canEdit && locked) || canHistory ? (
                 <div className={cx('mt-3 flex gap-2', asPage ? 'flex-wrap' : 'flex-col')}>
                     {canEdit && locked && (
-                        <ActionButton variant="primary" size="sm" className={cx('justify-center max-md:min-h-11', !asPage && 'w-full')} onClick={() => setLiftingLock(true)} data-testid="client-lift-lock">Lift the request lock</ActionButton>
+                        <ActionButton variant="primary" size="sm" className={cx('justify-center max-md:min-h-11', !asPage && 'w-full')} onClick={() => setLiftingLock(true)} data-testid="client-lift-lock">Lift request lock</ActionButton>
                     )}
                     {canHistory && (
                         <ActionButton variant="ghost" size="sm" className={cx('justify-center max-md:min-h-11', !asPage && 'w-full')} aria-expanded={historyOpen} aria-controls={historyId} onClick={() => setHistoryOpen((o) => !o)} data-testid="client-history-toggle">History</ActionButton>
@@ -246,12 +246,12 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
             </dl>
             {canEdit && (
                 <div className="border-t border-line-2 py-1.5">
-                    <Switch label="Affiliate" hint="A partner or referral: the mark beside their name." checked={client.isAffiliate === true} disabled={flagBusy} onChange={(next) => { void setFlag('affiliate', next); }} />
-                    <Switch label="VIP" hint="A high-value client: the crown beside their name." checked={client.isVip === true} disabled={flagBusy} onChange={(next) => { void setFlag('vip', next); }} />
+                    <Switch label="Affiliate" hint="Partner or referral." checked={client.isAffiliate === true} disabled={flagBusy} onChange={(next) => { void setFlag('affiliate', next); }} />
+                    <Switch label="VIP" hint="High-value client." checked={client.isVip === true} disabled={flagBusy} onChange={(next) => { void setFlag('vip', next); }} />
                 </div>
             )}
             {facts.scope === 'partial' && (
-                <p className="mt-1.5 text-[12px] text-mute">Counted from the newest requests you can see.</p>
+                <p className="mt-1.5 text-[12px] text-mute">Based on the newest requests you can see.</p>
             )}
         </Part>
     );
@@ -271,7 +271,7 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
         <Part asPage={asPage} label="Requests">
             <MonoLabel as="h3" size="xs" tone="accent">{`Requests · last ${Math.min(3, stats.recent.length) || 3}`}</MonoLabel>
             {stats.recent.length === 0 ? (
-                <p className="mt-2 text-[13px] text-mute">{facts.scope === 'complete' ? 'No requests filed yet.' : 'None among the requests you can see.'}</p>
+                <p className="mt-2 text-[13px] text-mute">{facts.scope === 'complete' ? 'No requests' : 'None visible to you'}</p>
             ) : (
                 <ul className="mt-1 flex flex-col divide-y divide-line-2">
                     {stats.recent.slice(0, 3).map((r) => {
@@ -317,7 +317,7 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
             ) : (
                 <button type="button" onClick={() => setEditingNotes(true)} className="mt-2 w-full min-h-11 rounded-[11px] border border-dashed border-line-strong px-3.5 text-left text-[13px] text-mute hover:text-ink hover:border-accent-line outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line">
                     <i className="fa-solid fa-plus mr-2 text-[11px]" aria-hidden="true" />
-                    Add a note
+                    Add note
                 </button>
             )}
         </Part>
@@ -338,7 +338,7 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
             )}
             {canBan && (
                 <ActionButton variant="danger" className="w-full justify-start min-h-11" icon={<i className="fa-solid fa-user-slash text-[11px]" />} onClick={() => setBanning(true)}>
-                    Ban from this org
+                    Ban
                 </ActionButton>
             )}
             </div>
@@ -349,9 +349,9 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
         <>
             {liftingLock && canEdit && (
                 <ReasonDialog
-                    title="Lift the request lock"
-                    consequence={`${client.name} can send a request again. Their score moves to ${LOCK_LIFT_SCORE}, still Poor, and your reason goes on their history.`}
-                    act="Lift the lock"
+                    title="Lift request lock"
+                    consequence={`${client.name} can send requests again. Score is set to ${LOCK_LIFT_SCORE} (Poor) and your reason is added to their history.`}
+                    act="Lift lock"
                     required
                     tone="default"
                     testId="client-lift-lock-dialog"
@@ -365,7 +365,7 @@ export default function ClientRecord({ client, onBack, onPromoted, asPage = fals
                     <BanPanel
                         target={{ id: client.id, name: client.name, rsiHandle: client.rsiHandle ?? '' }}
                         onCancel={() => setBanning(false)}
-                        onDone={() => { setBanning(false); addToast('Ban placed', null, '', { variant: 'success', description: `${client.name} is locked out.` }); }}
+                        onDone={() => { setBanning(false); addToast('Ban placed', null, '', { variant: 'success', description: `${client.name} banned.` }); }}
                     />
                     </HeldInputContext>
                 </Modal>
@@ -437,14 +437,14 @@ function ReputationHistory({ id, clientId, read }: { id: string; clientId: numbe
     return (
         <div id={id} className="mt-4 border-t border-line-2 pt-3" data-testid="client-history">
             <MonoLabel as="h3" size="xs" tone="accent">Reputation history</MonoLabel>
-            {state.status === 'loading' && <ConsoleSkeleton rows={3} label="Loading the history" delay={SKELETON_DELAY_MS} className="mt-2" />}
+            {state.status === 'loading' && <ConsoleSkeleton rows={3} label="Loading history" delay={SKELETON_DELAY_MS} className="mt-2" />}
             {state.status === 'failed' && (
                 <div role="alert" className="mt-2 flex flex-wrap items-center gap-3">
-                    <p className="text-[12.5px] text-ink-2">Could not load the reputation history.</p>
+                    <p className="text-[12.5px] text-ink-2">Couldn&apos;t load reputation history</p>
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => { setState({ status: 'loading' }); setAttempt((n) => n + 1); }}>Try again</ActionButton>
                 </div>
             )}
-            {state.status === 'ready' && state.rows.length === 0 && <p className="mt-2 text-[12.5px] text-mute">No reputation changes on record.</p>}
+            {state.status === 'ready' && state.rows.length === 0 && <p className="mt-2 text-[12.5px] text-mute">No reputation changes</p>}
             {state.status === 'ready' && state.rows.length > 0 && (
                 <ul className="mt-2 flex flex-col divide-y divide-line-2" aria-label="Reputation changes">
                     {state.rows.map((entry) => (

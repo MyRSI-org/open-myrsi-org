@@ -265,7 +265,7 @@ const PeopleOpsView: React.FC = () => {
         const m = members.find((x) => x.id === userId) as { positions?: Array<{ id: number; name: string }> } | undefined;
         return (m?.positions ?? []).map((x) => ({ id: x.id, name: x.name }));
     }, [members]);
-    const nameOf = useCallback((userId: number) => members.find((x) => x.id === userId)?.name ?? 'A member', [members]);
+    const nameOf = useCallback((userId: number) => members.find((x) => x.id === userId)?.name ?? 'Member', [members]);
     // The Accept dialog's placement lists (each part offered only for its permission, in the dialog).
     const placementLists = useMemo(() => ({
         units: units.map((u) => ({ id: u.id, name: u.name })),
@@ -288,17 +288,17 @@ const PeopleOpsView: React.FC = () => {
     const reschedule = useCallback((row: PeopleInterviewRow) => {
         readInterviewEdit(row.id, row.candidateName)
             .then(openEditInterviewModal)
-            .catch((err: unknown) => toast(wordsOf(err, "That interview couldn't be read. Try again."), 'error'));
+            .catch((err: unknown) => toast(wordsOf(err, "Couldn't load interview. Try again."), 'error'));
     }, [openEditInterviewModal, toast]);
     const deleteInterview = useCallback(async (interviewId: string) => {
-        const ok = await confirm({ title: 'Delete this interview?', message: 'Its answers and verdict go with it. This cannot be undone.', confirmText: 'Delete', variant: 'danger' });
+        const ok = await confirm({ title: 'Delete interview?', message: 'Deletes its answers and verdict. This can\'t be undone.', confirmText: 'Delete', variant: 'danger' });
         if (!ok) return false;
         try {
             await peopleOpsAct('hr:delete_interview', { interviewId });
             toast('Interview deleted.', 'success');
             return true;
         } catch (err) {
-            toast(wordsOf(err, "That interview wasn't deleted. Try again."), 'error');
+            toast(wordsOf(err, "Interview not deleted. Try again."), 'error');
             return false;
         }
     }, [confirm, toast]);
@@ -317,11 +317,11 @@ const PeopleOpsView: React.FC = () => {
     const claim = useCallback(async (caseId: string) => {
         try {
             await peopleOpsAct('hr:claim_case', { caseId });
-            addToast("Claimed. It's yours now.", null, '', { variant: 'success' });
+            addToast("Claimed", null, '', { variant: 'success' });
             loadNeeds();
             setCaseworkSignal((n) => n + 1);
         } catch (err) {
-            addToast(wordsOf(err, "That case wasn't claimed. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, "Case not claimed. Try again."), null, '', { variant: 'error' });
         }
     }, [addToast, loadNeeds]);
     // A unit lead answers a transfer stage on its Needs you row (hr:answer_transfer_stage, the stage the row showed as its
@@ -381,7 +381,7 @@ const PeopleOpsView: React.FC = () => {
         return (
             <div className="h-full flex flex-col bg-ground" data-testid="people-ops-view">
                 <PageBar icon={PEOPLE_OPS_NAV.icon} crumbs={[{ label: PEOPLE_OPS_NAV.label }]} />
-                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="people-ops-refused">{"You can't open People Ops."}</p>
+                <p className="px-4 py-14 sm:px-6 text-[15px] font-semibold text-ink" data-testid="people-ops-refused">{"You don't have access to People Ops."}</p>
             </div>
         );
     }

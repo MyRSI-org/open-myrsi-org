@@ -22,10 +22,10 @@ const FIGURE_TONE = { ok: 'text-ok', risk: 'text-risk', mute: 'text-mute' } as c
  * read; never stored, so it is read again after every act and whenever the craft moves). Each line what it needs and what the
  * shelves say (the store's figure only where the read gave it); Blocked with what is short in the read's own words; Request
  * the Titanium (`blueprint:request_materials`: a withdrawal or a kit request carrying this craft, never a stock write) for
- * the lines the shelves cover, while the craft is claimed, through a store the viewer may ask; Claim the materials on a build
- * the org sells, the amount the crafter paid, a pending payout the treasury desk decides. Mark ready, Release and the rest
- * stay the row's own acts. A refusal is the server's words and the card is read again (a line gone: "The bill changed. Look
- * again."); a read that failed is Unavailable with Try again, never a confident Ready.
+ * the lines the shelves cover, while the craft is claimed, through a store the viewer may ask; Claim material costs on a
+ * build the org sells, the amount the crafter paid, a pending payout the treasury desk decides. Mark ready, Release and the
+ * rest stay the row's own acts. A refusal is the server's words and the card is read again (a line gone: "The bill changed.
+ * Look again."); a read that failed is Unavailable with Try again, never a confident Ready.
  */
 export default function CraftMaterials({ craft }: { craft: BlueprintRequest }) {
     const { rpcAction } = useData();
@@ -52,13 +52,13 @@ export default function CraftMaterials({ craft }: { craft: BlueprintRequest }) {
     const inFlightRef = useRef(false);
 
     if (load.state === 'loading') {
-        return <SkeletonRows rows={2} ragged label="Checking the materials" delay={SKELETON_DELAY_MS} data-testid={`craft-materials-${craft.id}-loading`} />;
+        return <SkeletonRows rows={2} ragged label="Checking materials" delay={SKELETON_DELAY_MS} data-testid={`craft-materials-${craft.id}-loading`} />;
     }
     if (load.state === 'failed') {
         return (
             <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid={`craft-materials-${craft.id}-unavailable`}>
                 <StatusChip word="Unavailable" size="sm" className="shrink-0" />
-                <span className="text-[12.5px] text-mute">{"Couldn't check the materials."}</span>
+                <span className="text-[12.5px] text-mute">{"Couldn't check materials."}</span>
                 <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={reload}>Try again</ActionButton>
             </div>
         );
@@ -75,9 +75,9 @@ export default function CraftMaterials({ craft }: { craft: BlueprintRequest }) {
         setRefusal(null);
         try {
             await rpcAction('blueprint:request_materials', { requestId: craft.id, lineIds: asks.map((l) => l.lineId) });
-            addToast('Materials asked for', null, '', { variant: 'success', description: 'The stores have the request, with this craft attached.' });
+            addToast('Materials requested', null, '', { variant: 'success' });
         } catch (err) {
-            setRefusal(errWords(err) ?? 'The materials were not asked for.');
+            setRefusal(errWords(err) ?? 'Materials not requested.');
         } finally {
             inFlightRef.current = false;
             setAsking(false);
@@ -93,7 +93,7 @@ export default function CraftMaterials({ craft }: { craft: BlueprintRequest }) {
                 <>
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line-2 px-3.5 py-2.5">
                         <h4 id={`craft-materials-${craft.id}`} className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-accent">Materials</h4>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">Checked against the warehouse and armoury</span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">Warehouse and armoury stock</span>
                         {stateWord && <StatusChip word={stateWord} size="sm" className="ml-auto" />}
                     </div>
                     <ul className="divide-y divide-line-2">
@@ -120,10 +120,10 @@ export default function CraftMaterials({ craft }: { craft: BlueprintRequest }) {
                     )}
                     {claim && (
                         <ActionButton variant="ghost" size="sm" className={TOOL_BUTTON} onClick={() => setClaiming(true)} data-testid="craft-claim-materials">
-                            Claim the materials
+                            Claim material costs
                         </ActionButton>
                     )}
-                    {asks.length > 0 && <p className="basis-full text-[12px] text-mute">Asking raises a withdrawal or a kit request with this craft attached.</p>}
+                    {asks.length > 0 && <p className="basis-full text-[12px] text-mute">Creates a withdrawal or kit request linked to this craft.</p>}
                 </div>
             )}
             {refusal && <p role="alert" className="border-t border-line-2 px-3.5 py-2 text-[12.5px] text-risk" data-testid="craft-materials-refusal">{refusal}</p>}
@@ -159,10 +159,10 @@ export function ClaimMaterialsDialog({ craft, onClose, onReread }: { craft: Blue
         setRefusal(null);
         try {
             await rpcAction('blueprint:claim_materials', { requestId: craft.id, amountUec: value });
-            addToast('Claim sent to the treasury desk', null, '', { variant: 'success', description: `${value.toLocaleString('en-GB')} aUEC for ${craft.itemName}, waiting for the desk.` });
+            addToast('Claim sent', null, '', { variant: 'success', description: `${value.toLocaleString('en-GB')} aUEC for ${craft.itemName}, pending approval.` });
             onReread();
         } catch (err) {
-            setRefusal(errWords(err) ?? 'The claim was not sent.');
+            setRefusal(errWords(err) ?? 'Claim not sent.');
         } finally {
             sendingRef.current = false;
             setBusy(false);
@@ -173,7 +173,7 @@ export function ClaimMaterialsDialog({ craft, onClose, onReread }: { craft: Blue
         <Modal
             open
             onClose={close}
-            title="Claim the materials"
+            title="Claim material costs"
             size="standard"
             dirty={amount !== ''}
             confirmDiscard={discardQuestion}
@@ -182,14 +182,14 @@ export function ClaimMaterialsDialog({ craft, onClose, onReread }: { craft: Blue
             footer={(
                 <div className="flex w-full justify-end gap-2">
                     <ActionButton variant="ghost" size="sm" onClick={close}>Cancel</ActionButton>
-                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Send the claim</ActionButton>
+                    <ActionButton variant="primary" size="sm" type="submit" loading={busy}>Send claim</ActionButton>
                 </div>
             )}
         >
             <div className="flex flex-col gap-4">
-                <p className="text-[13px] text-ink-2">{`What you paid for the materials for ${craft.quantity.toLocaleString('en-GB')}× ${craft.itemName}. The treasury desk decides it; the org pays it from the listing's account.`}</p>
+                <p className="text-[13px] text-ink-2">{`Material costs for ${craft.quantity.toLocaleString('en-GB')}× ${craft.itemName}. Requires treasury approval. Paid from the listing's account.`}</p>
                 {refusal && <Banner tone="risk" variant="boxed" title="Not sent" role="alert">{refusal}</Banner>}
-                <Field label="Amount (aUEC)" id={`claim-amount-${craft.id}`} error={tried && value === null ? 'Whole aUEC, from 1 to 100,000,000.' : undefined}>
+                <Field label="Amount (aUEC)" id={`claim-amount-${craft.id}`} error={tried && value === null ? 'Whole aUEC, 1 to 100,000,000.' : undefined}>
                     <TextInput inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
                 </Field>
             </div>

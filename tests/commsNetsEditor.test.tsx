@@ -135,14 +135,14 @@ describe('reading the nets', () => {
     it('while the first read is out: a status, no table, no claim', () => {
         seed([], { commsNets: null, commsNetsStatus: 'loading' });
         render(<CommsNetsEditor />);
-        expect(screen.getByRole('status')).toHaveTextContent('Loading the nets…');
+        expect(screen.getByRole('status')).toHaveTextContent('Loading nets…');
         expect(screen.queryByTestId('standing-nets')).toBeNull();
     });
 
     it('a first read that failed says so and offers the retry', () => {
         seed([], { commsNets: null, commsNetsStatus: 'error' });
         render(<CommsNetsEditor />);
-        expect(screen.getByText("The nets didn't load.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load nets")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(w.refreshCommsNets).toHaveBeenCalledTimes(1);
     });
@@ -150,7 +150,7 @@ describe('reading the nets', () => {
     it('a refresh that failed keeps the list and says it may be out of date', () => {
         seed(undefined, { commsNetsRefreshFailed: true });
         render(<CommsNetsEditor />);
-        expect(screen.getByText("Couldn't refresh the nets.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't refresh.")).toBeInTheDocument();
         expect(screen.getByText('This list may be out of date.')).toBeInTheDocument();
         expect(standingOrder()).toEqual(['Dispatch', 'Tac 1', 'Wing TS']);
     });
@@ -199,7 +199,7 @@ describe('the lists', () => {
 
     it('operation nets are one line — no row, no count — and a request net is never listed', () => {
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('operation-nets')).toHaveTextContent('Operation nets are planned inside each operation.');
+        expect(screen.getByTestId('operation-nets')).toHaveTextContent('Operation nets are planned in each operation.');
         expect(within(screen.getByTestId('operation-nets')).queryByText(/\d/)).toBeNull();
         expect(screen.queryByText('Request SR-K3F9QZ')).toBeNull();
     });
@@ -207,7 +207,7 @@ describe('the lists', () => {
     it('says when no start net is set', () => {
         seed([{ ...DISPATCH, isStartNet: false }, TAC1]);
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('no-start-net')).toHaveTextContent('No start net is set.');
+        expect(screen.getByTestId('no-start-net')).toHaveTextContent('No start net.');
     });
 });
 
@@ -243,7 +243,7 @@ describe('order: up / down and drag are one write', () => {
         render(<CommsNetsEditor />);
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move Wing TS up' })); });
         expect(standingOrder()).toEqual(['Dispatch', 'Tac 1', 'Wing TS']);
-        expect(h.addToast).toHaveBeenCalledWith('The new order was not saved', null, '', { variant: 'error', description: 'Not allowed.' });
+        expect(h.addToast).toHaveBeenCalledWith('Order not saved', null, '', { variant: 'error', description: 'Not allowed.' });
     });
 
     it('a drag onto a row takes its place — the same write the buttons make', async () => {
@@ -272,8 +272,8 @@ describe('delete: the refusal on the page, with its way out', () => {
         open('Dispatch');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
         const d = screen.getByTestId('delete-net-refused');
-        expect(d).toHaveTextContent("Dispatch can't be deleted yet");
-        expect(d).toHaveTextContent('People start on this net. Make another LiveKit net the start net first.');
+        expect(d).toHaveTextContent("Dispatch can't be deleted");
+        expect(d).toHaveTextContent('This is the start net. Set another LiveKit net as the start net first.');
         expect(within(d).queryByRole('button', { name: /delete/i })).toBeNull();
         expect(w.deleteCommsNet).not.toHaveBeenCalled();
     });
@@ -283,7 +283,7 @@ describe('delete: the refusal on the page, with its way out', () => {
         open('Tac 1');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
         const d = screen.getByTestId('delete-net-refused');
-        expect(d).toHaveTextContent('Alpha uses this as its unit net. Someone who manages units can unlink it in Admin console › Structure › Units.');
+        expect(d).toHaveTextContent('Alpha uses this as its unit net. A unit manager can unlink it in Admin console › Structure › Units.');
         expect(d).not.toHaveTextContent('linked channel');
         expect(w.deleteCommsNet).not.toHaveBeenCalled();
     });
@@ -299,7 +299,7 @@ describe('delete: the refusal on the page, with its way out', () => {
     it('admin:config:units alone opens the Units page: sent to the control', () => {
         h.perms = ['radio:manage', 'admin:config:units'];
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Listed by unit. A unit\'s net is switched on or off in Admin console › Structure › Units.');
+        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Turn a unit\'s net on or off in Admin console › Structure › Units.');
         open('Tac 1');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
         expect(screen.getByTestId('delete-net-refused')).toHaveTextContent('Alpha uses this as its unit net. Change its linked channel in Admin console › Structure › Units first.');
@@ -308,11 +308,11 @@ describe('delete: the refusal on the page, with its way out', () => {
     it('admin:access without admin:config:units is no way to the Units page: told who can unlink it', () => {
         h.perms = ['radio:manage', 'admin:access'];
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Someone who manages units switches a unit\'s net on or off in Admin console › Structure › Units.');
+        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('A unit manager turns a unit\'s net on or off in Admin console › Structure › Units.');
         open('Tac 1');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
         const d = screen.getByTestId('delete-net-refused');
-        expect(d).toHaveTextContent('Alpha uses this as its unit net. Someone who manages units can unlink it in Admin console › Structure › Units.');
+        expect(d).toHaveTextContent('Alpha uses this as its unit net. A unit manager can unlink it in Admin console › Structure › Units.');
         expect(d).not.toHaveTextContent('linked channel');
     });
 
@@ -322,7 +322,7 @@ describe('delete: the refusal on the page, with its way out', () => {
         open('Dispatch');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
         const d = screen.getByTestId('delete-net-refused');
-        expect(d).toHaveTextContent('People start on this net. Make a new LiveKit net and make it the start net first.');
+        expect(d).toHaveTextContent('This is the start net. Create another LiveKit net and set it as the start net first.');
         expect(d).not.toHaveTextContent('Make another');
     });
 
@@ -333,7 +333,7 @@ describe('delete: the refusal on the page, with its way out', () => {
         render(<CommsNetsEditor />);
         open('Wing TS');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
-        expect(screen.getByTestId('delete-net')).toHaveTextContent('Its written details go with it.');
+        expect(screen.getByTestId('delete-net')).toHaveTextContent('Its details are deleted too.');
         await act(async () => { fireEvent.click(within(screen.getByTestId('delete-net')).getByRole('button', { name: 'Delete net' })); });
         const refused = screen.getByTestId('delete-net-refused');
         expect(refused).toHaveTextContent('Wing TS is still in use.');
@@ -343,7 +343,7 @@ describe('delete: the refusal on the page, with its way out', () => {
     // The page's copy of the units / the start net was out of date, so its own check passed; the
     // server's refusal carries counts, and the page words them for THIS reader.
     const inUse = (startNet: boolean, linkedUnits: number) => {
-        const message = 'People start on this net. Make another LiveKit net the start net first. 2 units use this as their unit net. Someone who manages units can unlink them in Admin console › Structure › Units.';
+        const message = 'This is the start net. Set another LiveKit net as the start net first. 2 units use this as their unit net. A unit manager can unlink them in Admin console › Structure › Units.';
         return Object.assign(new Error(`${message} (ref: r-5)`), { code: 'NET_IN_USE', body: { success: false, message, code: 'NET_IN_USE', startNet, linkedUnits, requestId: 'r-5' } });
     };
     const refuseDelete = async (name: string, e: unknown) => {
@@ -357,7 +357,7 @@ describe('delete: the refusal on the page, with its way out', () => {
 
     it('the server\'s refusal with counts: worded for a reader who can\'t open Admin console › Structure › Units, never the server\'s sentence', async () => {
         expect(await refuseDelete('Wing TS', inUse(false, 2))).toEqual([
-            '2 units use this as their unit net. Someone who manages units can unlink them in Admin console › Structure › Units.',
+            '2 units use this as their unit net. A unit manager can unlink them in Admin console › Structure › Units.',
         ]);
     });
 
@@ -366,14 +366,14 @@ describe('delete: the refusal on the page, with its way out', () => {
         h.perms = ['radio:manage', 'admin:access', 'admin:config:units'];
         h.units = [];
         expect(await refuseDelete('Tac 1', inUse(true, 1))).toEqual([
-            'People start on this net. Make another LiveKit net the start net first.',
+            'This is the start net. Set another LiveKit net as the start net first.',
             'A unit uses this as its unit net. Change its linked channel in Admin console › Structure › Units first.',
         ]);
         cleanup();
         // Tac 1 is the only LiveKit net: "another" is not followable, so the first step is to make one.
         seed([TAC1, WING, UNIT]);
         expect(await refuseDelete('Tac 1', inUse(true, 0))).toEqual([
-            'People start on this net. Make a new LiveKit net and make it the start net first.',
+            'This is the start net. Create another LiveKit net and set it as the start net first.',
         ]);
     });
 
@@ -393,7 +393,7 @@ describe('delete: the refusal on the page, with its way out', () => {
         render(<CommsNetsEditor />);
         open('Tac 1');
         fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' }));
-        expect(screen.getByTestId('delete-net')).toHaveTextContent("Nobody on it is cut off. New joins are refused once it's gone.");
+        expect(screen.getByTestId('delete-net')).toHaveTextContent("Members on it stay connected. New joins are refused.");
     });
 
     it('a unit net has no Delete (its radio is switched in the unit editor)', () => {
@@ -408,7 +408,7 @@ describe('create: a name and a carrier, nothing else', () => {
         render(<CommsNetsEditor />);
         fireEvent.click(screen.getByRole('button', { name: 'New net' }));
         fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: '  Rescue 1 ' } });
-        fireEvent.change(within(dialog()).getByLabelText('Carried by'), { target: { value: 'teamspeak' } });
+        fireEvent.change(within(dialog()).getByLabelText('Carrier'), { target: { value: 'teamspeak' } });
         await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Create net' })); });
         expect(w.createCommsNet).toHaveBeenCalledTimes(1);
         expect(w.createCommsNet).toHaveBeenCalledWith({ name: 'Rescue 1', carrier: 'teamspeak' });
@@ -420,7 +420,7 @@ describe('create: a name and a carrier, nothing else', () => {
         // Spaces pass the input's own required check; the page's check refuses them.
         fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: '   ' } });
         await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Create net' })); });
-        expect(within(dialog()).getByText('Give it a name.')).toBeInTheDocument();
+        expect(within(dialog()).getByText('Enter a name.')).toBeInTheDocument();
         expect(w.createCommsNet).not.toHaveBeenCalled();
     });
 
@@ -429,7 +429,7 @@ describe('create: a name and a carrier, nothing else', () => {
         render(<CommsNetsEditor />);
         fireEvent.click(screen.getByRole('button', { name: 'New net' }));
         expect(within(dialog()).getByTestId('livekit-not-ready')).toBeInTheDocument();
-        fireEvent.change(within(dialog()).getByLabelText('Carried by'), { target: { value: 'mumble' } });
+        fireEvent.change(within(dialog()).getByLabelText('Carrier'), { target: { value: 'mumble' } });
         expect(within(dialog()).queryByTestId('livekit-not-ready')).toBeNull();
     });
 });
@@ -489,7 +489,7 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         const port = within(d).getByLabelText('Port');
         fireEvent.change(port, { target: { value: '70000' } });
         await act(async () => { fireEvent.blur(port); });
-        expect(within(d).getByText('Not saved. A port is a number from 1 to 65535.')).toBeInTheDocument();
+        expect(within(d).getByText('Not saved. The port must be a number from 1 to 65535.')).toBeInTheDocument();
         expect(w.updateCommsNet).not.toHaveBeenCalled();
         fireEvent.change(port, { target: { value: '' } });
         await act(async () => { fireEvent.blur(port); });
@@ -528,21 +528,21 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         expect(within(picker).getAllByRole('option').map(o => o.getAttribute('value'))).toEqual(['', 'operations:view', 'radio:manage']);
         expect(within(speak).queryByRole('textbox')).toBeNull();
         fireEvent.click(within(speak).getByRole('button', { name: 'Add' }));
-        expect(within(speak).getByRole('alert')).toHaveTextContent('Pick a permission.');
+        expect(within(speak).getByRole('alert')).toHaveTextContent('Select a permission.');
         fireEvent.change(picker, { target: { value: 'operations:view' } });
         fireEvent.click(within(speak).getByRole('button', { name: 'Add' }));
         expect(within(within(speak).getByRole('list')).getByText('operations:view')).toBeInTheDocument();
         fireEvent.change(within(speak).getByLabelText('Add to expected to speak'), { target: { value: 'everyone' } });
         fireEvent.click(within(speak).getByRole('button', { name: 'Add' }));
         fireEvent.click(within(speak).getByRole('button', { name: 'Add' }));
-        expect(within(speak).getByRole('alert')).toHaveTextContent('That is already on the list.');
+        expect(within(speak).getByRole('alert')).toHaveTextContent('Already on the list.');
         expect(within(speak).getAllByRole('listitem')).toHaveLength(2);
     });
 
     it('says the lists are a record, not a gate, and states the floor the server enforces', () => {
         render(<CommsNetsEditor />);
         open('Tac 1');
-        expect(within(dialog()).getByText(/a record, not a gate/)).toBeInTheDocument();
+        expect(within(dialog()).getByText(/For reference only/)).toBeInTheDocument();
         expect(within(dialog()).getByTestId('net-floor')).toHaveTextContent(floorWords('standing'));
         cleanup();
         render(<CommsNetsEditor />);
@@ -550,11 +550,11 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         expect(within(dialog()).getByTestId('net-floor')).toHaveTextContent(floorWords('unit'));
     });
 
-    it('on a carrier MyRSI does not gate, "Who can join" names that carrier and states no rule of MyRSI\'s', () => {
+    it('on a carrier MyRSI does not gate, "Access" names that carrier and states no rule of MyRSI\'s', () => {
         render(<CommsNetsEditor />);
         open('Wing TS');
         const floor = within(dialog()).getByTestId('net-floor');
-        expect(floor).toHaveTextContent('TeamSpeak decides who can join this net, not MyRSI.');
+        expect(floor).toHaveTextContent('Access is set by TeamSpeak.');
         expect(floor).not.toHaveTextContent(floorWords('standing'));
     });
 
@@ -562,7 +562,7 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         render(<CommsNetsEditor />);
         open('2nd Recovery');
         expect(within(dialog()).queryByLabelText(/^Name/)).toBeNull();
-        expect(within(dialog()).getByTestId('unit-name-note')).toHaveTextContent(/^Shown as SQD-2ND on the radio\. Someone who manages units can rename it in Admin console › Structure › Units\.$/);
+        expect(within(dialog()).getByTestId('unit-name-note')).toHaveTextContent(/^Shown as SQD-2ND on the radio\. A unit manager can rename it in Admin console › Structure › Units\.$/);
         expect(within(dialog()).queryByText(/\bWas SQD|Named after/)).toBeNull();
         cleanup();
         h.perms = ['radio:manage', 'admin:access', 'admin:config:units'];
@@ -579,21 +579,21 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         cleanup();
         render(<CommsNetsEditor />);
         open('Tac 1');
-        expect(within(dialog()).getByTestId('net-carrier-note')).toHaveTextContent('A net keeps its carrier. To use another, make a new net.');
+        expect(within(dialog()).getByTestId('net-carrier-note')).toHaveTextContent("The carrier can't be changed. To use another, create a new net.");
     });
 
     it('the start net: made from a LiveKit net by its slug; absent on the start net and on a written carrier', async () => {
         render(<CommsNetsEditor />);
         open('Tac 1');
-        await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Make this the start net' })); });
+        await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Set as start net' })); });
         expect(w.setStartNet).toHaveBeenCalledWith('tac-1');
         // The dialog's Start net mark is the answer once the nets read lands: no success toast.
         expect(h.addToast).not.toHaveBeenCalled();
         cleanup();
         render(<CommsNetsEditor />);
         open('Dispatch');
-        expect(within(dialog()).queryByRole('button', { name: 'Make this the start net' })).toBeNull();
-        expect(within(dialog()).getByTestId('start-net')).toHaveTextContent('The radio opens on this net when someone turns it on.');
+        expect(within(dialog()).queryByRole('button', { name: 'Set as start net' })).toBeNull();
+        expect(within(dialog()).getByTestId('start-net')).toHaveTextContent('The radio opens on this net.');
         cleanup();
         render(<CommsNetsEditor />);
         open('Wing TS');
@@ -665,7 +665,7 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         const port = within(dialog()).getByLabelText('Port');
         fireEvent.change(port, { target: { value: '70000' } });
         await act(async () => { fireEvent.blur(port); fireEvent.click(closeButton()); });
-        await vi.waitFor(() => expect(within(dialog()).getByText('Not saved. A port is a number from 1 to 65535.')).toBeInTheDocument());
+        await vi.waitFor(() => expect(within(dialog()).getByText('Not saved. The port must be a number from 1 to 65535.')).toBeInTheDocument());
         expect(screen.getByTestId('edit-net')).toBeInTheDocument();
         expect(w.updateCommsNet).not.toHaveBeenCalled();
     });
@@ -705,7 +705,7 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
         view.unmount();
         expect(h.addToast).not.toHaveBeenCalled();
         refuse(new Error('That name is taken.'));
-        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Your change to Tac 1 was not saved', null, '', { variant: 'error', description: 'That name is taken.' }));
+        await vi.waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Tac 1: changes not saved', null, '', { variant: 'error', description: 'That name is taken.' }));
         expect(h.addToast).toHaveBeenCalledTimes(1);
     });
 });
@@ -713,8 +713,8 @@ describe('edit: only what changed, never the carrier; the lists advise, the floo
 // ── The review's fold ────────────────────────────────────────────────────────────────────────────
 
 describe('a list that changed underneath (409 STALE_LIST)', () => {
-    const WORDS = 'Someone changed this list while you had it open. Reload it and try again.';
-    const RELOADED = 'Someone changed this list while you had it open. It now shows their version; make your change again.';
+    const WORDS = 'Someone else changed this list. Reload and try again.';
+    const RELOADED = 'Someone else changed this list. The latest version is shown. Make your change again.';
     const stale = () => Object.assign(new Error(`${WORDS} (ref: r-9)`), { code: 'STALE_LIST', body: { message: WORDS } });
     const loaded = { ...TAC1, access: { hear: [{ preset: 'everyone' as const }], speak: [] } };
     const hear = () => within(dialog()).getByTestId('access-hear');
@@ -771,7 +771,7 @@ describe('a list that changed underneath (409 STALE_LIST)', () => {
         await save();
         expect(w.setCommsNetAccess).toHaveBeenCalledTimes(1);
         expect(chips(hear())).toEqual(['Everyone', 'Wing Lead']);
-        // Kept: the viewer's change, not the fresh list and not "Nobody listed."
+        // Kept: the viewer's change, not the fresh list and not "None."
         expect(chips(speak())).toEqual(['Everyone']);
         expect(screen.getByTestId('edit-net-error')).toHaveTextContent(RELOADED);
 
@@ -852,7 +852,7 @@ describe('the edit dialog\'s Delete, presets and create', () => {
             fireEvent.click(within(hear).getByRole('button', { name: 'Add' }));
             await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' })); });
             expect(h.confirm).toHaveBeenCalledTimes(1);
-            expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+            expect(h.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
             expect(screen.getByTestId('edit-net')).toBeInTheDocument();
             expect(screen.queryByTestId('delete-net')).toBeNull();
             await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete net' })); });
@@ -926,7 +926,7 @@ describe('the edit dialog\'s Delete, presets and create', () => {
         await act(async () => { fireEvent.click(within(dialog()).getByRole('button', { name: 'Create net' })); });
         expect(h.addToast).toHaveBeenCalledWith('Created Rescue 1', null, '', {
             variant: 'warning',
-            description: 'The net was made, but its purpose and in-game details were not saved. Edit the net to add them.',
+            description: 'The net was created, but its purpose and in-game details were not saved. Edit the net to add them.',
         });
         expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -964,11 +964,11 @@ describe('the rows (1c)', () => {
 
     it('the unit-nets intro states the way to switch a unit\'s net for who reads it', () => {
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Listed by unit. Someone who manages units switches a unit\'s net on or off in Admin console › Structure › Units.');
+        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Listed by unit. A unit manager turns a unit\'s net on or off in Admin console › Structure › Units.');
         cleanup();
         h.perms = ['radio:manage', 'admin:access', 'admin:config:units'];
         render(<CommsNetsEditor />);
-        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Listed by unit. A unit\'s net is switched on or off in Admin console › Structure › Units.');
+        expect(screen.getByTestId('unit-nets-intro')).toHaveTextContent('Turn a unit\'s net on or off in Admin console › Structure › Units.');
     });
 });
 
@@ -980,8 +980,8 @@ describe('an unusable legacy channel (its id reads as a unit or request room)', 
         render(<CommsNetsEditor />);
         expect(standingOrder()).toEqual(['Dispatch', 'Tac 1', 'Wing TS', 'Unit 1']);
         const row = screen.getByText('Unit 1').closest('[role="row"]') as HTMLElement;
-        expect(within(row).getByTestId('unusable-chip')).toHaveTextContent('Can\'t be used');
-        expect(within(row).getByTestId('net-subtitle')).toHaveTextContent('Can\'t be used: its id reads as a unit or request room. Delete it and make a new one.');
+        expect(within(row).getByTestId('unusable-chip')).toHaveTextContent('Unusable');
+        expect(within(row).getByTestId('net-subtitle')).toHaveTextContent('Unusable: its id matches a unit or request room. Delete it and create a new net.');
         expect(within(row).queryByTestId('drag-handle')).toBeNull();
         expect(within(row).queryAllByRole('button')).toHaveLength(0);
         // The last net in the order has no "down" onto it.
@@ -990,7 +990,7 @@ describe('an unusable legacy channel (its id reads as a unit or request room)', 
         fireEvent.click(row);
         expect(screen.queryByTestId('edit-net')).toBeNull();
         const d = screen.getByTestId('delete-net');
-        expect(d).toHaveTextContent('Can\'t be used: its id reads as a unit or request room. Delete it and make a new one.');
+        expect(d).toHaveTextContent('Unusable: its id matches a unit or request room. Delete it and create a new net.');
         await act(async () => { fireEvent.click(within(d).getByRole('button', { name: 'Delete net' })); });
         expect(w.deleteCommsNet).toHaveBeenCalledWith({ key: 'channel:unit-1' });
     });
@@ -1006,7 +1006,7 @@ describe('an unusable legacy channel (its id reads as a unit or request room)', 
         seed([DISPATCH, TAC1, { ...LEGACY, isStartNet: true }, UNIT]);
         render(<CommsNetsEditor />);
         fireEvent.click(screen.getByText('Unit 1').closest('[role="row"]') as HTMLElement);
-        expect(screen.getByTestId('delete-net-refused')).toHaveTextContent('People start on this net. Make another LiveKit net the start net first.');
+        expect(screen.getByTestId('delete-net-refused')).toHaveTextContent('This is the start net. Set another LiveKit net as the start net first.');
     });
 
     it('a unit linked to it "uses" it by name, as the dock opens it — never "shown as SQD-… on the radio"', () => {
@@ -1173,9 +1173,9 @@ describe('commsNetsModel', () => {
             },
         });
         expect(landed?.nets.map(n => n.key)).toEqual(['channel:unit-1', 'channel:req-desk', 'channel:bad"id']);
-        expect(model.unusableWords({ ...legacy, unusable: true })).toBe('Can\'t be used: its id reads as a unit or request room. Delete it and make a new one.');
+        expect(model.unusableWords({ ...legacy, unusable: true })).toBe('Unusable: its id matches a unit or request room. Delete it and create a new net.');
         expect(model.unusableWords({ ...legacy, key: 'channel:bad"id', channelSlug: 'bad"id', unusable: true }))
-            .toBe('Can\'t be used: its id has a character a net can\'t use. Delete it and make a new one.');
+            .toBe('Unusable: its id has an unsupported character. Delete it and create a new net.');
     });
 
     it('landCommsNets lands the permission choices: names in the rule\'s shape, each once, sorted, never the any-session one', () => {
@@ -1223,13 +1223,13 @@ describe('commsNetsModel', () => {
         const d = { ...model.EMPTY_DRAFT, name: ' ', port: '0', url: 'https://192.168.0.1/x', discordChannelId: '123', address: 'a b' };
         const p = model.draftProblems(d, ['port', 'url', 'discordChannelId', 'address'], true);
         expect(p).toEqual({
-            name: 'Give it a name.',
-            port: 'A port is a number from 1 to 65535.',
+            name: 'Enter a name.',
+            port: 'The port must be a number from 1 to 65535.',
             url: 'Use an https:// link to a public site.',
             discordChannelId: 'A Discord channel ID is 17 to 20 digits.',
-            address: 'An address has no spaces.',
+            address: "The address can't contain spaces.",
         });
-        expect(model.draftProblems({ ...model.EMPTY_DRAFT, name: 'x'.repeat(61) }, [], true).name).toBe('Keep it to 60 characters.');
+        expect(model.draftProblems({ ...model.EMPTY_DRAFT, name: 'x'.repeat(61) }, [], true).name).toBe('60 characters at most.');
         // A field the form does not show is not judged.
         expect(model.draftProblems({ ...model.EMPTY_DRAFT, port: 'nope' }, [], false)).toEqual({});
     });
@@ -1248,22 +1248,22 @@ describe('commsNetsModel', () => {
         const unitsManager = { canEditUnits: true, otherLiveKitNets: 1 };
         const commsOnly = { canEditUnits: false, otherLiveKitNets: 0 };
         expect(model.blockerLines(model.deleteBlockersOf(DISPATCH, UNITS), unitsManager)).toEqual([
-            'People start on this net. Make another LiveKit net the start net first.',
+            'This is the start net. Set another LiveKit net as the start net first.',
         ]);
         expect(model.blockerLines(model.deleteBlockersOf(DISPATCH, UNITS), commsOnly)).toEqual([
-            'People start on this net. Make a new LiveKit net and make it the start net first.',
+            'This is the start net. Create another LiveKit net and set it as the start net first.',
         ]);
         const many = ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({ id: i + 20, name, linkedChannelId: 'tac-1' }));
         expect(model.blockerLines(model.deleteBlockersOf(TAC1, many), unitsManager)).toEqual([
             '5 units use this as their unit net: A, B, C and 2 more. Change their linked channel in Admin console › Structure › Units first.',
         ]);
         expect(model.blockerLines(model.deleteBlockersOf(TAC1, many), commsOnly)).toEqual([
-            '5 units use this as their unit net: A, B, C and 2 more. Someone who manages units can unlink them in Admin console › Structure › Units.',
+            '5 units use this as their unit net: A, B, C and 2 more. A unit manager can unlink them in Admin console › Structure › Units.',
         ]);
         expect(model.isBlocked(model.deleteBlockersOf(WING, UNITS))).toBe(false);
         // Counted only (the server's refusal names no unit): the count, never a made-up name.
         expect(model.blockerLines({ startNet: false, linkedUnits: 1, linkedUnitNames: [] }, commsOnly)).toEqual([
-            'A unit uses this as its unit net. Someone who manages units can unlink it in Admin console › Structure › Units.',
+            'A unit uses this as its unit net. A unit manager can unlink it in Admin console › Structure › Units.',
         ]);
         expect(model.blockerLines({ startNet: false, linkedUnits: 3, linkedUnitNames: [] }, unitsManager)).toEqual([
             '3 units use this as their unit net. Change their linked channel in Admin console › Structure › Units first.',
@@ -1319,9 +1319,9 @@ describe('commsNetsModel', () => {
     });
 });
 
-// 1g "Who may hear it" reads the Discord role map, which is the Discord page's: the editor hands the form its reader only for a
+// 1g "Discord access" reads the Discord role map, which is the Discord page's: the editor hands the form its reader only for a
 // holder, so a comms manager without it never sees the block and the map is never asked for.
-describe('"Who may hear it" follows admin:config:discord', () => {
+describe('"Discord access" follows admin:config:discord', () => {
     const BOUND = { ...TAC1, discordChannelId: '123456789012345678' };
 
     it('a comms manager without admin:config:discord: the channel is shown, the block is not drawn, the role map is never read', async () => {

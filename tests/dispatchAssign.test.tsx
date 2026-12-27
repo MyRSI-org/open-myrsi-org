@@ -205,7 +205,7 @@ describe('grab — holding a unit puts the console into assign mode', () => {
         const strip = assignStrip()!;
         expect(strip).toHaveAttribute('role', 'status');
         expect(strip).toHaveTextContent('Assigning Ann');
-        expect(strip).toHaveTextContent('Pick an incident to crew it, or a net to move their radio');
+        expect(strip).toHaveTextContent('Select an incident or a net');
         // Every incident row and every net is a target.
         expect(screen.getAllByTestId('crew-it')).toHaveLength(2);
         expect(screen.getAllByTestId('move-here')).toHaveLength(1);
@@ -415,7 +415,7 @@ describe('drop — pending for three seconds, painted at once, then one write', 
         expect(h.moveManyToNet).toHaveBeenCalledWith([1], 'radio-ch1');
         expect(h.addResponder).not.toHaveBeenCalled();
         // The answer, in its words.
-        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Moved Ann to Dispatch. They're on duty.");
+        expect(screen.getByTestId('outcome-strip')).toHaveTextContent("Moved Ann to Dispatch");
     });
 
     it('the drag path stages the same order as the click path', async () => {
@@ -438,7 +438,7 @@ describe('drop — pending for three seconds, painted at once, then one write', 
         await advance(3_000);
         expect(h.addResponder).toHaveBeenCalledTimes(1);
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('The crew was not assigned', null, '', { variant: 'error', description: 'Already on the crew.' });
+        expect(h.addToast).toHaveBeenCalledWith('Crew not assigned', null, '', { variant: 'error', description: 'Already on the crew.' });
         expect(within(rowOf('Escort run')!).getByTestId('incident-crew')).toHaveTextContent('No crew');
         expect(within(cardOf('Ann')!).queryByTestId('unit-task')).toBeNull();
     });
@@ -453,11 +453,11 @@ describe('drop — pending for three seconds, painted at once, then one write', 
         await advance(3_000);
         expect(screen.getByTestId('outcome-strip')).toHaveTextContent('Ann was not moved. No such channel. (ref: r-4)');
         expect(h.addToast).not.toHaveBeenCalled();
-        expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Not connected');
     });
 
     it("the server's refusal of the order is shown in its own words, without the transport's ref, once", async () => {
-        const words = "Members join an operation's net from the operation, so they were not moved.";
+        const words = "Not moved: members join an operation's net from the operation.";
         h.moveManyToNet.mockRejectedValueOnce(Object.assign(new Error(`${words} (ref: r-5)`), { code: 'MOVE_REFUSED', body: { message: words } }));
         render(<DispatchCenterView />);
         await pollBoard();
@@ -570,7 +570,7 @@ describe('the paint is a list: a crew write keeps painting until the data carrie
         expect(within(netOf('Dispatch')).getByTestId('occupant-painted')).toHaveTextContent('Ann');
         await act(async () => { answer([moved(1)]); });
         expect(within(netOf('Dispatch')).queryByTestId('occupant-painted')).toBeNull();
-        expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Not on these nets');
+        expect(within(cardOf('Ann')!).getByTestId('unit-comms')).toHaveTextContent('Not connected');
         // The board is read again at once: the next reading says where she is.
         expect(h.rpcAction.mock.calls.filter((c) => c[0] === 'comms:board')).toHaveLength(2);
     });
@@ -718,7 +718,7 @@ describe("without comms:manage (or radio:manage, its alias) a net is not part of
         expect(screen.getAllByTestId('crew-it')).toHaveLength(2);
         expect(screen.queryAllByTestId('move-here')).toEqual([]);
         for (const card of netRows()) expect(card.className).not.toContain('opacity-45');
-        expect(assignStrip()).toHaveTextContent('Pick an incident to crew it');
+        expect(assignStrip()).toHaveTextContent('Select an incident');
         expect(assignStrip()).not.toHaveTextContent(/net/i);
     });
 

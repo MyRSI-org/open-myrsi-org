@@ -99,13 +99,13 @@ describe('LoanCard', () => {
         render(<LoanCard hull="MERCY" model="Drake Cutlass Red" lentBy="M. Sovik" heldBy={null} outSince="8 Sep" dueBack={null} wentOut={{ word: 'Flyable', tone: 'ok' }}
             note={{ text: 'Please refuel.', fromOwner: true }} />);
         const card = screen.getByRole('article', { name: 'MERCY' });
-        expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Lent by', 'Held by', 'Out since', 'Due back', 'Went out']);
+        expect([...card.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Lent by', 'Held by', 'On loan since', 'Due back', 'Condition at loan']);
         expect(card.querySelector('[data-loan-fact="held"] dd')).toHaveTextContent('Not recorded');
         expect(card.querySelector('[data-loan-fact="due"] dd')).toHaveTextContent('Not recorded');
         expect(card.querySelector('[data-loan-fact="went"] dd')).toHaveClass('text-ok');
         const note = card.querySelector('[data-loan-note]') as HTMLElement;
         expect(note).toHaveAttribute('data-capture', 'classified');
-        expect(note).toHaveTextContent('Handover note from the owner: Please refuel.');
+        expect(note).toHaveTextContent('Owner\'s handover note: Please refuel.');
         expect(note.querySelector('q')).toHaveTextContent('Please refuel.');
         // The card's head is the accent.
         expect(screen.getByRole('heading', { name: 'MERCY' }).className).toMatch(/\btext-accent\b/);
@@ -126,9 +126,9 @@ describe('LoanCard', () => {
     it('draws only the acts it is given, the first primary; none given, no act column', () => {
         const onReturn = vi.fn();
         const { container, rerender } = render(<LoanCard hull="MERCY" lentBy="a" heldBy="b" outSince="x" dueBack="y" wentOut={null}
-            acts={[{ key: 'return', label: 'Record the return', onClick: onReturn }, { key: 'extend', label: 'Extend the loan', onClick: () => undefined }]} />);
-        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Record the return', 'Extend the loan']);
-        fireEvent.click(screen.getByRole('button', { name: 'Record the return' }));
+            acts={[{ key: 'return', label: 'Record return', onClick: onReturn }, { key: 'extend', label: 'Extend loan', onClick: () => undefined }]} />);
+        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Record return', 'Extend loan']);
+        fireEvent.click(screen.getByRole('button', { name: 'Record return' }));
         expect(onReturn).toHaveBeenCalledTimes(1);
         rerender(<LoanCard hull="MERCY" lentBy="a" heldBy="b" outSince="x" dueBack="y" wentOut={null} />);
         expect(screen.queryAllByRole('button')).toHaveLength(0);
@@ -173,7 +173,7 @@ describe('DiagramCard', () => {
         const onClick = vi.fn();
         render(<DiagramNewCard onClick={onClick} />);
         const b = screen.getByRole('button');
-        expect(b).toHaveTextContent("New diagramBlank, from a template, or from an operation's ORBAT");
+        expect(b).toHaveTextContent("New diagramBlank, template or operation ORBAT");
         fireEvent.click(b);
         expect(onClick).toHaveBeenCalledTimes(1);
     });
@@ -214,7 +214,7 @@ describe('DiagramGrid, ElementFrame, DiagramTile and CrewRing', () => {
         fireEvent.click(screen.getByRole('button'));
         expect(onClick).toHaveBeenCalledTimes(1);
         expect(screen.getByTestId('e')).toHaveTextContent('Escort · SmallDrop a ship or ask for one');
-        expect(screen.getByTestId('w').textContent).toBe('Kept private');
+        expect(screen.getByTestId('w').textContent).toBe('Private');
     });
 
     it('the crew ring: full is ok, short is warn; a crew the catalogue does not know draws no ring', () => {
@@ -234,14 +234,14 @@ describe('ChoiceCard additions', () => {
             <>
                 <ChoiceCard name="c" legend="Claim" density="compact" columns={4} value="visible" onChange={onChange}
                     options={[{ value: 'private', title: 'Private', icon: 'fa-lock' }, { value: 'visible', title: 'Visible', icon: 'fa-eye' }]} />
-                <ChoiceCard name="b" legend="Berth" variant="chip" value={null} onChange={onChange} options={[{ value: 'none', title: 'Somewhere else', dashed: true }]} />
+                <ChoiceCard name="b" legend="Berth" variant="chip" value={null} onChange={onChange} options={[{ value: 'none', title: 'Unassigned', dashed: true }]} />
             </>,
         );
         expect(screen.getAllByRole('radio')).toHaveLength(3);
         expect(screen.getByLabelText('Visible')).toBeChecked();
         expect(container.querySelector('[data-choice="private"] .rounded-full.border')).toBeNull();
         expect(container.querySelector('[data-choice="none"]')?.className).toMatch(/border-dashed/);
-        fireEvent.click(screen.getByLabelText('Somewhere else'));
+        fireEvent.click(screen.getByLabelText('Unassigned'));
         expect(onChange).toHaveBeenCalledWith('none');
     });
 });

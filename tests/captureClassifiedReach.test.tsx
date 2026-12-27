@@ -134,7 +134,7 @@ describe('Intelligence on Dispatch and on a request: the verdict and the subject
         held([HANDLE, SUMMARY, INSTRUCTION]);
         const p = await picture('request-detail', EMPTY_NAME_NET);
         expectOut(p, [HANDLE, SUMMARY, INSTRUCTION, 'Corroborated']);
-        expect(p.copy).toContain('Why you are taking it anyway');
+        expect(p.copy).toContain('Reason to accept');
     });
 
     it('the MDT on a subject not yet assessed: the record count on file is out', async () => {
@@ -153,7 +153,7 @@ describe('Intelligence on Dispatch and on a request: the verdict and the subject
         held([HANDLE, 'Hostile', 'Client on incident']);
         const p = await picture('dispatch', sheetNet());
         expectOut(p, [HANDLE, 'Hostile', 'Client on incident']);
-        expect(p.copy).toContain('Subjects on live incidents');
+        expect(p.copy).toContain('Incident subjects');
     });
 });
 

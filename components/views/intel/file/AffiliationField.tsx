@@ -6,7 +6,7 @@ import { Field, TextInput } from '../../../shared/ui';
 import { readIntel } from '../intelClient';
 
 /** The field's name wherever a record's org is set. */
-export const AFFILIATION_LABEL = 'Affiliation (the org they belong to)';
+export const AFFILIATION_LABEL = 'Affiliation';
 
 const SEARCH_MIN = 2;
 const SUGGESTIONS = 5;
@@ -51,7 +51,7 @@ export default function AffiliationField({ value, onChange, readsIndex, inputRef
     const answer = searching && value.trim() === query && found?.q === query ? found : null;
     return (
         <div className="flex flex-col gap-2">
-            <Field label={AFFILIATION_LABEL} hint={readsIndex ? "Optional. The org's name or Spectrum ID, as its file has it. Type a few letters to find it on file." : "Optional. The org's name or Spectrum ID."}>
+            <Field label={AFFILIATION_LABEL} hint="Optional. Org name or Spectrum ID">
                 <TextInput ref={inputRef} value={value} onChange={(e) => onChange(e.target.value)} maxLength={INTEL_AFFILIATION_MAX} autoComplete="off" data-testid={`${testId}-input`} />
             </Field>
             {answer && Array.isArray(answer.rows) && answer.rows.length > 0 && (
@@ -66,11 +66,11 @@ export default function AffiliationField({ value, onChange, readsIndex, inputRef
                     ))}
                 </ul>
             )}
-            {answer?.more && Array.isArray(answer.rows) && <p className="text-[12px] text-mute">Not every match is shown. Type more to narrow them.</p>}
+            {answer?.more && Array.isArray(answer.rows) && <p className="text-[12px] text-mute">More matches exist. Refine your search.</p>}
             {answer && Array.isArray(answer.rows) && answer.rows.length === 0 && (
-                <p className="text-[12px] text-mute" role="status" data-testid={`${testId}-none`}>No org on file you can read goes by that. The name is still kept on the record.</p>
+                <p className="text-[12px] text-mute" role="status" data-testid={`${testId}-none`}>No match available to you. The name is saved as typed.</p>
             )}
-            {answer?.rows === 'failed' && <p className="text-[12px] text-mute" role="status">{"Couldn't search the file. You can still use the name as typed."}</p>}
+            {answer?.rows === 'failed' && <p className="text-[12px] text-mute" role="status">{"Couldn't search. You can still use the name as typed."}</p>}
         </div>
     );
 }

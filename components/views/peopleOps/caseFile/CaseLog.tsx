@@ -52,13 +52,13 @@ export function LogEntry({ e, file, now, selfId, sending, edit, onOpenLink, inte
                 <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink">
                     {entryTitle(e, file)}
                     {e.authorId !== null && <MemberChip userId={e.authorId} density="inline" shift={null} />}
-                    {e.internal && internalMark && <MonoLabel size="xs" tone="warn" weight="bold" className="rounded border border-warn/50 px-1.5 py-0.5">Never shown to the subject</MonoLabel>}
+                    {e.internal && internalMark && <MonoLabel size="xs" tone="warn" weight="bold" className="rounded border border-warn/50 px-1.5 py-0.5">Not visible to the subject</MonoLabel>}
                     {withheldName && <MonoLabel size="xs" tone="risk" weight="bold" className="rounded border border-risk/50 px-1.5 py-0.5">Name withheld from the subject</MonoLabel>}
                     {e.editedAt && <span className="text-[11px] font-normal text-faint">Edited</span>}
                 </span>
                 {editing ? (
                     <div className="flex flex-col gap-2">
-                        <TextArea rows={3} value={text} maxLength={ENTRY_MESSAGE_MAX} onChange={(ev) => setText(ev.target.value)} aria-label="The entry" />
+                        <TextArea rows={3} value={text} maxLength={ENTRY_MESSAGE_MAX} onChange={(ev) => setText(ev.target.value)} aria-label="Entry" />
                         <div className="flex gap-2">
                             <ActionButton variant="primary" size="sm" disabled={text.trim() === ''} onClick={() => { void save(); }}>Save</ActionButton>
                             <ActionButton variant="ghost" size="sm" onClick={() => { setEditing(false); setText(e.message); setRefusal(null); }}>Cancel</ActionButton>
@@ -68,10 +68,10 @@ export function LogEntry({ e, file, now, selfId, sending, edit, onOpenLink, inte
                 ) : (
                     <p className="whitespace-pre-wrap text-[12.5px] leading-[1.5] text-ink-2">{e.message}</p>
                 )}
-                {editable && !editing && <span className="text-[11.5px] text-mute" data-testid="case-entry-edit-until">{`You can edit until ${editUntil(e.createdAt)}`}</span>}
+                {editable && !editing && <span className="text-[11.5px] text-mute" data-testid="case-entry-edit-until">{`Editable until ${editUntil(e.createdAt)}`}</span>}
                 {/* A link with no id names a case this reader may not open: drawn in words, nothing to open (hidden, never greyed). */}
                 {e.link && typeof e.link.id === 'string' && onOpenLink && (e.link.source === 'operation' || e.link.source === 'intel_subject' || e.link.source === 'hr_case') && (
-                    <span><ActionButton variant="link" size="sm" onClick={() => onOpenLink(e.link as { source: string; id: string })}>Open the record</ActionButton></span>
+                    <span><ActionButton variant="link" size="sm" onClick={() => onOpenLink(e.link as { source: string; id: string })}>View record</ActionButton></span>
                 )}
             </div>
         </TimelineItem>
@@ -137,27 +137,27 @@ export function Composer({ members, post, internalOnly = false, draft, onDraft }
     };
     return (
         <form className="flex flex-col gap-2 border-t border-line pt-3" onSubmit={(ev) => { ev.preventDefault(); void submit(); }} data-testid="case-composer">
-            <Field label="Add to the log" aside={`${message.length.toLocaleString('en-GB')} / ${ENTRY_MESSAGE_MAX.toLocaleString('en-GB')}`}>
-                <TextArea rows={2} value={message} maxLength={ENTRY_MESSAGE_MAX} placeholder="Add to the log" onChange={(e) => { formRef.current = { ...formRef.current, message: e.target.value }; setMessage(e.target.value); }} data-testid="case-composer-message" />
+            <Field label="Add entry" aside={`${message.length.toLocaleString('en-GB')} / ${ENTRY_MESSAGE_MAX.toLocaleString('en-GB')}`}>
+                <TextArea rows={2} value={message} maxLength={ENTRY_MESSAGE_MAX} placeholder="Add entry" onChange={(e) => { formRef.current = { ...formRef.current, message: e.target.value }; setMessage(e.target.value); }} data-testid="case-composer-message" />
             </Field>
             <div className="flex flex-wrap items-center gap-3">
                 <Segmented label="Entry" size="sm" options={[{ value: 'note', label: 'Note' }, { value: 'statement', label: 'Statement' }, { value: 'link', label: 'Link' }]} value={kind} onChange={(v) => { formRef.current = { ...formRef.current, kind: v as ComposerKind }; setKind(v as ComposerKind); }} />
-                {!internalOnly && <Switch label="Internal" checked={internal} onChange={setInternal} consequence={internal ? 'Never shown to the subject.' : 'Shown to the subject once their response is asked.'} data-testid="case-composer-internal" />}
+                {!internalOnly && <Switch label="Internal" checked={internal} onChange={setInternal} consequence={internal ? 'Not visible to the subject.' : 'Visible to the subject once a response is requested.'} data-testid="case-composer-internal" />}
             </div>
             {kind === 'statement' && (
                 <MemberPick
-                    label="Statement by" hint="Leave it as yourself when you took it down for nobody in particular." name="case-composer-by" testId="case-composer-by"
+                    label="Statement by" hint="Defaults to you." name="case-composer-by" testId="case-composer-by"
                     members={members} mayBeCut={roster.mayBeCut} unread={roster.unread} exclude={[]}
-                    value={by === '' ? null : Number(by)} onPick={(id) => pickBy(String(id))} nobody={{ label: 'Nobody named', onPick: () => pickBy('') }}
+                    value={by === '' ? null : Number(by)} onPick={(id) => pickBy(String(id))} nobody={{ label: 'None', onPick: () => pickBy('') }}
                 />
             )}
             {kind === 'link' && (
-                <Field label="The record's link" hint="Paste the address of an operation, an Intelligence subject or another case. It is linked, never copied." error={linkText.trim() !== '' && !link ? "That isn't a link to a record this can point at." : undefined}>
+                <Field label="Record link" hint="The address of an operation, an Intelligence subject or another case." error={linkText.trim() !== '' && !link ? "Not a link to an operation, Intelligence subject or case." : undefined}>
                     <TextInput value={linkText} onChange={(e) => { formRef.current = { ...formRef.current, linkText: e.target.value }; setLinkText(e.target.value); }} data-testid="case-composer-link" />
                 </Field>
             )}
             {refusal && <p role="alert" className="text-[12.5px] text-risk" data-testid="case-composer-refusal">{refusal}</p>}
-            <div><ActionButton variant="primary" size="sm" type="submit" disabled={!ready} className="max-md:min-h-11" data-testid="case-composer-submit">Add to the log</ActionButton></div>
+            <div><ActionButton variant="primary" size="sm" type="submit" disabled={!ready} className="max-md:min-h-11" data-testid="case-composer-submit">Add entry</ActionButton></div>
         </form>
     );
 }

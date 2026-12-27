@@ -81,20 +81,20 @@ afterEach(cleanup);
 describe('the form opens on the record', () => {
     it("a filer's waiting report: every step filled in and done, no officer's fields", () => {
         open(record({ affiliatedOrg: 'Nine-Tails' }));
-        expect(screen.getByRole('dialog', { name: 'Edit this report' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Edit report' })).toBeInTheDocument();
         expect(within(screen.getByTestId('intel-edit-who')).getByTestId('subject-chip')).toHaveTextContent('DeadeyeDrayton');
         expect(org()).toHaveValue('Nine-Tails');
         expect(screen.getByTestId('intel-edit-what')).toHaveValue('Two Cutlasses at the L1 marker.');
         expect(screen.getByTestId('intel-file-place')).toHaveTextContent('Stanton › ARC-L1');
         expect(screen.getByTestId('intel-edit-when')).toHaveValue(toLocalDatetimeValue(AT));
-        expect(screen.getByRole('radio', { name: /Someone in the org told me/ })).toBeChecked();
+        expect(screen.getByRole('radio', { name: /Reported to me/ })).toBeChecked();
         expect(levels().getByRole('radio', { name: 'Internal' })).toBeChecked();
         expect(screen.getByTestId('intel-edit-steps').querySelectorAll('[data-done]')).toHaveLength(4);
         expect(screen.getByTestId('intel-edit-steps').querySelector('[aria-current]')).toBeNull();
         expect(screen.queryByTestId('intel-edit-tags')).toBeNull();
         expect(screen.queryByTestId('intel-edit-evidence')).toBeNull();
         const copy = screen.getByTestId('intel-edit-preview');
-        expect(copy).toHaveTextContent('As the officer will read it');
+        expect(copy).toHaveTextContent('Preview');
         expect(copy).toHaveTextContent('Two Cutlasses at the L1 marker.');
         expect(copy).toHaveTextContent('With Nine-Tails');
         expect(copy).toHaveTextContent('Unverified');
@@ -102,7 +102,7 @@ describe('the form opens on the record', () => {
 
     it("an officer's: its tags and evidence links too, and the copy carries its state, level and caveats", () => {
         officer(accepted({ kind: 'encounter' }));
-        expect(screen.getByRole('dialog', { name: 'Edit this encounter' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Edit encounter' })).toBeInTheDocument();
         expect(screen.getByTestId('intel-edit-tags')).toHaveValue('interdiction, l1');
         expect(screen.getByTestId('intel-edit-evidence')).toHaveValue('https://example.com/a');
         expect(screen.getByTestId('intel-edit-preview-marking')).toHaveTextContent('RESTRICTED (SEC)');
@@ -125,7 +125,7 @@ describe('the org they belong to', () => {
     it('is in the Who step with the keyboard in it, and one is added alone', async () => {
         const { onClose, onSaved } = open(record());
         expect(stepOf(org())).toBe('1');
-        expect(screen.getByRole('textbox', { name: 'Affiliation (the org they belong to)' })).toBe(org());
+        expect(screen.getByRole('textbox', { name: 'Affiliation' })).toBe(org());
         expect(document.activeElement).toBe(org());
         fireEvent.change(org(), { target: { value: ' Nine-Tails ' } });
         await save();
@@ -153,11 +153,11 @@ describe('the org they belong to', () => {
         officer(accepted(), { subject: ORG });
         expect(screen.queryByTestId('intel-edit-org-input')).toBeNull();
         const held = within(screen.getByTestId('intel-edit-org-held'));
-        expect(held.getByText('Affiliation (the org they belong to)')).toBeInTheDocument();
-        fireEvent.click(held.getByRole('button', { name: 'Take it off' }));
-        fireEvent.click(held.getByRole('button', { name: 'Keep it' }));
+        expect(held.getByText('Affiliation')).toBeInTheDocument();
+        fireEvent.click(held.getByRole('button', { name: 'Remove' }));
+        fireEvent.click(held.getByRole('button', { name: 'Undo' }));
         expect(screen.getByTestId('intel-edit-submit')).toBeDisabled();
-        fireEvent.click(held.getByRole('button', { name: 'Take it off' }));
+        fireEvent.click(held.getByRole('button', { name: 'Remove' }));
         await save();
         expect(h.rpc).toHaveBeenCalledWith('intel:update_report', { reportId: 'r1', affiliatedOrg: null });
     });
@@ -172,10 +172,10 @@ describe('the place it holds', () => {
     it('Change and then another edit sends no place; it says it stays, and Keep it goes back to it', async () => {
         open(record());
         change();
-        expect(screen.getByTestId('intel-place-kept')).toHaveTextContent('Stanton › ARC-L1 stays unless you pick or type another.');
+        expect(screen.getByTestId('intel-place-kept')).toHaveTextContent('Stanton › ARC-L1 is kept unless replaced.');
         expect(screen.getByTestId('intel-edit-preview')).toHaveTextContent('Stanton › ARC-L1');
         expect(screen.getByTestId('intel-edit-submit')).toBeDisabled();
-        press('Keep it');
+        press('Keep');
         expect(document.activeElement).toBe(within(chip()).getByRole('button', { name: 'Change' }));
         change();
         fireEvent.change(org(), { target: { value: 'Nine-Tails' } });
@@ -186,13 +186,13 @@ describe('the place it holds', () => {
     it('Remove it takes it off, said until it is saved and undone by Keep it', async () => {
         open(record());
         change();
-        press('Remove it');
-        expect(screen.getByTestId('intel-place-removed')).toHaveTextContent('Stanton › ARC-L1 is taken off when you save.');
-        press('Keep it');
+        press('Remove');
+        expect(screen.getByTestId('intel-place-removed')).toHaveTextContent('Stanton › ARC-L1 is removed on save.');
+        press('Undo');
         expect(chip()).toHaveTextContent('Stanton › ARC-L1');
         expect(screen.getByTestId('intel-edit-submit')).toBeDisabled();
         change();
-        press('Remove it');
+        press('Remove');
         await save();
         expect(h.rpc).toHaveBeenCalledWith('intel:update_report', { reportId: 'r1', placeKey: null, placeText: null });
     });
@@ -201,11 +201,11 @@ describe('the place it holds', () => {
         open(record());
         change();
         type('Behind the moon');
-        expect(screen.getByTestId('intel-place-kept')).toHaveTextContent('Kept as typed unless you pick a place. It replaces Stanton › ARC-L1.');
+        expect(screen.getByTestId('intel-place-kept')).toHaveTextContent('Saved as typed unless you select a location. Replaces Stanton › ARC-L1.');
         type('');
         expect(screen.getByTestId('intel-edit-submit')).toBeDisabled();
         type('Behind the moon');
-        press('Keep the old one');
+        press('Keep current');
         expect(chip()).toHaveTextContent('Stanton › ARC-L1');
         change();
         type('Behind the moon');
@@ -241,12 +241,12 @@ describe('the place it holds', () => {
 });
 
 describe('how sure', () => {
-    const FILER = [/They were there: it happened to them.*First hand/, /Someone else told them.*Second hand/, /They heard it around: worth checking.*Rumour/];
+    const FILER = [/Witnessed it.*First hand/, /Reported to them.*Second hand/, /Unconfirmed.*Rumour/];
 
     it("on someone else's report it is asked about its filer", () => {
         officer(accepted());
-        const asked = within(screen.getByRole('group', { name: 'How sure the filer was' }));
-        expect(screen.queryByText('How sure are you')).toBeNull();
+        const asked = within(screen.getByRole('group', { name: "Filer's reliability" }));
+        expect(screen.queryByRole('group', { name: 'Reliability' })).toBeNull();
         for (const name of FILER) expect(asked.getByRole('radio', { name })).toBeInTheDocument();
         expect(asked.getAllByRole('radio')).toHaveLength(3);
         expect(asked.getByRole('radio', { name: /Second hand/ })).toBeChecked();
@@ -254,11 +254,11 @@ describe('how sure', () => {
 
     it("on the member's own, an officer's too, it is asked of them, as a filing does", () => {
         const { unmount } = officer(record({ own: true }));
-        expect(within(screen.getByRole('group', { name: 'How sure are you' })).getByRole('radio', { name: /I was there: this happened to me/ })).toBeInTheDocument();
+        expect(within(screen.getByRole('group', { name: 'Reliability' })).getByRole('radio', { name: /witnessed it/i })).toBeInTheDocument();
         unmount();
         render(<FileReportModal open onClose={vi.fn()} />);
-        expect(within(screen.getByRole('group', { name: 'How sure are you' })).getByRole('radio', { name: /I was there: this happened to me/ })).toBeInTheDocument();
-        expect(screen.getByRole('textbox', { name: 'Affiliation (the org they belong to)' })).toBeInTheDocument();
+        expect(within(screen.getByRole('group', { name: 'Reliability' })).getByRole('radio', { name: /witnessed it/i })).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Affiliation' })).toBeInTheDocument();
     });
 });
 
@@ -294,8 +294,8 @@ describe('the classification', () => {
     it("a filer changes their suggestion, at most their own level; it says it is one", async () => {
         open(record());
         expect(levels().getAllByRole('radio')).toHaveLength(3);
-        expect(screen.getByTestId('intel-edit-level')).toHaveTextContent('Suggest a classification');
-        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('The officer who accepts it sets the real level.');
+        expect(screen.getByTestId('intel-edit-level')).toHaveTextContent('Suggested classification');
+        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('The reviewing officer sets the final level.');
         fireEvent.click(levels().getByRole('radio', { name: 'Restricted' }));
         expect(screen.getByTestId('intel-edit-preview-marking')).toHaveTextContent('RESTRICTED');
         await save();
@@ -303,7 +303,7 @@ describe('the classification', () => {
     });
 
     // True whichever it is, and never says which.
-    const notCleared = "You don't hold all the clearance it needs (its level and any caveats), so only an officer can change its classification.";
+    const notCleared = "Its level or caveats exceed your clearance. Only an officer can change its classification.";
     it('is not offered to a filer who does not clear what the record is now (the server refuses it), its level or a caveat', async () => {
         const { unmount } = open(record({ level: 3 }));
         expect(levels().queryAllByRole('radio')).toHaveLength(0);
@@ -321,8 +321,8 @@ describe('the classification', () => {
     it("an officer's on a reviewed record is its real level, and says so; the caveats stay", async () => {
         officer(accepted());
         expect(screen.getByTestId('intel-edit-level')).not.toHaveTextContent('Suggest');
-        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('This is its real level, not a suggestion');
-        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('Its caveats stay as they are.');
+        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('Changing this changes who can read it on save.');
+        expect(screen.getByTestId('intel-edit-level-hint')).toHaveTextContent('Caveats are unchanged.');
         fireEvent.click(levels().getByRole('radio', { name: 'Confidential' }));
         expect(screen.getByTestId('intel-edit-preview-marking')).toHaveTextContent('CONFIDENTIAL (SEC)');
         await save();
@@ -332,16 +332,16 @@ describe('the classification', () => {
 
 describe('what saving does, said', () => {
     it.each([
-        ['a filer', record(), false, 'It keeps waiting for review', 'You can change it until an officer reviews it.'],
-        ['an officer, waiting', record(), true, 'It keeps waiting for review', 'It moves no threat assessment until an officer accepts it.'],
-        ['an officer, accepted', accepted(), true, 'It stays accepted', "DeadeyeDrayton's threat assessment is worked out again as soon as you save."],
-        ['an officer, rejected', accepted({ state: 'rejected' }), true, 'It stays rejected', 'moves no threat assessment'],
+        ['a filer', record(), false, 'Still pending review', 'Editable until reviewed.'],
+        ['an officer, waiting', record(), true, 'Still pending review', "Doesn't affect the threat assessment until accepted."],
+        ['an officer, accepted', accepted(), true, 'Stays accepted', "DeadeyeDrayton's threat assessment is recalculated on save."],
+        ['an officer, rejected', accepted({ state: 'rejected' }), true, 'Stays rejected', "Doesn't affect the threat assessment"],
     ] as const)('%s', (_who, r, manage, first, second) => {
         if (manage) officer(r); else open(r);
         const note = screen.getByTestId('intel-edit-note');
         expect(note).toHaveTextContent(first);
         expect(note).toHaveTextContent(second);
-        expect(note.textContent?.includes('worked out again')).toBe(r.state === 'accepted');
+        expect(note.textContent?.includes('is recalculated on save')).toBe(r.state === 'accepted');
     });
 });
 

@@ -66,7 +66,7 @@ describe('SanctionList: choosing', () => {
         const onToggle = vi.fn();
         const lines = hrSanctionLines({ rankApplies: false }).map((l) => (l.kind === 'suspension' ? { ...l, detail: <span data-testid="days">For 14 days</span> } : l));
         render(<Harness lines={lines} onToggle={onToggle} />);
-        const box = screen.getByRole('checkbox', { name: /Suspension of a privilege/ });
+        const box = screen.getByRole('checkbox', { name: /Privilege suspension/ });
         expect(box.tagName).toBe('INPUT');
         expect(box).not.toHaveAttribute('tabindex', '-1');
         expect(screen.queryByTestId('days')).toBeNull();
@@ -121,7 +121,7 @@ describe('SanctionList: modules and the court', () => {
 });
 
 // =============================================================================
-// The finding dialog over the list (the case file's "Record a finding"): the sanctions appear only for an upheld finding
+// The finding dialog over the list (the case file's "Record finding"): the sanctions appear only for an upheld finding
 // and an hr:manager decider (the writer checks again); the conduct entry is locked into an upheld finding; each chosen
 // line's detail is what the writer reads; Finances off and a seat the decider cannot read take their lines away.
 // =============================================================================
@@ -142,7 +142,7 @@ describe('the finding dialog over SanctionList', () => {
 
     it('an hr:manager upholding: the split list, the conduct entry locked in, a suspension with its days; one write', async () => {
         const act = await open(['hr:recruiter', 'hr:manager']);
-        expect(await screen.findByText('Writes an entry on their conduct record. Sanctions may go with it.')).toBeInTheDocument();
+        expect(await screen.findByText('Adds an entry to their conduct record. Sanctions are optional.')).toBeInTheDocument();
         expect(document.querySelector('[data-sanction-line="conduct"]')).toHaveAttribute('data-chosen');
         // A seat the subject does not hold (the read found none) is not offered.
         expect(document.querySelector('[data-sanction-line="seat_removal"]')).toBeNull();
@@ -159,9 +159,9 @@ describe('the finding dialog over SanctionList', () => {
 
     it('A suspension names hull loans: the sentence before the click, the privilege, sent as hull_loan', async () => {
         const act = await open(['hr:recruiter', 'hr:manager']);
-        await screen.findByText('Writes an entry on their conduct record. Sanctions may go with it.');
+        await screen.findByText('Adds an entry to their conduct record. Sanctions are optional.');
         const suspension = document.querySelector('[data-sanction-line="suspension"]') as HTMLElement;
-        expect(suspension).toHaveTextContent('Kit issue, marketplace listing or hull loans, for 1 to 90 days.');
+        expect(suspension).toHaveTextContent('Kit issue, marketplace listings or hull loans, for 1 to 90 days.');
         fireEvent.click(within(suspension).getByRole('checkbox'));
         const privilege = screen.getByRole('combobox', { name: 'Privilege' });
         expect(within(privilege).getAllByRole('option').map((o) => o.textContent)).toEqual(['Kit issue', 'Marketplace listing', 'Hull loans']);
@@ -184,7 +184,7 @@ describe('the finding dialog over SanctionList', () => {
         await open(['hr:recruiter', 'hr:manager']);
         fireEvent.click(screen.getByRole('radio', { name: 'Not upheld' }));
         expect(document.querySelector('[data-sanction-column]')).toBeNull();
-        expect(screen.getByTestId('case-finding-consequence')).toHaveTextContent('Nothing is written to their record.');
+        expect(screen.getByTestId('case-finding-consequence')).toHaveTextContent('Closes the case with no entry on their record.');
     });
 
     it('Finances off takes the fine line away (hidden, never greyed)', async () => {

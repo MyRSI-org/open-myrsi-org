@@ -86,10 +86,10 @@ describe('HandleChangeJourney', () => {
         expect(band).toHaveTextContent('NEW');
         expect(band).toHaveTextContent('@MiraVaunt_SAR');
         expect(within(band).getByText('@MiraVaunt').className.split(/\s+/)).toContain('line-through');
-        expect(screen.getByRole('heading', { name: 'Confirm the new handle' })).toBeInTheDocument();
-        expect(screen.getByText(/You keep working as @MiraVaunt until this clears/)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Verify new handle' })).toBeInTheDocument();
+        expect(screen.getByText(/You stay @MiraVaunt until it is verified/)).toBeInTheDocument();
         expect(screen.getByTestId('verify-code-box')).toHaveTextContent('LYRARE-3T9MQC7V');
-        expect(screen.getByRole('link', { name: /open my RSI bio settings/i })).toHaveAttribute('target', '_blank');
+        expect(screen.getByRole('link', { name: /open RSI bio settings/i })).toHaveAttribute('target', '_blank');
     });
 
     it("were the switch false (held), the body is dark for every member, so the page wears the org's ground on its own root (a Light saved with the accent off, on the platform accent)", () => {
@@ -129,12 +129,12 @@ describe('HandleChangeJourney', () => {
         expect(band).not.toHaveTextContent('CURRENT');
         expect(band).toHaveTextContent('NEW');
         expect(band).toHaveTextContent('@MiraVaunt_SAR');
-        expect(screen.getByText('You keep working without a handle until this clears. Paste the code into the profile’s bio and we’ll add it.')).toBeInTheDocument();
-        expect(screen.getByTestId('keep-working-link')).toHaveTextContent('Keep working without a handle for now →');
+        expect(screen.getByText('Paste the code into the profile’s bio. The handle is added once verified.')).toBeInTheDocument();
+        expect(screen.getByTestId('keep-working-link')).toHaveTextContent('Continue without a handle →');
         // Nowhere does "@" stand alone.
         expect(document.body.textContent ?? '').not.toMatch(/@(?![A-Za-z0-9_-])/);
         fireEvent.click(screen.getByTestId('cancel-change'));
-        expect(screen.getByTestId('cancel-change-modal')).toHaveTextContent('You stay without a handle. The code can come out of the profile’s bio. Nothing was changed on the record.');
+        expect(screen.getByTestId('cancel-change-modal')).toHaveTextContent('You stay without a handle. You can remove the code from the bio.');
     });
 
     it('watches @new through user:check_rsi_update with the compact NEXT CHECK line; there is no Verify button', async () => {
@@ -156,8 +156,8 @@ describe('HandleChangeJourney', () => {
         render(<HandleChangeJourney />);
         await tick(0);
         expect(stripState()).toBe('found');
-        expect(screen.getByText('Found it. You’re @MiraVaunt_SAR now.')).toBeInTheDocument();
-        expect(screen.getByText('NOTHING ELSE WAS READ FROM YOUR PROFILE · SWITCHING YOU OVER…')).toBeInTheDocument();
+        expect(screen.getByText('Verified. Your handle is now @MiraVaunt_SAR.')).toBeInTheDocument();
+        expect(screen.getByText('ONLY THE CODE WAS READ · UPDATING…')).toBeInTheDocument();
         expect(h.verifyRsiHandleUpdate).toHaveBeenCalledTimes(1);
         expect(isHandleChangeDismissed()).toBe(false);
         await tick(40_000);
@@ -187,8 +187,8 @@ describe('HandleChangeJourney', () => {
         render(<HandleChangeJourney />);
         await tick(0);
         expect(stripState()).toBe('rsi_unreachable');
-        expect(screen.getByText('RSI isn’t answering. That’s us waiting, not you failing.')).toBeInTheDocument();
-        expect(screen.getByText('Leave the code in your bio. This keeps trying, and you can close the page and come back to it. Nothing you’ve entered is lost.')).toBeInTheDocument();
+        expect(screen.getByText('RSI is not responding')).toBeInTheDocument();
+        expect(screen.getByText('Leave the code in your bio. Retrying automatically. You can close this page and come back.')).toBeInTheDocument();
         // Not the pre-session journeys' "keep this tab open" — there is no tab store to keep alive here.
         expect(screen.queryByText(/keep this tab open/)).toBeNull();
     });
@@ -198,7 +198,7 @@ describe('HandleChangeJourney', () => {
         render(<HandleChangeJourney />);
         await tick(0);
         expect(stripState()).toBe('handle_not_found');
-        expect(screen.getByText('No RSI profile answers to @MiraVaunt_SAR')).toBeInTheDocument();
+        expect(screen.getByText('No RSI profile for @MiraVaunt_SAR')).toBeInTheDocument();
         expect(screen.getByText(/Cancel this change and start it again/)).toBeInTheDocument();
         expect(screen.queryByText(/EDIT the handle above/)).toBeNull();
     });
@@ -209,7 +209,7 @@ describe('HandleChangeJourney', () => {
         expect(dialog).not.toHaveAttribute('open');
         fireEvent.click(screen.getByTestId('cancel-change'));
         expect(dialog).toHaveAttribute('open');
-        expect(dialog).toHaveTextContent('Cancel the handle change?');
+        expect(dialog).toHaveTextContent('Cancel handle change?');
         expect(dialog).toHaveTextContent('You stay @MiraVaunt.');
         expect(h.cancelRsiHandleUpdate).not.toHaveBeenCalled();
 
@@ -239,7 +239,7 @@ describe('HandleChangeJourney', () => {
         expect(result.current).toBe(false);
         render(<HandleChangeJourney />);
         const link = screen.getByTestId('keep-working-link');
-        expect(link).toHaveTextContent('Keep working as @MiraVaunt for now →');
+        expect(link).toHaveTextContent('Continue as @MiraVaunt →');
         act(() => { fireEvent.click(link); });
         expect(sessionStorage.getItem(HANDLE_CHANGE_DISMISS_KEY)).toBe('1');
         expect(isHandleChangeDismissed()).toBe(true);

@@ -21,23 +21,23 @@ export default function OfficesBlock({ editor, onOpen, onSetUp }: {
     const id = useId();
     const groups = [
         ...editor.branches.filter((b) => b.offices.length > 0).map((b) => ({ key: `b-${b.id}`, name: b.name, offices: b.offices })),
-        ...(editor.unbranched.length > 0 ? [{ key: 'none', name: 'In no branch', offices: editor.unbranched }] : []),
+        ...(editor.unbranched.length > 0 ? [{ key: 'none', name: 'No branch', offices: editor.unbranched }] : []),
     ];
     const labelOf = (name: string): string => {
         const r = editor.released.find((x) => x.name === name);
         return r ? wordsFor(r) : (editor.labels[name] ?? name);
     };
     return (
-        <Panel as="section" aria-labelledby={`${id}-offices`} padding="none" header={<SectionHead as="h3" size="sm" id={`${id}-offices`} title="What each office carries" />} data-testid="offices-block">
+        <Panel as="section" aria-labelledby={`${id}-offices`} padding="none" header={<SectionHead as="h3" size="sm" id={`${id}-offices`} title="Permissions by office" />} data-testid="offices-block">
             <div className="flex flex-col gap-2.5 px-4 pt-4 md:px-6">
-                {!editor.governmentOn && <StateLine icon="fa-landmark" tone="warn" testId="offices-government-off">Government is off, so offices give nothing right now.</StateLine>}
-                {editor.governmentOn && !editor.grantsEnabled && <StateLine icon="fa-power-off" tone="warn" testId="offices-grants-off">Offices don’t grant permissions here right now, so what each one names gives nothing until they do.</StateLine>}
-                {editor.released.length === 0 && <StateLine icon="fa-lock" testId="offices-nothing-released">Nothing has been released for offices yet. Whoever manages permission sets chooses what offices may give.</StateLine>}
-                {editor.saturated && <StateLine icon="fa-triangle-exclamation" tone="warn">There are more offices than one page lists, so some are missing here.</StateLine>}
+                {!editor.governmentOn && <StateLine icon="fa-landmark" tone="warn" testId="offices-government-off">Government is off, so office permissions don’t apply.</StateLine>}
+                {editor.governmentOn && !editor.grantsEnabled && <StateLine icon="fa-power-off" tone="warn" testId="offices-grants-off">Office permissions are off.</StateLine>}
+                {editor.released.length === 0 && <StateLine icon="fa-lock" testId="offices-nothing-released">No permissions are available to offices yet. Permission set managers choose them.</StateLine>}
+                {editor.saturated && <StateLine icon="fa-triangle-exclamation" tone="warn">List may be incomplete.</StateLine>}
             </div>
             {groups.length === 0 ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-4 md:px-6" data-testid="offices-none">
-                    <p className="text-[13px] text-mute">No offices are set up yet.</p>
+                    <p className="text-[13px] text-mute">No offices</p>
                     {onSetUp && <button type="button" onClick={onSetUp} className="text-[13px] font-semibold text-accent underline-offset-2 hover:underline max-md:min-h-11">Set up offices</button>}
                 </div>
             ) : (
@@ -70,7 +70,7 @@ function OfficeRow({ office, editor, labelOf, onOpen }: {
     // it stands; the switch or Government being off is said once over the whole list instead.
     const marked = (n: string) => {
         const st = namedState(n, editor);
-        return st === 'not_released' ? 'not on the list offices may give' : st === 'never' ? 'can never be given' : null;
+        return st === 'not_released' ? 'not available to offices' : st === 'never' ? 'not allowed' : null;
     };
     return (
         <li data-office-row={office.id}>
@@ -78,7 +78,7 @@ function OfficeRow({ office, editor, labelOf, onOpen }: {
                 type="button"
                 onClick={onOpen}
                 className="grid min-h-14 w-full grid-cols-[20px_minmax(0,1fr)_12px] items-center gap-x-3.5 gap-y-1 px-4 py-3 text-left outline-hidden transition-[background-color] duration-150 hover:bg-ghost focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-line"
-                aria-label={`${office.name}: change what it carries`}
+                aria-label={`Edit permissions: ${office.name}`}
             >
                 <i className={cx(office.icon || 'fa-solid fa-landmark', 'text-center text-[13px] text-accent')} aria-hidden="true" />
                 <span className="min-w-0">
@@ -89,7 +89,7 @@ function OfficeRow({ office, editor, labelOf, onOpen }: {
                     </span>
                     <span className="mt-0.5 block text-[12.5px] leading-[1.45] text-mute" data-testid="office-row-carries">
                         {office.named.length === 0
-                            ? 'Carries no permissions.'
+                            ? 'No permissions'
                             : office.named.map((n, i) => {
                                 const why = marked(n);
                                 const sep = i === 0 ? '' : i === office.named.length - 1 ? ' and ' : ', ';

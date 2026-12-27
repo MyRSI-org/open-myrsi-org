@@ -115,7 +115,7 @@ describe("a filer's caveats-only edit goes through the review's compare-and-set"
         h.db.beforeWrite.push({ table: 'intel_reports', verb: 'update', run: () => { h.db.rows('intel_report_limiting_markers').push({ report_id: R1, marker_id: 8 }); } });
         const err = await refused(updateReport(ORG, actor(HIGH), R1, { suggestedLevel: 2 }));
         expect(httpOf(err)).toBe(409);
-        expect(err.message).toBe('This report changed while you were saving it. Look again.');
+        expect(err.message).toBe('This report changed while you were saving. Reload and try again.');
         expect(rec()).toMatchObject({ classification_level: 1 });
         expect(caveatsOn()).toEqual([7, 8]);
     });
@@ -143,7 +143,7 @@ describe('a classification change is written only at the level it judged (a rais
         h.db.beforeWrite.push({ table: 'intel_reports', verb: 'update', run: raiseTo3 });
         const err = await refused(updateReport(ORG, actor(FILER), R1, { suggestedLevel: 0 }));
         expect(httpOf(err)).toBe(409);
-        expect(err.message).toBe('This report changed while you were saving it. Look again.');
+        expect(err.message).toBe('This report changed while you were saving. Reload and try again.');
         expect(rec().classification_level).toBe(3);
     });
 
@@ -167,7 +167,7 @@ describe('a classification change is written only at the level it judged (a rais
         h.db.beforeWrite.push({ table: 'warrants', verb: 'update', run: () => { adv().classification_level = 3; } });
         const err = await refused(amendAdvisory(ORG, actor(HIGH), { advisoryId: A1, level: 0 }));
         expect(httpOf(err)).toBe(409);
-        expect(err.message).toBe('This advisory changed while you were saving it. Look again.');
+        expect(err.message).toBe('This advisory changed while you were saving. Reload and try again.');
         expect(adv().classification_level).toBe(3);
     });
 
@@ -202,7 +202,7 @@ describe('A classification change is ONE database call, so a crossing write neve
         } });
         const err = await refused(acceptReport(ORG, actor(HIGH), { reportId: R1 }));
         expect(httpOf(err)).toBe(409);
-        expect(err.message).toBe('This report changed while you were saving it. Look again.');
+        expect(err.message).toBe('This report changed while you were saving. Reload and try again.');
         expect(viaFn()).toEqual([]);
         expect(rec()).toMatchObject({ review_state: 'unverified', classification_level: 1 });
         expect(caveatsOn()).toEqual([]);

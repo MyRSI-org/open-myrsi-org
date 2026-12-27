@@ -59,7 +59,7 @@ const FilterPopover: React.FC<FilterPopoverProps> = ({ label, icon, options, sel
                         </button>
                     )}
                     {options.length === 0 ? (
-                        <p className="m-0 p-2 text-[12px] text-dim">No {label.toLowerCase()}s defined.</p>
+                        <p className="m-0 p-2 text-[12px] text-dim">No {label.toLowerCase()}s</p>
                     ) : options.map(opt => (
                         <label key={opt.id} className="flex items-center gap-2 cursor-pointer rounded-sm p-1.5 text-[12.5px] text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink">
                             <input

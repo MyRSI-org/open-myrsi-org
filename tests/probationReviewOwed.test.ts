@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // =============================================================================
 // The spine's notify writes its action rows into the fake (so "still open" and "raised since" are real reads) and resolve
 // is captured; the fail-closed claim is driven by the test. Pinned.
-//   - a started track with no verdict past its end owes ONE "A probation needs a decision" to hr:manager (action, work,
+//   - a started track with no verdict past its end owes ONE "Probation decision due" to hr:manager (action, work,
 //     bell; the member left out; the whole audience on the signal; the Onboarding page), one count line per org;
 //   - raised once per end: a second run while open, and a run after it was answered with the end unmoved, raise nothing;
 //     an Extend (resolved, the end moved) raises again when the new end passes;

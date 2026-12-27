@@ -32,7 +32,7 @@ import { hullPercentWords, weightWords } from '../../../../lib/operations/splitB
 const REREAD_ON: ReadonlySet<string> = new Set(['STALE_PREVIEW', 'ALREADY_SETTLED', 'SETTLE_BLOCKED']);
 
 /** The split's word (the op's own setting, lib/operations/payouts.ts): shown, never chosen here. */
-const SPLIT_WORD: Readonly<Record<OperationPayoutMode, string>> = { equal: 'Even split', weighted: 'By time on task', role: 'By role weight', custom: 'Custom shares' };
+const SPLIT_WORD: Readonly<Record<OperationPayoutMode, string>> = { equal: 'Even split', weighted: 'By time', role: 'By role weight', custom: 'Custom shares' };
 
 /** Below the page's 56rem the body's sections and Pay from are one column: Pay from right after the focal figure. */
 const AFTER_PAY_FROM = '@max-4xl/sheet:order-2';
@@ -185,9 +185,9 @@ export default function SettlePage({ operationId, operationName, classified, spl
                     <div className="grid grid-cols-1 @4xl/sheet:grid-cols-[minmax(0,1fr)_300px] @4xl/sheet:grid-rows-[auto_1fr]">
                         <div className="min-w-0 @max-4xl/sheet:contents @4xl/sheet:row-span-2">
                             {preview?.error && !shown ? (
-                                <div className="px-5 py-6"><Banner tone="risk" variant="boxed" title="Couldn't read the figures">{preview.error}</Banner></div>
+                                <div className="px-5 py-6"><Banner tone="risk" variant="boxed" title="Couldn't load figures">{preview.error}</Banner></div>
                             ) : !shown ? (
-                                <BlockSkeleton rows={5} label="Working out the figures" delay={SKELETON_DELAY_MS} className="px-5 py-8" />
+                                <BlockSkeleton rows={5} label="Loading figures" delay={SKELETON_DELAY_MS} className="px-5 py-8" />
                             ) : (
                                 <SheetBody preview={shown} loading={previewLoading} blockers={blockers} splitMode={splitMode ?? null} />
                             )}
@@ -196,17 +196,17 @@ export default function SettlePage({ operationId, operationName, classified, spl
                             {accountsLoading ? (
                                 <>
                                     <MonoLabel as="h3" id="settle-pay-from" size="xs" weight="semibold" tone="accent" className="mb-2.5 tracking-[0.16em]">Pay from</MonoLabel>
-                                    <BlockSkeleton rows={2} label="Reading the accounts" delay={SKELETON_DELAY_MS} />
+                                    <BlockSkeleton rows={2} label="Loading accounts" delay={SKELETON_DELAY_MS} />
                                 </>
                             ) : accounts?.error ? (
                                 <>
                                     <MonoLabel as="h3" id="settle-pay-from" size="xs" weight="semibold" tone="accent" className="mb-2.5 tracking-[0.16em]">Pay from</MonoLabel>
-                                    <Banner tone="risk" variant="boxed" title="Couldn't read the accounts">{accounts.error}</Banner>
+                                    <Banner tone="risk" variant="boxed" title="Couldn't load accounts">{accounts.error}</Banner>
                                 </>
                             ) : activeAccounts.length === 0 ? (
                                 <>
                                     <MonoLabel as="h3" id="settle-pay-from" size="xs" weight="semibold" tone="accent" className="mb-2.5 tracking-[0.16em]">Pay from</MonoLabel>
-                                    <Banner tone="warn" variant="boxed" title="No account to settle into">Add an active account under Finances first.</Banner>
+                                    <Banner tone="warn" variant="boxed" title="No active account">Add one in Finances › Accounts &amp; rules.</Banner>
                                 </>
                             ) : (
                                 <>
@@ -233,10 +233,10 @@ export default function SettlePage({ operationId, operationName, classified, spl
                                 </p>
                             )}
                             {shown?.account && shown.account.heldAfter < 0 && shown.account.heldAfter < shown.account.heldBefore && (
-                                <Banner tone="warn" variant="boxed" className="mt-2.5" title={shown.account.heldBefore < 0 ? 'Settling takes this account further below zero' : 'Settling takes this account below zero'} data-testid="settle-below-zero">
+                                <Banner tone="warn" variant="boxed" className="mt-2.5" title={shown.account.heldBefore < 0 ? 'Takes this account further below zero' : 'Takes this account below zero'} data-testid="settle-below-zero">
                                     {[
-                                        shown.costTotal > 0 && "The operation's costs are booked as already paid.",
-                                        shown.payoutTotal > 0 && 'The payouts wait until the account holds enough to cover them.',
+                                        shown.costTotal > 0 && "The operation's costs are booked as paid.",
+                                        shown.payoutTotal > 0 && 'Payouts are held until the account can cover them.',
                                     ].filter(Boolean).join(' ')}
                                 </Banner>
                             )}
@@ -248,7 +248,7 @@ export default function SettlePage({ operationId, operationName, classified, spl
                         </section>
                         <div className={cx(rail, AFTER_PAY_FROM, 'flex flex-col gap-3 py-5 @4xl/sheet:row-start-2')}>
                             <p className="text-[12.5px] leading-[1.5] text-mute">Settlement runs <span className="font-semibold text-ink">once</span>.</p>
-                            {!blocked && shown && accountId === null && canChoose && <p className="text-[12.5px] text-mute" data-testid="settle-choose">Choose the account to pay from.</p>}
+                            {!blocked && shown && accountId === null && canChoose && <p className="text-[12.5px] text-mute" data-testid="settle-choose">Select an account.</p>}
                             {!blocked && shown && accountId !== null && (
                                 <ActionButton type="submit" loading={settling} disabled={!ready} className="w-full justify-center max-md:min-h-11" icon={<i className="fa-solid fa-scale-balanced" />}>
                                     {settleLabel}
@@ -291,7 +291,7 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
         <div className={cx('contents', loading && '[&>*]:opacity-60')}>
             {blocked && (
                 <div className="px-5 pt-5">
-                    <Banner tone="risk" variant="boxed" title={blockers[0] === 'settled' ? 'Already settled' : "This can't be settled yet"} data-testid="settle-blocked">
+                    <Banner tone="risk" variant="boxed" title={blockers[0] === 'settled' ? 'Already settled' : "Can't be settled yet"} data-testid="settle-blocked">
                         {SETTLEMENT_BLOCKER_WORDS[blockers[0]]}
                     </Banner>
                 </div>
@@ -309,7 +309,7 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
                 {keeps && (
                     <div className="min-w-0">
                         <div className="flex items-baseline justify-between gap-3">
-                            <MonoLabel size="xs" weight="semibold" tone="mute" className="tracking-[0.14em]">The org keeps</MonoLabel>
+                            <MonoLabel size="xs" weight="semibold" tone="mute" className="tracking-[0.14em]">Org share</MonoLabel>
                             <span className="flex items-baseline gap-2">
                                 {keepShare !== null && <span className={cx('font-mono text-[15px] font-bold tabular-nums', blocked ? 'text-mute' : 'text-accent')}>{keepShare}%</span>}
                                 <Money amount={p.orgKeeps} size="row" tone={blocked ? 'mute' : 'ink'} data-testid="settle-keeps" />
@@ -321,7 +321,7 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
             </section>
 
             {/* EARNED − COSTS = NET POOL, as drawn. */}
-            <section aria-label="The pool" className={cx('px-5 py-5', AFTER_PAY_FROM)} data-testid="settle-figures">
+            <section aria-label="Pool" className={cx('px-5 py-5', AFTER_PAY_FROM)} data-testid="settle-figures">
                 {/* A phone reads the equation as three lines; the strip from 36rem, as drawn. */}
                 <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-2.5 @xl/sheet:hidden">
                     <dt className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-mute">Earned</dt>
@@ -343,7 +343,7 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
                             {
                                 key: 'pool', label: 'Net pool', operator: '=',
                                 value: <Money amount={p.pool} size="lg" tone={blocked ? 'mute' : p.pool < 0 ? 'risk' : 'ink'} unit={false} />,
-                                sub: p.pool < 0 ? 'A loss · nobody is paid' : 'To split',
+                                sub: p.pool < 0 ? 'Loss · no payouts' : 'To split',
                             },
                         ]}
                     />
@@ -359,7 +359,7 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
                 {unread ? (
                     <p className="px-5 pb-5 text-[13px] text-mute" data-testid="settle-payees-unread">Unavailable.</p>
                 ) : p.payouts.length === 0 ? (
-                    <p className="px-5 pb-5 text-[13px] text-mute">This split pays nobody.</p>
+                    <p className="px-5 pb-5 text-[13px] text-mute">No payouts with this split</p>
                 ) : (
                     <div className="@container/payees">
                         <div aria-hidden="true" className={cx('hidden @xl/payees:grid gap-x-4 border-y border-line-2 bg-ground px-5 py-2.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-faint', blocked ? PAYEE_GRID_BLOCKED : PAYEE_GRID)}>
@@ -371,13 +371,13 @@ function SheetBody({ preview, loading, blockers, splitMode }: {
                     </div>
                 )}
                 {p.unpaid.length > 0 && !unread && (
-                    <p className="px-5 py-3 text-[12px] text-mute">Their share rounds to nothing: {p.unpaid.map((u) => u.name).join(', ')}.</p>
+                    <p className="px-5 py-3 text-[12px] text-mute">Share rounds to 0: {p.unpaid.map((u) => u.name).join(', ')}.</p>
                 )}
             </section>
 
             {/* WHAT SETTLEMENT WRITES: each entry the batch holds, a cost per category at its exact amount. */}
             <section aria-labelledby="settle-writes-head" className={cx('px-5 py-5', AFTER_PAY_FROM)}>
-                <MonoLabel as="h3" id="settle-writes-head" size="xs" weight="semibold" tone="accent" className="mb-3 tracking-[0.16em]">What settlement writes</MonoLabel>
+                <MonoLabel as="h3" id="settle-writes-head" size="xs" weight="semibold" tone="accent" className="mb-3 tracking-[0.16em]">Ledger entries</MonoLabel>
                 <ul className={cx('flex flex-col gap-2.5 rounded-[12px] border px-4 py-3.5', blocked ? 'border-line bg-panel-2' : 'border-accent-line bg-accent-soft')} data-testid="settle-writes">
                     {p.earned > 0 && <WriteLine count={1} word="deposit" detail="Op earnings, into the account" amount={p.earned} quiet={blocked} />}
                     {p.costs.map((c) => (

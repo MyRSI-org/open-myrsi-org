@@ -64,9 +64,9 @@ const PARTS_NOTE = 'Parts for a fleet repair.';
 const RETIRED = 'That ship is retired.';
 const MEMBER_NOT_FOUND = 'Member not found.';
 const STOCK_NOT_FOUND = 'Stock does not belong to this organization.';
-const WHO_RAISES = 'Only its owner, its borrower or fleet staff can report damage.';
-const WHO_ACTS = 'Only its owner or fleet staff can do that.';
-const WHO_ASSIGNS = 'Only fleet staff can give a repair job to someone.';
+const WHO_RAISES = 'Only the owner, the borrower or fleet staff can report damage.';
+const WHO_ACTS = 'Only the owner or fleet staff can do that.';
+const WHO_ASSIGNS = 'Only fleet staff can assign a repair job.';
 
 function emit(organizationId: string, userShipId: number): void {
     void broadcastToOrg(organizationId, 'fleet_update', { userShipId });
@@ -84,7 +84,7 @@ export async function assertRepairInOrg(organizationId: string, actor: { id: num
     let repair: RepairRow | null = null;
     if (id !== null) {
         const { data, error } = await supabase.from('fleet_repairs').select(REPAIR_COLS).eq('id', id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the repair. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the repair. Try again." });
         repair = (data as unknown as RepairRow | null) ?? null;
     }
     if (!repair) throw new SecurityDenial(HULL_NOT_FOUND, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId: actor.id } });
@@ -208,7 +208,7 @@ export async function writeRepair(organizationId: string, p: WriteRepairInput): 
     const fields = { userId: p.raisedBy, userShipId: p.row.id };
     const { count, error: liveErr } = await supabase.from('fleet_repairs').select('id', { count: 'exact', head: true })
         .eq('organization_id', organizationId).eq('user_ship_id', p.row.id).in('state', [...LIVE_REPAIR_STATES]);
-    handleSupabaseError({ error: liveErr, message: "Couldn't read the ship's repairs. Try again." });
+    handleSupabaseError({ error: liveErr, message: "Couldn't load the ship's repairs. Try again." });
     if ((count ?? 0) > 0) throw fleetRefusal(organizationId, 'REPAIR_OPEN', fields);
     const { data, error } = await supabase.from('fleet_repairs').insert({
         organization_id: organizationId, user_ship_id: p.row.id, loan_id: p.loanId, operation_id: p.operationId, raised_by: p.raisedBy,
@@ -307,7 +307,7 @@ export async function assertRepairAssignee(organizationId: string, actorId: numb
     if (id !== null) {
         const { data, error } = await supabase.from('users').select('id, role_id, deleted_at, departed_at')
             .eq('id', id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the member. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the member. Try again." });
         u = (data as AssigneeRow | null) ?? null;
     }
     if (!u) throw new SecurityDenial(MEMBER_NOT_FOUND, { auditEvent: 'authz.cross_org.denied', fields: { organizationId, userId: actorId, targetUserId: id } });
@@ -427,7 +427,7 @@ export async function askRepairParts(input: { organizationId: string; actor: Rep
     if (facts.archived) throw new Error(RETIRED);
     assertInHand(organizationId, repair, fields);
     if (!permissionSatisfied(actor.permissions ?? [], 'warehouse:request')) {
-        throw new SecurityDenial('Your role cannot ask the warehouse for stock.', { auditEvent: 'authz.permission_denied', fields: { organizationId, ...fields } });
+        throw new SecurityDenial('You don\'t have permission to request warehouse stock.', { auditEvent: 'authz.permission_denied', fields: { organizationId, ...fields } });
     }
     if (!(await isModuleOn(organizationId, 'warehouse'))) throw fleetRefusal(organizationId, 'WAREHOUSE_OFF', fields);
     const quantity = input.quantity;
@@ -437,7 +437,7 @@ export async function askRepairParts(input: { organizationId: string; actor: Rep
     if (repair.parts_request_id) {
         const { data, error } = await supabase.from('warehouse_requests').select('status')
             .eq('id', repair.parts_request_id).eq('organization_id', organizationId).maybeSingle();
-        handleSupabaseError({ error, message: "Couldn't read the parts request. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the parts request. Try again." });
         const status = (data as { status?: string } | null)?.status ?? null;
         if (status === 'pending' || status === 'approved') throw fleetRefusal(organizationId, 'PARTS_ASKED', fields);
     }
@@ -513,7 +513,7 @@ export async function hasLiveRepair(organizationId: string, userShipId: number):
     if (!organizationId) throw new Error('hasLiveRepair: organizationId is required');
     const { count, error } = await supabase.from('fleet_repairs').select('id', { count: 'exact', head: true })
         .eq('organization_id', organizationId).eq('user_ship_id', userShipId).in('state', [...LIVE_REPAIR_STATES]);
-    handleSupabaseError({ error, message: "Couldn't read the ship's repairs. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the ship's repairs. Try again." });
     return (count ?? 0) > 0;
 }
 
@@ -528,7 +528,7 @@ export async function liveRepairHullIds(organizationId: string, userShipIds: rea
         const { data, error } = await supabase.from('fleet_repairs').select('user_ship_id')
             .eq('organization_id', organizationId).in('user_ship_id', chunk).in('state', [...LIVE_REPAIR_STATES])
             .order('user_ship_id', { ascending: true }).limit(IN_LIST_CHUNK);
-        handleSupabaseError({ error, message: "Couldn't read the ships' repairs. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the ships' repairs. Try again." });
         for (const r of (data ?? []) as Array<{ user_ship_id: number }>) out.add(r.user_ship_id);
     }
     return out;
@@ -558,7 +558,7 @@ export async function markFlyableCan(organizationId: string, viewer: RepairActor
  */
 export async function withdrawRepairBeforeRemoval(organizationId: string, userShipId: number, actor: { id: number } | null): Promise<string | null> {
     if (!organizationId) throw new Error('withdrawRepairBeforeRemoval: organizationId is required');
-    const failed = "The ship's repair could not be withdrawn, so nothing changed. Try again.";
+    const failed = "Couldn't withdraw the ship's repair. Nothing changed. Try again.";
     const { data, error } = await supabase.from('fleet_repairs').select('id, version')
         .eq('organization_id', organizationId).eq('user_ship_id', userShipId).in('state', [...LIVE_REPAIR_STATES]).maybeSingle();
     if (error) { log.warn('repair not read before the hull left', { organizationId, code: (error as { code?: string }).code ?? null }); throw new Error(failed); }

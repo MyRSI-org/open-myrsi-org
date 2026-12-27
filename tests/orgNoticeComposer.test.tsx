@@ -11,7 +11,7 @@ vi.mock('../contexts/NotificationContext', async (orig) => ({ ...(await orig<typ
 //   - the same two actions and payloads: add sends { title, body, type, audience, expiryDate }, an edit sends the
 //     notice with those fields over it; a word this form does not offer (an old 'Dispatcher') rides along;
 //   - at least one audience, a headline and a message are required, said in words beside the field;
-//   - Comes down: Never sends a null expiry, In 24 hours the save time plus a day, On a date the picked instant;
+//   - Ends: Never sends a null expiry, In 24 hours the save time plus a day, On a date the picked instant;
 //   - the server's caps on the controls (200 / 8,000) and the 2,000 soft count;
 //   - every control has a name (the axe-style label check), the preview signs with the poster or the org;
 //   - head counts and the reach line only from a roster read in full; nobody is pinged, ever.
@@ -74,10 +74,10 @@ describe('the form', () => {
         open();
         expect(screen.getByRole('textbox', { name: /^Headline/ })).toHaveAttribute('maxLength', '200');
         expect(screen.getByRole('textbox', { name: /^Message/ })).toHaveAttribute('maxLength', '8000');
-        expect(screen.getByRole('radiogroup', { name: 'How it reads' })).toBeInTheDocument();
-        expect(screen.getByRole('radiogroup', { name: 'Comes down' })).toBeInTheDocument();
+        expect(screen.getByRole('radiogroup', { name: 'Type' })).toBeInTheDocument();
+        expect(screen.getByRole('radiogroup', { name: 'Ends' })).toBeInTheDocument();
         expect(screen.getByRole('radiogroup', { name: 'Preview as' })).toBeInTheDocument();
-        const who = screen.getByRole('group', { name: 'Who sees it' });
+        const who = screen.getByRole('group', { name: 'Audience' });
         expect(within(who).getAllByRole('checkbox').map((c) => c.closest('label')?.querySelector('.font-semibold')?.textContent))
             .toEqual(['Members', 'Clients', 'Admins', 'Sign-in screen']);
         // Every input in the dialog is named (the axe "label" rule).
@@ -86,7 +86,7 @@ describe('the form', () => {
             expect(Boolean(named), el.outerHTML.slice(0, 80)).toBe(true);
         }
         // The kind reads in the card's words, never the stored enum.
-        const kinds = within(screen.getByRole('radiogroup', { name: 'How it reads' })).getAllByRole('radio').map((r) => r.textContent);
+        const kinds = within(screen.getByRole('radiogroup', { name: 'Type' })).getAllByRole('radio').map((r) => r.textContent);
         expect(kinds).toEqual(['Notice', 'Warning', 'Urgent']);
     });
 
@@ -100,63 +100,63 @@ describe('the form', () => {
         type('Message', 'x'.repeat(2100));
         expect(screen.getByTestId('notice-count')).toHaveTextContent('2,100 / 2,000');
         expect(screen.getByTestId('notice-count')).toHaveClass('text-warn');
-        expect(screen.getByTestId('notice-long')).toHaveTextContent(/^Long for a home card/);
+        expect(screen.getByTestId('notice-long')).toHaveTextContent(/^Members see the first three lines/);
     });
 
     it('head counts come from the roster, by the homes\' own rule (Members includes Dispatchers and Admins)', () => {
         open();
-        const who = screen.getByRole('group', { name: 'Who sees it' });
+        const who = screen.getByRole('group', { name: 'Audience' });
         // 110 members, 8 dispatchers and the 4 admins (an Admin's home shows the Members' notices too). The Members card
         // names everyone the 122 are (never a comma list that hides the Dispatchers).
-        expect(within(who).getByRole('checkbox', { name: /^Members/ })).toHaveAccessibleName(/Members, Dispatchers and Admins, on their home, 122 people/);
-        expect(who).toHaveTextContent('On their dashboard, 41 people');
-        expect(within(who).getByRole('checkbox', { name: /^Admins/ })).toHaveAccessibleName(/On their home, 4 people/);
-        expect(who).toHaveTextContent('Anyone with your link, no name shown');
+        expect(within(who).getByRole('checkbox', { name: /^Members/ })).toHaveAccessibleName(/Members, Dispatchers and Admins, on the Dashboard, 122 people/);
+        expect(who).toHaveTextContent('On the Dashboard, 41 people');
+        expect(within(who).getByRole('checkbox', { name: /^Admins/ })).toHaveAccessibleName(/On the Dashboard, 4 people/);
+        expect(who).toHaveTextContent('Anyone with the link, author not shown');
         fireEvent.click(within(who).getByRole('checkbox', { name: /^Members/ }));
         // With Members ticked, the Admins card says ticking it adds nobody.
-        expect(within(who).getByRole('checkbox', { name: /^Admins/ })).toHaveAccessibleName(/Already reached through Members/);
+        expect(within(who).getByRole('checkbox', { name: /^Admins/ })).toHaveAccessibleName(/Included in Members/);
         fireEvent.click(within(who).getByRole('checkbox', { name: /Clients/ }));
         // The poster is an Admin: a Members' notice is on their own home now, so the line no longer says it is not.
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 163 people the next time they open the app. Nobody is pinged.');
-        expect(screen.getByTestId('notice-reach')).not.toHaveTextContent('Not on your own home');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 163 people. No notification is sent.');
+        expect(screen.getByTestId('notice-reach')).not.toHaveTextContent('Not shown on your own Dashboard');
         fireEvent.click(within(who).getByRole('checkbox', { name: /Sign-in screen/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 163 people the next time they open the app, and on your sign-in screen. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 163 people and on the sign-in screen. No notification is sent.');
         // Admins on top of Members reach nobody new.
         fireEvent.click(within(who).getByRole('checkbox', { name: /^Admins/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 163 people the next time they open the app, and on your sign-in screen. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 163 people and on the sign-in screen. No notification is sent.');
     });
 
     it('"Not on your own home" only when the poster really will not see it: an Admin posting to Clients, a non-Admin posting to Admins', () => {
         open();
-        let who = screen.getByRole('group', { name: 'Who sees it' });
+        let who = screen.getByRole('group', { name: 'Audience' });
         fireEvent.click(within(who).getByRole('checkbox', { name: /Clients/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 41 people the next time they open the app. Not on your own home. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 41 people. Not shown on your own Dashboard. No notification is sent.');
         cleanup();
         // A member who manages notices but holds no admin:access: an Admins' notice is not on their home, a Members' one is.
         h.me = { id: 8, name: 'Ana Ruiz', role: 'Member', permissions: ['request:accept', 'admin:config:notices'] };
         open();
-        who = screen.getByRole('group', { name: 'Who sees it' });
+        who = screen.getByRole('group', { name: 'Audience' });
         fireEvent.click(within(who).getByRole('checkbox', { name: /^Admins/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 4 people the next time they open the app. Not on your own home. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 4 people. Not shown on your own Dashboard. No notification is sent.');
         fireEvent.click(within(who).getByRole('checkbox', { name: /^Members/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to 122 people the next time they open the app. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to 122 people. No notification is sent.');
     });
 
     it('a roster read short of the whole org gives the words alone, never a number', () => {
         h.meta = { cap: 5000, returned: 5000, saturated: true, oldestIncludedAt: null };
         open();
-        const who = screen.getByRole('group', { name: 'Who sees it' });
+        const who = screen.getByRole('group', { name: 'Audience' });
         expect(who.textContent).not.toMatch(/\d+ people/);
         fireEvent.click(within(who).getByRole('checkbox', { name: /^Members/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Shows to the people you picked the next time they open the app. Nobody is pinged.');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Visible to the selected audience. No notification is sent.');
     });
 
     it('the reach sentence for each case, and never a ping', () => {
-        expect(reachSentence({ people: 3, signIn: false }, false)).toBe('Pick who sees it. Nobody is pinged.');
-        expect(reachSentence({ people: 1, signIn: false }, true)).toBe('Shows to 1 person the next time they open the app. Nobody is pinged.');
-        expect(reachSentence({ people: 0, signIn: true }, true)).toBe('Shows on your sign-in screen. Nobody is pinged.');
-        expect(reachSentence({ people: 0, signIn: false }, true)).toBe('Nobody holds that role yet. Nobody is pinged.');
-        expect(reachSentence({ people: 0, signIn: true, notYours: true }, true)).toBe('Shows on your sign-in screen. Not on your own home. Nobody is pinged.');
+        expect(reachSentence({ people: 3, signIn: false }, false)).toBe('Select an audience. No notification is sent.');
+        expect(reachSentence({ people: 1, signIn: false }, true)).toBe('Visible to 1 person. No notification is sent.');
+        expect(reachSentence({ people: 0, signIn: true }, true)).toBe('Visible on the sign-in screen. No notification is sent.');
+        expect(reachSentence({ people: 0, signIn: false }, true)).toBe('No members have that role. No notification is sent.');
+        expect(reachSentence({ people: 0, signIn: true, notYours: true }, true)).toBe('Visible on the sign-in screen. Not shown on your own Dashboard. No notification is sent.');
     });
 });
 
@@ -170,8 +170,8 @@ describe('posting', () => {
         open();
         fill();
         post();
-        const who = screen.getByRole('group', { name: 'Who sees it' });
-        expect(await within(who).findByRole('alert')).toHaveTextContent('Pick at least one place it shows.');
+        const who = screen.getByRole('group', { name: 'Audience' });
+        expect(await within(who).findByRole('alert')).toHaveTextContent('Select an audience.');
         expect(who).toHaveAttribute('aria-invalid', 'true');
         expect(h.add).not.toHaveBeenCalled();
     });
@@ -189,8 +189,8 @@ describe('posting', () => {
         type('Headline', '   ');
         type('Message', '   ');
         post();
-        expect(await screen.findByText('Write a headline.')).toBeInTheDocument();
-        expect(screen.getByText('Write the message.')).toBeInTheDocument();
+        expect(await screen.findByText('Enter a headline.')).toBeInTheDocument();
+        expect(screen.getByText('Enter a message.')).toBeInTheDocument();
         expect(h.add).not.toHaveBeenCalled();
     });
 
@@ -231,9 +231,9 @@ describe('posting', () => {
         fireEvent.click(screen.getByRole('checkbox', { name: /^Members/ }));
         fireEvent.click(screen.getByRole('radio', { name: 'On a date' }));
         post();
-        expect(await screen.findByText('Pick when it comes down.')).toBeInTheDocument();
+        expect(await screen.findByText('Select an end date.')).toBeInTheDocument();
         expect(h.add).not.toHaveBeenCalled();
-        fireEvent.change(screen.getByLabelText('Comes down on'), { target: { value: '2026-10-10T18:00' } });
+        fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-10-10T18:00' } });
         // The picker is in the reader's own zone (UTC here), and says which.
         expect(screen.getByTestId('notice-zone')).toHaveTextContent('UTC');
         post();
@@ -250,9 +250,9 @@ describe('posting', () => {
                 audience: ['Member'], publishDate: '2026-10-01T09:00:00Z', expiryDate: '2026-10-10T22:00:00.000Z',
             });
             // 22:00 UTC is 18:00 in New York: the input and the preview read the same clock.
-            expect(screen.getByLabelText('Comes down on')).toHaveValue('2026-10-10T18:00');
-            expect(screen.getByTestId('notice-preview').querySelector('[data-notice-until]')).toHaveTextContent('Up until Sat 18:00');
-            fireEvent.change(screen.getByLabelText('Comes down on'), { target: { value: '2026-10-11T09:30' } });
+            expect(screen.getByLabelText('End date')).toHaveValue('2026-10-10T18:00');
+            expect(screen.getByTestId('notice-preview').querySelector('[data-notice-until]')).toHaveTextContent('Until Sat 18:00');
+            fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-10-11T09:30' } });
             post();
             await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
             expect((h.update.mock.calls[0][0] as { expiryDate: string }).expiryDate).toBe('2026-10-11T13:30:00.000Z');
@@ -272,7 +272,7 @@ describe('posting', () => {
         expect(screen.getByRole('radio', { name: 'On a date' })).toHaveAttribute('aria-checked', 'true');
         expect(screen.getByRole('checkbox', { name: /Clients/ })).toBeChecked();
         // The word the form does not offer is shown, not carried unseen.
-        expect(screen.getByTestId('notice-old-audience')).toHaveTextContent('Also shows to Dispatchers');
+        expect(screen.getByTestId('notice-old-audience')).toHaveTextContent('Also visible to Dispatchers');
         type('Headline', 'New');
         post();
         await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
@@ -313,7 +313,7 @@ describe('posting', () => {
         fill();
         fireEvent.click(screen.getByRole('checkbox', { name: /^Members/ }));
         post();
-        expect(await screen.findByText('The notice was not posted. Forbidden: Insufficient permissions.')).toBeInTheDocument();
+        expect(await screen.findByText('Notice not posted. Forbidden: Insufficient permissions.')).toBeInTheDocument();
         expect(onClose).not.toHaveBeenCalled();
     });
 });
@@ -326,7 +326,7 @@ describe('closing', () => {
         open();
         type('Headline', 'Half a thought');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
-        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your changes?', confirmText: 'Discard' }));
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard changes?', confirmText: 'Discard' }));
         expect(onClose).not.toHaveBeenCalled();
         expect(screen.getByRole('textbox', { name: /^Headline/ })).toHaveValue('Half a thought');
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel' })); });
@@ -361,7 +361,7 @@ describe('an audience word the form does not offer', () => {
             id: 'n9', title: 'Old', body: 'Old body', author: 'Mira Sovik', type: AnnouncementType.Information,
             audience: ['Dispatcher', 'Member'], publishDate: '2026-10-01T09:00:00Z',
         });
-        fireEvent.click(screen.getByRole('button', { name: 'Stop showing it to Dispatchers' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Dispatchers' }));
         expect(screen.queryByTestId('notice-old-audience')).toBeNull();
         post();
         await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
@@ -406,7 +406,7 @@ describe('the preview', () => {
     it('shows when it comes down the way the card will', () => {
         open();
         fireEvent.click(screen.getByRole('radio', { name: 'In 24 hours' }));
-        expect(screen.getByTestId('notice-preview').querySelector('[data-notice-until]')).toHaveTextContent('Up until Tue 12:00');
+        expect(screen.getByTestId('notice-preview').querySelector('[data-notice-until]')).toHaveTextContent('Until Tue 12:00');
     });
 });
 
@@ -414,15 +414,15 @@ describe('"Not on your own home" reads the poster\'s ROLE grants', () => {
     it('a poster whose Member-tier permission comes only from an office does not see a Members\' notice at home, and is told so', () => {
         h.me = { id: 8, name: 'Ana Ruiz', role: 'Member', permissions: ['admin:config:notices', 'request:accept'], officePermissions: ['request:accept'] };
         open();
-        const who = screen.getByRole('group', { name: 'Who sees it' });
+        const who = screen.getByRole('group', { name: 'Audience' });
         if (!(within(who).getByRole('checkbox', { name: /^Members/ }) as HTMLInputElement).checked) fireEvent.click(within(who).getByRole('checkbox', { name: /^Members/ }));
-        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Not on your own home');
+        expect(screen.getByTestId('notice-reach')).toHaveTextContent('Not shown on your own Dashboard');
         cleanup();
         // The same permission on the role: it is on their home.
         h.me = { id: 8, name: 'Ana Ruiz', role: 'Member', permissions: ['admin:config:notices', 'request:accept'], officePermissions: [] };
         open();
-        const again = screen.getByRole('group', { name: 'Who sees it' });
+        const again = screen.getByRole('group', { name: 'Audience' });
         if (!(within(again).getByRole('checkbox', { name: /^Members/ }) as HTMLInputElement).checked) fireEvent.click(within(again).getByRole('checkbox', { name: /^Members/ }));
-        expect(screen.getByTestId('notice-reach')).not.toHaveTextContent('Not on your own home');
+        expect(screen.getByTestId('notice-reach')).not.toHaveTextContent('Not shown on your own Dashboard');
     });
 });

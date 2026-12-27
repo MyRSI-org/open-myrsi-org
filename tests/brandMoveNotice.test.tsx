@@ -7,7 +7,7 @@ import { AUDIENCE_WORDS, type Audience, type MoveKind, type UndoableField } from
 // Pinned through the real component.
 //   - each row's field first, its words by field and kind, the audiences it reached, the old picture where there is one;
 //   - tags the move cleaned named under the tags row, or in a block of their own (counted in the lead) when there is none;
-//   - Undo ("Use the old one", "Use the old ones" for tags, "Use the plain one" for an About only the page saw) only where
+//   - Undo ("Restore old", "Restore old" for tags, "Use plain text" for an About only the page saw) only where
 //     the row may be put back; a row put back says so; a row that cannot be (a Discord or RSI value that is not one) says
 //     why and where to put it;
 //   - each act re-reads (an Undo put back whose row could not be marked too); a refusal is said on its own row, in the
@@ -62,13 +62,13 @@ describe('the rows', () => {
 
     it('each row says what changed and who saw it', () => {
         show();
-        expect(rowOf('name')).toHaveTextContent('Partner orgs saw “Jim’s Old Name”. They now see your name.');
-        expect(rowOf('logo')).toHaveTextContent('Visitors saw a different picture on your page');
+        expect(rowOf('name')).toHaveTextContent('Partner orgs saw “Jim’s Old Name”. Now your name.');
+        expect(rowOf('logo')).toHaveTextContent('Your public page used a different picture.');
         expect(rowOf('banner')).toHaveTextContent('Partner orgs now see your banner.');
         expect(rowOf('tags')).toHaveTextContent('The card’s areas are now your tags.');
         expect(rowOf('about')).toHaveTextContent('Your public page shows your formatted About again.');
         expect(rowOf('rsi')).toHaveTextContent('Your RSI page came from Our face.');
-        expect(within(within(rowOf('rsi')).getByRole('list', { name: 'Who saw it' })).getAllByRole('listitem').map((li) => li.textContent))
+        expect(within(within(rowOf('rsi')).getByRole('list', { name: 'Visible to' })).getAllByRole('listitem').map((li) => li.textContent))
             .toEqual([AUDIENCE_WORDS.page]);
     });
 
@@ -106,7 +106,7 @@ describe('the rows', () => {
         show();
         const button = (f: UndoableField) => within(rowOf(f)).queryByTestId('move-row-undo');
         expect(button('name')).toHaveTextContent(MOVE_WORDS.useOld);
-        expect(button('tags')).toHaveTextContent(MOVE_WORDS.useOldOnes);
+        expect(button('tags')).toHaveTextContent(MOVE_WORDS.useOld);
         expect(button('about')).toHaveTextContent(MOVE_WORDS.usePlain);
         expect(button('banner')).toBeNull();
         expect(button('rsi')).toBeNull();
@@ -115,7 +115,7 @@ describe('the rows', () => {
 
     it('an old Discord value that is no invite says why it cannot be put back, and where it can go', () => {
         show();
-        expect(within(rowOf('discord')).getByTestId('move-row-note')).toHaveTextContent('The old one is not a Discord invite, so it cannot be put back here. Add it under the more links');
+        expect(within(rowOf('discord')).getByTestId('move-row-note')).toHaveTextContent('The old link is not a Discord invite and can’t be restored here. Add it under More links instead.');
     });
 
     it('a row put back says so and offers no Undo', () => {
@@ -143,10 +143,10 @@ describe('Undo and Done', () => {
     });
 
     it('an Undo put back whose row could not be marked says so on its row and re-reads', async () => {
-        h.undo.mockRejectedValueOnce(Object.assign(new Error('Put back. The notice could not be updated: reload the page.'), { code: 'WROTE_THEN_FAILED' }));
+        h.undo.mockRejectedValueOnce(Object.assign(new Error('Restored. The notice could not be updated: reload the page.'), { code: 'WROTE_THEN_FAILED' }));
         show();
         fireEvent.click(within(rowOf('name')).getByTestId('move-row-undo'));
-        expect(await within(rowOf('name')).findByTestId('move-row-refused')).toHaveTextContent('Put back.');
+        expect(await within(rowOf('name')).findByTestId('move-row-refused')).toHaveTextContent('Restored.');
         await waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
     });
 

@@ -132,7 +132,7 @@ describe('the role half (rolesHoldingPermission)', () => {
     it('a failed read throws, and the EAM fails closed on it', async () => {
         h.db.fail = (c) => (c.table === 'permissions' ? { code: 'PGRST000', message: 'x' } : null);
         await expect(rolesHoldingPermission(ORG, EAM_RECEIVE_PERMISSION, { match: anyOf })).rejects.toBeInstanceOf(HolderLookupUnavailable);
-        await expect(eamAudienceRoles(ORG)).rejects.toThrow("Couldn't work out who gets it. Nothing was sent.");
+        await expect(eamAudienceRoles(ORG)).rejects.toThrow("Couldn't load the recipients. Nothing was sent.");
     });
 
     it('a Client role that cannot be placed fails the EAM closed: nothing is sent to a drifted Client on a guess', async () => {
@@ -140,7 +140,7 @@ describe('the role half (rolesHoldingPermission)', () => {
         // reads of the same table work, so without the guard the drifted Client role (11) stays in.
         h.db.fail = (c) => (c.table === 'roles' && typeof c.columns === 'string' && c.columns.includes('is_system') ? { code: 'PGRST000', message: 'x' } : null);
         await expect(eamAudienceRoles(ORG)).rejects.toBeInstanceOf(EamAudienceUnavailable);
-        await expect(sendEam(ORG, { id: 1, name: 'Kael' }, { body: 'Break off and RTB.', requestId: rid(1) })).rejects.toThrow("Couldn't work out who gets it. Nothing was sent.");
+        await expect(sendEam(ORG, { id: 1, name: 'Kael' }, { body: 'Break off and RTB.', requestId: rid(1) })).rejects.toThrow("Couldn't load the recipients. Nothing was sent.");
         expect(h.db.tables.eam_messages).toHaveLength(0);
         expect(h.x.notified).toHaveLength(0);
         // Every caller fails closed on it now, not the EAM alone.

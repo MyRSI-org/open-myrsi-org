@@ -3,7 +3,7 @@ import { useFormatDate } from '../../../contexts/AuthContext';
 import { useActionRequired, type OwedItem } from '../../../hooks/useActionRequired';
 import { usePeopleNeedsOnOpening } from '../../../hooks/usePeopleNeeds';
 import { ctaWordOf, tileOf } from './owedDress';
-import { ActionButton, Chip, EmptyNote, OwedRow, Panel } from '../../shared/ui';
+import { ActionButton, Chip, OwedRow, Panel } from '../../shared/ui';
 import { cx } from '../../shared/ui/surface/cx';
 import { TAP_REACH } from '../../shared/ui/surface/tapReach';
 import { needsStateOf, type NeedsState } from './needsState';
@@ -17,17 +17,17 @@ import { urgentFirst } from '../needsYou/needsYouGroups';
  * On Home it is CAPPED (`cap`, three): the critical rows first, then the rest the Needs-you page lists under Urgent
  * (`urgentFirst`, its own rule: owed work in Emergency messages or Operations and duty), then the feed's own order (spine
  * oldest-first, then the computed items by priority), each a kit OwedRow `tile` (the category tile and age, the title, the
- * one meta line, the open control's word, accent-filled when hot), and past the cap one more tile, "N more on Needs you", to
- * the page. With no cap it is the whole owed list on rail rows (the view's other callers).
+ * one meta line, the open control's word, accent-filled when hot), and past the cap one more tile, "N more", to the page.
+ * With no cap it is the whole owed list on rail rows (the view's other callers).
  *
  * The count chip and the more tile count the server's whole owed figure, never only the rows held: the inbox carries at
  * most 100 open owed rows. While People Ops did not answer (`floor`) both read as a floor, "N+", as the page's do. The
  * figure is never fewer than the rows held.
  *
- * Until the inbox has answered it draws three waiting places and no count ("Nothing is waiting on you." is an answer,
- * never a wait); a first read that failed says so over whatever rows the page already holds; an inbox that answered with
- * nothing is still a wait, or a failure, until People Ops has answered (`needsStateOf`). Opening the page asks People Ops
- * again (`usePeopleNeedsOnOpening`), whether or not its widget is on the page.
+ * Nothing owed draws nothing: the section is gone, heading and all. Only an ANSWER is nothing: until the inbox has answered it draws
+ * three waiting places and no count; a first read that failed says "Couldn't load required actions" with Try again over whatever rows the
+ * page already holds; an inbox that answered with nothing is still a wait, or a failure, until People Ops has answered (`needsStateOf`).
+ * Opening the page asks People Ops again (`usePeopleNeedsOnOpening`), whether or not its widget is on the page.
  *
  * `useActionRequired()` reports exactly the items the viewer may open; it has no withheld count, so none is drawn.
  */
@@ -43,7 +43,7 @@ interface RailViewProps {
     state?: NeedsState;
     /** Ask again what could not be read. */
     onRetry?: () => void;
-    /** How many tiles to draw; past it, "N more on Needs you". Omitted: every row, on rail rows. */
+    /** How many tiles to draw; past it, "N more". Omitted: every row, on rail rows. */
     cap?: number;
     /** The door to the Needs-you page (the heading's link and the more tile). Omitted: no door is drawn. */
     door?: NeedsYouDoorProps;
@@ -51,8 +51,6 @@ interface RailViewProps {
     count?: number;
     /** People Ops did not answer while rows are held (`needsFloorOf`): the count is a floor, drawn "N+". */
     floor?: boolean;
-    /** Signature touch 06: what comes next on an answered empty, from what the page already holds (Home: the next operation). */
-    nextUp?: React.ReactNode;
 }
 
 const WAITING = ['first', 'second', 'third'] as const;
@@ -76,7 +74,7 @@ function WaitingRow() {
 function WaitingTile() {
     return (
         <Panel as="div" aria-hidden="true" data-testid="needs-you-waiting" padding="none">
-            <div className="flex min-h-[148px] flex-col gap-3 p-4">
+            <div className="flex min-h-[148px] flex-col gap-3 p-4 @min-[100rem]/home:min-h-0">
                 <span className="size-[26px] rounded-[7px] bg-well" />
                 <span className={`${BAR} h-3 w-3/5`}><Sweep /></span>
                 <span className={`${BAR} h-2.5 w-2/5`}><Sweep /></span>
@@ -85,7 +83,7 @@ function WaitingTile() {
     );
 }
 
-/** Tailwind cannot see a computed class: the grid's columns per number of cells (tiles plus the more tile). */
+/** Tailwind cannot see a computed class: the grid's columns per number of cells (tiles plus the more tile). One column in Home's side column. */
 const GRID_COLS: Record<number, string> = {
     1: 'md:grid-cols-2 lg:grid-cols-3',
     2: 'md:grid-cols-2 lg:grid-cols-3',
@@ -97,7 +95,7 @@ const GRID_COLS: Record<number, string> = {
 const LINK = `rounded-sm text-[13px] font-semibold text-accent hover:underline outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line ${TAP_REACH}`;
 
 /** Needs you from a list the page already holds (MemberHome takes the one feed for the band and this section). */
-export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, count, floor = false, nextUp }: RailViewProps) {
+export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, count, floor = false }: RailViewProps) {
     const fmt = useFormatDate();
     usePeopleNeedsOnOpening();
     const ordered = useMemo(() => urgentFirst(items), [items]);
@@ -106,6 +104,8 @@ export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, co
     // The whole owed figure: the server's count, never fewer than the rows held; nothing held answers nothing (the body's word).
     const whole = ordered.length === 0 ? 0 : Math.max(count ?? 0, ordered.length);
     const more = whole - shown.length;
+    // Every source answered and nothing is owed: no section at all. A wait and a failed read stay.
+    if (state === 'read' && whole === 0) return null;
     const figure = (n: number) => `${n.toLocaleString('en-GB')}${floor ? '+' : ''}`;
 
     const renderRow = (item: OwedItem) => {
@@ -131,27 +131,25 @@ export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, co
     const failed = state === 'failed' && (
         <Panel as="div" role="status" padding="none">
             <div className="flex flex-wrap items-center gap-3 min-h-14 px-[18px] py-[10px]">
-                <p className="text-[12.5px] leading-[1.5] text-ink-2">{"Couldn't read what needs you."}</p>
+                <p className="text-[12.5px] leading-[1.5] text-ink-2">{"Couldn't load required actions"}</p>
                 {onRetry && <ActionButton variant="ghost" size="sm" onClick={onRetry}>Try again</ActionButton>}
             </div>
         </Panel>
     );
-    // Signature touch 06: an answered empty carries its drawing and, where the page holds one, what comes next.
-    const empty = <Panel as="div" padding="sm"><EmptyNote density="row" drawing="horizon" words="Nothing is waiting on you." next={nextUp} data-testid="needs-you-empty" /></Panel>;
 
     let body: React.ReactNode;
     if (state === 'reading') {
         body = capped
-            ? <div role="status" aria-label="Reading what needs you" className="grid grid-cols-1 gap-4 md:grid-cols-3">{WAITING.map((key) => <WaitingTile key={key} />)}</div>
-            : <Panel as="div" role="status" aria-label="Reading what needs you" padding="rows">{WAITING.map((key) => <WaitingRow key={key} />)}</Panel>;
+            ? <div role="status" aria-label="Loading required actions" className="grid grid-cols-1 gap-4 md:grid-cols-3 @min-[100rem]/home:grid-cols-1">{WAITING.map((key) => <WaitingTile key={key} />)}</div>
+            : <Panel as="div" role="status" aria-label="Loading required actions" padding="rows">{WAITING.map((key) => <WaitingRow key={key} />)}</Panel>;
     } else if (shown.length === 0) {
-        body = <>{failed}{state === 'read' && empty}</>;
+        body = failed;
     } else if (capped) {
         const cells = Math.min(4, shown.length + (more > 0 && door ? 1 : 0));
         body = (
             <>
                 {failed}
-                <div role="list" className={cx('grid grid-cols-1 gap-4', GRID_COLS[cells])}>
+                <div role="list" className={cx('grid grid-cols-1 gap-4 @min-[100rem]/home:grid-cols-1', GRID_COLS[cells])}>
                     {shown.map(renderRow)}
                     {more > 0 && door && (
                         <a
@@ -159,11 +157,11 @@ export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, co
                             onClick={door.onOpen}
                             role="listitem"
                             data-testid="needs-you-more"
-                            className="group flex min-h-[148px] flex-col justify-between gap-3 rounded-xl border border-dashed border-line-strong bg-panel/60 p-4 transition-colors duration-150 hover:border-accent-line hover:bg-ghost outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line motion-reduce:transition-none"
+                            className="group flex min-h-[148px] @min-[100rem]/home:min-h-0 flex-col justify-between gap-3 rounded-xl border border-dashed border-line-strong bg-panel/60 p-4 transition-colors duration-150 hover:border-accent-line hover:bg-ghost outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line motion-reduce:transition-none"
                         >
                             <span className="flex flex-col gap-1">
                                 <span className="font-mono text-[26px] font-bold leading-none tabular-nums text-ink">{figure(more)}</span>
-                                <span className="text-[13.5px] font-semibold leading-[1.35] text-ink">more on Needs you</span>
+                                <span className="text-[13.5px] font-semibold leading-[1.35] text-ink">more</span>
                             </span>
                             <i aria-hidden="true" className="fa-solid fa-arrow-right self-end text-[12px] text-accent transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                         </a>
@@ -181,14 +179,14 @@ export function NeedsYouRailView({ items, state = 'read', onRetry, cap, door, co
     }
 
     return (
-        <section aria-label="Needs you" data-needs-you={capped ? 'capped' : 'whole'} className="flex flex-col gap-3">
+        <section aria-label="Action required" data-needs-you={capped ? 'capped' : 'whole'} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <h2 className="text-[19px] font-semibold leading-[1.3] tracking-[-0.01em] text-accent">Needs you</h2>
+                <h2 className="text-[19px] font-semibold leading-[1.3] tracking-[-0.01em] text-accent">Action required</h2>
                 {state === 'read' && <Chip tone="risk" size="sm" data-testid="needs-you-count">{figure(whole)}</Chip>}
                 <span className="flex-1" />
                 {door && (
-                    <a href={door.href} onClick={door.onOpen} data-testid="needs-you-open" className={LINK}>
-                        Open Needs you
+                    <a href={door.href} onClick={door.onOpen} data-testid="needs-you-open" aria-label="View all: Action required" className={LINK}>
+                        View all
                     </a>
                 )}
             </div>

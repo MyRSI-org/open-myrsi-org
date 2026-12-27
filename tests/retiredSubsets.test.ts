@@ -135,7 +135,7 @@ describe('the retired subsets answer in words, before any gate, for everyone', (
         ['hr_interview_detail', PEOPLE_OPS_RETIRED_SUBSET_WORDS],
         // The v15 Academy member bundle (Learning, the Catalogue and me › Learning read their own subsets).
         ['academy_my', ACADEMY_RETIRED_WORDS],
-        // The v15 Academy staff bundle (the shell's count reads academy_courses, People in flight the course's staff side).
+        // The v15 Academy staff bundle (the shell's count reads academy_courses, Learners enrolled the course's staff side).
         ['academy', ACADEMY_RETIRED_WORDS],
         // The v15 Alliances bundle and its by-id patch reads (the board, the inbox and the records read instead).
         ['alliances', ALLIANCES_RETIRED_WORDS],
@@ -201,8 +201,8 @@ describe('the retired subsets answer in words, before any gate, for everyone', (
 });
 
 describe('every Intelligence read: Client-denied, permission-gated, behind the switch', () => {
-    it('all nineteen are in the three maps', () => {
-        expect(INTEL_SUBSETS).toHaveLength(19);
+    it('all twenty are in the three maps', () => {
+        expect(INTEL_SUBSETS).toHaveLength(20);
         for (const s of INTEL_SUBSETS) {
             expect(SUBSET_DENIED_TO_CLIENTS, s).toContain(s);
             expect(SUBSET_REQUIRED_FEATURE[s], s).toBe('intel');
@@ -216,6 +216,8 @@ describe('every Intelligence read: Client-denied, permission-gated, behind the s
         expect(SUBSET_REQUIRED_PERMISSION.intel_my_questions).toBe('intel:create');
         // The same filer's own filed reports and what came of each.
         expect(SUBSET_REQUIRED_PERMISSION.intel_my_reports).toBe('intel:create');
+        // Whether a plain feed key serves a bulletin, for whoever raises one.
+        expect(SUBSET_REQUIRED_PERMISSION.intel_bulletin_key).toBe('intel:create');
         // A subject's Associates on the file's gate; the asks for eyes on the verifier's, as before.
         expect(SUBSET_REQUIRED_PERMISSION.intel_subject_associates).toBe('intel:view');
         expect(SUBSET_REQUIRED_PERMISSION.intel_eyes).toBe('intel:verify');

@@ -100,11 +100,11 @@ export function settingsPatch(opened: WikiSettingsValue, now: WikiSettingsValue)
  * template decides only what sits above the words; switching it later never touches them.
  */
 export const WIKI_TEMPLATE_CHOICES: ReadonlyArray<{ value: WikiTemplate; title: string; sentence: string; consequence: string; icon: string }> = [
-    { value: 'doctrine', title: 'Doctrine', icon: 'fa-shield-halved', sentence: 'A cover, a summary, an at-a-glance panel and a status. Answers "what do I do".', consequence: 'Current, superseded or draft' },
-    { value: 'lore', title: 'Lore', icon: 'fa-feather', sentence: 'A full-width cover, a portrait infobox and a serif body. Answers "who are we".', consequence: 'In-fiction, never out of date' },
-    { value: 'reference', title: 'Reference', icon: 'fa-table', sentence: 'No cover. Tables first, filterable and copyable. Answers "what\'s the number".', consequence: 'The checked-on date, prominent' },
-    { value: 'onboarding', title: 'Onboarding', icon: 'fa-route', sentence: 'A short ordered path with a next step. Answers "what now".', consequence: 'Progress is the member\'s own' },
-    { value: 'plain', title: 'Plain', icon: 'fa-file-lines', sentence: 'A title and the words, as every page before 16.0.', consequence: 'Choose a template any time later' },
+    { value: 'doctrine', title: 'Doctrine', icon: 'fa-shield-halved', sentence: 'Cover, summary, at-a-glance panel and status. For procedures.', consequence: 'Current, superseded or draft' },
+    { value: 'lore', title: 'Lore', icon: 'fa-feather', sentence: 'Full-width cover, portrait infobox and serif text. For history and fiction.', consequence: 'No checked date' },
+    { value: 'reference', title: 'Reference', icon: 'fa-table', sentence: 'No cover. Filterable, copyable tables. For figures and lists.', consequence: 'Prominent checked date' },
+    { value: 'onboarding', title: 'Onboarding', icon: 'fa-route', sentence: 'Ordered steps with progress. For new members.', consequence: 'Progress is private to each member' },
+    { value: 'plain', title: 'Plain', icon: 'fa-file-lines', sentence: 'Title and text only.', consequence: 'Template can be changed later' },
 ];
 
 // ── The conversion offer ────────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +194,7 @@ export function convertUrlLinks(doc: unknown, origin: string): unknown {
 
 /** "3 links here point at records. Convert them?" */
 export function conversionWords(n: number): string {
-    return n === 1 ? '1 link here points at a record. Convert it?' : `${n} links here point at records. Convert them?`;
+    return n === 1 ? '1 link points to a record. Convert it?' : `${n} links point to records. Convert them?`;
 }
 
 // ── The words of a document, for "Copy my version out" ───────────────────────────────────────────────────────────────
@@ -247,7 +247,7 @@ export function landClassify(body: unknown): ClassifyState {
     return { status: 'count', readers: preview.readers };
 }
 
-export const readersWords = (n: number): string => (n === 1 ? '1 member can read it' : `${n.toLocaleString('en-GB')} members can read it`);
+export const readersWords = (n: number): string => (n === 1 ? '1 member has access' : `${n.toLocaleString('en-GB')} members have access`);
 
 /** The delete dialog's preview as it landed: null is the one 404 (the page is gone or not theirs). */
 export function landDeletePreview(body: unknown): WikiDeletePreviewView | null | 'bad' {
@@ -266,7 +266,7 @@ export function landDeletePreview(body: unknown): WikiDeletePreviewView | null |
     };
 }
 
-export const withheldLinkWords = (n: number): string => (n === 1 ? '1 page you cannot read links here' : `${n} pages you cannot read link here`);
+export const withheldLinkWords = (n: number): string => (n === 1 ? '1 restricted page links here' : `${n} restricted pages link here`);
 
 /** The member's own draft of a page, as `wiki_drafts&page=` answers it (null: none they are shown). */
 export function landPageDraft(body: unknown, pageId: string): WikiDraft | null {

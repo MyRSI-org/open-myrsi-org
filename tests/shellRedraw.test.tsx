@@ -168,7 +168,7 @@ async function notificationActsLeave(page: string, store: ReturnType<typeof crea
     expect(await redraws(page, () => grab.notify.removeToast('nothing-by-that-id'))).toEqual(NONE);
 
     let answered: Promise<boolean> | null = null;
-    expect(await redraws(page, () => { answered = grab.notify.confirm({ title: 'Discard your changes?', message: 'x' }); })).toEqual(NONE);
+    expect(await redraws(page, () => { answered = grab.notify.confirm({ title: 'Discard changes?', message: 'x' }); })).toEqual(NONE);
     expect(h.confirmShown).toBe(true);
     expect(await redraws(page, () => grab.notify.closeConfirm())).toEqual(NONE);
     expect(h.confirmShown).toBe(false);

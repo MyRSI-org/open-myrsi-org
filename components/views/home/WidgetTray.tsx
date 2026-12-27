@@ -16,21 +16,19 @@ import { useHeldAccess } from './useHeldAccess';
 import { proseTitle } from './widgetTitle';
 
 /**
- * The edit tray (design 1a: ONE dashed, accent-washed panel between needs-you and the grid,
- * rendered only in edit mode). The header: the grid glyph, the mono YOUR LAYOUT, and the one
- * sentence. Absence and permission are different sentences and never share a word; a widget
- * the viewer can open and has not placed; a `+ icon label` chip, click adds.
- *         Every one placed ⇒ the row reads EVERY WIDGET IS ON YOUR DASHBOARD. ON YOUR HOME — placed: a muted
- *         chip, no action (hide is the widget's own button). SOMEBODY ELSE HOLDS THESE — a permission the
- *         viewer lacks: the chip, "Held by" and up to five MemberChips ("and others" past them; "Could not
- *         read who holds this." on a failed read, "Nobody holds this yet." only on a whole empty answer), and
- *         the member's ask on the same row (heldRowModel.ts, HeldAsk.tsx): Ask for access opens a required
- *         reason in place, an open ask reads "Asked 3 Nov." with Withdraw, a decline its words with Ask again
- *         or the day it may be asked again. A permission, never a plan. A Client sends no read and sees the
- *         registry's group word alone (`heldBy`), no name and no button. YOUR ORG HASN'T TURNED THESE ON —
- *         the org's own switch is off: the chip, "<Module> is off", and for a viewer Modules draws that
- *         module's switch, "Turn it on →", which opens that page. A row with nothing in it is not rendered
- *         (the ADD row always is — it is the tray's job).
+ * The edit tray (design 1a: ONE dashed, accent-washed panel between needs-you and the grid, rendered only in edit mode). The header: the grid glyph, the mono
+ * LAYOUT. Absence and permission are different sentences and never share a word; a widget the viewer can open and has not placed; a `+ icon label` chip, click
+ * adds.
+ *         Every one placed ⇒ the row reads ALL WIDGETS ADDED. ADDED — placed: a muted chip, no action (hide
+ *         is the widget's own button). NO ACCESS — a permission the viewer lacks: the chip, "Held by" and up
+ *         to five MemberChips ("and others" past them; "Couldn't load holders" on a failed read, "No
+ *         holders" only on a whole empty answer), and the member's ask on the same row (heldRowModel.ts,
+ *         HeldAsk.tsx): Ask for access opens a required reason in place, an open ask reads "Asked 3 Nov."
+ *         with Withdraw, a decline its words with Ask again or the day it may be asked again. A permission,
+ *         never a plan. A Client sends no read and sees the registry's group word alone (`heldBy`), no name
+ *         and no button. MODULE OFF — the org's own switch is off: the chip, "<Module> is off", and for a
+ *         viewer Modules draws that module's switch, "Turn on →", which opens that page. A row with nothing
+ *         in it is not rendered (the ADD row always is — it is the tray's job).
  */
 
 interface WidgetTrayProps {
@@ -73,16 +71,15 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
     const mayTurnOn = (spec: HomeWidgetSpec) => canOpenModules && gate.hasPermission(spec.government ? 'gov:admin' : 'admin:config:features');
 
     return (
-        <section aria-label="Your layout" className="rounded-xl border border-dashed border-accent-line bg-accent-soft/40 px-[18px] py-[15px] flex flex-col gap-[14px]">
+        <section aria-label="Layout" className="rounded-xl border border-dashed border-accent-line bg-accent-soft/40 px-[18px] py-[15px] flex flex-col gap-[14px]">
             <div className="flex flex-wrap items-center gap-[11px]">
                 <i aria-hidden="true" className="fa-solid fa-table-cells-large text-[12px] text-accent" />
-                <MonoLabel as="h2" size="sm" tone="accent" weight="bold">YOUR LAYOUT</MonoLabel>
-                <span className="text-[12px] leading-[1.4] text-ink-2">Reorder or hide the widgets below. The duty strip and Needs you stay put.</span>
+                <MonoLabel as="h2" size="sm" tone="accent" weight="bold">LAYOUT</MonoLabel>
             </div>
 
             <Row tag="ADD" tone="accent">
                 {groups.available.length === 0 ? (
-                    <MonoLabel size="sm" tone="faint" className="py-[11px]">EVERY WIDGET IS ON YOUR DASHBOARD</MonoLabel>
+                    <MonoLabel size="sm" tone="faint" className="py-[11px]">ALL WIDGETS ADDED</MonoLabel>
                 ) : groups.available.map((spec) => (
                     <button
                         key={spec.key}
@@ -100,7 +97,7 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
             </Row>
 
             {groups.shown.length > 0 && (
-                <Row tag="ON YOUR HOME" tone="ok">
+                <Row tag="ADDED" tone="ok">
                     {groups.shown.map((spec) => (
                         <span key={spec.key} data-tray-item={spec.key} className={cx(CHIP, 'border-line-2 bg-transparent text-mute')}>
                             <i aria-hidden="true" className={cx('fa-solid text-[11px] text-faint', spec.icon)} />
@@ -111,7 +108,7 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
             )}
 
             {groups.held.length > 0 && (
-                <Row tag="SOMEBODY ELSE HOLDS THESE" tone="info">
+                <Row tag="NO ACCESS" tone="info">
                     {groups.held.map((spec) => {
                         const target = gate.isClient ? null : askTargetOf(spec.key);
                         return (
@@ -125,7 +122,7 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
                                         <HeldAsk target={target} model={heldRowModel(target, held.holders, held.asks, now)} onMoved={held.reread} timeZone={fmt.prefs.timezone} />
                                     </div>
                                 ) : (
-                                    <span className="self-center text-[12px] leading-[1.35] text-mute">{`Held by ${spec.heldBy}.`}</span>
+                                    <span className="self-center text-[12px] leading-[1.35] text-mute">{`Held by ${spec.heldBy}`}</span>
                                 )}
                             </div>
                         );
@@ -135,7 +132,7 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
 
             {/* Faint on purpose: the modules the org has turned off, a disabled state; a tray row's tag, not a card's header. */}
             {groups.off.length > 0 && (
-                <Row tag="YOUR ORG HASN'T TURNED THESE ON" tone="faint">
+                <Row tag="MODULE OFF" tone="faint">
                     {groups.off.map((spec) => (
                         <span key={spec.key} data-tray-item={spec.key} className="inline-flex flex-wrap items-center gap-2">
                             <span className={cx(CHIP, 'border-line-2 bg-transparent text-mute')}>
@@ -145,7 +142,7 @@ export default function WidgetTray({ groups, onAdd, now }: WidgetTrayProps) {
                             <span className="text-[12px] leading-[1.35] text-mute">{`${moduleWord(spec)} is off`}</span>
                             {mayTurnOn(spec) && (
                                 <ActionButton variant="link" size="sm" onClick={() => openConsole('modules')} aria-label={`Turn ${moduleWord(spec)} on in the Admin console`}>
-                                    Turn it on →
+                                    Turn on →
                                 </ActionButton>
                             )}
                         </span>

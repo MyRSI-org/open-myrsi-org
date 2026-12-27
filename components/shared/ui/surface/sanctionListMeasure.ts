@@ -36,15 +36,15 @@ export interface HrSanctionLineOptions {
 /** People Ops' seven lines (lib/sanctions.ts HR_SANCTION_KINDS), in the order 24t draws them. */
 export function hrSanctionLines(o: HrSanctionLineOptions): SanctionLineWords[] {
     return [
-        { key: 'conduct', kind: 'conduct', split: 'applies', icon: 'fa-file-pen', label: 'An entry on the conduct record', consequence: "Written to their record with this finding's reason." },
-        { key: 'seat_removal', kind: 'seat_removal', split: 'applies', icon: 'fa-chair', label: 'Removal from an office', consequence: 'A title-only seat ends now. A seat with a power goes to the Government desk.' },
-        { key: 'fine', kind: 'fine', split: 'applies', icon: 'fa-coins', label: 'A sum owed to the treasury', consequence: 'A pending entry an officer confirms when it is paid. The app never moves aUEC.' },
-        { key: 'suspension', kind: 'suspension', split: 'applies', icon: 'fa-hand', label: 'Suspension of a privilege', consequence: 'Kit issue, marketplace listing or hull loans, for 1 to 90 days. It ends by itself.' },
+        { key: 'conduct', kind: 'conduct', split: 'applies', icon: 'fa-file-pen', label: 'Conduct record entry', consequence: 'Added to their record with the reason.' },
+        { key: 'seat_removal', kind: 'seat_removal', split: 'applies', icon: 'fa-chair', label: 'Removal from office', consequence: 'Title-only seats end immediately. Others go to the Government desk.' },
+        { key: 'fine', kind: 'fine', split: 'applies', icon: 'fa-coins', label: 'Treasury fine', consequence: 'Pending until an officer confirms payment. The app never moves aUEC.' },
+        { key: 'suspension', kind: 'suspension', split: 'applies', icon: 'fa-hand', label: 'Privilege suspension', consequence: 'Kit issue, marketplace listings or hull loans, for 1 to 90 days.' },
         o.rankApplies
-            ? { key: 'rank_demotion', kind: 'rank_demotion', split: 'applies', icon: 'fa-arrow-down', label: 'Demotion in rank', consequence: 'Their rank moves down when you record this.' }
-            : { key: 'rank_demotion', kind: 'rank_demotion', split: 'recommends', icon: 'fa-arrow-down', label: 'Demotion in rank', consequence: 'Rank changes are not yours. It lands as owed work for those who make them.' },
-        { key: 'unit_transfer', kind: 'unit_transfer', split: 'recommends', icon: 'fa-people-arrows', label: 'Transfer out of a unit', consequence: 'A transfer opens for the unit leads to answer.' },
-        { key: 'org_removal', kind: 'org_removal', split: 'recommends', icon: 'fa-user-slash', label: 'Removal from the org', consequence: 'Goes to the ban flow as owed work. Never carried out here.' },
+            ? { key: 'rank_demotion', kind: 'rank_demotion', split: 'applies', icon: 'fa-arrow-down', label: 'Demotion', consequence: 'Applies when recorded.' }
+            : { key: 'rank_demotion', kind: 'rank_demotion', split: 'recommends', icon: 'fa-arrow-down', label: 'Demotion', consequence: 'Sent to members who manage ranks.' },
+        { key: 'unit_transfer', kind: 'unit_transfer', split: 'recommends', icon: 'fa-people-arrows', label: 'Unit transfer', consequence: 'Sent to the unit leads.' },
+        { key: 'org_removal', kind: 'org_removal', split: 'recommends', icon: 'fa-user-slash', label: 'Removal from the org', consequence: 'Sent to the ban desk. Not applied here.' },
     ];
 }
 
@@ -62,4 +62,4 @@ export function shownSanctionLines<L extends { kind: string }>(lines: readonly L
 }
 
 /** What the recommendations column says under its lines (24t: tracked, not filed and forgotten). */
-export const RECOMMENDS_NOTE = 'Each one lands as owed work on its desk and stays there until someone carries it out or refuses it with a reason.';
+export const RECOMMENDS_NOTE = 'Each is sent to its desk to be applied or refused with a reason.';

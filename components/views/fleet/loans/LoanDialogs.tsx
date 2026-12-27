@@ -37,7 +37,7 @@ export interface LoanDialogBase {
 function DueField({ value, onChange, nowMs, label = 'Due back' }: { value: string; onChange: (v: string) => void; nowMs: number; label?: string }) {
     const { min, max } = dueBounds(nowMs);
     return (
-        <Field label={label} required hint="30 days at most.">
+        <Field label={label} required hint="Max 30 days">
             <TextInput type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)} data-testid="loan-due" />
         </Field>
     );
@@ -61,36 +61,37 @@ export function ReturnDialog({ loan, hull, busy, onClose, run, refusal }: LoanDi
     const borrower = usePersonName(loan.borrowerId);
     const name = hullTitle(hull);
     const rows = berths.state.status === 'ok' && berths.state.data.berths.status === 'ok' ? berths.state.data.berths.rows : null;
-    const done = back === 'as_left' ? `${name} is back.` : back === 'needs_work' ? `${name} is back, needing work.` : `${name} is recorded as not back.`;
+    const sentence = returnSentence(back, borrower);
+    const done = back === 'as_left' ? `${name} returned.` : back === 'needs_work' ? `${name} returned, needs work.` : `${name} marked not returned.`;
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Record the return of ${name}`} size="standard" dirty={back !== 'as_left' || berth !== openedBerth} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={`Record return: ${name}`} size="standard" dirty={back !== 'as_left' || berth !== openedBerth} confirmDiscard={discardQuestion}
             onSubmit={() => {
                 const payload: Record<string, unknown> = { loanId: loan.id, outcome: back };
                 if (rows && berth !== '') payload.berthId = Number(berth);
                 void run('fleet:return_loan', payload, done).then((ok) => ok && onClose());
             }}
-            footer={footer(busy, onClose, 'Record the return', 'return-save', true)}>
+            footer={footer(busy, onClose, 'Record return', 'return-save', true)}>
             <div className="flex flex-col gap-4">
-                <Field label="How did it come back" control={false}>
-                    <Segmented label="How did it come back" value={back} onChange={(v) => setBack(v as BackAs)} data-testid="return-how"
+                <Field label="Returned" control={false}>
+                    <Segmented label="Returned" value={back} onChange={(v) => setBack(v as BackAs)} data-testid="return-how"
                         options={[
                             { value: 'as_left', label: 'As it left', icon: <i className="fa-solid fa-check text-ok" aria-hidden="true" /> },
                             { value: 'needs_work', label: 'Needs work', icon: <i className="fa-solid fa-wrench text-warn" aria-hidden="true" /> },
-                            { value: 'did_not', label: 'Did not', icon: <i className="fa-solid fa-explosion text-risk" aria-hidden="true" /> },
+                            { value: 'did_not', label: 'Not returned', icon: <i className="fa-solid fa-explosion text-risk" aria-hidden="true" /> },
                         ]} />
                 </Field>
-                {berths.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading the berths" />
-                    : rows === null ? <Unavailable what="the berths" onRetry={berths.reload} />
+                {berths.state.status === 'loading' ? <BlockSkeleton rows={1} label="Loading berths" />
+                    : rows === null ? <Unavailable what="berths" onRetry={berths.reload} />
                         : (
-                            <Field label="Back to which berth">
+                            <Field label="Berth">
                                 <Select value={berth} onChange={(e) => setBerth(e.target.value)} data-testid="return-berth">
-                                    {hull.berthId === null && <option value="">Somewhere else</option>}
+                                    {hull.berthId === null && <option value="">Unassigned</option>}
                                     {rows.map((b) => <option key={b.id} value={String(b.id)}>{berthLabel(b)}</option>)}
                                 </Select>
                             </Field>
                         )}
-                <p className="border-t border-line-2 pt-3 text-[12.5px] leading-[1.55] text-mute" aria-live="polite" data-testid="return-sentence">
-                    <span key={back} className="sf-enter block">{returnSentence(back, borrower)}</span>
+                <p className="border-t border-line-2 pt-3 text-[12.5px] leading-[1.55] text-mute empty:hidden" aria-live="polite" data-testid="return-sentence">
+                    {sentence && <span key={back} className="sf-enter block">{sentence}</span>}
                 </p>
             </div>
         </Modal>
@@ -106,9 +107,9 @@ export function ExtendDialog({ loan, hull, busy, onClose, run, refusal }: LoanDi
     const [day, setDay] = useState(openedDay);
     const dueAt = dueAtOf(day, nowMs);
     return (
-        <Modal open onClose={onClose} refusal={refusal} title={`Extend the loan of ${hullTitle(hull)}`} size="confirm" dirty={day !== openedDay} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title={`Extend loan: ${hullTitle(hull)}`} size="confirm" dirty={day !== openedDay} confirmDiscard={discardQuestion}
             onSubmit={() => { if (dueAt) void run('fleet:extend_loan', { loanId: loan.id, dueAt }, 'Extended.').then((ok) => ok && onClose()); }}
-            footer={footer(busy, onClose, 'Extend the loan', 'extend-save', dueAt !== null)}>
+            footer={footer(busy, onClose, 'Extend', 'extend-save', dueAt !== null)}>
             <DueField value={day} onChange={setDay} nowMs={nowMs} label="New due date" />
         </Modal>
     );
@@ -145,21 +146,21 @@ export function LendDialog({ hull, aboard, onRetryAboard, busy, onClose, run, re
                 if (!ready) return;
                 const payload: Record<string, unknown> = { userShipId: hull.id, borrowerId: borrower, dueAt };
                 if (note.trim()) payload.note = note.trim();
-                void run('fleet:lend', payload, `${name} is lent.`).then((ok) => ok && onClose());
+                void run('fleet:lend', payload, `${name} lent.`).then((ok) => ok && onClose());
             }}
-            footer={footer(busy, onClose, 'Lend it', 'lend-save', ready)}>
+            footer={footer(busy, onClose, 'Lend', 'lend-save', ready)}>
             <div className="flex flex-col gap-4">
-                                    <MemberPick members={pool} mayBeCut={mayBeCut} exclude={[]} value={borrower} onPick={setBorrower} label="Who borrows it" name="lend-borrower" testId="lend-borrower" />
+                                    <MemberPick members={pool} mayBeCut={mayBeCut} exclude={[]} value={borrower} onPick={setBorrower} label="Borrower" name="lend-borrower" testId="lend-borrower" />
                 <DueField value={day} onChange={setDay} nowMs={nowMs} />
                 <div>
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint">Went out</p>
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint">Condition</p>
                     <p className="mt-1 text-[13.5px] font-semibold text-ink" data-testid="lend-went-out">{conditionWord(hull.condition)}</p>
                 </div>
                 {aboard && (aboard.status !== 'ok' || aboard.places > 0) && (
                     <div>
                         <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint">Aboard</p>
                         <p className="mt-1 text-[13.5px] text-ink-2" data-testid="lend-aboard">
-                            {aboard.status !== 'ok' ? 'Unavailable' : aboard.lines.length > 0 ? heldWords(aboard.lines, aboard.more) : 'Nothing'}
+                            {aboard.status !== 'ok' ? 'Unavailable' : aboard.lines.length > 0 ? heldWords(aboard.lines, aboard.more) : 'None'}
                             {aboard.status !== 'ok' && onRetryAboard && <ActionButton variant="link" size="sm" className="ml-2 max-md:min-h-11" onClick={onRetryAboard}>Try again</ActionButton>}
                         </p>
                     </div>
@@ -181,11 +182,11 @@ export function NameBorrowerDialog({ loan, hull, busy, onClose, run, refusal }: 
     const dueAt = dueAtOf(day, nowMs);
     const ready = borrower !== null && dueAt !== null;
     return (
-        <Modal open onClose={onClose} refusal={refusal} title="Who has this, and when is it due?" size="standard" dirty={borrower !== null || day !== weekOn(nowMs, nowMs)} confirmDiscard={discardQuestion}
+        <Modal open onClose={onClose} refusal={refusal} title="Add borrower" size="standard" dirty={borrower !== null || day !== weekOn(nowMs, nowMs)} confirmDiscard={discardQuestion}
             onSubmit={() => { if (ready) void run('fleet:name_borrower', { loanId: loan.id, borrowerId: borrower, dueAt }, 'Recorded.').then((ok) => ok && onClose()); }}
-            footer={footer(busy, onClose, 'Name them', 'name-save', ready)}>
+            footer={footer(busy, onClose, 'Save', 'name-save', ready)}>
             <div className="flex flex-col gap-4">
-                <MemberPick members={pool} mayBeCut={mayBeCut} exclude={[]} value={borrower} onPick={setBorrower} label="Who has it" name="name-borrower" testId="name-borrower" />
+                <MemberPick members={pool} mayBeCut={mayBeCut} exclude={[]} value={borrower} onPick={setBorrower} label="Borrower" name="name-borrower" testId="name-borrower" />
                 <DueField value={day} onChange={setDay} nowMs={nowMs} />
             </div>
         </Modal>

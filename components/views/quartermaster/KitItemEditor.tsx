@@ -21,7 +21,7 @@ const KIT_CATEGORIES: readonly QmCatalogCategory[] = ['weapon', 'armor', 'compon
 
 const checkName: TextCheck = (t) => {
     const v = t.trim();
-    return { value: v, problem: !v ? 'Name the item.' : v.length > KIT_ITEM_NAME_MAX ? `${KIT_ITEM_NAME_MAX} characters at most.` : null };
+    return { value: v, problem: !v ? 'Enter a name.' : v.length > KIT_ITEM_NAME_MAX ? `${KIT_ITEM_NAME_MAX} characters max.` : null };
 };
 const loose: TextCheck = (t) => ({ value: t.trim(), problem: null });
 

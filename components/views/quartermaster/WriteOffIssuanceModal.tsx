@@ -42,7 +42,7 @@ export default function WriteOffIssuanceModal({ issuance, onClose, onSubmitted }
             addToast('Issuance written off', <i className="fa-solid fa-check" />, 'bg-ok/10 text-ok border-ok/50');
             onSubmitted();
         } catch (err: any) {
-            setRefusal(refusalWords(err, 'Could not write it off. Try again.'));
+            setRefusal(refusalWords(err, 'Not written off. Try again.'));
         } finally {
             setSubmitting(false);
         }
@@ -62,7 +62,7 @@ export default function WriteOffIssuanceModal({ issuance, onClose, onSubmitted }
             tone="danger"
             eyebrow={`${issuance.quantity}× ${itemName}`}
             title="Write off issuance"
-            consequence="The stock never comes back: no return is recorded and the quantity on hand stays down by the issued amount."
+            consequence="Permanently removes the issued quantity from stock."
             onSubmit={() => { void submit(); }}
             footer={(
                 <>

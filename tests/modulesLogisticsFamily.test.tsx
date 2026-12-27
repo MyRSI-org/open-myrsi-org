@@ -88,7 +88,7 @@ describe('Modules · the Logistics family (1m)', () => {
         expect(within(list).getAllByRole('listitem')).toHaveLength(3);
         expect(within(list).getAllByRole('region').filter((r) => r.parentElement?.tagName === 'LI').map((r) => r.getAttribute('aria-label'))).toEqual(FEATURES);
         for (const name of FEATURES) expect(within(list).getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
-        expect(fam).toHaveTextContent('Places stay when Logistics is off.');
+        expect(fam).toHaveTextContent('Places stay on when Logistics is off.');
         expect(fam).not.toHaveTextContent('Turning one off');
         // The features sit only in the family: nowhere else on the page.
         expect(screen.getAllByRole('switch', { name: 'Warehouse' })).toHaveLength(1);
@@ -115,7 +115,7 @@ describe('Modules · the Logistics family (1m)', () => {
         expect(fam.querySelector('[data-setting-family-summary]')).toBeNull();
         expect(fam).not.toHaveTextContent('Places stay');
         // An owner who comes for Warehouse finds where it is: named on the parent's line, never drawn as a row.
-        expect(screen.getByRole('switch', { name: 'Logistics' })).toHaveAccessibleDescription(/Holds Quartermaster, Warehouse and Blueprints./);
+        expect(screen.getByRole('switch', { name: 'Logistics' })).toHaveAccessibleDescription(/Includes Quartermaster, Warehouse and Blueprints./);
         expect(document.querySelector('[disabled][role="switch"]')).toBeNull();
     });
 
@@ -131,7 +131,7 @@ describe('Modules · the Logistics family (1m)', () => {
         mount();
         fireEvent.click(screen.getByRole('switch', { name: 'Logistics' }));
         expect(h.updateOrgFeatures).not.toHaveBeenCalled();
-        expect(confirmDialog()).toHaveTextContent('Quartermaster and Warehouse go with it.');
+        expect(confirmDialog()).toHaveTextContent('Quartermaster and Warehouse turn off too.');
         fireEvent.click(within(confirmDialog()).getByRole('button', { name: /^Turn off/ }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ logistics: { enabled: false } }));
     });
@@ -140,7 +140,7 @@ describe('Modules · the Logistics family (1m)', () => {
         h.features = { logistics: { enabled: false }, warehouse: { enabled: true } };
         mount();
         fireEvent.click(screen.getByRole('switch', { name: 'Logistics' }));
-        expect(confirmDialog()).toHaveTextContent('Warehouse comes back with it.');
+        expect(confirmDialog()).toHaveTextContent('Warehouse turns on too.');
         fireEvent.click(within(confirmDialog()).getByRole('button', { name: /^Turn on/ }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ logistics: { enabled: true } }));
     });
@@ -149,7 +149,7 @@ describe('Modules · the Logistics family (1m)', () => {
         h.features = { warehouse: { enabled: true } };
         mount();
         fireEvent.click(screen.getByRole('switch', { name: 'Warehouse' }));
-        expect(confirmDialog()).toHaveTextContent('Logistics goes off with it.');
+        expect(confirmDialog()).toHaveTextContent('Logistics turns off too.');
         fireEvent.click(within(confirmDialog()).getByRole('button', { name: /^Turn off/ }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ warehouse: { enabled: false } }));
     });
@@ -158,14 +158,14 @@ describe('Modules · the Logistics family (1m)', () => {
         h.features = { warehouse: { enabled: true } };
         render(<ModulesPage page="modules" item="warehouse" />);
         fireEvent.click(screen.getByRole('switch', { name: 'Warehouse' }));
-        expect(confirmDialog()).toHaveTextContent('Logistics goes off with it.');
+        expect(confirmDialog()).toHaveTextContent('Logistics turns off too.');
         fireEvent.click(within(confirmDialog()).getByRole('button', { name: /^Turn off/ }));
         await waitFor(() => expect(h.updateOrgFeatures).toHaveBeenCalledWith({ warehouse: { enabled: false } }));
         cleanup();
         h.features = { warehouse: { enabled: true }, blueprints: { enabled: true } };
         render(<ModulesPage page="modules" item="warehouse" />);
         fireEvent.click(screen.getByRole('switch', { name: 'Warehouse' }));
-        expect(confirmDialog()).not.toHaveTextContent('Logistics goes off with it.');
+        expect(confirmDialog()).not.toHaveTextContent('Logistics turns off too.');
     });
 
     it('Logistics on with none of the three: a warn "0 of 3 on" chip, and its flip reaches nobody', () => {
@@ -204,7 +204,7 @@ describe('Modules · the Logistics family (1m)', () => {
         expect(fam.querySelector('[data-setting-family-summary]')).toHaveTextContent('3 of 3 on');
         for (const name of ['Logistics', ...FEATURES]) {
             const region = within(fam).getByRole('region', { name });
-            expect(region.querySelector('[data-setting-consequence]')).toHaveTextContent(new RegExp(`^Everyone who can open ${name} loses it\\.$`));
+            expect(region.querySelector('[data-setting-consequence]')).toHaveTextContent(new RegExp(`^Members with access to ${name} loses it\\.$`));
             expect(region.textContent).not.toMatch(/\b0 people\b|could not be counted/);
         }
     });

@@ -5,14 +5,14 @@ import { timeBudget } from './helpers/timeBudget';
 import { bootSettled } from './helpers/addressBoot';
 
 // =============================================================================
-// People Ops' address: `?view=people-ops&page=<page>&tab=<tab>` (lib/addressable.ts), the bare view the viewer's landing
-// (Needs you for an HR reader, else Openings), which the shell names. Every old way in lands on People Ops and the entry is
+// People Ops' address: `?view=people-ops&page=<page>&tab=<tab>` (lib/addressable.ts), the bare view the viewer's landing (Action
+// required for an HR reader, else Openings), which the shell names. Every old way in lands on People Ops and the entry is
 // REPLACED, never history (no Back loop): `?view=hr`, the five state-only case-file views, a stored `setActiveView('hr')` (the
-// sidebar's old key, every v15 caller), a bell row linking `hr`, a v15 tab's new place. A case file the app opened is reopened
-// by Back while its record is held (as v15 did). The bare landing is never written, so walking in is one entry and walking in
-// on the landing is none; a move naming no tab opens the page's first. Driven through the real NavigationProvider,
-// AddressableRecords and the People Ops shell (its corrections are the landing), as intelAddress.test.tsx drives Intelligence;
-// the v15 bodies are stand-ins.
+// sidebar's old key, every v15 caller), a bell row linking `hr`, a v15 tab's new place. A case file the app opened is reopened by
+// Back while its record is held (as v15 did). The bare landing is never written, so walking in is one entry and walking in on the
+// landing is none; a move naming no tab opens the page's first. Driven through the real NavigationProvider, AddressableRecords
+// and the People Ops shell (its corrections are the landing), as intelAddress.test.tsx drives Intelligence; the v15 bodies are
+// stand-ins.
 // =============================================================================
 
 const { addToast, gate, refreshHR, fmt, NONE, modals } = vi.hoisted(() => ({
@@ -197,7 +197,7 @@ describe('the boot', () => {
         expect(addToast).not.toHaveBeenCalled();
     });
 
-    it('`?view=hr` lands an HR reader on Needs you', async () => {
+    it('`?view=hr` lands an HR reader on Action required', async () => {
         gate.perms = new Set(READER);
         setUrl('/?view=hr');
         const length = window.history.length;

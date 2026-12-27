@@ -28,7 +28,7 @@ export async function assertHangarHeadroom(userId: number, organizationId: strin
     const existing = await countUserShips(userId, organizationId);
     if (existing + adding > USER_HANGAR_LIMIT) {
         throw new Error(
-            `Hangar limit reached: a member may hold at most ${USER_HANGAR_LIMIT} ships (currently ${existing}).`,
+            `Hangar limit reached. A member can have ${USER_HANGAR_LIMIT} ships at most (currently ${existing}).`,
         );
     }
 }

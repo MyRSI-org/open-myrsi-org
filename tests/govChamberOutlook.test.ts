@@ -31,51 +31,51 @@ describe('billOutlook: the tally and its sentences', () => {
         const o = billOutlook(division({ for: 9, against: 4, abstain: 2, notYet: 5, vacant: 1 }), 'Voting');
         expect(o).toMatchObject({ seats: 21, voted: 15, for: 9, against: 4, abstain: 2, notVoted: 5, vacant: 1, passesNow: true });
         expect(words(o)).toEqual([
-            'Passes if concluded now: More for than against passes it.',
-            'Not settled: The 5 seats yet to vote could tie it, and a tie fails.',
-            'One more vote for settles it.',
+            'Passes if concluded now: Simple majority required.',
+            'Not settled: 5 votes outstanding, enough to tie. A tie fails.',
+            '1 more vote for settles it',
         ]);
     });
 
     it('pass, settled: the seats yet to vote cannot change it', () => {
         expect(words(billOutlook(division({ for: 8, against: 2, notYet: 3 }), 'Voting'))).toEqual([
-            'Passes if concluded now: More for than against passes it.',
-            'Settled: The 3 seats yet to vote cannot change it.',
+            'Passes if concluded now: Simple majority required.',
+            'Settled: 3 votes outstanding, not enough to change it.',
         ]);
     });
 
     it('fail, settled at the tie edge: the seats yet to vote can at best tie it, and a tie fails', () => {
         expect(words(billOutlook(division({ for: 2, against: 5, notYet: 3 }), 'Voting'))).toEqual([
-            'Fails if concluded now: More for than against passes it.',
-            'Settled: The 3 seats yet to vote cannot change it.',
+            'Fails if concluded now: Simple majority required.',
+            'Settled: 3 votes outstanding, not enough to change it.',
         ]);
     });
 
     it('fail, still voting: the rest could pass it, and what settles it is said on the against side', () => {
         expect(words(billOutlook(division({ for: 3, against: 5, notYet: 4 }), 'Voting'))).toEqual([
-            'Fails if concluded now: More for than against passes it.',
-            'Not settled: The 4 seats yet to vote could pass it.',
-            'One more vote against settles it.',
+            'Fails if concluded now: Simple majority required.',
+            'Not settled: 4 votes outstanding, enough to pass it.',
+            '1 more vote against settles it',
         ]);
     });
 
     it('a tie fails, and a passing lead the rest could overturn says so', () => {
         expect(words(billOutlook(division({ for: 4, against: 4, notYet: 1 }), 'Voting'))).toEqual([
             'Fails if concluded now: A tie fails.',
-            'Not settled: The one seat yet to vote could pass it.',
-            'One more vote against settles it.',
+            'Not settled: 1 vote outstanding, enough to pass it.',
+            '1 more vote against settles it',
         ]);
         expect(words(billOutlook(division({ for: 5, against: 4, notYet: 5 }), 'Voting'))).toEqual([
-            'Passes if concluded now: More for than against passes it.',
-            'Not settled: The 5 seats yet to vote could turn it.',
-            '3 more votes for settle it.',
+            'Passes if concluded now: Simple majority required.',
+            'Not settled: 5 votes outstanding, enough to change it.',
+            '3 more votes for settle it',
         ]);
     });
 
     it('every held seat voted; votes from seats since left still count', () => {
         const o = billOutlook(division({ for: 2, against: 3, vacant: 1, formerFor: 2 }), 'Voting');
         expect(o).toMatchObject({ for: 4, against: 3, voted: 5, seats: 6, passesNow: true });
-        expect(words(o)).toEqual(['Passes if concluded now: More for than against passes it.', 'Every held seat has voted.']);
+        expect(words(o)).toEqual(['Passes if concluded now: Simple majority required.', 'All seats have voted']);
     });
 
     it('a decided bill says its tally and no "if concluded now"', () => {

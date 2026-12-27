@@ -93,12 +93,12 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
         }
     };
     const remove = async (r: RosterRow) => {
-        const ok = await confirm({ title: `Take ${r.name} off this operation?`, message: r.seatWords ? 'Their seat goes with them.' : 'They come off the roster.', confirmText: 'Take them off', variant: 'danger' });
+        const ok = await confirm({ title: `Remove ${r.name} from this operation?`, message: r.seatWords ? 'Their seat is released.' : 'Removed from the roster.', confirmText: 'Remove', variant: 'danger' });
         if (!ok) return;
-        void run(`remove-${r.userId}`, () => removeOperationParticipant(operation.id, r.userId), `${r.name} is off the operation.`);
+        void run(`remove-${r.userId}`, () => removeOperationParticipant(operation.id, r.userId), `${r.name} removed.`);
     };
-    const seat = (r: RosterRow, cell: SeatCell) => run(`seat-${r.userId}`, () => assignSeat(operation.id, cell.slot.id, r.userId), `${r.name} is seated: ${cell.where}.`);
-    const unseat = (r: RosterRow) => run(`unseat-${r.userId}`, () => unassignSeat(operation.id, r.userId), `${r.name} is unseated.`);
+    const seat = (r: RosterRow, cell: SeatCell) => run(`seat-${r.userId}`, () => assignSeat(operation.id, cell.slot.id, r.userId), `${r.name} assigned to ${cell.where}.`);
+    const unseat = (r: RosterRow) => run(`unseat-${r.userId}`, () => unassignSeat(operation.id, r.userId), `${r.name}'s seat released.`);
     const ready = () => run('ready', () => toggleParticipantReady(operation.id), mine?.ready ? 'Marked not ready.' : "You're ready.");
 
     // The kit filter bar: the quick row (All, No seat, Not ready) counted under the search and the Org facet; the Org
@@ -131,7 +131,7 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                 <p className="text-[13px] font-semibold text-ink" data-testid="roster-intents">
                     {intentLine(summary)}
                     {(summary.maybe === null || summary.cant === null) && (
-                        <span className="ml-2 font-normal text-dim" data-testid="roster-answers-unread">Couldn&apos;t read the Maybe and Can&apos;t answers.</span>
+                        <span className="ml-2 font-normal text-dim" data-testid="roster-answers-unread">Couldn&apos;t load Maybe and Can&apos;t RSVPs</span>
                     )}
                 </p>
                 <Tiles summary={summary} showReady={showReady} operation={operation} canEditRoom={abilities.editSettings}
@@ -141,7 +141,7 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                     <button type="button" onClick={() => jumpTo('seat-asks')} data-testid="roster-asks-waiting"
                         className={cx('flex items-center gap-2.5 rounded-[11px] border border-accent-line bg-accent-soft/50 px-3.5 py-2.5 text-left text-[12.5px] font-semibold text-accent hover:bg-accent-soft motion-safe:animate-rise', FOCUS)}>
                         <i className="fa-solid fa-hand text-[12px]" aria-hidden="true" />
-                        {waiting === 1 ? '1 seat request is waiting' : `${waiting} seat requests are waiting`}
+                        {waiting === 1 ? '1 seat request' : `${waiting} seat requests`}
                         <i className="fa-solid fa-arrow-down ml-auto text-[11px]" aria-hidden="true" />
                     </button>
                 )}
@@ -155,14 +155,14 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                             You&apos;re in · <span className="text-ink">{mine.seatWords ?? 'No seat'}</span>
                         </p>
                         {!mine.seatWords && seats.openSeats.length > 0 && (
-                            <ActionButton variant="link" size="sm" onClick={() => jumpTo('seats')} trailing={<i className="fa-solid fa-arrow-down" />}>Take a seat</ActionButton>
+                            <ActionButton variant="link" size="sm" onClick={() => jumpTo('seats')} trailing={<i className="fa-solid fa-arrow-down" />}>Claim seat</ActionButton>
                         )}
                         {showReady && (
                             <button type="button" aria-pressed={mine.ready} onClick={() => { void ready(); }} aria-busy={pending === 'ready' || undefined} data-testid="roster-ready"
                                 className={cx('inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-[12.5px] font-semibold motion-safe:transition-[background-color,border-color,color,scale] duration-150 active:scale-[0.97]',
                                     mine.ready ? 'border-ok/50 bg-ok/12 text-ok' : 'border-line bg-panel text-mute hover:border-line-strong hover:text-ink', FOCUS)}>
                                 <i className={cx('fa-solid text-[11px]', mine.ready ? 'fa-check' : 'fa-circle')} aria-hidden="true" />
-                                {mine.ready ? 'Ready' : 'Mark me ready'}
+                                {mine.ready ? 'Ready' : 'Mark ready'}
                             </button>
                         )}
                     </div>
@@ -176,9 +176,9 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                     short the roster. */}
                 {(rows.length > OPS_BAR_AT || narrowed) && (
                     <FilterBar
-                        label="Filter the roster"
+                        label="Filter roster"
                         search={rows.length > OPS_SEARCH_AT || term !== ''
-                            ? { value: term, onChange: setTerm, placeholder: 'Name or role', label: 'Find on the roster' }
+                            ? { value: term, onChange: setTerm, placeholder: 'Name or role', label: 'Search roster' }
                             : undefined}
                         facets={orgOptions.length > 0 || org !== null ? [{
                             key: 'org',
@@ -190,18 +190,18 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                             anyCount: orgBase.length,
                         }] : []}
                         quick={{ label: 'Show', options: filterOptions, value: filter, onChange: (k) => setFilter(k as RosterFilter), defaultValue: 'all' }}
-                        count={{ shown: filtered.length, total: rows.length, noun: 'members', nounOne: 'member', order: 'lead and deputies first, then by name', narrowedOnly: true }}
+                        count={{ shown: filtered.length, total: rows.length, noun: 'members', nounOne: 'member', order: 'Lead, deputies, then by name', narrowedOnly: true }}
                         onClearAll={clearAll}
                     />
                 )}
 
                 {rows.length === 0 ? (
-                    <p className="text-[12.5px] text-dim">Nobody yet. A member who says I&apos;m in is on it.</p>
+                    <p className="text-[12.5px] text-dim">No members</p>
                 ) : filtered.length === 0 ? (
-                    <p className="text-[12.5px] text-dim" data-testid="roster-no-match">Nobody matches.</p>
+                    <p className="text-[12.5px] text-dim" data-testid="roster-no-match">No results</p>
                 ) : (
                     <div className="flex flex-col">
-                        <ul key={paged.page} className="grid gap-px overflow-hidden rounded-[11px] border border-line bg-line-2 motion-safe:animate-rise" aria-label="On the roster">
+                        <ul key={paged.page} className="grid gap-px overflow-hidden rounded-[11px] border border-line bg-line-2 motion-safe:animate-rise" aria-label="Roster">
                             {paged.rows.map((r) => {
                                 const p = (operation.participants ?? []).find((x) => x.userId === r.userId && !x.timeLeft);
                                 const forThem = commands && mayActFor(actor, r);
@@ -215,13 +215,13 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                                         {(forThem || abilities.staff || canRemove) && (
                                             <span className="ml-auto flex shrink-0 items-center gap-1">
                                                 {forThem && seats.openSeats.length > 0 && (
-                                                    <SeatMenu seats={seats.openSeats} label={`${r.seatWords ? 'Move' : 'Seat'} ${r.name}`} text={r.seatWords ? 'Move' : 'Seat'} quiet
+                                                    <SeatMenu seats={seats.openSeats} label={`${r.seatWords ? 'Move' : 'Assign seat to'} ${r.name}`} text={r.seatWords ? 'Move' : 'Assign seat'} quiet
                                                         busy={pending === `seat-${r.userId}`} onPick={(cell) => { void seat(r, cell); }} />
                                                 )}
                                                 {forThem && r.seatWords && (
-                                                    <button type="button" onClick={() => { void unseat(r); }} aria-label={`Unseat ${r.name}`}
+                                                    <button type="button" onClick={() => { void unseat(r); }} aria-label={`Release ${r.name}'s seat`}
                                                         className={cx('rounded-sm px-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim hover:text-ink', FOCUS)}>
-                                                        Unseat
+                                                        Release seat
                                                     </button>
                                                 )}
                                                 {abilities.staff && p && (
@@ -231,7 +231,7 @@ function OurRoster({ operation, abilities }: { operation: HydratedOperation; abi
                                                     </button>
                                                 )}
                                                 {canRemove && (
-                                                    <button type="button" onClick={() => { void remove(r); }} aria-label={`Take ${r.name} off`}
+                                                    <button type="button" onClick={() => { void remove(r); }} aria-label={`Remove ${r.name}`}
                                                         className={cx('grid size-7 shrink-0 place-items-center rounded-md text-dim hover:bg-ghost hover:text-risk', FOCUS)}>
                                                         <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
                                                     </button>
@@ -296,9 +296,9 @@ function Tiles({ summary, showReady, operation, canEditRoom, onNoSeat }: {
                     <span className="block h-full rounded-full bg-accent motion-safe:transition-[width] duration-300" style={{ width: `${seatPct}%` }} />
                 </span>
                 {onNoSeat ? (
-                    <button type="button" onClick={onNoSeat} className={cx('self-start rounded-sm text-[11.5px] text-accent hover:text-accent-hover', FOCUS)}>{summary.noSeat} in without a seat</button>
+                    <button type="button" onClick={onNoSeat} className={cx('self-start rounded-sm text-[11.5px] text-accent hover:text-accent-hover', FOCUS)}>{summary.noSeat} without a seat</button>
                 ) : (
-                    <span className="text-[11.5px] text-dim">{summary.noSeat} in without a seat</span>
+                    <span className="text-[11.5px] text-dim">{summary.noSeat} without a seat</span>
                 )}
             </div>
             {showReady && (
@@ -314,7 +314,7 @@ function Tiles({ summary, showReady, operation, canEditRoom, onNoSeat }: {
             )}
             {canEditRoom && (
                 <div className={TILE} data-op-home="room-for" data-testid="roster-room">
-                    <MonoLabel size="xs" weight="bold" tone="faint" className="tracking-[0.14em]">Room for</MonoLabel>
+                    <MonoLabel size="xs" weight="bold" tone="faint" className="tracking-[0.14em]">Capacity</MonoLabel>
                     <span className="font-mono text-[20px] font-semibold leading-none tabular-nums text-ink">{summary.roomFor ?? 'No limit'}</span>
                     <RoomFor operation={operation} roomFor={summary.roomFor} />
                 </div>
@@ -346,19 +346,19 @@ function RoomFor({ operation, roomFor }: { operation: HydratedOperation; roomFor
         <Popover
             open={open}
             onOpenChange={(o) => { setOpen(o); if (o) setRefusal(null); }}
-            label="Room for"
+            label="Capacity"
             role="dialog"
             placement="bottom-start"
             className="w-60"
             trigger={(t) => (
-                <button {...t} type="button" data-testid="room-for" aria-label="Change Room for" className={cx('inline-flex items-center gap-1.5 self-start rounded-sm text-[11.5px] text-accent hover:text-accent-hover', FOCUS)}>
+                <button {...t} type="button" data-testid="room-for" aria-label="Change capacity" className={cx('inline-flex items-center gap-1.5 self-start rounded-sm text-[11.5px] text-accent hover:text-accent-hover', FOCUS)}>
                     Change
                     <i className="fa-solid fa-pen text-[9px]" aria-hidden="true" />
                 </button>
             )}
         >
             <div className="flex flex-col gap-2 p-1">
-                <AutoField kind="number" label="Room for" record={`${operation.id}:room`} id={`room-for-${operation.id}`} value={roomFor}
+                <AutoField kind="number" label="Capacity" record={`${operation.id}:room`} id={`room-for-${operation.id}`} value={roomFor}
                     integer min={1} max={ROOM_FOR_MAX} placeholder="No limit"
                     send={(n) => write('operation:update', { updates: { maxParticipants: n } })} />
                 {roomFor !== null && <ActionButton variant="ghost" size="sm" className="self-start" onClick={() => { void lift(); }}>No limit</ActionButton>}
@@ -374,7 +374,7 @@ function RowBadges({ row, showReady, showMark, showPaid }: { row: RosterRow; sho
     const badges: React.ReactNode[] = [];
     if (row.lead) badges.push(<Chip key="lead" tone="accent" size="sm"><i className="fa-solid fa-crown mr-1 text-[8px]" aria-hidden="true" />Lead</Chip>);
     if (row.deputy) badges.push(<Chip key="deputy" tone="info" size="sm">Deputy</Chip>);
-    if (row.role) badges.push(<Chip key="role" size="sm" title="Role they'd like">{row.role}</Chip>);
+    if (row.role) badges.push(<Chip key="role" size="sm" title="Preferred role">{row.role}</Chip>);
     if (row.ally) badges.push(<Chip key="ally" tone="info" size="sm">{row.ally}</Chip>);
     if (showReady && row.ready) badges.push(<Chip key="ready" tone="ok" size="sm"><i className="fa-solid fa-check mr-1 text-[8px]" aria-hidden="true" />Ready</Chip>);
     if (showMark && row.mark) badges.push(<MonoLabel key="mark" size="xs" tone="faint">{row.mark}</MonoLabel>);
@@ -390,7 +390,7 @@ function AnswerList({ title, people, tone, testId }: { title: string; people: Ar
                 <span className={tone}>{title}</span> · {people.length}
             </MonoLabel>
             {people.length === 0 ? (
-                <p className="mt-2 text-[12px] text-dim">Nobody.</p>
+                <p className="mt-2 text-[12px] text-dim">None</p>
             ) : (
                 <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-2">
                     {people.map((p) => (

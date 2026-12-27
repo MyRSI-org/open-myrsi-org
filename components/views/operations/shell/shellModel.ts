@@ -105,10 +105,10 @@ export function mayStopSeries(op: SeriesSource, a: OpAbilities, holdsManage: boo
 }
 
 export const SERIES_SCOPE_WORDS = Object.freeze({
-    one: 'Only this one changes, and it stops following the series.',
-    series: 'Every one still to come follows, except any changed by hand.',
+    one: 'Edits detach this operation from the series.',
+    series: 'Applies to all upcoming operations except individually edited ones.',
     /** The order's details dialog: a moved time never detaches. */
-    oneDetails: 'A new time keeps it in the series. Any other change takes it out.',
+    oneDetails: 'Changing only the time keeps it in the series. Other edits detach it.',
 });
 
 /** Under the switch once a series edit has landed: how far it reached, and each instance it could not, named. */
@@ -116,9 +116,9 @@ export interface SeriesSaveLine { said: string; failed: string[] }
 
 export function seriesSaveLine(answer: Pick<UpdateSeriesAnswer, 'reached' | 'failed' | 'takenOver'>, occurrences: number): SeriesSaveLine {
     const n = answer.reached.length;
-    const said = n === 0 ? 'Saved. No operation still to come needed it.' : n === 1 ? 'Saved. 1 operation follows.' : `Saved. ${n} operations follow.`;
+    const said = n === 0 ? 'Saved. No upcoming operations changed.' : n === 1 ? 'Saved. 1 upcoming operation updated.' : `Saved. ${n} upcoming operations updated.`;
     return {
-        said: answer.takenOver ? `${said} This series is yours now.` : said,
+        said: answer.takenOver ? `${said} You now own this series.` : said,
         failed: answer.failed.map((f) => `${f.seq === null ? 'One operation' : `${f.seq} of ${occurrences}`}: ${f.words}`),
     };
 }
@@ -414,7 +414,7 @@ export function moveLabel(move: CommandMove, status: string | null | undefined):
 
 /** What a move asks before it is sent (go live, close and reopen tell people or freeze things): the header and the calendar ask alike. */
 export const MOVE_CONFIRM: Readonly<Partial<Record<OperationTransition, { title: string; message: string; confirmText: string }>>> = Object.freeze({
-    goLive: { title: 'Go live now?', message: 'The order freezes. After this, changes are logged orders. Everyone on the roster is told.', confirmText: 'Go live' },
-    close: { title: 'Close the operation?', message: 'Seats are released and the debrief opens.', confirmText: 'Close it' },
-    reopen: { title: 'Reopen the operation?', message: 'It goes live again and the debrief closes until it ends.', confirmText: 'Reopen' },
+    goLive: { title: 'Go live now?', message: 'The order is locked: later changes are logged orders. The roster is notified.', confirmText: 'Go live' },
+    close: { title: 'Close operation?', message: 'Seats are released and the debrief opens.', confirmText: 'Close' },
+    reopen: { title: 'Reopen operation?', message: 'The operation goes live again. The debrief closes until it ends.', confirmText: 'Reopen' },
 });

@@ -32,18 +32,18 @@ const { default: WhStockCreateDialog } = await import('../components/views/wareh
 describe('New stock', () => {
     it('opens with focus in the search and its list shut; a click opens it', () => {
         render(<WhStockCreateDialog isOpen locations={[]} onClose={() => undefined} onSubmitted={() => undefined} />);
-        const search = screen.getByPlaceholderText("Search the org's and the game's commodities");
+        const search = screen.getByPlaceholderText("Search org and game commodities");
         expect(document.activeElement).toBe(search);
-        expect(screen.queryByText(/Your org commodities/)).toBeNull();
+        expect(screen.queryByText(/Org commodities/)).toBeNull();
         fireEvent.click(search);
-        expect(screen.getByText(/Your org commodities/)).toBeInTheDocument();
+        expect(screen.getByText(/Org commodities/)).toBeInTheDocument();
     });
 
     it('ArrowDown opens the list from the keyboard', () => {
         render(<WhStockCreateDialog isOpen locations={[]} onClose={() => undefined} onSubmitted={() => undefined} />);
-        const search = screen.getByPlaceholderText("Search the org's and the game's commodities");
+        const search = screen.getByPlaceholderText("Search org and game commodities");
         fireEvent.keyDown(search, { key: 'ArrowDown' });
-        expect(screen.getByText(/Your org commodities/)).toBeInTheDocument();
+        expect(screen.getByText(/Org commodities/)).toBeInTheDocument();
     });
 });
 
@@ -55,7 +55,7 @@ describe('an import file that is not JSON', () => {
         fireEvent.click(screen.getByRole('tab', { name: 'Import' }));
         const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
         fireEvent.change(input, { target: { files: [new File(['{not json'], 'stock.json', { type: 'application/json' })] } });
-        await waitFor(() => expect(screen.getByText('Could not read the file as JSON.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText("Couldn't read the file as JSON.")).toBeInTheDocument());
         expect(document.body.textContent).not.toMatch(/Unexpected token|not valid JSON|Expected property/);
     });
 });
@@ -70,7 +70,7 @@ describe('Issue kit: a stock read that failed', () => {
             return 'OK';
         });
         render(<IssueKitModal members={[member] as never} onClose={() => undefined} onSubmitted={() => undefined} />);
-        expect(await screen.findByTestId('kit-stock-unread')).toHaveTextContent("Couldn't read the stock.");
+        expect(await screen.findByTestId('kit-stock-unread')).toHaveTextContent("Couldn't load stock");
         expect(screen.queryByText(/No inventory matches/)).toBeNull();
         fail = false;
         fireEvent.click(within(screen.getByTestId('kit-stock-unread')).getByRole('button', { name: 'Try again' }));

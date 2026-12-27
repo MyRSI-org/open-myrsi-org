@@ -21,18 +21,18 @@ const grouped = (n: number): string => n.toLocaleString('en-GB');
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'org';
 
 const MODES: ReadonlyArray<{ value: WikiImportMode; label: string; desc: string }> = [
-    { value: 'skip', label: 'Keep pages that already exist', desc: 'A page with the same address is left alone. New pages are added.' },
-    { value: 'overwrite', label: 'Replace pages that already exist', desc: 'A page with the same address is replaced by the one in the file.' },
-    { value: 'new', label: 'Add everything as new pages', desc: 'Every page in the file becomes a new page.' },
+    { value: 'skip', label: 'Keep existing pages', desc: 'Pages with the same address are skipped. New pages are added.' },
+    { value: 'overwrite', label: 'Replace existing pages', desc: 'Pages with the same address are replaced by the file.' },
+    { value: 'new', label: 'Import all as new pages', desc: 'Creates a new page for every page in the file.' },
 ];
 
 function validateBundle(raw: unknown): WikiExportBundle | string {
     if (!raw || typeof raw !== 'object') return 'That file is not a wiki export.';
     const r = raw as { version?: unknown; pages?: unknown };
-    if (r.version !== 1 && r.version !== 2) return 'That export is from a version this wiki does not read.';
-    if (!Array.isArray(r.pages)) return 'That file has no pages in it.';
+    if (r.version !== 1 && r.version !== 2) return 'Unsupported export version.';
+    if (!Array.isArray(r.pages)) return 'That file has no pages.';
     for (const p of r.pages) {
-        if (!p || typeof p !== 'object') return 'A page in that file is not readable.';
+        if (!p || typeof p !== 'object') return 'A page in that file is invalid.';
         const page = p as { id?: unknown; title?: unknown; slug?: unknown };
         if (typeof page.id !== 'string' || typeof page.title !== 'string' || typeof page.slug !== 'string') return 'A page in that file is missing its title or address.';
     }
@@ -68,7 +68,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 setProblem('That file is not JSON.');
             }
         };
-        reader.onerror = () => setProblem('That file could not be read.');
+        reader.onerror = () => setProblem("Couldn't load that file");
         reader.readAsText(file);
     };
 
@@ -77,7 +77,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         if (mode === 'overwrite') {
             const ok = await confirm({
                 title: 'Replace existing pages?',
-                message: `Pages in the file replace the pages with the same address. ${grouped(bundle.pages.length)} pages are in the file.`,
+                message: `${grouped(bundle.pages.length)} pages in the file. Existing pages with the same address are replaced.`,
                 confirmText: 'Replace',
                 variant: 'danger',
             });
@@ -88,16 +88,16 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         try {
             const result = await rpcAction('wiki:import_pages', { bundle, mode, importHomeConfig: withHome }) as WikiImportResult;
             await refreshWiki();
-            const counts = `${grouped(result.inserted)} added, ${grouped(result.updated)} updated, ${grouped(result.skipped)} left alone.`;
-            const meanwhile = result.changedMeanwhile ? ` ${grouped(result.changedMeanwhile)} changed classification while the import ran and were left as they were.` : '';
-            const home = result.homeConfigApplied === false ? ' The wiki home layout could not be applied and was left as it was.' : '';
+            const counts = `${grouped(result.inserted)} added, ${grouped(result.updated)} updated, ${grouped(result.skipped)} skipped.`;
+            const meanwhile = result.changedMeanwhile ? ` ${grouped(result.changedMeanwhile)} skipped: classification changed during the import.` : '';
+            const home = result.homeConfigApplied === false ? ' The home layout was not imported.' : '';
             addToast('Wiki imported', null, '', {
                 variant: meanwhile || home ? 'warning' : 'success',
                 description: `${counts}${meanwhile}${home}`,
             });
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The import did not run. Try again.'));
+            setRefusal(refusalWords(err, 'Wiki not imported. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -107,8 +107,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <Modal
             open
             onClose={onClose}
-            title="Import a wiki export"
-            consequence="An import adds and updates pages. Pages not in the file are kept."
+            title="Import"
+            consequence="Pages not in the file are kept."
             busy={busy}
             refusal={refusal}
             dirty={bundle !== null}
@@ -124,7 +124,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={pick} aria-label="Wiki export file" />
                 <div className="flex flex-wrap items-center gap-3">
                     <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={() => fileRef.current?.click()} icon={<i className="fa-solid fa-folder-open text-[11px]" aria-hidden="true" />}>
-                        {bundle ? 'Choose another file' : 'Choose a file'}
+                        {bundle ? 'Select another file' : 'Select file'}
                     </ActionButton>
                     {bundle && <span className="text-[12.5px] text-ink-2 truncate">{fileName}</span>}
                 </div>
@@ -132,11 +132,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 {bundle && (
                     <>
                         <p className="text-[12.5px] text-mute">
-                            {`${grouped(bundle.pages.length)} pages${bundle.sourceOrg?.name ? ` from ${bundle.sourceOrg.name}` : ''}. Each keeps its level and caveats; who wrote each page is not carried over.`}
+                            {`${grouped(bundle.pages.length)} pages${bundle.sourceOrg?.name ? ` from ${bundle.sourceOrg.name}` : ''}. Levels and caveats are kept. Authors are not imported.`}
                         </p>
                         <fieldset className="flex flex-col gap-2">
                             {/* A group label inside the dialog, not a card header: quiet. */}
-                            <legend className="mb-1"><MonoLabel size="xs" tone="faint">When a page already exists</MonoLabel></legend>
+                            <legend className="mb-1"><MonoLabel size="xs" tone="faint">Existing pages</MonoLabel></legend>
                             {MODES.map((m) => (
                                 <label key={m.value} className={cx('flex items-start gap-3 rounded-lg border px-3 py-2.5 cursor-pointer', mode === m.value ? 'border-accent-line bg-accent-soft' : 'border-line hover:border-line-strong')}>
                                     <input type="radio" name="wiki-import-mode" value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} className="mt-1 accent-current" />
@@ -150,7 +150,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                         {bundle.wikiHomeConfig && (
                             <label className="flex items-start gap-3 cursor-pointer">
                                 <input type="checkbox" checked={withHome} onChange={(e) => setWithHome(e.target.checked)} className="mt-1" />
-                                <span className="text-[13px] text-ink-2">Also replace the wiki home layout with the one in the file</span>
+                                <span className="text-[13px] text-ink-2">Replace the home layout</span>
                             </label>
                         )}
                     </>
@@ -193,7 +193,7 @@ export default function WikiTools({ pagesWords, canExport, canImport }: WikiTool
             URL.revokeObjectURL(url);
             addToast('Wiki exported', null, '', { variant: 'success', description: `${grouped(result.pages.length)} pages.` });
         } catch (err) {
-            addToast('The export did not run', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast('Wiki not exported', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setExporting(false);
         }
@@ -223,7 +223,7 @@ export default function WikiTools({ pagesWords, canExport, canImport }: WikiTool
                         <HomeCardHead icon="fa-file-import" label="Import" />
                         <div className="flex flex-col gap-3 px-3.5 py-3.5">
                             <p className="m-0 text-[13px] leading-[1.55] text-ink-2">
-                                Bring in a wiki export. An import adds and updates pages; pages not in the file are kept. You must hold every caveat the file names. An export from before 16.0 still imports, its pages as plain pages.
+                                Adds and updates pages from an export file. Pages not in the file are kept. You must hold every caveat in the file.
                             </p>
                             <div>
                                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-upload" aria-hidden="true" />} onClick={() => setImporting(true)}>

@@ -113,7 +113,7 @@ describe('Issue advisory on the file', () => {
         expect(within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim())).toEqual(['Copy handle', 'Watch', 'Issue advisory', 'File report']);
         fireEvent.click(screen.getByTestId('subject-act-advisory'));
         const modal = screen.getByTestId('intel-advisory-modal');
-        expect(within(modal).getByRole('heading', { name: 'Issue an advisory' })).toBeInTheDocument();
+        expect(within(modal).getByRole('heading', { name: 'Issue advisory' })).toBeInTheDocument();
         fireEvent.change(within(modal).getByTestId('intel-advisory-instruction'), { target: { value: 'Do not engage single-ship.' } });
         fireEvent.change(within(modal).getByTestId('intel-advisory-reason'), { target: { value: 'Four reports at the L1 marker.' } });
         const before = fileReads();
@@ -142,14 +142,14 @@ describe('the advisories on the assessment, managed in place', () => {
         const { unmount } = renderFile();
         await settle();
         const section = screen.getByTestId('subject-advisories');
-        expect(within(section).getByRole('heading', { name: 'Advisories in force' })).toBeInTheDocument();
+        expect(within(section).getByRole('heading', { name: 'Active advisories' })).toBeInTheDocument();
         expect(rowOf('ad-ours')).toHaveTextContent('Do not engage single-ship.');
         expect(actsOf('ad-ours')).toEqual(['Notes']);
         unmount();
         h.perms = new Set(['intel:view', 'warrant:manage']);
         renderFile();
         await settle();
-        expect(actsOf('ad-ours')).toEqual(['Keep', 'Amend', 'Rescind', 'Notes', 'Delete']);
+        expect(actsOf('ad-ours')).toEqual(['Renew', 'Amend', 'Rescind', 'Notes', 'Delete']);
         // On the file the subject's own chip is not drawn again on its row.
         expect(within(rowOf('ad-ours')).queryByTestId('subject-chip')).toBeNull();
     });
@@ -160,14 +160,14 @@ describe('the advisories on the assessment, managed in place', () => {
         renderFile();
         await settle();
         fireEvent.click(within(rowOf('ad-ours')).getByRole('button', { name: 'Amend' }));
-        expect(within(screen.getByTestId('intel-advisory-modal')).getByRole('heading', { name: 'Amend the advisory on DeadeyeDrayton' })).toBeInTheDocument();
+        expect(within(screen.getByTestId('intel-advisory-modal')).getByRole('heading', { name: 'Amend advisory: DeadeyeDrayton' })).toBeInTheDocument();
         fireEvent.click(within(screen.getByTestId('intel-advisory-modal')).getByRole('button', { name: 'Cancel' }));
         await settle();
         fireEvent.click(within(rowOf('ad-ours')).getByRole('button', { name: 'Rescind' }));
         const form = screen.getByTestId('intel-advisory-rescind');
         fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Left the system.' } });
         const before = fileReads();
-        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Rescind it' })); });
+        await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Rescind' })); });
         await settle();
         expect(h.act).toHaveBeenCalledWith('intel:rescind_advisory', { advisoryId: 'ad-ours', reason: 'Left the system.' });
         expect(fileReads()).toBeGreaterThan(before);
@@ -196,7 +196,7 @@ describe('the advisories on the assessment, managed in place', () => {
         h.answers.intel_subject = { intelSubject: file({ advisories: [old] }) };
         renderFile();
         await settle();
-        expect(screen.getByTestId('subject-advisories-none')).toHaveTextContent('No advisory you can read is in force on this subject.');
+        expect(screen.getByTestId('subject-advisories-none')).toHaveTextContent('No active advisories available to you');
     });
 });
 
@@ -209,11 +209,11 @@ describe('an advisory about the reader is someone else\'s to change (lib/ownReco
         await settle();
         const acts = actsOf('ad1');
         unmount();
-        return acts.filter((a) => ['Keep', 'Amend', 'Rescind', 'Delete', 'Notes'].includes(String(a)));
+        return acts.filter((a) => ['Renew', 'Amend', 'Rescind', 'Delete', 'Notes'].includes(String(a)));
     };
     it('no Amend, Rescind or Delete on it; Keep and Notes stay; an admin, another reader and an org with the same letters keep all', async () => {
-        const all = ['Keep', 'Amend', 'Rescind', 'Notes', 'Delete'];
-        expect(await drawn([], ' deadeyedrayton ')).toEqual(['Keep', 'Notes']);
+        const all = ['Renew', 'Amend', 'Rescind', 'Notes', 'Delete'];
+        expect(await drawn([], ' deadeyedrayton ')).toEqual(['Renew', 'Notes']);
         expect(await drawn(['admin:config:roles'], 'DeadeyeDrayton')).toEqual(all);
         expect(await drawn([], 'Somebody')).toEqual(all);
         expect(await drawn([], null)).toEqual(all);

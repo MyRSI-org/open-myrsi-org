@@ -70,7 +70,7 @@ vi.mock('../api/actions/user', async () => {
             'user:__throw_action_name': async () => { throw new Error('operation:create: organizationId is required'); },
             'user:__throw_empty': async () => { throw new Error(''); },
             'user:__throw_words': async () => { throw new Error('That case is closed.'); },
-            'user:__throw_refused': async () => { throw refusedDenial("Removing other participants is for the operation's staff.", { auditEvent: 'authz.permission_denied' }); },
+            'user:__throw_refused': async () => { throw refusedDenial("Only the operation's staff can remove other participants.", { auditEvent: 'authz.permission_denied' }); },
             'user:__throw_named_denial': async () => { throw new SecurityDenial('deleteUnitPost: post does not belong to this organization', { auditEvent: 'authz.cross_org.denied' }); },
             // What lib/db/system.ts toolAudienceForWrite throws for a link's retired audience, built by the real cleanToolAudience.
             'user:__throw_tool_audience_retired': async () => {
@@ -83,7 +83,7 @@ vi.mock('../api/actions/user', async () => {
             // What the roles editor throws for a retired add (lib/db/users.ts assertCanManageRolePermissions): a plain SecurityDenial.
             'user:__throw_role_retired': async () => { throw new SecurityDenial(retiredRefusal(['warrant:view']), { auditEvent: 'authz.role_escalation.denied' }); },
             // What assertPlaceLive throws for an archived place whose name holds a colon (lib/db/places.ts archivedMessage).
-            'user:__throw_place_archived': async () => { throw new Error('Lorville:Teasa is archived. Restore it to put stock there.'); },
+            'user:__throw_place_archived': async () => { throw new Error('Lorville:Teasa is archived. Restore it first.'); },
             // qm:return_bulk (Quartermaster > Return many preselects every open issuance): 101 chosen.
             'user:__qm_return_101': async () => returnIssuanceBulk('org-A', 42, { lines: many(101).map(issuanceId => ({ issuanceId, returnedQuantity: 1, outcome: 'returned_on_time' })) } as never),
             // qm:issue_bulk (Issue kit): 101 lines.
@@ -213,7 +213,7 @@ describe('Our own names never reach the caller\'s 500', () => {
     });
 
     it.each([
-        ['Return many over 101 open issuances', 'user:__qm_return_101', 'Close at most 100 issuances at once. 101 are chosen.'],
+        ['Return many over 101 open issuances', 'user:__qm_return_101', 'Close at most 100 issuances at once. 101 are selected.'],
         ['Issue kit with 101 lines', 'user:__qm_kit_101', 'A kit takes at most 100 lines. This one has 101.'],
         ['a ranks reorder of 501', 'user:__ranks_501', 'At most 500 ranks can be reordered at once.'],
         ['a units reorder of 501', 'user:__units_501', 'At most 500 units can be reordered at once.'],
@@ -232,6 +232,6 @@ describe('Our own names never reach the caller\'s 500', () => {
     it('a refusal answers its own status and words', async () => {
         const r = await post('plain', 'user:__throw_refused', { payload: {} });
         expect(r.status).toBe(403);
-        expect(r.body).toMatchObject({ success: false, code: 'REFUSED', message: "Removing other participants is for the operation's staff." });
+        expect(r.body).toMatchObject({ success: false, code: 'REFUSED', message: "Only the operation's staff can remove other participants." });
     });
 });

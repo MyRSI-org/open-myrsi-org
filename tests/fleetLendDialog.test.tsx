@@ -3,14 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, within, cleanup } from '@testing-library/react';
 
 // =============================================================================
-// Lend it on the hull record, and a carried loan's question.
-//   - Lend it is drawn only where the record's `can.lend` says (Loan out or org-owned, decided on the server); hidden,
+// Lend on the hull record, and a carried loan's question.
+//   - Lend is drawn only where the record's `can.lend` says (Loanable or org-owned, decided on the server); hidden,
 //     never greyed;
 //   - the borrower is picked from members who may borrow: never the hull's owner, never a Client by the Client ROLE ID,
 //     never a departed member;
 //   - the due date is held to 30 days; Went out is the recorded condition, shown and never sent; the note goes as typed;
-//   - Record the return leads the rail for an issued loan (its flag);
-//   - a carried loan asks "Who has this, and when is it due?" with Name them (fleet:name_borrower) and It's back
+//   - Record return leads the rail for an issued loan (its flag);
+//   - a carried loan asks "Add borrower" with Add borrower (fleet:name_borrower) and It's back
 //     (fleet:return_loan, as it left), each on its own flag; the old Lent out switch is gone from the rail.
 // =============================================================================
 
@@ -87,7 +87,7 @@ async function show() {
     render(<FleetManagerView />);
     await settle();
 }
-const rail = () => screen.getByRole('complementary', { name: 'What you can do' });
+const rail = () => screen.getByRole('complementary', { name: 'Actions' });
 const railKeys = () => [...rail().querySelectorAll('[data-action]')].map((b) => b.getAttribute('data-action'));
 
 beforeEach(() => {
@@ -107,7 +107,7 @@ beforeEach(() => {
     // The rail is drawn from 1100px; jsdom draws every class, so both rows are in the document.
 });
 
-describe('Lend it', () => {
+describe('Lend', () => {
     it('is drawn only on the record’s flag (hidden, never greyed); the Lent out switch is gone from the rail', async () => {
         await show();
         expect(railKeys()).toContain('lend');
@@ -117,12 +117,12 @@ describe('Lend it', () => {
         h.subsets.fleet_hull = record({}, { lend: false });
         await show();
         expect(railKeys()).not.toContain('lend');
-        expect(screen.queryByRole('button', { name: 'Lend it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Lend' })).toBeNull();
     });
 
     it('offers members who may borrow: never the owner, a Client by its role id or a departed member', async () => {
         await show();
-        fireEvent.click(within(rail()).getByRole('button', { name: /Lend it/ }));
+        fireEvent.click(within(rail()).getByRole('button', { name: /Lend/ }));
         await settle();
         const pick = screen.getByTestId('lend-borrower');
         const names = within(pick).getAllByRole('radio').map((r) => r.closest('label')?.textContent ?? '');
@@ -133,7 +133,7 @@ describe('Lend it', () => {
 
     it('sends the borrower, a due date within 30 days and the note; Went out is shown and never sent', async () => {
         await show();
-        fireEvent.click(within(rail()).getByRole('button', { name: /Lend it/ }));
+        fireEvent.click(within(rail()).getByRole('button', { name: /Lend/ }));
         await settle();
         const dialog = screen.getByRole('dialog');
         expect(within(dialog).getByTestId('lend-went-out')).toHaveTextContent('Needs work');
@@ -166,7 +166,7 @@ describe('Lend it', () => {
 });
 
 describe('an open loan on the record', () => {
-    it('Record the return leads the rail for an issued loan, on its flag', async () => {
+    it('Record return leads the rail for an issued loan, on its flag', async () => {
         h.subsets.fleet_hull = record({ loan: { status: 'ok', loan: issued } }, { lend: false, returnLoan: true }, { lentOut: true });
         await show();
         expect(railKeys()[0]).toBe('return');
@@ -176,17 +176,17 @@ describe('an open loan on the record', () => {
         expect(railKeys()).not.toContain('return');
     });
 
-    it('a carried loan asks its question: Name them and It’s back, each on its own flag', async () => {
+    it('a carried loan asks its question: Add borrower and Mark returned, each on its own flag', async () => {
         h.subsets.fleet_hull = record({ loan: { status: 'ok', loan: carried } }, { lend: false, returnLoan: true, nameBorrower: true }, { lentOut: true });
         await show();
         const q = screen.getByTestId('hull-carried-loan');
-        expect(q).toHaveTextContent('Who has this, and when is it due?');
-        await act(async () => { fireEvent.click(within(q).getByRole('button', { name: 'It’s back' })); });
+        expect(q).toHaveTextContent('Add borrower');
+        await act(async () => { fireEvent.click(within(q).getByRole('button', { name: 'Mark returned' })); });
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('fleet:return_loan', { loanId: LOAN, outcome: 'as_left' });
-        fireEvent.click(within(q).getByRole('button', { name: 'Name them' }));
+        fireEvent.click(within(q).getByRole('button', { name: 'Add borrower' }));
         await settle();
-        const dialog = screen.getByRole('dialog', { name: /Who has this, and when is it due\?/ });
+        const dialog = screen.getByRole('dialog', { name: /Add borrower/ });
         fireEvent.click(within(dialog).getAllByRole('radio').find((r) => r.closest('label')?.textContent?.includes('Tom Halloran')) as HTMLElement);
         await act(async () => { fireEvent.click(within(dialog).getByTestId('name-save')); });
         await settle();

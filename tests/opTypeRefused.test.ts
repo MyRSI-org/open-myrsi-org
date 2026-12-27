@@ -31,7 +31,7 @@ const OP = '10000000-0000-4000-8000-000000000001';
 const ops = await import('../lib/db/ops');
 const { cache } = await import('../lib/cache');
 
-const WORDS = 'Pick PvP, PvE, Mixed, Non-Combat, Training or Social for the type.';
+const WORDS = 'Choose a type: PvP, PvE, Mixed, Non-Combat, Training or Social.';
 const writes = () => h.fake.calls.filter((c) => c.verb !== 'select');
 const base = { userId: 1, organizationId: ORG, name: 'OP LANTERN', type: 'PvE', description: 'Sweep.', clearanceLevel: 0 };
 

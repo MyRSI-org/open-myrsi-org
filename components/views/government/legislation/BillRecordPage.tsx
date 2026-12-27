@@ -99,15 +99,15 @@ export default function BillRecordPage({ billId, crumbs, icon, bodyClassName, on
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading the bill" className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={8} label="Loading bill" className="py-2" />}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="bill-unavailable">
-                            <Unavailable words="This bill couldn't be read." onRetry={() => { void reload(); }} />
+                            <Unavailable words="Couldn't load bill" onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {record && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid="bill-stale" icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={"Couldn't refresh this bill. What you see may be out of date."}
+                            title={"Couldn't refresh. This may be out of date."}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {record && <LegislationDetailView record={record} onChanged={after} onOpenBill={onOpenBill} onEdit={() => edit(true)} onDiscarded={onClosed} />}

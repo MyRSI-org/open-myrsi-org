@@ -56,7 +56,7 @@ export const STATUS_WORDS: Readonly<Record<StatusTone, readonly string[]>> = {
         // A standing order that binds right now.
         'In force',
         'Published'],
-    warn: ['Ageing', 'Owed', 'Past due', 'Expiring', 'Unclaimed', 'Needs you', 'Under review',
+    warn: ['Ageing', 'Owed', 'Past due', 'Expiring', 'Unclaimed', 'Action required', 'Under review',
         // A course waiting on a Learning Manager's decision, its editing frozen.
         'In review',
         // Neutral is the hue of settled facts.
@@ -77,7 +77,7 @@ export const STATUS_WORDS: Readonly<Record<StatusTone, readonly string[]>> = {
         // sit with Unclaimed and Needs triage.
         'Proposed', 'Stalled',
         // Marketplace 1g: a contract still an offer, waiting on the side that did not make it.
-        'Offer waiting',
+        'Offer pending',
         // The count is in and nobody has certified it: an electoral officer's nudge, beside
         // Owed. The clock stops here; only a person moves it on.
         'Counted',

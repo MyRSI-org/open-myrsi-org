@@ -61,7 +61,7 @@ const acct = (id: number) => h.db.account(id) as Row;
 describe('archiving stays refused on the server while an account holds money (a client check is never the rule)', () => {
     it.each([[1, 'above zero'], [2, 'below zero']])('account %s: %s', async (_n, label) => {
         (acct(2) as Row).balance_cached = label === 'above zero' ? 5 : -5;
-        expect(await refusal(updateTreasuryAccount(ORG, { id: 2, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: 'Move its balance out first.' });
+        expect(await refusal(updateTreasuryAccount(ORG, { id: 2, isActive: false }))).toEqual({ code: 'ACCOUNT_NOT_EMPTY', status: 409, message: 'Move the balance out first.' });
         expect(acct(2).is_active).toBe(true);
     });
 });
@@ -87,7 +87,7 @@ describe('Write it off: one signed correction to zero', () => {
     });
 
     it('a reason is required, as for every adjustment', async () => {
-        expect(await refusal(recordAdjustment(ORG, ACTOR, { accountId: OLD, amount: -840_000, reason: '  ' }))).toEqual({ error: 'Say why the balance is being adjusted.' });
+        expect(await refusal(recordAdjustment(ORG, ACTOR, { accountId: OLD, amount: -840_000, reason: '  ' }))).toEqual({ error: 'Reason required.' });
         expect(h.db.ledger()).toHaveLength(0);
     });
 

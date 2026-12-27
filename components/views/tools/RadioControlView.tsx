@@ -25,7 +25,7 @@ import { peopleOnTheNets } from '../../../lib/occupancy';
  *
  * The page opens with the kit ModuleHeader, as every module's does. Two actions stay on it:
  *   - Issue EAM, the emergency message's door, hidden without it.
- *   - Drop everyone, one of the header's other acts (a button from md, in the More menu on a phone) ("Reboot Net" renamed and demoted, 19d): every room on the org's LiveKit is
+ *   - Disconnect all, one of the header's other acts (a button from md, in the More menu on a phone) ("Reboot Net" renamed and demoted, 19d): every room on the org's LiveKit is
  *     closed and everyone on them disconnected — for stuck sessions. The confirm names how many are connected ONLY from a reading taken as it opens (the board's own read, for a
  *     viewer it admits: Dispatch, or a comms manager off the Client role); without one it says what it does and gives no number. The server's guard and its audit line
  *     (comms.drop_everyone) are unchanged.
@@ -47,7 +47,7 @@ const RadioControlView: React.FC = () => {
     const isClientViewer = typeof clientRoleId !== 'number' || currentUser?.roleId === clientRoleId;
     const hasDispatch = hasPermission('request:dispatch');
     const boardHere = canManage && !hasDispatch && !isClientViewer;
-    // The count in Drop everyone's confirm is read from the board's own answer (comms:board): asked only by a viewer
+    // The count in Disconnect all's confirm is read from the board's own answer (comms:board): asked only by a viewer
     // the read admits (Dispatch, or the manager's door), so nobody is refused for a number.
     const canReadBoard = hasDispatch || boardHere;
 
@@ -73,22 +73,22 @@ const RadioControlView: React.FC = () => {
         try {
             const n = await connectedNow();
             const ok = await confirm({
-                title: 'Drop everyone and clear all nets?',
+                title: 'Disconnect everyone?',
                 message: n === null
-                    ? "Everyone on the org's LiveKit nets is disconnected. Use it for stuck sessions."
-                    : `Everyone on the org's LiveKit nets is disconnected (${n} now). Use it for stuck sessions.`,
-                confirmText: 'Drop everyone',
+                    ? "Everyone on the org's LiveKit nets is disconnected."
+                    : `Everyone on the org's LiveKit nets is disconnected (${n} now).`,
+                confirmText: 'Disconnect all',
                 variant: 'danger',
             });
             if (!ok) return;
             const result: unknown = await rpcAction('radio:reboot', {});
             const count = typeof (result as { count?: unknown } | null)?.count === 'number' ? (result as { count: number }).count : null;
-            addToast('Everyone was dropped', null, '', {
+            addToast('Everyone disconnected', null, '', {
                 variant: 'success',
                 description: count === null ? 'The nets were cleared.' : `${count} ${count === 1 ? 'net was' : 'nets were'} cleared.`,
             });
         } catch (e) {
-            addToast('Nobody was dropped', null, '', { variant: 'error', description: refusalOf(e).message });
+            addToast('No one disconnected', null, '', { variant: 'error', description: refusalOf(e).message });
         } finally {
             droppingRef.current = false;
             setDropping(false);
@@ -96,7 +96,7 @@ const RadioControlView: React.FC = () => {
     };
 
     const more: HeaderAct[] = canManage
-        ? [{ key: 'drop', label: 'Drop everyone', icon: 'fa-power-off', busy: dropping, onSelect: () => { void dropEveryone(); } }]
+        ? [{ key: 'drop', label: 'Disconnect all', icon: 'fa-power-off', busy: dropping, onSelect: () => { void dropEveryone(); } }]
         : [];
 
     return (

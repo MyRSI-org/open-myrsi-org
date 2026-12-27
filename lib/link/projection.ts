@@ -148,7 +148,7 @@ export function storableSnapshot(raw: unknown): Record<string, unknown> | null {
     const room = { left: BOARD_POINTS_MAX };
     const idOf = (v: unknown): string | number | undefined => (typeof v === 'string' ? words(v, 27) : figure(v));
     const kept = {
-        name: words(s.name, 200), type: words(s.type, 60), status: words(s.status, 40), description: words(s.description, 20_000), isTraining: yes(s.isTraining),
+        name: words(s.name, 200), type: words(s.type, 60), status: words(s.status, 40), description: words(s.description, 20_000), situation: words(s.situation, 20_000), isTraining: yes(s.isTraining),
         // One that is no number stays unreadable, never becomes "none"
         clearanceLevel: tooMarked(s.limitingMarkers) ? 'unreadable' : level === undefined || level === null ? undefined : figure(level) ?? 'unreadable',
         limitingMarkers: rows(s.limitingMarkers, 100).map((m) => ({ code: words(m.code, 60), name: words(m.name, 120) })),
@@ -198,7 +198,7 @@ export function planOf(raw: unknown): LinkOpPlan | null {
     const level = s.clearanceLevel;
     return {
         name: line(s.name, 200) || 'Untitled operation', type: line(s.type, 60), status: ['Planning', 'Scheduled', 'Active', 'Concluded'].includes(status) ? status : 'Scheduled',
-        description: prose(s.description), training: s.isTraining === true,
+        description: prose(s.description), situation: prose(s.situation), training: s.isTraining === true,
         // A level nobody can read is one nobody here holds
         clearanceLevel: tooMarked(s.limitingMarkers) ? Number.MAX_SAFE_INTEGER : level === undefined || level === null ? 0 : typeof level === 'number' && Number.isSafeInteger(level) && level >= 0 ? level : Number.MAX_SAFE_INTEGER,
         markers: rows(s.limitingMarkers, 100).map((m) => ({ code: line(m.code, 60) || '?', name: line(m.name, 120) })),

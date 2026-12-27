@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { decidedLine } from '../components/views/government/shell/govTargets';
 
-// "Recently decided" on the Overview and the home strip's "decided" line read "<title> <verb>". A motion is worded as a
+// "Recent decisions" on the Overview and the home strip's "decided" line read "<title> <verb>". A motion is worded as a
 // sentence ("That the quarter budget is approved."), so the verb trailed a full stop: "That the quarter budget is
 // approved. passed". A sentence title now leads with its kind instead.
 describe('a decision in one line', () => {

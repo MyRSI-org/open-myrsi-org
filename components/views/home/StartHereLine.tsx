@@ -34,8 +34,8 @@ export default function StartHereLine({ now }: { now: number }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[11px] border border-accent-line bg-accent-soft px-4 py-3" data-testid="home-start-here">
             <i className="fa-solid fa-route text-[13px] text-accent" aria-hidden="true" />
             <p className="m-0 min-w-0 flex-1 basis-[14rem] text-[13px] leading-snug text-ink-2">
-                New here? Start with <b className="font-semibold text-ink">{page.title}</b>
-                {steps > 0 ? `: ${steps} ${steps === 1 ? 'step' : 'steps'}, ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` : '.'}
+                <b className="font-semibold text-ink">{page.title}</b>
+                {steps > 0 ? ` · ${steps} ${steps === 1 ? 'step' : 'steps'} · ${minutes} min` : null}
             </p>
             <ActionButton variant="primary" size="sm" className="max-md:min-h-11" onClick={() => openWiki('home', { page: page.id })}>
                 Start here

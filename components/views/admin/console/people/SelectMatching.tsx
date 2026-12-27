@@ -26,12 +26,12 @@ export default function SelectMatching({ pageIds, matchIds, isSelected, onSelect
         <p className="basis-full flex flex-wrap items-center gap-x-2 text-[12.5px] text-ink-2" data-testid="select-matching">
             {allMatching ? (
                 <>
-                    <span>{`All ${grouped(matchIds.length)} matching are selected.`}</span>
+                    <span>{`All ${grouped(matchIds.length)} matching selected.`}</span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onClear}>Clear selection</ActionButton>
                 </>
             ) : (
                 <>
-                    <span>{`All ${grouped(pageIds.length)} on this page are selected.`}</span>
+                    <span>{`All ${grouped(pageIds.length)} on this page selected.`}</span>
                     <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onSelectAll}>{`Select all ${grouped(matchIds.length)} matching`}</ActionButton>
                 </>
             )}

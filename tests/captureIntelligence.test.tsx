@@ -55,11 +55,11 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 const meta = { cap: 50, returned: 0, saturated: false, oldestIncludedAt: null };
 
 /** Every string the fixture puts on the page that the picture must not carry. */
-const FIXTURE = ['DeadeyeDrayton', 'Interdicted us at the L1 marker', 'Rin Calloway', 'pirate-ring', 'Grim HEX pad', SUBJ, REC];
+const FIXTURE = ['DeadeyeDrayton', 'Interdiction at the L1 marker', 'Rin Calloway', 'pirate-ring', 'Grim HEX pad', SUBJ, REC];
 
 const record = (): IntelRecordRow => ({
     id: REC, subjectId: SUBJ, kind: 'report', origin: 'local', state: 'unverified', sureness: 'first_hand', level: 0, markers: [],
-    summary: 'Interdicted us at the L1 marker.', tags: ['pirate-ring'], evidenceUrls: [], place: null, occurredAt: iso(3_600_000),
+    summary: 'Interdiction at the L1 marker.', tags: ['pirate-ring'], evidenceUrls: [], place: null, occurredAt: iso(3_600_000),
     createdAt: iso(3_600_000), filer: { id: 7, name: 'Rin Calloway', avatarUrl: null }, sourceLabel: 'Grim HEX pad', own: true,
     acceptedAt: null, acceptedBy: null, acceptedByFiler: false, rejectedAt: null, rejectedReason: null, withdrawnAt: null,
     weightless: false, carriedThreat: null, taskId: null, requestId: null, bulletinId: null, endsAt: null,
@@ -109,7 +109,7 @@ describe('a subject file in the picture', () => {
     it('the fixture is on the page (the case is real)', async () => {
         await renderFile(true);
         const page = document.body.innerHTML;
-        for (const s of ['DeadeyeDrayton', 'Interdicted us at the L1 marker', 'Rin Calloway']) expect(page).toContain(s);
+        for (const s of ['DeadeyeDrayton', 'Interdiction at the L1 marker', 'Rin Calloway']) expect(page).toContain(s);
     });
 
     it('on an Intelligence view: no fixture string in the copy or the SVG, attributes included; the boxes stay', async () => {

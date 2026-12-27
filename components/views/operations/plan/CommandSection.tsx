@@ -110,7 +110,7 @@ export function CommandSection({ operation, abilities, orders, timeZone, onManag
                         <span className="flex-1" aria-hidden="true" />
                         {nodes.length > 0 && (
                             <span data-op-home="command-tree">
-                                <Segmented size="sm" label="Show the command as" value={view} onChange={(v) => pickView(v as CommandView)}
+                                <Segmented size="sm" label="View" value={view} onChange={(v) => pickView(v as CommandView)}
                                     options={[{ value: 'list', label: 'List' }, { value: 'tree', label: 'Tree' }]} />
                             </span>
                         )}
@@ -124,7 +124,7 @@ export function CommandSection({ operation, abilities, orders, timeZone, onManag
                         ))}
                         {/* The tree is drawn as a picture: the role it opens is edited under it. */}
                         {tree && openNode && <div className="rounded-[11px] border border-accent-line bg-ground px-3.5 py-3" data-testid="command-open">{editor(openNode)}</div>}
-                        {nodes.length === 0 && !rights.build && <p className="text-[12.5px] text-dim">No command roles yet.</p>}
+                        {nodes.length === 0 && !rights.build && <p className="text-[12.5px] text-dim">No command roles</p>}
                         {rights.build && (open === 'new' ? (
                             <NewNodeRow operation={operation} host={abilities.host} onClose={() => setOpen(null)} />
                         ) : (
@@ -167,7 +167,7 @@ function OpCommandCard({ operation, onManageDeputies }: { operation: HydratedOpe
                 {operation.runDeputiesUnavailable ? (
                     <li><CouldntLoad what="the deputies" operationId={operation.id} /></li>
                 ) : deputies.map((d) => (
-                    <li key={d.userId}><MemberChip userId={d.userId} person={{ id: d.userId, name: d.name, avatarUrl: d.avatarUrl }} density="row" meta="Deputy · runs it live" /></li>
+                    <li key={d.userId}><MemberChip userId={d.userId} person={{ id: d.userId, name: d.name, avatarUrl: d.avatarUrl }} density="row" meta="Deputy" /></li>
                 ))}
             </ul>
         </div>
@@ -292,14 +292,14 @@ function NodeFields({ operation, node, host, canRemove, onRemove, onDone }: {
         <FieldSaveGroupContext value={row.report}>
         <div className="flex flex-col gap-3">
             <AutoField label="Name" record={record} value={node.label} maxLength={80} required
-                send={(text) => (text.trim() ? update({ label: text.trim() }) : Promise.reject(new Error('Name it.')))} />
+                send={(text) => (text.trim() ? update({ label: text.trim() }) : Promise.reject(new Error('Enter a name.')))} />
             <div className="grid gap-3 sm:grid-cols-2">
-                <PickField label="Kind" record={record} value={node.nodeType} options={KIND_OPTIONS} send={(nodeType) => update({ nodeType })} />
-                <PickField label="Under" record={record} value={node.parentId ? String(node.parentId) : ''}
-                    options={[{ value: '', label: 'Nothing (top of the list)' }, ...parentsFor(nodes, node).map((n) => ({ value: String(n.id), label: n.label }))]}
+                <PickField label="Type" record={record} value={node.nodeType} options={KIND_OPTIONS} send={(nodeType) => update({ nodeType })} />
+                <PickField label="Reports to" record={record} value={node.parentId ? String(node.parentId) : ''}
+                    options={[{ value: '', label: 'None (top level)' }, ...parentsFor(nodes, node).map((n) => ({ value: String(n.id), label: n.label }))]}
                     send={(v) => update({ parentId: v ? Number(v) : null })} />
-                <PickField label="Held by" record={record} value={node.assignedUserId ? String(node.assignedUserId) : ''}
-                    options={[{ value: '', label: 'Nobody' }, ...roster.map((p) => ({ value: String(p.userId), label: p.user.name }))]}
+                <PickField label="Holder" record={record} value={node.assignedUserId ? String(node.assignedUserId) : ''}
+                    options={[{ value: '', label: 'None' }, ...roster.map((p) => ({ value: String(p.userId), label: p.user.name }))]}
                     send={(v) => update({ assignedUserId: v ? Number(v) : null })} />
                 {host && (
                     <PickField label="Unit" record={record} value={node.assignedUnitId ? String(node.assignedUnitId) : ''}
@@ -333,7 +333,7 @@ function NewNodeRow({ operation, host, onClose }: { operation: HydratedOperation
     const [busy, setBusy] = useState(false);
     const labelRef = useRef<HTMLInputElement>(null);
     const submit = async () => {
-        if (!label.trim()) { setError('Name it.'); labelRef.current?.focus(); return; }
+        if (!label.trim()) { setError('Enter a name.'); labelRef.current?.focus(); return; }
         setBusy(true);
         setError(null);
         try {
@@ -354,7 +354,7 @@ function NewNodeRow({ operation, host, onClose }: { operation: HydratedOperation
     };
     return (
         <form
-            aria-label="A new element or position"
+            aria-label="New element or position"
             data-testid="new-node"
             className="flex flex-col gap-3 rounded-[11px] border border-dashed border-accent-line bg-ground px-3.5 py-3 @min-[48rem]:col-span-full"
             onSubmit={(e) => { e.preventDefault(); void submit(); }}
@@ -364,20 +364,20 @@ function NewNodeRow({ operation, host, onClose }: { operation: HydratedOperation
                 <TextInput ref={labelRef} autoFocus value={label} onChange={(e) => { setLabel(e.target.value); setError(null); }} maxLength={80} autoComplete="off" placeholder="SAR element, Lead, Wing…" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Kind">
+                <Field label="Type">
                     <Select value={kind} onChange={(e) => setKind(e.target.value as OperationCommandNode['nodeType'])}>
                         {KIND_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </Select>
                 </Field>
-                <Field label="Under">
+                <Field label="Reports to">
                     <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-                        <option value="">Nothing (top of the list)</option>
+                        <option value="">None (top level)</option>
                         {parentsFor(nodes, null).map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
                     </Select>
                 </Field>
-                <Field label="Held by">
+                <Field label="Holder">
                     <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-                        <option value="">Nobody</option>
+                        <option value="">None</option>
                         {roster.map((p) => <option key={p.userId} value={p.userId}>{p.user.name}</option>)}
                     </Select>
                 </Field>
@@ -455,7 +455,7 @@ export function NodeDialog({ operation, node, parentId, live, canRemove, host, o
             void send('operation:update_command_node', { nodeId: node.id, data: held });
             return;
         }
-        if (!label.trim()) { setNameError('Name it.'); labelRef.current?.focus(); return; }
+        if (!label.trim()) { setNameError('Enter a name.'); labelRef.current?.focus(); return; }
         const data = { label: label.trim(), nodeType: kind, parentId: parent ? Number(parent) : null, ...held };
         void (node ? send('operation:update_command_node', { nodeId: node.id, data }) : send('operation:add_command_node', { data: { ...data, sortOrder: nodes.length } }));
     };
@@ -468,9 +468,9 @@ export function NodeDialog({ operation, node, parentId, live, canRemove, host, o
     const parents = nodes.filter((n) => n.id !== node?.id && !below.has(n.id) && n.nodeType !== 'position');
     const heldBy = (
         <div className={cx('grid gap-3', host && 'sm:grid-cols-2')}>
-            <Field label="Held by" error={reassign ? error : undefined}>
+            <Field label="Holder" error={reassign ? error : undefined}>
                 <Select ref={assigneeRef} value={assignee} onChange={(e) => { setAssignee(e.target.value); setError(null); }}>
-                    <option value="">Nobody</option>
+                    <option value="">None</option>
                     {roster.map((p) => <option key={p.userId} value={p.userId}>{p.user.name}</option>)}
                 </Select>
             </Field>
@@ -491,7 +491,7 @@ export function NodeDialog({ operation, node, parentId, live, canRemove, host, o
             title={reassign && node ? `Reassign ${node.label}` : node ? `Edit ${node.label}` : 'Add element or position'}
             dirty={dirty}
             confirmDiscard={discardQuestion}
-            consequence={live ? 'The change goes in the ops log.' : undefined}
+            consequence={live ? 'Recorded in the ops log.' : undefined}
             onSubmit={save}
             initialFocusRef={reassign ? assigneeRef : labelRef}
             footer={(
@@ -508,14 +508,14 @@ export function NodeDialog({ operation, node, parentId, live, canRemove, host, o
                         <TextInput ref={labelRef} value={label} onChange={(e) => { setLabel(e.target.value); setNameError(null); setError(null); }} maxLength={80} autoComplete="off" placeholder="SAR element, Lead, Wing…" />
                     </Field>
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <Field label="Kind">
+                        <Field label="Type">
                             <Select value={kind} onChange={(e) => setKind(e.target.value as OperationCommandNode['nodeType'])}>
                                 {(['command', 'unit', 'position'] as const).map((k) => <option key={k} value={k}>{NODE_WORDS[k]}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Under">
+                        <Field label="Reports to">
                             <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-                                <option value="">Nothing (top of the list)</option>
+                                <option value="">None (top level)</option>
                                 {parents.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
                             </Select>
                         </Field>

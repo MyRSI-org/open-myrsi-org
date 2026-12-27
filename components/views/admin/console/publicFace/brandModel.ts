@@ -242,20 +242,18 @@ export function landBrandingFace(raw: unknown): BrandingFaceRead | null {
 // ── The move notice (spec 6.8: Branding wins) ─────────────────────────────────────────────────────────────────────────
 
 export const MOVE_WORDS = Object.freeze({
-    title: 'Our face moved here',
-    lead: (n: number): string => `Partner orgs now read this one identity. ${n.toLocaleString('en-GB')} ${n === 1 ? 'thing' : 'things'} changed for someone.`,
-    footer: 'Anything not listed was the same in both places.',
+    title: 'Moved from Our face',
+    lead: (n: number): string => `Partner orgs now see this identity. ${n.toLocaleString('en-GB')} ${n === 1 ? 'change' : 'changes'} below.`,
     done: 'Done',
-    confirmTitle: 'Close this?',
-    confirmBody: 'The old values can no longer be put back, and the old pictures are removed.',
-    confirmYes: 'Close it',
-    putBack: 'Put back.',
-    useOld: 'Use the old one',
-    useOldOnes: 'Use the old ones',
-    usePlain: 'Use the plain one',
-    oldLogo: 'The old logo',
-    oldBanner: 'The old banner',
-    cleanedTags: 'Some tags were cleaned.',
+    confirmTitle: 'Dismiss this notice?',
+    confirmBody: 'Old values can’t be restored and old pictures are deleted.',
+    confirmYes: 'Dismiss',
+    putBack: 'Restored.',
+    useOld: 'Restore old',
+    usePlain: 'Use plain text',
+    oldLogo: 'Old logo',
+    oldBanner: 'Old banner',
+    cleanedTags: 'Some tags were corrected.',
 });
 
 /** What the notice counts: one per row, and the cleaned tags as one more when no tags row names them. */
@@ -283,7 +281,7 @@ export function partSavedCodeOf(e: unknown): PartSavedCode | null {
     return typeof code === 'string' && PART_SAVED_CODES.includes(code) ? code as PartSavedCode : null;
 }
 
-export const SAVE_UNFINISHED_TITLE = 'The save did not finish.';
+export const SAVE_UNFINISHED_TITLE = 'Partly saved';
 
 /** A logo row from the page's plate (the org had no card: only visitors of the page saw it). */
 export const isPlateRow = (row: MoveRowRead): boolean => row.field === 'logo';
@@ -293,18 +291,18 @@ const quoted = (v: MoveValue): string => (typeof v === 'string' ? v : Array.isAr
 /** One row's words: what changed, the button (only where it may be put back), and the note on a row that cannot be. */
 export function moveRowWords(row: MoveRowRead): { words: string; button: string | null; note: string | null } {
     const replaced = row.kind === 'replaced';
-    const button = row.canUndo ? (row.field === 'tags' ? MOVE_WORDS.useOldOnes : row.field === 'about' && sameAboutRow(row) ? MOVE_WORDS.usePlain : MOVE_WORDS.useOld) : null;
+    const button = row.canUndo ? (row.field === 'about' && sameAboutRow(row) ? MOVE_WORDS.usePlain : MOVE_WORDS.useOld) : null;
     let words: string;
     switch (row.field) {
         case 'name':
-            words = replaced ? `Partner orgs saw “${quoted(row.old)}”. They now see your name.` : 'Partner orgs now see your name.';
+            words = replaced ? `Partner orgs saw “${quoted(row.old)}”. Now your name.` : 'Partner orgs now see your name.';
             break;
         case 'logo':
-            if (isPlateRow(row)) words = 'Visitors saw a different picture on your page’s plate. Using it here makes it your logo everywhere.';
+            if (isPlateRow(row)) words = 'Your public page used a different picture. Restoring it makes it your logo everywhere.';
             else words = replaced ? 'Partner orgs saw a different logo.' : row.kind === 'added' ? 'Partner orgs now see your logo.' : 'Your logo came from Our face.';
             break;
         case 'banner':
-            words = replaced ? 'Visitors and partner orgs saw a different banner. Using it here puts it on your members’ home band too.'
+            words = replaced ? 'Visitors and partner orgs saw a different banner. Restoring it also changes the member home banner.'
                 : row.kind === 'added' ? 'Partner orgs now see your banner.' : 'Your banner came from Our face.';
             break;
         case 'about':
@@ -318,12 +316,12 @@ export function moveRowWords(row: MoveRowRead): { words: string; button: string 
             words = replaced ? 'Partner orgs saw a different Discord invite.' : row.kind === 'added' ? 'Partner orgs now see your Discord invite.' : 'Your Discord invite came from Our face.';
             break;
         case 'rsi':
-            words = replaced ? 'Partner orgs saw a different RSI page. Partners’ code follows it.' : row.kind === 'added' ? 'Partner orgs now see your RSI page.' : 'Your RSI page came from Our face.';
+            words = replaced ? 'Partner orgs saw a different RSI page. Your partner code follows it.' : row.kind === 'added' ? 'Partner orgs now see your RSI page.' : 'Your RSI page came from Our face.';
             break;
     }
     let note: string | null = null;
     if (replaced && !row.canUndo && !row.undone && (row.field === 'discord' || row.field === 'rsi')) {
-        note = `The old one is not ${row.field === 'discord' ? 'a Discord invite' : 'an RSI org page'}, so it cannot be put back here. Add it under the more links if you still want it.`;
+        note = `The old link is not ${row.field === 'discord' ? 'a Discord invite' : 'an RSI org page'} and can’t be restored here. Add it under More links instead.`;
     }
     return { words, button: row.undone ? null : button, note };
 }

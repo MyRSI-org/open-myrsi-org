@@ -21,12 +21,12 @@ export const HISTORY_TERM_MAX = 100;
 
 /** The words of a History search the server refused (400: it names too many, or it is no text); null for any other failure. */
 export function searchRefusal(err: unknown): string | null {
-    return err instanceof Error && (err as Error & { status?: unknown }).status === 400 ? refusalWords(err, 'That search could not be read.') : null;
+    return err instanceof Error && (err as Error & { status?: unknown }).status === 400 ? refusalWords(err, "Couldn't load results") : null;
 }
 
 export class LogisticsReadError extends Error {
     constructor(what: string) {
-        super(`Couldn't read ${what}`);
+        super(`Couldn't load ${what}`);
         this.name = 'LogisticsReadError';
     }
 }
@@ -40,7 +40,7 @@ async function read(subset: string, params: Readonly<Record<string, string | nul
 
 export async function fetchShort(kind: 'kit' | 'commodity'): Promise<LogisticsShortList> {
     const raw = await read('logistics_short', { kind });
-    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total) || !num(raw.levelled)) throw new LogisticsReadError('the short list');
+    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total) || !num(raw.levelled)) throw new LogisticsReadError('stock levels');
     return raw as unknown as LogisticsShortList;
 }
 
@@ -54,7 +54,7 @@ export async function fetchSupply(kind: LogisticsSupplyStore): Promise<Logistics
 /** Who on the operation's roster has kit on issue (qm:manage). A failed read throws, never "everyone is equipped". */
 export async function fetchOpKit(operationId: string, from = 0): Promise<OpKit> {
     const raw = await read('op_kit', { op: operationId, from: from > 0 ? String(from) : null });
-    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total) || !num(raw.unequipped)) throw new LogisticsReadError('who is equipped');
+    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total) || !num(raw.unequipped)) throw new LogisticsReadError('kit coverage');
     return raw as unknown as OpKit;
 }
 
@@ -67,7 +67,7 @@ export interface IssuableOperation { id: string; name: string; scheduledStart: s
  */
 export async function fetchIssuableOperations(organizationId: string | null | undefined): Promise<IssuableOperation[]> {
     const raw = await read('operations');
-    if (!isObj(raw) || !arr(raw.operations)) throw new LogisticsReadError('the operations');
+    if (!isObj(raw) || !arr(raw.operations)) throw new LogisticsReadError('operations');
     const stamp = (o: IssuableOperation) => (o.scheduledStart ? Date.parse(o.scheduledStart) : Number.POSITIVE_INFINITY);
     return raw.operations.flatMap((o): IssuableOperation[] => {
         if (!isObj(o) || typeof o.id !== 'string' || typeof o.name !== 'string' || !organizationId) return [];
@@ -79,19 +79,19 @@ export async function fetchIssuableOperations(organizationId: string | null | un
 /** What this store holds where the operation is happening. A failed read throws, never "nothing here". */
 export async function fetchOpLocalStock(operationId: string, kind: LogisticsSupplyStore): Promise<OpLocalStock> {
     const raw = await read('op_local_stock', { op: operationId, kind });
-    if (!isObj(raw) || typeof raw.located !== 'boolean' || (raw.located && (!arr(raw.lines) || !num(raw.places) || !num(raw.more)))) throw new LogisticsReadError('what is held here');
+    if (!isObj(raw) || typeof raw.located !== 'boolean' || (raw.located && (!arr(raw.lines) || !num(raw.places) || !num(raw.more)))) throw new LogisticsReadError('stock at this place');
     return raw as unknown as OpLocalStock;
 }
 
 export async function fetchQueue(): Promise<QmQueue> {
     const raw = await read('qm_queue');
-    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total)) throw new LogisticsReadError('the kit requests');
+    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total)) throw new LogisticsReadError('kit requests');
     return raw as unknown as QmQueue;
 }
 
 export async function fetchOverdue(): Promise<QmOverdueList> {
     const raw = await read('qm_overdue');
-    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total)) throw new LogisticsReadError('the overdue kit');
+    if (!isObj(raw) || !arr(raw.rows) || !num(raw.total)) throw new LogisticsReadError('overdue kit');
     return raw as unknown as QmOverdueList;
 }
 
@@ -101,13 +101,13 @@ export async function fetchMovements(kinds: readonly LogisticsMovementKind[] | n
         before: cursor?.before ?? null,
         key: cursor?.key ?? null,
     });
-    if (!isObj(raw) || !arr(raw.rows) || !arr(raw.kinds) || !num(raw.windowDays)) throw new LogisticsReadError('the movements');
+    if (!isObj(raw) || !arr(raw.rows) || !arr(raw.kinds) || !num(raw.windowDays)) throw new LogisticsReadError('movements');
     return raw as unknown as LogisticsMovementsPage;
 }
 
 export async function fetchWork(): Promise<LogisticsWork> {
     const raw = await read('logistics_work');
-    if (!isObj(raw) || !arr(raw.rows) || typeof raw.since !== 'string') throw new LogisticsReadError('the work');
+    if (!isObj(raw) || !arr(raw.rows) || typeof raw.since !== 'string') throw new LogisticsReadError('contributors');
     return raw as unknown as LogisticsWork;
 }
 
@@ -136,14 +136,14 @@ type Rpc = (action: string, payload?: unknown) => Promise<unknown>;
  */
 export async function fetchCrafts(rpc: Rpc): Promise<BlueprintRequest[]> {
     const raw = await rpc('blueprint:list_requests', { strict: true });
-    if (!arr(raw)) throw new LogisticsReadError('the craft requests');
+    if (!arr(raw)) throw new LogisticsReadError('craft requests');
     return raw as BlueprintRequest[];
 }
 
 /** The open board alone, up to the cap: the hub counts it, and `capped` says the count is a floor. */
 export async function fetchCraftBoard(rpc: Rpc): Promise<{ rows: BlueprintRequest[]; capped: boolean }> {
     const raw = await rpc('blueprint:list_requests', { strict: true, status: 'open', limit: CRAFT_BOARD_CAP });
-    if (!arr(raw)) throw new LogisticsReadError('the craft board');
+    if (!arr(raw)) throw new LogisticsReadError('craft requests');
     return { rows: raw as BlueprintRequest[], capped: raw.length >= CRAFT_BOARD_CAP };
 }
 
@@ -157,7 +157,7 @@ export const CRAFTS_READ_CAP = 200;
 export async function fetchQmFigures(rpc: Rpc): Promise<QmOverview> {
     const raw = await rpc('qm:get_overview', {});
     if (!isObj(raw) || !num(raw.totalItems) || !num(raw.itemsOnIssue) || !num(raw.overdueCount) || !num(raw.pendingRequests)) {
-        throw new LogisticsReadError('the kit figures');
+        throw new LogisticsReadError('kit totals');
     }
     return raw as unknown as QmOverview;
 }

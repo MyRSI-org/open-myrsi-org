@@ -40,7 +40,7 @@ describe('the onboarding card on a record', () => {
         const retry = vi.fn();
         render(<OnboardingSection read={ok()} isSelf={false} prefs={PREFS} onRetry={retry} />);
         const card = screen.getByTestId('record-onboarding');
-        expect(card).toHaveTextContent('Checklist, set by the org · 1 of 2');
+        expect(card).toHaveTextContent('Checklist · 1 of 2');
         expect(within(card).getByRole('checkbox', { name: 'RSI handle verified' })).toHaveAttribute('aria-checked', 'true');
         fireEvent.click(within(card).getByRole('checkbox', { name: 'Comms check with sponsor' }));
         await waitFor(() => expect(h.act).toHaveBeenCalledWith('hr:tick_checklist', { trackId: 't-1', itemId: 'i2', ticked: true }));
@@ -61,14 +61,14 @@ describe('the onboarding card on a record', () => {
         const card = screen.getByTestId('record-onboarding');
         expect(within(card).queryAllByRole('checkbox')).toHaveLength(0);
         expect(card).toHaveTextContent('Probation ends');
-        expect(card).toHaveTextContent('Your sponsor');
+        expect(card).toHaveTextContent('Sponsor');
         expect(within(card).getByText('member 7')).toBeInTheDocument();
         expect(card).toHaveTextContent('RSI handle verified');
     });
 
     it('not started yet is said, not drawn as a running clock', () => {
         render(<OnboardingSection read={ok({ started: false, mayTick: false })} isSelf prefs={PREFS} onRetry={() => undefined} />);
-        expect(screen.getByTestId('record-onboarding')).toHaveTextContent('Your onboarding has not started yet.');
+        expect(screen.getByTestId('record-onboarding')).toHaveTextContent('Not started. People Ops starts onboarding.');
     });
 
     it('a read that failed says so with Try again, never an empty checklist', () => {

@@ -18,7 +18,7 @@ import { cursorPaged } from '../../../shared/recordPages';
 
 /** History lines the record section shows before it hands over to the page. */
 const COMPACT_LINES = 5;
-/** Holding now and the history side by side from here (the record's own width, on its page or as a section). */
+/** On issue and the history side by side from here (the record's own width, on its page or as a section). */
 const TWO_UP = '@min-[62rem]:col-span-2';
 
 const OUTCOME_ICON: Record<OutcomeWord, string> = {
@@ -32,8 +32,8 @@ const OUTCOME_ICON: Record<OutcomeWord, string> = {
 };
 
 /**
- * 1e — the Q-Record's content, the same on its own page and as a section of the member record: the record first and
- * large (back on time as a ring, the live fact or the sentence, the counts), then HOLDING NOW (overdue first) beside the
+ * 1e — the Q-Record's content, the same on its own page and as a section of the member record: the record first and large
+ * (returned on time as a ring, the live fact or the sentence, the counts), then HOLDING NOW (overdue first) beside the
  * HISTORY on a wide record, each line dated, signed and marked with its era when the record spans more than one. Counts,
  * never a score or an adjective. Each block that could not be read says so, never a zero.
  *
@@ -60,8 +60,8 @@ export default function QRecordBody({ q, now, self, manage, actions, compact = f
     const state: ReadState<QRecord> = q.state;
     // A new page of the history takes the focus at its top, and brings it into view (PageTop, the kit Pager's focusRef).
     const historyRef = useRef<HTMLHeadingElement | null>(null);
-    if (state.status === 'loading') return <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading the Q-Record" /></div>;
-    if (state.status === 'unavailable') return <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="the Q-Record" onRetry={q.reload} /></div>;
+    if (state.status === 'loading') return <div className="rounded-[13px] border border-line bg-panel"><PanelLoading rows={4} label="Loading Q-Record" /></div>;
+    if (state.status === 'unavailable') return <div className="rounded-[13px] border border-line bg-panel"><PanelUnavailable what="Q-Record" onRetry={q.reload} /></div>;
     const r = state.data;
     const counts = r.counts.state === 'ok' ? r.counts.data.lifetime : null;
     const holding = r.holding.state === 'ok' ? [...r.holding.data].sort((a, b) => holdingOrder(a, b, now)) : null;
@@ -93,11 +93,11 @@ export default function QRecordBody({ q, now, self, manage, actions, compact = f
                 </div>
                 {lead && <div className={cx('flex flex-col gap-4', TWO_UP)}>{lead}</div>}
                 {r.holding.state === 'unavailable' && (
-                    <RecordBlock title="Holding now" className={historyBlock ? undefined : TWO_UP}><PanelUnavailable what="the kit held" onRetry={q.reload} /></RecordBlock>
+                    <RecordBlock title="On issue" className={historyBlock ? undefined : TWO_UP}><PanelUnavailable what="kit held" onRetry={q.reload} /></RecordBlock>
                 )}
                 {holding && holding.length > 0 && (
                     <RecordBlock
-                        title="Holding now"
+                        title="On issue"
                         className={historyBlock ? undefined : TWO_UP}
                         right={heldCut && counts
                             ? <MonoLabel size="xs" tone="warn" className="tabular-nums">Showing {grouped(holding.length)} of {grouped(counts.holding)}</MonoLabel>
@@ -110,7 +110,7 @@ export default function QRecordBody({ q, now, self, manage, actions, compact = f
                     </RecordBlock>
                 )}
                 {r.history.state === 'unavailable' && (
-                    <RecordBlock title="History" className={holdingBlock ? undefined : TWO_UP}><PanelUnavailable what="the history" onRetry={q.reload} /></RecordBlock>
+                    <RecordBlock title="History" className={holdingBlock ? undefined : TWO_UP}><PanelUnavailable what="history" onRetry={q.reload} /></RecordBlock>
                 )}
                 {history && history.length > 0 && (
                     <RecordBlock title="History" testId="q-history" className={holdingBlock ? undefined : TWO_UP}>
@@ -120,10 +120,10 @@ export default function QRecordBody({ q, now, self, manage, actions, compact = f
                         </ol>
                         {more && onOpen && (
                             <div className="border-t border-line-2 px-4 py-3">
-                                <ActionButton variant="link" size="sm" onClick={onOpen}>The whole record</ActionButton>
+                                <ActionButton variant="link" size="sm" onClick={onOpen}>All</ActionButton>
                             </div>
                         )}
-                        {!compact && q.history.status === 'error' && <div className="border-t border-line-2"><PanelUnavailable what="the older lines" onRetry={q.history.retry} /></div>}
+                        {!compact && q.history.status === 'error' && <div className="border-t border-line-2"><PanelUnavailable what="older lines" onRetry={q.history.retry} /></div>}
                         {!compact && <CursorPager docked pages={q.history} noun="lines" nounOne="line" label="History pages" focusRef={historyRef} className="border-t border-line-2" />}
                     </RecordBlock>
                 )}
@@ -145,7 +145,7 @@ export default function QRecordBody({ q, now, self, manage, actions, compact = f
 }
 
 /**
- * The record, first and large: the ring (back on time of back), then the fact that matters now. With kit overdue the
+ * Summary, first and large: the ring (returned on time of back), then the fact that matters now. With kit overdue the
  * headline is what is held and how late (in risk) and the record's sentence steps down a line; otherwise the sentence
  * leads. The counts the ring does not carry sit beside it.
  */
@@ -167,11 +167,11 @@ function Band({ counts, countsFailed, onRetry, holding, now, joinedAt, onAsk, vi
     const since = joinedAt ? `Member since ${fmt.date(joinedAt)}` : null;
     const sub = [since, liveFact && counts ? recordSentence(counts) : held?.base ?? null].filter(Boolean).join(' · ');
     return (
-        <section aria-label="The record" data-testid="q-band" className={cx(!flat && 'lg-panel overflow-hidden rounded-[13px] border border-line bg-panel')}>
+        <section aria-label="Summary" data-testid="q-band" className={cx(!flat && 'lg-panel overflow-hidden rounded-[13px] border border-line bg-panel')}>
             <div className={cx('flex flex-wrap items-center gap-x-6 gap-y-4', flat ? 'py-1' : 'px-5 py-5 md:px-6 bg-linear-150 from-accent-soft to-panel to-60%')}>
                 {counts && back > 0 && (
                     <div className="flex flex-col items-center gap-1.5">
-                        <Dial value={counts.onTime} max={back} size={96} tone="ok" label={`${counts.onTime} of ${back} back on time`}>{`${counts.onTime}/${back}`}</Dial>
+                        <Dial value={counts.onTime} max={back} size={96} tone="ok" label={`${counts.onTime} of ${back} returned on time`}>{`${counts.onTime}/${back}`}</Dial>
                         <MonoLabel size="xs" tone="faint">On time</MonoLabel>
                     </div>
                 )}
@@ -183,11 +183,11 @@ function Band({ counts, countsFailed, onRetry, holding, now, joinedAt, onAsk, vi
                     ) : counts ? (
                         <p className="text-[19px] md:text-[21px] font-semibold leading-snug tracking-[-0.01em] text-ink">
                             {recordSentence(counts)}
-                            {back > 0 && counts.writtenOff === 0 && <span className="text-ink-2"> Nothing written off.</span>}
+                            {back > 0 && counts.writtenOff === 0 && <span className="text-ink-2"> No write-offs</span>}
                         </p>
                     ) : countsFailed ? (
                         <p role="status" className="flex flex-wrap items-center gap-2 text-[14px] text-mute">
-                            <StatusChip word="Unavailable" size="sm" /> Couldn&apos;t read the counts.
+                            <StatusChip word="Unavailable" size="sm" /> Couldn&apos;t load totals
                             <ActionButton variant="link" size="sm" onClick={onRetry}>Try again</ActionButton>
                         </p>
                     ) : null}
@@ -203,7 +203,7 @@ function Band({ counts, countsFailed, onRetry, holding, now, joinedAt, onAsk, vi
                     )}
                 </div>
                 {counts && back === 0 && holding && holding.length === 0 && onAsk && (
-                    <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-hand" />} onClick={onAsk}>Ask for kit</ActionButton>
+                    <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-hand" />} onClick={onAsk}>Request kit</ActionButton>
                 )}
                 {counts && back > 0 && (
                     <Tally
@@ -220,7 +220,7 @@ function Band({ counts, countsFailed, onRetry, holding, now, joinedAt, onAsk, vi
     );
 }
 
-/** One headed block of the record (Holding now, History, By era; the page's own Waiting and On the shelf). */
+/** One headed block of the record (On issue, History, By era; the page's own Waiting and On the shelf). */
 export function RecordBlock({ title, right, children, testId, className }: { title: string; right?: React.ReactNode; children: React.ReactNode; testId?: string; className?: string }) {
     const id = useId();
     return (
@@ -246,7 +246,7 @@ function HeldCard({ issuance: i, now, self, manage, actions }: { issuance: QmIss
     const over = daysOver(i, now);
     const outDays = daysOut(i, now);
     const chased = chasedWords(i.chaseCount);
-    const sub = consumable ? 'Consumable, not expected back'
+    const sub = consumable ? 'Consumable, no return'
         : late && i.dueBackAt ? [`Due ${fmt.date(i.dueBackAt)}`, `${dayWords(over)} over`, chased].filter(Boolean).join(' · ')
             : i.dueBackAt ? `Due ${fmt.date(i.dueBackAt)}${outDays !== null ? ` · out ${dayWords(outDays)}` : ''}`
                 : outDays !== null ? `Out ${dayWords(outDays)}` : 'Out';
@@ -263,7 +263,7 @@ function HeldCard({ issuance: i, now, self, manage, actions }: { issuance: QmIss
                         {placeUnread && 'Place unavailable · '}
                         {lead ? `${sub.charAt(0).toLowerCase()}${sub.slice(1)}` : sub}{i.operationWithheld ? ' · for a restricted operation' : ''}
                     </p>
-                    {late && self && !manage && <p className="text-[12px] text-ink-2">Hand it to a quartermaster.</p>}
+                    {late && self && !manage && <p className="text-[12px] text-ink-2">Return it to a quartermaster.</p>}
                 </div>
                 {consumable ? <StatusChip word="Consumed" size="sm" />
                     : manage && actions ? (

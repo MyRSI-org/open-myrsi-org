@@ -49,8 +49,7 @@ const BulkGrantCertificationModal: React.FC<Props> = ({ selectedUsers, onClose }
 
     return (
         <BulkActionShell
-            title="Grant a certification"
-            subtitle="The chosen certification will be added to every selected member."
+            title="Grant certification"
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -60,12 +59,12 @@ const BulkGrantCertificationModal: React.FC<Props> = ({ selectedUsers, onClose }
             hideFooter={isRunning || isFinished}
         >
             {!isRunning && !isFinished && (
-                <Field label="Certification" hint="Granting it to a member who already holds it adds it again.">
+                <Field label="Certification" hint="Members who already hold it get a second entry.">
                     <Select
                         value={certificationId ?? ''}
                         onChange={(e) => setCertificationId(e.target.value ? Number(e.target.value) : null)}
                     >
-                        <option value="">Select a certification</option>
+                        <option value="">Select certification</option>
                         {(certifications || []).map((c) => (
                             <option key={c.id} value={c.id}>{c.name}</option>
                         ))}

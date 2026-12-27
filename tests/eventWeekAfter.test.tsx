@@ -74,11 +74,11 @@ describe('the week after on a taken patch day', () => {
     it('draws the two counts the server sent, under "The week after"', async () => {
         mount();
         const section = await screen.findByTestId('event-week-after');
-        expect(section.textContent).toContain('The week after');
+        expect(section.textContent).toContain('Wipe recovery');
         expect(screen.getByTestId('event-week-zeroed').textContent).toContain('214');
-        expect(screen.getByTestId('event-week-zeroed').textContent).toContain('Zeroed by the era');
+        expect(screen.getByTestId('event-week-zeroed').textContent).toContain('Wiped');
         expect(screen.getByTestId('event-week-back').textContent).toContain('37');
-        expect(screen.getByTestId('event-week-back').textContent).toContain('Back at level');
+        expect(screen.getByTestId('event-week-back').textContent).toContain('Restocked');
     });
 
     it('a count the server could not take reads Unavailable, never 0; a misshapen answer is Unavailable too', async () => {

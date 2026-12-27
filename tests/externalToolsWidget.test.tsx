@@ -4,9 +4,9 @@ import { render, screen, cleanup, fireEvent, renderHook, act } from '@testing-li
 import type { ExternalTool } from '../types';
 
 // =============================================================================
-// We also use and the long list behind it
+// External links and the long list behind it
 // =============================================================================
-// The widget rides the org's External Tools switch, a member hides it from Arrange and it stays hidden, it draws UEX and the org's
+// The widget rides the org's External links switch, a member hides it from Arrange and it stays hidden, it draws UEX and the org's
 // links this member's audience reaches, by category and in the org's order, and the view stays one click behind it.
 
 const h = vi.hoisted(() => ({
@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('the External Tools switch', () => {
+describe('the External links switch', () => {
     it('off, the widget is absent from the page, and the tray says the org has it off, never that somebody holds it', () => {
         h.features = { externalTools: { enabled: false } };
         expect(widgetAvailability(HOME_WIDGETS.external_tools, gateCtx())).toBe('feature');
@@ -181,7 +181,7 @@ describe('what it draws', () => {
         widget();
         expect(titles()).toEqual(['UEX', 'L1', 'L2', 'L3', 'L4', 'L5']);
         render(<ExternalToolsAllLink />);
-        fireEvent.click(screen.getByRole('button', { name: 'All 10 links →' }));
+        fireEvent.click(screen.getByRole('button', { name: 'View all: External links' }));
         expect(h.setActiveView).toHaveBeenCalledWith('external-tools');
     });
 
@@ -226,7 +226,6 @@ describe('what it draws', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Add a link' }));
         expect(h.openExternalToolModal).toHaveBeenCalledWith();
     });
-
 });
 
 describe('the server could not tell who may read the links', () => {
@@ -246,7 +245,7 @@ describe('the server could not tell who may read the links', () => {
         frame();
         expect(source()).toBe('· UNAVAILABLE');
         expect(screen.queryByText(/LIVE/)).toBeNull();
-        expect(screen.getByTestId('tools-unread')).toHaveTextContent("Your org's links could not be read just now");
+        expect(screen.getByTestId('tools-unread')).toHaveTextContent("Couldn't load the org's links");
         expect(titles()).toEqual(['UEX']);
         expect(screen.queryByRole('button', { name: 'Add a link' })).toBeNull();
     });
@@ -295,7 +294,7 @@ describe('the long list', () => {
     it('keeps categories and order, with no hero and no role: a member with no matching permission sees only what reaches them', () => {
         h.tools = [link(1, 'Zeta', 'Ships', 2), link(2, 'Alpha', 'Ships', 1), link(3, 'Plain', undefined, 0), link(4, 'Officers', 'Ships', 0, ['admin:access'], 'x')];
         render(<ExternalToolsView />);
-        const heading = screen.getByRole('heading', { level: 1, name: 'External tools' });
+        const heading = screen.getByRole('heading', { level: 1, name: 'External links' });
         expect(heading).toBeInTheDocument();
         expect(screen.queryByText(/MODULE · EXTERNAL TOOLS/)).toBeNull();
         const titlesInOrder = screen.getAllByRole('heading', { level: 3 }).map((n) => n.textContent);
@@ -307,7 +306,7 @@ describe('the long list', () => {
     it('is a module page: the kit ModuleHeader owns its one h1, with no crumb trail', () => {
         render(<ExternalToolsView />);
         expect(document.querySelectorAll('h1')).toHaveLength(1);
-        expect(screen.getByRole('heading', { level: 1, name: 'External tools' }).closest('[data-module-header]')).not.toBeNull();
+        expect(screen.getByRole('heading', { level: 1, name: 'External links' }).closest('[data-module-header]')).not.toBeNull();
         expect(document.querySelector('[data-page-bar]')).toBeNull();
         expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     });

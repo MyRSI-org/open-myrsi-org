@@ -128,7 +128,7 @@ function BulletinsTab({ onRaise }: { onRaise?: () => void }) {
 
     return (
         <div className="flex flex-col gap-6">
-            {live.status === 'loading' && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading the live bulletins" /></Panel>}
+            {live.status === 'loading' && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading live bulletins" /></Panel>}
             {live.status === 'error' && (
                 <Panel padding="sm" data-testid="intel-bulletins-unavailable">
                     <Unavailable words="Couldn't check for live bulletins." onRetry={() => setNonce((n) => n + 1)} />
@@ -138,8 +138,8 @@ function BulletinsTab({ onRaise }: { onRaise?: () => void }) {
                 <Panel padding="sm" className="animate-rise" data-testid="intel-bulletins-empty">
                     <div className="flex flex-wrap items-center gap-3">
                         <i className="fa-solid fa-tower-broadcast text-[15px] text-faint" aria-hidden="true" />
-                        <span className="flex-1 text-[13.5px] text-mute">No bulletin you can read is live.</span>
-                        {onRaise && can('intel:create') && <ActionButton size="sm" variant="ghost" onClick={onRaise}>Raise a bulletin</ActionButton>}
+                        <span className="flex-1 text-[13.5px] text-mute">No live bulletins available to you</span>
+                        {onRaise && can('intel:create') && <ActionButton size="sm" variant="ghost" onClick={onRaise}>New bulletin</ActionButton>}
                     </div>
                 </Panel>
             )}
@@ -154,18 +154,18 @@ function BulletinsTab({ onRaise }: { onRaise?: () => void }) {
                     <ul className="sf-stagger flex flex-col gap-4" aria-label="Live bulletins" data-testid="intel-bulletins-live">
                         {ordered.map((b) => <li key={b.id}><BulletinItem b={b} now={now} still={still} ladder={ladder} can={can} onChanged={reread} /></li>)}
                     </ul>
-                    {live.cut && <p className="text-[12px] text-mute">{`Showing the ${LIVE_READ} newest live bulletins.`}</p>}
+                    {live.cut && <p className="text-[12px] text-mute">{`Newest ${LIVE_READ} only`}</p>}
                 </section>
             )}
 
             <section aria-labelledby={`${baseId}-filed`} className="flex flex-col gap-3">
-                <h2 id={`${baseId}-filed`} ref={headRef} tabIndex={-1} className="text-[15px] font-semibold text-ink">Gone dark</h2>
-                {filed.status === 'loading' && filed.rows.length === 0 && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading the bulletin history" /></Panel>}
+                <h2 id={`${baseId}-filed`} ref={headRef} tabIndex={-1} className="text-[15px] font-semibold text-ink">History</h2>
+                {filed.status === 'loading' && filed.rows.length === 0 && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading history" /></Panel>}
                 {filed.status === 'error' && filed.rows.length === 0 && (
                     <Panel padding="sm"><Unavailable what="the bulletin history" onRetry={filed.retry} /></Panel>
                 )}
                 {filed.status === 'ready' && filed.rows.length === 0 && filed.page === 1 && (
-                    <Panel padding="sm" data-testid="intel-bulletins-history-empty"><p className="text-[13.5px] text-mute">No bulletin has ended yet.</p></Panel>
+                    <Panel padding="sm" data-testid="intel-bulletins-history-empty"><p className="text-[13.5px] text-mute">No past bulletins</p></Panel>
                 )}
                 {(filed.rows.length > 0 || filed.page > 1) && (
                     <div className="flex min-w-0 flex-col">
@@ -186,7 +186,7 @@ function BulletinsTab({ onRaise }: { onRaise?: () => void }) {
                             busy={filed.status === 'loading'}
                             noun="bulletins"
                             nounOne="bulletin"
-                            order="newest first"
+                            order="Newest first"
                             words="time"
                             onPage={(p) => (p > filed.page ? filed.older() : filed.newer())}
                             size={size}
@@ -217,19 +217,19 @@ function InForce({ timed, open, now, still, cut }: { timed: InForceRow[]; open: 
     return (
         <Panel as="section" padding="sm" aria-labelledby={`${id}-h`} data-testid="intel-bulletins-in-force" data-motion={still ? 'still' : undefined}>
             <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
-                <h2 id={`${id}-h`} className="text-[17px] font-semibold text-ink">In force</h2>
+                <h2 id={`${id}-h`} className="text-[17px] font-semibold text-ink">Active</h2>
                 <span className="font-mono text-[12px] text-mute tabular-nums" data-testid="intel-bulletins-in-force-count">{liveWords(timed.length + open.length, cut)}</span>
                 {next && (
                     <span className="min-w-0 text-[12.5px] text-mute sm:ml-auto sm:truncate" data-testid="intel-bulletins-next">
-                        {'Next to go dark: '}
+                        {'Next expiry: '}
                         <span className="font-semibold text-ink">{next.b.title}</span>
-                        <span className="font-mono tabular-nums">{` · ${railWhen(next.endsAt, now)} · ${next.left} from now`}</span>
+                        <span className="font-mono tabular-nums">{` · ${railWhen(next.endsAt, now)} · in ${next.left}`}</span>
                     </span>
                 )}
             </div>
             {timed.length > 0 && (
                 <div className="mt-4">
-                    <ol className="flex flex-col gap-2.5" aria-label={cut ? `Of the ${LIVE_READ} newest live bulletins, the soonest to go dark first` : 'Live bulletins, the soonest to go dark first'} data-testid="intel-bulletins-scale">
+                    <ol className="flex flex-col gap-2.5" aria-label={cut ? `Newest ${LIVE_READ} live bulletins, by expiry` : 'Live bulletins, by expiry'} data-testid="intel-bulletins-scale">
                         {timed.map((t) => (
                             <li key={t.b.id} className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:items-center" data-testid="intel-bulletins-scale-row" data-bulletin={t.b.id}>
                                 <span className="flex min-w-0 items-baseline gap-2">
@@ -245,7 +245,7 @@ function InForce({ timed, open, now, still, cut }: { timed: InForceRow[]; open: 
                                         data-scale-fill=""
                                     />
                                     <span className="relative ml-2 flex-none font-mono text-[12px] font-semibold text-ink tabular-nums" data-testid="intel-bulletins-scale-left">
-                                        {t.left ?? 'going dark'}
+                                        {t.left ?? 'expiring'}
                                     </span>
                                 </span>
                             </li>
@@ -275,7 +275,7 @@ function InForce({ timed, open, now, still, cut }: { timed: InForceRow[]; open: 
                         <li key={b.id} className="flex flex-wrap items-baseline gap-x-3 text-[13px]">
                             <MonoLabel size="xs" tone="mute">{SEVERITY_WORD[b.severity]}</MonoLabel>
                             <span className="text-ink">{b.title}</span>
-                            <span className="font-mono text-[12px] text-warn">No window set</span>
+                            <span className="font-mono text-[12px] text-warn">No expiry</span>
                         </li>
                     ))}
                 </ul>
@@ -297,7 +297,7 @@ function EndedBulletin({ b, ladder }: { b: IntelBulletinRow; ladder: readonly Le
                     <i className={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px] text-faint`} aria-hidden="true" />
                 </button>
                 {b.subject && <SubjectChip subject={{ id: b.subject.id, handle: b.subject.handle, kind: b.subject.kind }} density="inline" />}
-                <span className="font-mono text-[12px] text-faint tabular-nums">{`${windowLabel(b.durationMinutes)} · dark ${formatUserDateTime(b.filedAt ?? b.expiresAt)}`}</span>
+                <span className="font-mono text-[12px] text-faint tabular-nums">{`${windowLabel(b.durationMinutes)} · ended ${formatUserDateTime(b.filedAt ?? b.expiresAt)}`}</span>
             </div>
             {open && (
                 <div id={id} className="animate-rise border-t border-line-2" data-testid="intel-bulletin-ended-body">
@@ -305,7 +305,7 @@ function EndedBulletin({ b, ladder }: { b: IntelBulletinRow; ladder: readonly Le
                     <div className="flex flex-col gap-2.5 px-4 py-3 md:px-5">
                         <p className="whitespace-pre-wrap text-[13.5px] leading-[1.6] text-ink-2">{b.body}</p>
                         <div className="flex flex-wrap items-center gap-3">
-                            {b.author ? <MemberChip person={{ id: b.author.id, name: b.author.name, avatarUrl: b.author.avatarUrl }} density="inline" /> : <span className="text-[12px] text-faint">{b.fromAlly ? "An ally's copy" : 'A partner feed'}</span>}
+                            {b.author ? <MemberChip person={{ id: b.author.id, name: b.author.name, avatarUrl: b.author.avatarUrl }} density="inline" /> : <span className="text-[12px] text-faint">{b.fromAlly ? 'From an ally' : 'Partner feed'}</span>}
                             {b.location && <span className="font-mono text-[12px] text-mute"><i className="fa-solid fa-location-dot mr-1.5" aria-hidden="true" />{b.location}</span>}
                         </div>
                     </div>
@@ -337,7 +337,7 @@ function BulletinItem({ b, now, still, ladder, can, onChanged }: { b: IntelBulle
             setRenewing(false);
             onChanged();
         } catch (err) {
-            addToast(wordsOf(err, "That didn't go through. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Not saved. Try again.'), null, '', { variant: 'error' });
         } finally {
             setBusy(false);
         }
@@ -345,8 +345,8 @@ function BulletinItem({ b, now, still, ladder, can, onChanged }: { b: IntelBulle
 
     const remove = async () => {
         const ok = await confirm({
-            title: 'Delete this bulletin?',
-            message: 'It is removed for good and leaves no line under Gone dark. To stop it and keep it, end it instead.',
+            title: 'Delete bulletin?',
+            message: 'Permanently deleted, including from history. End it instead to keep a record.',
             variant: 'danger',
             confirmText: 'Delete',
         });
@@ -368,8 +368,8 @@ function BulletinItem({ b, now, still, ladder, can, onChanged }: { b: IntelBulle
                     </div>
                     {!indefinite && Number.isFinite(end) && (
                         <div className="flex flex-none flex-col items-end gap-1 text-right" data-testid="intel-bulletin-time">
-                            <span className="font-mono text-[24px] font-semibold leading-none text-ink tabular-nums" data-testid="intel-bulletin-left">{left ?? 'Dark'}</span>
-                            <MonoLabel size="xs" tone="mute">{left ? `left · dark ${dark}` : `at ${dark}`}</MonoLabel>
+                            <span className="font-mono text-[24px] font-semibold leading-none text-ink tabular-nums" data-testid="intel-bulletin-left">{left ?? 'Ended'}</span>
+                            <MonoLabel size="xs" tone="mute">{left ? `left · ends ${dark}` : `at ${dark}`}</MonoLabel>
                         </div>
                     )}
                 </div>
@@ -382,28 +382,28 @@ function BulletinItem({ b, now, still, ladder, can, onChanged }: { b: IntelBulle
                 )}
                 <div className="mt-4">
                     {indefinite ? (
-                        <p className="text-[12.5px] text-warn" data-testid="intel-bulletin-no-end">No window was set: renew it with one, or end it.</p>
+                        <p className="text-[12.5px] text-warn" data-testid="intel-bulletin-no-end">No expiry set. Renew or end it.</p>
                     ) : (
                         <WindowRail
                             startsAt={rail.startsAt}
                             segments={rail.segments}
                             now={now}
                             live={!still}
-                            caption="Bulletin window"
+                            caption="Duration"
                             remaining={left ? `${left} left` : undefined}
-                            label={left ? `Goes dark in ${left}, at ${dark}` : `Went dark at ${dark}`}
+                            label={left ? `Ends in ${left}, at ${dark}` : `Ended at ${dark}`}
                         />
                     )}
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                    {b.author ? <MemberChip person={{ id: b.author.id, name: b.author.name, avatarUrl: b.author.avatarUrl }} density="inline" /> : <span className="text-[12px] text-faint">{b.fromAlly ? "An ally's copy" : 'A partner feed'}</span>}
+                    {b.author ? <MemberChip person={{ id: b.author.id, name: b.author.name, avatarUrl: b.author.avatarUrl }} density="inline" /> : <span className="text-[12px] text-faint">{b.fromAlly ? 'From an ally' : 'Partner feed'}</span>}
                     <span className="font-mono text-[12px] text-faint tabular-nums" data-testid="intel-bulletin-window">
-                        {[indefinite ? 'no window' : `${windowLabel(b.durationMinutes)} window`, b.renewals > 0 ? `renewed ${b.renewals} ${b.renewals === 1 ? 'time' : 'times'}` : 'not renewed'].join(' · ')}
+                        {[indefinite ? 'no expiry' : `${windowLabel(b.durationMinutes)} window`, b.renewals > 0 ? `renewed ${b.renewals} ${b.renewals === 1 ? 'time' : 'times'}` : 'not renewed'].join(' · ')}
                     </span>
                     <span className="ml-auto flex flex-wrap gap-2" data-testid="intel-bulletin-acts">
-                        {acts.seen && <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => { void run('intel:bulletin_seen', {}, 'Sighting noted'); }} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>Seen it</ActionButton>}
+                        {acts.seen && <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => { void run('intel:bulletin_seen', {}, 'Sighting noted'); }} icon={<i className="fa-solid fa-eye text-[10px]" aria-hidden="true" />}>Confirm sighting</ActionButton>}
                         {acts.renew && <ActionButton size="sm" variant="ghost" disabled={busy} aria-expanded={renewing} onClick={() => setRenewing(!renewing)}>Renew</ActionButton>}
-                        {acts.end && <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => { void run('intel:end_bulletin', {}, 'Bulletin ended'); }}>End now</ActionButton>}
+                        {acts.end && <ActionButton size="sm" variant="ghost" disabled={busy} onClick={() => { void run('intel:end_bulletin', {}, 'Bulletin ended'); }}>End</ActionButton>}
                         {acts.remove && <ActionButton size="sm" variant="danger" disabled={busy} onClick={() => { void remove(); }}>Delete</ActionButton>}
                     </span>
                 </div>

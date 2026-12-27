@@ -74,7 +74,7 @@ export default function LivePreview({ views, theme, org, publicPage, link }: Liv
                         <ActionButton variant="ghost" size="sm">Later</ActionButton>
                     </div>
                     <p className="mt-4 text-[13px] leading-[1.55] text-ink-2">
-                        Interactive things carry the accent: this <span className="font-semibold text-accent underline underline-offset-2">link</span>, the focus ring below, and icons.
+                        Links use the accent: <span className="font-semibold text-accent underline underline-offset-2">link</span>.
                     </p>
                     <TextInput type="text" tabIndex={-1} readOnly value="" placeholder="Focused field" aria-label="Focused field" className="mt-3 border-accent-line ring-3 ring-accent-soft" />
                     <div className="mt-3 flex items-center gap-3 text-accent">
@@ -91,7 +91,7 @@ export default function LivePreview({ views, theme, org, publicPage, link }: Liv
                             <Chip tone="risk" size="sm">Failed</Chip>
                             <Chip tone="info" size="sm">Info</Chip>
                         </div>
-                        <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">These stay the same whatever accent you pick.</p>
+                        <p className="mt-2.5 text-[12px] leading-[1.5] text-mute">Not affected by the accent</p>
                     </div>
                 </div>
             )}
@@ -106,7 +106,7 @@ export default function LivePreview({ views, theme, org, publicPage, link }: Liv
                 />
             )}
             {shown === 'door' && !publicPage.enabled && (
-                <p className="text-[12px] leading-[1.5] text-mute" data-testid="preview-page-off">Your public page is off, so visitors get the sign-in card. It is switched on in Public page.</p>
+                <p className="text-[12px] leading-[1.5] text-mute" data-testid="preview-page-off">Public page is off. Visitors see the sign-in card.</p>
             )}
 
             {shown === 'card' && link && <LinkCard link={link} orgName={org.name} />}
@@ -131,7 +131,7 @@ function LinkCard({ link, orgName }: { link: MetadataDraft; orgName: string }) {
                         <div className="flex size-full flex-col items-center justify-center gap-2 text-center text-dim" data-testid={broken ? 'preview-card-broken' : 'preview-card-noimage'}>
                             <i className={cx('fa-solid text-[22px]', broken ? 'fa-triangle-exclamation text-warn' : 'fa-image')} aria-hidden="true" />
                             <span className="px-6 text-[12px] leading-[1.45]">
-                                {broken ? 'The picture did not load from its address. Choose it again, or remove it.' : 'No picture: a shared link shows the words alone.'}
+                                {broken ? 'Couldn’t load image. Replace or remove it.' : 'No image. Links show text only.'}
                             </span>
                         </div>
                     )}
@@ -175,7 +175,7 @@ function BrowserTab({ link, org }: { link: MetadataDraft; org: { name: string; i
                         : <span className="flex size-12 items-center justify-center rounded-[12px] bg-well text-dim"><i className="fa-solid fa-mobile-screen text-[16px]" aria-hidden="true" /></span>}
                     <span className="max-w-[72px] truncate text-[10.5px] text-ink-2">{org.name || 'Your org'}</span>
                 </span>
-                <p className="text-[12px] leading-[1.5] text-mute">On a phone&apos;s home screen.</p>
+                <p className="text-[12px] leading-[1.5] text-mute">Home screen icon</p>
             </div>
         </div>
     );

@@ -38,7 +38,7 @@ function OrbatCardBody({ operationId, meId, hasPermission }: { operationId: stri
     return (
         <PlanSectionCard id="orbat" title="ORBAT" data-testid="op-orbat"
             aside={has('fleet:view') ? (
-                <ActionButton variant="ghost" size="sm" onClick={() => openFleetDiagram(view.id)} data-testid="op-orbat-open">Open in Fleet</ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => openFleetDiagram(view.id)} data-testid="op-orbat-open">View in Fleet</ActionButton>
             ) : undefined}>
             <div className="mt-3 flex flex-col gap-2">
                 <p className="m-0 text-[13px] font-semibold text-ink" data-capture="classified">{view.name}</p>

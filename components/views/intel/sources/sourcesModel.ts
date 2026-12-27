@@ -57,8 +57,8 @@ export function agreementWordsOf(a: Agreement): string {
     switch (a.kind) {
         case 'measured': return a.shared !== null ? `${a.figure} over ${sharedWords(a.shared)}` : a.figure;
         case 'thin': return a.shared !== null ? `Not enough overlap (${sharedWords(a.shared)}, ${AGREEMENT_SHARED_NEEDED} needed)` : 'Not enough overlap';
-        case 'unmeasured': return 'Not measured yet';
-        default: return 'Hidden entirely';
+        case 'unmeasured': return 'Not measured';
+        default: return 'Hidden';
     }
 }
 

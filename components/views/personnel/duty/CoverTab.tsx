@@ -78,11 +78,11 @@ export default function CoverTab({ offset, zone, now, prefs, read, canClaim, onT
             <div className="p-4">
                 {loading && !ready ? (
                     <div role="status" className="flex flex-col gap-1.5" data-testid="cover-loading">
-                        <span className="sr-only">Reading the cover</span>
+                        <span className="sr-only">Loading cover</span>
                         {[0, 1, 2].map((i) => <span key={i} aria-hidden="true" className="h-[38px] animate-pulse rounded-[7px] bg-well" />)}
                     </div>
                 ) : notRun ? (
-                    <p className="text-[12.5px] text-mute">This org does not run a watch rota.</p>
+                    <p className="text-[12.5px] text-mute">Watch rota is off.</p>
                 ) : unavailable || !ready ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <CoverGrid days={[]} zone={zone} lines={[]} caption={`Cover, week of ${shortDay(monday)}`} unavailable />

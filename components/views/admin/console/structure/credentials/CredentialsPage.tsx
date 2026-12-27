@@ -139,14 +139,14 @@ export default function CredentialsPage({ page, item }: ConsolePageRenderProps) 
     };
 
     const remove = async (r: CredentialRow) => {
-        if (!(await confirm({ title: `Delete ${r.name}?`, message: `The ${def.one} comes off the catalogue for good.`, confirmText: 'Delete', variant: 'danger' }))) return;
+        if (!(await confirm({ title: `Delete ${r.name}?`, message: `The ${def.one} is removed from the catalogue. This can’t be undone.`, confirmText: 'Delete', variant: 'danger' }))) return;
         setRefusal(null);
         try {
             if (def.key === 'certifications') await deleteCertification(r.id);
             else if (def.key === 'commendations') await deleteCommendation(r.id);
             else await deleteSpecializationTag(r.id);
         } catch (e) {
-            setRefusal(refusalText(e, `${r.name} was not deleted. Try again in a moment.`));
+            setRefusal(refusalText(e, `${r.name} not deleted. Try again.`));
         }
     };
 
@@ -244,7 +244,7 @@ export default function CredentialsPage({ page, item }: ConsolePageRenderProps) 
                 </h2>
                 {shown.length === 0 ? (
                     <div className="rounded-[12px] border border-line bg-panel px-6 py-10 text-center">
-                        <p className="text-[13px] text-dim">{term ? `No ${def.one} matches “${search.trim()}”.` : `No ${def.many} yet.`}</p>
+                        <p className="text-[13px] text-dim">{term ? `No results` : `No ${def.many} yet.`}</p>
                         {term && <ActionButton variant="link" size="sm" className="mt-2 max-md:min-h-11" onClick={() => setSearch('')}>Clear search</ActionButton>}
                     </div>
                 ) : (

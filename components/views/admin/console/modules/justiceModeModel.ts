@@ -30,7 +30,7 @@ export const MODE_ROWS: readonly ModeRow[] = Object.freeze([
         mode: 'off',
         title: 'Off',
         tag: 'Default',
-        how: 'People Ops casework as today. An officer investigates and decides, and a ban goes through the console with its safeguards.',
+        how: 'People Ops casework. An officer investigates and decides.',
         offices: 'None.',
         demands: { lead: null, words: 'Nothing.', risk: false },
     },
@@ -38,30 +38,30 @@ export const MODE_ROWS: readonly ModeRow[] = Object.freeze([
         mode: 'tribunal',
         title: 'Tribunal',
         tag: 'Military · summary',
-        how: 'A panel of three reads the case, hears the member and decides. No Advocate, no cross-examination, usually one sitting.',
-        offices: `A ${officeLine('tribunal')}, appointed or elected like any other.`,
-        demands: { lead: null, words: 'Three people willing to sit, and only when a case is referred.', risk: false },
+        how: 'A panel of three hears the member and decides, usually in one sitting. No Advocate.',
+        offices: `A ${officeLine('tribunal')}, appointed or elected.`,
+        demands: { lead: null, words: 'Three panel members per referred case.', risk: false },
     },
     {
         mode: 'court',
         title: 'Court',
         tag: 'Civil · adversarial',
-        how: 'A judge presides. Someone puts the case, the member answers or is spoken for, statements are taken in turn, and the judgment is written and published.',
-        offices: `A ${officeLine('court')}. An Advocate is named for each case.`,
-        demands: { lead: 'Real effort.', words: 'Someone must run each hearing to its end. An abandoned trial is worse than no trial.', risk: true },
+        how: 'A judge presides, both sides give statements, and the judgment is published.',
+        offices: `A ${officeLine('court')}. One Advocate per case.`,
+        demands: { lead: 'High.', words: 'Each hearing must be run to a judgment.', risk: true },
     },
 ] satisfies ModeRow[]);
 
 export const MODE_FOOT = Object.freeze({
-    office: "A judiciary is a branch and a judge is an office with a term, filled by the org's own rules and on the Overview with the rest. A judge's power comes with the seat and ends with the term.",
-    off: 'Open cases finish. Judgments stand. No new case can be raised.',
+    office: "Judges hold an office with a term in a judicial branch. Their powers end with the term.",
+    off: 'Open cases finish and judgments stand. No new cases.',
 });
 
 export { SHOW_TRIAL_WORDS } from '../../../government/justice/justiceModel';
 
 export const REMOVAL_SWITCH = Object.freeze({
-    label: 'The court hears removal from office',
-    hint: 'A case can ask for an office holder to be removed.',
+    label: 'Removal from office cases',
+    hint: 'A case can seek an office holder\'s removal.',
 });
 
 /** `gov_justice_setup` in its shape, or null (the slot is Unavailable then, never Off). */
@@ -86,18 +86,18 @@ const counted = (n: number, one: string, many: string): string => `${n.toLocaleS
 export function moveLines(setup: GovJusticeSetup, to: JusticeMode): string[] {
     if (to === 'off') {
         const open = setup.openCases.state === 'ok' && setup.openCases.data > 0
-            ? `${counted(setup.openCases.data, 'case is', 'cases are')} being heard.`
+            ? `${counted(setup.openCases.data, 'case is', 'cases are')} open.`
             : null;
         return [MODE_FOOT.off, ...(open ? [open] : [])];
     }
     const office = JUDGING_OFFICE_BY_MODE[to];
-    const creates = `This creates a ${office.name} office with ${seatWords(office.seats)}, in a judicial branch. Its seats start empty: a government administrator seats them.`;
-    if (setup.offices.state !== 'ok') return [`If no office can judge cases yet, ${creates.charAt(0).toLowerCase()}${creates.slice(1)}`];
+    const creates = `Creates a ${office.name} office with ${seatWords(office.seats)}, in a judicial branch. Seats start empty and are filled by a government administrator.`;
+    if (setup.offices.state !== 'ok') return [`If no office can judge cases, ${creates.charAt(0).toLowerCase()}${creates.slice(1)}`];
     if (setup.offices.data.length === 0) return [creates];
-    if (setup.judges.state !== 'ok') return ['A bench is drawn from the members in seats that can judge cases.'];
+    if (setup.judges.state !== 'ok') return ['The bench is drawn from judging seats.'];
     return setup.judges.data === 0
-        ? ['No one sits in a seat that can judge cases yet. Seat a judge before a case can be heard.']
-        : [`A bench is drawn from the ${counted(setup.judges.data, 'member', 'members')} in seats that can judge cases.`];
+        ? ['No judges seated. Seat one before a case can be heard.']
+        : [`The bench is drawn from ${counted(setup.judges.data, 'member', 'members')} in judging seats.`];
 }
 
 export const modeTitle = (m: JusticeMode): string => MODE_ROWS.find((r) => r.mode === m)?.title ?? m;

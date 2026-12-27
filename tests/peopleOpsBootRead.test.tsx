@@ -4,11 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { timeBudget } from './helpers/timeBudget';
 
 // =============================================================================
-// A boot straight onto People Ops runs the Needs you reader once, through the REAL App, DashboardApp, AddressableRecords, the
-// bell's provider and PeopleOpsView over a fetch that answers each read (tests/deepBoot.test.tsx's frame). The shell is on Home
-// while the boot address is followed, so the bell's boot ask is made from Home: it asks People Ops' own read there for a boot
-// whose address names People Ops, and the page takes it on arrival. Was two reads (Home's and the page's). A boot at Home, or onto
-// a case (whose page reads no Needs you), still asks Home's read alone.
+// A boot straight onto People Ops runs the Action required reader once, through the REAL App, DashboardApp, AddressableRecords, the
+// bell's provider and PeopleOpsView over a fetch that answers each read (tests/deepBoot.test.tsx's frame). The shell is on Home while
+// the boot address is followed, so the bell's boot ask is made from Home: it asks People Ops' own read there for a boot whose address
+// names People Ops, and the page takes it on arrival. Was two reads (Home's and the page's). A boot at Home, or onto a case (whose
+// page reads no Action required), still asks Home's read alone.
 // =============================================================================
 
 const rt = vi.hoisted(() => ({ channels: [] as unknown[] }));
@@ -91,7 +91,7 @@ const NEEDS_ANSWER = { peopleNeedsYou: {
         createdAt: '2026-10-10T00:00:00.000Z', stageDueAt: null, overdue: false,
     }]),
 } };
-/** A People Ops caseworker in an org with People Ops on: the bell reads Needs you for them. */
+/** A People Ops caseworker in an org with People Ops on: the bell reads Action required for them. */
 const CASEWORKER: Who = { perms: ['hr:view', 'hr:recruiter', 'fleet:view'], features: ['hr', 'fleet'] };
 let who: Who;
 let calls: string[];
@@ -124,7 +124,7 @@ const bodyOf = (url: string, init?: RequestInit): { what: string; body: unknown 
             },
         };
     }
-    // Needs you: the page's read (with Open) and Home's (`view=home`) told apart; one case of the viewer's own in either.
+    // Action required: the page's read (with Open) and Home's (`view=home`) told apart; one case of the viewer's own in either.
     if (subset === 'people_needs_you') return { what: url.includes('view=home') ? NEEDS_HOME : NEEDS_PAGE, body: NEEDS_ANSWER };
     if (subset) return { what: subset, body: {} };
     const action = url.includes('/api/services') ? (JSON.parse(String(init?.body)) as { action: string }).action : url;
@@ -193,7 +193,7 @@ afterEach(async () => {
 describe('a real boot straight onto People Ops: one people_needs_you read', () => {
     beforeEach(() => { who = CASEWORKER; });
 
-    it('a reload on Needs you: one read, People Ops\' own, drawn by the page (was two, Home\'s and the page\'s)', async () => {
+    it('a reload on Action required: one read, People Ops\' own, drawn by the page (was two, Home\'s and the page\'s)', async () => {
         open('/?view=people-ops&peopleOpsPage=needs-you');
         await peopleOpsBody('needs-you/overview');
         await vi.waitFor(() => expect(host.querySelector('[data-needs-you-band="yours"] [data-needs-you-row]')).not.toBeNull(), { timeout: timeBudget(6_000) });
@@ -202,7 +202,7 @@ describe('a real boot straight onto People Ops: one people_needs_you read', () =
         expect(asked(NEEDS_HOME)).toBe(0);
     });
 
-    it('back from Discord at a Needs you address: the same one read', async () => {
+    it('back from Discord at a Action required address: the same one read', async () => {
         signInAt('?view=people-ops&peopleOpsPage=needs-you');
         await peopleOpsBody('needs-you/overview');
         await vi.waitFor(() => expect(host.querySelector('[data-needs-you-band="yours"] [data-needs-you-row]')).not.toBeNull(), { timeout: timeBudget(6_000) });

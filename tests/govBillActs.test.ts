@@ -190,7 +190,7 @@ describe('a decision whose act cannot be marked is taken back', () => {
         failActWrites(1);
         const e = await refusal(legislation.concludeLegislationVote(id, ORG));
         expect(e).toBeInstanceOf(RenderableDenial);
-        expect(e).toMatchObject({ clientCode: 'ACT_NOT_MARKED', httpStatus: 503, message: 'The act this bill names could not be updated, so nothing was decided. Try again.' });
+        expect(e).toMatchObject({ clientCode: 'ACT_NOT_MARKED', httpStatus: 503, message: 'Couldn\'t update the act this bill names. No decision was recorded. Try again.' });
         expect(row(id)).toMatchObject({ status: 'Voting', passed_at: null, voting_end: null });
         expect(row(1).status).toBe('Passed');
         // The vote is still open, so nobody's owed vote was closed.
@@ -235,7 +235,7 @@ describe('the direct repeal (gov:repeal_legislation)', () => {
 
     it('a reason is required, and refused (never cut) past 500: a bad request (400), as for a revoke', async () => {
         for (const reason of [undefined, '', '  ']) {
-            expect(await refusal(legislation.repealLegislation(1, null, ORG, reason))).toMatchObject({ clientCode: 'REASON_REQUIRED', httpStatus: 400, message: 'Give a reason for repealing it.' });
+            expect(await refusal(legislation.repealLegislation(1, null, ORG, reason))).toMatchObject({ clientCode: 'REASON_REQUIRED', httpStatus: 400, message: 'Enter a reason for the repeal.' });
         }
         expect(await refusal(legislation.repealLegislation(1, null, ORG, 'x'.repeat(501)))).toMatchObject({ clientCode: 'REASON_TOO_LONG', httpStatus: 400 });
         expect(row(1).status).toBe('Passed');

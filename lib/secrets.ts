@@ -1,5 +1,5 @@
 
-import { supabase } from './db.js';
+import { supabase } from './db/common.js';
 import { decryptConfigSecrets, decryptSecret } from './crypto.js';
 import { log as baseLog } from './log.js';
 import { noteDiscordCredential } from './discordRestGuard.js';

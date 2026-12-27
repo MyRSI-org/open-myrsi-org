@@ -181,7 +181,7 @@ const BulkDemoteModal: React.FC<Props> = ({ memberCount, memberLimit, onClose })
                     {rosterUnread(rosterState, users.length) ? (
                         <div className="px-2 py-4"><MemberPickEmpty testId="bulk-demote-unread" /></div>
                     ) : filtered.length === 0 ? (
-                        <p className="px-2 py-10 text-center text-[13px] text-mute">No demotable users match this filter.</p>
+                        <p className="px-2 py-10 text-center text-[13px] text-mute">No results</p>
                     ) : (
                         <ul className="divide-y divide-line-2 rounded-lg border border-line">
                             {filtered.map(u => {

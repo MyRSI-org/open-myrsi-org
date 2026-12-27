@@ -13,10 +13,10 @@ import { ROW_EDITOR } from '../../logistics/RowNumberEditor';
 import { TOOL_BUTTON } from '../../logistics/LogisticsFrame';
 import { CATALOGUE_CATEGORIES } from './catalogueCategories';
 
-const checkName: TextCheck = (t) => ({ value: t.trim(), problem: t.trim() ? null : 'Name the commodity.' });
+const checkName: TextCheck = (t) => ({ value: t.trim(), problem: t.trim() ? null : 'Enter a name.' });
 const loose: TextCheck = (t) => ({ value: t.trim(), problem: null });
 // A unit cleared is not sent: the server would write "units" over it and the read would fill the box mid-edit.
-const checkUnit: TextCheck = (t) => ({ value: t.trim(), problem: t.trim() ? null : 'Give the unit, like SCU.' });
+const checkUnit: TextCheck = (t) => ({ value: t.trim(), problem: t.trim() ? null : 'Enter a unit, e.g. SCU.' });
 
 /**
  * A commodity edited in its opened row (the catalogue's, or a stock line's "Edit commodity"), never a dialog with Save; Add
@@ -55,7 +55,7 @@ export default function CatalogueItemEditor({ item: c, onChanged, onClose }: { i
             onChanged();
             if (asking === 'delete') onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, asking === 'delete' ? 'Could not delete the commodity. Try again.' : 'Could not change the commodity. Try again.'));
+            setRefusal(refusalWords(err, asking === 'delete' ? 'Commodity not deleted. Try again.' : 'Commodity not saved. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -83,7 +83,7 @@ export default function CatalogueItemEditor({ item: c, onChanged, onClose }: { i
                     value={c.qualityLabel ?? ''}
                     check={loose}
                     send={(q) => write({ qualityLabel: q || null })}
-                    hint={() => 'Free text. Use the banding your org uses.'}
+                    hint={() => "Your org's own grading."}
                     placeholder="500-600"
                     list={qualities.length > 0 ? listId : undefined}
                 />
@@ -92,11 +92,11 @@ export default function CatalogueItemEditor({ item: c, onChanged, onClose }: { i
             <CheckedTextField id={ids.description} label="Description" record={c.id} value={c.description ?? ''} check={loose} send={(d) => write({ description: d || null })} area />
             {asking ? (
                 <InlineAsk
-                    question={asking === 'delete' ? 'Delete it?' : archived ? 'Restore it?' : 'Archive it?'}
+                    question={asking === 'delete' ? 'Delete commodity?' : archived ? 'Restore commodity?' : 'Archive commodity?'}
                     consequence={asking === 'delete'
                         ? `Removes "${c.name}" from the catalogue.`
-                        : archived ? 'It comes back to the active catalogue.' : 'It leaves the catalogue and the stock pickers. Its stock and history stay.'}
-                    confirmLabel={asking === 'delete' ? 'Delete it' : archived ? 'Restore' : 'Archive'}
+                        : archived ? 'Returns it to the active catalogue.' : 'Hidden from the catalogue and stock pickers. Stock and history are kept.'}
+                    confirmLabel={asking === 'delete' ? 'Delete' : archived ? 'Restore' : 'Archive'}
                     tone={asking === 'delete' ? 'danger' : 'warn'}
                     busy={busy}
                     refusal={refusal}

@@ -131,7 +131,7 @@ export function eventWords(e: RecordEvent): { title: string; detail: string | nu
                 : { title: 'Away withdrawn', detail: null };
         case 'departure':
             // Who recorded it is the line's `by`; the reason is staff-only and never on the line.
-            return { title: 'Left the organisation', detail: null };
+            return { title: 'Left the org', detail: null };
         default:
             return { title: 'Record changed', detail: null };
     }
@@ -139,7 +139,7 @@ export function eventWords(e: RecordEvent): { title: string; detail: string | nu
 
 /** The day the org's change history began. */
 export function historySinceLine(since: string, timeZone: string | null | undefined): string {
-    return `Rank, unit and position changes are on record from ${dayMonthYear(since, timeZone)}.`;
+    return `Rank, unit and position changes recorded from ${dayMonthYear(since, timeZone)}.`;
 }
 
 /** The system actor's phrase ("by Discord roles"), or null when a person (or nobody left) made it. */

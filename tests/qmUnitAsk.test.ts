@@ -172,14 +172,14 @@ describe('who may ask', () => {
         const many = Array.from({ length: 21 }, (_, i) => ({ inventoryId: 1000 + i, quantityEach: 1 }));
         for (const [input, words] of [
             [ASK_INPUT({ lines: [] }), 'Add at least one item.'],
-            [ASK_INPUT({ lines: many }), 'An ask holds at most 20 items.'],
-            [ASK_INPUT({ lines: [{ inventoryId: KIT.medkit, quantityEach: 1 }, { inventoryId: KIT.medkit, quantityEach: 2 }] }), 'Each item goes on the ask once.'],
+            [ASK_INPUT({ lines: many }), 'A request can hold 20 items at most.'],
+            [ASK_INPUT({ lines: [{ inventoryId: KIT.medkit, quantityEach: 1 }, { inventoryId: KIT.medkit, quantityEach: 2 }] }), 'Each item can be added once.'],
             [ASK_INPUT({ lines: [{ inventoryId: KIT.medkit, quantityEach: 1001 }] }), 'Each member gets 1 to 1,000 of an item.'],
-            [ASK_INPUT({ reason: '  ' }), 'Say why.'],
-            [ASK_INPUT({ reason: 'x'.repeat(141) }), 'Keep the reason to 140 characters.'],
-            [ASK_INPUT({ lines: [{ inventoryId: KIT.archived, quantityEach: 1 }] }), 'One of those items was archived. Take it off the ask.'],
-            [ASK_INPUT({ dueBackAt: 'soon' }), 'That due date could not be read.'],
-            [ASK_INPUT({ dueBackAt: new Date(Date.now() - 864e5).toISOString() }), 'Choose a due date after now.'],
+            [ASK_INPUT({ reason: '  ' }), 'Enter a purpose.'],
+            [ASK_INPUT({ reason: 'x'.repeat(141) }), 'The reason can be 140 characters at most.'],
+            [ASK_INPUT({ lines: [{ inventoryId: KIT.archived, quantityEach: 1 }] }), 'An item on the request is archived. Remove it first.'],
+            [ASK_INPUT({ dueBackAt: 'soon' }), 'Invalid due date.'],
+            [ASK_INPUT({ dueBackAt: new Date(Date.now() - 864e5).toISOString() }), 'The due date must be in the future.'],
         ] as const) {
             const res = await as(ID.lead, 'qm:ask_unit_kit', input);
             expect(res.statusCode, words).toBe(400);

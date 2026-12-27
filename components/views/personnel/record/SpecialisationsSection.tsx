@@ -30,7 +30,7 @@ export default function SpecialisationsSection({ rows, loading, onEdit, enterInd
             actions={onEdit ? <ActionButton variant="link" size="sm" onClick={onEdit}>Edit</ActionButton> : undefined}
         >
             {rows.length === 0 ? (
-                <EmptyLine>None yet.</EmptyLine>
+                <EmptyLine>None</EmptyLine>
             ) : (
                 <ul className="flex flex-wrap gap-2" aria-label="Specialisation badges">
                     {rows.map((s) => (

@@ -92,7 +92,7 @@ interface AskFacts { id: string; unit_id: number; status: string; requested_by_u
  */
 async function askInOrg(organizationId: string, rawAskId: unknown): Promise<AskFacts> {
     let askId: string;
-    try { askId = requireUuid(rawAskId, 'askId'); } catch { throw new BadRequest('That ask could not be read.'); }
+    try { askId = requireUuid(rawAskId, 'askId'); } catch { throw new BadRequest("Couldn't load that request."); }
     const { data, error } = await supabase.from('qm_unit_asks').select('id, unit_id, status, requested_by_user_id')
         .eq('id', askId).eq('organization_id', organizationId).maybeSingle();
     handleSupabaseError({ error, message: 'Failed to load the ask' });
@@ -137,7 +137,7 @@ export async function askUnitKit(
 ): Promise<{ askId: string }> {
     if (!organizationId) throw new Error('askUnitKit: organizationId is required');
     const unitId = input.unitId;
-    if (typeof unitId !== 'number' || !Number.isSafeInteger(unitId) || unitId <= 0) throw new BadRequest('That unit could not be read.');
+    if (typeof unitId !== 'number' || !Number.isSafeInteger(unitId) || unitId <= 0) throw new BadRequest("Couldn't load that unit.");
     const unit = await unitInOrg(organizationId, unitId);
     if (!unit) throw crossOrg(organizationId, { unitId });
     assertLeaderOrManager(organizationId, actor, unit);
@@ -145,13 +145,13 @@ export async function askUnitKit(
     const parsed = unitAskLinesOf(input.lines);
     if ('problem' in parsed) throw new BadRequest(parsed.problem);
     const problem = reasonProblem(input.reason, UNIT_ASK_REASON_MAX);
-    if (problem) throw new BadRequest(problem);
+    if (problem) throw new BadRequest(problem === 'Say why.' ? 'Enter a purpose.' : problem);
     const reason = String(input.reason).trim();
     let dueBackAt: string | null = null;
     if (input.dueBackAt !== undefined && input.dueBackAt !== null && input.dueBackAt !== '') {
         const ms = typeof input.dueBackAt === 'string' ? Date.parse(input.dueBackAt) : NaN;
-        if (!Number.isFinite(ms)) throw new BadRequest('That due date could not be read.');
-        if (ms <= Date.now()) throw new BadRequest('Choose a due date after now.');
+        if (!Number.isFinite(ms)) throw new BadRequest('Invalid due date.');
+        if (ms <= Date.now()) throw new BadRequest('The due date must be in the future.');
         dueBackAt = new Date(ms).toISOString();
     }
     await assertQmOperationInOrg(organizationId, input.operationId);
@@ -165,7 +165,7 @@ export async function askUnitKit(
     const found = new Map(((kit ?? []) as Array<{ id: number; is_archived: boolean | null }>).map((r) => [Number(r.id), r.is_archived === true]));
     for (const id of ids) {
         if (!found.has(id)) throw crossOrg(organizationId, { inventoryId: id });
-        if (found.get(id)) throw new BadRequest('One of those items was archived. Take it off the ask.');
+        if (found.get(id)) throw new BadRequest('An item on the request is archived. Remove it first.');
     }
 
     const { data: row, error } = await supabase.from('qm_unit_asks').insert({
@@ -229,7 +229,7 @@ export async function withdrawUnitAsk(organizationId: string, actor: UnitAskActo
 export async function declineUnitAsk(organizationId: string, actorId: number, rawAskId: unknown, rawReason: unknown): Promise<{ applied: boolean; requesterId: number | null }> {
     if (!organizationId) throw new Error('declineUnitAsk: organizationId is required');
     const problem = reasonProblem(rawReason, DECLINE_REASON_MAX);
-    if (problem) throw new BadRequest(problem === 'Say why.' ? 'Say why the ask is declined.' : problem);
+    if (problem) throw new BadRequest(problem === 'Say why.' ? 'Enter a reason for declining.' : problem);
     const ask = await askInOrg(organizationId, rawAskId);
     const moved = await claimAsk(organizationId, ask.id, { status: 'declined', decided_by: actorId, decline_reason: String(rawReason).trim() });
     if (!moved) return { applied: false, requesterId: null };
@@ -311,7 +311,7 @@ export function closeUnitAsksOfMember(organizationId: string, memberId: number):
 export interface UnitMember { id: number; name: string }
 
 function askClosed(organizationId: string, askId: string): RenderableDenial {
-    return new RenderableDenial('This ask has already been decided.', {
+    return new RenderableDenial('This request has already been decided.', {
         auditEvent: 'qm.unit_ask.closed', clientCode: 'ASK_CLOSED', httpStatus: 409, outcome: 'refused',
         fields: { organizationId, askId },
     });
@@ -376,13 +376,13 @@ export async function issueUnitAsk(
         const word = error.code === 'P0001' ? error.message : '';
         if (word === 'unit_ask_not_open') throw askClosed(organizationId, askId);
         if (word === 'unit_ask_member_moved' || word === 'unit_ask_no_members') {
-            throw new RenderableDenial('The unit changed while you were looking. Nothing was issued. Look again.', {
+            throw new RenderableDenial("The unit's members have changed. Nothing was issued. Review and try again.", {
                 auditEvent: 'qm.unit_ask.unit_changed', clientCode: 'UNIT_CHANGED', httpStatus: 409, outcome: 'refused',
                 fields: { organizationId, askId },
             });
         }
         if (word === 'unit_ask_no_lines') {
-            throw new RenderableDenial('This ask has nothing on it. Decline it.', {
+            throw new RenderableDenial('This request has no items. Decline it.', {
                 auditEvent: 'qm.unit_ask.no_lines', clientCode: 'ASK_EMPTY', httpStatus: 409, outcome: 'refused',
                 fields: { organizationId, askId },
             });
@@ -390,7 +390,7 @@ export async function issueUnitAsk(
         if (word === 'unit_ask_short') {
             const inventoryId = Number(error.details);
             const name = Number.isSafeInteger(inventoryId) ? await lineName(organizationId, inventoryId) : null;
-            throw new RenderableDenial(`${name ? `There isn't enough ${name}` : "One line hasn't got enough"} for everyone. Nothing was issued.`, {
+            throw new RenderableDenial(`${name ? `There isn't enough ${name}` : "Not enough stock on one line"} for everyone. Nothing was issued.`, {
                 auditEvent: 'qm.unit_ask.short', clientCode: 'UNIT_ASK_SHORT', httpStatus: 409, outcome: 'refused',
                 fields: { organizationId, askId },
                 data: Number.isSafeInteger(inventoryId) ? { inventoryId } : {},

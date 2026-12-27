@@ -43,7 +43,7 @@ describe('How it works: the week', () => {
 
     it('says where it is, the three scopes, the zone, the strip, the tags, the honesty and that nothing is changed from it', () => {
         const t = weekText();
-        for (const s of ['My week', 'Mine', 'My unit', 'The org', 'Me › Settings', 'You said free', 'Answer', 'Vote', 'Tight', 'Try again', 'At least', 'open the row']) {
+        for (const s of ['My week', 'Mine', 'My unit', 'Org', 'Me › Settings', 'Marked free', 'Reply', 'Vote', 'Tight', 'Try again', 'At least', 'Press a row to open it']) {
             expect(t, s).toContain(s);
         }
         expect(americanSpellings(t)).toEqual([]);

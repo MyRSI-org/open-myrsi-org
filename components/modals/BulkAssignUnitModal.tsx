@@ -42,8 +42,8 @@ const BulkAssignUnitModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
 
     return (
         <BulkActionShell
-            title="Assign a unit"
-            subtitle="All selected members will be moved to the chosen unit."
+            title="Assign unit"
+            subtitle="Replaces their current unit."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -58,7 +58,7 @@ const BulkAssignUnitModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
                         value={unitId ?? ''}
                         onChange={(e) => setUnitId(e.target.value ? Number(e.target.value) : null)}
                     >
-                        <option value="">Select a unit</option>
+                        <option value="">Select unit</option>
                         {(units || []).map((u) => (
                             <option key={u.id} value={u.id}>{u.name}</option>
                         ))}

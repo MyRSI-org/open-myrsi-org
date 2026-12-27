@@ -13,7 +13,7 @@ import { americanSpellings } from './fixtures/britishSpelling';
 // =============================================================================
 
 // HowItWorksNotes draws an Alliances entry while the module is on, never for a Client (by the Client role id): where things are
-// (Who we fly with on Home for every member, the four pages by the module bar's own words), relationships and the sign
+// (the Alliances strip on Home for every member, the four pages by the module bar's own words), relationships and the sign
 // split, what we share, the inbox, our face and its three rungs, guests. No v15 place survives (the Diplomacy tab, My
 // alliances, the health rating, the unread count). The 16.0 card carries one Alliances line. British, no em dash.
 // =============================================================================
@@ -46,13 +46,13 @@ function fleetText(): string {
 }
 
 describe("How it works: Fleet entry", () => {
-    it("names every page by the module bar's own word, the claim levels, Retire several, loans, repairs, claims and diagrams", () => {
+    it("names every page by the module bar's own word, the visibility levels, Retire several, loans, repairs, claims and diagrams", () => {
         const t = fleetText();
-        for (const heading of ['Where to find it', 'Your hulls and the claim level', 'Loans', 'Repairs and insurance claims', 'Diagrams and readiness']) {
+        for (const heading of ['Where to find it', 'Your hulls and their visibility', 'Loans', 'Repairs and insurance claims', 'Diagrams and readiness']) {
             expect(t, heading).toContain(heading);
         }
         for (const page of FLEET_NAV.sections.flatMap((s) => s.pages.map((p) => p.label))) expect(t, page).toContain(page);
-        for (const rung of ['Private', 'Visible', 'Pledge', 'Loan out']) expect(t, rung).toContain(rung);
+        for (const rung of ['Private', 'Visible', 'Pledged', 'Loanable']) expect(t, rung).toContain(rung);
         expect(t).toContain('Retire several');
         expect(t).toContain('the number of ships typed');
         expect(t).toContain('a loan with no borrower recorded');

@@ -91,7 +91,7 @@ describe('Tools is a section for wiki:edit_page alone', () => {
         expect(within(sectionsNav()).queryByRole('button', { name: /Tools/ })).toBeNull();
         expect(screen.queryByTestId('wiki-tools')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
-        expect(await screen.findByText('What people use')).toBeInTheDocument();
+        expect(await screen.findByText('Most helpful')).toBeInTheDocument();
     });
 
     it('with wiki:edit_page: the Tools tab is current at its address, Export runs wiki:export_pages, no Import', async () => {
@@ -117,6 +117,6 @@ describe('Tools is a section for wiki:edit_page alone', () => {
         const importCard = within(tools).getByRole('region', { name: 'Import' });
         expect(within(importCard).getByRole('heading', { name: 'Import' }).className).toMatch(/\btext-accent\b/);
         fireEvent.click(within(importCard).getByRole('button', { name: 'Import' }));
-        expect(await screen.findByRole('dialog', { name: 'Import a wiki export' })).toBeInTheDocument();
+        expect(await screen.findByRole('dialog', { name: 'Import' })).toBeInTheDocument();
     });
 });

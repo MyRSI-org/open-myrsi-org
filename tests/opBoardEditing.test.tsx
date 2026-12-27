@@ -148,7 +148,7 @@ describe('an editor places, moves, edits and deletes through the RPCs', () => {
         fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Rally 2' } });
         await act(async () => { fireEvent.keyDown(screen.getByLabelText('Label'), { key: 'Enter' }); });
         expect(rpcAction).toHaveBeenCalledWith('operation:update_board_element', { elementId: 7, data: { label: 'Rally 2' }, operationId: OP_ID });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Delete the mark/ })); });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Delete mark/ })); });
         expect(rpcAction).toHaveBeenCalledWith('operation:delete_board_element', { elementId: 7, operationId: OP_ID });
         expect(onRefresh).toHaveBeenCalledTimes(3);
     });
@@ -181,7 +181,7 @@ describe('an editor places, moves, edits and deletes through the RPCs', () => {
         // Nor is it selected: with the hand free, a click on it and then Delete send no delete for an id below zero.
         fireEvent.click(screen.getByRole('button', { name: 'Pan and select' }));
         fireEvent.click(screen.getByTestId('el--1-select'));
-        await act(async () => { fireEvent.keyDown(screen.getByLabelText('Tactical board. Pick a tool, then click to place.'), { key: 'Delete' }); });
+        await act(async () => { fireEvent.keyDown(screen.getByLabelText('Tactical board. Select a tool, then click to place.'), { key: 'Delete' }); });
         expect(writes().filter(([a]) => a === 'operation:delete_board_element')).toEqual([]);
         await act(async () => { land({ id: 60, operationId: OP_ID, elementType: 'unit', posX: 50, posY: 50 }); });
         expect(writes().filter(([a]) => a === 'operation:update_board_element')).toHaveLength(0);
@@ -189,7 +189,7 @@ describe('an editor places, moves, edits and deletes through the RPCs', () => {
 
     it('while a tool is in hand the board takes the finger (touch-action none, or a tablet pans the page and cancels the stroke); with none it does not', () => {
         render(<TacticalBoard operation={opWith([])} canManage onRefresh={() => undefined} />);
-        const board = screen.getByLabelText('Tactical board. Pick a tool, then click to place.');
+        const board = screen.getByLabelText('Tactical board. Select a tool, then click to place.');
         expect(board.style.touchAction).toBe('');
         fireEvent.click(screen.getByRole('button', { name: 'Place a zone' }));
         expect(board.style.touchAction).toBe('none');
@@ -240,7 +240,7 @@ describe('a viewer who may not edit is shown no editing control', () => {
         fireEvent.click(screen.getByTestId('el-7-select'));
         expect(screen.getByTestId('board-card-label')).toHaveTextContent('Rally');
         expect(screen.queryByLabelText('Label')).toBeNull();
-        expect(screen.queryByRole('button', { name: /Delete the mark/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Delete mark/ })).toBeNull();
         touchDrag(10, 10, 200, 200);
         fireEvent.click(screen.getByTestId('stage'), { clientX: 20, clientY: 20 });
         expect(writes()).toHaveLength(0);

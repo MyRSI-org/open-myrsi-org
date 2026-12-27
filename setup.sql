@@ -42,7 +42,7 @@ BEGIN
   IF NOT pg_try_advisory_xact_lock(160010, 1) THEN RAISE EXCEPTION 'It is already running. Give it a minute.'; END IF;
   SELECT string_agg(body, '' ORDER BY n) INTO v FROM myrsi_setup.parts WHERE kind = p_kind;
   IF v IS NULL OR encode(sha256(convert_to(v, 'UTF8')), 'hex') IS DISTINCT FROM
-     (CASE p_kind WHEN 'install' THEN 'e05bc577eee1770de517d1390a97583600591c61663aa36914a7b574521ef278' WHEN 'upgrade' THEN '5d06ecdd7a10dcc6e88e386919500eb5c6458c32fd4355a8bb44a8450c5a8eff' END) THEN
+     (CASE p_kind WHEN 'install' THEN '2d9bfdf2c76b996d8eff142c793b18ddcb8b86367a29003ff4bf10daf1bb4907' WHEN 'upgrade' THEN '8f9bc72f0ab6822d6ec7ca29e210b81625a4d8a9150f0a6f5d2377897e6335b9' END) THEN
     RAISE EXCEPTION 'The database file did not arrive whole, or it is not the one this setup was made for. Nothing was changed.';
   END IF;
   IF p_rehearse IS DISTINCT FROM false THEN

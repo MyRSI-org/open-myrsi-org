@@ -9,6 +9,8 @@ import { ORG, PARTNER_GONE_WORDS, callPartner, dropSetting, handleSupabaseError,
 import { calledUs, currentPace, forgetAnswers, mayCall, recall, remember } from './state.js';
 import { clashesOf, nameFrom, nameOf, theirNameOf } from './names.js';
 import { agree, answerProof, callNonce, directionKeys, freshCode, freshPair, isOurKind, keyMark, masterOf, nonceSays, sameBytes, sharedSecret, starterProof } from './crypto.js';
+import { isPartnerId } from './partnerId.js';
+import { isMyrsi } from '../myrsiAlly/store.js';
 import { LINK_CEILING_MAX, LINK_CHANNELS, LINK_KINDS, type LinkCard, type LinkChannels, type LinkEntry, type LinkFleet, type LinkHealth, type LinkKind, type LinkPartner, type LinkRoster, type LinkRosterMember } from './types.js';
 
 const CODE_LIVES_MS = 15 * 60_000;
@@ -16,9 +18,10 @@ const CARD_KEY = 'allianceSelfProfile';
 const CODE_KEY = 'allianceLocalPairingCode';
 /** More partners than this are not a list anybody reads. */
 export const PARTNERS_MAX = 200;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Those, and as many on myrsi.org as there may be, twice over. */
+export const LISTED_MAX = 400;
 
-export const isPartnerId = (raw: unknown): raw is string => typeof raw === 'string' && UUID.test(raw);
+export { isPartnerId };
 /** An id as the database takes it. Anything else is a partner that is not here. */
 export function partnerIdOf(raw: unknown): string {
     if (isPartnerId(raw)) return raw.toLowerCase();
@@ -51,7 +54,7 @@ const partnerOf = (r: Row, clash: LinkPartner['nameClash']): LinkPartner => ({
     codeEntered: typeof r.entered_peer_code_expires === 'string' && Date.parse(r.entered_peer_code_expires) > Date.now(),
     hasKey: !!r.outbound_key_enc, createdAt: String(r.created_at ?? ''),
     health: (['healthy', 'degraded', 'down'].includes(String(r.sync_health)) ? r.sync_health : 'unknown') as LinkHealth,
-    failures: whole(r.sync_failures), lastOkAt: text(r.sync_last_ok_at), nextAttemptAt: text(r.sync_next_attempt_at), alert: text(r.sync_alert),
+    ally: null, failures: whole(r.sync_failures), lastOkAt: text(r.sync_last_ok_at), nextAttemptAt: text(r.sync_next_attempt_at), alert: text(r.sync_alert),
 });
 
 /** Our own names: the org's, and the one on our card. */
@@ -62,10 +65,11 @@ async function ourNames(card: LinkCard): Promise<string[]> {
 }
 
 export async function listPartners(card: LinkCard): Promise<LinkPartner[]> {
-    const { data, error } = await supabase.from('alliance_peers').select(PARTNER_COLS).eq('organization_id', ORG)
-        .order('created_at', { ascending: false }).limit(PARTNERS_MAX);
-    handleSupabaseError({ error, message: 'The partners could not be read' });
-    const rows = (data ?? []) as unknown as Row[];
+    // Those that ended come after everybody else, and only the last of them
+    const read = () => supabase.from('alliance_peers').select(PARTNER_COLS).eq('organization_id', ORG);
+    const [live, ended] = await Promise.all([read().neq('status', 'Dissolved').order('created_at', { ascending: false }).limit(LISTED_MAX), read().eq('status', 'Dissolved').order('created_at', { ascending: false }).limit(PARTNERS_MAX)]);
+    handleSupabaseError({ error: live.error ?? ended.error, message: 'The partners could not be read' });
+    const rows = [...(live.data ?? []), ...(ended.data ?? [])] as unknown as Row[];
     const clashes = clashesOf(rows, rows.length > 0 ? await ourNames(card) : []);
     return rows.map((r) => partnerOf(r, clashes.get(String(r.id)) ?? null));
 }
@@ -73,7 +77,7 @@ export async function listPartners(card: LinkCard): Promise<LinkPartner[]> {
 /** What every reader of Alliances sees: no address, no ceilings, no health, and nobody we have parted from. */
 export async function listDirectory(): Promise<LinkEntry[]> {
     const { data, error } = await supabase.from('alliance_peers').select(ENTRY_COLS).eq('organization_id', ORG)
-        .eq('status', 'Active').order('label', { ascending: true }).limit(PARTNERS_MAX);
+        .eq('status', 'Active').order('label', { ascending: true }).limit(LISTED_MAX);
     handleSupabaseError({ error, message: 'The partners could not be read' });
     return ((data ?? []) as unknown as Row[]).map(entryOf);
 }
@@ -118,12 +122,17 @@ export async function updatePartner(rawId: unknown, patch: PartnerPatch): Promis
 /** Nothing is shared and nothing above level 0 is taken in, until somebody turns it on. Held wherever a line ends or starts anew. */
 const NOTHING_SHARED = { channels: {}, inbound_max_clearance: 0, outbound_max_clearance: 0 };
 
+/** For the acts of a partner on its own server, asked for with an org on myrsi.org. */
+export const NOT_HERE_WORDS = 'This partner is on myrsi.org.';
+
 /** Parts from a partner: neither side's key opens anything here from now on. The row stays as the record. */
 export async function revokePartner(rawId: unknown, byUserId: number | null): Promise<string> {
     const id = partnerIdOf(rawId);
-    const { data: row, error } = await supabase.from('alliance_peers').select('id, inbound_key_id').eq('organization_id', ORG).eq('id', id).maybeSingle();
+    const { data: row, error } = await supabase.from('alliance_peers').select('id, base_url, inbound_key_id').eq('organization_id', ORG).eq('id', id).maybeSingle();
     handleSupabaseError({ error, message: 'The partner could not be read' });
     if (!row) throw refuse(PARTNER_GONE_WORDS, 'authz.partner.denied', { partnerId: id }, 404);
+    // It ends by the words both sides know (lib/myrsiAlly/pairs.ts), never by ours alone
+    if (isMyrsi(row)) throw refuse(NOT_HERE_WORDS, 'link.refused', { partnerId: id }, 409);
     // The partner row first: once it is not active, the key opens nothing whatever happens next
     const now = nowIso();
     const { error: wrote } = await supabase.from('alliance_peers').update({
@@ -270,6 +279,11 @@ export async function addPartner(raw: { label?: unknown; baseUrl?: unknown; peer
     const { data: known, error: readError } = await supabase.from('alliance_peers').select('id').eq('organization_id', ORG).eq('base_url', origin).maybeSingle();
     handleSupabaseError({ error: readError, message: 'The partners could not be read' });
     const moved = raw.partnerId === undefined || raw.partnerId === null ? null : partnerIdOf(raw.partnerId);
+    if (moved) {
+        const { data: named, error } = await supabase.from('alliance_peers').select('base_url').eq('organization_id', ORG).eq('id', moved).maybeSingle();
+        handleSupabaseError({ error, message: 'The partner could not be read' });
+        if (named && isMyrsi(named)) throw refuse(NOT_HERE_WORDS, 'link.refused', { partnerId: moved }, 409);
+    }
     if (moved && known?.id !== moved) {
         if (known) throw refuse('Another partner is on the list with that address. Pair again from its page.', 'link.refused', { partnerId: moved }, 409);
         const { label, ...rest } = set;
@@ -287,9 +301,9 @@ export async function addPartner(raw: { label?: unknown; baseUrl?: unknown; peer
         partnersChanged();
         return { partnerId: String(known.id) };
     }
-    const { count, error: countError } = await supabase.from('alliance_peers').select('id', { count: 'exact', head: true }).eq('organization_id', ORG);
+    const { data: all, error: countError } = await supabase.from('alliance_peers').select('id, base_url').eq('organization_id', ORG).order('id', { ascending: true }).limit(1000);
     handleSupabaseError({ error: countError, message: 'The partners could not be counted' });
-    if ((count ?? 0) >= PARTNERS_MAX) throw refuse(`There is room for ${PARTNERS_MAX} partners. Delete one first.`, 'link.refused', {}, 409);
+    if ((all ?? []).filter((p) => !isMyrsi(p)).length >= PARTNERS_MAX) throw refuse(`There is room for ${PARTNERS_MAX} partners. Delete one first.`, 'link.refused', {}, 409);
     const left = await sourceLeftAt(origin);
     const { data: made, error } = await supabase.from('alliance_peers').insert({ ...(left ? { id: left } : {}), ...set, organization_id: ORG, base_url: origin }).select('id').single();
     handleSupabaseError({ error, message: 'The partner was not added' });
@@ -390,6 +404,7 @@ export async function connectPartner(rawId: unknown): Promise<{ partnerId: strin
     const started = await inTurn(async () => {
         const row = await pairRow(partnerId);
         if (!row) throw refuse(PARTNER_GONE_WORDS, 'authz.partner.denied', { partnerId }, 404);
+        if (isMyrsi(row)) throw refuse(NOT_HERE_WORDS, 'link.refused', { partnerId }, 409);
         if (isPaired(row)) return null;
         if (connecting.has(partnerId)) throw refuse(CONNECTING_WORDS, 'link.refused', { partnerId }, 409);
         const mine = await ourCode();
@@ -657,9 +672,11 @@ async function ask<K extends Kind>(partnerId: string, kind: K): Promise<Shared[K
  */
 export async function theirs<K extends Kind>(rawId: unknown, kind: K): Promise<Shared[K] | null | undefined> {
     const partnerId = partnerIdOf(rawId);
-    const { data: live, error: liveError } = await supabase.from('alliance_peers').select('id').eq('organization_id', ORG).eq('id', partnerId).eq('status', 'Active').maybeSingle();
+    const { data: live, error: liveError } = await supabase.from('alliance_peers').select('id, base_url').eq('organization_id', ORG).eq('id', partnerId).eq('status', 'Active').maybeSingle();
     handleSupabaseError({ error: liveError, message: 'The partner could not be read' });
     if (!live) throw refuse(PARTNER_GONE_WORDS, 'authz.partner.denied', { partnerId }, 404);
+    // An org on myrsi.org shares neither
+    if (isMyrsi(live)) return null;
     const { data, error } = await supabase.from('alliance_peer_directory_cache').select('roster, fleet, synced_at').eq('organization_id', ORG).eq('peer_id', partnerId).maybeSingle();
     handleSupabaseError({ error, message: 'The partner\'s copy could not be read' });
     const stored = data?.[kind] as Record<string, unknown> | null | undefined;

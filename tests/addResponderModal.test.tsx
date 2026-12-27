@@ -13,7 +13,7 @@ import type { DutyShiftWire, User } from '../types';
 //     call, no responder write, then the row reads ASKED with no second control and no toast
 //     (the row is the answer); a refused ask is the dialog's alert and the Ask stays;
 //   - the Ask reads the server's `{ asked }`: `{ asked: false }` (an open ask already exists)
-//     says "Already asked. It's still in their rail." in a line and STILL marks the row; a
+//     says "Request already sent. It's still in their rail." in a line and STILL marks the row; a
 //     result without the flag reads as asked;
 //   - the Ask renders ONLY for `request:manage_responders`: the request lead and a
 //     `request:set_lead` holder without it get the read-only off-duty expander — no ask
@@ -203,7 +203,7 @@ describe('AddResponderModal — the dialog and the crew chips', () => {
     it('says so when the crew is empty, and Done closes', () => {
         seedBoard();
         renderModal([]);
-        expect(screen.getByText('No crew yet. Pick from the on-duty list below.')).toBeInTheDocument();
+        expect(screen.getByText('No crew')).toBeInTheDocument();
         expect(screen.queryByText(/click a chip to remove/i)).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Done' }));
         expect(onClose).toHaveBeenCalledTimes(1);
@@ -278,7 +278,7 @@ describe('AddResponderModal — on duty joins at once', () => {
         expect(screen.getByTestId('record')).toBeInTheDocument();
         expect(h.addToast).not.toHaveBeenCalled();
         refuse(new Error('Dee is not on duty any more.'));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The member was not added', null, '', expect.objectContaining({
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Member not added', null, '', expect.objectContaining({
             variant: 'error', description: 'Dee is not on duty any more.',
         })));
         expect(h.addToast).toHaveBeenCalledTimes(1);
@@ -343,7 +343,7 @@ describe('AddResponderModal — off duty is asked, never added', () => {
         await waitFor(() => expect(h.askResponder).toHaveBeenCalledTimes(1));
         view.unmount();
         refuse(new Error('Already on the crew.'));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('The ask did not go through', null, '', expect.objectContaining({
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Request not sent', null, '', expect.objectContaining({
             variant: 'error', description: 'Already on the crew.',
         })));
     });
@@ -358,7 +358,7 @@ describe('AddResponderModal — off duty is asked, never added', () => {
 
         await waitFor(() => expect(within(askRowOf('Cal Flagged')).getByText('ASKED')).toBeInTheDocument());
         expect(within(askRowOf('Cal Flagged')).queryByRole('button')).toBeNull();
-        expect(screen.getByTestId('ask-note')).toHaveTextContent("Already asked. It's still in their rail.");
+        expect(screen.getByTestId('ask-note')).toHaveTextContent("Request already sent.");
         // Not a refusal: no alert, no toast, and nothing was added.
         expect(screen.queryByRole('alert')).toBeNull();
         expect(h.addToast).not.toHaveBeenCalled();
@@ -466,7 +466,7 @@ describe('AddResponderModal — the self-removal gate and the lead', () => {
         renderModal([ADA, DEE], 1);
         const select = screen.getByLabelText('Lead') as HTMLSelectElement;
         expect(select.value).toBe('1');
-        expect(Array.from(select.options).map(o => o.textContent)).toEqual(['No lead set', 'Ada Available', 'Dee Tasked']);
+        expect(Array.from(select.options).map(o => o.textContent)).toEqual(['No lead', 'Ada Available', 'Dee Tasked']);
         fireEvent.change(select, { target: { value: '4' } });
         expect(select.value).toBe('4');
         expect(screen.getByRole('button', { name: 'Remove Dee Tasked (lead)' })).toBeInTheDocument();
@@ -538,11 +538,11 @@ describe('AddResponderModal: a dispatcher brings an off-duty member on from the 
 
     it('a refusal is said on that row in the server words and the Bring on stays', async () => {
         seedBoard();
-        h.bringOnDuty.mockRejectedValueOnce(new Error('They are away today.'));
+        h.bringOnDuty.mockRejectedValueOnce(new Error('That member is away today.'));
         renderModal([]);
         await reveal('Cal', 'Cal Flagged');
         fireEvent.click(within(bringRowOf('Cal Flagged')).getByRole('button', { name: 'Bring Cal Flagged on duty' }));
-        await waitFor(() => expect(within(bringRowOf('Cal Flagged')).getByTestId('bring-on-refusal')).toHaveTextContent('They are away today.'));
+        await waitFor(() => expect(within(bringRowOf('Cal Flagged')).getByTestId('bring-on-refusal')).toHaveTextContent('That member is away today.'));
         expect(within(bringRowOf('Cal Flagged')).getByRole('button', { name: 'Bring Cal Flagged on duty' })).toBeInTheDocument();
         expect(h.addToast).not.toHaveBeenCalled();
     });
@@ -557,9 +557,9 @@ describe('AddResponderModal: a dispatcher brings an off-duty member on from the 
         fireEvent.click(within(bringRowOf('Cal Flagged')).getByRole('button', { name: 'Bring Cal Flagged on duty' }));
         expect(h.bringOnDuty).toHaveBeenCalledWith(3, null);
         unmount();
-        await act(async () => { refuse(new Error('They are away today.')); });
+        await act(async () => { refuse(new Error('That member is away today.')); });
         expect(h.addToast).toHaveBeenCalledTimes(1);
-        expect(h.addToast).toHaveBeenCalledWith('Cal Flagged was not brought on', null, '', { variant: 'error', description: 'They are away today.' });
+        expect(h.addToast).toHaveBeenCalledWith('Cal Flagged not brought on', null, '', { variant: 'error', description: 'That member is away today.' });
     });
 
     it('never on the viewer\'s own row', async () => {

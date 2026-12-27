@@ -10,7 +10,7 @@ import NewRunDialog from './NewRunDialog';
 import { mayRunAgain, runStateWord, seatsTakenWords, splitRuns, type CourseStaff, type WorkspaceRecord } from './workspaceModel';
 
 /**
- * Run: a dated course's runs still to finish, the newest first, each opening its run, with Run it again
+ * Run: a dated course's runs still to finish, the newest first, each opening its run, with Run again
  * (`academy:clone_session`: the title, place, seats and instructors, no date and no roster) for whoever holds the run or a
  * Learning Manager, and New run (`academy:create_session`) for the course's staff while it is published. The page of runs
  * is the reader's first 50; a page that reached it says so and points at Runs. A self-paced course has no runs: its one
@@ -38,7 +38,7 @@ function DatedRuns({ record, staff, canManage, reload }: { record: WorkspaceReco
         )}
         <AcademyCard title="Runs" icon="fa-users-rectangle" data-testid="runs-card">
             {live.length === 0
-                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="runs-none">No run is scheduled.</p>
+                ? <p className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="runs-none">No scheduled runs</p>
                 : (
                     <ul className="divide-y divide-line-2 sf-stagger">
                         {live.map((r) => (
@@ -46,7 +46,7 @@ function DatedRuns({ record, staff, canManage, reload }: { record: WorkspaceReco
                                 <button type="button" onClick={() => openRun(r)} className="group flex min-w-0 flex-1 flex-col gap-1 text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent-line">
                                     <span className="truncate text-[13.5px] font-semibold text-ink group-hover:text-accent">{r.title}</span>
                                     <span className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-mute">
-                                        <span className="font-mono tabular-nums">{r.startsAt ? fmt(r.startsAt) : 'No date yet'}</span>
+                                        <span className="font-mono tabular-nums">{r.startsAt ? fmt(r.startsAt) : 'No date'}</span>
                                         {r.location && <span>{r.location}</span>}
                                         <span>{seatsTakenWords(r)}</span>
                                     </span>
@@ -56,7 +56,7 @@ function DatedRuns({ record, staff, canManage, reload }: { record: WorkspaceReco
                                     {mayRunAgain(r, record.status, { canManage }) && (
                                         <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" loading={acts.busy(`again-${r.id}`)} data-testid="run-again"
                                             onClick={() => { if (!acts.busy(`again-${r.id}`)) void acts.run(`again-${r.id}`, true, 'academy:clone_session', { sessionId: r.id }); }}>
-                                            Run it again
+                                            Run again
                                         </ActionButton>
                                     )}
                                 </span>
@@ -70,7 +70,7 @@ function DatedRuns({ record, staff, canManage, reload }: { record: WorkspaceReco
             {staff.runs.meta.saturated && (
                 <p className="border-t border-line-2 px-4 py-3 text-[12px] text-mute" data-testid="runs-cut">
                     {`The newest ${staff.runs.meta.cap.toLocaleString('en-GB')} runs. `}
-                    <ActionButton variant="link" size="sm" onClick={() => openAcademy('runs')}>Every run is on Runs</ActionButton>
+                    <ActionButton variant="link" size="sm" onClick={() => openAcademy('runs')}>View all runs</ActionButton>
                 </p>
             )}
         </AcademyCard>

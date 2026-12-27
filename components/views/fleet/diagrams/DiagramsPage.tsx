@@ -44,7 +44,7 @@ export default function DiagramsPage({ shell }: { shell: FleetShellApi }) {
 
     const load = useCallback(async (cursor: string | null) => {
         const view = landDiagramLibrary(await apiService.getStateSubset(fleetQuery('fleet_diagrams', { cursor: cursor ?? undefined })));
-        if (!view || view.diagrams.status !== 'ok') throw new Error('The diagrams could not be read.');
+        if (!view || view.diagrams.status !== 'ok') throw new Error("Couldn't load diagrams.");
         if (cursor === null) {
             setProducts(view.templates ?? null);
             setLive(view.live ?? null);
@@ -87,7 +87,7 @@ export default function DiagramsPage({ shell }: { shell: FleetShellApi }) {
     const actsOf = (card: DiagramCardView): DiagramCardAct[] => {
         if (!manage) return [];
         return [
-            ...(card.isTemplate ? [{ key: 'use', label: 'Use it', onClick: () => setDialog({ kind: 'new', initial: { start: 'template', template: `diagram:${card.id}` } }) }] : []),
+            ...(card.isTemplate ? [{ key: 'use', label: 'Use template', onClick: () => setDialog({ kind: 'new', initial: { start: 'template', template: `diagram:${card.id}` } }) }] : []),
             { key: 'rename', label: 'Rename', onClick: () => setDialog({ kind: 'rename', card }) },
             ...(card.isTemplate ? [] : [{ key: 'template', label: 'Save as template', onClick: () => setDialog({ kind: 'template', card }) }]),
             { key: 'archive', label: 'Archive', loading: busy === 'fleet:archive_diagram', onClick: () => void archive(card) },
@@ -100,15 +100,15 @@ export default function DiagramsPage({ shell }: { shell: FleetShellApi }) {
     const empty = pages.status === 'ready' && pages.rows.length === 0 && pages.page === 1 && !pages.hasOlder;
     return (
         <div className="px-4 py-5 md:px-6 md:py-6 flex flex-col gap-4" data-testid="fleet-page-diagrams">
-            {firstLoad ? <BlockSkeleton rows={4} label="Loading the diagrams" /> : pages.status === 'error' && pages.rows.length === 0 ? (
+            {firstLoad ? <BlockSkeleton rows={4} label="Loading diagrams" /> : pages.status === 'error' && pages.rows.length === 0 ? (
                 <div className="flex flex-col gap-4">
-                    <Unavailable what="the diagrams" onRetry={pages.retry} />
+                    <Unavailable what="diagrams" onRetry={pages.retry} />
                     {newCard && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{newCard}</div>}
                 </div>
             ) : (
                 <>
                     {pages.page === 1 && live && <LiveCards live={live} onOpen={(key) => shell.openDiagram?.(key)} onRetry={refresh} />}
-                    {empty && <p className="text-[13px] text-mute" data-testid="diagrams-empty">No diagrams yet.</p>}
+                    {empty && <p className="text-[13px] text-mute" data-testid="diagrams-empty">No diagrams</p>}
                     {(pages.rows.length > 0 || (newCard && pages.page === 1)) && (
                         <ul ref={listRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 outline-hidden" aria-label="Diagrams" data-testid="diagrams-list" key={pages.page}>
                             {pages.rows.map((card) => (
@@ -170,8 +170,8 @@ function LiveCards({ live, onOpen, onRetry }: { live: DiagramLiveCards; onOpen: 
                 ))}
             </ul>
             {/* Each says it could not be read with Try again (page one read again in place), never a card of zeros. */}
-            {!commandOk && <Unavailable what="the chain of command" onRetry={onRetry} />}
-            {mapRows === null && <Unavailable what="the berth maps" onRetry={onRetry} />}
+            {!commandOk && <Unavailable what="chain of command" onRetry={onRetry} />}
+            {mapRows === null && <Unavailable what="berth maps" onRetry={onRetry} />}
         </div>
     );
 }

@@ -29,12 +29,12 @@ export const CLEARANCE_GRANT_SOURCE = 'clearance_grant' as const;
 export const CLEARANCE_REVIEW_PERMISSION = 'hr:manager' as const;
 export const CLEARANCE_WRITE_PERMISSION = 'admin:user:manage_clearance' as const;
 
-export const CLEARANCE_REVIEW_WORDS = Object.freeze({ title: 'A clearance review is due', body: 'Open their record to review it.' });
+export const CLEARANCE_REVIEW_WORDS = Object.freeze({ title: 'Clearance review due', body: 'Open their record to review it.' });
 export const CLEARANCE_GRANT_WORDS = Object.freeze({
-    title: 'A clearance needs writing',
-    body: 'A vetting was granted. Open their record to write it.',
+    title: 'Clearance to set',
+    body: 'A vetting was granted. Open their record to set it.',
     /** Nobody who sets clearances holds a clearance that reaches the level granted (the clamp would refuse each of them). */
-    nobody: 'A vetting was granted above the clearance of everyone who sets clearances, so nobody can set it yet.',
+    nobody: 'A vetting was granted above the clearance of everyone who can set it.',
 });
 
 const recordLink = (memberId: number): string => `?view=member-record&member=${memberId}`;
@@ -55,7 +55,7 @@ async function owedRowOpen(organizationId: string, source: string, memberId: num
         .is('resolved_at', null)
         .order('id', { ascending: true })
         .limit(1);
-    handleSupabaseError({ error, message: "Couldn't read the owed work. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the owed work. Try again." });
     return ((data ?? []) as unknown[]).length > 0;
 }
 
@@ -91,7 +91,7 @@ export async function clearanceGrantsOwed(organizationId: string, memberIds: rea
             .gt('id', after)
             .order('id', { ascending: true })
             .limit(PAGE);
-        handleSupabaseError({ error, message: "Couldn't read the owed work. Try again." });
+        handleSupabaseError({ error, message: "Couldn't load the owed work. Try again." });
         const rows = (data ?? []) as Array<{ id: number; source_id: string | null }>;
         for (const r of rows) {
             const n = Number(r.source_id);
@@ -160,7 +160,7 @@ async function writersWhoGrant(organizationId: string, memberId: number, levelId
         .eq('organization_id', organizationId)
         .eq('id', levelId)
         .maybeSingle();
-    handleSupabaseError({ error, message: "Couldn't read the level granted. Try again." });
+    handleSupabaseError({ error, message: "Couldn't load the level granted. Try again." });
     const rung = Number((data as { level?: unknown } | null)?.level);
     if (!data || !Number.isFinite(rung)) return null;
     const holders = await usersHoldingPermission(organizationId, 'admin:user:manage_clearance', { excludeUserIds: [memberId] });

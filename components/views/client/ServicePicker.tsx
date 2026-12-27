@@ -91,7 +91,7 @@ export default function ServicePicker({ services, value, onChange, label, pickup
         // is told why in one line rather than shown an empty grid.
         return (
             <p role="status" className={cx('text-[12.5px] text-mute', className)} data-testid="service-picker-empty">
-                This org has not listed a service yet.
+                No services listed.
             </p>
         );
     }

@@ -91,12 +91,12 @@ export const RECRUITMENT_WORDS = Object.freeze({
     alreadyMember: "You're already a member. Apply to an opening instead.",
     alreadyOpen: 'There is already an open application for this.',
     cooldown: (iso: string) => `You can apply again from ${reapplyWords(iso)}.`,
-    sponsorRequired: 'This organisation asks for a sponsor. Name the member who sponsors you.',
-    sponsorUnknown: "We couldn't find a member with that handle to name as your sponsor.",
+    sponsorRequired: 'Sponsor required.',
+    sponsorUnknown: "No member has that RSI handle.",
     sponsorThrottled: 'Too many sponsor look-ups. Try again later.',
     throttled: 'You have submitted several applications recently. Please wait before filing another.',
     statement: `Write up to ${ENTRY_MESSAGE_MAX.toLocaleString('en-GB')} characters.`,
-    source: 'Choose where they came from.',
+    source: 'Select a source.',
     filingText: 'That is too long to file. Shorten it and try again.',
     noPipeline: "This organisation's pipeline isn't set up. Ask an admin.",
     notApplication: "That isn't an application.",
@@ -106,16 +106,16 @@ export const RECRUITMENT_WORDS = Object.freeze({
     onHold: 'This application is on hold. Resume it first.',
     notOnHold: "This application isn't on hold.",
     reasonRequired: `Give a reason (up to ${OUTCOME_REASON_MAX} characters).`,
-    shownTooLong: `The line they read is at most ${OUTCOME_SHOWN_MAX} characters.`,
+    shownTooLong: `The line to the applicant is at most ${OUTCOME_SHOWN_MAX} characters.`,
     atCap: (count: number, limit: number) => `The organisation is at its member limit (${count} of ${limit}). Accepting them would add a member.`,
     notHolding: "They don't hold that position.",
     sameAsVacancy: "That's the position they are moving into.",
     placementShape: 'Choose the unit, rank and clearance from their lists.',
     placementInternal: 'An internal move keeps their unit, rank and clearance. Change them on their record.',
-    placementNoAccount: 'They have no account yet, so there is no record to place them on. Accept them without a placement.',
+    placementNoAccount: 'They have no account yet. Accept them without a placement.',
     placementUnitRank: "You don't have permission to set a member's unit or rank.",
     placementClearance: "You don't have permission to set a member's clearance.",
-    applicantName: `Give the applicant a name (up to ${APPLICANT_NAME_MAX} characters).`,
+    applicantName: `Name required, up to ${APPLICANT_NAME_MAX} characters.`,
     handle: "That isn't a valid RSI handle.",
     discordId: 'A Discord id is 17 to 20 digits.',
     handleTaken: "More than one member has that RSI handle, so it can't be matched to one of them.",
@@ -126,11 +126,11 @@ export const RECRUITMENT_WORDS = Object.freeze({
     withdrawWithCommand: "It's with command now, so it can't be withdrawn.",
     pipelineStale: 'The pipeline changed while you were editing it. Reload to see it.',
     stageInUse: "A stage with open applications on it can't be removed. Move them first.",
-    pipelineLocks: 'The first and last stages stay: rename them, but keep them first and last.',
+    pipelineLocks: 'The first and last stages can be renamed, not moved or removed.',
     pipelineVersion: "That request isn't valid.",
     pipeline: Object.freeze({
         stage_count: 'A pipeline has 2 to 10 stages.',
-        name: 'Give each stage a name of up to 40 characters.',
+        name: 'Stage names are 1 to 40 characters.',
         name_taken: 'Two stages share a name.',
         stage_type: 'The first stage is a review and the last a decision; the ones between are screening, conversation or trial.',
         due_days: 'Typical days are a whole number from 1 to 365.',
@@ -318,7 +318,7 @@ async function tellRecruiters(organizationId: string, caseId: string, excludeUse
         await notify({
             // The literal is lib/peopleOps.ts PEOPLE_OPS_CASEWORK_PERMISSION (tests/notifyPermissionLiterals.test.ts holds it).
             organizationId, to: { permission: 'hr:recruiter' }, kind: 'fyi', category: 'work', type: 'hr_application',
-            source: CASE_NOTICE_SOURCE, sourceId: caseId, title: 'A new application', body: 'It is waiting in Recruitment.',
+            source: CASE_NOTICE_SOURCE, sourceId: caseId, title: 'New application', body: 'Open Recruitment to review it.',
             link: 'people-ops', signal: 'audience', signalAudience: { permission: 'hr:recruiter' },
             ...(excludeUserIds.length > 0 ? { excludeUserIds } : {}),
         });
@@ -340,15 +340,15 @@ async function tellMember(organizationId: string, userId: number, words: { title
 }
 
 export const APPLICANT_NOTICE_WORDS = Object.freeze({
-    moved: { title: 'Your application moved', body: 'Open it to see where it stands.' },
-    declined: { title: 'Your application was declined', body: 'Open it to read the reply.' },
-    accepted: { title: 'Your application was accepted', body: 'Open it to see what happens next.' },
+    moved: { title: 'Application stage changed', body: 'Open it to see the new stage.' },
+    declined: { title: 'Application declined', body: 'Open it to read the reply.' },
+    accepted: { title: 'Application accepted', body: 'Open it to see what happens next.' },
     referred: { title: 'You were named as a referrer', body: 'An applicant named you when they applied.' },
 });
 
 export const SPONSOR_ASK_WORDS = Object.freeze({
     ask: { title: 'Sponsor an applicant', body: 'An applicant named you as their sponsor. Open it to answer.' },
-    notAsked: "That sponsorship isn't waiting on you.",
+    notAsked: "That sponsorship isn't assigned to you.",
     answer: 'Choose accept or decline.',
     lines: { accepted: 'The sponsor accepted.', declined: 'The sponsor declined.' },
 });

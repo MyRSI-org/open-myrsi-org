@@ -88,6 +88,9 @@ vi.mock('../lib/db/intel/reads/sources', () => ({
     readSources: async (...a: unknown[]) => { record('readSources')(...a); return { rows: [], meta: { cap: 500, returned: 0, saturated: false, oldestIncludedAt: null } }; },
     readFeeds: async (...a: unknown[]) => { record('readFeeds')(...a); return { rows: [], meta: { cap: 200, returned: 0, saturated: false, oldestIncludedAt: null } }; },
 }));
+vi.mock('../lib/db/intel/reads/bulletinKey', () => ({
+    readBulletinKeyCeiling: async (...a: unknown[]) => { record('readBulletinKeyCeiling')(...a); return null; },
+}));
 vi.mock('../lib/db/intel/reads/watch', () => ({
     readWatchBoard: async (...a: unknown[]) => { record('readWatchBoard')(...a); return { watching: [], needsYou: null }; },
 }));

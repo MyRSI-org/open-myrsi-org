@@ -185,7 +185,7 @@ describe('renew, end, seen, delete', () => {
         await renewBulletin(ORG, actor(FILER), { bulletinId: id, durationMinutes: 60 });
         await renewBulletin(ORG, actor(FILER), { bulletinId: id, durationMinutes: 60 });
         const err = await refused(renewBulletin(ORG, actor(FILER), { bulletinId: id, durationMinutes: 60 }));
-        expect(err.message).toMatch(/renewed twice with no new sighting/);
+        expect(err.message).toMatch(/Renewed twice without a new sighting/);
         await bulletinSeen(ORG, actor(FILER), { bulletinId: id });
         expect(bulletin(id).renewals_unsighted).toBe(0);
         await renewBulletin(ORG, actor(FILER), { bulletinId: id, durationMinutes: 60 });
@@ -215,6 +215,21 @@ describe('renew, end, seen, delete', () => {
         bulletin(id).source_organization_id = '00000000-0000-4000-8000-0000000000a1';
         expect(httpOf(await refused(renewBulletin(ORG, actor(MANAGE), { bulletinId: id, durationMinutes: 60 })))).toBe(403);
         expect(httpOf(await refused(deleteBulletin(ORG, actor(MANAGE), { bulletinId: id })))).toBe(403);
+    });
+
+    it('one that a feed brought in is never renewed here, whoever asks, and an officer may end it', async () => {
+        Object.assign(bulletin(id), { source_organization_name: 'Kessler Salvage', source_feed_id: 'f0000000-0000-4000-8000-000000000001', created_by_id: null });
+        const end = bulletin(id).expires_at;
+        for (const who of [LOW, MANAGE]) {
+            const err = await refused(renewBulletin(ORG, actor(who), { bulletinId: id, durationMinutes: 10080 }));
+            expect([httpOf(err), err.message]).toEqual([403, 'Only the org that posted this bulletin can renew it.']);
+        }
+        expect(bulletin(id)).toMatchObject({ expires_at: end, renewals: 0 });
+        // Its feed is gone since: the name it came under still says it is not ours.
+        bulletin(id).source_feed_id = null;
+        expect(httpOf(await refused(renewBulletin(ORG, actor(MANAGE), { bulletinId: id, durationMinutes: 60 })))).toBe(403);
+        await endBulletin(ORG, actor(LOW), { bulletinId: id });
+        expect(bulletin(id).filed_at).toEqual(expect.any(String));
     });
 });
 

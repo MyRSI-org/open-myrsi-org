@@ -47,11 +47,11 @@ const h = vi.hoisted(() => ({
     },
 }));
 
-// The release line, per test: null is the real one.
-const release = vi.hoisted(() => ({ key: null as string | null }));
+// The release line, per test: 16.0, the one the set-up decisions belong to (lib/adminConsole/setupDecisions.ts).
+const release = vi.hoisted(() => ({ key: '16.0' }));
 vi.mock('../lib/version.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../lib/version')>();
-    return { ...actual, get RELEASE_KEY() { return release.key ?? actual.RELEASE_KEY; } };
+    return { ...actual, get RELEASE_KEY() { return release.key; } };
 });
 vi.mock('../lib/supabaseServer.js', () => ({
     supabase: new Proxy({}, {
@@ -442,7 +442,19 @@ describe('Openings\' advertising prompt (owner, 2026-11-22): the set-up row, ask
             expect(await readAdvertisingPrompt(ORG, { permissions: POSITIONS })).toBeNull();
             await expect(keepPositionAdvertising(ORG, { id: 1002, permissions: POSITIONS })).rejects.toThrow('That decision belongs to another release.');
         } finally {
-            release.key = null;
+            release.key = '16.0';
+        }
+    });
+
+    it('on a later release line Home is sent no set-up list and no row asking for it: the line has no decisions', async () => {
+        release.key = '16.1';
+        try {
+            const home = await getConsoleHome(ORG, viewer(OWNER), NOW);
+            expect(home.setup).toBeUndefined();
+            expect(home.needsHuman.items.map((i) => i.kind)).not.toContain('setup');
+            expect(home.needsHuman.unavailable).not.toContain('setup');
+        } finally {
+            release.key = '16.0';
         }
     });
 

@@ -51,7 +51,7 @@ export default function JoinCodeDialog({ operation, open, onClose }: JoinCodeDia
         const opened = !!row && typeof row === 'object' && (row as { id?: unknown }).id === operation.id
             && (row as { withheld?: unknown }).withheld !== 'code';
         if (!opened) {
-            setError("You're on the roster. The operation didn't load. Open it from the board.");
+            setError("You're on the roster, but the operation didn't load. Open it from Operations.");
             return;
         }
         onClose();
@@ -67,13 +67,13 @@ export default function JoinCodeDialog({ operation, open, onClose }: JoinCodeDia
             title="Code required"
             dirty={code !== ''}
             confirmDiscard={discardQuestion}
-            consequence="Enter the code your commander gave you. It puts you on this operation's roster."
+            consequence="The code adds you to this operation's roster."
             onSubmit={() => { void submit(); }}
             initialFocusRef={inputRef}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={busy}>Open it</ActionButton>
+                    <ActionButton type="submit" loading={busy}>Join</ActionButton>
                 </>
             )}
         >

@@ -244,7 +244,6 @@ export const brandingOneHomeStep: UpliftStep = Object.freeze({
             }
         }
 
-        // 4. The copy, from the blobs as now stored; an unlisted row made where there was none. Never the two switches.
         const now = await readBlobs(ctx.db, org);
         const copy = directoryCopyOf(identityOf(now.branding, now.page));
         const at = new Date().toISOString();

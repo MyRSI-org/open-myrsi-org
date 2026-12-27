@@ -26,7 +26,7 @@ export interface JusticeRecordPageProps {
 }
 
 const FINDING_TONE: Readonly<Record<JudgmentListFinding, ChipTone>> = Object.freeze({ not_proven: 'neutral', proven: 'warn', proven_no_sanction: 'accent', lapsed: 'neutral' });
-const GONE_WORDS = 'It may no longer exist, or it is outside what you can see.';
+const GONE_WORDS = "Not found, or you don't have access.";
 
 export function Frame<T>({ read, kind, title, chip, icon, crumbs, bodyClassName, onGone, children }: {
     read: GovRecordRead<T>; kind: 'case' | 'judgment'; title: string | null; chip: React.ReactNode; icon: string;
@@ -50,24 +50,24 @@ export function Frame<T>({ read, kind, title, chip, icon, crumbs, bodyClassName,
             />
             <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className={`${bodyClassName} px-4 py-4 md:px-8 md:py-5`} data-gov-body="">
-                    {state.status === 'loading' && <BlockSkeleton rows={6} label={`Loading the ${noun}`} className="py-2" />}
+                    {state.status === 'loading' && <BlockSkeleton rows={6} label={`Loading ${noun}`} className="py-2" />}
                     {gone && (
                         <div className="sf-enter mx-auto max-w-[460px] py-14 text-center" data-testid={`${kind}-gone`}>
                             <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl border border-line bg-panel-2 text-faint" aria-hidden="true">
                                 <i className="fa-solid fa-link-slash text-[18px]" />
                             </span>
-                            <p className="text-[16px] font-semibold text-ink">{`That ${noun} could not be opened.`}</p>
+                            <p className="text-[16px] font-semibold text-ink">{`Couldn't open ${noun}`}</p>
                             <p className="mt-1.5 text-[13.5px] leading-[1.55] text-mute">{GONE_WORDS}</p>
                         </div>
                     )}
                     {state.status === 'error' && (
                         <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid={`${kind}-unavailable`}>
-                            <Unavailable words={`This ${noun} couldn't be read.`} onRetry={() => { void reload(); }} />
+                            <Unavailable words={`Couldn't load ${noun}`} onRetry={() => { void reload(); }} />
                         </div>
                     )}
                     {state.status === 'ok' && stale && !reloading && (
                         <Banner tone="warn" variant="boxed" className="mb-4" data-testid={`${kind}-stale`} icon={<i className="fa-solid fa-circle-exclamation" />}
-                            title={`Couldn't refresh this ${noun}. What you see may be out of date.`}
+                            title={`Couldn't refresh. This may be out of date.`}
                             action={<ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void reload(); }}>Try again</ActionButton>} />
                     )}
                     {state.status === 'ok' && children}

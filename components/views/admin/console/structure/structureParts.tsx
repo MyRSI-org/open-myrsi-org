@@ -49,7 +49,7 @@ export function ReadersPanel({ reads, noun, label, compact = false }: {
         );
     }
     const { shown, quiet, things } = readerGroups(read.data);
-    const aside = things === 0 ? 'Nothing today' : `${grouped(things)} ${things === 1 ? 'thing' : 'things'} today`;
+    const aside = things === 0 ? 'None' : `${grouped(things)} ${things === 1 ? 'item' : 'items'}`;
     return (
         <section aria-label={label} className="flex flex-col gap-3" data-testid="readers-panel">
             <SectionHead rule title={label} right={<span className="text-[11.5px] text-faint">{aside}</span>} />
@@ -71,7 +71,7 @@ export function ReadersPanel({ reads, noun, label, compact = false }: {
                                     {r.count !== null && <span className="font-mono text-[12px] font-medium text-ink-2 tabular-nums" data-reader-count="">{grouped(r.count)}</span>}
                                 </span>
                                 <span className="block mt-0.5 text-[12px] leading-[1.4] text-mute">
-                                    {r.count === null ? 'Couldn’t be counted. ' : ''}{readerEffectWords(r.effect, noun)}
+                                    {r.count === null ? 'Couldn’t load the count. ' : ''}{readerEffectWords(r.effect, noun)}
                                 </span>
                             </span>
                         </li>
@@ -80,7 +80,7 @@ export function ReadersPanel({ reads, noun, label, compact = false }: {
             )}
             {quiet.length > 0 && (
                 <p className="text-[12px] leading-[1.5] text-faint" data-testid="readers-quiet">
-                    {`Also reads a ${noun}, with nothing pointing here today: ${andList(quiet.map((r) => r.words))}.`}
+                    {`Not currently used by: ${andList(quiet.map((r) => r.words))}.`}
                 </p>
             )}
         </section>

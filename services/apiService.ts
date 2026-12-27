@@ -5,6 +5,8 @@ import type { RecordCursor, RecordHistorySection } from '../types';
 import { BOOT_BODY_STALL_MS, BOOT_READ_URL, BOOT_READ_WAIT_MS, noteBootAnswer, takeBootRead } from '../lib/bootRead';
 import { bareCloseWordsOf, readPublicWindow, type PublicMaintenanceWindow } from '../lib/maintenanceWindow';
 import { retryAfterMsOf, type ReadFailure } from '../lib/readRetry';
+import { leaveByForce } from '../lib/forcedExit';
+import { tabIsHeld } from '../lib/heldTab';
 import { IMPORT_ACTION_HEADER, isImportAction } from '../lib/importActions';
 
 const API_URL = '/api';
@@ -191,6 +193,7 @@ class ApiService {
     }
 
     private emitPlatformSignal(signal: PlatformSignal): void {
+        if (tabIsHeld()) return;
         for (const listener of [...this.platformListeners]) {
             try { listener(signal); } catch { /* a listener's fault never changes the refusal the caller sees */ }
         }
@@ -314,6 +317,7 @@ class ApiService {
     private handleOrgBanned() {
         if (typeof window === 'undefined' || this.banReloadPending) return;
         this.banReloadPending = true;
+        leaveByForce();
         window.location.reload();
     }
 
@@ -341,22 +345,24 @@ class ApiService {
     }
 
     private clearSessionAndLeave(leave: boolean) {
+        if (tabIsHeld()) return;
         this.tellStandingLost();
         this.dropDocumentBootRead();
         this.sessionHeld = false;
         this.portalSignedIn = false;
         if (typeof window !== 'undefined' && leave && !this.logoutRedirectPending) {
             this.logoutRedirectPending = true;
+            const leaveNow = () => { leaveByForce(); window.location.replace('/'); };
             const hook = this.onSessionRevoked;
             if (hook) {
                 // The portal drops its own state first, so the reload (if it still wants
                 // one) lands on sign-in, not back here.
                 Promise.resolve()
                     .then(() => hook())
-                    .then((handled) => { if (!handled) window.location.replace('/'); })
-                    .catch(() => window.location.replace('/'));
+                    .then((handled) => { if (!handled) leaveNow(); })
+                    .catch(leaveNow);
             } else {
-                window.location.replace('/');
+                leaveNow();
             }
         }
     }

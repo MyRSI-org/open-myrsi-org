@@ -82,9 +82,9 @@ export interface RestructureResult {
 // ── Refusals ───────────────────────────────────────────────────────────────────────────────────────
 
 const REFUSALS = Object.freeze({
-    unknown_template: { code: 'UNKNOWN_TEMPLATE', status: 400, words: 'Choose one of the templates.' },
+    unknown_template: { code: 'UNKNOWN_TEMPLATE', status: 400, words: 'Select a template.' },
     stale_preview: { code: 'STALE_PREVIEW', status: 409, words: 'The government changed since you previewed it. Preview it again.' },
-    restructure_busy: { code: 'RESTRUCTURE_BUSY', status: 409, words: 'A vote is under way. Conclude, cancel or certify it first: the preview lists each one.' },
+    restructure_busy: { code: 'RESTRUCTURE_BUSY', status: 409, words: 'Conclude, cancel or certify all open votes first. The preview lists them.' },
     restructure_candidate: { code: 'RESTRUCTURE_CANDIDATE', status: 409, words: 'You stand in an election this would cancel. Withdraw from it first, or ask another administrator.' },
     not_a_member: { code: 'NOT_A_MEMBER', status: 403, words: 'You are not a member of this organization.' },
     bad_plan: { code: 'RESTRUCTURE_REFUSED', status: 409, words: 'That restructure could not be built. Preview it again.' },

@@ -11,7 +11,7 @@ import { pickMember, pickedMember } from './helpers/memberPick';
 import { landPeopleCase, type CaseRead } from '../components/views/peopleOps/caseFile/caseFileModel';
 
 // =============================================================================
-// The case file paints first; who can open it is a card in the dossier over a wide dialog.
+// Case file paints first; who can open it is a card in the dossier over a wide dialog.
 //   - a posted entry shows on the log at once, marked as sending, the box free for the next; the read after it still runs
 //     and the paint goes when it lands; a refusal takes the entry off the log and puts the words back in the box with the
 //     server's; no toast either way;
@@ -66,7 +66,7 @@ function show(reads: CaseRead[], act: CaseFileProps['act'], held = ['hr:recruite
     render(<CaseFileView {...props} />);
     return { load, onToast };
 }
-// The procedure lists a step's entries oldest first; these checks read them newest first, as the old log did.
+// Procedure lists a step's entries oldest first; these checks read them newest first, as the old log did.
 const logItems = () => within(screen.getByRole('list', { name: 'Case log' })).getAllByRole('listitem').reverse();
 
 afterEach(cleanup);
@@ -135,15 +135,15 @@ describe('an edited entry is painted; Save stays', () => {
         const act = vi.fn((action: string) => (action === 'hr:edit_entry' ? write.promise : Promise.resolve({})));
         show([full({ entries: [entry('e1', { createdAt: ago(2 * MIN) })] })], act);
         fireEvent.click(await screen.findByTestId('case-entry-edit'));
-        fireEvent.change(screen.getByRole('textbox', { name: 'The entry' }), { target: { value: 'Entry e1, corrected' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Entry' }), { target: { value: 'Entry e1, corrected' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:edit_entry', { caseId: CASE_ID, entryId: 'e1', message: 'Entry e1, corrected' }));
         expect(logItems()[0]).toHaveTextContent('Entry e1, corrected');
         expect(logItems()[0]).toHaveAttribute('data-entry-sending');
-        expect(screen.queryByRole('textbox', { name: 'The entry' })).toBeNull();
+        expect(screen.queryByRole('textbox', { name: 'Entry' })).toBeNull();
         await rtlAct(async () => { write.reject(new Error('An entry is fixed after 15 minutes.')); });
         expect(await screen.findByTestId('case-entry-refusal')).toHaveTextContent('An entry is fixed after 15 minutes.');
-        expect(screen.getByRole('textbox', { name: 'The entry' })).toHaveValue('Entry e1, corrected');
+        expect(screen.getByRole('textbox', { name: 'Entry' })).toHaveValue('Entry e1, corrected');
     });
 });
 
@@ -155,20 +155,20 @@ describe('who can open this case: a section of the file', () => {
         const { load, onToast } = show([full(), after], act);
         const section = await screen.findByTestId('case-access');
         expect(within(section).getByRole('heading', { name: 'Who can open this case · 1' })).toBeInTheDocument();
-        expect(within(section).getByTestId('case-access-summary')).toHaveTextContent(/Restricted\s*1 on the list/);
+        expect(within(section).getByTestId('case-access-summary')).toHaveTextContent(/Restricted\s*1 listed/);
         expect(screen.queryByRole('dialog')).toBeNull();
         fireEvent.click(screen.getByTestId('case-manage-access'));
-        const dialog = screen.getByRole('dialog', { name: 'Who can open this case' });
+        const dialog = screen.getByRole('dialog', { name: 'Access list' });
         expect(within(dialog).getByTestId('case-access-tiers')).toBeInTheDocument();
         pickMember('case-access-add-member', 30, dialog);
         fireEvent.click(within(dialog).getByRole('switch', { name: 'May write' }));
-        fireEvent.change(within(dialog).getByRole('textbox', { name: 'Why they need it' }), { target: { value: ' Second reader ' } });
+        fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), { target: { value: ' Second reader ' } });
         fireEvent.click(within(dialog).getByTestId('case-access-add-submit'));
         await waitFor(() => expect(act).toHaveBeenCalledWith('hr:add_to_access', { caseId: CASE_ID, memberId: 30, canWrite: true, reason: 'Second reader' }));
         const rows = within(dialog).getByTestId('case-access-rows');
         expect(within(rows).getByText('Adding')).toBeInTheDocument();
         expect(within(section).getByRole('heading', { name: 'Who can open this case · 2' })).toBeInTheDocument();
-        expect(within(dialog).getByRole('textbox', { name: 'Why they need it' })).toHaveValue('');
+        expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toHaveValue('');
         await rtlAct(async () => { write.resolve({}); });
         await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(within(rows).queryByText('Adding')).toBeNull());
@@ -180,12 +180,12 @@ describe('who can open this case: a section of the file', () => {
         show([full()], vi.fn(() => Promise.resolve({})));
         const section = await screen.findByTestId('case-access');
         fireEvent.click(within(section).getByTestId('case-access-manage'));
-        const dialog = screen.getByRole('dialog', { name: 'Who can open this case' });
-        fireEvent.change(within(dialog).getByRole('textbox', { name: 'Why they need it' }), { target: { value: 'Half typed' } });
+        const dialog = screen.getByRole('dialog', { name: 'Access list' });
+        fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Half typed' } });
         fireEvent.click(within(dialog).getByTestId('case-access-done'));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         fireEvent.click(within(section).getByTestId('case-access-manage'));
-        expect(within(screen.getByRole('dialog', { name: 'Who can open this case' })).getByRole('textbox', { name: 'Why they need it' })).toHaveValue('Half typed');
+        expect(within(screen.getByRole('dialog', { name: 'Access list' })).getByRole('textbox', { name: 'Reason' })).toHaveValue('Half typed');
     });
 
     it('a refused add leaves the list, with the pick, the reason and the server\'s words back', async () => {
@@ -194,15 +194,15 @@ describe('who can open this case: a section of the file', () => {
         fireEvent.click(await screen.findByTestId('case-manage-access'));
         const section = screen.getByTestId('case-access');
         pickMember('case-access-add-member', 31, section);
-        fireEvent.change(within(section).getByRole('textbox', { name: 'Why they need it' }), { target: { value: 'Witness' } });
+        fireEvent.change(within(section).getByRole('textbox', { name: 'Reason' }), { target: { value: 'Witness' } });
         fireEvent.click(within(section).getByTestId('case-access-add-submit'));
         expect(await within(section).findByTestId('case-dialog-refusal')).toHaveTextContent('They are recused from this case.');
         expect(within(section).queryByText('Adding')).toBeNull();
         expect(pickedMember('case-access-add-member', section)).toBe('31');
-        expect(within(section).getByRole('textbox', { name: 'Why they need it' })).toHaveValue('Witness');
+        expect(within(section).getByRole('textbox', { name: 'Reason' })).toHaveValue('Witness');
     });
 
-    it('raising the tier goes through hr:raise_sensitivity and reads the case again, no toast; only for a caseworker', async () => {
+    it('raising the tier goes through hr:raise_sensitivity and reads case again, no toast; only for a caseworker', async () => {
         const act = vi.fn(async () => ({}));
         const { load, onToast } = show([full({}, { sensitivity: 'routine' })], act);
         fireEvent.click(await screen.findByTestId('case-manage-access'));
@@ -220,7 +220,7 @@ describe('who can open this case: a section of the file', () => {
     });
 
     it('the row and subject views draw no section', async () => {
-        const subject = landPeopleCase({ peopleCase: { view: 'subject', caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'What it says', createdAt: ago(MIN), stageDueAt: null, decidedAt: null }, responseState: 'none', entries: [], entriesNext: null } });
+        const subject = landPeopleCase({ peopleCase: { view: 'subject', caseFile: { id: CASE_ID, kind: 'conduct', ladderStage: 'statement_taken', outcome: null, outcomeShown: null, complainantUserId: null, complainantWithheld: true, allegation: 'Allegation', createdAt: ago(MIN), stageDueAt: null, decidedAt: null }, responseState: 'none', entries: [], entriesNext: null } });
         show([subject], vi.fn(async () => ({})), []);
         expect(await screen.findByText('A case about you')).toBeInTheDocument();
         expect(screen.queryByTestId('case-access')).toBeNull();

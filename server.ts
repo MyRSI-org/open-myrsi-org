@@ -196,6 +196,7 @@ import { liveHub } from './lib/live/hub.js';
 import { LIVE_OPENS_PER_MINUTE } from './lib/liveWire.js';
 import { holdInPlatformClose, holdUploads } from './lib/maintenanceAdmin.js';
 import { cookiesAreSecure, trustProxyHops } from './lib/installation.js';
+import { letRestart } from './lib/restart.js';
 import { isOpen, startGate, whenOpen } from './lib/start.js';
 import { startUp } from './lib/setup/startUp.js';
 import { cspReportLine } from './lib/cspReport.js';
@@ -324,6 +325,9 @@ app.use('/api', bodyFreeApiLimiter);
 // itself under this many calls a minute from one address.
 const partnerLimiter = rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, keyGenerator: clientIpKey });
 app.use('/api/alliance', partnerLimiter, linkRoutes());
+// myrsi.org, once, while this server connects to it: from memory, before anything reads a body or the database.
+const myrsiProofLimiter = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, keyGenerator: clientIpKey });
+app.get('/api/myrsi-link', myrsiProofLimiter, answerProof);
 // A body takes room before it is read and gives it back when its request is over, so a burst cannot fill the process. No path here:
 // the size rule reads the whole address.
 app.use(bodyRoom((req) => bodyPlaceOf(req, clientIpKey)));
@@ -992,6 +996,9 @@ import { runSupportFrames } from './lib/db/sweeps/supportFrames.js';
 import { runPeopleOpsDaily } from './lib/db/sweeps/peopleOps.js';
 import { runAcademyClock } from './lib/db/academy/clock.js';
 import { linkRound } from './lib/link/engine.js';
+import { answerProof } from './lib/myrsiLink/proof.js';
+import { linkMinute } from './lib/myrsiLink/run.js';
+import { allyMinute } from './lib/myrsiAlly/round.js';
 import { startLink } from './lib/link/index.js';
 import { linkRoutes } from './lib/link/routes.js';
 import { runMarketplaceClock } from './lib/db/marketplace/clock.js';
@@ -1417,6 +1424,10 @@ const server = app.listen(Number(port), '0.0.0.0', () => {
         void gatewaySupervisor().then((s) => s.tick()).catch((e) => log.error('discord gateway boot tick failed', { err: e }));
     }
 
+    // myrsi.org, only with MYRSI_LINK on. Scheduled as the catch-up below is because it also runs in a close: what somebody took back
+    // must still get there. One message at a time under a lease of its own (lib/myrsiLink/run.ts).
+    scheduleHeldJobsCatchUp(async () => { await Promise.all([linkMinute(), allyMinute()]); });
+
     // The daily jobs a maintenance close held, in the first minute after Open up.
     scheduleHeldJobsCatchUp(catchUpHeldJobs);
 
@@ -1432,7 +1443,7 @@ server.requestTimeout = 60_000;   // entire request must arrive within 60s
 server.headersTimeout = 20_000;   // headers must arrive within 20s (classic slowloris)
 
 // Graceful Shutdown
-const gracefulShutdown = (signal: string) => {
+const gracefulShutdown = (signal: string, code = 0) => {
     log.info('signal received, starting graceful shutdown', { signal });
     // The live streams, in this order: a new one is answered 503 while this process drains; server.close() below; then every open one is
     // told to come back after a random 0 to 10 s and ended, so server.close() is not left waiting on them until the forced exit.
@@ -1455,7 +1466,7 @@ const gracefulShutdown = (signal: string) => {
         log.info('all connections drained, server closed cleanly');
         // A Discord post started beside an act holds no connection once the act has answered: the exit waits for those still
         // out, at most 5 s, and says how many it left. Asked here, when no act is left to start another.
-        void Promise.all([gatewayDown, schedulerDown, postsSettled(5_000)]).finally(() => process.exit(0));
+        void Promise.all([gatewayDown, schedulerDown, postsSettled(5_000)]).finally(() => process.exit(code));
     });
     const reconnecting = liveHub.reconnectAll();
     if (reconnecting > 0) log.info('live streams told to reconnect', { count: reconnecting });
@@ -1468,6 +1479,7 @@ const gracefulShutdown = (signal: string) => {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+letRestart(() => gracefulShutdown('restart', 1));
 
 // Last-resort handlers for async faults that escape a request/cron try-catch
 // (fire-and-forget background work). DELIBERATE asymmetry:

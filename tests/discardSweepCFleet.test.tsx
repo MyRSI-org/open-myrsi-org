@@ -6,7 +6,7 @@ import { expectClosesAtOnce, expectDiscardQuestion, expectSendClosesQuietly, pic
 // =============================================================================
 // =============================================================================
 // Every Fleet form dialog that holds something typed or picked, and set no `dirty`, closed on Esc, the backdrop or the X
-// with no question. Each now passes its fields against what it opened with and the dashboard's question. Ask to pledge
+// with no question. Each now passes its fields against what it opened with and the dashboard's question. Request pledge
 // (both doors) holds nothing and still closes at once.
 
 const h = vi.hoisted(() => ({
@@ -60,27 +60,27 @@ const date = (d: HTMLElement) => d.querySelector<HTMLElement>('input[type=date]'
 const stamp = (n: number) => (d: HTMLElement) => d.querySelectorAll<HTMLElement>('input[type=datetime-local]')[n];
 
 const CASES: ReadonlyArray<DiscardCase> = [
-    ['ClaimDialog', 'Change claim level', (close) => <ClaimDialog {...base} onClose={close} />, pickAnother],
+    ['ClaimDialog', 'Visibility', (close) => <ClaimDialog {...base} onClose={close} />, pickAnother],
     ['ConditionDialog', 'Report damage', (close) => <ConditionDialog {...base} onClose={close} />, pickAnother],
     ['BerthDialog', 'Move berth', (close) => <BerthDialog {...base} onClose={close} />, pickAnother],
-    ['ReserveDialog', 'Reserve it for yourself', (close) => <ReserveDialog {...base} onClose={close} />, setField(stamp(1), '2030-01-01T10:00')],
+    ['ReserveDialog', 'Reserve', (close) => <ReserveDialog {...base} onClose={close} />, setField(stamp(1), '2030-01-01T10:00')],
     ['RequestDialog', 'Request Kestrel', (close) => <RequestDialog {...base} onClose={close} />, pickSelect()],
     ['BookDialog', 'Book Kestrel', (close) => <BookDialog {...base} onClose={close} />, pickSelect()],
     ['RetireDialog', 'Retire Kestrel', (close) => <RetireDialog {...base} onClose={close} />, pickAnother, 'x'],
     ['CellDialog', 'Book Kestrel', (close) => <CellDialog hull={hull} day={new Date(future)} busy={false} onClose={close} onRequest={async () => true} onAskPledge={async () => true} />, pickSelect()],
     ['RenameDialog', 'Rename Screen', (close) => <RenameDialog diagram={diagram} busy={false} run={run as never} onClose={close} />],
-    ['SaveTemplateDialog', 'Save Screen as a template', (close) => <SaveTemplateDialog diagram={diagram} busy={false} run={run as never} onClose={close} />],
-    ['AttachDialog', "Make Screen an operation's ORBAT", (close) => <AttachDialog diagram={diagram} runsAll meId={1} busy={false} run={run as never} onClose={close} />, pickSelect()],
-    ['AddGroupDialog', 'Add a group', (close) => <AddGroupDialog diagram={diagram} area={{ col: 0, row: 0, cols: 8, rows: 2 }} busy={false} run={run as never} onClose={close} />],
+    ['SaveTemplateDialog', 'Save Screen as template', (close) => <SaveTemplateDialog diagram={diagram} busy={false} run={run as never} onClose={close} />],
+    ['AttachDialog', "Attach Screen as ORBAT", (close) => <AttachDialog diagram={diagram} runsAll meId={1} busy={false} run={run as never} onClose={close} />, pickSelect()],
+    ['AddGroupDialog', 'Add group', (close) => <AddGroupDialog diagram={diagram} area={{ col: 0, row: 0, cols: 8, rows: 2 }} busy={false} run={run as never} onClose={close} />],
     ['PickGroupDialog', 'Move under', (close) => <PickGroupDialog title="Move under" top choices={[{ id: 3, name: 'Wing', depth: 0 }]} busy={false} onClose={close} onPick={() => undefined} />, pickSelect()],
     ['RetireSeveralDialog', 'Retire several', (close) => <RetireSeveralDialog hulls={[hull]} busy={false} onClose={close} send={async () => null} />, tickFirst, 'x'],
     ['ClaimTimerDialog', 'Insurance claims', (close) => <ClaimTimerDialog days={10} busy={false} onClose={close} onSave={() => undefined} />, typeFirst],
-    ['ReturnDialog (loan)', 'Record the return of Kestrel', (close) => <ReturnDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, pickAnother],
-    ['ExtendDialog', 'Extend the loan of Kestrel', (close) => <ExtendDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, setField(date, new Date(Date.now() + 86_400_000 * 20).toISOString().slice(0, 10))],
-    ['NameBorrowerDialog', 'Who has this, and when is it due?', (close) => <NameBorrowerDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, pickAnother],
-    ['AssignDialog', 'Assign the repair on Kestrel', (close) => <AssignDialog row={repair} busy={false} run={run as never} onClose={close} />, pickAnother],
-    ['CloseDialog', 'Close the repair on Kestrel', (close) => <CloseDialog row={repair} accounts={accounts} financesOn busy={false} write={write as never} onClose={close} onClosed={() => 'Closed.'} />, pickSelect()],
-    ['PartsDialog', 'Ask Logistics for parts for Kestrel', (close) => <PartsDialog row={repair} busy={false} run={run as never} onClose={close} />,
+    ['ReturnDialog (loan)', 'Record return: Kestrel', (close) => <ReturnDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, pickAnother],
+    ['ExtendDialog', 'Extend loan: Kestrel', (close) => <ExtendDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, setField(date, new Date(Date.now() + 86_400_000 * 20).toISOString().slice(0, 10))],
+    ['NameBorrowerDialog', 'Add borrower', (close) => <NameBorrowerDialog loan={loan} hull={hull} busy={false} run={run} onClose={close} />, pickAnother],
+    ['AssignDialog', 'Assign repair: Kestrel', (close) => <AssignDialog row={repair} busy={false} run={run as never} onClose={close} />, pickAnother],
+    ['CloseDialog', 'Close repair: Kestrel', (close) => <CloseDialog row={repair} accounts={accounts} financesOn busy={false} write={write as never} onClose={close} onClosed={() => 'Closed.'} />, pickSelect()],
+    ['PartsDialog', 'Request parts: Kestrel', (close) => <PartsDialog row={repair} busy={false} run={run as never} onClose={close} />,
         (d) => {
             fireEvent.click(within(d).getByRole('button', { name: /Agricium/ }));
             return typeFirst(d);
@@ -102,8 +102,8 @@ describe("the discard sweep, shape C (Fleet): a form holding input asks the kit 
         await expectDiscardQuestion(h.confirm, title, draw, drive, second);
     });
 
-    it('Ask to pledge holds nothing: Esc closes it at once', async () => {
-        await expectClosesAtOnce(h.confirm, 'Ask to pledge', (close) => <AskDialog {...base} onClose={close} />);
+    it('Request pledge: holds nothing: Esc closes it at once', async () => {
+        await expectClosesAtOnce(h.confirm, 'Request pledge', (close) => <AskDialog {...base} onClose={close} />);
     });
 
     it('a sent form closes without the question', async () => {

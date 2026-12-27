@@ -156,13 +156,13 @@ describe('the search', () => {
         const { unmount } = render(<OrganisationView />);
         search('zzz');
         const empty = screen.getByTestId('org-chart-empty');
-        expect(empty).toHaveTextContent('No unit matches that search.');
+        expect(empty).toHaveTextContent('No results');
         fireEvent.click(within(empty).getByRole('button', { name: 'Clear the search' }));
         expect(names()).toHaveLength(4);
         unmount();
         h.units = [];
         render(<OrganisationView />);
-        expect(screen.getByTestId('org-chart-empty')).toHaveTextContent('No units yet.');
+        expect(screen.getByTestId('org-chart-empty')).toHaveTextContent('No units yet');
         expect(screen.queryByRole('searchbox')).toBeNull();
     });
 
@@ -171,7 +171,7 @@ describe('the search', () => {
         h.unitsLanded = false;
         render(<OrganisationView />);
         const unread = screen.getByTestId('org-chart-unread');
-        expect(unread).toHaveTextContent("Units couldn't be read.");
+        expect(unread).toHaveTextContent("Couldn't load units");
         expect(screen.queryByText(/No units yet/)).toBeNull();
         fireEvent.click(within(unread).getByRole('button', { name: 'Try again' }));
         expect(h.refreshRoster).toHaveBeenCalledTimes(1);

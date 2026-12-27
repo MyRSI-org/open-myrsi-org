@@ -94,7 +94,7 @@ describe('the explainer and its door', () => {
         const { unmount } = render(<WikiReaderEnvContext value={{ requestClearance }}><WikiLinkChip attrs={{ kind: 'page', nid: 'nidA00000001' }} /></WikiReaderEnvContext>);
         fireEvent.click(screen.getByRole('button', { name: 'Wiki page · not available to you' }));
         const panel = screen.getByRole('dialog', { name: 'Wiki page · not available to you' });
-        expect(within(panel).getByText("You can't read what this links to.")).toBeInTheDocument();
+        expect(within(panel).getByText("You don't have access to this record.")).toBeInTheDocument();
         fireEvent.click(within(panel).getByRole('button', { name: 'Request clearance' }));
         expect(requestClearance).toHaveBeenCalledTimes(1);
         unmount();
@@ -102,7 +102,7 @@ describe('the explainer and its door', () => {
         render(<WikiLinkChip attrs={{ kind: 'page', nid: 'nidA00000001' }} />);
         fireEvent.click(screen.getByRole('button', { name: 'Wiki page · not available to you' }));
         const bare = screen.getByRole('dialog', { name: 'Wiki page · not available to you' });
-        expect(within(bare).getByText("You can't read what this links to.")).toBeInTheDocument();
+        expect(within(bare).getByText("You don't have access to this record.")).toBeInTheDocument();
         expect(within(bare).queryByRole('button', { name: 'Request clearance' })).toBeNull();
     });
 });
@@ -126,7 +126,7 @@ describe('the other shapes', () => {
     it('Write it on a red link only where the member may add pages, with the words filled', async () => {
         const writePage = vi.fn();
         mountBody({ writePage });
-        fireEvent.click(await screen.findByRole('button', { name: 'Write it: Rescue loadout' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Create page: Rescue loadout' }));
         expect(writePage).toHaveBeenCalledWith('Rescue loadout');
     });
 });

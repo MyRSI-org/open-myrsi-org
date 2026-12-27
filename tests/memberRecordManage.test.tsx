@@ -190,11 +190,11 @@ describe('Manage — each block on its own permission', () => {
         // user:manage:personnel_notes ALONE cannot save them.
         ['user:manage:personnel_notes', ['user:manage:personnel_notes'], []],
         ['user:manage:personnel_notes + admin:user:update', ['user:manage:personnel_notes', 'admin:user:update'], ['Standing', 'Profile', 'Staff notes']],
-        // Sign out everywhere and Demote to client sit under Consequences, with Ban from this org.
+        // Sign out everywhere and Demote to client sit under Consequences, with Ban.
         ['admin:user:update_role', ['admin:user:update_role'], ['consequences']],
         ['admin:user:ban', ['admin:user:ban'], ['consequences']],
-        // Record a departure sits under Consequences on its own permission; Casework on hr:recruiter; Propose a
-        // transfer on hr:manager.
+        // Record departure sits under Consequences on its own permission; Casework on hr:recruiter; Propose transfer
+        // on hr:manager.
         ['personnel:record_departure', ['personnel:record_departure'], ['consequences']],
         ['hr:recruiter', ['hr:recruiter'], ['Casework']],
         ['hr:manager', ['hr:manager'], ['Transfer']],
@@ -253,7 +253,7 @@ describe('Manage — each block on its own permission', () => {
         expect(refreshHR).not.toHaveBeenCalled();
     });
 
-    it('a case in Casework opens its file at its address; Open a case names this member as the subject', async () => {
+    it('a case in Casework opens its file at its address; Open case names this member as the subject', async () => {
         h.permissions = new Set(['hr:recruiter']);
         h.caseworkRows = [{
             id: '11111111-1111-4111-8111-111111111111', withheld: false, level: 'full', canWrite: true, kind: 'conduct', tier: 'restricted',
@@ -264,7 +264,7 @@ describe('Manage — each block on its own permission', () => {
         const casework = await waitFor(() => { const el = document.querySelector('[data-manage-block="Casework"]'); if (!el) throw new Error('no casework'); return el as HTMLElement; });
         fireEvent.click(await within(casework).findByRole('button', { name: /Conduct · Reported/ }));
         expect(h.openPeopleOps).toHaveBeenCalledWith(null, { caseId: '11111111-1111-4111-8111-111111111111' });
-        fireEvent.click(within(casework).getByRole('button', { name: 'Open a case' }));
+        fireEvent.click(within(casework).getByRole('button', { name: 'Open case' }));
         expect((await screen.findByTestId('people-open-case-subject')).querySelector('input[type="radio"]:checked')).toHaveAttribute('value', String(SUBJECT));
         // The record's sheet offers Vetting beside Conduct (the org's levels passed).
         expect(within(screen.getByTestId('people-open-case-kind')).getByRole('radio', { name: 'Vetting' })).toBeInTheDocument();
@@ -684,7 +684,7 @@ describe('Manage — an owed clearance grant: the level owed, and its Set', () =
         h.updateUserClearance.mockClear();
         await renderManagePanel(SUBJECT, owed({ level: { id: 34, name: 'L4 · Secret' }, held: false, mayGrant: true }));
         const block = await clearanceBlock();
-        expect(within(block).getByText('Their vetting granted L4 · Secret.')).toBeInTheDocument();
+        expect(within(block).getByText('Vetting granted L4 · Secret.')).toBeInTheDocument();
         h.rpcAction.mockResolvedValueOnce({ success: true, data: { wrote: 'set', changed: 1 } });
         fireEvent.click(within(block).getByRole('button', { name: 'Set clearance' }));
         await waitFor(() => expect(h.rpcAction).toHaveBeenCalledWith('admin:write_owed_clearance', { targetUserId: SUBJECT, levelId: 34 }));
@@ -697,17 +697,17 @@ describe('Manage — an owed clearance grant: the level owed, and its Set', () =
         h.permissions = new Set(['admin:user:manage_clearance']);
         await renderManagePanel(SUBJECT, owed({ level: { id: 34, name: 'L4 · Secret' }, held: true, mayGrant: true }));
         const block = await clearanceBlock();
-        expect(within(block).getByText('They already hold L4 · Secret.')).toBeInTheDocument();
+        expect(within(block).getByText('Already holds L4 · Secret.')).toBeInTheDocument();
         h.rpcAction.mockResolvedValueOnce({ success: true, data: { wrote: 'held', changed: 0 } });
         fireEvent.click(within(block).getByRole('button', { name: 'Close' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Closed. They already hold it.', null, '', { variant: 'success' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Closed. Already held.', null, '', { variant: 'success' }));
     });
 
     it("a level above the writer's own clearance: said, and no act offered; the server's refusal is said in its words", async () => {
         h.permissions = new Set(['admin:user:manage_clearance']);
         await renderManagePanel(SUBJECT, owed({ level: { id: 34, name: 'L4 · Secret' }, held: false, mayGrant: false }));
         const block = await clearanceBlock();
-        expect(within(block).getByText('Their vetting granted L4 · Secret. It is above your own clearance, so you cannot set it.')).toBeInTheDocument();
+        expect(within(block).getByText('Vetting granted L4 · Secret. Above your own clearance, so you can\'t set it.')).toBeInTheDocument();
         expect(within(block).queryByRole('button', { name: 'Set clearance' })).toBeNull();
         cleanup();
         await renderManagePanel(SUBJECT, owed({ level: { id: 34, name: 'L4 · Secret' }, held: false, mayGrant: true }));
@@ -719,10 +719,10 @@ describe('Manage — an owed clearance grant: the level owed, and its Set', () =
     it('a level that could not be found asks for it by hand; a read that could not be told says so; none owed, no line', async () => {
         h.permissions = new Set(['admin:user:manage_clearance']);
         await renderManagePanel(SUBJECT, owed({ level: null, held: false, mayGrant: false }));
-        expect(within(await clearanceBlock()).getByText("A vetting was granted, but its level couldn't be found. Set it here.")).toBeInTheDocument();
+        expect(within(await clearanceBlock()).getByText("Vetting granted, but its level wasn't found. Set it here.")).toBeInTheDocument();
         cleanup();
         await renderManagePanel(SUBJECT, { owedClearance: { state: 'unavailable' } });
-        expect(within(await clearanceBlock()).getByText("Couldn't check for an owed clearance.")).toBeInTheDocument();
+        expect(within(await clearanceBlock()).getByText("Couldn't check for pending clearance.")).toBeInTheDocument();
         cleanup();
         await renderManagePanel();
         expect((await clearanceBlock()).querySelector('[data-owed-clearance]')).toBeNull();
@@ -742,7 +742,7 @@ describe('Manage — a profile that could not be read', () => {
             if (!el) throw new Error('no profile block');
             return el as HTMLElement;
         });
-        expect(within(block).getByText("Couldn't read this section.")).toBeInTheDocument();
+        expect(within(block).getByText("Couldn't load section")).toBeInTheDocument();
         expect(within(block).queryByRole('button', { name: /remove/i })).toBeNull();
         const before = calls.length;
         fireEvent.click(within(block).getByRole('button', { name: 'Try again' }));
@@ -753,11 +753,11 @@ describe('Manage — a profile that could not be read', () => {
 // Fold 3: the notes say who reads them, and withdrawing a commendation says it leaves a line in
 // the member's history.
 describe('Manage — the notes and the withdrawal say what the member will see', () => {
-    it('Admin notes are described "Staff only."; Personnel notes "The member reads these on their record."', async () => {
+    it('Admin notes are described "Staff only"; Personnel notes "Visible to the member."', async () => {
         h.permissions = new Set(['user:manage:personnel_notes', 'admin:user:update']);
         await renderManagePanel();
-        expect(await screen.findByLabelText('Admin notes')).toHaveAccessibleDescription('Staff only.');
-        expect(screen.getByLabelText('Personnel notes')).toHaveAccessibleDescription('The member reads these on their record.');
+        expect(await screen.findByLabelText('Admin notes')).toHaveAccessibleDescription('Staff only');
+        expect(screen.getByLabelText('Personnel notes')).toHaveAccessibleDescription('Visible to the member.');
     });
 
     // The award leaves its list at once, while the write is out; the record and the roster are read again (forced) once it
@@ -775,7 +775,7 @@ describe('Manage — the notes and the withdrawal say what the member will see',
         expect(h.confirm).toHaveBeenCalledTimes(1);
         expect(h.confirm.mock.calls[0][0]).toMatchObject({
             title: 'Revoke Recovery under fire?',
-            message: 'It comes off their record and they are told. Their history shows you withdrew it.',
+            message: 'Removed from their record. They are notified, and their history shows you withdrew it.',
         });
         // Gone before the server answers.
         expect(screen.queryByRole('button', { name: 'Revoke Recovery under fire' })).toBeNull();
@@ -799,7 +799,7 @@ describe('Manage — the notes and the withdrawal say what the member will see',
         await waitFor(() => expect(h.rpcAction).toHaveBeenCalledWith('admin:revoke_certification', { targetUserId: SUBJECT, certificationId: 1 }));
         expect(h.confirm.mock.calls[0][0]).toMatchObject({
             title: 'Revoke Combat medic?',
-            message: 'It comes off their record and they are told. Their history shows you withdrew it.',
+            message: 'Removed from their record. They are notified, and their history shows you withdrew it.',
         });
         expect(h.confirm.mock.calls[0][0]).not.toHaveProperty('input');
         const row = (await screen.findByRole('button', { name: 'Revoke Combat medic' })).closest('li') as HTMLElement;
@@ -850,7 +850,7 @@ describe('Manage — Consequences', () => {
 
     it.each([
         ['admin:user:update_role', ['Sign out everywhere', 'Demote to client']],
-        ['admin:user:ban', ['Ban from this org']],
+        ['admin:user:ban', ['Ban']],
     ])('%s alone draws exactly its own acts', async (perm, acts) => {
         h.permissions = new Set([perm]);
         await renderManagePanel();
@@ -863,9 +863,9 @@ describe('Manage — Consequences', () => {
         h.permissions = new Set(['admin:user:update_role', 'admin:user:ban']);
         await renderManagePanel();
         const block = await waitFor(() => consequence() as HTMLElement);
-        expect(block).toHaveTextContent('Every session they have ends now, and alerts stop on their devices. They can sign straight back in, then turn alerts on again.');
-        expect(block).toHaveTextContent('Their permission set becomes Client. Rank, unit and records stay.');
-        expect(block).toHaveTextContent("They're locked out at once and see your reason. They can appeal once.");
+        expect(block).toHaveTextContent('Ends all sessions and removes their alert devices. They can sign in again.');
+        expect(block).toHaveTextContent('Changes their permission set to Client. Rank, unit and records are kept.');
+        expect(block).toHaveTextContent("Locked out immediately. They see the reason and can appeal once.");
         expect(block.textContent).not.toMatch(/\d+ active session|re-verify|removes rank|typed reason/i);
     });
 
@@ -879,7 +879,7 @@ describe('Manage — Consequences', () => {
         await screen.findByRole('heading', { level: 2 });
         fireEvent.click(await screen.findByRole('button', { name: 'Demote to client' }));
         await waitFor(() => expect(h.rpcAction).toHaveBeenCalledWith('admin:bulk_demote_to_client', { targetUserIds: [SUBJECT] }));
-        expect(h.confirm.mock.calls.at(-1)?.[0]).toMatchObject({ message: 'Their permission set becomes Client. Rank, unit and records stay.' });
+        expect(h.confirm.mock.calls.at(-1)?.[0]).toMatchObject({ message: 'Changes their permission set to Client. Rank, unit and records are kept.' });
         await waitFor(() => expect(onDemoted).toHaveBeenCalledWith(SUBJECT));
         // The role write alone: no standing patch rides along (the Standing block's role picker clears rank and unit; this does not).
         expect(h.updateUserRecord).not.toHaveBeenCalled();
@@ -900,20 +900,20 @@ describe('Manage — Consequences', () => {
         // know ("still on their permission set" would be untrue then), and the record is read again.
         const reads = () => (globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
         const before = reads();
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not demoted', null, '', expect.objectContaining({ description: 'Nothing changed for Ann Able. Their record has been read again.' })));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Not demoted', null, '', expect.objectContaining({ description: 'No change to Ann Able. Record reloaded.' })));
         await waitFor(() => expect(reads()).toBeGreaterThan(before));
         expect(onDemoted).not.toHaveBeenCalled();
         h.rpcAction.mockReset();
         h.rpcAction.mockImplementation(async () => undefined);
     });
 
-    it('Ban from this org opens 1i’s panel on this member', async () => {
+    it('Ban opens 1i’s panel on this member', async () => {
         h.permissions = new Set(['admin:user:ban']);
         await renderManagePanel();
-        fireEvent.click(await screen.findByRole('button', { name: 'Ban from this org' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Ban' }));
         const panel = await screen.findByTestId('ban-panel');
         expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent('Ann Able');
-        expect(within(panel).getByTestId('ban-consequences')).toHaveTextContent("They're locked out at once.");
+        expect(within(panel).getByTestId('ban-consequences')).toHaveTextContent("Locked out immediately.");
     });
 
     it('on your own record none of the three is offered', async () => {
@@ -950,7 +950,7 @@ describe('Manage — the tab', () => {
         h.permissions = ALL_PERMS();
         await renderManagePanel(SELF, { isSelf: true });
         await waitFor(() => expect(blocks()).toContain('Standing'));
-        for (const name of ['Sign out everywhere', 'Demote to client', 'Ban from this org', 'Remove callsign', 'Remove about line', 'Their money', 'Their kit', 'Clear duty']) {
+        for (const name of ['Sign out everywhere', 'Demote to client', 'Ban', 'Remove callsign', 'Remove about line', 'Their money', 'Their kit', 'Clear duty']) {
             expect(screen.queryByRole('button', { name })).toBeNull();
         }
         expect(blocks()).toEqual(expect.arrayContaining(['Standing', 'Clearance', 'Awards', 'Conduct', 'Staff notes']));
@@ -1094,7 +1094,7 @@ describe('Manage review: honest states, the duty it ends, and widths that hold',
         const casework = await waitFor(() => { const el = document.querySelector('[data-manage-block="Casework"]'); if (!el) throw new Error('no casework'); return el as HTMLElement; });
         // The kit Pager says it on its line, never "One page".
         const pager = await within(casework).findByRole('navigation', { name: 'Casework pages' });
-        expect(pager).toHaveTextContent('Could not tell if there are more');
+        expect(pager).toHaveTextContent('Page 1 · Unknown if there are more');
         expect(pager).not.toHaveTextContent('One page');
         expect(within(casework).queryByText(NO_READABLE_CASES)).toBeNull();
     });
@@ -1104,7 +1104,7 @@ describe('Manage review: honest states, the duty it ends, and widths that hold',
         h.hrFails = true;
         await renderManagePanel();
         const casework = await waitFor(() => { const el = document.querySelector('[data-manage-block="Casework"]'); if (!el) throw new Error('no casework'); return el as HTMLElement; });
-        await within(casework).findByText("Couldn't read this section.");
+        await within(casework).findByText("Couldn't load section");
         expect(within(casework).queryByText(NO_READABLE_CASES)).toBeNull();
         h.hrFails = false;
         fireEvent.click(within(casework).getByRole('button', { name: 'Try again' }));
@@ -1116,27 +1116,27 @@ describe('Manage review: honest states, the duty it ends, and widths that hold',
         h.permissions = new Set(['admin:award:certification', 'user:manage:conduct_record']);
         h.detail = null;
         await renderManagePanel();
-        const awards = await waitFor(() => { const el = document.querySelector('[data-manage-block="Awards"]'); if (!el || !el.textContent?.includes("Couldn't read their details.")) throw new Error('no line'); return el as HTMLElement; });
+        const awards = await waitFor(() => { const el = document.querySelector('[data-manage-block="Awards"]'); if (!el || !el.textContent?.includes("Couldn't load member details")) throw new Error('no line'); return el as HTMLElement; });
         expect(within(awards).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
         const conduct = document.querySelector('[data-manage-block="Conduct"]') as HTMLElement;
-        expect(within(conduct).getByText("Couldn't read their details.")).toBeInTheDocument();
+        expect(within(conduct).getByText("Couldn't load member details")).toBeInTheDocument();
         // Nothing was left out, so no line above the stacks.
-        expect(screen.getAllByText("Couldn't read their details.")).toHaveLength(2);
+        expect(screen.getAllByText("Couldn't load member details")).toHaveLength(2);
         cleanup();
         h.permissions = new Set(['admin:user:update']);
         await renderManagePanel();
-        await waitFor(() => expect(screen.getAllByText("Couldn't read their details.")).toHaveLength(1));
+        await waitFor(() => expect(screen.getAllByText("Couldn't load member details")).toHaveLength(1));
     });
 
-    it('Conduct with an empty record says "Nothing on record."; a conduct list the record did not carry says nothing', async () => {
+    it('Conduct with an empty record says "No entries"; a conduct list the record did not carry says nothing', async () => {
         h.permissions = new Set(['user:manage:conduct_record']);
         await renderManagePanel();
         const conduct = await waitFor(() => { const el = document.querySelector('[data-manage-block="Conduct"]'); if (!el) throw new Error('no conduct'); return el as HTMLElement; });
-        expect(within(conduct).getByText('Nothing on record.')).toBeInTheDocument();
+        expect(within(conduct).getByText('No entries')).toBeInTheDocument();
         cleanup();
         await renderManagePanel(SUBJECT, { conduct: undefined });
         const absent = await waitFor(() => { const el = document.querySelector('[data-manage-block="Conduct"]'); if (!el) throw new Error('no conduct'); return el as HTMLElement; });
-        expect(within(absent).queryByText('Nothing on record.')).toBeNull();
+        expect(within(absent).queryByText('No entries')).toBeNull();
     });
 
     it('Duty names the shift Clear duty ends', async () => {
@@ -1203,11 +1203,11 @@ describe('Manage — People Ops', () => {
         ...(judgment ? { judgment: { id: 'j-1', ref: '2026-04' } } : {}),
     });
 
-    it('Record a departure lists every consequence before its one confirm, then records it for this member', async () => {
+    it('Record departure lists every consequence before its one confirm, then records it for this member', async () => {
         h.permissions = new Set(['personnel:record_departure']);
         await renderManagePanel();
         const consequences = await waitFor(() => { const el = document.querySelector('[data-manage-block="consequences"]'); if (!el) throw new Error('none'); return el as HTMLElement; });
-        fireEvent.click(within(consequences).getByRole('button', { name: 'Record a departure' }));
+        fireEvent.click(within(consequences).getByRole('button', { name: 'Record departure' }));
         const list = await screen.findByTestId('departure-consequences');
         expect(Array.from(list.querySelectorAll('li')).map((li) => li.textContent)).toEqual([...DEPARTURE_CONSEQUENCES]);
         // The consequences come before the one confirm in the dialog's reading order.
@@ -1218,12 +1218,12 @@ describe('Manage — People Ops', () => {
         await waitFor(() => expect(h.peopleOpsAct).toHaveBeenCalledWith('personnel:record_departure', { memberId: SUBJECT }));
     });
 
-    it('Record a departure is never offered on your own record (the server refuses it)', async () => {
+    it('Record departure is never offered on your own record (the server refuses it)', async () => {
         h.permissions = new Set(['personnel:record_departure']);
         await renderManagePanel(SELF, { isSelf: true });
         await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
         expect(screen.queryByRole('tab', { name: 'Manage' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Record a departure' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Record departure' })).toBeNull();
     });
 
     it('a judgment\'s conduct entry reads "Withdrawn only on appeal" and offers no withdraw; any other entry offers it', async () => {
@@ -1262,14 +1262,14 @@ describe('Manage — People Ops', () => {
         expect(await screen.findByTestId('platform-ban-unread')).toBeInTheDocument();
     });
 
-    it('a unit lead with no staff permission gets Manage with Propose a transfer on a member of their unit, and nothing on anyone else', async () => {
+    it('a unit lead with no staff permission gets Manage with Propose transfer on a member of their unit, and nothing on anyone else', async () => {
         h.leaderOf3 = SELF;
         await renderManagePanel();
         await waitFor(() => expect(blocks()).toEqual(['Transfer']));
-        fireEvent.click(screen.getByRole('button', { name: 'Propose a transfer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Propose transfer' }));
         fireEvent.change(await screen.findByTestId('propose-transfer-unit'), { target: { value: '4' } });
         fireEvent.change(screen.getByTestId('propose-transfer-reason'), { target: { value: 'Flies cargo most nights.' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Propose the transfer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Propose' }));
         await waitFor(() => expect(h.peopleOpsAct).toHaveBeenCalledWith('hr:propose_transfer', { memberId: SUBJECT, toUnitId: 4, reason: 'Flies cargo most nights.' }));
         cleanup();
         h.leaderOf3 = 99;
@@ -1286,24 +1286,24 @@ describe('Manage — People Ops', () => {
         h.peopleOpsAct.mockImplementation(async (action: string) => (action === 'hr:propose_transfer' ? { success: true, data: { caseId: 'case-t' } } : { success: true, data: {} }));
         await renderManagePanel();
         await waitFor(() => expect(blocks()).toEqual(['Transfer']));
-        expect(screen.queryByRole('button', { name: 'Withdraw it' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Propose a transfer' }));
+        expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Propose transfer' }));
         fireEvent.change(await screen.findByTestId('propose-transfer-unit'), { target: { value: '4' } });
         fireEvent.change(screen.getByTestId('propose-transfer-reason'), { target: { value: 'Wrong unit.' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Propose the transfer' }));
-        const withdraw = await screen.findByRole('button', { name: 'Withdraw it' });
+        fireEvent.click(screen.getByRole('button', { name: 'Propose' }));
+        const withdraw = await screen.findByRole('button', { name: 'Withdraw' });
         h.peopleOpsAct.mockRejectedValueOnce(new Error('That transfer is decided.'));
         fireEvent.click(withdraw);
         expect(await screen.findByTestId('withdraw-transfer-refusal')).toHaveTextContent('That transfer is decided.');
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Withdraw it' })).toBeEnabled());
-        fireEvent.click(screen.getByRole('button', { name: 'Withdraw it' }));
-        await screen.findByText('Withdrawn. You can propose another.');
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled());
+        fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+        await screen.findByText('Withdrawn');
         expect(h.peopleOpsAct).toHaveBeenLastCalledWith('hr:withdraw_transfer', { caseId: 'case-t' });
-        expect(screen.queryByRole('button', { name: 'Withdraw it' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
         expect(screen.queryByTestId('withdraw-transfer-refusal')).toBeNull();
     });
 
-    it('with People Ops off, neither Casework nor Propose a transfer is drawn (hidden, never greyed)', async () => {
+    it('with People Ops off, neither Casework nor Propose transfer is drawn (hidden, never greyed)', async () => {
         h.permissions = new Set(['hr:recruiter', 'hr:manager']);
         h.features = { hr: { enabled: false } };
         h.leaderOf3 = SELF;
@@ -1321,7 +1321,7 @@ describe('Manage — People Ops', () => {
         await waitFor(() => expect(blocks().sort()).toEqual(['Onboarding', 'Transfer']));
         fireEvent.click(screen.getByRole('button', { name: 'Start onboarding' }));
         await waitFor(() => expect(h.peopleOpsAct).toHaveBeenCalledWith('hr:start_onboarding', { trackId: 't-1' }));
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Start onboarding for Ann Able?' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Start onboarding: Ann Able?' });
         expect(h.peopleOpsAct.mock.calls.map(([a, p]) => [a, p])).toEqual([['hr:open_track', { memberId: SUBJECT }], ['hr:start_onboarding', { trackId: 't-1' }]]);
         await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Onboarding started.', null, '', { variant: 'success' }));
     });
@@ -1344,7 +1344,7 @@ describe('Manage — People Ops', () => {
         });
         await renderManagePanel(SUBJECT, { onboardingOpen: false });
         fireEvent.click(await screen.findByRole('button', { name: 'Start onboarding' }));
-        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Onboarding opened, not started', null, '', { variant: 'error', description: 'Start it from People Ops, Onboarding.' }));
+        await waitFor(() => expect(h.addToast).toHaveBeenCalledWith('Onboarding opened, not started', null, '', { variant: 'error', description: 'Start it in People Ops › Onboarding.' }));
     });
 
     it('Start onboarding is hidden while a track is open, when the record cannot say, on your own record, for a Client, without hr:manager or with People Ops off', async () => {
@@ -1380,7 +1380,7 @@ describe('the ban sheet on a member record asks before a typed reason is dropped
     it('Esc asks and Keep holds the reason', async () => {
         h.permissions = new Set(['admin:user:ban']);
         await renderManagePanel();
-        fireEvent.click(await screen.findByRole('button', { name: 'Ban from this org' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Ban' }));
         const panel = await screen.findByTestId('ban-panel');
         const dialog = panel.closest('dialog') as HTMLElement;
         const reason = within(panel).getByLabelText(/^Reason/);
@@ -1389,7 +1389,7 @@ describe('the ban sheet on a member record asks before a typed reason is dropped
         h.confirm.mockResolvedValueOnce(false);
         await act(async () => { fireEvent(dialog, new Event('cancel', { cancelable: true })); });
         expect(h.confirm).toHaveBeenCalledTimes(1);
-        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard your changes?' });
+        expect(h.confirm.mock.calls[0][0]).toMatchObject({ title: 'Discard changes?' });
         expect(reason).toHaveValue('Repeated griefing');
     });
 });

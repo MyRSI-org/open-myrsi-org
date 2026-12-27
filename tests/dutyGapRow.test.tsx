@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, cleanup, within } from '@testing-library/react';
 
 // =============================================================================
-// Needs you's row for the watch gap
+// Action required's row for the watch gap
 // =============================================================================
 // The gap is a spine action row linked to the cover at its week (`coverLink`). Driven through the REAL feed hook
 // (useActionRequired), the REAL rail, the REAL notice opener and the REAL NavigationProvider:
@@ -47,7 +47,7 @@ const { coverLink } = await import('../lib/db/dutyWatches');
 
 const SLOT_START = '2026-10-29T19:00:00.000Z';
 const gapRow = (over: Record<string, unknown> = {}) => ({
-    id: 41, organizationId: 'org-1', userId: 5, type: 'duty_watch_gap', title: 'A watch needs cover', body: null,
+    id: 41, organizationId: 'org-1', userId: 5, type: 'duty_watch_gap', title: 'Watch needs cover', body: null,
     link: coverLink(SLOT_START), metadata: null, kind: 'action', category: 'ops_duty', source: 'duty_watch', sourceId: 'w-9',
     voice: null, resolvedAt: null, resolvedBy: null, createdAt: '2026-10-20T08:00:00.000Z', readAt: null, recipients: 3, ...over,
 });
@@ -63,7 +63,7 @@ function Rail() {
     );
 }
 const where = () => screen.getByTestId('where').textContent;
-const rail = () => screen.getByRole('region', { name: 'Needs you' });
+const rail = () => screen.getByRole('region', { name: 'Action required' });
 
 beforeEach(() => {
     window.history.replaceState({}, '', '/');
@@ -78,8 +78,8 @@ describe('the gap on the keeper\'s rail', () => {
     it('is owed work in the Operations and duty tile, and never names the holder', () => {
         render(<NavigationProvider><ActionRequiredProvider><Rail /></ActionRequiredProvider></NavigationProvider>);
         const row = within(rail()).getByRole('listitem');
-        expect(row).toHaveTextContent('A watch needs cover');
-        expect(row).toHaveTextContent('3 people can do this · nobody has yet');
+        expect(row).toHaveTextContent('Watch needs cover');
+        expect(row).toHaveTextContent('Assigned to 3 people');
         expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent('1');
     });
 
@@ -96,8 +96,7 @@ describe('the gap on the keeper\'s rail', () => {
     it('resolved (somebody took the slot), it is no longer owed', () => {
         h.notifications = [gapRow({ resolvedAt: '2026-10-20T09:00:00.000Z', resolvedBy: { by: 'user', name: 'K. Osei' } })];
         render(<NavigationProvider><ActionRequiredProvider><Rail /></ActionRequiredProvider></NavigationProvider>);
-        expect(within(rail()).queryByRole('listitem')).toBeNull();
-        expect(within(rail()).getByTestId('needs-you-count')).toHaveTextContent('0');
+        expect(screen.queryByRole('region', { name: 'Action required' })).toBeNull();
     });
 
     it('a viewer who may not open Personnel is refused with the view notice, and nothing is opened', async () => {

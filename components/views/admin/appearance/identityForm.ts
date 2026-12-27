@@ -94,10 +94,10 @@ const LOCAL_ICON_RE = /^\/(media|assets|icons)\//;
  */
 export function validateIdentity(draft: IdentityDraft): string | null {
     const name = draft.name.trim();
-    if (!name) return 'Give the org a name. It is the first thing on the door.';
-    if (name.length > MAX_NAME) return `The name must be ${MAX_NAME} characters or fewer.`;
-    if (draft.motto.length > MAX_MOTTO) return `The motto must be ${MAX_MOTTO} characters or fewer.`;
-    if (!normalizeHexColor(draft.accent)) return 'Pick an accent. One of the seven, or a six-digit hex.';
+    if (!name) return 'Name required.';
+    if (name.length > MAX_NAME) return `Name: max ${MAX_NAME} characters.`;
+    if (draft.motto.length > MAX_MOTTO) return `Motto: max ${MAX_MOTTO} characters.`;
+    if (!normalizeHexColor(draft.accent)) return 'Pick an accent or enter a six-digit hex.';
     if (draft.iconUrl && !HTTPS_RE.test(draft.iconUrl) && !LOCAL_ICON_RE.test(draft.iconUrl)) return 'The icon must be an https image URL.';
     if (draft.heroImageUrl && !HTTPS_RE.test(draft.heroImageUrl)) return 'The banner must be an https image URL.';
     return null;
@@ -133,8 +133,8 @@ export function themePayload(draft: IdentityDraft): { enabled: true; accent: str
 
 /** The risk banner's title when a write fails — it names WHICH of the two did not land; what saved before it is kept. */
 export const WRITE_FAILED: Record<IdentityWrite, string> = {
-    identity: 'The org name, icon, motto and banner did not save.',
-    theme: 'The accent and surface did not save.',
+    identity: 'Org name, icon, motto and banner not saved.',
+    theme: 'Accent and surface not saved.',
 };
 
 /**
@@ -148,7 +148,7 @@ export const WRITE_LATER_IN: Record<IdentityWrite, string> = {
 };
 
 const writeFailedBody = (write: IdentityWrite): string =>
-    `What saved before it is kept. Fix it and try again, or finish this later in ${WRITE_LATER_IN[write]}.`;
+    `Earlier changes are saved. Try again, or finish later in ${WRITE_LATER_IN[write]}.`;
 
 /** The risk banner's body, per write — it names the tab where THAT write's fields live. */
 export const WRITE_FAILED_BODY: Record<IdentityWrite, string> = {
@@ -161,24 +161,24 @@ export const WRITE_FAILED_BODY: Record<IdentityWrite, string> = {
 // -----------------------------------------------------------------------------
 
 export const IDENTITY_COPY = {
-    title: 'Make it look like your org',
-    lede: 'Everything here is changeable later from settings. Members see it the moment you finish.',
+    title: 'Branding',
+    lede: 'You can change this later in Admin console › Branding.',
     name: 'Org name',
     motto: 'Motto',
     mottoOptional: 'Optional',
     accent: 'Accent',
-    accentHint: 'Used for buttons, links, the plate and the banner glow.',
-    ownColour: 'Or your own',
+    accentHint: 'Buttons, links, nameplate and banner glow',
+    ownColour: 'Custom',
     surface: 'Surface',
     // The dashboard's half says so only once it is live (lib/themeGround.ts DASHBOARD_LIGHT_LIVE): until then it stays dark.
     surfaceScope: DASHBOARD_LIGHT_LIVE
-        ? 'Light applies to your public page, the sign-in pages and the member dashboard, with your accent or the standard one. Each member can choose their own in Settings.'
-        : 'Light applies to your public page and the sign-in pages, with your accent or the standard one. The member dashboard stays dark.',
+        ? 'Applies to the public page, sign-in pages and member dashboard. Members can override it in Settings.'
+        : 'Applies to the public page and sign-in pages. The member dashboard stays dark.',
     // An admin whose own Theme is Light or Dark sees no change when the org's surface flips, and was never told why. Said
     // under the surface only while their own choice stands over the org's (lib/ground.ts).
     surfaceOwnChoice: (own: 'dark' | 'light'): string => {
         const word = own === 'light' ? 'Light' : 'Dark';
-        return `Your own Theme on this device is ${word}, so you keep seeing ${word} whatever you pick here. To see your org's, set Theme to Org default in Settings.`;
+        return `Your Theme on this device is ${word}. You will keep seeing ${word} until you set Theme to Org default in Settings.`;
     },
     icon: 'Icon',
     iconDrop: 'Drop an icon',
@@ -190,7 +190,7 @@ export const IDENTITY_COPY = {
     previewEyebrow: 'Live preview',
     previewWhat: 'Front door',
     pageOffWord: 'Public page is off',
-    pageOff: 'Visitors get the sign-in card only. Turn it on in settings once you’ve written an About and listed your services. The preview above becomes the full page. Finishing setup never publishes anybody.',
+    pageOff: 'Visitors see the sign-in card only. Publish the page in Admin console › Branding › Public page.',
     pageOnWord: 'Public page is on',
-    pageOn: 'Visitors get the full page. Exactly what the preview shows, with your changes once you save. Finishing setup changes nothing about that.',
+    pageOn: 'Visitors see the full page. Changes go live when you save.',
 } as const;

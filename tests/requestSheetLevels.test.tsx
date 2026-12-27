@@ -46,14 +46,14 @@ describe('the transfer request sheet says who sees it first', () => {
     it('with a unit, their own lead; with none, the lead of the unit they pick', () => {
         h.currentUser = { id: 7, unit: { id: 3, name: 'Wing' } };
         const { unmount } = render(<RequestSheet kind="transfer" onClose={vi.fn()} onFiled={vi.fn()} />);
-        expect(screen.getByTestId('request-sheet')).toHaveTextContent('Your unit lead sees this first. You can withdraw at any stage.');
-        expect(screen.getByTestId('request-sheet')).toHaveTextContent('Why (seen by both unit leads)');
+        expect(screen.getByTestId('request-sheet')).toHaveTextContent('Goes to your unit lead first. You can withdraw at any stage.');
+        expect(screen.getByTestId('request-sheet')).toHaveTextContent('Reason (visible to both unit leads)');
         unmount();
         h.currentUser = { id: 7 };
         render(<RequestSheet kind="transfer" onClose={vi.fn()} onFiled={vi.fn()} />);
         const sheet = screen.getByTestId('request-sheet');
-        expect(sheet).toHaveTextContent('The lead of the unit you pick sees this first. You can withdraw at any stage.');
-        expect(sheet).toHaveTextContent("Why (seen by that unit's lead)");
+        expect(sheet).toHaveTextContent('Goes to the unit\'s lead first. You can withdraw at any stage.');
+        expect(sheet).toHaveTextContent("Reason (visible to the unit lead)");
         expect(sheet).not.toHaveTextContent(/Your unit lead|both unit leads/);
     });
 });

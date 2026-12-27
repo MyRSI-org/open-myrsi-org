@@ -181,9 +181,9 @@ export interface SearchAnswer {
 /** The most records one re-check asks about (a recents list holds eight). */
 export const SEARCH_RECHECK_MAX = 8;
 
-export const SEARCH_RECHECK_COUNT_WORDS = 'At most eight recent records can be checked at once.';
+export const SEARCH_RECHECK_COUNT_WORDS = 'Eight recent records at most.';
 export const SEARCH_RECHECK_SHAPE_WORDS = 'A recent record could not be read. Clear your recents, then open the record again.';
-export const SEARCH_RECHECK_KIND_WORDS = 'Recent records of this kind cannot be checked yet.';
+export const SEARCH_RECHECK_KIND_WORDS = "Recent records of this kind can't be checked.";
 
 /** `users.id` is `integer` (int4): a larger id is no member's, refused in words rather than failing the read. */
 export const SEARCH_MEMBER_ID_MAX = 2_147_483_647;

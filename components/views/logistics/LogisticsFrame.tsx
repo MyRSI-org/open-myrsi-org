@@ -37,7 +37,7 @@ export function PageNotAvailable() {
             <div className="lg-panel flex max-w-sm flex-col items-center gap-4 rounded-[13px] border border-line bg-panel px-8 py-8 text-center">
                 <i aria-hidden="true" className="fa-solid fa-door-closed text-[22px] text-faint" />
                 <h1 className="text-[15px] font-semibold text-ink">This page isn&apos;t available.</h1>
-                <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-house" />} onClick={() => setActiveView('dashboard')}>Back to Home</ActionButton>
+                <ActionButton variant="primary" size="md" icon={<i className="fa-solid fa-house" />} onClick={() => setActiveView('dashboard')}>Back to Dashboard</ActionButton>
             </div>
         </div>
     );

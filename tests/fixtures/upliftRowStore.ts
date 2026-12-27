@@ -65,7 +65,15 @@ const UNIQUE_KEYS: Record<string, string[]> = {
     // One blob per org and key; one profile per org.
     settings: ['organization_id', 'key'],
     org_directory_profiles: ['organization_id'],
+    org_face_reviews: ['organization_id', 'kind', 'value'],
 };
+
+/** The columns 080 fills by itself: a row seeded or inserted without them holds what the database would. */
+const DEFAULTS: Record<string, Row> = {
+    org_directory_profiles: { words_held: false, words_version: null, hidden_at: null, hidden_for: null, hidden_words: null },
+    org_face_reviews: { state: 'waiting', unseen: false, moving: null, reason: null, received_at: '2026-12-27T00:00:00.000Z', decided_at: null, decided_by: null },
+};
+export const withDefaults = (table: string, r: Row): Row => ({ ...DEFAULTS[table], ...r });
 
 const isNullish = (v: unknown) => v === null || v === undefined;
 
@@ -107,10 +115,12 @@ const matches = (r: Row, preds: Pred[]): boolean => preds.every((p): boolean => 
         case 'gte': return !isNullish(v) && compare(v, p.val) >= 0;
         case 'lte': return !isNullish(v) && compare(v, p.val) <= 0;
         // A case-insensitive regular expression (lib/pgrest.ts containsForOr's term).
-        case 'imatch': return !isNullish(v) && new RegExp(String(p.val), 'i').test(String(v));
+        // Postgres pairs a letter with its simple upper and lower case, the dotted and dotless i and the Kelvin sign with ours.
+        case 'imatch': return !isNullish(v) && new RegExp(asPostgresFolds(String(p.val)), 'i').test(asPostgresFolds(String(v)));
         case 'nin': return !(p.val as unknown[]).map(String).includes(String(v));
         // ILIKE on an escaped pattern (lib/pgrest.ts escapeLikePattern): % and _ wild, a backslash escapes.
-        case 'ilike': return !isNullish(v) && likeRegex(String(p.val)).test(String(v));
+        // PostgREST reads every `*` of a LIKE pattern as `%`, an escaped one too.
+        case 'ilike': return !isNullish(v) && likeRegex(String(p.val).replace(/\*/g, '%')).test(String(v));
         // containedBy: an array column every element of which is in the list.
         case 'cd': return Array.isArray(v) && v.every((x) => (p.val as unknown[]).includes(x));
         // `contains`: the array holds every element given.
@@ -163,6 +173,8 @@ const splitTop = (s: string): string[] => {
     return out.map((x) => x.trim()).filter((x) => x !== '');
 };
 
+const asPostgresFolds = (s: string): string => s.replace(/[\u0130\u0131]/g, 'i').replace(/\u212A/g, 'k').replace(/\u017F/g, 's');
+
 /** A filter value: a quoted one unquoted (lib/pgrest.ts quoteFilterValue escapes \\ and " with a backslash). */
 const unquote = (raw: string): string => (raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1).replace(/\\(.)/g, '$1') : raw);
 
@@ -187,11 +199,18 @@ const parsePred = (part: string): Pred => {
 const parseOr = (filters: string): Pred[][] => splitTop(filters).map((part) =>
     (part.startsWith('and(') && part.endsWith(')') ? splitTop(part.slice(4, -1)).map(parsePred) : [parsePred(part)]));
 
-const project = (row: Row, columns: string | null): Row => {
+const project = (row: Row, columns: string | null, tables: Record<string, Row[]> = {}): Row => {
     if (!columns) return { ...row };
     const out: Row = {};
-    for (const raw of columns.split(',')) {
+    for (const raw of splitTop(columns)) {
         const c = raw.trim();
+        // `org:organizations!inner(id, name)`: the row's org (080's review).
+        const org = /^([a-z_]+):organizations!inner\((.*)\)$/.exec(c);
+        if (org) {
+            const parent = (tables.organizations ?? []).find((o) => String(o.id) === String(row.organization_id));
+            out[org[1]] = parent ? project(parent, org[2]) : null;
+            continue;
+        }
         // `alias:col->field`, one JSON field as its JSON value (the switches' read); any depth, and `->>` as text
         // (`rev:value->>rev`); an alias in camel case (`botToken:value->botToken`).
         const json = /^([A-Za-z_]+):([a-z_]+(?:->>?[A-Za-z_]+)+)$/.exec(c);
@@ -219,7 +238,7 @@ export interface RowStore {
 
 export function makeRowStore(seed: Record<string, Row[]> = {}): RowStore {
     const tables: Record<string, Row[]> = {};
-    for (const [t, rows] of Object.entries(seed)) tables[t] = rows.map((r) => ({ ...r }));
+    for (const [t, rows] of Object.entries(seed)) tables[t] = rows.map((r) => withDefaults(t, r));
     const calls: Call[] = [];
     let nextId = 1;
     const store: RowStore = {
@@ -256,16 +275,17 @@ export function makeRowStore(seed: Record<string, Row[]> = {}): RowStore {
                 const conflictCols = typeof call.options?.onConflict === 'string'
                     ? String(call.options.onConflict).split(',').map((s) => s.trim())
                     : unique;
-                const inserted: Row[] = [];
+                const inserted: Row[] = []; // And merged: PostgREST gives those back too
                 for (const r of call.rows ?? []) {
                     const clash = conflictCols ? list.find((x) => sameKey(x, r, conflictCols)) : undefined;
                     if (clash) {
                         if (call.verb === 'insert') return { data: null, count: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
                         if (call.options?.ignoreDuplicates === true) continue;
                         Object.assign(clash, r);
+                        inserted.push(clash);
                         continue;
                     }
-                    const created = { id: `${table}-${nextId++}`, ...r };
+                    const created = { id: `${table}-${nextId++}`, ...withDefaults(table, r) };
                     list.push(created);
                     inserted.push(created);
                 }
@@ -290,7 +310,7 @@ export function makeRowStore(seed: Record<string, Row[]> = {}): RowStore {
                         if (isNullish(x) && isNullish(y)) continue;
                         return isNullish(x) === nullsFirst ? -1 : 1;
                     }
-                    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? ''));
+                    const c = typeof x === 'number' && typeof y === 'number' ? x - y : compare(x ?? '', y ?? '');
                     if (c !== 0) return ascending ? c : -c;
                 }
                 return 0;
@@ -299,7 +319,7 @@ export function makeRowStore(seed: Record<string, Row[]> = {}): RowStore {
             if (call.range) page = page.slice(call.range[0], call.range[1] + 1);
             if (call.limit !== null) page = page.slice(0, call.limit);
             if (store.maxRows !== null) page = page.slice(0, store.maxRows);
-            return { data: page.map((r) => project(r, call.columns)), count: call.counted ? matched.length : null, error: null };
+            return { data: page.map((r) => project(r, call.columns, tables)), count: call.counted ? matched.length : null, error: null };
         };
 
         const b = {

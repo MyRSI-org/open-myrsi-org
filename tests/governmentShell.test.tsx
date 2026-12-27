@@ -172,7 +172,7 @@ vi.mock('../components/views/government/justice/CasesPage', async () => ({
 vi.mock('../components/views/government/justice/CaseRecordPage', async () => ({
     default: (await import('../components/views/government/justice/JusticeRecords') as unknown as { CaseRecordPage: unknown }).CaseRecordPage,
 }));
-// Refer a case (its steps, the forecast, the attestation are tests/referCaseDialog.test.tsx's); here, that it opens.
+// Refer case (its steps, the forecast, the attestation are tests/referCaseDialog.test.tsx's); here, that it opens.
 vi.mock('../components/views/government/justice/ReferCaseDialog', () => ({
     default: ({ onClose }: { onClose: () => void }) => <div data-testid="refer-dialog"><button type="button" onClick={onClose}>close-refer</button></div>,
 }));
@@ -302,7 +302,7 @@ describe('who is an issuer', () => {
         const two = visibleSections(GOVERNMENT_NAV, ctxOf(['gov:view'], { government: { tabs: ['motions', 'constitution'] } }));
         expect(resolveGovernmentPage(two, 'bills')?.page.label).toBe('Motions');
     });
-    it('a record lands on its own page over every section the viewer may open, the stored set notwithstanding', () => {
+    it('a record lands on its own page over all sections the viewer may open, the stored set notwithstanding', () => {
         const ctx = ctxOf(['gov:view'], { government: { tabs: ['overview', 'legislation', 'motions', 'orders', 'constitution'] } });
         const menu = visibleSections(GOVERNMENT_NAV, ctx);
         const reachable = visibleSections(GOVERNMENT_NAV, withEverySection(ctx));
@@ -414,7 +414,7 @@ describe('the shell', () => {
         h.config = { id: 'g1', name: 'The Assembly', governmentType: 'westminster', tabs: ['overview', 'motions'] };
         const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 10)); });
         const crumbs = () => within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-        // The bell's "Voting is open" and the officer's Certify both open the election by its address.
+        // The bell's "Voting open" and the officer's Certify both open the election by its address.
         const a = mount('elections', { kind: 'election', id: '12' });
         await settle();
         expect(where()).toBe('government|elections|election=12');
@@ -460,7 +460,7 @@ describe('the shell', () => {
         h.client = true;
         h.perms = new Set(['gov:view', 'gov:admin']);
         mount('bills');
-        expect(screen.getByTestId('government-refused')).toHaveTextContent("You can't open Government.");
+        expect(screen.getByTestId('government-refused')).toHaveTextContent("You don't have access to Government.");
         expect(document.querySelector('[data-module-sections]')).toBeNull();
         expect(screen.queryByTestId('body-legislation')).toBeNull();
     });
@@ -521,14 +521,14 @@ describe('the shell', () => {
         h.goneElections = new Set([99]);
         mount('elections', { kind: 'election', id: '99' });
         await waitFor(() => expect(where()).toBe('government|elections|'));
-        expect(h.toast).toHaveBeenCalledWith('That election could not be opened', expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
+        expect(h.toast).toHaveBeenCalledWith("Couldn't open election", expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
         expect(screen.getByTestId('body-elections')).toBeInTheDocument();
     });
 
     it.each([
-        ['bill', 'bills', '12', 'body-bill', 'That bill could not be opened'],
-        ['motion', 'motions', '4', 'body-motion', 'That motion could not be opened'],
-        ['order', 'orders', '0b6c2d4e-1f3a-4b5c-8d7e-9f0a1b2c3d4e', 'body-order', 'That order could not be opened'],
+        ['bill', 'bills', '12', 'body-bill', "Couldn't open bill"],
+        ['motion', 'motions', '4', 'body-motion', "Couldn't open motion"],
+        ['order', 'orders', '0b6c2d4e-1f3a-4b5c-8d7e-9f0a1b2c3d4e', 'body-order', "Couldn't open order"],
     ] as const)('a %s its record read answers ONE 404 for leaves its list open and says so', async (kind, page, id, testId, words) => {
         h.goneRecords = new Set([`${testId}:${id}`]);
         mount(page, { kind, id });
@@ -554,7 +554,7 @@ describe('the shell', () => {
         h.goneOffices = new Set([41]);
         mount('overview', { kind: 'office', id: '41' });
         await waitFor(() => expect(where()).toBe('government|overview|'));
-        expect(h.toast).toHaveBeenCalledWith('That office could not be opened', expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
+        expect(h.toast).toHaveBeenCalledWith("Couldn't open office", expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
         expect(screen.getByTestId('body-overview')).toBeInTheDocument();
     });
 
@@ -588,13 +588,13 @@ describe('the review', () => {
         h.canCreate = true;
         mount('elections');
         const actions = document.querySelector('[data-module-actions]') as HTMLElement;
-        await waitFor(() => expect(within(actions).getByRole('button', { name: 'Call an election' })).toBeInTheDocument());
+        await waitFor(() => expect(within(actions).getByRole('button', { name: 'Call election' })).toBeInTheDocument());
         // Restructure is the page's other act (a quiet button from md, the More menu on a phone); the primary is last.
-        expect(within(actions).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Restructure', 'More', 'Call an election']);
+        expect(within(actions).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Restructure', 'More', 'Call election']);
         expect(screen.getByTestId('government-restructure').className).toContain('max-md:hidden');
         expect(screen.getByTestId('body-elections')).toHaveAttribute('data-embedded', 'true');
         expect(screen.getByTestId('body-elections')).toHaveAttribute('data-create', 'false');
-        fireEvent.click(within(actions).getByRole('button', { name: 'Call an election' }));
+        fireEvent.click(within(actions).getByRole('button', { name: 'Call election' }));
         expect(screen.getByTestId('body-elections')).toHaveAttribute('data-create', 'true');
         fireEvent.click(screen.getByText('close-body-elections'));
         expect(screen.getByTestId('body-elections')).toHaveAttribute('data-create', 'false');
@@ -616,13 +616,13 @@ describe('the review', () => {
         c.unmount();
         h.perms = new Set(['gov:view', 'gov:admin']);
         mount('constitution');
-        expect(screen.getByTestId('government-verb')).toHaveTextContent('Draft the constitution');
+        expect(screen.getByTestId('government-verb')).toHaveTextContent('Draft constitution');
     });
 
-    it('The Elections page has ONE header verb, Call an election (the dialog itself carries the by-election)', async () => {
+    it('The Elections page has ONE header verb, Call election (the dialog itself carries the by-election)', async () => {
         h.canCreate = true;
         mount('elections');
-        expect(await screen.findByTestId('government-verb')).toHaveTextContent('Call an election');
+        expect(await screen.findByTestId('government-verb')).toHaveTextContent('Call election');
         await act(async () => { await Promise.resolve(); });
         expect(screen.queryByTestId('government-by-election')).toBeNull();
         expect(screen.queryByRole('button', { name: /by-election/i })).toBeNull();
@@ -759,7 +759,7 @@ describe('the review', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 describe('the instrument chooser', () => {
     const live = (positionId: number) => ({ id: positionId, userId: 5, positionId, startedAt: '2026-01-01T00:00:00Z', endedAt: null, termEndsAt: null });
-    const VERBS = { 'Raise a motion': 'A motion', 'Draft a bill': 'A bill', 'Issue an order': 'An order' } as const;
+    const VERBS = { 'Raise motion': 'Motion', 'Draft bill': 'Bill', 'Issue order': 'Order' } as const;
     const offered = () => within(screen.getByTestId('instrument-chooser')).getAllByRole('button').map((b) => VERBS[(b.getAttribute('aria-label') ?? '').split(':')[0] as keyof typeof VERBS]);
     const openChooser = () => { fireEvent.click(screen.getByTestId('government-verb')); return screen.getByTestId('instrument-chooser'); };
     const pick = (verb: keyof typeof VERBS) => fireEvent.click(within(screen.getByTestId('instrument-chooser')).getByRole('button', { name: new RegExp(`^${verb}:`) }));
@@ -780,26 +780,26 @@ describe('the instrument chooser', () => {
         const a = mount('bills');
         expect(screen.getByTestId('government-verb')).toHaveTextContent('New bill or motion');
         openChooser();
-        expect(offered()).toEqual(['A motion', 'A bill']);
+        expect(offered()).toEqual(['Motion', 'Bill']);
         a.unmount();
         h.holders = [live(3), live(4)];
         const all = mount('bills');
         expect(screen.getByTestId('government-verb')).toHaveTextContent('New bill, motion or order');
         all.unmount();
-        // An issuing seat alone: "Issue an order", straight to the Orders page's form.
+        // An issuing seat alone: "Issue order", straight to the Orders page's form.
         h.holders = [live(4)];
         const b = mount('statute');
-        expect(screen.getByTestId('government-verb')).toHaveTextContent('Issue an order');
+        expect(screen.getByTestId('government-verb')).toHaveTextContent('Issue order');
         fireEvent.click(screen.getByTestId('government-verb'));
         expect(screen.queryByTestId('instrument-chooser')).toBeNull();
         expect(where()).toBe('government|orders|');
         expect(screen.getByTestId('body-orders')).toHaveAttribute('data-create', 'true');
         b.unmount();
-        // gov:manage alone: "Raise a motion".
+        // gov:manage alone: "Raise motion".
         h.holders = [];
         h.perms = new Set(['gov:view', 'gov:manage']);
         mount('bills');
-        expect(screen.getByTestId('government-verb')).toHaveTextContent('Raise a motion');
+        expect(screen.getByTestId('government-verb')).toHaveTextContent('Raise motion');
     });
 
     it('an instrument whose page this government hides is not offered (its form lives there)', () => {
@@ -808,7 +808,7 @@ describe('the instrument chooser', () => {
         h.config = { id: 'g1', name: 'The Assembly', governmentType: 'westminster', tabs: ['overview', 'legislation'] };
         mount('bills');
         // Motions are hidden in this government: the proposer starts a bill only.
-        expect(screen.getByTestId('government-verb')).toHaveTextContent('Draft a bill');
+        expect(screen.getByTestId('government-verb')).toHaveTextContent('Draft bill');
         fireEvent.click(screen.getByTestId('government-verb'));
         expect(screen.queryByTestId('instrument-chooser')).toBeNull();
         expect(screen.getByTestId('body-legislation')).toHaveAttribute('data-create', 'true');
@@ -828,13 +828,13 @@ describe('the instrument chooser', () => {
         const a = mount('bills');
         openChooser();
         // One tap: the card is the button.
-        pick('Raise a motion');
+        pick('Raise motion');
         expect(where()).toBe('government|motions|');
         expect(screen.getByTestId('body-motions')).toHaveAttribute('data-create', 'true');
         a.unmount();
         mount('statute');
         openChooser();
-        pick('Draft a bill');
+        pick('Draft bill');
         expect(where()).toBe('government|bills|');
         expect(screen.getByTestId('body-legislation')).toHaveAttribute('data-create', 'true');
         expect(screen.getByTestId('body-legislation')).toHaveAttribute('data-scope', 'bills');
@@ -909,15 +909,15 @@ describe('The Justice section', () => {
         expect(keys(justiceCtx(['gov:view'], { mode: 'court' }, { government: { tabs: ['overview'] } }))).toEqual(['overview', 'justice']);
     });
 
-    it('⌘K lists Justice by its word, opening Cases; Refer a case only for a viewer mayRefer names, opening Cases then the flow', () => {
+    it('⌘K lists Justice by its word, opening Cases; Refer case only for a viewer mayRefer names, opening Cases then the flow', () => {
         const rows = moduleJumpRows(justiceCtx(['gov:view'], { mode: 'court', mayRefer: true })).filter((r) => r.module === 'Government');
         expect(rows.find((r) => r.label === 'Justice')?.address).toEqual({ view: 'government', government: 'cases' });
         expect(JUSTICE_REFER_BUILT).toBe(true);
-        expect(rows.find((r) => r.label === 'Refer a case')?.address).toEqual({ view: 'government', government: 'cases', act: 'refer' });
+        expect(rows.find((r) => r.label === 'Refer case')?.address).toEqual({ view: 'government', government: 'cases', act: 'refer' });
         for (const mayRefer of [false, null] as const) {
-            expect(moduleJumpRows(justiceCtx(['gov:view'], { mode: 'court', mayRefer })).map((r) => r.label), String(mayRefer)).not.toContain('Refer a case');
+            expect(moduleJumpRows(justiceCtx(['gov:view'], { mode: 'court', mayRefer })).map((r) => r.label), String(mayRefer)).not.toContain('Refer case');
         }
-        expect(moduleJumpRows(justiceCtx(['gov:view'], { mode: 'court', mayRefer: true }, { isClient: true })).map((r) => r.label)).not.toContain('Refer a case');
+        expect(moduleJumpRows(justiceCtx(['gov:view'], { mode: 'court', mayRefer: true }, { isClient: true })).map((r) => r.label)).not.toContain('Refer case');
         expect(moduleJumpRows(justiceCtx(['gov:view'], { mode: 'off' })).map((r) => r.label)).not.toContain('Justice');
     });
 
@@ -983,10 +983,10 @@ describe('The Justice pages and records in the shell', () => {
         h.goneRecords = new Set([`body-case:${CASE_ID}`]);
         mount('cases', { kind: 'case', id: CASE_ID });
         await waitFor(() => expect(where()).toBe('government|cases|'));
-        expect(h.toast).toHaveBeenCalledWith('That case could not be opened', expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
+        expect(h.toast).toHaveBeenCalledWith("Couldn't open case", expect.anything(), '', expect.objectContaining({ variant: 'warning' }));
     });
 
-    it('Cases\' one verb is Refer a case, only for a viewer mayRefer names; it opens the flow', () => {
+    it('Cases\' one verb is Refer case, only for a viewer mayRefer names; it opens the flow', () => {
         h.config = { ...h.config, justiceMode: 'court' };
         h.justice = { involvedOpen: null, mayRefer: false };
         const a = mount('cases');
@@ -995,7 +995,7 @@ describe('The Justice pages and records in the shell', () => {
         a.unmount();
         h.justice = { involvedOpen: null, mayRefer: true };
         mount('cases');
-        expect(screen.getByTestId('government-verb')).toHaveTextContent('Refer a case');
+        expect(screen.getByTestId('government-verb')).toHaveTextContent('Refer case');
         act(() => { screen.getByTestId('government-verb').click(); });
         expect(screen.getByTestId('refer-dialog')).toBeInTheDocument();
         // A page of its own: the address names the form, and the module header gives way to it.
@@ -1030,7 +1030,7 @@ describe('The Justice pages and records in the shell', () => {
         expect(screen.getByTestId('body-case')).toHaveAttribute('data-judging', 'false');
     });
 
-    it('an address naming Refer a case for a viewer it is not offered to opens Cases, the form taken off in place', async () => {
+    it('an address naming Refer case for a viewer it is not offered to opens Cases, the form taken off in place', async () => {
         h.config = { ...h.config, justiceMode: 'court' };
         h.justice = { involvedOpen: null, mayRefer: false };
         mount('cases', null, 'refer');
@@ -1039,13 +1039,13 @@ describe('The Justice pages and records in the shell', () => {
         expect(where()).toBe('government|cases|');
     });
 
-    it('⌘K\'s Refer a case opens Cases, then the flow; the act never rides the address', () => {
+    it('⌘K\'s Refer case opens Cases, then the flow; the act never rides the address', () => {
         h.config = { ...h.config, justiceMode: 'court' };
         h.justice = { involvedOpen: null, mayRefer: true };
         render(<NavigationProvider><SearchProvider><JumpTo /><Probe /><GovernmentView /></SearchProvider></NavigationProvider>);
         fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
         fireEvent.change(screen.getByRole('combobox'), { target: { value: 'refer' } });
-        const row = screen.getAllByRole('option').find((o) => /Refer a case/.test(o.textContent ?? '')) as HTMLElement;
+        const row = screen.getAllByRole('option').find((o) => /Refer case/.test(o.textContent ?? '')) as HTMLElement;
         fireEvent.click(row);
         expect(where()).toBe('government|cases|');
         expect(screen.getByTestId('refer-dialog')).toBeInTheDocument();

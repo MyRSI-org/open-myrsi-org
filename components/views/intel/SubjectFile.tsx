@@ -116,7 +116,7 @@ function CitedBy({ cited, when, onOpen }: { cited: NonNullable<IntelSubjectFile[
                     </li>
                 ))}
             </ul>
-            {cited.meta.saturated && <p className="mt-2 text-[11px] text-mute">{`The ${cited.meta.cap} most recently updated.`}</p>}
+            {cited.meta.saturated && <p className="mt-2 text-[11px] text-mute">{`Latest ${cited.meta.cap} only`}</p>}
         </section>
     );
 }
@@ -141,8 +141,8 @@ function RecordEntry({ r, levels, rel, when, pick, acts }: { r: IntelRecordRow; 
         place,
         r.tags.length > 0 ? r.tags.map((t) => `#${t}`).join(' ') : null,
         r.carriedThreat ? `Carried from v15 at ${r.carriedThreat}` : null,
-        r.weightless ? 'Weighs nothing on its own' : null,
-        r.state === 'unverified' ? 'Moves nothing until an officer accepts it' : null,
+        r.weightless ? 'No weight' : null,
+        r.state === 'unverified' ? 'Not counted until accepted' : null,
         r.acceptedByFiler ? 'Accepted by its filer' : null,
     ].filter((f): f is string => !!f);
     return (
@@ -168,12 +168,12 @@ function RecordEntry({ r, levels, rel, when, pick, acts }: { r: IntelRecordRow; 
                     <span className="rounded-[4px] border border-line px-1.5 py-px text-[9px] text-mute">{markingOf(r.level, r.markers, levels)}</span>
                     {r.filer
                         ? <MemberChip person={{ id: r.filer.id, name: r.filer.name, avatarUrl: r.filer.avatarUrl }} density="inline" />
-                        : <span className="text-mute">{r.sourceLabel ?? 'A partner source'}</span>}
+                        : <span className="text-mute">{r.sourceLabel ?? 'Partner'}</span>}
                     <span className={REVIEW_TEXT[tone]}>{REVIEW_WORD[r.state]}</span>
                 </p>
                 <p className={`text-[13px] leading-snug ${retracted ? 'text-mute' : 'text-ink'}`}>{r.summary}</p>
                 {retracted && <p className="text-[11.5px] text-mute" data-record-retracted={r.state}>{retracted}</p>}
-                {r.state === 'rejected' && r.rejectedReason && <p className="text-[12.5px] text-ink-2" data-record-reason={r.id}>{`Why it was rejected: ${r.rejectedReason}`}</p>}
+                {r.state === 'rejected' && r.rejectedReason && <p className="text-[12.5px] text-ink-2" data-record-reason={r.id}>{`Rejected: ${r.rejectedReason}`}</p>}
                 {r.affiliatedOrg && (
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-mute" data-record-affiliation={r.id}>
                         <span className="font-mono text-[9.5px] uppercase tracking-[0.08em] text-faint">Affiliation</span>
@@ -229,11 +229,11 @@ function Chronology({ rows, file, upper, last, levels, rel, when, testId, picked
 }) {
     const entries = withMoves(chronology(rows, file.withheld, { upper, last }), file.changes, { upper, lower: pageLower(rows), last, cut: file.changesCut === true });
     return (
-        <Timeline label="The reporting timeline, newest first" className="sf-stagger">
+        <Timeline label="Timeline, newest first" className="sf-stagger">
             {entries.map((e) => (e.kind === 'move'
                 ? <MoveEntry key={e.key} c={e.change} rel={rel} when={when} />
                 : e.kind === 'moves-cut'
-                ? <li key={e.key} data-moves-cut="" className="list-none px-2 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">Earlier moves of the threat assessment are not shown</li>
+                ? <li key={e.key} data-moves-cut="" className="list-none px-2 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-faint">Earlier threat assessment changes not shown</li>
                 : e.kind === 'record'
                 ? <RecordEntry key={e.row.id} r={e.row} levels={levels} rel={rel} when={when} pick={picked && onPick ? { checked: picked.has(e.row.id), onChange: (on) => onPick(e.row.id, on) } : undefined} acts={actsFor?.(e.row)} />
                 : (
@@ -316,7 +316,7 @@ function RecordTools({ picked, advisories, onDone, onClear }: { picked: Readonly
             } else {
                 // An advisory about the reader (a stale tab offered it): trying again cannot help, so the server's words are said.
                 const own = (e as { code?: unknown } | null)?.code === 'ADVISORY_OWN';
-                addToast("That didn't save", <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: own ? wordsOf(e, OWN_RECORD_WORDS.advisory) : 'Nothing was changed. Try again.' });
+                addToast('Not saved', <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: own ? wordsOf(e, OWN_RECORD_WORDS.advisory) : 'No changes were made. Try again.' });
             }
         } finally {
             setBusy(false);
@@ -337,13 +337,13 @@ function RecordTools({ picked, advisories, onDone, onClear }: { picked: Readonly
     const remove = async () => {
         const ok = await confirm({
             title: `Delete ${what}?`,
-            message: 'They are removed from this file for good, and the threat assessment is worked out again. This is logged.',
+            message: 'Permanently deleted. The threat assessment is recalculated. Logged.',
             variant: 'danger',
             confirmText: 'Delete',
         });
         if (ok) {
             void act('intel:bulk_delete_reports', { ...(ids.length > 0 ? { reportIds: ids } : {}), ...(advisoryIds.length > 0 ? { advisoryIds } : {}) }, `${what} deleted`,
-                { title: 'One or more of those records is no longer available.', description: 'Nothing was deleted.' });
+                { title: 'Some of those records are no longer available.', description: 'Nothing was deleted.' });
         }
     };
     if (chosen === 0) return null;
@@ -364,7 +364,7 @@ function RecordTools({ picked, advisories, onDone, onClear }: { picked: Readonly
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                         maxLength={200}
-                        aria-label={mode === 'tags' ? 'Tags to add, separated by commas' : AFFILIATION_LABEL}
+                        aria-label={mode === 'tags' ? 'Tags, separated by commas' : AFFILIATION_LABEL}
                         placeholder={mode === 'tags' ? 'interdiction, stanton-l1' : 'Org name or Spectrum ID'}
                         className="min-w-[12rem] flex-1 rounded-[6px] border border-line bg-panel px-2.5 py-1.5 text-[12.5px] text-ink"
                     />
@@ -514,10 +514,10 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
     // One record, deleted (intel:manage): the confirm first; the server's words when it refuses.
     const deleteRecord = async (r: IntelRecordRow) => {
         const ok = await confirm({
-            title: 'Delete this record?',
+            title: 'Delete record?',
             message: r.state === 'accepted'
-                ? 'It is removed from this file for good, and the threat assessment is worked out again. This is logged.'
-                : 'It is removed from this file for good. This is logged.',
+                ? 'Permanently deleted. The threat assessment is recalculated. Logged.'
+                : 'Permanently deleted. Logged.',
             variant: 'danger',
             confirmText: 'Delete',
         });
@@ -528,7 +528,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             reload();
             readFile();
         } catch (err) {
-            addToast(wordsOf(err, "That record wasn't deleted"), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Record not deleted'), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
         }
     };
 
@@ -536,8 +536,8 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
     const withdrawRecord = async (r: IntelRecordRow) => {
         const noun = r.kind === 'encounter' ? 'encounter' : 'report';
         const ok = await confirm({
-            title: `Withdraw this ${noun}?`,
-            message: 'It leaves the review queue and stays on this file marked withdrawn. You can file it again.',
+            title: `Withdraw ${noun}?`,
+            message: 'Leaves the review queue and stays on this file as withdrawn.',
             confirmText: 'Withdraw',
         });
         if (!ok) return;
@@ -549,7 +549,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             reload();
             readFile();
         } catch (err) {
-            addToast(wordsOf(err, `That ${noun} wasn't withdrawn`), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
+            addToast(wordsOf(err, `Not withdrawn`), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
         }
     };
 
@@ -557,10 +557,10 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
     // meanwhile, gone).
     const reopenRecord = async (r: IntelRecordRow) => {
         const ok = await confirm({
-            title: 'Reopen this report?',
+            title: 'Reopen report?',
             message: r.state === 'accepted'
-                ? 'It goes back to the review queue, stops counting toward the threat assessment until it is decided again, and its filer is told.'
-                : 'It goes back to the review queue and its filer is told.',
+                ? "Returns to the review queue and isn't counted until decided. The filer is notified."
+                : 'Returns to the review queue. The filer is notified.',
             confirmText: 'Reopen',
         });
         if (!ok) return;
@@ -570,7 +570,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             reload();
             readFile();
         } catch (err) {
-            addToast(wordsOf(err, "That report wasn't reopened"), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Report not reopened'), <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error' });
         }
     };
 
@@ -585,7 +585,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             addToast('AI summary generated', <i className="fa-solid fa-check" />, '', { variant: 'success' });
             readFile();
         } catch (err) {
-            setAiRun(aiRunFailed(err, wordsOf(err, "The summary wasn't generated. Try again.")));
+            setAiRun(aiRunFailed(err, wordsOf(err, 'Summary not generated. Try again.')));
         }
     };
 
@@ -594,7 +594,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             await navigator.clipboard.writeText(handle);
             addToast('Handle copied', <i className="fa-solid fa-check" />, '', { variant: 'success' });
         } catch {
-            addToast("Couldn't copy the handle", <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: 'Select it on the page and copy it.' });
+            addToast("Couldn't copy the handle", <i className="fa-solid fa-triangle-exclamation" />, '', { variant: 'error', description: 'Copy it from the page.' });
         }
     };
 
@@ -609,11 +609,11 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
             <div className="h-full overflow-y-auto bg-ground" data-testid="intel-subject-file" data-state={state.gone ? 'gone' : state.status}>
                 <PageBar pageGutter icon={INTEL_NAV.icon} crumbs={crumbs} />
                 <PageBody className="py-6">
-                    {state.status === 'loading' && <IntelSkeleton rows={5} label="Reading the file" />}
+                    {state.status === 'loading' && <IntelSkeleton rows={5} label="Loading file" />}
                     {state.status === 'error' && (
                         <div className="flex flex-col items-start gap-3 rounded-[12px] border border-line bg-panel px-5 py-4">
                             <IntelUnavailable what="this file" words={state.gone ? INTEL_GONE_WORDS.subject : null} onRetry={state.gone ? undefined : read.retry} testId="subject-unavailable" />
-                            {state.gone && <ActionButton size="sm" variant="ghost" onClick={onIndex}>Back to the Index</ActionButton>}
+                            {state.gone && <ActionButton size="sm" variant="ghost" onClick={onIndex}>Back to Index</ActionButton>}
                         </div>
                     )}
                 </PageBody>
@@ -642,7 +642,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
     const newestRow = pages.page === 1 ? pages.rows[0] : undefined;
     const newestWords = newestRow
         ? `${recordKindOf(newestRow.kind, newestRow.origin).word}, ${rel(newestRow.occurredAt ?? newestRow.createdAt)}`
-        : pages.status === 'error' ? 'Could not be read' : pages.status === 'ready' && pages.page === 1 ? 'None yet' : 'Reading';
+        : pages.status === 'error' ? "Couldn't load" : pages.status === 'ready' && pages.page === 1 ? 'None' : 'Loading';
     const pageUpper = pages.page === 1
         ? null
         : uppers[`p:${pages.rows[0]?.id ?? ''}`] ?? (pages.rows[0] ? recordAt(pages.rows[0]) : null);
@@ -675,7 +675,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                         )}
                         {onBulletin && (
                             <ActionButton size="sm" variant="ghost" onClick={() => onBulletin({ id: file.subject.id, kind: file.subject.kind, handle: file.subject.handle })} icon={<i className="fa-solid fa-tower-broadcast text-[11px]" aria-hidden="true" />} data-testid="subject-act-bulletin">
-                                Raise bulletin
+                                New bulletin
                             </ActionButton>
                         )}
                         {canIssueAdvisory && (
@@ -693,7 +693,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                 )}
             />
             <PageBody className="flex flex-col gap-5 pb-8 pt-5">
-                <section aria-label="The subject" data-testid="subject-head" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-start">
+                <section aria-label="Subject" data-testid="subject-head" className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-start">
                     <div className="flex min-w-0 items-start gap-4 lg:pt-2">
                         <span aria-hidden="true" className="inline-flex size-14 shrink-0 items-center justify-center rounded-[12px] border border-line bg-well text-[20px] text-mute">
                             <i className={`fa-solid ${file.subject.kind === 'org' ? 'fa-building' : 'fa-user'}`} />
@@ -702,7 +702,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                             <MonoLabel size="xs" tone="faint">{KIND_WORD[file.subject.kind]}</MonoLabel>
                             <span className="break-all font-mono text-[26px] font-semibold leading-tight text-ink">{file.subject.handle}</span>
                             <p className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-mute">
-                                {`${recordsTotal.toLocaleString('en-GB')} ${recordsTotal === 1 ? 'record' : 'records'} you can read · on file since ${when(file.subject.createdAt)}`}
+                                {`${recordsTotal.toLocaleString('en-GB')} ${recordsTotal === 1 ? 'record' : 'records'} available · on file since ${when(file.subject.createdAt)}`}
                             </p>
                             {tags.length > 0 && (
                                 <p className="flex flex-wrap gap-1.5">
@@ -750,11 +750,11 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                                             startsAt={decay.startsAt}
                                             segments={decay.segments}
                                             now={now}
-                                            label={a.state === 'checked' && a.nextStepAt ? `Steps down ${rel(a.nextStepAt)}, resting at ${WORD_LABEL[decay.last]}` : `Rests at ${WORD_LABEL[decay.last]}`}
+                                            label={a.state === 'checked' && a.nextStepAt ? `Drops ${rel(a.nextStepAt)}, to ${WORD_LABEL[decay.last]} at lowest` : `Lowest: ${WORD_LABEL[decay.last]}`}
                                             remaining={a.state === 'checked' && a.nextStepAt ? rel(a.nextStepAt) : undefined}
                                         />
                                     ) : (
-                                        <span className="text-[12px] text-mute">{a.state !== 'checked' ? 'Not checked' : a.path === null ? 'Above your clearance' : a.held ? 'Held by an open advisory' : 'No step due'}</span>
+                                        <span className="text-[12px] text-mute">{a.state !== 'checked' ? 'Not checked' : a.path === null ? 'Above your clearance' : a.held ? 'Held by an open advisory' : 'No change due'}</span>
                                     )}
                                 </div>
                             </div>
@@ -774,8 +774,8 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                     onChange={goTab}
                     onKeySelect={keyTab}
                     items={[
-                        { key: 'assessment', label: 'The assessment' },
-                        { key: 'record', label: 'The record', badge: recordsTotal > 0 ? recordsTotal.toLocaleString('en-GB') : undefined },
+                        { key: 'assessment', label: 'Assessment' },
+                        { key: 'record', label: 'Records', badge: recordsTotal > 0 ? recordsTotal.toLocaleString('en-GB') : undefined },
                         { key: 'associates', label: 'Associates', testId: 'subject-tab-associates' },
                         ...(aiShown ? [{ key: 'ai', label: 'AI summary', testId: 'subject-tab-ai' }] : []),
                     ]}
@@ -788,12 +788,12 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                             tone={SEVERITY_TONE[lead.severity] === 'info' ? 'info' : SEVERITY_TONE[lead.severity] === 'warn' ? 'warn' : 'risk'}
                             variant="boxed"
                             icon={<i className="fa-solid fa-triangle-exclamation" />}
-                            title={`Standing advisory · ${SEVERITY_WORD[lead.severity]}${lead.instruction ? `: ${lead.instruction}` : ''}`}
+                            title={`Advisory · ${SEVERITY_WORD[lead.severity]}${lead.instruction ? `: ${lead.instruction}` : ''}`}
                             data-testid="subject-advisory"
                         >
                             <span className="block">{lead.reason}</span>
                             <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.08em]">
-                                {[lead.foreign ? `From ${lead.sourceLabel ?? 'a partner'}` : lead.issuedBy ? `Issued by ${lead.issuedBy.name}` : null, `on ${when(lead.createdAt)}`, lead.reviewDueAt ? `review due ${when(lead.reviewDueAt)}` : null].filter(Boolean).join(' · ')}
+                                {[lead.foreign ? `From ${lead.sourceLabel ?? 'partner'}` : lead.issuedBy ? `Issued by ${lead.issuedBy.name}` : null, `on ${when(lead.createdAt)}`, lead.reviewDueAt ? `review due ${when(lead.reviewDueAt)}` : null].filter(Boolean).join(' · ')}
                             </span>
                         </Banner>
                     )}
@@ -806,9 +806,9 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                                 <SubjectAdvisories rows={file.advisories} cut={file.advisoriesMeta?.saturated === true} now={now} onChanged={readFile} />
                                 <VerdictWorking assessment={a} overrideBy={file.overrideBy} when={when} clock={clock} {...(override ? { onOverride: () => setOverriding(true) } : {})} />
                             </div>
-                            <aside className="flex flex-col gap-4" aria-label="On this file">
+                            <aside className="flex flex-col gap-4" aria-label="Summary">
                                 <section aria-labelledby="hold-head" className="rounded-[12px] border border-line bg-panel px-3.5 py-3" data-testid="subject-hold">
-                                    <h3 id="hold-head" className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">What you can read</h3>
+                                    <h3 id="hold-head" className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">Available to you</h3>
                                     <dl className="mt-2 flex flex-col text-[12.5px]">
                                         <div className="flex items-baseline justify-between gap-3 border-b border-line-2 py-1.5" data-testid="subject-newest">
                                             <dt className="text-ink-2">Newest record</dt><dd className="font-mono text-[11px] text-ink">{newestWords}</dd>
@@ -824,11 +824,11 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                                             </div>
                                         ))}
                                         <div className="flex items-baseline justify-between gap-3 py-1.5">
-                                            <dt className={file.above > 0 ? 'text-risk' : 'text-ink-2'}>Withheld from you</dt>
+                                            <dt className={file.above > 0 ? 'text-risk' : 'text-ink-2'}>Withheld</dt>
                                             <dd className={cx('font-mono text-[11px]', file.above > 0 ? 'text-risk' : 'text-ink')}>{file.above.toLocaleString('en-GB')}</dd>
                                         </div>
                                     </dl>
-                                    <ActionButton size="sm" variant="link" onClick={() => goTab('record')} className="mt-1.5" data-testid="subject-open-record">Open the record</ActionButton>
+                                    <ActionButton size="sm" variant="link" onClick={() => goTab('record')} className="mt-1.5" data-testid="subject-open-record">View records</ActionButton>
                                 </section>
                                 {file.citedBy && file.citedBy.pages.length > 0 && <CitedBy cited={file.citedBy} when={when} onOpen={onOpenWikiPage} />}
                             </aside>
@@ -851,7 +851,7 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
 
                     {shownTab === 'record' && (
                         <section aria-labelledby="record-head" className="flex flex-col gap-3" data-testid="subject-record">
-                            <h3 id="record-head" ref={headRef} tabIndex={-1} className="sr-only">{`The record, page ${pages.page}`}</h3>
+                            <h3 id="record-head" ref={headRef} tabIndex={-1} className="sr-only">{`Records, page ${pages.page}`}</h3>
                             {canManage && (
                                 <RecordTools
                                     picked={picked}
@@ -864,9 +864,9 @@ export default function SubjectFile({ id, tab, onTab, onTabReplace, onIndex, onT
                                 <AdvisoryPicks rows={pickableAdvisories} picked={pickedAdvisories} onPick={onPickAdvisory} when={when} />
                             )}
                             <div className="rounded-[12px] border border-line bg-panel p-2">
-                                {pages.status === 'loading' && pages.rows.length === 0 && <IntelSkeleton rows={5} label="Reading the record" />}
-                                {pages.status === 'error' && <IntelUnavailable what={pages.rows.length > 0 ? 'the next page' : 'the record'} onRetry={pages.retry} className="px-2 py-1.5" />}
-                                {pages.status === 'ready' && pages.rows.length === 0 && file.withheld.length === 0 && file.changes.length === 0 && <p className="px-2 py-1.5 text-[12.5px] text-mute">Nothing on this file is yours to read yet.</p>}
+                                {pages.status === 'loading' && pages.rows.length === 0 && <IntelSkeleton rows={5} label="Loading records" />}
+                                {pages.status === 'error' && <IntelUnavailable what={pages.rows.length > 0 ? 'the next page' : 'the records'} onRetry={pages.retry} className="px-2 py-1.5" />}
+                                {pages.status === 'ready' && pages.rows.length === 0 && file.withheld.length === 0 && file.changes.length === 0 && <p className="px-2 py-1.5 text-[12.5px] text-mute">No records available to you</p>}
                                 {(pages.rows.length > 0 || (pages.status === 'ready' && (file.withheld.length > 0 || file.changes.length > 0))) && (
                                     <div key={pages.page} className="animate-rise">
                                         <Chronology rows={pages.rows} file={file} upper={pageUpper} last={!pages.hasOlder} levels={levels} rel={rel} when={when} testId="record" actsFor={actsFor} {...(canManage ? { picked, onPick } : {})} />

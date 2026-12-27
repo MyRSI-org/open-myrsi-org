@@ -60,11 +60,11 @@ export default function SourcesPage() {
             await intelAct('intel:set_source_tier', {
                 tier, ...(line.partnerOrganizationId ? { partnerOrganizationId: line.partnerOrganizationId } : { feedId: line.feedId }),
             });
-            addToast(tier === 'blocked' ? `${line.name} is blocked` : `${line.name} is ${tier}`, null, '', { variant: 'success', description: 'The subjects it reported on are re-read on the next tick.' });
+            addToast(tier === 'blocked' ? `${line.name} is blocked` : `${line.name} is ${tier}`, null, '', { variant: 'success', description: 'Affected subjects are recalculated shortly.' });
             setNonce((n) => n + 1);
             return true;
         } catch (err) {
-            addToast(wordsOf(err, "The tier wasn't changed. Try again."), null, '', { variant: 'error' });
+            addToast(wordsOf(err, 'Tier not changed. Try again.'), null, '', { variant: 'error' });
             return false;
         } finally {
             setBusy(null);
@@ -104,7 +104,7 @@ export default function SourcesPage() {
             ),
         },
         {
-            key: 'agreed', header: 'Agreed with us', width: 'minmax(0,1.3fr)', hideBelow: 'md',
+            key: 'agreed', header: 'Agreement', width: 'minmax(0,1.3fr)', hideBelow: 'md',
             render: (l) => {
                 const a = agreementOf(l);
                 return <span className={`font-mono text-[12px] tabular-nums ${a.kind === 'measured' ? 'text-ink' : 'text-mute'}`} data-testid="intel-source-agreement">{agreementWordsOf(a)}</span>;
@@ -121,14 +121,14 @@ export default function SourcesPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]" data-testid="intel-sources">
             <section aria-labelledby={`${baseId}-head`} className="flex min-w-0 flex-col gap-5">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 id={`${baseId}-head`} ref={headRef} tabIndex={-1} className="text-[17px] font-semibold text-ink">Who we take intel from</h2>
+                    <h2 id={`${baseId}-head`} ref={headRef} tabIndex={-1} className="text-[17px] font-semibold text-ink">Sources</h2>
                     {load.status === 'ready' && (
                         <span className="font-mono text-[12px] text-mute tabular-nums" data-testid="intel-sources-count">
                             {[`${load.lines.length} ${load.lines.length === 1 ? 'source' : 'sources'}`, measured ? `measured ${formatUserDate(measured)}` : null].filter(Boolean).join(' · ')}
                         </span>
                     )}
                 </div>
-                {load.status === 'loading' && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading the sources" /></Panel>}
+                {load.status === 'loading' && <Panel padding="sm"><BlockSkeleton rows={4} label="Loading sources" /></Panel>}
                 {load.status === 'error' && (
                     <Panel padding="sm" data-testid="intel-sources-unavailable"><Unavailable what="the sources" onRetry={() => setNonce((n) => n + 1)} /></Panel>
                 )}
@@ -143,7 +143,7 @@ export default function SourcesPage() {
                             columns={columns}
                             rows={load.lines}
                             rowKey={(l) => l.key}
-                            emptyState={<p className="px-5 py-6 text-[13.5px] text-mute">No partner feeds us intel yet.</p>}
+                            emptyState={<p className="px-5 py-6 text-[13.5px] text-mute">No partner sources</p>}
                             data-testid="intel-sources-table"
                         />
                     </>
@@ -199,14 +199,14 @@ function DriftBand({ d, busy, onTier }: { d: Drift; busy: boolean; onTier: (t: I
         <Panel as="section" padding="sm" aria-labelledby={`${id}-t`} data-testid="intel-source-drift" data-source={d.line.key}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <MonoLabel size="sm" tone="warn" weight="bold" data-testid="intel-source-drift-when">{`Lowered a tier · ${formatUserDate(d.at)}`}</MonoLabel>
+                    <MonoLabel size="sm" tone="warn" weight="bold" data-testid="intel-source-drift-when">{`Tier lowered · ${formatUserDate(d.at)}`}</MonoLabel>
                     <h3 id={`${id}-t`} className="text-[15px] font-semibold text-ink">{`${d.line.name} dropped to ${tierWord(d.line.tier)}`}</h3>
                     {d.reason && <p className="text-[13px] leading-[1.55] text-ink-2" data-testid="intel-source-drift-reason">{d.reason}</p>}
-                    {tier && <span className="font-mono text-[12px] text-mute tabular-nums">{`Its records now weigh ${TIER_WEIGHT[tier]}`}</span>}
+                    {tier && <span className="font-mono text-[12px] text-mute tabular-nums">{`Record weight: ${TIER_WEIGHT[tier]}`}</span>}
                 </div>
                 <div className="flex flex-wrap gap-2 sm:flex-none">
                     {restoreTo && <ActionButton size="sm" variant="ghost" loading={busy} onClick={() => onTier(restoreTo)}>{`Restore ${tierWord(restoreTo)}`}</ActionButton>}
-                    <ActionButton size="sm" variant="danger" disabled={busy} onClick={() => onTier('blocked')}>Block it</ActionButton>
+                    <ActionButton size="sm" variant="danger" disabled={busy} onClick={() => onTier('blocked')}>Block</ActionButton>
                 </div>
             </div>
         </Panel>
@@ -230,7 +230,7 @@ function AgreementScale({ lines }: { lines: readonly SourceLine[] }) {
             data-testid="intel-sources-scale"
             header={(
                 <div className="flex flex-wrap items-baseline gap-x-3">
-                    <h3 id={`${id}-h`} className="text-[13.5px] font-semibold text-accent">Agreed with what we confirmed</h3>
+                    <h3 id={`${id}-h`} className="text-[13.5px] font-semibold text-accent">Agreement with confirmed reports</h3>
                     <span className="ml-auto font-mono text-[12px] text-faint">Last 90 days</span>
                 </div>
             )}
@@ -265,7 +265,7 @@ function AgreementScale({ lines }: { lines: readonly SourceLine[] }) {
             )}
             {off.length > 0 && (
                 <div className={marks.length > 0 ? 'mt-4 border-t border-line-2 pt-3' : ''} data-testid="intel-sources-off-scale">
-                    <MonoLabel size="xs" tone="faint">Not on the scale</MonoLabel>
+                    <MonoLabel size="xs" tone="faint">Not measured</MonoLabel>
                     <ul className="mt-1.5 flex flex-col gap-1">
                         {off.map((o) => (
                             <li key={o.key} className="flex flex-wrap items-baseline gap-x-3 text-[13px]">

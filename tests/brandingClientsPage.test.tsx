@@ -72,7 +72,7 @@ describe('the client invite', () => {
     it('says when Identity has no invite, so a client turned away is shown no button', () => {
         h.page = {};
         mount();
-        expect(screen.getByTestId('client-invite-identity')).toHaveTextContent('Identity has none yet');
+        expect(screen.getByTestId('client-invite-identity')).toHaveTextContent('No invite set in Identity, so clients see no Discord button.');
     });
 
     it('on: a field of its own; a link the server would drop is said and Save waits; a good one keeps the hero blob\'s other keys', async () => {
@@ -80,7 +80,7 @@ describe('the client invite', () => {
         fireEvent.click(toggle());
         expect(h.updateHero).not.toHaveBeenCalled();
         fireEvent.change(field() as HTMLInputElement, { target: { value: 'javascript:alert(1)' } });
-        expect(screen.getByText('Use an https invite link; this one would not be kept.')).toBeInTheDocument();
+        expect(screen.getByText('Must be an https invite link.')).toBeInTheDocument();
         expect(within(invite()).getByRole('button', { name: 'Save invite' })).toBeDisabled();
         fireEvent.change(field() as HTMLInputElement, { target: { value: ' https://discord.gg/clients ' } });
         fireEvent.click(within(invite()).getByRole('button', { name: 'Save invite' }));

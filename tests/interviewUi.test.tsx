@@ -12,8 +12,8 @@ import type { PeopleInterviewRow } from '../lib/peopleOpsReads';
 // Interviews. One list (Mine / All), the protocol inline with per-question autosave through hr:save_interview_answer ("Saved
 // 14 s ago"; a failed save says so with Try again; a stale one says the server's words with Reload; each later save carries
 // the token the last one got), the parallel panel line, Score 1 to 5 (one write), the verdict through hr:complete_interview
-// with the interview's token. The candidate is offered no protocol: no verb, no protocol name, no read. Schedule, Delete and
-// All are hidden without their permissions.
+// with interview's token. The candidate is offered no protocol: no verb, no protocol name, no read. Schedule, Delete and All
+// are hidden without their permissions.
 // =============================================================================
 
 const ME = 7;
@@ -104,16 +104,16 @@ describe('Interviews: the protocol inline, saved as it is written', () => {
     });
 
     it('a stale save says the server\'s words, and Reload reads the sheet again', async () => {
-        act.mockImplementationOnce(async () => { throw Object.assign(new Error('Your answer was saved somewhere else. Reload to see it.'), { code: 'ANSWER_STALE' }); });
+        act.mockImplementationOnce(async () => { throw Object.assign(new Error('Answer saved on another device. Reload to see it.'), { code: 'ANSWER_STALE' }); });
         render(<InterviewProtocol interviewId={IV(1)} viewerId={ME} load={loadSheet} act={act} nameOf={nameOf} panel={null} onCompleted={vi.fn()} />);
         fireEvent.click(await screen.findByRole('button', { name: '2' }));
-        await waitFor(() => expect(document.querySelector('[data-save-state="stale"]')).toHaveTextContent('Your answer was saved somewhere else. Reload to see it.'));
+        await waitFor(() => expect(document.querySelector('[data-save-state="stale"]')).toHaveTextContent('Answer saved on another device. Reload to see it.'));
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
         await waitFor(() => expect(loadSheet).toHaveBeenCalledTimes(2));
     });
 
-    it('the verdict and its sentence complete it with the interview\'s token', async () => {
+    it('the verdict and its sentence complete it with interview\'s token', async () => {
         const onCompleted = vi.fn();
         render(<InterviewProtocol interviewId={IV(1)} viewerId={ME} load={loadSheet} act={act} nameOf={nameOf} panel={null} onCompleted={onCompleted} />);
         fireEvent.click(await screen.findByTestId('interview-next'));
@@ -179,12 +179,12 @@ describe('Interviews: the verdict waits for every answer', () => {
 
 describe('Interviews: the panel line, and the candidate sees no protocol', () => {
     it('the parallel panel line names who else is scoring', async () => {
-        expect(panelLine(iv(1), ME, nameOf)).toBe('Brandt is scoring the same protocol in parallel. You will both see the combined sheet at the end.');
-        expect(panelLine(iv(1, { panelIds: [BRANDT, KOVA] }), ME, nameOf)).toBe('Brandt and Kova Sen are scoring the same protocol in parallel. You will all see the combined sheet at the end.');
+        expect(panelLine(iv(1), ME, nameOf)).toBe('Brandt is also scoring. Results are combined on completion.');
+        expect(panelLine(iv(1, { panelIds: [BRANDT, KOVA] }), ME, nameOf)).toBe('Brandt and Kova Sen are also scoring. Results are combined on completion.');
         expect(panelLine(iv(1, { panelIds: [] }), ME, nameOf)).toBeNull();
         page();
         fireEvent.click(await screen.findByRole('button', { name: 'Conduct' }));
-        await waitFor(() => expect(document.querySelector('[data-panel-line]')).toHaveTextContent('Brandt is scoring the same protocol in parallel.'));
+        await waitFor(() => expect(document.querySelector('[data-panel-line]')).toHaveTextContent('Brandt is also scoring. Results are combined on completion.'));
     });
 
     it('a row the viewer is not seated on, without hr:recruiter: no verb, no protocol name, no read of the sheet', async () => {
@@ -284,7 +284,7 @@ describe('Interviews: every verb hidden without its permission', () => {
         const why = covered.querySelector('[data-interview-why]') as HTMLElement;
         expect(why.textContent).toBe("You're recused: you're in their chain of command");
         expect(why).toHaveAttribute('data-capture', 'classified');
-        expect(within(plain).getByText("An interview you can't read")).toBeInTheDocument();
+        expect(within(plain).getByText("Restricted interview")).toBeInTheDocument();
         expect(plain.querySelector('[data-interview-why]')).toBeNull();
         for (const slot of slots) {
             expect(slot.textContent).not.toMatch(/Hidden Candidate/);

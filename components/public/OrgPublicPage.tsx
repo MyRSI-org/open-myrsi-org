@@ -5,6 +5,7 @@ import BootSplash from '../shared/BootSplash';
 import MaintenanceStrip from '../ui/MaintenanceStrip';
 import { groundRootProps, type DoorTheme } from '../../lib/orgTheme';
 import DoorShell from './DoorShell';
+import { CLOCK_STRIP } from './clockStrip';
 import SignInDoor, { type DoorMaintenance } from './SignInDoor';
 import RefusalCard, { OfflineNoticeBody } from './RefusalCard';
 import BanWall from './BanWall';
@@ -170,7 +171,7 @@ const OrgPublicPage: React.FC<OrgPublicPageProps> = ({ onLoginClick, branding, f
     ) : (
         <DoorShell payload={shown} mode={forceOff ? 'off' : undefined} slug={slug} onSignIn={handleSignIn} theme={theme} grow={hasStrip} />
     );
-    return hasStrip ? <div {...groundRootProps(theme)} className="flex min-h-dvh flex-col" data-testid="door-column">{strip}{page}</div> : page;
+    return hasStrip ? <div {...groundRootProps(theme)} className={`flex min-h-dvh flex-col ${CLOCK_STRIP}`} data-testid="door-column">{strip}{page}</div> : page;
 };
 
 export default OrgPublicPage;

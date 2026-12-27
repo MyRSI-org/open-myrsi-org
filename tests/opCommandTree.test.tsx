@@ -113,7 +113,7 @@ describe('List · Tree', () => {
         const tree = screen.getByTestId('command-tree');
         expect(within(tree).getAllByTestId('tree-node')).toHaveLength(6);
         expect(tree).toHaveTextContent('Kael Drexler');
-        expect(within(tree).getByText(', under Escort element')).toBeInTheDocument();
+        expect(within(tree).getByText(', reports to Escort element')).toBeInTheDocument();
         // A member changes nothing from it.
         expect(within(tree).queryByRole('button')).toBeNull();
         // Nothing in a reader's tree takes focus, so the box itself does: a keyboard can scroll it (review).
@@ -127,7 +127,7 @@ describe('List · Tree', () => {
     it('no roles yet: no toggle, a plain line', () => {
         show(lantern({ viewer: MEMBER, commandNodes: [] }), { id: 3, organizationId: 'org-1' });
         expect(screen.queryByRole('radio', { name: 'Tree' })).toBeNull();
-        expect(screen.getByTestId('command-list')).toHaveTextContent('No command roles yet.');
+        expect(screen.getByTestId('command-list')).toHaveTextContent('No command roles');
     });
 });
 
@@ -157,10 +157,10 @@ describe('who changes the command list', () => {
         expect(document.querySelector('[data-op-home="command-reassign"]')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Reassign Lead' }));
         const dialog = await screen.findByRole('dialog', { name: 'Reassign Lead' });
-        expect(dialog).toHaveTextContent('The change goes in the ops log.');
+        expect(dialog).toHaveTextContent('Recorded in the ops log.');
         expect(within(dialog).queryByLabelText(/^Name/)).toBeNull();
         expect(within(dialog).queryByRole('button', { name: 'Delete' })).toBeNull();
-        fireEvent.change(within(dialog).getByLabelText('Held by'), { target: { value: '9' } });
+        fireEvent.change(within(dialog).getByLabelText('Holder'), { target: { value: '9' } });
         fireEvent.change(within(dialog).getByLabelText('Unit'), { target: { value: '6' } });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Reassign' }));
         await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('operation:update_command_node', { operationId: op.id, nodeId: 6, data: { assignedUserId: 9, assignedUnitId: 6 } }));
@@ -188,13 +188,13 @@ describe('who changes the command list', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Edit Lead' }));
         expect(screen.queryByRole('dialog')).toBeNull();
         const open = screen.getByTestId('command-open');
-        fireEvent.change(within(open).getByRole('combobox', { name: 'Held by' }), { target: { value: '3' } });
+        fireEvent.change(within(open).getByRole('combobox', { name: 'Holder' }), { target: { value: '3' } });
         expect(await within(open).findByRole('alert')).toHaveTextContent('Not saved. That member cannot hold a role on this operation.');
         // An empty name sends nothing the server would take, and says so on the Name field's line.
         const name = within(open).getByRole('textbox', { name: /^Name/ });
         fireEvent.change(name, { target: { value: ' ' } });
         fireEvent.blur(name);
-        await waitFor(() => expect(within(open).getAllByRole('alert').map((a) => a.textContent)).toContain('Not saved. Name it.Try again'));
+        await waitFor(() => expect(within(open).getAllByRole('alert').map((a) => a.textContent)).toContain('Not saved. Enter a name.Try again'));
     });
 
     it('before go-live the staff edit everything in place and may delete; a deputy edits but never deletes', async () => {
@@ -202,7 +202,7 @@ describe('who changes the command list', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Edit Lead' }));
         let open = screen.getByTestId('command-open');
         expect(within(open).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
-        expect(open).not.toHaveTextContent('The change goes in the ops log.');
+        expect(open).not.toHaveTextContent('Recorded in the ops log.');
         cleanup();
         show(lantern({ viewer: DEPUTY, commandNodes: NODES }), { id: 10, organizationId: 'org-1' });
         fireEvent.click(screen.getByRole('button', { name: 'Edit Lead' }));

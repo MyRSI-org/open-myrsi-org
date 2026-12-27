@@ -1049,7 +1049,7 @@ describe('the ask lifecycle — a non-terminal move leaves the ask for the membe
     it('(C) request:triage on a Submitted row, and a re-triage of a Triaged row — the ask survives both', async () => {
         await askResponder(REQ, MEMBER, ACTOR, ORG);
         seedFiledAction(THIRD);
-        await act('request:triage')({ requestId: REQ, notes: 'looked at it', urgency: 'High', userId: ACTOR, organizationId: ORG });
+        await act('request:triage')({ requestId: REQ, notes: 'reviewed it', urgency: 'High', userId: ACTOR, organizationId: ORG });
         expect(request().status).toBe(S.Triaged);
         expect(openAsk(MEMBER)).toHaveLength(1);
         expect(filedRow(THIRD).resolved_at).toEqual(expect.any(String));   // the triage IS the filed work

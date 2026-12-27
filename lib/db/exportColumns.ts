@@ -17,6 +17,7 @@ export const EXPORT_COLUMNS: Record<string, string> = {
     units: 'banner_url, description, has_radio_channel, id, is_restricted, leader_id, linked_channel_id, logo_url, motto, name, organization_id, parent_unit_id, sort_order',
     role_permissions: 'permission_id, role_id',
     users: 'admin_notes, auth_user_id, avatar_refreshed_at, avatar_url, clearance_level_id, clearance_reviewed_at, created_at, date_format, deleted_at, departed_at, departed_by_id, departed_reason, discord_id, discord_synced_at, display_name, former_member_no, home_layout, id, is_affiliate, is_duty, is_vip, job_title, last_active_at, name, organization_id, personnel_notes, position_id, probation_end, probation_start, rank_id, release_seen_version, reputation, role_id, rsi_handle, rsi_handle_pending, rsi_verification_code, secondary_position_id, tenure_start_date, timezone, tokens_valid_from, unit_id, voice_channel_name',
+    organization_bans: 'banned_at, banned_by, discord_id, expires_at, id, lift_reason, lifted_at, lifted_by, organization_id, reason, subject_deleted_at, user_id',
     user_certifications: 'announced_at, awarded_at, awarded_by, certification_id, reviewed_at, reviewed_by, user_id',
     user_specializations: 'specialization_id, user_id',
     user_limiting_markers: 'marker_id, user_id',

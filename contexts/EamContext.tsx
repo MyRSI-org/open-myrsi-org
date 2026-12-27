@@ -1146,18 +1146,18 @@ export function useViewEam(): (eamId: string) => void {
 /** Where a link to one EAM landed (useOpenEam). */
 export type EamOpenOutcome = 'takeover' | 'broadcasts' | 'card' | 'gone' | 'failed' | 'refused';
 
-export const EAM_GONE_WORDS = 'That message is no longer available.';
-export const EAM_OPEN_FAILED_WORDS = 'That message could not be opened';
-export const EAM_OPEN_FAILED_DETAIL = 'The server did not answer. Try the link again.';
-export const EAM_REFUSED_WORDS = 'That page could not be opened';
-export const EAM_REFUSED_DETAIL = 'It is outside what you can see.';
+export const EAM_GONE_WORDS = 'Message no longer available.';
+export const EAM_OPEN_FAILED_WORDS = "Couldn't open message";
+export const EAM_OPEN_FAILED_DETAIL = 'The server did not respond. Try again.';
+export const EAM_REFUSED_WORDS = "Couldn't open page";
+export const EAM_REFUSED_DETAIL = "No access.";
 
 /**
  * Open one EAM from a link (`?eam=<id>`, lib/eam.ts eamAddress — every EAM bell row and push url):
  *   - a live message this member has not acknowledged → the takeover (it is already up);
  *   - a holder of `admin:broadcast:eam` who may open Broadcasts → that view on the message;
  *   - anyone else → the message card, live or not (90 days);
- *   - the server's one 404 → "That message is no longer available."; a read that failed says so.
+ *   - the server's one 404 → "Message no longer available."; a read that failed says so.
  * A Client is refused before anything is read. `stillWanted` is asked after the read (a late
  * answer to a link the viewer has moved on from is dropped); `beforeNavigate` runs just before
  * the view changes (the address bar uses it to replace rather than push).

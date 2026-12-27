@@ -42,12 +42,12 @@ describe('the presence row', () => {
 
     it('a failed heartbeat says so', async () => {
         render(<WikiPresenceRow pageId={PAGE} call={vi.fn(async (a: string) => { if (a === 'wiki:edit_heartbeat') throw new Error('down'); })} />);
-        expect(await screen.findByText("Couldn't check who else is editing.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load other editors")).toBeInTheDocument();
         expect(screen.queryByText('Also editing:')).toBeNull();
     });
 
     it('an answer that is not a list of members is a failure, never an empty room', async () => {
         render(<WikiPresenceRow pageId={PAGE} call={vi.fn(async () => ({ editorIds: 'everyone' }))} />);
-        expect(await screen.findByText("Couldn't check who else is editing.")).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load other editors")).toBeInTheDocument();
     });
 });

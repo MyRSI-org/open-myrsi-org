@@ -8,7 +8,7 @@ import type { ReleaseBriefing as Briefing, ReleaseNotice, PersistentNotification
 // the REAL kit and the REAL link opener, against mocked contexts.
 //   - shown only while the viewer has an unseen briefing with rows in it; never to a Client (the
 //     system Client ROLE ID), and never when that id cannot be placed;
-//   - Got it, × and Read the full changelog each hide the card at once and acknowledge EXACTLY once
+//   - Got it, × and Changelog each hide the card at once and acknowledge EXACTLY once
 //     (the changelog one then opens the changelog); NOTHING else acknowledges — not the mount, not a
 //     row's link, not "See all", not Escape (the emergency message's key);
 //   - five rows, the rows past the fifth gathered into one, the headline counting the viewer's own rows.
@@ -90,7 +90,7 @@ describe('when it shows', () => {
     it('an unseen briefing with rows: the card, its headline counting the viewer\'s own rows, the rows in order — and mounting acknowledges nothing', () => {
         mount();
         expect(card()).toBeInTheDocument();
-        expect(within(card() as HTMLElement).getByRole('heading', { level: 2 })).toHaveTextContent("Three things changed that you'll notice.");
+        expect(within(card() as HTMLElement).getByRole('heading', { level: 2 })).toHaveTextContent('What changed for you · v16.0');
         expect(rows().map((li) => li.querySelector('p')?.textContent)).toEqual([DUTY.title, NOTICES.title, RECORDS.title]);
         expect(within(rows()[2]).getByText('Record')).toBeInTheDocument();
         expect(h.ackRelease).not.toHaveBeenCalled();
@@ -140,9 +140,9 @@ describe('the three ways out — each hides at once and acknowledges exactly onc
         expect(onDismissed).toHaveBeenCalledTimes(1);
     });
 
-    it('Read the full changelog — and then the changelog opens', () => {
+    it('Changelog — and then the changelog opens', () => {
         mount();
-        fireEvent.click(screen.getByRole('button', { name: 'Read the full changelog' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Changelog' }));
         expect(card()).toBeNull();
         expect(h.ackRelease).toHaveBeenCalledTimes(1);
         expect(h.setActiveView).toHaveBeenCalledWith('changelog');
@@ -168,7 +168,7 @@ describe('the three ways out — each hides at once and acknowledges exactly onc
             fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
             await Promise.resolve();
         });
-        expect(h.addToast).toHaveBeenCalledWith("Couldn't save that. You'll see this again next time.", null, '', { variant: 'warning' });
+        expect(h.addToast).toHaveBeenCalledWith("Not saved. This will show again next time.", null, '', { variant: 'warning' });
         expect(card()).toBeNull();
         // The home goes and comes back in the same load (a trip to another view): still hidden.
         cleanup();
@@ -205,17 +205,17 @@ describe('what never acknowledges', () => {
         expect(h.ackRelease).not.toHaveBeenCalled();
     });
 
-    it('past five: four rows and one that names the rest, whose See all opens the changelog\'s list without acknowledging', () => {
+    it('past five: four rows and one that counts the rest, whose View all opens the changelog\'s list without acknowledging', () => {
         h.briefing = briefing(Array.from({ length: 7 }, (_, i) => notice(`n${i}`)));
         mount();
         expect(rows()).toHaveLength(5);
-        expect(within(card() as HTMLElement).getByRole('heading', { level: 2 })).toHaveTextContent("Here's what changed for you.");
-        expect(rows().map((li) => li.querySelector('p')?.textContent)).toEqual(['Title n0', 'Title n1', 'Title n2', 'Title n3', 'More that changed for you']);
-        expect(rows()[4]).toHaveTextContent('Title n4. Title n5. Title n6.');
+        expect(within(card() as HTMLElement).getByRole('heading', { level: 2 })).toHaveTextContent('What changed for you · v16.0');
+        expect(rows().map((li) => li.querySelector('p')?.textContent)).toEqual(['Title n0', 'Title n1', 'Title n2', 'Title n3', '3 more changes']);
+        expect(rows()[4]).toHaveTextContent('Title n4. Title n5.');
         // Nothing past the card is left to count.
-        expect(screen.queryByText(/^And .* more\.$/)).toBeNull();
+        expect(screen.queryByText(/^\d+ more$/)).toBeNull();
         expect(takeWhatChangedWhole()).toBe(false);
-        fireEvent.click(within(rows()[4]).getByRole('button', { name: 'See all →' }));
+        fireEvent.click(within(rows()[4]).getByRole('button', { name: 'View all →' }));
         expect(h.setActiveView).toHaveBeenCalledWith('changelog');
         expect(h.ackRelease).not.toHaveBeenCalled();
         // The rows it named are drawn there: the list opens with every row (once).
@@ -223,11 +223,11 @@ describe('what never acknowledges', () => {
         expect(takeWhatChangedWhole()).toBe(false);
     });
 
-    it('owed past five: "And N more." and its See all opens the changelog\'s list with every row drawn, without acknowledging', () => {
+    it('owed past five: "N more" and its View all opens the changelog\'s list with every row drawn, without acknowledging', () => {
         h.briefing = briefing(Array.from({ length: 7 }, (_, i) => notice(`o${i}`, { owed: true })));
         mount();
         expect(rows()).toHaveLength(5);
-        fireEvent.click(within(card() as HTMLElement).getByRole('button', { name: 'See all' }));
+        fireEvent.click(within(card() as HTMLElement).getByRole('button', { name: 'View all' }));
         expect(h.setActiveView).toHaveBeenCalledWith('changelog');
         expect(h.ackRelease).not.toHaveBeenCalled();
         expect(takeWhatChangedWhole()).toBe(true);
@@ -257,11 +257,11 @@ describe('a row\'s link only where the viewer can open it (no click-then-refuse)
         expect(within(rowOf('Title eam')).queryByRole('button')).toBeNull();
     });
 
-    it('a link with no words of its own reads "Have a look →"', () => {
+    it('a link with no words of its own reads "View →"', () => {
         h.perms = new Set(['request:dispatch']);
         h.briefing = briefing([{ ...DISPATCH, linkLabel: null }]);
         mount();
-        expect(within(rowOf(DISPATCH.title)).getByRole('button', { name: 'Have a look →' })).toBeInTheDocument();
+        expect(within(rowOf(DISPATCH.title)).getByRole('button', { name: 'View →' })).toBeInTheDocument();
     });
 });
 
@@ -272,7 +272,7 @@ describe('"Also in your notices" only beside the viewer\'s own open action', () 
         h.briefing = briefing([OWED]);
         h.notifications = [{ kind: 'action', resolvedAt: null, source: 'fleet', sourceId: 'placements:1' }];
         mount();
-        expect(within(rowOf(OWED.title)).getByText('Also in your notices until somebody deals with it.')).toBeInTheDocument();
+        expect(within(rowOf(OWED.title)).getByText('Also in your notices')).toBeInTheDocument();
     });
 
     it('resolved, or not the viewer\'s: no line', () => {

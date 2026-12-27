@@ -106,11 +106,11 @@ export default function RequestsPage({ can, actions, rev, header, tabs }: QmPage
     const chase = async (i: QmIssuance) => {
         try {
             const res = await rpcAction('qm:chase_issuance', { issuanceId: i.id }) as { applied?: boolean } | null;
-            if (res && res.applied === false) addToast('Chased already today', null, '', { variant: 'info', description: i.issuedTo?.name });
+            if (res && res.applied === false) addToast('Reminder already sent today', null, '', { variant: 'info', description: i.issuedTo?.name });
             else addToast('Reminder sent', null, '', { variant: 'success', description: i.issuedTo?.name });
             overdue.reload();
         } catch (err) {
-            addToast("Couldn't send the reminder", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+            addToast("Reminder not sent", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         }
     };
 
@@ -122,12 +122,12 @@ export default function RequestsPage({ can, actions, rev, header, tabs }: QmPage
         <>
             {header(QM_PAGE_VIEW.requests)}
             <LogisticsBody tabs={tabs(QM_PAGE_VIEW.requests, waitingNow !== null ? { [QM_PAGE_VIEW.requests]: { n: waitingNow, urgent: true } } : undefined)}>
-                {allFailed ? <PageUnavailable what="the kit requests" onRetry={reloadAll} /> : (
+                {allFailed ? <PageUnavailable what="kit requests" onRetry={reloadAll} /> : (
                     <>
                         <FilterBar
-                            label="Filter the kit requests"
-                            search={current === 'onissue' ? { value: q, onChange: setQ, placeholder: 'Member or item', label: 'Search the kit out' }
-                                : current === 'history' ? { value: hq, onChange: setHq, placeholder: 'Member or item', label: 'Search the kit history', maxLength: HISTORY_TERM_MAX }
+                            label="Filter kit requests"
+                            search={current === 'onissue' ? { value: q, onChange: setQ, placeholder: 'Member or item', label: 'Search kit on issue' }
+                                : current === 'history' ? { value: hq, onChange: setHq, placeholder: 'Member or item', label: 'Search kit history', maxLength: HISTORY_TERM_MAX }
                                     : undefined}
                             quick={{
                                 label: 'Kit',
@@ -136,9 +136,9 @@ export default function RequestsPage({ can, actions, rev, header, tabs }: QmPage
                                 onChange: choose,
                                 tone: (k) => (k === 'needs' ? 'accent' : k === 'chasing' ? 'risk' : 'neutral'),
                                 options: [
-                                    { key: 'needs', label: 'Needs you', count: waitingNow },
+                                    { key: 'needs', label: 'Action required', count: waitingNow },
                                     { key: 'onissue', label: 'On issue', count: activeCount === null ? null : activeCount },
-                                    { key: 'chasing', label: 'Chasing', count: late ? late.total : null },
+                                    { key: 'chasing', label: 'Overdue', count: late ? late.total : null },
                                     { key: 'history', label: 'History', count: null },
                                 ],
                             }}
@@ -191,24 +191,24 @@ function NeedsYou({ state, units, now, leaving, refused, onRetry, onIssue, onDec
     const laterState: ReadState<{ rows: QmQueueRow[]; total: number }> = later.state.status !== 'ok' || later.state.data.page !== at
         ? { status: 'loading' }
         : later.state.data.data === null ? { status: 'unavailable', at: later.state.at } : { status: 'ok', data: later.state.data.data, at: later.state.at };
-    if (state.status === 'loading') return <Shell><PanelLoading rows={4} label="Loading the kit requests" /></Shell>;
-    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="the kit requests" onRetry={onRetry} /></Shell>;
+    if (state.status === 'loading') return <Shell><PanelLoading rows={4} label="Loading kit requests" /></Shell>;
+    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="kit requests" onRetry={onRetry} /></Shell>;
     if (state.data.rows.length === 0 && total === 0) {
         if (typeof units === 'number' && units > 0) return null;
-        if (units === 'reading') return <Shell><PanelLoading rows={4} label="Loading the kit requests" /></Shell>;
-        return <Shell><p className="px-5 py-5 text-[13px] text-mute">{units === 'failed' ? 'No single member is waiting on you.' : 'Nothing waiting on you.'}</p></Shell>;
+        if (units === 'reading') return <Shell><PanelLoading rows={4} label="Loading kit requests" /></Shell>;
+        return <Shell><p className="px-5 py-5 text-[13px] text-mute">{units === 'failed' ? 'No member requests' : 'No pending requests'}</p></Shell>;
     }
     const pageState = at === 1 ? state : laterState;
     const rows = pageState.status === 'ok' ? pageState.data.rows : [];
     const firstLive = rows.find((r) => !leaving.has(r.issuance.id))?.issuance.id ?? null;
     const pager = pages > 1 && (
-        <Pager page={at} pages={pages} total={total} noun="asks" nounOne="ask" order="oldest first" focusRef={headingRef} label="Kit request pages"
+        <Pager page={at} pages={pages} total={total} noun="requests" nounOne="request" order="oldest first" focusRef={headingRef} label="Kit request pages"
             busy={at > 1 && laterState.status === 'loading'} onPage={(n) => withViewTransition(() => setPageNo(n))} />
     );
     if (pageState.status !== 'ok') {
         return (
             <Shell testId="needs-you" foot={pager}>
-                {pageState.status === 'loading' ? <PanelLoading rows={4} label="Loading the kit requests" /> : <PanelUnavailable what="this page of kit requests" onRetry={later.reload} />}
+                {pageState.status === 'loading' ? <PanelLoading rows={4} label="Loading kit requests" /> : <PanelUnavailable what="kit requests" onRetry={later.reload} />}
             </Shell>
         );
     }
@@ -216,7 +216,7 @@ function NeedsYou({ state, units, now, leaving, refused, onRetry, onIssue, onDec
         <Shell testId="needs-you" foot={pager}>
             <h2 ref={headingRef} tabIndex={-1} className="sr-only">{`Kit requests, page ${at}`}</h2>
             <div aria-hidden="true" className={cx('hidden @min-[56rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', NEEDS_GRID)}>
-                <span>Who and what</span><span>Why</span><span>Their record</span><span>Available</span><span className="text-right">Decide</span>
+                <span>Request</span><span>Purpose</span><span>Q-Record</span><span>Available</span><span className="text-right">Actions</span>
             </div>
             <ul className="divide-y divide-line-2">
                 {rows.map((r, i) => (
@@ -266,7 +266,7 @@ function NeedsRow({ row, index, now, leaving, first, refused, onIssue, onDecline
                         {op.scheduledStart && <p className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-faint">{fmt(op.scheduledStart)}</p>}
                     </>
                 ) : op && op.visible === false ? (
-                    <p className="text-mute">A restricted operation</p>
+                    <p className="text-mute">Restricted operation</p>
                 ) : op ? (
                     <p className="flex items-center gap-2 text-mute"><StatusChip word="Unavailable" size="sm" />An operation</p>
                 ) : null}
@@ -287,7 +287,7 @@ function NeedsRow({ row, index, now, leaving, first, refused, onIssue, onDecline
                     <ActionButton variant={first ? 'primary' : 'ghost'} size="sm" onClick={() => onIssue(i)} disabled={leaving} aria-label={`Issue to ${name}`} className={TOOL_BUTTON}>Issue</ActionButton>
                 )}
                 {noReason
-                    ? <ActionButton variant="ghost" size="sm" onClick={() => onDecline(i, ASK_WHY_REASON)} disabled={leaving} aria-label={`Ask ${name} why`} className={TOOL_BUTTON}>Ask why</ActionButton>
+                    ? <ActionButton variant="ghost" size="sm" onClick={() => onDecline(i, ASK_WHY_REASON)} disabled={leaving} aria-label={`Ask ${name} for a reason`} className={TOOL_BUTTON}>Ask for reason</ActionButton>
                     : <ActionButton variant="ghost" size="sm" onClick={() => onDecline(i)} disabled={leaving} aria-label={`Decline ${name}'s request`} className={TOOL_BUTTON}>Decline</ActionButton>}
             </div>
             {refused && (
@@ -352,21 +352,21 @@ function OnIssue({ state, q, now, actions, onRetry, onRecord }: {
         if (on) n.add(id); else n.delete(id);
         return n;
     });
-    if (state.status === 'loading') return <Shell><PanelLoading rows={4} label="Loading the kit out" /></Shell>;
-    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="the kit out" onRetry={onRetry} /></Shell>;
+    if (state.status === 'loading') return <Shell><PanelLoading rows={4} label="Loading kit on issue" /></Shell>;
+    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="kit on issue" onRetry={onRetry} /></Shell>;
     if (state.data.rows.length === 0) {
-        return <Shell><h2 ref={headingRef} tabIndex={-1} className="sr-only">Kit on issue</h2><p className="px-5 py-5 text-[13px] text-mute">No kit is out.</p></Shell>;
+        return <Shell><h2 ref={headingRef} tabIndex={-1} className="sr-only">Kit on issue</h2><p className="px-5 py-5 text-[13px] text-mute">No kit on issue</p></Shell>;
     }
     return (
         <Shell testId="on-issue" foot={rows.length > 0 && (
-            <Pager page={paged.page} pages={paged.pages} total={paged.total} noun="lines" nounOne="line" focusRef={headingRef} label="Kit out pages"
+            <Pager page={paged.page} pages={paged.pages} total={paged.total} noun="lines" nounOne="line" focusRef={headingRef} label="Kit on issue pages"
                 size={per} onSize={setPer} onPage={(n) => withViewTransition(() => paged.setPage(n))} />
         )}>
             <h2 ref={headingRef} tabIndex={-1} className="sr-only">Kit on issue</h2>
             {chosen.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line-2 bg-well px-5 py-2.5" data-testid="on-issue-chosen" {...bar}>
                     <MonoLabel as="p" size="xs" tone="ink" className="tabular-nums" aria-live="polite">
-                        {grouped(chosen.length)} selected{full ? ', the most one return takes' : ''}
+                        {grouped(chosen.length)} selected{full ? ' (maximum per return)' : ''}
                     </MonoLabel>
                     <span className="ml-auto flex items-center gap-1.5">
                         <ActionButton variant="ghost" size="sm" onClick={() => setTicked(new Set())} className={TOOL_BUTTON}>Clear</ActionButton>
@@ -374,7 +374,7 @@ function OnIssue({ state, q, now, actions, onRetry, onRecord }: {
                     </span>
                 </div>
             )}
-            {rows.length === 0 ? <p className="px-5 py-5 text-[13px] text-mute">Nothing matches.</p> : (
+            {rows.length === 0 ? <p className="px-5 py-5 text-[13px] text-mute">No results</p> : (
                 <ul className="divide-y divide-line-2">
                     {paged.rows.map((i, n) => (
                         <IssueRow key={i.id} issuance={i} index={n} now={now} actions={actions} onRecord={onRecord}
@@ -448,12 +448,12 @@ function IssueRow({ issuance: i, index, now, actions, onRecord, chase, pick }: {
             <p className="min-w-0 text-[13px] text-ink truncate col-span-2 @min-[48rem]:col-span-1 max-[48rem]:order-first">{quantityItem(i.quantity, issuanceItem(i))}</p>
             <div className="min-w-0 col-span-2 @min-[48rem]:col-span-1">
                 <p className={cx('text-[12.5px]', late ? 'text-risk' : 'text-dim')}>{due}</p>
-                {late && <p className="mt-0.5 font-mono text-[10.5px] text-dim">{chased ?? 'Not chased'}</p>}
+                {late && <p className="mt-0.5 font-mono text-[10.5px] text-dim">{chased ?? 'No reminder sent'}</p>}
             </div>
             <div className="flex items-center justify-end gap-1.5 col-span-2 @min-[48rem]:col-span-1">
                 {chase && (chase.can
-                    ? <ActionButton variant="ghost" size="sm" onClick={chase.onChase} aria-label={`Chase ${name}`} className={TOOL_BUTTON}>Chase</ActionButton>
-                    : <MonoLabel size="xs" tone="faint">Chased today</MonoLabel>)}
+                    ? <ActionButton variant="ghost" size="sm" onClick={chase.onChase} aria-label={`Remind ${name}`} className={TOOL_BUTTON}>Remind</ActionButton>
+                    : <MonoLabel size="xs" tone="faint">Reminded today</MonoLabel>)}
                 <ActionButton variant="ghost" size="sm" onClick={() => actions.returnOne(i)} aria-label={`Record the return from ${name}`} className={TOOL_BUTTON}>Record return</ActionButton>
                 <KitMenu issuance={i} actions={actions} />
             </div>
@@ -471,10 +471,10 @@ function Chasing({ state, now, actions, onRetry, onChase, onRecord }: {
     onChase: (i: QmIssuance) => void;
     onRecord: (memberId: number) => void;
 }) {
-    if (state.status === 'loading') return <Shell><PanelLoading rows={3} label="Loading the overdue kit" /></Shell>;
-    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="the overdue kit" onRetry={onRetry} /></Shell>;
+    if (state.status === 'loading') return <Shell><PanelLoading rows={3} label="Loading overdue kit" /></Shell>;
+    if (state.status === 'unavailable') return <Shell><PanelUnavailable what="overdue kit" onRetry={onRetry} /></Shell>;
     const { rows, total } = state.data;
-    if (rows.length === 0) return <Shell><p className="px-5 py-5 text-[13px] text-mute">Nothing overdue.</p></Shell>;
+    if (rows.length === 0) return <Shell><p className="px-5 py-5 text-[13px] text-mute">No overdue kit</p></Shell>;
     // Longest over first: what has waited longest for its reminder.
     const sorted = [...rows].sort((a, b) => daysOver(b, now) - daysOver(a, now) || a.id - b.id);
     return (
@@ -518,10 +518,10 @@ function History({ rpc, term, tick, onRecord }: {
     const refused = pages.status === 'error' ? searchRefusal(pages.error) : null;
 
     if (refused) return <Shell><p role="alert" className="px-5 py-5 text-[13px] text-risk" data-testid="history-refused">{refused}</p></Shell>;
-    if (pages.status === 'error' && pages.rows.length === 0) return <Shell><PanelUnavailable what="the history" onRetry={pages.retry} /></Shell>;
-    if (pages.status === 'loading' && pages.rows.length === 0) return <Shell><PanelLoading rows={4} label="Loading the history" /></Shell>;
+    if (pages.status === 'error' && pages.rows.length === 0) return <Shell><PanelUnavailable what="history" onRetry={pages.retry} /></Shell>;
+    if (pages.status === 'loading' && pages.rows.length === 0) return <Shell><PanelLoading rows={4} label="Loading history" /></Shell>;
     if (pages.rows.length === 0 && pages.page === 1) {
-        return <Shell><p className="px-5 py-5 text-[13px] text-mute" data-testid="history-empty">{sent ? `No closed kit matches "${sent}".` : 'No closed kit yet.'}</p></Shell>;
+        return <Shell><p className="px-5 py-5 text-[13px] text-mute" data-testid="history-empty">{sent ? `No results for "${sent}"` : 'No history'}</p></Shell>;
     }
     return (
         <Shell testId="history" foot={(

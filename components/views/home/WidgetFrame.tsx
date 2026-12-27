@@ -7,7 +7,7 @@ import { canOpenView } from '../../../lib/viewGates';
 import { ActionButton, MonoLabel } from '../../shared/ui';
 import { cx } from '../../shared/ui/surface/cx';
 import { widgetToneText } from './widgetTones';
-import { linkWords, proseTitle } from './widgetTitle';
+import { proseTitle } from './widgetTitle';
 import type { HomeWidgetSpec } from './widgetRegistry';
 
 /**
@@ -121,9 +121,9 @@ export default function WidgetFrame({ spec, span, size, now, arranging, isFirst,
                 {!arranging && spec.key === 'on_duty_now' && <OnDutyCount tint={spec.tint} />}
                 {!arranging && Affordance && <Affordance />}
                 {!arranging && link && linkOpen && (
-                    <ActionButton variant="link" size="sm" onClick={() => setActiveView(link.view)} className="inline-flex items-center gap-1">
-                        {linkWords(link.label)}
-                        <i aria-hidden="true" className="fa-solid fa-chevron-right text-[10px]" />
+                    <ActionButton variant="link" size="sm" aria-label={`View all: ${proseTitle(spec.title)}`} onClick={() => setActiveView(link.view)} className="inline-flex items-center gap-1">
+                        View all
+                        <i aria-hidden="true" className="fa-solid fa-chevron-right ml-1 text-[10px]" />
                     </ActionButton>
                 )}
                 {arranging && (

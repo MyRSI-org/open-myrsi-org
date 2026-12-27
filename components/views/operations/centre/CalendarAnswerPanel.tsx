@@ -34,10 +34,10 @@ export default function CalendarAnswerPanel({ ops, clock, month, orgId, window, 
     return (
         <>
             <section className="rounded-[12px] border border-accent-line bg-accent-soft/40 px-4 py-[15px]" aria-labelledby="owed-answers" data-testid="owed-answers">
-                <MonoLabel as="h2" id="owed-answers" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">You owe an answer</MonoLabel>
+                <MonoLabel as="h2" id="owed-answers" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">RSVP pending</MonoLabel>
                 {owed.rows.length === 0 ? (
                     <p className="mt-3 text-[12px] leading-relaxed text-dim" data-testid="owed-none">
-                        {owed.whole ? 'Nothing is waiting on you.' : owed.unread ? 'Some answers could not be read.' : 'Nothing in the list is waiting on you.'}
+                        {owed.whole ? 'No pending RSVPs' : owed.unread ? "Couldn't load some RSVPs" : 'No pending RSVPs listed'}
                     </p>
                 ) : (
                     <ul className="mt-3 flex flex-col gap-2">
@@ -51,7 +51,7 @@ export default function CalendarAnswerPanel({ ops, clock, month, orgId, window, 
                                         <span className="block truncate text-[12px] font-semibold leading-tight text-ink">{op.name}</span>
                                         {line && <span className="mt-1.5 block truncate font-mono text-[9.5px] uppercase leading-none text-faint">{line}</span>}
                                     </button>
-                                    <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`Your answer for ${op.name}`}>
+                                    <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label={`RSVP: ${op.name}`}>
                                         <button
                                             type="button"
                                             onClick={() => onAnswer(op, 'in')}
@@ -68,7 +68,7 @@ export default function CalendarAnswerPanel({ ops, clock, month, orgId, window, 
                                             aria-pressed={said === 'cant'}
                                             className={cx(CHIP, said === 'cant' ? 'text-ink border-line-strong bg-well' : 'text-mute border-line-strong hover:text-ink', 'max-md:min-h-11', FOCUS)}
                                         >
-                                            Pass
+                                            Decline
                                         </button>
                                     </span>
                                 </li>
@@ -78,15 +78,15 @@ export default function CalendarAnswerPanel({ ops, clock, month, orgId, window, 
                 )}
                 {owed.rows.length > 0 && (owed.more > 0 || !owed.whole) && (
                     <p className="mt-2.5 text-[11px] leading-snug text-dim" data-testid="owed-more">
-                        {owed.whole ? `${owed.more} more in the list.` : 'There may be more in the list.'}
+                        {owed.whole ? `${owed.more} more in the list` : 'List incomplete'}
                     </p>
                 )}
             </section>
             <section className="rounded-[12px] border border-line bg-panel px-4 py-[15px]" aria-labelledby="your-month" data-testid="your-month">
-                <MonoLabel as="h2" id="your-month" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">Your {monthWord}</MonoLabel>
+                <MonoLabel as="h2" id="your-month" size="sm" tone="accent" weight="bold" className="tracking-[0.16em]">{monthWord}</MonoLabel>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                    <FigureCard label="Ops flown" count={mine.flown} tone={mine.flown ? 'ok' : 'neutral'} data-testid="your-month-flown" />
-                    <FigureCard label="Coming up" count={mine.comingUp} tone={mine.comingUp ? 'accent' : 'neutral'} data-testid="your-month-coming" />
+                    <FigureCard label="Attended" count={mine.flown} tone={mine.flown ? 'ok' : 'neutral'} data-testid="your-month-flown" />
+                    <FigureCard label="Upcoming" count={mine.comingUp} tone={mine.comingUp ? 'accent' : 'neutral'} data-testid="your-month-coming" />
                 </div>
             </section>
         </>

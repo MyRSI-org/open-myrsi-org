@@ -17,10 +17,10 @@ export type VerdictConfidence = Confidence;
 const HEAD: Readonly<Record<VerdictWord, string>> = Object.freeze({
     hostile: 'High risk',
     caution: 'Take precautions',
-    watch: 'Proceed with care',
-    unknown: 'Not enough on file',
-    clear: 'Nothing against them',
-    trusted: 'A trusted client',
+    watch: 'Caution',
+    unknown: 'Insufficient data',
+    clear: 'No concerns',
+    trusted: 'Trusted client',
 });
 
 export const verdictHead = (word: VerdictWord): string => `Risk verdict · ${HEAD[word]}`;
@@ -42,26 +42,14 @@ export function viewerIsRequester(
     return handle === own;
 }
 
-const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-const counted = (n: number): string => (n >= 0 && n < NUMBER.length ? NUMBER[n] : n.toLocaleString('en-GB'));
-
-/** How sure the file is, in a sentence (null: withheld from this reader, so nothing is said). */
-const SURE: Readonly<Record<NonNullable<Confidence>, (n: number) => string>> = Object.freeze({
-    unconfirmed: (n: number) => (n === 1 ? 'It is not confirmed.' : n === 2 ? 'Neither is confirmed.' : 'None of it is confirmed.'),
-    single_source: () => 'One source so far.',
-    corroborated: () => 'More than one source agrees.',
-    confirmed: () => 'It is confirmed.',
-});
-
-/** The summary line: what is on file for this reader and how sure it is ("Two records on this handle. Neither is confirmed."). */
-export function verdictSummary(records: number, confidence: Confidence): string {
-    const head = records === 0 ? 'No records on this handle.' : `${counted(records)} ${records === 1 ? 'record' : 'records'} on this handle.`;
-    return confidence && records > 0 ? `${head} ${SURE[confidence](records)}` : head;
+/** The summary line: how much is on file for this reader. How sure it is stands in the foot (`verdictFoot`), once. */
+export function verdictSummary(records: number): string {
+    return records === 0 ? 'No records on this handle' : `${records.toLocaleString('en-GB')} ${records === 1 ? 'record' : 'records'} on this handle`;
 }
 
-/** An evidence row's review state after its age (12d: "8 days ago, accepted" / "3 days ago, awaiting an officer"). */
+/** An evidence row's review state after its age (12d: "8 days ago, accepted" / "3 days ago, unverified"). */
 const EVIDENCE_STATE: Readonly<Record<IntelReviewState, string>> = Object.freeze({
-    accepted: 'accepted', unverified: 'unverified, awaiting an officer', rejected: 'rejected', withdrawn: 'withdrawn by its filer',
+    accepted: 'accepted', unverified: 'unverified', rejected: 'rejected', withdrawn: 'withdrawn',
 });
 
 /** The tail of an evidence row: the kind, who it is from (when the reader's dossier names them), the age and the state. */
@@ -96,7 +84,7 @@ export function verdictFoot(word: VerdictWord, confidence: Confidence, lastAt: s
  * advisory is Intelligence's caution, never a scare in risk's rose).
  */
 export function advisoryLead(a: { severity: IntelAdvisorySeverity; instruction: string | null }): { instruction: string; signed: string } {
-    return { instruction: a.instruction ?? 'An advisory stands on this subject.', signed: `Advisory · ${SEVERITY_WORD[a.severity]}` };
+    return { instruction: a.instruction ?? 'Active advisory', signed: `Advisory · ${SEVERITY_WORD[a.severity]}` };
 }
 export const ADVISORY_LEAD_TONE: Readonly<{ box: string; word: string }> = Object.freeze({ box: 'border-caution/35 bg-caution/5', word: 'text-caution' });
 
@@ -104,9 +92,9 @@ export const ADVISORY_LEAD_TONE: Readonly<{ box: string; word: string }> = Objec
  * Where a reason goes, in words. It names no handle: the reason box sits outside the classified panel, so a report's picture
  * keeps it, and a handle there would carry the subject out of Intelligence's block.
  */
-export const REASON_FILES_ON = 'Your reason files on the client\'s file, with your name.';
+export const REASON_FILES_ON = "Saved to the client's file with your name.";
 /** No advisory this reader may read (said as theirs, never as the file's whole truth). */
-export const NO_ADVISORY_LINE = 'No open advisory you can read.';
+export const NO_ADVISORY_LINE = 'No advisories visible to you';
 
 export interface VerdictTint { tinted: boolean; panel: string; line: string; box: string; text: string; icon: string }
 

@@ -222,10 +222,10 @@ export function dayCountOf(dayRows: number, standings: Iterable<WeekKindStanding
 
 /** The count in words: "4 things touch you" (Mine), "4 things for Vanguard" (My unit), "12 things" (The org); "At least" as a floor. */
 export function dayCountWords(count: { n: number; floor: boolean }, scope: WeekScope, unitName: string | null): string {
-    const things = count.n === 1 ? '1 thing' : `${count.n} things`;
+    const things = count.n === 1 ? '1 item' : `${count.n} items`;
     const lead = count.floor ? `At least ${things}` : things.charAt(0).toUpperCase() + things.slice(1);
     // The verb agrees with the number drawn, floor or not ("At least 1 thing touches you").
-    if (scope === 'mine') return `${lead} ${count.n === 1 ? 'touches' : 'touch'} you`;
+    if (scope === 'mine') return `${lead} for you`;
     if (scope === 'unit' && unitName) return `${lead} for ${unitName}`;
     return lead;
 }

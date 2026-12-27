@@ -10,7 +10,7 @@ export const peopleCount = (n: number): string => (n === 1 ? '1 person' : `${n} 
 
 /** The debrief's offer, with its count (1g: the app proposes, the human disposes). */
 export function removeOfferWords(inChannel: number): string {
-    if (inChannel === 0) return 'Remove the Discord channel? Nobody is in it.';
+    if (inChannel === 0) return "Remove the Discord channel? It's empty.";
     return `Remove the Discord channel? ${peopleCount(inChannel)} ${inChannel === 1 ? 'is' : 'are'} in it.`;
 }
 

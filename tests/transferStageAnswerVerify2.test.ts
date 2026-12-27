@@ -1,11 +1,11 @@
 // Driven over the row store (the real query chain), as tests/transferStageAnswer.test.ts.
 //
-// 1. A closed hearing is absent for everyone outside it (the accused alone holds the switch, gov:set_hearing_closed). A
-//    unit lead learns nothing of where a transfer came from: their Needs you facts carry no origin (no `byJudgment`) and
-//    their row draws none, for every origin. So the row's one hint ("People Ops sees your reason ...") is true on every
-//    lead row, a LEAD's decline of a sanction's transfer (origin judgment or hr_case) refuses the tracker row in generic
-//    words (TRANSFER_DECLINED_BY_UNIT) and the lead's reason stays on the case. People Ops, who reads the case's origin,
-//    declines with its own reason on the row, as its case file's Decline the move says (transferDeclineConsequence).
+// 1. A closed hearing is absent for everyone outside it (the accused alone holds the switch, gov:set_hearing_closed). A unit
+//    lead learns nothing of where a transfer came from: their Action required facts carry no origin (no `byJudgment`) and
+//    their row draws none, for every origin. So the row's one hint ("People Ops sees your reason ...") is true on every lead
+//    row, a LEAD's decline of a sanction's transfer (origin judgment or hr_case) refuses the tracker row in generic words
+//    (TRANSFER_DECLINED_BY_UNIT) and the lead's reason stays on the case. People Ops, who reads the case's origin, declines
+//    with its own reason on the row, as its case file's Decline the move says (transferDeclineConsequence).
 // 2. declineCase: only the call whose compare-and-set declined the case writes the decline's other effects. A decline that
 //    lost to a post leaves the request Approved and the judgment's sanction row unanswered (the post answers it done).
 import { describe, it, expect, beforeEach, vi } from 'vitest';

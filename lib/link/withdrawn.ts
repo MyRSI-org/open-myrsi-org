@@ -5,7 +5,8 @@ import { broadcastBulletin, broadcastSubject, dropAiReadsAfterWrite } from '../d
 import { markSubjectsStale, recomputeSubject } from '../db/intelStandingStore.js';
 import { ORG, handleSupabaseError, log, nowIso, supabase } from './store.js';
 import { some, everyRow } from './held.js';
-import { bulletinIdFor, currentIds, madeHere } from './numbers.js';
+import { bulletinIdFor, madeHere } from '../bulletinIds.js';
+import { currentIds } from './numbers.js';
 import type { LinkChannels } from './types.js';
 
 /** What an advisory closed here says. How it stood is in the words: closing overwrites it, and it comes back as it was. */
@@ -93,9 +94,21 @@ async function bulletins(partnerId: string, current: ReadonlySet<string>): Promi
     return gone.length;
 }
 
-/** After an answer that came in whole. Each kind alone, and only one we take from this partner. `hidden`: listed, and not to be seen here (followed.ts). */
-export async function closeWithdrawn(partnerId: string, want: LinkChannels, raw: unknown, hidden: ReadonlySet<string> = new Set()): Promise<void> {
+/** What was closed here because the partner no longer listed it: an advisory's and a report's number are theirs, a bulletin's the one made here. */
+export async function closedAsWithdrawn(partnerId: string): Promise<Record<'reports' | 'warrants' | 'bulletins', Set<string>>> {
+    const [r, w, b] = [
+        await everyRow(() => supabase.from('intel_reports').select('id, external_id').eq('organization_id', ORG).eq('source_feed_id', partnerId).eq('origin', 'ext').is('created_by_id', null).not('external_id', 'is', null).eq('review_state', 'withdrawn')),
+        await everyRow(() => supabase.from('warrants').select('id, external_id, closed_reason').eq('organization_id', ORG).eq('source_feed_id', partnerId).not('external_id', 'is', null).not('closed_at', 'is', null).is('closed_by', null)),
+        await everyRow(() => supabase.from('intel_bulletins').select('id').eq('organization_id', ORG).eq('source_feed_id', partnerId).gt('expires_at', nowIso()).not('filed_at', 'is', null)),
+    ];
+    const theirs = (rows: readonly Row[]): Set<string> => new Set(rows.map((x) => String(x.external_id).toLowerCase()));
+    return { reports: theirs(r), warrants: theirs(w.filter((x) => wasBefore(x.closed_reason) !== null)), bulletins: new Set(b.map((x) => x.id).filter(madeHere)) };
+}
+
+/** After an answer that came in whole. Each kind alone, and only one we take from this partner. `hidden`: listed, and not to be seen here (followed.ts). False when a kind could not be looked at. */
+export async function closeWithdrawn(partnerId: string, want: LinkChannels, raw: unknown, hidden: ReadonlySet<string> = new Set()): Promise<boolean> {
     const said = (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+    let whole = true;
     for (const [on, kind, close] of [[want.reports, 'reports', reports], [want.warrants, 'warrants', advisories], [want.bulletins, 'bulletins', bulletins]] as const) {
         const current = on === true ? currentIds(said[kind]) : null;
         if (!current) continue;
@@ -105,7 +118,9 @@ export async function closeWithdrawn(partnerId: string, want: LinkChannels, raw:
             if (closed > 0) log.info('what a partner withdrew was closed here', { partnerId, kind, closed });
         } catch (err) {
             // The next answer lists it again
+            whole = false;
             log.warn('what a partner withdrew was not closed', { partnerId, kind, err: err instanceof Error ? err.name : typeof err });
         }
     }
+    return whole;
 }

@@ -79,11 +79,11 @@ afterEach(() => cleanup());
 describe('a re-read under an open draft', () => {
     it('another editor\'s addition in between is kept: the draft carries only its own change, says so, and the real writer keeps both', async () => {
         const { reread } = mount(['qm:manage']);
-        fireEvent.click(screen.getByRole('button', { name: 'Take Run the armoury off QG' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Run the armoury from QG' }));
         expect(lines('removed')).toHaveLength(1);
         // The system Admin adds warehouse:manage; their save's relay re-reads this editor's list.
         reread(['qm:manage', 'warehouse:manage']);
-        expect(screen.getByTestId('office-stale')).toHaveTextContent('The office changed while you were editing.');
+        expect(screen.getByTestId('office-stale')).toHaveTextContent('The office was changed by someone else and has been reloaded. Review your change, then save.');
         // Only this editor's own change is on the rail; the Admin's addition is not shown as being taken off.
         expect(lines('removed')).toEqual([expect.stringContaining('Run the armoury')]);
         expect(lines('added')).toEqual([]);
@@ -124,7 +124,7 @@ describe('a re-read under an open draft', () => {
 
     it('this editor\'s own save read back says nothing and leaves nothing to save', async () => {
         const { reread } = mount(['qm:manage']);
-        fireEvent.click(screen.getByRole('button', { name: 'Take Run the armoury off QG' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Run the armoury from QG' }));
         reread([]);
         expect(screen.queryByTestId('office-stale')).toBeNull();
         expect(lines('removed')).toEqual([]);
@@ -133,7 +133,7 @@ describe('a re-read under an open draft', () => {
 
     it('a re-read of the same list keeps the draft as it is and says nothing', async () => {
         const { reread } = mount(['qm:manage']);
-        fireEvent.click(screen.getByRole('button', { name: 'Take Run the armoury off QG' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Run the armoury from QG' }));
         reread(['qm:manage']);
         expect(screen.queryByTestId('office-stale')).toBeNull();
         expect(lines('removed')).toEqual([expect.stringContaining('Run the armoury')]);

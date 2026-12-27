@@ -126,7 +126,7 @@ describe('Sync members from Discord shows the server\'s run', () => {
     it('a run held elsewhere: said running, no Start or Stop, read on until it ends, then Start sync', async () => {
         h.answers[STATUS] = [status('elsewhere'), status('elsewhere'), status('idle')];
         const { dialog } = await open();
-        expect(within(dialog).getByRole('status')).toHaveTextContent('A sync is already running. You can start one when it has finished.');
+        expect(within(dialog).getByRole('status')).toHaveTextContent('A sync is already running.');
         expect(within(dialog).queryByRole('button', { name: 'Start sync' })).toBeNull();
         expect(within(dialog).queryByRole('button', { name: 'Stop' })).toBeNull();
         expect(within(dialog).queryByLabelText('Sync counts')).toBeNull();
@@ -151,14 +151,14 @@ describe('Sync members from Discord shows the server\'s run', () => {
     it('a run that lost its lease says so, never Stopped', async () => {
         h.answers[STATUS] = [status('lost', { total: 40, done: 12 })];
         const { dialog } = await open();
-        expect(within(dialog).getByRole('status')).toHaveTextContent('The sync stopped part way. Start it again to finish.');
+        expect(within(dialog).getByRole('status')).toHaveTextContent('Sync incomplete. Start it again to finish.');
         expect(within(dialog).getByRole('button', { name: 'Start sync' })).toBeEnabled();
     });
 
     it('a status it could not read is never Ready to start: it is said with Try again, and Start sync waits for one', async () => {
         h.answers[STATUS] = [new Error('RPC action admin:member_sync_status failed: HTTP 502')];
         const { dialog } = await open();
-        expect(within(dialog).getByTestId('sync-unread')).toHaveTextContent("Couldn't read the sync.");
+        expect(within(dialog).getByTestId('sync-unread')).toHaveTextContent("Couldn't load the sync");
         expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
         expect(dialog).not.toHaveTextContent('Ready to start.');
         expect(within(dialog).queryByRole('button', { name: 'Start sync' })).toBeNull();
@@ -167,7 +167,7 @@ describe('Sync members from Discord shows the server\'s run', () => {
     it('an answer that is not the server’s status shape is not drawn either: it could not be read', async () => {
         h.answers[STATUS] = [[]];
         const { dialog } = await open();
-        expect(within(dialog).getByTestId('sync-unread')).toHaveTextContent("Couldn't read the sync.");
+        expect(within(dialog).getByTestId('sync-unread')).toHaveTextContent("Couldn't load the sync");
         expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeEnabled();
         expect(within(dialog).queryByRole('button', { name: 'Start sync' })).toBeNull();
     });
@@ -195,6 +195,6 @@ describe('Sync members from Discord shows the server\'s run', () => {
     it('a roster too big for one run says how many it syncs', async () => {
         h.answers[STATUS] = [status('finished', { total: 10000, done: 10000, cut: true })];
         const { dialog } = await open();
-        expect(dialog).toHaveTextContent('More members than one sync takes: the first 10000 are synced.');
+        expect(dialog).toHaveTextContent('Over the limit for one sync: the first 10000 are synced.');
     });
 });

@@ -38,15 +38,15 @@ export default function NominateDialog({ opening, members, act, onDone, onClose 
             await act('hr:nominate', { vacancyId: opening.id, memberId, statement: statement.trim() || undefined });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "They weren't nominated. Try again."));
+            setRefusal(wordsOf(err, "Nomination not sent. Try again."));
         } finally {
             setBusy(false);
         }
     };
     return (
         <Modal
-            open onClose={onClose} size="standard" title={`Nominate a member for ${opening.title}`}
-            consequence="It opens an application for them in Recruitment, for a recruiter to take."
+            open onClose={onClose} size="standard" title={`Nominate member: ${opening.title}`}
+            consequence="Opens an application for them in Recruitment."
             dirty={(memberId !== null || statement !== '') && !busy} confirmDiscard={discardQuestion}
             onSubmit={() => { void submit(); }} data-testid="nominate-dialog"
             footer={(
@@ -61,7 +61,7 @@ export default function NominateDialog({ opening, members, act, onDone, onClose 
                     label="Member" required name="nominate-member" testId="nominate-member"
                     members={sorted} mayBeCut={roster.mayBeCut} unread={roster.unread} exclude={[]} value={memberId} onPick={setMemberId}
                 />
-                <Field label="Statement" hint="Optional. Recruiters read it." aside={`${statement.length.toLocaleString('en-GB')} / ${STATEMENT_MAX.toLocaleString('en-GB')}`}>
+                <Field label="Statement" hint="Optional. Visible to recruiters." aside={`${statement.length.toLocaleString('en-GB')} / ${STATEMENT_MAX.toLocaleString('en-GB')}`}>
                     <TextArea rows={3} value={statement} maxLength={STATEMENT_MAX} onChange={(e) => setStatement(e.target.value)} data-testid="nominate-statement" />
                 </Field>
                 {refusal && <p role="alert" className="text-[12.5px] text-risk" data-testid="nominate-refusal">{refusal}</p>}

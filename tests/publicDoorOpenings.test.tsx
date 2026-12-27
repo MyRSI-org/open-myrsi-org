@@ -1,6 +1,6 @@
 // The door's openings. Unauthenticated, so the payload is the allowlist and nothing more: the opaque id, the title,
-// the department and the reader as a POSITION word. Apply is the sign-in; "Apply without an opening" stands only where
-// the org's model takes general applications, read as one word from hr_settings. No member's name reaches the door.
+// the department and the reader as a POSITION word. Apply is the sign-in; "General application" stands only where the
+// org's model takes general applications, read as one word from hr_settings. No member's name reaches the door.
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, screen, within } from '@testing-library/react';
@@ -86,29 +86,29 @@ describe('the door draws the openings (5b)', () => {
         generalApply: true, ...over,
     })!;
 
-    it('the reader as a position word, never a name; Apply and Apply without an opening are the sign-in', () => {
+    it('the reader as a position word, never a name; Apply and General application are the sign-in', () => {
         const signIn = vi.fn();
         render(<DoorShell payload={payload()} onSignIn={signIn} />);
         const card = screen.getByRole('region', { name: 'Openings' });
         expect(within(card).getByTestId('door-opening-reader')).toHaveTextContent('Read by the recruiting officer');
         expect(card.textContent).not.toContain('Rhea Voss');
         fireEvent.click(within(card).getByRole('button', { name: 'Sign in to apply' }));
-        fireEvent.click(within(card).getByRole('button', { name: 'Apply without an opening' }));
+        fireEvent.click(within(card).getByRole('button', { name: 'General application' }));
         expect(signIn).toHaveBeenCalledTimes(2);
-        expect(within(card).getByTestId('door-general-apply')).toHaveTextContent('None of these you? Send a general application');
+        expect(within(card).getByTestId('door-general-apply')).toHaveTextContent('No match? Send a general application.General application');
     });
 
     it('a model that takes no general application draws no general path', () => {
         render(<DoorShell payload={payload({ generalApply: false })} onSignIn={vi.fn()} />);
         expect(screen.queryByTestId('door-general-apply')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Apply without an opening' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'General application' })).toBeNull();
     });
 
     it('no named opening but a general path: the card stands for the general path alone', () => {
         render(<DoorShell payload={payload({ openings: [] })} onSignIn={vi.fn()} />);
         const card = screen.getByRole('region', { name: 'Openings' });
         expect(within(card).queryByTestId('door-openings')).toBeNull();
-        expect(within(card).getByRole('button', { name: 'Apply without an opening' })).toBeInTheDocument();
+        expect(within(card).getByRole('button', { name: 'General application' })).toBeInTheDocument();
         expect(within(card).queryByRole('button', { name: 'Sign in to apply' })).toBeNull();
     });
 });

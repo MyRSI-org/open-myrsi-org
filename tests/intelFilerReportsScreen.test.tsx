@@ -41,12 +41,12 @@ describe('the filer\'s own reports', () => {
         ]);
         render(<FilerReports moved={0} />);
         await settle();
-        expect(item('a')).toHaveTextContent('Waiting for an officer');
+        expect(item('a')).toHaveTextContent('Pending review');
         expect(item('a')).toHaveTextContent('Filed D:2026-12-01');
         expect(item('a')).toHaveTextContent('DeadeyeDrayton');
         expect(item('b')).toHaveTextContent(/Sighting.*Accepted/);
         expect(item('c')).toHaveTextContent('Rejected');
-        expect(within(item('c')).getByTestId('filer-report-reason')).toHaveTextContent('Why it was rejected: We have that ship at Lorville all day.');
+        expect(within(item('c')).getByTestId('filer-report-reason')).toHaveTextContent('Rejected: We have that ship at Lorville all day.');
         expect(item('d')).toHaveTextContent('Withdrawn');
         expect(screen.getAllByTestId('filer-report-reason')).toHaveLength(1);
         // Nothing here opens a file: this reader opens none.
@@ -87,7 +87,7 @@ describe('the filer\'s own reports', () => {
         h.answer = () => page([row('b', { state: 'rejected', reason: 'Not enough.' }), row('a')]);
         act(() => { window.dispatchEvent(new CustomEvent('app:realtime:notification-update', { detail: {} })); });
         await settle();
-        expect(item('b')).toHaveTextContent('Why it was rejected: Not enough.');
+        expect(item('b')).toHaveTextContent('Rejected: Not enough.');
         act(() => { window.dispatchEvent(new Event('app:realtime:reconnected')); });
         await settle();
         expect(h.calls).toHaveLength(4);

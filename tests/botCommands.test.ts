@@ -487,7 +487,7 @@ describe('/dispatch', () => {
         expect(reply.components.flatMap((r: any) => r.components)).toEqual([{ type: 2, style: 5, label: 'Open Dispatch', url: 'https://lyra.myrsi.org/?view=dispatch' }]);
     });
 
-    // The app's own gate decides what the link may offer: the bot is not to send someone to "That page could not be opened".
+    // The app's own gate decides what the link may offer: the bot is not to send someone to "Couldn\'t open page".
     for (const perms of [['request:accept'], ['request:view'], ['user:toggle_duty'], ['request:dispatch'], ['request:dispatch', 'request:accept']]) {
         it(`Open Dispatch is drawn only where the app opens that view (${perms.join(', ')})`, async () => {
             h.viewerPerms = perms;
@@ -752,8 +752,8 @@ describe('/move', () => {
 
     it('the app\'s own words stay the app\'s', async () => {
         h.viewerPerms = ['comms:manage'];
-        h.answers['comms:move'] = { status: 400, body: { success: false, message: 'Pick a net to move them to.' } };
-        expect((await slash('move', ORDER)).content).toBe('Pick a net to move them to.');
+        h.answers['comms:move'] = { status: 400, body: { success: false, message: 'Select a net.' } };
+        expect((await slash('move', ORDER)).content).toBe('Select a net.');
     });
 
     it('a member\'s name cannot restyle the reply', async () => {

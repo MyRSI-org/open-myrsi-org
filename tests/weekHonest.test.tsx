@@ -60,7 +60,7 @@ const row = (over: Partial<WeekRow> & Pick<WeekRow, 'kind' | 'id' | 'at'>): Week
     title: 'A thing', sub: 'One sentence.', endsAt: null, link: `?view=operation-detail&operation=${OP}`, mine: true, ...over,
 });
 /** Wednesday 25 November in Brisbane: the op at 20:00, a run 18:30 to 19:45 (Tight with it), the era at 09:00. */
-const OP_ROW = row({ kind: 'operation', id: OP, at: '2026-11-25T10:00:00.000Z', title: 'Op Rusted Crown', sub: 'Your seat: Albatross, pilot', status: 'Planned', classified: true, people: [11] });
+const OP_ROW = row({ kind: 'operation', id: OP, at: '2026-11-25T10:00:00.000Z', title: 'Op Rusted Crown', sub: 'Seat: Albatross, pilot', status: 'Planned', classified: true, people: [11] });
 const RUN_ROW = row({ kind: 'run', id: 'run-4', at: '2026-11-25T08:30:00.000Z', endsAt: '2026-11-25T09:45:00.000Z', title: 'Salvage Basics, run 4', link: '?view=academy' });
 const ERA_ROW = row({ kind: 'era', id: 'era-4', at: '2026-11-24T23:00:00.000Z', title: 'Era 4 began: Pyro', link: '?view=logistics-era', mine: false });
 const WATCH_ROW = row({ kind: 'watch', id: 'w-1', at: '2026-11-23T12:00:00.000Z', endsAt: '2026-11-24T02:00:00.000Z', title: 'Night watch', link: '?view=roster&tab=cover' });
@@ -104,7 +104,7 @@ describe('a failed kind', () => {
     it('draws the rows that came, names what did not answer with Try again for it, and never says empty or counts', () => {
         draw(answered([group('operation', [OP_ROW])], { failedKinds: ['booking', 'run'], standings: new Map([['operation', 'server'], ['booking', 'failed'], ['run', 'failed']]) }));
         const banner = document.querySelector('[data-week-failed]') as HTMLElement;
-        expect(banner.textContent).toContain("Bookings and Academy runs couldn't be read.");
+        expect(banner.textContent).toContain("Couldn't load bookings and Academy runs");
         fireEvent.click(within(banner).getByRole('button', { name: 'Try again' }));
         expect(h.retry).toHaveBeenCalledTimes(1);
         expect(screen.getByText('Op Rusted Crown')).toBeTruthy();
@@ -120,25 +120,25 @@ describe('a failed kind', () => {
     it('a day with no rows while a kind failed says Not known, not Nothing on', () => {
         h.day = '2026-11-27';
         draw(answered([group('operation', [OP_ROW])], { failedKinds: ['run'], standings: new Map([['operation', 'server'], ['run', 'failed']]) }));
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Not known.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Unknown');
     });
 
     it("a first read's failed band, its kinds unnamed, is part of the week: no count, no Nothing on", () => {
         h.day = '2026-11-27';
         draw(answered([group('operation', [OP_ROW])], { unnamedFailure: true }));
-        expect(document.querySelector('[data-week-failed]')?.textContent).toContain("Part of the week couldn't be read.");
+        expect(document.querySelector('[data-week-failed]')?.textContent).toContain("Couldn't load part of the week");
         expect(count()).toBeNull();
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Not known.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Unknown');
     });
 });
 
 describe('a partial kind', () => {
     it('draws its rows, counts a floor and says so at the day\'s foot', () => {
         draw(answered([group('operation', [OP_ROW], 'partial'), group('run', [RUN_ROW])]));
-        expect(count()).toBe('At least 2 things touch you');
+        expect(count()).toBe('At least 2 items for you');
         const foot = document.querySelector('[data-week-partial]') as HTMLElement;
-        expect(foot.textContent).toContain('More operations this week than shown.');
-        fireEvent.click(within(foot).getByRole('button', { name: 'Open Operations' }));
+        expect(foot.textContent).toContain('List incomplete: operations.');
+        fireEvent.click(within(foot).getByRole('button', { name: 'View Operations' }));
         expect(h.openLink).toHaveBeenCalledWith('?view=operations');
         expect(cells().filter((c) => c.getAttribute('data-week-cell') === 'unknown')).toHaveLength(6);
     });
@@ -148,8 +148,8 @@ describe('a partial kind', () => {
         h.day = '2026-11-25';
         draw(answered([group('event', [row({ kind: 'event', id: 'ev-1', at: '2026-11-25T10:00:00.000Z', link: '?view=operations&tab=events' })], 'partial')]));
         const foot = document.querySelector('[data-week-partial]') as HTMLElement;
-        expect(foot.textContent).toContain('More events this week than shown.');
-        fireEvent.click(within(foot).getByRole('button', { name: 'Open Events' }));
+        expect(foot.textContent).toContain('List incomplete: events.');
+        fireEvent.click(within(foot).getByRole('button', { name: 'View Events' }));
         expect(h.openLink).toHaveBeenCalledWith('?view=operations&tab=events');
     });
 
@@ -157,17 +157,17 @@ describe('a partial kind', () => {
         h.perms = new Set(['academy:view']);
         draw(answered([group('operation', [OP_ROW], 'partial'), group('run', [RUN_ROW])]));
         const foot = document.querySelector('[data-week-partial]') as HTMLElement;
-        expect(foot.textContent).toContain('More operations this week than shown.');
+        expect(foot.textContent).toContain('List incomplete: operations.');
         expect(within(foot).queryByRole('button')).toBeNull();
     });
 
     it('a whole read counts exactly, in each scope\'s words', () => {
         draw(answered([group('operation', [OP_ROW]), group('run', [RUN_ROW])]));
-        expect(count()).toBe('2 things touch you');
+        expect(count()).toBe('2 items for you');
         cleanup();
         h.scope = 'org';
         draw(answered([group('operation', [OP_ROW])]));
-        expect(count()).toBe('1 thing');
+        expect(count()).toBe('1 item');
     });
 
     it('a band still out: no count, skeleton rows, its days loading', () => {
@@ -183,23 +183,23 @@ describe('a partial kind', () => {
 describe('empty only when whole', () => {
     it('every kind whole and nothing all week: Mine says so; My unit names the unit; The org its own', () => {
         draw(answered([group('operation', [])]));
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing on your week.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing scheduled');
         expect(cells().every((c) => c.getAttribute('data-week-cell') === 'empty')).toBe(true);
         expect(count()).toBeNull();
         cleanup();
         h.scope = 'unit';
         draw(answered([group('operation', [])]));
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing for Vanguard this week.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing scheduled for Vanguard');
         cleanup();
         h.scope = 'org';
         draw(answered([group('operation', [])]));
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing on this week.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing scheduled');
     });
 
     it('a quiet day in a busy week is Nothing on.', () => {
         h.day = '2026-11-27';
         draw(answered([group('operation', [OP_ROW])]));
-        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing on.');
+        expect(document.querySelector('[data-week-none]')?.textContent).toBe('Nothing scheduled');
     });
 });
 
@@ -227,15 +227,15 @@ describe('the whole read', () => {
     it('failed: the could-not-load panel with Try again', () => {
         draw({ ...answered([]), phase: 'failed', zone: null, zoneSource: null, from: null, to: null });
         const panel = document.querySelector('[data-week-unreadable]') as HTMLElement;
-        expect(panel.textContent).toContain("Your week couldn't be read.");
+        expect(panel.textContent).toContain("Couldn't load your week.");
         fireEvent.click(within(panel).getByRole('button', { name: 'Try again' }));
         expect(h.retry).toHaveBeenCalledTimes(1);
         expect(screen.queryByRole('radiogroup', { name: 'Days' })).toBeNull();
     });
 
     it('a 429 says its own words', () => {
-        draw({ ...answered([]), phase: 'failed', zone: null, zoneSource: null, from: null, to: null, rateLimited: true, problem: 'Too many reads of the week in a minute. Wait a moment, then try again.' });
-        expect(document.querySelector('[data-week-unreadable]')?.textContent).toContain('Too many reads of the week in a minute.');
+        draw({ ...answered([]), phase: 'failed', zone: null, zoneSource: null, from: null, to: null, rateLimited: true, problem: 'Too many requests. Wait a moment, then try again.' });
+        expect(document.querySelector('[data-week-unreadable]')?.textContent).toContain('Too many requests.');
     });
 
     it('the first load: a skeleton strip and three skeleton rows', () => {
@@ -294,14 +294,14 @@ describe('the rows', () => {
         fireEvent.click(screen.getByRole('menuitemradio', { name: 'Academy runs' }));
         expect(document.querySelector('[data-week-row="operation"]')).toBeNull();
         expect(document.querySelector('[data-week-row="run"]')).not.toBeNull();
-        expect(count()).toBe('1 thing touches you');
+        expect(count()).toBe('1 item for you');
     });
 });
 
 describe('Mine and the rest', () => {
     it('You said free in Mine only, absent when nothing is declared', () => {
         draw(answered([group('operation', [])], { freeDays: 1 | (2 << 10) }));
-        expect(document.querySelector('[data-week-free]')?.getAttribute('aria-label')).toBe('You said free: Monday usually, Saturday sometimes');
+        expect(document.querySelector('[data-week-free]')?.getAttribute('aria-label')).toBe('Marked free: Monday usually, Saturday sometimes');
         cleanup();
         draw(answered([group('operation', [])], { freeDays: 0 }));
         expect(document.querySelector('[data-week-free]')).toBeNull();
@@ -314,7 +314,7 @@ describe('Mine and the rest', () => {
     it('My unit names the kinds it does not sort by unit', () => {
         h.scope = 'unit';
         draw(answered([group('operation', [OP_ROW])]));
-        expect(document.querySelector('[data-week-unit-line]')?.textContent).toMatch(/^Not sorted by unit: shifts, Government, eras, bookings/);
+        expect(document.querySelector('[data-week-unit-line]')?.textContent).toMatch(/^Not filtered by unit: shifts, Government, eras, bookings/);
     });
 });
 
@@ -337,7 +337,7 @@ describe('the zone and the strip', () => {
         cleanup();
         draw(answered([group('operation', [])], { zoneSource: 'device' }));
         expect(document.querySelector('[data-week-zone]')?.textContent).toContain("This device's time: Australia/Brisbane, UTC+10");
-        fireEvent.click(screen.getByRole('button', { name: 'Set yours in your profile' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Set in profile' }));
         expect(h.openMe).toHaveBeenCalledWith('settings');
         cleanup();
         draw(answered([group('operation', [])], { zone: 'UTC', zoneSource: 'utc', from: '2026-11-23T00:00:00.000Z' }));

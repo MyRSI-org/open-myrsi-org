@@ -55,9 +55,9 @@ const results = () => world.store.tables.academy_outcome_results;
 const enr = (id: string) => world.store.tables.academy_enrollments.find((e) => e.id === id)!;
 const judge = (id: string, verdict = 'competent') => results().push({ id: `${id}-v`, enrollment_id: id, outcome_id: OUTCOME, verdict });
 
-const ASSESS = { code: 'SELF_ASSESS', status: 403, words: 'Someone else assesses you.' };
-const ATTENDANCE = { code: 'SELF_ATTENDANCE', status: 403, words: 'Someone else marks your attendance.' };
-const RECOMMEND = { code: 'SELF_RECOMMEND', status: 403, words: 'Someone else recommends you for certification.' };
+const ASSESS = { code: 'SELF_ASSESS', status: 403, words: "You can't assess yourself." };
+const ATTENDANCE = { code: 'SELF_ATTENDANCE', status: 403, words: "You can't mark your own attendance." };
+const RECOMMEND = { code: 'SELF_RECOMMEND', status: 403, words: "You can't recommend yourself." };
 
 beforeEach(() => {
     resetAcademyWorld();

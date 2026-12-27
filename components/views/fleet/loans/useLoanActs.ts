@@ -27,19 +27,19 @@ export function useLoanActs({ hull, loan, can, tends, busy, run, onDialog }: {
     const acts: LoanCardAct[] = [];
     if (!tends) return acts;
     if (carried) {
-        if (can.nameBorrower) acts.push({ key: 'name', label: 'Name them', primary: true, onClick: () => onDialog('name') });
+        if (can.nameBorrower) acts.push({ key: 'name', label: 'Add borrower', primary: true, onClick: () => onDialog('name') });
         if (can.returnLoan) {
-            acts.push({ key: 'back', label: 'It’s back', loading: busy === 'fleet:return_loan', onClick: () => { void run('fleet:return_loan', { loanId: loan.id, outcome: 'as_left' }, `${name} is back.`); } });
+            acts.push({ key: 'back', label: 'Mark returned', loading: busy === 'fleet:return_loan', onClick: () => { void run('fleet:return_loan', { loanId: loan.id, outcome: 'as_left' }, `${name} returned.`); } });
         }
         return acts;
     }
-    if (can.returnLoan) acts.push({ key: 'return', label: 'Record the return', primary: true, onClick: () => onDialog('return') });
+    if (can.returnLoan) acts.push({ key: 'return', label: 'Record return', primary: true, onClick: () => onDialog('return') });
     if (can.nudgeLoan) {
         acts.push({
-            key: 'nudge', label: borrowerName ? `Nudge ${borrowerName}` : 'Nudge the borrower', loading: busy === 'fleet:nudge_loan',
-            onClick: () => { void run('fleet:nudge_loan', { loanId: loan.id }, borrowerName ? `${borrowerName} was nudged.` : 'Nudged.'); },
+            key: 'nudge', label: borrowerName ? `Remind ${borrowerName}` : 'Remind borrower', loading: busy === 'fleet:nudge_loan',
+            onClick: () => { void run('fleet:nudge_loan', { loanId: loan.id }, borrowerName ? `${borrowerName} reminded.` : 'Reminder sent.'); },
         });
     }
-    if (can.extendLoan) acts.push({ key: 'extend', label: 'Extend the loan', onClick: () => onDialog('extend') });
+    if (can.extendLoan) acts.push({ key: 'extend', label: 'Extend loan', onClick: () => onDialog('extend') });
     return acts;
 }

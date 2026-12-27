@@ -42,8 +42,8 @@ describe('the quiet panel', () => {
     });
 
     it('an empty log says since when, or its 90 days', () => {
-        expect(noEamWords('14 Sep')).toBe('No emergency message has been sent since 14 Sep.');
-        expect(noEamWords(null)).toBe('No emergency message has been sent in the last 90 days.');
+        expect(noEamWords('14 Sep')).toBe('No emergency messages since 14 Sep');
+        expect(noEamWords(null)).toBe('No emergency messages in the last 90 days');
     });
 });
 

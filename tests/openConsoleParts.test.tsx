@@ -17,28 +17,28 @@ it('the lists: how many of each, and a press that fetches them all', async () =>
     h.rpc.mockImplementation(async (a: string) => (a === 'admin:fetch_catalogue_lists' ? lists({ running: 'ships' }) : lists()));
     render(<GameLists />);
     expect(await screen.findByTestId('game-list-ships')).toHaveTextContent('1,234');
-    expect(screen.getByTestId('game-list-commodities')).toHaveTextContent('Could not be counted');
-    expect(screen.getByTestId('game-list-items')).toHaveTextContent('None yet');
+    expect(screen.getByTestId('game-list-commodities')).toHaveTextContent('Count unavailable');
+    expect(screen.getByTestId('game-list-items')).toHaveTextContent('None');
     expect(screen.queryByTestId('needs-uex-key')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Fetch the lists' }));
-    await waitFor(() => expect(screen.getByTestId('game-list-ships')).toHaveTextContent('Fetching from the Star Citizen Wiki'));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(screen.getByTestId('game-list-ships')).toHaveTextContent('Updating from the Star Citizen Wiki'));
     expect(h.rpc).toHaveBeenCalledWith('admin:fetch_catalogue_lists', {});
 });
 it('the lists: a server without a key says who adds one, and a read that failed is not "none"', async () => {
     h.rpc.mockResolvedValueOnce(lists({ uexKey: false }));
     const { unmount } = render(<GameLists />);
-    expect(await screen.findByTestId('needs-uex-key')).toHaveTextContent('Someone with the Admin role adds it below');
+    expect(await screen.findByTestId('needs-uex-key')).toHaveTextContent('added below by an Admin');
     unmount(); h.rpc.mockRejectedValueOnce(new Error('no'));
     render(<GameLists />);
-    expect(await screen.findByText(/could not be read/)).toBeInTheDocument(); expect(screen.queryByText('None yet')).toBeNull();
+    expect(await screen.findByText("Couldn't load game data. Reload the page.")).toBeInTheDocument(); expect(screen.queryByText('None')).toBeNull();
 });
 it('the notes: shown until they are put away; a press that failed leaves them', async () => {
     h.rpc.mockResolvedValueOnce({ notes: ['One thing to do.'] }).mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce({ success: true });
     render(<UpgradeNotes />);
     expect(await screen.findByText('One thing to do.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Put away for everyone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss for everyone' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument(); expect(screen.getByText('One thing to do.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Put away for everyone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss for everyone' }));
     await waitFor(() => expect(screen.queryByTestId('upgrade-notes')).toBeNull());
     expect(h.rpc).toHaveBeenLastCalledWith('admin:put_upgrade_notes_away', {});
 });

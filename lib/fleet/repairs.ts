@@ -88,7 +88,7 @@ export const REPAIR_CHARGE_STATES = ['waiting', 'approved', 'rejected', 'reverse
 export type RepairChargeState = typeof REPAIR_CHARGE_STATES[number];
 
 export const REPAIR_CHARGE_WORDS: Readonly<Record<RepairChargeState, string>> = Object.freeze({
-    waiting: 'Waiting for Finance',
+    waiting: 'Pending approval',
     approved: 'Approved',
     rejected: 'Rejected',
     reversed: 'Reversed',

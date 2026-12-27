@@ -301,7 +301,7 @@ describe('the compare-and-swap pins the ACTOR, not just the status', () => {
             r.status = 'claimed';
             r.crafter_id = BYSTANDER;   // released and re-claimed by another member
         };
-        await expect(markBlueprintRequestReady(1, CRAFTER, ORG)).rejects.toThrow(/has moved on. Refresh and try again/i);
+        await expect(markBlueprintRequestReady(1, CRAFTER, ORG)).rejects.toThrow(/has changed. Refresh and try again/i);
         expect(row().status).toBe('claimed');
         expect(row().crafter_id).toBe(BYSTANDER);
     });
@@ -309,14 +309,14 @@ describe('the compare-and-swap pins the ACTOR, not just the status', () => {
     it('an ex-crafter cannot mark delivered after a re-claim', async () => {
         seed('ready');
         h.state.afterSelect = () => { row().crafter_id = BYSTANDER; };
-        await expect(markBlueprintRequestDelivered(1, CRAFTER, ORG)).rejects.toThrow(/has moved on. Refresh and try again/i);
+        await expect(markBlueprintRequestDelivered(1, CRAFTER, ORG)).rejects.toThrow(/has changed. Refresh and try again/i);
         expect(row().status).toBe('ready');
     });
 
     it('a claim cannot land on a request that was claimed in the meantime', async () => {
         seed('open');
         h.state.afterSelect = () => { row().crafter_id = BYSTANDER; };
-        await expect(claimBlueprintRequest(1, CRAFTER, ORG)).rejects.toThrow(/has moved on. Refresh and try again/i);
+        await expect(claimBlueprintRequest(1, CRAFTER, ORG)).rejects.toThrow(/has changed. Refresh and try again/i);
         expect(row().crafter_id).toBe(BYSTANDER);
     });
 
@@ -337,7 +337,7 @@ describe('concurrent transitions cannot both apply', () => {
         // write. The UPDATE re-asserts status = 'claimed' in its WHERE, so it
         // matches nothing and we refuse rather than double-applying.
         h.state.afterSelect = () => { row().status = 'ready'; };
-        await expect(markBlueprintRequestReady(1, CRAFTER, ORG)).rejects.toThrow(/has moved on. Refresh and try again/i);
+        await expect(markBlueprintRequestReady(1, CRAFTER, ORG)).rejects.toThrow(/has changed. Refresh and try again/i);
         expect(row().ready_at).toBeFalsy();
     });
 });

@@ -62,8 +62,8 @@ describe('the logger cuts another service\'s error to what is ours', () => {
     });
 
     it('our own Error is written as it was: name, message and stack (vacuity)', () => {
-        log.warn('ours', { err: new Error('The organization could not be activated.') });
-        expect(record('ours')?.err).toMatchObject({ name: 'Error', message: 'The organization could not be activated.' });
+        log.warn('ours', { err: new Error('Organisation not activated.') });
+        expect(record('ours')?.err).toMatchObject({ name: 'Error', message: 'Organisation not activated.' });
     });
 });
 

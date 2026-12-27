@@ -41,8 +41,8 @@ describe("How it works: People Ops entry", () => {
         for (const heading of ['People Ops: where things are', 'Openings and applying', 'Your requests: transfers and clearance', 'Cases and conduct', 'Onboarding and probation', 'Interviews', 'Bans, leaving and coming back']) {
             expect(t, heading).toContain(heading);
         }
-        for (const section of ['Needs you', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage']) expect(t, section).toContain(section);
-        expect(t).toContain('Open My record from your avatar menu and choose Request a transfer or Request clearance');
+        for (const section of ['Action required', 'Recruitment', 'Casework', 'Onboarding', 'Openings', 'Manage']) expect(t, section).toContain(section);
+        expect(t).toContain('Open My record from your avatar menu and choose Request transfer or Request clearance');
         expect(t).toContain('Routine, Restricted or Sealed');
         expect(t).toContain('Confirm, Extend (once) or Part ways');
         expect(t).toContain(placeOf('people.onboarding'));

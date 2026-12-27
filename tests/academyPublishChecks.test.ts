@@ -61,7 +61,7 @@ describe('the same five checks refuse Submit and Publish, in the same words', ()
     it('1: a module with a lesson in it', async () => {
         t().academy_lessons = [];
         t().academy_lesson_outcomes = [];
-        await bothRefuse("This course can't be published yet: it needs a module with a lesson in it.");
+        await bothRefuse("This course can't be published yet: it needs a module with a lesson.");
     });
 
     it('2: a required competency', async () => {
@@ -72,7 +72,7 @@ describe('the same five checks refuse Submit and Publish, in the same words', ()
     it('3: an instructor who can run it (holding academy:instruct, by the permission set)', async () => {
         world.instructors = [];
         world.managers = [];
-        await bothRefuse("This course can't be published yet: it needs an instructor who can run it.");
+        await bothRefuse("This course can't be published yet: it needs an active instructor.");
     });
 
     it('4: every lesson linked to a competency, naming the lessons that teach nothing', async () => {

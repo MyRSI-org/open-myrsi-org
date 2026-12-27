@@ -62,7 +62,7 @@ export default function CoursesPage({ creating, onCreatingDone }: { creating: bo
 
     const rows = pages.rows;
     const failedFirst = pages.status === 'error' && rows.length === 0;
-    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every course." : null;
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "Invalid filters. Clear them to see all courses." : null;
     const filtered = isCoursesFiltered(filter);
     const clearAll = () => { setTyped(''); setFilter((f) => ({ ...NO_COURSES_FILTER, sort: f.sort })); };
     const total = partition ? stageTotal(partition, filter.stage) : null;
@@ -79,19 +79,19 @@ export default function CoursesPage({ creating, onCreatingDone }: { creating: bo
             ),
         },
         { key: 'stage', header: 'Stage', width: '120px', phone: true, render: (c) => <StatusChip word={STAGE_WORDS[c.stage]} size="sm" data-testid="course-row-stage" /> },
-        { key: 'delivery', header: 'How it runs', width: 'minmax(0,1fr)', hideBelow: 'md', render: (c) => <span className="text-[12.5px] text-ink-2">{DELIVERY_QUICK_WORDS[c.delivery]}</span> },
-        { key: 'access', header: 'Who can get on it', width: 'minmax(0,1.3fr)', hideBelow: 'lg', render: (c) => <span className="text-[12.5px] text-ink-2">{accessWords(c.access)}</span> },
-        { key: 'next', header: 'Next', width: 'minmax(0,1.3fr)', hideBelow: 'md', render: (c) => <span className="text-[12.5px] text-ink-2" data-testid="course-row-next">{nextStepWords(c, canManage)}</span> },
-        { key: 'updated', header: 'Changed', width: '110px', hideBelow: 'xl', render: (c) => <span className="font-mono text-[11.5px] tabular-nums text-mute">{fmt.date(c.updatedAt)}</span> },
+        { key: 'delivery', header: 'Format', width: 'minmax(0,1fr)', hideBelow: 'md', render: (c) => <span className="text-[12.5px] text-ink-2">{DELIVERY_QUICK_WORDS[c.delivery]}</span> },
+        { key: 'access', header: 'Enrolment', width: 'minmax(0,1.3fr)', hideBelow: 'lg', render: (c) => <span className="text-[12.5px] text-ink-2">{accessWords(c.access)}</span> },
+        { key: 'next', header: 'Next step', width: 'minmax(0,1.3fr)', hideBelow: 'md', render: (c) => <span className="text-[12.5px] text-ink-2" data-testid="course-row-next">{nextStepWords(c, canManage)}</span> },
+        { key: 'updated', header: 'Updated', width: '110px', hideBelow: 'xl', render: (c) => <span className="font-mono text-[11.5px] tabular-nums text-mute">{fmt.date(c.updatedAt)}</span> },
     ];
 
     return (
         <div className="flex flex-col gap-4" data-testid="academy-courses">
             <div className="flex flex-col gap-2">
                 <FilterBar
-                    label="Filter the courses"
+                    label="Filter courses"
                     search={{
-                        value: typed, onChange: setTyped, placeholder: 'Course title', label: 'Search the courses by title',
+                        value: typed, onChange: setTyped, placeholder: 'Course title', label: 'Search courses by title',
                         maxLength: CATALOGUE_SEARCH_MAX, invalid: typedProblem !== null, describedBy: problemId,
                     }}
                     quick={{
@@ -106,13 +106,13 @@ export default function CoursesPage({ creating, onCreatingDone }: { creating: bo
                         tone: 'accent',
                     }}
                     facets={[{
-                        key: 'access', name: 'Access', icon: 'fa-door-open', value: filter.access,
+                        key: 'access', name: 'Enrolment', icon: 'fa-door-open', value: filter.access,
                         options: ACCESS_CHOICES.map((a) => ({ value: a, label: ACCESS_FACET_WORDS[a] })),
                         onChange: (v: string | number | null) => setFilter((f) => ({ ...f, access: v === 'open' || v === 'gated' ? v as AccessChoice : null })),
                     }]}
                     view={(
                         <Segmented
-                            label="Sort the courses"
+                            label="Sort courses"
                             size="sm"
                             options={[
                                 { value: 'title', label: SORT_WORDS.title },
@@ -135,16 +135,16 @@ export default function CoursesPage({ creating, onCreatingDone }: { creating: bo
                 <div className="rounded-[11px] border border-line bg-panel">
                     {refusal
                         ? <p role="status" className="px-4 py-3.5 text-[12.5px] text-mute" data-testid="courses-refused">{refusal}</p>
-                        : <AcademyUnavailable what="the courses" onRetry={pages.retry} data-testid="courses-unavailable" />}
+                        : <AcademyUnavailable what="courses" onRetry={pages.retry} data-testid="courses-unavailable" />}
                 </div>
             )}
             {pages.status === 'loading' && rows.length === 0 && (
-                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading the courses" /></div>
+                <div className="rounded-[11px] border border-line bg-panel"><AcademySkeleton rows={5} label="Loading courses" /></div>
             )}
             {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
                 <p className="animate-rise flex items-center gap-3 rounded-[11px] border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="courses-empty">
                     <i className="fa-solid fa-chalkboard-user text-[16px] text-faint" aria-hidden="true" />
-                    {filtered ? 'No courses match.' : 'No courses yet.'}
+                    {filtered ? 'No results' : 'No courses'}
                 </p>
             )}
 

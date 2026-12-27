@@ -114,7 +114,7 @@ vi.mock('../lib/db/financeBooks', () => ({
     writeSummaryBooks: spy('writeSummaryBooks', undefined),
     readSummaryBooks: spy('readSummaryBooks', false),
     writeServiceFeeAccount: spy('writeServiceFeeAccount', undefined),
-    SERVICE_FEE_ACCOUNT_WORDS: { shape: 'Choose an account, or none. Nothing was saved.', archived: 'That account is archived. Choose an active account.' },
+    SERVICE_FEE_ACCOUNT_WORDS: { shape: 'Select an account or none.', archived: 'That account is archived. Choose an active account.' },
     summaryBooksOf: () => false,
     FINANCES_CONFIG_KEY: 'financesConfig',
 }));
@@ -599,7 +599,7 @@ describe('finance:set_service_fee_account: where a completed job fee lands', () 
         h.user = member(['finance:manage']);
         const res = await dispatch('finance:set_service_fee_account', { accountId });
         expect(res.statusCode).toBe(400);
-        expect(res.body.message).toBe('Choose an account, or none. Nothing was saved.');
+        expect(res.body.message).toBe('Select an account or none.');
         expect(called('writeServiceFeeAccount')).toEqual([]);
     });
 });

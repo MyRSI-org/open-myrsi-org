@@ -99,7 +99,7 @@ describe('the registry of page components', () => {
     it('every page and area is dressed (a glyph and its words), and every breadcrumb names the page last', () => {
         for (const id of CONSOLE_PAGE_IDS) {
             expect(PAGE_DRESS[id].icon, id).toMatch(/^fa-/);
-            expect(PAGE_DRESS[id].sentence, id).toMatch(/\.$/);
+            expect(PAGE_DRESS[id].sentence, id).not.toMatch(/\.$/);
         }
         for (const a of CONSOLE_AREA_IDS) expect(AREA_DRESS[a].purpose, a).not.toMatch(/\.$/);
         expect(crumbsOf('platform.data')).toEqual(['Server', 'Data & maintenance']);

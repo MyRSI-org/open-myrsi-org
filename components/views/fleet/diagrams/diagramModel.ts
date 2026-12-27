@@ -37,14 +37,14 @@ export const cardKindWord = (c: Pick<DiagramCardView, 'kind' | 'isTemplate'>): s
 
 /**
  * A card's line (1m: "9 hulls · attached to a live op"): the hulls the reader may see, the empty slots, the hulls kept
- * private (counted, never named), and the operation only where the read names it. Nothing drawn: "Nothing on it yet".
+ * private (counted, never named), and the operation only where the read names it. Nothing drawn: "Empty".
  */
 export function cardLine(c: Pick<DiagramCardView, 'ships' | 'slots' | 'withheld' | 'operation'>): string {
     const parts: string[] = [];
     if (c.ships > 0) parts.push(plural(c.ships, 'hull', 'hulls'));
     if (c.slots > 0) parts.push(plural(c.slots, 'empty slot', 'empty slots'));
     if (c.withheld > 0) parts.push(`${c.withheld.toLocaleString('en-GB')} kept private`);
-    if (parts.length === 0) parts.push('Nothing on it yet');
+    if (parts.length === 0) parts.push('Empty');
     if (c.operation) parts.push(`attached to ${c.operation.name}`);
     return parts.join(' · ');
 }
@@ -69,8 +69,8 @@ export type DiagramStart = 'blank' | 'template' | 'operation';
  */
 export function leftOutWords(leftOut: unknown, from: 'operation' | 'diagram'): string | null {
     if (!count(leftOut) || leftOut === 0) return null;
-    if (from === 'operation') return `${plural(leftOut, 'ship was', 'ships were')} left out: no model, or no size the catalogue knows.`;
-    return `${plural(leftOut, 'hull kept private was', 'hulls kept private were')} left out.`;
+    if (from === 'operation') return `${plural(leftOut, 'ship', 'ships')} skipped: unknown model or size.`;
+    return `${plural(leftOut, 'private hull', 'private hulls')} skipped.`;
 }
 
 /** "Saved just now", "Saved 4 min ago", "Saved 3 hours ago", "Saved 2 days ago"; null when the time does not read. */
@@ -90,6 +90,6 @@ export function savedWords(updatedAt: string | null | undefined, nowMs: number):
 export function archiveWords(d: { name: string; operation?: { name: string } }): { title: string; message: string } {
     return {
         title: `Archive ${d.name}?`,
-        message: d.operation ? `It leaves the library for good, and ${d.operation.name} loses its ORBAT.` : 'It leaves the library for good.',
+        message: d.operation ? `This can't be undone. ${d.operation.name} loses its ORBAT.` : "This can't be undone.",
     };
 }

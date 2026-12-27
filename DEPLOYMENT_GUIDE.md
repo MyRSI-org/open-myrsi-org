@@ -3,7 +3,7 @@
 For a new org on your own server. It takes about half an hour, and most of it is copying keys from one page to another.
 
 - **Already on 15.x?** Stop here and follow [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) instead.
-- **Coming from myrsi.org?** Importing an org exported from the hosted service is **not in this release**. It comes in the next one.
+- **Coming from myrsi.org?** Follow this guide up to step 5, then [`docs/import.md`](./docs/import.md), before you invite anybody.
 
 **Contents:** [What you need](#what-you-need) · [1. Supabase](#1-supabase) · [2. Discord](#2-discord) · [3. Settings](#3-settings) · [4. Deploy](#4-deploy) · [5. The setup page](#5-the-setup-page) · [6. First things to do](#6-first-things-to-do) · [What next](#what-next) · [When something is wrong](#when-something-is-wrong)
 
@@ -187,7 +187,7 @@ The build needs about 1 GB of free memory and takes under a minute on most machi
 
 Open your site. Until it is set up, every visitor sees the setup page.
 
-1. **One step in Supabase.** Press **Copy**. In Supabase open the **SQL Editor**, start a new query, paste, and press **Run**. If Supabase warns that the text changes things, that is expected. The page goes on by itself. (The same text is in the file `setup.sql`.)
+1. **Database access.** Press **Copy**. In Supabase open the **SQL Editor**, start a new query, paste, and press **Run**. Supabase may show a warning: run it anyway. Then press **Continue** on the page. (The same text is in the file `setup.sql`.)
 2. **The code.** Your server printed a one-time code in its console, like `SETUP-1A2B3C4D5E6F7A8B`. In Coolify it is under **Logs**. Type it in.
 3. **The licence.** Read it and agree. Setup cannot go on without it.
 4. **Check the database.** This tries the whole install and puts everything back.
@@ -204,8 +204,10 @@ The setup code stops working once it has made an admin. **Lost it?** Restart the
 
 Open the **Admin console** from the menu.
 
+If you bring an org over from myrsi.org, do that first: see [`docs/import.md`](./docs/import.md). It replaces what you set up here.
+
 1. **Branding, Identity**: your name, logo and colour.
-2. **Server, Data & maintenance, Lists of the game**: press **Fetch the lists**. It brings in the ships. Items, commodities and places need a free UEX key first: see [UEX](./docs/extras.md#uex-items-commodities-and-places).
+2. **Server, Data & maintenance, Game data**: press **Update**. Items, commodities and places require a free UEX key first: see [UEX](./docs/extras.md#uex-items-commodities-and-places).
 3. **Modules**: switch on what you want. Academy, Finances, Government, Logistics and Marketplace start off.
 4. **People, Permission sets**: what each role may do.
 
@@ -217,8 +219,10 @@ New people sign in with Discord and start as clients, who can only ask your org 
 
 | | |
 |---|---|
-| [`docs/extras.md`](./docs/extras.md) | The Discord bot, voice, AI, and the lists of items and places |
+| [`docs/import.md`](./docs/import.md) | Moving an org from myrsi.org to this server |
+| [`docs/extras.md`](./docs/extras.md) | The Discord bot, voice, AI, and UEX game data |
 | [`docs/partner-orgs.md`](./docs/partner-orgs.md) | Linking with another org that runs its own server |
+| [`docs/myrsi-org.md`](./docs/myrsi-org.md) | Showing your org on myrsi.org, if you like. Off until you set `MYRSI_LINK` |
 | [`docs/looking-after-it.md`](./docs/looking-after-it.md) | Backups, updates, a new domain, changing keys, and getting back in without an admin |
 
 ---

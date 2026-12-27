@@ -179,13 +179,13 @@ const latestMovement = (r: HydratedServiceRequest) =>
 
 /**
  * 3a's LAST MOVEMENT reads "who did what · when". The verb is the stop the entry reached, in the
- * mission log's phrasing (3b); a stop with no verb of its own reads "moved it to" + the word.
+ * mission log's phrasing (3b); a stop with no verb of its own reads "moved to" + the word.
  */
 const movementVerb = (status: ServiceRequestStatus): string | null => {
     switch (status) {
-        case ServiceRequestStatus.Submitted: return 'filed the request';
-        case ServiceRequestStatus.Triaged: return 'triaged it';
-        case ServiceRequestStatus.Accepted: return 'accepted it';
+        case ServiceRequestStatus.Submitted: return 'filed';
+        case ServiceRequestStatus.Triaged: return 'triaged';
+        case ServiceRequestStatus.Accepted: return 'accepted';
         default: return null;
     }
 };
@@ -212,7 +212,7 @@ const isMarked = (a: RequestAssessment | undefined): a is MarkedWord => a !== un
 
 /** The one-liner the expanded row shows. Names the word; never what is on file. */
 const cautionLine = (a: MarkedWord | null): string | null =>
-    (a === null || a === 'not_checked' ? null : `Intelligence has this client at ${a.toUpperCase()}`);
+    (a === null || a === 'not_checked' ? null : `Intelligence standing: ${a.toUpperCase()}`);
 
 /** Urgency choices, the most urgent first (the order a dispatcher reaches for them). */
 const URGENCY_ORDER: readonly UrgencyLevel[] = [UrgencyLevel.Critical, UrgencyLevel.High, UrgencyLevel.Medium, UrgencyLevel.Low];
@@ -249,17 +249,17 @@ const pickupReading = (r: HydratedServiceRequest, now: number): { cell: string; 
 
 /**
  * A state's rows as the provenance line names them ("Showing 21 of 61 open requests"), and the state's own empty line.
- * All and a row-scoped viewer's one list keep the queue's first line: there, nothing at all has been filed yet.
+ * All and a row-scoped viewer's one list say so of every request.
  */
 const STATE_WORDS: Record<string, { many: string; one: string; empty: string }> = {
-    open: { many: 'open requests', one: 'open request', empty: 'Nothing here yet. New requests land here as clients file them.' },
-    needs_triage: { many: 'requests needing triage', one: 'request needing triage', empty: 'Nothing needs triage right now.' },
-    accepted: { many: 'accepted requests', one: 'accepted request', empty: 'No accepted requests right now.' },
-    en_route: { many: 'requests en route', one: 'request en route', empty: 'No crew is en route right now.' },
-    queued: { many: 'queued requests', one: 'queued request', empty: 'Nothing is queued right now.' },
-    closed_today: { many: 'requests closed today', one: 'request closed today', empty: 'Nothing closed today.' },
-    [ALL_TAB]: { many: 'requests', one: 'request', empty: 'Nothing here yet. New requests land here as clients file them.' },
-    [MINE_TAB]: { many: 'requests', one: 'request', empty: 'Nothing here yet. Requests you file or crew land here.' },
+    open: { many: 'open requests', one: 'open request', empty: 'No open requests' },
+    needs_triage: { many: 'untriaged requests', one: 'untriaged request', empty: 'No requests to triage' },
+    accepted: { many: 'accepted requests', one: 'accepted request', empty: 'No accepted requests' },
+    en_route: { many: 'requests en route', one: 'request en route', empty: 'No requests en route' },
+    queued: { many: 'queued requests', one: 'queued request', empty: 'No queued requests' },
+    closed_today: { many: 'requests closed today', one: 'request closed today', empty: 'No requests closed today' },
+    [ALL_TAB]: { many: 'requests', one: 'request', empty: 'No requests' },
+    [MINE_TAB]: { many: 'requests', one: 'request', empty: 'No requests' },
 };
 
 /** Neutral (Stood down) is the quiet dim. */
@@ -573,7 +573,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
             return { boundary: readFor, rows: [...prev.rows, ...fresh.filter((r) => !known.has(r.id))], next, exhausted: failed === null && !more, loading: false };
         });
         if (failed !== null) {
-            addToast('Older requests did not load', null, '', { variant: 'error', description: failed instanceof Error ? failed.message : 'Try again.' });
+            addToast("Couldn't load older requests", null, '', { variant: 'error', description: failed instanceof Error ? failed.message : 'Try again.' });
             return;
         }
         // The page opens only on the list it was pressed for: a state, a search or a size picked while the read was out
@@ -588,8 +588,8 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
         setOlderNote({
             key: keyAt,
             text: more
-                ? `None of the next ${grouped(scanned)} older requests match.`
-                : narrowedAt ? 'No older request matches.' : 'There are no older requests.',
+                ? `No matches in the next ${grouped(scanned)} older requests.`
+                : narrowedAt ? 'No older matches' : 'No older requests',
         });
     }, [pages, requestsMeta, boundary, listKey, pageSize, narrowing, view.rows, inTab, keep, addToast, paged]);
 
@@ -635,7 +635,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
         } catch (err) {
             // The context rolled the paint back (the row snaps to whoever got there first);
             // the member is told why, here, since nothing else on this surface catches it.
-            addToast('The request was not accepted', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
+            addToast('Request not accepted', null, '', { variant: 'error', description: err instanceof Error ? err.message : 'Try again.' });
         } finally {
             setAccepting(null);
         }
@@ -797,16 +797,16 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
         const caution = cautionLine(cautionFor(r));
         const word = requestWord(r);
         // The second movement line the canvas shows on a row nobody has taken: what it is waiting on.
-        const waiting = word === 'Queued' ? queuedReasonLabel(r.queuedReason) : word === 'Needs triage' ? 'Nobody has triaged it' : null;
+        const waiting = word === 'Queued' ? queuedReasonLabel(r.queuedReason) : word === 'Needs triage' ? 'Not triaged' : null;
         // The who, the verb and the when all come from the MOVEMENT row, never the newest note.
         const last = latestMovement(r);
         const lastAt = last ? Date.parse(last.updatedAt) : Number.NaN;
         const verb = last ? movementVerb(last.status) : null;
-        const who = last?.updatedBy?.name ?? (last?.status === ServiceRequestStatus.Submitted ? 'The client' : 'System');
+        const who = last?.updatedBy?.name ?? (last?.status === ServiceRequestStatus.Submitted ? 'Client' : 'System');
         return (
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-x-6 gap-y-4">
                 <div className="min-w-0">
-                    <MonoLabel as="h3" size="xs" tone="accent">What they said</MonoLabel>
+                    <MonoLabel as="h3" size="xs" tone="accent">Description</MonoLabel>
                     {/* Verbatim, forever (3d): no trim, no clamp, no edit. */}
                     <p className="mt-2.5 text-[13.5px] leading-[1.7] text-ink-2 whitespace-pre-wrap break-words text-pretty">{r.description}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -825,7 +825,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
                 </div>
                 <div className="min-w-0 flex flex-col gap-3.5">
                     <div>
-                        <MonoLabel as="h3" size="xs" tone="accent">Last movement</MonoLabel>
+                        <MonoLabel as="h3" size="xs" tone="accent">Last status change</MonoLabel>
                         <ul className="mt-2.5 flex flex-col gap-2">
                             {last ? (
                                 <Movement when={(
@@ -834,13 +834,13 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
                                     </span>
                                 )}>
                                     {last.updatedBy ? <MemberPeek userId={last.updatedBy.id} now={now}>{who}</MemberPeek> : who} {verb ?? (
-                                        <>moved it to <StatusChip word={requestWord({ status: last.status, queuedReason: last.status === ServiceRequestStatus.Submitted ? r.queuedReason : null })} size="sm" dot /></>
+                                        <>moved to <StatusChip word={requestWord({ status: last.status, queuedReason: last.status === ServiceRequestStatus.Submitted ? r.queuedReason : null })} size="sm" dot /></>
                                     )}
                                 </Movement>
                             ) : (
-                                <li className="text-[12px] leading-[1.4] text-mute">No movement recorded.</li>
+                                <li className="text-[12px] leading-[1.4] text-mute">None recorded</li>
                             )}
-                            {waiting && <Movement tone="warn" when="still waiting">{waiting}</Movement>}
+                            {waiting && <Movement tone="warn" when="waiting">{waiting}</Movement>}
                         </ul>
                     </div>
                     {/* Intelligence's word on a client is rule 1: a block in a report's picture. */}
@@ -919,9 +919,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
     // The header's fact (md and up): what the state row cannot say, the requests nobody has taken past their pickup
     // target, in the risk hue. Counted only over a complete read: a cut window may hold none of the oldest.
     const pastPickup = useMemo(() => rows.reduce((n, r) => n + (waitingForCrew(r) && isOverPickup(r, now) ? 1 : 0), 0), [rows, now]);
-    const headline: MetaFact[] = complete
-        ? [pastPickup > 0 ? { text: `${grouped(pastPickup)} past pickup`, tone: 'risk' } : { text: 'Nothing past pickup', tone: 'ok' }]
-        : [];
+    const headline: MetaFact[] = complete && pastPickup > 0 ? [{ text: `${grouped(pastPickup)} past pickup`, tone: 'risk' }] : [];
 
     // The state row's counts: the rows each state would show under the search and facets set (every other filter
     // applied, as the facets count). Over a cut window a state counts to the server's figure while nothing narrows,
@@ -1023,7 +1021,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
                 )}
                 <FilterBar
                     label="Filter requests"
-                    search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Handle, ref, place or details', label: 'Search requests' }}
+                    search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Handle, ref, location, details', label: 'Search requests' }}
                     facets={facets}
                     // Where the footer says the whole, the bar counts only while narrowed ("1 of 4"); over a cut window
                     // nothing vouches for an "of", so the bar says how many rows it shows.
@@ -1035,7 +1033,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
 
                 {paged.page > 1 && view.changed && (
                     <div role="status" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-accent-line bg-accent-soft px-4 py-2 animate-rise" data-testid="queue-new">
-                        <span className="text-[12.5px] text-ink">{view.arrived > 0 ? 'New requests arrived.' : 'The list has changed since you opened this page.'}</span>
+                        <span className="text-[12.5px] text-ink">{view.arrived > 0 ? 'New requests' : 'List updated'}</span>
                         <ActionButton variant="link" size="sm" onClick={() => paged.setPage(1)} className="max-md:min-h-11">Back to page 1</ActionButton>
                     </div>
                 )}
@@ -1065,7 +1063,7 @@ const ServiceRequestsView: React.FC<ServiceRequestsViewProps> = ({
                             prefs={fmt.prefs}
                             emptyState={narrowing ? (
                                 <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    {provenance ? <ProvenanceEmpty {...provenance} /> : <span>Nothing matches these filters.</span>}
+                                    {provenance ? <ProvenanceEmpty {...provenance} /> : <span>No results</span>}
                                     <ActionButton variant="link" size="sm" onClick={clearNarrowing} className="max-md:min-h-11">Clear filters</ActionButton>
                                 </span>
                             ) : provenance ? <ProvenanceEmpty {...provenance} /> : stateWords.empty}

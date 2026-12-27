@@ -23,7 +23,7 @@ import { TRY_AGAIN, UNAVAILABLE_LINE } from './RecordSection';
 
 export const CASEWORK_PAGE = 25;
 /** Readable rows only: an empty list says what it knows, never "no cases". */
-export const NO_READABLE_CASES = 'No cases about them that you can open.';
+export const NO_READABLE_CASES = 'No cases visible to you.';
 
 /** Casework: the cases about this member the viewer may read, newest first; each opens its file; Open a case. */
 export function CaseworkBlock({ memberId, members, levels, prefs, enterIndex, onOpenCase, mayOpenCase }: {
@@ -47,7 +47,7 @@ export function CaseworkBlock({ memberId, members, levels, prefs, enterIndex, on
 
     return (
         <ManageBlock title="Casework" enterIndex={enterIndex}>
-            {mayOpenCase && <ManageButton icon="fa-folder-plus" onClick={() => setOpening(true)}>Open a case</ManageButton>}
+            {mayOpenCase && <ManageButton icon="fa-folder-plus" onClick={() => setOpening(true)}>Open case</ManageButton>}
             {pages.status === 'error' && (
                 <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="manage-casework-unread">
                     <span>{UNAVAILABLE_LINE}</span>
@@ -111,7 +111,7 @@ export function PlatformBanMarkerBlock({ memberId, prefs }: { memberId: number; 
     if (state.status === 'error') {
         return (
             <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-mute" role="status" data-testid="platform-ban-unread">
-                <span>{"Couldn't check whether this server has banned them."}</span>
+                <span>{"Couldn't check for a server ban."}</span>
                 <ActionButton variant="link" size="sm" onClick={() => { setState({ status: 'loading', marker: null }); setNonce((n) => n + 1); }}>{TRY_AGAIN}</ActionButton>
             </p>
         );
@@ -123,10 +123,10 @@ export function PlatformBanMarkerBlock({ memberId, prefs }: { memberId: number; 
             <div className="flex flex-wrap items-center gap-2">
                 <i className="fa-solid fa-shield-halved text-warn text-[13px]" aria-hidden="true" />
                 <span className="text-[13.5px] font-semibold text-ink">{m.bannedAt ? `Banned from this server · ${formatUserDate(m.bannedAt, prefs)}` : 'Banned from this server'}</span>
-                <MonoLabel size="xs" tone="warn" className="ml-auto">Set in the database · read-only</MonoLabel>
+                <MonoLabel size="xs" tone="warn" className="ml-auto">Set in the database</MonoLabel>
             </div>
-            {m.reason && <p className="text-[12.5px] text-ink-2"><span className="text-mute">Reason given: </span>{m.reason}</p>}
-            <p className="text-[12px] text-mute">Not an org decision: this org cannot lift or appeal it. Their membership here is untouched; release their seats and duty yourself.</p>
+            {m.reason && <p className="text-[12.5px] text-ink-2"><span className="text-mute">Reason: </span>{m.reason}</p>}
+            <p className="text-[12px] text-mute">This org can&apos;t lift or appeal it. They keep their membership, seats and duty here until you remove them.</p>
         </section>
     );
 }
@@ -145,7 +145,7 @@ export function DepartureDialog({ memberId, memberName, onClose, onDone }: { mem
             await peopleOpsAct('personnel:record_departure', { memberId, ...(reason.trim() ? { reason: reason.trim() } : {}) });
             onDone();
         } catch (err) {
-            setRefusal(wordsOf(err, "Couldn't record the departure. Try again."));
+            setRefusal(wordsOf(err, "Departure not recorded. Try again."));
         } finally {
             setBusy(false);
         }
@@ -154,10 +154,10 @@ export function DepartureDialog({ memberId, memberName, onClose, onDone }: { mem
         <Modal
             open
             onClose={onClose}
-            title={`Record ${memberName}'s departure`}
+            title={`Record departure: ${memberName}`}
             dirty={reason !== ''}
             confirmDiscard={discardQuestion}
-            consequence="They leave the organisation. Their record stays."
+            consequence="Ends their membership. Their record is kept."
             size="standard"
             tone="danger"
             persistent
@@ -166,7 +166,7 @@ export function DepartureDialog({ memberId, memberName, onClose, onDone }: { mem
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton variant="danger" type="submit" loading={busy} data-testid="record-departure-confirm">Record the departure</ActionButton>
+                    <ActionButton variant="danger" type="submit" loading={busy} data-testid="record-departure-confirm">Record departure</ActionButton>
                 </>
             )}
         >
@@ -176,7 +176,7 @@ export function DepartureDialog({ memberId, memberName, onClose, onDone }: { mem
                         <li key={line} className="flex gap-2"><i className="fa-solid fa-arrow-right mt-[5px] text-[9px] text-risk" aria-hidden="true" />{line}</li>
                     ))}
                 </ul>
-                <Field label="Reason" hint="Optional. Staff read it; it never shows on their record." aside={`${reason.length} / ${DEPARTURE_REASON_MAX}`}>
+                <Field label="Reason" hint="Optional. Visible to staff only, not on their record." aside={`${reason.length} / ${DEPARTURE_REASON_MAX}`}>
                     <TextArea rows={3} value={reason} maxLength={DEPARTURE_REASON_MAX} onChange={(e) => setReason(e.target.value)} />
                 </Field>
                 {refusal && <p role="alert" className="text-[12.5px] text-risk">{refusal}</p>}
@@ -222,7 +222,7 @@ export function ProposeTransferBlock({ memberId, memberName, currentUnitId, unit
             setSent({ memberId, caseId: typeof answer?.caseId === 'string' ? answer.caseId : null, withdrawn: false });
             setWithdrawRefusal(null);
         } catch (err) {
-            setRefusal(wordsOf(err, 'The transfer was not proposed. Try again.'));
+            setRefusal(wordsOf(err, 'Transfer not proposed. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -235,7 +235,7 @@ export function ProposeTransferBlock({ memberId, memberName, currentUnitId, unit
             await peopleOpsAct('hr:withdraw_transfer', { caseId: proposed.caseId });
             setSent({ ...proposed, withdrawn: true });
         } catch (err) {
-            setWithdrawRefusal(wordsOf(err, "That wasn't withdrawn. Try again."));
+            setWithdrawRefusal(wordsOf(err, "Not withdrawn. Try again."));
         } finally {
             setWithdrawing(false);
         }
@@ -243,18 +243,20 @@ export function ProposeTransferBlock({ memberId, memberName, currentUnitId, unit
     if (choices.length === 0) return null;
     return (
         <ManageBlock title="Transfer" enterIndex={enterIndex} testId="Transfer">
-            <ManageButton icon="fa-right-left" onClick={() => setOpen(true)}>Propose a transfer</ManageButton>
-            <p className="px-2.5 text-[12px] leading-[1.5] text-mute">
-                {proposed ? "Proposed. Each unit's lead and People Ops answer it in turn." : own ? 'Withdrawn. You can propose another.' : 'The lead proposes; People Ops posts it.'}
-            </p>
-            {proposed?.caseId && <ManageButton icon="fa-rotate-left" busy={withdrawing} onClick={() => { void withdraw(); }}>Withdraw it</ManageButton>}
+            <ManageButton icon="fa-right-left" onClick={() => setOpen(true)}>Propose transfer</ManageButton>
+            {(proposed || own) && (
+                <p className="px-2.5 text-[12px] leading-[1.5] text-mute">
+                    {proposed ? 'Proposed. Awaiting both unit leads, then People Ops.' : 'Withdrawn'}
+                </p>
+            )}
+            {proposed?.caseId && <ManageButton icon="fa-rotate-left" busy={withdrawing} onClick={() => { void withdraw(); }}>Withdraw</ManageButton>}
             {proposed && withdrawRefusal && <p role="alert" className="px-2.5 text-[12.5px] text-risk" data-testid="withdraw-transfer-refusal">{withdrawRefusal}</p>}
             {open && (
                 <Modal
                     open
                     onClose={close}
-                    title={`Propose a transfer for ${memberName}`}
-                    consequence="Each unit's lead answers, then People Ops posts or declines it. They can see it on their record."
+                    title={`Propose transfer: ${memberName}`}
+                    consequence="Needs both unit leads, then People Ops. Visible to the member on their record."
                     size="standard"
                     dirty={unit !== '' || reason.trim() !== ''}
                     confirmDiscard={discardQuestion}
@@ -263,18 +265,18 @@ export function ProposeTransferBlock({ memberId, memberName, currentUnitId, unit
                     footer={(
                         <>
                             <ActionButton variant="ghost" onClick={close}>Cancel</ActionButton>
-                            <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready}>Propose the transfer</ActionButton>
+                            <ActionButton variant="primary" type="submit" loading={busy} disabled={!ready}>Propose</ActionButton>
                         </>
                     )}
                 >
                     <div className="flex flex-col gap-4">
                         <Field label="To" required>
                             <Select value={unit} onChange={(e) => setUnit(e.target.value)} data-testid="propose-transfer-unit">
-                                <option value="">Choose a unit</option>
+                                <option value="">Select unit</option>
                                 {choices.map((u) => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
                             </Select>
                         </Field>
-                        <Field label="Why" required hint="Both units' leads read it.">
+                        <Field label="Why" required hint="Visible to both unit leads.">
                             <TextArea rows={3} value={reason} maxLength={TRANSFER_REASON_MAX} onChange={(e) => setReason(e.target.value)} data-testid="propose-transfer-reason" />
                         </Field>
                         {refusal && <p role="alert" className="text-[12.5px] text-risk">{refusal}</p>}

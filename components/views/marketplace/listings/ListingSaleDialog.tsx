@@ -66,18 +66,18 @@ export default function ListingSaleDialog({ mode, title, expiresAt, open, onClos
             open={open}
             onClose={close}
             size="confirm"
-            title={mode === 'off' ? 'Take this listing off sale?' : 'Put this listing back on sale?'}
+            title={mode === 'off' ? 'Take this listing off sale?' : 'Relist this listing?'}
             consequence={mode === 'off'
-                ? `${title} comes off the Marketplace and takes no more offers. You can put it back on sale.`
-                : `${title} goes back on the Marketplace and takes offers again.`}
+                ? `${title} takes no new offers until relisted.`
+                : `${title} takes offers again.`}
             onSubmit={(e) => { void go(e); }}
             busy={busy}
             refusal={refusal}
             footer={(
                 <>
-                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy} onClick={close}>{mode === 'off' ? 'Keep it on sale' : 'Keep it off sale'}</ActionButton>
+                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={busy} onClick={close}>Cancel</ActionButton>
                     <ActionButton variant="primary" size="md" type="submit" className="max-md:min-h-11" loading={busy} data-testid="listing-sale-confirm">
-                        {mode === 'off' ? 'Take off sale' : 'Put back on sale'}
+                        {mode === 'off' ? 'Take off sale' : 'Relist'}
                     </ActionButton>
                 </>
             )}
@@ -86,7 +86,7 @@ export default function ListingSaleDialog({ mode, title, expiresAt, open, onClos
                 <Field label="Ends">
                     <Select value={picked} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => setChoice(ev.target.value as EndsChoice)} data-testid="listing-sale-ends">
                         {ends.choices.map((c) => (
-                            <option key={c} value={c}>{c === 'keep' ? `As it is (${endsWords(expiresAt, now).toLowerCase()})` : expiryWords(c)}</option>
+                            <option key={c} value={c}>{c === 'keep' ? `No change (${endsWords(expiresAt, now).toLowerCase()})` : expiryWords(c)}</option>
                         ))}
                     </Select>
                 </Field>

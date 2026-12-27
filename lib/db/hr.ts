@@ -646,7 +646,7 @@ export async function createHRApplication(payload: CreateHRApplicationPayload, o
         // change) is the HR module session's pair, not this one.
         await notifyHRStaff(
             'New Case File',
-            'A new application is waiting for pickup.',
+            'New application, unassigned.',
             { url: '/hr', applicationId: data.id },
             organizationId,
             { category: 'work', source: 'hr', sourceId: data.id, link: 'hr' },
@@ -1283,7 +1283,7 @@ export async function assignRecruiter(id: string, recruiterId: number, userId: n
             const byName = g?.display_name?.trim() || g?.name?.trim() || 'a member';
             await notify({
                 organizationId, to: { users: [recruiterId] }, kind: 'fyi', category: 'work', type: 'hr_case_given',
-                source: 'hr_case', sourceId: id, title: 'A case was given to you', body: `By ${byName}`,
+                source: 'hr_case', sourceId: id, title: 'Case assigned to you', body: `By ${byName}`,
                 link: `?view=people-ops&case=${id}`, push: false, signal: 'none',
             });
         } catch (err) {
@@ -1808,7 +1808,7 @@ export async function applyForJob(payload: { jobId: string, userId: number, stat
     // file). Subject: the ATS application, when the insert handed one back.
     await notifyHRStaff(
         'Job Application',
-        'A new application for a posted job is waiting.',
+        'New application for a posted vacancy.',
         { url: '/hr', applicationId: app?.id },
         job.organization_id,
         app?.id
@@ -1947,13 +1947,13 @@ export const PROTOCOL_DESCRIPTION_MAX = 500;
 export const PROTOCOL_QUESTION_MAX = 500;
 export const PROTOCOL_QUESTIONS_MAX = 50;
 export const PROTOCOL_WORDS = Object.freeze({
-    name: `Give the protocol a name of up to ${PROTOCOL_NAME_MAX} characters.`,
+    name: `Name required, up to ${PROTOCOL_NAME_MAX} characters.`,
     description: `A description is at most ${PROTOCOL_DESCRIPTION_MAX} characters.`,
-    question: `Write each question in up to ${PROTOCOL_QUESTION_MAX} characters.`,
+    question: `Questions are at most ${PROTOCOL_QUESTION_MAX} characters.`,
     questions: `A protocol has at most ${PROTOCOL_QUESTIONS_MAX} questions.`,
     questionGone: "A question in the list isn't on this protocol.",
     answered: "A question with answers can't be removed. Keep it, or make a new protocol.",
-    inUse: 'Interviews use this protocol, so it stays. Make a new one instead.',
+    inUse: 'Interviews use this protocol, so it can\'t be deleted.',
     stale: 'This protocol changed while you were editing it. Reload to see it.',
     notFound: 'Template not found in this organization',
 } as const);

@@ -27,7 +27,7 @@ export default function WhoDidYouMeet({ operation, readOnly }: { operation: Hydr
                     <i className="fa-solid fa-fingerprint text-[12px] text-accent" />
                 </span>
                 <div className="min-w-0 flex-[1_1_14rem]">
-                    <h3 id={headId} className="text-[15px] font-semibold leading-snug text-accent">Who did you meet?</h3>
+                    <h3 id={headId} className="text-[15px] font-semibold leading-snug text-accent">Encounters</h3>
                     {line && <p className="mt-1 font-mono text-[12px] leading-[1.5] text-mute" data-testid="debrief-who-met-op">{line}</p>}
                 </div>
                 <ActionButton
@@ -37,7 +37,7 @@ export default function WhoDidYouMeet({ operation, readOnly }: { operation: Hydr
                     onClick={() => encounter.open(opEncounterContext(operation, operation.activeEndTime ?? null))}
                     data-testid="debrief-log-encounter"
                 >
-                    Log an encounter
+                    Log encounter
                 </ActionButton>
             </div>
             {encounter.sheet}

@@ -222,7 +222,7 @@ describe('a row opens its operation; its chevron opens the brief under it', () =
         expect(under).toHaveTextContent('Sweep the belt.');
         expect(under).toHaveTextContent('Rhea Voss');
         expect(h.viewOperationDetails).not.toHaveBeenCalled();
-        fireEvent.click(within(under).getByRole('button', { name: /Open the operation/ }));
+        fireEvent.click(within(under).getByRole('button', { name: /View operation/ }));
         expect(h.viewOperationDetails).toHaveBeenCalledWith(lantern);
     });
 });
@@ -233,13 +233,13 @@ describe('a PIN operation off the roster, as the lanes have it (isWithheld)', ()
         render(<OperationsCentre />);
         const row = rowOf('Classified · code required');
         expect(row).toHaveTextContent('22:00');
-        expect(row).toHaveTextContent('Details withheld until you enter the code');
+        expect(row).toHaveTextContent('Code required for details');
         expect(screen.queryByText(/NIGHTSHADE/)).toBeNull();
         fireEvent.click(row);
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
         expect(h.viewOperationDetails).not.toHaveBeenCalled();
         fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }));
-        expect(screen.getByTestId('ops-list-expanded')).toHaveTextContent('Details withheld until you enter the code.');
+        expect(screen.getByTestId('ops-list-expanded')).toHaveTextContent('Code required for details');
         expect(screen.getByTestId('ops-list-expanded')).not.toHaveTextContent(/NIGHTSHADE|Sweep the belt/);
     });
 });
@@ -257,10 +257,10 @@ describe('the Centre\'s card headers are the accent', () => {
         ];
         render(<OperationsCentre />);
         expect(screen.getByRole('heading', { name: 'Live now' }).className).toMatch(/\btext-ok\b/);
-        for (const lane of ['Tonight', 'This week', 'Later', 'Still planning']) {
+        for (const lane of ['Tonight', 'This week', 'Later', 'Drafts']) {
             expect(screen.getByRole('heading', { name: lane }).className, lane).toMatch(/\btext-accent\b/);
         }
-        expect(screen.getByRole('heading', { name: 'Seats still to fill' }).className).toMatch(/\btext-accent\b/);
+        expect(screen.getByRole('heading', { name: 'Open seats' }).className).toMatch(/\btext-accent\b/);
     });
 });
 
@@ -311,7 +311,7 @@ describe('a late operation in the List', () => {
         ];
         render(<OperationsCentre />);
         const table = within(list()).getByRole('table');
-        const whenIdx = within(table).getAllByRole('columnheader').findIndex((c) => c.textContent?.trim() === 'When');
+        const whenIdx = within(table).getAllByRole('columnheader').findIndex((c) => c.textContent?.trim() === 'Start');
         expect(whenIdx).toBeGreaterThan(0);
         const whens = ['OP HOUR LATE', 'OP DAY LATE', 'OP SAME DAY', 'OP FORGOTTEN'].map((name) => within(rowOf(name)).getAllByRole('cell')[whenIdx].textContent ?? '');
         expect(whens).toEqual(['16:45 · LATE · T+1H 05M', '14:50 · LATE · T+2D 3H', '00:00 · LATE · T+17H 50M', expect.stringMatching(/^\d\d:\d\d · LATE · T\+999D 23H$/)]);

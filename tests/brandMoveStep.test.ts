@@ -124,7 +124,8 @@ describe('apply', () => {
         // The clients' invite was the one invite: cleared, the rest of the card kept.
         expect(blob(s, 'heroCardConfig')).toEqual({ discordUrl: '', backgroundImageUrl: '/bg.png' });
         expect(profile(s)).toMatchObject({
-            display_name: 'Crimson Ops', logo_url: 'https://img.example.org/icon.png', banner_url: 'https://img.example.org/hero.png',
+            display_name: 'Crimson Ops',
+            logo_url: 'https://img.example.org/icon.png', banner_url: 'https://img.example.org/hero.png',
             description: 'We fly together.', focus_areas: ['Salvage', 'Medical'], recruitment_status: 'Selective',
             is_listed: true, accepts_diplomatic_messages: true, member_count_display: 300,
         });

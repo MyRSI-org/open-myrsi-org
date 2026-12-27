@@ -2,10 +2,9 @@
 // mayReadCase): anyone in the case, a challenge's respondent included, or gov:view on a hearing that is not closed. Everything else (missing, another
 // org's, closed to you) is ONE 404 (null here); a Client never reaches this (refused by the system Client ROLE ID first, the same 404 bytes).
 //
-// THE DRAW: the record shows each draw's eligible COUNT and the drawn names only. The eligible ids are an audit record:
-// the pool less them would tell the accused which judge was set aside, and in a small org that names the complainant
-// People Ops withheld. They leave only in the org export and in `drawAudit`, for a gov:admin who is no party, referrer,
-// putter, Advocate, member called, challenge's respondent or judge on the case.
+// THE DRAW: the record shows each draw's eligible COUNT and the drawn names only. The eligible ids are an audit record: the pool less them would tell the accused which judge was set aside,
+// and in a small org that names the complainant People Ops withheld. They leave only in the org export and in `drawAudit`, for a gov:admin who is no party, referrer, putter, Advocate, member
+// called, challenge's respondent or judge on the case.
 //
 // LINKS: a link is read back through its own target's gate; no kind has a gate yet, so every link is left out.
 //

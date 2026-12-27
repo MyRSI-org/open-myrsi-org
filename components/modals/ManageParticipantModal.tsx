@@ -26,7 +26,7 @@ const ManageParticipantModal: React.FC<ManageParticipantModalProps> = ({ isOpen,
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const selectRef = useRef<HTMLSelectElement>(null);
-    const name = participant.user?.name ?? 'A member';
+    const name = participant.user?.name ?? 'Member';
 
     const save = async () => {
         setBusy(true);
@@ -49,19 +49,19 @@ const ManageParticipantModal: React.FC<ManageParticipantModalProps> = ({ isOpen,
             title="Attendance"
             dirty={status !== (participant.attendanceStatus || 'Registered')}
             confirmDiscard={discardQuestion}
-            consequence="The mark goes on their record for this operation."
+            consequence="Added to their record."
             onSubmit={() => { void save(); }}
             initialFocusRef={selectRef}
             footer={(
                 <>
                     <ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>
-                    <ActionButton type="submit" loading={busy}>Save the mark</ActionButton>
+                    <ActionButton type="submit" loading={busy}>Save</ActionButton>
                 </>
             )}
         >
             <div className="flex flex-col gap-4">
                 <MemberChip userId={participant.userId} person={{ id: participant.userId, name, avatarUrl: participant.user?.avatarUrl }} density="row" link="none" meta={null} />
-                <Field label="Mark" error={error}>
+                <Field label="Attendance" error={error}>
                     <Select ref={selectRef} value={status} onChange={(e) => { setStatus(e.target.value); setError(null); }}>
                         {MARKS.map((m) => <option key={m} value={m}>{m}</option>)}
                     </Select>

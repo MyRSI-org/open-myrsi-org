@@ -23,7 +23,7 @@ const REASON_OPTIONS: ReasonOption[] = [
     {
         key: 'restock',
         label: 'Restock',
-        description: 'New stock arrived. Adds to the on-hand total.',
+        description: 'Adds to the on-hand total.',
         serverReason: 'adjust',
         deltaSign: 'positive',
         destructive: false,
@@ -32,7 +32,7 @@ const REASON_OPTIONS: ReasonOption[] = [
     {
         key: 'adjust',
         label: 'Adjust (correction)',
-        description: 'Fix an inventory miscount. Can go up or down.',
+        description: 'Corrects a miscount, up or down.',
         serverReason: 'adjust',
         deltaSign: 'either',
         destructive: false,
@@ -41,7 +41,7 @@ const REASON_OPTIONS: ReasonOption[] = [
     {
         key: 'loss',
         label: 'Loss / shrinkage',
-        description: 'Stock has gone missing. Reduces the on-hand total.',
+        description: 'Missing stock. Reduces the on-hand total.',
         serverReason: 'loss',
         deltaSign: 'negative',
         destructive: true,
@@ -50,7 +50,7 @@ const REASON_OPTIONS: ReasonOption[] = [
     {
         key: 'destruction',
         label: 'Destruction',
-        description: 'Stock destroyed (combat, accident, expiry). Reduces the on-hand total.',
+        description: 'Combat, accident or expiry. Reduces the on-hand total.',
         serverReason: 'destruction',
         deltaSign: 'negative',
         destructive: true,
@@ -126,11 +126,11 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
 
     let validationError: string | null = null;
     if (computedDelta == null) validationError = 'Enter a number.';
-    else if (computedDelta === 0) validationError = 'Delta must be non-zero.';
-    else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock delta must be positive. Use "Adjust" or "Loss" to decrease.';
-    else if (reason.deltaSign === 'negative' && computedDelta > 0) validationError = `${reason.label} delta must be negative.`;
+    else if (computedDelta === 0) validationError = 'Enter a change other than 0.';
+    else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock must be positive. Use Adjust or Loss to decrease.';
+    else if (reason.deltaSign === 'negative' && computedDelta > 0) validationError = `${reason.label} must be negative.`;
     // Units added to a line already below zero pass (076): a restock may reach it by part.
-    else if (projectedTotal != null && projectedTotal < 0 && (mode === 'set' || computedDelta < 0)) validationError = `Would take stock below zero (current ${currentQty}).`;
+    else if (projectedTotal != null && projectedTotal < 0 && (mode === 'set' || computedDelta < 0)) validationError = `Stock can't go below 0 (current ${currentQty}).`;
     else if (reason.notesRequired && !notes.trim()) validationError = `Notes are required for ${reason.label.toLowerCase()}.`;
 
     const dirty = deltaInput !== '' || setTotalInput !== openedTotal || notes !== '' || reasonKey !== 'restock' || mode !== 'delta';
@@ -141,7 +141,7 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
         if (reason.destructive) {
             const confirmed = await confirm({
                 title: `Confirm ${reason.label}`,
-                message: `Record ${Math.abs(computedDelta)} ${itemName} as ${reason.label.toLowerCase()}? This is logged to the movement ledger and cannot be reverted directly. You'd need an opposite restock.`,
+                message: `Record ${Math.abs(computedDelta)} ${itemName} as ${reason.label.toLowerCase()}? Recorded in the movement ledger. It can't be undone, only offset by another adjustment.`,
                 confirmText: reason.label,
                 variant: 'danger',
             });
@@ -161,7 +161,7 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
             onSubmitted();
             onClose();
         } catch (err: unknown) {
-            setRefusal(refusalWords(err, 'Could not adjust stock.'));
+            setRefusal(refusalWords(err, 'Stock not adjusted.'));
         } finally {
             setSubmitting(false);
         }
@@ -194,7 +194,7 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
                 </div>
 
                 <Segmented
-                    label="How to adjust"
+                    label="Method"
                     options={[{ value: 'delta', label: 'Change by' }, { value: 'set', label: 'Set new total' }]}
                     value={mode}
                     onChange={(v) => setMode(v === 'set' ? 'set' : 'delta')}
@@ -221,7 +221,7 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
                 />
 
                 <Field label="Notes" required={reason.notesRequired}>
-                    <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason.notesRequired ? 'What happened?' : 'Context for the audit log'} />
+                    <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason.notesRequired ? 'Notes' : 'Details'} />
                 </Field>
 
                 {projectedTotal != null && validationError == null && (

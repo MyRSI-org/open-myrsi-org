@@ -134,7 +134,7 @@ describe('intel_nightly: agreement written, drift claim-first', () => {
         expect(figures()).toEqual({ rate: null, overlap: 0, at: at(NOW) });
         // Sources draws them apart.
         const words = (f: { rate: unknown; overlap: unknown; at: unknown }) => agreementWords({ agreementRate: f.rate as number | null, agreementOverlap: f.overlap as number | null, agreementAt: f.at as string | null });
-        expect(words(never)).toBe('Not measured yet');
+        expect(words(never)).toBe('Not measured');
         expect(words(underTen)).toBe('Not enough overlap (2 shared)');
         expect(words({ rate: 0.7273, overlap: 11, at: at(NOW) })).toBe('73% agreed over 11 subjects');
         // A caller that reads no time (the partner record's rate alone) keeps the plain words.
@@ -191,7 +191,7 @@ describe('intel_nightly: agreement written, drift claim-first', () => {
         expect(stale.sort()).toEqual(Array.from({ length: 12 }, (_, i) => sid(i)).sort());
         expect(driftNotices()).toEqual([expect.objectContaining({
             organizationId: ORG, to: { permission: 'intel:manage' }, kind: 'fyi', push: false, link: '?view=intel&page=sources',
-            title: 'A source dropped a tier', signal: 'audience', signalAudience: { permission: 'intel:manage' },
+            title: 'Source tier lowered', signal: 'audience', signalAudience: { permission: 'intel:manage' },
         })]);
         // Generic: no source, rate or reason on the bell.
         expect(JSON.stringify(driftNotices())).not.toMatch(/Trusted|12|25%|0\.25|cccc/);

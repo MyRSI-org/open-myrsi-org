@@ -81,7 +81,7 @@ export default function PurgePanel() {
         } catch (err) {
             const e = err as Error & { code?: string; body?: Record<string, unknown> };
             if (e.code === 'STALE_PREVIEW' && typeof e.body?.count === 'number') {
-                setNotice(`The count changed to ${grouped(e.body.count)} since you looked. Type the new phrase.`);
+                setNotice(`Count changed to ${grouped(e.body.count)}. Type the new phrase.`);
                 setRun((n) => n + 1);
             } else {
                 addToast('Nothing was deleted', null, '', { variant: 'error', description: e.message });
@@ -95,7 +95,7 @@ export default function PurgePanel() {
         // 1n: a dark inset box inside the rose zone (the zone carries the tint, not the panel).
         <div className="rounded-[13px] border border-risk/30 bg-ground px-4 sm:px-5 py-5 flex flex-col gap-5" data-testid="purge-panel">
             <div>
-                <MonoLabel as="div" id={`${phraseId}-what`} size="xs" tone="faint">What to purge</MonoLabel>
+                <MonoLabel as="div" id={`${phraseId}-what`} size="xs" tone="faint">Record type</MonoLabel>
                 <div role="radiogroup" aria-labelledby={`${phraseId}-what`} className="mt-2.5 flex flex-wrap gap-2">
                     {PURGE_TARGETS.map((x) => (
                         <button
@@ -124,7 +124,7 @@ export default function PurgePanel() {
             </div>
 
             <div className="border-t border-risk/20 pt-5" aria-live="polite">
-                <MonoLabel as="div" size="xs" tone="risk" weight="bold">This will delete</MonoLabel>
+                <MonoLabel as="div" size="xs" tone="risk" weight="bold">To delete</MonoLabel>
                 {preview.status === 'error' ? (
                     <ConsoleUnavailable onRetry={() => setRun((n) => n + 1)} />
                 ) : p === null ? (
@@ -136,7 +136,7 @@ export default function PurgePanel() {
                             <span className="text-[13.5px] text-ink-2">{t.rowWords}</span>
                         </p>
                         {p.count === 0 ? (
-                            <p className="mt-3 text-[13px] text-mute">Nothing that old. Choose a shorter window, or another kind of record.</p>
+                            <p className="mt-3 text-[13px] text-mute">No records that old</p>
                         ) : (
                             <ul className="mt-3 flex flex-col gap-1.5 text-[12.5px] leading-[1.5]">
                                 {p.cascade.map((c) => (
@@ -152,8 +152,8 @@ export default function PurgePanel() {
                                         <span aria-hidden="true" className="text-risk">−</span>
                                         <span>
                                             {p.members === null
-                                                ? 'Op credits on member records. How many could not be counted. Service histories get shorter.'
-                                                : `Op credits on ${grouped(p.members)} member records. Service histories get shorter.`}
+                                                ? 'Op credits on member records (count unavailable) are removed from service histories.'
+                                                : `Op credits on ${grouped(p.members)} member records are removed from service histories.`}
                                         </span>
                                     </li>
                                 )}
@@ -172,7 +172,7 @@ export default function PurgePanel() {
                             </ul>
                         )}
                         {p.overLimit && (
-                            <p role="alert" className="mt-3 text-[12.5px] text-warn">More than 20,000 would go in one purge. Choose an older cut-off.</p>
+                            <p role="alert" className="mt-3 text-[12.5px] text-warn">Limit is 20,000 per purge. Choose an older cut-off.</p>
                         )}
                     </div>
                 )}
@@ -183,7 +183,7 @@ export default function PurgePanel() {
                     <TypedPhraseField
                         id={phraseId}
                         state={typed}
-                        trail={left === null ? 'Not the phrase' : left === 0 ? 'Matches' : `${left} ${left === 1 ? 'character' : 'characters'} left`}
+                        trail={left === null ? 'No match' : left === 0 ? 'Matches' : `${left} ${left === 1 ? 'character' : 'characters'} left`}
                     />
                     {notice !== null && <p role="alert" className="text-[12.5px] text-warn">{notice}</p>}
                     <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +198,6 @@ export default function PurgePanel() {
                         </ActionButton>
                         <ActionButton variant="ghost" className="min-h-11" onClick={() => { typed.reset(); setNotice(null); }}>Cancel</ActionButton>
                     </div>
-                    <p className="text-[12px] text-mute">MyRSI records this with your name.</p>
                 </div>
             )}
         </div>

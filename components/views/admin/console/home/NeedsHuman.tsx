@@ -31,17 +31,17 @@ export default function NeedsHuman({ needs, nowMs, timeZone, canOpen, onOpen, on
         return (
             <p className="text-[13px] text-mute flex items-center gap-2" data-testid="needs-human-empty">
                 <i className="fa-solid fa-circle-check text-[12px] text-ok" aria-hidden="true" />
-                Nothing needs a human right now.
+                No action required
             </p>
         );
     }
     return (
-        <Panel as="section" aria-label="Needs a human" tone="danger" padding="none">
+        <Panel as="section" aria-label="Action required" tone="danger" padding="none">
             <div className="flex flex-wrap items-center gap-x-[11px] gap-y-1 px-[18px] py-[10px] bg-risk/10 border-b border-risk/20">
                 <i aria-hidden="true" className="fa-solid fa-triangle-exclamation text-[12px] text-risk" />
                 {/* 1b: "NEEDS A HUMAN · 4" — the count is part of the heading, not a chip beside it. */}
                 <MonoLabel as="h2" size="sm" tone="risk" weight="bold" className="tracking-[0.2em]">
-                    {complete ? <>{'Needs a human · '}<span data-testid="needs-human-count">{grouped(rows.length)}</span></> : 'Needs a human'}
+                    {complete ? <>{'Action required · '}<span data-testid="needs-human-count">{grouped(rows.length)}</span></> : 'Action required'}
                 </MonoLabel>
                 <span className="flex-1" />
                 {oldest !== null && <span className="text-[12px] text-mute">{oldest}</span>}

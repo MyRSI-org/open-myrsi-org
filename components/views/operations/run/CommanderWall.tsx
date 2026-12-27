@@ -48,7 +48,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
         setNotice(null);
         try {
             await nudge(operation.id, [row.userId]);
-            setNotice({ tone: 'ok', text: `Nudged ${row.name}.` });
+            setNotice({ tone: 'ok', text: `${row.name} reminded.` });
         } catch (e) {
             setNotice({ tone: 'risk', text: opRefusalOf(e).message });
         } finally {
@@ -56,7 +56,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
         }
     };
     const reset = async () => {
-        const ok = await confirm({ title: 'Reset everyone’s ready flag?', message: 'Everyone on the roster reads Not ready until they say so again.', confirmText: 'Reset', variant: 'warning' });
+        const ok = await confirm({ title: 'Reset readiness?', message: 'Everyone is set to Not ready until they confirm again.', confirmText: 'Reset', variant: 'warning' });
         if (!ok) return;
         setBusy('reset');
         setNotice(null);
@@ -73,7 +73,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
         <section aria-labelledby="readiness" className={cx(PANEL, '@container/ready flex min-w-0 flex-col', className)} data-testid="wall-readiness">
             <div className="shrink-0 px-4 pt-4 pb-3.5 border-b border-line-2">
                 <div className="flex items-baseline gap-2">
-                    <MonoLabel as="h3" id="readiness" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Readiness · worst first</MonoLabel>
+                    <MonoLabel as="h3" id="readiness" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Readiness</MonoLabel>
                     <span className="flex-1" aria-hidden="true" />
                     <span className="font-mono text-[15px] font-bold tabular-nums text-ok">{summary.pct}%</span>
                     <span className="font-mono text-[11px] tabular-nums text-dim">{summary.ready} / {summary.total}</span>
@@ -84,17 +84,17 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
                 {/* Nudge everyone not ready is the Command bar's (direction B); Reset stays with the flags it clears. */}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MonoLabel size="xs" tone={summary.notReady > 0 ? 'warn' : 'ok'} className="tracking-[0.12em] mr-auto">
-                        {summary.notReady > 0 ? `${summary.notReady} not ready` : 'Everyone is ready'}
+                        {summary.notReady > 0 ? `${summary.notReady} not ready` : 'All ready'}
                     </MonoLabel>
                     <ActionButton variant="ghost" size="sm" loading={busy === 'reset'} onClick={() => { void reset(); }}>Reset</ActionButton>
                 </div>
                 {notice && <p role={notice.tone === 'risk' ? 'alert' : 'status'} className={cx('mt-2 text-[12px]', notice.tone === 'risk' ? 'text-risk' : 'text-ok')}>{notice.text}</p>}
             </div>
             {rows.length === 0 ? (
-                <p className="px-4 py-6 text-[12.5px] text-dim">Nobody is on the roster.</p>
+                <p className="px-4 py-6 text-[12.5px] text-dim">No members on the roster</p>
             ) : (
                 <>
-                <ol key={paged.page} aria-label="Readiness, worst first" className="flex flex-col motion-safe:animate-rise">
+                <ol key={paged.page} aria-label="Readiness" className="flex flex-col motion-safe:animate-rise">
                     {paged.rows.map((r) => (
                         <li key={r.userId} data-testid="readiness-row" data-word={r.word}
                             className={cx('grid grid-cols-[6px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 border-b border-line-2 last:border-b-0 @min-[21rem]/ready:grid-cols-[6px_minmax(0,1fr)_auto]', r.word === 'Not ready' || r.word === 'Lapsed' ? 'bg-risk/4' : r.word === 'Ready' ? '' : 'bg-warn/4')}>
@@ -114,7 +114,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
                             <span className="col-start-2 flex flex-wrap items-center gap-2 @min-[21rem]/ready:col-start-auto @min-[21rem]/ready:flex-nowrap @min-[21rem]/ready:justify-self-end">
                                 <StatusChip word={r.word} size="sm" />
                                 {r.nudgeable && r.userId !== meId && (
-                                    <ActionButton size="sm" loading={busy === r.userId} onClick={() => { void nudgeOne(r); }} aria-label={`Nudge ${r.name}`}>Nudge</ActionButton>
+                                    <ActionButton size="sm" loading={busy === r.userId} onClick={() => { void nudgeOne(r); }} aria-label={`Remind ${r.name}`}>Remind</ActionButton>
                                 )}
                                 {canNominate && mayNominateOn(r.userId, meId) && !clientIds.has(r.userId) && (
                                     <NominateControl operationId={operation.id} memberId={r.userId} name={r.name} nominated={nominated.has(r.userId)} onNominated={markNominated} look="square" />
@@ -129,7 +129,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
                     total={paged.total}
                     noun="members"
                     nounOne="member"
-                    order="worst first"
+                    order="Not ready first"
                     onPage={paged.setPage}
                     size={pageSize}
                     onSize={setPageSize}
@@ -140,7 +140,7 @@ export function ReadinessLedger({ operation, wall, meId, className }: {
             )}
             <p className="mt-auto flex shrink-0 items-start gap-2 border-t border-line-2 px-4 py-3 text-[11.5px] leading-relaxed text-dim">
                 <i className="fa-solid fa-circle-info mt-[3px] text-[10px]" aria-hidden="true" />
-                A nudge lights up one member&apos;s screen and phone: &ldquo;Command is waiting on you.&rdquo;
+                A reminder sends an in-app and push notification.
             </p>
         </section>
     );
@@ -161,7 +161,7 @@ export function NudgeAllDialog({ operation, rows, onClose, onDone }: { operation
                 const r = await nudge(operation.id, chunk);
                 nudged += r?.nudged?.length ?? 0;
             }
-            onDone(nudged === rows.length ? `Nudged ${nudged}.` : `Nudged ${nudged}; the others were nudged a moment ago.`);
+            onDone(nudged === rows.length ? `${nudged} reminded.` : `${nudged} reminded. Others were reminded recently.`);
             onClose();
         } catch (e) {
             setError(opRefusalOf(e).message);
@@ -170,14 +170,14 @@ export function NudgeAllDialog({ operation, rows, onClose, onDone }: { operation
         }
     };
     return (
-        <Modal open onClose={onClose} title="Nudge everyone not ready" consequence="Each of them gets “Command is waiting on you”, once." footer={<ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>}>
+        <Modal open onClose={onClose} title="Remind members not ready" consequence="Sends one notification to each." footer={<ActionButton variant="ghost" onClick={onClose}>Cancel</ActionButton>}>
             <div className="flex flex-col gap-3">
                 <Reach
                     total={rows.length}
                     audience="Not ready, or a lapsed shift"
                     channels={[{ key: 'app', label: 'In the app', count: rows.length }]}
                     unreachable={{ count: 0 }}
-                    send={{ label: `Nudge ${rows.length}`, onSend: () => { void send(); } }}
+                    send={{ label: `Remind ${rows.length}`, onSend: () => { void send(); } }}
                     busy={busy}
                 />
                 {error && <p role="alert" className="text-[12.5px] text-risk">{error}</p>}
@@ -208,15 +208,14 @@ export function Elements({ operation, className }: { operation: HydratedOperatio
     return (
         <section aria-labelledby="wall-elements" data-op-home="elements" className={cx(PANEL, 'min-w-0 px-4 py-4', className)} data-testid="wall-elements">
             <div className="flex items-baseline gap-2">
-                <MonoLabel as="h3" id="wall-elements" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Elements · live status</MonoLabel>
+                <MonoLabel as="h3" id="wall-elements" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Element status</MonoLabel>
                 <span className="flex-1" aria-hidden="true" />
-                <MonoLabel size="xs" tone="faint" className="tracking-[0.1em]">Tap a state to set it</MonoLabel>
             </div>
             {error && <p role="alert" className="mt-2 text-[12px] text-risk">{error}</p>}
             {operation.seatsUnavailable ? (
-                <p className="mt-3 text-[12.5px] text-dim">Couldn&apos;t read the elements.</p>
+                <p className="mt-3 text-[12.5px] text-dim">Couldn&apos;t load the elements</p>
             ) : rows.length === 0 ? (
-                <p className="mt-3 text-[12.5px] text-dim">No elements on this operation.</p>
+                <p className="mt-3 text-[12.5px] text-dim">No elements</p>
             ) : (
                 <ul className="mt-3 flex flex-col gap-2">
                     {rows.map((f) => (
@@ -246,9 +245,9 @@ export function Phases({ operation }: { operation: HydratedOperation }) {
         <section aria-labelledby="wall-phases" className={cx(PANEL, 'px-4 py-4')} data-testid="wall-phases">
             <MonoLabel as="h3" id="wall-phases" size="xs" weight="bold" tone="accent" className="tracking-[0.16em]">Phases</MonoLabel>
             {phases.length === 0 ? (
-                <p className="mt-3 text-[12.5px] text-dim">No phases in the order.</p>
+                <p className="mt-3 text-[12.5px] text-dim">No phases</p>
             ) : (
-                <ol className="relative mt-3 flex flex-col gap-3 before:absolute before:left-[4.5px] before:top-2 before:bottom-2 before:w-px before:bg-line-2" aria-label="Phases, in order">
+                <ol className="relative mt-3 flex flex-col gap-3 before:absolute before:left-[4.5px] before:top-2 before:bottom-2 before:w-px before:bg-line-2" aria-label="Phases">
                     {phases.map((p, i) => {
                         const state = p.status === PhaseStatus.Active ? 'Running' : p.status === PhaseStatus.Completed ? 'Done' : p.status === PhaseStatus.Skipped ? 'Skipped' : null;
                         return (

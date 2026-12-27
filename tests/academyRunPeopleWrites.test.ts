@@ -9,7 +9,7 @@ import type { Row } from './fixtures/upliftRowStore';
 //     (as assertEnrollableStudents does), and refuse everyone (503, in words) when that role cannot be placed.
 //     Nobody is made an instructor either way.
 //   - assign_students puts a learner withdrawn from the run back (033's rejoin, through the seat claim), counts them
-//     among those it put on, and never answers 0 ("Already on the run") for them; a run too full to take them back is
+//     among those it put on, and never answers 0 ("Already enrolled") for them; a run too full to take them back is
 //     refused in words when nobody else went on; a run it could not read is refused, never "nobody on it".
 //   - M-a: a learner Add members puts on (back or fresh) has their pending ask to join that run approved by the act, its
 //     owed rows resolved to the actor, and hears "enrolled" once; a later Decline or Approve is refused and tells nothing.
@@ -87,7 +87,7 @@ describe('Nobody on the Client role teaches a run or a course', () => {
         expect(err).toBeInstanceOf(RenderableDenial);
         const d = err as InstanceType<typeof RenderableDenial>;
         expect({ code: d.clientCode, status: d.httpStatus, words: d.message })
-            .toEqual({ code: 'TEACH_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check who can teach." });
+            .toEqual({ code: 'TEACH_CHECK_UNAVAILABLE', status: 503, words: "Couldn't check instructor permissions. Try again." });
         expect(held()).toEqual(before);
     });
 
@@ -103,7 +103,7 @@ describe('Add members puts a learner withdrawn from the run back, and counts the
     const statusOf = (student: number) => t().academy_enrollments.filter((e) => e.student_id === student).map((e) => e.status);
     const told = () => world.notifies.flatMap((n) => (n.to as { users?: number[] }).users ?? []);
 
-    it('one withdrawn: put back (claimed through the seat claim, the run they left cleared), counted, told; never "Already on the run"', async () => {
+    it('one withdrawn: put back (claimed through the seat claim, the run they left cleared), counted, told; never "Already enrolled"', async () => {
         // One who finished, was recommended or was marked here is refused instead (tests/academyStaffPicks.test.ts); this one has none of it.
         t().academy_enrollments.push(enrolment('e1', U.student, { status: 'withdrawn', attendance: 'absent' }));
         const n = await academy.assignStudents(ORG, S1, [U.student], U.manager, true);
@@ -135,11 +135,11 @@ describe('Add members puts a learner withdrawn from the run back, and counts the
         expect(statusOf(U.student2)).toEqual(['in_progress']);
     });
 
-    it('every one sent already on it: 0, "Already on the run"', async () => {
+    it('every one sent already on it: 0, "Already enrolled"', async () => {
         t().academy_enrollments.push(enrolment('e2', U.student2));
         const n = await academy.assignStudents(ORG, S1, [U.student2], U.manager, true);
         expect(n).toBe(0);
-        expect(addedWords(n, 1)).toBe('Already on the run');
+        expect(addedWords(n, 1)).toBe('Already enrolled');
         expect(world.notifies).toEqual([]);
     });
 
@@ -147,7 +147,7 @@ describe('Add members puts a learner withdrawn from the run back, and counts the
         run().capacity = 1;
         t().academy_enrollments.push(enrolment('e1', U.student, { status: 'withdrawn' }), enrolment('e3', U.manager2));
         const err = await refusal(academy.assignStudents(ORG, S1, [U.student], U.manager, true));
-        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'That run is full. Free a place first.' });
+        expect(denial(err)).toEqual({ code: 'RUN_FULL', status: 409, words: 'This run is full.' });
         expect(statusOf(U.student)).toEqual(['withdrawn']);
         expect(world.notifies).toEqual([]);
         run().capacity = 2;
@@ -223,7 +223,7 @@ describe('Add members settles the ask of a learner it puts on', () => {
 
     it('an ask already decided is left as it was', async () => {
         const id = await ask(U.student2);
-        await academy.decideEnrollmentRequest(ORG, id, false, U.instructor, false, 'Not this time');
+        await academy.decideEnrollmentRequest(ORG, id, false, U.instructor, false, 'Declined');
         await academy.assignStudents(ORG, S1, [U.student2], U.manager, true);
         const row = asks().find((r) => r.id === id);
         expect({ status: row?.status, decided_by: row?.decided_by }).toEqual({ status: 'denied', decided_by: U.instructor });

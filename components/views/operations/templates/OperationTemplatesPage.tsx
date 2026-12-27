@@ -83,10 +83,10 @@ export default function OperationTemplatesPage() {
                     if (!importName && typeof shape.name === 'string') setImportName(shape.name);
                     if (!importDescription && typeof shape.description === 'string') setImportDescription(shape.description);
                 } else {
-                    throw new Error('That file is not a template: it needs a "phases" list or a "payload".');
+                    throw new Error('Not a template file. It needs a "phases" list or a "payload".');
                 }
             } catch (err) {
-                setImportRefusal(refusalWords(err, 'Could not read the file as JSON.'));
+                setImportRefusal(refusalWords(err, "The file isn't valid JSON."));
             }
         };
         reader.readAsText(file);
@@ -95,12 +95,12 @@ export default function OperationTemplatesPage() {
 
     const handleImport = async () => {
         setImportRefusal(null);
-        if (!importName.trim()) { setImportRefusal('Give the template a name before importing.'); return; }
+        if (!importName.trim()) { setImportRefusal('Enter a name.'); return; }
         let parsed: { phases?: unknown; payload?: OperationTemplatePayload } & Partial<OperationTemplatePayload>;
         try {
             parsed = JSON.parse(importJson);
         } catch {
-            setImportRefusal('The pasted text is not valid JSON.');
+            setImportRefusal("The text isn't valid JSON.");
             return;
         }
         const payload = (parsed?.phases ? parsed : parsed?.payload) as OperationTemplatePayload | undefined;
@@ -117,7 +117,7 @@ export default function OperationTemplatesPage() {
             setImportDescription('');
             setImportJson('');
         } catch (err) {
-            setImportRefusal(refusalWords(err, 'Could not import the template.'));
+            setImportRefusal(refusalWords(err, "Couldn't import the template."));
         } finally {
             setImporting(false);
         }
@@ -154,7 +154,7 @@ export default function OperationTemplatesPage() {
 
                     {importOpen && canManage && (
                         <section className="flex flex-col gap-3 rounded-[13px] border border-line bg-panel p-4" aria-labelledby="tpl-import-head" data-testid="template-import">
-                            <h2 id="tpl-import-head" className="text-[14px] font-semibold text-accent">Import a template</h2>
+                            <h2 id="tpl-import-head" className="text-[14px] font-semibold text-accent">Import template</h2>
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 <Field label="Template name" required>
                                     <TextInput value={importName} onChange={(e) => setImportName(e.target.value)} placeholder="Standard patrol" autoComplete="off" />
@@ -163,7 +163,7 @@ export default function OperationTemplatesPage() {
                                     <TextInput value={importDescription} onChange={(e) => setImportDescription(e.target.value)} placeholder="Short summary" autoComplete="off" />
                                 </Field>
                             </div>
-                            <Field label="Payload JSON" hint="The server checks the structure and refuses an invalid template in words.">
+                            <Field label="Payload JSON">
                                 <TextArea value={importJson} onChange={(e) => setImportJson(e.target.value)} rows={8} spellCheck={false}
                                     placeholder='Paste an exported template, or a payload like { "phases": [ ... ] }' className="resize-y font-mono text-[12px]" />
                             </Field>
@@ -178,18 +178,18 @@ export default function OperationTemplatesPage() {
 
                     {failed ? (
                         <Banner tone="risk" variant="boxed" data-testid="templates-failed"
-                            title={<>Couldn&apos;t read the templates.</>}
+                            title={<>Couldn&apos;t load templates</>}
                             action={<ActionButton variant="ghost" size="sm" loading={read.state === 'loading'} onClick={read.retry}>Try again</ActionButton>} />
                     ) : !listed ? (
-                        <div role="status" aria-label="Loading the templates" className="flex flex-col gap-2">
+                        <div role="status" aria-label="Loading templates" className="flex flex-col gap-2">
                             {['first', 'second', 'third'].map((key) => <span key={key} aria-hidden="true" className="block h-[62px] animate-pulse rounded-[13px] border border-line bg-well" />)}
                         </div>
                     ) : filtered.length === 0 ? (
                         <div className="flex flex-col items-center justify-center rounded-[13px] border border-dashed border-line-strong py-12 text-center">
                             <i className="fa-solid fa-clipboard-list mb-3 text-3xl text-dim" aria-hidden="true" />
-                            <p className="text-[13px] text-mute">{operationTemplates.length === 0 ? 'No templates yet.' : complete ? 'No templates match your search.' : 'None of the templates read matches your search.'}</p>
+                            <p className="text-[13px] text-mute">{operationTemplates.length === 0 ? 'No templates' : complete ? 'No results' : 'No results so far'}</p>
                             {operationTemplates.length === 0 && canManage && (
-                                <p className="mt-2 max-w-md text-[12px] text-dim">Save an operation as a template from its Administer, or import one from JSON.</p>
+                                <p className="mt-2 max-w-md text-[12px] text-dim">Save one from an operation&apos;s Administer dialog, or import JSON.</p>
                             )}
                         </div>
                     ) : (
@@ -238,14 +238,14 @@ function TemplateRow({ tpl, canManage, onRename, onDelete }: {
         URL.revokeObjectURL(url);
     };
     const rename = async () => {
-        if (!name.trim()) { setRefusal('Give the template a name.'); return; }
+        if (!name.trim()) { setRefusal('Enter a name.'); return; }
         setBusy(true);
         setRefusal(null);
         try {
             await onRename(tpl.id, { name: name.trim(), description: description.trim() || undefined });
             setMode('read');
         } catch (err) {
-            setRefusal(refusalWords(err, 'Could not save the template.'));
+            setRefusal(refusalWords(err, "Couldn't save the template."));
         } finally {
             setBusy(false);
         }
@@ -256,7 +256,7 @@ function TemplateRow({ tpl, canManage, onRename, onDelete }: {
         try {
             await onDelete(tpl.id);
         } catch (err) {
-            setRefusal(refusalWords(err, 'Could not delete the template.'));
+            setRefusal(refusalWords(err, "Couldn't delete the template."));
         } finally {
             setBusy(false);
         }
@@ -313,7 +313,7 @@ function TemplateRow({ tpl, canManage, onRename, onDelete }: {
                         </div>
                     </div>
                     {mode === 'delete' && (
-                        <InlineAsk className="mt-3" question={`Delete ${tpl.name}?`} consequence="Operations made from it are not changed." confirmLabel="Delete"
+                        <InlineAsk className="mt-3" question={`Delete ${tpl.name}?`} consequence="Existing operations are not affected." confirmLabel="Delete"
                             busy={busy} refusal={refusal} onConfirm={() => { void remove(); }} onKeep={() => { setMode('read'); setRefusal(null); }} />
                     )}
                 </>

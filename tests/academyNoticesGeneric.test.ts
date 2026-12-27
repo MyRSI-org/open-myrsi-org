@@ -65,7 +65,7 @@ async function driveEverything(): Promise<void> {
     // Added to a course; recommended; certified with a certificate.
     await academy.assignStudents(ORG, S1, [U.student2], U.instructor, false);
     t.academy_enrollments.push(enrolment('e1', U.student), enrolment('e2', U.student2, { id: 'e2' }));
-    // A not yet recorded (its note is never in the notice), and the nudge to whoever has not answered.
+    // A not yet recorded (its note is never in the notice), and the nudge to whoever has not responded.
     t.academy_outcomes.push({ id: 31, course_id: C1, title: 'Treat a burn', required: false, sort_order: 10 });
     await academy.assessOutcome(ORG, 'e2', 31, 'not_yet_competent', U.instructor, false, NOTE);
     await nudgeUnconfirmed(ORG, S1, U.instructor, false);
@@ -128,7 +128,7 @@ describe('every Academy notice is generic', () => {
 
     it('the owed award\'s words are generic too', () => {
         const w = ACADEMY_NOTICE_WORDS.academy_award_owed;
-        expect(w.body(COURSE_TITLE)).toBe(`A completion in ${COURSE_TITLE} is waiting for its certificate.`);
-        expect(w.title).toBe('A certificate to award');
+        expect(w.body(COURSE_TITLE)).toBe(`A completion in ${COURSE_TITLE} needs its certificate awarded.`);
+        expect(w.title).toBe('Certificate to award');
     });
 });

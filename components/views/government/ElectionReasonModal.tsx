@@ -6,8 +6,8 @@ import { GOV_REASON_MAX } from '../../../lib/governmentClock';
 export type ReasonMode = 'cancel' | 'void';
 
 const COPY: Readonly<Record<ReasonMode, { title: string; consequence: string; act: string }>> = {
-    cancel: { title: 'Cancel this election', consequence: 'Members see your reason.', act: 'Cancel election' },
-    void: { title: 'Void this result', consequence: 'Nobody is seated. Members see your reason.', act: 'Void result' },
+    cancel: { title: 'Cancel election', consequence: 'Members see the reason.', act: 'Cancel election' },
+    void: { title: 'Void result', consequence: 'No one is seated. Members see the reason.', act: 'Void result' },
 };
 
 interface ElectionReasonModalProps {
@@ -32,7 +32,7 @@ const ElectionReasonModal: React.FC<ElectionReasonModalProps> = ({ mode, onClose
     const submit = async () => {
         const trimmed = reason.trim();
         if (!trimmed) {
-            setError('Give a reason.');
+            setError('Enter a reason.');
             return;
         }
         setBusy(true);
@@ -40,7 +40,7 @@ const ElectionReasonModal: React.FC<ElectionReasonModalProps> = ({ mode, onClose
             await onSubmit(trimmed);
             onClose();
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'Nothing changed. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Not saved. Try again.');
         } finally {
             setBusy(false);
         }
@@ -58,7 +58,7 @@ const ElectionReasonModal: React.FC<ElectionReasonModalProps> = ({ mode, onClose
             onSubmit={() => { void submit(); }}
             footer={(
                 <>
-                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Keep it</ActionButton>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Back</ActionButton>
                     <ActionButton variant="danger" type="submit" loading={busy}>{copy.act}</ActionButton>
                 </>
             )}

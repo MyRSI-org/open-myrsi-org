@@ -130,7 +130,7 @@ const stateOfStep = (proc: Procedure, i: number): StepState => {
     return i === proc.current ? 'now' : i < proc.current ? 'done' : i === proc.current + 1 ? 'next' : 'later';
 };
 const tagOfStep = (st: StepState, i: number, last: number, held: boolean, outcome: string | null): string =>
-    st === 'now' ? (held ? 'Held here' : 'Now') : st === 'done' ? 'Done' : st === 'next' ? 'Next' : st === 'outcome' ? (OUTCOME_WORDS[outcome ?? ''] ?? 'Decided') : i === last ? 'Last' : 'Later';
+    st === 'now' ? (held ? 'On hold' : 'Now') : st === 'done' ? 'Done' : st === 'next' ? 'Next' : st === 'outcome' ? (OUTCOME_WORDS[outcome ?? ''] ?? 'Decided') : i === last ? 'Last' : 'Later';
 
 function LadderView(p: ProcedureViewProps) {
     const { file: f, proc, filed, complete, keep } = p;
@@ -156,10 +156,10 @@ function LadderView(p: ProcedureViewProps) {
                 {p.filterControl}
             </div>
             {p.above}
-            {p.pipelineFailed && <ReadFailed what="the pipeline" onRetry={p.onRetryPipeline} />}
-            {p.cardMissing && <ReadFailed what="the application's stage" words="Couldn't place this application on the pipeline, so its stage isn't shown." onRetry={p.onRetryPipeline} />}
+            {p.pipelineFailed && <ReadFailed what="pipeline" onRetry={p.onRetryPipeline} />}
+            {p.cardMissing && <ReadFailed what="application stage" words="Couldn't load the application stage" onRetry={p.onRetryPipeline} />}
             {p.pipelinePending && (
-                <div role="status" aria-label="Reading the pipeline" aria-busy="true" data-testid="case-pipeline-reading" className="py-2">
+                <div role="status" aria-label="Loading pipeline" aria-busy="true" data-testid="case-pipeline-reading" className="py-2">
                     <SkeletonRows rows={4} bar="h-16" delay={SKELETON_DELAY_MS} />
                 </div>
             )}
@@ -254,18 +254,18 @@ function LadderView(p: ProcedureViewProps) {
 
                                 {expanded && own.length > 0 && (
                                     <div data-testid={`case-step-log-${i}`}>
-                                        <Timeline label={isNow ? 'Case log' : `On the log at ${s.label}`}>
+                                        <Timeline label={isNow ? 'Case log' : `Log: ${s.label}`}>
                                             {own.map((e) => (
                                                 <LogEntry key={e.id} e={e} file={f} now={p.now} selfId={p.selfId} sending={p.sending.has(e.id)} edit={p.edit} onOpenLink={p.onOpenLink} internalMark={!p.internalOnly} />
                                             ))}
                                         </Timeline>
                                     </div>
                                 )}
-                                {isNow && own.length === 0 && <p className="text-[12.5px] text-mute">{complete ? 'Nothing on the log at this step yet.' : 'Nothing at this step on the page read so far.'}</p>}
+                                {isNow && own.length === 0 && <p className="text-[12.5px] text-mute">{complete ? 'No entries at this stage' : 'No entries at this stage on the loaded page'}</p>}
                                 {isNow && i === proc.current && p.olderControl}
                                 {isNow && p.acting && (
                                     <div className="flex flex-col gap-1">
-                                        {p.internalOnly && <span className="text-[12px] text-mute">Staff only, never shown to the applicant.</span>}
+                                        {p.internalOnly && <span className="text-[12px] text-mute">Staff only</span>}
                                         <Composer members={p.members} post={p.post} internalOnly={p.internalOnly} draft={draft} onDraft={setDraft} />
                                     </div>
                                 )}
@@ -401,19 +401,19 @@ function ChecklistView(p: ProcedureViewProps) {
                                         {isNow && p.due && f.kind === 'conduct' && <DueActs response={p.response} due={p.due} last={p.entries.find((e) => e.action === 'chase') ?? null} />}
                                         {own.length > 0 && (
                                             <div data-testid={`case-step-log-${i}`}>
-                                                <Timeline label={isNow ? 'Case log' : `On the log at ${s.label}`}>
+                                                <Timeline label={isNow ? 'Case log' : `Log: ${s.label}`}>
                                                     {own.map((e) => (
                                                         <LogEntry key={e.id} e={e} file={f} now={p.now} selfId={p.selfId} sending={p.sending.has(e.id)} edit={p.edit} onOpenLink={p.onOpenLink} internalMark={!p.internalOnly} />
                                                     ))}
                                                 </Timeline>
                                             </div>
                                         )}
-                                        {isNow && own.length === 0 && <p className="text-[12.5px] text-mute">{complete ? 'Nothing on the log at this step yet.' : 'Nothing at this step on the page read so far.'}</p>}
+                                        {isNow && own.length === 0 && <p className="text-[12.5px] text-mute">{complete ? 'No entries at this stage' : 'No entries at this stage on the loaded page'}</p>}
                                         {isNow && p.olderControl}
                                         {isNow && p.acting && <Composer members={p.members} post={p.post} internalOnly={p.internalOnly} draft={draft} onDraft={setDraft} />}
                                         {isNow && acts.now.length > 0 && (
                                             <div className="flex flex-col gap-2" role="group" aria-labelledby={`case-step-acts-title-${i}`}>
-                                                <MonoLabel as="h4" id={`case-step-acts-title-${i}`} size="sm" tone="dim" weight="semibold">What you can do</MonoLabel>
+                                                <MonoLabel as="h4" id={`case-step-acts-title-${i}`} size="sm" tone="dim" weight="semibold">Actions</MonoLabel>
                                                 <div className="grid gap-2 sm:grid-cols-2" data-testid={`case-step-acts-${i}`}>
                                                     {acts.now.map((d) => <ActCard key={d.key} d={d} onRun={p.onDecision} icon={stepIcon} />)}
                                                 </div>
@@ -437,23 +437,23 @@ function DueActs({ response, due, last }: { response: ResponseView; due: NonNull
     if (response === 'none') {
         return (
             <div className="flex flex-col gap-2 rounded-lg border border-line bg-well p-3" data-testid="case-due">
-                <p className="text-[12.5px] text-mute">Their response has not been asked for.</p>
-                <div><ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.ask} data-testid="case-ask">Ask for their response</ActionButton></div>
+                <p className="text-[12.5px] text-mute">Response not requested.</p>
+                <div><ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.ask} data-testid="case-ask">Request response</ActionButton></div>
             </div>
         );
     }
     if (response !== 'asked') return null;
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-well p-3" data-testid="case-due">
-            <MonoLabel as="span" size="md" tone="mute" weight="semibold" tracking="narrow">While you wait</MonoLabel>
+            <MonoLabel as="span" size="md" tone="mute" weight="semibold" tracking="narrow">Meanwhile</MonoLabel>
             {last && (
                 <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-mute" data-testid="case-last-chased">
-                    {`Last chased ${shortDate(last.createdAt)}`}
+                    {`Last reminder ${shortDate(last.createdAt)}`}
                     {last.authorId !== null && <><span>by</span><MemberChip userId={last.authorId} density="inline" shift={null} /></>}
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
-                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.chase} data-testid="case-chase">Chase</ActionButton>
+                <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.chase} data-testid="case-chase">Remind</ActionButton>
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.extend} data-testid="case-extend">Extend</ActionButton>
                 <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={due.proceed} data-testid="case-proceed">Proceed without</ActionButton>
             </div>
@@ -472,7 +472,7 @@ function EndsSection({ acts, onRun, extra }: { acts: readonly Decision[]; onRun:
     const shown = acts.length > 0 || filled;
     return (
         <div className={shown ? 'flex flex-col gap-2' : 'hidden'} data-testid={shown ? 'case-ends' : undefined} role={shown ? 'group' : undefined} aria-labelledby={shown ? 'case-ends-title' : undefined}>
-            {shown && <MonoLabel as="h3" id="case-ends-title" size="md" tone="mute" weight="semibold" tracking="narrow">Other ways it ends</MonoLabel>}
+            {shown && <MonoLabel as="h3" id="case-ends-title" size="md" tone="mute" weight="semibold" tracking="narrow">Other outcomes</MonoLabel>}
             <div className="grid gap-2 sm:grid-cols-2">
                 {acts.map((d) => <ActButton key={d.key} d={d} onRun={onRun} />)}
                 <div ref={slotRef} className="contents">{extra}</div>

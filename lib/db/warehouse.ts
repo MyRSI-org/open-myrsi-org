@@ -1036,7 +1036,7 @@ function stockNoteOf(organizationId: string, raw: unknown): string | null {
 export async function setWarehouseStockNote(organizationId: string, stockId: unknown, rawNotes: unknown): Promise<void> {
     if (!organizationId) throw new Error('setWarehouseStockNote: organizationId is required');
     // Absent is never read as a clear: only null or a blank text is.
-    if (rawNotes === undefined) throw refusedDenial('Send the note, or a blank one to clear it.', { auditEvent: 'warehouse.stock.note_refused', httpStatus: 400, clientCode: 'STOCK_NOTE', fields: { organizationId } });
+    if (rawNotes === undefined) throw refusedDenial('Enter a note, or leave it blank to clear it.', { auditEvent: 'warehouse.stock.note_refused', httpStatus: 400, clientCode: 'STOCK_NOTE', fields: { organizationId } });
     const notes = stockNoteOf(organizationId, rawNotes);
     if (typeof stockId !== 'number' || !Number.isSafeInteger(stockId) || stockId <= 0) throw recordGoneDenial(organizationId, { stockId: auditId(stockId) });
     const { data, error } = await supabase.from('warehouse_stock')
@@ -1060,7 +1060,7 @@ export async function createWarehouseStock(organizationId: string, input: Wareho
     // confirm it belongs to this org before insert — otherwise a foreign location name leaks
     // through the embed below. And that it is live — no new stock line at an archived place.
     // Checked FIRST, so a refusal never leaves a freshly materialised catalog line behind.
-    if (input.locationId === null || input.locationId === undefined) throw new Error('Pick a place for this stock.');
+    if (input.locationId === null || input.locationId === undefined) throw new Error('Select a place.');
     await assertPlaceLive(organizationId, input.locationId);
 
     const catalogId = input.source === 'platform'
@@ -1193,7 +1193,7 @@ export async function adjustWarehouseStock(
     });
     // 066's trigger: the place was archived between the check above and the write. Nothing was added; said in words, 409.
     if (error?.code === 'P0001' && error.message === 'place_archived') {
-        throw new RenderableDenial('That place was archived a moment ago. Nothing was added.', {
+        throw new RenderableDenial('That place has been archived. Nothing was added.', {
             auditEvent: 'places.archived_refused', outcome: 'refused', clientCode: 'PLACE_ARCHIVED', httpStatus: 409, fields: { organizationId, stockId },
         });
     }
@@ -1355,9 +1355,9 @@ export interface OrgRequester { orgId: string; label: string; termId: string }
 
 /** The words a member's withdrawal ask is refused in. */
 export const WITHDRAWAL_ASK_WORDS = Object.freeze({
-    tooMany: `You have ${MEMBER_OPEN_ASKS_MAX} withdrawal asks waiting. Wait for some to be decided, or withdraw one, before asking again.`,
-    unchecked: "We couldn't check your open asks just now. Try again.",
-    tooMuch: 'That is more than is free right now. Ask for less.',
+    tooMany: `You have ${MEMBER_OPEN_ASKS_MAX} pending withdrawals, the maximum. Cancel one first.`,
+    unchecked: "Couldn't check your open requests. Try again.",
+    tooMuch: 'That is more than is available.',
 });
 
 const askOverCap = (organizationId: string, userId: number) =>
@@ -1416,7 +1416,7 @@ export async function createWithdrawalRequest(
     const quantityWrong = supplyQuantityProblem(input.requestedQuantity);
     if (quantityWrong) throw refusedDenial(quantityWrong, { auditEvent: 'warehouse.withdrawal.quantity_refused', httpStatus: 400, clientCode: 'WITHDRAWAL_QUANTITY', fields: { organizationId } });
     const allowed: WarehouseReasonCategory[] = ['sale', 'craft', 'transport', 'other'];
-    if (!allowed.includes(input.reasonCategory)) throw new Error('Pick a reason from the list.');
+    if (!allowed.includes(input.reasonCategory)) throw new Error('Select a reason.');
     // The notes every Withdrawals reader and every manager's queue carry, bounded (never cut) before any read.
     const notesWrong = notesProblem(input.reasonNotes, WITHDRAWAL_NOTES_MAX);
     if (notesWrong) throw refusedDenial(notesWrong, { auditEvent: 'warehouse.withdrawal.notes_refused', httpStatus: 400, clientCode: 'WITHDRAWAL_NOTES', fields: { organizationId } });
@@ -1764,7 +1764,7 @@ export async function approveWithdrawalRequest(
     let reason: string | null = null;
     if (approved < requested) {
         const problem = reasonProblem(opts.reason, WITHDRAWAL_REASON_MAX);
-        if (problem) throw new Error(`Say why the rest was not approved. ${problem === 'Say why.' ? '' : problem}`.trim());
+        if (problem) throw new Error(`Enter a reason for the partial approval. ${problem === 'Say why.' ? '' : problem}`.trim());
         reason = String(opts.reason).trim();
     }
     // On the shelf for THIS request: on hand minus what the other open requests and agreed sales hold (the view's
@@ -1777,7 +1777,7 @@ export async function approveWithdrawalRequest(
     handleSupabaseError({ error: qtyErr, message: 'Failed to load stock on hand' });
     if (!qty) throw new Error('That stock line is no longer available.');
     const free = Number(qty.quantity_on_hand ?? 0) - Number(qty.quantity_reserved ?? 0) + requested;
-    if (approved > free) throw new Error(`Only ${Math.max(free, 0)} can be approved from what is on the shelf now.`);
+    if (approved > free) throw new Error(`Only ${Math.max(free, 0)} available to approve.`);
     const now = new Date().toISOString();
     const { data, error } = await supabase.from('warehouse_requests')
         .update({
@@ -1803,7 +1803,7 @@ export async function approveWithdrawalRequest(
 /** `warehouse:deny_withdrawal`: a reason is required and the requester reads it. */
 export async function denyWithdrawalRequest(organizationId: string, requestId: string, actorUserId: number, denialReason?: unknown): Promise<WithdrawalDecision> {
     const problem = reasonProblem(denialReason, WITHDRAWAL_REASON_MAX);
-    if (problem) throw new Error(problem === 'Say why.' ? 'Say why the request is denied.' : problem);
+    if (problem) throw new Error(problem === 'Say why.' ? 'Enter a reason for denying the request.' : problem);
     const { data, error } = await supabase.from('warehouse_requests')
         .update({
             status: 'denied',
@@ -1861,7 +1861,7 @@ export async function linkWarehouseCommodity(organizationId: string, catalogId: 
     let key: number | null = null;
     if (platformCommodityId !== null) {
         if (typeof platformCommodityId !== 'number' || !Number.isSafeInteger(platformCommodityId) || platformCommodityId <= 0) {
-            throw new Error('Choose a commodity from the catalogue.');
+            throw new Error('Select a commodity from the catalogue.');
         }
         const { data, error } = await supabase.from('warehouse_platform_commodities')
             .select('id')
@@ -1881,7 +1881,7 @@ export async function linkWarehouseCommodity(organizationId: string, catalogId: 
 
 /** A client-supplied catalogue line id is this org's, or a SecurityDenial. */
 async function assertWarehouseCatalogInOrg(organizationId: string, catalogId: unknown): Promise<void> {
-    if (typeof catalogId !== 'number' || !Number.isSafeInteger(catalogId) || catalogId <= 0) throw new Error('Choose a catalogue line.');
+    if (typeof catalogId !== 'number' || !Number.isSafeInteger(catalogId) || catalogId <= 0) throw new Error('Select a catalogue line.');
     const { data, error } = await supabase.from('warehouse_catalog')
         .select('id')
         .eq('id', catalogId)

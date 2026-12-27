@@ -37,7 +37,7 @@ import PageBody from '../../shared/ui/surface/PageBody';
 // floor while a kind is partial and absent while one failed or is still out.
 // =============================================================================
 
-const SCOPE_LABEL: Readonly<Record<WeekScope, string>> = Object.freeze({ mine: 'Mine', unit: 'My unit', org: 'The org' });
+const SCOPE_LABEL: Readonly<Record<WeekScope, string>> = Object.freeze({ mine: 'Mine', unit: 'My unit', org: 'Org' });
 const PAGES = WEEK_OFFSET_MAX - WEEK_OFFSET_MIN + 1;
 const opt = (s: WeekScope) => ({ value: s, label: SCOPE_LABEL[s] });
 const SKELETON = 'h-3 rounded-sm bg-well animate-pulse';
@@ -45,7 +45,7 @@ const SKELETON = 'h-3 rounded-sm bg-well animate-pulse';
 /** The first load: a skeleton strip and three skeleton rows (still under Reduce motion: the global rule stops the pulse). */
 function FirstLoad() {
     return (
-        <div role="status" aria-label="Loading your week" className="flex flex-col gap-4" data-week-first-load="">
+        <div role="status" aria-label="Loading week" className="flex flex-col gap-4" data-week-first-load="">
             <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 md:ml-[125px] md:gap-[7px]">
                 {['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((k) => <span key={k} className="block h-11 rounded-[4px] bg-well animate-pulse md:h-[38px]" />)}
             </div>
@@ -155,7 +155,7 @@ const WeekView: React.FC = () => {
             {zw.setYours && (
                 <>
                     {' · '}
-                    <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => openMe('settings')}>Set yours in your profile</button>
+                    <button type="button" className="text-accent underline-offset-2 hover:underline" onClick={() => openMe('settings')}>Set in profile</button>
                 </>
             )}
         </span>
@@ -173,7 +173,7 @@ const WeekView: React.FC = () => {
                 <PageBody className="flex flex-col gap-4 py-4 md:py-6">
                     <div className="flex flex-wrap items-center gap-3">
                         <Segmented
-                            label="Whose week"
+                            label="Scope"
                             options={scopeOptions}
                             value={weekScope}
                             onChange={(v) => { if (isWeekScope(v)) openWeek(v, weekOffset, null); }}

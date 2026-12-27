@@ -5,7 +5,7 @@ import type { AcademyRefusal } from '../../../../lib/academy';
 import { refusalText } from '../../../../lib/voiceDock';
 
 /**
- * The member's own Announce it, on a certificate's line of their training record. Drawn only where the reader sent
+ * The member's own Announce, on a certificate's line of their training record. Drawn only where the reader sent
  * `announcedAt` (the member, who may announce): offered while it is null, off until they press it; one post in the org's
  * About me channel naming the member, the certificate and who issued it. Whether the org has that channel and a bot is the
  * post's business, not the screen's: what happened is said in words on the line (the server's own words), and an announced
@@ -15,9 +15,9 @@ import { refusalText } from '../../../../lib/voiceDock';
  */
 type State = { phase: 'idle' } | { phase: 'busy' } | { phase: 'refused'; words: string } | { phase: 'posted'; at: string };
 
-const AGAIN = "That didn't go through. Try again.";
+const AGAIN = "Not announced. Try again.";
 
-/** Refusals after which Announce it can never act on this line as drawn: the record is read again. */
+/** Refusals after which Announce can never act on this line as drawn: the record is read again. */
 const STALE_LINE: ReadonlySet<string> = new Set<AcademyRefusal>(['CERT_ANNOUNCED', 'CERT_NOT_HELD', 'ANNOUNCE_UNCONFIRMED']);
 
 export default function AnnounceCertificate({ certificationId, name, announcedAt, onAnnounced }: {
@@ -77,7 +77,7 @@ export default function AnnounceCertificate({ certificationId, name, announcedAt
             <button type="button" onClick={() => { void announce(); }} aria-busy={busy} aria-label={`Announce ${name}`}
                 data-print-hide="" data-testid="training-record-announce"
                 className="inline-flex min-h-8 items-center font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] text-accent hover:text-accent-hover max-md:min-h-11 max-md:basis-full focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent-line">
-                {busy ? 'Announcing' : 'Announce it'}
+                {busy ? 'Announcing' : 'Announce'}
             </button>
             {words}
         </>

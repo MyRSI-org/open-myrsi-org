@@ -9,7 +9,7 @@ import { CONSOLE_AREA_IDS, CONSOLE_PAGE_IDS, consolePage } from '../lib/adminCon
 // The console's Broadcast area is retired.
 //   - no Broadcast area, no Notices page and no emergency card in the console: notices are written and taken down on
 //     OPERATE › Broadcasts, an EAM is sent from Issue EAM (the header, the console's Home) and read there too;
-//   - Resource links moved to Connections as "Links members use", its behaviour kept, now on the one filter bar
+//   - Resource links moved to Connections as "External links", its behaviour kept, now on the one filter bar
 //     (search, Category, Audience) and the page footer (25 a page, a category that runs on says "continued").
 // =============================================================================
 
@@ -83,7 +83,7 @@ describe('the Broadcast area is retired', () => {
     });
 });
 
-describe('Links members use — behaviour kept', () => {
+describe('External links — behaviour kept', () => {
     it('groups by category with General last, and moves a link within its category (the two-write swap)', async () => {
         page();
         expect(sectionsShown()).toEqual(['Ships', 'General']);
@@ -116,20 +116,20 @@ describe('Links members use — behaviour kept', () => {
         expect(h.reorderExternalTool).toHaveBeenCalledWith(3, 1);
     });
 
-    it('The page links to the module it configures, External Tools, only for a viewer who can open it', () => {
+    it('The page links to the module it configures, External links, only for a viewer who can open it', () => {
         // The members' launcher is every member's, so a tools manager opens it; a Client never.
         h.client = true;
         const v = page();
-        expect(screen.queryByRole('button', { name: /Open External Tools/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Open External links/ })).toBeNull();
         v.unmount();
         h.client = false;
         const w = page();
-        fireEvent.click(screen.getByRole('button', { name: /Open External Tools/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Open External links/ }));
         expect(h.setActiveView).toHaveBeenCalledWith('external-tools');
         w.unmount();
         h.features = { externalTools: { enabled: false } };
         page();
-        expect(screen.queryByRole('button', { name: /Open External Tools/ })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Open External links/ })).toBeNull();
     });
 
     it('beside each link, "Everyone" or the permission\'s words; a row nobody can read says who can', () => {
@@ -172,7 +172,7 @@ describe('Links members use — behaviour kept', () => {
         h.deleteExternalTool.mockRejectedValueOnce(new Error('Forbidden: Insufficient permissions. (ref: 2a)'));
         page();
         fireEvent.click(screen.getByRole('button', { name: 'Delete Triage card' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent(/^“Triage card” was not deleted\. Forbidden: Insufficient permissions\.$/);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/^“Triage card” not deleted\. Forbidden: Insufficient permissions\.$/);
         expect(screen.getByRole('button', { name: 'Delete Triage card' })).toBeInTheDocument();
     });
 
@@ -183,13 +183,13 @@ describe('Links members use — behaviour kept', () => {
     });
 });
 
-describe('Links members use when the server could not tell who may read them', () => {
-    it('nothing held: it says it could not read them, never "No links yet.", offers no New link, and can ask again', () => {
+describe('External links when the server could not tell who may read them', () => {
+    it('nothing held: it says it could not read them, never "No links", offers no New link, and can ask again', () => {
         h.unread = true;
         h.tools = [];
         page();
-        expect(screen.getByTestId('links-unread')).toHaveTextContent('The links could not be read');
-        expect(screen.queryByText('No links yet.')).toBeNull();
+        expect(screen.getByTestId('links-unread')).toHaveTextContent("UnavailableCouldn't load linksTry again");
+        expect(screen.queryByText('No links')).toBeNull();
         expect(screen.queryByRole('button', { name: 'New link' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(h.refreshExternalTools).toHaveBeenCalledTimes(1);
@@ -199,20 +199,20 @@ describe('Links members use when the server could not tell who may read them', (
         h.unread = true;
         page();
         expect(screen.getByText('Erkul')).toBeInTheDocument();
-        expect(screen.getByTestId('links-unread')).toHaveTextContent('This list may be out of date.');
+        expect(screen.getByTestId('links-unread')).toHaveTextContent('List may be out of date.');
         for (const name of ['New link', 'Edit Erkul', 'Delete Erkul', 'Move Erkul up', 'Move Erkul down']) expect(screen.queryByRole('button', { name })).toBeNull();
     });
 
-    it('a real empty is not a could-not-tell: "No links yet." and New link, with no such line', () => {
+    it('a real empty is not a could-not-tell: "No links" and New link, with no such line', () => {
         h.tools = [];
         page();
-        expect(screen.getByText('No links yet.')).toBeInTheDocument();
+        expect(screen.getByText('No links')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'New link' })).toBeInTheDocument();
         expect(screen.queryByTestId('links-unread')).toBeNull();
     });
 });
 
-describe('Links members use on the one filter bar and the page footer', () => {
+describe('External links on the one filter bar and the page footer', () => {
     it('the same audience is one facet: an unread row and an uplifted one to the editors both say "Link editors only"', () => {
         h.tools = [tool(1, 'Old', undefined, 0, ['Member'], ''), tool(2, 'Uplifted', undefined, 1, ['admin:config:tools'], '')].map(({ audienceWords: _omit, ...t }) => t as ExternalTool);
         page();
@@ -245,7 +245,7 @@ describe('Links members use on the one filter bar and the page footer', () => {
     it('a filter that matches nothing says so, with the way back', () => {
         page();
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search links' }), { target: { value: 'zzz' } });
-        expect(screen.getByText('No link matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
         expect(sectionsShown()).toEqual(['Ships', 'General']);
     });
@@ -296,7 +296,7 @@ describe('the notices search came with the notices: Broadcasts › Past notices'
             expect(screen.getByRole('navigation', { name: 'Past notice pages' })).toHaveTextContent('1 notice');
         }
         fireEvent.change(search, { target: { value: 'zzz' } });
-        expect(screen.getByText('No past notice matches that.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
         expect(screen.queryByRole('navigation', { name: 'Past notice pages' })).toBeNull();
     });
 });

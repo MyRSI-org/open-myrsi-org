@@ -22,8 +22,8 @@ const STATE_ORDER: Record<DutyShiftState, number> = { available: 0, tasked: 1, l
 /**
  * Triage: set the urgency, and either put it on the board or hand it straight to a live
  * crew. Refuse is a stand-down and needs the reason — the notes line doubles as it, as
- * before. The primary follows the assignment select: no lead chosen ⇒ "Triage to board"; a
- * lead chosen ⇒ "Assign lead". Enter in a field submits whichever is showing.
+ * before. The primary follows the assignment select: no lead chosen ⇒ "Triage"; a lead
+ * chosen ⇒ "Assign lead". Enter in a field submits whichever is showing.
  */
 const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose, request }) => {
     const discardQuestion = useDiscardQuestion();
@@ -64,7 +64,7 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
             await triageRequest(request.id, notes, urgency);
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'Triage did not go through. Try again.'));
+            setRefusal(refusalWords(err, 'Request not triaged. Try again.'));
         } finally {
             setLoadingAction(null);
         }
@@ -78,7 +78,7 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
             await adminAcceptAndAssignRequest(request.id, parseInt(leadResponderId), notes, urgency);
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The lead was not assigned. Try again.'));
+            setRefusal(refusalWords(err, 'Lead not assigned. Try again.'));
         } finally {
             setLoadingAction(null);
         }
@@ -92,7 +92,7 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
             await refuseRequest(request.id, notes);
             onClose();
         } catch (err) {
-            setRefusal(refusalWords(err, 'The request was not refused. Try again.'));
+            setRefusal(refusalWords(err, 'Request not refused. Try again.'));
         } finally {
             setLoadingAction(null);
         }
@@ -111,7 +111,7 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
             onClose={onClose}
             eyebrow={EYEBROW}
             title="Triage"
-            consequence={`REF-${shortId} · ${request.serviceType}. Sets the urgency and who picks it up.`}
+            consequence={`REF-${shortId} · ${request.serviceType}`}
             dirty={dirty}
             confirmDiscard={discardQuestion}
             onSubmit={handleSubmit}
@@ -122,7 +122,7 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
                     <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
                     <ActionButton variant="danger" onClick={() => { void handleRefuse(); }} loading={loadingAction === 'refuse'} disabled={!notes.trim() || (busy && loadingAction !== 'refuse')}>Refuse</ActionButton>
                     {!leadResponderId ? (
-                        <ActionButton type="submit" loading={loadingAction === 'triage'} disabled={busy && loadingAction !== 'triage'}>Triage to board</ActionButton>
+                        <ActionButton type="submit" loading={loadingAction === 'triage'} disabled={busy && loadingAction !== 'triage'}>Triage</ActionButton>
                     ) : (
                         <ActionButton type="submit" loading={loadingAction === 'accept'} disabled={busy && loadingAction !== 'accept'}>Assign lead</ActionButton>
                     )}
@@ -135,19 +135,18 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
                         {Object.values(UrgencyLevel).map(level => <option key={level} value={level}>{level}</option>)}
                     </Select>
                 </Field>
-                <Field label="Immediate assignment" hint="Only members on a live shift are offered; leave it for general pickup.">
+                <Field label="Assign lead" hint="On-duty members only">
                     <Select value={leadResponderId} onChange={(e) => setLeadResponderId(e.target.value)} disabled={busy}>
-                        <option value="">- Triage for General Pickup -</option>
+                        <option value="">None · leave on the board</option>
                         {onDutyMembers.map(({ member, shift }) => (
                             <option key={member.id} value={member.id}>{member.name} · {shift.capability ?? 'On duty'}</option>
                         ))}
                     </Select>
                 </Field>
-                <Field label="Dispatcher notes / refusal reason" hint="Required for a refusal. The client reads why. Optional otherwise.">
+                <Field label="Notes" hint="Required to refuse. The client sees the reason.">
                     <TextArea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Required for refusal. Optional for acceptance."
                         disabled={busy}
                     />
                 </Field>

@@ -79,7 +79,7 @@ describe('a withdrawn certificate leaves a dated, attributed line', () => {
         })]);
         expect(JSON.stringify(notes())).not.toMatch(/Medic I|Tess/);
         // Its own words, generic: which certificate and who withdrew it are on the record's line, never in the notice.
-        expect(notes()[0]).toMatchObject({ title: 'A certificate was withdrawn', body: 'Your record shows which one and who withdrew it.' });
+        expect(notes()[0]).toMatchObject({ title: 'Certificate withdrawn', body: 'See your record.' });
 
         await revokeCertification(MEMBER, 5, ORG, OFFICER);
         expect(events()).toHaveLength(1);

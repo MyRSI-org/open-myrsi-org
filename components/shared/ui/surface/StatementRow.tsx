@@ -80,7 +80,7 @@ export default function StatementRow(props: StatementRowProps) {
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                     {props.person
                         ? <MemberChip person={props.person} density="inline" className="min-w-0" />
-                        : <span className="text-[12.5px] text-mute">A former member</span>}
+                        : <span className="text-[12.5px] text-mute">Former member</span>}
                     <span className="font-mono text-[10.5px] text-faint">{`· ${props.when}${props.edited ? ' · edited' : ''}`}</span>
                 </span>
                 {props.action && <span className="ml-auto">{props.action}</span>}

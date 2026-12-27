@@ -311,7 +311,7 @@ describe('every query value is checked first', () => {
         ['people_casework', { after: `x|2026-10-01T00:00:00Z|${CASE_ID}` }], ['people_casework', { after: '2026-10-01T00:00:00Z' }],
         ['people_casework', { after: `o|2026-10-01T00:00:00Z),or(id.gt.0|${CASE_ID}` }], ['people_casework', { q: 'x'.repeat(81) }],
         ['people_casework', { kind: ['conduct', 'vetting'] }],
-        // Needs you takes Home's view alone (it turns the Open mark off), never another word or a repeat.
+        // Action required takes Home's view alone (it turns the Open mark off), never another word or a repeat.
         ['people_needs_you', { view: 'full' }], ['people_needs_you', { view: 'marks' }], ['people_needs_you', { view: ['home', 'home'] }],
         // A repeated `case` is a 400, never the Mine list under a case file's tab.
         ['people_interviews', { case: [CASE_ID, CASE_ID] }],
@@ -381,7 +381,7 @@ describe('answers', () => {
         h.calls = [];
         await read({ subset: 'people_my_requests', userId: '99' });
         expect(h.calls[0][1]).toEqual([ORG, 6]);
-        // Needs you: the page's read asks the transfers' Open mark; Home's (`view=home`) only ever turns it off.
+        // Action required: the page's read asks the transfers' Open mark; Home's (`view=home`) only ever turns it off.
         h.calls = [];
         await read({ subset: 'people_needs_you' });
         expect(h.calls[0][1]).toEqual([ORG, { userId: 6, permissions: ALL }, expect.any(Number), { marks: true }]);

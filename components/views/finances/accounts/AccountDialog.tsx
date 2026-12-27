@@ -32,7 +32,7 @@ export default function AccountDialog({ onClose, onDone }: {
 
     const nameIssue = nameProblem(name);
     const altParsed = altInput(alt);
-    const descIssue = description.trim().length > TREASURY_ACCOUNT_DESCRIPTION_MAX ? `Keep it to ${TREASURY_ACCOUNT_DESCRIPTION_MAX} characters.` : null;
+    const descIssue = description.trim().length > TREASURY_ACCOUNT_DESCRIPTION_MAX ? `${TREASURY_ACCOUNT_DESCRIPTION_MAX} characters max.` : null;
     const dirty = name.length > 0 || alt.length > 0 || description.length > 0;
 
     const submit = async () => {
@@ -70,20 +70,20 @@ export default function AccountDialog({ onClose, onDone }: {
             data-testid="account-dialog"
         >
             <div className="flex flex-col gap-5">
-                {error && <Banner tone="risk" variant="boxed" title="Not created" role="alert">{error}</Banner>}
+                {error && <Banner tone="risk" variant="boxed" title="Account not created" role="alert">{error}</Banner>}
                 <Field label="Name" required error={tried && nameIssue ? nameIssue : undefined} hint={nearCap(name.trim().length, TREASURY_ACCOUNT_NAME_MAX)}>
                     <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Insurance reserve" data-testid="account-name" />
                 </Field>
                 <ChoiceCard
                     name="account-type"
-                    legend="What is it for?"
+                    legend="Description"
                     legendStyle="label"
                     columns={2}
                     value={type}
                     onChange={setType}
                     options={ACCOUNT_TYPE_ORDER.map((t) => ({ value: t, title: ACCOUNT_TYPE_WORD[t], icon: ACCOUNT_GLYPH[t], sentence: ACCOUNT_TYPE_SENTENCE[t] }))}
                 />
-                <Field label="Which alt holds it" hint="Members see it when they record a deposit." error={tried && altParsed.problem ? altParsed.problem : undefined}>
+                <Field label="In-game alt" hint="Shown to members when they record a deposit." error={tried && altParsed.problem ? altParsed.problem : undefined}>
                     <TextInput value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="ORG_BANK" autoComplete="off" spellCheck={false} className="font-mono" data-testid="account-alt" />
                 </Field>
                 <Field label="Description" error={descIssue ?? undefined}>

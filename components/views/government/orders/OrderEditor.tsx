@@ -61,13 +61,13 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
         || unitIds.join(',') !== editing.appliesTo.flatMap((u) => (u.unitId !== null ? [String(u.unitId)] : [])).join(',');
 
     const problem = (): string | null => {
-        if (!office) return 'Choose the office it is issued from.';
-        if (title.trim().length < 3) return 'Give the order a title.';
-        if (body.trim().length < 10) return 'Write what the order says.';
-        if (who === null) return 'Choose who it applies to.';
-        if (who === 'units' && unitIds.length === 0) return 'Choose at least one unit.';
-        if (who === 'units' && unitIds.length > UNIT_MAX) return `Choose at most ${UNIT_MAX} units.`;
-        if (sendUnder && unitIds.length + under.length > UNIT_MAX) return `With the units under them, that is more than ${UNIT_MAX} units. Name fewer.`;
+        if (!office) return 'Select an issuing office.';
+        if (title.trim().length < 3) return 'Enter a title.';
+        if (body.trim().length < 10) return 'Enter the order text.';
+        if (who === null) return 'Select who it applies to.';
+        if (who === 'units' && unitIds.length === 0) return 'Select at least one unit.';
+        if (who === 'units' && unitIds.length > UNIT_MAX) return `Select up to ${UNIT_MAX} units.`;
+        if (sendUnder && unitIds.length + under.length > UNIT_MAX) return `Over ${UNIT_MAX} units including subunits. Select fewer.`;
         return null;
     };
 
@@ -98,7 +98,7 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
             }
             onSaved(id);
         } catch (e) {
-            setError(e instanceof Error && e.message ? e.message : 'The order was not saved. Try again.');
+            setError(e instanceof Error && e.message ? e.message : 'Order not saved. Try again.');
         } finally {
             setBusy(false);
         }
@@ -108,13 +108,13 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
     const dirty = !busy && (office !== opened.office || number !== opened.number || title !== opened.title || preamble !== opened.preamble || body !== opened.body
         || rationale !== opened.rationale || expires !== opened.expires || who !== opened.who || unitIds.join(',') !== opened.units || withUnder || related !== opened.related);
     const leave = useLeaveForm(dirty, discardQuestion, onClose);
-    const formTitle = editing ? 'Edit your draft order' : 'Issue an order';
-    const consequence = 'An order binds from the moment it is in force, until it expires or is revoked. Everyone can see who signed it.';
+    const formTitle = editing ? 'Edit draft order' : 'Issue order';
+    const consequence = 'In force until it expires or is revoked. The signatory is visible to all members.';
     const footer = (
         <>
             <ActionButton variant="ghost" onClick={page ? () => { void leave(); } : onClose} disabled={busy}>Cancel</ActionButton>
             <ActionButton variant="ghost" loading={busy} onClick={() => { void submit('draft'); }} data-testid="order-editor-draft">Save draft</ActionButton>
-            <ActionButton loading={busy} onClick={() => { void submit('active'); }} data-testid="order-editor-issue">Put it in force</ActionButton>
+            <ActionButton loading={busy} onClick={() => { void submit('active'); }} data-testid="order-editor-issue">Issue order</ActionButton>
         </>
     );
     const fields = (
@@ -133,13 +133,13 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
                 <Field label="Title" required>
                     <TextInput value={title} maxLength={180} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
                 </Field>
-                <Field label="Preamble (optional)" hint="One line, shown in the list.">
+                <Field label="Preamble (optional)" hint="Shown in lists">
                     <TextArea value={preamble} maxLength={600} onChange={(e) => setPreamble(e.target.value)} disabled={busy} />
                 </Field>
-                <Field label="What it orders" required aside={`${body.length} / 10000`}>
+                <Field label="Order" required aside={`${body.length} / 10000`}>
                     <TextArea value={body} maxLength={10000} rows={6} onChange={(e) => setBody(e.target.value)} disabled={busy} />
                 </Field>
-                <Field label="Why (optional)" hint="The authority it rests on: a section of the constitution, an act.">
+                <Field label="Authority (optional)" hint="Constitution section or act it relies on">
                     <TextArea value={rationale} maxLength={2000} onChange={(e) => setRationale(e.target.value)} disabled={busy} />
                 </Field>
                 <ChoiceCard
@@ -148,8 +148,8 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
                     legendStyle="label"
                     required
                     options={[
-                        { value: 'everyone', title: 'Everyone', sentence: 'Every member must follow it.' },
-                        ...(unitOptions.length > 0 ? [{ value: 'units' as const, title: 'Named units', sentence: 'Only the members of the units you choose.' }] : []),
+                        { value: 'everyone', title: 'Everyone', sentence: 'All members' },
+                        ...(unitOptions.length > 0 ? [{ value: 'units' as const, title: 'Selected units', sentence: 'Members of selected units' }] : []),
                     ]}
                     value={who}
                     onChange={(v) => setWho(v)}
@@ -157,7 +157,7 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
                 {who === 'units' && (
                     <CheckCards
                         name="order-units"
-                        legend={`The units (up to ${UNIT_MAX})`}
+                        legend={`Units (up to ${UNIT_MAX})`}
                         legendStyle="label"
                         options={unitOptions}
                         value={unitIds}
@@ -171,18 +171,18 @@ export default function OrderEditor({ offices, editing, onClose, onSaved, page }
                         <span className="min-w-0">
                             <span className="block text-[13px] font-semibold text-ink">{unitIds.length === 1 ? 'And the units under it' : 'And the units under them'}</span>
                             <span className="mt-0.5 block text-[12.5px] leading-[1.5] text-mute" data-testid="order-editor-under-names">
-                                {`It also binds ${andList(under.map((u) => u.name))}, each named on the order as you save or issue it.`}
+                                {`Also applies to ${andList(under.map((u) => u.name))}.`}
                             </span>
                         </span>
                     </label>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Expires (optional)" hint="Blank: until it is revoked.">
+                    <Field label="Expires (optional)" hint="Blank: in force until revoked">
                         <TextInput type="date" value={expires} onChange={(e) => setExpires(e.target.value)} disabled={busy} />
                     </Field>
-                    <Field label="Carries out an act (optional)" hint={acts === 'unavailable' ? "The acts in force couldn't be read, so only the one it names now can stay." : read.state === 'ok' && read.cut ? ACTS_CUT_WORDS : undefined}>
+                    <Field label="Implements act (optional)" hint={acts === 'unavailable' ? "Couldn't load acts in force. The current one can be kept." : read.state === 'ok' && read.cut ? ACTS_CUT_WORDS : undefined}>
                         <Select value={related} onChange={(e) => setRelated(e.target.value)} disabled={busy || acts === null}>
-                            <option value="">{acts === null ? 'Reading the acts in force' : 'None'}</option>
+                            <option value="">{acts === null ? 'Loading acts' : 'None'}</option>
                             {editing?.relatedBill && !(Array.isArray(acts) ? acts : []).some((a) => a.id === editing.relatedBill?.id) && <option value={editing.relatedBill.id}>{editing.relatedBill.title}</option>}
                             {(Array.isArray(acts) ? acts : []).map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
                         </Select>

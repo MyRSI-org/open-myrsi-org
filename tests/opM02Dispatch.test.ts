@@ -321,7 +321,7 @@ describe('the RUN grant', () => {
     it('a deputy goes live and closes, nothing else (a reopen or unpublish is refused)', async () => {
         const unpublish = await as(6, 'operation:update_status', { operationId: OP.sched, status: 'Planning' });
         expect(unpublish.statusCode).toBe(500);
-        expect(unpublish.body?.message).toBe('A deputy can go live and close, nothing else.');
+        expect(unpublish.body?.message).toBe('Deputies can only go live and close.');
         expect(op(OP.sched).status).toBe('Scheduled');
         const close = await as(6, 'operation:update_status', { operationId: OP.active, status: 'Concluded' });
         expect(close.statusCode).toBe(200);
@@ -354,7 +354,7 @@ describe("an accepted ally's managers run nothing on the host's operation", () =
         const told = h.notifies.filter((n) => n.type === 'alliance_guest_seat');
         expect(told).toEqual([expect.objectContaining({
             organizationId: ORG, kind: 'fyi', category: 'ops_duty', push: false, sourceId: OP.sched,
-            title: 'A guest took a seat', body: 'A guest from a partner org claimed a seat on your operation.',
+            title: 'Guest seated', body: 'A guest from a partner org claimed a seat on your operation.',
             link: `?view=operation-detail&operation=${OP.sched}&tab=admin`,
         })]);
         expect((told[0].to as { users: number[] }).users).toContain(op(OP.sched).owner_id);
@@ -374,7 +374,7 @@ describe('the phase gates per class', () => {
     it('plan: an order field after go-live is refused — the order froze', async () => {
         const res = await as(1, 'operation:update', { operationId: OP.active, updates: { situation: 'Changed' } });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'OP_ORDER_FROZEN', message: 'The order froze at go-live. Issue an order instead.' });
+        expect(res.body).toMatchObject({ code: 'OP_ORDER_FROZEN', message: 'The order locked at go-live. Issue an order instead.' });
         expect(op(OP.active).situation).toBeUndefined();
     });
     it('…while a settings-only edit still runs until the end', async () => {
@@ -391,7 +391,7 @@ describe('the phase gates per class', () => {
     it('delete: an operation that ran stays on the record', async () => {
         const res = await as(1, 'operation:delete', { operationId: OP.active });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'OP_RAN', message: 'An operation that ran stays on the record.' });
+        expect(res.body).toMatchObject({ code: 'OP_RAN', message: "Operations that ran can't be deleted." });
         expect(op(OP.active)).toBeTruthy();
     });
     it('money: stops at the debrief lock', async () => {
@@ -422,7 +422,7 @@ describe('status moves', () => {
     it('publish names the gaps (OP_NOT_RUNNABLE, `missing` beside the code) and writes nothing', async () => {
         const res = await as(1, 'operation:update_status', { operationId: OP.bare, status: 'Scheduled' });
         expect(res.statusCode).toBe(409);
-        expect(res.body).toMatchObject({ code: 'OP_NOT_RUNNABLE', message: 'Not ready to publish: no mission line, no seat, no comms net.' });
+        expect(res.body).toMatchObject({ code: 'OP_NOT_RUNNABLE', message: 'Not ready to publish: no mission, no seat, no comms net.' });
         // A RenderableDenial's data rides at the top level of the body (api/services.ts respondDenial).
         expect(res.body?.missing).toEqual(['mission', 'seat', 'comms']);
         expect(op(OP.bare).status).toBe('Planning');

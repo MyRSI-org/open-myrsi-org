@@ -93,10 +93,10 @@ describe('the AI summary tab: who has it', () => {
     it('no read and no intel:manage: no tab, no card, and an address naming the tab lands on the assessment, replaced', async () => {
         renderFile(false, 'ai');
         await settle();
-        expect(tabNames()).toEqual(['The assessment', 'The record', 'Associates']);
+        expect(tabNames()).toEqual(['Assessment', 'Records', 'Associates']);
         expect(card()).toBeNull();
         expect(screen.queryByRole('button', { name: /generate/i })).toBeNull();
-        expect(screen.getByRole('tab', { name: 'The assessment' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: 'Assessment' })).toHaveAttribute('aria-selected', 'true');
         expect(onTabReplace).toHaveBeenCalledWith('assessment');
         expect(onTab).not.toHaveBeenCalled();
     });
@@ -105,7 +105,7 @@ describe('the AI summary tab: who has it', () => {
         h.answers.intel_subject = { intelSubject: file(READ) };
         renderFile(false, 'ai');
         await settle();
-        expect(tabNames()).toEqual(['The assessment', 'The record', 'Associates', 'AI summary']);
+        expect(tabNames()).toEqual(['Assessment', 'Records', 'Associates', 'AI summary']);
         expect(screen.getByRole('tab', { name: 'AI summary' })).toHaveAttribute('aria-selected', 'true');
         expect(screen.getByText('Waits past a quantum marker.')).toBeTruthy();
         expect(card()?.textContent).toContain('gemini-2.5-flash');
@@ -139,7 +139,7 @@ describe('the AI summary tab: its states', () => {
         renderFile(true);
         await settle();
         expect(card()).toHaveAttribute('data-ai-state', 'empty');
-        expect(within(card() as HTMLElement).getByText('No summary you can read yet.')).toBeTruthy();
+        expect(within(card() as HTMLElement).getByText('No summary')).toBeTruthy();
         const before = subjectReads();
         let finish: (v: unknown) => void = () => undefined;
         h.rpc.mockImplementation(() => new Promise((r) => { finish = r; }));
@@ -147,7 +147,7 @@ describe('the AI summary tab: its states', () => {
         await settle();
         expect(h.rpc).toHaveBeenCalledWith('intel:generate_summary', { subjectId: SUBJ });
         expect(card()).toHaveAttribute('data-ai-state', 'running');
-        expect(within(card() as HTMLElement).getByRole('status', { name: 'Writing the summary' })).toBeTruthy();
+        expect(within(card() as HTMLElement).getByRole('status', { name: 'Generating summary' })).toBeTruthy();
         await act(async () => { finish({ generatedAt: READ.generatedAt, model: READ.model }); });
         await settle();
         expect(subjectReads()).toBeGreaterThan(before);

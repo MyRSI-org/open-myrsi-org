@@ -132,7 +132,7 @@ describe("the org's terms for clients are a page of Help", () => {
         tos.fail = true;
         try {
             const { container } = render(<TermsOfServiceView />);
-            expect(await screen.findByText("Couldn't read the terms for clients.")).toBeInTheDocument();
+            expect(await screen.findByText("Couldn't load the terms for clients")).toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
             expect(container.querySelector('[data-tos-publisher]')).toBeNull();
             expect(container.textContent).not.toMatch(/Introduction to Services|default terms/);

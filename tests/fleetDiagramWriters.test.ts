@@ -58,7 +58,7 @@ describe('who may draw', () => {
             D.renameDiagram({ organizationId: ORG, actor: A.owner, diagramId: id, name: 'Mine' }),
             D.placeNode({ organizationId: ORG, actor: A.owner, diagramId: id, col: 0, row: 0, wantSize: 'small' }),
         ]) {
-            expect(await refusalOf(p)).toMatchObject({ kind: 'security', words: 'Only fleet staff can draw diagrams.' });
+            expect(await refusalOf(p)).toMatchObject({ kind: 'security', words: 'Only fleet staff can edit diagrams.' });
         }
         expect(writes().length).toBe(before);
     });
@@ -206,7 +206,7 @@ describe('place_node', () => {
     it('CELL_TAKEN over any cell of another tile’s footprint, not only its anchor', async () => {
         const id = await blank();
         await slot(id, 0, 0, 'large');
-        expect(await refusalOf(slot(id, 2, 1, 'small'))).toMatchObject({ code: 'CELL_TAKEN', words: 'Something already sits there.' });
+        expect(await refusalOf(slot(id, 2, 1, 'small'))).toMatchObject({ code: 'CELL_TAKEN', words: 'That space is occupied.' });
         await slot(id, 3, 0, 'small');
     });
 
@@ -255,7 +255,7 @@ describe('move_node: per-slot compare-and-set', () => {
         const { nodeId } = await slot(id, 0, 0, 'small');
         await D.moveNode({ organizationId: ORG, actor: officer, nodeId, col: 2, row: 2, expectedAt: { col: 0, row: 0 } });
         expect(await refusalOf(D.moveNode({ organizationId: ORG, actor: officer, nodeId, col: 9, row: 9, expectedAt: { col: 0, row: 0 } })))
-            .toMatchObject({ code: 'STALE', status: 409, words: 'Someone changed this a moment ago. Here is the latest.' });
+            .toMatchObject({ code: 'STALE', status: 409, words: 'This was changed by someone else. Now showing the latest.' });
         expect(nodes(id)).toMatchObject([{ col: 2, row: 2 }]);
         expect(await refusalOf(D.moveNode({ organizationId: ORG, actor: officer, nodeId, col: 9, row: 9, expectedAt: undefined }))).toMatchObject({ code: 'MOVE_FROM' });
     });

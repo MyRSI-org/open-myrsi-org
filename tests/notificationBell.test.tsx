@@ -4,13 +4,13 @@ import { render as renderBare, screen, fireEvent, within, waitFor, cleanup } fro
 
 // WHY THIS TEST EXISTS
 // --------------------
-// The centre. A task is not a message: the bell counts OWED WORK, never unread; "Needs you" is
-// oldest first and says how many others could clear it; "Happened" folds same-source fyi rows
-// at read time; a resolved row fades and names who acted; an open action is never offered
-// "Remove"; every row opens its record through the view gate (the old bell did
-// `setActiveView(n.link as any)` ungated — the defect); and the pointer line is always there.
-// The spine and every feature context the hook reads are mocked; the kit (OwedRow, Popover,
-// TabStrip, StatusChip) is real, so a status word that is not registered would throw here.
+// The centre. A task is not a message: the bell counts OWED WORK, never unread; "Action required" is
+// oldest first and says how many others could clear it; "Happened" folds same-source fyi rows at read
+// time; a resolved row fades and names who acted; an open action is never offered "Remove"; every row
+// opens its record through the view gate (the old bell did `setActiveView(n.link as any)` ungated —
+// the defect); and the pointer line is always there. The spine and every feature context the hook
+// reads are mocked; the kit (OwedRow, Popover, TabStrip, StatusChip) is real, so a status word that
+// is not registered would throw here.
 
 const {
     spine, gate, nav, addToast, getServiceRequest, rpcAction, getStateSubset, hr, fmt,
@@ -231,7 +231,7 @@ describe('HeaderNotificationsBell — the badge counts owed work', () => {
         loadFixture();
         render(<HeaderNotificationsBell />);
         expect(screen.getByTestId('bell-badge')).toHaveTextContent('2');
-        expect(screen.getByRole('button', { name: 'Notifications, 2 need you' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Notifications, 2 pending actions' })).toBeInTheDocument();
         // 15 unread, and the badge says 2: unread is not what the bell counts.
         expect(screen.queryByText('15')).toBeNull();
     });
@@ -281,16 +281,16 @@ describe('HeaderNotificationsBell — the badge counts owed work', () => {
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
         // The order arrives from its lazy RPC; the negative assertions mean nothing until it has.
-        const happened = await within(dialog).findByRole('region', { name: 'Happened' });
-        expect(within(happened).getByText('HAPPENED · NEWEST FIRST')).toBeInTheDocument();
+        const happened = await within(dialog).findByRole('region', { name: 'Notices' });
+        expect(within(happened).getByText('NOTICES · NEWEST FIRST')).toBeInTheDocument();
         const rows = rowsIn(happened);
         expect(rows).toHaveLength(1);
         expect(within(rows[0]).getByText('A new order applies to you')).toBeInTheDocument();
         expect(within(rows[0]).getByText('Fleet-wide comms blackout')).toBeInTheDocument();
         expect(within(rows[0]).getByText('FYI')).toBeInTheDocument();
-        // Nothing owed: no Needs you section, a zero pill, no badge, no count in the name.
-        expect(within(dialog).queryByRole('region', { name: 'Needs you' })).toBeNull();
-        expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['All1', 'Needs you0', 'Unread0']);
+        // Nothing owed: no Action required section, a zero pill, no badge, no count in the name.
+        expect(within(dialog).queryByRole('region', { name: 'Action required' })).toBeNull();
+        expect(within(dialog).getAllByRole('tab').map((t) => t.textContent)).toEqual(['All1', 'Action required0', 'Unread0']);
         expect(screen.queryByTestId('bell-badge')).toBeNull();
         expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
         // The row opens the order's own record, never the bare view; the read was the member's own line.
@@ -373,9 +373,9 @@ describe('HeaderNotificationsBell — the badge counts owed work', () => {
         gate.perms = new Set(['gov:view', 'gov:participate']);
         gate.elections = [{ id: 7, title: 'Speaker', status: 'Voting', hasVoted: false, votingEnd: new Date(Date.now() + DAY).toISOString(), votingStart: new Date(Date.now() - HOUR).toISOString() }];
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         const rows = rowsIn(needs);
-        expect(within(rows[0]).getByText('Cast your vote')).toBeInTheDocument();
+        expect(within(rows[0]).getByText('Cast vote')).toBeInTheDocument();
         fireEvent.click(openButton(rows[0]));
         expect(nav.openGovernment).toHaveBeenCalledWith('elections', { kind: 'election', id: '7' });
     });
@@ -387,25 +387,25 @@ describe('HeaderNotificationsBell — the badge counts owed work', () => {
         expect(screen.queryByTestId('bell-badge')).toBeNull();
         const dialog = openBell();
         expect(within(dialog).queryByText('1 application in progress')).toBeNull();
-        expect(within(dialog).queryByRole('region', { name: 'Needs you' })).toBeNull();
+        expect(within(dialog).queryByRole('region', { name: 'Action required' })).toBeNull();
     });
 });
 
-describe('HeaderNotificationsBell — Needs you', () => {
+describe('HeaderNotificationsBell — Action required', () => {
     it('sorts oldest first and says how many people can do it', () => {
         loadFixture();
         const panel = () => openBell();
         render(<HeaderNotificationsBell />);
         const dialog = panel();
-        const needs = within(dialog).getByRole('region', { name: 'Needs you' });
-        expect(within(needs).getByText('NEEDS YOU · 2 · OLDEST WAITING 6 DAYS')).toBeInTheDocument();
+        const needs = within(dialog).getByRole('region', { name: 'Action required' });
+        expect(within(needs).getByText('ACTION REQUIRED · 2 · OLDEST 6 DAYS')).toBeInTheDocument();
         const rows = rowsIn(needs);
         expect(rows).toHaveLength(2);
         // 6 days old before 2 days old.
         expect(within(rows[0]).getByText('A deposit is awaiting confirmation')).toBeInTheDocument();
         expect(within(rows[1]).getByText('A kit issuance has been requested')).toBeInTheDocument();
         // The diffusion line, and the ownership word derived from recipients.
-        expect(within(rows[0]).getByText('9 people can do this · nobody has yet')).toBeInTheDocument();
+        expect(within(rows[0]).getByText('Assigned to 9 people')).toBeInTheDocument();
         expect(within(rows[0]).getByText("YOURS AND 8 OTHERS'")).toBeInTheDocument();
         expect(within(rows[1]).getByText('YOURS')).toBeInTheDocument();
         expect(within(rows[0]).getAllByText('Action').length).toBeGreaterThan(0);
@@ -417,26 +417,26 @@ describe('HeaderNotificationsBell — Needs you', () => {
         spine.unreadCount = 1;
         spine.openActionCount = 1;
         render(<HeaderNotificationsBell />);
-        const [owed] = rowsIn(within(openBell()).getByRole('region', { name: 'Needs you' }));
+        const [owed] = rowsIn(within(openBell()).getByRole('region', { name: 'Action required' }));
         expect(within(owed).getByText('A kit issuance has been requested')).toBeInTheDocument();
         expect(within(owed).queryByText(/YOURS/)).toBeNull();
-        expect(within(owed).queryByText(/people can do this/)).toBeNull();
+        expect(within(owed).queryByText(/Assigned to/)).toBeNull();
     });
 
     it('never offers Remove on an open action', () => {
         loadFixture();
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         expect(within(needs).queryByRole('button', { name: 'Remove' })).toBeNull();
     });
 });
 
 describe('HeaderNotificationsBell — Happened', () => {
-    it('folds the twelve same-source fyi rows into one; the three newest of what is left are drawn, the rest on Needs you (w6-needs)', () => {
+    it('folds the twelve same-source fyi rows into one; the three newest of what is left are drawn, the rest on Action required (w6-needs)', () => {
         loadFixture();
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
-        expect(within(happened).getByText('HAPPENED · NEWEST FIRST')).toBeInTheDocument();
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
+        expect(within(happened).getByText('NOTICES · NEWEST FIRST')).toBeInTheDocument();
         const rows = rowsIn(happened);
         // The fold, the lone notice and the newer resolved row; the oldest (Cdr Vale's) waits on the page.
         expect(rows).toHaveLength(3);
@@ -453,7 +453,7 @@ describe('HeaderNotificationsBell — Happened', () => {
         // Both resolved rows among the three newest the panel draws.
         spine.notifications = spine.notifications.filter((n) => n !== f.lone);
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         expect(happened.querySelectorAll('[data-status="Resolved"]')).toHaveLength(2);
         expect(within(happened).getByText('Cdr Vale cleared it')).toBeInTheDocument();
         expect(within(happened).getByText('This was withdrawn')).toBeInTheDocument();
@@ -465,7 +465,7 @@ describe('HeaderNotificationsBell — Happened', () => {
     it("a fyi row's Remove deletes the notice — every row of a fold, each the member's own copy", async () => {
         loadFixture();
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         const rows = rowsIn(happened);
         const lone = rows.find((r) => within(r).queryByText('A case was assigned to you') !== null);
         expect(lone).toBeDefined();
@@ -489,7 +489,7 @@ describe('HeaderNotificationsBell — opening a row', () => {
         getServiceRequest.mockResolvedValue({ id: REQ, serviceType: 'Rescue' });
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        const happened = within(dialog).getByRole('region', { name: 'Happened' });
+        const happened = within(dialog).getByRole('region', { name: 'Notices' });
         fireEvent.click(openButton(rowsIn(happened)[0]));
         expect(spine.markRead).toHaveBeenCalledTimes(1);
         expect(spine.markRead).toHaveBeenCalledWith([10]);
@@ -504,12 +504,12 @@ describe('HeaderNotificationsBell — opening a row', () => {
     it('a view the gate refuses toasts and never navigates', () => {
         loadFixture();   // the 6-day action links to `finances`; no finance:view, feature off
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         fireEvent.click(openButton(rowsIn(needs)[0]));
         expect(spine.markRead).toHaveBeenCalledWith([1]);
         expect(nav.setActiveView).not.toHaveBeenCalled();
         expect(addToast).toHaveBeenCalledTimes(1);
-        expect(addToast.mock.calls[0][0]).toMatch(/can't be opened from here/);
+        expect(addToast.mock.calls[0][0]).toMatch(/Couldn't open this link/);
         expect(addToast.mock.calls[0][3]).toEqual({ variant: 'warning' });
     });
 
@@ -518,7 +518,7 @@ describe('HeaderNotificationsBell — opening a row', () => {
         gate.perms = new Set(['finance:view']);
         gate.features = { finances: { enabled: true } };
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         fireEvent.click(openButton(rowsIn(needs)[0]));
         expect(nav.setActiveView).toHaveBeenCalledWith('finances');
         expect(addToast).not.toHaveBeenCalled();
@@ -531,7 +531,7 @@ describe('HeaderNotificationsBell — opening a row', () => {
         gate.perms = new Set(['warehouse:view']);
         gate.features = { warehouse: { enabled: true } };
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         const vale = within(happened).getByText('Cdr Vale cleared it').closest('[role="listitem"]') as HTMLElement;
         fireEvent.click(openButton(vale));
         expect(spine.markRead).not.toHaveBeenCalled();
@@ -542,7 +542,7 @@ describe('HeaderNotificationsBell — opening a row', () => {
         loadFixture();
         getServiceRequest.mockResolvedValue({ id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });   // a different row
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         fireEvent.click(openButton(rowsIn(happened)[0]));
         await waitFor(() => expect(nav.setActiveView).toHaveBeenCalledWith('requests'));
         expect(nav.viewRequestDetails).not.toHaveBeenCalled();
@@ -553,11 +553,11 @@ describe('HeaderNotificationsBell — opening a row', () => {
         loadFixture();
         getServiceRequest.mockRejectedValue(new Error('network'));
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         fireEvent.click(openButton(rowsIn(happened)[0]));
         await waitFor(() => expect(nav.setActiveView).toHaveBeenCalledWith('requests'));
         expect(nav.viewRequestDetails).not.toHaveBeenCalled();
-        expect(addToast.mock.calls[0][0]).toMatch(/did not answer/);
+        expect(addToast.mock.calls[0][0]).toMatch(/did not respond/);
     });
 });
 
@@ -575,7 +575,7 @@ describe('HeaderNotificationsBell — a grouped notice expands', () => {
     it('collapsed, the fold names its head alone; Expand lists the rest, Collapse folds it again', () => {
         twoRequests();
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         expect(within(happened).getByText('GROUPED · 2')).toBeInTheDocument();
         expect(within(happened).queryByText('Request closed')).toBeNull();
         const toggle = within(happened).getByRole('button', { name: 'Expand the 2 grouped notices' });
@@ -592,7 +592,7 @@ describe('HeaderNotificationsBell — a grouped notice expands', () => {
         twoRequests();
         getServiceRequest.mockResolvedValue({ id: OTHER_REQ, serviceType: 'Rescue' });
         render(<HeaderNotificationsBell />);
-        let happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        let happened = within(openBell()).getByRole('region', { name: 'Notices' });
         fireEvent.click(within(happened).getByRole('button', { name: /^Expand/ }));
         fireEvent.click(within(happened).getByRole('button', { name: /Request closed/ }));
         expect(spine.markRead).toHaveBeenCalledTimes(1);
@@ -604,7 +604,7 @@ describe('HeaderNotificationsBell — a grouped notice expands', () => {
 
         spine.markRead.mockClear();
         getServiceRequest.mockResolvedValue({ id: REQ, serviceType: 'Rescue' });
-        happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        happened = within(openBell()).getByRole('region', { name: 'Notices' });
         fireEvent.click(openButton(rowsIn(happened)[0]));
         expect(spine.markRead).toHaveBeenCalledWith([60]);
         expect(getServiceRequest).toHaveBeenLastCalledWith(REQ);
@@ -613,7 +613,7 @@ describe('HeaderNotificationsBell — a grouped notice expands', () => {
     it('Remove stays a whole-fold act', async () => {
         twoRequests();
         render(<HeaderNotificationsBell />);
-        const happened = within(openBell()).getByRole('region', { name: 'Happened' });
+        const happened = within(openBell()).getByRole('region', { name: 'Notices' });
         fireEvent.click(within(happened).getByRole('button', { name: 'Remove' }));
         await waitFor(() => expect(spine.deleteNotification).toHaveBeenCalledTimes(2));
         expect(spine.deleteNotification).toHaveBeenCalledWith(60);
@@ -630,19 +630,19 @@ describe('HeaderNotificationsBell — a grouped notice expands', () => {
 
 describe('HeaderNotificationsBell — nothing is said before the inbox has answered', () => {
     /** Each pill with no figure beside its word. */
-    const bare = (dialog: HTMLElement) => ['All', 'Needs you', 'Unread'].every((name) => within(dialog).queryByRole('tab', { name }) !== null);
+    const bare = (dialog: HTMLElement) => ['All', 'Action required', 'Unread'].every((name) => within(dialog).queryByRole('tab', { name }) !== null);
 
     it('while the inbox is being read: waiting rows, no count on any pill, never caught up', () => {
         spine.loaded = false;
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(within(dialog).getByRole('status', { name: 'Reading your notifications' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('status', { name: 'Loading notifications' })).toBeInTheDocument();
         expect(within(dialog).getAllByTestId('bell-waiting')).toHaveLength(3);
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
         expect(bare(dialog)).toBe(true);
-        for (const pill of ['Needs you', 'Unread']) {
+        for (const pill of ['Action required', 'Unread']) {
             fireEvent.click(within(dialog).getByRole('tab', { name: pill }));
-            expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+            expect(within(dialog).queryByText("No pending actions")).toBeNull();
         }
     });
 
@@ -651,8 +651,8 @@ describe('HeaderNotificationsBell — nothing is said before the inbox has answe
         spine.failed = true;
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(dialog).toHaveTextContent("Couldn't read what needs you.");
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+        expect(dialog).toHaveTextContent("Couldn't load required actions");
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
         expect(bare(dialog)).toBe(true);
         fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
         expect(spine.refresh).toHaveBeenCalledTimes(1);
@@ -667,13 +667,13 @@ describe('HeaderNotificationsBell — nothing is said before the inbox has answe
         spine.unreadCount = 1;
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(within(dialog).getByRole('status', { name: 'Reading your notifications' })).toBeInTheDocument();
-        expect(within(dialog).getByRole('region', { name: 'Happened' })).toHaveTextContent('HAPPENED · NEWEST FIRST');
-        expect(within(dialog).getByRole('tab', { name: 'Needs you' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('status', { name: 'Loading notifications' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('region', { name: 'Notices' })).toHaveTextContent('NOTICES · NEWEST FIRST');
+        expect(within(dialog).getByRole('tab', { name: 'Action required' })).toBeInTheDocument();
         expect(within(dialog).getByRole('tab', { name: /^Unread\s*1$/ })).toBeInTheDocument();
         fail(new Error('down'));
-        expect(await within(dialog).findByText("Couldn't read what needs you.")).toBeInTheDocument();
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+        expect(await within(dialog).findByText("Couldn't load required actions")).toBeInTheDocument();
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
     });
 
     it('Under Unread, nothing unread held is not caught up while owed work or unread notices wait past the page', () => {
@@ -685,8 +685,8 @@ describe('HeaderNotificationsBell — nothing is said before the inbox has answe
         render(<HeaderNotificationsBell />);
         let dialog = openBell();
         fireEvent.click(within(dialog).getByRole('tab', { name: /^Unread/ }));
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
-        expect(within(within(dialog).getByTestId('bell-may-be-waiting')).getByRole('link', { name: 'More may be waiting on Needs you' })).toBeInTheDocument();
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
+        expect(within(within(dialog).getByTestId('bell-may-be-waiting')).getByRole('link', { name: 'List incomplete. View all' })).toBeInTheDocument();
         cleanup();
         // Unread notices the server counts, none of them among the rows held.
         spine.openActionCount = 0;
@@ -694,14 +694,14 @@ describe('HeaderNotificationsBell — nothing is said before the inbox has answe
         render(<HeaderNotificationsBell />);
         dialog = openBell();
         fireEvent.click(within(dialog).getByRole('tab', { name: /^Unread/ }));
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
         expect(within(dialog).getByTestId('bell-may-be-waiting')).toBeInTheDocument();
     });
 
     it('answered and empty: caught up, with its zeros', () => {
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(within(dialog).getByText("You're all caught up.")).toBeInTheDocument();
+        expect(within(dialog).getByText("No pending actions")).toBeInTheDocument();
         expect(within(dialog).getByRole('tab', { name: /^All\s*0$/ })).toBeInTheDocument();
     });
 });
@@ -710,7 +710,7 @@ describe('HeaderNotificationsBell — chrome', () => {
     it('the pointer line is there with an empty inbox', () => {
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(within(dialog).getByText("You're all caught up.")).toBeInTheDocument();
+        expect(within(dialog).getByText("No pending actions")).toBeInTheDocument();
         expect(within(dialog).getByText(NOTIFICATION_POINTER_LINE)).toBeInTheDocument();
         expect(within(dialog).queryByRole('button', { name: 'Mark all read' })).toBeNull();
     });
@@ -719,7 +719,7 @@ describe('HeaderNotificationsBell — chrome', () => {
         loadFixture();
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        expect(within(dialog).queryByText("You're all caught up.")).toBeNull();
+        expect(within(dialog).queryByText("No pending actions")).toBeNull();
         expect(within(dialog).getByText(NOTIFICATION_POINTER_LINE)).toBeInTheDocument();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Mark all read' }));
         expect(spine.markAllRead).toHaveBeenCalledTimes(1);
@@ -730,35 +730,31 @@ describe('HeaderNotificationsBell — chrome', () => {
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
         const tabs = within(dialog).getAllByRole('tab');
-        expect(tabs.map((t) => t.textContent)).toEqual(['All6', 'Needs you2', 'Unread15']);
+        expect(tabs.map((t) => t.textContent)).toEqual(['All6', 'Action required2', 'Unread15']);
 
-        fireEvent.click(within(dialog).getByRole('tab', { name: /Needs you/ }));
-        expect(within(dialog).getByRole('region', { name: 'Needs you' })).toBeInTheDocument();
-        expect(within(dialog).queryByRole('region', { name: 'Happened' })).toBeNull();
+        fireEvent.click(within(dialog).getByRole('tab', { name: /Action required/ }));
+        expect(within(dialog).getByRole('region', { name: 'Action required' })).toBeInTheDocument();
+        expect(within(dialog).queryByRole('region', { name: 'Notices' })).toBeNull();
 
         fireEvent.click(within(dialog).getByRole('tab', { name: /Unread/ }));
         // The two resolved rows are read; the fold and the lone fyi are not.
-        expect(rowsIn(within(dialog).getByRole('region', { name: 'Happened' }))).toHaveLength(2);
+        expect(rowsIn(within(dialog).getByRole('region', { name: 'Notices' }))).toHaveLength(2);
         expect(within(dialog).queryByText('Cdr Vale cleared it')).toBeNull();
     });
 });
 
 describe('NeedsYouRail — the rail (the same feed as the bell, on the member home)', () => {
-    // The rail is pinned, always first — it STAYS at zero and says so. The v15 panel hid
-    // itself; a spine that disappears is a spine the member cannot learn to look at.
-    it('stays at zero and says nothing is waiting', () => {
+    // With nothing owed the rail is gone, heading and all.
+    it('draws nothing when nothing is owed', () => {
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
-        expect(within(rail).getByText('Nothing is waiting on you.')).toBeInTheDocument();
-        expect(within(rail).getByTestId('needs-you-count')).toHaveTextContent('0');
-        expect(within(rail).queryAllByRole('listitem')).toHaveLength(0);
+        expect(screen.queryByRole('region', { name: 'Action required' })).toBeNull();
     });
 
     it('renders needs-you on compact rows, oldest first, with the count and the open word', () => {
         loadFixture();
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
-        expect(within(rail).getByRole('heading', { name: 'Needs you' })).toBeInTheDocument();
+        const rail = screen.getByRole('region', { name: 'Action required' });
+        expect(within(rail).getByRole('heading', { name: 'Action required' })).toBeInTheDocument();
         expect(within(rail).getByTestId('needs-you-count')).toHaveTextContent('2');
         const rows = rowsIn(rail);
         expect(rows).toHaveLength(2);
@@ -782,7 +778,7 @@ describe('NeedsYouRail — the rail (the same feed as the bell, on the member ho
         spine.notifications = rows;
         spine.openActionCount = 7;
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
+        const rail = screen.getByRole('region', { name: 'Action required' });
         expect(rowsIn(rail)).toHaveLength(7);
         expect(within(rail).queryByRole('button', { name: /show all|show fewer/i })).toBeNull();
         // A rail row has no kind line: the one control per row is the open button.
@@ -796,18 +792,18 @@ describe('NeedsYouRail — the rail (the same feed as the bell, on the member ho
         const none = { rows: [], meta: null, more: false };
         getStateSubset.mockImplementation(async (subset) => (subset === 'people_needs_you&view=home' ? { peopleNeedsYou: { owed: none, interviews: none, owned: null, unclaimed: null, month: null } } : {}));
         render(<NeedsYouRail />);
-        const rail = screen.getByRole('region', { name: 'Needs you' });
-        // Empty is People Ops' answer too: the rail says it once that has landed.
-        expect(await within(rail).findByText('Nothing is waiting on you.')).toBeInTheDocument();
+        // Empty is People Ops' answer too: the rail goes once that has landed, and waits until then.
+        expect(screen.getByRole('region', { name: 'Action required' })).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Action required' })).toBeNull());
         expect(screen.queryByText('1 application in progress')).toBeNull();
     });
 });
 
-describe('The bell links to What reaches me', () => {
+describe('The bell links to Notifications', () => {
     it('a member: the link is the Settings tab of their own surface, a real address that round-trips, and a click opens it in place', () => {
         render(<HeaderNotificationsBell />);
         const panel = openBell();
-        const link = within(panel).getByRole('link', { name: 'What reaches me' });
+        const link = within(panel).getByRole('link', { name: 'Notification settings' });
         expect(link).toHaveAttribute('href', WHAT_REACHES_ME_HREF);
         const address = parseAddress(WHAT_REACHES_ME_HREF);
         expect(address).toMatchObject({ view: 'me', tab: 'settings' });
@@ -821,7 +817,7 @@ describe('The bell links to What reaches me', () => {
     it('a Client: the link is their Settings page (they have no record surface)', () => {
         gate.role = 'Client';
         render(<HeaderNotificationsBell />);
-        const link = within(openBell()).getByRole('link', { name: 'What reaches me' });
+        const link = within(openBell()).getByRole('link', { name: 'Notification settings' });
         expect(link).toHaveAttribute('href', WHAT_REACHES_ME_CLIENT_HREF);
         expect(formatAddress('/', parseAddress(WHAT_REACHES_ME_CLIENT_HREF))).toBe(`/${WHAT_REACHES_ME_CLIENT_HREF}`);
         fireEvent.click(link);
@@ -830,10 +826,10 @@ describe('The bell links to What reaches me', () => {
     });
 });
 
-// "A way to clear/remove/delete read notifications in bulk" and "a way to get to the needs you or notification centre". Clear
-// read is offered only while a read notice is held, asks nothing, says what happened inside the panel (never a toast) and
-// leaves the list to the inbox's own read; Open Needs you follows the view gate.
-describe('Clear read and the way to Needs you', () => {
+// "A way to clear/remove/delete read notifications in bulk" and "a way to get to the needs you or notification centre". Clear read
+// is offered only while a read notice is held, asks nothing, says what happened inside the panel (never a toast) and leaves the list
+// to the inbox's own read; Open Action required follows the view gate.
+describe('Clear read and the way to Action required', () => {
     it('Clear read is not offered while no read notice is held (unread, owed and done rows are never cleared)', () => {
         loadFixture();
         spine.clearableCount = 0;
@@ -886,7 +882,7 @@ describe('Clear read and the way to Needs you', () => {
         const button = within(panel).getByRole('button', { name: 'Clear read' });
         button.focus();
         fireEvent.click(button);
-        const needsYouLink = within(panel).getByRole('link', { name: 'Open Needs you' });
+        const needsYouLink = within(panel).getByRole('link', { name: 'View all' });
         needsYouLink.focus();
         pending.answer?.(2);
         await within(panel).findByRole('status');
@@ -894,7 +890,7 @@ describe('Clear read and the way to Needs you', () => {
     });
 
     it('says the outcome in words for one, none, and a count the server did not say', async () => {
-        for (const [cleared, words] of [[1, 'Cleared 1 read alert.'], [0, 'Nothing read to clear.'], [null, 'Read alerts cleared.']] as const) {
+        for (const [cleared, words] of [[1, 'Cleared 1 read alert.'], [0, 'No read alerts to clear.'], [null, 'Read alerts cleared.']] as const) {
             spine.clearableCount = 1;
             spine.clearRead.mockResolvedValueOnce(cleared);
             const { unmount } = render(<HeaderNotificationsBell />);
@@ -935,12 +931,12 @@ describe('Clear read and the way to Needs you', () => {
         expect(within(openBell()).getByRole('button', { name: 'Clear read' })).toBeInTheDocument();
     });
 
-    it('Open Needs you is shown to a member and a Client, at the page\'s real address, and opens it in place', () => {
+    it('Open Action required is shown to a member and a Client, at the page\'s real address, and opens it in place', () => {
         for (const role of ['Member', 'Client']) {
             gate.role = role;
             nav.setActiveView.mockReset();
             const { unmount } = render(<HeaderNotificationsBell />);
-            const link = within(openBell()).getByRole('link', { name: 'Open Needs you' });
+            const link = within(openBell()).getByRole('link', { name: 'View all' });
             expect(link).toHaveAttribute('href', '?view=needs-you');
             fireEvent.click(link);
             expect(nav.setActiveView).toHaveBeenCalledWith('needs-you');
@@ -949,12 +945,12 @@ describe('Clear read and the way to Needs you', () => {
         }
     });
 
-    it('Open Needs you is hidden from a viewer the view gate refuses the page', () => {
+    it('Open Action required is hidden from a viewer the view gate refuses the page', () => {
         gate.refuseNeedsYou = true;
         spine.clearableCount = 1;
         render(<HeaderNotificationsBell />);
         const panel = openBell();
-        expect(within(panel).queryByRole('link', { name: 'Open Needs you' })).toBeNull();
+        expect(within(panel).queryByRole('link', { name: 'View all' })).toBeNull();
         expect(within(panel).getByRole('button', { name: 'Clear read' })).toBeInTheDocument();
     });
 });
@@ -972,7 +968,7 @@ describe('w6-needs review fixes, on the real feed', () => {
         spine.unreadCount = 3;
         render(<HeaderNotificationsBell />);
         const dialog = openBell();
-        const happened = within(dialog).getByRole('region', { name: 'Happened' });
+        const happened = within(dialog).getByRole('region', { name: 'Notices' });
         await waitFor(() => expect(within(happened).getByText('A new order applies to you')).toBeInTheDocument());
         const rows = rowsIn(happened);
         expect(rows).toHaveLength(3);
@@ -982,7 +978,7 @@ describe('w6-needs review fixes, on the real feed', () => {
         expect(within(happened).queryByText('Older academy notice')).toBeNull();
     });
 
-    it("a fold counts as its notices on Needs you: five request notices in one fold, one of them read, say 5 and 4 unread", () => {
+    it("a fold counts as its notices on Action required: five request notices in one fold, one of them read, say 5 and 4 unread", () => {
         spine.notifications = Array.from({ length: 5 }, (_, i) => row({
             kind: 'fyi', category: 'ops_duty', source: 'request', title: `Request update ${i}`, agoMs: (5 + i) * MIN,
             readAt: i === 2 ? new Date().toISOString() : null,
@@ -997,10 +993,10 @@ describe('w6-needs review fixes, on the real feed', () => {
 });
 
 // The Intelligence directions: reports waiting for review are ONE bell row ("4 reports wait for your review") opening the
-// queue, and the owed count stays the notices': 4 reviews and 1 other owed row are 5, so "N more on Needs you" counts the fold
-// as four. A single review keeps its own row. The fold keeps who else can clear them, never "YOURS" alone while others hold
-// them, and says the age once (the row's own), not a third time under it. Killed by drawing each review as its own row, by
-// counting the fold as one, or by dropping the others from the fold.
+// queue, and the owed count stays the notices': 4 reviews and 1 other owed row are 5, so "N more on Action required" counts
+// the fold as four. A single review keeps its own row. The fold keeps who else can clear them, never "YOURS" alone while
+// others hold them, and says the age once (the row's own), not a third time under it. Killed by drawing each review as its own
+// row, by counting the fold as one, or by dropping the others from the fold.
 describe('the bell\'s Intelligence rows: the reviews fold, the count does not', () => {
     const review = (id: number, agoMs: number, recipients = 1) => row({
         id, kind: 'action', category: 'work', source: 'intel', sourceId: null, type: 'intel_report_filed',
@@ -1013,15 +1009,15 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.openActionCount = 5;
         render(<HeaderNotificationsBell />);
         const panel = openBell();
-        const needs = within(panel).getByRole('region', { name: 'Needs you' });
+        const needs = within(panel).getByRole('region', { name: 'Action required' });
         const rows = rowsIn(needs);
         expect(rows).toHaveLength(2);
         expect(within(needs).getAllByText('4 reports wait for your review')).toHaveLength(1);
         expect(within(needs).queryByText('A report is waiting for review')).toBeNull();
         expect(needs).not.toHaveTextContent('Oldest waiting');
-        // 5 owed, 2 rows drawn standing for 5 notices: nothing more waits on Needs you.
+        // 5 owed, 2 rows drawn standing for 5 notices: nothing more waits on Action required.
         expect(within(panel).queryByTestId('bell-needs-more')).toBeNull();
-        expect(panel).toHaveTextContent(/NEEDS YOU · 5/);
+        expect(panel).toHaveTextContent(/ACTION REQUIRED · 5/);
     });
 
     it("The fold keeps who else can clear them", () => {
@@ -1029,10 +1025,10 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.unreadCount = 4;
         spine.openActionCount = 4;
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         const fold = rowsIn(needs).find((r) => within(r).queryByText('3 reports wait for your review') !== null)!;
         expect(within(fold).getByText("YOURS AND 2 OTHERS'")).toBeInTheDocument();
-        expect(fold).toHaveTextContent('3 people can do this · nobody has yet');
+        expect(fold).toHaveTextContent('Assigned to 3 people');
         expect(within(fold).queryByText('YOURS')).toBeNull();
     });
 
@@ -1041,10 +1037,10 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.unreadCount = 3;
         spine.openActionCount = 3;
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         const fold = rowsIn(needs).find((r) => within(r).queryByText('2 reports wait for your review') !== null)!;
         expect(within(fold).getByText('YOURS')).toBeInTheDocument();
-        expect(fold).not.toHaveTextContent(/OTHERS'|people can do this/);
+        expect(fold).not.toHaveTextContent(/OTHERS'|Assigned to/);
     });
 
     it('Opening the fold reads every review still unread in it, the oldest by its own open, once each', () => {
@@ -1052,7 +1048,7 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.unreadCount = 4;
         spine.openActionCount = 5;
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         const fold = rowsIn(needs).find((r) => within(r).queryByText('4 reports wait for your review') !== null)!;
         fireEvent.click(openButton(fold));
         const marked = (spine.markRead.mock.calls as unknown as number[][][]).flatMap((c) => c[0]).sort((a, b) => a - b);
@@ -1065,7 +1061,7 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.unreadCount = 4;
         spine.openActionCount = 4;
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         expect(within(needs).getByText('2 reports and 1 encounter wait for your review')).toBeInTheDocument();
     });
 
@@ -1074,7 +1070,7 @@ describe('the bell\'s Intelligence rows: the reviews fold, the count does not', 
         spine.unreadCount = 2;
         spine.openActionCount = 2;
         render(<HeaderNotificationsBell />);
-        const needs = within(openBell()).getByRole('region', { name: 'Needs you' });
+        const needs = within(openBell()).getByRole('region', { name: 'Action required' });
         expect(within(needs).getByText('A report is waiting for review')).toBeInTheDocument();
         expect(within(needs).queryByText(/reports wait for your review/)).toBeNull();
     });

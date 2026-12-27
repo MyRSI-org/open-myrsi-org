@@ -14,11 +14,11 @@ export default function SeriesScopeBar({ scope, onScope, saved }: { scope: Order
             <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
                 <MonoLabel size="xs" tone="accent" weight="bold" className="tracking-[0.16em]">Editing</MonoLabel>
                 <Segmented
-                    label="What an edit reaches"
+                    label="Edit scope"
                     size="sm"
                     value={scope}
                     onChange={(v) => onScope(v === 'series' ? 'series' : 'one')}
-                    options={[{ value: 'one', label: 'This one' }, { value: 'series', label: 'The series' }]}
+                    options={[{ value: 'one', label: 'This operation' }, { value: 'series', label: 'Series' }]}
                 />
                 <p className="min-w-0 flex-1 basis-[220px] text-[12.5px] leading-snug text-mute" data-testid="series-scope-words">{SERIES_SCOPE_WORDS[scope]}</p>
             </div>

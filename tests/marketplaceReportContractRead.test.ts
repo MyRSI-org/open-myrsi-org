@@ -171,7 +171,7 @@ async function reportedCrossOrgOffer(): Promise<{ cid: string; reportId: number 
         // A row naming the contract from an org that is neither side: never read.
         { id: 9002, contract_id: cid, organization_id: ORG_C, author_id: 99, body: 'Not a side.', created_at: '2026-10-20T11:00:00Z' },
     );
-    const { reportId, desk } = await mod.reportContract({ contractId: cid, reasonCategory: 'rmt_violation', details: 'Asked for real money' }, as(B_MEMBER, ORG_B));
+    const { reportId, desk } = await mod.reportContract({ contractId: cid, reasonCategory: 'rmt_violation', details: 'Requested real money' }, as(B_MEMBER, ORG_B));
     expect(desk).toBe('platform');
     return { cid, reportId };
 }

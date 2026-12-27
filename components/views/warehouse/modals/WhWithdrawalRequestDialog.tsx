@@ -10,10 +10,10 @@ import { available, grouped, STOCK_READ_CAP } from '../warehouseModel';
 import { useDiscardQuestion } from '../../../shared/useDiscardQuestion';
 
 const REASONS: { value: WarehouseReasonCategory; title: string; sentence: string }[] = [
-    { value: 'sale', title: 'Sale', sentence: 'Selling the stock for aUEC.' },
-    { value: 'craft', title: 'Crafting', sentence: 'Material used up in crafting or making something.' },
-    { value: 'transport', title: 'Transport', sentence: 'Hauling between warehouses or to a partner.' },
-    { value: 'other', title: 'Other', sentence: 'Anything else. Say what in the notes.' },
+    { value: 'sale', title: 'Sale', sentence: 'Sold for aUEC.' },
+    { value: 'craft', title: 'Crafting', sentence: 'Used as crafting material.' },
+    { value: 'transport', title: 'Transport', sentence: 'Hauled to another warehouse or a partner.' },
+    { value: 'other', title: 'Other', sentence: 'Specify in the notes.' },
 ];
 
 interface Props {
@@ -100,8 +100,8 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
                 footer={<div className="flex w-full justify-end"><ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton></div>}
             >
                 <LinePicker
-                    label="Stock you can draw from"
-                    searchLabel="Find a commodity"
+                    label="Available stock"
+                    searchLabel="Find commodity"
                     searchPlaceholder="Commodity, quality or place"
                     search={search}
                     onSearch={setSearch}
@@ -116,7 +116,7 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
                     cutEmptyWords={`None of the ${grouped(STOCK_READ_CAP)} lines read ${search.trim() ? 'matches with some free' : 'has any free'}.`}
                     onRetry={() => onRetryPick?.()}
                     onPick={(key) => setPicked(choices.find((s) => String(s.id) === key) ?? null)}
-                    emptyWords={search.trim() ? 'No stock matches.' : 'Nothing held to draw from.'}
+                    emptyWords={search.trim() ? 'No results' : 'No stock available'}
                     testId="withdraw-picker"
                 />
             </Modal>
@@ -131,10 +131,10 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
     // The free figure is what an approval can meet (on hand less what other open asks hold, the server's own rule).
     else if (qtyNum > available(s)) {
         problem = available(s) < s.quantityOnHand
-            ? `Only ${grouped(available(s))} ${unit} free. The rest of the ${grouped(s.quantityOnHand)} on hand is held for other asks.`
+            ? `Only ${grouped(available(s))} ${unit} free. The rest of the ${grouped(s.quantityOnHand)} on hand is reserved.`
             : `Only ${grouped(available(s))} ${unit} free.`;
     }
-    const notesProblem = reason === 'other' && !notes.trim() ? 'Say what it is for.' : null;
+    const notesProblem = reason === 'other' && !notes.trim() ? 'Enter a purpose.' : null;
 
     const submit = async () => {
         setSubmitting(true);
@@ -146,11 +146,11 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
                 reasonCategory: reason,
                 reasonNotes: notes.trim() || undefined,
             });
-            addToast('Request sent', null, '', { variant: 'success', description: 'A warehouse manager approves and hands it over.' });
+            addToast('Request sent', null, '', { variant: 'success', description: 'Awaiting warehouse approval.' });
             onSubmitted();
             onClose();
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'The request was not sent.');
+            setError(err instanceof Error ? err.message : 'Request not sent.');
         } finally {
             setSubmitting(false);
         }
@@ -182,7 +182,7 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
                             onClick={() => { setPicked(null); setTried(false); setError(null); }}
                             data-testid="withdraw-repick"
                         >
-                            Pick another
+                            Select another
                         </ActionButton>
                     )}
                     <ActionButton variant="ghost" size="sm" onClick={onClose} disabled={submitting}>Cancel</ActionButton>
@@ -192,12 +192,12 @@ export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSu
         >
             <div className="flex flex-col gap-4">
                 {error && <Banner tone="risk" variant="boxed" title="Not sent" role="alert">{error}</Banner>}
-                <Field label={`How much (${unit})`} error={tried && problem ? problem : undefined} hint={`${grouped(available(s))} ${unit} free`}>
+                <Field label={`Quantity (${unit})`} error={tried && problem ? problem : undefined} hint={`${grouped(available(s))} ${unit} free`}>
                     <TextInput inputMode="numeric" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value)} data-testid="withdraw-qty" autoFocus />
                 </Field>
-                <ChoiceCard name="wh-withdraw-reason" legend="What it is for" legendStyle="label" options={REASONS} value={reason} onChange={setReason} columns={2} />
+                <ChoiceCard name="wh-withdraw-reason" legend="Purpose" legendStyle="label" options={REASONS} value={reason} onChange={setReason} columns={2} />
                 <Field label="Notes" error={tried && notesProblem ? notesProblem : undefined}>
-                    <TextArea rows={2} maxLength={WITHDRAWAL_NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason === 'other' ? 'What it is for' : 'Anything the officer should know'} data-testid="withdraw-notes" />
+                    <TextArea rows={2} maxLength={WITHDRAWAL_NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason === 'other' ? 'Purpose' : 'Notes'} data-testid="withdraw-notes" />
                 </Field>
             </div>
         </Modal>

@@ -44,7 +44,7 @@ export default function WikiPresenceRow({ pageId, call }: WikiPresenceRowProps) 
     const ids = state && state.pageId === pageId ? state.ids : null;
     if (ids === null || (Array.isArray(ids) && ids.length === 0)) return null;
     if (ids === 'failed') {
-        return <p className="m-0 text-[12px] text-mute" data-wiki-presence="failed">Couldn&apos;t check who else is editing.</p>;
+        return <p className="m-0 text-[12px] text-mute" data-wiki-presence="failed">Couldn&apos;t load other editors</p>;
     }
     return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-2" data-wiki-presence="editors" role="status">

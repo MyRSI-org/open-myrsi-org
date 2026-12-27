@@ -27,13 +27,13 @@ it('closing asks first, sends the message, and then offers to open', async () =>
     h.confirm.mockResolvedValueOnce(false);
     render(<Upkeep />);
     fireEvent.change(await screen.findByLabelText('Message'), { target: { value: 'Back at nine.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Close the site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close site' }));
     await waitFor(() => expect(h.confirm).toHaveBeenCalledOnce());
     expect(h.rpc).not.toHaveBeenCalledWith('admin:close_site', expect.anything());
-    fireEvent.click(screen.getByRole('button', { name: 'Close the site' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close site' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open site' }));
     expect(h.rpc).toHaveBeenCalledWith('admin:close_site', { message: 'Back at nine.' });
-    expect(await screen.findByText('The site is open.')).toBeInTheDocument();
+    expect(await screen.findByText('Site open.')).toBeInTheDocument();
 });
 it('signing everyone out is asked first', async () => {
     h.confirm.mockResolvedValueOnce(false);
@@ -44,7 +44,7 @@ it('signing everyone out is asked first', async () => {
 });
 it('a balance that is off is put right with the two figures that were on the screen', async () => {
     render(<Upkeep />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Use the ledger' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct balance' }));
     await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('admin:repair_balance', { accountId: 3, stored: 90, booked: 100 }));
     expect(await screen.findByText('Main now matches its ledger.')).toBeInTheDocument();
 });

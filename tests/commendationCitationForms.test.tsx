@@ -67,7 +67,7 @@ describe('awarding one member (the record rail\'s Award commendation)', () => {
 
     it('Award waits for a commendation AND a citation; spaces are not a citation', () => {
         open();
-        fireEvent.change(screen.getByLabelText(/select commendation/i), { target: { value: '7' } });
+        fireEvent.change(screen.getByLabelText(/^commendation/i), { target: { value: '7' } });
         expect(award()).toBeDisabled();
         type('   ');
         expect(award()).toBeDisabled();
@@ -77,7 +77,7 @@ describe('awarding one member (the record rail\'s Award commendation)', () => {
 
     it('over the cap: said in the server\'s words, the words kept whole, Award waits', () => {
         open();
-        fireEvent.change(screen.getByLabelText(/select commendation/i), { target: { value: '7' } });
+        fireEvent.change(screen.getByLabelText(/^commendation/i), { target: { value: '7' } });
         type('x'.repeat(COMMENDATION_CITATION_MAX + 1));
         expect(screen.getByRole('alert')).toHaveTextContent(CITATION_TOO_LONG);
         expect(count()).toBe(`${COMMENDATION_CITATION_MAX + 1} / ${COMMENDATION_CITATION_MAX}`);
@@ -87,7 +87,7 @@ describe('awarding one member (the record rail\'s Award commendation)', () => {
 
     it('sends the trimmed citation', async () => {
         open();
-        fireEvent.change(screen.getByLabelText(/select commendation/i), { target: { value: '7' } });
+        fireEvent.change(screen.getByLabelText(/^commendation/i), { target: { value: '7' } });
         type('  Brought four people home.  ');
         await act(async () => { fireEvent.click(award()); });
         expect(h.awardCommendation).toHaveBeenCalledWith(10, 7, 'Brought four people home.');
@@ -136,7 +136,7 @@ describe('the bulk grant (Admin › Members)', () => {
         expect(screen.queryByTestId('bulk-grant-self-left-out')).toBeNull();
         cleanup();
         render(<BulkGrantCommendationModal selectedUsers={[ann, { id: 99, name: 'The Presser' }] as never} onClose={() => {}} />);
-        expect(screen.getByTestId('bulk-grant-self-left-out')).toHaveTextContent('You are left out of this grant');
+        expect(screen.getByTestId('bulk-grant-self-left-out')).toHaveTextContent("You are excluded: you can't award yourself.");
         expect(screen.getByText('1 member selected')).toBeInTheDocument();
         fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
         type('For the Yela evacuation.');

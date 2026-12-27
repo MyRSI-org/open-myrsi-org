@@ -52,11 +52,11 @@ export const COMMS_MOVE_SOURCE = 'comms_move';
 export const COMMS_CALL_SOURCE = 'comms_call';
 
 /** Said when an order cannot be answered any more: answered, lapsed, withdrawn, someone else's or gone — ONE answer. */
-export const MOVE_GONE_WORDS = 'That order isn\'t open any more.';
+export const MOVE_GONE_WORDS = 'That move is no longer open.';
 /** Said when an answer does not fit the order (an ask is never undone; a move is never declined). */
-export const MOVE_ANSWER_UNFIT_WORDS = 'That answer doesn\'t fit this order.';
+export const MOVE_ANSWER_UNFIT_WORDS = 'That answer isn\'t valid for this move.';
 /** A read behind an order, a call or the inbox failed: said, never an empty answer. */
-export const VOICE_UNREADABLE_WORDS = 'MyRSI couldn\'t read the radio just now. Try again.';
+export const VOICE_UNREADABLE_WORDS = 'Couldn\'t load the radio. Try again.';
 
 /** A lease row as the dock's set is rebuilt from it. */
 type LeaseRow = Pick<Tables<'comms_voice_leases'>, 'room' | 'listen'>;
@@ -470,9 +470,9 @@ export const DISCORD_INVITE_BODY = 'Join it in Discord.';
 
 /** The bell row an order writes (generic, a link to the dock; the actor is named only on the dock's card). */
 const MOVE_NOTICES: Readonly<Record<CommsMoveOutcome, { kind: 'fyi' | 'action'; title: (net: string) => string; body: string; push: boolean }>> = {
-    moved: { kind: 'fyi', title: (net) => `You were moved to ${net}`, body: 'Open the radio to see it.', push: false },
-    asked: { kind: 'action', title: (net) => `You're asked to join ${net}`, body: 'Answer it in the radio.', push: false },
-    invited: { kind: 'fyi', title: (net) => `You're invited to ${net}`, body: 'Open the radio to join.', push: true },
+    moved: { kind: 'fyi', title: (net) => `You were moved to ${net}`, body: 'View it in the radio.', push: false },
+    asked: { kind: 'action', title: (net) => `Request to join ${net}`, body: 'Answer it in the radio.', push: false },
+    invited: { kind: 'fyi', title: (net) => `Invitation to join ${net}`, body: 'Open the radio to join.', push: true },
 };
 
 /**
@@ -521,7 +521,7 @@ export async function createMoves(organizationId: string, order: MoveOrder, nowM
     const { data, error } = await supabase.from('comms_moves').insert(rows).select('id, target_user_id, outcome, expires_at');
     if (error) {
         log.warn('comms: an order could not be written', { organizationId, code: error.code });
-        throw new Error('The order couldn\'t be saved. Try again.');
+        throw new Error('Couldn\'t save the move. Try again.');
     }
     for (const r of (data ?? []) as Array<Pick<Tables<'comms_moves'>, 'id' | 'target_user_id' | 'outcome' | 'expires_at'>>) {
         if (!isCommsMoveOutcome(r.outcome)) continue;

@@ -30,7 +30,7 @@ export default function MemberHub({ reach, reads, now }: { reach: LogisticsReach
         ? crafts.state.data.filter((r) => r.requesterId === currentUser?.id && OPEN_CRAFT.includes(r.status))
         : [];
 
-    if (reads.made.length > 0 && reads.made.every((s) => s.status === 'unavailable')) return <PageUnavailable what="your kit and requests" onRetry={reads.reloadAll} />;
+    if (reads.made.length > 0 && reads.made.every((s) => s.status === 'unavailable')) return <PageUnavailable what="My kit and requests" onRetry={reads.reloadAll} />;
     const left: React.ReactNode[] = [];
     const right: React.ReactNode[] = [];
     // The doors rise first; the panels after them in the stagger.
@@ -68,7 +68,7 @@ export default function MemberHub({ reach, reads, now }: { reach: LogisticsReach
     );
 }
 
-// ── Signed out to you ────────────────────────────────────────────────────────────────────────────────────────────
+// ── On issue to you ────────────────────────────────────────────────────────────────────────────────────────────
 
 function isOverdue(i: QmIssuance, now: number): boolean {
     if (i.isOverdue) return true;
@@ -85,15 +85,15 @@ function SignedOut({ state, now, index, retry }: { state: ReadState<QmMine>; now
     const units = out.reduce((s, x) => s + x.quantity, 0);
     return (
         <HubPanel
-            title="Signed out to you"
+            title="On issue to you"
             index={index}
             area={1}
             tone={out.length > 0 ? 'warn' : 'default'}
             right={issued && out.length > 0 ? <MonoLabel size="xs" tone="faint" className="tabular-nums">{grouped(units)} {units === 1 ? 'item' : 'items'}</MonoLabel> : null}
         >
-            {state.status === 'loading' && <PanelLoading label="Loading your kit" />}
+            {state.status === 'loading' && <PanelLoading label="Loading kit" />}
             {unavailable && <PanelUnavailable what="your kit" onRetry={retry} />}
-            {issued && out.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">You hold no org kit.</p>}
+            {issued && out.length === 0 && <p className="px-4 py-4 text-[13px] text-mute">No kit on issue</p>}
             {out.length > 0 && <ul className="divide-y divide-line-2">{out.map((x) => <OutRow key={x.id} issuance={x} now={now} />)}</ul>}
         </HubPanel>
     );
@@ -109,7 +109,7 @@ function OutRow({ issuance: x, now }: { issuance: QmIssuance; now: number }) {
     const consumable = isConsumable(x);
     const item = x.quantity > 1 ? quantityItem(x.quantity, issuanceItem(x)) : issuanceItem(x);
     let sub: string;
-    if (consumable) sub = 'Consumable, not expected back';
+    if (consumable) sub = 'Consumable, no return';
     else if (x.dueBackAt && late) sub = `Due back ${fmt.date(x.dueBackAt)} · ${dayWords(daysSince(x.dueBackAt, now) ?? 0)} over`;
     else if (x.dueBackAt) sub = `Due back ${fmt.date(x.dueBackAt)}`;
     else {
@@ -122,7 +122,7 @@ function OutRow({ issuance: x, now }: { issuance: QmIssuance; now: number }) {
                 <div className="min-w-0 flex-1 basis-44">
                     <p className="text-[13.5px] font-semibold text-ink truncate">{item}</p>
                     <p className={cx('text-[11.5px] truncate', late && !consumable ? 'text-risk' : 'text-dim')}>{sub}</p>
-                    {late && !consumable && <p className="text-[12px] text-ink-2">Hand it to a quartermaster.</p>}
+                    {late && !consumable && <p className="text-[12px] text-ink-2">Return it to a quartermaster.</p>}
                 </div>
                 {consumable ? <StatusChip word="Consumed" size="sm" />
                     : late ? <StatusChip word="Overdue" size="sm" />
@@ -132,7 +132,7 @@ function OutRow({ issuance: x, now }: { issuance: QmIssuance; now: number }) {
     );
 }
 
-// ── What you've asked for ────────────────────────────────────────────────────────────────────────────────────────
+// ── My requests ────────────────────────────────────────────────────────────────────────────────────────
 
 function Asked({ mine, crafts, myCrafts, now, index, retry }: {
     mine: ReadState<QmMine> | null;
@@ -157,8 +157,8 @@ function Asked({ mine, crafts, myCrafts, now, index, retry }: {
         || crafts?.status === 'unavailable';
     const nothing = asked.length === 0 && declined.length === 0 && myCrafts.length === 0 && unitOpen.length === 0 && unitDeclined.length === 0;
     return (
-        <HubPanel title="What you've asked for" icon="fa-paper-plane" index={index} area={2}>
-            {loading && <PanelLoading rows={2} label="Loading what you asked for" />}
+        <HubPanel title="My requests" icon="fa-paper-plane" index={index} area={2}>
+            {loading && <PanelLoading rows={2} label="Loading requests" />}
             {!loading && (
                 <ul className="divide-y divide-line-2">
                     {asked.map((x) => {
@@ -169,10 +169,10 @@ function Asked({ mine, crafts, myCrafts, now, index, retry }: {
                                 <div className="min-w-0 flex-1">
                                     <p className="text-[13px] text-ink">
                                         {quantityItem(x.quantity, issuanceItem(x))}
-                                        <span className="text-dim"> · kit request{waited !== null ? `, waiting ${dayWords(waited)}` : ''}</span>
+                                        <span className="text-dim"> · kit request{waited !== null ? `, pending ${dayWords(waited)}` : ''}</span>
                                     </p>
                                 </div>
-                                <StatusChip word="With QM" size="sm" />
+                                <StatusChip word="Pending" size="sm" />
                             </li>
                         );
                     })}
@@ -183,9 +183,9 @@ function Asked({ mine, crafts, myCrafts, now, index, retry }: {
                                 <span aria-hidden="true" className="size-1.5 rounded-full bg-info shrink-0" />
                                 <p className="min-w-0 flex-1 text-[13px] text-ink">
                                     {a.unitName ?? 'A unit'}
-                                    <span className="text-dim"> · unit request{waited !== null ? `, waiting ${dayWords(waited)}` : ''}</span>
+                                    <span className="text-dim"> · unit request{waited !== null ? `, pending ${dayWords(waited)}` : ''}</span>
                                 </p>
-                                <StatusChip word="With QM" size="sm" />
+                                <StatusChip word="Pending" size="sm" />
                             </li>
                         );
                     })}
@@ -228,15 +228,15 @@ function Asked({ mine, crafts, myCrafts, now, index, retry }: {
                             <StatusChip word="Declined" size="sm" />
                         </li>
                     ))}
-                    {nothing && !failed && <li className="px-4 py-4 text-[13px] text-mute">Nothing asked for yet.</li>}
+                    {nothing && !failed && <li className="px-4 py-4 text-[13px] text-mute">No requests</li>}
                 </ul>
             )}
-            {!loading && failed && <PanelUnavailable what="everything you asked for" onRetry={retry} />}
+            {!loading && failed && <PanelUnavailable what="your requests" onRetry={retry} />}
         </HubPanel>
     );
 }
 
-// ── Your kit ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Kit record ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 function Record({ state, index, retry, holdsNone }: { state: ReadState<QmMine>; index: number; retry: () => void; holdsNone: boolean }) {
     const { setActiveView } = useNavActions();
@@ -246,7 +246,7 @@ function Record({ state, index, retry, holdsNone }: { state: ReadState<QmMine>; 
     const back = counts ? recordBack(counts) : 0;
     return (
         <HubPanel
-            title="Your kit"
+            title="Kit record"
             index={index}
             area={3}
             right={(
@@ -258,20 +258,20 @@ function Record({ state, index, retry, holdsNone }: { state: ReadState<QmMine>; 
             )}
             footer={counts ? whoSees(null) : undefined}
         >
-            {state.status === 'loading' && <PanelLoading rows={2} label="Loading your record" />}
+            {state.status === 'loading' && <PanelLoading rows={2} label="Loading record" />}
             {unavailable && <PanelUnavailable what="your record" onRetry={retry} />}
             {counts && (
                 <div className="flex items-center gap-4 px-4 py-4">
                     {back > 0 && (
-                        <Dial value={counts.onTime} max={back} size={64} tone="ok" label={`${counts.onTime} of ${back} back on time`}>
+                        <Dial value={counts.onTime} max={back} size={64} tone="ok" label={`${counts.onTime} of ${back} returned on time`}>
                             {`${counts.onTime}/${back}`}
                         </Dial>
                     )}
                     <div className="min-w-0">
                         <p className="text-[13.5px] text-ink-2 leading-snug">{recordSentence(counts)}</p>
-                        {back > 0 && counts.writtenOff === 0 && <p className="text-[13.5px] font-semibold text-ink mt-0.5">Nothing written off.</p>}
-                        {counts.overdue > 0 && <p className="text-[12px] text-risk mt-1">{grouped(counts.overdue)} overdue now.</p>}
-                        {holdsNone && <p className="text-[12px] text-dim mt-1">You hold no org kit.</p>}
+                        {back > 0 && counts.writtenOff === 0 && <p className="text-[13.5px] font-semibold text-ink mt-0.5">No write-offs</p>}
+                        {counts.overdue > 0 && <p className="text-[12px] text-risk mt-1">{grouped(counts.overdue)} overdue</p>}
+                        {holdsNone && <p className="text-[12px] text-dim mt-1">No kit on issue</p>}
                     </div>
                 </div>
             )}

@@ -55,8 +55,8 @@ describe('the drag handle\'s keyboard twin and its menu', () => {
     it('the handle beside the caret\'s block offers Move up, Move down and Delete, hiding a move at either end', async () => {
         render(<WikiEditor profile="wiki" content={THREE} editable />);
         await act(async () => { editorIn().chain().focus().setTextSelection(3).run(); });
-        fireEvent.click(await screen.findByRole('button', { name: 'Move this block' }));
-        const menu = screen.getByRole('menu', { name: 'This block' });
+        fireEvent.click(await screen.findByRole('button', { name: 'Move block' }));
+        const menu = screen.getByRole('menu', { name: 'Block actions' });
         expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Move down', 'Delete']);
         await act(async () => { fireEvent.click(within(menu).getByRole('menuitem', { name: 'Move down' })); });
         expect(texts()).toEqual(['Second', 'First', 'Third']);
@@ -64,7 +64,7 @@ describe('the drag handle\'s keyboard twin and its menu', () => {
 
     it('a reader has no handle', () => {
         render(<WikiEditor profile="wiki" content={THREE} editable={false} />);
-        expect(screen.queryByRole('button', { name: 'Move this block' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Move block' })).toBeNull();
     });
 });
 

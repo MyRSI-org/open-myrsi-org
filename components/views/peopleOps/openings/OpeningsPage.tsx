@@ -96,7 +96,7 @@ export default function OpeningsPage({ load, loadMine, act, now, names, can, onE
             await act('admin:keep_advertising', {});
             setKeptAdvertising(true);
         } catch (err) {
-            onToast(wordsOf(err, "That wasn't saved. Try again."), 'error');
+            onToast(wordsOf(err, "Not saved. Try again."), 'error');
         } finally {
             setKeeping(false);
         }
@@ -109,32 +109,32 @@ export default function OpeningsPage({ load, loadMine, act, now, names, can, onE
     const [nominating, setNominating] = useState<{ id: string; title: string } | null>(null);
 
     const withdraw = async (caseId: string) => {
-        const ok = await confirm({ title: 'Withdraw your application?', message: 'It closes now. You can apply again while the opening stays open.', confirmText: 'Withdraw', variant: 'danger' });
+        const ok = await confirm({ title: 'Withdraw application?', message: 'It closes now. You can apply again while the opening is open.', confirmText: 'Withdraw', variant: 'danger' });
         if (!ok) return;
         try {
             await act('hr:withdraw_request', { caseId });
             onToast('Application withdrawn.', 'success');
             reread();
         } catch (err) {
-            onToast(wordsOf(err, "That wasn't withdrawn. Try again."), 'error');
+            onToast(wordsOf(err, "Not withdrawn. Try again."), 'error');
         }
     };
     const closeOpening = async (o: JobPosting) => {
-        const ok = await confirm({ title: `Close ${o.title}?`, message: 'It stops taking applications and leaves Openings. Applications already made stay.', confirmText: 'Close it' });
+        const ok = await confirm({ title: `Close ${o.title}?`, message: 'Removes it from Openings. Existing applications are kept.', confirmText: 'Close opening' });
         if (!ok) return;
         try {
             await act('hr:update_job_status', { id: o.id, status: 'Closed' });
             onToast('Opening closed.', 'success');
             reread();
         } catch (err) {
-            onToast(wordsOf(err, "That opening wasn't closed. Try again."), 'error');
+            onToast(wordsOf(err, "Opening not closed. Try again."), 'error');
         }
     };
 
     if (read.status === 'loading' && !read.data) {
-        return <SkeletonRows rows={4} bar="h-20 rounded-xl" label="Reading the openings" delay={SKELETON_DELAY_MS} className="py-10" data-testid="openings-loading" />;
+        return <SkeletonRows rows={4} bar="h-20 rounded-xl" label="Loading openings" delay={SKELETON_DELAY_MS} className="py-10" data-testid="openings-loading" />;
     }
-    if (!read.data) return <ReadFailed what="the openings" onRetry={reread} />;
+    if (!read.data) return <ReadFailed what="openings" onRetry={reread} />;
 
     const facets: BarFacet[] = departments.length > 1 ? [{
         key: 'department', name: 'Department', icon: 'fa-sitemap', value: department,
@@ -145,22 +145,22 @@ export default function OpeningsPage({ load, loadMine, act, now, names, can, onE
 
     return (
         <div className="flex flex-col gap-4" data-testid="openings-page">
-            {read.status === 'error' && <ReadFailed what="the openings" words="Couldn't refresh. This is what was read last." onRetry={reread} />}
+            {read.status === 'error' && <ReadFailed what="openings" words="Couldn't refresh. Showing the last loaded data." onRetry={reread} />}
             {advertise && onSetAdvertising && (
                 <Banner
                     tone="info"
                     data-testid="openings-advertise-prompt"
-                    title={advertise.unadvertised === 1 ? "A position isn't advertised" : `${advertise.unadvertised.toLocaleString('en-GB')} positions aren't advertised`}
+                    title={advertise.unadvertised === 1 ? "1 position not advertised" : `${advertise.unadvertised.toLocaleString('en-GB')} positions not advertised`}
                     action={(
                         <span className="flex flex-wrap items-center gap-3">
                             <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={onSetAdvertising} data-testid="openings-advertise-set">Set advertising</ActionButton>
-                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" loading={keeping} onClick={() => { void keepAdvertising(); }} data-testid="openings-advertise-keep">Keep as it is</ActionButton>
+                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" loading={keeping} onClick={() => { void keepAdvertising(); }} data-testid="openings-advertise-keep">Keep hidden</ActionButton>
                         </span>
                     )}
                 >
                     {advertise.unadvertised === 1
-                        ? "Members can't see its vacancies or apply for them until you choose where it is advertised."
-                        : "Members can't see their vacancies or apply for them until you choose where each is advertised."}
+                        ? "Its vacancies are hidden from members until you set where it is advertised."
+                        : "Their vacancies are hidden from members until you set where each is advertised."}
                 </Banner>
             )}
             {rows.length > FILTER_FROM && (
@@ -172,9 +172,9 @@ export default function OpeningsPage({ load, loadMine, act, now, names, can, onE
                 />
             )}
             {rows.length === 0 ? (
-                <p className="py-10 text-[13px] text-mute" data-testid="openings-none">No openings right now.</p>
+                <p className="py-10 text-[13px] text-mute" data-testid="openings-none">No openings</p>
             ) : shown.length === 0 ? (
-                <p className="py-6 text-[13px] text-mute" data-testid="openings-none-shown">No opening matches that.</p>
+                <p className="py-6 text-[13px] text-mute" data-testid="openings-none-shown">No results</p>
             ) : (
                 <ul className="flex flex-col gap-3 list-none sf-stagger" data-testid="openings-list">
                     {paged.rows.map((o) => {
@@ -202,7 +202,7 @@ export default function OpeningsPage({ load, loadMine, act, now, names, can, onE
             {shown.length > PAGE && (
                 <Pager page={paged.page} pages={paged.pages} total={shown.length} noun="openings" nounOne="opening" order="newest first" onPage={paged.setPage} />
             )}
-            {meta?.saturated && <p className="text-xs text-mute" data-testid="openings-saturated">Showing the newest {rows.length}. Older openings are not listed here.</p>}
+            {meta?.saturated && <p className="text-xs text-mute" data-testid="openings-saturated">Showing the newest {rows.length} openings</p>}
             <ApplySheet
                 open={applying !== null}
                 opening={applying ? { id: applying.opening.id, title: applying.opening.title } : null}
@@ -266,7 +266,7 @@ export function OpeningCard({ opening: o, lines, checked, unreadable, state, onA
     );
     const manage = (
         <>
-            {onNominate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onNominate} data-testid="opening-nominate">Nominate a member</ActionButton>}
+            {onNominate && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onNominate} data-testid="opening-nominate">Nominate member</ActionButton>}
             {onEdit && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onEdit} data-testid="opening-edit">Edit</ActionButton>}
             {onClose && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onClose} data-testid="opening-close">Close</ActionButton>}
         </>
@@ -298,7 +298,7 @@ export function OpeningCard({ opening: o, lines, checked, unreadable, state, onA
                 {(lines.length > 0 || unreadable) && (
                     <div className="lg:w-[340px] shrink-0 rounded-lg border border-line-2 bg-well px-3.5 py-3" data-testid="opening-requirements">
                         {checked && <MonoLabel size="xs" tone={checked.met === checked.of ? 'ok' : 'warn'} as="p" data-testid="opening-meet">{meetWords(checked)}</MonoLabel>}
-                        {unreadable && <p className="text-xs text-mute" data-testid="opening-bar-unreadable">{"Couldn't read this opening's requirements."}</p>}
+                        {unreadable && <p className="text-xs text-mute" data-testid="opening-bar-unreadable">{"Couldn't load requirements"}</p>}
                         <ul className={cx('flex flex-col gap-1.5 list-none', (checked || unreadable) && 'mt-2.5')}>
                             {lines.map((l) => (
                                 <li key={l.key} className="text-[12.5px] leading-[1.45]" data-requirement={l.state}>
@@ -325,10 +325,10 @@ export function OpeningCard({ opening: o, lines, checked, unreadable, state, onA
                                                             href={academyCourseLink(course.courseId)}
                                                             onClick={onOpenCourse ? placeClick(() => onOpenCourse(course.courseId)) : undefined}
                                                             className="font-semibold text-accent hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-accent-line"
-                                                            aria-label={`Book the course: ${course.courseTitle}`}
+                                                            aria-label={`Book course: ${course.courseTitle}`}
                                                             data-testid="opening-book-course"
                                                         >
-                                                            Book the course
+                                                            Book course
                                                         </a>
                                                     </>
                                                 );
@@ -343,12 +343,12 @@ export function OpeningCard({ opening: o, lines, checked, unreadable, state, onA
             </div>
             <div className="flex flex-wrap items-center gap-2.5 border-t border-line-2 px-4 py-3 md:px-5">
                 <p className="flex-1 min-w-[200px] text-xs leading-[1.5] text-mute text-pretty" data-testid="opening-footnote">
-                    {nomination ? 'Nominated by command. Not open to application.'
+                    {nomination ? 'By nomination only.'
                         : state.kind === 'applied' ? `Your application: ${state.stage}.`
-                            : state.kind === 'cooldown' ? `You may apply again from ${dateWords(state.until)}.`
-                                : state.kind === 'general' ? 'This org takes general applications only, not to an opening.'
+                            : state.kind === 'cooldown' ? `You can apply again from ${dateWords(state.until)}.`
+                                : state.kind === 'general' ? 'This org takes general applications only.'
                                     : short.length > 0 ? `You can apply without ${short.map((l) => l.label).join(', ')}. It is flagged on your case, not hidden.`
-                                        : checked ? 'You meet what this opening asks.' : ''}
+                                        : checked ? 'You meet all requirements.' : ''}
                 </p>
                 {manage}
                 {state.kind === 'applied' && onWithdraw && <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" onClick={onWithdraw} data-testid="opening-withdraw">Withdraw</ActionButton>}

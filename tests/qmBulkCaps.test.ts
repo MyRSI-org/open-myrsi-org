@@ -111,13 +111,13 @@ describe('issueDirectBulk', () => {
 describe('returnIssuanceBulk', () => {
     it('REJECTS an oversized return and never reaches the proc', async () => {
         await expect(returnIssuanceBulk(ORG, ACTOR, { lines: retLines(101) } as any))
-            .rejects.toThrow('Close at most 100 issuances at once. 101 are chosen.');
+            .rejects.toThrow('Close at most 100 issuances at once. 101 are selected.');
         expect(h.rpcCalls).toEqual([]);
     });
 
     it('REJECTS empty and non-array', async () => {
-        await expect(returnIssuanceBulk(ORG, ACTOR, { lines: [] } as any)).rejects.toThrow('Choose at least one issuance to close.');
-        await expect(returnIssuanceBulk(ORG, ACTOR, { lines: null } as any)).rejects.toThrow('Choose at least one issuance to close.');
+        await expect(returnIssuanceBulk(ORG, ACTOR, { lines: [] } as any)).rejects.toThrow('Select at least one issuance.');
+        await expect(returnIssuanceBulk(ORG, ACTOR, { lines: null } as any)).rejects.toThrow('Select at least one issuance.');
     });
 
     it('ACCEPTS a return at the bound', async () => {

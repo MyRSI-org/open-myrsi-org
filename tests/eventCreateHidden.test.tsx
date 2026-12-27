@@ -95,25 +95,25 @@ describe('New event: who it is for, hidden never greyed', () => {
         mount();
         await screen.findByTestId('event-create');
         expect(h.reads.filter((r) => r.startsWith('alliance_partners'))).toEqual([]);
-        expect(audienceWords()).toEqual(['Everyone in the org']);
+        expect(audienceWords()).toEqual(['Org']);
     });
 
     it('offers A unit when the org has units, and choosing it asks which', async () => {
         h.units = [{ id: 4, name: 'Wolf Pack' }, { id: 3, name: 'Anvil' }];
         mount();
         await screen.findByTestId('event-create');
-        expect(audienceWords()).toEqual(['Everyone in the org', 'A unit']);
+        expect(audienceWords()).toEqual(['Org', 'Unit']);
         expect(screen.queryByTestId('event-unit')).toBeNull();
-        fireEvent.click(screen.getByRole('radio', { name: 'A unit' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Unit' }));
         const pick = screen.getByTestId('event-unit');
-        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose the unit', 'Anvil', 'Wolf Pack']);
+        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Select a unit', 'Anvil', 'Wolf Pack']);
     });
 
     it('offers no Allies too and reads no partners while Alliances is off', async () => {
         h.features = { operations: { enabled: true }, alliances: { enabled: false } };
         mount();
         await screen.findByTestId('event-create');
-        expect(audienceWords()).toEqual(['Everyone in the org']);
+        expect(audienceWords()).toEqual(['Org']);
         expect(h.reads.filter((r) => r.startsWith('alliance_partners'))).toEqual([]);
         expect(screen.queryByTestId('event-allies-unchecked')).toBeNull();
     });
@@ -124,13 +124,13 @@ describe('New event: the public switch and the place picker', () => {
         h.units = [{ id: 4, name: 'Wolf Pack' }];
         mount();
         await screen.findByTestId('event-create');
-        expect(screen.queryByText('Also show it on our public page')).toBeNull();
+        expect(screen.queryByText('Show on public page')).toBeNull();
         cleanup();
         h.perms.add('admin:config:branding');
         mount();
-        expect(await screen.findByText('Also show it on our public page')).toBeTruthy();
-        fireEvent.click(screen.getByRole('radio', { name: 'A unit' }));
-        expect(screen.queryByText('Also show it on our public page')).toBeNull();
+        expect(await screen.findByText('Show on public page')).toBeTruthy();
+        fireEvent.click(screen.getByRole('radio', { name: 'Unit' }));
+        expect(screen.queryByText('Show on public page')).toBeNull();
     });
 
     it('the picker is absent without org:places:view; with it, a live place fills the words', async () => {
@@ -142,7 +142,7 @@ describe('New event: the public switch and the place picker', () => {
         h.perms.add('org:places:view');
         mount();
         const pick = await screen.findByTestId('event-place-pick');
-        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['One of our places', 'Port Olisar stockroom']);
+        expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Org location', 'Port Olisar stockroom']);
         fireEvent.change(pick, { target: { value: '1' } });
         expect((screen.getByTestId('event-place') as HTMLInputElement).value).toBe('Port Olisar stockroom');
     });
@@ -181,7 +181,7 @@ describe('New event: Post it', () => {
         mount();
         await screen.findByTestId('event-create');
         fill();
-        fireEvent.click(screen.getByRole('radio', { name: 'A unit' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Unit' }));
         fireEvent.change(screen.getByTestId('event-unit'), { target: { value: '4' } });
         await act(async () => { fireEvent.click(screen.getByTestId('event-post')); });
         expect(h.rpc).toHaveBeenCalledWith('event:post', expect.objectContaining({ audience: 'unit', unitId: 4, onPublicPage: false }));

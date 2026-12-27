@@ -39,7 +39,7 @@ export const MEMBER_STEPS = [
     { key: 'discord', label: 'DISCORD' },
     { key: 'handle', label: 'RSI HANDLE' },
     { key: 'verify', label: 'VERIFY' },
-    { key: 'in', label: 'YOU’RE IN' },
+    { key: 'in', label: 'VERIFIED' },
 ] as const satisfies ReadonlyArray<RailStep>;
 
 export type MemberStepKey = typeof MEMBER_STEPS[number]['key'];

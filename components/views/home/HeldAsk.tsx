@@ -85,7 +85,7 @@ export default function HeldAsk({ target, model, onMoved, timeZone }: HeldAskPro
     else if (ask.kind === 'open') {
         state = (
             <>
-                <span className="text-[12px] leading-[1.35] text-ink-2">{`Asked ${day(ask.at)}. ${HELD_WORDS.askedTold}`}</span>
+                <span className="text-[12px] leading-[1.35] text-ink-2">{`Asked ${day(ask.at)}`}</span>
                 <ActionButton variant="ghost" size="sm" className={TARGET} loading={busy} onClick={() => { void withdraw(ask.id); }}>{HELD_WORDS.withdraw}</ActionButton>
             </>
         );
@@ -93,11 +93,11 @@ export default function HeldAsk({ target, model, onMoved, timeZone }: HeldAskPro
         state = (
             <>
                 {/* The decline's words are the asker's and the giver's alone, so a report's picture leaves them out. */}
-                <span className="min-w-0 text-[12px] leading-[1.35] text-ink-2" data-capture="secret">{ask.words ? `Declined ${day(ask.at)}: ${ask.words}` : `Declined ${day(ask.at)}.`}</span>
-                {ask.againAt !== null && <span className="text-[12px] leading-[1.35] text-mute">{`You can ask again on ${day(ask.againAt)}.`}</span>}
+                <span className="min-w-0 text-[12px] leading-[1.35] text-ink-2" data-capture="secret">{ask.words ? `Declined ${day(ask.at)}: ${ask.words}` : `Declined ${day(ask.at)}`}</span>
+                {ask.againAt !== null && <span className="text-[12px] leading-[1.35] text-mute">{`Ask again from ${day(ask.againAt)}`}</span>}
             </>
         );
-    } else if (ask.kind === 'cooling') state = <span className="text-[12px] leading-[1.35] text-mute">{`You can ask again on ${day(ask.againAt)}.`}</span>;
+    } else if (ask.kind === 'cooling') state = <span className="text-[12px] leading-[1.35] text-mute">{`Ask again from ${day(ask.againAt)}`}</span>;
 
     return (
         <div className="flex min-w-0 flex-col gap-2" data-held-ask={ask.kind}>

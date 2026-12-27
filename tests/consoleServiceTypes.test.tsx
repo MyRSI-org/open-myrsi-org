@@ -74,13 +74,13 @@ describe('the page', () => {
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search service types' }), { target: { value: 'medical' } });
         expect([...document.querySelectorAll('[data-service-type-name]')].map((n) => n.textContent)).toEqual(['Rescue']);
         fireEvent.change(screen.getByRole('searchbox', { name: 'Search service types' }), { target: { value: 'zzz' } });
-        expect(screen.getByText('No service type matches these filters.')).toBeInTheDocument();
+        expect(screen.getByText('No results')).toBeInTheDocument();
     });
 
     it('with none yet, says so and still offers New service type', () => {
         h.types = [];
         mount();
-        expect(screen.getByText('No service types yet.')).toBeInTheDocument();
+        expect(screen.getByText('No service types')).toBeInTheDocument();
         expect(within(screen.getByTestId('stub-actions')).getByRole('button', { name: /New service type/ })).toBeInTheDocument();
     });
 });
@@ -94,8 +94,8 @@ describe('the dialog', () => {
         fireEvent.change(screen.getByTestId('service-type-icon'), { target: { value: '  ' } });
         fireEvent.change(screen.getByTestId('service-type-channel'), { target: { value: '12ab' } });
         fireEvent.click(screen.getByTestId('service-type-save'));
-        expect(await within(dialog()).findByText('Give the type a name.')).toBeInTheDocument();
-        expect(within(dialog()).getByText('Give it an icon, such as fa-solid fa-truck.')).toBeInTheDocument();
+        expect(await within(dialog()).findByText('Name required.')).toBeInTheDocument();
+        expect(within(dialog()).getByText('Icon required, e.g. fa-solid fa-truck.')).toBeInTheDocument();
         expect(within(dialog()).getByText('A Discord channel ID is 17 to 19 digits.')).toBeInTheDocument();
         expect(h.add).not.toHaveBeenCalled();
     });
@@ -170,7 +170,7 @@ describe('delete', () => {
         h.del.mockRejectedValue(new Error('Failed to delete service type'));
         mount();
         fireEvent.click(screen.getByRole('button', { name: 'Delete Mining' }));
-        expect(await screen.findByTestId('service-type-delete-refusal')).toHaveTextContent('Mining was not deleted. Failed to delete service type');
+        expect(await screen.findByTestId('service-type-delete-refusal')).toHaveTextContent('Mining not deleted. Failed to delete service type');
     });
 });
 

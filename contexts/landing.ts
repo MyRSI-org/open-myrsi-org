@@ -8,6 +8,15 @@ import type {
     Certification, Commendation, OrganizationalUnit, Rank, Role, ServiceTypeConfig, SpecializationTag, User,
 } from '../types';
 
+/** The Structure area's writes, as its queue sends them (MembersContext `sendStructure`). */
+export type StructureSend = (action: StructureAction, payload: Record<string, unknown>) => Promise<unknown>;
+export type StructureAction =
+    | 'admin:add_rank' | 'admin:update_rank' | 'admin:delete_rank' | 'admin:reorder_ranks'
+    | 'admin:add_unit' | 'admin:update_unit' | 'admin:delete_unit' | 'admin:reorder_units'
+    | 'admin:create_position' | 'admin:update_position' | 'admin:delete_position'
+    | 'admin:bulk_assign_unit'
+    | 'admin:update_clearance' | 'admin:add_marker' | 'admin:update_marker' | 'admin:delete_marker';
+
 /** The id an add returned (`{ id }`), or null: nothing lands without one. */
 export function newIdOf(answer: unknown): number | null {
     const id = answer && typeof answer === 'object' ? (answer as { id?: unknown }).id : undefined;
@@ -34,6 +43,16 @@ function comesBefore(a: { id: number; name: string; sortOrder?: number }, b: { i
     if (order !== 0) return order < 0;
     const name = a.name.localeCompare(b.name);
     return name !== 0 ? name < 0 : a.id < b.id;
+}
+
+/** The bundle's order, after a place moved. */
+export const inOrder = <T extends { id: number; name: string; sortOrder?: number }>(list: T[]): T[] =>
+    [...list].sort((a, b) => (comesBefore(a, b) ? -1 : 1));
+
+/** An accepted order: steps of ten for the ids it names, as the server writes them, and the list in its new order. */
+export function reordered<T extends { id: number; name: string; sortOrder?: number }>(list: T[], ids: readonly number[]): T[] {
+    const at = new Map(ids.map((id, i) => [id, (i + 1) * 10]));
+    return inOrder(list.map((row) => (at.has(row.id) ? { ...row, sortOrder: at.get(row.id) } : row)));
 }
 
 /** A new row in its place. One already there (a `main` that landed it first) keeps the row the server sent. */
@@ -65,24 +84,28 @@ export function landMember(list: User[], row: User): User[] {
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const given = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
+/** A column that holds nothing, as `main` carries it: null, whatever the client type calls it. */
+const NOTHING = null as unknown as undefined;
+
 /** A unit as its insert returned it (the row's own columns, lib/db/system.ts addUnit); `isRestricted` is the one field it leaves out. */
 export function landedUnit(row: unknown, sent: { isRestricted?: unknown }): OrganizationalUnit | null {
     const id = newIdOf(row);
     if (id === null) return null;
     const r = row as Record<string, unknown>;
+    // As `main` will bring it (lib/db/mappers.ts toUnit): a column that holds nothing is null, so the follow moves no slice.
     return {
         id,
         name: given(r.name) ?? 'Unknown',
-        parentUnitId: (r.parent_unit_id ?? undefined) as number | undefined,
+        parentUnitId: (r.parent_unit_id ?? NOTHING) as number | undefined,
         sortOrder: typeof r.sort_order === 'number' ? r.sort_order : 0,
-        leaderId: (r.leader_id ?? undefined) as number | undefined,
-        logoUrl: given(r.logo_url),
-        bannerUrl: given(r.banner_url),
-        motto: given(r.motto),
-        description: given(r.description),
+        leaderId: (r.leader_id ?? NOTHING) as number | undefined,
+        logoUrl: given(r.logo_url) ?? NOTHING,
+        bannerUrl: given(r.banner_url) ?? NOTHING,
+        motto: given(r.motto) ?? NOTHING,
+        description: given(r.description) ?? NOTHING,
         hasRadioChannel: r.has_radio_channel !== false,
-        linkedChannelId: given(r.linked_channel_id),
-        isRestricted: sent.isRestricted === true ? true : undefined,
+        ...(given(r.linked_channel_id) ? { linkedChannelId: given(r.linked_channel_id) } : {}),
+        ...(sent.isRestricted === true ? { isRestricted: true } : {}),
     };
 }
 

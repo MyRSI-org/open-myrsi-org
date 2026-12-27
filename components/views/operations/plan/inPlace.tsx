@@ -107,7 +107,7 @@ export function OrderTextEditor({ record, label, value, maxLength, required = fa
         setBefore(null);
         if (required && !next.trim()) {
             save.drop();
-            setMissing(`Write the ${label.toLowerCase()} first.`);
+            setMissing(`Enter the ${label.toLowerCase()}.`);
             return;
         }
         setMissing(null);
@@ -147,7 +147,7 @@ export function OrderTextEditor({ record, label, value, maxLength, required = fa
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <SaveLine state={save.state} onRetry={save.retry} onReload={onReload ? () => { save.reset(); setBefore(null); setDraft(value); onReload(); } : undefined} />
                 {tools?.(bring)}
-                {before && <ActionButton size="sm" variant="ghost" onClick={undoBrought}>Undo the draft</ActionButton>}
+                {before && <ActionButton size="sm" variant="ghost" onClick={undoBrought}>Undo</ActionButton>}
                 {consequence && <span className="text-[12px] text-dim">{consequence}</span>}
                 <span className="flex-1" aria-hidden="true" />
                 <ActionButton size="sm" variant="ghost" onClick={done}>Done</ActionButton>

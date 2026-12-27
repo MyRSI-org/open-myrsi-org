@@ -96,7 +96,7 @@ describe('people_case answers the named sponsor a sponsor view while the ask is 
     });
 });
 
-describe("the sponsor's Needs you row carries what they answer on", () => {
+describe("the sponsor's Action required row carries what they answer on", () => {
     it('their open hr_sponsor row has the facts and opens; answered, the row is gone from the band', async () => {
         askedCase();
         const before = await readNeedsYou(ORG, plain(SPONSOR), Date.now());

@@ -100,7 +100,7 @@ export function stageStates(o: { count: number; at: number; decided: boolean; en
 /** The tag a stage wears. */
 export function stageTag(state: StageState, held: boolean, outcome: string | null): string {
     switch (state) {
-        case 'now': return held ? 'Held here' : 'Now';
+        case 'now': return held ? 'On hold' : 'Now';
         case 'done': return 'Done';
         case 'next': return 'Next';
         case 'last': return 'Last';
@@ -113,12 +113,12 @@ export function stageTag(state: StageState, held: boolean, outcome: string | nul
 
 /** What happens at a stage, by its type: one line under a stage not reached yet. */
 export function stageAhead(s: StageLike, last: boolean): string {
-    if (last || s.stageType === 'decision') return 'Read what came before, then accept or decline.';
+    if (last || s.stageType === 'decision') return 'Review the file, then accept or decline.';
     switch (s.stageType) {
-        case 'screening': return 'Check their record and history with you.';
-        case 'conversation': return 'Book the interview, hold it, then send it on.';
-        case 'trial': return 'They fly with you for a while, then it moves on.';
-        default: return 'Read what they wrote and decide whether to take it further.';
+        case 'screening': return 'Check their record and history.';
+        case 'conversation': return 'Book and hold the interview, then move it on.';
+        case 'trial': return 'Trial period, then move it on.';
+        default: return 'Review the application.';
     }
 }
 
@@ -129,8 +129,8 @@ export function stageVerb(s: StageLike | null, last: boolean): string | null {
     switch (s.stageType) {
         case 'screening': return 'screen them';
         case 'conversation': return 'hold the interview';
-        case 'trial': return 'see how they fly';
-        default: return 'read what they wrote';
+        case 'trial': return 'complete the trial';
+        default: return 'review the application';
     }
 }
 

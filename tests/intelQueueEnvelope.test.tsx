@@ -108,8 +108,8 @@ describe('the review queue on \'s answer (the real client path)', () => {
         expect(screen.getByTestId('intel-queue-summary')).toHaveTextContent('This is a test.');
         await waitFor(() => expect(h.posts.some((p) => p.action === 'intel:preview_accept')).toBe(true));
         expect(h.posts.find((p) => p.action === 'intel:preview_accept')?.payload).toEqual({ reportId: REPORT, level: 5, markerIds: [] });
-        expect(await screen.findByText('You filed this one: the record will say it was accepted by its filer.', {}, { timeout: 2000 })).toBeInTheDocument();
-        expect(screen.getByTestId('intel-queue-will')).toHaveTextContent('Threat assessment stays Unknown');
+        expect(await screen.findByText('Your own report. Recorded as accepted by its filer.', {}, { timeout: 2000 })).toBeInTheDocument();
+        expect(screen.getByTestId('intel-queue-will')).toHaveTextContent('Threat assessment unchanged: Unknown');
         expect(screen.getByTestId('intel-queue-will')).toHaveTextContent('Confidence, Unconfirmed to Single source');
         expect(screen.queryByTestId('crashed')).toBeNull();
         expect(screen.queryByTestId('intel-queue-unavailable')).toBeNull();
@@ -118,15 +118,15 @@ describe('the review queue on \'s answer (the real client path)', () => {
     it('a preview answer that is not one is said as not worked out, never drawn and never a broken page', async () => {
         h.preview = { word: 'unknown' };
         await mount();
-        expect(await screen.findByText("Couldn't work out what accepting will do. You can still decide.", {}, { timeout: 2000 })).toBeInTheDocument();
+        expect(await screen.findByText("Couldn't load the preview. You can still decide.", {}, { timeout: 2000 })).toBeInTheDocument();
         expect(screen.queryByTestId('crashed')).toBeNull();
         expect(screen.getByTestId('intel-queue-accept')).toBeInTheDocument();
     });
 
     it('Accept and raise opens the bulletin on the subject the server accepted the report to', async () => {
         const onRaise = await mount();
-        await screen.findByText('You filed this one: the record will say it was accepted by its filer.', {}, { timeout: 2000 });
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accept and raise a bulletin' })); });
+        await screen.findByText('Your own report. Recorded as accepted by its filer.', {}, { timeout: 2000 });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Accept and post bulletin' })); });
         await waitFor(() => expect(onRaise).toHaveBeenCalled());
         expect(onRaise).toHaveBeenCalledWith({ id: SUBJECT, kind: 'person', handle: 'Subject0' }, { level: 5, markerIds: [] });
         expect(h.posts.find((p) => p.action === 'intel:accept_report')?.payload).toEqual({ reportId: REPORT, fromSubjectId: SUBJECT, level: 5, markerIds: [] });

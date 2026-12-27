@@ -106,7 +106,7 @@ function useTextLinkDoor<E extends Element>({ value, onValueChange, links = true
 }
 
 /** Said in an empty box whose doors are open. */
-const LINK_HINT = 'Type [[ to link a wiki page, a member, an operation…';
+const LINK_HINT = 'Type [[ to link a record';
 
 type AreaProps = Omit<TextAreaProps, 'value' | 'onChange' | 'onSelect' | 'onKeyDown'> & LinkProps;
 type InputProps = Omit<TextInputProps, 'value' | 'onChange' | 'onSelect' | 'onKeyDown'> & LinkProps;

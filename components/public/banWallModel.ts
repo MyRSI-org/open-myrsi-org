@@ -16,12 +16,12 @@ const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
-export const WALL_REACH = 'This is one organisation’s decision. Your MyRSI account is not affected anywhere else, and no other org is told about this.';
+export const WALL_REACH = 'This ban applies to this org only. Other orgs are not affected or notified.';
 /** Said on the wall while an appeal is open. */
-export const WALL_APPEAL_STANDS = 'The ban stands while your appeal is open. Nothing is paused, shortened or lifted until it is decided.';
+export const WALL_APPEAL_STANDS = 'The ban stays in force while your appeal is open.';
 /** Once the end date has passed: the wall never says the ban is over. */
-export const WALL_END_PASSED = 'The end date has passed. Check again to find out whether you can sign in.';
-export const WALL_END_PASSED_NO_SESSION = 'The end date has passed. Sign in again to find out whether you can.';
+export const WALL_END_PASSED = 'The end date has passed. Check again to sign in.';
+export const WALL_END_PASSED_NO_SESSION = 'The end date has passed. Sign in again.';
 export const WALL_STILL_IN_FORCE = 'Checked just now: the ban is still in force.';
 export const WALL_CHECK_FAILED = "Couldn't check. Try again.";
 export const WALL_NOT_RECORDED = 'Not recorded';
@@ -60,7 +60,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 
 /** What is left, in words ("13 days, 4 hours"); never a clock face, never zero (the caller says the end has passed). */
 export function countdownWords(leftMs: number): string {
-    if (leftMs < MINUTE_MS) return 'Less than a minute';
+    if (leftMs < MINUTE_MS) return 'Under 1 minute';
     const days = Math.floor(leftMs / DAY_MS);
     const hours = Math.floor((leftMs % DAY_MS) / HOUR_MS);
     const minutes = Math.floor((leftMs % HOUR_MS) / MINUTE_MS);
@@ -110,7 +110,7 @@ export interface BanWallModel {
 /** The wall for a notice at `nowMs`. `orgName` is the door's public name for the org. */
 export function banWallOf(notice: BanNotice, orgName: string, nowMs: number, opts: { timeZone?: string } = {}): BanWallModel {
     const tz = opts.timeZone;
-    const org = orgName.trim() || 'This organisation';
+    const org = orgName.trim() || 'This org';
     const session = wallHasSession(notice);
     const status = notice.appealStatus;
     const open = status === 'pending';
@@ -121,8 +121,8 @@ export function banWallOf(notice: BanNotice, orgName: string, nowMs: number, opt
     const endDay = timed ? wallDay(notice.expiresAt, nowMs, tz) : null;
 
     const head = open
-        ? `${org} has locked you out. Your appeal is open.`
-        : timed && endDay ? `${org} has locked you out until ${endDay}.` : `${org} has locked you out.`;
+        ? `You are banned from ${org}. Appeal open.`
+        : timed && endDay ? `You are banned from ${org} until ${endDay}.` : `You are banned from ${org}.`;
 
     const facts: WallFact[] = [
         { key: 'reason', label: 'Reason', value: notice.reason, tone: 'ink' },
@@ -130,32 +130,32 @@ export function banWallOf(notice: BanNotice, orgName: string, nowMs: number, opt
         { key: 'date', label: 'Date', value: wallDateTime(notice.bannedAt, tz) ?? WALL_NOT_RECORDED, tone: 'ink' },
         timed
             ? { key: 'duration', label: 'Duration', value: [spanWords(notice.bannedAt, notice.expiresAt as string), `ends ${wallDateTime(notice.expiresAt, tz) ?? ''}`.trim()].filter(Boolean).join(' · '), tone: 'warn' }
-            : { key: 'duration', label: 'Duration', value: 'Permanent. This ban has no end date.', tone: 'risk' },
+            : { key: 'duration', label: 'Duration', value: 'Permanent', tone: 'risk' },
     ];
     const filed = wallDay(notice.appealedAt, nowMs, tz);
     const decided = wallDay(notice.appealDecidedAt, nowMs, tz);
     if (status === 'pending') {
         const since = at(notice.appealedAt);
         const day = Number.isFinite(since) ? Math.max(1, Math.floor((nowMs - since) / DAY_MS) + 1) : null;
-        facts.push({ key: 'appeal', label: 'Your appeal', value: [filed ? `Submitted ${filed}` : 'Submitted', 'waiting for a decision', day !== null ? `day ${day}` : null].filter(Boolean).join(' · '), tone: 'info' });
+        facts.push({ key: 'appeal', label: 'Appeal', value: [filed ? `Submitted ${filed}` : 'Submitted', 'awaiting decision', day !== null ? `day ${day}` : null].filter(Boolean).join(' · '), tone: 'info' });
     } else if (status === 'rejected') {
-        facts.push({ key: 'appeal', label: 'Your appeal', value: decided ? `Declined ${decided}` : 'Declined', tone: 'ink' });
+        facts.push({ key: 'appeal', label: 'Appeal', value: decided ? `Declined ${decided}` : 'Declined', tone: 'ink' });
     } else if (status === 'accepted') {
-        facts.push({ key: 'appeal', label: 'Your appeal', value: decided ? `Upheld ${decided}` : 'Upheld', tone: 'ok' });
+        facts.push({ key: 'appeal', label: 'Appeal', value: decided ? `Upheld ${decided}` : 'Upheld', tone: 'ok' });
     }
 
     const clock: string[] = [];
     if (timed) {
-        if (!endPassed) clock.push(`${countdownWords(left)} left on this org’s clock. When it runs out, ${session ? 'check again' : 'sign in again'} to find out whether it has ended.`);
+        if (!endPassed) clock.push(`${countdownWords(left)} left. After that, ${session ? 'check again' : 'sign in again'}.`);
         else clock.push(session ? WALL_END_PASSED : WALL_END_PASSED_NO_SESSION);
     }
     if (open) clock.push(WALL_APPEAL_STANDS);
 
     const routes: WallRoute[] = [];
     if (session && notice.canAppeal) {
-        routes.push({ key: 'appeal', icon: 'fa-file-pen', label: 'Appeal this ban', sub: 'You may appeal once.', tone: 'ink', acts: true });
+        routes.push({ key: 'appeal', icon: 'fa-file-pen', label: 'Appeal ban', sub: 'One appeal per ban.', tone: 'ink', acts: true });
     } else if (status === 'pending') {
-        routes.push({ key: 'appealed', icon: 'fa-hourglass-half', label: filed ? `Appeal submitted ${filed}` : 'Appeal submitted', sub: 'You have used your one appeal. The decision and its reason will show here.', tone: 'info', acts: false });
+        routes.push({ key: 'appealed', icon: 'fa-hourglass-half', label: filed ? `Appeal submitted ${filed}` : 'Appeal submitted', sub: 'Appeal sent. The decision and its reason are shown here.', tone: 'info', acts: false });
     } else if (status === 'rejected') {
         routes.push({ key: 'declined', icon: 'fa-file-circle-xmark', label: decided ? `Appeal declined ${decided}` : 'Appeal declined', sub: 'The decision is final.', tone: 'ink', acts: false });
     } else if (status === 'accepted') {
@@ -164,11 +164,11 @@ export function banWallOf(notice: BanNotice, orgName: string, nowMs: number, opt
     if (session) {
         routes.push({
             key: 'delete', icon: 'fa-user-slash', label: 'Delete my account',
-            sub: open ? 'Still yours to do. It does not withdraw your appeal or lift the ban.' : 'Yours to do, and it does not lift this ban.',
+            sub: open ? 'Doesn’t withdraw your appeal or lift the ban.' : 'Doesn’t lift the ban.',
             tone: 'ink', acts: true,
         });
     }
-    routes.push({ key: 'signout', icon: 'fa-arrow-right-from-bracket', label: 'Sign out', sub: 'Leaves this notice. Nothing changes.', tone: 'ink', acts: true });
+    routes.push({ key: 'signout', icon: 'fa-arrow-right-from-bracket', label: 'Sign out', sub: 'Leaves this page.', tone: 'ink', acts: true });
 
     return {
         kind: open ? 'Org ban · appeal open' : `Org ban · ${org}`,

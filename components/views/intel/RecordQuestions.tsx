@@ -37,7 +37,7 @@ export default function RecordQuestions({ recordId, when }: { recordId: string; 
     if (read.status === 'error') return <IntelUnavailable what="the questions on this report" onRetry={read.retry} className="text-[12px]" testId="record-questions-unavailable" />;
     if (read.status !== 'ready' || !read.data || read.data.length === 0) return null;
     return (
-        <ul className="mt-1 flex flex-col gap-2" aria-label="Questions on your report" data-testid="record-questions">
+        <ul className="mt-1 flex flex-col gap-2" aria-label="Officer questions" data-testid="record-questions">
             {read.data.map((q) => <QuestionItem key={q.id} q={q} when={when} onAnswered={read.reread} />)}
         </ul>
     );
@@ -55,12 +55,12 @@ export function FilerQuestions() {
     if (read.status === 'error') return <IntelUnavailable what="the questions on your reports" onRetry={read.retry} className="text-[12px]" testId="filer-questions-unavailable" />;
     if (read.status !== 'ready' || !read.data || read.data.questions.length === 0) return null;
     return (
-        <section className="mt-4 w-full max-w-[44rem]" aria-label="Questions on your reports" data-testid="filer-questions">
-            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">Questions on your reports</h3>
+        <section className="mt-4 w-full max-w-[44rem]" aria-label="Officer questions" data-testid="filer-questions">
+            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">Officer questions</h3>
             <ul className="mt-2 flex flex-col gap-2">
                 {read.data.questions.map((q) => <QuestionItem key={q.id} q={q} report={q.report} when={when} onAnswered={read.reread} />)}
             </ul>
-            {read.data.cut && <p className="mt-2 text-[12px] text-mute" data-testid="filer-questions-more">More questions are waiting. Answer these and the rest follow.</p>}
+            {read.data.cut && <p className="mt-2 text-[12px] text-mute" data-testid="filer-questions-more">More questions follow after these.</p>}
         </section>
     );
 }
@@ -83,7 +83,7 @@ function QuestionItem({ q, report, when, onAnswered }: { q: IntelRecordQuestion;
             requestInboxRefresh();
             onAnswered();
         } catch (err) {
-            setProblem(wordsOf(err, "Your answer wasn't sent. Try again."));
+            setProblem(wordsOf(err, 'Answer not sent. Try again.'));
         } finally {
             setBusy(false);
         }
@@ -97,24 +97,24 @@ function QuestionItem({ q, report, when, onAnswered }: { q: IntelRecordQuestion;
                 </p>
             )}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-accent">
-                <span className="font-semibold">An officer asked</span>
+                <span className="font-semibold">Question</span>
                 {q.askedBy && <MemberChip person={{ id: q.askedBy.id, name: q.askedBy.name, avatarUrl: q.askedBy.avatarUrl }} density="inline" />}
                 <span className="text-faint">{when(q.askedAt)}</span>
             </p>
             <p className="mt-1 text-[13px] leading-snug text-ink">{q.question}</p>
             {q.answer !== null ? (
                 <p className="mt-1.5 text-[12.5px] leading-snug text-ink-2" data-testid="record-question-answer">
-                    <span className="mr-1.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-mute">Your answer</span>
+                    <span className="mr-1.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-mute">Answer</span>
                     {q.answer}
                 </p>
             ) : (
                 <form className="mt-2 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }} data-testid="record-question-form">
-                    <Field label="Your answer">
+                    <Field label="Answer">
                         <TextArea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={2} />
                     </Field>
                     {problem && <p role="alert" className="text-[12px] text-ink-2">{problem}</p>}
                     <div>
-                        <ActionButton type="submit" variant="primary" size="sm" loading={busy} disabled={answer.trim() === ''}>Send the answer</ActionButton>
+                        <ActionButton type="submit" variant="primary" size="sm" loading={busy} disabled={answer.trim() === ''}>Send answer</ActionButton>
                     </div>
                 </form>
             )}

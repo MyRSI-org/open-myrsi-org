@@ -262,7 +262,7 @@ describe('CountedFilter, a count that could not be read', () => {
 
 describe('a count that is a floor (a search group cut at its cap)', () => {
     it('draws "20+" and is named so; a count it could not read is still no number', () => {
-        render(<CountedFilter label="Show results from" options={[{ key: 'r', label: 'Requests', count: 20, more: true }, { key: 'w', label: 'Wiki', count: null, more: true }, { key: 'p', label: 'People', count: 0 }]} value="r" onChange={() => undefined} />);
+        render(<CountedFilter label="Date" options={[{ key: 'r', label: 'Requests', count: 20, more: true }, { key: 'w', label: 'Wiki', count: null, more: true }, { key: 'p', label: 'People', count: 0 }]} value="r" onChange={() => undefined} />);
         expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Requests 20+', 'Wiki', 'People 0']);
     });
 });

@@ -276,6 +276,8 @@ describe('who tells it', () => {
         expect(writers.sort()).toEqual([
             ...(platformBansHere ? [PLATFORM_BANS] : []),
             'lib/db/users.ts', 'lib/db/users.ts',
+            // What the import gives every member it writes. The import then signs everybody out and starts the server again (lib/orgImport/run.ts), so no mark is held from before.
+            'lib/orgImport/rulings.ts',
         ]);
     });
 });

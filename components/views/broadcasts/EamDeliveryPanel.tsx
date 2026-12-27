@@ -53,7 +53,7 @@ const SKELETON_LINE = 'block h-3 rounded bg-well animate-pulse';
  *
  *   - four exact counts (the server's, never a page's), then the rows: states only, NO time on
  *     any row, the "why" in the transports' own words (lib/eam.ts EAM_REASONS).
- *   - "On a net?" only for a viewer the server says may read it; otherwise the column is absent,
+ *   - "On a net" only for a viewer the server says may read it; otherwise the column is absent,
  *     never empty.
  *   - Past one page, "Show more" reads the next keyset page.
  *   - re-read every 10 s ONLY while the message is live and the tab is visible, and never again once
@@ -123,13 +123,13 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
 
     const columns = useMemo<Column<EamDeliveryRow>[]>(() => {
         const cols: Column<EamDeliveryRow>[] = [
-            { key: 'person', header: 'Still out there', width: 'minmax(0,1.3fr)', render: (r) => <EamPersonName person={{ id: r.userId, name: r.name }} link={personLink} /> },
+            { key: 'person', header: 'Not acknowledged', width: 'minmax(0,1.3fr)', render: (r) => <EamPersonName person={{ id: r.userId, name: r.name }} link={personLink} /> },
             { key: 'state', header: 'State', width: '8.5rem', render: (r) => <StatusChip word={DELIVERY_WORD[r.state]} size="sm" /> },
         ];
-        if (netsReadable) cols.push({ key: 'net', header: 'On a net?', width: '9rem', render: (r) => <span className="text-ink-2">{netWord(r)}</span> });
+        if (netsReadable) cols.push({ key: 'net', header: 'On a net', width: '9rem', render: (r) => <span className="text-ink-2">{netWord(r)}</span> });
         cols.push({
             key: 'why',
-            header: 'Why',
+            header: 'Detail',
             width: 'minmax(0,2fr)',
             render: (r) => {
                 const why = whyOf(r);
@@ -146,15 +146,15 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
     }, [netsReadable, personLink]);
 
     const cells: StatCell[] | null = counts && [
-        { key: 'acknowledged', label: 'Acknowledged', value: grouped(counts.acknowledged), sub: 'Tapped it themselves', tone: counts.acknowledged > 0 ? 'ok' : 'ink' },
-        { key: 'seen', label: 'Seen, not acknowledged', value: grouped(counts.seen), sub: 'App open and focused' },
-        { key: 'delivered', label: 'Delivered only', value: grouped(counts.delivered), sub: 'No sign they saw it', tone: counts.delivered > 0 ? 'warn' : 'ink' },
+        { key: 'acknowledged', label: 'Acknowledged', value: grouped(counts.acknowledged), tone: counts.acknowledged > 0 ? 'ok' : 'ink' },
+        { key: 'seen', label: 'Seen', value: grouped(counts.seen), sub: 'App open, not acknowledged' },
+        { key: 'delivered', label: 'Delivered only', value: grouped(counts.delivered), sub: 'Not seen', tone: counts.delivered > 0 ? 'warn' : 'ink' },
         {
             key: 'not_reached',
             label: 'Not reached',
             // StatStrip's tones stop at risk; the EAM's not-reached word wears the alert token.
             value: <span className={counts.not_reached > 0 ? 'text-alert' : undefined}>{grouped(counts.not_reached)}</span>,
-            sub: counts.not_reached > 0 ? 'Named below' : undefined,
+            sub: counts.not_reached > 0 ? 'Listed below' : undefined,
         },
     ];
 
@@ -190,7 +190,7 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
     return (
         <section ref={sectionRef} aria-labelledby={headingId} className={`flex flex-col gap-3 min-w-0 ${className}`} data-testid="eam-delivery">
             <header className="flex flex-col gap-1.5 min-w-0">
-                {eyebrow && <MonoLabel as="p" size="xs" tone="accent">Who didn&apos;t get it</MonoLabel>}
+                {eyebrow && <MonoLabel as="p" size="xs" tone="accent">Delivery</MonoLabel>}
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
                     {word && <StatusChip word={word} dot live={word === 'Live'} size="sm" />}
                     <h2
@@ -212,13 +212,13 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
                             </span>
                         )}
                         {asOf && list.status === 'ready' && (
-                            <Freshness state="as-of" value={`${grouped(notAcked)} still out there`} at={asOf} prefs={prefs} compact />
+                            <Freshness state="as-of" value={`${grouped(notAcked)} not acknowledged`} at={asOf} prefs={prefs} compact />
                         )}
                     </div>
                 )}
                 {eam && eam.overCap > 0 && (
                     <p className="text-[12.5px] text-warn">
-                        {`${grouped(eam.overCap)} more were over the ${grouped(EAM_RECIPIENT_CAP)}-person limit and didn't get it.`}
+                        {`${grouped(eam.overCap)} not sent: over the ${grouped(EAM_RECIPIENT_CAP)}-recipient limit.`}
                     </p>
                 )}
                 {transport.length > 0 && (
@@ -234,7 +234,7 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
             </header>
 
             {list.status === 'loading' && (
-                <div aria-busy="true" aria-label="Loading who got it" className="flex flex-col gap-3">
+                <div aria-busy="true" aria-label="Loading delivery" className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-line bg-line overflow-hidden" aria-hidden="true">
                         {['a', 'b', 'c', 'd'].map((k) => (
                             <div key={k} className="bg-panel px-5 py-4 flex flex-col gap-2.5"><span className={`${SKELETON_LINE} w-2/3`} /><span className={`${SKELETON_LINE} w-1/3 h-5`} /></div>
@@ -251,7 +251,7 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
                 <p role="alert" className="text-[12.5px] text-ink-2" data-testid="eam-delivery-gone">{DELIVERY_GONE}</p>
             ) : (
                 <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-risk">
-                    <span>Couldn&apos;t load who got it.</span>
+                    <span>Couldn&apos;t load delivery</span>
                     <ActionButton variant="link" size="sm" onClick={list.retry}>Try again</ActionButton>
                 </div>
             ))}
@@ -260,19 +260,19 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
                 <>
                     {list.refreshFailed && (
                         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-warn">
-                            <span>Couldn&apos;t load who got it.</span>
+                            <span>Couldn&apos;t load delivery</span>
                             <ActionButton variant="link" size="sm" onClick={list.reload}>Try again</ActionButton>
                         </div>
                     )}
                     <StatStrip cells={cells} />
                     {notAcked === 0 ? (
                         <p className="rounded-[12px] border border-line bg-panel px-[18px] py-6 text-center text-[13px] text-ink-2" data-testid="eam-all-acknowledged">
-                            Everyone has acknowledged.
+                            Acknowledged by everyone.
                         </p>
                     ) : (
                         <>
                             <RowTable<EamDeliveryRow>
-                                caption="Still out there"
+                                caption="Not acknowledged"
                                 columns={columns}
                                 rows={shownRows}
                                 rowKey={(r) => String(r.userId)}
@@ -282,7 +282,7 @@ export default function EamDeliveryPanel({ eamId, entry = null, headingRef, pers
                                     <p className="text-[12.5px] text-mute" aria-live="polite">
                                         {capped
                                             ? `${grouped(shownRows.length)} of ${grouped(notAcked)} shown.`
-                                            : collapsed ? namedTail(counts ?? { not_reached: 0, delivered: 0, seen: 0 }) : list.moreFailed ? "Couldn't load who got it." : ''}
+                                            : collapsed ? namedTail(counts ?? { not_reached: 0, delivered: 0, seen: 0 }) : list.moreFailed ? "Couldn't load delivery" : ''}
                                     </p>
                                     {folded ? (
                                         <ActionButton variant="link" size="sm" onClick={onShowAll}>

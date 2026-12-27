@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 
 // =============================================================================
-// The conflict dialog. Who saved and when; Open theirs in a new tab (the page's own address), Keep mine as a draft (the
-// member's own draft of the page, with the version it started from), Copy my version out (the words to the clipboard),
-// Overwrite anyway. A moved classification offers no Overwrite anyway (the server never writes over one). The writer's
-// words stay in the editor whatever they choose.
+// The conflict dialog. Who saved and when; Open theirs in a new tab (the page's own address), Save as draft (the member's
+// own draft of the page, with the version it started from), Copy my version (the words to the clipboard), Overwrite
+// anyway. A moved classification offers no Overwrite anyway (the server never writes over one). The writer's words stay
+// in the editor whatever they choose.
 // =============================================================================
 
 vi.mock('../services/apiService', () => ({ default: { getWikiDrafts: vi.fn(async () => ({ wikiDrafts: { drafts: [], draft: null } })), uploadOrgMedia: vi.fn(), uploadMedia: vi.fn() } }));
@@ -40,18 +40,18 @@ describe('the dialog', () => {
         expect(within(dialog).getByText('member 16')).toBeInTheDocument();
         expect(dialog).toHaveTextContent('saved this page while you were editing');
         expect(dialog).toHaveTextContent(`Saved at ${SAVED_AT}.`);
-        expect(dialog).toHaveTextContent('Your changes are still here and nothing has been lost yet.');
-        const theirs = within(dialog).getByText('Open theirs in a new tab').closest('a')!;
+        expect(dialog).toHaveTextContent("Your changes are not saved yet.");
+        const theirs = within(dialog).getByText('Open live version in a new tab').closest('a')!;
         expect(theirs).toHaveAttribute('href', `/?view=wiki&page=${PAGE_ID}`);
         expect(theirs).toHaveAttribute('target', '_blank');
-        for (const word of ['Keep mine as a draft', 'Copy my version out', 'Overwrite anyway']) expect(within(dialog).getByText(word)).toBeInTheDocument();
+        for (const word of ['Save as draft', 'Copy my version', 'Overwrite anyway']) expect(within(dialog).getByText(word)).toBeInTheDocument();
     });
 
     it('a moved classification offers no Overwrite anyway', () => {
         render(<WikiConflictDialog {...base} conflict={{ at: SAVED_AT, byId: 16, reclassified: true }} />);
-        expect(screen.getByRole('dialog')).toHaveTextContent("This page's classification changed while you were editing");
+        expect(screen.getByRole('dialog')).toHaveTextContent("Classification changed while you were editing");
         expect(screen.queryByText('Overwrite anyway')).toBeNull();
-        expect(screen.getByText('Keep mine as a draft')).toBeInTheDocument();
+        expect(screen.getByText('Save as draft')).toBeInTheDocument();
     });
 
     it('names nobody when the save carried no one', () => {
@@ -77,29 +77,29 @@ describe('from the page editor', () => {
         return screen.findByRole('dialog');
     };
 
-    it('Keep mine as a draft keeps the words as the member\'s own draft of the page, with the version it started from', async () => {
+    it('Save as draft keeps the words as the member\'s own draft of the page, with the version it started from', async () => {
         await conflictOpen();
-        await act(async () => { fireEvent.click(screen.getByText('Keep mine as a draft')); });
+        await act(async () => { fireEvent.click(screen.getByText('Save as draft')); });
         expect(call).toHaveBeenCalledWith('wiki:save_draft', expect.objectContaining({ pageId: PAGE_ID, title: 'Rescue SOP', template: 'plain', baseUpdatedAt: OPENED_AT, content: expect.objectContaining({ type: 'doc' }) }));
         const sent = call.mock.calls.find((c) => c[0] === 'wiki:save_draft')![1] as { content: unknown };
         expect(JSON.stringify(sent.content)).toContain('Hold at 2km');
-        expect(await screen.findByText(/Kept as a draft/)).toBeInTheDocument();
+        expect(await screen.findByText(/Draft saved/)).toBeInTheDocument();
         // Nothing was written over theirs.
         expect(onSave).toHaveBeenCalledTimes(1);
     });
 
-    it('Copy my version out puts the title and the words on the clipboard', async () => {
+    it('Copy my version puts the title and the words on the clipboard', async () => {
         await conflictOpen();
-        await act(async () => { fireEvent.click(screen.getByText('Copy my version out')); });
+        await act(async () => { fireEvent.click(screen.getByText('Copy my version')); });
         expect(writeText).toHaveBeenCalledWith('Rescue SOP\n\nHold at 2km until the commander calls it.');
-        expect(await screen.findByText('Copied your version.')).toBeInTheDocument();
+        expect(await screen.findByText('Copied.')).toBeInTheDocument();
     });
 
     it('a copy the browser refuses says so', async () => {
         writeText.mockRejectedValueOnce(new Error('denied'));
         await conflictOpen();
-        await act(async () => { fireEvent.click(screen.getByText('Copy my version out')); });
-        expect(await screen.findByText(/Couldn't copy/)).toBeInTheDocument();
+        await act(async () => { fireEvent.click(screen.getByText('Copy my version')); });
+        expect(await screen.findByText(/Not copied/)).toBeInTheDocument();
     });
 
     it('closing the dialog leaves the words in the editor', async () => {

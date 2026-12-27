@@ -174,7 +174,7 @@ describe('the four template frames', () => {
         const writeText = vi.fn(async () => undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const { container } = mount('reference');
-        const filter = await screen.findByRole('searchbox', { name: 'Filter this table' });
+        const filter = await screen.findByRole('searchbox', { name: 'Filter table' });
         fireEvent.change(filter, { target: { value: 'apollo' } });
         const style = container.querySelector('.wk-table style') as HTMLStyleElement;
         // The header row and Apollo stay; Cutlass Red (the table's second row) is hidden.
@@ -187,7 +187,7 @@ describe('the four template frames', () => {
         document.body.innerHTML = '';
         mount('plain', { over: { content: { type: 'doc', content: [para('Body words of the page.'), TABLE] } } });
         await screen.findByText('Body words of the page.');
-        expect(screen.queryByRole('searchbox', { name: 'Filter this table' })).toBeNull();
+        expect(screen.queryByRole('searchbox', { name: 'Filter table' })).toBeNull();
     });
 
     it('onboarding: its badge and its reading time from the words', async () => {
@@ -209,7 +209,7 @@ describe('every state of the page read says what it is', () => {
         expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
         expect(r.container.querySelector('[data-wiki-taps]')).toBeNull();
         r.rerender(<WikiReaderPage {...base} detail={{ status: 'error', page: null, reload }} />);
-        expect(screen.getByText("Couldn't load this page.")).toBeInTheDocument();
+        expect(screen.getByText("Couldn't load this page")).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(reload).toHaveBeenCalled();
         r.rerender(<WikiReaderPage {...base} detail={{ status: 'loading', page: null, reload }} />);
@@ -223,7 +223,7 @@ describe('every state of the page read says what it is', () => {
         await screen.findByText('Body words of the page.');
         const lf = container.querySelector('[data-wiki-linked-from]') as HTMLElement;
         expect(lf).toHaveTextContent('Page A, Page B, Page C and 2 more');
-        expect(lf).toHaveTextContent('1 page you cannot read links here');
+        expect(lf).toHaveTextContent('1 restricted page links here');
         expect(lf).not.toHaveTextContent('Page D');
         fireEvent.click(within(lf).getByRole('button', { name: '2 more' }));
         expect(await within(lf).findByText('Page E')).toBeInTheDocument();

@@ -76,7 +76,7 @@ export async function notifyStatementReview(organizationId: string, statementId:
 export const DRIFT_SEEN_TYPE = 'finance_drift';
 export const DRIFT_REPAIRED_TYPE = 'finance_drift_repaired';
 export const DRIFT_SEEN_TITLE = 'A treasury balance needs repair';
-export const DRIFT_SEEN_BODY = "The nightly check found a stored balance that doesn't match its ledger. Someone with the Admin role can put it right in the Admin console, under Data & maintenance.";
+export const DRIFT_SEEN_BODY = "The nightly check found a stored balance that doesn't match its ledger. Someone with the Admin role can repair it in the Admin console, under Data & maintenance.";
 export const DRIFT_REPAIRED_TITLE = 'A treasury balance was repaired';
 export const DRIFT_REPAIRED_BODY = 'An admin recomputed a stored balance from its ledger.';
 const TREASURY_LINK = '?view=finances&page=treasury';

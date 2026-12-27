@@ -3,7 +3,7 @@ import { useConfig } from '../../../contexts/ConfigContext';
 import { useNavActions } from '../../../contexts/useNavActions';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useReleaseBriefingAccess, useReleaseItems } from '../../../hooks/useReleaseBriefing';
-import { BRIEFING_ACK_FAILED, briefingLead, briefingRows } from '../../../lib/releaseBriefing';
+import { BRIEFING_ACK_FAILED, briefingRows } from '../../../lib/releaseBriefing';
 import { landWhatChangedWhole } from '../../../lib/help/landing';
 import UpliftNotice from '../../shared/ui/surface/UpliftNotice';
 import type { ReleaseBriefing as Briefing } from '../../../types';
@@ -15,9 +15,9 @@ import type { ReleaseBriefing as Briefing } from '../../../types';
  *
  *   - Shown only while the viewer has an unseen briefing with something in it, and never to a Client
  *     (the system Client ROLE ID, or a role that cannot be placed: lib/releaseBriefing.ts).
- *   - Got it, × and Read the full changelog each hide the card at once and acknowledge exactly once
+ *   - Got it, × and Changelog each hide the card at once and acknowledge exactly once
  *     (`user:ack_release`); the changelog button then opens the changelog, where the same rows stay
- *     readable. NOTHING else acknowledges: not mounting, not a row's link, not "See all" (it opens the
+ *     readable. NOTHING else acknowledges: not mounting, not a row's link, not "View all" (it opens the
  *     changelog's list to read, every row drawn, as the fold row's link does), and no key — Escape is the
  *     emergency message's.
  *   - An acknowledgement that does not save is said (a warning toast) and the card stays hidden for
@@ -72,15 +72,14 @@ function ReleaseBriefingCard({ briefing, onDismissed }: { briefing: Briefing; on
     return (
         <UpliftNotice
             version={briefing.version}
-            lead={briefingLead(all.length)}
             items={toItems(shown)}
             moreCount={more}
-            // "See all" opens the changelog's "What changed for you" list with every row drawn. Reading never acknowledges.
+            // "View all" opens the changelog's "What changed for you" list with every row drawn. Reading never acknowledges.
             onMore={() => { landWhatChangedWhole(); setActiveView('changelog'); }}
             onDismiss={() => acknowledge()}
             onChangelog={() => acknowledge(() => setActiveView('changelog'))}
             data-testid="release-briefing"
-            // Pass 1i's card is 660px wide: its rows wrap where the drawing's do. Full width below that.
+            // Pass 1i's card is 660px wide: its rows wrap where the drawing's do. Full width below that, and in Home's side column.
             className="w-full max-w-[660px]"
         />
     );

@@ -33,6 +33,6 @@ it('a listing for anybody beyond the org is refused before anything is written',
 });
 it('the help says whose listings are on the Marketplace: the org and its members', () => {
     const help = readFileSync('components/help/HowItWorks.tsx', 'utf8');
-    expect(help).toContain('from your org and its members.');
+    expect(help).toContain('for sale and wanted by your org and its members.');
     expect(help).not.toMatch(/trades? beyond (itself|the org|your org)|allies who trade with you/i);
 });

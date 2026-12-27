@@ -77,9 +77,8 @@ function ConsoleRefused() {
     return (
         <div className="h-full flex items-center justify-center p-6 bg-ground" data-testid="admin-console-refused">
             <Panel padding="lg" className="max-w-md text-center">
-                <p className="text-[15px] font-semibold text-ink">The admin console isn&apos;t open to you.</p>
-                <p className="mt-2 text-[13px] leading-[1.55] text-mute">It opens for anyone who holds one of its pages&apos; permissions.</p>
-                <ActionButton className="mt-5" onClick={() => setActiveView('dashboard')}>Back to the dashboard</ActionButton>
+                <p className="text-[15px] font-semibold text-ink">You don&apos;t have access to the admin console.</p>
+                <ActionButton className="mt-5" onClick={() => setActiveView('dashboard')}>Dashboard</ActionButton>
             </Panel>
         </div>
     );

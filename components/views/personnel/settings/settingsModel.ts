@@ -74,7 +74,7 @@ export interface Refusal { title: string; detail: string }
  * roles may leave too), so every failure reads the same.
  */
 export function deleteRefusal(_e: unknown): Refusal {
-    return { title: 'Your account wasn’t deleted.', detail: 'Try again.' };
+    return { title: 'Account not deleted.', detail: 'Try again.' };
 }
 
 /** Whose words the delete dialog reads: a member's, a Client's (by the Client ROLE ID), or, on the wall, nobody loaded. */
@@ -89,29 +89,29 @@ export type DeleteTier = 'member' | 'client' | 'unknown';
  */
 export function deleteWords(tier: DeleteTier, bannedFrom: string | null = null): readonly string[] {
     const ban = bannedFrom
-        ? [`This does not lift your ban from ${bannedFrom}. The ban stays with your Discord account: if you sign in again you meet the same notice, and an appeal you have used stays used.`]
+        ? [`Your ban from ${bannedFrom} stays on your Discord account. A used appeal is not restored.`]
         : [];
     if (tier === 'client') {
         return [
-            'Your name, RSI handle and picture are removed.',
+            'Removes your name, RSI handle and picture.',
             'The org keeps its records of your requests.',
             ...ban,
-            'If you sign in again, your account comes back with its records. Your RSI handle starts empty.',
+            'Signing in again restores your account and its records, without your RSI handle.',
         ];
     }
     if (tier === 'unknown') {
         return [
-            'Your name, RSI handle, picture and profile are removed.',
-            'The org keeps its records of what you did.',
+            'Removes your name, RSI handle, picture and profile.',
+            'The org keeps its records of your activity.',
             ...ban,
-            'If you sign in again, you come back as a client with your records. Nothing the org gave you comes back, and your RSI handle starts empty.',
+            'Signing in again restores your records, as a client. Anything the org gave you and your RSI handle are not restored.',
         ];
     }
     return [
-        'Your name, RSI handle, picture and profile are removed and you leave every roster.',
-        'The org keeps its records of what you did.',
+        'Removes your name, RSI handle, picture and profile, and takes you off every roster.',
+        'The org keeps its records of your activity.',
         ...ban,
-        'If you sign in again, you come back as a client with your records. Your rank, unit, positions and clearance do not come back, and your profile and RSI handle start empty.',
+        'Signing in again restores your records, as a client. Your rank, unit, positions, clearance, profile and RSI handle are not restored.',
     ];
 }
 
@@ -123,14 +123,14 @@ export function deleteWords(tier: DeleteTier, bannedFrom: string | null = null):
 export function rolesAdminWarning(s: RolesAdminStanding | null): Refusal | null {
     if (s === 'last') {
         return {
-            title: 'You’re the last person with the Admin role.',
-            detail: 'After you leave, nobody can give anyone that access from inside the app. Give it to someone else first.',
+            title: 'You are the last person with the Admin role.',
+            detail: 'After you leave, no one can assign that access in the app. Assign it to someone else first.',
         };
     }
     if (s === 'unknown') {
         return {
-            title: 'We couldn’t check whether anyone else can manage roles.',
-            detail: 'If nobody can after you leave, it cannot be put right from inside the app. Make sure someone else has that access first.',
+            title: 'Couldn’t check whether anyone else can manage roles.',
+            detail: 'If no one can, that access is lost when you leave. Assign it to someone else first.',
         };
     }
     return null;
@@ -146,9 +146,9 @@ export function customerPortalUrl(_loc: { protocol: string; host: string }): str
 export type AlertProblem = 'unsupported' | 'blocked' | 'failed';
 
 export const ALERT_PROBLEM_WORDS: Readonly<Record<AlertProblem, string>> = {
-    unsupported: 'This browser can’t receive alerts.',
-    blocked: 'Alerts are blocked in this browser’s settings.',
-    failed: 'This device couldn’t be set up. Try again.',
+    unsupported: 'This browser doesn’t support alerts.',
+    blocked: 'Alerts are blocked in your browser settings.',
+    failed: 'Couldn’t set up this device. Try again.',
 };
 
 /** "Firefox on Windows" from a user-agent string, or null when either half is unknown (one copy: lib/pushDevice.ts). */

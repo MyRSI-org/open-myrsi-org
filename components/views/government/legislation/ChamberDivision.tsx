@@ -47,8 +47,8 @@ function chambersOf(
 }
 
 const COLOURINGS = [
-    { value: 'vote', label: 'The vote' },
-    { value: 'holder', label: 'Who sits' },
+    { value: 'vote', label: 'Vote' },
+    { value: 'holder', label: 'Seat holder' },
     { value: 'office', label: 'Office' },
 ] as const;
 
